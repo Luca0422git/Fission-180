@@ -247,6 +247,17 @@ are written that way now, also those drawn here.
 
 `pico-ice` has a `.sch` too, but its board was changed later, so it says nothing.
 
+### Tables, dimensions, alignment marks (`ecad/drawings.py`)
+
+They are drawn on the board, on the sheet and in the Gerber files, and stay in the file as KiCad wrote them. A table can be moved,
+copied and deleted here, but not made, turned or filled in.
+
+- Tables, against the F.SilkS file of kicad-cli 9 (2026-12-24, seven small boards: with and without border, header line, row
+  and column lines, joined cells, dashes): every line is the same. The letters start and end within 0.05 mm of KiCad's. No published board at hand has a
+  table; `glasgow` has one on its schematic. A table that was turned in KiCad was not compared.
+- A dimension on copper or silkscreen counts in the rule check, as in KiCad. An alignment mark on copper counts here too; KiCad
+  9 says nothing when it lies across a track, although its Gerber file has it.
+
 ## Netlist (`ecad/netlist.py`)
 
 Compared with `tools/fission180/ecad/compare_netlist.py --keep <folder> <folder or .kicad_sch>...`: kicad-cli 10.0.9 exports

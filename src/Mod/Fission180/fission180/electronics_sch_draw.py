@@ -12,8 +12,9 @@ import base64
 import math
 
 from . import electronics_draw as draw
-from .ecad import geom, netlist, place, sch_ops, textvars
+from .ecad import drawings, geom, netlist, place, sch_ops, textvars
 from .ecad import model as m
+from .ecad.kicad import pieces
 from .electronics_draw import Item, Layer, Scene
 
 MM = 1_000_000
@@ -95,14 +96,11 @@ def graphic_prims(one, matrix=None, role="note", width=BODY, fill_role="symbol_f
         style = one.style or m.TextStyle()
         words = one.text if text is None else text
         angle, justify, vertical = one.angle, style.justify, style.vertical
-        out = []
+        out, box = [], None
         if kind == "textbox" and len(put) >= 2:
-            (x1, y1), (x2, y2) = put[0], put[-1]
-            x1, x2, y1, y2 = min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)
-            edge = style.height // 2 + GAP
-            x = x1 + edge if justify == "left" else x2 - edge if justify == "right" else (x1 + x2) // 2
-            y = y1 + edge if vertical == "top" else y2 - edge if vertical == "bottom" else (y1 + y2) // 2
-            out.append(("line", [(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)], wide, colour, one.line))
+            box = _box(put)
+            if wide:
+                out.append(("line", box + box[:1], wide, colour, one.line))
         elif put:
             x, y = put[0]
         else:
@@ -113,6 +111,8 @@ def graphic_prims(one, matrix=None, role="note", width=BODY, fill_role="symbol_f
             angle, justify, vertical = _readable(angle, justify, vertical)
         styled = style.copy()
         styled.justify, styled.vertical = justify, vertical
+        if box:
+            words, x, y = drawings.text_box(words, styled, box, angle, one.margins or None, wide)
         return [], out + [draw.text_of(words, x, y, styled, _colour(style.color, colour), angle)] if words else out
     if kind == "image":
         return [], _picture(one, *put[0]) if put else []
@@ -152,6 +152,12 @@ def _readable(angle, justify, vertical):
         up = {"top": "bottom", "bottom": "top"}.get(vertical, "")
         return turned - 180, FLIPPED[justify], up
     return turned, justify, vertical
+
+
+def _box(points):
+    (x1, y1), (x2, y2) = points[0], points[-1]
+    x1, x2, y1, y2 = min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)
+    return [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
 
 
 # ------------------------------------------------------------------------------------------------- symbols
@@ -447,9 +453,25 @@ class Sheet:
     def _graphic(self, one):
         if one.hidden:
             return []
+        if one.kind == "other":
+            made = self._table(one)
+            return [Item(one.uid, "notes", made, 1)] if made else []
         behind, front = graphic_prims(one, None, "note", fill_role="sheet_fill", text=textvars.expand(one.text, self.design, sheet=self.words) if one.text and one.kind != "image" else None)
         out = [Item(one.uid, "fill", behind)] if behind else []
         return out + ([Item(one.uid, "notes", front, 1)] if front else [])
+
+    def _table(self, one):
+        """A table: its lines and the texts of its cells."""
+        made = drawings.kept(one)
+        if made is None:
+            return []
+        out = [("area", [_box(cell.points)], cell.fill_color) for cell in pieces.table_cells(one)
+               if cell.fill == "color" and len(cell.points) > 1 and _colour(cell.fill_color, None)]
+        out += [("line", points, BODY if width == drawings._LINE else width, "note") for width, points in made.lines]
+        out += [("line", points, width, "note", kind) for width, points, kind in made.dashed]
+        for text, style, x, y, angle in made.texts:
+            out.append(draw.text_of(textvars.expand(text, self.design, sheet=self.words), x, y, style, _colour(style.color, "note"), angle))
+        return out
 
     # -- all of it
     def items(self):

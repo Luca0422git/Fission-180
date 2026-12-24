@@ -1226,12 +1226,29 @@ class DataPanel(QtWidgets.QWidget):
                 )
                 if self.root and core.same_path(place["root"], self.root):
                     current = i
+            library = self._library_root()
+            if library:
+                self.places.addItem("My Library", library)
+                if self.root and core.same_path(library, self.root):
+                    current = self.places.count() - 1
             self.places.setCurrentIndex(current)
             self.places.setVisible(self.places.count() > 1)
         except Exception as exc:
             warn("data panel: places: %s" % exc)
         finally:
             self.places.blockSignals(False)
+
+    @staticmethod
+    def _library_root():
+        """The folder of My Library (its parts are ordinary designs), or None while there is none."""
+        try:
+            from . import locations_ui, my_library
+
+            folder = my_library.root()
+            return folder if locations_ui.isdir_now(folder) else None
+        except Exception as exc:
+            warn("data panel: My Library: %s" % exc)
+            return None
 
     def _place_chosen(self, index):
         try:
@@ -1388,6 +1405,8 @@ class DataPanel(QtWidgets.QWidget):
                 self.details.show_for(None, None)
                 return
             crumbs = core.breadcrumbs(project, self.folder)
+            if self.root and core.same_path(self.root, self._library_root()):
+                crumbs[0] = ("My Library", crumbs[0][1])
             self._crumbs = crumbs
             self._show_crumbs()
             self.crumbs.setToolTip(self.folder)

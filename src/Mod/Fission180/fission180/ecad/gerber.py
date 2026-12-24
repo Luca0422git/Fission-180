@@ -749,26 +749,24 @@ class Layers:
         return out + self.letters(text, style, x, y, angle, layer, one)
 
     def other(self, one, layer, matrix, placed):
-        """A dimension or an alignment mark; what else is only kept as KiCad wrote it is told."""
+        """A dimension, a table or an alignment mark; what else is only kept as KiCad wrote it is told."""
         if one.text == "point":  # (a snap point: no program plots it)
             return []
-        drawn = None
-        for text in one.extra:
-            if text.startswith("(dimension"):
-                drawn = drawings.dimension(text)
-            elif text.startswith("(target"):
-                drawn = drawings.target(text)
+        drawn = drawings.kept(one)
         if drawn is None:
             self.note("A %s on %s is not written to the Gerber file." % (one.text or "drawing", layer))
             return []
         place = (lambda p: tuple(p)) if matrix is None else (lambda p: apply(matrix, *p))
         out = [Op("draw", width=width, points=[place(p) for p in points]) for width, points in drawn.lines]
+        for width, points, kind in drawn.dashed:
+            out += [Op("draw", width=width, points=piece) for piece in dashes([place(p) for p in points], kind, width)]
         for width, x, y, r in drawn.circles:
             ends = [place((_whole(x + r), y)), place((_whole(x - r), y))]
             for up, (a, b) in ((-r, ends), (r, ends[::-1])):
                 out.append(Op("arc", width=width, points=[a, place((x, _whole(y + up))), b]))
         for text, style, x, y, angle in drawn.texts:
             x, y = place((x, y))
+            text = textvars.expand(text, self.design, placed, layer)
             out += self.letters(text, style, x, y, angle + (placed.angle if placed is not None else 0), layer)
         for op in out:
             op.owner = one.uid

@@ -79,3 +79,19 @@ def test_through_a_file_and_the_copper_is_refused():
     with pytest.raises(ValueError):
         ops.add_dimension(d, A, B, (0, 0), layer="F.Cu")
     assert not [one for one in items.Items(d.board).on("F.Cu")]
+
+
+def test_a_table_of_kicads_is_moved_and_copied_but_not_turned():
+    d = model.new_design("T")
+    cells = '(table_cell "A" (start 0 0) (end 9 4) (uuid "00000000-0000-4000-8000-000000000001") (effects (font (size 1 1))))'
+    table = '(table (column_count 1) (layer "F.SilkS") (border (external yes) (header no) (stroke (width 0.2) (type solid))) (cells %s))'
+    d.board.graphics.append(model.Graphic("other", layer="F.SilkS", text="table", uid="t", extra=[table % cells]))
+    one = d.board.graphics[0]
+    assert dimension.box(one) == (-MM // 10, -MM // 10, 9 * MM + MM // 10, 4 * MM + MM // 10)
+    ops.move(d, ["t"], 5 * MM, MM)
+    assert dimension.box(one)[:2] == (5 * MM - MM // 10, MM - MM // 10)
+    with pytest.raises(ValueError, match="not turned"):
+        dimension.put(one, (0, -1, 1, 0, 0, 0), 90)
+    (uid,) = ops.paste(d, ops.copies(d, ["t"]), 0, 10 * MM)
+    copy = next(each for each in d.board.graphics if each.uid == uid)
+    assert dimension.box(copy)[1] == 11 * MM - MM // 10 and "000000000001" not in copy.extra[0] and "000000000001" in one.extra[0]

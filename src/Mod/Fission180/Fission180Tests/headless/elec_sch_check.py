@@ -674,6 +674,16 @@ class Classes(Case):
 
 
 class Order(Case):
+    def test_a_step_runs_without_the_sweep(self):
+        import gc
+
+        during, usual = [], gc.get_threshold()
+        self.page.do("Look", lambda design: during.append(gc.get_threshold()) or sch_ops.Did(self.page.sheet))
+        self.page.do("Fail", lambda design: 1 / 0)
+        self.assertEqual(during, [(*usual[:2], 1_000_000)])
+        self.assertEqual(gc.get_threshold(), usual)
+        self.assertTrue(gc.isenabled())
+
     def test_optimize_joins_the_pieces(self):
         with electronics.edit(self.obj, "t") as design:
             sch_ops.sheet_of(design, self.page.sheet).wires = [m.Wire([(a * G, 10 * G), (b * G, 10 * G)]) for a, b in ((10, 15), (15, 20), (20, 30))]
@@ -683,6 +693,63 @@ class Order(Case):
         self.doc.undo()
         APP.processEvents()
         self.assertEqual(len(self.sheet.wires), 3)
+
+    def test_two_pins_change_places(self):
+        self.lamp()
+        self.wire(self.pin("J1", 1), self.pin("R1", 1))
+        self.canvas.cancel()
+        old, one, two = self.nets(), self.pin("R1", 1), self.pin("R1", 2)
+        self.page.pin_swap()
+        self.canvas.click(*one)
+        self.canvas.click(*self.pin("D1", 1))  # (another part: refused, and the first pin has to be clicked again)
+        self.canvas.click(*one)
+        self.canvas.tool.move(*two)
+        self.canvas.grab()
+        self.canvas.click(*two)
+        nets = self.nets()
+        self.assertEqual(nets.get(("R1", "2")), nets[("J1", "1")])
+        self.assertNotIn(("R1", "1"), nets)
+        self.assertEqual((self.pin("R1", 2), self.pin("R1", 1)), (one, two))
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.nets(), old)
+
+    def test_a_wire_is_split(self):
+        self.page.net()
+        self.canvas.click(10 * G, 10 * G)
+        self.canvas.click(30 * G, 10 * G)
+        self.canvas.tool.double(30 * G, 10 * G)
+        self.canvas.cancel()
+        self.assertEqual(len(self.sheet.wires), 1)
+        self.page.start_split()
+        self.canvas.click(24 * G, 10 * G)
+        self.assertTrue(self.canvas.tool.half_done())
+        self.canvas.tool.move(24 * G, 14 * G)
+        self.canvas.grab()
+        self.canvas.click(24 * G, 14 * G)
+        ends = {point for wire in self.sheet.wires for point in map(tuple, wire.points)}
+        self.assertEqual(ends, {(10 * G, 10 * G), (24 * G, 10 * G), (24 * G, 14 * G), (30 * G, 14 * G), (30 * G, 10 * G)})
+        self.canvas.click(12 * G, 10 * G)  # the next one; right click: the other end goes along
+        side = self.canvas.tool.side
+        self.canvas.tool.right(0, 0)
+        self.assertNotEqual(self.canvas.tool.side, side)
+        self.canvas.cancel()
+        self.assertFalse(self.canvas.tool.half_done())
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(len(self.sheet.wires), 1)
+
+    def test_a_corner_is_cut_off_and_made_again(self):
+        with electronics.edit(self.obj, "t") as design:
+            sch_ops.wire(design, [(10 * G, 10 * G), (20 * G, 10 * G), (20 * G, 20 * G)])
+        APP.processEvents()
+        self.page.miter()
+        self.canvas.click(20 * G, 10 * G)
+        self.assertEqual(len(self.sheet.wires), 3)
+        self.canvas.click(int(19.5 * G), int(10.5 * G))
+        self.assertEqual(sorted(sorted(map(tuple, wire.points)) for wire in self.sheet.wires), [[(10 * G, 10 * G), (20 * G, 10 * G)], [(20 * G, 10 * G), (20 * G, 20 * G)]])
+        self.canvas.click(10 * G, 10 * G)
+        self.assertEqual(len(self.sheet.wires), 2)
 
     def test_layers_hide_and_come_back(self):
         self.lamp()
@@ -840,6 +907,38 @@ class Drawing(Case):
         for one in parts.library().symbols:
             scene = sch_draw.symbol_scene(sch_ops.flat(one, parts.library()))
             self.assertIsNotNone(scene.bounds(), one.name)
+
+    def test_a_table_and_a_text_box_are_drawn(self):
+        """What KiCad has and we keep in its own words: on the sheet, and on the board."""
+        from fission180 import electronics_pcb_draw, electronics_sch_draw
+
+        cells = " ".join('(table_cell "%s" (at %d 10 0) (size 20 5) (span 1 1) (effects (font (size 1 1))))' % one
+                         for one in (("Layer", 10), ("Copper", 30)))
+        table = ('(table (column_count 2) (border (external yes) (header yes) (stroke (width 0) (type solid)))'
+                 ' (separators (rows yes) (cols yes) (stroke (width 0.1) (type dash))) (cells %s))' % cells)
+        kept = m.Graphic("other", [], 0, layer="F.SilkS", text="table", uid="t", extra=[table])
+        self.sheet.graphics.append(kept)
+        long = "a note that is much longer than its box is wide"
+        self.sheet.graphics.append(m.Graphic("textbox", [(0, 0), (20_000_000, 9_000_000)], 0, text=long, uid="n", style=m.TextStyle()))
+        shown = electronics_sch_draw.Sheet(self.page.design).items()
+        drawn = {one.key: one.prims for one in shown}
+        self.assertEqual([one[3] for one in drawn["t"] if one[0] == "text"], ["Layer", "Copper"])
+        self.assertEqual(sum(one[0] == "line" for one in drawn["t"]), 2)
+        note = next(one for one in drawn["n"] if one[0] == "text")
+        self.assertIn("\n", note[3])
+        where = sch_ops.bounds_of(self.page.design, kept)
+        self.assertEqual([round(one / 1e6) for one in where], [10, 10, 50, 15])
+        design = self.page.design
+        sch_ops.move(design, ["t"], G, 0)
+        self.assertEqual(sch_ops.bounds_of(design, kept)[0] - where[0], G)
+        with self.assertRaises(sch_ops.NotPossible):
+            sch_ops.turn(design, ["t"])
+        sch_ops.paste(design, sch_ops.copy(design, ["t"]), 0, 10 * G)
+        self.assertEqual(sch_ops.bounds_of(design, self.sheet.graphics[-1])[1] - where[1], 10 * G)
+        self.page.design.board.graphics.append(kept)
+        shown = electronics_pcb_draw.Picture(self.page.design.board)._graphic(kept)
+        (there,) = shown
+        self.assertEqual((there.layer, sum(one[0] == "text" for one in there.prims)), ("F.SilkS", 2))
 
     def test_a_trial_leaves_the_design_alone(self):
         self.lamp()

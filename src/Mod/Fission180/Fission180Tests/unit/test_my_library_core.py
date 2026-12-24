@@ -68,7 +68,12 @@ class NameTests(unittest.TestCase):
         self.assertEqual(core.clean_category(".git"), "git")
 
     def test_the_name_of_a_downloaded_file(self):
-        self.assertEqual(core.name_of_file("/x/91290A115_Socket Head Screw.STEP"), "91290A115 Socket Head Screw")
+        self.assertEqual(core.name_of_file("/x/91290A115_Socket Head Screw.STEP"), "91290A115_Socket Head Screw")
+        self.assertTrue(core.score(entry("91290A115_Socket Head Screw"), "91290a115 socket"))
+
+    def test_a_part_number_or_words(self):
+        for text, yes in (("91290A115", True), ("HBN5-40", True), ("m3 nut", False), ("bearing", False), ("", False), ("M3", False)):
+            self.assertEqual(core.looks_like_a_number(text), yes, text)
 
     def test_facts_are_one_line_and_a_link_is_a_web_address(self):
         self.assertEqual(core.clean_fact("supplier", " McMaster\n-Carr\x00 "), "McMaster -Carr")

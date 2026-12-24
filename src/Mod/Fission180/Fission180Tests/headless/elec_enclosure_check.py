@@ -209,6 +209,12 @@ def choices():
     case.choose(part, {found[0][0]: True})
     want = by_hand(part, stands=0)
     say(close(halves(part)[0].Volume, want[0], 1e-3) and close(halves(part)[1].Volume, want[1], 1e-3), "chosen later: both halves are cut", [h.Volume for h in halves(part)])
+    names, was = list(doc.UndoNames), [h.Volume for h in halves(part)]
+    case.choose(part, {found[0][0]: False})
+    say(len(doc.UndoNames) == len(names) + 1 and halves(part)[0].Volume > was[0] + 1, "switched off: one undo step", doc.UndoNames[:3])
+    doc.undo()
+    doc.recompute()
+    say(all(close(a.Volume, b, 1e-3) for a, b in zip(halves(part), was)) and doc.UndoNames == names, "... which one undo takes back", [h.Volume for h in halves(part)])
     with electronics.edit(obj, "Holes") as design:
         board_ops.place_footprint(design, packages.make("MountingHole_M3_3.2mm"), 40 * MM, 15 * MM, reference="H1")
     want = by_hand(part, stands=1)
