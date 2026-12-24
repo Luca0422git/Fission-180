@@ -808,6 +808,19 @@ def the_rims():
         return [{"id": str(n), "label": "Case %d" % n, "movement": 0.1, "away": {"safety": 200.0 / p[0], "stress": p[0], "at": [9, 0, 0]},
                  "rims": {"Face1": {"safety": 200.0 / p[1], "stress": p[1], "at": [1, 0, 0], "mean": p[-1]}}} for n, p in enumerate(pairs, 1)]
 
+    # is a second mesh finer where it matters? Two load cases, each with one place: (safety factor before, now, element before, now)
+    def finer(*cases):
+        before, now = ({"safety": min(c[k] for c in cases), "cases": [{"id": n, "safety": c[k], "places": [[[n, 0, 0], c[2]]]} for n, c in enumerate(cases)]}
+                       for k in (0, 1))
+        return checking.finer_there(before, now, lambda places: [cases[p[0]][3] for p in places])
+
+    check("finer where it decides; another load case far from it, at the smallest element there is, does not matter",
+          finer((1.43, 1.2, 0.384, 0.169), (3.5, 3.4, 0.0556, 0.0493)))
+    check("... near it, at the smallest element there is: as fine as it gets", finer((1.43, 1.2, 0.384, 0.169), (1.5, 1.45, 0.0556, 0.0493)))
+    check("... near it and simply not finer: no second answer", not finer((1.43, 1.2, 0.384, 0.169), (1.5, 1.45, 1.5, 1.4)))
+    check("the deciding place at the smallest element there is: could not be checked finer", not finer((1.43, 1.2, 0.0556, 0.0493), (3.5, 3.4, 0.4, 0.2)))
+    check("a case that turned into the deciding one has to be finer too", not finer((1.43, 1.4, 0.4, 0.2), (3.0, 1.2, 1.5, 1.4)))
+
     held = [{"face": "Face1", "label": "Fixed 1", "band": 1.0, "coarser": 1.0}]
     out = checking.judged(rows((100, 160), (50, 61)), rows((100, 125), (50, 50)), None, held)
     said = " ".join(score.at_rims(out["rims"], out))
