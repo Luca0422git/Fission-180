@@ -53,6 +53,24 @@ looked up a second time, so compare its weight roughly.
 The stress right at the rim of a hole that is held Fixed grows with every finer mesh (such a rim is a sharp edge, held perfectly stiff).
 The check leaves those rims out and says so; the numbers above are from everywhere else.
 
+### The free rooms at the bosses' faces, without edges (24 December)
+
+A slope now leaves the face's level in a round of 2.5 cubes. Inside edges over 20 degrees, against all faces but the person's own bodies,
+in four test parts: none for any shape, a print to the side and milling; a print straight up keeps those of exactly 45 degrees under faces
+that look down (16 in each boss part, 1 in the plate), because a level start there would be steeper than a print can do.
+
+One real run of each, any shape, 46 g asked, 3,500 cubes, both judged by the same check on two finer and finer meshes:
+
+| | Old rooms | New rooms |
+|---|---|---|
+| Weight | 46.37 g | 46.05 g |
+| Safety factor, first and second mesh | 2.61 / 2.58 | 2.48 / 2.38 |
+| Second load case | 5.14 / 3.68 | 4.37 / 3.83 |
+| Inside edges over 20 degrees in the finished body | 452 | 268 |
+
+**The new rooms are not shown to make a part stronger.** Both parts are decided at the rim of the hole that is held, not at a room. They stay
+for the fewer inside edges.
+
 The weight of one search is a matter of luck to about a quarter. "The lightest" means the lightest of the ones tried that holds, and the
 part says how many that were.
 
@@ -84,6 +102,10 @@ part says how many that were.
 - **The free rooms in front of holes and faces have no sharp corner any more.** Two of their slopes met in an edge under each boss, which became a
   notch in the part: 40.5 g looked like 2.32 and fell to 1.14 on finer and finer meshes. And you were told to round a corner you never drew.
   Now the rooms go round their corners, and only corners of bodies you drew are called yours.
+  They also leave the face they stand on gently: first level with it, then in a round. A slope that began right at the face's edge was a
+  notch too. One place keeps it: under a face that looks down in a part that is printed, because nothing level can be printed there.
+- **Raising the safety factor asks for a new check sooner.** The study looks closer only at what could come under 1.5 times what you asked
+  for. So after you raise it, a part from before counts only with 1.5 times the new number; otherwise it says "Not checked".
 - **The last sentence names the real reason** a lighter part was left out: a rib too thin to judge, a corner no mesh settles, a check that failed.
 - **A bolt has to get in.** In a milled part the room over a bolt's head stays open up to the side the cutter comes from. Any other part
   says so when new material stands in front of every mouth of a hole.
@@ -127,5 +149,23 @@ part says how many that were.
   harder bodies kept for judging, 20 gave a right form, 19 were refused with the reason (13 thin or crowded places, 5 no strength check
   could be run, 1 lost a rib or an opening), and none came out wrong. The solid is always there, and the button, the help page and the
   AI tool say so.
+- **Steep inside corners in the skin make some parts weaker than their weight.** Rounding them is built and switched off (`FILLET` in
+  `voxel_body_core.py`). Four bodies were made with and without it and checked on two meshes (24 December,
+  `bench/2026-12-24-corners.txt` on branch `next/bench3`). "Skin corners" is the length of inside corners over 40 degrees between two
+  faces of the new skin; the factor is the counted one on the second mesh:
+
+  | Body | Skin corners: as now | rounded | Weight | Factor: as now | rounded | For its weight | Form: as now | rounded |
+  |---|---|---|---|---|---|---|---|---|
+  | r3_print_1 | 124 mm | 35 mm | -0.9 % | **0.61** | **2.14** | 3.5 times | none | yes |
+  | r3_print_3 | 130 mm | 37 mm | -0.1 % | 2.58 | 2.60 | +0.8 % | none | none |
+  | r4_print_3 | 19 mm | 10 mm | +0.4 % | 2.685 | 2.678 | -0.7 % | yes | **none** |
+  | free2 | 233 mm | 70 mm | +1.6 % | 2.31 | 2.09 | -10.8 % | none | none |
+
+  It rescues the one body that fails in such a corner, does nothing for two that hold anyway, and one of those lost its form. The rule set
+  before the runs (5 % more on two of the three prints, no form lost) is not met, so it stays off. free2 says little: its two solids
+  also have facets of different sizes at the place that decides.
+  **Next:** make a part that comes out too weak in a skin corner once more, rounded, and check it again; a part that holds is never
+  replaced. **After that:** facets half as big at the corners that are left. Tried on free2's surface only: 6,678 facets for 5,242, corners
+  over 40 degrees 62 mm for 79. The seams between the two sizes were not cleaned in that try, and nothing was checked for strength.
 - Each part takes 3 to 4 MB in the design file.
 - Costs, casting, slanted tool or print directions, vibration limits.

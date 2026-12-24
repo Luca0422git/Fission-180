@@ -56,8 +56,13 @@ def todays_limits():
     gen.change_settings(study, {"light": {"safety": 2.0, "movement": 0.01}})
     row = gen.rows(study)[0]
     check(row["state"] == core.BELOW and "it moves 0.2 mm where 0.01 mm" in row["why"], "a limit on the movement", row["why"])
-    gen.change_settings(study, {"light": {"safety": 0.99 * best / core.shape_study_core.NEAR, "movement": None}})
-    check(gen.rows(study)[0]["state"] == core.MEETS, "well above another limit: it holds")
+    gen.change_settings(study, {"light": {"safety": 2.1, "movement": None}})  # (the check looked closer only at what could come under 3)
+    row = gen.rows(study)[0]
+    check(row["state"] == core.UNCHECKED and "Generate again" in row["why"] and advised(study)[0] is None, "a raised limit, and less than 1.5 times that: not checked for it", (row["state"], row["why"]))
+    obj, saved = gen.outcomes(study)[0], bodies.load_meta(gen.outcomes(study)[0], gen.OUT_PROP)
+    bodies.save_meta(obj, gen.OUT_PROP, dict(saved, safety=3.2, answers=[{"safety": 3.2, "movement": 0.2}]))
+    check(gen.rows(study)[0]["state"] == core.MEETS, "well above another limit: it holds", gen.rows(study)[0]["why"])
+    bodies.save_meta(obj, gen.OUT_PROP, saved)
     gen.change_settings(study, {"light": {"safety": 2.0}})
     row = gen.rows(study)[0]
     check(row["state"] == core.MEETS and not any("other limits" in n for n in row["notes"]), "changed back: as it was", row["notes"])
@@ -431,8 +436,9 @@ def thin_ribs():
         check(row["state"] == core.MEETS and sizes == 2 * [[], [([30.0, 0.0, 5.0], 2.25)]] and not any(c.size for c in Check.seen if c.size != 3.0), "a rib of 3 mm on elements of 3 mm: a finer mesh at the rib, not everywhere", sizes)
         row, sizes = go(1.0)
         check(row["state"] == core.UNCHECKED and len(sizes) == 3 and "thinnest rib, 1 mm, has less than two elements" in row["why"] and core.reasons([row])[0] is None, "no mesh gets that fine: not checked", (row["state"], row["why"], sizes))
-        STATE["rib_holds"] = 4.5
+        STATE["rib_holds"], Check.ratio, usual = 4.5, 2.0, Check.ratio
         row, sizes = go(1.0)
+        Check.ratio = usual
         check(row["state"] == core.MEETS and sizes == [[], []], "a rib that holds more than twice what is asked: nobody needs a finer mesh for it", (row["state"], row["why"], sizes))
         gen.change_settings(study, {"light": {"safety": 2.3}})
         check("thinnest rib, 1 mm" in gen.rows(study)[0]["why"], "but one that was made for less is judged again", gen.rows(study)[0]["why"])
@@ -509,7 +515,8 @@ def a_thin_rib_for_real():
 
 
 def _own_corners(space, more=20.0):
-    """[(degrees, mm long, place)] of the edges where two faces that only the rooms made meet in a notch of the part."""
+    """[(degrees, mm long, place)] of the edges where a face that only the rooms made meets another one, theirs or a kept body's, in a
+    notch of the part."""
     drawn = [f for k in space.keep for f in k.Faces] + (space.drawn.Faces if space.drawn is not None else [])
     rows, faces = {}, space.shape.Faces
 
@@ -524,11 +531,11 @@ def _own_corners(space, more=20.0):
     own = [ours(f) for f in faces]
     for n, face in enumerate(faces):
         for edge in face.Edges:
-            if own[n] and not edge.Degenerated:
+            if not edge.Degenerated:
                 rows.setdefault(edge.hashCode(), []).append((n, edge))
     out = []
     for pair in rows.values():
-        if len(pair) != 2 or pair[0][0] == pair[1][0]:
+        if len(pair) != 2 or pair[0][0] == pair[1][0] or not (own[pair[0][0]] or own[pair[1][0]]):
             continue
         edge = pair[0][1]
         middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
@@ -541,7 +548,8 @@ def _own_corners(space, more=20.0):
 
 def no_corner_in_a_room():
     """A corner of the rooms in front of holes and faces is a notch in every part: 60 degrees between two slopes under a boss, and the
-    stress there climbed on every finer mesh (2.53, 1.73, 1.37, 1.14 of 2, 2026-12-24)."""
+    stress there climbed on every finer mesh (2.53, 1.73, 1.37, 1.14 of 2, 2026-12-24). So is one of 45 where a slope begins at a face's
+    edge (44.1 g 1.87, 46.8 g 1.91): only a print's ceilings have it, where nothing level can be printed."""
     ways = ({"way": core.FREE}, {"way": core.PRINT, "up": "+z"}, {"way": core.PRINT, "up": "+x"}, {"way": core.MILL, "ways": ["+z", "-z"], "tool": 6})
     doc, left, right, away, study = ready("Rooms", materials=["aluminium"])
     plate = base.body(doc, "Plate", Part.makeBox(60, 60, 8, V(-30, 70, 0)).cut(Part.makeCylinder(3, 8, V(0, 100, 0))))
@@ -554,8 +562,10 @@ def no_corner_in_a_room():
     def look(study, what):
         for way in ways:
             space = gen.Space(study, way)
-            found, name = _own_corners(space), "%s, %s %s" % (what, way["way"], way.get("up", ""))
-            check(space.shape.isValid() and not found, "%s: no notch between two faces of the rooms" % name, found[:3])
+            up = V(*core.SIDE_VECTORS[way["up"]]) if way.get("up") else None
+            found = [r for r in _own_corners(space) if up is None or r[0] > 45.1 or space.shape.isInside(V(*r[2]) - up * 0.3, 1e-6, True)]
+            name = "%s, %s %s" % (what, way["way"], way.get("up", ""))
+            check(space.shape.isValid() and not found, "%s: no notch in the rooms or where they begin" % name, found[:3])
             thin = gen.strips(space, 0.1 * core.step_for(space.box, gen.settings(study)))
             check(not thin, "%s: no strip" % name, thin[:3])
             check(not any(room.common(k).Volume > 1e-6 for room in space.taken for k in space.keep), "%s: nothing kept is given up" % name)
@@ -579,6 +589,96 @@ def no_corner_in_a_room():
     room = gen._swept(line, V(0, 0, 1), [(0.0, 0.0), (4.0, 4.0), (4.0, 10.0), (0.0, 10.0)], [0, 2.0, 2.0, 0], 2.0)
     inside = [room.isInside(V(0, -y, z), 1e-6, True) for y, z in ((8.1, 1.05), (6.0, 1.5), (6.0, 4.0), (3.0, 8.0))]
     check(inside == [True, False, True, False] and room.isValid(), "and beside a hollow arc it gets wider too", inside)
+    App.closeDocument(doc.Name)
+
+
+def each_space_once():
+    """Generate made every space twice, and each round room of it anew (0.2 s each): 8.6 s before the first outcome (2026-12-24)."""
+    doc, left, right, away, study = ready("Once", ways={"free": {"on": True}, "print": {"on": True}, "mill": {"on": True}})
+    made, rooms, make, room = [], [], gen.Space._make, gen._make_room
+    gen.Space._make = lambda self, *args: made.append(1) or make(self, *args)
+    gen._make_room = lambda *args: rooms.append(1) or room(*args)
+    gen._ROOMS.clear()
+    try:
+        run = gen.generate(study)
+        run.cancel()
+        run.wait(20)
+        ways = len({gen._Rooms(t.wish["making"]).key for t in run.tasks})
+        check(len(made) == ways and len(run.places) == ways, "each way's space is made once", (len(made), ways))
+        check(0 < len(rooms) <= 2 * ways, "the four ends of two equal bosses are few rooms", (len(rooms), ways))
+        first = [p["space"].shape.Volume for p in run.places.values()]
+        gen._ROOMS.clear()
+        fresh = [gen.Space(study, t.wish["making"]).shape.Volume for t in run.tasks[:1]]
+        gen._swept, kept = gen._make_room, gen._swept
+        try:
+            bare = gen.Space(study, run.tasks[0].wish["making"]).shape.Volume
+        finally:
+            gen._swept = kept
+        check(abs(bare - fresh[0]) < 1e-3 and any(abs(bare - v) < 1e-3 for v in first), "a copied room is the same room", (bare, fresh, first))
+    finally:
+        gen.Space._make, gen._make_room = make, room
+    App.closeDocument(doc.Name)
+
+
+def the_form_holds_and_the_solid_is_open():
+    """A solid nobody can judge (43.35 g, 1.91 to 2.54 of 2) with a form that holds on every mesh (43.29 g, 2.59): only the yellow was
+    seen. Both are said, the form is the one to take, and the solid stays yellow."""
+    from fission180.ai.actions import generative_actions as ai
+
+    doc, left, right, away, study = ready("FormHolds", materials=["aluminium"])
+    tried, core.TRIES, real = core.TRIES, 1, gen.ENGINE["form"]
+    ratio = [1.3]
+
+    def lay(*args):
+        out = real(*args)
+        Check.ratio, STATE["doubt"] = ratio[0], None  # (what its own check will say)
+        return out
+
+    gen.ENGINE["form"] = lay
+    try:
+        Check.ratio, STATE["doubt"] = 0.9, 1.5
+        run = gen.generate(study)
+        run.wait(60)
+        obj, row = gen.outcomes(study)[0], gen.rows(study)[0]
+        check(row["state"] == core.UNCHECKED and core.form_state(row) == (core.MEETS, ""), "the solid is open, its form holds", (row["state"], core.form_state(row)))
+        check(run.tasks[0].words == "Not checked. Editable form: meets the limits, safety factor 2.6", "the list says both", run.tasks[0].words)
+        check(core.heading(row) == "Outcome 1: Not checked. Its editable form: meets the limits, safety factor 2.6", "so does the first line about it", core.heading(row))
+        best, why = advised(study)
+        check(best is not None and why.startswith("The editable form of Outcome 1: the only one") and "Take the editable form, not the solid body: that one is not checked." in why, "the form is recommended, by name", why)
+        check(any(n.startswith("The editable form is stronger than asked, a safety factor of 2.6 for 2") for n in row["notes"]), "the closing words are about the form", row["notes"])
+        check(core.filtered([row], meets=True) == [row], "it is not hidden with what misses the limits")
+        said = ai._row(row)
+        check(said["take"] == "the editable form" and said["result"] == "Not checked" and said["editable_form"]["result"] == "Meets the limits", "the AI reads which to take", said)
+        check(gen._body_name(obj, "form") == "Design from Outcome 1" and gen.warning(row, kind="form") == "", "the form's body has no flaw", gen.warning(row, kind="form"))
+        check(gen._body_name(obj).endswith("(not checked)") and gen.warning(row).endswith("Its editable form does: make that one instead."), "the solid's has, and points to the form", gen.warning(row))
+
+        class Ctx:  # (what the assistant's tools get)
+            need_doc = staticmethod(lambda: doc)
+            change = staticmethod(lambda work: work())
+
+        asked, real_make = [], gen.create_now
+        gen.create_now = lambda obj, kind, hide: asked.append(kind) or real_make(obj, kind, hide)
+        ai_study, ai.study_of = ai.study_of, lambda ctx, name: study
+        try:
+            for args in ({}, {"as": "solid"}):
+                ai.make_outcome(Ctx, args)
+        finally:
+            gen.create_now, ai.study_of = real_make, ai_study
+        check(asked == ["form", "solid"], "the assistant makes the form unless it is told the solid", asked)
+        gen.change_settings(study, {"light": {"safety": 2.5}})
+        row = gen.rows(study)[0]
+        check(core.taken(row) is None and advised(study)[0] is None, "a limit it was not checked for: no form to take either", core.form_state(row))
+        gen.change_settings(study, {"light": {"safety": 2.0}})
+
+        Check.ratio, STATE["doubt"], STATE["finer"], ratio[0] = 0.9, 1.5, None, 1.05  # (close to the limit, and no finer mesh gives an answer)
+        row = made(study)
+        check(core.form_state(row)[0] == core.UNCHECKED and core.taken(row) is None and advised(study)[0] is None, "a form that is open too: neither", (core.form_state(row), core.heading(row)))
+        Check.ratio, STATE["doubt"], STATE["finer"] = 0.9, None, 1.0
+        row = made(study)
+        check(row["state"] == core.BELOW and not row.get("form"), "a solid that is too weak gets no form", (row["state"], row.get("form")))
+    finally:
+        core.TRIES, gen.ENGINE["form"] = tried, real
+        Check.ratio, STATE["doubt"], STATE["finer"] = 1.5, None, 1.0
     App.closeDocument(doc.Name)
 
 
@@ -831,7 +931,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, each_space_once, the_form_holds_and_the_solid_is_open, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():
