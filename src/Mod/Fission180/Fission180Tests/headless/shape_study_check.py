@@ -918,15 +918,129 @@ def the_sharp_corner():
     for study in sim.studies(doc):
         setups[study.Name] = shape_setup.setup_of(study)
     coarse, smooth = (checking.check_part(setup.shape, setup) for setup in setups.values())
-    check("... on a coarse mesh too, and what its own edge says", coarse["sharp"] and coarse["unseen"]
-          and abs(coarse["unseen"]["at"][0] - 15) + abs(coarse["unseen"]["at"][2] - 15) < 0.01, (coarse["sharp"], coarse["unseen"], coarse["cases"]))
-    coarse["sharp"], wanted = None, coarse["unseen"]["safety"] / 1.45
+    check("... on a coarse mesh too, and what its own edge says", coarse["sharp"] and coarse["own"]
+          and abs(coarse["own"]["at"][0] - 15) + abs(coarse["own"]["at"][2] - 15) < 0.01, (coarse["sharp"], coarse["own"], coarse["cases"]))
+    coarse["sharp"], wanted = None, coarse["own"]["safety"] / 1.45
     state, text = score.verdict(coarse, wanted)
     check("... and amber under 1.5 times of its own number", state == score.UNKNOWN and "may be the weakest place" in text, (state, text, coarse["safety"], wanted))
-    check("... green from there on; nothing of it with a fillet", score.verdict(coarse, coarse["unseen"]["safety"] / 1.55)[0] == score.GOOD and smooth["unseen"] is None, smooth["unseen"])
+    check("... green from there on; nothing of it with a fillet", score.verdict(coarse, coarse["own"]["safety"] / 1.55)[0] == score.GOOD and smooth["own"] is None, smooth["own"])
+    # the same corner, cut into a new skin by a body to be kept free: nothing of it is the user's own
+    setup = setups[next(iter(setups))]
+    whole, setup.shape = setup.shape, None
+    setup.limits = whole
+    cut = checking.check_part(whole, setup)
+    check("a corner that a body to be kept free cut into the part: its own number", cut["sharp"] is None and cut["cut"]
+          and abs(cut["cut"]["at"][0] - 15) + abs(cut["cut"]["at"][2] - 15) < 0.01, (cut["sharp"], cut["cut"], cut["cases"]))
+    check("... its mean counts as before, like that of any crease", cut["safety"] < cut["surely"] and "crease" in cut["cases"][0]["where"], cut["cases"])
+    same = dict(cut, safety=1.01 * cut["cut"]["safety"], open="")
+    state, text = score.verdict(same, cut["cut"]["safety"] / 1.45)
+    check("... amber under 1.5 times, and the cure that fits", state == score.UNKNOWN and "fillet on the body to be kept free" in text, text)
+    check("... green from there on, with a note", score.verdict(same, cut["cut"]["safety"] / 1.55)[0] == score.GOOD and len(score.at_cut(same)) == 1)
+    setup.limits = None
+    check("... without a limit there it is a crease of the skin", checking.check_part(whole, setup)["cut"] is None)
     check("... from 1.5 times on green, with the sentence", score.verdict(one, one["safety"] / 1.55)[0] == score.GOOD)
     check("... the round one is green in both", all(score.verdict(two, two["safety"] / f)[0] == score.GOOD for f in (1.4, 1.55)))
     App.closeDocument(doc.Name)
+
+
+def _prism(points, y0, y1):
+    """A solid from y0 to y1 mm over a line of (x, z)."""
+    import FreeCAD as App
+    import Part
+
+    return Part.Face(Part.makePolygon([App.Vector(x, y0, z) for x, z in list(points) + [points[0]]])).extrude(App.Vector(0, y1 - y0, 0))
+
+
+def _pulled(doc, shape, x, force):
+    """What a study on a bar says that is held at -x or 0 and pulled at x: shape_setup.setup_of()."""
+    from fission180 import material, shape_setup, simulation as sim
+
+    body = make_body(doc, shape, "Bar")
+    material.assign(body, "steel")
+    study = sim.create_study(doc, "static_stress", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", shape.BoundBox.XMin)))])
+    sim.add_item(study, "load", "force", [(body, one_face(body, at("x", x)))], {"magnitude": force, "direction": "vector", "vector": [1, 0, 0]})
+    return shape_setup.setup_of(study)
+
+
+def the_hidden():
+    """Weak places that a mean, or a higher place somewhere else, could hide (2026-12-24: all of them came out green)."""
+    import math
+
+    import FreeCAD as App
+    import Part
+
+    from fission180 import shape_study_check as checking, shape_study_core as score, shape_study_creases as creases
+
+    doc, V = new_doc("ShapeHidden"), App.Vector
+    # the part's own hole through a web, along a crease of 8 degrees: the hole's edge counts, not the skin round it
+    hole = Part.makeCylinder(2.5, 40, V(0, 0, -20))
+    part = Part.makeBox(60, 24, 8, V(-30, -12, -4)).cut(hole)
+    line = [(-30, 1.42), (-6, 1.42), (0, 1.0), (6, 1.42), (30, 1.42)]
+    web = _prism(line + [(x, -z) for x, z in reversed(line)], -12, 12).cut(hole)
+    setup = _pulled(doc, part, 30.0, 2280.0)
+    found = checking.check_part(web, setup, 1.5)
+    creases.MEANS = False
+    try:
+        plain = checking.check_part(web, setup, 1.5)
+    finally:
+        creases.MEANS = True
+    check("a hole's edge where a shallow crease runs into it counts itself", found["safety"] < 1.02 * plain["safety"] and found["surely"] < 1.1 * plain["safety"],
+          (found["safety"], found["surely"], plain["safety"], found["cases"]))
+    check("... so it is not green", score.verdict(found, 0.95 * found["surely"])[0] == score.UNKNOWN or found["surely"] < 1.02 * plain["safety"],
+          (score.verdict(found, 0.95 * found["surely"]), plain["safety"]))
+    # a neck, and a steep crease whose mean lies below it: with its bound it is the number
+    neck = Part.makeBox(120, 16, 24, V(0, 0, -12))
+    for sign in (1, -1):
+        neck = neck.cut(_prism([(43, sign * 13), (60, sign * 4.5), (100, sign * 4.5), (117, sign * 13)], -1, 17))
+    wide, deep = 5.0 * math.sin(math.radians(80)), 5.0 * (1 - math.cos(math.radians(80)))
+    new = neck.cut(_prism([(25 - wide, 12.0), (25, 12.0 - deep), (25 + wide, 12.0)], 0, 16)).removeSplitter()
+    from scipy.spatial import cKDTree
+    import numpy as np
+
+    held = {}
+
+    class Kept(creases.Skin):
+        def highest(self, stress, used, within=1.0):
+            held.update(skin=self, stress=stress, used=used)
+            return super().highest(stress, used, within)
+
+    old, creases.Skin = creases.Skin, Kept
+    try:
+        checking.check_part(new, _pulled(doc, neck, 120.0, 20000.0))
+    finally:
+        creases.Skin = old
+    skin = held["skin"]
+    at_vee = cKDTree([[25.0, y, 12.0 - deep] for y in range(17)]).query(skin.points)[0] < 4.0
+    far = np.linalg.norm(skin.points - [80.0, 8.0, 4.5], axis=1)
+    stress = np.where(at_vee, 100.0, 10.0)
+    stress[np.argmin(np.where(held["used"], far, 1e9))] = 125.0
+    tops = skin.highest(stress, held["used"], 1.1)
+    check("a steep crease counts with its bound, also where its nodes are not the highest", tops[0]["crease"] is not None and abs(tops[0]["low"] - 100.0) < 2.0
+          and tops[0]["stress"] >= 199.0 and tops[0]["open"], tops)
+    # a corner of the part itself, lower than the highest place by far more than a tenth
+    slot = neck.cut(Part.makeBox(8, 16, 4, V(21, 0, 8))).removeSplitter()
+    found = checking.check_part(slot, _pulled(doc, slot, 120.0, 20000.0))
+    own = found["own"]
+    check("a sharp corner of the part itself has its own number, wherever the highest stress is", own and abs(abs(own["at"][0] - 25.0) - 4.0) < 0.01
+          and own["safety"] > found["safety"] and score.verdict(dict(found, sharp=None), own["safety"] / 1.45)[0] != score.GOOD, (own, found["safety"], found["cases"]))
+    # a groove over a web that is thin at one end only
+    solid = Part.Face(Part.makePolygon([V(0, 0, 0), V(0, 40, 0), V(0, 40, -31), V(0, 0, -7), V(0, 0, 0)])).extrude(V(100, 0, 0))
+    solid = solid.cut(_prism([(44, 0), (50, -3.2), (56, 0), (56, 1), (44, 1)], -1, 41)).removeSplitter()
+    check("how thick a part is behind a crease is asked along all of it", 3.0 < _thickness_at(creases, solid, (50.0, -3.2)) < 5.8, _thickness_at(creases, solid, (50.0, -3.2)))
+    App.closeDocument(doc.Name)
+
+
+def _thickness_at(creases, solid, at_):
+    """Skin.thickness() of the crease along y at (x, z), without a mesh."""
+    import numpy as np
+
+    skin = creases.Skin.__new__(creases.Skin)
+    skin.shape, skin.faces, skin.original, skin.limits, skin.free, skin.cuts, skin.thick = solid, solid.Faces, [], [], {}, {}, {}
+    points, facets = solid.tessellate(0.1)
+    skin.points, skin.tri = np.array([tuple(p) for p in points]), np.array(facets)
+    skin._creases()
+    return skin.thickness(next(c for c in skin.creases if abs(c.a[0] - at_[0]) + abs(c.a[2] - at_[1]) < 0.01))
 
 
 def the_rims():
@@ -1292,6 +1406,21 @@ def the_study():
         done = shape_study.found(study)
         check("the lightest: tried again, stronger, until the check agrees", done["tries"] == 3 and done["state"] == "good"
               and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 3.0, (done["tries"], done["text"]))
+        # a new shape is not always a stronger one: five tries, and the best of them stays, not the last
+        shape_study.set_criteria(study, {"safety": 1.0})
+        fake.widths = [8.0]
+        sim.solve(study)
+        best = shape_study.found(study)
+        shape_study.set_criteria(study, {"safety": round(1.1 * best["new"]["safety"], 3)})
+        fake.widths, fake.asked = [8.6, 8.0, 8.8, 8.5, 8.7], []
+        sim.solve(study)
+        done = shape_study.found(study)
+        check("none is strong enough: the best of five tries is kept", (done["tries"], len(fake.asked), done["state"]) == (5, 5, "weak")
+              and abs(done["part"] - best["part"]) < 1e-6 and abs(done["new"]["safety"] / best["new"]["safety"] - 1.0) < 1e-6,
+              (done["tries"], done["part"], best["part"], done["new"]["safety"], best["new"]["safety"]))
+        check("... and it says what most likely does", "best of 5 tries. Most likely enough: the stiffest part at" in done["text"]
+              and "typed in Shape Criteria" in done["text"], done["text"])
+        check("... its body is the kept one", abs(shape_study.solid_of(study).Volume / body.Shape.Volume - best["part"]) < 1e-6)
         job = sim.Job(study)
         while job.poll() == "running":
             if job.stage == "check":
@@ -1810,15 +1939,16 @@ def the_limit():
     check counts most, so it is made again on a much finer mesh."""
     import FreeCAD as App
 
-    from fission180 import shape_study
+    from fission180 import shape_study, shape_study_core as score
 
     doc = new_doc("ShapeLimit")
     body, study, loads = l_bracket(doc, 500.0 * MORE, 175.0 * MORE)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
     weak = solve(study)
-    check("near its limit", 1.0 < weak["new"]["safety"] < 2.0, (weak["new"], weak["estimate"]))
+    # ("surely": without the careful bound of a place nobody can judge)
+    check("near its limit", 1.0 < weak["new"]["surely"] < 2.0, (weak["new"], weak["estimate"]))
     near("near its limit: movement, the check and the estimate", weak["new"]["movement"], weak["estimate"]["movement"], 0.15)
-    check("said to be too weak", weak["state"] == "weak" and "Weaker" in weak["text"], weak["text"])
+    check("said to be too weak", weak["state"] == "weak" and "Weaker" in weak["text"] and score.fmt(weak["new"]["surely"], 3) in weak["text"], weak["text"])
     percent = (weak["advice"] or {}).get("percent")
     check("a heavier part is offered", bool(percent) and 35 < percent < 100, weak["advice"])
     shape_study.set_criteria(study, {"percent": float(percent or 60)})
@@ -1905,7 +2035,7 @@ def settles(name, more=3):
     os._exit(0)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "creases": the_creases, "corner": the_sharp_corner, "hold": the_hold,
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "creases": the_creases, "corner": the_sharp_corner, "hidden": the_hidden, "hold": the_hold,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 

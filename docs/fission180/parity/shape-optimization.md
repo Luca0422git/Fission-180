@@ -70,15 +70,33 @@ with the true arc, with elements shorter than 0.3 of the narrower face:
 | Three dents of flat faces in a block against the true ball (8) | 5 to 45 % | 3 to 18 % too high |
 | Two bars with a groove of flat faces, inside and outside corners at once (6) | 33 to 73 % | 18 to 24 % too high |
 
-Two rows are not good enough: wide faces, and creases of more than 60 degrees. Such a place counts with 1.25 or 1.5 times its mean, and
-with 2 times where nothing was measured: more than 90 degrees, both at once, faces wider than the whole thickness or narrower than
-0.17 mm. If the part passes with that, it passes. If it passes only with the mean itself, the card is amber and gives both numbers. If
-the mean fails, it is red.
+Arcs are the kind case: a hole pulled so that a flat side lies where it is loaded most (24 December 2026, 39 cases: holes of 2 to 16 mm
+drawn with 4 to 12 flat sides in a part 10 to 20 mm wide, against the round hole of the same area) shows more. How many times its mean the true stress is:
+
+| Turn of the crease | highest that was needed | what it counts with |
+|---|---|---|
+| 30 degrees and less | 0.96 | 1 |
+| 36, 40, 45 degrees | 1.07, 1.05, 1.07 to 1.15 | 1.04, 1.07, 1.10 |
+| 60 degrees | 1.35 to 1.59 | 1.45 |
+| 72 to 90 degrees | 1.82 to 2.07 | 2 |
+
+Between those the factor goes in straight lines, so no step makes the number jump from one body to the next. Faces wider than half the thickness
+of the part add up to 0.25 (all of it from 0.83 of the thickness on; the higher numbers in the table are such faces, and so is the
+worst shallow one, 1.23 at 35 degrees). So it lies above every hole, notch and corner that was measured, by 2 % at least. Up to
+1.1 the number counts as settled. Above that nobody can say whether the part has that stress: if it passes with the factor, it
+passes. If it passes only with the mean itself, the card is amber and gives both numbers. If the mean fails, it is red. Not measured: more
+than 90 degrees, and faces narrower than 0.17 mm; they count at least 2 times.
 
 Where the new skin meets a flat face that stays, in a corner of more than 30 degrees, the corner is real and its stress has no final value
-either. It counts in the same way: 1.5 times the mean, 2 times over 90 degrees, always "not settled". On a printed bracket the rule gives
+either. It counts in the same way, at least 1.5 times the mean, 2 times over 90 degrees, always "not settled". On a printed bracket the rule gives
 65.6, 66.4 and 68.5 MPa on ever finer meshes, its smooth form 63.0 (one point: 80, 98, 164). A held edge is compared with the mean, not
 with such a careful number.
+
+A mean speaks for the skin and for nothing else. The edge of a hole of the part itself, where a crease of the skin runs into it, counts
+point by point like every place on such a face (a hole of 6 mm in a web of 4 mm with creases of only 8 degrees: safety factor 1.40 on the finer mesh, where
+the mean of the skin round it said 2.51). Right at that end the crease has no final value: not settled, up to 2 times its mean.
+Every crease is looked at with its factor, not only those where a node is high: a steep one can be the weakest place although
+the highest node is elsewhere.
 
 **A second check that is one.** A smaller element size alone can leave the mesh as it was, where the held edges and the round faces set
 it. So the finer check puts elements less than half as long at the places the first numbers came from and at those within a tenth of
@@ -89,13 +107,15 @@ elements beside an inside crease between two flat faces of the new skin read the
 156 and 246). So when the elements at the highest stress are longer than 0.3 of the narrower face there, a pass by less than 1.5 times is
 checked again, not 1.25. That goes for each load case by itself, and a third mesh is made for it only when the number itself is
 the mean of such a crease; a held edge that has settled is no reason. If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
-2.19 of 2 asked: 11 % lost, 9.5 % left), a third mesh is made. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
-with every finer mesh". "Lightest" then tries a stronger part. At a sharp inside corner of the
+2.19 of 2 asked: 11 % lost, 9.5 % left), a third mesh is made; each load case is looked at by itself. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
+with every finer mesh". "Lightest" then tries a stronger part: up to five, each asked for a little
+more than what was missing (5, 10, 20 %), and the best of all is kept, never just the last. At a sharp inside corner of the
 part itself that is always so, and two coarse meshes may even agree (2.91, 2.88, then 2.21, 0.90): under 1.5 times the wanted
 safety factor it is amber at once. A fillet cures it. The mesh often reads the corner lower than its surroundings (an L block with elements
 of 5 mm: 3.19 beside the corner, 4.14 on its edge; with 3 mm 2.46). So the highest stress counts as the corner's from one element away,
-and each sharp inside edge between two flat faces of the part, where the elements are longer than 0.3 of the narrower face or of the
-thickness, is judged by its own number too.
+and each sharp inside edge of the part (more than 30 degrees) is judged by its own number too, wherever the highest stress is. In Generative Design the same goes for a corner that a body to be kept free, or the edge of the space, cuts
+into the part (a bracket: 353.9, 545.9, 628.3 and 826.4 MPa on four meshes): amber under 1.5 times, and the cure is a fillet on that body.
+Red is only what fails without the careful factors too; the card then gives both numbers.
 
 **Flat elements.** Free-formed bodies get a few elements from the mesher that have next to no height. The check asks Gmsh for a second
 pass over the mesh (its Netgen optimizer; no other study does), and looks at the elements its numbers come from: is one flatter than a

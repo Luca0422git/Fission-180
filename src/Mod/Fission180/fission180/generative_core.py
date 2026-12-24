@@ -258,8 +258,9 @@ def say_heavy_prints(rows):
 def answer_kept(answer):
     """What of one mesh's answer stays with the outcome: all that other limits need to judge it by."""
     out = {k: answer[k] for k in ("safety", "movement", "surely", "open", "rough", "long") if answer.get(k) is not None}
-    if answer.get("sharp"):
-        out["sharp"] = {"safety": float(answer["sharp"]["safety"]), "at": [float(v) for v in answer["sharp"]["at"]]}
+    for key in ("sharp", "unseen", "cut"):  # (sharp inside corners)
+        if answer.get(key):
+            out[key] = {"safety": float(answer[key]["safety"]), "at": [float(v) for v in answer[key]["at"]]}
     if len(answer.get("cases") or ()) > 1:  # (elements too long count only in a load case that could still decide)
         out["cases"] = [{k: c[k] for k in ("safety", "rough", "long") if c.get(k) is not None} for c in answer["cases"]]
     return out
@@ -312,8 +313,11 @@ def below(goal, found):
     """Which of its limits a part missed, a sentence."""
     out, missed = [], shape_study_core._missed
     if found.get("safety") is not None and found["safety"] < goal.get("safety", 1.0):
-        out.append("a safety factor of %s was found where %s was asked" % (missed(found["safety"], goal["safety"]), fmt(goal["safety"], 3)))
-        if found["safety"] < 1:
+        surely = max(found["safety"], found.get("surely") or 0.0)  # (without the careful bound of a place nobody can judge)
+        said = "between %s and %s" % (fmt(found["safety"], 3), missed(surely, goal["safety"])) if surely > found["safety"] * 1.001 else (
+            "of %s" % missed(found["safety"], goal["safety"]))
+        out.append("a safety factor %s was found where %s was asked" % (said, fmt(goal["safety"], 3)))
+        if surely < 1:
             out[-1] += ", so it breaks or bends for good"
     if goal.get("movement") and (found.get("movement") or 0) > goal["movement"]:
         out.append("it moves %s mm where %s mm were allowed" % (missed(found["movement"], goal["movement"]), fmt(goal["movement"], 3)))

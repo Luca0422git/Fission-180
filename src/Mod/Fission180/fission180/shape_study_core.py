@@ -527,9 +527,12 @@ def verdict(found, wanted, movement=0.0):
             "Materials.")
     if only_by_a_bound(found, wanted, movement):
         return UNKNOWN, DOUBT % (fmt(safety, 3), fmt(found["surely"], 3), fmt(wanted, 3), found["open"])
-    if safety < 1.0:
-        return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % _missed(safety, 1.0)
-    if safety < wanted * (1.0 - 1e-6):
+    surely = max(safety, found.get("surely") or 0.0)  # (what is certain: without the careful bound of a place nobody can judge)
+    if surely < 1.0:
+        return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % _missed(surely, 1.0)
+    if surely < wanted * (1.0 - 1e-6):
+        if surely > safety * 1.001:
+            return WEAK, "Weaker than you asked for: the safety factor is between %s and %s, wanted %s." % (fmt(safety, 3), _missed(surely, wanted), fmt(wanted, 3))
         return WEAK, "Weaker than you asked for: safety factor %s, wanted %s." % (_missed(safety, wanted), fmt(wanted, 3))
     if movement and moved is not None and moved > movement * (1.0 + 1e-6):
         return WEAK, "It moves too far: %s mm, allowed %s mm." % (_missed(moved, movement), fmt(movement, 3))
@@ -542,10 +545,19 @@ def verdict(found, wanted, movement=0.0):
     sharp = found.get("sharp")
     if sharp and sharp["safety"] < ROUGH * wanted:  # (two meshes that agree there prove nothing: both were too coarse, 2.91, 2.88, then 2.21, 0.90)
         return UNKNOWN, SHARP % (fmt(sharp["safety"], 3), fmt(wanted, 3), _place(sharp["at"]), FILLET)
-    unseen = found.get("unseen")
-    if unseen and unseen["safety"] < ROUGH * wanted:  # (not the highest stress yet, but the elements there are too long to see it)
-        return UNKNOWN, UNSEEN % (_place(unseen["at"]), fmt(unseen["safety"], 3), fmt(wanted, 3), FILLET)
+    own = found.get("own")
+    if own and own["safety"] < ROUGH * wanted:  # (not the highest stress yet)
+        return UNKNOWN, OWN % (_place(own["at"]), fmt(own["safety"], 3), fmt(wanted, 3), FILLET)
+    cut = found.get("cut")
+    if cut and cut["safety"] < ROUGH * wanted:
+        return UNKNOWN, CUT % (_place(cut["at"]), fmt(cut["safety"], 3), fmt(wanted, 3), CUT_FILLET)
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
+
+
+def at_a_corner(found, wanted):
+    """True when a sharp inside corner keeps the body from passing, whatever its safety factor: one of the part itself, or one that a
+    body to be kept free cut into it."""
+    return any(found.get(key) and found[key]["safety"] < ROUGH * wanted for key in ("sharp", "own", "cut"))
 
 
 NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again with elements FINER times as big (2026-12-23, a
@@ -557,7 +569,10 @@ RISING = "Close to the limit: safety factor %s, wanted %s, and it still got wors
 DOUBT = "Close to the limit: the safety factor is somewhere between %s and %s, wanted %s. The stress there has no settled value: %s."
 COARSE = "Safety factor %s, wanted %s, but its thinnest rib, %s mm, has less than two elements of the finest mesh across, so nobody can rely on it."
 SHARP = "Close to the limit: safety factor %s, wanted %s, at a sharp inside corner of the part itself%s: %s"
-UNSEEN = "Close to the limit: a sharp inside corner of the part itself%s may be the weakest place (safety factor %s there with a coarse mesh, wanted %s): %s"
+OWN = "Close to the limit: a sharp inside corner of the part itself%s may be the weakest place (safety factor %s there with this mesh, wanted %s): %s"
+CUT = (
+    "Close to the limit: a sharp inside corner%s, cut into the part by a body to be kept free or by the edge of the space, may be the "
+    "weakest place (safety factor %s there with this mesh, wanted %s): %s")
 ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
 
 
@@ -573,6 +588,8 @@ def outcome(shape):
     if shape["state"] == UNKNOWN:
         return NOT_KNOWN
     safety, wanted = shape["new"].get("safety"), shape.get("wanted")
+    if safety is not None:
+        safety = max(safety, shape["new"].get("surely") or 0.0)  # (as in verdict())
     return MOVES if safety is not None and wanted and safety >= wanted * (1.0 - 1e-6) else TOO_WEAK
 
 
@@ -609,13 +626,24 @@ def _worse(one, two, movement):
     return max(one["safety"] / two["safety"] if two["safety"] else math.inf, moved, 1.0)
 
 
+def _pairs(answers):
+    """[(the numbers on the last but one mesh, those on the last)], each load case by itself: one that falls with every mesh may hide
+    behind a steady one that is lower (2.20 and 3.40, then 2.19 and 2.20)."""
+    one, two = answers[-2], answers[-1]
+    cases = [{c.get("id", k): c for k, c in enumerate(a.get("cases") or ()) if c.get("safety") is not None} for a in (one, two)]
+    return [(one, two)] + [(cases[0][k], c) for k, c in cases[1].items() if k in cases[0]]
+
+
 def _unsettled(answers, wanted, movement):
     """True when the last finer mesh made the body worse by more than what is left to the limit: one more such step and it fails."""
     if len(answers) < 2:
         return False
-    last = answers[-1]
-    left = min(last["safety"] / wanted, movement / last["movement"] if movement and last.get("movement") else math.inf)
-    return left < _worse(answers[-2], last, movement)
+    return any(_failing(one, two, wanted, movement) for one, two in _pairs(answers))
+
+
+def _failing(one, two, wanted, movement):
+    left = min(two["safety"] / wanted, movement / two["movement"] if movement and two.get("movement") else math.inf)
+    return left < _worse(one, two, movement)
 
 
 def _still_rough(answers, wanted, movement):
@@ -641,8 +669,8 @@ def together(answers, wanted, movement=0.0, failed=None):
     finest mesh by more than what is left, it is no pass: verdict() says so."""
     out = dict(min(answers, key=lambda a: a["safety"]))
     out["movement"] = max(a["movement"] for a in answers)
-    out["unseen"] = answers[-1].get("unseen")
-    out["sharp"] = min((a["sharp"] for a in answers if a.get("sharp")), key=lambda s: s["safety"], default=None)
+    for key in ("sharp", "own", "cut"):
+        out[key] = min((a[key] for a in answers if a.get(key)), key=lambda s: s["safety"], default=None)
     if len(answers) > 1:
         numbers = [fmt(a["safety"], 3) for a in answers]
         said = "This close to the limit the check was made twice: safety factor %s, and %s with a finer mesh. The lower one counts." % tuple(
@@ -652,15 +680,11 @@ def together(answers, wanted, movement=0.0, failed=None):
     if failed is not None:
         out["once"] = failed
     elif _unsettled(answers, wanted, movement):
-        out["rising"] = fmt(100.0 * (_worse(answers[-2], answers[-1], movement) - 1.0), 2)
+        steps = [_worse(one, two, movement) for one, two in _pairs(answers) if _failing(one, two, wanted, movement)]
+        out["rising"] = fmt(100.0 * (max(steps) - 1.0), 2)
     elif _still_rough(answers, wanted, movement):
         out["once"] = STILL_ROUGH
     return out
-
-
-def lower_of(first, second):
-    """together() of two checks, without asking whether the body still gets worse (generative.py until it asks once_more())."""
-    return together([first, second], 1e-9)
 
 
 MUCH = 1.5  # times the safety factor asked for: a part that strong could be lighter
@@ -705,6 +729,18 @@ def _place(at):
 
 
 FILLET = "the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a number to rely on."
+
+
+CUT_FILLET = "the stress there has no final value, every finer mesh finds a higher one. The part cannot fill that corner by itself: put a fillet on " \
+    "the body to be kept free."
+
+
+def at_cut(result):
+    """[the note] about a sharp corner that a limit cut into the part, when it works about as hard as the place that decides."""
+    cut = result.get("cut")
+    if not cut or not result.get("safety") or cut["safety"] > ROUGH * result["safety"]:
+        return []
+    return ["A sharp inside corner%s was cut into the part by a body to be kept free or by the edge of the space: %s" % (_place(cut["at"]), CUT_FILLET)]
 
 
 def at_corner(at):
@@ -831,6 +867,77 @@ def advice(part, found, original, wanted, goal="stiff", detail=None, movement=0.
         return {"percent": None, "text": "There is next to nothing to take away here: the part needs almost all its material."}
     text = "Try again with %d %% of the weight." if goal == "stiff" else "Try the stiffest part at %d %% of the weight instead."
     return {"percent": percent, "text": text % percent}
+
+
+# -- "Lightest": shapes until the check says one is strong enough
+TRIES, SURE_TRIES = 5, 3  # so many at most; after SURE_TRIES only while little is missing (LITTLE)
+EXTRA = (1.05, 1.1, 1.2, 1.2)  # times more than what was missing, for the second try, the third ...: every new shape has other facets,
+LITTLE = 0.8  # so its number jumps by more than 5 % (2026-12-24: 1.88 of 2 on the third)
+
+
+def missed(found, original, opts):
+    """(times too weak, times too far) of a body by its check; 0 where it is well or no shape could do it."""
+    new, whole, weak, far = found or {}, original or {}, 0.0, 0.0
+    wanted, movement = opts["safety"], opts["movement"]
+    if new.get("safety") and (whole.get("safety") or 1e9) > wanted > new["safety"]:
+        weak = wanted / new["safety"]
+    elif new.get("rising"):  # (no pass either: as much stronger as it could still lose)
+        weak = 1.0 + float(new["rising"]) / 100.0
+    elif new.get("once") is not None:  # (nobody could check this shape on a finer mesh: another one)
+        weak = 1.0
+    if movement and new.get("movement") and (whole.get("movement") or 1e9) < movement < new["movement"]:
+        far = new["movement"] / movement
+    return weak, far
+
+
+def _spare(found, opts):
+    """How many times stronger, and stiffer, than asked: the smaller. 0 without an answer."""
+    if not (found or {}).get("safety"):
+        return 0.0
+    moved = found.get("movement")
+    return min(found["safety"] / opts["safety"], opts["movement"] / moved if opts["movement"] and moved else math.inf)
+
+
+def next_try(rows, original, opts):
+    """(times stronger, times stiffer) to ask the engine for than the last time, or None: no other try. rows: [{"part", "found"}], the
+    tries so far with their checks."""
+    found = rows[-1]["found"]
+    weak, far = missed(found, original, opts)
+    if len(rows) >= TRIES or not (weak or far):
+        return None
+    if len(rows) >= SURE_TRIES and max(_spare(r["found"], opts) for r in rows) < LITTLE and not only_by_a_bound(found, opts["safety"], opts["movement"]):
+        return None
+    extra = EXTRA[len(rows) - 1]
+    return weak * extra if weak else 1.0, far * extra if far else 1.0
+
+
+def best_try(rows, opts):
+    """The number of the try to keep: the lightest that is strong enough, otherwise the one that is nearest to it."""
+    def rank(k):
+        found = rows[k]["found"]
+        good = verdict(found, opts["safety"], opts["movement"])[0] == GOOD
+        return good, -rows[k]["part"] if good else _spare(found, opts)
+
+    return max(range(len(rows)), key=rank)
+
+
+def said_of(found):
+    """Its safety factor in words, for the log."""
+    sure = found.get("surely")
+    if not found.get("safety"):
+        return "unknown"
+    return fmt(found["safety"], 3) + (" (%s without its careful bound)" % fmt(sure, 3) if sure and sure > found["safety"] * 1.001 else "")
+
+
+def none_enough(tries, part, found, original, opts):
+    """What most likely does when none of the tries was strong enough."""
+    left = min(_spare(found, opts), 1.0) or 1.0
+    percent = heavier(part, left * opts["safety"], opts["safety"])
+    typed = math.ceil(opts["safety"] / left * 11.0 - 1e-9) / 10.0
+    ways = ["the stiffest part at %d %% of the weight" % percent] if percent < 100 else []
+    if left >= LITTLE and typed <= core.SAFETY_CAP and typed < ((original or {}).get("safety") or math.inf):
+        ways.append("a safety factor of %s typed in Shape Criteria" % fmt(typed, 3))
+    return "This is the best of %d tries.%s" % (tries, " Most likely enough: %s." % " or ".join(ways) if ways else "")
 
 
 def compare(original, target, new):

@@ -115,11 +115,22 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.verdict(answer(3.01, 3.01), 2.0)[0], "good")
         self.assertEqual(score.verdict(answer(1.9, 1.9), 2.0)[0], "weak")
         self.assertEqual(score.verdict(answer(2.1, 3.2), 2.0)[0], "good")  # (the number comes from somewhere else)
-        coarse = dict(answer(2.6), unseen={"safety": 2.95, "at": [20, 11, 20]})
-        self.assertIn("may be the weakest place (safety factor 2.95 there with a coarse mesh, wanted 2)", score.verdict(coarse, 2.0)[1])
+        # a corner that a body to be kept free cut into the part
+        cut = dict(answer(2.6), cut={"safety": 2.9, "at": [75, 43, 55.6]})
+        state, text = score.verdict(cut, 2.0)
+        self.assertEqual(state, "unknown")
+        self.assertIn("a sharp inside corner (at 75, 43, 55.6 mm), cut into the part by a body to be kept free", text)
+        self.assertIn("(safety factor 2.9 there with this mesh, wanted 2)", text)
+        self.assertIn("put a fillet on the body to be kept free", text)
+        self.assertEqual(score.verdict(dict(cut, cut={"safety": 3.1, "at": [75, 43, 55.6]}), 2.0)[0], "good")
+        self.assertEqual(score.verdict(score.together([cut, dict(answer(2.5), cut={"safety": 3.1, "at": None})], 2.0), 2.0)[0], "unknown")  # (the lower one stands)
+        self.assertEqual(len(score.at_cut(dict(answer(2.6), cut={"safety": 3.8, "at": None}))), 1)
+        self.assertEqual(score.at_cut(dict(answer(2.6), cut={"safety": 4.0, "at": None})), [])
+        coarse = dict(answer(2.6), own={"safety": 2.95, "at": [20, 11, 20]})
+        self.assertIn("may be the weakest place (safety factor 2.95 there with this mesh, wanted 2)", score.verdict(coarse, 2.0)[1])
         self.assertEqual(score.verdict(coarse, 2.0)[0], "unknown")
-        self.assertEqual(score.verdict(dict(coarse, unseen={"safety": 3.05, "at": [20, 11, 20]}), 2.0)[0], "good")
-        self.assertEqual(score.verdict(score.together([coarse, answer(2.5)], 2.0), 2.0)[0], "good")  # (seen on the finer mesh, and lower)
+        self.assertEqual(score.verdict(dict(coarse, own={"safety": 3.05, "at": [20, 11, 20]}), 2.0)[0], "good")
+        self.assertEqual(score.verdict(score.together([coarse, answer(2.5)], 2.0), 2.0)[0], "unknown")  # (the lowest that a mesh saw stands)
         self.assertFalse(score.once_more([answer(2.4, 2.4)], 2.0))  # (another mesh would settle nothing)
 
     def test_the_check_and_the_estimate_disagree(self):
@@ -150,6 +161,77 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.too_thin(4.0, (0, 0, 0), 5.0), "")
         self.assertEqual(score.too_thin(None, (0, 0, 0), 5.0), "")
 
+    def test_a_load_case_that_falls_behind_a_steady_one(self):
+        def answer(*values):
+            return {"safety": min(values), "movement": 0.1, "cases": [{"id": str(k), "safety": v, "movement": 0.1} for k, v in enumerate(values)]}
+
+        two = [answer(2.2, 3.4), answer(2.19, 2.2)]
+        self.assertTrue(score.once_more(two, 2.0))
+        said = score.verdict(score.together(two, 2.0), 2.0)
+        self.assertEqual(said[0], "unknown")
+        self.assertIn("(the last time by 55 %)", said[1])
+        self.assertEqual(score.verdict(score.together(two + [answer(2.18, 1.5)], 2.0), 2.0)[0], "weak")
+        self.assertEqual(score.verdict(score.together(two + [answer(2.18, 2.19)], 2.0), 2.0)[0], "good")
+        self.assertFalse(score.once_more([answer(2.2, 9.0), answer(2.19, 5.0)], 2.0))  # (it could fall as much again)
+
+    def test_too_weak_is_said_by_what_is_certain(self):
+        def said(safety, surely, movement=0.0):
+            return score.verdict({"safety": safety, "surely": surely, "open": "a doubt", "movement": 0.1}, 2.0, movement)
+
+        self.assertEqual(said(0.899, 1.735), ("weak", "Weaker than you asked for: the safety factor is between 0.899 and 1.74, wanted 2."))
+        self.assertEqual(said(0.4, 0.9)[1], "Too weak: it bends for good or breaks under these loads (safety factor 0.9).")
+        self.assertEqual(said(1.5, 1.5), ("weak", "Weaker than you asked for: safety factor 1.5, wanted 2."))
+        self.assertEqual(said(1.5, 2.2)[0], "unknown")
+        self.assertIn("moves too far", said(1.5, 2.2, 0.05)[1])
+        self.assertEqual(score.outcome({"state": "weak", "new": {"safety": 1.5, "surely": 2.2}, "wanted": 2.0}), score.MOVES)
+
+    def _loop(self, answers, original=None, **opts):
+        """"Lightest" with made-up answers for its tries: (the asks, the number of the kept one, the rows)."""
+        opts, asked, rows = dict({"safety": 2.0, "movement": 0.0}, **opts), [1.0], []
+        for part, found in answers:
+            rows.append({"part": part, "found": found})
+            more = score.next_try(rows, original or {"safety": 9.0, "movement": 0.02}, opts)
+            if more is None:
+                break
+            asked.append(asked[-1] * more[0])
+        return asked, score.best_try(rows, opts), rows
+
+    def test_the_lightest_that_jumps(self):
+        def answer(safety, surely=None, **more):
+            return dict({"safety": safety, "surely": surely or safety, "open": "a doubt" if surely else "", "movement": 0.05}, **more)
+
+        # numbers that jump from shape to shape: more than three tries, each asked for more than what was missing
+        asked, best, rows = self._loop([(0.2, answer(1.7)), (0.22, answer(1.9, 2.3)), (0.24, answer(1.88, 2.33)), (0.27, answer(2.2)), (0.3, answer(3.0))])
+        self.assertEqual((len(rows), best), (4, 3))
+        times = 1.0
+        for got, more in zip(asked, (1.0, 2 / 1.7 * 1.05, 2 / 1.9 * 1.1, 2 / 1.88 * 1.2)):
+            times *= more
+            self.assertAlmostEqual(got, times)
+        # none does: five at most, and the one nearest to it stays, not the last
+        _asked, best, rows = self._loop([(0.2, answer(1.7)), (0.22, answer(1.95)), (0.24, answer(1.8)), (0.25, answer(1.7)), (0.26, answer(1.75)), (0.3, answer(2.4))])
+        self.assertEqual((len(rows), best), (5, 1))
+        said = score.none_enough(5, 0.22, answer(1.95), {"safety": 9.0}, {"safety": 2.0, "movement": 0.0})
+        self.assertEqual(said, "This is the best of 5 tries. Most likely enough: the stiffest part at 30 % of the weight or a safety factor of 2.3 typed in "
+                               "Shape Criteria.")
+        self.assertEqual(score.none_enough(5, 0.98, answer(1.95), {"safety": 2.1}, {"safety": 2.0, "movement": 0.0}), "This is the best of 5 tries.")
+        self.assertNotIn("typed", score.none_enough(3, 0.22, answer(1.2), {"safety": 9.0}, {"safety": 2.0, "movement": 0.0}))
+        # far too weak after three: no more, unless only a bound stands in the way
+        self.assertEqual(len(self._loop([(0.2, answer(s)) for s in (0.9, 1.0, 1.2, 1.3)])[2]), 3)
+        self.assertEqual(len(self._loop([(0.2, answer(1.2, 2.4))] * 5)[2]), 5)
+        # a pass that nobody could check, or that still got worse: another shape; a sharp corner of the part itself: no shape cures it
+        self.assertEqual(self._loop([(0.2, answer(2.4, once="too long")), (0.21, answer(2.5))])[1:][0], 1)
+        self.assertEqual(self._loop([(0.2, answer(2.2, rising="8")), (0.21, answer(2.3))])[1:][0], 1)
+        self.assertEqual(len(self._loop([(0.2, answer(2.4, sharp={"safety": 2.4, "at": [1, 2, 3]}))] * 3)[2]), 1)
+        # the first that is strong enough, the original too weak, no answer at all: no other try
+        self.assertEqual(len(self._loop([(0.2, answer(2.1))] * 3)[2]), 1)
+        self.assertEqual(len(self._loop([(0.2, answer(1.5))] * 3, {"safety": 1.8, "movement": 0.02})[2]), 1)
+        self.assertEqual(self._loop([(0.2, None)] * 3)[1], 0)
+        self.assertEqual(self._loop([(0.2, answer(1.9)), (0.25, None)])[1], 0)
+        # too far: the movement decides which one is nearest
+        near = self._loop([(0.2, answer(3.0, movement=0.08)), (0.25, answer(2.5, movement=0.06)), (0.27, answer(2.6, movement=0.055)), (0.3, answer(2.6, movement=0.07)),
+                           (0.3, answer(2.6, movement=0.07))], movement=0.05)
+        self.assertEqual((near[1], len(near[2])), (2, 5))
+
     def test_a_narrow_pass_is_checked_again(self):
         first = {"safety": 2.0015, "movement": 0.0517, "notes": ["a"], "element": 0.0}
         self.assertTrue(score.near_limit(first, 2.0))
@@ -157,11 +239,11 @@ class Verdict(unittest.TestCase):
         self.assertFalse(score.near_limit(dict(first, safety=2.6), 2.0))
         self.assertTrue(score.near_limit(dict(first, safety=2.6), 2.0, 0.052))
         self.assertFalse(score.near_limit(None, 2.0))
-        both = score.lower_of(first, {"safety": 1.804, "movement": 0.0515, "notes": ["b"], "element": 2.5})
+        both = score.together([first, {"safety": 1.804, "movement": 0.0515, "notes": ["b"], "element": 2.5}], 2.0)
         self.assertEqual((both["safety"], both["movement"], both["element"]), (1.804, 0.0517, 2.5))
         self.assertIn("2, and 1.8 with a finer mesh", both["notes"][0])
         self.assertEqual(score.verdict(both, 2.0)[0], score.WEAK)
-        self.assertEqual(score.lower_of(first, dict(first, safety=2.3))["safety"], 2.0015)
+        self.assertEqual(score.together([first, dict(first, safety=2.3)], 2.0)["safety"], 2.0015)
         said = score.in_units("The ribs are 5 mm thick (at 20, 25.4, -20 mm); elements of 5 and 3 mm; 35 %, 120 N mm.", "in", 25.4)
         self.assertEqual(said, "The ribs are 0.197 in thick (at 0.787, 1, -0.787 in); elements of 0.197 and 0.118 in; 35 %, 120 N mm.")
         self.assertEqual(score.hollow(0), "")

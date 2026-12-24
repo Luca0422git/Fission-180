@@ -126,6 +126,7 @@ class Setup:
         self.items = []  # {"case", "category", "kind", "options", "label", "elements"}: for the check
         self.kept = []  # [(label, Part face, its points)] what is held or loaded
         self.regions = []  # the Preserve Regions: {"label", "shape", ...}
+        self.limits = None  # Part shape of all the room there is (Generative Design): its sharp corners cut into the new skin
         self.refused = []  # sentences: what a grid of cubes cannot take
         self.frame = [list(row) for row in STRAIGHT]
         self.volume = self.area = 0.0  # mm3, mm2

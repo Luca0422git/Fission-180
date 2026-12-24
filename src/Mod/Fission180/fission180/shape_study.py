@@ -25,7 +25,6 @@ SimulationError = core.SimulationError
 CRITERIA_PROP = "Fission180ShapeCriteria"  # JSON, shape_study_core.options
 SOLID_PROP = "Fission180ShapeSolid"  # Part shape, design coordinates
 MESH_PROP = "Fission180ShapeMesh"  # shape_study_core.pack_mesh
-TRIES = 3  # "lightest": so many shapes at most until the check says it is strong enough
 _ORIGINALS = {}  # (what the part and its loads are) -> the numbers of its check
 
 
@@ -445,13 +444,14 @@ class ShapeJob(own.OwnJob):
             elif not self._cancel:
                 self.notes.append(score.ORIGINAL_UNCHECKED % self.unchecked)
         yield from self._checked_well("The new body")
-        while self.tries < TRIES and any(self._missed()):
+        rows, bodies = [self._row()], [self._kept()]
+        while not self._cancel:
             # (the estimate on cubes was kinder than the real check: ask the engine for that much more)
-            weak, far = self._missed()
-            self.asked *= weak * 1.05 if weak else 1.0
-            self.allowed /= far * 1.05 if far else 1.0
+            more = score.next_try(rows, self.original, self.opts) if self.opts["goal"] == "light" else None
+            if more is None:
+                break
+            self.asked, self.allowed = self.asked * more[0], self.allowed / more[1]
             self.tries += 1
-            kept = (self.found, self.made, self.new, self.answer)
             try:
                 yield from self._shape()
                 yield from self._make()
@@ -459,25 +459,26 @@ class ShapeJob(own.OwnJob):
             except Exception as exc:  # (it cannot be made stronger: the last one stays, with its verdict)
                 if not isinstance(exc, SimulationError):
                     warn("shape optimization, try %d: %r" % (self.tries, exc))
-                self.found, self.made, self.new, self.answer = kept
-                self.density, self.tries = self.found.density, self.tries - 1
+                self.tries -= 1
                 self.notes.append("A stronger shape could not be found: %s" % exc)
                 break
+            rows.append(self._row())
+            bodies.append(self._kept())
+        if not self._cancel:
+            self.found, self.made, self.new, self.answer, self.unchecked = bodies[score.best_try(rows, self.opts)]
+            self.density = self.found.density
         self.timings["check"] = time.time() - started
 
-    def _missed(self):
-        """(times too weak, times too far) of the "lightest" part by its check; 0 where it is well or no shape could do it."""
-        new, whole, opts = self.answer or {}, self.original or {}, self.opts
-        if opts["goal"] != "light":
-            return 0.0, 0.0
-        weak = far = 0.0
-        if new.get("safety") and (whole.get("safety") or 1e9) > opts["safety"] > new["safety"]:
-            weak = opts["safety"] / new["safety"]
-        elif new.get("rising"):  # (no pass either: as much stronger as it could still lose)
-            weak = 1.0 + float(new["rising"]) / 100.0
-        if opts["movement"] and new.get("movement") and (whole.get("movement") or 1e9) < opts["movement"] < new["movement"]:
-            far = new["movement"] / opts["movement"]
-        return weak, far
+    def _kept(self):
+        return self.found, self.made, self.new, self.answer, self.unchecked
+
+    def _row(self):
+        """This try for score.next_try() and best_try()."""
+        row = {"part": self.new.Volume / max(self.setup.volume, 1e-9), "found": self.answer}
+        if self.opts["goal"] == "light" and self.answer:
+            log("%s, try %d: %.3g %% of the weight, safety factor %s" % (
+                self.study.Label, self.tries, 100.0 * row["part"], score.said_of(self.answer)))
+        return row
 
     def _checked_well(self, words):
         """The new body's check; a narrow pass is checked again on a finer mesh."""
@@ -557,6 +558,8 @@ class ShapeJob(own.OwnJob):
         elif state == score.UNKNOWN and (self.answer or {}).get("rising") and opts["goal"] == "stiff" and not corner:
             left = dict(self.answer, safety=self.answer["safety"] / (1.0 + float(self.answer["rising"]) / 100.0))
             advice = score.advice(part, left, self.original, opts["safety"], movement=opts["movement"])
+        if opts["goal"] == "light" and state != score.GOOD and self.tries > 1 and not damaged and any(score.missed(self.answer, self.original, opts)):
+            text += " " + score.none_enough(self.tries, part, self.answer, self.original, opts)
         # (what the same part under the same loads did with other weights, the last ten)
         tried = [t for t in (found(self.study).get("tried") or []) if t["of"] == self.key and t["wanted"] == [opts["safety"], opts["movement"]]]
         if opts["goal"] == "stiff" and not damaged and state != score.UNKNOWN:

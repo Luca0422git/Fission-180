@@ -1282,6 +1282,8 @@ class Run:
         self.strengths = {m["key"]: _strength(study, m) for m in found}
         self.setups = {m["key"]: ENGINE["setup"](study, keep, m, step) for m in found}
         for setup in self.setups.values():
+            setup.limits = self.space.shape
+        for setup in self.setups.values():
             refused = list(getattr(setup, "refused", None) or [])
             if refused:
                 raise GenerativeError(" ".join(refused))
@@ -1778,7 +1780,7 @@ class Run:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
             row["doubt"] = shape_study_core.only_by_a_bound(found, *core.asked_of(goal))  # (a crease nobody can judge: it is not said that it failed)
-            row["unsure"] = found.get("once") is not None or bool(found.get("rising") or found.get("coarse") or found.get("sharp"))  # (no pass, though its number is above the limit)
+            row["unsure"] = found.get("once") is not None or bool(found.get("rising") or found.get("coarse") or shape_study_core.at_a_corner(found, core.asked_of(goal)[0]))  # (no pass, though its number is above the limit)
             row["met"] = getattr(box["result"], "met", None) is not False or self._may_be_thin(task, box["result"])  # (the way of making, on its cubes)
             row["missed"] = "" if row["met"] else str((list(getattr(box["result"], "notes", None) or []) or [""])[0]).partition(":")[0].rstrip(".")
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
