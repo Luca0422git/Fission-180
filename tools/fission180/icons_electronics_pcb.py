@@ -196,3 +196,10 @@ def _():
 @icon("elec_multiple")
 def _():
     return _e_board() + "".join(_e_trace([(10, 13 + d), (16, 13 + d), (28, 21 + d), (38, 21 + d)], 2.2) + _e_pad(10, 13 + d, 2.2) for d in (0, 5.5, 11, 16.5))
+
+
+@icon("elec_dimension")
+def _():
+    return (_e_board() + line(12, 14, 12, 30, WHITE, 1.4) + line(36, 14, 36, 30, WHITE, 1.4) + line(12, 18, 36, 18, BLUE[1], 2)
+            + path("M17 14.5L12.5 18L17 21.5", BLUE[1], 2) + path("M31 14.5L35.5 18L31 21.5", BLUE[1], 2)
+            + _e_pad(12, 33, 3.4) + _e_pad(36, 33, 3.4))

@@ -331,6 +331,8 @@ severities, limits, net classes, accepted findings and custom rules (`.kicad_dru
 | --- | --- | --- | --- |
 | the 29 real designs (KiCad 10.0.9) | 4485 | 118 | 0 |
 | 17 boards of KiCad's demos, with their schematics (some are in the 29 too) | 1569 | 63 | 0 |
+| the demo `vme-wren` (1508 parts, 26650 tracks, 12 layers) | 397 | 82 | 1 |
+| the demo `jetson-agx-thor-baseboard` (1125 parts, 22151 tracks) | 379 | 12 | 0 |
 
 KiCad stops at 199 findings of a rule. Where it did, only its findings are looked for in ours; ours beyond that are not
 counted. Small boards made for one question each (two things just inside and just outside of a limit) gave the rest.
@@ -349,6 +351,11 @@ Seen on real boards and changed in ours, because KiCad was right:
 | the layer Margin | is an edge too, from the side of its line |
 | old packages with pads on the silkscreen | the pad counts as print |
 | arcs in a drawn outline | are read to 0.0005 mm (they were 0.005 mm off: a wrong finding on `glasgow`) |
+| a part's text that would stand on its head (`jetson-agx-thor-baseboard`) | is turned about its place and keeps its alignment. Ours swapped left and right, so such a label was printed on the wrong side of its place, in the Gerber files too. Checked in KiCad's Gerbers for all 57 mixes of side, turn and alignment on that board |
+| narrow places of a pour (`vme-wren`) | a place counts also if the pour hangs together another way round, and if two sharp corners point at each other: KiCad named 33 places in pours that ours missed, down to 0.016 mm. All 33 are found now, with the same width |
+| pairs of tracks (`vme-wren`) | two tracks are beside each other only if no other track, no via and nothing of another net is between them; the length apart is counted for each custom rule by itself |
+| a free pin made of several pads (`jetson-agx-thor-baseboard`) | is one pin, although each pad has a net of its own: no short |
+| a paste margin that is bigger than the pad (`vme-wren`) | is told: the pad gets no solder paste |
 
 What still differs, and why:
 
@@ -370,6 +377,27 @@ What still differs, and why:
 | a text cut out of a box, at the board's edge (demo `tinytapeout-demo`: 21) | looks at the letters | looks at the box | ours: the box is printed 0.15 mm wider than the letters, and they are 0.118 mm from the edge |
 | texts in outline fonts (the same demo: 9) | drawn anew with the fonts of the computer it runs on | the shapes that the file holds | they change with the computer in KiCad |
 | a part's field that is there twice, or with line ends round it (demos `One-Air-Max`, `tinytapeout-demo`: 2) | a missing field | nothing | the words are the same |
+
+Two very large boards, which are in neither count above:
+
+| Where | KiCad | Fission 180 | Who is right, by hand |
+| --- | --- | --- | --- |
+| lengths from part to part (`vme-wren`: 34) | `length_out_of_range` | the rules use `fromTo()`, which is not known here: they are left out, and the result says so | **KiCad: not built yet** |
+| two vias that just touch (`vme-wren`: 16) | the join is 0.079 mm wide | only pours are measured | **KiCad: not built yet** |
+| narrow places of pours that KiCad does not name (`vme-wren`: 11) | silent | 0.005 to 0.007 mm, 0.0949 and 0.0956 mm, where 0.1 is asked | ours: the corners in the file are (0.004, 0.095) mm apart, that is 0.0956 mm |
+| the length that two pairs run apart (RS485 on `vme-wren`: 2) | 8.73 and 9.65 mm | 5.80 and 6.76 mm | the same finding with another number: the tracks are further apart there than the rule allows, and how KiCad counts such pieces is not known |
+| one more pair (`vme-wren`, DDR4 CK) | silent | 5.51 mm apart where 5 are allowed | not settled |
+| tracks of a pair further apart than allowed (`vme-wren`: 7) | silent | 1.16 to 2.29 mm, at most 1 mm | ours: for example two straight tracks with their middles 1.27 mm apart and 0.115 mm wide leave 1.155 mm |
+| two printed arcs (`vme-wren`: 1) | overlap | nothing | they overlap by 0.0004 mm; 0.0005 mm passes everywhere |
+| paste on fiducials (`vme-wren`: 6) | silent | the pad gets none | ours: 1.00 - 2 x 0.51 mm is less than nothing |
+| a ring round a fiducial's pad (`vme-wren`: 6) | a bridge of solder | nothing | on purpose: both have no net and belong to one part |
+| silkscreen (`jetson-agx-thor-baseboard`: 11) | silent | 7 texts cut out of a box, 1 line of a drawn circle, 3 of our letters | the causes of the table above |
+| a narrow place (`jetson-agx-thor-baseboard`: 1) | silent | 0.0954 mm where 0.0969 is asked | ours, as on `vme-wren` |
+
+Speed, under FreeCAD's Python 3.11 with other work on the machine: 782 parts (`glasgow`) 6.7 s, 7280 tracks (`orangecrab`) 5.6 s,
+385 parts (`launch`) 3.2 s, 331 parts (`tt-demo`) 9.4 s, the longest of the 29; most others
+under 2 s. The two very large boards take 90 and 137 s of computing time. While a part is dragged, `drc.live()` takes a few
+milliseconds.
 
 Not checked, with the reason for each: `drc.NOT_CHECKED` (thin slivers, creepage, comparison with libraries, back drilling,
 tuning profiles, the angle between tracks). A custom rule that is not understood is named in the result (`Found.notes`); the
