@@ -66,6 +66,8 @@ def looked_at(study, row, away, keep):
     print("generative real", {k: row.get(k) for k in ("title", "mass", "safety", "movement", "stress", "state", "why", "make")}, flush=True)
     check(shape.isValid() and len(shape.Solids) == 1 and shape.isClosed(), "%s: one valid closed solid" % row["title"], "%d faces" % len(shape.Faces))
     space = gen.Space(study, row["making"])  # (the free room in front of the bolts is another one for each way of making)
+    thin = gen.strips(space, 0.1 * core.step_for(space.box, gen.settings(study)))
+    check(not thin, "%s: no strip of a face in its space" % row["title"], thin[:4])
     inside = sum(s.common(shape).Volume for s in space.taken)
     check(inside < 1e-3, "%s: the avoided body and the holes are free" % row["title"], "%.2g mm3 inside" % inside)
     lacking = sum(s.cut(shape).Volume for s in space.keep)

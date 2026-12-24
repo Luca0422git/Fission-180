@@ -312,8 +312,52 @@ class _Rooms:
         self.along = "xyz".index(making["along"]) if making["way"] == core.CUT else None
         if making["way"] == core.MILL:
             self.foot = 0.525 * making["tool"]
+        self.sides = None  # (the space's box, a cube): set by Space
         self.up = App.Vector(*core.SIDE_VECTORS[making["up"]]) if self.opens == SLOPE else None
         self.key = (self.opens, self.foot, self.along, making["up"] if self.opens == SLOPE else None)
+
+    def foot_of(self, line, out, wide, turn):
+        """`foot` for the outline `line` of a face that looks along `out`, or a little more: neither the round (`turn` mm, at the end of
+        `wide`) nor what stands behind the room may be a strip along a side or in a corner of the space. (Eight faces 0.05 mm wide came
+        of a round that began just before it: a strip in the finished part, and flat elements in the study, 2026-12-24.)"""
+        import Part
+
+        foot = self.foot
+        if self.sides is None:
+            return foot
+        (box, cube), level, found = self.sides, line.CenterOfMass.dot(out), []
+        axes = [i for i in range(3) if abs(out[i]) < 0.5]
+        if len(axes) != 2 or max(abs(out[i]) for i in range(3)) < 0.9999:
+            return foot  # (a slanted face)
+        middle = line.CenterOfMass
+        for a in (box[axes[0]], None, box[axes[0] + 3]):
+            for b in (box[axes[1]], None, box[axes[1] + 3]):
+                if a is None and b is None:
+                    continue
+                one, two = App.Vector(middle), App.Vector(middle)
+                for axis, side in zip(axes, (a, b)):
+                    one[axis], two[axis] = (box[axis], box[axis + 3]) if side is None else (side, side)
+                for end in (one, two):
+                    end += out * (level - end.dot(out))
+                mark = Part.Vertex(one) if (one - two).Length < 1e-9 else Part.makeLine(one, two)
+                found.append(line.distToShape(mark)[0])
+        shares = [d - extra for d in found for extra in (wide - turn, wide)]
+        moved = True
+        while moved:
+            moved = False
+            for end in sorted(shares):
+                if 0 < end - foot < 0.3 * cube:
+                    foot, moved = end + 0.01, True
+        return foot
+
+    def deep_of(self, at, out, deep):
+        """`deep`, or up to the space's side where only a thin layer would be left between."""
+        if self.sides is None:
+            return deep
+        box, cube = self.sides
+        axis = max(range(3), key=lambda i: abs(out[i]))
+        left = (box[axis + 3] - at[axis] if out[axis] > 0 else at[axis] - box[axis]) - deep
+        return deep + left + 0.01 if abs(out[axis]) > 0.9999 and 0 < left < 0.3 * cube else deep
 
     def of(self, out):
         """How a room that opens along `out` is. (What stands round one that opens upwards hangs over nothing, so it is round for a
@@ -385,14 +429,15 @@ def _open_room(line, out, deep, wide, how):
     the face, or by a slope that prints without supports. Cutting knows only straight sides (_Rooms)."""
     import Part
 
-    face, room = Part.Face(line), None
+    face, room, deep = Part.Face(line), None, how.deep_of(line.CenterOfMass, out, deep)
     if how.opens != STRAIGHT and wide > 0:
         try:
             if how.of(out) == ROUND:
-                block = Part.Face(line.makeOffset2D(how.foot + wide, 0)).extrude(out * deep)
+                turn = 0.9 * min(wide, deep)
+                block = Part.Face(line.makeOffset2D(how.foot_of(line, out, wide, turn) + wide, 0)).extrude(out * deep)
                 base = line.CenterOfMass.dot(out)
                 rim = [e for e in block.Edges if all(abs(p.dot(out) - base) < 1e-6 * deep for p in e.discretize(3))]
-                room = block.makeFillet(0.9 * min(wide, deep), rim)
+                room = block.makeFillet(turn, rim)
             else:
                 run = min(wide, deep / math.tan(math.radians(max(how.lean, 45.0))))
                 far = line.makeOffset2D(run, 2)
@@ -413,7 +458,8 @@ def _mouth(shapes, mouth, out, radius, how=None):
     2026-12-23.)"""
     import Part
 
-    how, deep, room = how or _Rooms(), 2.0 * radius, None
+    how, room = how or _Rooms(), None
+    deep = how.deep_of(mouth, out, 2.0 * radius)
     side = out.cross(App.Vector(1, 0, 0) if abs(out.x) < 0.9 else App.Vector(0, 1, 0)).normalize() * radius
     rim = Part.Vertex(mouth + side)
     for face in (f for s in shapes for f in s.Faces):
@@ -461,11 +507,41 @@ def _in_front(study, keep, how=None, outs=None):
     return out
 
 
+def strips(space, width):
+    """[(mm wide, [x, y, z])] of the space's faces narrower than `width` that no kept body has itself: they end up in the finished part."""
+    import Part
+
+    def wide(face):
+        return 2.0 * face.Area / face.Length if face.Length else 0.0
+
+    own, out = [f for s in space.keep for f in s.Faces if wide(f) < width], []
+    for face in space.shape.Faces:
+        if wide(face) < width:
+            at = face.valueAt(*[0.5 * (a + b) for a, b in zip(face.ParameterRange[::2], face.ParameterRange[1::2])])
+            if not any(f.distToShape(Part.Vertex(at))[0] < 1e-3 for f in own):
+                out.append((wide(face), [round(c, 2) for c in at]))
+    return sorted(out)
+
+
+WIDER = (0.0, 0.2, 0.45, 0.8)  # cubes
+
+
 class Space:
     """Where the part may be: .keep, .avoid (Part solids), .start, .box, .shape (everything material may be in, kept
     bodies included), .notes. making: the way of making whose rooms in front of faces it has (_Rooms). Made on the caller's thread."""
 
     def __init__(self, study, making=None):
+        found = []
+        for more in WIDER:  # (a room can meet another body in a strip too: with a little more room beside the face it does not)
+            cube = self._make(study, making, more)
+            found.append((len(strips(self, 0.1 * cube)), more))
+            if not found[-1][0]:
+                return
+        if min(found)[1] != more:
+            self._make(study, making, min(found)[1])
+
+    def _make(self, study, making, more):
+        """All of it, with `more` cubes of extra room beside each face. Gives a cube's size."""
         import Part
 
         chosen = settings(study)
@@ -497,7 +573,8 @@ class Space:
             half = max(place - self.box[axis], self.box[axis + 3] - place)
             self.box[axis], self.box[axis + 3] = place - half, place + half
         if how.opens != STRAIGHT:
-            how.foot = max(how.foot, core.step_for(self.box, chosen))
+            how.foot = max(how.foot, core.step_for(self.box, chosen)) + more * core.step_for(self.box, chosen)
+        how.sides = (self.box, core.step_for(self.box, chosen))
         self.sheet = ""
         slab = self._one_sheet(how.along, middle) if how.along is not None else []
         self.outs = []  # which way each room in front of a face opens
@@ -527,6 +604,7 @@ class Space:
         self.shape = cut.fuse(self.keep)
         if self.shape.isNull() or not self.shape.Volume > 0:
             raise GenerativeError("The space is empty: the avoided bodies take all of it.")
+        return core.step_for(self.box, chosen)
 
     def _one_sheet(self, axis, middle):
         """A part that is cut comes from one sheet: as thick as what the kept bodies share along the cut, level with their faces.
@@ -963,6 +1041,9 @@ class Run:
         self.place = self.places[_Rooms(task.wish["making"]).key]
         for name in ("space", "meshes", "whole_volume", "texts"):
             setattr(self, name, self.place[name])
+        thin = strips(self.space, 0.1 * self.step)
+        if thin:
+            log("%s: the space has %d faces like strips, the first %s mm wide at %s" % (self.label, len(thin), core.fmt(thin[0][0], 2), thin[0][1]))
 
     # -- what the person does
     def cancel(self, task=None):

@@ -368,6 +368,30 @@ def mouths():
     check(all(s.isValid() and s.common(wall).Volume < 1e-6 for s in room), "another kept body beside it stays whole")
 
 
+def no_strips():
+    """No face of the space is a strip, for every way of making: strips end up in the finished part. (Rounds that began 0.05 mm before the
+    space's side.)"""
+    doc, left, right, away = design("Strips")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    ways = [{"way": core.MILL, "ways": ["+z", "-z"], "tool": t} for t in (1, 3, 5, 6, 7, 8, 10, 12)] + [{"way": core.FREE}, {"way": core.CUT, "along": "z"}]
+    ways += [{"way": core.PRINT, "up": up, "angle": 45.0} for up in ("+z", "-z", "+y")]
+    for margin in (None, 3.0, 5.0, 9.0):
+        gen.change_settings(study, {"margin": margin})
+        found = []
+        for making in ways:
+            space = gen.Space(study, making)
+            cube = core.step_for(space.box, gen.settings(study))
+            found += [(making["way"], making.get("tool"), making.get("up"), row) for row in gen.strips(space, 0.1 * cube)]
+        check(not found, "no strip of a face in the space, whatever the way of making (margin %s)" % margin, found[:4])
+    thin = Part.makeBox(20, 0.05, 1, V(-10, 9.95, 10))
+    left.Tip.Shape = left.Tip.Shape.fuse(thin)
+    doc.recompute()
+    space = gen.Space(study)
+    check(any(2 * f.Area / f.Length < 0.1 for f in space.shape.Faces) and not gen.strips(space, 0.2), "one that a kept body has itself is not the space's fault", gen.strips(space, 0.2))
+    App.closeDocument(doc.Name)
+
+
 def outcomes_made():
     doc, left, right, away = design("Made")
     before = [bodies.global_shape(b).Volume for b in (left, right)]
@@ -910,7 +934,7 @@ def main():
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, sheets, mouths, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
+    for one in (studies_apart, checks_before, the_space, sheets, mouths, no_strips, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
         start = time.time()
         try:
             one()
