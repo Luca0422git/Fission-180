@@ -1,0 +1,62 @@
+FreeCAD's memory after checks of Shape Optimization, 157dc973c54 (shape_study_check.Check)
+=== one
+MEM      1 s  start                                          0.14 GB, documents {'again_shape_thin_1': 14}
+MEM    106 s  round 1 mesh 1 done, 28229 nodes, done         1.29 GB, documents {'again_shape_thin_1': 14}
+MEM    247 s  round 1 mesh 2 done, 134128 nodes, done        1.87 GB, documents {'again_shape_thin_1': 14}
+MEM -- round 1, nothing of it held
+MEM    247 s  as it is                                       1.87 GB, documents {'again_shape_thin_1': 14}
+MEM   gc.collect: 26032
+MEM    247 s  after gc.collect                               1.59 GB, documents {'again_shape_thin_1': 14}
+MEM    247 s  after malloc_trim (free memory given back)     1.41 GB, documents {'again_shape_thin_1': 14}
+MEM   arrays over 5 MB: 0, 0 MB together; []
+MEM    352 s  round 2 mesh 1 done, 28229 nodes, done         2.21 GB, documents {'again_shape_thin_1': 14}
+MEM    494 s  round 2 mesh 2 done, 134128 nodes, done        2.80 GB, documents {'again_shape_thin_1': 14}
+MEM -- round 2, nothing of it held
+MEM    494 s  as it is                                       2.80 GB, documents {'again_shape_thin_1': 14}
+MEM   gc.collect: 26032
+MEM    494 s  after gc.collect                               2.54 GB, documents {'again_shape_thin_1': 14}
+MEM    494 s  after malloc_trim (free memory given back)     2.31 GB, documents {'again_shape_thin_1': 14}
+MEM   arrays over 5 MB: 0, 0 MB together; []
+MEM end
+=== probe3
+MEM warm done
+MEM     29 s  after check 1                                  0.83 GB, documents {'again_shape_ways_3': 14}
+MEM   refind._POOLS holds 2, simulation._MEASURED 1, _GEOMETRY_CACHE 1, _PAIRS 0, _LOCAL_SHAPES 2, _WALLS 0
+MEM     55 s  after check 2                                  1.13 GB, documents {'again_shape_ways_3': 14}
+MEM   refind._POOLS holds 3, simulation._MEASURED 2, _GEOMETRY_CACHE 2, _PAIRS 0, _LOCAL_SHAPES 3, _WALLS 0
+MEM     80 s  after check 3                                  1.42 GB, documents {'again_shape_ways_3': 14}
+MEM   refind._POOLS holds 4, simulation._MEASURED 3, _GEOMETRY_CACHE 3, _PAIRS 0, _LOCAL_SHAPES 4, _WALLS 0
+MEM    105 s  after check 4                                  1.70 GB, documents {'again_shape_ways_3': 14}
+MEM   refind._POOLS holds 5, simulation._MEASURED 4, _GEOMETRY_CACHE 4, _PAIRS 0, _LOCAL_SHAPES 5, _WALLS 0
+MEM    130 s  after check 5                                  1.99 GB, documents {'again_shape_ways_3': 14}
+MEM   refind._POOLS holds 6, simulation._MEASURED 5, _GEOMETRY_CACHE 5, _PAIRS 0, _LOCAL_SHAPES 6, _WALLS 0
+MEM    130 s  refind._POOLS emptied                          1.13 GB, documents {'again_shape_ways_3': 14}
+MEM    131 s  simulation._MEASURED emptied                   0.96 GB, documents {'again_shape_ways_3': 14}
+MEM    131 s  simulation._GEOMETRY_CACHE emptied             0.96 GB, documents {'again_shape_ways_3': 14}
+MEM    131 s  simulation._PAIRS emptied                      0.96 GB, documents {'again_shape_ways_3': 14}
+MEM    131 s  simulation._LOCAL_SHAPES emptied               0.81 GB, documents {'again_shape_ways_3': 14}
+MEM    131 s  simulation._WALLS emptied                      0.81 GB, documents {'again_shape_ways_3': 14}
+MEM end
+=== probe4
+MEM warm ('done', 5.440903850586526, 23692)
+MEM     26 s  after check 1                                  0.59 GB, documents {'again_shape_ways_3': 14}
+MEM   refind._POOLS holds 1, simulation._MEASURED 0, _GEOMETRY_CACHE 1, _PAIRS 0, _LOCAL_SHAPES 1, _WALLS 0
+MEM ('done', 5.440903850586526, 23692)
+MEM     53 s  after check 2                                  0.64 GB, documents {'again_shape_ways_3': 14}
+MEM   refind._POOLS holds 1, simulation._MEASURED 0, _GEOMETRY_CACHE 2, _PAIRS 0, _LOCAL_SHAPES 1, _WALLS 0
+MEM ('done', 5.440903850586526, 23692)
+MEM     82 s  after check 3                                  0.70 GB, documents {'again_shape_ways_3': 14}
+MEM   refind._POOLS holds 1, simulation._MEASURED 0, _GEOMETRY_CACHE 3, _PAIRS 0, _LOCAL_SHAPES 1, _WALLS 0
+MEM ('done', 5.440903850586526, 23692)
+MEM    110 s  after check 4                                  0.74 GB, documents {'again_shape_ways_3': 14}
+MEM   refind._POOLS holds 1, simulation._MEASURED 0, _GEOMETRY_CACHE 4, _PAIRS 0, _LOCAL_SHAPES 1, _WALLS 0
+=== light
+MEM      0 s  start                                          0.06 GB, documents {}
+MEM    125 s  check 1 begins                                 0.21 GB, documents {'ShapeLight': 14}
+MEM    129 s  check 2 begins                                 0.29 GB, documents {'ShapeLight': 14}
+MEM    240 s  check 3 begins                                 0.95 GB, documents {'ShapeLight': 14}
+MEM    284 s  check 4 begins                                 1.54 GB, documents {'ShapeLight': 14}
+MEM    529 s  check 5 begins                                 2.24 GB, documents {'ShapeLight': 14}
+MEM    655 s  check 6 begins                                 2.86 GB, documents {'ShapeLight': 14}
+MEM    724 s  check 7 begins                                 3.69 GB, documents {'ShapeLight': 14}
+MEM    892 s  check 8 begins                                 4.23 GB, documents {'ShapeLight': 14}
