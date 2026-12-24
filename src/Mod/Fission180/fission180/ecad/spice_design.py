@@ -155,6 +155,16 @@ def _looked_up(info, shelf):
     return say["device"], say["pins"], say["model"], say.get("card", "")
 
 
+def says(card):
+    """What a model text says of itself in its first lines, "" when nothing."""
+    out = []
+    for line in (card or "").splitlines():
+        if not line.startswith("*"):
+            break
+        out.append(line.strip("* "))
+    return " ".join(out)
+
+
 def _by_letter(info):
     """R7 with the value 4k7 is a resistor, whoever drew its symbol."""
     letter = re.match(r"[A-Za-z]*", info.reference).group(0).upper()
@@ -183,7 +193,7 @@ def deck(design, supplies=None, ground=None, extra=""):
         same = name == ground or (ground.strip("/").upper() in _GROUNDS and name.strip("/").upper() in ("0", "GND"))
         out.node[name] = "0" if same else _safe(name, used)
     shelf = _library_parts(design)
-    lines, cards, sourced = [], {}, set()
+    lines, cards, sourced, told = [], {}, set(), {}
     for reference, info in sorted(found.parts.items(), key=lambda one: nets.natural(one[0])):
         if reference.startswith("#"):
             continue
@@ -220,6 +230,8 @@ def deck(design, supplies=None, ground=None, extra=""):
             sourced.update(end for end in ends)
         if card:
             cards[card] = True
+            if says(card):
+                told.setdefault(card, []).append(reference)
         lines.append(" ".join([re.sub(r"\s", "_", name), *ends, text]))
     wanted = dict(supplies or {})
     for name in names:
@@ -242,6 +254,7 @@ def deck(design, supplies=None, ground=None, extra=""):
         lines.append("Vsupply%d %s 0 %s" % (count, out.node[net], words))
     out.text = "\n".join(lines + ([extra] if extra else [])) + "\n"
     out.models = "\n".join(cards)
+    out.notes += ["The model of %s: %s" % (", ".join(who), says(card)) for card, who in told.items()]
     out.notes += ["%s takes no part: %s." % one for one in out.left_out]
     return out
 

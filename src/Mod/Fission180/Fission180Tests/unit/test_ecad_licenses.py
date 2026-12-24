@@ -38,7 +38,8 @@ def test_the_core_is_our_own_code_and_nothing_else():
 
 def test_every_part_symbol_and_footprint_says_where_it_is_from():
     library, design = parts.library(), m.Design()
-    assert (library.license, library.source) == ("LGPL-2.1-or-later", parts.SOURCE)
+    assert (library.license, library.source) == (parts.LICENSE, parts.SOURCE)
+    assert parts.LICENSE == "LGPL-2.1-or-later, free to use in your own designs"
     assert "own work" in library.source
     many = list(library.parts) + list(library.symbols) + list(library.footprints)
     assert len(many) > 900

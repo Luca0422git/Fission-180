@@ -96,9 +96,10 @@ The two lists also have a place of their own in the same menu, as tables to look
   them all. A net called `OUT` on one sheet is the same net as `OUT` on another.
 - **A pin that stays open on purpose** gets a cross: **CONNECT > No Connect**, or click its line in the ERC list, then **Mark as Unused**.
 - **Try the circuit before you build it:** **SIMULATE > Simulate** works out the voltages and currents, at rest, over time or over frequency.
-  Click **Voltage Probe** and a net to see its curve. Resistors, capacitors, inductors, diodes, transistors and op-amps have a model
-  built in. Chips such as the NE555 and the voltage regulators have none yet: the panel lists what it leaves out, and you can give a
-  part a SPICE model from its maker.
+  Click **Voltage Probe** and a net to see its curve. Resistors, capacitors, inductors, diodes, transistors, op-amps, comparators,
+  voltage regulators and the NE555 have a model built in. The models show how a part works, not everything it does: what one leaves out
+  (heat, for example) stands with the results. Other chips (microcontrollers, logic, switching regulators) have none: the panel lists what it
+  leaves out, and you can give a part a SPICE model from its maker.
 - **Wider traces for one net:** right-click the net in the schematic, **Class**. The board takes it over.
 - **Title block:** click an empty place on the sheet; title, date and revision are in the Inspector. `${NAME}` stands for a variable of the
   project, as in KiCad.
@@ -118,7 +119,7 @@ In the schematic's or the board's ribbon: `LIBRARY > Open Library Manager`. On t
 4. **Connect.** Says which pin goes to which pad. `Connect by Name` does all that have the same number. What is missing is listed.
 5. **3D model.** The generator's, a STEP file, or a body you drew in the same design. Move and turn it until it sits on the pads. It is
    kept in your design; the STEP file is no longer needed.
-6. **License and source.** Write down where the drawing is from. If nobody says it, the part shows "nobody said".
+6. **License and source.** Write down where the drawing is from. Left empty, the part shows "not stated".
 7. `Place` hangs it on the pointer in the schematic.
 
 **Change one of Fission 180's parts:** choose it, then `Edit a Copy`. The original stays as it is.
@@ -132,6 +133,10 @@ look at the wires and traces, for they stay where they were. The message names e
 
 Not possible yet: a part with several symbols, such as a chip with four amplifiers drawn one by one. You can bring one in
 from a KiCad library, but not make one here.
+
+**May I sell what I make with them?** Yes. The parts that come with Fission 180 are free to use in your own designs, also in things
+you sell, and you need not name Fission 180. The exact words: [parts-license.md](parts-license.md). Parts you bring in from other
+libraries keep the terms their authors gave them.
 
 ## Files of KiCad and EAGLE
 
