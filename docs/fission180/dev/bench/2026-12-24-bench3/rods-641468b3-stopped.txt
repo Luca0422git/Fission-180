@@ -1,0 +1,12 @@
+Rods at 641468b380e, stopped part way
+
+== rod-4_4_1_t
+@@ smooth 4 x 4           cube 2.2 mesh 1: nodes   1706 counted 70.51 mean 70.51 peak 0 at [5.0, 0.0, 14.0] elements 4.76 rough False |  | away from held edges 1 s
+@@ smooth 4 x 4           cube 2.2 mesh 2: nodes  10960 counted 83.64 mean 83.64 peak 0 at [4.8176, -1.7975, 12.9436] elements 1.33 rough False |  | away from held edges 5 s
+@@ smooth 4 x 4           cube 2.2 mesh 3: nodes  36851 counted 84.1 mean 84.1 peak 0 at [4.9097, -1.2539, 13.2692] elements 0.467 rough False |  | away from held edges 37 s
+@@ facets 4 x 4 / 1       cube 2.2 mesh 1: nodes   2552 counted 89.6 mean 78.62 peak 86.97 at [4.9757, 0.4924, 13.9919] elements 1.85 rough True | the new skin meets a round face there in an inside corner of 135 degrees | in a crease, an inside corner of 135 degrees between its skin and a ro 2 s
+@@ facets 4 x 4 / 1       cube 2.2 mesh 2: nodes  21988 counted 103.7 mean 86.31 peak 139 at [4.9039, 0.9755, 14.0642] elements 0.644 rough False | the new skin meets a round face there in an inside corner of 135 degrees | in a crease, an inside corner of 135 degrees between its skin and a ro 18 s
+
+== rod-4_4_2
+@@ facets 4 x 4 / 2       cube 2.2 mesh 1: nodes   2509 counted 76.99 mean 76.99 peak 81.16 at [-0.9755, 4.9039, 14.1549] elements 1.95 rough True |  | in a crease, an inside corner of 158 degrees between its skin and a ro 2 s
+@@ facets 4 x 4 / 2       cube 2.2 mesh 2: nodes  37630 counted 85.26 mean 85.26 peak 103.5 at [0.9755, 4.9039, 14.1549] elements 0.618 rough True |  | in a crease, an inside corner of 158 degrees between its skin and a ro 47 s

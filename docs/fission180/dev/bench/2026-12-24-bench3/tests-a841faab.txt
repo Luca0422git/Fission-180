@@ -1,0 +1,120 @@
+headless shape_study_check at a841faab
+
+== check
+ok   bar: how far its end moves
+ok   bar: its weight
+ok   nothing is left behind
+ok   the check is the study made by hand (but for the mesher's second pass)
+ok   ... and its safety factor
+ok   a safety factor above the study's 15 is known
+ok   ... and shown as 15
+ok   a part with a hole moves a bit more
+ok   a part without its held face is refused
+ok   cancelled: nothing left
+ok   cancelled while it looks for the weakest place: nothing left
+ok   a mesher that never ends is stopped after ten minutes, and the body meshed another way
+ok   ... with the same answer
+ok   ... and the next mesh of this body goes that way at once
+ok   where the mesh before took long, it gets twenty times that
+ok   stuck twice: no number, a sentence, nothing left
+ok   the finer mesh stuck twice: no second answer
+ok   a mesher that ends is left alone
+ok   there is room: every crease gets shorter ones
+ok   ... and the mesh has about as many nodes as it was planned for
+ok   room for less and less: the elements everywhere else, then the creases, the weakest last, never the place that decides
+ok   the mesh comes out too big: once more with less, and that one is solved
+ok   still too big: it is not solved, and why
+ok   ... without a single weak crease too
+ok   the first mesh of a body has the same end
+ok   not enough free memory: no finer mesh, and how much it needs
+ok   ... amber, and it says so
+ok   nobody knows how much is free: it is tried
+ok   the solver dies for want of memory (killed): not again, and the reason
+ok   the solver dies for want of memory (said): not again, and the reason
+ok   the computer's free memory is known here
+ok   creases at 1.88, 1.95 and 2.1 times: the next mesh sees them, one at 2.3 is let be; only the first decides
+ok   the mesh after the last planned one: the same elements everywhere, shorter ones at those creases, and the earlier places kept
+ok   no room for the crease that decides: no such mesh, and why
+ok   refused once: done with smaller elements, and said
+ok   ... with the same answer
+ok   refused four times: done without evening out the elements, and said
+ok   refused five times: no number, four sizes named
+ok   a peak on a flat element, then on a good one: meshed again with smaller elements, both sizes solved twice, with the second pass
+ok   ... the new number counts, nothing is said
+ok   a peak on a flat element, again: meshed again with smaller elements, both sizes solved twice, with the second pass
+ok   ... the higher stress counts, and it is said
+ok   a finer check has elements half as long at the deciding place
+ok   ... and the same answer
+ok   a mesh that a smaller element size does not change is no second check
+ok   an ordinary study is meshed as ever
+ok   nothing is left behind by the tries
+ok   the L's inside edge is one, its ends too
+ok   a flat face is not
+ok   an outside edge is not
+ok   a bolt hole's rim is not
+ok   a fillet is not
+ok   nowhere is not
+-- check: 168.7 s
+SHAPE STUDY: 53 checks, 0 failed
+@@ ended check exit 0 after 169 s
+
+== creases
+FAIL creases
+FAIL creases Traceback (most recent call last):
+  File "/tmp/tmp.AUvHsTwA59/Mod/Fission180/Fission180Tests/headless/shape_study_check.py", line 2498, in main
+    part()
+  File "/tmp/tmp.AUvHsTwA59/Mod/Fission180/Fission180Tests/headless/shape_study_check.py", line 1076, in the_creases
+    creases_by_their_means()
+  File "/tmp/tmp.AUvHsTwA59/Mod/Fission180/Fission180Tests/headless/shape_study_check.py", line 1090, in creases_by_their_means
+    how_a_mean_is_taken(doc)
+  File "/tmp/tmp.AUvHsTwA59/Mod/Fission180/Fission180Tests/headless/shape_study_check.py", line 1029, in how_a_mean_is_taken
+    mean, _at, _edge = skin.mean(crease, field(skin, crease))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.AUvHsTwA59/Mod/Fission180/fission180/shape_study_creases.py", line 526, in mean
+    section(inner, PIECE * min(r), max(r))
+  File "/tmp/tmp.AUvHsTwA59/Mod/Fission180/fission180/shape_study_creases.py", line 514, in section
+    found = self._pieces(self.tri[self._near(line, line, reach)], crease, stress, size, reach, line)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.AUvHsTwA59/Mod/Fission180/Fission180Tests/headless/shape_study_check.py", line 1020, in counting
+    found = pieces(self, *args)
+            ^^^^^^^^^^^^^^^^^^^
+TypeError: Skin._pieces() takes from 1 to 2 positional arguments but 7 were given
+-- creases: 1.4 s
+SHAPE STUDY: 1 checks, 1 failed
+@@ ended creases exit 1 after 2 s
+
+== corner
+ok   a sharp inside corner of the part itself is found
+ok   ... with a fillet there is nothing to say
+ok   ... under 1.5 times what is asked for it is amber
+ok   ... on a coarse mesh too, and what its own edge says
+ok   ... and amber under 1.5 times of its own number
+ok   ... green from there on; nothing of it with a fillet
+FAIL corner
+FAIL corner Traceback (most recent call last):
+  File "/tmp/tmp.iHbA8Kiudw/Mod/Fission180/Fission180Tests/headless/shape_study_check.py", line 2498, in main
+    part()
+  File "/tmp/tmp.iHbA8Kiudw/Mod/Fission180/Fission180Tests/headless/shape_study_check.py", line 1237, in the_sharp_corner
+    cut = checking.check_part(whole, setup)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.iHbA8Kiudw/Mod/Fission180/fission180/shape_study_check.py", line 1103, in check_part
+    raise SimulationError(check.message)
+fission180.simulation_core.SimulationError: The check failed: Skin._pieces() takes from 1 to 2 positional arguments but 6 were given
+-- corner: 21.6 s
+SHAPE STUDY: 7 checks, 1 failed
+@@ ended corner exit 1 after 22 s
+
+== hidden
+FAIL hidden
+FAIL hidden Traceback (most recent call last):
+  File "/tmp/tmp.OIeVvKyDkQ/Mod/Fission180/Fission180Tests/headless/shape_study_check.py", line 2498, in main
+    part()
+  File "/tmp/tmp.OIeVvKyDkQ/Mod/Fission180/Fission180Tests/headless/shape_study_check.py", line 1355, in the_hidden
+    found = checking.check_part(web, setup, 1.5)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.OIeVvKyDkQ/Mod/Fission180/fission180/shape_study_check.py", line 1103, in check_part
+    raise SimulationError(check.message)
+fission180.simulation_core.SimulationError: The check failed: Skin._pieces() takes from 1 to 2 positional arguments but 6 were given
+-- hidden: 9.6 s
+SHAPE STUDY: 1 checks, 1 failed
+@@ ended hidden exit 1 after 9 s

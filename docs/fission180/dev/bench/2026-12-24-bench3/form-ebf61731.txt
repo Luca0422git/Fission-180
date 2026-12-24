@@ -1,0 +1,48 @@
+The 43.29 g form at ebf61731aaf (its seconds include the count of nodes nobody looked at)
+
+== form
+@@ form goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ BODY form: 16035.2 mm3, 43.29 g of Aluminium 6061
+@@ MADE NODES form: 30348 (element size asked 0, usual 8.763)
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.35 MPa x 2.3 = 23.82 MPa at [25.0, -5.0, 5.09], elements 1.11, in part False
+@@ form look 1: of 5085 nodes above 33 % of the deciding 97.18 MPa, 0 stood under a crease that never looked at them; the highest []; none (92 s)
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.19 MPa x 2.3 = 23.43 MPa at [25.0, -5.0, 4.77], elements 3.11, in part False
+@@ form look 2: of 6444 nodes above 33 % of the deciding 48.38 MPa, 0 stood under a crease that never looked at them; the highest []; none (122 s)
+@@ MADE NODES form: 41681 (element size asked 0, usual 8.763)
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.34 MPa x 2.3 = 23.78 MPa at [25.0, -5.0, 5.09], elements 1.95, in part False
+@@ form look 3: of 7302 nodes above 33 % of the deciding 96.89 MPa, 0 stood under a crease that never looked at them; the highest []; none (162 s)
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.17 MPa x 2.3 = 23.4 MPa at [25.0, -5.0, 4.77], elements 3.11, in part False
+@@ form look 4: of 11257 nodes above 33 % of the deciding 48.21 MPa, 0 stood under a crease that never looked at them; the highest []; none (240 s)
+[Fission 180] shape check: 1 inside crease has elements too long to see the stress there and could still decide
+@@ form mesh 1: 41681 nodes 868 s, most memory so far 0.7 GB solver 0.8 GB FreeCAD, counted 2.59 surely 2.59 at [3.9578, -0.5798, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.59 / 2.59, 106.6 MPa at [3.9578, -0.5798, 10.0], at the edge of what Fixed 1 holds (there 210.1 MPa, grown 1.18 times), elements 0.365, open '' rough False long False least 3.780736691787802
+@@    Aside SF 5.725 / 5.725, 48.21 MPa at [18.214, -13.9135, -2.0075], away from held edges, elements 0.315, open '' rough False long False least 10.00903709951196
+						(9 %)
+						(18 %)
+						(27 %)
+						(36 %)
+						(45 %)
+						(54 %)
+						(63 %)
+						(72 %)
+						(81 %)
+						(90 %)
+[Fission 180] shape check: the weakest 5 of 5 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 98000 nodes, the last one had 41681
+@@ MADE NODES form: 118452 (element size asked 5.258, usual 5.258)
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.6 MPa x 2.3 = 24.39 MPa at [25.0, -5.0, 5.09], elements 2.24, in part False
+@@ form look 5: of 33960 nodes above 33 % of the deciding 96.48 MPa, 2 stood under a crease that never looked at them; the highest [(49.15, [35.16, -8.65, 14.0]), (49.07, [34.12, -8.32, 14.0])]; they decide nothing: the verdict stays (690 s)
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.05 MPa x 2.3 = 23.11 MPa at [25.0, -5.0, 4.77], elements 2.24, in part False
+@@ form look 6: of 31146 nodes above 33 % of the deciding 52.98 MPa, 0 stood under a crease that never looked at them; the highest []; none (642 s)
+@@ form mesh 2: 118452 nodes 1644 s, most memory so far 2.2 GB solver 1.1 GB FreeCAD, counted 2.601 surely 2.601 at [3.9312, -0.7387, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.601 / 2.601, 106.1 MPa at [3.9312, -0.7387, 10.0], at the edge of what Fixed 1 holds (there 252.9 MPa, grown 1.18 times), elements 0.231, open '' rough False long False least 4.2817535959780875
+@@    Aside SF 5.21 / 5.21, 52.98 MPa at [17.8089, 13.1398, -1.7161], away from held edges, elements 0.593, open '' rough False long False least None
+@@ VERDICT form (2 asked): green good | Strong enough: safety factor 2.59, wanted 2.
+@@ done
+@@ ended form exit 0

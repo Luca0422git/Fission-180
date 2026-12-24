@@ -1,0 +1,52 @@
+Rods at ebf61731aaf, three at a time beside the form; mesh 3 of 4:4:2 and 4:4:3 ran out of memory for that reason, no result
+
+== rod-2_5_5_1
+@@ facets 2.5 x 5 / 1     cube 2.2 mesh 1: nodes   2160 counted 112.9 mean 80.94 peak 83.21 at [-4.9039, -0.9755, 12.5321] elements 1.95 rough True | the new skin meets a round face there in an inside corner of 117 degrees | in a crease, an inside corner of 117 degrees between its skin and a ro 2 s
+@@ facets 2.5 x 5 / 1     cube 2.2 mesh 2: nodes  25700 counted 136.4 mean 85.19 peak 126.4 at [0.9755, -4.9039, 12.5321] elements 0.639 rough False | the new skin meets a round face there in an inside corner of 117 degrees | in a crease, an inside corner of 117 degrees between its skin and a ro 26 s
+@@ facets 2.5 x 5 / 1     cube 2.2 mesh 3: nodes 126309 counted 132.1 mean 82.54 peak 266.8 at [2.7779, -4.1573, 12.5321] elements 0.241 rough False | the new skin meets a round face there in an inside corner of 117 degrees | in a crease, an inside corner of 117 degrees between its skin and a ro 526 s
+@@ END
+@@ ended 2.5:5:1 exit 0
+
+== rod-4_4_1_t
+@@ smooth 4 x 4           cube 2.2 mesh 1: nodes   1706 counted 70.51 mean 70.51 peak 0 at [5.0, 0.0, 14.0] elements 4.76 rough False |  | away from held edges 1 s
+@@ smooth 4 x 4           cube 2.2 mesh 2: nodes  10960 counted 83.64 mean 83.64 peak 0 at [4.8176, -1.7975, 12.9436] elements 1.33 rough False |  | away from held edges 4 s
+@@ smooth 4 x 4           cube 2.2 mesh 3: nodes  36851 counted 84.1 mean 84.1 peak 0 at [4.9097, -1.2539, 13.2692] elements 0.467 rough False |  | away from held edges 42 s
+@@ facets 4 x 4 / 1       cube 2.2 mesh 1: nodes   2552 counted 89.6 mean 78.62 peak 86.97 at [4.9757, 0.4924, 13.9919] elements 1.85 rough True | the new skin meets a round face there in an inside corner of 135 degrees | in a crease, an inside corner of 135 degrees between its skin and a ro 2 s
+@@ facets 4 x 4 / 1       cube 2.2 mesh 2: nodes  21988 counted 103.7 mean 86.31 peak 139 at [4.9039, 0.9755, 14.0642] elements 0.644 rough False | the new skin meets a round face there in an inside corner of 135 degrees | in a crease, an inside corner of 135 degrees between its skin and a ro 17 s
+@@ facets 4 x 4 / 1       cube 2.2 mesh 3: nodes  98052 counted 103.1 mean 85.82 peak 225.2 at [4.9039, -0.9755, 14.0642] elements 0.143 rough False | the new skin meets a round face there in an inside corner of 135 degrees | in a crease, an inside corner of 135 degrees between its skin and a ro 441 s
+@@ END
+@@ ended 4:4:1:t exit 0
+
+== rod-4_4_2
+@@ facets 4 x 4 / 2       cube 2.2 mesh 1: nodes   2509 counted 76.99 mean 76.99 peak 81.16 at [-0.9755, 4.9039, 14.1549] elements 1.95 rough True |  | in a crease, an inside corner of 158 degrees between its skin and a ro 2 s
+@@ facets 4 x 4 / 2       cube 2.2 mesh 2: nodes  37630 counted 85.26 mean 85.26 peak 103.5 at [0.9755, 4.9039, 14.1549] elements 0.618 rough True |  | in a crease, an inside corner of 158 degrees between its skin and a ro 48 s
+  File "<string>", line 60, in <module>
+  File "<string>", line 57, in rod
+  File "<string>", line 9, in three
+  File "/tmp/tmp.VuA0leMVDB/Mod/Fission180/fission180/shape_study_check.py", line 1101, in check_part
+    raise SimulationError(check.message)
+fission180.simulation_core.SimulationError: this computer hasn't enough free memory to solve it (it ran out with a mesh of 133001 nodes). Close other programs and solve again.
+@@ END
+@@ ended 4:4:2 exit 0
+
+== rod-4_4_3
+@@ facets 4 x 4 / 3       cube 2.2 mesh 1: nodes   3204 counted 77.82 mean 77.82 peak 79.85 at [-4.253, -2.6275, 14.1236] elements 1.04 rough True |  | in a crease, an inside corner of 165 degrees between its skin and a ro 4 s
+@@ facets 4 x 4 / 3       cube 2.2 mesh 2: nodes  59561 counted 83.58 mean 83.58 peak 99.16 at [-4.9348, -0.8, 14.1236] elements 0.357 rough True |  | in a crease, an inside corner of 165 degrees between its skin and a ro 133 s
+  File "<string>", line 60, in <module>
+  File "<string>", line 57, in rod
+  File "<string>", line 9, in three
+  File "/tmp/tmp.lFrcFHGip6/Mod/Fission180/fission180/shape_study_check.py", line 1101, in check_part
+    raise SimulationError(check.message)
+fission180.simulation_core.SimulationError: this computer hasn't enough free memory to solve it (it ran out with a mesh of 181474 nodes). Close other programs and solve again.
+@@ END
+@@ ended 4:4:3 exit 0
+
+== rod-5_2_5_1_t
+@@ smooth 5 x 2.5         cube 2.2 mesh 1: nodes   1854 counted 71.82 mean 71.82 peak 0 at [4.8933, 1.6999, 13.136] elements 2.88 rough False |  | away from held edges 1 s
+@@ smooth 5 x 2.5         cube 2.2 mesh 2: nodes  14289 counted 71.97 mean 71.97 peak 0 at [3.5644, -3.6286, 13.6972] elements 1.51 rough False |  | away from held edges 11 s
+@@ smooth 5 x 2.5         cube 2.2 mesh 3: nodes  69970 counted 71.78 mean 71.78 peak 0 at [1.7922, -4.7137, 14.0777] elements 0.493 rough False |  | away from held edges 139 s
+@@ facets 5 x 2.5 / 1     cube 2.2 mesh 1: nodes   2465 counted 73.67 mean 73.67 peak 78.8 at [-2.7779, -4.1573, 15.1283] elements 1.95 rough True |  | in a crease, an inside corner of 154 degrees between its skin and a ro 2 s
+@@ facets 5 x 2.5 / 1     cube 2.2 mesh 2: nodes  38494 counted 81.09 mean 81.09 peak 114.8 at [4.1573, 2.7779, 15.1283] elements 0.567 rough False |  | in a crease, an inside corner of 154 degrees between its skin and a ro 58 s
+@@ facets 5 x 2.5 / 1     cube 2.2 mesh 3: nodes 109695 counted 80.81 mean 80.81 peak 142.2 at [-4.9039, -0.9755, 15.1283] elements 0.282 rough False |  | in a crease, an inside corner of 154 degrees between its skin and a ro 303 s
+@@ END
+@@ ended 5:2.5:1:t exit 0

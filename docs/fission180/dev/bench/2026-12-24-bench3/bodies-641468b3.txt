@@ -1,0 +1,205 @@
+Seven saved bodies at 641468b380e, two at a time
+
+== cut
+@@ cut goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ BODY cut: 17348.9 mm3, 46.84 g of Aluminium 6061
+@@ MADE NODES cut: 13062 (element size asked 0, usual 8.544)
+@@    creases 2, judged only in part 0, unjudged []
+@@    creases 2, judged only in part 0, unjudged []
+@@ MADE NODES cut: 27625 (element size asked 0, usual 8.544)
+@@    creases 2, judged only in part 0, unjudged []
+@@    creases 2, judged only in part 0, unjudged []
+[Fission 180] shape check: 2 inside creases have elements too long to see the stress there and could still decide
+@@ cut mesh 1: 27625 nodes 33 s, most memory so far 0.4 GB solver 0.4 GB FreeCAD, counted 2.12 surely 2.361 at [25.0, 5.0, 0.1667], sharp None own None cut None
+@@    Load Case 1 SF 2.12 / 2.361, 130.2 MPa at [25.0, 5.0, 0.1667], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 89.76 MPa), elements 1.32, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least 2.1202930070292476
+@@    Aside SF 4.942 / 7.555, 55.85 MPa at [25.0, 5.0, 2.5], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 34.3 MPa), elements 5, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least 4.94159483881823
+[Fission 180] shape check: a finer mesh of about 181000 nodes, the last one had 27625
+@@ MADE NODES cut: 113193 (element size asked 5.126, usual 5.126)
+@@    creases 2, judged only in part 0, unjudged []
+@@    creases 2, judged only in part 0, unjudged []
+@@ cut mesh 2: 113193 nodes 198 s, most memory so far 2.3 GB solver 0.8 GB FreeCAD, counted 1.386 surely 2.205 at [25.0, 5.0, 0.3333], sharp None own None cut None
+@@    Load Case 1 SF 1.386 / 2.205, 199.1 MPa at [25.0, 5.0, 0.3333], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 167.3 MPa), elements 0.149, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough False long False least None
+@@    Aside SF 3.633 / 6.359, 75.96 MPa at [25.0, 5.0, 4.6667], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 63.1 MPa), elements 0.208, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough False long False least None
+@@ VERDICT cut (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.38 and 2.21, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 90 degrees.
+@@ done
+@@ ended cut exit 0
+
+== mill3
+@@ mill3 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ BODY mill3: 14429.2 mm3, 38.96 g of Aluminium 6061
+@@ MADE NODES mill3: 29076 (element size asked 0, usual 8.517)
+@@    creases 1169, judged only in part 0, unjudged []
+@@    creases 1169, judged only in part 0, unjudged []
+@@ MADE NODES mill3: 45123 (element size asked 0, usual 8.517)
+@@    creases 1169, judged only in part 0, unjudged []
+@@    creases 1169, judged only in part 0, unjudged []
+[Fission 180] shape check: 35 inside creases have elements too long to see the stress there and could still decide
+@@ mill3 mesh 1: 45123 nodes 109 s, most memory so far 1.1 GB solver 1.2 GB FreeCAD, counted 1.478 surely 2.02 at [10.214, 8.8355, 8.596], sharp None own None cut None
+@@    Load Case 1 SF 1.478 / 2.02, 186.7 MPa at [10.214, 8.8355, 8.596], in a crease, an inside corner of 93.9 degrees between two faces of its skin (at one point there 126.9 MPa), elements 1.95, open 'two faces of the new skin meet there in an inside corner of 94 degrees' rough True long True least 1.4780757197663983
+@@    Aside SF 3.941 / 6.531, 70.03 MPa at [10.214, 8.8355, 8.596], in a crease, an inside corner of 93.9 degrees between two faces of its skin (at one point there 46.92 MPa), elements 1.95, open 'two faces of the new skin meet there in an inside corner of 94 degrees' rough True long True least 3.941043787164561
+[Fission 180] shape check: a finer mesh of about 191000 nodes, the last one had 45123; the elements stay as they are everywhere else
+@@ MADE NODES mill3: 164162 (element size asked 5.11, usual 8.517)
+@@    creases 1169, judged only in part 0, unjudged []
+@@    creases 1169, judged only in part 0, unjudged []
+@@ mill3 mesh 2: 164162 nodes 348 s, most memory so far 3.5 GB solver 1.9 GB FreeCAD, counted 0.8477 surely 1.46 at [10.0, 8.8396, 8.8556], sharp None own None cut None
+@@    Load Case 1 SF 0.8477 / 1.46, 325.6 MPa at [10.0, 8.8396, 8.8556], in a crease, an inside corner of 93.9 degrees between two faces of its skin (at one point there 287.1 MPa), elements 0.118, open 'two faces of the new skin meet there in an inside corner of 94 degrees' rough False long False least None
+@@    Aside SF 2.214 / 4.429, 124.6 MPa at [10.0, -8.9863, 1.4132], in a crease, an inside corner of 102 degrees between two faces of its skin (at one point there 78.97 MPa), elements 0.131, open 'two faces of the new skin meet there in an inside corner of 102 degrees' rough False long False least 5.661245591752466
+@@ VERDICT mill3 (2 asked): red weak | Weaker than you asked for: the safety factor is between 0.847 and 1.45, wanted 2.
+@@ done
+@@ ended mill3 exit 0
+
+== bracket
+@@ bracket goal {'on': True, 'safety': 1.1, 'movement': None}
+@@ BODY bracket: 106014.0 mm3, 469.64 g of Titanium
+@@ MADE NODES bracket: 52219 (element size asked 0, usual 21.26)
+@@    creases 1044, judged only in part 0, unjudged []
+@@    creases 1044, judged only in part 0, unjudged []
+@@    creases 1044, judged only in part 0, unjudged []
+@@    creases 1044, judged only in part 0, unjudged []
+@@ MADE NODES bracket: 106783 (element size asked 0, usual 21.26)
+@@    creases 1044, judged only in part 0, unjudged []
+@@    creases 1044, judged only in part 0, unjudged []
+@@    creases 1044, judged only in part 0, unjudged []
+@@    creases 1044, judged only in part 0, unjudged []
+[Fission 180] shape check: 8 inside creases have elements too long to see the stress there and could still decide
+@@ bracket mesh 1: 106783 nodes 346 s, most memory so far 1.8 GB solver 2.0 GB FreeCAD, counted 1.102 surely 1.102 at [21.1563, 16.2531, 0.0], sharp None own None cut None
+@@    Up SF 1.102 / 1.102, 825.5 MPa at [21.1563, 16.2531, 0.0], at the edge of what Fixed 1 holds (there 1690 MPa, grown 1.21 times), elements 0.429, open '' rough False long False least 1.5687985171178063
+@@    Out SF 1.266 / 1.417, 718.8 MPa at [38.7661, 97.3001, 0.8983], in a crease, an inside corner of 105 degrees between its skin and a round face (at one point there 487 MPa), elements 1.72, open 'the new skin meets a round face there in an inside corner of 105 degrees' rough True long True least 1.2659632229206663
+@@    Slanted SF 1.443 / 1.682, 630.5 MPa at [38.7661, 97.3001, 0.8983], in a crease, an inside corner of 105 degrees between its skin and a round face (at one point there 424.3 MPa), elements 1.72, open 'the new skin meets a round face there in an inside corner of 105 degrees' rough True long True least 1.4432968359451428
+@@    Twist SF 2.495 / 3.028, 364.8 MPa at [38.7661, 97.3001, 0.8983], in a crease, an inside corner of 105 degrees between its skin and a round face (at one point there 247.2 MPa), elements 1.72, open 'the new skin meets a round face there in an inside corner of 105 degrees' rough True long True least 2.494729232150095
+[Fission 180] shape check: a finer mesh of about 195000 nodes, the last one had 106783; the elements stay as they are everywhere else
+@@ MADE NODES bracket: 185385 (element size asked 12.76, usual 21.26)
+@@    creases 1044, judged only in part 0, unjudged []
+@@    creases 1044, judged only in part 0, unjudged []
+@@    creases 1044, judged only in part 0, unjudged []
+@@    creases 1044, judged only in part 0, unjudged []
+[Fission 180] shape check: 7 inside creases have elements too long to see the stress there and could still decide
+@@ bracket mesh 2: 185385 nodes 519 s, most memory so far 3.0 GB solver 2.7 GB FreeCAD, counted 0.8824 surely 1.105 at [38.7806, 97.2706, 0.6416], sharp None own None cut None
+@@    Up SF 1.105 / 1.105, 823.4 MPa at [20.874, 14.2983, 0.0], at the edge of what Fixed 1 holds (there 2172 MPa, grown 1.21 times), elements 0.258, open '' rough False long False least 1.5800198888029402
+@@    Out SF 0.8824 / 1.373, 1031 MPa at [38.7806, 97.2706, 0.6416], in a crease, an inside corner of 105 degrees between its skin and a round face (at one point there 847 MPa), elements 0.223, open 'the new skin meets a round face there in an inside corner of 105 degrees' rough False long False least 1.7756807222475448
+@@    Slanted SF 1.007 / 1.656, 903.8 MPa at [38.7806, 97.2706, 0.6416], in a crease, an inside corner of 105 degrees between its skin and a round face (at one point there 745.4 MPa), elements 0.223, open 'the new skin meets a round face there in an inside corner of 105 degrees' rough False long False least 2.4024428145971415
+@@    Twist SF 1.738 / 2.667, 523.6 MPa at [38.7806, 97.2706, 0.6416], in a crease, an inside corner of 105 degrees between its skin and a round face (at one point there 430 MPa), elements 0.223, open 'the new skin meets a round face there in an inside corner of 105 degrees' rough True long False least 3.722227846602235
+@@ VERDICT bracket (1.1 asked): amber unknown | Close to the limit: the safety factor is somewhere between 0.882 and 1.11, wanted 1.1. The stress there has no settled value: the new skin meets a round face there in an inside corner of 105 degrees.
+@@ done
+@@ ended bracket exit 0
+
+== pair
+@@ pair goal {'goal': 'stiff', 'mass': None, 'safety': 2.0}
+@@ BODY pair: 16685.5 mm3, 45.05 g of Aluminium 6061
+@@ MADE NODES pair: 27714 (element size asked 0, usual 8.575)
+@@    creases 1041, judged only in part 0, unjudged []
+@@    creases 1041, judged only in part 0, unjudged []
+@@ MADE NODES pair: 44226 (element size asked 0, usual 8.575)
+@@    creases 1041, judged only in part 0, unjudged []
+@@    creases 1041, judged only in part 0, unjudged []
+[Fission 180] shape check: 9 inside creases have elements too long to see the stress there and could still decide
+@@ pair mesh 1: 44226 nodes 86 s, most memory so far 1.0 GB solver 1.1 GB FreeCAD, counted 2.055 surely 2.099 at [10.7011, -10.4817, 8.4413], sharp None own None cut None
+@@    Load Case 1 SF 2.055 / 2.099, 134.3 MPa at [10.7011, -10.4817, 8.4413], in a crease, an inside corner of 112 degrees between two faces of its skin (at one point there 99.59 MPa), elements 1.62, open 'two faces of the new skin meet there in an inside corner of 112 degrees' rough True long True least 2.055273905807147
+@@    Aside SF 3.925 / 6.702, 70.32 MPa at [10.5099, -10.2108, 8.0488], in a crease, an inside corner of 112 degrees between two faces of its skin (at one point there 42.32 MPa), elements 0.729, open 'two faces of the new skin meet there in an inside corner of 112 degrees' rough True long True least 3.9249767727366134
+[Fission 180] shape check: a finer mesh of about 171000 nodes, the last one had 44226
+@@ MADE NODES pair: 165226 (element size asked 5.145, usual 5.145)
+@@    creases 1041, judged only in part 0, unjudged []
+@@    creases 1041, judged only in part 0, unjudged []
+@@ pair mesh 2: 165226 nodes 343 s, most memory so far 3.3 GB solver 1.8 GB FreeCAD, counted 1.663 surely 2.094 at [10.7011, -10.4817, 8.4413], sharp None own None cut None
+@@    Load Case 1 SF 1.663 / 2.094, 165.9 MPa at [10.7011, -10.4817, 8.4413], in a crease, an inside corner of 112 degrees between two faces of its skin (at one point there 121.4 MPa), elements 0.193, open 'two faces of the new skin meet there in an inside corner of 112 degrees' rough False long False least 4.6685485243726035
+@@    Aside SF 2.67 / 5.411, 103.4 MPa at [10.0, -9.4886, 7.002], in a crease, an inside corner of 112 degrees between two faces of its skin (at one point there 73.92 MPa), elements 0.174, open 'two faces of the new skin meet there in an inside corner of 112 degrees' rough True long False least 5.152779599601988
+@@ VERDICT pair (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.66 and 2.09, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 112 degrees.
+@@ done
+@@ ended pair exit 0
+
+== cut2
+@@ cut2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ BODY cut2: 16768.0 mm3, 45.27 g of Aluminium 6061
+@@ MADE NODES cut2: 12558 (element size asked 0, usual 8.536)
+@@    creases 2, judged only in part 0, unjudged []
+@@    creases 2, judged only in part 0, unjudged []
+@@ MADE NODES cut2: 28662 (element size asked 0, usual 8.536)
+@@    creases 2, judged only in part 0, unjudged []
+@@    creases 2, judged only in part 0, unjudged []
+[Fission 180] shape check: 2 inside creases have elements too long to see the stress there and could still decide
+@@ cut2 mesh 1: 28662 nodes 35 s, most memory so far 0.4 GB solver 0.4 GB FreeCAD, counted 2.33 surely 2.382 at [25.0, 5.0, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.33 / 2.382, 118.5 MPa at [25.0, 5.0, 10.0], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 81.55 MPa), elements 1.81, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least 2.330007106335901
+@@    Aside SF 6.206 / 7.561, 44.47 MPa at [25.0, 5.0, 7.5], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 26.6 MPa), elements 5, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least 6.206088130962914
+[Fission 180] shape check: a finer mesh of about 171000 nodes, the last one had 28662
+@@ MADE NODES cut2: 116805 (element size asked 5.122, usual 5.122)
+@@    creases 2, judged only in part 0, unjudged []
+@@    creases 2, judged only in part 0, unjudged []
+@@ cut2 mesh 2: 116805 nodes 198 s, most memory so far 2.4 GB solver 0.8 GB FreeCAD, counted 1.54 surely 2.368 at [25.0, 5.0, 0.3333], sharp None own None cut None
+@@    Load Case 1 SF 1.54 / 2.368, 179.2 MPa at [25.0, 5.0, 0.3333], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 174.9 MPa), elements 0.264, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough True long True least None
+@@    Aside SF 3.498 / 6.122, 78.9 MPa at [25.0, 5.0, 4.8333], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 72.24 MPa), elements 0.208, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough False long False least None
+						(9 %)
+						(18 %)
+						(27 %)
+						(36 %)
+						(45 %)
+						(54 %)
+						(63 %)
+						(72 %)
+						(81 %)
+						(90 %)
+[Fission 180] shape check: a finer mesh of about 133000 nodes, the last one had 116805; the elements stay as they are everywhere else
+@@ MADE NODES cut2: 123043 (element size asked 3.073, usual 5.122)
+@@    creases 2, judged only in part 0, unjudged []
+@@    creases 2, judged only in part 0, unjudged []
+@@ cut2 mesh 3: 123043 nodes 227 s, most memory so far 2.6 GB solver 0.9 GB FreeCAD, counted 1.542 surely 2.361 at [25.0, 5.0, 0.3333], sharp None own None cut None
+@@    Load Case 1 SF 1.542 / 2.361, 179 MPa at [25.0, 5.0, 0.3333], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 246.2 MPa), elements 0.0808, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough False long False least None
+@@    Aside SF 3.501 / 6.126, 78.85 MPa at [25.0, 5.0, 4.1667], in a crease, an inside corner of 90 degrees between two faces of its skin (at one point there 108.5 MPa), elements 0.146, open 'two faces of the new skin meet there in an inside corner of 90 degrees' rough False long False least None
+@@ VERDICT cut2 (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.54 and 2.37, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 90 degrees.
+@@ done
+@@ ended cut2 exit 0
+
+== free4
+@@ free4 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ BODY free4: 15943.7 mm3, 43.05 g of Aluminium 6061
+@@ MADE NODES free4: 30743 (element size asked 0, usual 8.665)
+@@    creases 1768, judged only in part 0, unjudged []
+@@    creases 1768, judged only in part 0, unjudged []
+@@ MADE NODES free4: 46760 (element size asked 0, usual 8.665)
+@@    creases 1768, judged only in part 0, unjudged []
+@@    creases 1768, judged only in part 0, unjudged []
+[Fission 180] shape check: 8 inside creases have elements too long to see the stress there and could still decide
+@@ free4 mesh 1: 46760 nodes 110 s, most memory so far 1.3 GB solver 1.4 GB FreeCAD, counted 2.563 surely 2.563 at [3.9573, 0.5827, 0.0], sharp None own None cut None
+@@    Load Case 1 SF 2.563 / 2.563, 107.7 MPa at [3.9573, 0.5827, 0.0], at the edge of what Fixed 1 holds (there 221.2 MPa, grown 1.16 times), elements 0.296, open '' rough True long False least 2.612531072045645
+@@    Aside SF 4.419 / 6.363, 62.46 MPa at [18.5198, 13.5322, -1.4694], in a crease, an inside corner of 122 degrees between two faces of its skin (at one point there 46.56 MPa), elements 0.65, open 'two faces of the new skin meet there in an inside corner of 122 degrees' rough True long True least 4.418845142356172
+[Fission 180] shape check: a finer mesh of about 135000 nodes, the last one had 46760; the elements stay as they are everywhere else
+@@ MADE NODES free4: 169691 (element size asked 5.199, usual 8.665)
+@@    creases 1768, judged only in part 0, unjudged []
+@@    creases 1768, judged only in part 0, unjudged []
+@@ free4 mesh 2: 169691 nodes 329 s, most memory so far 3.3 GB solver 2.2 GB FreeCAD, counted 2.098 surely 2.559 at [-0.2009, 11.5005, 9.7892], sharp None own None cut None
+@@    Load Case 1 SF 2.098 / 2.559, 131.6 MPa at [-0.2009, 11.5005, 9.7892], in a crease, an inside corner of 136 degrees between two faces of its skin (at one point there 117.9 MPa), elements 0.34, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 3.3568363696738075
+@@    Aside SF 3.152 / 4.646, 87.57 MPa at [18.5198, 13.5322, -1.4694], in a crease, an inside corner of 122 degrees between two faces of its skin (at one point there 72.84 MPa), elements 0.239, open 'two faces of the new skin meet there in an inside corner of 122 degrees' rough True long False least 4.591174827611719
+[Fission 180] shape check: a finer mesh of about 187000 nodes, the last one had 169691; the elements stay as they are everywhere else
+@@ MADE NODES free4: 181869 (element size asked 5.199, usual 8.665)
+@@    creases 1768, judged only in part 0, unjudged []
+@@    creases 1768, judged only in part 0, unjudged []
+@@ free4 mesh 3: 181869 nodes 335 s, most memory so far 3.5 GB solver 2.6 GB FreeCAD, counted 1.981 surely 2.579 at [-0.1292, 11.5727, 9.7188], sharp None own None cut None
+@@    Load Case 1 SF 1.981 / 2.579, 139.4 MPa at [-0.1292, 11.5727, 9.7188], in a crease, an inside corner of 136 degrees between two faces of its skin (at one point there 142.2 MPa), elements 0.108, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 4.046010845247551
+@@    Aside SF 3.064 / 4.339, 90.07 MPa at [18.5198, 13.5322, -1.4694], in a crease, an inside corner of 136 degrees between two faces of its skin (at one point there 100.7 MPa), elements 0.0962, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 4.478879932962085
+@@ VERDICT free4 (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.98 and 2.58, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.
+@@ done
+@@ ended free4 exit 0
+
+== free6
+@@ free6 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ BODY free6: 17174.3 mm3, 46.37 g of Aluminium 6061
+@@ MADE NODES free6: 27222 (element size asked 0, usual 8.665)
+@@    creases 1409, judged only in part 0, unjudged []
+@@    creases 1409, judged only in part 0, unjudged []
+@@ MADE NODES free6: 43112 (element size asked 0, usual 8.665)
+@@    creases 1409, judged only in part 0, unjudged []
+@@    creases 1409, judged only in part 0, unjudged []
+[Fission 180] shape check: 21 inside creases have elements too long to see the stress there and could still decide
+@@ free6 mesh 1: 43112 nodes 109 s, most memory so far 1.1 GB solver 1.2 GB FreeCAD, counted 2.572 surely 2.572 at [3.9951, 0.1986, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.572 / 2.572, 107.3 MPa at [3.9951, 0.1986, 10.0], at the edge of what Fixed 1 holds (there 223.8 MPa, grown 1.17 times), elements 0.306, open '' rough True long False least 2.643886825431794
+@@    Aside SF 5.147 / 7.738, 53.63 MPa at [17.3823, 13.5337, -1.6062], in a crease, an inside corner of 115 degrees between two faces of its skin (at one point there 39.88 MPa), elements 0.542, open 'two faces of the new skin meet there in an inside corner of 115 degrees' rough True long True least 5.146581369618293
+[Fission 180] shape check: a finer mesh of about 190000 nodes, the last one had 43112; the elements stay as they are everywhere else
+@@ MADE NODES free6: 177640 (element size asked 5.199, usual 8.665)
+@@    creases 1409, judged only in part 0, unjudged []
+@@    creases 1409, judged only in part 0, unjudged []
+[Fission 180] shape check: 3 inside creases have elements too long to see the stress there and could still decide
+@@ free6 mesh 2: 177640 nodes 292 s, most memory so far 3.5 GB solver 2.0 GB FreeCAD, counted 1.769 surely 2.285 at [21.7381, -8.1097, 12.5016], sharp None own None cut None
+@@    Load Case 1 SF 1.769 / 2.285, 156.1 MPa at [21.7381, -8.1097, 12.5016], in a crease, an inside corner of 97.8 degrees between two faces of its skin (at one point there 114.4 MPa), elements 0.274, open 'two faces of the new skin meet there in an inside corner of 98 degrees' rough True long False least 3.5050610678131413
+@@    Aside SF 2.97 / 5.905, 92.93 MPa at [17.3823, 13.5337, -1.6062], in a crease, an inside corner of 115 degrees between two faces of its skin (at one point there 62.18 MPa), elements 0.169, open 'two faces of the new skin meet there in an inside corner of 115 degrees' rough True long False least 5.247248777303986
+@@ VERDICT free6 (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.76 and 2.28, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 98 degrees.
+@@ done
+@@ ended free6 exit 0

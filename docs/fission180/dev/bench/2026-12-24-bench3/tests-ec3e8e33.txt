@@ -1,0 +1,147 @@
+headless shape_study_check at ec3e8e33
+
+== check
+ok   bar: how far its end moves
+ok   bar: its weight
+ok   nothing is left behind
+ok   the check is the study made by hand (but for the mesher's second pass)
+ok   ... and its safety factor
+ok   a safety factor above the study's 15 is known
+ok   ... and shown as 15
+ok   a part with a hole moves a bit more
+ok   a part without its held face is refused
+ok   cancelled: nothing left
+ok   cancelled while it looks for the weakest place: nothing left
+ok   a mesher that never ends is stopped after ten minutes, and the body meshed another way
+ok   ... with the same answer
+ok   ... and the next mesh of this body goes that way at once
+ok   where the mesh before took long, it gets twenty times that
+ok   stuck twice: no number, a sentence, nothing left
+ok   the finer mesh stuck twice: no second answer
+ok   a mesher that ends is left alone
+ok   there is room: every crease gets shorter ones
+ok   ... and the mesh has about as many nodes as it was planned for
+ok   room for less and less: the elements everywhere else, then the creases, the weakest last, never the place that decides
+ok   the mesh comes out too big: once more with less, and that one is solved
+ok   still too big: it is not solved, and why
+ok   ... without a single weak crease too
+ok   the first mesh of a body has the same end
+ok   not enough free memory: no finer mesh, and how much it needs
+ok   ... amber, and it says so
+ok   nobody knows how much is free: it is tried
+ok   the solver dies for want of memory (killed): not again, and the reason
+ok   the solver dies for want of memory (said): not again, and the reason
+ok   the computer's free memory is known here
+ok   creases at 1.88, 1.95 and 2.1 times: the next mesh sees them, one at 2.3 is let be; only the first decides
+ok   the mesh after the last planned one: the same elements everywhere, shorter ones at those creases, and the earlier places kept
+ok   no room for the crease that decides: no such mesh, and why
+ok   refused once: done with smaller elements, and said
+ok   ... with the same answer
+ok   refused four times: done without evening out the elements, and said
+ok   refused five times: no number, four sizes named
+ok   a peak on a flat element, then on a good one: meshed again with smaller elements, both sizes solved twice, with the second pass
+ok   ... the new number counts, nothing is said
+ok   a peak on a flat element, again: meshed again with smaller elements, both sizes solved twice, with the second pass
+ok   ... the higher stress counts, and it is said
+ok   a finer check has elements half as long at the deciding place
+ok   ... and the same answer
+ok   a mesh that a smaller element size does not change is no second check
+ok   an ordinary study is meshed as ever
+ok   nothing is left behind by the tries
+ok   the L's inside edge is one, its ends too
+ok   a flat face is not
+ok   an outside edge is not
+ok   a bolt hole's rim is not
+ok   a fillet is not
+ok   nowhere is not
+-- check: 183.4 s
+SHAPE STUDY: 53 checks, 0 failed
+@@ ended check exit 0 after 183 s
+
+== creases
+ok   a narrow face beside a wide one is judged (1.17 beside 10 mm, 9.8 mm long)
+ok   a crease of 7.18 mm with something tiny at one end is judged, and that costs little
+ok   a high node far from every crease counts by itself, whichever crease claims it
+ok   no triangle near a crease is missed, however long it is
+ok   every node counts: the number is a node's, and climbs
+ok   elements longer than 0.3 of a facet at the highest stress: rough; then finer ones: not rough
+ok   rough: a pass by 1.4 times is looked at again
+ok   the round notch: about one and a half times the 83 MPa of its neck, which is pulled and bent
+ok   the same with facets that turn 25 degrees: 3 % too low to 40 % too high, not the peak of one point
+ok   ... it counts with that
+ok   ... and the next mesh says nearly the same
+ok   the same with facets that turn 40 degrees: 3 % too low to 40 % too high, not the peak of one point
+ok   ... it counts with a little more, not settled
+ok   ... and the next mesh says nearly the same
+ok   the same with facets that turn 40 degrees, a facet lowest: 3 % too low to 40 % too high, not the peak of one point
+ok   ... it counts with a little more, not settled
+ok   ... and the next mesh says nearly the same
+ok   a V of 60 degrees counts with more than its neck with the bending in it
+ok   ... a part whose neck alone is too weak fails
+ok   ... and with a fifth more in its ground it never passes
+ok   ... its number is not settled, and says so
+ok   ... it is no pass and no failure either
+ok   a V of 130 degrees counts with more than its neck with the bending in it
+ok   ... a part whose neck alone is too weak fails
+ok   ... and with a fifth more in its ground it never passes
+ok   the original's own corners are real ones
+ok   the new skin meets a face that stays: not settled, and says so
+ok   ... the same number on a finer mesh, while its node climbs
+ok   a round groove round a bar: its neck carries 102 MPa, its ground up to a half more
+ok   the same with flat faces, where creases of both kinds meet: 3 % too low to 25 % too high
+ok   ... settled, while single points climb
+-- creases: 838.6 s
+SHAPE STUDY: 31 checks, 0 failed
+@@ ended creases exit 0 after 839 s
+
+== corner
+ok   a sharp inside corner of the part itself is found
+ok   ... with a fillet there is nothing to say
+ok   ... under 1.5 times what is asked for it is amber
+ok   ... on a coarse mesh too, and what its own edge says
+ok   ... and amber under 1.5 times of its own number
+ok   ... green from there on; nothing of it with a fillet
+ok   a corner that a body to be kept free cut into the part: its own number
+ok   ... its mean counts as before, like that of any crease
+ok   ... and the words say whose corner it is, once
+ok   ... amber under 1.5 times, and the cure that fits
+ok   ... green from there on, with a note
+ok   ... without a limit there it is a crease of the skin
+ok   ... from 1.5 times on green, with the sentence
+ok   ... the round one is green in both
+ok   a new round skin that runs into a round pin that stays: a corner with its own number
+ok   ... amber under 1.5 times, not called the part's own
+ok   ... green from there on, with a note
+ok   ... drawn by the person it is the part's own
+ok   ... every node round it counts
+ok   a fault of the program is no answer, and said in plain words
+ok   inside corners of pin on a cone
+ok   inside corners of two round bars across
+ok   inside corners of a cross hole
+-- corner: 29.0 s
+SHAPE STUDY: 23 checks, 0 failed
+@@ ended corner exit 0 after 29 s
+
+== hidden
+ok   a hole's edge where a shallow crease runs into it counts itself
+ok   ... so it is not green
+ok   a steep crease counts with its bound, also where its nodes are not the highest
+ok   a sharp corner of the part itself has its own number, wherever the highest stress is
+ok   a round boss that was drawn: a corner of the part itself
+ok   ... its own number is that of a point
+ok   ... one that nobody drew: not blamed on them, more than any point there, not settled
+ok   a person's faces are theirs, the skin's are its own: a ring
+ok   a person's faces are theirs, the skin's are its own: a ring round a boss
+ok   a person's faces are theirs, the skin's are its own: an L
+ok   a splinter in a corner changes nothing
+ok   ... and takes no memory, whatever is known of the cubes
+ok   a corner with too many pieces cannot be judged: not green where it could decide, and said
+ok   ... and no word where twice its highest point would do
+ok   a round floor that meets a flat wall that stays: a mean, not settled
+ok   flat faces that are no planes by name have creases too
+ok   ... alone, or one of a row
+ok   ... two notches: in doubt a row when they are near each other
+ok   how thick a part is behind a crease is asked along all of it
+-- hidden: 126.4 s
+SHAPE STUDY: 19 checks, 0 failed
+@@ ended hidden exit 0 after 127 s

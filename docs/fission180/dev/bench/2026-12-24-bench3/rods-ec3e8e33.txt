@@ -1,0 +1,15 @@
+Rods 4:4:2 and 4:4:3 at ec3e8e33b1a, one at a time
+
+== rod-4_4_2
+@@ facets 4 x 4 / 2       cube 2.2 mesh 1: nodes   2509 counted 76.99 mean 76.99 peak 81.16 at [-0.9755, 4.9039, 14.1549] elements 1.95 rough True |  | in a crease, an inside corner of 158 degrees between its skin and a ro 2 s
+@@ facets 4 x 4 / 2       cube 2.2 mesh 2: nodes  37630 counted 85.26 mean 85.26 peak 103.5 at [0.9755, 4.9039, 14.1549] elements 0.618 rough True |  | in a crease, an inside corner of 158 degrees between its skin and a ro 51 s
+@@ facets 4 x 4 / 2       cube 2.2 mesh 3: nodes 133001 counted 86.29 mean 86.29 peak 139.1 at [4.1573, -2.7779, 14.1549] elements 0.152 rough False |  | in a crease, an inside corner of 158 degrees between its skin and a ro 551 s
+@@ END
+@@ ended 4:4:2 exit 0
+
+== rod-4_4_3
+@@ facets 4 x 4 / 3       cube 2.2 mesh 1: nodes   3204 counted 77.82 mean 77.82 peak 79.85 at [-4.253, -2.6275, 14.1236] elements 1.04 rough True |  | in a crease, an inside corner of 165 degrees between its skin and a ro 3 s
+@@ facets 4 x 4 / 3       cube 2.2 mesh 2: nodes  59561 counted 83.58 mean 83.58 peak 99.16 at [-4.9348, -0.8, 14.1236] elements 0.357 rough True |  | in a crease, an inside corner of 165 degrees between its skin and a ro 124 s
+@@ facets 4 x 4 / 3       cube 2.2 mesh 3: nodes 181474 counted 84.06 mean 84.06 peak 116.9 at [-4.253, 2.6275, 14.1236] elements 0.091 rough True |  | in a crease, an inside corner of 165 degrees between its skin and a ro 847 s
+@@ END
+@@ ended 4:4:3 exit 0
