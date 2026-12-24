@@ -24,6 +24,7 @@ from . import electronics_draw as draw
 from . import touch_core, touchpad_core, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
 from .ecad import units
+from .ecad.model import Fact
 from .ecad.store import unswept
 
 Scene, Layer, Item, Grid, View, Palette = draw.Scene, draw.Layer, draw.Item, draw.Grid, draw.View, draw.Palette
@@ -390,7 +391,7 @@ class Canvas(QtWidgets.QWidget):
     left = Signal()  # the pointer left the picture
     hint_changed = Signal(str)
     tool_changed = Signal(object)
-    told = Signal(str)  # a refusal or a remark, in words
+    told = Signal(object)  # a refusal or a remark, in words; a Fact (ecad/model.py) when nothing needs looking at
 
     def __init__(self, scene=None, parent=None, grid=None, look=None):
         super().__init__(parent)
@@ -1045,6 +1046,7 @@ class Canvas(QtWidgets.QWidget):
 
 def fill_menu(menu, entries):
     """[(text, function or a list of entries[, enabled or the reason why not[, ticked]])] into a QMenu; None: a line."""
+    menu.setToolTipsVisible(True)  # (the reasons)
     for entry in entries:
         if entry is None:
             menu.addSeparator()
@@ -1100,7 +1102,7 @@ def read_length(text, unit="mm"):
             break
     if not text:
         raise ValueError("Type a length, for example 1.27 mm or 50 mil.")
-    return int(round(typed_number.worked_out(text) * UNITS[unit][0]))
+    return units.typed(typed_number.worked_out(text) * UNITS[unit][0] / units.MM)
 
 
 def design_unit(doc):
@@ -1204,11 +1206,11 @@ class EditorPage(QtWidgets.QWidget):
             pass
 
     def tell(self, text):
-        """A remark or a refusal: in the line for six seconds, and in the log."""
+        """A remark or a refusal: in the line for six seconds, and in the log. Orange, unless it is a Fact (ecad/model.py)."""
         from . import log
 
         log("electronics: %s" % text)
-        self.words.setProperty("told", True)
+        self.words.setProperty("told", not isinstance(text, Fact))
         self.words.style().polish(self.words)
         self.words.setText(text)
         self.words.setToolTip(text)

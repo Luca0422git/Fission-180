@@ -31,6 +31,18 @@ from dataclasses import dataclass, field
 FORMAT = 1  # of the JSON that is saved in a design; from_dict() reads every older one
 
 
+class Fact(str):
+    """Words that tell what was done or how it is, where nothing needs looking at: the line under the picture shows them in the
+    colour of all text. Everything else that is told (refused, still open, found) is orange there. "%" and "+" make a plain str of
+    one again: put Fact() round the finished words."""
+
+
+def told(notes):
+    """Several remarks as one: a Fact when all of them are."""
+    words = " ".join(notes)
+    return Fact(words) if all(isinstance(one, Fact) for one in notes) else words
+
+
 def new_uid():
     return str(uuid.uuid4())
 
@@ -900,6 +912,7 @@ class Rules(Thing):
     erc_severities: dict = plain(dict)
     pin_map: list = plain(list)  # the ERC's table where it was changed
     exclusions: list = plain(list)  # findings the person has accepted (drc.key / erc.key)
+    measured: dict = plain(dict)  # {drc.key: what was measured when it was accepted (nm)}; none for KiCad's: drc.remember()
     custom: str = ""  # the text of a .kicad_dru file (kept; what we understand of it is in drc.py)
     project: dict = plain(dict)  # everything else of the .kicad_pro file, as it was read
 

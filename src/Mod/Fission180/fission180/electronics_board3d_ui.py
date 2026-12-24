@@ -121,7 +121,7 @@ class CreatePCBPanel(taskui.Panel):
         self.outline = QtWidgets.QComboBox()
         self.outline.setObjectName("Fission180PCBOutline")
         self.outline.setToolTip("Click a sketch or a flat face in the 3D view, or choose a sketch here. Closed curves inside it become cut-outs.")
-        self.found = []
+        self.found, self.drawn = [], {}
         for sketch in doc.findObjects("Sketcher::SketchObject"):
             if not electronics_sketch.problem(sketch):
                 self._offer(sketch.Label, sketch, "")
@@ -176,10 +176,17 @@ class CreatePCBPanel(taskui.Panel):
             return False
         thing, face = self.found[index]
         try:
-            sketch = electronics_sketch.sketch_of_face(thing, face) if face else thing
-            if face:
-                self.doc.recompute([sketch])
-            obj = self.obj or _new_design(self.doc)
+            if face:  # (what is made here stays for the next OK when this one is refused)
+                if (thing.Name, face) not in self.drawn:
+                    self.drawn[thing.Name, face] = electronics_sketch.sketch_of_face(thing, face)
+                    self.doc.recompute([self.drawn[thing.Name, face]])
+                sketch = self.drawn[thing.Name, face]
+            else:
+                sketch = thing
+            why = electronics_sketch.problem(sketch)
+            if why:
+                raise electronics_sketch.OutlineError(why)
+            obj = self.obj = self.obj or _new_design(self.doc)
             thick = round(self.thickness.value() * MM)
             with electronics.edit(obj, "Create PCB") as design:
                 if thick != design.board.thickness:
@@ -496,7 +503,22 @@ class SettingsCommand(electronics_ui.Command):
         _dialog(lambda: SettingsPanel(App.ActiveDocument, _design()))
 
 
+class PushOptionsCommand(electronics_ui.Command):
+    label = "Push to 3D PCB with Options"
+    tip = "Show the 3D board and choose what is on it: traces, small vias, copper as bodies"
+    icon = "elec_settings"
+
+    def why(self):
+        return electronics_ui.no_board3d() or ("" if _design() is not None else electronics_ui.NO_DESIGN)
+
+    def run(self):
+        obj = _design()
+        if electronics_ui.show_board3d(obj):
+            _dialog(lambda: SettingsPanel(obj.Document, obj))
+
+
 COMMANDS = {
+    "Fission180_ElecPush3DOptions": PushOptionsCommand,
     "Fission180_ElecAssociativePCB": AssociativeCommand,
     "Fission180_ElecIndependentPCB": IndependentCommand,
     "Fission180_ElecLinkOutline": LinkCommand,

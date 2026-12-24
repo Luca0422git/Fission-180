@@ -174,6 +174,7 @@ def _named(design, name):
 def create(doc, name="Electronics", copper=2, design=None, texts=None):
     """A new electronics design in `doc`, with `design` or an empty one in it: one undo step, or part of the open one.
     `texts`: store.dump(design) made before (a big design read beside the window)."""
+    name = store.whole(name)
     design = design or model.new_design(name, copper)
     if texts is not None and design.name != name:
         texts = dict(texts, **store.dump(_named(design, name), ["design"]))
@@ -221,7 +222,7 @@ def remove(obj, name="Delete Electronics Design"):
 def rename(obj, name):
     """Its name in the browser and on its tabs: one undo step."""
     with edit(obj, "Rename %s" % obj.Label, ["design"]) as design:
-        design.name = name
+        design.name = store.whole(name)
 
 
 DAMAGED = "%s is damaged in this file: %s. Nothing of it was changed: open an earlier version of this design (File > Version History), or delete it."
@@ -240,6 +241,18 @@ def readable(doc):
 
 def texts_of(obj):
     return {name: getattr(obj, _prop(name), "") for name in store.NAMES}
+
+
+class Gone(ElectronicsError):
+    """The electronics design was deleted, or its document closed."""
+
+
+def there(obj):
+    """It is still in its document. (Writing into one that is not crashes FreeCAD.)"""
+    try:
+        return obj.Document is not None and bool(obj.Name) and obj.Document.getObject(obj.Name) is not None
+    except (ReferenceError, RuntimeError, AttributeError):
+        return False
 
 
 def read(obj):
@@ -279,6 +292,8 @@ def _companions(obj, design):
 def edit(obj, name, sections=None):
     """Change the Design as one undo step `name`. `sections`: the ones that can have changed (store.NAMES), to spare
     the writing of a big board's others; None: all are compared. See the module's text for steps inside steps."""
+    if not there(obj):
+        raise Gone("This electronics design is not there any more: nothing was changed.")
     proxy = obj.Proxy
     if getattr(proxy, "_editing", False):
         proxy._sections = None if sections is None or proxy._sections is None else set(proxy._sections) | set(sections)
@@ -293,6 +308,7 @@ def edit(obj, name, sections=None):
     proxy._editing, proxy._sections, proxy._failed = True, None if sections is None else set(sections), None
     changed = []
     try:
+        proxy._own_step = App.getActiveTransaction() is None and obj.Document.Name not in _CLOSING
         with _step(obj.Document, name):
             yield design
             if proxy._failed is not None:
@@ -309,6 +325,11 @@ def edit(obj, name, sections=None):
         proxy._editing, proxy._failed = False, None
     if changed:
         _tell(obj, changed)
+
+
+def undoes(obj):
+    """Inside edit(): whether an error takes back everything (the undo step is edit's own, not a dialog's that stays open)."""
+    return bool(getattr(obj.Proxy, "_own_step", False))
 
 
 def editing(obj):

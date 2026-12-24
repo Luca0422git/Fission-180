@@ -163,3 +163,67 @@ def test_no_via_for_a_pad_that_is_alone():
     made = tidy.fanout(d, tidy.pads_of(d))
     assert len(made.done) == 2 and len(made.alone) == 1
     assert "1 pad is joined to nothing else" in made.words()
+
+
+def test_a_line_cuts_traces():
+    d = board((0, 0, "A"), (20, 0, "A"), (0, 5, "B"), (20, 5, "B"))
+    for y, net in ((0, "A"), (5 * MM, "B")):
+        ops.add_track(d, [(0, y), (20 * MM, y)], "F.Cu", net=net)
+    first = [t.uid for t in d.board.tracks]
+    uids = tidy.cut(d, (8 * MM, -MM), (8 * MM, 6 * MM))
+    assert len(uids) == 4 and set(first) < set(uids)
+    assert [(t.uid, t.x1, t.x2, t.net) for t in d.board.tracks] == [
+        (uids[0], 0, 8 * MM, "A"), (uids[1], 8 * MM, 20 * MM, "A"), (uids[2], 0, 8 * MM, "B"), (uids[3], 8 * MM, 20 * MM, "B")]
+    assert connect.Connections(d.board).open_count == 0  # no gap: still joined
+    with pytest.raises(ops.BoardError, match="crosses no trace"):
+        tidy.cut(d, (8 * MM, -MM), (8 * MM, 6 * MM))  # there is a joint already
+    tidy.cut(d, (14 * MM, 4 * MM), (14 * MM, 6 * MM), gap=2 * MM)
+    assert [(t.x1, t.x2) for t in d.board.tracks if t.net == "B"] == [(0, 8 * MM), (8 * MM, 13 * MM), (15 * MM, 20 * MM)]
+    assert connect.Connections(d.board).open_count == 1
+
+
+def test_what_a_line_does_not_cut():
+    d = board((0, 0, "A"), (20, 0, "A"))
+    ops.add_track(d, [(0, 0), (20 * MM, 0)], "F.Cu", net="A")
+    across = (8 * MM, -MM), (8 * MM, MM)
+    for a, b, layers in ((*across, ["B.Cu"]), ((8 * MM, MM), (8 * MM, 2 * MM), None), ((0, MM), (20 * MM, MM), None)):
+        with pytest.raises(ops.BoardError, match="crosses no trace"):
+            tidy.cut(d, a, b, layers=layers)
+    ops.lock(d, [d.board.tracks[0].uid])
+    with pytest.raises(ops.BoardError, match="locked"):
+        tidy.cut(d, *across)
+    ops.lock(d, [d.board.tracks[0].uid], False)
+    tidy.cut(d, *across, gap=50 * MM)  # wider than the trace is long
+    assert not d.board.tracks
+
+
+def test_an_arc_is_cut_twice():
+    # half a circle of 5 mm about (5, 0) from (0, 0) over (5, 5) to (10, 0); y = 3 crosses it at x = 1 and x = 9
+    d = board((0, 0, "A"), (10, 0, "A"))
+    ops.add_track(d, [(0, 0), (5 * MM, 5 * MM, 10 * MM, 0)], "F.Cu", net="A")
+    long = ops.track_length(d.board.tracks[0])
+    tidy.cut(d, (-MM, 3 * MM), (11 * MM, 3 * MM))
+    ends = [value for t in d.board.tracks for value in (t.x1, t.y1, t.x2, t.y2)]
+    assert ends == pytest.approx([0, 0, 1 * MM, 3 * MM, 1 * MM, 3 * MM, 9 * MM, 3 * MM, 9 * MM, 3 * MM, 10 * MM, 0], abs=3)
+    assert sum(map(ops.track_length, d.board.tracks)) == pytest.approx(long, abs=50)
+    for t in d.board.tracks:
+        assert ops.arc_circle((t.x1, t.y1), t.mid, (t.x2, t.y2)) == pytest.approx((5 * MM, 0, 5 * MM), abs=200)
+    assert connect.Connections(d.board).open_count == 0
+
+
+def test_good_news_is_a_fact():
+    """What the line under the picture shows in orange is what is left, refused or found (model.Fact)."""
+    from fission180.ecad import autoroute, model
+
+    def fact(words):
+        return isinstance(words, model.Fact)
+
+    assert fact(tidy.Fanned(done=["U1.1"]).words()) and fact(tidy.Fanned(done=["U1.1"], joined=["U1.2"]).words())
+    assert not fact(tidy.Fanned(done=["U1.1"], left=["U1.2"]).words()) and not fact(tidy.Fanned().words())
+    one, two = model.Fact("R1 is 330 now."), model.Fact("R2 is 470 now.")
+    assert model.told([one, two]) == "R1 is 330 now. R2 is 470 now." and fact(model.told([one, two]))
+    assert not fact(model.told([one, "This joined net A and net B."]))
+    made = autoroute.Made(asked=2)
+    assert fact(made.words())
+    made.left = [("A", "J1.1", "J2.1")]
+    assert not fact(made.words())

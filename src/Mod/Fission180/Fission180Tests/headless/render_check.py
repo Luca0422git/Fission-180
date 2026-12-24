@@ -13,6 +13,7 @@ renderer), without a window:
             own appearance; a hidden body and one in a hidden component are not there
   decal     a decal's four quarters (red, green, blue, clear) lie where they were laid: on a flat
             face, round a cylinder in a moved component; half solid, half of its colour; hidden: gone
+  board     a circuit board shows its pads and traces on the side they are on
   glass     a red ball is seen through a glass plate, not through a painted one
   metal     chrome shows what is around it, a painted block shows its own colour
   ground    the floor is darker where the design shades it, the transparent picture has the shadow
@@ -831,7 +832,32 @@ def settings():
     os.rmdir(os.path.dirname(path))
 
 
-CHECKS = (light, place, fitted, colour, decal, glass, metal, ground, sun, mirror, cut, rim, same, stop,
+def board():
+    """What is printed on a circuit board is on it: a pad is gold, the mask beside it green, on both sides."""
+    from fission180 import electronics
+    from fission180 import electronics_board3d as b3d
+    from fission180.ecad import board_ops, model
+
+    mm, size = 1_000_000, (480, 360)
+    doc = design("Printed")
+    drawn = model.new_design("Printed")
+    board_ops.set_outline(drawn, board_ops.rectangle(0, 0, 30 * mm, 20 * mm))
+    drawn.board.tracks.append(model.Track(5 * mm, 5 * mm, 15 * mm, 5 * mm, 2 * mm, "B.Cu", uid="t"))
+    board_ops.add_mounting_hole(drawn, 20 * mm, 12 * mm, 2 * mm, 6 * mm)
+    b3d.update(electronics.create(doc, "Printed", design=drawn))
+    for view, z in (("top", 1.6), ("bottom", 0.0)):
+        pixels, camera = picture(doc, "board_" + view, dict(EVEN), size, view=view)
+        if pixels is None:
+            continue
+        pad, mask, trace = (_color_at(pixels, camera, (x, 20 - y, z), size)[:3] for x, y in ((22, 12), (8, 12), (10, 5)))
+        words = [[int(c) for c in one] for one in (pad, mask, trace)]
+        say(pad[0] > 1.3 * pad[2] and pad[0] > pad[1] and pad[0] > 1.5 * mask[0], "a board from the %s: its pad is bare copper" % view, words)
+        say(mask[1] > 1.2 * mask[0], "a board from the %s: green beside it" % view, words)
+        lighter = float(trace[1]) - float(mask[1])
+        say(lighter > 8 if view == "bottom" else abs(lighter) < 4, "a board from the %s: the trace is on the back only" % view, words)
+
+
+CHECKS = (light, place, fitted, colour, decal, board, glass, metal, ground, sun, mirror, cut, rim, same, stop,
           troubles, big, inches, settings)
 
 

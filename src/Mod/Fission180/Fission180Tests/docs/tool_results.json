@@ -19881,7 +19881,7 @@
   "args": {},
   "note": "at rest: the LED gets 9.5 mA",
   "answer": {
-   "text": "At rest, in V and A. Nothing exceeds a limit that is known. 1 part was not simulated.\n{\"verdict\":\"Nothing exceeds a limit that is known. 1 part was not simulated.\",\n\"not_simulated\":[\"J1 was not simulated: a connector or test point does nothing by itself; supply its nets. The rule check (Validate) finds nothing wrong with its wiring.\"],\n\"rest\":{\"I(D1)\":0.009472,\"I(R1)\":0.009472,\"I(supply +5V)\":-0.009472,\"V(+5V)\":5,\"V(GND)\":0,\"V(LED_A)\":1.874},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
+   "text": "At rest, in V and A. Nothing exceeds a limit that is known.\n{\"verdict\":\"Nothing exceeds a limit that is known.\",\n\"not_simulated\":[\"J1: a connector, nothing to simulate.\"],\n\"rest\":{\"I(D1)\":0.009472,\"I(R1)\":0.009472,\"I(supply +5V)\":-0.009472,\"V(+5V)\":5,\"V(GND)\":0,\"V(LED_A)\":1.874},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
    "is_error": false
   }
  },
@@ -19946,7 +19946,7 @@
   },
   "note": "the current while the supply rises from 0 to 5 V",
   "answer": {
-   "text": "A supply swept. Nothing exceeds a limit that is known. 1 part was not simulated.\n{\"verdict\":\"Nothing exceeds a limit that is known. 1 part was not simulated.\",\n\"not_simulated\":[\"J1 was not simulated: a connector or test point does nothing by itself; supply its nets. The rule check (Validate) finds nothing wrong with its wiring.\"],\n\"over\":\"+5V, V\",\n\"points_calculated\":51,\n\"from\":0,\n\"to\":5,\n\"curves\":{\"I(R1)\":{\"min\":0,\"max\":0.009472,\"last\":0.009472,\"points\":[[0,0],[1.5,1.046e-05],[1.6,5.685e-05],[1.7,0.0001822],[2,0.0008502],[2.6,0.002486],[3.6,0.005365],[5,0.009472]]}},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
+   "text": "A supply swept. Nothing exceeds a limit that is known.\n{\"verdict\":\"Nothing exceeds a limit that is known.\",\n\"not_simulated\":[\"J1: a connector, nothing to simulate.\"],\n\"over\":\"+5V, V\",\n\"points_calculated\":51,\n\"from\":0,\n\"to\":5,\n\"curves\":{\"I(R1)\":{\"min\":0,\"max\":0.009472,\"last\":0.009472,\"points\":[[0,0],[1.5,1.046e-05],[1.6,5.685e-05],[1.7,0.0001822],[2,0.0008502],[2.6,0.002486],[3.6,0.005365],[5,0.009472]]}},\n\"supplies\":{\"+5V\":\"DC 5\"},\n\"notes\":[\"+5V is supplied with 5 V, as its name says.\"]}",
    "is_error": false
   }
  },

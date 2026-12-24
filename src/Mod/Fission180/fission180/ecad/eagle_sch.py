@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 
 from . import eagle_draw as draw
 from . import model, netlist, place
-from .eagle_lib import Shelf, clean, say_counts
+from .eagle_lib import Shelf, clean, say_counts, variants_said
 from .eagle_xml import EagleFileError, Node, barred, number_of, plain, some, turn_of
 from .units import MM, angle as tidy
 
@@ -183,7 +183,7 @@ class Source:
             report.say("Parts that are on no sheet: %s." % some(self.unplaced))
         variants = [one.get("name") for one in node.inside("variantdefs", "variantdef") if one.get("name")]
         if variants:
-            report.say('The assembly variants (%s) are not kept apart: the parts are fitted as in %s.' % (some(variants), '"%s"' % self.variant if self.variant else "the default one"))
+            report.say(variants_said(variants, self.variant))
         if len(sheets) > 1:
             report.say("EAGLE's %d sheets are boxes on a first sheet of their own: open one to see its page." % len(sheets))
         approved = len(node.inside("errors", "approved"))

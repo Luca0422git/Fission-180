@@ -169,6 +169,26 @@ class Mine(Case):
             lib_ops.sch_ops.place_part(design, elec.fetch(elec.SHELVES.find("LDO 5")), 0, 0)
         part = electronics.read(other).library.parts[0]
         self.assertEqual((part.name, part.spice.get("model"), part.description), ("LDO 5", "MYQ", "A regulator of mine"))
+        # a full disk in the middle of the change: what is in My Library stays whole, wherever it stops
+        from fission180 import os_files
+
+        was, move, count = self.files(), os_files.move_path, [0]
+        try:
+            for stop in range(1, 7):
+                count[0] = 0
+
+                def failing(src, dst):
+                    count[0] += 1
+                    if count[0] == stop:
+                        raise OSError(28, "No space left on device")
+                    move(src, dst)
+
+                os_files.move_path = failing
+                with self.assertRaises(elec.LibraryError):
+                    elec.keep(self.obj, ["LDO 5"], replace=True)
+                self.assertEqual((self.files(), self.mine()), (was, ["LDO 5"]), "stopped at %d" % stop)
+        finally:
+            os_files.move_path = move
         # Update Design from All Libraries brings the new one
         elec.keep(self.obj, ["LDO 5"], replace=True, supplier="Shop", number="L-5")
         work = lib_ui._all_new(electronics.read(other))

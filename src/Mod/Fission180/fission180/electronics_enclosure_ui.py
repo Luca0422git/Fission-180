@@ -5,9 +5,10 @@ takes it away. With a part of an enclosure picked the dialog edits that one."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import electronics_board3d_ui, electronics_ui, parameters, taskui, warn
+from . import commands, electronics_board3d_ui, electronics_ui, parameters, taskui, warn
 from . import electronics_enclosure as case
 from .compat import QtCore, QtWidgets
+from .electronics_board3d import Stopped
 
 ROWS = (
     ("Wall", "Wall"),
@@ -40,7 +41,12 @@ class EnclosurePanel(taskui.Panel):
         self.said = []
         try:
             if part is None:
-                self.part = case.make(obj)
+                with case.progress():
+                    self.part = case.make(obj)
+        except Stopped:
+            self.cleanup()
+            taskui._end_transaction(doc, abort=True)
+            raise  # (the command says it; no dialog)
         except ValueError as exc:
             self.said = [str(exc)]
         for name, label in ROWS:
@@ -98,7 +104,12 @@ class EnclosurePanel(taskui.Panel):
             for name, field in self.fields.items():
                 if abs(field.value() - self._value(name)) > 1e-6:
                     parameters.set_user(self.doc, self._full(name), "%.6g mm" % field.value())
-            words = case.choose(self.part, self.chosen())
+            with case.progress():
+                words = case.choose(self.part, self.chosen())
+        except Stopped as exc:  # (half of it is changed in the dialog's own undo step: all of that goes)
+            self.reject()
+            commands.tell(str(exc))
+            return False
         except ValueError as exc:
             self._say(["⚠ %s" % exc])
             return False

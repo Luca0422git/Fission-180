@@ -159,6 +159,11 @@ Regulators (78xx, 79xx, AMS1117, LM317, AP2112K), comparators (LM393, LM339), th
 behaviour (`ecad/parts/behaviour.py`), made from the public block diagrams; each says in its own words what it shows and
 what not, and the simulation passes that on. Beside ngspice: `tools/fission180/ecad/compare_spice.py`, the decks `chip_*`.
 
+**What switches on and off by itself** (`ecad/spice_swing.py`): a 555, a Schmitt gate, a comparator or op amp round a capacitor, two gates
+in a ring, two transistors that take turns. Its rest tells nothing, so the panel starts with *Over time*, about four periods long by the
+textbook's formula, and the verdict at rest says so in place of calling the LEDs dark. A run over time begins with the capacitor that
+decides empty, as when the supply comes on: from the calculated balance a Schmitt gate or a ring of gates would never start.
+
 ## What the parts stand
 
 The verdict after a simulation (`ecad/spice_verdict.py`) holds each part against these numbers. The list is

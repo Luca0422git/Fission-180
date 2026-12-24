@@ -201,6 +201,7 @@ class Script:
             self.changed += done.uids
             if done.left and not done.uids:
                 raise Refused("found no way: %s" % self._left(done))
+            self.notes += done.notes
             if done.left:
                 self.notes.append("Not all of it could be routed: %s." % self._left(done))
             return
@@ -297,6 +298,7 @@ class Script:
         nets = [net_named(self.board, one) for one in op["nets"]] if "nets" in op else None
         done = self._router().route(self.design, nets=nets)
         self.changed += done.uids
+        self.notes += done.notes
         if done.left:
             more = " and %d more" % (len(done.left) - 6) if len(done.left) > 6 else ""
             self.notes.append("Could not route %s%s. %s" % (self._left(done), more, " ".join(done.tips)))

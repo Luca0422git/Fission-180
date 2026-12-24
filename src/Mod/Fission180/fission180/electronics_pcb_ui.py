@@ -18,6 +18,7 @@ from . import electronics_pcb_dialogs as dialogs
 from . import electronics_pcb_tools as tools
 from .compat import QtCore
 from .ecad import board_ops, drc
+from .ecad.model import Fact, told
 from .electronics_canvas import design_unit
 from .electronics_pcb_editor import SECTIONS, BoardEditor
 
@@ -194,7 +195,7 @@ class PcbPage(BoardEditor):
         self.read()
         self._arrange()
         count = self.open_count
-        self.say("Ratsnest: %s." % ("nothing left to do" if not count else "%d connection%s still to be routed" % (count, "" if count == 1 else "s")))
+        self.say(Fact("Ratsnest: nothing left to do.") if not count else "Ratsnest: %d connection%s still to be routed." % (count, "" if count == 1 else "s"))
 
     # -- windows
     def open_window(self, window):
@@ -202,6 +203,8 @@ class PcbPage(BoardEditor):
         self.windows.append(window)  # (kept while it is open)
 
         def finished(_result):
+            if self.closed:
+                return  # (the editor went, and its window with it)
             try:
                 self.window().activateWindow()  # (the keys are the board's again)
                 self.canvas.setFocus()
@@ -270,7 +273,7 @@ class PcbPage(BoardEditor):
 
         changes = sync.board_from_schematic(self.design)
         if not changes and not changes.problems:
-            return self.say("The board has everything the schematic has.")
+            return self.say(Fact("The board has everything the schematic has."))
         return self.open_window(dialogs.UpdateWindow(self, changes))
 
     # -- the check
@@ -292,7 +295,7 @@ class PcbPage(BoardEditor):
         if getattr(found, "stopped", False):
             return self.say("Stopped: not everything was checked.")
         bad = sum(one.severity == "error" for one in found)
-        self.say("DRC: nothing wrong." if not found else "DRC: %d error%s, %d warning%s." % (
+        self.say(Fact("DRC: nothing wrong.") if not found else "DRC: %d error%s, %d warning%s." % (
             bad, "" if bad == 1 else "s", len(found) - bad, "" if len(found) - bad == 1 else "s"))
 
     def show_errors(self):
@@ -325,7 +328,7 @@ class PcbPage(BoardEditor):
 
     def autorouter(self, nets=None, ends=None, at_once=False):
         if not self.open_count:
-            return self.say("Everything is routed already.")
+            return self.say(Fact("Everything is routed already."))
         nets = self._nets_chosen() if nets is None else nets
         return self.open_window(dialogs.AutorouterWindow(self, nets, ends, at_once=at_once or ends is not None))
 
@@ -348,6 +351,14 @@ class PcbPage(BoardEditor):
 
         return self.canvas.start(tools.SpotTool(self, "QuickRoute Signal" if whole else "QuickRoute Airwire",
                                                 "Click an airwire: its whole net is routed" if whole else "Click an airwire: it is routed", put, exact=True))
+
+    def quick_route_many(self):
+        """QuickRoute Multiple: the signals of what is chosen, or of the airwires clicked until Enter."""
+        nets = [] if not self.open_count else self._nets_chosen()
+        if nets or not self.open_count:
+            return self.autorouter(nets, at_once=True)
+        return self.canvas.start(tools.GatherTool(self, "QuickRoute Multiple", "Click airwires one after the other, then press Enter: their signals are routed",
+                                                  lambda nets: self.autorouter(nets, at_once=True)))
 
     def outline_from_sketch(self):
         """The board's outline follows a sketch of the design, or is made from it once (electronics_sketch)."""
@@ -436,8 +447,8 @@ def _first_parts(obj):
         count = len(design.board.footprints)
         if not count and not done.problems:
             return ""
-        said = "%d part%s came from the schematic." % (count, "" if count == 1 else "s")
-        return " ".join([said] + done.problems[:3] + (["%d more could not come: Update from Schematic lists them." % (len(done.problems) - 3)]
+        said = Fact("%d part%s came from the schematic." % (count, "" if count == 1 else "s"))
+        return told([said] + done.problems[:3] + (["%d more could not come: Update from Schematic lists them." % (len(done.problems) - 3)]
                                                       if len(done.problems) > 3 else []))
     except Exception as exc:
         warn("electronics, the board's first parts: %s" % exc)
@@ -502,6 +513,7 @@ COMMANDS = {
     "Fission180_ElecPcbAuto": _auto("Autorouter", "Find traces for what is open: all of it, or the nets of what is chosen", "elec_autorouter", "autorouter"),
     "Fission180_ElecPcbQuickWire": _auto("QuickRoute Airwire", "Click an airwire: it is routed", "elec_quick_wire", "quick_route"),
     "Fission180_ElecPcbQuickNet": _auto("QuickRoute Signal", "Click an airwire: its whole net is routed", "elec_quick_net", "quick_route", True),
+    "Fission180_ElecPcbQuickMany": _auto("QuickRoute Multiple", "Route several signals in one go: click their airwires, then Enter", "elec_quick_many", "quick_route_many"),
     "Fission180_ElecPcbUpdate": _command("Update from Schematic", "Bring the schematic's new parts, values and nets to the board", "elec_update", "update_from_schematic"),
     "Fission180_ElecPcbShape": _command("Board Shape", "Draw the board's outline or a cutout, or take it from a sketch", "elec_board_shape", "start_outline"),
     "Fission180_ElecPcbMove": _command("Move", "Move parts; a right click turns them, the middle button turns them over, their airwires follow", "move", "start_move"),
@@ -535,6 +547,7 @@ COMMANDS = {
     "Fission180_ElecPcbName": _command("Name", "The name of a part, or the net of a trace", "elec_name", "name_chosen"),
     "Fission180_ElecPcbValue": _command("Value", "The value of a part", "elec_value", "name_chosen", True),
     "Fission180_ElecPcbSplit": _command("Split", "Give a trace a corner", "elec_split", "start_split"),
+    "Fission180_ElecPcbSlice": _command("Slice", "Draw a line across traces: each is cut in two", "elec_slice", "start_slice"),
     "Fission180_ElecPcbMiter": _command("Miter", "Cut or round the corner of a trace", "elec_miter", "start_miter"),
     "Fission180_ElecPcbOptimize": _command("Optimize", "Take pieces of a trace that go straight on together", "elec_optimize", "optimize"),
     "Fission180_ElecPcbFanout": _command("Fanout Device", "A short trace and a via for every surface pad of the chosen parts", "elec_fanout", "fanout"),

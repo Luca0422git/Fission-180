@@ -15,11 +15,10 @@ import json
 import os
 import posixpath
 import re
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import model
+from .. import model, together
 from . import kept, old, pieces, sch, sexpr, sym
 from .pieces import KiCadFileError, q
 
@@ -750,20 +749,9 @@ def _write_all(folder, texts, look=False):
         goals[goal] = data
     if look:
         return [goal.relative_to(top).as_posix() for goal in goals if goal.exists()]
-    ready = {}
-    try:
-        for goal, data in goals.items():
-            goal.parent.mkdir(parents=True, exist_ok=True)
-            handle, made = tempfile.mkstemp(prefix=".fission180-", dir=goal.parent)
-            ready[goal] = made
-            with os.fdopen(handle, "wb") as file:
-                file.write(data)
-            os.chmod(made, 0o644)
-            if goal.is_dir():
-                raise KiCadFileError("%s is a folder, a file has to go there: nothing was saved" % goal.name)
-        for goal, made in ready.items():
-            os.replace(made, goal)
-    finally:
-        for made in ready.values():
-            Path(made).unlink(missing_ok=True)
+    for goal in goals:
+        if goal.is_dir():
+            raise KiCadFileError("%s is a folder, a file has to go there: nothing was saved" % goal.name)
+        goal.parent.mkdir(parents=True, exist_ok=True)
+    together.write(goals)
     return [goal.relative_to(top).as_posix() for goal in goals]

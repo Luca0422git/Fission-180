@@ -22,6 +22,7 @@ from . import electronics_sch_tools as tools
 from .compat import QtCore, QtGui, QtWidgets
 from .ecad import annotate, netlist, sch_ops, textvars
 from .ecad import model as m
+from .ecad.model import Fact, told
 from .electronics_canvas import Canvas, EditorPage, design_unit, unswept
 from .electronics_draw import Grid, Item, Scene
 
@@ -229,7 +230,7 @@ class SchematicPage(EditorPage):
         self.refresh()
         notes = list(getattr(did, "notes", ()))
         if notes and not quiet:
-            self.tell(" ".join(notes))
+            self.tell(told(notes))
         return did
 
     def _board_follows(self, design, did, name, connects=True):
@@ -672,7 +673,7 @@ class SchematicPage(EditorPage):
             return "That did not work: nothing was changed."
         self.refresh()
         if did.notes:
-            self.tell(" ".join(did.notes))
+            self.tell(told(did.notes))
         return None
 
     def _beside(self, uid):
@@ -827,7 +828,7 @@ class SchematicPage(EditorPage):
             return False
         self.refresh()
         placed = len(done.report().get("placed", {}))
-        self.tell("Script done: %d operation%s%s." % (len(ops), "" if len(ops) == 1 else "s", ", %d part%s placed" % (placed, "" if placed == 1 else "s") if placed else ""))
+        self.tell(Fact("Script done: %d operation%s%s." % (len(ops), "" if len(ops) == 1 else "s", ", %d part%s placed" % (placed, "" if placed == 1 else "s") if placed else "")))
         return True
 
     # -- the wires in order, and what shows
@@ -843,7 +844,7 @@ class SchematicPage(EditorPage):
         did = self.do("Optimize", work)
         if did is not None:
             count = len(did.added) + len(did.removed) + len(did.changed)
-            self.tell("The wires of this sheet are in order: %d changed." % count if count else "The wires of this sheet are in order already.")
+            self.tell(Fact("The wires of this sheet are in order: %d changed." % count if count else "The wires of this sheet are in order already."))
         return did is not None
 
     LAYERS = (
@@ -866,7 +867,7 @@ class SchematicPage(EditorPage):
         return [
             (name, lambda name=name, on=layers[0] in self.hidden: self.show_layers(name, on), True, layers[0] not in self.hidden)
             for name, layers in self.LAYERS
-        ] + [None, ("Show All", lambda: [self.show_layers(name, True) for name, _layers in self.LAYERS], bool(self.hidden))]
+        ] + [None, ("Show All", lambda: [self.show_layers(name, True) for name, _layers in self.LAYERS], True if self.hidden else "Nothing is hidden.")]
 
     def display_layers(self):
         """Display Layers: a menu with a tick for each kind of thing."""
@@ -1067,7 +1068,7 @@ class SchematicPage(EditorPage):
             if first is None or self.thing(first) is None:
                 state["first"] = key
                 self.canvas.choose([key])
-                self.tell("Click the unit it changes places with.")
+                self.tell(Fact("Click the unit it changes places with."))
                 return
             other = self.thing(first)
             self.canvas.choose([])
@@ -1099,7 +1100,7 @@ class SchematicPage(EditorPage):
             first = state.pop("first", None)
             if first is None or self.thing(first[0]) is None:
                 state["first"] = found[0][0].uid, found[0][1], spot
-                self.tell("Click the pin it changes places with.")
+                self.tell(Fact("Click the pin it changes places with."))
                 return
             same = next((number for one, number in found if one.uid == first[0]), None)
             if same is None:
@@ -1293,7 +1294,7 @@ class SchematicPage(EditorPage):
             if have and name not in panel.result.values and name[2:-1] not in panel.result.values:
                 self.tell("%s is not in this result: simulate again." % name)
             else:
-                self.tell("%s shows with the curves." % name)
+                self.tell(Fact("%s shows with the curves." % name))
 
         def may(key):
             return self._is_part(key) or isinstance(self.thing(key), (m.Wire, m.Label, m.Junction, m.SheetPin))
@@ -1458,7 +1459,7 @@ class SchematicPage(EditorPage):
         parts = len(use.sheet.symbols)
         did = self.do("Delete Sheet", sch_ops.delete, [use.box.uid], parent.file)
         if did is not None:
-            self.tell("The sheet %s is gone%s. Undo brings it back." % (use.box.name, " with %d part%s" % (parts, "" if parts == 1 else "s") if parts else ""))
+            self.tell(Fact("The sheet %s is gone%s. Undo brings it back." % (use.box.name, " with %d part%s" % (parts, "" if parts == 1 else "s") if parts else "")))
         return did
 
     def update_sheet_pins(self, uid):
@@ -1506,7 +1507,7 @@ class SchematicPage(EditorPage):
             self.show_panel(self.errors)
             accepted = set(self.design.rules.exclusions)
             open_ = [one for one in self.findings if one.key() not in accepted and one.severity != "ignore"]
-            self.tell("ERC: %s" % ("nothing found." if not open_ else "%d to look at." % len(open_)))
+            self.tell(Fact("ERC: nothing found.") if not open_ else "ERC: %d to look at." % len(open_))
         return self.findings
 
     def _found(self, erc):
@@ -1565,8 +1566,9 @@ class SchematicPage(EditorPage):
         did = self.do(name, function, one.place[0], one.place[1], file, connects=True)
         self.check(show=False)
         if did is not None:
-            self.tell("%s placed. %s" % ({"Power Flag": "A power flag was", "No Connect": "The cross for an unused pin was"}[name],
-                                         "The rules are followed now." if not self.findings else "%d left to look at." % len(self.findings)))
+            words = "%s placed. %s" % ({"Power Flag": "A power flag was", "No Connect": "The cross for an unused pin was"}[name],
+                                         "The rules are followed now." if not self.findings else "%d left to look at." % len(self.findings))
+            self.tell(words if self.findings else Fact(words))
         return did
 
     def show_errors(self):

@@ -32,7 +32,7 @@ import time
 import FreeCAD as App
 
 from . import bodies, components, doc_epoch, electronics, log, timeline_ops, warn
-from .ecad import board_ops, model, outline, place
+from .ecad import board_ops, model, outline, place, store
 from .ecad.parts import drawn3d, known3d
 
 MM = 1e6
@@ -537,6 +537,7 @@ def package_shape(fp, files):
 
 # ----------------------------------------------------------------------------------------------- the document
 def _text(obj, name, value):
+    value = store.whole(value)
     if name not in obj.PropertiesList:
         obj.addProperty("App::PropertyString", name, "Fission180", "", 4 | 8)
     if getattr(obj, name) != value:
@@ -563,7 +564,7 @@ def _put_shape(step, key, shape, colors, words=""):
 def _body(doc, label):
     """A body with one step that holds a shape as it is given: (body, step)."""
     body = doc.addObject("PartDesign::Body", "Body")
-    body.Label = label
+    body.Label = store.whole(label)
     step = doc.addObject("PartDesign::Feature", "ElecShape")
     bodies.hide_from_timeline(step)
     body.Group = [step]
@@ -596,7 +597,7 @@ def _shape_step(part):
 
 def _new_component(doc, label):
     part = doc.addObject("App::Part", "Component")
-    part.Label = label
+    part.Label = store.whole(label)
     components.mark(part)
     if App.GuiUp:
         try:
@@ -619,10 +620,39 @@ def _place(part, placement):
 
 _BUSY = []
 _PROGRESS = []  # the window that shows how far an update is
+AFTER_MS = 2000  # how long the work may take before it shows
 
 
 class Stopped(electronics.ElectronicsError):
     """The person pressed Cancel: nothing was changed."""
+
+
+@contextlib.contextmanager
+def progress(text, stopped="Stopped. Nothing was changed.", cancel=True):
+    """Work that calls _tick: when it takes longer than two seconds a window says how far it is; its Cancel raises Stopped from
+    _tick. Inside another one it is a part of that. `cancel` False: there is no way back from here, so no button."""
+    if not App.GuiUp or _PROGRESS:
+        yield
+        return
+    import FreeCADGui as Gui
+
+    from .progress_window import ProgressWindow
+
+    views = Gui.getMainWindow().centralWidget()
+    drawn = views is not None and views.updatesEnabled()
+    window = ProgressWindow(text, cancel="Cancel" if cancel else None, after_ms=AFTER_MS, width=360)
+    window.next_look, window.stopped = 0, stopped
+    _PROGRESS.append(window)
+    try:
+        if drawn:
+            views.setUpdatesEnabled(False)  # (the 3D view was drawn again for each look at the window)
+        with doc_epoch.hold():
+            yield
+    finally:
+        if drawn:
+            views.setUpdatesEnabled(True)
+        _PROGRESS.remove(window)
+        window.close()
 
 
 def _tick(done, count):
@@ -633,33 +663,17 @@ def _tick(done, count):
         window.set(done / max(count, 1))
         window.pump()
         if window.cancelled():
-            raise Stopped("The 3D board was stopped. Nothing was changed.")
+            raise Stopped(window.stopped)
 
 
 def update(obj):
     """Makes the board's component, or brings everything in it up to date. One undo step; none when nothing changed. When it
     takes longer than two seconds a window says how far it is; its Cancel raises Stopped."""
-    if App.GuiUp and not _PROGRESS:
-        import FreeCADGui as Gui
+    with progress("Making the 3D board...", "The 3D board was stopped. Nothing was changed."):
+        return _update_all(obj)
 
-        from .progress_window import ProgressWindow
 
-        views = Gui.getMainWindow().centralWidget()
-        drawn = views is not None and views.updatesEnabled()
-
-        window = ProgressWindow("Making the 3D board...", after_ms=2000, width=360)
-        window.next_look = 0
-        _PROGRESS.append(window)
-        try:
-            if drawn:
-                views.setUpdatesEnabled(False)  # (the 3D view was drawn again for each look at the window)
-            with doc_epoch.hold():
-                return update(obj)
-        finally:
-            if drawn:
-                views.setUpdatesEnabled(True)
-            _PROGRESS.remove(window)
-            window.close()
+def _update_all(obj):
     read_ahead(obj)
     for key in [key for key in _SEEN if key[0] == obj.Document.Name]:
         del _SEEN[key]  # (everything is looked at: a model's file may have changed)
@@ -708,7 +722,18 @@ def _sync(obj, design, report):
     _text(board, NOTES, notes)
     if fresh:
         doc.recompute(fresh)
+    if report.made or not before:
+        _settled(board)
     return board
+
+
+def _settled(board):
+    """Components and origins hold nothing to work out, but new ones wait for a recompute ("touched"): the next Undo
+    then builds the whole design again, and a design saved like that is worked out again when it is opened."""
+    for part in [board] + [one for one in board.Group if one.TypeId == "App::Part"]:
+        for one in [part] + ([part.Origin] + list(part.Origin.OutListRecursive) if part.Origin is not None else []):
+            if not {"Invalid", "Error"} & set(one.State):
+                one.purgeTouched()
 
 
 def _sync_board(doc, board, design, group, fresh, report):
@@ -855,7 +880,7 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed, said):
             continue
         if not wanted(fp):
             continue
-        name = fp.reference or fp.name or "Part"
+        name = store.whole(fp.reference or fp.name or "Part")
         key = package_key(fp, files)
         if key not in shapes:
             shape, colors, words = package_shape(fp, files)

@@ -444,6 +444,45 @@ def test_accepted_findings_and_severities():
     assert len(drc.check(made, only={"clearance"}).accepted) == 1
 
 
+def test_an_accepted_finding_that_gets_worse_is_found_again():
+    things = [track("a", 5, 5, 10, 5, "A"), track("b", 5, 5.3, 10, 5.3, "B")]
+    made = design(*things)
+    look = lambda: drc.check(made, only={"clearance"})  # noqa: E731
+
+    def gap(change):  # (mm nearer)
+        made.board.tracks[1].y1 = made.board.tracks[1].y2 = nm(5.3 - change)
+
+    first = look()
+    drc.accept(made.rules, first[0])
+    assert made.rules.exclusions == [first[0].key()] and made.rules.measured == {first[0].key(): first[0].value}
+    gap(0.001)
+    assert look() == [] and len(look().accepted) == 1  # (as good as the same)
+    gap(-0.02)
+    assert look() == []  # (better)
+    gap(0.04)
+    now = look()
+    assert len(now) == 1 and now.accepted == [] and now[0].text.endswith(
+        "Accepted at %g mm, now %g mm." % (first[0].value / 1e6, first[0].value / 1e6 - 0.04))
+    drc.accept(made.rules, now[0])
+    assert look() == [] and len(made.rules.exclusions) == 1
+    drc.accept(made.rules, now[0], False)
+    assert len(look()) == 1 and not made.rules.exclusions and not made.rules.measured
+
+
+def test_what_was_accepted_without_a_measure_gets_one_at_the_next_check():
+    made = design(track("a", 5, 5, 10, 5, "A"), track("b", 5, 5.3, 10, 5.3, "B"))
+    key = drc.check(made, only={"clearance"})[0].key()
+    made.rules.exclusions = [key]
+    made.board.tracks[1].y1 = made.board.tracks[1].y2 = nm(5.29)
+    drc.remember(made.rules, drc.check(made, only={"clearance"}))
+    value = made.rules.measured[key]
+    made.board.tracks[1].y1 = made.board.tracks[1].y2 = nm(5.27)
+    found = drc.check(made, only={"clearance"})
+    assert len(found) == 1 and found[0].value == value - 20_000
+    drc.remember(made.rules, found)
+    assert made.rules.measured == {key: value}
+
+
 def test_area_progress_and_stop():
     things = [track("a", 5, 5, 10, 5, "A"), track("b", 5, 5.3, 10, 5.3, "B"), track("c", 50, 5, 60, 5, "A"), track("d", 50, 5.3, 60, 5.3, "B")]
     assert names(drc.check(design(*things), only={"clearance"}, area=(0, 0, nm(20), nm(20)))) == [("clearance", "a", "b")]

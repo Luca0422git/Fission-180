@@ -18,8 +18,7 @@ class Refused(ValueError):
         self.at = at
 
 
-def nm(value):
-    return int(round(float(value) * MM))
+nm = units.typed
 
 
 def mm(value):

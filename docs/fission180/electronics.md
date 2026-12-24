@@ -50,6 +50,8 @@ about 9 mA, right for a small LED.
     connector in 2D and it moves in 3D.
     **CREATE > Create Enclosure from Board** makes a case round it, a box and a lid. Tick the parts that need an opening, such as the
     connector; the openings follow when the part moves. Or build your own case round the board as usual.
+    Traces, pads and names are a picture on the board. You see it in the 3D view, in a picture made in **RENDER**, and in a
+    **USDZ** file (to look at the board on a phone). STEP, 3MF, STL and OBJ hold shapes only; the export says so.
 
 ### 4. The files for the maker
 
@@ -57,7 +59,9 @@ about 9 mA, right for a small LED.
     - On the left: your **board maker** (it sets how the columns of the two lists are called; "Any board house" is always right
       for the board itself) and **which files** you want.
     - Below that: **what the checks still find.** In red stands what keeps the board from being made or from working, such as a
-      connection without copper. You can save all the same; nothing is hidden and nothing is blocked. Under it is what the
+      connection without copper, a part of the schematic that is not on the board, or a supply that nothing feeds. The other
+      lines are worth a look before you pay: findings that somebody accepted, rules that are switched off, a net's name that may
+      be mistyped. You can save all the same; nothing is hidden and nothing is blocked. Under it is what the
       maker's order page will ask: size, layers, thickness, the narrowest trace, the smallest hole.
     - On the right: **the board as it will come back**, from above and from below, and every single layer. These pictures are
       read back from the finished files, so you see what the maker sees. Ctrl+click puts several layers over each other.
@@ -113,6 +117,13 @@ The two lists also have a place of their own in the same menu, as tables to look
   other way round, the click there makes such a crossing by itself, if there is room.
 - **Several traces beside each other:** **ROUTE > Route Multiple** (`Shift+R`), click their pads one after the other, press **Enter**,
   then click where they go. **Space** changes the layer here too.
+- **What the Autorouter leaves open:** its window stays then and lists the connections (a click goes there), names the pads that no trace
+  gets out of, and says what to try. Vias of a fanout that nothing uses in the end go away again.
+- **Several signals at once:** **QUICK ROUTE > QuickRoute Multiple**, click an airwire of each, press Enter. With parts chosen first, all
+  their signals are routed.
+- **Cut traces:** **MODIFY > Slice**, click on one side of the traces and then on the other. The **Gap** in the Inspector opens them; with 0
+  they stay joined.
+- **Something is grey?** Rest the pointer on it: the tooltip says what it waits for, or what to use instead.
 - **A part in another size:** choose it on the board, **MODIFY > Replace**. The list shows what has the same pins; the schematic is told.
 - **Distances on the drawing:** **DOCUMENT > Dimension**, click two places and then where the line goes. It is for people to read,
   and is not made in copper.
@@ -127,8 +138,9 @@ Two checks answer it together, before you pay for a board.
 1. **VALIDATE > ERC** looks at the **wiring**: a chip without a supply, a pin nobody connected, two outputs on one net. It knows
    every part, also microcontrollers. It does not calculate anything.
 2. **SIMULATE > Simulate** **calculates** the circuit. Click it once for the panel, then **Simulate** in the panel. Nets called `+5V`,
-   `3V3` or `+12V` have their supply already; give others one with **Add a supply at...**. *At rest* suits a lamp; for something
-   that blinks choose *Over time* and a length of a few blinks.
+   `3V3` or `+12V` have their supply already; give others one with **Add a supply at...**. *At rest* suits a lamp. A circuit
+   that switches on and off by itself (a 555, a 74HC14 with a resistor and a capacitor, two transistors that take turns) starts with
+   *Over time*, some blinks long.
 3. Read the **verdict** at the top of the panel. It holds every part against what it stands, and says what to change:
 
    | It says | It means |
@@ -136,7 +148,10 @@ Two checks answer it together, before you pay for a board.
    | *D1: 60 mA, it is made for 30 mA. A larger resistor helps: about 150 ohm in place of 47 (R1).* | the part gets too much: change it |
    | *R1: 0.4 W, a 0805 takes 0.125 W* | the resistor gets too hot: a larger size, or more ohms |
    | *D1 stays dark: 0 mA* | no harm, but it will not light: is it the wrong way round, is a switch open? |
+   | *D1 blinks: 1.4 times a second, 5 mA while it is on* | what the lamp does over time |
+   | *At rest cannot show whether D1 blinks... Click here to see it over time (3 s)* | click it: *Over time* is set and calculated |
    | *U1 was not simulated... Its wiring: 1 finding* | nobody calculated this part; below it stands what the ERC finds about it |
+   | *J1, J2: connectors, nothing to simulate* | nothing to do about them |
    | *Not known of C1: what voltage it takes* | write it behind the value, such as `10u/16V`, and it is checked |
    | *Nothing exceeds a limit that is known.* | none of the parts that were calculated gets too much |
 

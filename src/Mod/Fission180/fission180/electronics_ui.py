@@ -391,7 +391,7 @@ def _apply(kind):
         except Exception as exc:
             warn("electronics ribbon: %s" % exc)
     flat = kind is not None and kind != THREE_D
-    workspace_switch.hold_timeline(NAME, flat)
+    workspace_switch.hold_timeline(NAME, flat, edits=True)
     workspace_switch.hold_design_keys(NAME, flat)
     navbar_ui.hold(NAME, flat)  # (orbit and look-at are not for a flat sheet)
     if was not in (None, THREE_D) and not flat:
@@ -495,12 +495,35 @@ def _tick():
         if STATE["on"] and STATE["kind"] != THREE_D:
             from . import workspace_switch
 
-            workspace_switch.hold_timeline(NAME, True)
+            workspace_switch.hold_timeline(NAME, True, edits=True)
     except Exception as exc:
         warn("electronics workspace: %s" % exc)
 
 
 # -- the commands ---------------------------------------------------------------------------------------
+IN_FRONT = {
+    "elec_schematic": "Works in the schematic: bring its tab to the front first.",
+    "elec_pcb": "Works in the 2D PCB: bring its tab to the front first.",
+    "elec_library": "Works in the library: bring its tab to the front first.",
+    THREE_D: "Works in the 3D PCB: bring its tab to the front first.",
+}
+
+
+def waits_for(name):
+    """Why the electronics command `name` is greyed, as a sentence; "" when it is not, or cannot say."""
+    import sys
+
+    for key, module in list(sys.modules.items()):
+        if key.startswith(__package__ + ".electronics_") and key.endswith("_ui"):
+            command = getattr(module, "COMMANDS", {}).get(name)
+            if command is not None:
+                if not issubclass(command, Command):
+                    return "" if command.IsActive(command()) else NO_DESIGN
+                command = command()
+                return IN_FRONT[command.needs] if command.needs and STATE["kind"] != command.needs else command.why()
+    return ""
+
+
 class Command:
     """The base of the workspace's commands. `needs`: the editor that must be in front ("" none, THREE_D the 3D view)."""
 

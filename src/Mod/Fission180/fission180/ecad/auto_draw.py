@@ -76,6 +76,7 @@ class Pen:
             soft.append(sch_ops.bounds_of(self.design, label))
         self.boxes, self.soft = boxes, soft
         self.router = layout.Router(boxes, pins, wires, soft, walls)
+        self.router.names = [((label.x, label.y), number) for number, group in enumerate(g for g in nets.groups if g.use.path == path) for label in group.labels]
 
     @staticmethod
     def _way(symbol, pin):
@@ -183,6 +184,7 @@ class Pen:
         did = sch_ops.label(self.design, name, x, y, self.file, kind, angle)
         self.named[number].add((kind, name))
         self.router.soft.append(sch_ops.bounds_of(self.design, did.added[0]))
+        self.router.names.append(((x, y), number))
 
     def _label_on(self, number, name, kind):
         """A label on one of the group's wires, where its text lies on nothing."""

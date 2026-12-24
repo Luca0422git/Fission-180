@@ -74,6 +74,8 @@ def electronics_design(ctx, args):
     if what == "rename":
         obj = the_design(ctx, args.get("design"))
         old = obj.Label
+        if not str(args.get("name") or "").strip():
+            raise UserError("Not done: %s needs a name." % old)
         ctx.change(lambda: electronics.rename(obj, args["name"]))
         return bridge_core.result("%s is called %s now." % (old, obj.Label))
     design, told = None, {}
@@ -560,7 +562,7 @@ def electronics_check(ctx, args):
 
 @action("electronics_simulate")
 def electronics_simulate(ctx, args):
-    from ...ecad import sim_setup, spice, spice_design, spice_told, spice_verdict
+    from ...ecad import sim_setup, spice, spice_design, spice_swing, spice_told, spice_verdict
 
     obj = the_design(ctx, args.get("design"))
     design = _elec().read(obj)
@@ -576,7 +578,10 @@ def electronics_simulate(ctx, args):
             supplies[net] = words
         ground = kept["ground"] or None
         # (first the supplies alone: "dc +5V ..." means the source of that net)
-        analysis = spice_told.named(spice_design.deck(design, supplies, ground), args.get("analysis", "op"))
+        plain = spice_design.deck(design, supplies, ground)
+        found = [] if args.get("analysis") else spice_swing.swings(plain)
+        seconds = spice_swing.length(found) if found else 0
+        analysis = "tran %g %g" % (seconds / 200, seconds) if found else spice_told.named(plain, args.get("analysis") or "op")
         deck, result = spice_design.simulate(design, analysis, supplies, ground, switched=args.get("switches"))
         judged = spice_verdict.verdict(design, deck, result)
         out = spice_told.tell(spice_told.with_supplies(deck, result), args.get("curves"), args.get("points", 40))
@@ -744,30 +749,32 @@ def electronics_to_design(ctx, args):
     elec, how, done = _elec(), args.get("outline"), ""
     zero = list(elec.read(obj).link.origin)
     case, about = None, []
+    if how == "own" and electronics_sketch.linked(obj) is None:
+        raise UserError("The outline follows no sketch: it is the board's own already.")
+    sketch = _sketch(ctx, how) if how and how != "own" else None
 
     def all_of_it():
+        """One undo step: when the box cannot be made, the outline is as it was too."""
         nonlocal case
+        if how == "own":
+            electronics_sketch.unlink(obj)
+        elif how:
+            (electronics_sketch.link if args.get("follow", True) else electronics_sketch.copy)(obj, sketch)
+        if script_board.size(elec.read(obj)) == "no outline yet":
+            raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
         report = electronics_board3d.update(obj)
         if args.get("enclosure") is not None:
             case = _enclosure(obj, args["enclosure"], about)
         return report
 
     try:
-        if how == "own":
-            if electronics_sketch.linked(obj) is None:
-                raise UserError("The outline follows no sketch: it is the board's own already.")
-            ctx.change(lambda: electronics_sketch.unlink(obj))
-            done = " The outline is the board's own again."
-        elif how:
-            sketch = _sketch(ctx, how)
-            take = electronics_sketch.link if args.get("follow", True) else electronics_sketch.copy
-            ctx.change(lambda: take(obj, sketch))
-            done = " Its outline %s the sketch %s." % ("follows" if args.get("follow", True) else "was taken from", sketch.Label)
-        if script_board.size(elec.read(obj)) == "no outline yet":
-            raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
         report = ctx.change(all_of_it)
     except elec.ElectronicsError as exc:
         raise UserError("Not done: %s" % exc)
+    if how == "own":
+        done = " The outline is the board's own again."
+    elif how:
+        done = " Its outline %s the sketch %s." % ("follows" if args.get("follow", True) else "was taken from", sketch.Label)
     design = elec.read(obj)
     board = electronics_board3d.component(obj)
     out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board)), "for_a_case": _for_a_case(design, board)}
@@ -867,7 +874,8 @@ def electronics_export(ctx, args):
                 pdf = drawing_pdf(order.sheets(house), order.name)
                 if pdf:
                     made["%s-drawing.pdf" % fab.gerber.safe_name(order.name)] = pdf
-            _check_overwrite(ctx, [os.path.join(folder, name) for name in made])
+            zips = ["%s-gerbers.zip" % fab.gerber.safe_name(order.name)] if args.get("zip") else []
+            _check_overwrite(ctx, [os.path.join(folder, name) for name in list(made) + zips])
             order.look_over(seconds=60)
             report.problems, report.notes = order.problems, order.notes + [n for n in report.notes if n not in order.notes]
             if "drawing" in makers and not pdf:
