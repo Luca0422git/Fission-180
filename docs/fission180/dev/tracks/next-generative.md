@@ -26,7 +26,7 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Cutting | 1.97 | 54.3 g | 4 | 247 s | **too weak** by a little, and says so |
 | Stiffest, any shape and printed, in one go | 2.06 and 2.72 | 43.0 g and 48.3 g | 1 each | 335 s | both hold |
 | With its own weight a hundred times over | 2.07 | 43.0 g | 1 | 228 s | holds |
-| The jet engine bracket (GE, 2013) | | | | | running |
+| The jet engine bracket (GE, 2013) | | | | | the first run held it at the wrong faces (the outside of the bolts' rings) and says nothing; it is made again |
 
 The safety factors of most of these are read at the rim of a hole that is held Fixed. Such a rim is a sharp edge held perfectly stiff, and
 the stress there grows with every finer mesh (129 MPa as checked, 282 MPa with elements a sixteenth as long). The shared check is being

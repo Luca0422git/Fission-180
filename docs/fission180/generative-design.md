@@ -21,6 +21,8 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
 4. **CONDITIONS > Structural Constraints**: click the bolt holes and choose Fixed. **Structural Loads**: click what is pushed
    or pulled and type how hard. Loads that do not come at the same time go into load cases of their own (**New Load Case**):
    the part has to stand each of them.
+   Click the **inside** of a hole, not the round outside of the ring: material may grow over the outside, and what is covered cannot
+   be held or pushed any more. Fission 180 refuses such a face and says which one it is.
 5. **CRITERIA > Objective**: "A light part that is strong enough" with a safety factor of 2 is a good beginning
    (10 is the most: a Static Stress study shows nothing above 15). "The stiffest part" keeps the same safety factor. Without a
    target mass it fills 30 % of the space, and more where that is too weak. A target mass you type stays as you typed it: when it is
@@ -54,6 +56,8 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 - The part says how many weights were tried. It is the lightest **of those**: a finer Detail may find a lighter one.
 - A part that only just passes is checked a second time with a finer mesh, and the lower number counts. You can read both.
 - When none passes, the part says so and is never recommended.
+- A part that lost more than a quarter of a face that is held or loaded has no safety factor: the study would not have pressed on what
+  you asked for.
 
 ## Explore
 
