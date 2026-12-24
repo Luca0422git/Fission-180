@@ -9,6 +9,7 @@ import os
 import tempfile
 import time
 import traceback
+import types
 
 import FreeCAD as App
 import Part
@@ -972,6 +973,40 @@ def round_parts_are_no_sheets():
     _state, _short, rows, said = judged(study)
     expect("the battery is green", rows["Battery"] == "Stays cool enough", "%s %s" % (rows, said))
     expect("no doubt about the spacers", "between two other parts" not in said, said)
+    App.closeDocument(study.Document.Name)
+
+
+@case
+def shut_gaps_have_no_draught():
+    """No air goes through the play between a screw and its spacer, however wide it is on the grid. Under the cap of a warm chip it is
+    shut off too, but there the gap holds back heat: that is no pocket to forget."""
+    rod = lambda radius, high, x, y, z: Part.makeCylinder(radius, high, V(x, y, z))  # noqa: E731
+    places, board = ((25, 18), (95, 18), (25, 62), (95, 62)), box(20, 15, 10, 80, 50, 1.6)
+    case_ = [("Case", box(0, 0, 0, 120, 80, 40).cut(box(2, 2, 2, 116, 76, 40)), "abs"), ("Lid", box(0, 0, 40, 120, 80, 2), "abs"),
+             ("Chip", box(50, 32, 11.6, 16, 16, 2), ALU), ("Battery", box(25, 20, 11.6, 14, 10, 5), ALU)]
+    drilled, screws = board, []
+    for n, (x, y) in enumerate(places):
+        drilled = drilled.cut(rod(1.6, 9, x, y, 6))
+        screws += [("Spacer%d" % n, rod(3, 8, x, y, 2).cut(rod(1.6, 10, x, y, 1)), ALU),
+                   ("Screw%d" % n, rod(1.5, 11, x, y, 2).fuse(rod(3, 2, x, y, 11.6)).removeSplitter(), "steel")]
+    study, parts = pile(case_ + [("Board", drilled, "abs")] + screws, power=3.0, limit=900.0)
+    sim.add_item(study, "load", "temperature_limit", [(parts["Battery"], "")], {"limit": 45.0})
+    for grid in ("fast", "normal"):
+        cooling.set_settings(study, {"grid": grid})
+        sim.solve(study, timeout=300)
+        _state, _short, rows, said = judged(study)
+        expect("green with screws, %s" % grid, rows["Battery"] == "Stays cool enough", "%s %s" % (rows, said))
+    App.closeDocument(study.Document.Name)
+    cap = box(45, 27, 11.6, 26, 26, 5).cut(box(49.2, 31.2, 11.6, 17.6, 17.6, 2.8))
+    study, _parts = pile(case_ + [("Board", board, "abs"), ("Cap", cap, ALU)], power=3.0, limit=900.0)
+    plan, ag, np = cooling.plan(study), cooling._grid(), cooling._np()
+    grid = ag.make_grid(plan.case, ag.Options(cells=60000))
+    label, openings, _notes = ag.rasterize(plan.case, grid)
+    runs, chip = cooling._narrow_runs(plan.case, grid, label), [s.name for s in plan.case.solids].index("Chip")
+    for warmer, wanted in ((0.0, True), (20.0, False)):
+        result = types.SimpleNamespace(grid=grid, solid=label, temperature=np.where(label == chip, 40.0 + warmer, 40.0))
+        found = cooling._pockets(result, plan.case, openings, runs)
+        expect("a chip %g degrees warmer than its cap" % warmer, found.any() == wanted, "%d cells" % found.sum())
     App.closeDocument(study.Document.Name)
 
 

@@ -935,6 +935,7 @@ def _coarse_outside(case, grid):
 
 
 SHEET_BETWEEN = 0.1  # of a sheet's area must lie between two other parts for the heat to have to go through it
+POCKET_HEAT = 0.01  # of all the heat: what may cross a shut narrow gap, at the most, for its width to be of no interest
 SHEET_LONGER = 1.25  # times as thick on the grid as drawn, along the lines from the one part to the other
 SHEET_DOUBT = 1.0  # of the rise: twice what a leaning pad between a chip and its fins took from the part beside them (0.44 of its rise)
 
@@ -1137,9 +1138,8 @@ def _narrow_runs(case, grid, label):
     return out
 
 
-def wider_than_drawn(case, grid, runs):
-    """How many times wider than drawn each of the _narrow_runs is on the grid (1.0: as drawn, narrower, or not a straight
-    gap): where two faces lie close together the grid has one line for both, and a slot of 1.6 mm can become one of 2.4."""
+def _drawn_widths(case, grid):
+    """Per axis, for each cell (flat): the mm, as drawn, of the air gap along that axis whose first cell it is, else 0."""
     np, shape = _np(), grid.shape
     drawn = []
     for axis, (column, low, high, _before, _after, _found) in enumerate(_contact().pieces(case, grid)):
@@ -1149,7 +1149,13 @@ def wider_than_drawn(case, grid, runs):
         there = last > first
         width[first[there], column[there]] = (high - low)[there]
         drawn.append(np.moveaxis(width.reshape([shape[axis]] + [shape[n] for n in range(3) if n != axis]), 0, axis).ravel())
-    out = []
+    return drawn
+
+
+def wider_than_drawn(case, grid, runs):
+    """How many times wider than drawn each of the _narrow_runs is on the grid (1.0: as drawn, narrower, or not a straight
+    gap): where two faces lie close together the grid has one line for both, and a slot of 1.6 mm can become one of 2.4."""
+    np, drawn, out = _np(), _drawn_widths(case, grid), []
     for _cells, mm, axis, _body, at in runs:
         found = drawn[axis][at]
         found = found[found > 0]
@@ -1265,15 +1271,56 @@ def _given_flow(case, grid, label, openings, velocity):
     return (slots | own, inside, float(split)), runs
 
 
+def _pockets(result, case, openings, runs):
+    """The cells of narrow air that leads nowhere, such as the play of a screw in a spacer: a place shut off from all other air, with
+    nothing in it but such gaps. No air goes through, so none can be too much. But a gap that is wider on the grid also holds back
+    heat: a place that could let through more than POCKET_HEAT of all the heat, as drawn, is not among them (a chip under its cap)."""
+    ag, np = _grid(), _np()
+    grid, label, shape = result.grid, result.solid, result.solid.shape
+    air = label < 0
+    narrow = np.zeros(label.size, bool)
+    for run in runs:
+        narrow[run[4]] = True
+    region = regions(air).ravel()
+    out = np.ones(label.size + 1, bool)  # (by the number of the place; -1, a body: the last one)
+    out[-1] = out[region[air.ravel() & ~narrow]] = False
+    for o in openings:
+        for side in _beside(region.reshape(shape), o):
+            out[side] = False
+    if not out[region].any():
+        return np.zeros(shape, bool)
+    size = [np.diff(e) for e in grid.edges]
+    warm, heat, drawn = result.temperature.ravel(), np.zeros(label.size + 1), _drawn_widths(case, grid)
+    for cells, _mm, axis, _body, at in runs:
+        lines = at.reshape(cells, -1)
+        lines = lines[:, out[region[lines[0]]]]
+        if not lines.size:
+            continue
+        where, step = np.unravel_index(lines[0], shape), int(np.prod(shape[axis + 1:]))
+        inside = (where[axis] > 0) & (where[axis] + cells < shape[axis])
+        out[region[lines[0][~inside]]] = False  # (at the edge of the space: not looked into)
+        lines, where = lines[:, inside], [w[inside] for w in where]
+        across = np.prod([size[n][where[n]] for n in range(3) if n != axis], axis=0)  # mm2
+        gap = drawn[axis][lines].max(axis=0)  # (none there as drawn: they may touch)
+        if not len(gap):
+            continue
+        a, b = warm[lines[0] - step], warm[lines[-1] + step]
+        watt = ag.air_at(max(a.max(), b.max())).conductivity * across * 1e-3 / np.maximum(gap, _contact().GAP_DRAWN) * abs(a - b)
+        np.add.at(heat, region[lines[0]], watt)
+    out &= heat <= POCKET_HEAT * sum(solid.power for solid in case.solids)
+    return (out[region] & air.ravel()).reshape(shape)
+
+
 def _gap_notes(result, case, openings):
     """(the solver's notes without its words on gaps and vents whose air is given anyway, the doubt about how that air
     divides between them, (doubt, mm as drawn, mm on the grid) of the gap that is so much wider there, or None)."""
     (given, vents, split), runs = _given_flow(case, result.grid, result.solid, openings, result.velocity)
-    left = [run for run in runs if not given.ravel()[run[4]].all()]
+    pockets = _pockets(result, case, openings, runs)
+    left = [run for run in runs if not (given | pockets).ravel()[run[4]].all()]
     wide = [(much * (1.0 + _grid().gap_error(run[0])) - 1.0, run[1] / much, run[1])
             for run, much in zip(left, wider_than_drawn(case, result.grid, left)) if much > core.WIDER_TOLD]
     wide = max(wide) if wide else None
-    if not given.any():
+    if not given.any() and not pockets.any():
         return list(result.notes), 0.0, wide
     left = [run[:2] for run in left]
     notes = [note for note in result.notes if not core.on_a_gap(note) and core.narrow_opening(note) not in vents]
