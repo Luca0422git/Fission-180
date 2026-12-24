@@ -488,8 +488,8 @@ class ShapeJob(own.OwnJob):
         while not self._cancel and self.answer and score.once_more(answers, self.opts["safety"], self.opts["movement"]):
             last, number = answers[-1], len(answers)
             size = score.FINER * (last["element"] or last["usual"])
-            yield from self._checked(self.new, words + (", once more with a finer mesh" if number == 1 else ", with a still finer mesh"),
-                                     0.7 + 0.15 * (number - 1), 0.15, size, last)
+            yield from self._checked(self.new, words + (", once more with a finer mesh" if number == 1 else ", with a still finer mesh" if number < score.MESHES
+                                                       else ", finer at the corners that are not clear yet"), 0.7 + 0.1 * (number - 1), 0.1, size, last)
             if self.answer is None or self.answer["safety"] is None:
                 failed = self.unchecked
                 break

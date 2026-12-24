@@ -54,6 +54,13 @@ SPOTS_PROP = "SimSpots"  # on a finer check's study, JSON: [[x, y, z, radius, el
 FINER_TO, FINER_BY = 0.4, 0.75  # times as long: what is asked for at a deciding place, and what it takes to say something new
 CLOSE, NEAR_MOST, BLIND_MOST = creases.CLOSE, 30, 40  # near(): places near the highest stress; creases with too long elements
 NOT_FINER = "The mesh did not get finer where the stress is highest."
+# A finer mesh has a size that a common computer can solve (2026-12-24: 40 creases at once made 252,809 nodes, and the solver took 5.4 GB beside
+# 2.8 GB of FreeCAD's). So the weakest creases come first, and what is left out stays too long, which is never green (score.UNSEEN).
+MOST_NODES, OVER_NODES = 180000, 200000  # what a finer mesh is planned for, and from where on it is made once more with fewer creases
+COARSER = 1.35  # times as long as asked for are the edges of the elements that Gmsh makes, on the average
+free_memory = score.free_memory  # (the tests put their own here)
+TOO_BIG = "too many nodes"  # (between Check and its job: nobody sees it)
+NO_MEMORY = "The computer ran out of memory"  # (how simulation_core.solver_failure() begins it)
 clock = time.monotonic  # (the tests put their own here)
 # A mesher can go round for ever (2026-12-24: Gmsh's MeshAdapt on a closed spline face, 14 minutes at full load where the mesh before took
 # 1 s). The first mesh of the largest parts so far took about two minutes.
@@ -228,9 +235,10 @@ def deciding(result):
 class Answer(dict):
     """The result of a check, and for the finer one after it: how long the edges of its elements were all over the body (sizes: SizesOf),
     close: near(), the other places that came close to deciding, spots: where its mesh was made finer (the next one keeps them), and
-    meshing: s that its mesh took, other_way: made with OTHER_WAY."""
+    meshing: s that its mesh took, other_way: made with OTHER_WAY, number: which mesh of its body it was, 1.. . weak: [[(place, length)]] the creases with too long elements that could
+    still decide, the weakest first, and must: how many of them the verdict does not let pass (score.SEEN)."""
 
-    sizes, close, spots, meshing, other_way = None, (), (), 0.0, False
+    sizes, close, spots, meshing, other_way, weak, must, number = None, (), (), 0.0, False, (), 0, 1
 
 
 class SizesOf:
@@ -270,34 +278,83 @@ def finer_there(like, now):
 
 
 def near(rows, result, asked=None):
-    """[(place, how long the edges are there)]: the places near the highest stress (measured()'s "close"), of the load cases that could
-    decide, and the creases of every load case whose elements are too long and that could still decide ("blind"), the weakest BLIND_MOST of
-    them. On a finer mesh the highest is often one of these. asked: the safety factor that was asked for (None: the result's own)."""
+    """([(place, how long the edges are there)], [the same for one crease], how many of these the verdict does not let pass): the places near the highest stress (measured()'s "close") of the
+    load cases that could decide, and the creases of every load case whose elements are too long and that could still decide ("blind", those
+    beside the limit too: score.WATCH), the weakest first. On a finer mesh the highest is often one of these. asked: the safety factor that was asked for (None: the result's own)."""
     cases = {c["id"]: c["safety"] for c in result["cases"]}
     close = [spot for row in rows if cases.get(row["id"]) and cases[row["id"]] <= score.NEAR * result["safety"] for spot in row.get("close") or ()]
-    blind, one = [], {}
-    for safety, name, spots in sorted((b for row in rows for b in row.get("blind") or () if b[0] <= score.SEEN * (asked or result["safety"])), key=lambda b: b[0]):
+    blind, one, must, wanted = [], {}, 0, asked or result["safety"]
+    for safety, name, spots in sorted((b for row in rows for b in row.get("blind") or () if b[0] <= score.WATCH * wanted), key=lambda b: b[0]):
         if name not in one:  # (a crease can be weak in more than one load case)
             one[name] = True
             blind.append(spots)
-    if blind:
-        count = len(blind)
-        log("shape check: %d inside crease%s elements too long to see the stress there and could still decide; %s shorter ones" % (
-            count, " has" if count == 1 else "s have", "it gets" if count == 1 else "they get" if count <= BLIND_MOST else "the weakest %d get" % BLIND_MOST))
-    return close + [spot for spots in blind[:BLIND_MOST] for spot in spots if spot not in close]
+            must += safety < score.SEEN * wanted
+    if must:
+        count = must
+        log("shape check: %d inside crease%s elements too long to see the stress there and could still decide" % (count, " has" if count == 1 else "s have"))
+    return close, blind, must
 
 
-def closer(study, like, also=()):
+class Nodes:
+    """How many nodes a mesh will have that is finer at some places than the last one was: add() them, .count."""
+
+    def __init__(self, sizes, nodes):
+        import numpy as np
+        from scipy.spatial import cKDTree
+
+        self.tree, self.old = cKDTree(sizes.points), np.asarray(sizes.edge, float)
+        self.nodes, self.now, self.longest = float(nodes), self.old.copy(), float(self.old.max())
+
+    def add(self, spots):
+        """The mesh with `spots` too ([x, y, z, radius, size] mm: spot_fields)."""
+        import numpy as np
+
+        for x, y, z, radius, size in spots:
+            beside = self.tree.query_ball_point([x, y, z], radius + max(self.longest - size, 0.0) / (RIM_NEXT - 1.0))
+            far = np.linalg.norm(self.tree.data[beside] - [x, y, z], axis=1)
+            self.now[beside] = np.minimum(self.now[beside], COARSER * (size + np.maximum(far - radius, 0.0) * (RIM_NEXT - 1.0)))
+        return self
+
+    @property
+    def count(self):
+        """(Each old node stands for as much of the body as any other of its size: with edges n times as short it becomes n^3.)"""
+        return self.nodes * float(((self.old / self.now) ** 3).mean())
+
+
+def closer(study, like, also=(), most=MOST_NODES):
     """A mesh that is finer where it counts than the one of an earlier check of the body (its result: like), and at the places `also`. A smaller element size alone
-    changes nothing where the held rims and the round faces set the mesh (2026-12-24, a bracket: 79,892 nodes both times)."""
-    spots = [at + [2.0 * edge, max(FINER_TO * edge, RIM_LEAST)] for at, edge in deciding(like) + list(getattr(like, "close", ())) + list(also)]
-    spots += [list(spot) for spot in getattr(like, "spots", ())]
-    mesh = _sim().settings(study)["mesh"]
+    changes nothing where the held rims and the round faces set the mesh (2026-12-24, a bracket: 79,892 nodes both times). Of the creases
+    with too long elements the weakest, up to `most` nodes. After the last planned mesh only those get shorter ones, all of them or
+    there is no such mesh (SimulationError). Returns how many nodes it will have, or None where nobody knows."""
+    def finer(places):
+        return [list(at) + [2.0 * edge, max(FINER_TO * edge, RIM_LEAST)] for at, edge in places]
+
+    mesh, close, last = _sim().settings(study)["mesh"], list(getattr(like, "close", ())), getattr(like, "number", 1) >= score.MESHES
+    spots = finer([] if last else deciding(like) + close + list(also)) + [list(spot) for spot in getattr(like, "spots", ())]
+    weak, taken, plan = list(getattr(like, "weak", ())), 0, None
+    if getattr(like, "sizes", None) is not None and like.get("nodes"):
+        plan = Nodes(like.sizes, like["nodes"]).add(spots)
+    for places in weak[:BLIND_MOST]:
+        new = finer(p for p in places if last or p not in close)
+        if plan is not None:
+            before = plan.now.copy()
+            if plan.add(new).count > most:
+                plan.now = before
+                break
+        spots += new
+        taken += 1
+    if last and taken < getattr(like, "must", 0):
+        raise SimulationError(score.TOO_MANY % most)
+    if weak:
+        log("shape check: the weakest %d of these %d get shorter ones" % (taken, len(weak)))
+    if plan is not None:
+        log("shape check: a finer mesh of about %d nodes, the last one had %d" % (round(plan.count, -3), like["nodes"]))
     least = min([s[4] for s in spots], default=mesh["size_mm"])
     percent = min(mesh["min_pct"], 50.0 * least / mesh["size_mm"]) if mesh["size_mm"] else mesh["min_pct"]
     _sim().set_settings(study, {"mesh": {"max_turn": 0.5 * mesh["max_turn"], "min_pct": percent}})
     bodies.add_prop(study, "App::PropertyString", SPOTS_PROP, "Fission180")
     setattr(study, SPOTS_PROP, json.dumps(spots))
+    return None if plan is None else plan.count
 
 
 def inside_corner(shape, point, near=0.5):
@@ -451,7 +508,7 @@ def measuring(study, held=(), skin_of=None, asked=None):
                 skin, number = skin_of(found.mesh), {n: k for k, n in enumerate(found.node_ids)}
                 row_of = np.array([number.get(n, -1) for n in skin.ids.tolist()], int)
             free = (row_of >= 0) & (used & ~inside)[row_of]
-            every = yield from skin.highest_steps(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, score.SEEN, away["safety"] * away["stress"] / (score.SEEN * asked) if asked else 0.0)
+            every = yield from skin.highest_steps(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, score.WATCH, away["safety"] * away["stress"] / (score.WATCH * asked) if asked else 0.0)
             row["unjudged"] = skin.unjudged[0] if skin.unjudged else None
             low = max(every, key=lambda t: t["low"])
             tops = [t for t in every if t["stress"] * CLOSE >= low["low"]]
@@ -634,7 +691,9 @@ class Check:
     it found out about the rims stands, one solve is enough. part: elements at the rims that much smaller than usual."""
 
     def __init__(self, shape, setup, element_size=0.0, like=None, part=1.0):
-        self.shape, self.setup, self.element_size = shape, setup, element_size
+        self.number = getattr(like, "number", 1 if like else 0) + 1
+        self.last = self.number > score.MESHES  # (closer(): only the creases that are not clear get shorter elements)
+        self.shape, self.setup, self.element_size = shape, setup, like.get("element") or 0.0 if self.last else element_size
         self.like, self.part = like, part
         self.rims, self.before, self.elapsed = [], None, 0.0  # (before: measured() of the first of the two solves)
         self.first = None  # its job
@@ -648,6 +707,7 @@ class Check:
         self.refused = ""  # what the mesher said to the first try
         self.reading = None  # measuring(), while it is at work
         self.other_way = getattr(like, "other_way", False)  # the mesher got stuck: another way to mesh the faces
+        self.most, self.planned, self.made_again = MOST_NODES, None, False  # nodes: allowed, planned; made once more with fewer
         self.watched, self.since = None, 0.0  # the mesher's thread, and when it was first seen
         self.meshing = like.meshing if isinstance(like, Answer) else 0.0  # s, the longest mesh so far
         self.job = self._doc = None
@@ -691,8 +751,11 @@ class Check:
             part = self.part * (min(self.element_size / self.usual, 1.0) if self.element_size and self.like is not None else 1.0)
             refine(study, body, self.rims, part if self.like is not None or self.before is not None else 2.0 * part)
             if self.like is not None:
-                closer(study, self.like, self.also)
+                self.planned = closer(study, self.like, self.also, self.most)
+                if self.planned:
+                    self._room(self.planned)
             self.job = _sim().Job(study)
+            self._guard(self.job)
             if self.other_way:
                 self._mesh_another_way(self.job)
         finally:
@@ -715,6 +778,8 @@ class Check:
                 if state == "running":
                     return self.state
                 self.elapsed += self.job.elapsed
+            if state == "failed" and self._too_big():
+                return self.state
             if state == "failed" and self.flat is None and self._again():
                 self.before = None  # (the two solves are compared: both with the same elements)
                 return self.state
@@ -741,7 +806,7 @@ class Check:
                     self.job, self.message = None, "Once more with finer elements at the edge of what is held"
                     return self.state
                 self._done(rows, self.job)
-                if self.like is not None and not finer_there(self.like, self.result):
+                if self.like is not None and not self.last and not finer_there(self.like, self.result):
                     if not self.also:  # (the highest stress is at another place now, which nobody asked to be finer: once more, with it)
                         self.also = deciding(self.result)
                         self._close()
@@ -759,6 +824,47 @@ class Check:
             warn("shape check: %s" % exc)
             self._end("failed", "The check failed: %s" % exc)
         return self.state
+
+    @staticmethod
+    def _room(nodes):
+        """SimulationError when a finer mesh of so many nodes does not fit into what is free of the computer's memory."""
+        needs, free = score.memory_for(nodes), free_memory()
+        if free is not None and needs > free:
+            log("shape check: a finer mesh of about %d nodes needs about %.1f GB, %.1f GB are free" % (nodes, needs, free))
+            raise SimulationError(score.NO_ROOM % (score.fmt(needs, 2), score.fmt(free, 2)))
+
+    def _guard(self, job):
+        """The job does not begin to solve a finer mesh that came out too big, nor again what its solver just died of: no memory."""
+        begin, again = job._stage_input, job._solve_again_with_spooles
+
+        def beginning():
+            nodes = job._plain.node_count
+            if self.like is not None and job._slices is None and job._case_index == 0:
+                if nodes > OVER_NODES and self.like.weak and not self.made_again:
+                    raise SimulationError(TOO_BIG)
+                self._room(nodes)
+            begin()
+
+        def once_again():
+            if job._returncode in (-9, 137):  # (Linux ends a program that takes the last of the memory)
+                raise SimulationError(NO_MEMORY)
+            return again()
+
+        job._stage_input, job._solve_again_with_spooles = beginning, once_again
+
+    def _too_big(self):
+        """After a job that failed: True when its finer mesh came out too big, and it is made once more with fewer creases."""
+        nodes = (self.job.mesh_info or {}).get("nodes") or 0
+        if self.job.message.startswith(NO_MEMORY):
+            self.job.message = score.RAN_OUT % nodes
+        if self.job.message != TOO_BIG:
+            return False
+        self.made_again = True
+        self.most = 0.95 * MOST_NODES * min((self.planned or MOST_NODES) / nodes, 1.0)
+        log("shape check: the finer mesh has %d nodes, too many: once more with fewer creases" % nodes)
+        self._close()
+        self.job, self.message = None, "Once more with fewer small elements"
+        return True
 
     @staticmethod
     def _mesh_another_way(job):
@@ -835,7 +941,8 @@ class Check:
         self.result.sizes = SizesOf(found.mesh) if found is not None and found.mesh is not None else None
         self.result.meshing, self.result.other_way = self.meshing, self.other_way
         self.result.spots = json.loads(getattr(job.study, SPOTS_PROP, "") or "[]")
-        self.result.close = near(rows, self.result, self.setup.asked) if self.result["safety"] else ()
+        self.result.number = self.number
+        self.result.close, self.result.weak, self.result.must = near(rows, self.result, self.setup.asked) if self.result["safety"] else ((), (), 0)
         for case in self.result["cases"]:
             log("shape check: %s: safety factor %s, %s MPa at %s, %s; elements %s mm there, evenness %s" % (
                 case["label"], score.fmt(case["safety"] or 0.0, 4), score.fmt(case["stress"] or 0.0, 4),

@@ -7,6 +7,7 @@ Units: mm, N, MPa; a material's density in kg/m3 (as the studies keep it), a mas
 
 import json
 import math
+import os
 import re
 
 from . import simulation_core as core
@@ -551,6 +552,8 @@ def verdict(found, wanted, movement=0.0):
         return WEAK, "It moves too far: %s mm, allowed %s mm." % (_missed(moved, movement), fmt(movement, 3))
     if found.get("unjudged"):
         return UNKNOWN, UNJUDGED % (shown(safety, wanted), fmt(wanted, 3), _place(found["unjudged"]))
+    if found.get("unseen"):  # (together(): all the rest is settled; "once": why there was no finer look at that corner)
+        return UNKNOWN, UNSEEN % (shown(safety, wanted), fmt(wanted, 3), ": " + found["once"] if found.get("once") else ".")
     if found.get("once") is not None:  # (a narrow pass whose second check failed: why it failed)
         return UNKNOWN, ONCE % (shown(safety, wanted), fmt(wanted, 3), ": " + found["once"] if found["once"] else ".")
     if found.get("coarse"):  # (mm, the thinnest rib of a part whose ribs came out thinner than usual: generative.py)
@@ -572,6 +575,7 @@ def verdict(found, wanted, movement=0.0):
 NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again with elements FINER times as big (2026-12-23, a
 ROUGH = 1.5  # the same when the elements at the highest stress are too long for the crease it is at (2026-12-24, a body: 2.43, then 1.72)
 SEEN = 1.9  # with elements longer than 0.3 of its narrower face a crease can show as little as 0.54 of its stress (128 pairs of meshes, 2026-12-24)
+WATCH = 2.2  # ... and under it the next mesh gets shorter ones there: a crease beside SEEN is measured before it decides, not after (3.78, 3.81, 3.80 of 3.8)
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
@@ -607,7 +611,7 @@ def outcome(shape):
 def tone(shape):
     """"green", "amber" or "red": the colour of the verdict."""
     if shape["state"] != GOOD:
-        return "amber" if shape.get("text", "").startswith(ONCE[:19]) else "red"
+        return "amber" if shape.get("text", "").startswith((ONCE[:19], UNSEEN[:20])) else "red"
     return "green" if outcome(shape) == PASSED else "amber"
 
 
@@ -656,7 +660,7 @@ def near_limit(found, wanted, movement=0.0):
     return found["safety"] < NEAR * wanted or _too_long(found, "rough", wanted) or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
 
 
-MESHES = 3  # a narrow pass is checked on so many meshes at most
+MESHES = 3  # a narrow pass is checked on so many meshes at most, and on one more when nothing but _only_unseen() is left
 
 
 def _worse(one, two, movement):
@@ -685,14 +689,54 @@ def _failing(one, two, wanted, movement):
     return left < _worse(one, two, movement)
 
 
+def _only_unseen(answers, wanted, movement):
+    """True when the body would pass but for creases with elements too long to see their stress."""
+    if not answers or not _unseen(answers[-1], wanted):
+        return False
+    seen = dict(answers[-1], cases=[dict(c, least=None) for c in answers[-1].get("cases") or ()])
+    return verdict(together(list(answers[:-1]) + [seen], wanted, movement), wanted, movement)[0] == GOOD
+
+
 def _still_rough(answers, wanted, movement):
     """True when the finer mesh's elements are still too long for the crease whose mean is the number, and the pass is narrow for that
     (ROUGH). A held edge or a point of its own that has settled is no reason."""
     return len(answers) > 1 and verdict(answers[-1], wanted, movement)[0] == GOOD and _too_long(answers[-1], "long", wanted)
 
 
-UNSEEN = "The elements at another small inside corner stayed too long to see how high its stress is."
+UNSEEN = "The check is settled at safety factor %s (wanted %s), but a small inside corner elsewhere is still measured too coarsely to rule it out%s"
 STILL_ROUGH = "The elements at the highest stress stayed too long for the small faces there."
+
+
+TOO_MANY = "a mesh with small enough elements there would be too big (more than %d nodes)."
+NO_ROOM = "this computer hasn't enough free memory for a finer look (it needs about %s GB, %s GB are free). Close other programs and solve again."
+RAN_OUT = "this computer hasn't enough free memory to solve it (it ran out with a mesh of %d nodes). Close other programs and solve again."
+
+
+def memory_for(nodes):
+    """GB that a mesh of so many nodes takes: the solver (measured 2026-12-24: 1.6 at 85,000, 2.1 at 107,000, 2.6 and 3.5 at 159,000 and 165,000, 5.6 at
+    260,000) and one more to read its results."""
+    return 2.1 * (nodes / 107000.0) ** 1.2 + 1.0
+
+
+def free_memory():
+    """GB of the computer's memory that programs can still take, or None where nobody knows."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class Memory(ctypes.Structure):  # MEMORYSTATUSEX
+                _fields_ = [("length", ctypes.c_uint32), ("load", ctypes.c_uint32), ("total", ctypes.c_uint64), ("free", ctypes.c_uint64),
+                            ("rest", ctypes.c_uint64 * 5)]
+
+            there = Memory(length=ctypes.sizeof(Memory))
+            return there.free / 1e9 if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(there)) else None
+        with open("/proc/meminfo", encoding="ascii") as handle:
+            for line in handle:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024 / 1e9
+    except Exception:
+        pass
+    return None
 
 
 def once_more(answers, wanted, movement=0.0):
@@ -701,8 +745,10 @@ def once_more(answers, wanted, movement=0.0):
     state = verdict(answers[-1], wanted, movement)[0] if answers else WEAK
     if len(answers) == 1 and state == UNKNOWN and _too_long(answers[0], "rough", wanted):
         return True  # ("somewhere between 1.80 and 2.53", from elements too long to say so: 1.54 on finer ones, 2026-12-24)
-    if not answers or len(answers) >= MESHES or state != GOOD:
+    if not answers or len(answers) > MESHES or state != GOOD:
         return False
+    if len(answers) == MESHES:  # (the only reason for a fourth: finer at those creases alone, shape_study_check.closer())
+        return _only_unseen(answers, wanted, movement)
     return near_limit(answers[0], wanted, movement) if len(answers) == 1 else (
         _unsettled(answers, wanted, movement) or _still_rough(answers, wanted, movement) or _unseen(answers[-1], wanted))
 
@@ -722,15 +768,15 @@ def together(answers, wanted, movement=0.0, failed=None):
             numbers) if len(answers) == 2 else "This close to the limit the check was made %d times, each time with a finer mesh: safety factor " \
             "%s and %s. The lowest one counts." % (len(answers), ", ".join(numbers[:-1]), numbers[-1])
         out["notes"] = [said] + list(out.get("notes") or [])
-    if failed is not None:
+    if len(answers) > 1 and _only_unseen(answers, wanted, movement):
+        out["unseen"], out["once"] = True, failed or ""
+    elif failed is not None:
         out["once"] = failed
     elif _unsettled(answers, wanted, movement):
         steps = [_worse(one, two, movement) for one, two in _pairs(answers) if _failing(one, two, wanted, movement)]
         out["rising"] = fmt(100.0 * (max(steps) - 1.0), 2)
     elif _still_rough(answers, wanted, movement):
         out["once"] = STILL_ROUGH
-    elif len(answers) > 1 and verdict(answers[-1], wanted, movement)[0] == GOOD and _unseen(answers[-1], wanted):
-        out["once"] = UNSEEN
     return out
 
 

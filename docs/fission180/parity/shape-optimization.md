@@ -131,8 +131,8 @@ elements beside an inside crease between two flat faces of the new skin read the
 checked again, not 1.25. A crease that is not the highest place yet can be too (a body of 40.5 g: 2.32 at one corner, then 1.58, 1.54 and 1.54 at another, whose elements
 had been too long). How much such elements hide was measured on 128 creases of four grown bodies, on an earlier mesh against the last one: up to 0.3 of
 the face the mean read 0.85 of the later one or more, with longer ones as little as 0.54, whatever the turn. So there is no green while a crease with elements longer than
-0.3 of its narrower face shows less than 1.9 times the wanted safety factor. A second look is also made for "somewhere between 1.80 and 2.53": from such elements neither number can be trusted. That goes for each load case by itself, and the next mesh gets shorter elements at every such crease (the 40 weakest) and keeps those of the mesh before. A third mesh is made only when the number itself is still
-the mean of a crease with too long elements, or one under 1.9 times is still left; after the third it is amber, "stayed too long". A held edge that has settled is no reason. (Small elements at every
+0.3 of its narrower face shows less than 1.9 times the wanted safety factor. A second look is also made for "somewhere between 1.80 and 2.53": from such elements neither number can be trusted. That goes for each load case by itself, and the next mesh gets shorter elements at every such crease and at those under 2.2 times (the 40 weakest, within the size below) and keeps those of the mesh before. (2.2: a crease that shows 1.89, 1.905 and 1.90 times on three meshes would turn the verdict each time.) A third mesh is made only when the number itself is still
+the mean of a crease with too long elements, or one under 1.9 times is still left. After the third, a last mesh is made only when nothing else stands between the body and green than such creases: shorter elements there, all the rest as it was. What is unclear then stays amber: "settled ..., but a small inside corner elsewhere is still measured too coarsely to rule it out". A held edge that has settled is no reason. (Small elements at every
 steep corner from the first mesh on would cost 2.5 to 2.9 times the nodes, and were left out.) If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
 2.19 of 2 asked: 11 % lost, 9.5 % left), a third mesh is made; each load case is looked at by itself. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
 with every finer mesh". "Lightest" then tries a stronger part: up to five, each asked for a little
@@ -153,6 +153,17 @@ and the notes say so.
 before took a second). The check stops a mesher after ten minutes, or twenty times what the mesh of this body before took if that is
 longer, and meshes once more with Gmsh's Frontal-Delaunay for the faces. Stuck again: no number, "the mesher got stuck on this body, twice", and a
 search goes on with its next try. Ordinary studies do not have this limit; their Cancel stops the mesher.
+
+**How big a finer mesh gets.** One of 252,809 nodes took 5.6 GB in the solver and 3 GB in FreeCAD beside it, and the solver was ended
+for want of memory (24 December 2026). A finer mesh is planned for at most 180,000 nodes: the weakest creases get shorter elements first, the
+rest keep theirs, which is never green under 1.9 times. The plan is right within a third or so (measured: 0.74 to 1.18 of what came out). Over
+200,000 it is made once more with fewer. Before a finer mesh is made, and again before it is solved, the check looks at the computer's
+free memory (85,000 nodes take about 2.6 GB with what reads the results, 160,000 about 4.4); with too little there is no finer mesh:
+amber, with both numbers. A solver that dies for want of memory is not started again on the same mesh. The computer's free memory is
+known on Linux and Windows; elsewhere the mesh is just tried. The look on Windows has not been tried on a real one.
+
+**Known: too strict at uneven faces.** Where two small faces of a crease are very different in size, the careful number was up to 79 %
+higher than the stress of the round shape. It was never lower on a finer mesh. So a good part can stay amber or read weaker than it is.
 
 **Known: own weight.** A shelf of 400 x 60 x 100 mm held at one end, nothing on it but its own weight, 20 % to stay: with cubes of 10 mm
 the result sags 0.0070 to 0.0095 mm, a plain V of two ribs 0.0032 mm. The study calls it poor. With cubes of 6.7 mm it sags 0.0013 to

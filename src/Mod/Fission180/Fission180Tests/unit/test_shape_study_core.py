@@ -188,12 +188,37 @@ class Verdict(unittest.TestCase):
         self.assertTrue(score.once_more([answer(3.75)], 2.0))  # (elements too long show 0.54 of the stress at least: 3.8 may be 2.05)
         self.assertFalse(score.once_more([answer(3.85)], 2.0))
         self.assertFalse(score.once_more([answer(None)], 2.0))
-        # (the second mesh still cannot see one: a third; there is no fourth)
+        # (the second mesh still cannot see one: a third)
         self.assertTrue(score.once_more([answer(2.95), answer(2.95)], 2.0))
         self.assertFalse(score.once_more([answer(2.95), answer(None)], 2.0))
-        self.assertFalse(score.once_more([answer(2.95)] * 3, 2.0))
-        state, text = score.verdict(score.together([answer(2.95)] * 3, 2.0), 2.0)
-        self.assertEqual((state, "too long to see" in text), (score.UNKNOWN, True), text)
+        # (nothing but such a crease is left after the last planned one: a fourth for it alone, and then no more)
+        self.assertTrue(score.once_more([answer(2.95)] * 3, 2.0))
+        self.assertFalse(score.once_more([answer(2.95)] * 4, 2.0))
+        self.assertEqual(score.verdict(score.together([answer(2.95)] * 3 + [answer(None)], 2.0), 2.0)[0], score.GOOD)
+        for failed, end in ((None, "to rule it out."), ("no room.", "to rule it out: no room.")):
+            state, text = score.verdict(score.together([answer(2.95)] * 4, 2.0, 0.0, failed), 2.0)
+            self.assertEqual((state, text), (score.UNKNOWN, "The check is settled at safety factor 2.6 (wanted 2), but a small inside corner "
+                                             "elsewhere is still measured too coarsely " + end))
+            self.assertEqual(score.tone({"state": state, "text": text}), "amber")
+        # (what else is not settled is no reason for it: still falling, a mean from long elements, a corner the person drew, too weak on one)
+        falling = [dict(answer(2.95), safety=s, cases=[{"safety": s, "least": 2.95}]) for s in (2.6, 2.3, 2.05)]
+        rough = [dict(answer(2.95), cases=[{"safety": 2.6, "long": True, "rough": True, "least": 2.95}])] * 3
+        own = [dict(answer(2.95), own={"safety": 2.7, "at": (0.0, 0.0, 0.0)}), answer(2.95), answer(2.95)]
+        once = [dict(answer(2.95), safety=1.9), answer(2.95), answer(2.95)]
+        for name, answers in (("falling", falling), ("rough", rough), ("own", own), ("once too weak", once)):
+            with self.subTest(name):
+                self.assertFalse(score.once_more(answers, 2.0))
+                self.assertNotEqual(score.verdict(score.together(answers, 2.0), 2.0)[0], score.GOOD)
+
+    def test_a_crease_beside_the_limit(self):
+        """Free6's, on three meshes: 3.781, 3.810 and 3.799 where 1.9 x 2 decides (2026-12-24)."""
+        def answer(least):
+            return {"safety": 2.6, "movement": 0.1, "cases": [{"safety": 2.6, "rough": False, "least": least}]}
+
+        for least, decides in ((1.88, True), (1.95, False), (2.1, False)):
+            self.assertEqual(score.once_more([answer(2.0 * least)], 2.0), decides, least)
+            self.assertEqual(score.once_more([answer(2.0 * least)] * 3, 2.0), decides, least)
+            self.assertLess(least, score.WATCH)  # (all of them get shorter elements on a next mesh)
         self.assertEqual(score.verdict(score.together([answer(2.95), answer(None)], 2.0), 2.0)[0], score.GOOD)
 
     def test_between_two_numbers_from_a_coarse_mesh(self):

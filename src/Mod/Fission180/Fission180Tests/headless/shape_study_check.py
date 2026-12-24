@@ -251,6 +251,8 @@ def the_check():
     check("cancelled while it looks for the weakest place: nothing left", looking == "Looking for the weakest place" and one.state == "cancelled"
           and one.result is None and one.reading is None and len(App.listDocuments()) == 1, (looking, one.state, one.message))
     mesher_that_never_ends(setup, found)
+    too_big_for_this_computer(setup, found)
+    creases_beside_the_limit(setup, found)
 
     # the mesher refuses a free-formed body (2026-12-23, a bracket): other element sizes are tried, and it is said
     real, asked = sim.Job, []
@@ -404,6 +406,105 @@ def mesher_that_never_ends(setup, found):
     finally:
         sim._binary, sim._write_fields, shape_study_check.clock = binary, meshed, clock
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def creases_beside_the_limit(setup, found):
+    """Which creases with too long elements get shorter ones on the next mesh, and the mesh after the last planned one, which is for them
+    alone: a crease at 1.88, 1.95, 2.1 and 2.3 times what is asked."""
+    import copy
+
+    from fission180 import shape_study_check as checking, shape_study_core as score
+
+    places = {least: [([x, 10.0, 10.0], 3.0)] for x, least in ((20.0, 1.88), (35.0, 1.95), (50.0, 2.1), (65.0, 2.3))}
+    rows = [{"id": c["id"], "close": [], "blind": [(2.0 * least, (least,), spots) for least, spots in places.items()]} for c in found["cases"]]
+    close, weak, must = checking.near(rows, found, 2.0)
+    check("creases at 1.88, 1.95 and 2.1 times: the next mesh sees them, one at 2.3 is let be; only the first decides",
+          (close, weak, must) == ([], [places[1.88], places[1.95], places[2.1]], 1), (close, weak, must))
+
+    like = copy.copy(found)
+    like["element"], like.weak, like.must, like.number, like.spots = 0.0, weak, must, score.MESHES, [[80.0, 10.0, 5.0, 3.0, 1.2]]
+    one = checking.Check(setup.shape, setup, 0.6 * found["usual"], like)
+    one.poll()
+    spots = json.loads(getattr(one.job.study, checking.SPOTS_PROP)) if one.job else []
+    one.cancel()
+    check("the mesh after the last planned one: the same elements everywhere, shorter ones at those creases, and the earlier places kept",
+          one.last and not one.element_size and sorted(s[0] for s in spots) == [20.0, 35.0, 50.0, 80.0], (one.message, one.element_size, spots))
+    kept = checking.MOST_NODES
+    checking.MOST_NODES = 100
+    try:
+        one = checking.Check(setup.shape, setup, 0.0, like)
+        one.poll()
+    finally:
+        checking.MOST_NODES = kept
+    check("no room for the crease that decides: no such mesh, and why", one.state == "failed" and one.message == score.TOO_MANY % 100, (one.state, one.message))
+
+
+def too_big_for_this_computer(setup, found):
+    """2026-12-24: a finer mesh of 252,809 nodes, whose solver was ended for want of memory. It has a size now, and what the computer cannot
+    do is amber, with the reason."""
+    import copy
+    import shutil
+    import stat
+    import tempfile
+
+    from fission180 import shape_study_check as checking, shape_study_core as score, simulation as sim
+
+    size, like, starts = score.FINER * found["usual"], copy.copy(found), []
+    edge = like.sizes.at([[50, 10, 5]])[0]
+    like.weak = [[([x, 10.0, 10.0], 0.4 * edge)] for x in (20.0, 35.0, 50.0, 65.0, 80.0)]  # (five creases, the weakest first)
+    kept = {n: getattr(checking, n) for n in ("MOST_NODES", "OVER_NODES", "free_memory")}
+    binary = sim._binary
+
+    def run(weak=True, **now):
+        """(the Check, stopped when its finer mesh is about to be solved; how many nodes that has; the places that are finer in it)."""
+        for name, value in dict(kept, **now).items():
+            setattr(checking, name, value)
+        one, nodes, spots = checking.Check(setup.shape, setup, size, like if weak else found), 0, []
+        while one.poll() == "running":
+            if getattr(one.job, "stage", "") == "solve" and sim._binary is binary:
+                nodes, spots = one.job.mesh_info["nodes"], json.loads(getattr(one.job.study, checking.SPOTS_PROP))
+                one.cancel()
+            elif one.busy is not None:
+                one.busy.join(0.02)
+        return one, nodes, spots
+
+    folder = tempfile.mkdtemp()
+    try:
+        whole, nodes, every = run()
+        plain, _nodes, none = run(weak=False)
+        check("there is room: every crease gets shorter ones", nodes and len(every) == len(none) + 5, (whole.state, whole.message, len(every), len(none)))
+        check("... and the mesh has about as many nodes as it was planned for", 0.6 < nodes / whole.planned < 1.6, (nodes, whole.planned))
+        middle = 0.5 * (plain.planned + whole.planned)
+        less, _nodes, some = run(MOST_NODES=middle)
+        check("too many nodes: the weakest creases only", len(none) < len(some) < len(every) and less.planned <= middle
+              and [s[0] for s in some if s not in none] == [c[0][0][0] for c in like.weak[:len(some) - len(none)]], (len(none), some, less.planned, middle))
+        less, fewer, some = run(OVER_NODES=0.9 * nodes, MOST_NODES=max(nodes, whole.planned))
+        check("the mesh comes out bigger than planned: once more with fewer, and that one is solved", fewer and less.made_again and len(none) <= len(some) < len(every)
+              and fewer < nodes, (less.state, less.message, less.most, len(some)))
+        small, _nodes, _spots = run(free_memory=lambda: 0.5)
+        check("not enough free memory: no finer mesh, and how much it needs", small.state == "failed" and "enough free memory for a finer look" in small.message
+              and ", 0.5 GB are free" in small.message and small.job is None, small.message)
+        state, text = score.verdict(score.together([dict(found, safety=2.2, surely=2.2)], 2.0, 0.0, small.message), 2.0)
+        check("... amber, and it says so", state == score.UNKNOWN and "a finer mesh: this computer hasn't enough free memory" in text, (state, text))
+        check("nobody knows how much is free: it is tried", run(free_memory=lambda: None)[1] == nodes)
+        if os.name != "nt":  # (the stand-in is a shell script)
+            for name, last in (("killed", "kill -9 $$"), ("said", "echo '*ERROR in u_malloc: memory allocation failed'; exit 201")):
+                path = os.path.join(folder, name)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write("#!/bin/sh\necho x >> %s/starts\n%s\n" % (folder, last))
+                os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+                sim._binary = lambda program, path=path: path if program == "ccx" else binary(program)
+                died, _nodes, _spots = run()
+                with open(os.path.join(folder, "starts"), encoding="utf-8") as handle:
+                    starts.append(len(handle.read().split()))
+                check("the solver dies for want of memory (%s): not again, and the reason" % name, died.state == "failed" and starts[-1] == len(starts)
+                      and "enough free memory to solve it (it ran out with a mesh of %d nodes)" % nodes in died.message, (died.message, starts))
+    finally:
+        sim._binary = binary
+        for name, value in kept.items():
+            setattr(checking, name, value)
+        shutil.rmtree(folder, ignore_errors=True)
+    check("the computer's free memory is known here", score.free_memory() is None or 0.05 < score.free_memory() < 10000.0, score.free_memory())
 
 
 # -- the study with stand-ins for the engine and the mesher -------------------------------------------------
@@ -1116,7 +1217,7 @@ def the_hidden():
     stress[np.argmin(np.where(held["used"], far, 1e9))] = 125.0
     tops = skin.highest(stress, held["used"], 1.1)
     check("a steep crease counts with its bound, also where its nodes are not the highest", tops[0]["crease"] is not None and abs(tops[0]["low"] - 100.0) < 2.0
-          and tops[0]["stress"] >= 199.0 and tops[0]["open"], tops)
+          and abs(tops[0]["stress"] / tops[0]["low"] - creases.times(80.0, 0.0, True)) < 0.01 and tops[0]["stress"] > 150.0 and tops[0]["open"], tops)
     # a corner of the part itself, lower than the highest place by far more than a tenth
     slot = neck.cut(Part.makeBox(8, 16, 4, V(21, 0, 8))).removeSplitter()
     found = checking.check_part(slot, _pulled(doc, slot, 120.0, 20000.0))
@@ -1132,8 +1233,17 @@ def the_hidden():
     two = checking.check_part(whole, drawn, 2.0)
     foot = one["own"] and one["own"]["at"]
     check("a round boss that was drawn: a corner of the part itself", foot and abs(math.hypot(foot[0], foot[1]) - 6.0) < 0.1 and abs(foot[2] - 6.0) < 0.01, (one["own"], one["cases"]))
-    check("... one that nobody drew: not blamed on them, twice the mean, not settled", two["own"] is None and two["sharp"] is None
-          and "meets a round face there in an inside corner of 90 degrees" in two["open"] and abs(two["safety"] * 2.0 - two["surely"]) < 0.02, (two["safety"], two["surely"], two["cases"]))
+    check("... its own number is that of a point", one["cases"][0]["where"].startswith("in a crease") is False, one["cases"])
+    check("... one that nobody drew: not blamed on them, more than any point there, not settled", two["own"] is None and two["sharp"] is None
+          and "meets a round face there in an inside corner of 90 degrees" in two["open"] and "a round face" in two["cases"][0]["where"]
+          and two["cases"][0]["stress"] > 1.3 * two["cases"][0]["peak"] and two["surely"] > 1.2 * two["safety"], (two["safety"], two["surely"], two["cases"]))
+    # whose a face is, also where its middle is not on it: a ring round a hole, an L (2026-12-24: a person's ring was taken for the new skin's)
+    ring = plate.cut(Part.makeCylinder(6, 12, V(0, 0, 0)))
+    ell = Part.makeBox(40, 40, 6).cut(Part.makeBox(34, 34, 6, V(6, 6, 0)))
+    for words, shape in (("a ring", ring), ("a ring round a boss", whole), ("an L", ell)):
+        own, new = creases.Skin(shape, shape, None), creases.Skin(shape, Part.makeBox(1, 1, 1, V(500, 0, 0)), None)
+        check("a person's faces are theirs, the skin's are its own: %s" % words, all(own._drawn(n) for n in range(len(own.faces)))
+              and not any(new._drawn(n) for n in range(len(new.faces))), [own._drawn(n) for n in range(len(own.faces))])
     # a splinter of 0.02 mm between two faces of 30 mm: no corner of its own, and no work for hours (28 million pieces, 2026-12-24)
     import resource
 
@@ -1186,11 +1296,9 @@ def _thickness_at(creases, solid, at_):
     """Skin.thickness() of the crease along y at (x, z), without a mesh."""
     import numpy as np
 
-    skin = creases.Skin.__new__(creases.Skin)
-    skin.shape, skin.faces, skin.original, skin.limits, skin.free, skin.cuts, skin.thick = solid, solid.Faces, [], [], {}, {}, {}
+    skin = creases.Skin(solid, None, None)
     points, facets = solid.tessellate(0.1)
     skin.points, skin.tri = np.array([tuple(p) for p in points]), np.array(facets)
-    skin._creases()
     return skin.thickness(next(c for c in skin.creases if abs(c.a[0] - at_[0]) + abs(c.a[2] - at_[1]) < 0.01))
 
 
