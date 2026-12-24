@@ -101,7 +101,8 @@ How to read them:
   paste and outline).
 - "The board saved by us": when the lines of a Gerber file differ, the pictures are compared, to 0.01 mm.
 - KiCad's checks that we do not do at all, and why, are listed in `drc.NOT_CHECKED` and `erc.NOT_CHECKED`; how often KiCad
-  found something with them is in the JSON file ("aside").
+  found something with them is in the JSON file ("aside"): about 3,150 findings of its ERC and 2,030 of its DRC. All but one say that
+  a part differs from KiCad's own library or that the library is not there.
 
 What this comparison found wrong in Fission 180, repaired since (so it no longer stands in the tables): dimensions of KiCad 5
 boards were missing in the Gerber files; Cyrillic letters were printed as boxes with a question mark (and nobody was told when a

@@ -18,8 +18,8 @@ import FreeCAD as App
 from fission180 import bodies, components, electronics, electronics_browser, versions
 from fission180 import electronics_board3d as board3d
 from fission180 import electronics_enclosure as enclosure
-from fission180 import electronics_sketch
-from fission180.ecad import outline, script_board, script_sch
+from fission180 import electronics_library, electronics_sketch
+from fission180.ecad import lib_ops, outline, sch_ops, script_board, script_sch, sync
 from fission180.ecad.units import MM
 
 LAMP = [
@@ -223,12 +223,48 @@ def asked():
     App.closeDocument(doc.Name)
 
 
+def copied():
+    """A part of a design's own with its 3D model, copied into a design of another file."""
+    import Part
+
+    doc = new_doc("Copied")
+    obj = lamp(doc)
+    with electronics.edit(obj, "Part") as design:
+        lib_ops.new_part(design, "Mine", "U", "mine")
+        lib_ops.set_pins(design, "Mine", lib_ops.read_pins("1\tA\tpassive\n2\tB\tpassive\n3\tC\tpassive"))
+        lib_ops.use_family(design, "Mine", "sot23", {})
+    electronics_library.set_shape(obj, "Mine", Part.makeBox(3, 2, 7), [], "box", "here")
+    with electronics.edit(obj, "Place") as design:
+        script_sch.run(design, [{"do": "place", "part": "Mine", "ref": "U1", "nets": {"1": "GND"}}])
+    design = electronics.read(obj)
+    clip = sch_ops.copy(design, [one.uid for one in design.schematic.top.symbols if one.part == "Mine"])
+    other = new_doc("Other")
+    there = electronics.create(other, "Other")
+    with electronics.edit(there, "Paste") as design:
+        sch_ops.paste(design, clip)
+        sync.follow(design)
+        script_board.run(design, [{"do": "arrange"}])
+    App.closeDocument(doc.Name)
+    board3d.update(there)
+    parts = [Part.getShape(one).BoundBox.ZLength for one in board3d.parts_in(board3d.component(there)).values()]
+    electronics.remove(there)
+    try:  # (an autorouter that was through then: FreeCAD crashed)
+        with electronics.edit(there, "Late") as design:
+            design.name = "Late"
+        say(False, "a design that was deleted takes no change")
+    except electronics.Gone:
+        say(True, "a design that was deleted takes no change")
+    say([round(high, 3) for high in parts] == [7], "a copied part has its package and 3D model in the other file", parts)
+    App.closeDocument(other.Name)
+
+
 def main():
     try:
         damaged()
         deleted()
         names()
         asked()
+        copied()
     except Exception:
         say(False, "stopped", traceback.format_exc())
     print("[Fission 180] electronics kept done %d" % _count[0], flush=True)
