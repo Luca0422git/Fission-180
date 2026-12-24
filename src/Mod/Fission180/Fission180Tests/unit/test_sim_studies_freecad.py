@@ -92,7 +92,7 @@ class SimStudies(unittest.TestCase):
         )
 
     def test_a_shaft_in_a_ring(self):
-        self._steps("sim_nonlinear_check", "nonlinear", "shaft_in_a_ring", "pin_in_a_ring")
+        self._steps("sim_nonlinear_check", "nonlinear", "shaft_in_a_ring", "pin_in_a_ring", "round_faces_fit")
 
     def test_loads_on_what_is_held(self):
         self._steps("sim_nonlinear_check", "nonlinear", "pushed_where_held", "swings_unheld")
@@ -102,8 +102,8 @@ class SimStudies(unittest.TestCase):
             "sim_quasi_check", "quasi", "friction", "pin_pushes", "turned", "rigid_slider"
         )
         self._steps("sim_quasi_check", "quasi", "glued", "used", "pressed", "edge_on")
-        self._steps("sim_quasi_check", "quasi", "bent_onto", "moved_only", "rounded_edges")
-        self._steps("sim_quasi_check", "quasi", "went_in", "stopped")
+        self._steps("sim_quasi_check", "quasi", "bent_onto", "moved_only", "thrown")
+        self._steps("sim_quasi_check", "quasi", "rounded_edges", "went_in", "stopped")
 
     def test_what_the_solver_makes_of_an_event(self):
         self._check("sim_event_solver_check", "event solver", 4)

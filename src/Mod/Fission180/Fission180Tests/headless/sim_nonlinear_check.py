@@ -20,6 +20,8 @@ import Part
 from fission180 import material as materials
 from fission180 import simulation as sim
 from fission180 import simulation_core as core
+from fission180 import simulation_meeting as meeting
+from fission180 import simulation_meeting_core as meets
 from fission180 import simulation_nonlinear as steps
 from Fission180Tests.headless.sim_benchmarks import make_body, material, near, one_face
 
@@ -559,6 +561,56 @@ def pin_in_a_ring(doc):
         push(study, "force", [flat(shaft, 0, 12.0)], magnitude=1000.0, direction="vector", vector=[1, 0, 0])
         found[kind] = sim.solve(study, timeout=600)["stats"]["displacement"]["max"]
     check("Pin pulled in a ring, mm", found["static_stress"], found[KIND], 2.0)
+
+
+@case
+def round_faces_fit(doc):
+    """Meshed only: where nobody set a size, the elements of a round Sliding face follow it well enough for a
+    result: in a small fit, beside a keyway, round a hole across the shaft, and on a shaft far longer than the
+    ring (small elements only where they touch, unless it is pulled through)."""
+    real = meeting.Meeting._curved_contact
+
+    def look(side, contact):
+        real(side, contact)
+        for row in side.curved:
+            found.append(meets.worst(side.job._plain, row["rows"], row["nearest"])[0] / meets.COARSE)
+        raise sim.SimulationError("far enough")
+
+    fits = (("small", 1.5, 6.0), ("keyway", 15.0, 45.0), ("hole", 10.0, 20.0), ("long", 5.0, 15.0))
+    for name, radius, height in fits:
+        found = []
+        ring = Part.makeCylinder(1.6 * radius, height).cut(Part.makeCylinder(radius, height))
+        shaft = Part.makeCylinder(radius, height + (60.0 if name == "long" else 0.0))
+        if name == "keyway":
+            shaft = shaft.cut(Part.makeBox(radius, radius / 2, height, V(0.7 * radius, -radius / 4, 0)))
+        elif name == "hole":
+            across = V(-2 * radius, 0, height / 2)
+            shaft = shaft.cut(Part.makeCylinder(radius / 4, 4 * radius, across, V(1, 0, 0)))
+        parts = [make_body(doc, ring, "Ring"), make_body(doc, shaft, "Shaft")]
+        for part in parts:
+            materials.assign(part, "steel")
+        study = sim.create_study(doc, KIND, study_bodies=parts)
+        sim.set_contact(study, parts[0], parts[1], "sliding")
+        hold(study, [flat(part, 2, 0.0) for part in parts])
+        plan = meeting.round_plan(study)
+        if [row["touching"] for row in plan] != [name == "long"]:
+            bad("%s: small elements where: %s" % (name, plan))
+        if name == "long":
+            pulled = hold(study, [flat(parts[1], 2, height + 60.0)], "displacement", x=None, y=None, z=5.0)
+            if meeting.round_plan(study)[0]["touching"]:
+                bad("a shaft that is pulled through has large elements outside the ring")
+            pulled.Suppressed = True
+        meeting.Meeting._curved_contact = look
+        try:
+            sim.solve(study, timeout=300)
+        except sim.SimulationError as exc:
+            if "far enough" not in str(exc):
+                bad("%s: %s" % (name, exc))
+        finally:
+            meeting.Meeting._curved_contact = real
+        print("| Round face, %s: off it, of what is allowed | 1 | %.2f | |" % (name, max(found or [9.0])), flush=True)
+        if not found or max(found) > 0.9:
+            bad("%s: its elements do not follow the round face: %s" % (name, found))
 
 
 def _apart(res, height):

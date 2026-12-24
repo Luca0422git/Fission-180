@@ -416,6 +416,26 @@ def gave_up(output):
     return any(word in low for word in ("increment size smaller", "too many cutbacks", "divergence"))
 
 
+def flew_off(cvg):
+    """Whether a part is thrown away by its load at the very start, from the solver's table of how well each
+    attempt went (.cvg): three attempts at the first moment of which what is left over grew past all measure. (A
+    part that is free until it touches something: the solver would go on for many minutes, to the same end.)"""
+    lost = set()
+    for line in (cvg or "").splitlines():
+        words = line.split()
+        if len(words) < 7 or not words[0].isdigit():
+            continue
+        if words[:2] != ["1", "1"]:
+            return False
+        try:
+            over = float(words[5])
+        except ValueError:
+            continue
+        if not over < 1e12:  # (%; the hardest starts that still found a balance: 1e7)
+            lost.add(words[2])
+    return len(lost) >= 3
+
+
 def kept_moments(found, times, reached):
     """[(index into `found`, time)] of the solver's result sets that are results: those at the times
     asked for that it reached. (A solve that stops writes one more, of the attempt that failed.)

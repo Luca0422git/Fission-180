@@ -68,6 +68,8 @@ def b_check():
     h.check("out of date", sess.out_of_date)
     h.check("the legend warns", sess.legend.warning.isVisible(), sess.legend.warning.text())
     h.check("out of date in words", "out of date" in sess.legend.warning.text())
+    said = sess.legend.verdict_label.text()
+    h.check("the legend's headline says it itself", said.startswith("Out of date, solve again"), said)
     h.check("Solve Again offered", sess.legend.solve_button.isVisible())
     h.check(
         "the old results still show",
@@ -85,6 +87,9 @@ def b_details_check():
     if dialog is not None:
         label = dialog.findChild(QtWidgets.QLabel, "Fission180SimDetailsOutOfDate")
         h.check("Results Details says out of date", label is not None and label.isVisible())
+        said = dialog.headline.text()
+        h.check("its headline says it itself", said.startswith("Out of date, solve again"), said)
+        h.check("not in the colour of a good result", dialog.state in ("old", "doubt"), dialog.state)
         dialog.close()
 
 
@@ -111,6 +116,8 @@ def c_check():
     h.check("results shown", sess is not None)
     if sess is not None:
         h.check("up to date again after Undo", not sess.out_of_date)
+        said = sess.legend.verdict_label.text()
+        h.check("the headline is the result's own again", bool(said) and "Out of date" not in said, said)
         h.check("no warning", not sess.legend.warning.isVisible())
 
 

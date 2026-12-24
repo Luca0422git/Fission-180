@@ -140,6 +140,17 @@ class Side:
         """(caller's thread) {model face index: element size mm} that the type wants smaller."""
         return {}
 
+    straightened = None  # the mesh that straighten was asked for
+
+    def round_faces(self, pairs):
+        """(caller's thread) the round faces where the bodies of these contacts touch: what `fitted` gets."""
+        return []
+
+    def fitted(self, plain, faces):
+        """(in the background) the mesh just read, before the bodies are cut apart: may move middle nodes.
+        Returns how many times smaller the elements Fission 180 chose there are to be (1.0: they are good)."""
+        return 1.0
+
     def reaching(self, contacts, cards):
         """(caller's thread) the contacts with the faces that can come to touch (only when it bends)."""
         return contacts
@@ -267,8 +278,9 @@ class Side:
         """(background) the mesh's curved elements that turned inside out made straight: in the
         mesh itself, since every solve of the study and what is added up after it use it."""
         job = self.job
-        if job._plain.curves is not None:
+        if job._plain is self.straightened:
             return
+        self.straightened = job._plain
         try:
             job._curved = sio.straighten_mesh(job._plain) + (None,)
         except Exception as exc:

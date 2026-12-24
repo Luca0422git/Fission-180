@@ -25,7 +25,7 @@ from fission180 import simulation_nonlinear as steps
 from fission180 import simulation_nonlinear_core as nl
 from fission180 import transactions
 from Fission180Tests.headless import sim_nonlinear_check as base
-from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body, solve
+from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body
 from Fission180Tests.headless.sim_nonlinear_check import materials
 
 KIND = "quasi_static"
@@ -36,6 +36,15 @@ OPEN = []  # what does not pass yet: runs only when QUASI_ONLY names it
 def case(function):
     CASES.append(function)
     return function
+
+
+def solve(study, **how):
+    """As the other checks do; and no force may jump and come back."""
+    done = base.solve(study, **how)
+    print("  (tries: %s; not to trust: %s)" % (done["tries"], done["strayed"]), flush=True)
+    if done["strayed"]:
+        bad("a force jumps and comes back: %s" % done["strayed"])
+    return done
 
 
 def still_open(function):
@@ -204,6 +213,34 @@ def turned(doc):
 
 
 @case
+def thrown(doc):
+    """A lever on a pin, pushed by a force towards a wall it does not touch yet: there is no balance, and
+    that is said soon. Moved by a distance it meets the wall."""
+    shape = Part.makeBox(60, 10, 6, V(-10, -5, -3)).cut(Part.makeCylinder(3, 6, V(0, 0, -3)))
+    lever = make_body(doc, shape, "Lever")
+    materials.assign(lever, "steel")
+    wall = block(doc, "Wall", (6, 6, 6), (40, 5.5, -3))
+    study = study_of(doc, [lever, wall], 4.0, friction=0.0, step_intervals=2)
+    motion.set_rigid(study, [wall])
+    hold(study, [(wall, "Face1")])
+    bore = (lever, base.one_face(lever, lambda f: f.Surface.TypeId == "Part::GeomCylinder"))
+    hold(study, [bore], "pin", radial=True, axial=True, tangential=False)
+    end = [flat(lever, 0, 50.0)]
+    force = base.push(study, "force", end, magnitude=100.0, direction="vector", vector=[0, 1, 0])
+    try:
+        sim.solve(study, timeout=300)
+        bad("a lever thrown by a force has a result")
+    except sim.SimulationError as exc:
+        if "flies off" not in str(exc):
+            bad("a lever thrown by a force: %s" % exc)
+    force.Suppressed = True
+    hold(study, end, "prescribed_translation", x=None, y=0.8, z=None)
+    last = solve(study)["moments"][-1]
+    if not abs(last["reactions"]["Fixed 1"][1]) > 1.0:
+        bad("the lever does not push on the wall: %s" % last["reactions"])
+
+
+@case
 def rigid_slider(doc):
     """A rigid block, free to sink, pressed on a soft floor by a force and dragged: friction again."""
     floor = block(doc, "Floor", (40, 20, 6), (0, 0, -6), "aluminium_6061")
@@ -270,10 +307,10 @@ def ring_and_shaft(doc, ahead, friction, **settings):
     return study, hub, shaft
 
 
-@still_open
 def ring_half(doc):
-    """The shaft half-way in the ring, there from the start and without friction: what presses them together
-    there (N, all round). Lame's pressure on that length alone is less: ring and shaft beyond it help."""
+    """The push (N) of a shaft half-way in the ring: it is there from the start, without friction, and what presses
+    the two together times the friction is that push. Lame's pressure on that length alone is less (35.3 kN for
+    46.0): ring and shaft beyond the contact help to hold."""
     study, hub, shaft = ring_and_shaft(doc, 13.0, 0.0, step_intervals=1)
     side = hold(study, [flat(hub, 0, 0.0)], "frictionless")
     hold(study, [flat(hub, 1, 0.0)], "frictionless")
@@ -288,8 +325,9 @@ def ring_half(doc):
     young = base.material(study, hub)["youngs_mpa"]
     lame = RING["over"] / RING["d"] * young * (RING["outer"] ** 2 - RING["d"] ** 2) / (2.0 * RING["outer"] ** 2)
     alone = lame * math.pi * RING["d"] * 10.0
-    print("  (half in, at rest: %.0f N all round, so a push of %.0f N; Lame on 10 mm alone: %.0f and %.0f)"
-          % (pressed, RING["mu"] * pressed, alone, RING["mu"] * alone), flush=True)  # fmt: skip
+    push = RING["mu"] * pressed
+    print("  (half-way in, at rest: a push of %.0f N; Lame on that length: %.0f)" % (push, RING["mu"] * alone))
+    return push
 
 
 @still_open
@@ -314,11 +352,13 @@ def ring(doc):
     for row, force in zip(rows[1:], pushes):
         inside = min(max(travel * row["seconds"] - 3.0, 0.0), length)
         print("  (%.2f mm in: push %.0f N, the simple line %.0f)" % (inside, force, whole * inside / length), flush=True)
-    # (while it goes in the ring and the shaft beyond the contact help to hold: it is above the line by about
-    # 3.3 mm of it. But it grows evenly: no moment stands out from its neighbours)
+    # (it grows evenly: no moment stands out from its neighbours)
     for before, force, after in zip(pushes, pushes[1:], pushes[2:]):
         if force > whole / 5.0 and abs(force / ((before + after) / 2.0) - 1.0) > 0.06:
             bad("a push that stands out: %.0f, %.0f, %.0f N" % (before, force, after))
+    ways = [travel * row["seconds"] - 3.0 for row in rows[1:]]
+    half = float(np.interp(length / 2.0, ways, pushes))
+    check("Shaft pushed half-way in, against one at rest there: the force, N", ring_half(doc), half, 5.0)
     check("Shaft pushed in: the force, N", whole, pushes[-1], 5.0)
     last = sim.results(study, "t%d" % (len(rows) - 1))
     felt, round_ = [], []

@@ -1238,6 +1238,8 @@ class Session:
             return
         before = self.out_of_date
         self.out_of_date = results_data.out_of_date(study)
+        if apply and before != self.out_of_date:
+            self.refresh_details()  # (its headline says it too)
         if apply and before != self.out_of_date and self.legend_info is not None:
             if self.legend is not None and view_mod._alive(self.legend):
                 self.legend.fill(

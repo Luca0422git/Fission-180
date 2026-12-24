@@ -54,13 +54,14 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, body_gap, log, warn
+from . import bodies, body_gap, log, shape_id, warn
 from . import simulation_balance
 from . import simulation_core as core
 from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_lattice as lattices
+from . import simulation_meeting_core as meets
 from . import simulation_nonlinear_core as nl_core
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
@@ -1067,8 +1068,8 @@ def _local_shape(obj):
             tuple(round(x, 9) for x in own.Placement.toMatrix().A),
         )
         hit = _LOCAL_SHAPES.get(key)
-        if hit is not None:
-            return hit
+        if hit is not None and hit[0].isSame(own):
+            return hit[1]
     except Exception:
         key = None
     shape = own.copy(False)  # (FreeCAD's own is read-only; this copy shares geometry)
@@ -1076,7 +1077,9 @@ def _local_shape(obj):
     if key is not None:
         if len(_LOCAL_SHAPES) >= 8:
             _LOCAL_SHAPES.pop(next(iter(_LOCAL_SHAPES)))
-        _LOCAL_SHAPES[key] = shape
+        # hashCode() is a memory address: keeping the original too stops a changed shape of the
+        # same outer size from getting the address, and with it the old shape.
+        _LOCAL_SHAPES[key] = (own, shape)
     return shape
 
 
@@ -1546,9 +1549,8 @@ def _geometry_key(found, tol):
             rows.append(
                 (
                     b.Name,
-                    shape.hashCode(),
-                    # (cheap checks besides the hash, which a new shape at a freed one's
-                    # memory could repeat; counted, not listed: the lists made every face,
+                    shape_id.of(shape),
+                    # (cheap checks besides it; counted, not listed: the lists made every face,
                     # edge and vertex a Python object, 35 ms on a 366-face plate, sweep S12-07)
                     (
                         shape.countElement("Face"),
@@ -1601,6 +1603,13 @@ def _remember(pair, value):
     if len(_PAIRS) >= 20000:
         _PAIRS.clear()
     _PAIRS[pair] = value
+
+
+def _drop_old_pairs(used):
+    """Pairs of shapes that are gone (their keys keep them in memory) go when there are many."""
+    if len(_PAIRS) > 200 + 4 * len(used):
+        for pair in [p for p in _PAIRS if p not in used]:
+            del _PAIRS[pair]
 
 
 def _touch(one, other, tol):
@@ -1663,12 +1672,13 @@ def _contact_data(study):
     if hit is not None:
         return tuple([(by_name[a], by_name[b], v) for a, b, v in rows] for rows in hit)
     shapes = _measured(study, found, key)
-    touching, overlapping, slight = [], [], []
+    touching, overlapping, slight, used = [], [], [], set()
     for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, tol)):
         a, b = found[i], found[j]
         pair = None if full is None else ("touch", key[0][i], key[0][j], key[1], full[3])
         if pair is None or pair not in _PAIRS:
             _remember(pair, _touch(shapes[i], shapes[j], tol))
+        used.add(pair)
         touches, kind, volume = _PAIRS[pair]
         if touches:
             touching.append((a, b, "bonded"))
@@ -1677,6 +1687,7 @@ def _contact_data(study):
         if volume is not None:
             overlapping.append((a, b, volume))
     _PAIRS.pop(None, None)
+    _drop_old_pairs(used)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -1727,7 +1738,7 @@ def near_pairs(study):
         return [(by_name[a], by_name[b], gap) for a, b, gap in hit]
     shapes = _measured(study, found, key)
     touching = {(a.Name, b.Name) for a, b, _kind in _contact_data(study)[0]}
-    out = []
+    out, used = [], set()
     for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, search)):
         a, b = found[i], found[j]
         if (a.Name, b.Name) in touching:
@@ -1738,10 +1749,12 @@ def near_pairs(study):
                 _remember(pair, body_gap.gap(shapes[i], shapes[j], search + 1e-9))
             except Exception:
                 continue
+        used.add(pair)
         near = _PAIRS[pair]
         if near is not None and near[0] > tol + 1e-9:
             out.append((a, b, near[0]))
     _PAIRS.pop(None, None)
+    _drop_old_pairs(used)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -1987,7 +2000,7 @@ def _walls(shape, held):
     area = shape.Area
     if area <= 0 or shape.Volume <= 0:
         return []
-    key = (shape.hashCode(), round(area, 6), tuple(sorted(e.hashCode() for e in held)))
+    key = (shape_id.of(shape), round(area, 6), tuple(sorted(e.hashCode() for e in held)))
     if key in _WALLS:
         return _WALLS[key]
     wall = 2.0 * shape.Volume / area
@@ -4730,6 +4743,9 @@ class Job:
         self._curved_text = None  # its note
         self._fingerprints = None  # (signature, mesh signature) when the solve started
         self._mesh_scale = 1.0  # smaller elements (0.5, 0.25) after Gmsh's mesh crossed itself
+        self.round_scale = 1.0  # smaller elements on round Sliding faces that came out too coarse
+        self.round_notes = []  # the notes on them (simulation_meeting)
+        self._round_smaller, self._round_tries = 1.0, 0
         self._quality_text = None  # the note on stretched mesh elements
         self._thin_text = None  # the note on walls much thinner than the elements
         self._checked = False  # the pre-check passed (the model is built on the next turn)
@@ -5188,6 +5204,13 @@ class Job:
     def _after_mesh(self):
         if self._plain is None:
             return self._read_mesh()
+        if self._round_smaller < 1.0 and self.mesher == "gmsh" and self._round_tries < meets.TRIES:
+            self._round_tries += 1
+            self.round_scale *= self._round_smaller
+            self._round_smaller = 1.0
+            self.message = "Meshing again with smaller elements on a round face"
+            self._start_mesh()
+            return
         self._slices = self._mesh_slices()
 
     def _read_mesh(self):
@@ -5226,6 +5249,7 @@ class Job:
         )
         if self._side is not None:
             pairs = self._side.contact_pairs(pairs)
+        rounds = self._side.round_faces(pairs) if self._side is not None else []
         self._offset = (
             [] if self.mesh_only else _offset_plan(self.study, self._model_shape, self._owners)
         )
@@ -5236,6 +5260,7 @@ class Job:
             t = time.time()
             plain = sio.read_unv(path, self._cancelled_check)
             self.timings["mesh_read"] = time.time() - t
+            self._round_smaller = self._side.fitted(plain, rounds) if rounds else 1.0
             self._contact_info = []
             if pairs:
                 if plain.groups.get("Solid"):
@@ -6218,7 +6243,7 @@ def mesh_signature(study):
 
 
 def _mesh_signatures(study):
-    """[mesh_signature, the same as it was written until 2026-12-23]"""
+    """[mesh_signature, the same as it was written until 2026-12-24, until 2026-12-23]"""
     found = study_bodies(study)
     parts = [_shape_facts(body) for body in found]
     skins = [lattices.key(body) for body in found]
@@ -6232,9 +6257,10 @@ def _mesh_signatures(study):
 
 
 def _hashes(parts):
-    """The fingerprint of texts and _shape_facts: [now, as it was written until 2026-12-23]."""
+    """The fingerprint of texts and _shape_facts: [now, as it was written until 2026-12-24 (without the
+    second moments), as until 2026-12-23]."""
     out = []
-    for before in (False, True):
+    for before in (0, 1, 2):
         h = hashlib.sha1()
         for part in parts:
             text = part if isinstance(part, str) else json.dumps(_shape_key(part, before))
@@ -6254,13 +6280,14 @@ def _steady(value, digits=4):
     return math.floor(value * grid + 0.7887) / grid + 0.0
 
 
-def _shape_key(facts, before=False):
-    """What a fingerprint takes of a body's _shape_facts. before: as it was rounded until
-    2026-12-23 (a "-0.0" was no "0.0"), for results solved by then."""
+def _shape_key(facts, before=0):
+    """What a fingerprint takes of a body's _shape_facts. before: for results solved by then, 1: as
+    until 2026-12-24 (without the second moments), 2: as it was rounded until 2026-12-23 (a "-0.0"
+    was no "0.0")."""
     if facts[1] == "?":
         return list(facts)
-    name, volume, area, faces, box, middle, place = facts
-    if before:
+    name, volume, area, faces, box, middle, place, spread = facts
+    if before > 1:
         steady, size = lambda v, digits=4: round(v, digits) + 0.0, lambda v: round(v, 4)
     else:
         steady = size = _steady
@@ -6269,6 +6296,8 @@ def _shape_key(facts, before=False):
         key.append(middle if middle == "?" else [steady(c) for c in middle])
     if place is not None:
         key.append([steady(v, 6) for v in place])
+    if spread is not None and not before:
+        key.append(spread if spread == "?" else [steady(v, 9) for v in spread])
     return key
 
 
@@ -6277,7 +6306,8 @@ def _shape_facts(body):
     (centre of mass) and how it is turned (its place in the design, its component's too).
     The size and the box alone missed changes that keep them: a hole moved along a plate, a
     square bar turned a quarter about its axis (its loaded top face then a side): the results
-    stayed "in date"."""
+    stayed "in date". All of these missed a change the same on both sides of the middle: two holes
+    moved apart (2026-12-24). So how far the material lies from its middle too (_spread)."""
     try:
         shape = bodies.global_shape(body, copy=False)
         box = shape.BoundBox
@@ -6285,7 +6315,7 @@ def _shape_facts(body):
         volume, area, faces = shape.Volume, shape.Area, len(shape.Faces)
     except Exception:
         return [body.Name, "?"]
-    middle = None
+    middle = spread = None
     try:
         # (a body's shape is often a compound, which has no centre of mass of its own)
         # (each property is worked out again at every read: read each once)
@@ -6301,12 +6331,33 @@ def _shape_facts(body):
             middle = None
     except Exception:
         middle = "?"
+    if isinstance(middle, list):
+        try:
+            spread = _spread(solids, middle, box.DiagonalLength)
+        except Exception:
+            spread = "?"
     try:
         place = body.getGlobalPlacement()
     except Exception:
         place = getattr(body, "Placement", None)
     place = None if place is None else list(place.toMatrix().A)
-    return [body.Name, volume, area, faces, corners, middle, place]
+    return [body.Name, volume, area, faces, corners, middle, place, spread]
+
+
+def _spread(solids, middle, size):
+    """The six second moments of the solids about `middle`, per volume and in parts of `size` squared
+    (so that they round alike for a small body and a large one)."""
+    total, sums = 0.0, [0.0] * 6
+    for solid in solids:
+        volume, m = solid.Volume, solid.MatrixOfInertia  # (about its own centre of mass)
+        c = solid.CenterOfMass if len(solids) > 1 else App.Vector(*middle)
+        x, y, z = c.x - middle[0], c.y - middle[1], c.z - middle[2]
+        own = (m.A11, m.A22, m.A33, m.A12, m.A13, m.A23)
+        moved = (y * y + z * z, x * x + z * z, x * x + y * y, -x * y, -x * z, -y * z)
+        sums = [s + o + volume * v for s, o, v in zip(sums, own, moved)]
+        total += volume
+    scale = abs(total) * size * size
+    return [s / scale for s in sums] if scale > 0 else None
 
 
 # -- results ---------------------------------------------------------------------------------------
@@ -6526,7 +6577,7 @@ def same_signature(study, saved):
 
 
 def _fingerprint(study):
-    """[signature, the same as it was written until 2026-12-23]"""
+    """[signature, the same as it was written until 2026-12-24, until 2026-12-23]"""
     parts = []
     for body in chosen_bodies(study):  # (a body a point mass stands for gives its mass)
         parts.append(_shape_facts(body))

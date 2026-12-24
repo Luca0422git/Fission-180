@@ -16,23 +16,46 @@ import math
 from . import simulation_core as core
 
 ROUND_PARTS = 5.0  # elements of a round Sliding face: its radius / this
-MOST_ROUND = 1500.0  # its area / the size squared: more takes hours
+WHOLE_ROUND = 1500.0  # its area / the size squared: above it only the part that touches gets small elements
+MOST_ROUND = 1500.0  # the same of the part that touches (two faces): more takes many hours
+LONG_ROUND = 350.0  # from there on the pre-check says how long it takes (minutes)
+MOST_NODES = 60000  # no mesh is made again smaller that would come to more
 ROUND_SOFT = 0.1  # the stiffness of a Sliding contact on a curved face, x the usual (moves 1 % more)
 FALSE_SLIDING = 1.7  # the stress that is not real / (the softer body's Young's modulus x off / edge length)
 FALSE_UNLIKE = 2.6  # that much more in the stiffer body of two unlike ones
 FALSE_PUSHING = 0.7  # of Separation and Rough, with the stiffer body's Young's modulus
 FALSE_COARSE = 3.0  # in place of FALSE_SLIDING above COARSE: it grows faster than the elements are off
 COARSE = 4e-5  # off / edge length: above it a Sliding contact that slid gives no result (radius / 5: 2.5e-5 to 2.8e-5)
+NEARLY = 0.85  # of COARSE: elements Fission 180 chose itself are made again smaller from there on
+OTHER = 0.95  # so many times smaller gives another mesh
+BAD_SHAPE = 0.1  # of a straight-sided element's Jacobian: no node is moved for less
+AIM, TRIES = 0.7, 3  # to come to this share of COARSE; at most so often
+OWN_COARSE = 4.5  # a size of the person's own over the radius / this is said to be too large before the solve
 SLID = math.radians(5.0)  # of the radius: how far one slides before it matters
 
 FINER = (
-    "%s and %s slide on a round face: Fission 180 made the elements there %s mm (a fifth of its radius of %s mm), so "
-    "that the parts can turn. A Local Mesh Control on that face sets another size."
+    "%s and %s slide on a round face: Fission 180 made the elements there %s mm (its radius is %s mm), so that the "
+    "parts can turn. A Local Mesh Control on that face sets another size."
+)
+LONG = (
+    "%s and %s slide on a round face, which needs small elements (%s mm). If they turn there, this solve takes "
+    "roughly %s. Quicker: a shorter fit, or half its length with Frictionless on the cut faces (where the parts and "
+    "the loads are the same on both sides of the cut)."
 )
 MANY = (
     "%s and %s slide on a round face. To let them turn there, its elements should be %s mm, and that is too many "
-    "elements for one study. If they turn by more than about 5 degrees there will be no result: use a "
-    "Separation contact, or Frictionless on one of the two without the other."
+    "elements for one study. If they turn by more than about 5 degrees there will be no result: make the fit "
+    "shorter, or model half its length with Frictionless on the cut faces (where the parts and the loads are the same "
+    "on both sides of the cut)."
+)
+OWN = (
+    "%s and %s slide on a round face, and its Local Mesh Control asks for elements of %s mm: too large to follow the "
+    "curve. If they turn by more than about 5 degrees there will be no result: make it %s mm or less, or suppress it "
+    "(Fission 180 then chooses the size)."
+)
+STRAIGHT = (
+    "%s and %s slide on a round face, and the study's mesh has Linear elements, which cannot follow the curve. If they "
+    "turn by more than about 5 degrees there will be no result: set Element Order to Parabolic (Settings > Mesh)."
 )
 NOT_REAL = (
     "%s: a round face slid %s mm along the other. The elements follow its curve only roughly, so up to about %s MPa "
@@ -62,6 +85,114 @@ def face_error(points, nearest):
         point = tuple(sum(w * p[k] for w, p in zip(shares, corners + mids)) for k in range(3))
         off = max(off, math.dist(point, nearest(point)))
     return off, longest
+
+
+def on_round(point, face):
+    """The point of a cylinder or ball next to `point`. face: {"centre", "axis" (None: a ball), "radius"}."""
+    out = [p - c for p, c in zip(point, face["centre"])]
+    along = [0.0, 0.0, 0.0]
+    if face["axis"] is not None:
+        share = sum(a * o for a, o in zip(face["axis"], out))
+        along = [share * a for a in face["axis"]]
+        out = [o - a for o, a in zip(out, along)]
+    length = math.sqrt(sum(o * o for o in out)) or 1.0
+    return tuple(c + a + o * face["radius"] / length for c, a, o in zip(face["centre"], along, out))
+
+
+def fit(mesh, faces):
+    """Puts the middle nodes of round faces' elements over the middle of their edges, on the surface. At the
+    edge of a hole or a keyway Gmsh's middle nodes follow the hole: all six nodes lie on the cylinder, but
+    what is between them is far off it (a shaft of radius 5 with a hole of 2.5 across showed 1200 MPa that is
+    not real). A node stays where it was when one of its elements would get a bad shape.
+
+    mesh: simulation_io's, before the bodies are cut apart. faces: on_round's, with "elements". Returns
+    (nodes moved, nodes left where they were)."""
+    was = {}
+    for face in faces:
+        for element in face["elements"]:
+            row = mesh.faces.get(element) or ()
+            if len(row) != 6:
+                continue
+            for k, (i, j) in enumerate(((0, 1), (1, 2), (2, 0)), 3):
+                ends = mesh.nodes[row[i]], mesh.nodes[row[j]]
+                place = on_round([(a + b) / 2.0 for a, b in zip(*ends)], face)
+                if row[k] not in was and math.dist(place, mesh.nodes[row[k]]) > 1e-6 * math.dist(*ends):
+                    was[row[k]] = mesh.nodes[row[k]]
+                    mesh.nodes[row[k]] = place
+    moved = dict(was)
+    near = [nodes for nodes in mesh.volumes.values() if len(nodes) == 10 and any(n in was for n in nodes[4:])]
+    while near and moved:
+        now = _shapes(mesh.nodes, near)
+        before = _shapes({**mesh.nodes, **was}, near)
+        bad = [nodes for nodes, a, b in zip(near, before, now) if b < min(BAD_SHAPE, a - 1e-9)]
+        back = {n for nodes in bad for n in nodes[4:] if n in moved}
+        if not back:
+            break
+        for n in back:
+            mesh.nodes[n] = moved.pop(n)
+    return len(moved), len(was) - len(moved)
+
+
+def _shapes(nodes, volumes):
+    """simulation_core.tet10_distortion of some elements, by their nodes' places."""
+    import numpy as np
+
+    ids = sorted({n for row in volumes for n in row})
+    at = {n: k for k, n in enumerate(ids)}
+    places = np.array([nodes[n] for n in ids], dtype=float)
+    return core.tet10_distortion(places, np.array([[at[n] for n in row] for row in volumes])).tolist()
+
+
+def worst(mesh, rows, nearest):
+    """(how far the worst of these element faces (their nodes) is off the surface / its longest edge, the longest
+    edge of them all)."""
+    errors = [face_error([mesh.nodes[n] for n in row], nearest) for row in rows]
+    return (
+        max((off / length for off, length in errors if length > 0), default=0.0),
+        max((length for _off, length in errors), default=0.0),
+    )
+
+
+def again(mesh, face, nodes=0):
+    """How many times smaller the elements of a round face are to be made (1.0: they are good), once `fit` ran."""
+
+    def nearest(point):
+        return on_round(point, face)
+
+    rows = [mesh.faces[e] for e in face["elements"] if e in mesh.faces]
+    straight = [
+        row
+        for row in rows
+        if any(math.dist(mesh.nodes[n], nearest(mesh.nodes[n])) > 1e-6 * face["radius"] for n in row[3:])
+    ]
+    kept = set(straight)
+    times = smaller(worst(mesh, [row for row in rows if row not in kept], nearest)[0], nodes)
+    if worst(mesh, straight, nearest)[0] > NEARLY * COARSE:
+        # (a flat element with two of its faces on the cylinder cannot be curved: another mesh has none there)
+        times = min(times, OTHER)
+    return times
+
+
+def how_long(work):
+    """"25 minutes": what a solve takes in which a shaft turns by 30 degrees. work: the area of its round Sliding
+    faces / the size of their elements squared. Measured on one busy processor core: 126 (2674 nodes) 123 s, 628
+    (10954 nodes) 1648 s."""
+    minutes = 2.1 * (work / 126.0) ** 1.6  # (rounded up: beyond 628 it is not measured)
+    if minutes <= 55:
+        return "%d minutes" % (5 * math.ceil(minutes / 5.0))
+    hours = math.ceil(minutes / 60.0)
+    return "%d hour%s" % (hours, "" if hours == 1 else "s")
+
+
+def smaller(off, nodes=0):
+    """How many times smaller (1.0: not) the elements of a round face are to be made that are `off`
+    it / their edge length: that goes by their size cubed. nodes: of the mesh now (they grow about by the size
+    squared)."""
+    share = (off or 0.0) / COARSE
+    if share <= NEARLY:
+        return 1.0
+    times = min(0.95, max(0.6, (AIM / share) ** (1.0 / 3.0)))
+    return times if nodes / times**2 <= MOST_NODES else 1.0
 
 
 def softer(youngs):
