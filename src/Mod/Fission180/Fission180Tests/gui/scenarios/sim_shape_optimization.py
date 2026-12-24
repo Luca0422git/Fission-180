@@ -210,6 +210,10 @@ e_change.done = lambda: card() is not None and card().warning.isVisible()
 
 
 def e_solve():
+    said = card().verdict.text()
+    h.check("a result that is out of date does not begin with a green sentence", said.startswith("Out of date, solve again.")
+            and "Strong enough" in said and not any(c in card().verdict.styleSheet() for c in ("#7ee0a0", "#1b7f3f")), said)
+    h.shot("out-of-date")
     d_solve()
 
 

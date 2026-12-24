@@ -553,6 +553,47 @@ def the_review():
     check("no check of the part as it is: said, with the reason", done["shape"]["original"].get("safety") is None
           and any("nothing to compare" in n and "refused the original" in n for n in done["notes"]), done["notes"])
 
+    # an edit gives the faces other names: found again by their shape; gone: a sentence
+    shape_study.set_criteria(study, {"safety": 1.5, "percent": 60.0})
+    shape_study.add_region(study, [(body, one_face(body, at("z", 10.0)))], {"depth": 2.0})
+    with StandIns():
+        sim.solve(study)
+        before = shape_study.found(study)
+        rows = sim.items(study, "all")
+        names = [sim._picks(i.References)[0][1] for i in rows]
+        turned = Part.Solid(Part.Shell(list(reversed(Part.makeBox(100, 20, 10).Faces))))
+        body.BaseFeature.Shape = turned
+        doc.recompute()
+        for item, name in zip(rows, names):  # (FreeCAD follows this edit; as after one that it cannot follow)
+            item.References = [(body, (name,))]
+        check("other names for the same faces: nothing is lost", sim.precheck(study) == [], sim.precheck(study))
+        sim.solve(study)
+        after, now = shape_study.found(study), [sim._picks(i.References)[0][1] for i in rows]
+        check("solved as before, on the faces found again, and said", all(a != b for a, b in zip(now, names))
+              and abs(after["original"]["safety"] / before["original"]["safety"] - 1) < 0.01
+              and abs(after["new"]["movement"] / before["new"]["movement"] - 1) < 0.02
+              and any("found again the faces" in n for n in sim.summary(study)["notes"]), (names, now, after["text"], sim.summary(study)["notes"]))
+        made, checked = shape_study_body.create(study)
+        sim.solve(checked)
+        near("and its check is loaded and held there too", sim.summary(checked)["stats"]["displacement"]["max"], after["new"]["movement"], 0.02)
+        doc.undo()
+    for item in sim.items(study, "all"):
+        kept = item.References
+        data = sim.item_data(item)
+        item.References = [(body, ("?Face7",))]
+        sim._save(item, sim.ITEM_PROP, dict(data, sigs=None))
+        said = " ".join(t for level, t in sim.precheck(study, "every") if level == "error")
+        with StandIns():
+            job = sim.Job(study)
+            job.wait(60)
+        failed, answer = call("solve_study", study=study.Name)
+        check("%s on a face that is gone: a sentence, before and in the solve" % item.Label, item.Label + " lost what it was on" in said
+              and job.state == "failed" and "lost what it was on" in job.message and failed and "lost what it was on" in answer, (said, job.message, answer))
+        item.References = kept
+        sim._save(item, sim.ITEM_PROP, data)
+    for region in shape_study.regions(study):
+        sim.delete_item(region)
+
     # the design is changed while it solves
     for stage in ("model", "shape", "check"):
         shape_study._ORIGINALS.clear()
