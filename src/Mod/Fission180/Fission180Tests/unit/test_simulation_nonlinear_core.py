@@ -286,5 +286,22 @@ class Settings(unittest.TestCase):
         self.assertNotIn("plastic_strain", rules.result_keys("static_stress"))
 
 
+
+class Thrown(unittest.TestCase):
+    ROW = "     1     1     %d     3      222  %s  0.7017E+01  0.0000E+00  0.0000E+00\n"
+
+    def test_a_part_that_flies_off(self):
+        lost = "".join(self.ROW % (k, "0.2497E+42") for k in (1, 2, 3))
+        self.assertTrue(nl.flew_off("  STEP   INC  ATT   ITER\n  (#)     (%)\n" + lost))
+
+    def test_a_hard_start_is_not_that(self):
+        self.assertFalse(nl.flew_off(""))
+        self.assertFalse(nl.flew_off("".join(self.ROW % (k, "0.3164E+08") for k in range(1, 6))))
+        self.assertFalse(nl.flew_off("".join(self.ROW % (k, "0.2497E+42") for k in (1, 2))))
+        later = "".join(self.ROW % (k, "0.2497E+42") for k in (1, 2, 3))
+        later += (self.ROW % (1, "0.1E+02")).replace("     1     1     1", "     1     2     1")
+        self.assertFalse(nl.flew_off(later))
+
+
 if __name__ == "__main__":
     unittest.main()

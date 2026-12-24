@@ -126,6 +126,8 @@ class Side:
         """(caller's thread) {model face index: element size mm} that the type wants smaller."""
         return {}
 
+    straightened = None  # the mesh that straighten was asked for
+
     def round_faces(self, pairs):
         """(caller's thread) the round faces where the bodies of these contacts touch: what `fitted` gets."""
         return []
@@ -262,8 +264,9 @@ class Side:
         """(background) the mesh's curved elements that turned inside out made straight: in the
         mesh itself, since every solve of the study and what is added up after it use it."""
         job = self.job
-        if job._plain.curves is not None:
+        if job._plain is self.straightened:
             return
+        self.straightened = job._plain
         try:
             job._curved = sio.straighten_mesh(job._plain) + (None,)
         except Exception as exc:

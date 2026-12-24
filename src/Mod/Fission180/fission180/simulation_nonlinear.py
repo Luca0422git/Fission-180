@@ -38,6 +38,11 @@ NO_START = (
     "The solver found no balance even for a small part of the load. Usually a body can still move or spin "
     "freely: hold every body in X, Y and Z. Or the load is far too big: try a hundredth of it."
 )
+THROWN = (
+    "A part flies off as soon as the load begins: nothing holds it in the way of the load until it touches another "
+    "part, so there is no balance to find. Move it by a distance instead of a force (a prescribed movement), "
+    "place it so that it touches from the start, or hold it in that direction."
+)
 FACE_STIFF = "The face of %s moves and turns as one stiff piece: it does not bend or stretch itself."
 KEEPS_DIRECTION = (
     "%s is put on as forces that keep their direction, because most of its face is held or turned by "
@@ -174,6 +179,7 @@ class Steps(meeting.Meeting, studies.Side):
         self.reached = 0.0
         self.pace = 1.0  # how long the solver's clock takes for 1 of the study's (simulation_slow.py)
         self._fresh_meeting()
+        self.flew = False  # a part thrown away by its load (watch)
 
     def begin(self):
         super().begin()
@@ -598,10 +604,20 @@ class Steps(meeting.Meeting, studies.Side):
                 count,
                 " (second try, with shorter steps)" if self.tries else "",
             )
+        elif not self.flew:
+            try:
+                with open(self.base(self.job._input + ".cvg"), encoding="utf-8") as handle:
+                    self.flew = nl.flew_off(handle.read())
+            except OSError:
+                return
+            if self.flew and self.job._process is not None:
+                self.job._process.kill()
 
     # -- the results
     def solved(self):
         job = self.job
+        if self.flew:
+            raise SimulationError(THROWN)
         reached, _count = self._sta()
         if reached < self.end * (1 - 1e-6):
             if not reached and not self.tries and not nl.gave_up(job._output):
@@ -1060,6 +1076,8 @@ def checks(study, case):
                 out.append(("warning", meets.STRAIGHT % names))
             elif own is None and row["many"]:
                 out.append(("warning", meets.MANY % (names + (core.fmt(size, 3),))))
+            elif own is None and row["work"] > meets.LONG_ROUND:
+                out.append(("warning", meets.LONG % (names + (core.fmt(size, 3), meets.how_long(row["work"])))))
             elif own is not None and own > most / meets.OWN_COARSE:
                 sizes = core.fmt(own, 3), core.fmt(most / meets.ROUND_PARTS, 3)
                 out.append(("warning", meets.OWN % (names + sizes)))

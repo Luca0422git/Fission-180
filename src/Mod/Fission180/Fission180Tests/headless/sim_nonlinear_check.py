@@ -566,18 +566,21 @@ def pin_in_a_ring(doc):
 @case
 def round_faces_fit(doc):
     """Meshed only: where nobody set a size, the elements of a round Sliding face follow it well enough for a
-    result, on a long thin shaft, beside a keyway and round a hole across the shaft too."""
+    result: in a small fit, beside a keyway, round a hole across the shaft, and on a shaft far longer than the
+    ring (small elements only where they touch, unless it is pulled through)."""
     real = meeting.Meeting._curved_contact
 
     def look(side, contact):
         real(side, contact)
-        found.extend(row["off"] / meets.COARSE for row in side.curved)
+        for row in side.curved:
+            found.append(meets.worst(side.job._plain, row["rows"], row["nearest"])[0] / meets.COARSE)
         raise sim.SimulationError("far enough")
 
-    for name, radius, height in (("long", 1.5, 6.0), ("keyway", 15.0, 45.0), ("hole", 10.0, 20.0)):
+    fits = (("small", 1.5, 6.0), ("keyway", 15.0, 45.0), ("hole", 10.0, 20.0), ("long", 5.0, 15.0))
+    for name, radius, height in fits:
         found = []
         ring = Part.makeCylinder(1.6 * radius, height).cut(Part.makeCylinder(radius, height))
-        shaft = Part.makeCylinder(radius, height)
+        shaft = Part.makeCylinder(radius, height + (60.0 if name == "long" else 0.0))
         if name == "keyway":
             shaft = shaft.cut(Part.makeBox(radius, radius / 2, height, V(0.7 * radius, -radius / 4, 0)))
         elif name == "hole":
@@ -589,6 +592,14 @@ def round_faces_fit(doc):
         study = sim.create_study(doc, KIND, study_bodies=parts)
         sim.set_contact(study, parts[0], parts[1], "sliding")
         hold(study, [flat(part, 2, 0.0) for part in parts])
+        plan = meeting.round_plan(study)
+        if [row["touching"] for row in plan] != [name == "long"]:
+            bad("%s: small elements where: %s" % (name, plan))
+        if name == "long":
+            pulled = hold(study, [flat(parts[1], 2, height + 60.0)], "displacement", x=None, y=None, z=5.0)
+            if meeting.round_plan(study)[0]["touching"]:
+                bad("a shaft that is pulled through has large elements outside the ring")
+            pulled.Suppressed = True
         meeting.Meeting._curved_contact = look
         try:
             sim.solve(study, timeout=300)

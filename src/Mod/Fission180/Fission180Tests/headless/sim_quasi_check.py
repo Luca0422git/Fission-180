@@ -169,6 +169,34 @@ def turned(doc):
 
 
 @case
+def thrown(doc):
+    """A lever on a pin, pushed by a force towards a wall it does not touch yet: there is no balance, and
+    that is said soon. Moved by a distance it meets the wall."""
+    shape = Part.makeBox(60, 10, 6, V(-10, -5, -3)).cut(Part.makeCylinder(3, 6, V(0, 0, -3)))
+    lever = make_body(doc, shape, "Lever")
+    materials.assign(lever, "steel")
+    wall = block(doc, "Wall", (6, 6, 6), (40, 5.5, -3))
+    study = study_of(doc, [lever, wall], 4.0, friction=0.0, step_intervals=2)
+    motion.set_rigid(study, [wall])
+    hold(study, [(wall, "Face1")])
+    bore = (lever, base.one_face(lever, lambda f: f.Surface.TypeId == "Part::GeomCylinder"))
+    hold(study, [bore], "pin", radial=True, axial=True, tangential=False)
+    end = [flat(lever, 0, 50.0)]
+    force = base.push(study, "force", end, magnitude=100.0, direction="vector", vector=[0, 1, 0])
+    try:
+        sim.solve(study, timeout=300)
+        bad("a lever thrown by a force has a result")
+    except sim.SimulationError as exc:
+        if "flies off" not in str(exc):
+            bad("a lever thrown by a force: %s" % exc)
+    force.Suppressed = True
+    hold(study, end, "prescribed_translation", x=None, y=0.8, z=None)
+    last = solve(study)["moments"][-1]
+    if not abs(last["reactions"]["Fixed 1"][1]) > 1.0:
+        bad("the lever does not push on the wall: %s" % last["reactions"])
+
+
+@case
 def rigid_slider(doc):
     """A rigid block, free to sink, pressed on a soft floor by a force and dragged: friction again."""
     floor = block(doc, "Floor", (40, 20, 6), (0, 0, -6), "aluminium_6061")

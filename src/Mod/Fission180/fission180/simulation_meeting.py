@@ -35,9 +35,10 @@ def same_round(one, other):
 
 def round_plan(study):
     """The round faces with a Sliding contact, which get small elements of their own so that the parts can
-    turn there: [{"a", "b": the bodies, "face": one of it, "size": mm of the elements there, "smaller": than the
-    others, "many": whether that takes too many, "own": the size of a Local Mesh Control on it (that one
-    counts) or None}]."""
+    turn there: [{"a", "b": the bodies, "face": one of it, "size": mm of the elements there, "smaller": than
+    the others, "touching": only where the bodies touch (the rest of a long shaft keeps the usual size),
+    "work": how many there will be about, "many": whether that is too many, "own": the size of a Local Mesh
+    Control on it (that one counts) or None}]."""
     import Part
 
     from . import simulation_simplify as simplify
@@ -55,6 +56,12 @@ def round_plan(study):
             for body, subs, _moved in sim.resolve_picks(item):
                 for sub in subs:
                     own[body.Name, sub] = min(wish, own.get((body.Name, sub), wish))
+    ways = []  # [(names of bodies, how far they are moved, mm)]
+    for item in sim.items(study, "constraint"):
+        data = sim.item_data(item)
+        if not item.Suppressed and data["kind"] == "displacement":
+            way = App.Vector(*[float(data["options"].get(k) or 0.0) for k in "xyz"])
+            ways.append(({body.Name for body, _subs, _moved in sim.resolve_picks(item)}, way))
     for pair in pairs:
         sides = [simplify.shape_of(study, b).Faces for b in pair]
         seen = []
@@ -70,6 +77,13 @@ def round_plan(study):
                         area += other.Area
                         wishes.append(own.get((body.Name, "Face%d" % index)))
             wishes = [w for w in wishes if w is not None]
+            work, touching = area / size**2, False
+            if size < usual and work > rules.WHOLE_ROUND and face.Surface.TypeId == "Part::GeomCylinder":
+                # (unless a part is moved along the axis: then what lies outside comes in)
+                names, axis = {b.Name for b in pair}, face.Surface.Axis
+                touching = not any(names & those and abs(way.dot(axis)) > size for those, way in ways)
+                if touching:
+                    work = 2.0 * _shared_area(face, sides) / size**2
             out.append(
                 {
                     "a": pair[0],
@@ -77,11 +91,21 @@ def round_plan(study):
                     "face": face,
                     "size": min(size, usual),
                     "smaller": size < usual,
-                    "many": size < usual and area / size**2 > rules.MOST_ROUND,
+                    "touching": touching,
+                    "work": work if size < usual else 0.0,
+                    "many": size < usual and work > rules.MOST_ROUND,
                     "own": min(wishes + [usual]) if wishes else None,
                 }
             )
     return out
+
+
+def _shared_area(face, sides):
+    """The area (mm2) in which the faces of two bodies on the cylinder or ball of `face` lie on each other."""
+    import Part
+
+    one, other = (Part.makeCompound([f for f in faces if same_round(face, f)]) for faces in sides)
+    return one.common(other).Area
 
 
 class Meeting:
@@ -96,7 +120,7 @@ class Meeting:
         self.reach = None  # _reach
         self.looked = []  # [((body name, its ways), the same of the other, mm looked at beyond them)]
         self.meet = []  # [(element faces of one side, of the other)]: those looked at
-        self.chosen = set()  # _finer
+        self.chosen, self.rest = set(), {}  # _finer
         self.curved = []  # what _curved_contact knows of the contacts on curved faces
 
     def _sort_nodes(self, mesh, model):
@@ -252,15 +276,24 @@ class Meeting:
         rows = [r for r in round_plan(job.study) if not r["many"] and r["own"] is None]
         model = job._model_shape.Faces if rows else ()
         self.chosen = set()  # the model faces whose elements are Fission 180's choice
+        self.rest = {}  # model face where bodies touch -> those that go on from it with larger elements
         said, job.round_notes = job.round_notes, []
         for row in rows:
             size = row["size"] * job.round_scale
+            found = {}
             for index, solids in sim._face_solids(job._model_shape).items():
                 if {job._owners[k - 1].Name for k in solids} & {row["a"].Name, row["b"].Name}:
                     if same_round(row["face"], model[index - 1]):
-                        self.chosen.add(index)
-                        if row["smaller"] or job.round_scale < 1.0:
-                            out[index] = min(size, out.get(index, size))
+                        found[index] = len(solids) == 2
+            rest = [index for index, both in found.items() if not both] if row["touching"] else []
+            for index, both in found.items():
+                if both and rest:
+                    self.rest[index] = rest
+            for index in found:
+                if index not in rest:
+                    self.chosen.add(index)
+                    if row["smaller"] or job.round_scale < 1.0:
+                        out[index] = min(size, out.get(index, size))
             if row["smaller"] or job.round_scale < 1.0:
                 radius = row["face"].Surface.Radius
                 job.round_notes.append(
@@ -284,15 +317,19 @@ class Meeting:
             axis = tuple(surface.Axis) if surface.TypeId == "Part::GeomCylinder" else None
             row = {"index": index, "centre": tuple(surface.Center), "axis": axis, "radius": surface.Radius}
             out.append(dict(row, chosen=index in self.chosen))
+        mesh = studies._sim().settings(job.study)["mesh"]
+        self.curves = mesh["order"] == "parabolic" and mesh["curved"] and not job._straight
         return out
 
     def fitted(self, plain, faces):
-        share = 1.0
+        groups, share = plain.groups.get("Face") or {}, 1.0
+        faces = [dict(f, elements=groups[f["index"]][0]) for f in faces if f["index"] in groups]
+        if faces and self.curves:
+            sio.straighten_mesh(plain)  # (first: it would take the middle nodes off the round face again)
+        rules.fit(plain, faces)
         for face in faces:
-            group = (plain.groups.get("Face") or {}).get(face["index"])
-            worst = rules.fit(plain, dict(face, elements=group[0])) if group else None
             if face["chosen"]:
-                share = min(share, rules.smaller(worst))
+                share = min(share, rules.again(plain, face, plain.node_count))
         return share
 
     def _curved_contact(self, contact):
@@ -319,8 +356,6 @@ class Meeting:
             def nearest(point):
                 return tuple(surface.value(*surface.parameter(App.Vector(*point))))
 
-            points = [np.array([plain.nodes[n] for n in row], dtype=float) for row in rows]
-            errors = [rules.face_error(p, nearest) for p in points]
             youngs = [
                 float(sim.study_material(job.study, job._owners[k - 1])[1]["youngs_mpa"]) for k in solids
             ]
@@ -330,8 +365,15 @@ class Meeting:
                     "type": contact["type"],
                     "nodes": nodes,
                     "twins": [twins[n] for n in nodes],
-                    "off": max(off / length for off, length in errors),
-                    "edge": max(length for _off, length in errors),
+                    "rows": rows,
+                    "rest": [
+                        plain.faces[e]
+                        for k in self.rest.get(index, ())
+                        for e in ((plain.groups.get("Face") or {}).get(k) or ((),))[0]
+                        if e in plain.faces
+                    ],
+                    "axis": np.array(surface.Axis) if surface.TypeId == "Part::GeomCylinder" else None,
+                    "nearest": nearest,
                     "radius": getattr(surface, "Radius", None),
                     "youngs": youngs,
                 }
@@ -352,7 +394,17 @@ class Meeting:
             one, other = np.array(both).T
             moves = [f["displacement"] for f in self.fields]
             slid = max(float(np.linalg.norm(m[one] - m[other], axis=1).max()) for m in moves)
-            wrong, text, stress = rules.slid(row, slid)
+            off, edge = rules.worst(self.job._plain, row["rows"], row["nearest"])
+            if row["rest"]:
+                # (moved along its axis: larger elements beside those that touched at the start came in)
+                nodes, axis = self.job._plain.nodes, row["axis"]
+                along = max(float(np.abs((m[one] - m[other]) @ axis).max()) for m in moves)
+                places = [float(axis @ np.array(nodes[n])) for n in row["nodes"]]
+                low, high = min(places) - along, max(places) + along
+                came = [r for r in row["rest"] if any(low < axis @ np.array(nodes[n]) < high for n in r)]
+                if along > edge and came:
+                    off = max(off, rules.worst(self.job._plain, came, row["nearest"])[0])
+            wrong, text, stress = rules.slid(dict(row, off=off, edge=edge), slid)
             if text and stress > said.get(row["label"], (0.0,))[0]:
                 said[row["label"]] = (stress, wrong, text)
         for _stress, wrong, text in said.values():

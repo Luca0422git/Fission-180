@@ -63,27 +63,62 @@ class Surfaces(unittest.TestCase):
             self.assertIn(size, text)
             self.assertTrue(seen / 2 < stress < 2 * seen, (radius, stress, seen))
 
-    def test_middle_nodes_that_follow_a_hole(self):
-        # (an element at the edge of a hole in a cylinder: its middle node lies on the cylinder, but aside)
+    def _at_a_hole(self, below):
+        """An element at the edge of a hole in a cylinder: its middle node 6 lies on the cylinder, but aside."""
+
         def on(turn, z):
             return (5.0 * math.cos(turn), 5.0 * math.sin(turn), z)
 
-        nodes = {1: on(0.0, 0.0), 2: on(0.25, 0.0), 3: on(0.1, 1.2)}
+        nodes = {1: on(0.0, 0.0), 2: on(0.25, 0.0), 3: on(0.1, 1.2), 8: below}
         nodes.update({4: on(0.125, 0.0), 5: on(0.175, 0.6), 6: on(0.02, 0.6)})
-        mesh = types.SimpleNamespace(nodes=nodes, faces={7: (1, 2, 3, 4, 5, 6)})
+        for n, a in ((11, 1), (12, 2), (13, 3)):
+            nodes[n] = tuple((p + q) / 2 for p, q in zip(nodes[a], below))
+        # (corners 1 2 3 and the one below, then the middles of 1-2 2-3 3-1 1-4 2-4 3-4)
+        mesh = types.SimpleNamespace(
+            nodes=nodes, faces={7: (1, 2, 3, 4, 5, 6)}, volumes={1: (1, 3, 2, 8, 6, 5, 4, 11, 13, 12)}
+        )
         face = {"centre": (0.0, 0.0, 3.0), "axis": (0.0, 0.0, 1.0), "radius": 5.0, "elements": [7, 99]}
-        before, longest = meeting.face_error([nodes[n] for n in range(1, 7)], lambda p: meeting.on_round(p, face))
-        self.assertGreater(before / longest, 5 * meeting.COARSE)
-        self.assertLess(meeting.fit(mesh, face), meeting.COARSE)
-        self.assertAlmostEqual(0.05, math.atan2(nodes[6][1], nodes[6][0]), 4)
-        self.assertAlmostEqual(5.0, math.hypot(*nodes[6][:2]))
-        self.assertIsNone(meeting.fit(mesh, dict(face, elements=[99])))
+        return mesh, face, lambda: meeting.worst(mesh, [mesh.faces[7]], lambda p: meeting.on_round(p, face))[0]
+
+    def test_middle_nodes_that_follow_a_hole(self):
+        mesh, face, off = self._at_a_hole((4.0, 0.5, 0.5))
+        self.assertGreater(off(), 5 * meeting.COARSE)
+        self.assertEqual((1, 0), meeting.fit(mesh, [face]))
+        self.assertLess(off(), meeting.COARSE)
+        self.assertAlmostEqual(0.05, math.atan2(mesh.nodes[6][1], mesh.nodes[6][0]), 4)
+        self.assertAlmostEqual(5.0, math.hypot(*mesh.nodes[6][:2]))
+        self.assertEqual((0, 0), meeting.fit(mesh, [face]))
+
+    def test_a_middle_node_stays_where_its_element_would_turn_inside_out(self):
+        mesh, face, off = self._at_a_hole((4.0, 0.5, 0.5))
+        place, before, shapes = mesh.nodes[6], off(), iter(([-0.2], [0.5]))
+        real, meeting._shapes = meeting._shapes, lambda _nodes, _volumes: next(shapes)
+        try:
+            self.assertEqual((0, 1), meeting.fit(mesh, [face]))
+        finally:
+            meeting._shapes = real
+        self.assertEqual((place, before), (mesh.nodes[6], off()))
+
+    def test_another_mesh_where_an_element_stays_straight(self):
+        mesh, face, _off = self._at_a_hole((4.0, 0.5, 0.5))
+        meeting.fit(mesh, [face])
+        self.assertEqual(1.0, meeting.again(mesh, face))
+        mesh.nodes[4] = tuple((p + q) / 2 for p, q in zip(mesh.nodes[1], mesh.nodes[2]))  # (a straight edge)
+        self.assertEqual(meeting.OTHER, meeting.again(mesh, face))
 
     def test_how_much_smaller(self):
         self.assertEqual(1.0, meeting.smaller(None))
         self.assertEqual(1.0, meeting.smaller(0.8 * meeting.COARSE))
         self.assertAlmostEqual(0.85, meeting.smaller(1.14 * meeting.COARSE), 2)  # (a shaft of radius 1.5, 6 long)
         self.assertEqual(0.6, meeting.smaller(50 * meeting.COARSE))
+
+    def test_how_long_it_takes(self):
+        self.assertEqual("5 minutes", meeting.how_long(126))
+        self.assertEqual("30 minutes", meeting.how_long(628))
+        self.assertEqual("1 hour", meeting.how_long(1000))
+        self.assertEqual("2 hours", meeting.how_long(1500))
+        # (no mesh is made again that would grow past all measure)
+        self.assertEqual(1.0, meeting.smaller(50 * meeting.COARSE, 40000))
 
     def test_next_to_a_ball(self):
         ball = {"centre": (1.0, 0.0, 0.0), "axis": None, "radius": 2.0}

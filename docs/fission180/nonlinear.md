@@ -83,6 +83,7 @@ A spring steel clip is pushed open by 20 N.
   softer, so the shaft moves about 1 % more under its load. Once it has turned by more than about 5 degrees a small part of the stress at the hole is
   not real, 5 to 10 MPa in steel: the result says how much. With larger elements of your own there would be far more, so there is no result then,
   nor where the shaft sits in the hole over more than about 5 times its radius: that would take too many elements. Fission 180 says both before it solves.
+  A shaft that sits as deep in the hole as it is thick takes about half an hour once it turns, a deeper one hours: the pre-check says roughly how long.
 - **Not in this study**: 3D-printed bodies, lattices, Rigid Body Connectors and Bolt Connectors. Fission 180 says so before it solves.
 - **More steps, better numbers for what stays bent.** Where a part is stretched for good by a few percent, too few steps make
   what stays come out a little small: 1.5 % with 4 steps, 0.4 % with 80, on a bar stretched by 2.5 %.
