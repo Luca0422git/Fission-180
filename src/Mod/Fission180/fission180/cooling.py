@@ -40,6 +40,13 @@ def _np():
     return _grid().np
 
 
+def _contact():
+    _grid()
+    from . import air_contact_core
+
+    return air_contact_core
+
+
 def solver(case, options, progress):
     """The air and heat solver (tests put a quick stand-in here)."""
     from . import air_heat_core, own_process
@@ -358,7 +365,7 @@ def _measure_holes(opening, shape):
     count = 400  # (a hole of 1 % of the width still has four lines through it)
     at = [middle[n] + opening.half[n] * ((np.arange(count) + 0.5) / count * 2.0 - 1.0) for n in (0, 1)] + [middle[2:]]
     solid = np.zeros(count * count, bool)
-    solid[_through(_mesh_of(shape, turn, max(opening.half)), at, 2)[0]] = True
+    solid[_contact().through(_mesh_of(shape, turn, max(opening.half)), at, 2)[0]] = True
     open_ = ~solid.reshape(count, count)
     if opening.round:
         u, v = np.meshgrid(*[(a - middle[n]) / opening.half[n] for n, a in enumerate(at[:2])], indexing="ij")
@@ -880,35 +887,6 @@ def _air_checks(made, air):
     return out
 
 
-def _through(mesh, centers, axis):
-    """(column, goes in at, comes out at) of the lines along `axis` through the cells' middles that meet a closed mesh:
-    what the grid is asked to hold. A column is numbered over the two other directions, in their order."""
-    np = _np()
-    n1, n2 = [n for n in range(3) if n != axis]
-    corners = np.asarray(mesh[0], float)[np.asarray(mesh[1], int).reshape(-1, 3)]
-    u, v = (centers[n] + 1.3e-5 * (np.gradient(centers[n]) if len(centers[n]) > 1 else 1.0) for n in (n1, n2))
-    first = [np.searchsorted(c, corners[:, :, n].min(axis=1)) for c, n in ((u, n1), (v, n2))]
-    count = [np.searchsorted(c, corners[:, :, n].max(axis=1)) - f for (c, n), f in zip(((u, n1), (v, n2)), first)]
-    many = count[0] * count[1]
-    which = np.repeat(np.arange(len(many)), many)
-    nth = np.arange(len(which)) - np.repeat(np.cumsum(many) - many, many)
-    i, j = first[0][which] + nth // count[1][which], first[1][which] + nth % count[1][which]
-    a, b, c = (corners[which, k] for k in range(3))
-    x, y = u[i], v[j]
-    double = (b[:, n1] - a[:, n1]) * (c[:, n2] - a[:, n2]) - (c[:, n1] - a[:, n1]) * (b[:, n2] - a[:, n2])
-    with np.errstate(divide="ignore", invalid="ignore"):
-        one = ((b[:, n1] - x) * (c[:, n2] - y) - (c[:, n1] - x) * (b[:, n2] - y)) / double
-        two = ((c[:, n1] - x) * (a[:, n2] - y) - (a[:, n1] - x) * (c[:, n2] - y)) / double
-        hit = (np.abs(double) > 1e-12) & (one >= 0) & (two >= 0) & (one + two <= 1)
-    deep = one[hit] * a[hit, axis] + two[hit] * b[hit, axis] + (1 - one[hit] - two[hit]) * c[hit, axis]
-    column = i[hit] * len(v) + j[hit]
-    order = np.lexsort((deep, column))
-    column, deep = column[order], deep[order]
-    _u, start, size = np.unique(column, return_index=True, return_counts=True)
-    into = np.concatenate([np.arange(s, s + n, 2) for s, n in zip(start, size) if n % 2 == 0] or [np.zeros(0, int)])
-    return column[into], deep[into], deep[into + 1]
-
-
 def _as_thick_beside(column, thick, shape):
     """Which pieces of a body are a wall there: about as thick one column on, in both directions. (The rim of a round
     body gets thinner that way: a grid of boxes loses it, and nothing is missing.)"""
@@ -931,13 +909,7 @@ def _as_thick_beside(column, thick, shape):
     return ways[0] & ways[1]
 
 
-GAP_DRAWN = 0.05  # mm: parts closer than this are taken as touching (round parts are drawn with flat sides)
-
-
-FALSE_TOUCH = 0.05  # two parts touch on the grid by this much more than they are drawn to: said, and not judged
-AIR_CARRIES = 0.026  # W/(m K), still air
-STILL_AIR, SHINE = 5.0, 6.0  # W/(m2 K) that a warm face gives to still air, and shines off when it is black: only for how much of
-# what is lost reaches a part that stands apart (_joined)
+FALSE_TOUCH = 0.05  # a sheet between two parts is lost on this much of what they have in common: said
 OPEN_AIR = 10.0  # mm: two parts with less air between them are joined by it
 LAYER_FINE = 0.25  # mm: a sleeve of 0.3 mm is there on the Fine grid, one of 0.15 mm on none
 
@@ -962,32 +934,12 @@ def _coarse_outside(case, grid):
     return False
 
 
-def _pieces(case, grid):
-    """Per axis: (column, low, high, body before, body after) of all that lies between the bodies as they are drawn, along the
-    lines through the cells' middles: air, or nothing at all (high - low about 0) where they touch; and, per body, what _through
-    says of it. A column is numbered over the two other directions."""
-    np, middles = _np(), grid.centers()
-    out = []
-    for axis in range(3):
-        found = [_through(s.mesh, middles, axis) for s in case.solids]
-        whose = np.repeat(np.arange(len(found)), [len(row[0]) for row in found])
-        column, into, end = (np.concatenate(part) for part in zip(*found))
-        order = np.lexsort((into, column))
-        column, into, end, whose = column[order], into[order], end[order], whose[order]
-        far = 4.0 * (grid.edges[axis][-1] - grid.edges[axis][0])
-        until = np.maximum.accumulate(end + column * far)  # (a body inside another ends nothing)
-        last = np.maximum.accumulate(np.where(end + column * far >= until, np.arange(len(end)), 0))
-        same = column[1:] == column[:-1]
-        out.append((column[1:][same], (until - column * far)[:-1][same], into[1:][same], whose[last][:-1][same], whose[1:][same], found))
-    return out
-
-
 def _lost(case, grid, openings, label, finest=False, ways=None):
     """[(level, sentence, names of the bodies)] of what is drawn but not there on the grid, whatever the grid's maker says of it: walls the air
-    would blow through, closed cases that are open, gaps across which parts would touch, thin layers between parts.
-    ways: a dict that gets what _joined asks for: {"touch": {(body, body): mm2 that touch as drawn}, "false": {(body, body): mm2 where only the
-    grid has them touch}, "thin": {(body, body): [mm2 / mm, mm2]} of
-    the thin air between that the grid does have, "far": {(body, body): [W/K]} through wider air, "open": m2 of each body beside no thin air}."""
+    would blow through, closed cases that are open, thin layers between parts. Gaps across which parts touch on the grid are counted by
+    the solver (air_contact_core.contacts); one between two parts that touch nowhere as drawn is said, with no names: nothing is lost.
+    ways: a dict that gets what _joined asks for: {"touch": {(body, body): mm2 that touch as drawn}, "false": {(body, body): mm2 where only
+    the grid has them touch}, "thin": {(body, body): [mm2 / mm, mm2]} of the thin air between that the grid does have}."""
     ag, np = _grid(), _np()
     drawn = ag.rasterize(case, grid, openings=False)[0]  # (before the vents and fans are cut)
     middles = grid.centers()
@@ -997,13 +949,13 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
     walls, gaps = {}, {}  # body -> [area lost, share of its walls]; (body, body) -> [area lost, mm]
     leaks = {}  # body -> the area the air could get through
     ways = {} if ways is None else ways
-    ways.update({key: {} for key in ("touch", "false", "thin", "far")}, open=np.zeros(count))
+    ways.update({key: {} for key in ("touch", "false", "thin")})
     stops = []
     if not case.solids or any(s.mesh is None or not len(s.mesh[1]) for s in case.solids):
         return []
     corners = np.concatenate([np.asarray(s.mesh[0], float) for s in case.solids])
     size = np.maximum(np.ptp(corners, axis=0), 1e-6)  # of all the parts together
-    shine = np.array([max(1e-3, float(s.emissivity)) for s in case.solids])
+    close = _contact().touching(case, grid, drawn)
 
     def add(table, one, other, *values):
         """Adds each value up per pair of bodies."""
@@ -1013,7 +965,7 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
             for k, value in enumerate(values):
                 row[k] += float(value[key == pair].sum())
 
-    for axis, (column, low, high, before, after, found) in enumerate(_pieces(case, grid)):
+    for axis, (column, low, high, before, after, found) in enumerate(_contact().pieces(case, grid)):
         n1, n2 = [n for n in range(3) if n != axis]
         area = np.outer(wide[n1], wide[n2]).ravel()
         cells = np.moveaxis(drawn, axis, 0).reshape(len(middles[axis]), -1)
@@ -1022,7 +974,6 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
         stop = np.zeros((len(middles[axis]) + 1, cells.shape[1]), bool)
         for n, (line, into, out) in enumerate(found):
             all_of_it = area[line].sum()
-            ways["open"][n] += 2.0 * all_of_it * 1e-6
             at = np.searchsorted(middles[axis], into)
             none = (at == np.searchsorted(middles[axis], out)) & (at > 0) & (at < len(middles[axis])) & (out - into > 1e-6)
             flat = _as_thick_beside(line, out - into, (len(middles[n1]), len(middles[n2])))[none]
@@ -1047,29 +998,21 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
                 row[2] = max(row[2], gone / (size[n1] * size[n2]))
         stops.append(stop.reshape((len(middles[axis]) + 1,) + tuple(len(middles[n]) for n in (n1, n2))))
         gap, here, two = high - low, area[column], before != after
-        touch = two & (gap <= GAP_DRAWN)
+        touch = two & (gap <= close[before, after])
         add(ways["touch"], before[touch], after[touch], here[touch])
         first, last = np.searchsorted(middles[axis], low), np.searchsorted(middles[axis], high)
-        inside = (gap > GAP_DRAWN) & (first > 0) & (last < len(middles[axis]))
+        inside = (gap > close[before, after]) & (first > 0) & (last < len(middles[axis]))
         first, last, column, gap, here, two, before, after = (v[inside] for v in (first, last, column, gap, here, two, before, after))
         none = some_air[last, column] == some_air[first, column]  # (every cell there is filled, or there is none)
         one, other = cells[first - 1, column], cells[last, column]
         none &= (one >= 0) & (other >= 0) & (changes[last, column] - changes[first - 1, column] <= 1)  # (no third part between)
-        none &= (one != other) | ~two  # (a pin the grid does not have at all: no bridge)
+        none &= (one != other) & two
         if none.any():
             add(gaps, one[none], other[none], here[none], (here * gap)[none])
             add(ways["false"], one[none], other[none], here[none])
         near = two & ~none & (gap <= OPEN_AIR)
         if near.any():
             add(ways["thin"], before[near], after[near], (here / gap)[near], here[near])
-        far = two & ~none & ~near
-        if far.any():
-            faces = SHINE / (1.0 / shine[before] + 1.0 / shine[after] - 1.0)
-            add(ways["far"], before[far], after[far], (here * (AIR_CARRIES / gap * 1e3 + faces))[far] * 1e-6)
-        shut = two & (gap <= OPEN_AIR)
-        for body in (before, after):
-            np.subtract.at(ways["open"], body[shut], here[shut] * 1e-6)
-        ways["open"] = ways["open"].clip(0.0)
     # places that are cut off from the room as drawn, and open on the grid
     opened = False
     if any(stop.any() for stop in stops):
@@ -1094,22 +1037,17 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
     between = {name[n]: thick for n, (lost, thick, pairs) in layers.items() if n not in much and any(counts(pair, lost) for pair in pairs)}
     if between:
         said.append(("warning", core.lost_layer_words(list(between), not finest and max(between.values()) > LAYER_FINE), list(between)))
-    near = [(name[a], name[b], row[1] / row[0]) for (a, b), row in gaps.items() if counts((a, b), row[0])]
+    near = [(name[a], name[b], row[1] / row[0]) for (a, b), row in gaps.items() if (a, b) not in ways["touch"]]
     if near:
-        helps = not finest and any(wide > ag.TOUCH for _a, _b, wide in near)
-        said.append(("warning", core.lost_gap_words(near, helps), sorted({n for row in near for n in row[:2]})))
+        said.append(("warning", core.counted_gap_words(near), []))
     return said
 
 
 def _joined(why, label, solids, ways):
     """(why {part: reason} with every part that touches one of them or has air of OPEN_AIR or less between, over any number of
-    parts: the heat goes on through them, so what is lost beside one says nothing of the others; [(part, part, mm)] of the thin
-    air it goes through; {part: K} for those that stand apart: about how much warmer what is lost may make them, at most).
-
-    No estimate decides who is judged: how much gets through a chain of parts depends on where in them the heat runs, and an
-    estimate with one temperature for each part said 1.11 times as warm where the solver finds 1.53 times. For a part that stands
-    apart: no part that heat may pile up in gets warmer than all the watts would make its own open faces, and of that comes over
-    what wide air and radiation carry, against that and what the part's own open faces give off."""
+    parts: the heat goes on through them, so what is wrong beside one says nothing of the others; [(part, part, mm)] of the thin
+    air it goes through). No estimate decides who is judged: how much gets through a chain of parts depends on where in them the
+    heat runs, and an estimate with one temperature for each part said 1.11 times as warm where the solver finds 1.53 times."""
     np = _np()
     names = [s.name for s in solids]
     index = {name: n for n, name in enumerate(names)}
@@ -1134,42 +1072,22 @@ def _joined(why, label, solids, ways):
                     out.setdefault(names[n], given)
     lost = {index[name]: reason for name, reason in out.items() if name in index and reason in ("gap", "thin", "near thin")}
     if not lost:
-        return out, [], {}
+        return out, []
     # on through thin air, and from there over all that touches
     joined = {n: dict(row) for n, row in beside.items()}
     for (a, b), (per_mm, mm2) in ways["thin"].items():
         if b not in joined.setdefault(a, {}):
             joined[a][b] = joined.setdefault(b, {})[a] = mm2 / per_mm
-    group, via, reason = {}, {}, dict(lost)  # (group 0: all that is joined to what is lost)
-    for g, start in enumerate([list(lost)] + [[n] for n in range(len(solids))]):
-        todo = [n for n in start if n not in group]
-        group.update(dict.fromkeys(todo, g))
-        while todo:
-            one = todo.pop(0)
-            for other, mm in joined.get(one, {}).items():
-                if other not in group:
-                    group[other] = g
-                    todo.append(other)
-                    if g == 0:
-                        reason[other] = "gap" if reason[one] == "gap" else "near thin"
-                        via[other] = (names[other], names[one], mm) if mm else via.get(one)
-    # (in a group of parts the one that gets the most from outside is the one that gets warmest)
-    watts = sum(float(s.power or 0.0) for s in solids)
-    top = {n: watts / max(STILL_AIR * ways["open"][n], 1e-12) for n in range(len(solids))}
-    warm = {g: float("inf") for g in group.values()}
-    for _again in range(6):  # (each time from what is surely enough to what still is)
-        found = dict.fromkeys(warm, 0.0)
-        for n, g in group.items():
-            far = [(w, a + b - n) for (a, b), (w,) in ways["far"].items() if n in (a, b) and group[a + b - n] != g]
-            if g and far:
-                comes = sum(w * min(top[other], warm[group[other]] if group[other] else top[other]) for w, other in far)
-                found[g] = max(found[g], comes / (sum(w for w, _other in far) + STILL_AIR * ways["open"][n]))
-        warm = found
-    for n, g in group.items():
-        if g == 0:
-            out.setdefault(names[n], reason[n])
-    across = sorted({via[n] for n in via if via[n]}, key=lambda row: row[2])
-    return out, across, {names[n]: warm[g] for n, g in group.items() if g and warm[g] > 0}
+    via, reason, todo = {}, dict(lost), list(lost)
+    while todo:
+        one = todo.pop(0)
+        for other, mm in joined.get(one, {}).items():
+            if other not in reason:
+                todo.append(other)
+                reason[other] = "gap" if reason[one] == "gap" else "near thin"
+                via[other] = (names[other], names[one], mm) if mm else via.get(one)
+                out.setdefault(names[other], reason[other])
+    return out, sorted({row for row in via.values() if row}, key=lambda row: row[2])
 
 
 SLOT_DEEP = 3.0  # times as deep as wide: a slot in a wall is no more, the way between cooling fins is
@@ -1204,7 +1122,7 @@ def wider_than_drawn(case, grid, runs):
     gap): where two faces lie close together the grid has one line for both, and a slot of 1.6 mm can become one of 2.4."""
     np, shape = _np(), grid.shape
     drawn = []
-    for axis, (column, low, high, _before, _after, _found) in enumerate(_pieces(case, grid)):
+    for axis, (column, low, high, _before, _after, _found) in enumerate(_contact().pieces(case, grid)):
         width = np.zeros((shape[axis], int(np.prod(shape)) // shape[axis]))
         middles = grid.centers()[axis]
         first, last = np.searchsorted(middles, low), np.searchsorted(middles, high)
@@ -1609,21 +1527,22 @@ class Job(simulation_own.OwnJob):
         missing = [row[:2] for row in lost]
         self.notes += self.plan.assumed + [text for _level, text in missing]
         why = {}  # the parts whose number says nothing of the real part (core.WHY)
+        layers = {name: "thin" for _level, text, names in lost if core.LOST_LAYERS in text for name in names}
         for level, text, names in lost:
-            kind = "wall" if level == "error" else "gap" if core.LOST_GAPS in text else "thin"
-            why.update({name: kind for name in ([p.key for p in by_index.values()] if kind == "wall" else names)})
-        known = {name for name, kind in why.items() if kind == "gap"}
-        close = [row for row in getattr(r, "touching", None) or [] if not known.issuperset(row[:2])]
-        if close:  # (the solver finds narrower ones than _lost; no grid has them)
+            if level == "error":
+                why.update({p.key: "wall" for p in by_index.values()})
+            elif core.LOST_LAYERS not in text:
+                why.update({name: "thin" for name in names})
+        close = getattr(r, "touching", None) or []
+        if close:  # (gaps that the solver could not count)
             self.notes.append(core.lost_gap_words(close, False))
             why.update({name: "gap" for row in close for name in row[:2]})
         for name in filter(None, map(core.lost_part, notes)):
             why.setdefault(name, "thin")
-        why, across, less = _joined(why, r.solid, self.plan.case.solids, ways)
+        why, across = _joined(why, r.solid, self.plan.case.solids, ways)
         if across:
             self.notes.append(core.across_words(across))
-        if any(more >= 0.5 for more in less.values()):
-            self.notes.append(core.less_words(less))
+        why = dict(layers, **why)  # (its resistance is counted, so only its own temperature is unknown)
         said = [(note, core.grid_words(note, grid)) for note in notes
                 if not core.said_by_lost(note, missing) and not core.only_time(note) and not core.closed_gap(note)]
         # (coarse gaps let too much air through, turbulent air takes up heat within a band, fine holes brake it, the air
@@ -1658,7 +1577,7 @@ class Job(simulation_own.OwnJob):
                 if part.limit is not None:
                     without.append((part, "opening" if part.body.Name in self.plan.stand_in else "small"))
                 continue
-            warmer = air_doubt * max(0.0, peak - room) + less.get(part.key, 0.0)
+            warmer = air_doubt * max(0.0, peak - room)
             parts.append(
                 {
                     "label": part.key,

@@ -4,6 +4,7 @@ clicks, the design as the solver's case, the pre-check's sentences, the job with
 the solver (cooling_stub.py), the results kept, saved, reopened, cloned, undone, out of date.
 Run by unit/test_cooling_freecad.py. Prints "setup BAD <what>" for what is wrong and "setup done <n>"."""
 
+import math
 import os
 import tempfile
 import time
@@ -219,7 +220,7 @@ def _lost_on_the_grid(ag):
         side = np.linspace(0.0, 30.0, 7)
         said = lost(made, *around(made, side, side, [0, 5, 10, 15, 20] + ([10.4, 20.4] if line else [])))
         expect("gap %g, line %s" % (gap, line),
-               (len(said) == 1 and said[0][0] == "warning" and "gap between" in said[0][1]) if wanted else said == [], str(said))
+               (len(said) == 1 and said[0][0] == "warning" and "Sink (0.4 mm) are drawn with a little air" in said[0][1]) if wanted else said == [], str(said))
         App.closeDocument(doc.Name)
 
     # round, slanted and finned bodies on the grids people use: nothing is missing
@@ -668,23 +669,19 @@ def judged(study):
 
 @case
 def no_green_past_a_doubt():
-    """Whatever the words say may be much warmer is no green: a gap the grid lost, a grille of unknown holes, an outside
-    too coarse. And no finer grid is asked for where it does not help."""
+    """Whatever the words say may be much warmer is no green: a gap the solver could not count, a grille of unknown holes, an
+    outside too coarse. And no finer grid is asked for where it does not help. A gap that is counted is only told."""
     ag = cooling._grid()
     doc, parts = new(vents=True)
     sink = designs.make_body(doc, Part.makeBox(30, 30, 10, V(45, 25, 13.6 + 0.8 * ag.TOUCH)), "Sink")
     designs.set_material(sink, "aluminium_6061")
     doc.recompute()
     study = study_of(doc, parts, power=1.0, limit=200.0)
+    told = "(0.08 mm) are drawn with a little air"
+    expect("a hair of air: the pre-check tells", any(told in text for _level, text in sim.precheck(study)), str(sim.precheck(study)))
     sim.solve(study, timeout=300)
     state, short, rows, said = judged(study)
-    expect("a lost gap: amber", state == "meets" and "cool enough" not in short + said, "%s %s %s" % (state, short, said))
-    expect("the chip is not judged", rows["Chip"].startswith("Not judged") and "gap" in rows["Chip"], str(rows))
-    expect("no finer grid is asked for", "finer Grid" not in said and "finer grid" not in short + rows["Chip"], short + said)
-    sim.update_item(sim.items(study, "load")[0], opts={"limit": 28.0})
-    sim.solve(study, timeout=300)
-    state, short, rows, said = judged(study)
-    expect("over its limit it stays red, and that is sure", state == "below" and rows["Chip"] == "Too hot", "%s %s" % (state, rows))
+    expect("a hair of air: judged, and told", state == "above" and told in said, "%s %s %s" % (state, short, said))
     App.closeDocument(doc.Name)
 
     doc, parts = new(vents=True)
@@ -771,31 +768,47 @@ def stacked(gap=0.0, spreader=True, sleeve=0.0, power=1.0, limit=180.0):
 
 @case
 def through_a_part():
-    """What a lost gap does goes on through every part that touches: none of them is judged. A part that touches none is."""
-    gone = "a gap in the heat's way"
-    for what, kind, words in (("a gap past the spreader", {"gap": 0.09}, gone), ("a gap at the chip", {"gap": 0.09, "spreader": False}, gone),
-                              ("a sleeve the grid does not have", {"sleeve": 0.06}, "too thin for the grid")):
-        study, _parts = stacked(**kind)
+    """A sheet that the grid makes thicker counts for every part that touches: none of them is judged. A part that touches none
+    is. A gap or a sheet that is no cell is counted, so the chip is judged."""
+    study, _parts = stacked()
+    real = cooling.solver
+
+    def thin(case, *more, **kind):
+        result = real(case, *more, **kind)
+        result.notes.append("Spreader is thinner than the cells; it was made one cell thick.")
+        return result
+
+    cooling.solver = thin
+    try:
         sim.solve(study, timeout=300)
-        state, short, rows, said = judged(study)
-        expect("%s: no green" % what, state == "meets" and "cool enough" not in short, "%s %s %s" % (state, short, rows))
-        expect("%s: the chip is not judged" % what, rows["Chip"].startswith("Not judged") and words in rows["Chip"], str(rows))
-        expect("%s: the part that stands alone is" % what, rows["Alone"] == "Stays cool enough", str(rows))
+        state, short, rows, _said = judged(study)
+        expect("no green", state == "meets" and "cool enough" not in short, "%s %s %s" % (state, short, rows))
+        expect("the chip is not judged", rows["Chip"].startswith("Not judged") and "too thin for the grid" in rows["Chip"], str(rows))
+        expect("the part that stands alone is", rows["Alone"] == "Stays cool enough", str(rows))
         sim.update_item(sim.items(study, "load")[0], opts={"limit": 28.0})
         sim.solve(study, timeout=300)
-        expect("%s: over its limit stays red" % what, judged(study)[0] == "below" and judged(study)[2]["Chip"] == "Too hot", str(judged(study)))
-        App.closeDocument(study.Document.Name)
-    for kind in ({}, {"sleeve": 1.0}):  # (all parts touch, nothing is lost)
-        study, _parts = stacked(**kind)
+        expect("over its limit stays red", judged(study)[0] == "below" and judged(study)[2]["Chip"] == "Too hot", str(judged(study)))
+    finally:
+        cooling.solver = real
+    App.closeDocument(study.Document.Name)
+    for kind in ({}, {"sleeve": 1.0}, {"sleeve": 0.06}, {"gap": 0.09}, {"gap": 0.09, "spreader": False}):
+        study, parts = stacked(**kind)
+        if kind.get("sleeve") == 0.06:
+            sim.add_item(study, "load", "temperature_limit", [(parts["Sleeve"], "")], {"limit": 180.0})
         sim.solve(study, timeout=300)
-        expect("nothing lost: green", judged(study)[0] == "above", "%s %s" % (kind, judged(study)))
+        state, _short, rows, said = judged(study)
+        expect("nothing lost: the chip is judged", rows["Chip"] == "Stays cool enough", "%s %s" % (kind, judged(study)))
+        expect("only a gap is told", ("(0.09 mm) are drawn with a little air" in said) == ("gap" in kind), "%s %s" % (kind, said))
+        if kind.get("sleeve") == 0.06:
+            expect("the sleeve itself is not", rows["Sleeve"].startswith("Not judged") and state == "meets", "%s %s" % (state, rows))
+        else:
+            expect("green", state == "above", "%s %s" % (kind, state))
         App.closeDocument(study.Document.Name)
 
 
 @case
 def hairlines_of_any_shape():
-    """A gap of 0.06 mm is noticed between round faces and tilted ones too."""
-    ag = cooling._grid()
+    """A gap of 0.06 mm is counted between round faces and tilted ones too, with the heat that so much still air lets through."""
     tilt = App.Placement(V(0, 0, 30), App.Rotation(V(0, 1, 0), 8)).toMatrix()
     chip, sink = Part.makeBox(15, 15, 2, V(-7.5, -7.5, -2)), Part.makeBox(30, 30, 8, V(-15, -15, 0.06))
     for shape in (chip, sink):
@@ -809,11 +822,36 @@ def hairlines_of_any_shape():
             designs.set_material(body, "aluminium_6061")
         doc.recompute()
         made = cooling.plan(study_of(doc, {"chip": parts[0]}))
-        grid = ag.make_grid(made.case, ag.Options(cells=60000))
-        label, openings, _notes = ag.rasterize(made.case, grid)
-        found = [names for _level, text, names in cooling._lost(made.case, grid, openings, label) if cooling_core.LOST_GAPS in text]
-        expect(what, found == [["Chip", "Sink"]], str(found))
+        direct, through = meets(made.case, 60000)["Chip", "Sink"]
+        # (where a cell has its middle in the gap, the grid has air there, wider than it is)
+        whole = 226.0 * 1e-6 * 0.0262 / 0.06e-3
+        expect(what, 0.5 * whole < through < 1.1 * whole, "%.4f, not %.4f W/K" % (through, whole))
+        expect("%s: nowhere as if they touched" % what, direct == 0, str(direct))
         App.closeDocument(doc.Name)
+
+
+def meets(case, cells):
+    """{(body, body) by name: [mm2 that touch as if nothing were between, W/K through what is counted between]} on the grid."""
+    import numpy as np
+
+    from fission180 import air_contact_core
+
+    ag = cooling._grid()
+    grid = ag.make_grid(case, ag.Options(cells=cells))
+    label = ag.rasterize(case, grid)[0]
+    held = air_contact_core.contacts(case, grid, label, ag.air_at(case.ambient))
+    out, names = {}, [s.name for s in case.solids]
+    for axis in range(3):
+        lab = np.moveaxis(label, axis, 0)
+        wide = np.outer(*[np.diff(grid.edges[n]) for n in range(3) if n != axis])
+        holds = np.moveaxis(held[axis], axis, 0)[:-1] if held is not None else np.zeros(lab[1:].shape)
+        there = (lab[:-1] >= 0) & (lab[1:] >= 0) & ((lab[:-1] != lab[1:]) | (holds > 0))
+        area = np.broadcast_to(wide, there.shape)
+        for a, b, mm2, r in zip(lab[:-1][there], lab[1:][there], area[there], holds[there]):
+            row = out.setdefault(tuple(sorted((names[a], names[b]))), [0.0, 0.0])
+            row[0] += float(mm2) if r == 0 else 0.0
+            row[1] += float(mm2) * 1e-6 / float(r) if r > 0 else 0.0
+    return out
 
 
 def pile(rows, power=5.0, limit=205.0):
@@ -850,60 +888,63 @@ def padded(boss, gap, pad="abs", board=True):
     return rows if board else rows[1:]
 
 
-def airs(gap):
-    """Air twice on the heat's way, and the chip in the middle: a cover over 0.2 mm, the chip, 0.2 mm, a plate, `gap`, a sink."""
-    return [("Cover", box(5, 5, 0, 30, 30, 1), "abs"), ("Chip", box(5, 5, 1.2, 30, 30, 2), ALU), ("Plate", box(5, 5, 3.4, 30, 30, 1), "abs"),
-            ("Second", box(5, 5, 4.6, 30, 30, 2).fuse(box(18, 18, 6.6, 4, 4, 2)).removeSplitter(), ALU), ("Sink", box(0, 0, 8.6 + gap, 40, 40, 15), ALU)]
+def boxed_heater(gap, boss, long=120.0, high=100.0):
+    """A closed case with a finned heater in it, a sink outside that comes in through the wall and meets the heater with a boss over
+    `gap`, and a battery that stands apart."""
+    case_ = box(0, 0, 0, long, long, high - 2).cut(box(2, 2, 2, long - 4, long - 4, high)).cut(box(-1, 24, 28, 5, 24, 24))
+    sink = box(-29, 24, 28, 33, 24, 24).fuse(box(4, 36 - boss / 2, 40 - boss / 2, 20 - gap, boss, boss)).fuse(box(-35, -40, -30, 6, 152, 150))
+    for k in range(6):
+        sink = sink.fuse(box(-65, -40 + 29.8 * k, -30, 30, 3, 150))
+    heater = box(24, 18, 22, 8, 36, 40)
+    for k in range(3):
+        heater = heater.fuse(box(32, 18 + 16.5 * k, 22, 24, 3, 40))
+    return [("Case", case_, "abs"), ("Lid", box(0, 0, high - 2, long, long, 2), "abs"), ("Sink", sink.removeSplitter(), ALU),
+            ("Chip", heater.removeSplitter(), ALU), ("Battery", box(80, 80, 70, 20, 20, 3), ALU)]
+
+
+def posts(doc, parts, pins=0.0, screws=0.0):
+    """Puts the board of a boxed design on four round posts of 6 mm, over holes of 3.4 mm: empty ones, or with pins of the case or steel
+    screws that have so many mm of play."""
+    places = [(x, y) for x in (25, 95) for y in (20, 60)]
+    case, board = parts["case"].Shape, parts["board"].Shape
+    for x, y in places:
+        case = case.fuse(Part.makeCylinder(3, 8, V(x, y, 2)))
+        board = board.cut(Part.makeCylinder(1.7, 5, V(x, y, 8)))
+        if pins:
+            case = case.fuse(Part.makeCylinder(1.7 - pins, 12, V(x, y, 2)))
+        if screws:
+            case = case.cut(Part.makeCylinder(1.7 - screws, 6, V(x, y, 5)))
+            screw = Part.makeCylinder(1.7 - screws, 6.6, V(x, y, 5)).fuse(Part.makeCylinder(2.8, 2, V(x, y, 11.6)))
+            designs.set_material(designs.make_body(doc, screw.removeSplitter(), "Screw"), "steel")
+    for name, shape, material in (("case", case, "abs"), ("board", board, "fibreglass")):
+        doc.removeObject(parts[name].Name)
+        parts[name] = designs.make_body(doc, shape.removeSplitter(), name.title())
+        designs.set_material(parts[name], material)
+    doc.recompute()
 
 
 @case
-def chains():
-    """Whatever lies between the chip and the lost gap (plastic, air twice, the chip in the middle): not judged; and judged as
-    before when nothing is lost."""
-    wide = [("Board", box(0, 0, 0, 40, 40, 1.6), "fibreglass"), ("Chip", box(18, 18, 1.6, 4, 4, 2), ALU), ("Cap", box(0, 0, 3.75, 80, 80, 0.8), "abs"),
-            ("Sink", box(0, 0, 4.61, 80, 80, 15), ALU)]  # (over the whole gap 2.8 W/K; the heat goes through one spot of it)
-    for what, rows, wanted in (("a plastic pad, boss 3.5", padded(3.5, 0.09), True), ("a plastic pad, boss 7", padded(7.0, 0.09), True),
-                               ("a metal pad", padded(3.5, 0.09, ALU), True), ("without the board", padded(3.5, 0.09, board=False), True),
-                               ("air twice", airs(0.09), True), ("a pad, nothing lost", padded(3.5, 0.0), False), ("air twice, nothing lost", airs(0.0), False),
-                               ("a large gap, the heat in one spot", wide, True)):
-        study, _parts = pile(rows, power=1.0)
-        sim.solve(study, timeout=300)
-        _state, short, found, said = judged(study)
-        expect("%s: the chip" % what, found["Chip"].startswith("Not judged: a gap") == wanted, "%s %s %s" % (short, found, said))
-        expect("%s: said" % what, "between" in said and "thin air" in said if wanted else "What is lost" not in said, said)
-        expect("%s: green" % what, wanted or "Stays cool enough" in found["Chip"], "%s %s" % (short, found))
-        App.closeDocument(study.Document.Name)
-    study, _parts = pile(bossed(0.09, 12.0), power=1.0)
-    sim.solve(study, timeout=300)
-    (part,) = [part for part in cooling.shown_of(study)["parts"] if part["label"] == "Chip"]
-    expect("12 mm of air: what is lost still counts as doubt", part["warmer"] > 2.0, str(part))
-    App.closeDocument(study.Document.Name)
-
-
-@case
-def across_the_air():
-    """A lost gap also makes a part warmer that is joined to it only by a thin layer of air which the grid does have: that
-    part is not judged either. It is by how much heat that air can carry, not by its width."""
-    for what, rows, wanted in (("0.15 mm", bossed(0.09), True), ("0.5 mm", bossed(0.09, 0.5), True), ("1.5 mm", bossed(0.09, 1.5), True),
-                               ("nothing lost", bossed(0.0), False)):
-        study, parts = pile(rows + [("Beside", box(100, 5, 0, 10, 10, 10), ALU)])  # (60 mm from the pile: a little warmer, by the guess)
-        for name in ("Alone", "Beside"):
-            sim.add_item(study, "load", "part_heat", [(parts[name], "")], {"power": 0.2, "limited": True, "limit": 180.0})
-        sim.solve(study, timeout=300)
-        _state, short, found, said = judged(study)
-        expect("%s: the chip" % what, found["Chip"].startswith("Not judged: a gap") == wanted, "%s %s" % (short, found))
-        expect("%s: the part alone" % what, found["Alone"] == "Stays cool enough", str(found))
-        expect("%s: the part beside" % what, found["Beside"] == "Stays cool enough", str(found))
-        expect("%s: what may reach it counts" % what, not wanted or "Beside warmer than shown" in said, said)
-        expect("%s: which air" % what, ("Chip and Spreader (%s)" % what in said) == wanted, str(said))
-        App.closeDocument(study.Document.Name)
+def board_on_posts():
+    """The most ordinary box there is, a board with holes on four posts: judged on every grid, and nothing is said of its holes."""
+    for what, kind in (("empty holes", {}), ("pins, 0.2 mm of play", {"pins": 0.2}), ("pins, 0.5 mm", {"pins": 0.5}), ("screws", {"screws": 0.2})):
+        doc, parts = new(vents=True, fan=True)
+        posts(doc, parts, **kind)
+        study = study_of(doc, parts)
+        sim.add_item(study, "load", "fan", [(parts["case"], designs.face_of(
+            parts["case"], lambda f: "Cylinder" in type(f.Surface).__name__ and abs(f.Surface.Radius - 12) < 0.01))], {"flow": 5.0})
+        for grid in ("fast", "normal", "fine"):
+            cooling.set_settings(study, {"grid": grid})
+            sim.solve(study, timeout=300)
+            state, _short, rows, said = judged(study)
+            expect("%s, %s" % (what, grid), state == "above" and rows["Chip"] == "Stays cool enough", "%s %s" % (state, rows))
+            expect("%s, %s: no word on them" % (what, grid), "little air between" not in said and "too narrow" not in said, said)
+        App.closeDocument(doc.Name)
 
 
 @case
 def every_false_touch():
-    """Wherever two parts touch on the grid and have air (or a layer too thin for it) between them as drawn, it is said,
-    however large the parts are; and not where they really touch."""
-    ag = cooling._grid()
+    """Wherever two parts touch on the grid and have air (or a layer too thin for it) between them as drawn, the air is counted,
+    with what it lets through; and not where they really touch."""
 
     def pin(shape, clearance, size=80, lean=0):
         def rod(radius, low, high):
@@ -935,31 +976,36 @@ def every_false_touch():
     slant = box(40, -5, -1, 0.12, 25.5, 7)
     slant.rotate(V(40, 10, 0), V(0, 0, 1), 20)
     cut = box(0, 0, 0, 80, 20, 5).cut(slant).fuse(box(0, 20, 0, 80, 1, 0.6)).removeSplitter()
-    tests = [("a %s pin, %g mm, %d" % (shape, wide, size), pin(shape, wide, size), {"Block", "Sink"})
-             for shape, wide, size in (("round", 0.09, 80), ("round", 0.06, 120), ("square", 0.09, 80), ("thread", 0.08, 80))]
-    tests += [
-        ("a leaning pin", pin("round", 0.08, 80, 12), {"Block", "Sink"}),
-        ("small feet", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 2.92), ("Sink", pads.removeSplitter(), ALU)], {"Block", "Sink"}),
-        ("a foil in the air round a pin", pin("round", 0.2) + [("Foil", Part.makeCylinder(3.12, 4, V(15, 15, 4)).cut(
-            Part.makeCylinder(3.07, 4, V(15, 15, 4))), ALU)], {"Block", "Sink"}),
+    air = lambda mm2, mm: mm2 * 1e-6 * 0.0262 / (mm * 1e-3)  # noqa: E731  (W/K)
+    tests = [  # (what, rows, the two bodies, W/K by hand and the part it may be off by, or None: they touch)
+        ("a round pin, 0.09 mm", pin("round", 0.09), "Block Sink", air(math.pi * 6.09 * 5, 0.09), 0.15),
+        ("a square pin, 0.09 mm", pin("square", 0.09), "Block Sink", air(4 * 6.05 * 5, 0.09), 0.1),
+        ("a thread, 0.08 mm", pin("thread", 0.08), "Block Sink", None, 0),
+        ("a leaning pin, 0.08 mm", pin("round", 0.08, 80, 12), "Block Sink", air(math.pi * 6.08 * 5.1, 0.08), 0.15),
+        ("small feet, 0.08 mm", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 2.92), ("Sink", pads.removeSplitter(), ALU)],
+         "Block Sink", air(25.0, 0.08), 0.1),
+        ("a cut in one part, 0.12 mm", [("Chip", box(5, 5, 5, 10, 10, 2), ALU), ("Bar", cut, ALU), plate("Far", 40, 3)], "Bar Bar",
+         air(20.0 * 5.0, 0.12), 0.15),
         ("a sleeve with a collar", [("Chip", box(40, 40, 1.6, 15, 15, 2), ALU), ("Block", block, ALU), ("Sleeve", collar, "abs"),
-                                    ("Sink", sink, ALU)], {"Sleeve"}),
-        ("a cut in one part", [("Chip", box(5, 5, 5, 10, 10, 2), ALU), ("Bar", cut, ALU), plate("Far", 40, 3)], {"Bar"}),
-        ("a pin that fits", pin("round", 0.0), set()),
-        ("plates that touch", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 3), plate("Sink", 5, 9)], set()),
+                                    ("Sink", sink, ALU)], "Block Sink", None, 0),
+        ("a boss, 0.09 mm", padded(3.5, 0.09), "Sink Spreader", air(3.5 * 3.5, 0.09), 0.1),
+        ("a pin that fits", pin("round", 0.0), "Block Sink", 0.0, 0),
+        ("plates that touch", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 3), plate("Sink", 5, 9)], "Block Sink", 0.0, 0),
         ("feet that touch", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 2.98), ("Sink", pads.fuse(
-            box(0, 0, 6, 80, 80, 7)).cut(box(-1, -1, 5.2, 90, 90, 0.7)).removeSplitter(), ALU)], None),
+            box(0, 0, 6, 80, 80, 7)).cut(box(-1, -1, 5.2, 90, 90, 0.7)).removeSplitter(), ALU)], "Block Sink", 0.0, 0),
     ]
-    for what, rows, wanted in tests:
+    for what, rows, pair, wanted, off in tests:
         study, _parts = pile(rows)
-        made = cooling.plan(study)
+        case_ = cooling.plan(study).case
         for cells in (60000, 200000):
-            grid = ag.make_grid(made.case, ag.Options(cells=cells))
-            label, there, _notes = ag.rasterize(made.case, grid)
-            lost = cooling._lost(made.case, grid, there, label)
-            found = {name for _level, _text, names in lost for name in names}
-            if wanted is not None:
-                expect("%s, %d cells" % (what, cells), found >= wanted if wanted else not found, "%s %s" % (sorted(found), [row[1][:90] for row in lost]))
+            direct, through = meets(case_, cells).get(tuple(pair.split()), [0.0, 0.0])
+            print("setup      %s, %d cells: %.4f W/K, by hand %s, %.1f mm2 as if they touched" % (what, cells, through, wanted, direct))
+            if wanted == 0.0:
+                expect("%s, %d cells: they touch" % (what, cells), direct > 20.0 and through == 0, "%s %s" % (direct, through))
+            else:
+                expect("%s, %d cells: nowhere as if they touched" % (what, cells), direct == 0 and through > 0, "%s %s" % (direct, through))
+            if wanted:
+                near("%s, %d cells" % (what, cells), through, wanted, off * wanted)
         App.closeDocument(study.Document.Name)
 
 

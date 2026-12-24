@@ -678,6 +678,26 @@ class Person(unittest.TestCase):
             self.assertEqual([s.vague for s in r.solids], [bool(told)] * 2, gap)
             self.assertEqual([n for n in r.notes if "Sink and Chip are drawn 0.08 mm apart" in n] != [], bool(told), gap)
 
+    def test_air_that_no_grid_has_is_counted(self):
+        """Two aluminium blocks, 2 W from one to the other through g mm of air: g / (k A) more K, whether the grid has that air or not."""
+        def block(low, high):
+            points = np.array([(x, y, z) for x in (0.0, 20.0) for y in (0.0, 20.0) for z in (low, high)])
+            faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+            return points, np.array([t for a, b, c, d in faces for t in ((a, b, c), (a, c, d))])
+
+        drop = {}
+        for gap in (0.0, 0.05, 0.09, 0.2):
+            case = ag.Case((-5, -5, 0), (25, 25, 30), ambient=25.0)
+            case.solids = [ag.Solid("Low", mesh=block(0.0, 10.0), conductivity=200.0, held=25.0, emissivity=0.0),
+                           ag.Solid("High", mesh=block(10.0 + gap, 20.0 + gap), conductivity=200.0, power=2.0, emissivity=0.0)]
+            r = ah.solve(case, ag.Options(cells=4000, flow=False, check=False, radiation=False))
+            drop[gap] = r.solid_result("High").lowest - 25.0
+            self.assertEqual(r.touching, [])
+        air = ag.air_at(25.0).conductivity
+        for gap in (0.05, 0.09, 0.2):
+            by_hand = 2.0 * gap * 1e-3 / (air * 4e-4)
+            self.assertAlmostEqual((drop[gap] - drop[0.0]) / by_hand, 1.0, delta=0.1, msg=gap)  # (some goes round by the sides)
+
     def test_a_result_is_the_same_after_saving(self):
         r = ah.solve(box(fan=True), ag.Options(cells=4000, check=False))
         r.touching = [("Board", "Chip", 0.08)]

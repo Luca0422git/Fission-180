@@ -447,6 +447,7 @@ _THIN = re.compile(r"^(?:Parts of )?(.*) (?:is|are) thinner than the cells")
 _LOST = re.compile(r"^The walls of (.*) are lost on this grid")
 _MANY = re.compile(r"^The many small faces need (\d+) cells")
 LOST_WALLS, LOST_PARTS, LOST_GAPS = "too thin for the grid: the air would", "too thin for the grid: their", "as if they touched"
+LOST_LAYERS = "too thin for a cell of the grid: the heat is held back as drawn, but"
 
 
 def _named(labels):
@@ -466,11 +467,10 @@ def lost_part_words(labels):
 
 
 def lost_layer_words(labels, finer=True):
-    """A thin layer between two parts that the grid does not have: heat passes from one to the other without it. finer: a
-    finer grid may have it."""
-    return ("%s %s too thin for the grid: heat passes there as if %s not drawn, so the parts may really be much warmer than shown. "
-            "%s." % (_named(labels), *(("is", "it were") if len(labels) == 1 else ("are", "they were")),
-                     "Airflow Settings: choose a finer Grid, or draw a thicker layer" if finer else "No finer grid helps: draw a thicker layer"))
+    """A thin layer between two parts that the grid does not have: only the heat it holds back is counted. finer: a finer grid
+    may have it."""
+    return ("%s %s %s." % (_named(labels), ("is %s its own temperature is" if len(labels) == 1 else "are %s their own temperatures are") % LOST_LAYERS + " not known",
+                          "(Airflow Settings: a finer Grid may have it)" if finer else "(on any grid)"))
 
 
 def thick_part_words(label, finer):
@@ -504,10 +504,11 @@ def across_words(across):
             "side much warmer too." % _named(["%s and %s (%.2g mm)" % row for row in across]))
 
 
-def less_words(less):
-    """less: {part: K} for parts that a lost gap reaches only a little."""
-    names = sorted(less, key=less.get, reverse=True)
-    return ("What is lost in the heat's way may also make %s warmer than shown: by about %.2g °C at most." % (_named(names), less[names[0]]))
+def counted_gap_words(near):
+    """near: [(one, other, mm)] of parts that touch on the grid and nowhere as drawn: the air between them is counted."""
+    said = ["%s and %s (%.2g mm)" % row for row in near]
+    return ("%s are drawn with a little air between them. It is too narrow for the grid's cells, so it is counted as still air that holds "
+            "the heat back. If they really touch, draw them together: the parts are cooler then." % _named(said))
 
 
 def gaps_first(notes):
@@ -652,7 +653,7 @@ WHY = {
     "wall": ("Not judged: walls are lost on the grid", "it gets to %s on a grid that lost walls of the design"),
     "thin": ("Not judged: too thin for the grid", "it gets to %s, but it is too thin for the grid and that is only a rough guess"),
     "near thin": ("Not judged: a part in the heat's way is too thin for the grid",
-                  "it gets to %s, but a part in the heat's way is too thin for the grid, and it may really be much warmer"),
+                  "it gets to %s, but a part in the heat's way is too thin for the grid, and that is only a rough guess"),
     "opening": ("Not judged: it is a fan or a vent", "it stands for a fan or a vent and has no temperature of its own"),
     "small": ("Not judged: too small for the grid", "it is too small for the grid and has no temperature of its own"),
 }

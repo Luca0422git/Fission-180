@@ -352,6 +352,7 @@ class LastResort(unittest.TestCase):
         self.assertTrue(vb.crosses(both, tris))
 
 
+@unittest.skipIf(np is None, "needs numpy and scipy")
 class Measured(unittest.TestCase):
     def test_how_thin(self):
         for (p, f), want in ((box((0, 0, 0), (10, 10, 2)), 2.0), (tube(10, 8, holes=8.5, n=128), 1.5), (tube(2, 30), 4.0)):
