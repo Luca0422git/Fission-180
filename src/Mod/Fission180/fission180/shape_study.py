@@ -362,7 +362,7 @@ class ShapeJob(own.OwnJob):
 
     # -- the shape
     def stage_shape(self):
-        self.tries, self.asked = 1, self.opts["safety"]
+        self.tries, self.asked, self.allowed = 1, self.opts["safety"], self.opts["movement"]
         yield from self._shape()
 
     def _shape(self):
@@ -373,7 +373,7 @@ class ShapeJob(own.OwnJob):
         self.timings["shape"] = self.timings.get("shape", 0.0) + time.time() - started
 
     def _optimize(self):
-        options = score.engine_options(self.opts, self.setup.mass, self.asked, self.middle)
+        options = score.engine_options(self.opts, self.setup.mass, self.asked, self.middle, self.allowed)
         first = "" if self.tries == 1 else "Try %d, a little stronger: " % self.tries
 
         def progress(share, words="", density=None, *_more):
@@ -419,9 +419,11 @@ class ShapeJob(own.OwnJob):
             if self.original is not None:
                 _ORIGINALS[self.key] = self.original
         yield from self._checked_well("The new body")
-        while self._too_weak() and self.tries < TRIES:
+        while self.tries < TRIES and any(self._missed()):
             # (the estimate on cubes was kinder than the real check: ask the engine for that much more)
-            self.asked *= max(self.opts["safety"] / self.answer["safety"], 1.0) * 1.05
+            weak, far = self._missed()
+            self.asked *= weak * 1.05 if weak else 1.0
+            self.allowed /= far * 1.05 if far else 1.0
             self.tries += 1
             kept = (self.found, self.made, self.new, self.answer)
             try:
@@ -434,11 +436,17 @@ class ShapeJob(own.OwnJob):
                 break
         self.timings["check"] = time.time() - started
 
-    def _too_weak(self):
-        safety = (self.answer or {}).get("safety")
-        whole = (self.original or {}).get("safety")
-        return (self.opts["goal"] == "light" and safety is not None and safety < self.opts["safety"]
-                and whole is not None and whole > self.opts["safety"])
+    def _missed(self):
+        """(times too weak, times too far) of the "lightest" part by its check; 0 where it is well or no shape could do it."""
+        new, whole, opts = self.answer or {}, self.original or {}, self.opts
+        if opts["goal"] != "light":
+            return 0.0, 0.0
+        weak = far = 0.0
+        if new.get("safety") and (whole.get("safety") or 0.0) > opts["safety"] > new["safety"]:
+            weak = opts["safety"] / new["safety"]
+        if opts["movement"] and new.get("movement") and (whole.get("movement") or 1e9) < opts["movement"] < new["movement"]:
+            far = new["movement"] / opts["movement"]
+        return weak, far
 
     def _checked_well(self, words):
         """The new body's check; a narrow pass is checked again on a finer mesh."""
@@ -510,7 +518,8 @@ class ShapeJob(own.OwnJob):
             text += score.NOT_MET
         advice = None
         if state == score.WEAK or damaged:
-            advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None)
+            advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None,
+                                  opts["movement"])
         facts = dict(self.made["facts"])
         notes = ([doubt] if doubt else [score.at_corner(at)] if corner else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
