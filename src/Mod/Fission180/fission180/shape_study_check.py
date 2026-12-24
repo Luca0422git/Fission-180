@@ -426,6 +426,7 @@ def measured(study, held=(), skin_of=None):
             row["low"] = {"stress": low["low"], "safety": away["safety"] * away["stress"] / low["low"], "at": low["at"], "edge": low["edge"],
                           "long": low["crease"] is not None and skin.rough(low)}
             row["points"] = [{"safety": away["safety"] * away["stress"] / t["stress"], "at": t["at"], "edge": skin.spots(t)[0][1]} for t in tops if t["crease"] is None]
+            row["unseen"] = [{"safety": away["safety"] * away["stress"] / u["stress"], "at": u["at"]} for u in skin.unseen(np.nan_to_num(stress[row_of]), free) if u["stress"] > 0.0]
             if low["node"] is not None:
                 row["low"]["node"] = found.node_ids[row_of[low["node"]]]
                 places.append(row["low"])
@@ -703,6 +704,7 @@ class Check:
         self.job = job
         self.result = Answer(judged(rows, self.before, self.like and self.like.get("rims"), self.rims), volume=self.shape.Volume)
         self.result["sharp"] = self._sharp(rows)
+        self.result["unseen"] = min((u for row in rows for u in row.get("unseen") or ()), key=lambda u: u["safety"], default=None)
         self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
         self.result["notes"] = score.at_rims(self.result["rims"], self.result) + score.at_crease(self.result) + ([score.at_corner(self.result["sharp"]["at"])] if self.result["sharp"] else []) + self.notes + self._worth_saying()
         if self.refused:
