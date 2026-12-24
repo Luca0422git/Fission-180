@@ -150,7 +150,7 @@ def cantilever_3d(fine):
         try:
             # their ft = 3: a step that leaves the share of material as it is. The paper does not say how steep; 2 is what
             # it uses in its other example
-            tuning = plain(math.sqrt(3), 100 if fine else 30, sharp=(2.0,), slack=0.45)
+            tuning = plain(math.sqrt(3), 100 if fine else 40, sharp=(2.0,), slack=0.45)
             result = opt.optimize(problem, Options(part=0.12), None, tuning)
         finally:
             opt.Blur = usual

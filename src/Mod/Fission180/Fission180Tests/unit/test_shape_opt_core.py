@@ -553,6 +553,17 @@ class TheOptimizer(unittest.TestCase):
         self.assertFalse(result.met)
         self.assertTrue(any("way of making does not allow it" in n for n in result.notes))
 
+    def test_a_lighter_part_sags_less(self):
+        """Under its own weight alone a lighter bar can keep a limit that the whole one breaks."""
+        problem = beam(((0, 0, 0), (0, 0, -9810.0)))
+        whole = np.ones(problem.grid.shape)
+        loads = opt.Loads(problem, fem.Brick(0.3))
+        sag = loads.furthest(loads.solve(whole, opt.Tuning(), 1e-6)[3], whole)
+        self.assertAlmostEqual(sag, 7.85e-9 * 9810 * 400**4 / 8 / 210000 / (80**2 / 12), delta=0.05 * sag)
+        result = opt.optimize(problem, Options(goal="light", safety=2.0, movement=0.9 * sag))
+        self.assertLessEqual(result.movement, 0.9 * sag)
+        self.assertLess(result.part, 0.7)
+
     def test_the_lightest_part(self):
         problem = cantilever(force=(0, 0, -1500.0))
         result = opt.optimize(problem, Options(goal="light", safety=2.0))
