@@ -1023,7 +1023,7 @@ def the_study():
 
     import FreeCAD as App
 
-    from fission180 import shape_study, simulation as sim, simulation_core as core
+    from fission180 import shape_study, shape_study_core as score, simulation as sim, simulation_core as core
 
     doc = new_doc()
     doc.UndoMode = 1
@@ -1110,6 +1110,45 @@ def the_study():
     done = shape_study.found(study)
     check("with it, green, and both are said", done["state"] == "good"
           and any("made twice" in n for n in sim.summary(study)["notes"]), (done["text"], sim.summary(study)["notes"]))
+    # a narrow pass that gets worse with a finer mesh by more than what is left: a third mesh; settled there it is green, else amber
+
+    def meshes(*numbers):
+        """The solve with a check whose safety factor is numbers[n] on the n-th mesh of the new body: (result, how many it asked for)."""
+        asked = []
+
+        class Said(real):
+            def _done(self, rows, job):
+                super()._done(rows, job)
+                if self.like is not None or self.shape.Volume < 0.95 * body.Shape.Volume:
+                    asked.append(self.element_size)
+                    self.result["safety"] = numbers[len(asked) - 1]
+
+        shape_study_check.Check = Said
+        try:
+            with StandIns():
+                sim.solve(study)
+        finally:
+            shape_study_check.Check = real
+        return shape_study.found(study), len(asked)
+
+    done, count = meshes(1.80, 1.62, 1.61)
+    check("... it settles on the third mesh: green, all three are said", count == 3 and done["state"] == "good" and done["new"]["safety"] == 1.61
+          and any("1.8, 1.62 and 1.61" in n for n in sim.summary(study)["notes"]), (count, done["text"]))
+    done, count = meshes(1.80, 1.62, 1.51)
+    check("... it goes on getting worse: no pass, amber, a heavier part is offered", count == 3 and done["state"] == "unknown" and score.tone(done) == "amber"
+          and "still got worse with every finer mesh (the last time by 7.3 %)" in done["text"] and (done["advice"] or {}).get("percent"),
+          (count, done["text"], done["advice"]))
+    # a part that was too weak and one stronger than it has to be: the weight between them is offered
+    shape_study.set_criteria(study, {"goal": "stiff", "percent": 30.0, "safety": 2.5})
+    with StandIns(widths=(9.0,)):
+        sim.solve(study)
+    weak = shape_study.found(study)
+    shape_study.set_criteria(study, {"percent": 80.0})
+    with StandIns(widths=(2.0,)):
+        sim.solve(study)
+    done = shape_study.found(study)
+    check("the weight between a weak and a much too strong try is offered", weak["state"] == "weak" and done["state"] == "good"
+          and 100 * weak["part"] < (done["advice"] or {}).get("percent", 0) < 100 * done["part"], (weak["text"], weak["part"], done["text"], done["part"], done["advice"]))
     # an inch design reads inches, in every sentence of the result and before it
     metric, doc.UnitSystem = doc.UnitSystem, doc.getEnumerationsOfProperty("UnitSystem")[3]
     try:
@@ -1559,6 +1598,84 @@ def the_limit():
     done = solve(study)
     check("and that one is strong enough", done["state"] == "good", "%s %% : %s" % (percent, done["text"]))
     App.closeDocument(doc.Name)
+
+
+def what_is_there(shape, at, reach=1.5):
+    """The edges of a body within `reach` mm of a place, nearest first: [(mm away, degrees between its faces, "inside" or "outside"
+    corner, its length, the faces' areas and kinds)]."""
+    import FreeCAD as App
+    import Part
+
+    spot = App.Vector(*at)
+    corner, out = Part.Vertex(spot), []
+    for edge in shape.Edges:
+        box = edge.BoundBox
+        box.enlarge(reach)
+        if edge.Degenerated or not box.isInside(spot):
+            continue
+        far, pairs, _info = edge.distToShape(corner)
+        if far > reach:
+            continue
+        faces = [f for f in shape.Faces if f.BoundBox.isInside(edge.CenterOfMass) or f.BoundBox.intersect(box)]
+        faces = [f for f in faces if any(e.isSame(edge) for e in f.Edges)]
+        if len(faces) != 2:
+            continue
+        middle, mid = pairs[0][0], edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+        middle = middle + (mid - middle) * 0.02  # (not in the corner itself)
+        normals = [f.normalAt(*f.Surface.parameter(middle)) for f in faces]
+        u, v = faces[1].Surface.parameter(faces[1].CenterOfMass)
+        way = faces[1].Surface.value(u, v) - middle
+        beside = faces[1].Surface.value(*faces[1].Surface.parameter(middle + way * min(1.0, 0.1 / max(way.Length, 1e-9))))
+        out.append((round(far, 3), round(math.degrees(normals[0].getAngle(normals[1])), 1),
+                    "inside" if (beside - middle).dot(normals[0]) > 0 else "outside", round(edge.Length, 3),
+                    [(round(f.Area, 3), f.Surface.TypeId[10:]) for f in faces]))
+    return sorted(out, key=lambda row: row[0])
+
+
+def settles(name, more=3):
+    """No test: the first body that part `name` makes, checked on ever finer meshes (each half as long at the places that decide), and
+    what those places are. For a look at a stress that does not settle:
+
+        freecadcmd -c "from Fission180Tests.headless import shape_study_check as s; s.settles('light')" """
+    from fission180 import shape_setup, shape_study, shape_study_check as checking, shape_study_core as score
+
+    switch_on()
+    keep, made = shape_study._keep, {}
+
+    def kept(study, shape, *rest, **named):
+        made.update(shape=shape.copy(), setup=shape_setup.setup_of(study))
+        return keep(study, shape, *rest, **named)
+
+    class Enough(Exception):
+        pass
+
+    def once(study, solve=solve):
+        solve(study)
+        raise Enough()
+
+    shape_study._keep, globals()["solve"] = kept, once
+    try:
+        PARTS[name]()
+    except Enough:
+        pass
+    shape, setup, found, size = made["shape"], made["setup"], None, 0.0
+    try:
+        for number in range(more + 1):
+            found = checking.check_part(shape, setup, size, timeout=1500, like=found)
+            size = score.FINER * (found["element"] or found["usual"])
+            print("@@ mesh %d: %s nodes, %s s, safety factor %.4g" % (number + 1, found["nodes"], found["seconds"], found["safety"]), flush=True)
+            for case in found["cases"]:
+                print("@@   %s: %.5g MPa at %s, %s, elements %.3g mm, evenness %.2g" % (
+                    case["label"], case["stress"], case["at"], case["where"], case["edge"], case["even"]), flush=True)
+                for at, _edge in case["places"]:
+                    print("@@      %s: %s" % (at, what_is_there(shape, at)[:6]), flush=True)
+    except Exception:
+        traceback.print_exc()
+    out = os.environ.get("FISSION180_HEADLESS_OUT")
+    if out:
+        shape.exportBrep(os.path.join(out, "settles-%s.brep" % name))
+    print("@@ done", flush=True)
+    os._exit(0)
 
 
 PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "hold": the_hold,

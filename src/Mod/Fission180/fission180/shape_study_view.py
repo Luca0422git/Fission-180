@@ -300,11 +300,13 @@ class Card(QtWidgets.QFrame):
         self.doubt.setText(done.get("doubt") or "")
         self.doubt.setVisible(bool(done.get("doubt")))
         notes = [n for n in simulation.summary(study).get("notes") or [] if n != done.get("doubt")]
+        self.advice = done.get("advice") or {}
+        offered, _colon, why = self.advice.get("text", "").rstrip(".").partition(": ")
+        notes += ["%s: %s." % (offered, why)] if why else []  # (the button has room for the offer only)
         self.notes.setText("\n".join(notes))
         self.notes.setVisible(bool(notes))
-        self.advice = done.get("advice") or {}
         offer = self.advice.get("percent") or self.advice.get("detail")
-        self.again.setText(self.advice.get("text", "").rstrip(".") if offer else "")
+        self.again.setText(offered if offer else "")
         self.again.setVisible(bool(offer))
         if self.advice and not offer:
             self.said = ("%s %s" % (done["text"], self.advice["text"]), colour)
