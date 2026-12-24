@@ -25,8 +25,13 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Two parts in one go | | | | not run yet |
 | The jet engine bracket (GE, 2013) | | | | not run yet |
 
-An older version, on a finer grid (6,000 cubes), found 40.0 g with 2.95 for the first row. So the weight depends on the grid, and
-"the lightest" means the lightest one that this grid found.
+The same lightest part on a finer grid (6,000 cubes) came out heavier, not lighter: 53.7 g with 2.17 (2.07 on the finer mesh), five
+weights tried, 574 s. An earlier version found 40.0 g with 2.95 on that grid. So the weight of one search is a matter of luck to
+about a quarter, and the grid is not the reason. "The lightest" means the lightest of the ones tried that holds, and the part says how
+many that were.
+
+In two of these parts the highest stress sat where material had grown over a boss's end face to the edge of its bolt hole. Nothing grows
+there any more: room for a bolt's head (twice as wide as the hole) stays free at both ends. The runs above are from before that.
 
 ## What I decided
 
@@ -37,6 +42,10 @@ An older version, on a finer grid (6,000 cubes), found 40.0 g with 2.95 for the 
 - A milled part whose surface the cutter does not reach (more than 1 %) says so and is not recommended. The bodies you keep are
   counted apart. Inside corners round an avoided body get the cutter's radius.
 - A part whose check gives no answer is "Not checked", never green.
+
+- A part whose search could not keep everything that was asked (too thin, not makeable that way) says so and is never recommended.
+- Headset and phone leave this workspace out, like Simulation: the solver and SciPy are not there. A design with such parts opens
+  there and keeps them.
 
 ## Missing
 

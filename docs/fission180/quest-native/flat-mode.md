@@ -109,15 +109,16 @@ At window start flat mode runs `quest_shell.install_phone()` (the Quest's own ma
 `install()` never runs on a phone, and the Quest is unchanged:
 
 - the workspace menu offers Design, Animation, Drawing and View; one greyed line under them says
-  "Simulation and Manufacture are on the PC";
-- the SETUP, RESULTS and MILLING tabs are never made; the command search and Preferences' keyboard
+  "Simulation, Generative Design and Manufacture are on the PC" (Generative Design since 2026-12-23: the app has no
+  SciPy, and every outcome is checked with a simulation);
+- the SETUP, RESULTS, MILLING and GENERATIVE tabs are never made; the command search and Preferences' keyboard
   shortcuts list none of their commands (every command only those tabs offer), nor Export DWG;
   DRAWING > EXPORT and File > Export's Type list have no DWG;
 - entering Simulation or Manufacture another way (New Simulation Study or New Setup run by an old
-  shortcut, the AI's `show_workspace`) only says "Simulation and Manufacture are on the PC: open
+  shortcut, the AI's `show_workspace`) only says "Simulation, Generative Design and Manufacture are on the PC: open
   this design there to use them (its studies and setups are kept)": the design stays in Design.
 
-A design that has a study or a setup opens on the phone and keeps them (they are only not shown),
+A design that has a study, an outcome or a setup opens on the phone and keeps them (they are only not shown),
 so it goes back to the PC as it came.
 
 ## Taps in menus, drop-downs and dialogs: Qt's platform plugin, rebuilt
@@ -182,7 +183,7 @@ to know.
   the phone's workspaces (I: the workspace menu, the tabs, the command search, the shortcuts,
   Export DWG, the refused entries, a design with a study and a setup kept).
 - `Fission180Tests/unit/test_quest_shell_core.py` (`PhoneTest`, `QuestUnchangedTest`): the phone's
-  list is every Simulation and Manufacture command and Export DWG, nothing else; the Quest's is as
+  list is every Simulation, Generative Design and Manufacture command and Export DWG, nothing else; the Quest's is as
   before.
 - `tools/fission180/android/quest_mode_check.sh`: unchanged, still passes.
 
