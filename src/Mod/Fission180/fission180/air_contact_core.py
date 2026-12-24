@@ -122,6 +122,16 @@ def _by_distance(case, grid, axis, at, line, one, other):
     return out
 
 
+def _beyond(case, grid, label):
+    """Where a cell counts for a body that its middle is not in: rasterize makes thin walls whole that way, and thin bodies."""
+    out = np.zeros(label.shape, bool)
+    for n, solid in enumerate(case.solids):
+        mine = label == n
+        if mine.any():
+            out |= mine & ~ag._inside_mesh(*solid.mesh, grid.centers(), 2)[0]
+    return out
+
+
 class _Finer:
     """The lines of a grid, FINE times as many in every direction."""
 
@@ -171,7 +181,7 @@ def contacts(case, grid, label, air):
         """m2 K/W of so many mm of still air between these bodies."""
         return 1.0 / (air.conductivity / (gap * 1e-3) + warm / (1.0 / shine[a] + 1.0 / shine[b] - 1.0))
 
-    plain = ag.rasterize(case, grid, openings=False, thin=False)[0]
+    beyond = _beyond(case, grid, label)
     out, gaps, there = [], [], np.zeros((count, count))
     for axis, (column, low, high, before, after, found) in enumerate(pieces(case, grid)):
         n1, n2 = [n for n in range(3) if n != axis]
@@ -202,7 +212,7 @@ def contacts(case, grid, label, air):
             row = cells[first[k] - 1 : last[k] + 1, column[k]]
             face[k] = first[k] - 1 + int(np.flatnonzero(row[1:] != row[:-1])[0])
         rows = [(face, column, gap, before, after)]
-        beside = np.moveaxis(plain != label, axis, 0).reshape(cells.shape)
+        beside = np.moveaxis(beyond, axis, 0).reshape(cells.shape)
         doubt = (beside[:-1] | beside[1:]) & (cells[:-1] >= 0) & (cells[1:] >= 0) & (cells[:-1] != cells[1:]) & (holds[:-1] == 0)
         doubt[face, column] = False
         if doubt.any():

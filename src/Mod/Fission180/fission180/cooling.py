@@ -934,28 +934,34 @@ def _coarse_outside(case, grid):
     return False
 
 
+SHEET_BETWEEN = 0.1  # of a sheet's area must lie between two other parts for the heat to have to go through it
+SHEET_DOUBT = 1.0  # of the rise: twice what a leaning pad between a chip and its fins took from the part beside them (0.44 of its rise)
+
+
 def _lost(case, grid, openings, label, finest=False, ways=None):
     """[(level, sentence, names of the bodies)] of what is drawn but not there on the grid, whatever the grid's maker says of it: walls the air
     would blow through, closed cases that are open, thin layers between parts. Gaps across which parts touch on the grid are counted by
     the solver (air_contact_core.contacts); one between two parts that touch nowhere as drawn is said, with no names: nothing is lost.
     ways: a dict that gets what _joined asks for: {"touch": {(body, body): mm2 that touch as drawn}, "false": {(body, body): mm2 where only
-    the grid has them touch}, "thin": {(body, body): [mm2 / mm, mm2]} of the thin air between that the grid does have}."""
+    the grid has them touch}, "thin": {(body, body): [mm2 / mm, mm2]} of the thin air between that the grid does have, "sheets": the bodies
+    that the grid makes thicker than drawn and that lie between two others and touch both}."""
     ag, np = _grid(), _np()
     drawn = ag.rasterize(case, grid, openings=False)[0]  # (before the vents and fans are cut)
     middles = grid.centers()
     wide = [np.diff(e) for e in grid.edges]
     count = len(case.solids)
     layers = {}  # body -> (mm2 of it that lie between two others and have no cell of their own: they touch there; mm)
-    walls, gaps = {}, {}  # body -> [area lost, share of its walls]; (body, body) -> [area lost, mm]
+    walls, gaps = {}, []  # body -> [area lost, share of its walls]; per axis {(body, body): [area lost, area x mm]}
     leaks = {}  # body -> the area the air could get through
     ways = {} if ways is None else ways
-    ways.update({key: {} for key in ("touch", "false", "thin")})
+    ways.update({key: {} for key in ("touch", "false", "thin")}, sheets=set())
     stops = []
     if not case.solids or any(s.mesh is None or not len(s.mesh[1]) for s in case.solids):
         return []
     corners = np.concatenate([np.asarray(s.mesh[0], float) for s in case.solids])
     size = np.maximum(np.ptp(corners, axis=0), 1e-6)  # of all the parts together
     close = _contact().touching(case, grid, drawn)
+    thicker = [n for n, share in enumerate(ag.thickened(case, grid, drawn)) if share < 1]
 
     def add(table, one, other, *values):
         """Adds each value up per pair of bodies."""
@@ -1000,6 +1006,11 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
         gap, here, two = high - low, area[column], before != after
         touch = two & (gap <= close[before, after])
         add(ways["touch"], before[touch], after[touch], here[touch])
+        for n in thicker:
+            _both, one, other = np.intersect1d(column[touch & (after == n)], column[touch & (before == n)], return_indices=True)
+            between = before[touch & (after == n)][one] != after[touch & (before == n)][other]
+            if here[touch & (after == n)][one][between].sum() > SHEET_BETWEEN * area[np.unique(found[n][0])].sum():
+                ways["sheets"].add(n)
         first, last = np.searchsorted(middles[axis], low), np.searchsorted(middles[axis], high)
         inside = (gap > close[before, after]) & (first > 0) & (last < len(middles[axis]))
         first, last, column, gap, here, two, before, after = (v[inside] for v in (first, last, column, gap, here, two, before, after))
@@ -1007,8 +1018,9 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
         one, other = cells[first - 1, column], cells[last, column]
         none &= (one >= 0) & (other >= 0) & (changes[last, column] - changes[first - 1, column] <= 1)  # (no third part between)
         none &= (one != other) & two
+        gaps.append({})
         if none.any():
-            add(gaps, one[none], other[none], here[none], (here * gap)[none])
+            add(gaps[-1], one[none], other[none], here[none], (here * gap)[none])
             add(ways["false"], one[none], other[none], here[none])
         near = two & ~none & (gap <= OPEN_AIR)
         if near.any():
@@ -1037,7 +1049,9 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
     between = {name[n]: thick for n, (lost, thick, pairs) in layers.items() if n not in much and any(counts(pair, lost) for pair in pairs)}
     if between:
         said.append(("warning", core.lost_layer_words(list(between), not finest and max(between.values()) > LAYER_FINE), list(between)))
-    near = [(name[a], name[b], row[1] / row[0]) for (a, b), row in gaps.items() if (a, b) not in ways["touch"]]
+    # (a line along the grid crosses a slanted gap askew: 1 / width^2 is the sum of 1 / length^2 over the three directions)
+    long = {pair: [table[pair][1] / table[pair][0] for table in gaps if pair in table] for pair in sorted(set().union(*gaps))}
+    near = [(name[a], name[b], sum(mm**-2 for mm in row) ** -0.5) for (a, b), row in long.items() if (a, b) not in ways["touch"]]
     if near:
         said.append(("warning", core.counted_gap_words(near), []))
     return said
@@ -1555,6 +1569,11 @@ class Job(simulation_own.OwnJob):
         if _coarse_outside(self.plan.case, r.grid):
             self.notes.append(core.COARSE_OUTSIDE)
             air_doubt += core.COARSE_OUTSIDE_DOUBT
+        sheets = [name for name in (r.solids[n].name for n in sorted(ways.get("sheets", ())))
+                  if any(s.power and s.name in _joined({name: "thin"}, r.solid, self.plan.case.solids, ways)[0] for s in self.plan.case.solids)]
+        if sheets:
+            self.notes.append(core.thick_sheet_words(sheets))
+            air_doubt += SHEET_DOUBT
         air_doubt = min(1.0, air_doubt)
         parts, rows = [], {}
         without = [(p, "opening") for p in self.plan.parts if p.index is None and p.limit is not None]  # no temperature

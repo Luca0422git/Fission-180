@@ -141,7 +141,9 @@ the mean of a crease with too long elements, or one under 1.9 times is still lef
 steep corner from the first mesh on would cost 2.5 to 2.9 times the nodes, and were left out.) If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
 2.19 of 2 asked: 11 % lost, 9.5 % left), a third mesh is made; each load case is looked at by itself. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
 with every finer mesh". "Lightest" then tries a stronger part: up to five, each asked for a little
-more than what was missing (5, 10, 20 %), and the best of all is kept, never just the last. At a sharp inside corner of the
+more than what was missing (5, 10, 20 %; 5 % when only the careful margin of a crease was missed), and the best of all is kept, never just
+the last. When the one that holds has more than 1.5 times the safety factor asked and weighs over 5 % of the whole more than the heaviest
+that did not, up to two more are made between them (a cantilever: 27.9 % just missed, 39.4 % had 4.5 of 2 asked). At a sharp inside corner of the
 part itself that is always so, and two coarse meshes may even agree (2.91, 2.88, then 2.21, 0.90): under 1.5 times the wanted
 safety factor it is amber at once. A fillet cures it. The mesh often reads the corner lower than its surroundings (an L block with elements
 of 5 mm: 3.19 beside the corner, 4.14 on its edge; with 3 mm 2.46). So the highest stress counts as the corner's from one element away,
@@ -169,8 +171,8 @@ free memory (85,000 nodes take about 2.6 GB with what reads the results, 160,000
 amber, with both numbers. A solver that dies for want of memory is not started again on the same mesh. The computer's free memory is
 known on Linux and Windows; elsewhere the mesh is just tried. The look on Windows has not been tried on a real one.
 
-**Known: too strict at uneven faces.** Where two small faces of a crease are very different in size, the careful number was up to 79 %
-higher than the stress of the round shape. It was never lower on a finer mesh. So a good part can stay amber or read weaker than it is.
+**Known: too strict at uneven faces.** Where two small faces of a crease are very different in size, the careful number was up to twice
+the stress of the round shape. On the finer meshes it was never more than 0.5 % lower (44 comparisons, half of them at most 13 % too high). So a good part can stay amber or read weaker than it is.
 
 **Known: own weight.** A shelf of 400 x 60 x 100 mm held at one end, nothing on it but its own weight, 20 % to stay: with cubes of 10 mm
 the result sags 0.0070 to 0.0095 mm, a plain V of two ribs 0.0032 mm. The study calls it poor. With cubes of 6.7 mm it sags 0.0013 to

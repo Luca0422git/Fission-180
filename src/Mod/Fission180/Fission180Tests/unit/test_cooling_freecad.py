@@ -19,7 +19,7 @@ class Cooling(unittest.TestCase):
         self.assertGreaterEqual(int(done.group(1)), least, output[-2000:])
 
     def test_around_the_solver(self):
-        self._check("cooling_setup_check", "setup", 28)
+        self._check("cooling_setup_check", "setup", 29)
 
     def test_from_a_design_to_its_numbers(self):
         self._check("cooling_check", "cooling", 19, timeout=2700, COOLING_CELLS="12000")  # (GitHub: about 17 minutes)

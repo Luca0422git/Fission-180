@@ -386,6 +386,7 @@ class ShapeJob(own.OwnJob):
 
     # -- the shape
     def stage_shape(self):
+        self.lighter = False
         self.tries, self.asked, self.allowed = 1, self.opts["safety"], self.opts["movement"]
         yield from self._shape()
 
@@ -398,7 +399,7 @@ class ShapeJob(own.OwnJob):
 
     def _optimize(self):
         options = score.engine_options(self.opts, self.setup.mass, self.asked, self.middle, self.allowed)
-        first = "" if self.tries == 1 else "Try %d, a little stronger: " % self.tries
+        first = "" if self.tries == 1 else "Try %d, a little %s: " % (self.tries, "lighter" if self.lighter else "stronger")
 
         def progress(share, words="", density=None, *_more):
             if density is not None:
@@ -451,6 +452,7 @@ class ShapeJob(own.OwnJob):
             more = score.next_try(rows, self.original, self.opts) if self.opts["goal"] == "light" else None
             if more is None:
                 break
+            self.lighter = more[0] < 1.0 or more[1] < 1.0  # (between one that holds and one that does not)
             self.asked, self.allowed = self.asked * more[0], self.allowed / more[1]
             self.tries += 1
             try:
@@ -461,7 +463,8 @@ class ShapeJob(own.OwnJob):
                 if not isinstance(exc, SimulationError):
                     warn("shape optimization, try %d: %r" % (self.tries, exc))
                 self.tries -= 1
-                self.notes.append("A stronger shape could not be found: %s" % exc)
+                if not self.lighter:
+                    self.notes.append("A stronger shape could not be found: %s" % exc)
                 break
             rows.append(self._row())
             bodies.append(self._kept())
@@ -475,7 +478,7 @@ class ShapeJob(own.OwnJob):
 
     def _row(self):
         """This try for score.next_try() and best_try()."""
-        row = {"part": self.new.Volume / max(self.setup.volume, 1e-9), "found": self.answer}
+        row = {"part": self.new.Volume / max(self.setup.volume, 1e-9), "found": self.answer, "asked": self.asked, "allowed": self.allowed}
         if self.opts["goal"] == "light" and self.answer:
             log("%s, try %d: %.3g %% of the weight, safety factor %s" % (
                 self.study.Label, self.tries, 100.0 * row["part"], score.said_of(self.answer)))

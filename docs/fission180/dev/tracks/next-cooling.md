@@ -71,7 +71,7 @@ in New Study is switched on, on this branch.
 2. A gap under 0.03 mm between round or slanted faces counts as touching. Wider ones, and every gap between flat faces, are counted as still air.
 3. Fast, whirling air between plates: 5 to 9 % too much heat taken up.
 4. A grille without its Hole Size: fine holes hold air back more than the study knows. It asks for the size.
-5. A thin slanted or round sheet between a warm part and fins: too little heat may reach the fins, so parts beside them may be warmer.
+5. A thin slanted or round sheet between a warm part and fins: too little heat may reach the fins, so parts beside them may be warmer. The results say so, and nothing is green there without a lot of room.
 
 ## Decided without asking
 
