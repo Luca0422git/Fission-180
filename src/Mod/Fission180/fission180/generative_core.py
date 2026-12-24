@@ -275,13 +275,14 @@ def near_aim(goal, row, over=None):
     near = (over or OVER) * goal["safety"] / row["found"]
     if goal.get("movement") and row.get("moved"):
         near = max(near, UNDER * row["moved"] / goal["movement"])
-    return near
+    return max(near, UNSURE) if row.get("unsure") else near
 
 
 # where the next try should come: a little above the band in which a pass is in doubt until a finer mesh says so too
 OVER = 1.04 * shape_study_core.NEAR  # times the safety factor asked
 CLOSE = 1.1  # the same for the lightest part once a real study has spoken: the finer mesh then decides about a narrow pass. (Every try
 # aimed at OVER: a milled part ended at 2.54 where 2 was asked, and three tries were never used, 2026-12-24)
+UNSURE = 1.1  # a body whose pass no finer mesh confirmed, or that gets worse with every one, counts as so many times too weak
 ENOUGH = 1.15  # times what was asked: a lightest part that is stronger than this says why it got no lighter
 UNDER = 1.07  # the movement allowed is so many times what is aimed at
 WORTH = 0.98  # with a body that holds, another try has to promise at least so much less weight (5 % less strength)
@@ -433,7 +434,8 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None):
     say = say or (lambda kg: "%s g" % fmt(1e3 * kg, 3))
     weak = [t for t in tries if not t["good"] and t["mass"] and t["mass"] < best["mass"]]
     if weak:
-        why = "the next lighter one, %s, did not hold" % say(max(t["mass"] for t in weak))
+        next_ = max(weak, key=lambda t: t["mass"])
+        why = "the next lighter one, %s, %s" % (say(next_["mass"]), "is too close to the limit to rely on" if next_.get("unsure") else "did not hold")
     elif any(t["mass"] < best["mass"] for t in refused):
         why = "the lighter ones did not come out sound"
     elif len(tries) + len(refused) >= TRIES:
@@ -478,11 +480,6 @@ def good(goal, found):
 def asked_of(goal):
     """(safety factor, movement in mm or 0) the finished body has to keep."""
     return goal.get("safety", 1.0), goal.get("movement") or 0.0
-
-
-def doubtful(goal, found):
-    """Whether a body passes so narrowly that a finer mesh has to say so too (Shape Optimization's rule)."""
-    return found.get("safety") is not None and shape_study_core.near_limit(found, *asked_of(goal))
 
 
 # -- how well a body can be made, measured on its surface ------------------------------------------

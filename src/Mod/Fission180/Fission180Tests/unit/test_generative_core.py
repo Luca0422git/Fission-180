@@ -8,7 +8,7 @@ import unittest
 try:
     import numpy as np
 
-    from fission180 import generative_core as core
+    from fission180 import generative_core as core, shape_study_core
 except ImportError:  # (NumPy comes with FreeCAD's Python)
     np = None
 
@@ -274,12 +274,16 @@ class Tries(unittest.TestCase):
 
     def test_a_narrow_pass_needs_a_second_look(self):
         """A bracket (2026-12-23): 2.00 of 2 wanted, and 1.80 on a finer mesh."""
-        self.assertTrue(core.doubtful(self.goal, {"safety": 2.0015, "movement": 0.1}))
-        self.assertFalse(core.doubtful(self.goal, {"safety": 1.9, "movement": 0.1}))  # (it fails anyway)
-        self.assertFalse(core.doubtful(self.goal, {"safety": 2.0 * core.OVER, "movement": 0.1}))  # (where the tries aim)
-        self.assertTrue(core.doubtful({"goal": "stiff"}, {"safety": 1.1}))
-        self.assertFalse(core.doubtful({"goal": "stiff"}, {"safety": 1.83}))
-        self.assertFalse(core.doubtful({"goal": "stiff"}, {"safety": None}))
+        def again(goal, *answers):
+            return shape_study_core.once_more([dict({"movement": 0.1}, safety=a) for a in answers], *core.asked_of(goal))
+
+        self.assertTrue(again(self.goal, 2.0015))
+        self.assertFalse(again(self.goal, 1.9))  # (it fails anyway)
+        self.assertFalse(again(self.goal, 2.0 * core.OVER))  # (where the first try aims)
+        self.assertTrue(again(self.goal, 2.45, 2.2))  # (another step like that, and it fails)
+        self.assertFalse(again(self.goal, 2.45, 2.4))
+        self.assertTrue(again({"goal": "stiff"}, 1.1))
+        self.assertFalse(again({"goal": "stiff"}, 1.83))
         self.assertTrue(core.good({"goal": "stiff"}, {"safety": None}))
         self.assertFalse(core.good(self.goal, {"safety": 1.99}))
 
@@ -317,6 +321,15 @@ class Tries(unittest.TestCase):
         best = min((r for r in rows if r["good"]), key=lambda r: r["mass"])
         self.assertTrue(4 <= len(rows) <= core.TRIES and 2.0 <= best["found"] < core.ENOUGH * 2, rows)
         self.assertEqual(core.no_lighter(self.goal, rows, best), "")
+
+    def test_an_unsure_pass_gets_heavier(self):
+        """Above the limit, but worse with every finer mesh: no pass, so the next one is not lighter."""
+        rows = self.tries((1, 40.0, 2.3))
+        rows[0].update(good=False, unsure=True)
+        new = core.next_try(self.goal, rows, 18.9)
+        self.assertEqual(new["shape"], 1)
+        self.assertGreater(new["mass"], 40.5)
+        self.assertIn("too close to the limit", core.no_lighter(self.goal, rows + self.tries((2, 50.0, 2.6)), self.tries((2, 50.0, 2.6))[0]))
 
     def test_no_try_is_left_unused(self):
         """A sheet part (2026-12-24): 1.44 at 43.2 g, 1.63 at 49.81, 1.71 at 54.26; none could be made heavier, and it ended after five."""

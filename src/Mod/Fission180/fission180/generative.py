@@ -1196,15 +1196,16 @@ class Run:
 
     def _lost(self, task, exc):
         """Something broke on the way: what was found before it is kept, else the outcome failed."""
-        first, check = self._box.get("first"), self._check
-        if (first is not None or task.tries) and not (task.settled or task.stopped):
+        answers, check = self._box.get("answers"), self._check
+        if (answers or task.tries) and not (task.settled or task.stopped):
             warn("generative design, outcome %d, a later try: %s: %s" % (task.number, type(exc).__name__, exc))
             try:
                 if check is not None:
                     self._check = None
                     check.cancel()
-                if first is not None:  # (the check with the finer mesh)
-                    self._judge(task, dict(first, once=str(exc) or type(exc).__name__), None)
+                if answers:  # (the check with a finer mesh)
+                    asked = core.asked_of(task.wish["goal"])
+                    self._judge(task, shape_study_core.together(answers, *asked, str(exc) or type(exc).__name__), None)
                 else:
                     task.notes.append("Another try broke off: %s" % (str(exc) or type(exc).__name__))
                     self._settle(task)
@@ -1313,24 +1314,27 @@ class Run:
                     self._box["form"], self._box["no_form"] = None, "The form lost part of a face that is held or loaded. Make a solid body of it."
                 self._finish(task)
                 return
-            first = self._box.get("first")
-            gone = lost_faces(self._box["made"].shape, self.setups[task.wish["material"]["key"]]) if found and first is None else []
+            answers, asked = self._box.setdefault("answers", []), core.asked_of(task.wish["goal"])
+            gone = lost_faces(self._box["made"].shape, self.setups[task.wish["material"]["key"]]) if found and not answers else []
             if gone:  # (no try that failed for its strength: no study of what was asked)
                 found, check = {}, None
                 self._judge(task, found, "Only %d %% of the face that %s is on is left in this part, so its strength is not known for what was asked." % (
                     round(100 * gone[0][1]), gone[0][0]))
                 return
-            if first is None and found and core.doubtful(task.wish["goal"], found):
-                self._box["first"] = found  # (a narrow pass is none until a finer mesh says so too)
-                task.words = "Close to the limit: checking it once more with a finer mesh"
-                size = shape_study_core.FINER * (found.get("element") or found.get("usual") or self.step)
-                self._check = ENGINE["check"](self._box["made"].shape, self.setups[task.wish["material"]["key"]], size, like=found)
-                return
-            if first is not None:
-                sure = bool(found) and found.get("safety") is not None
-                log("%s: outcome %d, checked again with a finer mesh: safety factor %s, before %s" % (
-                    self.label, task.number, core.fmt(found.get("safety"), 3), core.fmt(first["safety"], 3)))
-                found = shape_study_core.lower_of(first, found) if sure else dict(first, once=getattr(check, "message", "") or "")
+            if found and (not answers or found.get("safety") is not None):
+                answers.append(found)
+                if shape_study_core.once_more(answers, *asked):  # (a narrow pass is none until finer meshes say so too)
+                    task.words = "Close to the limit: checking it %s with a finer mesh" % ("once more" if len(answers) == 1 else "a third time")
+                    size = shape_study_core.FINER * (found.get("element") or found.get("usual") or self.step)
+                    self._check = ENGINE["check"](self._box["made"].shape, self.setups[task.wish["material"]["key"]], size, like=found)
+                    return
+                failed = None
+            else:
+                failed = getattr(check, "message", "") or ""
+            if len(answers) > 1 or answers and failed is not None:
+                log("%s: outcome %d, checked with finer meshes: safety factors %s%s" % (
+                    self.label, task.number, ", ".join(core.fmt(a["safety"], 3) for a in answers), "" if failed is None else ", then no answer: %s" % failed))
+                found = shape_study_core.together(answers, *asked, failed)
             self._judge(task, found, check)
 
     def _start(self, task, new=None):
@@ -1538,6 +1542,7 @@ class Run:
         if found:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
+            row["unsure"] = found.get("once") is not None or bool(found.get("rising"))  # (no pass, though its number is above the limit)
             row["met"] = getattr(box["result"], "met", None) is not False  # (the way of making and the ribs' thickness, on its cubes)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
             row["apart"] = _apart(found, box["result"])
@@ -1625,7 +1630,7 @@ class Run:
     def _finish(self, task):
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
-        state = core.UNCHECKED if not found or found.get("once") is not None else core.MEETS if best["good"] else core.BELOW
+        state = core.UNCHECKED if not found or found.get("once") is not None or found.get("rising") else core.MEETS if best["good"] else core.BELOW
         if state == core.MEETS and (box["make"]["level"] == 2 or not best.get("met", True)):
             state = core.UNMADE
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes

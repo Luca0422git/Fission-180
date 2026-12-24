@@ -109,6 +109,12 @@ class Setup:
         self.material = props
 
 
+def _finer(level):
+    """STATE["finer"]: how many times stronger a body is on a finer mesh, or on each one after the other."""
+    steps = STATE["finer"]
+    return 1.0 if not level else steps[min(level, len(steps)) - 1] if isinstance(steps, (list, tuple)) else steps
+
+
 class Check:
     """The "study": the first body gets `ratio` times the safety factor asked, a heavier one more (its mass to the fourth)."""
 
@@ -127,10 +133,12 @@ class Check:
             raise RuntimeError("the solver is gone")
         if Check.ratio is None or (self.size and STATE["finer"] is None):
             return "failed"
+        self.level = 1 + self.like.get("level", 0) if self.size else 0
         volume = STATE["volume"] if STATE["follow"] else self.shape.Volume
         mass = volume * self.setup.material["density"] * 1e-9
         self.result = {
-            "safety": Check.ratio * STATE["safety"] * STATE["more"] ** 4 * (STATE["finer"] if self.size else 1.0),
+            "level": self.level,
+            "safety": Check.ratio * STATE["safety"] * STATE["more"] ** 4 * _finer(self.level),
             "movement": 0.2,
             "stress": 100.0,
             "mass": mass,
@@ -618,14 +626,26 @@ def corrected():
     check(said and float(said.group(1)) > 1e3 * row["mass"], "and what may hold is said", row["why"])
     gen.change_settings(study, {"light": {"on": True}, "stiff": {"on": False, "mass": None}})
     Check.seen.clear()
-    STATE["finer"] = 0.9
+    STATE["finer"] = 0.95
     run, row = go(1.2, searches=1)
     check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 3 and not Check.seen[2].size and Check.seen[1].like == Check.seen[0].result and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, the form once", (row, len(Check.seen)))
-    near(row["safety"], 2.4 * 0.9, "and the lower number counts")
-    check(any("made twice" in n and "2.4" in n and "2.16" in n for n in row["notes"]), "both can be read", row["notes"])
+    near(row["safety"], 2.4 * 0.95, "and the lower number counts")
+    check(any("made twice" in n and "2.4" in n and "2.28" in n for n in row["notes"]), "both can be read", row["notes"])
     run, row = go(1.05, searches=1)
     check(row["state"] == core.MEETS and row["tries"] >= 2, "too weak on the finer mesh: another try", (row["tries"], row["safety"]))
     check(any("ribs were made evenly thicker" in n and "%" in n for n in row["notes"]), "how much was added is said", row["notes"])
+    Check.seen.clear()
+    STATE["finer"] = [0.9, 0.895]
+    run, row = go(1.2, searches=1)
+    check(row["state"] == core.MEETS and [c.level for c in Check.seen[:3]] == [0, 1, 2] and Check.seen[2].like == Check.seen[1].result, "a pass that could still fail: a third mesh, and there it has settled", (row["safety"], [c.level for c in Check.seen]))
+    check(any("made 3 times" in n for n in row["notes"]), "all three can be read", row["notes"])
+    STATE["finer"] = [0.9, 0.84]
+    core.TRIES, tries = 1, core.TRIES
+    run, row = go(1.2, searches=1)
+    check(row["state"] == core.UNCHECKED and row["why"].startswith("Close to the limit") and "got worse with every finer mesh" in row["why"] and core.reasons([row])[0] is None, "worse with every finer mesh: no pass", (row["state"], row["safety"], row["why"]))
+    core.TRIES = tries
+    run, row = go(1.2, searches=1)
+    check(row["tries"] > 1 and STATE["more"] > 1, "and a heavier one is tried", (row["tries"], STATE["more"], row["state"]))
     STATE["finer"] = None
     core.TRIES, tries = 1, core.TRIES
     run, row = go(1.05)
