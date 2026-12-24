@@ -3,8 +3,9 @@
 Fission180Tests/headless/generative_real_check.py. Skipped when FreeCAD is not found (run_tests.sh gives its command in
 FISSION180_FC_CMD).
 
-Only the quickest, the stiffest part, always runs: it goes all the way from the study to a solid and a form in the design, saved and
-opened again. The other seven take from three to twenty-five minutes each and run when FISSION180_LONG=1 is set:
+Only the smallest always runs: a part of one given weight on coarse cubes. It goes all the real way: the search, the body, its mesh, the
+Static Stress study, the solid in the design, saved and opened again. The other eight take from three to twenty-five minutes each and run
+when FISSION180_LONG=1 is set:
 
     FISSION180_LONG=1 tools/fission180/run_tests.sh --freecad <FreeCAD>"""
 
@@ -41,6 +42,11 @@ class Unrestricted(_Outcome, unittest.TestCase):
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class Smallest(_Outcome, unittest.TestCase):
+    name, least = "small", 11
+
+
+@_long
 class Stiffest(_Outcome, unittest.TestCase):
     name = "stiff"
 

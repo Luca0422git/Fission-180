@@ -220,8 +220,11 @@ def judged(row, chosen):
     if today == goal:
         return row
     row.update(goal=today, made_for=goal)
-    words = "It was made for other limits: %s. Today's are %s." % (_limits(goal), _limits(today))
+    weighed = bool(target or goal.get("mass"))
+    words = "It was made for other limits: %s. Today's are %s." % (_limits(goal, weighed), _limits(today, weighed))
     row["notes"] = [words] + list(row.get("notes") or [])
+    if goal.get("mass") and not target:
+        row.update(stale=True, stale_why="It was made for a target mass of %s g, and none is asked now. Generate again." % fmt(1e3 * goal["mass"], 4))
     if target and target != goal.get("mass") and weight < 0.99 * target:
         row.update(stale=True, stale_why="The target mass is %s g now; this part has %s g. Generate again." % (fmt(1e3 * target, 4), fmt(1e3 * weight, 4)))
     if row.get("safety") is None:
@@ -261,15 +264,17 @@ def form_state(row):
     state, why = _verdict(form, row["goal"])
     if state == MEETS and form.get("make") and form["make"]["level"] == 2:
         return UNMADE, form["make"]["words"]
+    if state == MEETS and form.get("near"):
+        return UNMADE, form["near"]
     return state, why
 
 
-def _limits(goal):
+def _limits(goal, weighed):
     out = ["a safety factor of %s" % fmt(goal["safety"], 3)]
     if goal.get("movement"):
         out.append("%s mm of movement" % fmt(goal["movement"], 3))
-    if goal.get("mass"):
-        out.append("a target mass of %s g" % fmt(1e3 * goal["mass"], 4))
+    if weighed:
+        out.append("a target mass of %s g" % fmt(1e3 * goal["mass"], 4) if goal.get("mass") else "no target mass")
     return _listed(out)
 
 
@@ -471,9 +476,9 @@ def mass_for(goal, tries, least=0.0, most=float("inf")):
 
 
 def heading(row):
-    """The first line about an outcome: its state, and its form's where only that misses something."""
-    state = form_state(row) if row["state"] == MEETS and not row.get("stale") else None
-    form = "" if state is None or state[0] == MEETS else ". Its editable form: %s" % state_text(
+    """The first line about an outcome: its state, and its form's where that misses something else."""
+    state = form_state(row) if not row.get("stale") else None
+    form = "" if state is None or state[0] in (MEETS, row["state"]) else ". Its editable form: %s" % state_text(
         dict(row, state=state[0], make=row["form"].get("make") or row["make"])).lower()
     return "%s: %s%s" % (row["title"], status(row), form)
 
@@ -494,6 +499,8 @@ def form_text(row, length=None, mass=None):
         out += " It moves %s, more than was asked." % (length or (lambda mm: "%s mm" % fmt(mm, 3)))(form["movement"])
     if state == UNCHECKED:
         out += " It is not good enough yet: %s" % why
+    if form.get("near"):
+        out += " " + form["near"]
     if form.get("make") and form["make"]["level"] > row["make"]["level"]:
         out += " It is harder to make than the solid body: %s" % form["make"]["words"]
     return out
@@ -944,6 +951,18 @@ def filtered(rows, ways=None, materials=None, meets=False):
     return out
 
 
+def all_hidden(every, asked):
+    """Why nothing is left of the outcomes `every`. asked: the ones of the ways of making and materials that were asked for, before the ones
+    that miss the limits were hidden."""
+    if not every:
+        return "There is no outcome yet: Generate makes them."
+    if not asked:
+        return "None of the %d outcomes is of this way of making and this material." % len(every) if len(every) > 1 else "The only outcome is of another way of making or another material."
+    if len(asked) == 1:
+        return "The only outcome of these does not meet what is asked today, so it is hidden."
+    return "None of these %d outcomes meets what is asked today, so all %d are hidden." % (len(asked), len(asked))
+
+
 def ranked(rows):
     """The outcomes that may be recommended, best first: the check met its limits and they are not out of date. Easier
     to make comes before lighter (stiffer, for the stiffest part); each as {"row", "why"}."""
@@ -963,17 +982,18 @@ def ordered(rows):
 
 
 def _freer(rows, say_mass):
-    """[a sentence for each part of any shape that came out heavier than one made for a printer or a cutter with the same limits]: it
-    may have every shape the other one has, so that is the search's doing and not the way of making's."""
+    """[a sentence for each part of any shape that came out heavier than one made for a printer or a cutter with the same limits]. No
+    printer or cutter held it back, so that is mostly the search's doing. (Not all: beside a kept face a print has a slope and the others
+    a round, against a sharp corner there, so either may have a little material where the other may not.)"""
     out = []
     for row in rows:
         if row["making"]["way"] == FREE and row["goal"]["goal"] == LIGHT:
             other = min((r for r in rows if r["making"]["way"] != FREE and r["goal"] == row["goal"] and r["material"] == row["material"]),
                         key=lambda r: r["mass"], default=None)
             if other is not None and row["mass"] > 1.02 * other["mass"]:
-                out.append("%s may have any shape and still came out %s %% heavier than %s (%s and %s): its search found no lighter one, though "
-                           "%s shows that there is one." % (row["title"], fmt(100 * (row["mass"] / other["mass"] - 1), 2), other["title"],
-                                                            say_mass(row["mass"]), say_mass(other["mass"]), other["title"]))
+                out.append("%s had no printer or cutter to suit and still came out %s %% heavier than %s (%s and %s): its search had less luck, "
+                           "so it does not show how light such a part can be." % (
+                               row["title"], fmt(100 * (row["mass"] / other["mass"] - 1), 2), other["title"], say_mass(row["mass"]), say_mass(other["mass"])))
     return out
 
 

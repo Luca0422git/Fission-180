@@ -284,11 +284,14 @@ def list_outcomes(ctx, args):
     rows = gen.rows(study)
     if not rows and run is None:
         raise UserError("%s has no outcome yet: generate_outcomes works them out." % study.Label)
-    material = args.get("material")
+    every, material = rows, args.get("material")
     if material:
         rows = [r for r in rows if material.lower() in r["material"].lower()]
-    rows = _core().filtered(rows, [LANGUAGE[args["way"]]] if args.get("way") else None, None, bool(args.get("meets")))
+    asked = _core().filtered(rows, [LANGUAGE[args["way"]]] if args.get("way") else None)
+    rows = _core().filtered(asked, None, None, bool(args.get("meets")))
     out = _table(study, rows)
+    if every and not rows:
+        out["advice"] = _core().all_hidden(every, asked)
     note = ""
     if "show" in args:
         note = _show(ctx, study, args["show"])

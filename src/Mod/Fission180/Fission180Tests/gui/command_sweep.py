@@ -45,6 +45,7 @@ AT_ONCE = {
     "Create Configured Design",  # (the table is there at once; Esc closes its window)
     "Delete",  # what is selected goes at once (a sketch, a body)
     "Remove",
+    "New Load Case",  # (there at once, as from the simulation browser's menu; one Undo takes it back)
     "Rebuild with Timeline (AI)...",  # (starts the AI on the body; Stop Rebuild ends it)
 }
 # A sketch is made at once with a plane or face selected, and Esc in a sketch never leaves it

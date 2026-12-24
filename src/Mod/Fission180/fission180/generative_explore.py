@@ -603,6 +603,8 @@ class ExplorePanel(QtWidgets.QWidget):
             way, material = self.way.currentData(), self.material.currentData()
             self.rows = core.filtered(core.ordered(every), [way] if way else None, [material] if material else None, self.meets.isChecked())
             best, why = core.reasons(self.rows, self.say.mass, self.say.length)
+            if not self.rows:
+                why = core.all_hidden(every, core.filtered(every, [way] if way else None, [material] if material else None))
             self.best = best["name"] if best is not None else None
             self.advice.setText(("Recommended: " if best is not None else "") + self.say.text(why))
             there = {r["name"] for r in self.rows}

@@ -69,8 +69,9 @@ checked at most, and the lightest that holds stays.
 
 **EXPLORE > Explore** opens under the 3D view: pictures, a table, and a chart of weight against strength.
 
-- The line at the top recommends one and says why. An unrestricted part may have every shape a printed or milled one has. When it
-  still comes out heavier than one of those, the line says so: the search had less luck there, and the lighter part is the better one.
+- The line at the top recommends one and says why. An unrestricted part has no printer or cutter to suit. When it still
+  comes out heavier than a printed or milled one, the line says so: the search had less luck there, and the lighter part is the better one.
+- **Only what meets the limits** hides the others. When none is left, the line says how many are hidden.
 - Click a part to see it in the 3D view. Ctrl+click up to four to see them side by side.
 - A part that did not reach what you asked stays in the list and says so. It is never recommended.
 - "Strong enough, but cannot be milled like this" (or cut, or printed): it carries the load, but the way you ticked cannot make it.
@@ -83,11 +84,12 @@ checked at most, and the lightest that holds stays.
   until you generate again, because it was not checked finely enough for that limit.
 - "Out of date" means that another part would come out today, so generate again. That is after a change of the space, the loads, the
   kept or avoided bodies or their material, and after a change of how it is made: print angle, build direction, cutter, sheet. It is
-  never recommended. A part that is too weak as well says both.
+  never recommended. A part that is too weak as well says both. So is a part made for a target mass once you take the target away.
 - A material without a known strength (concrete, or your own without a yield strength) gives no safety factor. Such a part is never
-  recommended; Pre-check says it before.
+  recommended; Pre-check says it before. A material without a known stiffness, Poisson's ratio or density cannot be used at all, and
+  Pre-check says that too.
 - The **clearance** round an avoided body is exact for most bodies. Round one whose shape cannot be widened exactly (some smooth blends)
-  the grid's cubes keep it, and it is measured on the finished part: a part that comes nearer is not recommended.
+  the grid's cubes keep it, and it is measured on the finished part, and on its editable form: one that comes nearer says so and is not recommended.
 
 ## Into your design
 

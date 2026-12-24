@@ -365,6 +365,26 @@ class Tries(unittest.TestCase):
         for rows in (((1, 60.0, 2.4), (2, 59.0, 2.1)), ((1, 60.0, 2.4),), ((1, 60.0, 2.4), (2, 50.0, 2.0))):
             self.assertEqual(core.to_win(self.goal, self.tries(*rows)), 1.0)
 
+    def test_none_left_to_show(self):
+        """"There is no outcome yet" was said of six that were hidden."""
+        one, two = dict(making={"way": "free"}, material="Steel", state=core.BELOW), dict(making={"way": "mill"}, material="Steel", state=core.UNMADE)
+        self.assertIn("no outcome yet", core.all_hidden([], []))
+        self.assertEqual(core.filtered([one, two], None, None, True), [])
+        self.assertEqual(core.all_hidden([one, two], [one, two]), "None of these 2 outcomes meets what is asked today, so all 2 are hidden.")
+        self.assertIn("The only outcome of these does not meet", core.all_hidden([one, two], [two]))
+        self.assertIn("None of the 2 outcomes is of this way of making", core.all_hidden([one, two], []))
+        self.assertIn("another way of making", core.all_hidden([one], []))
+
+    def test_what_is_wrong_with_the_form(self):
+        row = {"title": "Outcome 1", "state": core.UNMADE, "stale": False, "goal": self.goal, "make": {"level": 2, "words": "No."}, "making": {"way": "mill"},
+               "form": {"safety": 0.9, "movement": 0.1, "mass": 0.05, "answers": [{"safety": 0.9, "movement": 0.1}], "make": {"level": 0, "words": "x"}}}
+        self.assertTrue(core.heading(row).endswith("Its editable form: below the limits"), core.heading(row))
+        well = dict(row, state=core.MEETS, make={"level": 0, "words": "Yes."}, form=dict(row["form"], safety=2.6, answers=[{"safety": 2.6, "movement": 0.1}]))
+        self.assertEqual(core.form_state(well), (core.MEETS, ""))
+        near = dict(well, form=dict(well["form"], near="It comes within 0.3 mm of Tool, and 2 mm were to stay free."))
+        self.assertEqual(core.form_state(near), (core.UNMADE, near["form"]["near"]))
+        self.assertIn("within 0.3 mm of Tool", core.form_text(near))
+
     def test_the_freest_way_came_out_heavier(self):
         def row(number, way, mass, **more):
             return dict({"title": "Outcome %d" % number, "name": "O%d" % number, "number": number, "making": way, "material": "Aluminium",
@@ -374,9 +394,9 @@ class Tries(unittest.TestCase):
         free, printed = row(1, {"way": "free"}, 0.05457), row(2, {"way": "print", "up": "+z", "angle": 45.0}, 0.04422)
         best, why = core.reasons([free, printed])
         self.assertEqual(best["title"], "Outcome 2")
-        self.assertIn("Outcome 1 may have any shape and still came out 23 % heavier than Outcome 2 (54.6 g and 44.2 g)", why)
+        self.assertIn("Outcome 1 had no printer or cutter to suit and still came out 23 % heavier than Outcome 2 (54.6 g and 44.2 g)", why)
         for other in (dict(printed, mass=0.0540), dict(printed, material="Steel"), dict(printed, goal=dict(self.goal, safety=1.5)), dict(printed, state=core.BELOW)):
-            self.assertNotIn("any shape", core.reasons([free, other])[1])
+            self.assertNotIn("no printer or cutter", core.reasons([free, other])[1])
 
     def test_a_kept_body_that_decides_is_no_reason_to_stop(self):
         """A milled part (2026-12-24): three searches, all decided at the hole of Left, and near enough to the limit by the number."""

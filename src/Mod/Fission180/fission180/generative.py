@@ -92,17 +92,18 @@ class OutcomeProxy:
         OutcomeProxy.ensure(obj)
 
     @staticmethod
-    def ensure(obj):
+    def ensure(obj, opened=False):
         bodies.add_prop(obj, "App::PropertyString", OUT_PROP, "Fission180")
         bodies.add_prop(obj, "App::PropertyString", MESH_PROP, "Fission180")
         bodies.add_prop(obj, "Part::PropertyPartShape", SOLID_PROP, "Fission180")
         bodies.add_prop(obj, "App::PropertyString", CAGE_PROP, "Fission180")
         bodies.add_prop(obj, "Part::PropertyPartShape", SPACE_PROP, "Fission180")
         bodies.add_prop(obj, "Part::PropertyPartShape", KEPT_PROP, "Fission180")
-        bodies.add_prop(obj, "App::PropertyLinkHidden", STUDY_LINK, "Fission180")
+        if not opened:  # (one that came without it, from another version, would look like one whose study is gone, and be taken out)
+            bodies.add_prop(obj, "App::PropertyLinkHidden", STUDY_LINK, "Fission180")
 
     def onDocumentRestored(self, obj):
-        OutcomeProxy.ensure(obj)
+        OutcomeProxy.ensure(obj, opened=True)
 
     def execute(self, obj):
         pass
@@ -840,6 +841,10 @@ def precheck(study):
             else:
                 out.append(("error", "%sNothing loads the part: add a load to a face of a kept body." % where))
     rows = materials(study) if keep else []
+    for m in rows:  # (without them neither the search nor the Static Stress check can be done, or the weight means nothing)
+        out += [("error", text) for text in simulation_core.material_problems(m["name"], m)]
+        if not (m["density"] or 0.0) > 0:
+            out.append(("error", "%s has no density, so no weight is known: choose another study material." % m["name"]))
     if chosen["light"]["on"]:
         weak = [m["name"] for m in rows if not _strength(study, m)]
         if weak:
@@ -974,8 +979,9 @@ _NEEDED = ("making", "goal", "material", "material_from", "material_key", "state
 
 
 def orphans(doc):
-    """The outcomes whose study is gone: Undo of New Study leaves them, so that Redo has them again."""
-    return [o for o in doc.Objects if bodies.kind(o) == OUTCOME and getattr(o, STUDY_LINK, None) not in doc.Objects]
+    """The outcomes whose study is gone: Undo of New Study leaves them, so that Redo has them again. (One that does not say at all which
+    study it is of is none of them.)"""
+    return [o for o in doc.Objects if bodies.kind(o) == OUTCOME and STUDY_LINK in o.PropertiesList and getattr(o, STUDY_LINK) not in doc.Objects]
 
 
 def drop_orphans(doc):
@@ -983,7 +989,7 @@ def drop_orphans(doc):
     is nothing to undo or redo: a Redo that links to an object that is gone ended FreeCAD, and Undo of a deleted study did not bring it
     back (2026-12-24)."""
     try:
-        gone = [] if doc.UndoCount or doc.RedoCount else orphans(doc)
+        gone = [] if doc.UndoCount or doc.RedoCount else [o for o in orphans(doc) if getattr(o, STUDY_LINK) is None]
         window = None
         if gone and App.GuiUp:
             import FreeCADGui as Gui
@@ -1029,7 +1035,8 @@ def rows(study, now=None):
 
 
 def row_of(obj):
-    return next((r for r in rows(getattr(obj, STUDY_LINK)) if r["name"] == obj.Name), None)
+    study = getattr(obj, STUDY_LINK, None)
+    return next((r for r in rows(study) if r["name"] == obj.Name), None) if study is not None else None
 
 
 def mesh_of(obj):
@@ -1760,8 +1767,11 @@ class Run:
             box["volume"] = core.volume(made.points, made.triangles)
             box["near"] = self._too_near(made.shape)
             box["form"], box["no_form"] = self._laid(task, best)
-            if box["form"] and making["way"] != core.FREE:
-                box["form"]["make"] = core.makeability(*_tessellated(_from_text(box["form"]["shape"]), self.step), making, given)
+            if box["form"]:
+                laid = _from_text(box["form"]["shape"])
+                box["form"]["near"] = self._too_near(laid)
+                if making["way"] != core.FREE:
+                    box["form"]["make"] = core.makeability(*_tessellated(laid, self.step), making, given)
         except BaseException as exc:
             box["error"] = exc
         box["measured"] = True
@@ -1849,7 +1859,7 @@ class Run:
         row["no_form"] = box.get("no_form", "")
         if form:
             had = form.get("found") or {}
-            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make"), "broke": form.get("broke", ""),
+            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make"), "broke": form.get("broke", ""), "near": form.get("near") or "",
                            "answers": [{"safety": a.get("safety"), "movement": a.get("movement")} for a in form.get("answers") or []]}
         self._ready = (task, row, box["text"], best["made"].shape, form["cage"] if form else "")
         self._write()
@@ -2130,16 +2140,18 @@ def _its_material(row, here):
 MARKS = {core.BELOW: "below its limits", core.UNMADE: "not as asked", core.UNCHECKED: "not checked"}
 
 
-def _state(row, kind):
-    """(state, why) of what is made of an outcome: the solid's own, or the form's where only that misses something."""
-    form = core.form_state(row) if kind == "form" and row["state"] == core.MEETS else None
-    return form or (row["state"], row.get("why") or "")
+def _misses(row, kind):
+    """[(what, state, why)] of what is made of an outcome and does not meet the limits: the form's own first, then the solid's, which the
+    form is laid on."""
+    found = [("The form", *core.form_state(row))] if kind == "form" and core.form_state(row) else []
+    found.append(("The solid it was laid on" if found else "It", row["state"], row.get("why") or ""))
+    return [f for f in found if f[1] != core.MEETS]
 
 
 def _body_name(obj, kind="solid"):
     """The new body's name, with what is wrong with it: the body is still there when the outcome is long gone."""
     row = row_of(obj) if getattr(obj, STUDY_LINK, None) is not None else None
-    wrong = [MARKS[_state(row, kind)[0]]] if row and _state(row, kind)[0] in MARKS else []
+    wrong = list(dict.fromkeys(MARKS[state] for _what, state, _why in _misses(row, kind) if state in MARKS)) if row else []
     if row and row["stale"]:
         wrong.append("out of date")
     return "Design from %s%s" % (obj.Label, " (%s)" % ", ".join(wrong) if wrong else "")
@@ -2147,9 +2159,7 @@ def _body_name(obj, kind="solid"):
 
 def warning(row, spoken=lambda text: text, kind="solid"):
     """What a person has to know who makes a body of this outcome, "" when nothing is wrong with it."""
-    out, (state, why) = [], _state(row, kind)
-    if state != core.MEETS:
-        out.append("%s does not meet what was asked: %s" % ("It" if row["state"] != core.MEETS else "The form", spoken(why or core.state_text(dict(row, state=state)))))
+    out = ["%s does not meet what was asked: %s" % (what, spoken(why or core.state_text(dict(row, state=state)))) for what, state, why in _misses(row, kind)]
     if row["stale"]:
         out.append("It is out of date: %s" % spoken(row.get("stale_why") or core.CHANGED))
     return " ".join(out)

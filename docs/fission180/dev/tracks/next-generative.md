@@ -22,7 +22,7 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Cutting | 2.35 | 45.3 g | 6 | 15 min | 2.37, 45.2 g | proven: the stress stays the same on four finer and finer meshes |
 | Milling from above and below, 6 mm cutter | 2.28 | 52.4 g | 3 | 24 min | 2.31, 52.4 g | holds, subject to the look on four meshes |
 | 3D print, upwards | 2.04 | 44.2 g | 4 | 26 min | 1.94, 44.2 g: **too weak** | the solid holds, barely: 2.27, 2.05 and 2.04 on three finer and finer meshes |
-| Any shape | 2.28 | 54.6 g | 3 | 25 min | not looked at yet | holds, but it is a fifth heavier than the printed one: it stopped too early. It runs again, and so does milling |
+| Any shape | 2.28 | 54.6 g | 3 | 25 min | 2.30, 54.4 g | holds, but it is a fifth heavier than the printed one: it stopped too early. It runs again, and so does milling |
 | Own weight, two in one go | | | | | | running |
 | The jet engine bracket (GE, 2013) | | | | | | after those: in the first run it was held at the wrong faces, which says nothing |
 
@@ -36,7 +36,7 @@ part says how many that were.
 
 - `test_generative_core`, `_form`, `_mill`: the rules, without FreeCAD.
 - `test_generative_freecad`, `test_generative_limits_freecad`: everything round the solver in real FreeCAD, with quick stand-ins.
-- `test_generative_real_freecad`: the real search, mesher and check. Only the stiffest part always runs. The other seven take 3 to 25
+- `test_generative_real_freecad`: the real search, mesher and check. Only a small part of one given weight always runs. The other eight take 3 to 25
   minutes each and run with `FISSION180_LONG=1`; a skipped one says so.
 
 ## What I decided
@@ -75,7 +75,7 @@ part says how many that were.
 ## Missing
 
 - **The editable form** works and is still grey. An outcome becomes a form you push and pull; a second step keeps the avoided bodies free
-  and the kept ones exact, and the form gets a Static Stress check of its own. In round four 3 of 3 became one so far, and
-  2 of the 3 keep the limits. The button opens when the rate on all the parts above is known.
+  and the kept ones exact, and the form gets a Static Stress check of its own. In round four 4 of 4 became one so far, and
+  3 of the 4 keep the limits. The button opens when the rate on all the parts above is known.
 - Each part takes 3 to 4 MB in the design file.
 - Costs, casting, slanted tool or print directions, vibration limits.

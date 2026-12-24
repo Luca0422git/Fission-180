@@ -289,6 +289,74 @@ def its_form():
     gen.change_settings(study, {"light": {"safety": 4.0}})
     row = gen.row_of(obj)
     check(core.form_state(row)[0] == core.BELOW and gen._body_name(obj, "form").endswith("(below its limits)"), "today's limits judge it too", core.form_state(row))
+    gen.change_settings(study, {"light": {"safety": 2.0}})
+    # the solid misses something of its own already: both are said
+    saved.update(state=core.UNMADE, why="It cannot be milled like this.")
+    row = form(0.9)
+    said = gen.warning(row, kind="form")
+    check("The form does not meet what was asked" in said and "0.9 was found where 2 was asked" in said and "cannot be milled" in said, "the solid cannot be milled and the form breaks: both", said)
+    check(gen._body_name(obj, "form").endswith("(below its limits, not as asked)") and gen._body_name(obj).endswith("(not as asked)"), "in the body's name too", gen._body_name(obj, "form"))
+    check("cannot be milled" in gen.warning(row) and "form" not in gen.warning(row), "of the solid only its own", gen.warning(row))
+    App.closeDocument(doc.Name)
+
+
+def form_too_near():
+    """A form 0.3 mm from a tool, where 2 mm were to stay free, met the limits: only the solid was measured."""
+    doc, left, right, away, study = ready("FormNear", materials=["aluminium"], margin=20.0, clearance=2.0)
+    away.Tip.Shape = Part.makeLoft([Part.Wire(Part.makeCircle(3, V(30, 14, -5))), Part.makePolygon([V(27, 11, 15), V(33, 11, 15), V(33, 17, 15), V(27, 17, 15), V(27, 11, 15)])], True)
+    doc.recompute()
+    real = gen.ENGINE["form"]
+
+    def lay(made_, *rest):
+        out = real(made_, *rest)
+        out["shape"] = made_.shape.fuse(Part.makeBox(6, 4.2, 6, V(27, 6.5, 2))).removeSplitter().exportBrepToString()
+        return out
+
+    gen.ENGINE["form"] = lay
+    try:
+        row = made(study)
+    finally:
+        gen.ENGINE["form"] = real
+    check(row["state"] == core.MEETS, "the solid stays away", (row["state"], row["why"]))
+    state, why = core.form_state(row)
+    check(state == core.UNMADE and "Tool" in why and "2 mm were to stay free" in why, "its form does not, and says so", (state, why))
+    name, said = gen._body_name(gen.outcomes(study)[0], "form"), gen.warning(row, kind="form")
+    check(name.endswith("(not as asked)") and "The form does not meet" in said and gen.warning(row) == "", "so do its body's name and the message", (name, said))
+    App.closeDocument(doc.Name)
+
+
+def bare_material():
+    """A material without a stiffness: Pre-check warned, and the run ended in a TypeError."""
+    doc, left, right, away, study = ready("Bare", light={"on": False}, stiff={"on": True})
+    whole = gen.materials
+    for key, words in (("youngs_mpa", "no Young's modulus"), ("poisson", "no Poisson's ratio"), ("density", "no density")):
+        gen.materials = lambda s: [dict(m, **{key: None}) for m in whole(s)]
+        try:
+            said = [t for level, t in gen.precheck(study) if level == "error"]
+            check(any(words in t for t in said), "refused: %s" % words, said)
+            try:
+                gen.generate(study)
+                check(False, "Generate does not start")
+            except gen.GenerativeError as exc:
+                check(words in str(exc), "Generate does not start, and says why", exc)
+        finally:
+            gen.materials = whole
+    check(not any(level == "error" for level, _t in gen.precheck(study)), "with all of them known it may", gen.precheck(study))
+    App.closeDocument(doc.Name)
+
+
+def no_target():
+    """The stiffest part made for a target mass stayed in date when the target was taken away."""
+    doc, left, right, away, study = ready("Target", materials=["aluminium"], light={"on": False}, stiff={"on": True, "mass": 0.03})
+    Check.ratio = 2.0
+    row = made(study)
+    check(not row["stale"], "in date", row["stale_why"])
+    gen.change_settings(study, {"stiff": {"mass": None}})
+    row = gen.rows(study)[0]
+    check(row["stale"] and "target mass of 30 g, and none is asked now" in row["stale_why"] and advised(study)[0] is None, "no target any more: out of date", row["stale_why"])
+    check("no target mass" in row["notes"][0], "and both limits are said", row["notes"][0])
+    gen.change_settings(study, {"stiff": {"mass": 0.03}})
+    check(not gen.rows(study)[0]["stale"], "put back: in date again")
     App.closeDocument(doc.Name)
 
 
@@ -397,6 +465,19 @@ def undone_study():
     gen.drop_orphans(doc)  # (the window calls it once a design is opened)
     check(gen.orphans(doc) == [] and len(bodies.solid_bodies(doc)) == 3, "opened again: it is taken out, and nothing else")
     App.closeDocument(doc.Name)
+    # an outcome that does not say which study it is of (from another version, say) is nobody's to take away
+    doc, left, right, away, study = ready("Unsaid", materials=["aluminium"])
+    made(study)
+    (one,) = gen.outcomes(study)
+    name = one.Name
+    one.removeProperty(gen.STUDY_LINK)
+    design_save.save(doc, path).done()
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    gen.drop_orphans(doc)
+    check(doc.getObject(name) is not None and gen.orphans(doc) == [], "one that does not name its study stays", gen.orphans(doc))
+    check(gen.row_of(doc.getObject(name)) is None and gen.rows(gen.studies(doc)[0]) == [], "and nothing stumbles over it")
+    App.closeDocument(doc.Name)
     # a study deleted some other way (not by gen.delete_study, which takes the outcomes along)
     doc, left, right, away, study = ready("Deleted", materials=["aluminium"])
     made(study)
@@ -424,7 +505,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

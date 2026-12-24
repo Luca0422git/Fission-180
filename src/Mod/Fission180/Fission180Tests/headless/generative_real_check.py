@@ -103,6 +103,7 @@ def put_into_the_design(doc, obj, kind, keep, away):
 
 OUTCOMES = {
     # name: (ways of making, objectives, what is made of it)
+    "small": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True, "mass": 0.07}}, ("solid",)),
     "free": ({"free": {"on": True}}, {}, ("solid", "form")),
     "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("solid", "form")),
     "gravity": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("form",)),
@@ -113,10 +114,12 @@ OUTCOMES = {
 }
 COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES
 TRIES = 6
+SMALL = 1500  # cubes of the one that always runs: one weight, so one search, one body and its check
 
 
-def one(name, cubes=COARSE, **settings):
+def one(name, cubes=None, **settings):
     ways, goals, kinds = OUTCOMES[name]
+    cubes = cubes or (SMALL if name == "small" else COARSE)
     core.DETAILS["draft"], core.TRIES = cubes, TRIES
     doc, study, left, right, away = studied(name, ways=dict({"free": {"on": False}}, **ways), **dict(goals, **settings))
     if name == "gravity":  # (a load case with nothing but the part's own weight, a hundred times over)

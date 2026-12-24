@@ -8,9 +8,13 @@ S  New Study; Keep: two bodies clicked in the 3D view; Avoid: one; Preview Space
 G  Generate: the outcomes to come are listed; each one's bar moves; they are in the browser at the end.
 E  Explore: the pictures, the table and the chart; two outcomes chosen show side by side in the 3D view; Close: the design.
 M  Make a Body of It: one solid in the design, the kept bodies hidden and unchanged; one Undo; then as a form;
-   Design shows it."""
+   Design shows it.
+L  A design saved with outcomes whose study is gone (Undo of New Study leaves them) is opened: those are taken out and nothing
+   else (an outcome that does not name its study stays), there is nothing to undo and nothing to save. One whose outcomes have their study is opened as it was."""
 
 import os
+import shutil
+import tempfile
 
 os.environ["FISSION180_GENERATIVE"] = "1"
 
@@ -347,9 +351,95 @@ def weak_made():
     h.check("changed back: they hold again", any(r["state"] == "meets" for r in gen().rows(study())))
 
 
+# -- L: what is left of a study that is gone --------------------------------------------------------
+def contents(doc):
+    """Everything in the design but outcomes: {name: (type, volume of its shape)}; and the outcomes' names."""
+    from fission180 import bodies
+
+    others, outcomes = {}, []
+    for obj in doc.Objects:
+        if bodies.kind(obj) == gen().OUTCOME:
+            outcomes.append(obj.Name)
+        else:
+            shape = getattr(obj, "Shape", None)
+            others[obj.Name] = (obj.TypeId, round(shape.Volume, 6) if shape is not None and not shape.isNull() else None)
+    return others, sorted(outcomes)
+
+
+def note_opened(doc):
+    keep["opened"].append(doc.FileName)  # (called after the program's own work on an opened design, which was asked for earlier)
+
+
+def saved(name):
+    path = os.path.join(keep["folder"], name)
+    keep["doc"].saveAs(path)
+    keep[name] = contents(keep["doc"])
+    return path
+
+
+def close_and_open(path):
+    App.closeDocument(keep["doc"].Name)
+    keep["doc"] = App.openDocument(path)
+
+
+def worked_on(name):
+    """The opened design was worked on both times it is (at its activation and a moment later)."""
+    return lambda: keep["opened"].count(os.path.join(keep["folder"], name)) >= 2
+
+
+def open_whole():
+    from fission180 import doc_opened
+
+    keep.update(folder=tempfile.mkdtemp(prefix="Fission180-"), opened=[])
+    doc_opened.on_opened(note_opened)
+    path = saved("whole.FCStd")
+    h.check("its six outcomes are in the file", len(keep["whole.FCStd"][1]) == 6, keep["whole.FCStd"][1])
+    close_and_open(path)
+
+
+open_whole.done = worked_on("whole.FCStd")
+open_whole.done_what = "the design with its study is open again"
+
+
+def clean(what):
+    import FreeCADGui as Gui
+
+    doc = keep["doc"]
+    h.check("%s: nothing to undo" % what, (doc.UndoCount, doc.RedoCount) == (0, 0), (doc.UndoNames, doc.RedoNames))
+    h.check("%s: not marked as changed" % what, not Gui.getDocument(doc.Name).Modified)
+
+
+def open_leftover():
+    now = contents(keep["doc"])
+    h.check("outcomes with their study: the design is as it was saved", now == keep["whole.FCStd"], now)
+    clean("with its study")
+    (one,) = gen().studies(keep["doc"])
+    unsaid = gen().outcomes(one)[2]  # (as another version might write it)
+    keep["unsaid"] = unsaid.Name
+    unsaid.removeProperty(gen().STUDY_LINK)
+    keep["doc"].removeObject(one.Name)
+    path = saved("leftover.FCStd")
+    h.check("six are in the file without a study, and one of them does not say which it was of", len(keep["leftover.FCStd"][1]) == 6 and len(gen().orphans(keep["doc"])) == 5,
+            (keep["leftover.FCStd"][1], names(gen().orphans(keep["doc"]))))
+    close_and_open(path)
+
+
+open_leftover.done = worked_on("leftover.FCStd")
+open_leftover.done_what = "the design with leftover outcomes is open again"
+
+
+def leftover_gone():
+    others, outcomes = contents(keep["doc"])
+    before = keep["leftover.FCStd"][0]
+    h.check("the five leftover outcomes are taken out, the one that does not name its study stays", outcomes == [keep["unsaid"]], (outcomes, keep["unsaid"]))
+    h.check("and nothing else is", others == before, sorted(set(before.items()) ^ set(others.items())))
+    clean("leftovers taken out")
+    shutil.rmtree(keep["folder"], ignore_errors=True)
+
+
 steps = [design] + ws.leg("menu", lambda: ws.menu("generative"), "generative") + [new_study, keep_left, keep_right, avoid_one, space_set, loads]
 steps += [dialog("Objective"), objective, dialog("Ways of Making"), ways, undone, dialog("Study Materials"), materials]
 steps += [dialog("Symmetry", "DESIGN SPACE"), look("symmetry"), dialog("Study Settings", "STUDY"), look("settings")]
 steps += [space, space_seen, generate, go, generated, explored, table, chart, close, make, made, make_form, form_made, too_weak, weak_made]
-steps += ws.leg("menu_design", lambda: ws.menu("design"), "design") + [in_design]
+steps += ws.leg("menu_design", lambda: ws.menu("design"), "design") + [in_design, open_whole, open_leftover, leftover_gone]
 h.run("generative_workspace", steps, paced_by="state")
