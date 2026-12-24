@@ -121,6 +121,16 @@ def test_accepted_errors_are_told_of(lamp):
     assert "The rule check finds" not in problems and report.rule_errors == 0 and "somebody accepted" in notes
 
 
+def test_an_accepted_error_that_got_worse_counts_again(lamp):
+    lamp.board.tracks[0].width = 100_000
+    lamp.rules.track = 200_000
+    for one in drc.check(lamp):
+        drc.accept(lamp.rules, one)
+    assert "The rule check finds" not in said(lamp)[0]
+    lamp.board.tracks[0].width = 40_000
+    assert "Accepted at 0.1 mm, now 0.04 mm" in said(lamp)[0] and said(lamp)[2].rule_errors == 1
+
+
 def test_the_window_and_the_assistant_get_the_same(lamp):
     second(lamp, "R1", "R2", footprint="")
     order = fab_view.Order(lamp, "Lamp")
