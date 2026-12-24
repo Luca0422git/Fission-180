@@ -44,7 +44,7 @@ class Renumbered(unittest.TestCase):
         self.check("undo_sketch_check", "undo", 8)
 
     def test_undo_with_a_joint_builds_nothing_again(self):
-        self.check("undo_joint_check", "undo joint", 17)
+        self.check("undo_joint_check", "undo joint", 26)
 
 
 if __name__ == "__main__":

@@ -57,6 +57,7 @@ def write(doc, told, obj=None):
             obj.ViewObject.ShowInTree = False
     except Exception:
         pass
+    obj.purgeTouched()  # (written after the last recompute; there is nothing to compute in it, and the next Undo asks)
     return obj
 
 

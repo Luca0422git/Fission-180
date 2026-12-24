@@ -118,6 +118,30 @@ part "Peg" {
 """
 
 
+def quick():
+    """Undo and Redo of an update put the shapes back: nothing is built again (undo_fast)."""
+    from fission180 import undo_fast, undo_links
+
+    undo_fast.install()
+    doc = bench()
+    left = [name for name, _shape, _broken in undo_fast.touched(doc)]
+    say(not left, "after an import nothing is left to compute %s" % left)
+    before = looks(doc)
+    bring_up(doc, FRESH)
+    after = looks(doc)
+    for back, want, what in ((doc.undo, before, "Undo"), (doc.redo, after, "Redo")):
+        back()
+        undo_links.relink(doc)
+        touched = undo_fast.touched(doc)
+        say(not touched or undo_fast.settle_without_rebuild(doc), "%s of an update builds nothing again %s" % (what, touched))
+        say(same(looks(doc), want) == [], "...and all is as it was %s" % same(looks(doc), want))
+    for obj in doc.Objects:
+        obj.touch()
+    doc.recompute()
+    say(same(looks(doc), after) == [], "...also when it is all built again %s" % same(looks(doc), after))
+    App.closeDocument(doc.Name)
+
+
 def given_up():
     """Cancelled, or failed, at each of its steps."""
     from fission180.partdown import design
@@ -449,7 +473,7 @@ def inner_copies():
 def main():
     import traceback
 
-    for check in (whole_import, twice, taken_in, unfinished, inner_copies, choices, elsewhere, given_up):
+    for check in (whole_import, twice, taken_in, unfinished, inner_copies, choices, elsewhere, given_up, quick):
         try:
             check()
         except Exception:

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Undo and Redo in a design with a joint build nothing again (real FreeCAD, no window; run by
+"""Undo and Redo in a design with a joint, or after a click on an eye, build nothing again (real FreeCAD, no window; run by
 Fission180Tests/unit/test_picks_renumbered_freecad.py). Prints "undo joint check BAD <what>" for every
 failed check and "undo joint check done <n>" at the end.
 
 A joint has no shape: a change of a part under one left it out of date after the Undo, and the whole
 design was built again for it (two minutes for a design of 39 bodies, found 2026-12-24). What a joint
-works out is in its own values, and the Undo puts those back.
+works out is in its own values, and the Undo puts those back. A component is marked as changed when something
+in it is shown or hidden (FreeCAD does it): nothing is to be built for that either.
 """
 
 import FreeCAD as App
@@ -52,6 +53,53 @@ def _go(doc, tool, want, what):
     _print(not left, "%s %s: nothing left to compute" % (tool, what), left)
 
 
+def eyes():
+    """A part in a component is hidden or shown, then a change of the part is undone."""
+    from fission180 import components, undo_fast
+
+    doc = App.newDocument("Eyes")
+    doc.UndoMode = 1
+    part = components.new_component(doc, "Lid")
+    body = components.new_body_in(doc, part, "Plate")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    other = components.new_body_in(doc, part, "Knob")
+    other.newObject("PartDesign::AdditiveBox", "KnobBox")
+    doc.recompute()
+    first = _looks(doc)
+
+    def longer():
+        with step(doc, "longer"):
+            box.Length = 25
+
+    other.Visibility = False
+    _print("Touched" in part.State, "FreeCAD marks the component for a hidden part", part.State)
+    longer()
+    second = _looks(doc)
+    _print(_differ(first, second), "the longer part is another one")
+    _go(doc, "undo", first, "after a part was hidden")
+    _print(not other.Visibility, "...and it is still hidden")
+    other.Visibility = True
+    before = undo_fast.stats["rebuilt"]
+    doc.redo()
+    fast = undo_fast.settle_without_rebuild(doc)
+    _print(fast and undo_fast.stats["rebuilt"] == before and _looks(doc) == second, "redo after an eye was clicked: nothing built again")
+    # a component moved and not computed is another matter
+    doc.recompute()
+    part.Placement.Base = App.Vector(5, 0, 0)
+    other.Visibility = False
+    longer()
+    box.Length = 25
+    doc.recompute()
+    with step(doc, "wider"):
+        box.Width = 33
+    part.Placement.Base = App.Vector(9, 0, 0)
+    doc.undo()
+    _print(not undo_fast.settle_without_rebuild(doc), "a component moved outside the step still counts")
+    doc.recompute()
+    _print(box.Width.Value == 10 and abs(body.Shape.Volume - 2500) < 1e-6, "...and the Undo is right", body.Shape.Volume)
+    App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import joints, undo_fast
     from fission180.ai import headless
@@ -95,4 +143,5 @@ def main():
         _print(undo_fast.stats["skipped"] >= 4, "the fast way was taken", undo_fast.stats)
     finally:
         App.closeDocument(doc.Name)
+    eyes()
     print("\nundo joint check done %d" % _count[0], flush=True)

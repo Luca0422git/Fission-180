@@ -37,6 +37,11 @@ sketch was then solved again, to the same place, and left touched, and everythin
 was rebuilt: Ctrl+Z of a joint rebuilt a whole housing (found 2026-12-22). The ledger knows
 those sketches (marked) and their touched mark is cleared when they were up to date.
 
+Showing or hiding something in a component marks the component as changed, though nothing is to be
+computed for it (FreeCAD's _GroupTouched). So the first Ctrl+Z after an opening, which hides the
+helpers again, or after a click on an eye rebuilt the design (found 2026-12-24). The ledger knows the
+components marked only for that (shown) and does not count them.
+
 A mesh body has a Mesh where a solid has a Shape: the same holds for it (SHAPES; Ctrl+Y of a
 Reduce of a million triangles reduced it again, 25 s, 2026-12-22).
 
@@ -94,6 +99,8 @@ class Ledger:
         self.marked = set()  # sketches cancelled commands changed: the next Undo solves them
         self.sketches = set()  # sketches the running Undo / Redo / abort changed itself
         self.rested = set()  # of `marked`, those up to date when the running one began
+        self.shown = set()  # components marked only because something in them was shown or hidden
+        self.valued = set()  # components one of whose values changed since they were computed
 
     # -- recording
     def outside_change(self, sketch=False):
@@ -104,6 +111,20 @@ class Ledger:
             return
         self.seq += 1
         self.restored = set()  # (an Undo / Redo is one block of changes)
+
+    def component_change(self, name, only_eyes):
+        """A component was marked as changed: `only_eyes`, something in it was shown or hidden; else a
+        value of its own (where it stands)."""
+        if only_eyes:
+            if name not in self.valued:
+                self.shown.add(name)
+        else:
+            self.valued.add(name)
+            self.shown.discard(name)
+
+    def component_computed(self, name):
+        self.shown.discard(name)
+        self.valued.discard(name)
 
     def begins(self, up_to_date):
         """An Undo / Redo (or an abort) is about to be applied. `up_to_date(name)`: asked
@@ -295,11 +316,19 @@ def _clean(doc):
         for obj in doc.Objects:
             state = obj.State
             if "Touched" in state or "Invalid" in state or "Error" in state:
-                if not derived(obj):
+                if not derived(obj) and not _only_shown(obj):
                     return False
         return True
     except Exception:
         return False
+
+
+def _only_shown(obj):
+    """True for a component marked as changed only because something in it was shown or hidden."""
+    led = _ledgers.get(obj.Document.Name)
+    if led is None or obj.Name not in led.shown:
+        return False
+    return not any(s in obj.State for s in ("Invalid", "Error"))
 
 
 def _up_to_date(doc, name):
@@ -313,7 +342,8 @@ def _up_to_date(doc, name):
 def _dirty(doc):
     """Names of the design's objects not up to date (None when they cannot be read)."""
     try:
-        return [name for name, _shape, _broken in touched(doc) if not derived(doc.getObject(name))]
+        found = [doc.getObject(name) for name, _shape, _broken in touched(doc)]
+        return [obj.Name for obj in found if not derived(obj) and not _only_shown(obj)]
     except Exception:
         return None
 
@@ -334,12 +364,21 @@ class _Watch:
                 if sketch or prop not in SHAPES:
                     led.transacting_change(sketch)
                 return
+            if obj.TypeId == "App::Part" and (prop == "_GroupTouched" or prop not in NOT_GEOMETRY):
+                ledger(doc.Name).component_change(obj.Name, prop == "_GroupTouched")
             if (doc.Name, obj.Name) in _quiet or derived(obj):
                 return
             if not doc.HasPendingTransaction and prop not in NOT_GEOMETRY:
                 ledger(doc.Name).outside_change(obj.isDerivedFrom("Sketcher::SketchObject"))
                 if _DEBUG:
                     print("[Fission 180] undo ledger: outside change %s.%s" % (obj.Name, prop), flush=True)
+        except Exception:
+            pass
+
+    def slotRecomputedObject(self, obj):
+        try:
+            if obj.TypeId == "App::Part":
+                ledger(obj.Document.Name).component_computed(obj.Name)
         except Exception:
             pass
 
@@ -465,7 +504,11 @@ def lie_on_support(doc):
 
 
 def _opened(doc):
-    _ledgers[doc.Name] = Ledger()
+    # (it comes twice, and the helpers of a design are hidden again before the second time)
+    old, new = _ledgers.get(doc.Name), Ledger()
+    if old is not None:
+        new.shown, new.valued = old.shown, old.valued
+    _ledgers[doc.Name] = new
 
 
 def _info(text):
@@ -587,6 +630,8 @@ def settle_without_rebuild(doc):
             # (a drawing's objects out of date are drawn again below, with what depends on
             # the shapes put back: they are no reason to rebuild the design)
             obj = doc.getObject(entry[0])
+            if obj is not None and _only_shown(obj):
+                continue
             (shown if obj is not None and derived(obj) and not entry[2] else stale).append(entry)
         why = "no ledger" if led is None else led.why_not(stale)
         if why:

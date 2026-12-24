@@ -88,6 +88,18 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("no shape", led.why_not([("Sheet", False, False)]))
         self.assertIn("in error", led.why_not([("Pad", True, True)]))
 
+    def test_a_component_with_something_shown_or_hidden_in_it(self):
+        led = Ledger()
+        led.component_change("Lid", True)
+        self.assertEqual(led.shown, {"Lid"})
+        led.component_change("Lid", False)  # (moved as well: that counts)
+        self.assertEqual(led.shown, set())
+        led.component_change("Lid", True)
+        self.assertEqual(led.shown, set())
+        led.component_computed("Lid")
+        led.component_change("Lid", True)
+        self.assertEqual(led.shown, {"Lid"})
+
     def test_two_undos_in_a_row(self):
         led = Ledger()
         edit(led)
