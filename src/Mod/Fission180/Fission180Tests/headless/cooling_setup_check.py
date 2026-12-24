@@ -902,6 +902,25 @@ def boxed_heater(gap, boss, long=120.0, high=100.0):
             ("Chip", heater.removeSplitter(), ALU), ("Battery", box(80, 80, 70, 20, 20, 3), ALU)]
 
 
+def leaning(lean, pad=0.0, sheet=0.0):
+    """In a closed case on a sink: 1 mm of air, a chip, and on it a plastic pad of `pad` mm with fins; or without the pad a sheet of `sheet`
+    mm that lies on the sink's side of the air. All of it leans by `lean` degrees. And a battery that stands apart."""
+    def turned(shape):
+        shape.rotate(V(36, 38, 30), V(0, 1, 0), -lean)
+        return shape
+
+    case_ = box(0, 0, 0, 120, 120, 98).cut(box(2, 2, 2, 116, 116, 100)).cut(box(16, 18, -1, 40, 40, 4))
+    sink = box(16, 18, -20, 40, 40, 28).fuse(turned(box(16, 18, 12, 40, 40, 17 - sheet))).fuse(box(-40, -40, -26, 200, 200, 6))
+    rows = [("Case", case_, "abs"), ("Lid", box(0, 0, 98, 120, 120, 2), "abs"), ("Sink", sink.removeSplitter(), ALU),
+            ("Chip", turned(box(16, 18, 30, 40, 40, 8)), ALU), ("Battery", box(86, 86, 78, 20, 20, 3), ALU)]
+    if sheet:
+        rows.append(("Sheet", turned(box(16, 18, 29 - sheet, 40, 40, sheet)), ALU))
+    if pad:
+        fins = box(16, 18, 38 + pad, 40, 40, 3).fuse(box(16, 18, 41 + pad, 40, 4, 30)).fuse(box(16, 54, 41 + pad, 40, 4, 30))
+        rows += [("Pad", turned(box(16, 18, 38, 40, 40, pad)), "abs"), ("Fins", turned(fins.removeSplitter()), ALU)]
+    return rows
+
+
 def posts(doc, parts, pins=0.0, screws=0.0):
     """Puts the board of a boxed design on four round posts of 6 mm, over holes of 3.4 mm: empty ones, or with pins of the case or steel
     screws that have so many mm of play."""
@@ -989,6 +1008,7 @@ def every_false_touch():
         ("a sleeve with a collar", [("Chip", box(40, 40, 1.6, 15, 15, 2), ALU), ("Block", block, ALU), ("Sleeve", collar, "abs"),
                                     ("Sink", sink, ALU)], "Block Sink", None, 0),
         ("a boss, 0.09 mm", padded(3.5, 0.09), "Sink Spreader", air(3.5 * 3.5, 0.09), 0.1),
+        ("a thin sheet that leans, 1 mm", leaning(15, sheet=0.3), "Chip Sheet", air(1600.0, 1.0), 0.4),
         ("a pin that fits", pin("round", 0.0), "Block Sink", 0.0, 0),
         ("plates that touch", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 3), plate("Sink", 5, 9)], "Block Sink", 0.0, 0),
         ("feet that touch", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 2.98), ("Sink", pads.fuse(
