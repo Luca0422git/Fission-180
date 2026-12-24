@@ -11,7 +11,7 @@ Changed since air-4.md, as told by the coordinator: mirrored radiation is counte
 
 ## Rows that moved by more than 2 % against air-4.md (commit 7f77190b367)
 
-Measured on our own number (new / old), not on the difference from the published one. 131 rows so far; 108 moved by 2 % or less.
+Measured on our own number (new / old), not on the difference from the published one. 133 rows so far; 108 moved by 2 % or less.
 
 - quick, Cube of emissivity 0.9 in a closed shell of 0.09: degrees above it: new row, not in air-4.md, 73.46
 - quick, Cube of emissivity 0.2 in a closed shell of 0.2: degrees above it: new row, not in air-4.md, 117.5
@@ -31,13 +31,13 @@ Measured on our own number (new / old), not on the difference from the published
 - fine, Upright heat sink, fins 25 mm, 125 W: W given to the air: 103 -> 96.98 (-5.9 %; published 97.5)
 - fine, Upright heat sink, fins 5 mm, 25 W: degrees above the room: 44.54 -> 42.12 (-5.4 %; published 34.5)
 - fine, Upright heat sink, fins 5 mm, 25 W: W given to the air: 15.06 -> 14.6 (-3.1 %; published 15.55)
+- fine, Upright heat sink, fins 5 mm, 125 W: degrees above the room: 162.8 -> 152.9 (-6.1 %; published 132)
+- fine, Upright heat sink, fins 5 mm, 125 W: W given to the air: 78.21 -> 75.29 (-3.7 %; published 81.5)
 - fine, Two black squares face to face, the other: degrees above the room: 17.14 -> 16.75 (-2.3 %; published 16.73)
 - fine, Cube of emissivity 0.9 in a closed shell of 0.09: degrees above it: new row, not in air-4.md, 73.5
 - fine, Cube of emissivity 0.2 in a closed shell of 0.2: degrees above it: new row, not in air-4.md, 117.4
 - fine, Groove 10 mm wide and 25 mm deep in metal of emissivity 0.2: emissivity of its mouth: new row, not in air-4.md, 0.5635
 - fine, Groove 10 mm wide and 25 mm deep in metal of emissivity 1.0: emissivity of its mouth: new row, not in air-4.md, 0.9825
-
-In air-4.md but not (yet) here: 2 rows.
 
 Jobs:
 
@@ -45,7 +45,7 @@ Jobs:
 |---|---|---|---|---|---|---|
 | quick | finished | 2026-12-24T02:08:13Z | 2026-12-24T02:14:36Z | 383.6 | 0.18 0.05 0.01 | 4.00 2.93 1.39 |
 | fine-closed_cabinet | finished | 2026-12-24T02:08:13Z | 2026-12-24T02:17:28Z | 555.2 | 0.18 0.05 0.01 | 4.00 3.41 1.84 |
-| fine-heat_sink_upright | running | 2026-12-24T02:08:13Z |  |  | 0.18 0.05 0.01 |  |
+| fine-heat_sink_upright | finished | 2026-12-24T02:08:13Z | 2026-12-24T02:25:56Z | 1063.5 | 0.18 0.05 0.01 | 1.02 1.81 1.78 |
 | fine-cavity_warm | finished | 2026-12-24T02:08:13Z | 2026-12-24T02:11:26Z | 193.1 | 0.18 0.05 0.01 | 3.90 1.96 0.78 |
 | fine-cube_warm | finished | 2026-12-24T02:11:26Z | 2026-12-24T02:14:06Z | 160.7 | 3.90 1.96 0.78 | 4.00 2.81 1.30 |
 | fine-gaps | finished | 2026-12-24T02:14:06Z | 2026-12-24T02:15:19Z | 72.8 | 4.00 2.81 1.30 | 4.06 3.08 1.50 |
@@ -125,7 +125,7 @@ Jobs:
 
 ## Fine
 
-72 rows, 3 marked MISS.
+74 rows, 4 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -138,6 +138,8 @@ Jobs:
 | ok | heat_sink_upright | Upright heat sink, fins 25 mm, 125 W: W given to the air | 96.98 | 97.5 | -0.5 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
 | **MISS** | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: degrees above the room | 42.12 | 34.5 | +22.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 225.9 |
 | ok | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: W given to the air | 14.6 | 15.55 | -6.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
+| **MISS** | heat_sink_upright | Upright heat sink, fins 5 mm, 125 W: degrees above the room | 152.9 | 132 | +15.8 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 313.4 |
+| ok | heat_sink_upright | Upright heat sink, fins 5 mm, 125 W: W given to the air | 75.29 | 81.5 | -7.6 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
 | ok | cavity_warm | Warm and cold side, square, Ra 1e+03: Nusselt number | 1.118 | 1.118 | -0.0 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 104.4 |
 | ok | cavity_warm | Warm and cold side, square, Ra 1e+04: Nusselt number | 2.245 | 2.243 | +0.1 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 53.1 |
 | ok | cavity_warm | Warm and cold side, square, Ra 1e+05: Nusselt number | 4.523 | 4.519 | +0.1 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 27.1 |
@@ -224,6 +226,8 @@ Jobs:
 - quick: 57 of 59 within their tolerance, 383 s
 - fine-closed_cabinet: closed_cabinet: 554.7 s
 - fine-closed_cabinet: 3 of 3 within their tolerance, 555 s
+- fine-heat_sink_upright: heat_sink_upright: 1063.0 s
+- fine-heat_sink_upright: 6 of 8 within their tolerance, 1063 s
 - fine-cavity_warm: cavity_warm: 192.6 s
 - fine-cavity_warm: 4 of 4 within their tolerance, 193 s
 - fine-cube_warm: cube_warm: 160.5 s
