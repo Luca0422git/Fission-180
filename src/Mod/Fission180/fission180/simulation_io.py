@@ -374,6 +374,41 @@ def element_faces(mesh, face_elements):
     return out
 
 
+def smooth_faces(mesh, start, skin, least=0.94):
+    """(on, round): the element faces of `skin` ([(volume, CalculiX face number)]) that go on from those
+    of `start` without an edge (the next one is turned by less than about 20 degrees, `least`: its
+    cosine), and the first row of those beyond an edge that turns away (a wall that stands up is not)."""
+    corners, normals, by_edge = {}, {}, {}
+    for row in set(skin) | set(start):
+        nodes = mesh.volumes[row[0]]
+        a, b, c = corners[row] = tuple(nodes[k] for k in CCX_TET_FACES[row[1] - 1])
+        p = [mesh.nodes[n] for n in (a, b, c)]
+        normal = _cross(_sub(p[1], p[0]), _sub(p[2], p[0]))
+        length = math.sqrt(_dot(normal, normal)) or 1.0
+        inside = mesh.nodes[next(n for n in nodes[:4] if n not in (a, b, c))]
+        if _dot(normal, _sub(inside, p[0])) > 0:
+            length = -length  # (out of the body)
+        normals[row] = tuple(q / length for q in normal)
+        for edge in ((a, b), (b, c), (c, a)):
+            by_edge.setdefault(frozenset(edge), []).append(row)
+    found, todo, beyond = set(start), list(start), set()
+    while todo:
+        row = todo.pop()
+        a, b, c = corners[row]
+        for edge in ((a, b), (b, c), (c, a)):
+            for other in by_edge[frozenset(edge)]:
+                if other in found:
+                    continue
+                if _dot(normals[row], normals[other]) >= least:
+                    found.add(other)
+                    todo.append(other)
+                    continue
+                top = next(n for n in corners[other] if n not in edge)
+                if _dot(normals[row], _sub(mesh.nodes[top], mesh.nodes[a])) < 0:
+                    beyond.add(other)
+    return sorted(found), sorted(beyond - found)
+
+
 class Soft(tuple):
     """A row of write_input's `materials` for the inside of a lattice, a softer solid: its youngs and
     poisson are only about right; elastic: its *ELASTIC cards; turned: None, or its own x and y
