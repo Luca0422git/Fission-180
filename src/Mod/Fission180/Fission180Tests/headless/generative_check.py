@@ -158,7 +158,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None)
+STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None, thin_shapes=99, over=1.0)  # over: a body comes out so many times heavier than asked
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -199,7 +199,8 @@ def stand_in():
         STATE["first"], STATE["volume"] = STATE["first"] or volume, volume
         STATE["more"] = volume / STATE["first"] if STATE["follow"] and not STATE["flat"] else 1.0
         if STATE["thin"]:  # (no body of this study comes out lighter than this part of the first one)
-            STATE["facts"] = {"asked": volume, "volume": max(volume, STATE["thin"] * STATE["first"]), "shift": 0.0}
+            least = STATE["thin"] * STATE["first"] if len(STATE["asked"]) <= STATE["thin_shapes"] else 0.0
+            STATE["facts"] = {"asked": volume, "volume": max(STATE["over"] * volume, least), "shift": 0.0}
             STATE["volume"] = STATE["facts"]["volume"]
         STATE["bodies"].append(volume)
         if STATE["unsound"] or STATE["shut"] and STATE["shut"](volume):
@@ -378,8 +379,8 @@ def mouths():
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("cut"))), math.pi * 81 * 8, "straight for cutting")
     # (12.2 mm wide, a round of 2.88 mm taken off its foot: Pappus)
     off = 2 * math.pi * (12.2 - 2.88 * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * (1 - math.pi / 4) * 2.88**2
-    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), math.pi * 12.2**2 * 8 - off, "a round that starts flush with the end face")
-    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print", 45.0, "+z"))), math.pi * 12.2**2 * 8 - off, "and where a print goes up from the face")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), cone(9, 17, 8), "any shape: a slope on every side")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print", 45.0, "+z"))), math.pi * 12.2**2 * 8 - off, "where a print goes up from the face: a round that starts flush with it")
     check(how("print", 45.0, "+z").key != how("print").key, "each build direction has rooms of its own")
     plate = Part.makeBox(80, 60, 10, V(-20, -30, 0)).cut(hole)
     near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), cone(8, 16, 8), "a hole in a plate: a ring round it")
@@ -658,7 +659,7 @@ def corrected():
     Check.seen.clear()
     run, row = go(1.6, searches=1)
     STATE.update(flat=False, thin=None)
-    check(row["state"] == core.MEETS and any("this shape cannot be made with" in n for n in row["notes"]), "a weight that cannot be made is said", (row["mass"], row["notes"]))
+    check(row["state"] == core.MEETS and any("this shape gets no lighter" in n for n in row["notes"]), "a shape at its lightest is said", (row["mass"], row["notes"]))
     Check.seen.clear()
     STATE["finer"] = [0.9, 0.895]
     run, row = go(1.2, searches=1)

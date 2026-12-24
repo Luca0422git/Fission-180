@@ -330,16 +330,11 @@ class Tries(unittest.TestCase):
         new = core.next_try(self.goal, rows, 18.9)
         self.assertEqual((first["shape"], new["shape"]), (2, 2))
         self.assertAlmostEqual(new["mass"], 48.84 * 0.9)  # (not 2 % less, as the safety factor alone would say)
-        rows[-1]["stuck"] = [new["mass"]]
-        middle = core.next_try(self.goal, rows, 18.9)
-        self.assertEqual(middle["shape"], 2)
-        self.assertAlmostEqual(middle["mass"], (new["mass"] * 48.84) ** 0.5)
-        rows[-1]["stuck"].append(middle["mass"])
-        rows[-1]["stuck"].append((middle["mass"] * 48.84) ** 0.5)
+        rows[-1].update(stuck=[new["mass"]], floor=True)  # (the same body came out)
         end = core.next_try(self.goal, rows, 18.9)
-        self.assertTrue(end is None or end["shape"] is None, end)
+        self.assertTrue(end["shape"] is None and end["mass"] < 0.9 * 48.84, end)
         said = core.no_lighter(self.goal, rows, rows[-1], say=lambda kg: "%.1f g" % kg)
-        self.assertIn("this shape cannot be made with 47.6 g at this Detail and another shape with 45.3 g did not hold", said)
+        self.assertIn("this shape gets no lighter at this Detail and another shape with 45.3 g did not hold", said)
         self.assertTrue(core.flat(rows[2:]) and not core.flat(rows[:2]) and not core.flat(self.tries((1, 50.0, 2.6), (1, 45.0, 2.2))))
         rows = self.tries((2, 49.69, 2.12), (2, 46.0, 2.12), (3, 40.0, 1.0))  # (below where it should come, and it holds all the same)
         self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 0.95 * 46.0)
@@ -364,6 +359,25 @@ class Tries(unittest.TestCase):
         self.assertEqual(core.to_win(self.goal, self.tries((1, 60.0, 2.2), (2, 50.0, 2.3))), 0.0)
         for rows in (((1, 60.0, 2.4), (2, 59.0, 2.1)), ((1, 60.0, 2.4),), ((1, 60.0, 2.4), (2, 50.0, 2.0))):
             self.assertEqual(core.to_win(self.goal, self.tries(*rows)), 1.0)
+
+    def test_a_shape_at_its_lightest(self):
+        """The one of any shape again (24 December 2026): 47.15 g was the lightest body of its third shape, whatever was asked for."""
+        rows = self.tries((1, 75.75, 2.40), (2, 64.19, 2.37), (3, 54.57, 2.28), (3, 47.15, 2.34))
+        rows[-1].update(floor=True, stuck=[40.08])
+        new = core.next_try(self.goal, rows, 18.9)
+        self.assertIsNone(new["shape"])  # (not 43.47 g of it, then 45.28, then 46.21)
+        self.assertTrue(36.0 < new["mass"] < 44.0, new)
+        said = core.no_lighter(self.goal, rows, rows[-1], least=18.9, say=lambda kg: "%.1f g" % kg)
+        self.assertIn("this shape gets no lighter at this Detail and no other shape was searched with less", said)
+        # it did not hold: thicker ribs, and what was tried is said
+        rows += self.tries((4, 40.1, 1.7))
+        after = core.next_try(self.goal, rows, 18.9)
+        self.assertTrue(after["shape"] == 4 and 40.1 < after["mass"] < 47.15, after)
+        self.assertIn("another shape with 40.1 g did not hold", core.no_lighter(self.goal, rows, rows[3], least=18.9, say=lambda kg: "%.1f g" % kg))
+        came = dict(self.tries((4, 48.0, 2.5))[0], searched=40.1)
+        self.assertIn("another shape searched with less came out heavier", core.no_lighter(self.goal, rows[:4] + [came], rows[3], least=18.9))
+        # near enough: it stays
+        self.assertIsNone(core.next_try(self.goal, [dict(t) for t in self.tries((1, 60.0, 2.9), (2, 52.0, 2.5), (3, 46.0, 2.1))] , 18.9))
 
     def test_none_left_to_show(self):
         """"There is no outcome yet" was said of six that were hidden."""
@@ -406,9 +420,9 @@ class Tries(unittest.TestCase):
         new = core.next_try(self.goal, rows, 18.9)
         self.assertEqual(new["shape"], 3)
         self.assertAlmostEqual(new["mass"], 0.95 * 52.40)
-        # a weight that cannot be made, or gave no sound body: the middle towards the lightest that holds
+        # the same body again: another shape. No sound body: the middle towards the lightest that holds
+        self.assertIsNone(core.next_try(self.goal, rows[:2] + [dict(rows[2], stuck=[new["mass"]], floor=True)], 18.9)["shape"])
         middle = (new["mass"] * 52.40) ** 0.5
-        self.assertAlmostEqual(core.next_try(self.goal, rows[:2] + [dict(rows[2], stuck=[new["mass"]])], 18.9)["mass"], middle)
         self.assertAlmostEqual(core.next_try(self.goal, rows, 18.9, refused=[{"mass": new["mass"], "shape": 3}])["mass"], middle)
         # it goes on in longer steps while it holds ...
         rows.append(dict(self.tries((3, 49.78, 2.27))[0], decides="Left"))
@@ -478,7 +492,7 @@ class Tries(unittest.TestCase):
         self.assertIn("no lighter one was found", core.no_lighter(self.goal, rows, best, least=0.02))
         self.assertIn("2.6 for 2", core.no_lighter(self.goal, rows, best, least=0.02))
         self.assertIn("almost all of it is what you keep", core.no_lighter(self.goal, rows, best, least=0.058))
-        self.assertIn("this shape cannot be made with 55 g at this Detail", core.no_lighter(self.goal, rows[:1] + [dict(best, stuck=[0.05, 0.055])], best, least=0.02))
+        self.assertIn("this shape gets no lighter at this Detail", core.no_lighter(self.goal, rows[:1] + [dict(best, stuck=[0.055], floor=True)], best, least=0.02))
         self.assertIn("did not come out sound", core.no_lighter(self.goal, rows, best, [{"mass": 0.05}], 0.02))
         self.assertIn("all 6 weights", core.no_lighter(self.goal, rows * 3, best, least=0.02))
         self.assertIn("another shape with 55 g did not hold", core.no_lighter(self.goal, rows + self.tries((2, 0.05, 1.0), (2, 0.055, 1.7)), best, least=0.02))

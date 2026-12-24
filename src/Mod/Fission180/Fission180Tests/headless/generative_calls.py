@@ -42,6 +42,19 @@ def _made(answer, run):
     return None
 
 
+def _formed(answer, run):
+    """The editable form: one solid that keeps out of the avoided body, and the answer says to check it after a change."""
+    from fission180 import bodies, generative as gen
+
+    data = _numbers(answer)
+    body = run.doc().getObject(data["id"])
+    if body is None or not body.Shape.isValid() or len(body.Shape.Solids) != 1:
+        return "no single valid solid"
+    if any(bodies.global_shape(b).common(body.Shape).Volume > 1e-3 for b in gen.avoided(gen.studies(run.doc())[-1])):
+        return "it runs into the avoided body"
+    return None if "check it with a Static Stress study" in answer["text"] else "nothing about checking it again"
+
+
 SESSION = [
     {"tool": "new_design", "args": {"name": "Joined"}},
     {"tool": "list_outcomes", "args": {}, "expect": "error", "contains": ["no generative study yet"]},
@@ -71,10 +84,10 @@ SESSION = [
     {"tool": "list_outcomes", "args": {"way": "mill"}, "contains": ["0 outcomes"]},
     {"tool": "make_outcome", "args": {"outcome": "Outcome 9"}, "expect": "error", "contains": ["Outcome 1"]},
     {"tool": "make_outcome", "args": {"outcome": "Outcome 1"}, "check": _made, "save": "gen_made"},
-    {"tool": "make_outcome", "args": {"outcome": "Outcome 1", "as": "form"}, "expect": "error", "contains": ["solid body of it"]},
+    {"tool": "make_outcome", "args": {"outcome": "Outcome 1", "as": "form"}, "check": _formed},
     {"tool": "generative_study", "args": {"study": "Link", "clearance": 1}},
     {"tool": "list_outcomes", "args": {}, "contains": ["out_of_date"]},
-    {"tool": "make_outcome", "args": {"outcome": "Outcome 1", "as": "form"}, "expect": "error", "contains": ["solid body of it"]},
+    {"tool": "make_outcome", "args": {"outcome": "Outcome 1", "as": "form"}, "check": _formed, "contains": ["out of date"]},
     {"tool": "delete_study", "args": {"study": "Link"}, "contains": ["deleted"]},
 ]  # fmt: skip
 

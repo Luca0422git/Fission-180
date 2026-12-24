@@ -350,6 +350,7 @@ hide_them.done_what = "nothing is left in Explore"
 
 def too_weak():
     window, count = explore().window("explore"), keep["count"]
+    h.check("and none in the 3D view", view().shown() == [], view().shown())
     h.check("only what meets the limits: none is left, and the line says why", not window.rows and "None of these %d outcomes" % count in window.advice.text(), window.advice.text())
     h.shot("explore none left")
     window.meets.setChecked(False)

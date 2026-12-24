@@ -559,16 +559,12 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=(), thinner=True
         return any((mass > t["mass"]) == (other > t["mass"]) for t in mine for other in t.get("stuck") or ())
 
     def between(mass, mine):
-        """`mass`, or where this shape cannot be made so light the middle between that and its lightest one that holds, or None."""
-        holds = min((t["mass"] for t in mine if t["good"]), default=None)
+        """`mass`, or None where this shape cannot be made so light, or so heavy."""
         if not thinner and mass < min(t.get("searched") or t["mass"] for t in mine):
             return None
-        if not stuck(mass, mine):
-            return mass
-        low = max((other for t in mine for other in t.get("stuck") or () if holds and other < holds), default=None)
-        if low is None or mass >= holds:
-            return None
-        return mass if mass > 1.01 * low else (low * holds) ** 0.5
+        if any(t.get("floor") and mass < t["mass"] for t in mine):
+            return None  # (four bodies in a row were made once more, 15 minutes, and none was another one, 2026-12-24)
+        return None if stuck(mass, mine) else mass
 
     lines.sort(key=lambda line: line[0])
     best = min((t for t in tries if t["good"] and t.get("met", True)), key=lambda t: t["mass"], default=None)
@@ -607,8 +603,11 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=(), thinner=True
             return None
     if new(mass) and len(lines) < SEARCHES:
         return {"mass": float(min(mass, most)), "shape": None}
-    if best is not None:  # (no shape there is gives anything more: one more search, unless this is near enough)
-        return {"mass": float(mass), "shape": None} if new(mass) and near_aim(goal, best, shape_study_core.NEAR) < 1.0 else None
+    if best is not None:  # (no shape there is gives anything more: one more search with less in it, unless this is near enough)
+        # (2.34 of 2 at 47.15 g, that shape's lightest body, and it ended with a try left: another shape held with 44.2 g, 2026-12-24)
+        room = near_aim(goal, best, ENOUGH) < 1.0 or win <= 1.0 - FLAT_STEP
+        mass = next((m for m in (mass, LOWER * mass, (mass * best["mass"]) ** 0.5) if new(m) and m < WORTH * best["mass"]), None)
+        return {"mass": float(mass), "shape": None} if room and mass else None
     if not (tried(edge, mine) or stuck(edge, mine)) and least < edge <= most:
         return {"mass": float(edge), "shape": shape}
     # (three shapes, none can be made any heavier, and tries are left: a sheet part ended so at 1.71 of 2 with one unused, 2026-12-24)
@@ -630,7 +629,7 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True)
     if near_aim(goal, best, ENOUGH) >= 1.0 or goal.get("movement") and best.get("moved") and best["moved"] * ENOUGH >= goal["movement"]:
         return ""
     say = say or (lambda kg: "%s g" % fmt(1e3 * kg, 3))
-    why, lighter = [], [t for t in tries if not t["good"] and t["mass"] and t["mass"] < best["mass"]]
+    floor, why, lighter = False, [], [t for t in tries if not t["good"] and t["mass"] and t["mass"] < best["mass"]]
     mine = [t for t in tries if t.get("shape") == best.get("shape")] or [best]
     for own in (True, False):  # (this shape's own reasons first)
         next_ = max((t for t in lighter if (t.get("shape") == best.get("shape")) == own), key=lambda t: t["mass"], default=None)
@@ -638,9 +637,12 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True)
             why.append("%s with %s %s" % ("this shape" if own else "another shape", say(next_["mass"]),
                                           "is too close to the limit to rely on" if next_.get("unsure") else "did not hold"))
         elif own:
-            low = max((m for t in mine for m in t.get("stuck") or () if m < best["mass"]), default=None)
-            if low:
-                why.append("this shape cannot be made with %s at this Detail" % say(low))
+            floor = any(t.get("floor") for t in mine)
+            if floor:
+                why.append("this shape gets no lighter at this Detail")
+        elif floor:  # (what is true of other shapes, once this one is at its end)
+            others = [t for t in tries if t.get("shape") != best.get("shape") and (t.get("searched") or t["mass"]) < best["mass"]]
+            why.append("another shape searched with less came out heavier" if others else "no other shape was searched with less")
     if not thinner:
         why.append("thinner ribs would go under the thinnest wall you asked for")
     if any(t["mass"] < best["mass"] for t in refused):
@@ -983,8 +985,7 @@ def ordered(rows):
 
 def _freer(rows, say_mass):
     """[a sentence for each part of any shape that came out heavier than one made for a printer or a cutter with the same limits]. No
-    printer or cutter held it back, so that is mostly the search's doing. (Not all: beside a kept face a print has a slope and the others
-    a round, against a sharp corner there, so either may have a little material where the other may not.)"""
+    printer or cutter held it back, so that is the search's doing."""
     out = []
     for row in rows:
         if row["making"]["way"] == FREE and row["goal"]["goal"] == LIGHT:

@@ -360,6 +360,54 @@ def no_target():
     App.closeDocument(doc.Name)
 
 
+def a_floor():
+    """One of any shape (2026-12-24): 40.08, 43.47, 45.28 and 46.21 g were asked for and 47.15 g came out each time, 15 minutes; then it
+    ended at 2.34 of 2, with a try left and no other shape searched with less."""
+    doc, left, right, away, study = ready("Floor", materials=["aluminium"])
+    real, most, tried, seen = core.next_try, core.SEARCHES, core.TRIES, []
+
+    def next_try(goal, tries, *rest, **more):
+        out = real(goal, tries, *rest, **more)
+        seen.append((tries, out))
+        return out
+
+    def go(shapes, thin=0.98, **more):
+        """The strength does not answer to the weight; the first `shapes` shapes get no lighter than `thin` of the first body."""
+        seen.clear()
+        STATE.update(dict(dict(follow=True, flat=True, thin=thin, thin_shapes=shapes, bodies=[], asked=[], first=None), **more))
+        Check.ratio, core.SEARCHES, core.next_try = 1.17, 1, next_try
+        try:
+            return made(study), seen[-1][0]
+        finally:
+            core.SEARCHES, core.next_try = most, real
+            STATE.update(flat=False, thin=None, thin_shapes=99, follow=False, more=1.0, over=1.0, shut=None)
+
+    # a body is judged by what came out, not by what was asked for: 45.39 g for 44.89 g was thrown away, and it ended at 46.2 g
+    row, tries = go(99, 1e-6, over=1.011)
+    check(len(tries) == len(STATE["bodies"]) == core.TRIES, "each body 1.1 % heavier than asked is checked, and is one of the six", (len(tries), STATE["bodies"]))
+    check(row["mass"] == min(t["mass"] for t in tries) and "nothing new" not in str(row["notes"]) and "gets no lighter" not in str(row["notes"]), "the lightest of them is the outcome", (row["mass"], [t["mass"] for t in tries]))
+    # no sound body at all
+    row, tries = go(99, 1e-6, shut=lambda volume: len(STATE["bodies"]) > 1)
+    said = " ".join(n for n in row["notes"] if n.startswith("It is stronger"))
+    check(len(tries) == 1 and len(STATE["bodies"]) <= core.TRIES and "lighter ones did not come out sound" in said and "gets no lighter" not in said, "no other body came out sound: that is said, not that it gets no lighter", (len(STATE["bodies"]), said))
+    row, tries = go(1)
+    one = [t for t in tries if t["shape"] == 1]
+    lightest = min(t["mass"] for t in one)
+    asked = [out["mass"] for _tries, out in seen if out and out["shape"] == 1 and out["mass"] < 0.995 * lightest]
+    check(len(asked) == 1, "one weight below that shape's lightest body gives that body again, and no other is asked for", (lightest, asked))
+    check([bool(t.get("floor")) for t in one] == [t["mass"] == lightest for t in one], "that is remembered", [(t["mass"], t.get("floor")) for t in one])
+    check(len(STATE["asked"]) > 1 and any(t["shape"] == 2 for t in tries), "then another shape is searched with less", STATE["asked"])
+    check(row["state"] == core.MEETS and row["mass"] < 0.92 * lightest and len(tries) <= core.TRIES, "it is the lightest that holds, of six weights at most", (row["mass"], lightest, len(tries)))
+    core.TRIES = 3  # (not enough for another shape)
+    try:
+        row, tries = go(99)
+    finally:
+        core.TRIES = tried
+    said = " ".join(n for n in row["notes"] if n.startswith("It is stronger"))
+    check("this shape gets no lighter at this Detail, another shape searched with less came out heavier and all 3 weights" in said, "no shape gets lighter: what was tried is said", said)
+    App.closeDocument(doc.Name)
+
+
 def nothing_left_behind():
     """9: folders of megabytes in the computer's temporary place."""
     from fission180 import shape_study_make
@@ -505,7 +553,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

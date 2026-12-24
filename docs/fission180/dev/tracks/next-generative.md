@@ -20,10 +20,12 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Way | Found | Weight | Weights tried | Time | As a form | Result |
 |---|---|---|---|---|---|---|
 | Cutting | 2.35 | 45.3 g | 6 | 15 min | 2.37, 45.2 g | proven: the stress stays the same on four finer and finer meshes |
-| Milling from above and below, 6 mm cutter | 2.28 | 52.4 g | 3 | 24 min | 2.31, 52.4 g | holds, subject to the look on four meshes |
+| Milling from above and below, 6 mm cutter | 2.34 | 46.2 g | | | 2.31 | holds; 12 % lighter than in the first go |
 | 3D print, upwards | 2.04 | 44.2 g | 4 | 26 min | 1.94, 44.2 g: **too weak** | the solid holds, barely: 2.27, 2.05 and 2.04 on three finer and finer meshes |
-| Any shape | 2.28 | 54.6 g | 3 | 25 min | 2.30, 54.4 g | holds, but it is a fifth heavier than the printed one: it stopped too early. It runs again, and so does milling |
-| Own weight, two in one go | | | | | | running |
+| Any shape | 2.34 | 47.2 g | 5 | 49 min | 2.34, 47.1 g | holds. Still 7 % heavier than the printed one: its shape could not get lighter, and no other was searched. That is changed, and it runs again |
+| Stiffest, any shape (two in one go) | 2.10 | 45.1 g | 2 | | 2.08 | holds |
+| Stiffest, 3D print (two in one go) | 2.26 | 46.3 g | | | 2.33 | holds, recommended: it gives way less, 0.220 mm against 0.253 mm |
+| Own weight | | | | | | running |
 | The jet engine bracket (GE, 2013) | | | | | | after those: in the first run it was held at the wrong faces, which says nothing |
 
 The stress right at the rim of a hole that is held Fixed grows with every finer mesh (such a rim is a sharp edge, held perfectly stiff).
@@ -48,6 +50,10 @@ part says how many that were.
 - **Weight goes down as long as there is weight to win.** The line through the two lightest parts that hold says how light the next may be;
   5 % or more, and it is made and checked. (It stopped before where the number was "near enough", though the strength hardly fell.)
   When a part of any shape still comes out heavier than a printed or milled one, Explore says so.
+- **A shape at its lightest is left at once, and another one is searched with less** as long as the part is clearly stronger than asked and
+  tries are left. (Four bodies in a row came out the same, a quarter of an hour, and then it ended.) What came out is what counts, not what was asked
+  for: a sound body a little heavier than asked is checked like any other. The sentence under the outcome says
+  whether other shapes were tried.
 - When the check says too weak, the ribs get evenly thicker, or another shape is searched, six bodies at most. A body that does not come out
   sound, or that no study can be made of, counts as one of the six; the search goes on with another weight, and the part says how many
   were left out. It also says how much weight thicker ribs added; it can never get heavier than 98 % of the solid space.

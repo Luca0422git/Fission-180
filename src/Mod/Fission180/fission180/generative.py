@@ -316,7 +316,9 @@ def _box_of(shapes):
 
 
 ROUND, SLOPE, STRAIGHT = "round", "slope", "straight"  # how the free room in front of a face opens outwards
-OPENS = {core.PRINT: SLOPE, core.CUT: STRAIGHT}  # for these ways of making; the others: ROUND
+# (Any shape has slopes on every side: 45 g asked for, 0.197 mm and 2.46 with them, 47.1 g; 0.226 mm and 1.80 in a print's room, 44.9 g;
+# 0.247 mm and 2.14 with rounds, 45.1 g; one body each, 2026-12-24.)
+OPENS = {core.FREE: SLOPE, core.PRINT: SLOPE, core.CUT: STRAIGHT}  # for these ways of making; milling: ROUND
 
 
 class _Rooms:
@@ -326,13 +328,14 @@ class _Rooms:
 
     def __init__(self, making=None, lean=45.0):
         making = making or {"way": core.FREE}
-        self.opens, self.lean, self.foot = OPENS.get(making["way"], ROUND), lean, 0.0
+        self.opens, self.lean, self.foot = OPENS.get(making["way"], ROUND), lean if making["way"] == core.PRINT else 45.0, 0.0
         self.along = "xyz".index(making["along"]) if making["way"] == core.CUT else None
         if making["way"] == core.MILL:
             self.foot = 0.525 * making["tool"]
         self.sides = None  # (the space's box, a cube): set by Space
-        self.up = App.Vector(*core.SIDE_VECTORS[making["up"]]) if self.opens == SLOPE else None
-        self.key = (self.opens, self.foot, self.along, making["up"] if self.opens == SLOPE else None)
+        up = making["up"] if making["way"] == core.PRINT else None
+        self.up = App.Vector(*core.SIDE_VECTORS[up]) if up else None
+        self.key = (self.opens, self.lean, self.foot, self.along, up)
 
     def foot_of(self, line, out, wide, turn):
         """`foot` for the outline `line` of a face that looks along `out`, or a little more: neither the round (`turn` mm, at the end of
@@ -1415,7 +1418,10 @@ class Run:
             same = _repeats(task, self._box)
             if same is not None:  # (no try of its own: the study would say about the same again)
                 same.setdefault("stuck", []).append(self._box["wanted"])
-                log("%s: outcome %d, shape %d cannot be made %s g heavy (%s g was checked)" % (
+                again = _the_same(task, self._box)
+                if again is not None and self._box["wanted"] < again["mass"]:
+                    again["floor"] = True  # (this shape gets no lighter: no weight below it is asked for again)
+                log("%s: outcome %d, shape %d: %s g were asked for and nothing new came out (%s g was checked)" % (
                     self.label, task.number, self._box["shape"], core.fmt(1e3 * self._box["wanted"], 4), core.fmt(1e3 * same["mass"], 4)))
                 again = self._next(task)
                 if again is None:
@@ -1704,7 +1710,7 @@ class Run:
             row["decides"] = self._decides(found)
             row["apart"] = _apart(found, box["result"])
             facts, missed = getattr(box["made"], "facts", None) or {}, _missed(box["made"])
-            if missed and row["mass"]:
+            if missed and row["mass"] and missed > facts["volume"]:  # (it gets no heavier; a little heavier than asked says nothing yet)
                 row["stuck"] = [row["mass"] * missed / facts["volume"]]
             elif row["mass"] and (facts.get("shift") or 0.0) > self.step:  # (moved out by more than a cube already)
                 row["stuck"] = [1.05 * row["mass"]]
@@ -1991,15 +1997,26 @@ def _missed(made):
     return asked if volume and asked and abs(volume / asked - 1.0) > 0.01 else None
 
 
-def _repeats(task, box):
-    """The try of the same shape that a body made thicker or thinner should have left behind, when it is that body once more or not the
-    one asked for; else None."""
-    mine = [t for t in task.tries if t["shape"] == box["shape"] and t["mass"]]
+def _the_same(task, box):
+    """The try of the same shape whose body came out once more (as heavy to half a percent, what the mesher misses a volume by), or None."""
     volume = (getattr(box.get("made"), "facts", None) or {}).get("volume")
-    if not volume or box.get("base") is None or not mine:
+    for one in task.tries if volume and box.get("base") is not None else ():
+        before = (getattr(one["made"], "facts", None) or {}).get("volume") if one["shape"] == box["shape"] and one["mass"] else None
+        if before and abs(volume / before - 1.0) < 0.005:
+            return one
+    return None
+
+
+def _repeats(task, box):
+    """The try a body made thicker or thinner says nothing new after, else None: what came out is that body once more, or no lighter than
+    the lightest that holds. What came out decides, not what was asked for. (A sound body of 45.39 g was thrown away because 44.89 g had
+    been asked for, and the search ended at 46.2 g, 2026-12-24.)"""
+    mine = [t for t in task.tries if t["shape"] == box["shape"] and t["mass"]]
+    if box.get("base") is None or not mine:
         return None
-    before = [(getattr(t["made"], "facts", None) or {}).get("volume") for t in mine]
-    if _missed(box["made"]) or any(b and abs(volume / b - 1.0) < 0.005 for b in before):
+    volume = (getattr(box["made"], "facts", None) or {}).get("volume")
+    held = [(getattr(t["made"], "facts", None) or {}).get("volume") for t in task.tries if t["good"]]
+    if _the_same(task, box) or volume and held and all(held) and volume > 0.995 * min(held):
         return min(mine, key=lambda t: abs(t["mass"] - box["wanted"]))
     return None
 
