@@ -344,6 +344,12 @@ INSERT = group(
             "catalogue_part",
             note="A supplier's website in your browser; the STEP you download comes in.",
         ),
+        item(
+            "My Library...",
+            "Fission180_MyLibrary",
+            "my_library",
+            note="Your own parts, for every design: found by name, size or part number.",
+        ),
     ],
 )
 

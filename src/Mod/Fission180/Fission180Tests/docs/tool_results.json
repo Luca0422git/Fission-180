@@ -6526,6 +6526,241 @@
    "is_error": false
   }
  },
+ "my_library#1": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   }
+  ],
+  "args": {
+   "action": "add",
+   "component": "Body1",
+   "name": "Mounting plate",
+   "category": "Brackets"
+  },
+  "note": "keep a part of this design for the others",
+  "answer": {
+   "text": "Mounting plate is in My Library (key mech:Brackets/Mounting plate.FCStd). The design is not changed.\n{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"}",
+   "is_error": false
+  }
+ },
+ "my_library#2": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   },
+   {
+    "tool": "my_library",
+    "args": {
+     "action": "add",
+     "component": "Body1",
+     "name": "Mounting plate",
+     "category": "Brackets"
+    }
+   }
+  ],
+  "args": {
+   "action": "search",
+   "search": "plate"
+  },
+  "note": "is there one already?",
+  "answer": {
+   "text": "1 found, 1 of them the person's own.\n{\"parts\":[{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"}]}",
+   "is_error": false
+  }
+ },
+ "my_library#3": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   },
+   {
+    "tool": "my_library",
+    "args": {
+     "action": "add",
+     "component": "Body1",
+     "name": "Mounting plate",
+     "category": "Brackets"
+    }
+   },
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Robot"
+    }
+   }
+  ],
+  "args": {
+   "action": "insert",
+   "part": "Mounting plate",
+   "at": [
+    0,
+    0,
+    50
+   ]
+  },
+  "note": "a copy of it in another design, one undo step",
+  "answer": {
+   "text": "Inserted Mounting plate from My Library as component 'Mounting plate' (id 'Component'), in the design from [0, 0, 50] to [60, 40, 60].",
+   "is_error": false
+  }
+ },
  "create_drawing#1": {
   "setup": "plate_hole",
   "setup_calls": [

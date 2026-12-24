@@ -1072,6 +1072,12 @@ def _save_copy_as(component):
     save_copy_ui.start(component)
 
 
+def _add_to_my_library(part):
+    from . import my_library_ui
+
+    my_library_ui.add_component(part)
+
+
 def _redefine_sketch_plane(sketch):
     from . import sketch_plane_ui
 
@@ -3071,6 +3077,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Paste New": lambda: _clipboard_action("paste_new", node, obj, selected_nodes, self),
             "Save As DXF": lambda: _exchange_action("save_as_dxf", (obj, "")),
             "Save Copy As": lambda: _save_copy_as(obj),
+            "Add to My Library": lambda: _add_to_my_library(obj),
             "Save As Mesh": lambda: _exchange_action("save_as_mesh", obj),
             "Break Link": lambda: _exchange_action("break_link", obj),
             "Get Latest": lambda: _exchange_action("get_latest", obj),

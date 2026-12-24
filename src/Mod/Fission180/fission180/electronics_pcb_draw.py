@@ -14,7 +14,7 @@ import math
 
 from . import electronics_draw as draw
 from .compat import QtCore, QtGui
-from .ecad import board_ops, dimension, items, place
+from .ecad import board_ops, drawings, items, place
 
 MM = 1_000_000
 SHOWN = ("F.SilkS", "B.SilkS", "Edge.Cuts", "Dwgs.User", "Cmts.User", "Eco1.User", "Eco2.User", "Margin")
@@ -93,14 +93,18 @@ def _padlock(zone):
             ("area", [body], "probe")]
 
 
-def dimension_prims(one):
-    """A dimension or an alignment mark as primitives, [] for what is not drawn (a table, a barcode)."""
-    drawn = dimension.prims(one)
+def dimension_prims(one, board=None, matrix=None, footprint=None):
+    """A dimension, a table or an alignment mark as primitives, [] for what is not drawn (a barcode)."""
+    drawn = drawings.kept(one)
     if drawn is None:
         return []
-    out = [("line", points, width, None) for width, points in drawn.lines]
-    out += [("ring", x, y, r, width, None) for width, x, y, r in drawn.circles]
-    return out + [draw.text_of(text, x, y, style, None, angle) for text, style, x, y, angle in drawn.texts]
+    put = (lambda x, y: place.apply(matrix, x, y)) if matrix is not None else (lambda x, y: (x, y))
+    out = [("line", [put(*p) for p in points], width, None) for width, points in drawn.lines]
+    out += [("line", [put(*p) for p in points], width, None, kind) for width, points, kind in drawn.dashed]
+    out += [("ring", *put(x, y), r, width, None) for width, x, y, r in drawn.circles]
+    turned = footprint.angle if footprint is not None else 0
+    return out + [draw.text_of(items.shown_text(text, board, footprint), *put(x, y), style, None, angle + turned)
+                  for text, style, x, y, angle in drawn.texts]
 
 
 def _shape_prims(shape, colour=None):
@@ -204,6 +208,10 @@ class Picture:
             if graphic.layer.endswith(".CrtYd"):
                 for shape in items.graphic_shapes(graphic, matrix):
                     lines.setdefault(graphic.layer, []).extend(_shape_prims(shape))
+            elif graphic.kind == "other" and not graphic.hidden:
+                made = dimension_prims(graphic, self.board, matrix, one)
+                for layer in place.expand_layers([graphic.layer], self.copper) if made else ():
+                    lines.setdefault(layer, []).extend(made)
             elif graphic.kind in ("text", "textbox") and not graphic.hidden and graphic.style and graphic.points:
                 x, y = place.apply(matrix, *graphic.points[0])
                 text = items.shown_text(graphic.text, self.board, one)
@@ -285,8 +293,8 @@ class Picture:
         if one.hidden:
             return []
         if one.kind == "other":
-            prims = dimension_prims(one)
-            return [item(one.uid, one.layer, prims, 1)] if prims else []
+            prims = dimension_prims(one, self.board)
+            return [item(one.uid, layer, prims, 1) for layer in place.expand_layers([one.layer], self.copper)] if prims else []
         if one.kind in ("text", "textbox") and one.points:
             text = items.shown_text(one.text, self.board)
             if one.kind == "text":

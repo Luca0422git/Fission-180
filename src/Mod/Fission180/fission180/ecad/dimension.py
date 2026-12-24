@@ -6,11 +6,12 @@ that a board file has them as they are; drawings.dimension() says what they draw
                                                    two places are apart), "horizontal", "vertical"
     put(graphic, matrix, degrees)                  a move or a turn; the text stays readable
     turned_over(graphic, cx, copper)               flipped about the upright line x = cx
-    prims(graphic) -> drawings.Drawn or None       (also of KiCad's alignment marks)
+    prims(graphic) -> drawings.Drawn or None       (also of KiCad's alignment marks and tables)
     box(graphic)
 Places in nm, y down."""
 
 import math
+import re
 
 from . import drawings, model, stroke_font
 from .kicad import mod, sexpr
@@ -122,6 +123,8 @@ def put(graphic, matrix, degrees=0):
     node = sexpr.parse(graphic.extra[n]) if n is not None else None
     if node is not None and _value(node, "type") == "orthogonal" and degrees % 90:
         raise DimensionError("A horizontal or vertical dimension turns in steps of 90 degrees.")
+    if graphic.text == "table" and degrees % 360:
+        raise DimensionError("A table can be moved here, but not turned.")
     mod.move_other(graphic, matrix, degrees)
     if n is None or not degrees % 360:
         return
@@ -182,12 +185,12 @@ def turned_over(graphic, cx, layer):
 
 
 def prims(graphic):
-    for text in graphic.extra:
-        if text.startswith("(dimension"):
-            return drawings.dimension(text)
-        if text.startswith("(target"):
-            return drawings.target(text)
-    return None
+    return drawings.kept(graphic)
+
+
+def renamed(graphic):
+    """A copy's own uuids for what is inside it (a table's cells, a dimension's text)."""
+    graphic.extra = [re.sub(r'\(uuid "?[0-9a-fA-F-]+"?\)', lambda _found: '(uuid "%s")' % model.new_uid(), text) for text in graphic.extra]
 
 
 def box(graphic):
@@ -195,7 +198,7 @@ def box(graphic):
     if drawn is None:
         return None
     xs, ys = [], []
-    for width, points in drawn.lines:
+    for width, points, *_dash in drawn.lines + drawn.dashed:
         for x, y in points:
             xs += [x - width // 2, x + width // 2]
             ys += [y - width // 2, y + width // 2]
