@@ -214,6 +214,13 @@ class Changing(Case):
         self.assertTrue(m.find_field(self.sheet.symbols[1], "Value").hidden)
         self.assertEqual(len(self.sheet.symbols), 3)
 
+    def test_a_part_that_only_hung_on_the_pointer_is_not_in_the_design(self):
+        self.page.place_component("LED 0805")
+        self.canvas.move(20 * G, 20 * G)
+        self.canvas.cancel()
+        library = self.page.design.library
+        self.assertEqual((library.parts, library.footprints), ([], []))
+
     def test_value_in_place(self):
         self.lamp()
         one = self.sheet.symbols[1]

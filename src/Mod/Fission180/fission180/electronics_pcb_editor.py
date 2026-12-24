@@ -1142,8 +1142,8 @@ class BoardEditor(EditorPage):
                 inspector.show_rows(self._name_of(uids, self.design), self.inspector_rows(uids))
             else:
                 inspector.show_rows("Board" if tool is self.canvas.idle else tool.name, self._board_rows() if tool is self.canvas.idle else [])
-        except RuntimeError:
-            pass
+        except (RuntimeError, board_ops.BoardError):
+            pass  # (closed, or an undo took away what was chosen: the board is read again in a moment)
         except Exception as exc:
             warn("electronics, the Inspector: %s" % exc)
 

@@ -243,6 +243,18 @@ def texts_of(obj):
     return {name: getattr(obj, _prop(name), "") for name in store.NAMES}
 
 
+class Gone(ElectronicsError):
+    """The electronics design was deleted, or its document closed."""
+
+
+def there(obj):
+    """It is still in its document. (Writing into one that is not crashes FreeCAD.)"""
+    try:
+        return obj.Document is not None and obj.Document.getObject(obj.Name) is not None
+    except (ReferenceError, RuntimeError, AttributeError):
+        return False
+
+
 def read(obj):
     """The design's Design, read from the document when it is not in memory. Never change it outside edit()."""
     held = _CACHE.get(_key(obj))
@@ -280,6 +292,8 @@ def _companions(obj, design):
 def edit(obj, name, sections=None):
     """Change the Design as one undo step `name`. `sections`: the ones that can have changed (store.NAMES), to spare
     the writing of a big board's others; None: all are compared. See the module's text for steps inside steps."""
+    if not there(obj):
+        raise Gone("This electronics design is not there any more: nothing was changed.")
     proxy = obj.Proxy
     if getattr(proxy, "_editing", False):
         proxy._sections = None if sections is None or proxy._sections is None else set(proxy._sections) | set(sections)

@@ -183,6 +183,25 @@ def test_copy_and_paste():
     assert nets(other)["Net-(D1-K)"] == [("D1", "1"), ("R1", "2")]
 
 
+def test_a_part_pasted_into_another_design_brings_its_drawing_and_package():
+    design, r, d = lamp()
+    clip = json.loads(json.dumps(ops.copy(design, [r.uid, d.uid])))
+    other = m.new_design()
+    ops.paste(other, clip)
+    assert not sync.board_from_schematic(other).problems  # ("... is in no library here": it never came to the board)
+    ops.paste(other, clip, 0, 50 * G)
+    assert len(other.library.footprints) == 2 and len(other.schematic.symbols) == 2  # (once)
+
+    # one that is called the same there, and is another one
+    third = m.new_design()
+    third.schematic.symbols["T:R"] = symbol("R", [("1", "", "passive", 0, 3), ("2", "", "passive", 0, -3), ("3", "", "passive", 3, 0)], "R")
+    third.library.footprints.append(footprint("0805", "123"))
+    pasted = next(one for one in ops.paste(third, clip).added if isinstance(one, m.SheetSymbol) and one.symbol.startswith("T:R"))
+    assert len(netlist.drawing(third.schematic, pasted).pins) == 2
+    named = ops.find_footprint([third.library], m.field_value(pasted, "Footprint"))
+    assert [pad.number for pad in named.pads] == ["1", "2"]
+
+
 def test_units_and_their_references():
     design, lib = m.new_design(), [library()]
     a = ops.place_part(design, "Gate", 0, 0, libraries=lib).thing
