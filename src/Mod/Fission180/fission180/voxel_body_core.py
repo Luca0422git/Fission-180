@@ -1128,7 +1128,47 @@ def printable(p, t, up=(0.0, 0.0, 1.0), angle=45.0, wall=None, step=None):
 
 def crosses(p, t):
     """Whether triangles of a closed mesh go through one another (exact: mesh_boolean_core's own numbers)."""
+    return crossing(p, t) is not None
+
+
+def crossing(p, t, slack=0.0):
+    """The middle of the first triangle of a closed mesh that goes through another one (three numbers), or None. The first
+    step of mesh_boolean_core.untangle, which says so already: the rest of it would only build the mended body.
+    `slack` (mm), for a body of curved faces: where two of them join smoothly, the flat triangles that stand for them scratch
+    one another by a few thousandths. Triangles that look the same way and are not in one another by more do not count."""
+    p, t = np.asarray(p, dtype=float), np.asarray(t, dtype=np.int64)
+    low, high = p.min(axis=0), p.max(axis=0)
+    step = 2.0 ** math.ceil(math.log2(float((high - low).max()) or 1.0))
+    away = np.floor(high / step) * step + 4 * step + step * np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)
     try:
-        return mesh_boolean_core.untangle(p, t) is not None
+        engine = mesh_boolean_core._Engine(p, t, away, [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)], "Join", None)
+        pairs = engine._pairs()
+        if slack:
+            pairs = [side[~_scratches(engine.P[engine.F[pairs[0]]], engine.P[engine.F[pairs[1]]], slack)] for side in pairs]
+        for one, other in zip(*(side.tolist() for side in pairs)):
+            engine._intersect(one, other)
+            if engine.crossed[0]:
+                return engine.P[engine.F[one]].mean(axis=0)
     except mesh_boolean_core.BooleanError:
-        return True
+        return low
+    return None
+
+
+def _scratches(a, b, slack):
+    """For pairs of triangles (rows): whether they are in one another by less than `slack` and look the same way (or one is so
+    narrow that it looks nowhere). Two sides of a wall that meet, or a surface folded back, look opposite ways: they count."""
+    def faced(t):
+        n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        size = np.linalg.norm(n, axis=1)
+        longest = np.max([np.linalg.norm(t[:, i] - t[:, i - 1], axis=1) for i in range(3)], axis=0)
+        return n / np.maximum(size, 1e-300)[:, None], size < slack * longest
+
+    def into(t, n, other):
+        d = np.einsum("ikj,ij->ik", other - t[:, :1], n)
+        return np.minimum(d.max(axis=1), -d.min(axis=1))
+
+    (na, thin_a), (nb, thin_b) = faced(a), faced(b)
+    deep = np.minimum(np.where(thin_a, np.inf, into(a, na, b)), np.where(thin_b, np.inf, into(b, nb, a)))
+    return (thin_a & thin_b) | (deep < slack) & (thin_a | thin_b | (np.einsum("ij,ij->i", na, nb) > 0.3))
+
+

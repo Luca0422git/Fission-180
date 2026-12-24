@@ -73,6 +73,38 @@ def tetrahedra(shape, size):
     return len(corners), float(volume.sum()), volume * 6 * math.sqrt(2) / longest**3, ""
 
 
+def curved_volume(shape, size):
+    """The volume of Gmsh's mesh of ten-node elements with their middles on the shape, as Static Stress asks for it: each
+    element's own curved volume, by a rule of five points that is exact for it. (A cylinder comes out 0.001 % off.)"""
+    folder = tempfile.mkdtemp(prefix="fission180-voxel-")
+    try:
+        shape.exportBrep(os.path.join(folder, "part.brep"))
+        with open(os.path.join(folder, "part.geo"), "w", encoding="ascii") as handle:
+            handle.write('Merge "part.brep";\nMesh.CharacteristicLengthMax=%r;\nMesh.Optimize=1;\nMesh.OptimizeNetgen=1;\nMesh.ElementOrder=2;\n'
+                         "Mesh.MeshSizeFromCurvature=6;\nMesh.MshFileVersion=2.2;\nMesh 3;\nSave \"part.msh\";\n" % size)
+        subprocess.run([sim._binary("gmsh"), "-", "part.geo"], cwd=folder, capture_output=True, timeout=600)
+        if not os.path.exists(os.path.join(folder, "part.msh")):
+            return 0.0
+        with open(os.path.join(folder, "part.msh"), encoding="ascii") as handle:
+            lines = handle.read().split("\n")
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    at = lines.index("$Nodes")
+    points = {int(w[0]): tuple(map(float, w[1:4])) for w in (r.split() for r in lines[at + 2 : at + 2 + int(lines[at + 1])])}
+    at = lines.index("$Elements")
+    rows = [r.split() for r in lines[at + 2 : at + 2 + int(lines[at + 1])]]
+    nodes = np.array([[points[int(n)] for n in r[3 + int(r[2]) :]] for r in rows if r[1] == "11"])
+    if not len(nodes):
+        return 0.0
+    ways, whole = np.array([[-1, -1, -1], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float), 0.0
+    for place, weight in [((0.25,) * 3, -0.8)] + [(q, 0.45) for q in ((1 / 6,) * 3, (0.5, 1 / 6, 1 / 6), (1 / 6, 0.5, 1 / 6), (1 / 6, 1 / 6, 0.5))]:
+        c = (1.0 - sum(place),) + place
+        slopes = [(4 * c[i] - 1) * ways[i] for i in range(4)]
+        slopes += [4 * (c[i] * ways[j] + c[j] * ways[i]) for i, j in ((0, 1), (1, 2), (0, 2), (0, 3), (2, 3), (1, 3))]  # (Gmsh's order)
+        whole += weight / 6.0 * np.linalg.det(np.einsum("kd,ekc->edc", np.array(slopes), nodes)).sum()
+    return abs(float(whole))
+
+
 def sound(name, points, triangles, asked, inside=None, pieces=1):
     """The mesh, by readers and checks of the tests' own."""
     folder = tempfile.mkdtemp(prefix="fission180-voxel-")
@@ -110,10 +142,12 @@ def solid_too(name, made, original, size, step, percent=1.0):
     near("%s: the solid's volume" % name, made.facts["asked"], s.Volume, percent)
     out = s.cut(original).Volume
     _print(out < 1e-4 * s.Volume, "%s: the solid lies in the original (%.4g mm3 outside)" % (name, out))
-    many, volume, quality, said = tetrahedra(s, size)
+    many, _volume, quality, said = tetrahedra(s, size)
     _print(many > 0, "%s: Gmsh meshes it, %d tetrahedra %s" % (name, many, said))
     if many:
-        near("%s: Gmsh's volume" % name, s.Volume, volume, 1.0)
+        # (that mesh has straight edges: round holes become polygons, and there is 1 % too much of it. The strength check's
+        # elements are curved, so their volume is what has to be the solid's)
+        near("%s: the volume of curved elements" % name, s.Volume, curved_volume(s, size), 0.1)
         # (needles in the solid gave 0.0004 and less. How many are only rather flat depends on the element size asked for
         # here against the size of the facets, so that is told, not judged)
         _print(quality.min() >= 0.001, "%s: the worst tetrahedron %.4f (1: even), %.2f %% under 0.05" % (
@@ -128,14 +162,16 @@ def solid_too(name, made, original, size, step, percent=1.0):
     print("\nvoxel info %s: solid %.2f mm at most from the mesh" % (name, made.facts["solid_deviation"]), flush=True)
 
 
-def form_too(name, made, original):
-    """The editable form: FreeCAD's own words about the cage, the finished clay and the part cut from it."""
+def form_too(name, made, original, must=True):
+    """The editable form: FreeCAD's own words about the cage, the finished clay and the part cut from it. must=False: a refusal
+    with its reason is right too (thin ribs round kept bodies); what comes out has to be good all the same."""
     from fission180 import form_cage, form_check
 
     try:
         got = voxel_solid.form(made)
     except VoxelError as exc:
-        _print(False, "%s: no form (%s)" % (name, exc))
+        _print(not must and str(exc).startswith("This body could not be made into a form that can be edited: ") and "Take the solid" in str(exc),
+               "%s: no form (%s)" % (name, exc))
         return None
     cage = form_cage.Cage.from_text(got.cage.to_text())  # (as the timeline keeps it)
     _print(cage.is_closed() and not form_check.note(cage), "%s: a closed form of %d faces that does not cross itself" % (
@@ -346,7 +382,7 @@ def check_bosses():
     s = made.shape
     holes = [f for f in round_faces(s) if abs(f.Surface.Radius - 4) < 1e-9]
     _print(len(holes) == 2 and all(abs(f.Area - 80 * math.pi) < 0.01 for f in holes), "bosses: both holes, round, %d faces" % len(holes))
-    form_too("bosses", made, space)
+    form_too("bosses", made, space, must=False)
     picture("bosses", made)
 
 
@@ -523,8 +559,16 @@ CASES = {
 }
 
 
+# (the ones every run does; each of them stands for a kind: round holes that stay, bodies that stay, a solid folded into itself)
+STANDING = ("bracket", "bosses", "folded")
+
+
 def main(names=None):
-    for name in names or os.environ.get("VOXEL_CASES", "").split() or CASES:
+    names = names or os.environ.get("VOXEL_CASES", "").split()
+    if not names and os.environ.get("FISSION180_LONG") != "1":
+        names = STANDING
+        print("\nvoxel skipped %s (FISSION180_LONG=1 runs them)" % " ".join(n for n in CASES if n not in names), flush=True)
+    for name in names or CASES:
         print("\nvoxel start %s" % name, flush=True)
         began = time.perf_counter()
         try:
