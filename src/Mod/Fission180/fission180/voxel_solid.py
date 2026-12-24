@@ -359,21 +359,20 @@ def form(made, faces=800, progress=None):
             raise core.Stopped()
 
     points, triangles = made.work.in_mm(made.work.free[0]), made.work.free[1]
-    want, step, tried = made.facts["volume"], made.work.step, set()
-    for turn, many in enumerate((faces, 1.6 * faces, 2.5 * faces)):
-        say(0.3 * turn)
-        cage = start_cage(points, triangles, min(many, MOST))
-        if cage is None or len(cage.faces) in tried or len(cage.faces) > 1.3 * MOST:
-            continue
-        tried.add(len(cage.faces))
+    want, step, tries = made.facts["volume"], made.work.step, 8
+    space, holes = mesh_of(made.original, step), _through(made.triangles)
+    for turn, cage in enumerate(start_cages(points, triangles, space, holes, faces)):
+        if turn == tries:
+            break
+        say(turn / tries)
         try:
-            cage, _far = laid_on(cage, points, triangles, tick=lambda t=turn: say(0.3 * t + 0.1))
+            cage, _far = laid_on(cage, points, triangles, tick=lambda t=turn: say((t + 0.3) / tries))
             if form_check.note(cage):
-                continue  # (it crosses itself: finer faces may not)
+                continue  # (it crosses itself: other cubes may not)
             clay = form_brep.shape(cage)
             if not (clay.isValid() and clay.Solids):
                 continue
-            say(0.3 * turn + 0.2, "Cutting the form to the part")
+            say((turn + 0.6) / tries, "Cutting the form to the part")
             shape = cut(clay, made.original, made.volumes, made.facts["pieces"])
         except (form_cage.FormError, Part.OCCError, VoxelError):
             continue
@@ -381,10 +380,12 @@ def form(made, faces=800, progress=None):
             continue
         p, t = shape.tessellate(0.02 * step)
         p, t = np.array([tuple(q) for q in p]), np.array(t)
+        if core.mesh_boolean_core.is_closed(t) and _through(t) != holes:
+            continue  # (a rib is missing in it, or an opening is closed)
         off = np.linalg.norm(mesh_distance_core.nearest(p, made.points[made.triangles], 5.0 * step) - p, axis=1)
         say(1.0, "Done")
         return Form(cage, clay, shape, {
-            "cage_faces": len(cage.faces), "faces": len(shape.Faces), "volume": shape.Volume, "valid": True,
+            "cage_faces": len(cage.faces), "faces": len(shape.Faces), "volume": shape.Volume, "valid": True, "tries": turn + 1,
             "pieces": len(shape.Solids), "average": float(off.mean()), "largest": float(off.max())}, made.original, made.volumes)
     raise VoxelError("This body could not be made into a form that can be edited: it has thin or crowded places. "
                      "Take the solid, or a body with a larger smallest thickness.")
@@ -395,49 +396,45 @@ def cut(clay, original, volumes=(), pieces=1):
     return _common(clay, original, list(volumes), pieces)
 
 
-def start_cage(points, triangles, faces):
-    """A cage of about `faces` four-cornered faces round a closed mesh, with as many pieces and holes as the mesh, or
-    None. (Cubes at least half full; how big and where they lie is tried out: a rib thinner than a cube is easily lost,
-    and with it a hole.)"""
+def start_cages(points, triangles, space, holes, faces):
+    """Cages of about `faces` four-cornered faces and more round a closed mesh, one after the other, each with the part's
+    `holes` (_through). Cubes at least half full; how big and where they lie is tried out: a rib thinner than a cube is
+    easily lost, and with it a hole. Only what is in the `space` (the original's mesh) counts: past it the surface has
+    pockets and skins of its own, which are cut away."""
     import numpy as np
 
     from . import form_wrap, voxelize_core
 
     p, t = np.asarray(points, dtype=float), np.asarray(triangles)
-    want = _holes(len(np.unique(t)), 3 * len(t) // 2, len(t)), len(np.unique(core.shells(p, t)[0]))
     area = 0.5 * np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1).sum()
-    low = p.min(axis=0)
+    low, seen = p.min(axis=0), set()
     first = math.sqrt(1.4 * area / faces)  # (the outside of cubes has about 1.4 times the area)
     for size in (1.0, 0.9, 0.8, 0.7, 0.6, 0.5):
-        edge = first * size
+        edge, given = first * size, 0
         for shift in ((0, 0, 0), (0.5, 0.5, 0.5), (0.5, 0, 0), (0, 0.5, 0), (0, 0, 0.5)):
             origin = low - edge * (1.0 + np.array(shift))
             counts = np.ceil((p.max(axis=0) - origin) / edge).astype(int) + 1
-            if counts.prod() > 4_000_000:
-                return None
-            share = voxelize_core.fill(core.Grid(origin, edge, counts), p, t)
+            if counts.prod() > 4_000_000 or given == 2:
+                break
+            grid = core.Grid(origin, edge, counts)
+            share, room = voxelize_core.fill(grid, p, t), voxelize_core.fill(grid, *space) > 0.02
             for least in (0.5, 0.35):
                 full = form_wrap._joined_well(share >= least)
-                if not full.any():
+                if not full.any() or 2 * core._euler(full & room) != holes:
                     continue
                 cage = form_wrap._outside_of(full, origin, edge)
-                if (_holes(len(cage.points), len(cage.edges()), len(cage.faces)), _pieces(cage)) == want:
-                    return cage
-    return None
+                if len(cage.faces) not in seen and len(cage.faces) <= 1.3 * MOST:
+                    seen.add(len(cage.faces))
+                    given += 1
+                    yield cage
+                break
 
 
-def _holes(corners, edges, faces):
-    return corners - edges + faces  # (Euler: 2 for each piece, less 2 for each hole through it)
-
-
-def _pieces(cage):
+def _through(triangles):
+    """The Euler number of a closed surface: 2 for each piece, less 2 for each hole through it, and 2 for each hollow."""
     import numpy as np
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
 
-    pairs = np.array(list(cage.edges()))
-    many = len(cage.points)
-    return connected_components(coo_matrix((np.ones(len(pairs)), pairs.T), (many, many)), False)[0]
+    return len(np.unique(triangles)) - len(triangles) // 2
 
 
 def laid_on(cage, points, triangles, rounds=10, tick=None):
