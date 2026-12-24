@@ -55,7 +55,7 @@ import time
 import FreeCAD as App
 
 from . import bodies, body_gap, log, warn
-from . import shape_id, shape_print
+from . import shape_box, shape_id, shape_print
 from . import simulation_balance
 from . import simulation_core as core
 from . import simulation_extras as extras
@@ -1922,11 +1922,9 @@ def _expected_nodes(study, found):
             opts["size_pct"],
             opts["size_mm"],
         )
-        whole = App.BoundBox()
-        for shape in shapes.values():
-            whole.add(shape.BoundBox)
+        whole = shape_box.exact_of(shapes.values())
         sizes = {
-            name: size_of(shape.BoundBox if opts["scale_per_part"] else whole)
+            name: size_of(shape_box.exact(shape) if opts["scale_per_part"] else whole)
             for name, shape in shapes.items()
         }
         layers = []  # (a finer layer on picked faces, one element deep: at least that many)
@@ -1944,8 +1942,8 @@ def _expected_nodes(study, found):
                     layers.append((obj.Shape.getElement(sub.split(".")[-1]).Area * size, size))
         order = opts["order"]
         box_parts = [
-            (s.BoundBox.XLength * s.BoundBox.YLength * s.BoundBox.ZLength, sizes[n])
-            for n, s in shapes.items()
+            (box.XLength * box.YLength * box.ZLength, sizes[n])
+            for n, box in ((name, shape_box.exact(shape)) for name, shape in shapes.items())
         ]
         if core.mesh_nodes(box_parts + layers, order) <= core.MANY_NODES:
             return 0.0
@@ -2011,9 +2009,7 @@ def _coarse_walls(study, found, kind, case):
         return []  # (heat goes through a wall right whatever its elements)
     opts = settings(study)["mesh"]
     shapes = {body.Name: simplify.shape_of(study, body) for body in found}
-    whole = App.BoundBox()
-    for shape in shapes.values():
-        whole.add(shape.BoundBox)
+    whole = shape_box.exact_of(shapes.values())
     rows, local = [], {}
     for item in items(study, "mesh"):
         if not item.Suppressed:
@@ -2023,7 +2019,7 @@ def _coarse_walls(study, found, kind, case):
                 if body is not None and (not sub or "Face" in sub):
                     local[body.Name] = min(size, local.get(body.Name, size))
     for name, shape in shapes.items():
-        box = shape.BoundBox if opts["scale_per_part"] else whole
+        box = shape_box.exact(shape) if opts["scale_per_part"] else whole
         size = core.element_size(
             (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax),
             opts["size_pct"],
@@ -3111,7 +3107,7 @@ def _add_materials(doc, study, analysis, model, owners):
 
 
 def _bbox(shape):
-    b = shape.BoundBox
+    b = shape_box.exact(shape)  # (BoundBox is too large on free-form faces not drawn yet)
     return (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax)
 
 
@@ -3148,9 +3144,7 @@ def _part_sizes(study, model_shape, owners):
         per_body.setdefault(body.Name, []).append((index, solid))
     out = {}
     for _name, pieces in per_body.items():
-        box = pieces[0][1].BoundBox
-        for _i, solid in pieces[1:]:
-            box.add(solid.BoundBox)
+        box = shape_box.exact_of(solid for _i, solid in pieces)
         size = core.element_size(
             (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax),
             opts["size_pct"],
@@ -6100,20 +6094,21 @@ def mesh_summary(study):
     of date ("stale")."""
     data = bodies.load_meta(study, MESH_PROP)
     if data:
-        data["stale"] = data.get("signature") not in _mesh_signatures(study)
+        data["stale"] = not _same(study, data.get("signature"), mesh_signature(study), _mesh_signatures)
     return data
 
 
 def mesh_signature(study):
     """A fingerprint of what the mesh depends on: the bodies' shapes and places, the mesh
     settings and the local mesh controls."""
-    return _mesh_signatures(study)[0]
+    return _mesh_signatures(study)[0] + shape_box.NOW
 
 
-def _mesh_signatures(study):
-    """[mesh_signature, the same as it was written until 2026-12-24, until 2026-12-23]"""
+def _mesh_signatures(study, look=shape_box.plain):
+    """[mesh_signature without its last letter, the same as it was written until 2026-12-24, until 2026-12-23]
+    look: how the bodies' boxes are measured (shape_box.LOOKS, for what an older version kept)."""
     found = study_bodies(study)
-    parts = [_shape_facts(body) for body in found]
+    parts = [_shape_facts(body, look) for body in found]
     skins = [lattices.key(body) for body in found]
     if any(skins):
         parts.append(json.dumps(skins))
@@ -6171,7 +6166,7 @@ def _shape_key(facts, before=0):
     return key
 
 
-def _shape_facts(body):
+def _shape_facts(body, look=shape_box.plain):
     """What of a body the results depend on: its size, its box, where its material lies
     (centre of mass) and how it is turned (its place in the design, its component's too).
     The size and the box alone missed changes that keep them: a hole moved along a plate, a
@@ -6181,7 +6176,7 @@ def _shape_facts(body):
     the corners are (shape_print: a bolt circle turned by half a step weighs the same)."""
     try:
         shape = bodies.global_shape(body, copy=False)
-        box = shape.BoundBox
+        box = look(shape, body)  # (never shape.BoundBox: that changes with how the body is drawn)
         corners = [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
         volume, area, faces = shape.Volume, shape.Area, len(shape.Faces)
     except Exception:
@@ -6425,12 +6420,18 @@ def signature(study):
     """A fingerprint of everything a solve depends on: the bodies' shapes and places, the
     study's settings and materials, and its items. A study whose fingerprint differs from the
     one saved at its last solve is out of date (same_signature compares them)."""
-    return _fingerprint(study)[0]
+    return _fingerprint(study)[0] + shape_box.NOW
 
 
 def same_signature(study, saved):
     """Whether `saved`, the fingerprint kept with a result, is still the study's."""
-    return saved in _fingerprint(study)
+    return _same(study, saved, signature(study), _fingerprint)
+
+
+def _same(study, saved, now, prints):
+    """`saved` is `now`, or what an older version wrote for the same (prints: _fingerprint, _mesh_signatures)."""
+    whose = (study.Document.Name, study.Name, prints.__name__)
+    return saved == now or shape_box.was_right(whose, saved, now, lambda look: saved in prints(study, look))
 
 
 def catch_up(doc):
@@ -6439,20 +6440,24 @@ def catch_up(doc):
     if not any(study_data(s) for s in studies(doc)):
         return
     for study in studies(doc):
-        for prop, now in ((RESULT_PROP, _fingerprint), (MESH_PROP, _mesh_signatures)):
+        for prop, today, prints in (
+            (RESULT_PROP, signature, _fingerprint),
+            (MESH_PROP, mesh_signature, _mesh_signatures),
+        ):
             kept = bodies.load_meta(study, prop)
             if not kept.get("signature"):
                 continue
-            found = now(study)
-            if kept["signature"] in found[1:] and kept["signature"] != found[0]:
-                _save(study, prop, dict(kept, signature=found[0]))
+            now = today(study)
+            if kept["signature"] != now and _same(study, kept["signature"], now, prints):
+                _save(study, prop, dict(kept, signature=now))
 
 
-def _fingerprint(study):
-    """[signature, the same as it was written until 2026-12-24, until 2026-12-23]"""
+def _fingerprint(study, look=shape_box.plain):
+    """[signature without its last letter, the same as it was written until 2026-12-24, until 2026-12-23]
+    look: how the bodies' boxes are measured (shape_box.LOOKS, for what an older version kept)."""
     parts = []
     for body in chosen_bodies(study):  # (a body a point mass stands for gives its mass)
-        parts.append(_shape_facts(body))
+        parts.append(_shape_facts(body, look))
         name, props, _source = study_material(study, body)
         parts.append(json.dumps([name, props], sort_keys=True, default=str))
         if core.breaks_first(props) and _judged(study) and body_basis(study, body) == "yield":

@@ -39,7 +39,7 @@ import json
 import FreeCAD as App
 
 from . import drawing
-from . import log, seam_edges, shape_print, warn
+from . import log, seam_edges, shape_box, shape_print, warn
 
 V = App.Vector
 TOLERANCE = 0.05  # mm (unscaled) a line of the section may lie off a line of the copy
@@ -78,7 +78,7 @@ def _whole(sources):
 def _fingerprint(whole):
     if whole is None:
         return "none"
-    box = whole.BoundBox
+    box = shape_box.plain(whole)  # (not as it is drawn)
     try:
         volume = whole.Volume
     except Exception:

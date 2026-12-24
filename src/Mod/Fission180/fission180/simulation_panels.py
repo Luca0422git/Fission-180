@@ -14,7 +14,7 @@ Cancel / Esc leave nothing, Ctrl+Z cancels the dialog.
 
 import FreeCADGui as Gui
 
-from . import bodies, commands, hole_common, log, pickpanel, warn
+from . import bodies, commands, hole_common, log, pickpanel, shape_box, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
 from . import simulation_studies_core as rules
@@ -220,13 +220,7 @@ def _global_size(study):
     """The study's average element size (mm), as its next mesh will use it."""
     try:
         sim = _sim()
-        box = None
-        for body in sim.study_bodies(study):
-            b = bodies.global_shape(body, copy=False).BoundBox
-            if box is None:
-                box = b
-            else:
-                box.add(b)
+        box = shape_box.exact_of(bodies.global_shape(b, copy=False) for b in sim.study_bodies(study))
         if box is None:
             return 1.0
         mesh = sim.settings(study)["mesh"]

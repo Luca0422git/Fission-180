@@ -35,7 +35,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, design_units, edge_faces, log, os_files, shape_print, warn
+from . import bodies, design_units, edge_faces, log, os_files, shape_box, shape_print, warn
 from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
@@ -584,9 +584,9 @@ def _frame_of(setup):
 _REST = {}  # (design, rest_key) -> the material a setup leaves, design coordinates
 
 
-def rest_key(setup):
+def rest_key(setup, look=shape_box.plain):
     """What the material `setup` leaves depends on: its stock and its toolpaths."""
-    parts = [setup.Name, setup_signature(setup)]
+    parts = [setup.Name, setup_signature(setup, look)]
     for op in postable(setup):
         res = result(op)
         kept = shape_print.without(res.get("fingerprint"))
@@ -2049,10 +2049,10 @@ def _centre(shape):
     return shape.BoundBox.Center
 
 
-def _shape_sig(shape):
+def _shape_sig(shape, look=shape_box.plain, obj=None):
     try:
         com = _centre(shape)
-        bb = shape.BoundBox
+        bb = look(shape, obj)  # (never shape.BoundBox: that changes with how the body is drawn)
         return [
             round(shape.Volume, 3),
             round(shape.Area, 3),
@@ -2071,12 +2071,13 @@ def _shape_sig(shape):
         return ["?", str(exc), time.time()]  # (never "unchanged" by mistake)
 
 
-def setup_signature(setup):
+def setup_signature(setup, look=shape_box.plain):
     """What every toolpath of the setup depends on: the bodies' shapes and places, the
-    setup's options and picks."""
+    setup's options and picks. look: how the boxes are measured (shape_box.LOOKS, for what an
+    older version kept)."""
     from . import doc_epoch
 
-    key = (setup.Document.Name, setup.Name)
+    key = (setup.Document.Name, setup.Name, look.__name__)
     epoch = doc_epoch.value() if doc_epoch.installed() else None
     found = _SIGS.get(key)
     if found is not None and epoch is not None and found[0] == epoch:
@@ -2086,16 +2087,17 @@ def setup_signature(setup):
     data["options"].pop("machine", None)  # (nor what the machine can do)
     try:
         for body in models(setup):
-            data["models"].append([body.Name] + _shape_sig(bodies.global_shape(body, copy=False)))
+            shape = bodies.global_shape(body, copy=False)
+            data["models"].append([body.Name] + _shape_sig(shape, look, body))
         solid = getattr(setup, "CamStockSolid", None)
         if solid is not None and bodies.alive(solid):
-            data["stock"] = _shape_sig(bodies.global_shape(solid, copy=False))
+            data["stock"] = _shape_sig(bodies.global_shape(solid, copy=False), look, solid)
         if data["options"].get("stock", {}).get("mode") == "preceding":
             before = preceding(setup)  # (its stock is this setup's: a change there counts,
             # and so does every toolpath of it: they take the material away)
             data["stock"] = (
                 [round(c, 5) for c in _box_of([_frame_of(before).stock_shape()])]
-                + [rest_key(before)]
+                + [rest_key(before, look)]
                 if before is not None
                 else "none"
             )
@@ -2168,25 +2170,39 @@ def shape_mark(setup):
 
 
 def fingerprint(op, setup=None):
-    """What an operation's toolpath depends on: "<all of it but the marks>.<the marks>" (shape_print.same compares:
-    a toolpath an older version saved has no marks)."""
+    """What an operation's toolpath depends on: "<all of it but the marks>.<the marks>.p" (is_fresh compares: a
+    toolpath an older version saved has no marks, or no "p", shape_box.NOW)."""
     setup = setup or setup_of(op)
-    return shape_print.joined(_fingerprint(op, setup), shape_mark(setup))
+    return shape_print.joined(shape_print.joined(_fingerprint(op, setup), shape_mark(setup)), shape_box.NOW)
+
+
+def is_fresh(op, setup, kept):
+    """Is `kept`, the fingerprint saved with a toolpath, today's, or what an older version wrote for the same?"""
+    now = fingerprint(op, setup)
+    if shape_print.same(kept, now):
+        return True
+    if setup is None:
+        return False
+    older = lambda look: shape_print.same(  # noqa: E731
+        kept, shape_print.joined(_fingerprint(op, setup, look), shape_mark(setup))
+    )
+    return shape_box.was_right((op.Document.Name, op.Name), kept, now, older)
 
 
 def catch_up(doc):
-    """A design was opened: toolpaths of an older version that are up to date now are kept with the marks too."""
+    """A design was opened: toolpaths of an older version that are up to date now are kept with today's fingerprint."""
+    right = []  # (all of them first: a setup that starts from what the one before leaves counts its fingerprints)
     for setup in setups(doc):
         for op in operations(setup):
-            res = result(op)
-            if not res.get("fingerprint") or "." in res["fingerprint"]:
-                continue
-            now = shape_print.catch_up(res["fingerprint"], fingerprint(op, setup))
-            if now is not None:
-                bodies.save_meta(op, RESULT_PROP, dict(res, fingerprint=now))
+            kept = result(op).get("fingerprint")
+            if kept and not kept.endswith(shape_box.NOW) and is_fresh(op, setup, kept):
+                right.append((op, setup))
+    for op, setup in right:
+        bodies.save_meta(op, RESULT_PROP, dict(result(op), fingerprint=fingerprint(op, setup)))
+        _SIGS.clear()  # (what the setups after it start from)
 
 
-def _fingerprint(op, setup):
+def _fingerprint(op, setup, look=shape_box.plain):
     data = bodies.load_meta(op, OP_PROP)
     try:  # (the presets its tool has beside the one in use change no toolpath)
         tool = data["options"]["tool"]
@@ -2201,7 +2217,7 @@ def _fingerprint(op, setup):
         if manufacture_curves.is_curves(o):  # (the sketch as it is drawn now)
             refs[-1].append(_curves_signature(o))
     parts = [
-        setup_signature(setup) if setup is not None else "",
+        setup_signature(setup, look) if setup is not None else "",
         data,
         refs,
         "engine-%d" % ENGINE_VERSION,
@@ -2314,7 +2330,7 @@ def state(op, setup=None):
     res = result(op)
     if not res:
         return "empty"
-    if not shape_print.same(res.get("fingerprint"), fingerprint(op, setup)):
+    if not is_fresh(op, setup, res.get("fingerprint")):
         return "stale"
     if res.get("error"):
         return "error"

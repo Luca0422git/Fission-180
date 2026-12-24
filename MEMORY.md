@@ -6,7 +6,10 @@ done, what was learned, what is next. Newest session goes at the top of the log.
 
 **0.1.0-beta.6.0.1 is out (2026-12-24 11:35 UTC, tag and `Release` on 70fb85b973): `develop` is open.** Branches that started from
 `track/all` join `develop` now (`git merge origin/develop` first). Before a push that starts the tests, run all quick unit tests (under
-four minutes: `docs/fission180/dev/lessons.md`). Nothing waits for the next patch yet.
+four minutes: `docs/fission180/dev/lessons.md`).
+- **0.1.0-beta.6.0.2 waits for Luca's word**: results, toolpaths and linked parts depended on how finely a part was drawn, since FreeCAD's
+  `shape.BoundBox` is the box of the display triangles (reported by the session on `next/generative`). `fission180/shape_box.py`: `plain`
+  to compare, `exact` for a size; what older versions kept stays in date.
 - In 6.0.1, on top of 0.1.0-beta.6.0 (out the same day, 06:26 UTC): a drawing opens with its whole sheet in sight
   (`drawing_ui._keep_middle`, `_bring_in_sight`) and caches that ask for the shape itself and not its memory address (both found by the
   session on `next/generative`), the gloss on finished forms, and GitHub's building blocks on Node.js 24 (`fission180*.yml`; FreeCAD's
