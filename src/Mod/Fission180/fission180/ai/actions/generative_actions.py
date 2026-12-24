@@ -270,6 +270,8 @@ def _row(row):
         out["editable_form"] = _form(row)
         take = core.taken(row)
         out["take"] = {core.SOLID: "the solid body", core.FORM: "the editable form"}[take["take"]] if take else "neither"
+        if core.neither(row) and not take:
+            out["advice"] = core.neither(row)
     return out
 
 

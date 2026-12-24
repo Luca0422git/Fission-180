@@ -582,16 +582,30 @@ def form_text(row, length=None, mass=None):
     out = "As an editable form: safety factor %s, %s." % (safety_text(dict(form, goal=goal)), (mass or (lambda kg: "%s g" % fmt(1e3 * kg, 4)))(form["mass"] or 0.0))
     state, why = form_state(row)
     if asked and form["safety"] < asked:
-        out += " That is below the %s that was asked: take the solid body, or make the form a little thicker and check it again." % fmt(asked, 3)
+        out += " That is below the %s that was asked%s" % (fmt(asked, 3), ". " + neither(row) if neither(row) else (
+            ": take the solid body, or make the form a little thicker and check it again."))
     if most and (form.get("movement") or 0.0) > most:
         out += " It moves %s, more than was asked." % (length or (lambda mm: "%s mm" % fmt(mm, 3)))(form["movement"])
     if state == UNCHECKED:
         out += " It is not good enough yet: %s" % why
+        out += " " + neither(row) if neither(row) else ""
     if form.get("near"):
         out += " " + form["near"]
     if form.get("make") and form["make"]["level"] > row["make"]["level"]:
         out += " It is harder to make than the solid body: %s" % form["make"]["words"]
     return out
+
+
+def neither(row):
+    """What to do with an outcome whose form does not hold and whose solid is no way out either, or "". (Of a solid that its check left open,
+    1.98 to 2.58 of 2, and a form of 0.958, the text said "take the solid body", 2026-12-24.)"""
+    state = form_state(row)
+    if state is None or state[0] == MEETS or row["state"] == MEETS and row["make"]["level"] < 2:
+        return ""
+    solid = {UNCHECKED: "The solid body is not proven either, its check could not settle whether it holds",
+             BELOW: "The solid body does not hold either"}.get(row["state"], "The solid body holds, but it is not as you asked")
+    more = "a larger target mass" if row["goal"]["goal"] == STIFF and row["goal"].get("mass") else "a higher safety factor makes it heavier"
+    return "%s: take another outcome that holds, or ask for a bit more weight (%s) and generate again." % (solid, more)
 
 
 def used(tries, refused=()):
@@ -1202,6 +1216,9 @@ def reasons(rows, say_mass=None, say_length=None):
                 "None is recommended: no outcome kept the limits when it was checked with a Static Stress study. "
                 "A stronger material, more room or a lower safety factor helps."
             )
+        if any(r.get("safety") is not None for r in rows):
+            return None, ("None is recommended: the check could not settle whether these outcomes hold. "
+                          "A bit more weight helps (a higher safety factor or a larger target mass), or another Detail.")
         return None, "None is recommended: no outcome could be checked."
     row = best[0]
     light = row["goal"]["goal"] == LIGHT
