@@ -127,6 +127,10 @@ class Side:
     def hold_rounds(self, model, mesh):
         """(caller's thread) writes those faces."""
 
+    def finer(self):
+        """(caller's thread) {model face index: element size mm} that the type wants smaller."""
+        return {}
+
     def reaching(self, contacts, cards):
         """(caller's thread) the contacts with the faces that can come to touch (only when it bends)."""
         return contacts

@@ -33,7 +33,7 @@ STUDY_TYPES = (
     ("quasi_static", "Quasi-Static Event Simulation", False),
     ("shape_optimization", "Shape Optimization", False),
     ("electronics_cooling", "Electronics Cooling", False),
-    ("injection_molding", "Injection Molding", False),
+    ("injection_molding", "Injection Molding", True),
 )
 MESH_NOT_TOLD = (
     "The mesh does not say which elements are %s's: a study whose bodies behave differently needs the "

@@ -791,7 +791,8 @@ def contact_cards(contacts, penalty, held=(), in_equations=None, taken=(), bends
             if slides:
                 # p = K d (1/2 + atan(d / e) / pi), e = pi pull / K: with a pull this far above every
                 # stress a spring of K / 2 both ways, there from the first moment on
-                law = (2.0 * penalty, SLIDING_PULL * penalty, SLIDING_NEAR)
+                share = c.get("share", 1.0)  # (softer on a curved face: simulation_meeting_core)
+                law = (2.0 * share * penalty, SLIDING_PULL * share * penalty, SLIDING_NEAR)
                 lines.append("%.6g,%.6g,%.6g" % law)
             else:
                 lines.append("%.6g,%.6g" % (penalty, core.CONTACT_PULL))

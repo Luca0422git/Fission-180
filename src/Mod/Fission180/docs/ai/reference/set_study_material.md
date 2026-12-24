@@ -30,7 +30,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 
 ## Answer
 
-A plain sentence, then JSON with: `material`, `from`, `youngs_mpa`, `poisson`, `density`, `yield_mpa`, `ultimate_mpa`, `filled_in`, `safety_basis`, `printed`, `estimate`. The example below shows a real one.
+A plain sentence, then JSON with: `material`, `from`, `youngs_mpa`, `poisson`, `density`, `yield_mpa`, `ultimate_mpa`, `filled_in`, `safety_basis`, `note`, `printed`, `estimate`. The example below shows a real one.
 
 ## Errors
 
@@ -95,6 +95,7 @@ Done: Body1 is PET-Generic, 3D-printed, 30 % in Study 1 - Static Stress (units M
 "density":714.188972,
 "yield_mpa":21.689434,
 "ultimate_mpa":13.400478,
+"note":"PET-Generic, 3D-printed, 30 %: the material's yield strength is above its ultimate tensile strength, so it breaks before it yields. A safety factor by yield strength uses the lower of the two, the ultimate tensile strength.",
 "printed":{"infill":30,"walls":4,"line_width":0.45,"layers":5,"layer_height":0.2,"direction":[0,0,1],"solid_share":0.311,"across_layers":{"stiffness":0.8,"strength":0.38}},
 "estimate":"The values are the body's average along its layers, from published tests of other prints; across_layers: times these. Sources: Prusament PLA and PETG data sheets; Materials 2025, 18, 3262 (PLA at 25 to 100 % infill); Biomimetics 2026, 11, 774 (PLA gyroid); CNC Kitchen (layer adhesion); Gibson and Ashby, Cellular Solids.",
 "safety_basis":"yield"}

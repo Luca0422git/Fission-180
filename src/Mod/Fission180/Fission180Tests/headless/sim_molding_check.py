@@ -396,6 +396,18 @@ def short_shot(doc):
         now["verdict"] == "short" and 0.05 < now["filled"] < 0.9,
         "0.6 mm x 300 mm: %s" % now["filled"],
     )
+    expect(
+        "no clamp force can be told" in " ".join(done["words"])
+        and "rule of thumb" not in " ".join(done["words"]),
+        "a clamp force of a short shot",
+    )
+    from fission180.ai.actions import simulate_actions
+
+    told = simulate_actions._filled(study, done)
+    expect(
+        told["clamp_force_kn"] is None and "machine_clamp_force_rule_of_thumb_kn" not in told,
+        "an AI is told a clamp force of a short shot: %s" % told,
+    )
     values = sim.results(study).values("fill_time")
     empty = sum(1 for v in values if v != v)
     expect(empty > 0, "no empty places")

@@ -4,7 +4,11 @@ nonlinear static study (simulation_nonlinear) and the event studies (simulation_
 
 import math
 
+import FreeCAD as App
+
+from . import simulation_core as core
 from . import simulation_io as sio
+from . import simulation_meeting_core as rules
 from . import simulation_motion_core as motion
 from . import simulation_studies as studies
 
@@ -13,6 +17,57 @@ WENT_PAST = (
     "each other in the results."
 )
 ROOM = 0.1  # of the other body's size: how far past its way faces are still looked at
+
+
+def same_round(one, other):
+    """Whether two faces lie on the same cylinder or the same ball."""
+    a, b = one.Surface, other.Surface
+    if a.TypeId != b.TypeId or a.TypeId not in ("Part::GeomCylinder", "Part::GeomSphere"):
+        return False
+    near = 1e-4 * max(a.Radius, b.Radius)
+    way = b.Center - a.Center
+    if abs(a.Radius - b.Radius) > near:
+        return False
+    if a.TypeId == "Part::GeomSphere":
+        return way.Length < near
+    return a.Axis.cross(b.Axis).Length < 1e-4 and way.cross(a.Axis).Length < near
+
+
+def round_plan(study):
+    """The round faces with a Sliding contact, which get small elements of their own so that the parts can
+    turn there: [(body, body, a face of it, element size mm, whether that takes too many elements)]. Not
+    the faces that have a Local Mesh Control: that one counts."""
+    import Part
+
+    from . import simulation_simplify as simplify
+
+    sim, out = studies._sim(), []
+    pairs = [(a, b) for a, b, kind in sim.contacts(study) if kind == "sliding"]
+    if not pairs:
+        return out
+    whole = Part.makeCompound([simplify.shape_of(study, b) for b in sim.study_bodies(study)])
+    usual = sim._global_size(study, whole)
+    own = set()
+    for item in sim.items(study, "mesh"):
+        if not item.Suppressed:
+            own.update((body.Name, sub) for body, subs, _moved in sim.resolve_picks(item) for sub in subs)
+    for pair in pairs:
+        sides = [simplify.shape_of(study, b).Faces for b in pair]
+        seen = []
+        for face in sides[0]:
+            if any(same_round(face, f) for f in seen) or not any(same_round(face, f) for f in sides[1]):
+                continue
+            seen.append(face)
+            size, area, chosen = face.Surface.Radius / rules.ROUND_PARTS, 0.0, False
+            for body, faces in zip(pair, sides):
+                chosen = chosen or (body.Name, "") in own
+                for index, other in enumerate(faces, 1):
+                    if same_round(face, other):
+                        area += other.Area
+                        chosen = chosen or (body.Name, "Face%d" % index) in own
+            if size < usual and not chosen:
+                out.append((pair[0], pair[1], face, size, area / size**2 > rules.MOST_ROUND))
+    return out
 
 
 class Meeting:
@@ -27,6 +82,7 @@ class Meeting:
         self.reach = None  # _reach
         self.looked = []  # [((body name, its ways), the same of the other, mm looked at beyond them)]
         self.meet = []  # [(element faces of one side, of the other)]: those looked at
+        self.curved = []  # what _curved_contact knows of the contacts on curved faces
 
     def _sort_nodes(self, mesh, model):
         self.nodes_by_body = {}
@@ -174,6 +230,86 @@ class Meeting:
             ]
             + [0.0]
         )
+
+    def _finer(self):
+        """{model face index: element size mm} of the round faces with a Sliding contact (round_plan)."""
+        sim, job, out = studies._sim(), self.job, {}
+        rows = [r for r in round_plan(job.study) if not r[4]]
+        model = job._model_shape.Faces if rows else ()
+        for a, b, face, size, _many in rows:
+            for index, solids in sim._face_solids(job._model_shape).items():
+                if {job._owners[k - 1].Name for k in solids} & {a.Name, b.Name}:
+                    if same_round(face, model[index - 1]):
+                        out[index] = min(size, out.get(index, size))
+            self.note(rules.FINER % (a.Label, b.Label, core.fmt(size, 3), core.fmt(5.0 * size, 3)))
+        return out
+
+    def _curved_contact(self, contact):
+        """How well the elements follow the curved faces where two bodies touch, remembered for _slid.
+        Returns how stiff a Sliding contact is there, x the usual (1: only flat faces)."""
+        import numpy as np
+
+        sim, job, plain = studies._sim(), self.job, self.job._plain
+        twins, model = dict(contact["pairs"]), job._model_shape
+        ones, others = set(contact["a"]), set(contact["b"])
+        share = 1.0
+        for index, solids in sim._face_solids(model).items():
+            if len(solids) != 2 or not (set(solids) & ones and set(solids) & others):
+                continue
+            surface = model.Faces[index - 1].Surface
+            group = (plain.groups.get("Face") or {}).get(index)
+            if surface.TypeId == "Part::GeomPlane" or not group:
+                continue
+            rows = [plain.faces[e] for e in group[0] if e in plain.faces]
+            nodes = [n for n in sorted({n for row in rows for n in row}) if n in twins]
+            if not nodes:
+                continue
+
+            def nearest(point):
+                return tuple(surface.value(*surface.parameter(App.Vector(*point))))
+
+            points = [np.array([plain.nodes[n] for n in row], dtype=float) for row in rows]
+            errors = [rules.face_error(p, nearest) for p in points]
+            youngs = [
+                float(sim.study_material(job.study, job._owners[k - 1])[1]["youngs_mpa"]) for k in solids
+            ]
+            self.curved.append(
+                {
+                    "label": contact["label"],
+                    "type": contact["type"],
+                    "nodes": nodes,
+                    "twins": [twins[n] for n in nodes],
+                    "off": max(off / length for off, length in errors),
+                    "edge": max(length for _off, length in errors),
+                    "radius": getattr(surface, "Radius", None),
+                    "youngs": youngs,
+                }
+            )
+            share = min(share, rules.softer(youngs))
+        return share
+
+    def _slid(self):
+        """A note, or no result at all, where a curved face slid along another one."""
+        import numpy as np
+
+        at = {n: i for i, n in enumerate(self.node_ids)}
+        said = {}
+        for row in self.curved:
+            both = [(at[a], at[b]) for a, b in zip(row["nodes"], row["twins"]) if a in at and b in at]
+            if not both:
+                continue
+            one, other = np.array(both).T
+            moves = [f["displacement"] for f in self.fields]
+            slid = max(float(np.linalg.norm(m[one] - m[other], axis=1).max()) for m in moves)
+            wrong, text, stress = rules.slid(row, slid)
+            if text and stress > said.get(row["label"], (0.0,))[0]:
+                said[row["label"]] = (stress, wrong, text)
+        for _stress, wrong, text in said.values():
+            if wrong:
+                error = core.SimulationError(text)
+                error.whole = True
+                raise error
+            self.note(text)
 
     def _went_past(self):
         """A note for every two bodies that bent farther than _near looked for faces that could meet."""

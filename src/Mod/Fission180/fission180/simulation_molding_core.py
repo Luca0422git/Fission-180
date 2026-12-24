@@ -34,7 +34,10 @@ LEFT_OUT = (
 # pushed out (it counts as set below that, or below `sets` where that is another). cools (mm2/s): how fast
 # heat leaves a wall that sets, where that is not conducts / (dense x heat): polypropylene crystallizes, and
 # the heat of that has to go too. stress (MPa) and rate (1/s): the usual limits before the
-# plastic is damaged. source: the research's letters.
+# plastic is damaged. source: the research's letters. grade: (how the grade behind the viscosity flows, the
+# melt flow rate of its data sheet in g/10 min, the least and most of ordinary molding grades), where it is not an
+# ordinary one (grade_text). No full set of constants of an ordinary grade that agrees with its melt flow rate was
+# found (the parity page says what was looked at).
 PLASTICS = {
     "abs": {
         "name": "ABS",
@@ -62,6 +65,7 @@ PLASTICS = {
         "dense": 784.0,
         "stress": 0.25,
         "rate": 100000.0,
+        "grade": ("stiff-flowing", 2.0, (10.0, 25.0)),
         # (cools: 0.083 in engicalchub.com's cooling guide, 0.07 to 0.10 in calculatorlib.com's; eject: 80 to
         # 100 °C in both. The melt's own numbers and a filled grade's 108 °C gave 5.5 s for a 2 mm wall, less than
         # ABS; now 8.2 s)
@@ -79,6 +83,7 @@ PLASTICS = {
         "dense": 936.0,
         "stress": 0.25,
         "rate": 40000.0,
+        "grade": ("easy-flowing", 14.0, (4.0, 10.0)),
         "source": "viscosity: Styron 615 (an easy-flowing grade), University of Michigan; the rest: data sheet of Styrolution PS 158N; "
         "limits: Moldex3D",
     },
@@ -101,6 +106,32 @@ def no_data(name):
 
 def middle(span):
     return 0.5 * (span[0] + span[1])
+
+
+def grade_times(plastic):
+    """Roughly how many times the pressure of this melt an ordinary grade of the plastic needs, None where this
+    is an ordinary one. A melt flow rate is measured at one stress; of two melts that thin alike the one that
+    flows r times as fast there needs r^-n of the pressure where it thins (n: the Cross law's)."""
+    if not plastic.get("grade"):
+        return None
+    _kind, flow, (least, most) = plastic["grade"]
+    return (flow / math.sqrt(least * most)) ** plastic["viscosity"][0]
+
+
+def grade_text(plastic):
+    """What a beginner has to know who reads only "Polypropylene"; "" where there is nothing to say."""
+    times = grade_times(plastic)
+    if times is None:
+        return ""
+    return (
+        "The numbers for %s follow %s %s grade; an ordinary one needs roughly %s times the pressure."
+        % (
+            plastic["name"].lower(),
+            "an" if plastic["grade"][0][0] in "aeiou" else "a",
+            plastic["grade"][0],
+            fmt(round(times, 1)),
+        )
+    )
 
 
 def spread(plastic):
@@ -172,6 +203,7 @@ def material_lines(key, name, say=None):
         "Melt Temperature: usual " + _span(row["melt"], say),
         "Mold Surface Temperature: usual " + _span(row["mold"], say),
         "Stiff enough to push out below %s." % say(row["eject"]),
+        *([grade_text(row)] if row.get("grade") else []),
         "Typical values of this kind of plastic, not of one grade. From: %s." % row["source"],
     ]
 
@@ -405,8 +437,8 @@ MACHINE = (27.6, 69.0)
 
 def machine_force(fill):
     """(least, most) N of the machine that molders would look for, by their rule of thumb; None when the area
-    is not known."""
-    if not fill.get("seen"):
+    is not known, and of a part that does not fill."""
+    if not fill.get("seen") or fill["verdict"] == "short":
         return None
     return tuple(max(p * fill["seen"], fill["clamp"]) for p in MACHINE)
 
@@ -455,6 +487,9 @@ def sentences(fill, stress=None, length=None):
         )
     if is_slow(fill):
         out.append(slow_text(fill, say))
+    grade = grade_text(PLASTICS.get(fill.get("plastic")) or {})
+    if grade:
+        out.append(grade)
     if fill.get("limited") and state != "short":
         out.append(
             "The machine reached its highest pressure after %s and filled slower from there."
@@ -468,19 +503,25 @@ def sentences(fill, stress=None, length=None):
             place_text(fill["thickest_at"], length),
         )
     )
-    out.append(
-        "While it fills, the melt presses the mold open with about %s. The packing after that presses much "
-        "harder and is not estimated%s. The part weighs %s."
-        % (
-            force_text(fill["clamp"]),
-            (
-                ": by the molders' rule of thumb the machine has to hold %s" % machine_text(fill)
-                if machine_force(fill)
-                else ""
-            ),
-            grams(fill["mass"]),
+    if state == "short":
+        out.append(
+            "As it does not fill, no clamp force can be told. The whole part would weigh %s."
+            % grams(fill["mass"])
         )
-    )
+    else:
+        out.append(
+            "While it fills, the melt presses the mold open with about %s. The packing after that presses much "
+            "harder and is not estimated%s. The part weighs %s."
+            % (
+                force_text(fill["clamp"]),
+                (
+                    ": by the molders' rule of thumb the machine has to hold %s" % machine_text(fill)
+                    if machine_force(fill)
+                    else ""
+                ),
+                grams(fill["mass"]),
+            )
+        )
     out += next_steps(fill, length)
     return out
 
@@ -579,7 +620,14 @@ def rows(fill, say=None, stress=None, length=None):
         ),
         ("Melt Temperature", say(fill["melt"])),
         ("Mold Surface Temperature", say(fill["mold"])),
-        ("Clamp Force", "%s while it fills" % force_text(fill["clamp"])),
+        (
+            "Clamp Force",
+            (
+                "not known: the part does not fill"
+                if fill["verdict"] == "short"
+                else "%s while it fills" % force_text(fill["clamp"])
+            ),
+        ),
         *(
             [("Machine's Clamp Force", "%s (rule of thumb, with packing)" % machine_text(fill))]
             if machine_force(fill)

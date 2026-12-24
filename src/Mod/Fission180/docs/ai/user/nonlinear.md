@@ -81,12 +81,17 @@ A spring steel clip is pushed open by 20 N.
 - **Fission 180 or Fusion?** The rubber number D1 is the other way round here: 2 divided by the bulk modulus, so a small number is a rubber
   that hardly changes its volume.
 - **A face with a Moment, a Remote Force or a Pin on it is stiff**: it moves and turns, but it does not change its own shape.
+- **A shaft that turns in a hole** (a Sliding contact on a round face): Fission 180 makes the elements there a fifth of the radius and that contact
+  softer, so the shaft moves about 1 % more under its load. Once it has turned by more than about 5 degrees a small part of the stress at the hole is
+  not real, 5 to 10 MPa in steel: the result says how much. With larger elements of your own there would be far more, so there is no result then.
 - **Not in this study**: 3D-printed bodies, lattices, Rigid Body Connectors and Bolt Connectors. Fission 180 says so before it solves.
 - **More steps, better numbers for what stays bent.** Where a part is stretched for good by a few percent, too few steps make
   what stays come out a little small: 1.5 % with 4 steps, 0.4 % with 80, on a bar stretched by 2.5 %.
 - **A finer mesh** matters where a part yields: solve again with a smaller element size there and compare what stays.
 
 ## Snap fits and pressing parts together
+
+> **Still grey in the list: Quasi-Static Event Simulation.** Not all of its checks pass yet, so it cannot be made. This is how it will work.
 
 SIMULATION > New Simulation Study > **Quasi-Static Event Simulation** follows parts that move and meet, slowly: does the hook
 break when the lid clicks on? How hard must I push? Does the pin stay in?
@@ -121,6 +126,8 @@ Good to know: move a part by a distance, not by a force. Past its tightest point
 rigid bodies pass through each other. Nothing swings in this study: a drop or a blow is not for it, but for the next one.
 
 ## Drops and impacts
+
+> **Still grey in the list: Event Simulation.** Not all of its checks pass yet, so it cannot be made. This is how it will work.
 
 SIMULATION > New Simulation Study > **Event Simulation** follows a very short moment in which speed and weight matter: a phone that lands
 on concrete, a hammer on a bracket, a ball against a guard. It shows how hard the hit is, where the part is stressed, whether it stays bent and how it

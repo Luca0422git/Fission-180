@@ -44,8 +44,8 @@ time you start it, but treat that as a safety net, not a plan.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
-- **Simulation has eight of Fusion's study types**: Static Stress, Modal Frequencies, Structural
-  Buckling, Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static Event Simulation and Event Simulation (next points). Structural Buckling has no adaptive mesh refinement. A
+- **Simulation has seven of Fusion's study types**: Static Stress, Modal Frequencies, Structural
+  Buckling, Thermal, Thermal Stress, Nonlinear Static Stress and Injection Molding (an estimate). Structural Buckling has no adaptive mesh refinement. A
   Thermal study finds the temperatures after a long time, or over time (Study Settings > Heat over Time)
   under loads that stay the same; the stress over time is not worked out. Parts that touch pass it freely, and
   faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
@@ -57,11 +57,11 @@ time you start it, but treat that as a safety net, not a plan.
   is followed to about 70 degrees. A face with a Moment, a Remote Force, a Remote constraint or a Pin on it moves as one stiff piece. How much stronger
   a metal gets past its yield point comes from the material library, where it has the data. Lattices, 3D-printed bodies,
   Rigid Body Connectors and Bolt Connectors cannot be in it.
-- **Quasi-Static Event Simulation** ([Snap fits and pressing parts together](nonlinear.md#snap-fits-and-pressing-parts-together))
+- (Still grey in the list: Quasi-Static Event Simulation.) **Quasi-Static Event Simulation** ([Snap fits and pressing parts together](nonlinear.md#snap-fits-and-pressing-parts-together))
   is for parts that are pushed together slowly: drops and blows are for the next one. It takes minutes. Nothing cracks or wears. Two rigid bodies pass
   through each other. A hook that catches on a sharp edge can stop the solve early: it keeps what it reached and says how far
   that is. Remote constraints and loads, Point Masses and connectors cannot be in it.
-- **Event Simulation** ([Drops and impacts](nonlinear.md#drops-and-impacts)) follows a drop or a blow over a few thousandths of a second. It
+- (Still grey in the list: Event Simulation.) **Event Simulation** ([Drops and impacts](nonlinear.md#drops-and-impacts)) follows a drop or a blow over a few thousandths of a second. It
   can take many minutes: Fusion solves it in Autodesk's cloud, Fission 180 on this computer. Nothing tears or cracks in it, a
   material is not stronger or more brittle when it is hit fast, and the air is left out: it does not promise that a part survives a fall.
   The acceleration of a single point jumps about; go by the force, and when something hard lands flat not by its very first peak, which reads up to a third too high. Long events (a heavy part on a soft one, many milliseconds) take
@@ -161,7 +161,7 @@ time you start it, but treat that as a safety net, not a plan.
   surface modeling, patterns, components and joints, mesh, drawings, 3D printing, and more;
   the Form workspace (sculpting: [sculpting.md](sculpting.md));
   the Simulation workspace's Static Stress, Modal Frequencies, Structural Buckling,
-  Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static Event Simulation and Event Simulation studies; Render ([render.md](render.md): its renderer comes with the next full build);
+  Thermal, Thermal Stress, Nonlinear Static Stress and Injection Molding (an estimate) studies; Render ([render.md](render.md): its renderer comes with the next full build);
   Animation; and Manufacture's milling. It does **not** have
   the other simulation studies (events such as drops and impacts, shape optimization), turning, multi-axis or additive CAM, electronics, Generative
   Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed

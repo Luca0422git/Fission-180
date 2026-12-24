@@ -19,6 +19,7 @@ from . import log
 from . import simulation_core as core
 from . import simulation_io as sio
 from . import simulation_meeting as meeting
+from . import simulation_meeting_core as meets
 from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 from . import simulation_studies as studies
@@ -484,7 +485,9 @@ class Steps(meeting.Meeting, studies.Side):
                 names = tuple(dict.fromkeys(self.job._owners[k - 1].Name for k in solids))
                 skins[names] = sorted(set(faces).union(*(outer.get(n, ()) for n in names)))
             along = [self._surface_of(f, skin) for f, skin in zip(touching, skins.values())]
+            share = self._curved_contact(c)
             if slides:
+                c = dict(c, share=share)
                 sides = [on for on, _round in along]
             else:
                 boxes = {names: self._face_boxes(skin)[0] for names, skin in skins.items()}
@@ -495,6 +498,9 @@ class Steps(meeting.Meeting, studies.Side):
             self.meet.append(tuple(sides))
             out.append(dict(c, a_faces=sides[0], b_faces=sides[1]))
         return out
+
+    def finer(self):
+        return {} if motion.moving(self.kind) else self._finer()
 
     def curve_of(self, label):
         return self.curves.get(label, (STUDY_CURVE, self.curve))
@@ -679,6 +685,7 @@ class Steps(meeting.Meeting, studies.Side):
             for name, rows in nl.reactions_over(self.text()).items()
         }
         self._applied()
+        self._slid()
         self._turned()
         self._went_past()
         self.ready = True
@@ -1045,4 +1052,8 @@ def checks(study, case):
         if not item.Suppressed and info["kind"] in LEFT_OUT:
             title = core.kind_info(info["category"], info["kind"])["title"]
             out.append(("error", "%s: %s" % (item.Label, TURNS_WRONG % title)))
+    if not motion.moving(studies.kind_of(study)):
+        for a, b, _face, size, many in meeting.round_plan(study):
+            if many:
+                out.append(("warning", meets.MANY % (a.Label, b.Label, core.fmt(size, 3))))
     return out
