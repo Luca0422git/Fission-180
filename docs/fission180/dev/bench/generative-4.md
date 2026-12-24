@@ -170,6 +170,24 @@ Made afterwards from the saved design with the check of 1a299c96ead (a script ou
 - `LOOK      [39.6699, 6.9833, 0.9901]: [(0.0, 33.1, 'inside', 2.478, [(1.918, 'Plane'), (1.483, 'Plane')]), (0.0, 20.9, 'inside', 2.217, [(1.918, 'Plane'), (2.129, 'Plane')]), (0.0, 38.6, 'outside', 2.018, [(2.129, 'Plane'), (1.684, 'Plane')]), (0.0, 90.3, 'outside', 1.64, [(1.483, 'Plane'), (1.65, 'Plane')]), (0.0, 49.7, 'outside', 2.216, [(1.684, 'Plane'), (2.051, 'Plane')]), (0.0, 33.0, 'inside', 2.39, [(2.036, 'Plane'), (2.051, 'Plane')])]`
 - `LOOK done`
 - `LOOK free Outcome 1: 54.57 g, safety in the run 2.283, 1393 faces, cube 2.331 mm`
+- `LOOK   mesh 1, Load Case 1: 42591 nodes, 51 s, safety 2.283, counted 120.91 MPa, at the edge of what Fixed 1 holds (there 230 MPa, grown 1.16 times); OUTSIDE the rims 109.92 MPa at [4.9276, -0.2228, 0.4027], elements 0.642 mm`
+- `LOOK      [4.9276, -0.2228, 0.4027]: [(1.016, 90.0, 'outside', 11.467, [(472.903, 'Plane'), (251.327, 'Cylinder')]), (1.035, 90.0, 'outside', 11.95, [(472.903, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 1, Aside: 42591 nodes, 52 s, safety 7.763, counted 35.553 MPa, away from held edges; OUTSIDE the rims 35.553 MPa at [2.1155, 3.3948, 5.1404], elements 0.729 mm`
+- `LOOK      [2.1155, 3.3948, 5.1404]: []`
+- `LOOK   mesh 2, Load Case 1: 69935 nodes, 83 s, safety 2.294, counted 120.32 MPa, at the edge of what Fixed 1 holds (there 312.4 MPa, grown 1.16 times); OUTSIDE the rims 109.38 MPa (-0.5 %) at [4.9337, -0.1448, 9.587], elements 0.645 mm`
+- `LOOK      [4.9337, -0.1448, 9.587]: [(1.023, 90.0, 'outside', 9.884, [(472.662, 'Plane'), (251.327, 'Cylinder')]), (1.031, 90.0, 'outside', 9.583, [(472.662, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 2, Aside: 69935 nodes, 83 s, safety 7.728, counted 35.716 MPa, away from held edges; OUTSIDE the rims 35.716 MPa (+0.5 %) at [2.3391, -3.2448, 7.553], elements 0.727 mm`
+- `LOOK      [2.3391, -3.2448, 7.553]: []`
+- `LOOK   mesh 3, Load Case 1: 76645 nodes, 92 s, safety 2.273, counted 121.43 MPa, at the edge of what Fixed 1 holds (there 384 MPa, grown 1.16 times); OUTSIDE the rims 110.39 MPa (+0.9 %) at [4.9294, 0.1918, 0.4], elements 0.631 mm`
+- `LOOK      [4.9294, 0.1918, 0.4]: [(1.015, 90.0, 'outside', 11.95, [(472.903, 'Plane'), (251.327, 'Cylinder')]), (1.03, 90.0, 'outside', 11.467, [(472.903, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 3, Aside: 76645 nodes, 93 s, safety 7.746, counted 35.63 MPa, away from held edges; OUTSIDE the rims 35.63 MPa (-0.2 %) at [2.1524, 3.3715, 5.1682], elements 0.657 mm`
+- `LOOK      [2.1524, 3.3715, 5.1682]: []`
+- `LOOK   mesh 4: no answer after 142 s: The mesh did not get finer where the stress is highest.`
+- `LOOK   mesh 4, Load Case 1, turned down, but measured: OUTSIDE the rims 109.29 MPa (-1.0 %) at [4.9624, -0.1724, 0.2875], elements 0.404 mm`
+- `LOOK      [4.9624, -0.1724, 0.2875]: [(1.007, 90.0, 'outside', 11.467, [(472.903, 'Plane'), (251.327, 'Cylinder')]), (1.019, 90.0, 'outside', 11.95, [(472.903, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 4, Aside, turned down, but measured: OUTSIDE the rims 35.64 MPa (+0.0 %) at [2.1832, 3.3516, 4.7578], elements 0.394 mm`
+- `LOOK      [2.1832, 3.3516, 4.7578]: []`
+- `LOOK done`
 
 ## Passes where a finer mesh raised the stress by more than the room left
 
@@ -829,6 +847,8 @@ wrapper done 1505 s
 ```
 [Fission 180] Generative Study 1: 2 outcomes to work out
 [Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, 26.54 g is estimated to give a safety factor of 0.808 where 2 is asked: searching for 39.17 g
+KEPT inputs of make-1
 ```
 
 ## Kept files of runs with a BAD line
