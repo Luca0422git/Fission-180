@@ -2369,8 +2369,9 @@ def the_bracket():
     check("both load cases are checked", len(first["new"]["cases"]) == 2, first["new"]["cases"])
     check("as stiff as its weight allows, about", first["efficiency"] > 0.8, first["efficiency"])
     near("movement: the check and the estimate", first["new"]["movement"], first["estimate"]["movement"], 0.15)
-    # (the estimate is mostly too kind, cubes cannot show a fillet: a hot spot is the check's to find, and the person is told)
-    apart = first["estimate"]["safety"] / first["new"]["safety"]
+    # (the estimate is mostly too kind, cubes cannot show a fillet: a hot spot is the check's to find, and the person is told; it knows
+    # nothing of a crease's careful bound: compared without that)
+    apart = first["estimate"]["safety"] / max(first["new"]["safety"], first["new"].get("surely") or 0.0)
     check("an estimate that is far kinder than the check is said", (apart > 2.0) == bool(first["doubt"]), (apart, first["doubt"]))
     solid = shape_study.solid_of(study)
     rounds = [f for f in solid.Faces if f.Surface.TypeId == "Part::GeomCylinder"]
