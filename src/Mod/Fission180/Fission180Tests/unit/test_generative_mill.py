@@ -171,6 +171,7 @@ class Cutter(unittest.TestCase):
         self.assertGreater(out[PAD + 30, PAD + 30, PAD + 3], 0)
 
 
+@unittest.skipIf(np is None, "NumPy and SciPy needed")
 class Line(unittest.TestCase):
     """A cut part's outline as arcs and straight pieces."""
 
