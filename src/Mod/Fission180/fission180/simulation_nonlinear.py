@@ -179,7 +179,6 @@ class Steps(meeting.Meeting, studies.Side):
         self.reached = 0.0
         self.strayed = []  # [(time, label)] of the moments shown whose force is not to be trusted
         self.stopped = False  # the person stopped it, and wants what it has solved
-        self.pace = 1.0  # how long the solver's clock takes for 1 of the study's (simulation_slow.py)
         self._fresh_meeting()
         self.flew = False  # a part thrown away by its load (watch)
 
@@ -543,11 +542,11 @@ class Steps(meeting.Meeting, studies.Side):
         rest = {n: v for n, v in whole.items() if max(abs(c) for c in v) > 1e-9 * size}
         if rest:  # (a part that turns: along the study's curve)
             groups.append((STUDY_CURVE, self.curve, rest))
-        lines = nl.amplitude(STUDY_CURVE, self._paced(self.curve))
+        lines = nl.amplitude(STUDY_CURVE, self.curve)
         for name, points in self.curves.values():
-            lines += nl.amplitude(name, self._paced(points))
-        before, loads = nl.load_cards([(name, self._paced(p), g) for name, p, g in groups])
-        lines += before + nl.time_points(nl.TIMES, [t * self.pace for t in self.kept])
+            lines += nl.amplitude(name, points)
+        before, loads = nl.load_cards(groups)
+        lines += before + nl.time_points(nl.TIMES, self.kept)
         f.write("\n".join(lines) + "\n")
         inner = []
         spc = extra.get("spc") or {}
@@ -577,11 +576,6 @@ class Steps(meeting.Meeting, studies.Side):
         plastic = any(b["yield"] for b in self.behaviours.values())
         f.write(self.step(text, plastic, self.touching or bool(extra.get("contact_output"))))
 
-    def _paced(self, points, by=None):
-        """A curve on the solver's clock (or, with by, from it)."""
-        by = by or self.pace
-        return points if by == 1.0 else tuple((t * by, m) for t, m in points)
-
     def step(self, inner, plastic, contact):
         """The solver's step. inner: what is in it; contact: whether bodies touch."""
         return nl.static_step(self.kept, True, inner, bool(self.tries), plastic=plastic, contact=contact)
@@ -591,7 +585,7 @@ class Steps(meeting.Meeting, studies.Side):
         try:
             with open(self.base(self.job._input + ".sta"), encoding="utf-8") as handle:
                 reached, count = nl.progress(handle.read())
-                return reached / self.pace, count
+                return reached, count
         except OSError:
             return 0.0, 0
 
@@ -662,7 +656,7 @@ class Steps(meeting.Meeting, studies.Side):
         blocks = self._blocks(self.base(job._input + ".frd"), times)
         found = {}  # time -> {name: (ids, values)}
         for (name, _step, ids, values), t in zip(blocks, times):
-            found.setdefault(t / self.pace, {}).setdefault(name, (ids, values))
+            found.setdefault(t, {}).setdefault(name, (ids, values))
         stamps = sorted(found)
         used = set()
         for nodes in plain.volumes.values():
@@ -703,7 +697,7 @@ class Steps(meeting.Meeting, studies.Side):
         self._leave_out_crushed()
         self._leave_out_inside()
         self.pin_forces = {
-            name: [(t / self.pace, force) for t, force in rows]
+            name: list(rows)
             for name, rows in nl.reactions_over(self.text()).items()
         }
         self._applied()
@@ -762,7 +756,7 @@ class Steps(meeting.Meeting, studies.Side):
             text = f.read()
         wanted = set(self.held).union(*self.carried.values())
         self.at_held = [
-            (self._paced(points, 1.0 / self.pace), core.inp_loads_at(text, wanted, name))
+            (points, core.inp_loads_at(text, wanted, name))
             for name, points in nl.amplitudes(text).items()
         ]
 

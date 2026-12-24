@@ -6,7 +6,7 @@ no other solver). Units mm, N, MPa, s, t, mJ. E / h = Young's modulus over the s
 Its manual could not be read from where this was done: what cards do is known from trying them.
 
 Rules made from this: `fission180/simulation_motion_core.contact_cards`, `fission180/simulation_contact_core.py`;
-the solve: `fission180/simulation_quasi.py`, and `simulation_slow.py` (off); checks: `Fission180Tests/headless/sim_quasi_check.py`.
+the solve: `fission180/simulation_quasi.py`; checks: `Fission180Tests/headless/sim_quasi_check.py`.
 
 ## Which contact
 
@@ -103,7 +103,8 @@ E 1800, noses of 0.5, 0.25, 0.125 mm:
 Why it stops: at a new touch CalculiX compares its sum of energies with that at the start, and asks for shorter increments
 when it is off. The work of a prescribed movement is not in that sum. The **ballast** is one free element far away, whose energy
 is so large that the sum stays right in percent. It switches that check off, it does not repair it, so the energies and the forces
-that stand alone have to be judged by us. The slow way never ran a hook through the product.
+that stand alone have to be judged by us. It never ran a hook through the product, and with
+the static way through it was taken out again (2026-12-24).
 
 ## A ring pressed on a shaft
 

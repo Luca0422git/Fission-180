@@ -236,6 +236,12 @@ class TestMissed(unittest.TestCase):
         self.assertIn("Nothing was hit", nl.sentences("event", self.done({"why": "never", "bodies": [["A"], ["B"]]}))[0])
         self.assertEqual(("above", "Nothing yields"), nl.short("event", self.done(None)))
 
+    def test_a_solve_the_person_stopped_says_both(self):
+        done = self.done({"why": "never", "bodies": [["A"], ["B"]]}, reached=5e-4, stopped=True)
+        said = nl.sentences("quasi_static", done)
+        self.assertIn("You stopped the solve", said[0])
+        self.assertIn("Nothing touched", said[1])
+
     def test_a_solve_that_stopped_says_both(self):
         done = self.done({"why": "never", "bodies": [["A"], ["B"]]}, reached=5e-4)
         self.assertEqual("below", nl.short("event", done)[0])

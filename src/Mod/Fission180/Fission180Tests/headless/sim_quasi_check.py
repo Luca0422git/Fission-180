@@ -169,6 +169,8 @@ def stopped(doc):
     said = " ".join(nl.sentences(KIND, done))
     if "You stopped" not in said:
         bad("nothing says that the person stopped it: %s" % said)
+    if bool(done["missed"]) != ("Nothing touched" in said):
+        bad("stopped before the two met (%s), and it says: %s" % (done["missed"], said))
 
 
 @case
@@ -795,7 +797,5 @@ def misses(doc):
 
 def main():
     only = os.environ.get("QUASI_ONLY", "")
-    if os.environ.get("QUASI_SLOW"):  # the second try with the parts' mass, not in the product yet
-        contact_core.SECOND_TRY = True
     cases = CASES + [f for f in OPEN if f.__name__ in only.split()]
     base.run(cases, "quasi", KIND, only)

@@ -185,10 +185,10 @@ class Quasi(simulation_motion.Moving):
         whole = [t for t in self.kept if 0 < t <= self.reached + 1e-6 * self.end][-1:] + self.shown
 
         def keep(name, now):
-            return name == "FORC" or any(abs(now / self.pace - t) <= 1e-4 * self.end for t in whole)
+            return name == "FORC" or any(abs(now - t) <= 1e-4 * self.end for t in whole)
 
         blocks = steps.sio.read_fields(path, self.TABLES, self.job._cancelled_check, times, keep)
-        self.forces_seen = [(t / self.pace, b[2:]) for b, t in zip(blocks, times) if b[0] == "FORC"]
+        self.forces_seen = [(t, b[2:]) for b, t in zip(blocks, times) if b[0] == "FORC"]
         return blocks
 
     def _look_over(self):

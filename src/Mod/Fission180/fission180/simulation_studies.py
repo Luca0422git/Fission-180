@@ -68,10 +68,6 @@ def side_of(job):
             from . import simulation_event
 
             made = simulation_event.Event
-        elif contact_core.SECOND_TRY:
-            from . import simulation_slow
-
-            made = simulation_slow.Quasi
         else:
             from . import simulation_quasi
 
