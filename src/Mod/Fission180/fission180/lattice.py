@@ -12,7 +12,7 @@ import math
 
 import numpy as np
 
-from . import bodies, lattice_core as core, lattice_cut_core as cut_core, log
+from . import bodies, lattice_core as core, lattice_cut_core as cut_core, log, shape_id
 from .lattice_core import LatticeError
 from .mesh_core import MeshError
 
@@ -375,7 +375,7 @@ def _stamp(source):
     shape = source.Shape
     if shape.isNull():
         return source.Name, None
-    return source.Name, shape.hashCode(), tuple(source.getGlobalPlacement().toMatrix().A)
+    return source.Name, shape_id.of(shape), tuple(source.getGlobalPlacement().toMatrix().A)
 
 
 # ------------------------------------------------------------------ the lattice

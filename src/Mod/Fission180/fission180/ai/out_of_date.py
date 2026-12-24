@@ -7,7 +7,7 @@ place: the executor puts line() before the answers of LOOKS_AT_SHAPES."""
 import math
 import time
 
-from .. import warn
+from .. import shape_id, warn
 
 LOOKS_AT_SHAPES = frozenset((
     "inspect_design", "check_design", "query_geometry", "measure", "physical_properties",
@@ -97,7 +97,7 @@ def largest_blend(step):
         base = step.Base[0].Shape
         size = float(step.Radius if fillet else step.Size)
         wanted = [str(name).rsplit(".", 1)[-1] for name in step.Base[1]]
-        key = (base.hashCode(), size, tuple(wanted), bool(step.UseAllEdges))
+        key = (shape_id.of(base), size, tuple(wanted), bool(step.UseAllEdges))
         slot = (step.Document.Name, step.Name)
         if slot in _LIMITS and _LIMITS[slot][0] == key:
             return _LIMITS[slot][1]
@@ -109,6 +109,8 @@ def largest_blend(step):
                 found = base.getElement(name)
                 edges += found.Edges if found.ShapeType == "Face" else [found]
         limit = _search(base.makeFillet if fillet else base.makeChamfer, edges, size)
+        if len(_LIMITS) >= 16:  # (each keeps its part's shape)
+            _LIMITS.pop(next(iter(_LIMITS)))
         _LIMITS[slot] = (key, limit)
         return limit
     except Exception:
