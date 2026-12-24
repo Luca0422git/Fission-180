@@ -109,26 +109,12 @@ def _wish(wish):
     return "%s, %s, %s" % (_core().way_text(wish["making"]), goal, wish["material"]["name"])
 
 
-_WAITING = []
-
-
-def _action(name):
-    """`action`, but for a tool that is not offered yet (catalog/generative_tools.READY)."""
-    if generative_tools.READY:
-        return action(name)
-    return lambda handler: _WAITING.append((name, handler)) or handler
-
-
 def switch_on():
-    """The tools are there although the workspace is grey: for the checks."""
+    """The tools are there even if the workspace is greyed out again (generative_tools.READY): for the checks."""
     generative_tools.switch_on()
-    while _WAITING:
-        name, handler = _WAITING.pop(0)
-        action(name)(handler)
 
 
-
-@_action("generative_study")
+@action("generative_study")
 def generative_study(ctx, args):
     gen = _gen()
     doc = ctx.need_doc()
@@ -171,7 +157,7 @@ def _follow():
     generative_ui.refresh()
 
 
-@_action("generate_outcomes")
+@action("generate_outcomes")
 def generate_outcomes(ctx, args):
     gen = _gen()
     study = study_of(ctx, args.get("study"))
@@ -302,7 +288,7 @@ def _table(study, rows):
     return out
 
 
-@_action("list_outcomes")
+@action("list_outcomes")
 def list_outcomes(ctx, args):
     gen = _gen()
     study = study_of(ctx, args.get("study"))
@@ -355,7 +341,7 @@ def _show(ctx, study, names):
     return " Shown side by side: %s." % ", ".join(o.Label for o in found)
 
 
-@_action("make_outcome")
+@action("make_outcome")
 def make_outcome(ctx, args):
     gen = _gen()
     study = study_of(ctx, args.get("study"))
