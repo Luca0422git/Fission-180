@@ -386,6 +386,14 @@ def snaps(doc, snap, key):
         if f.BoundBox.ZMin > low - 1e-6 and f.BoundBox.ZLength > 1e-3
     ]
     sim.add_item(study, "mesh", "local", nose, {"size": size})
+    if os.environ.get("QUASI_BEND_MM"):  # the size on the rounded edges of both
+        bends = [
+            (body, "Face%d" % k)
+            for body in (arm, catch)
+            for k, f in enumerate(body.Shape.Faces, 1)
+            if f.Surface.TypeId == "Part::GeomCylinder"
+        ]
+        sim.add_item(study, "mesh", "local", bends, {"size": float(os.environ["QUASI_BEND_MM"])})
     moves = {"x": snap.travel, "y": 0.0, "z": 0.0}
     push = sim.add_item(study, "constraint", "prescribed_translation", [flat(arm, 0, 0.0)], moves)
     steps.set_item_curve(push, [[0, 0], [1, 1], [2, 0]])
