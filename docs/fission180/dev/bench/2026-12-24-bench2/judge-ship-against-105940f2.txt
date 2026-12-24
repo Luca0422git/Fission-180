@@ -1,0 +1,72 @@
+Judge set (next/gen-b-set 88bb6781885), four bodies: ship = 1a4966b6359, old = 105940f2, mv1/mv2/mv3 = 105940f2 with only
+generative_mill.py of 9b4b7c6b / 3b4ff02f / 393774b5. The bodies' rule.pkl runs the checkout's own generative_mill.py; the densities were
+found with the older rule.
+
+old free3         ok                        66 s  tries 1 mended 0 dropped 0.0  quality 0.0092 0.0072 0.0167, volume +0.23 % (1.14 of the density's), thinnest 3.40 mm at (6.7, -10.3, 3.4), density there 3.86; most lost 0.70 mm at (5.5, -10.1, 6.6), limit 1.17, on 0.00 mm2; thin wedges on 147.6 mm2, at most 1.27 mm deep, at (11.9, 14.0, -4.0); ribs lost 0, webs 0 
+old free2         ok                        99 s  tries 2 mended 0 dropped 0.0  quality 0.0049 0.0033 0.0223, volume +0.21 % (1.06 of the density's), thinnest 2.77 mm at (1.0, -10.1, 2.5), density there 2.39; most lost 1.11 mm at (4.8, -10.1, 7.0), limit 1.17, on 0.00 mm2; thin wedges on 130.7 mm2, at most 1.21 mm deep, at (11.4, 14.0, -4.0); ribs lost 0, webs 0 
+ship free3         FAIL quality             153 s  tries 3 mended 0 dropped 0.0  quality 0.0073 0.0000 0.0226 again at 6 (plain), volume +0.29 % (1.14 of the density's), thinnest 1.14 mm at (43.3, 7.0, 5.3), density there 0.00; most lost 0.48 mm at (41.8, 9.3, 10.3), limit 1.17, on 0.00 mm2; thin wedges on 130.1 mm2, at most 1.24 mm deep, at (6.3, 14.0, -4.0); ribs lost 0, webs 0 
+ship free2         FAIL volume thin         262 s  tries 2 mended 1 dropped 0.0  quality 0.0060 0.0066 0.0188, volume +3.74 % (1.06 of the density's), thinnest 1.75 mm at (46.8, 0.9, 4.4), density there 0.00; most lost 1.58 mm at (20.0, 9.4, 1.8), limit 1.17, on 3.42 mm2; thin wedges on 123.0 mm2, at most 1.23 mm deep, at (5.5, 14.0, -4.0); ribs lost 0, webs 0 
+ship r3_print_5    FAIL clean quality volume thin   164 s  tries 4 mended 0 dropped 0.0  quality 0.0008 0.0012 0.0011 again at 9, volume +1.01 % (1.04 of the density's), thinnest 0.09 mm at (13.7, -0.7, 13.1), density there 0.00; most lost 1.34 mm at (38.6, -9.8, 8.2), limit 1.17, on 16.61 mm2; thin wedges on 66.2 mm2, at most 1.24 mm deep, at (11.8, 14.0, -4.0); ribs lost 0, webs 0 a strip of a face
+old r3_print_5    ok                       159 s  tries 2 mended 1 dropped 0.0  quality 0.0076 0.0093 0.0017, volume -0.22 % (1.04 of the density's), thinnest 3.43 mm at (20.2, 14.0, -0.8), density there 0.00; most lost 0.00 mm at (1.2, -13.9, -3.8), limit 1.17, on 0.00 mm2; thin wedges on 81.8 mm2, at most 1.25 mm deep, at (5.7, -14.0, -4.0); ribs lost 0, webs 0 
+ship r3_print_2    FAIL clean               218 s  tries 5 mended 0 dropped 0.0  quality 0.0026 0.0021 0.0020, volume -0.18 % (1.21 of the density's), nothing under two cubes; thin wedges on 147.7 mm2, at most 1.26 mm deep, at (11.2, 14.0, -4.0); ribs lost 0, webs 0 a strip of a face
+mv1 free3         ok                       157 s  tries 1 mended 0 dropped 0.0  quality 0.0062 0.0103 0.0141, volume +0.67 % (1.14 of the density's), thinnest 0.53 mm at (25.0, 4.8, 10.0), density there 0.00; most lost 0.69 mm at (42.0, -9.3, 0.0), limit 1.17, on 0.00 mm2; thin wedges on 137.1 mm2, at most 1.22 mm deep, at (5.9, 14.0, -4.0); ribs lost 0, webs 0 
+old r3_print_2    ok                       184 s  tries 1 mended 2 dropped 0.0  quality 0.0037 0.0068 0.0156, volume +0.07 % (1.21 of the density's), thinnest 0.02 mm at (25.0, -4.3, 1.7), density there 0.00; most lost 0.00 mm at (13.4, -5.3, -3.2), limit 1.17, on 0.00 mm2; thin wedges on 348.5 mm2, at most 1.76 mm deep, at (47.6, 0.1, 11.8); ribs lost 0, webs 2 
+mv3 free3         FAIL quality             258 s  tries 3 mended 0 dropped 0.0  quality 0.0073 0.0000 0.0226 again at 6 (plain), volume +0.29 % (1.14 of the density's), thinnest 1.14 mm at (43.3, 7.0, 5.3), density there 0.00; most lost 0.48 mm at (41.8, 9.3, 10.3), limit 1.17, on 0.00 mm2; thin wedges on 130.1 mm2, at most 1.24 mm deep, at (6.3, 14.0, -4.0); ribs lost 0, webs 0 
+
+Real searches of 2026-12-24 (157dc973c54; mill also on 3a8a6e40), what the log says of each body:
+== job20/free.log
+body 1 of shape 1: safety factor 2.41 (estimate 2.75), movement 0.2222 mm (estimate 0.2368), 47.79 g
+the solid of this body has a tiny edge
+body 2 of shape 2: safety factor 1.71 (estimate 2.22), movement 0.2608 mm (estimate 0.2704), 40.71 g
+the solid of this body has a tiny edge
+body 3 of shape 2: safety factor 1.17 (estimate 2.22), movement 0.2404 mm (estimate 0.2704), 44.54 g
+the solid of this body has a tiny edge
+body 4 of shape 1: safety factor 2.45 (estimate 2.75), movement 0.2287 mm (estimate 0.2368), 46.53 g
+the solid of this body has a tiny edge
+body 5 of shape 1: safety factor 2.2 (estimate 2.75), movement 0.2653 mm (estimate 0.2368), 41.88 g
+the solid of this body has a tiny edge
+body 6 of shape 3: safety factor 1.21 (estimate 1.  2213.8 s  Measuring how well it can be made
+the solid of this body has a tiny edge
+== job20/small.log
+body 1 of shape 1: safety factor 2.43 (estimate 4.7), movement 0.1863 mm (estimate 0.1102), 70.12 g
+the solid of this body has a tiny edge
+== job20/stiff.log
+body 1 of shape 1: safety factor 2.45 (estimate 2.87), movement 0.229 mm (estimate 0.2494), 47.38 g
+the solid of this body has a tiny edge
+== job20/gravity.log
+body 1 of shape 1: safety factor 2.45 (estimate 2.87), movement 0.2287 mm (estimate 0.2494), 47.41 g
+the solid of this body has a tiny edge
+== job20/cut.log
+body 1 of shape 1: safety factor 1.53 (estimate 1.81), movement 0.4788 mm (estimate 0.4118), 40.14 g
+body 2 of shape 1: safety factor 1.74 (estimate 1.81), movement 0.3706 mm (estimate 0.4118), 45.33 g
+body 3 of shape 2: safety factor 1.47 (estimate 1.78), movement 0.3193 mm (estimate 0.3451), 56.72 g
+body 4 of shape 3: safety factor 1.46 (estimate 1.79), movement 0.3215 mm (estimate 0.3425), 58.02 g
+== job20/mill.log
+body 1 of shape 1: safety factor 2.38 (estimate 2.67), movement 0.2099 mm (estimate 0.1936), 69.98 g
+body 2 of shape 2: safety factor 2.33 (estimate 2.49), movement 0.2143 mm (estimate 0.2108), 59.51 g
+the solid of this body has a strip of a face
+body 3 of shape 3: safety factor 2.17 (estimate 2.31), movement 0.2456 mm (estimate 0.2549), 50.79 g
+the solid of this body has a strip of a face
+body 4 of shape 3: safety factor 2.18 (estimate 2.31), movement 0.2535 mm (estimate 0.2549), 48.37 g
+the solid of this body has a strip of a face
+body 5 of shape 3: safety factor 2.17 (estimate 2.31), movement 0.2604 mm (estimate 0.2549), 47.5 g
+the solid of this body has a strip of a face
+== job21/mill.log
+body 1 of shape 1: safety factor 2.38 (estimate 2.67), movement 0.2099 mm (estimate 0.1936), 69.98 g
+body 2 of shape 2: safety factor 2.33 (estimate 2.49), movement 0.2143 mm (estimate 0.2108), 59.51 g
+the solid of this body has a strip of a face
+body 3 of shape 3: safety factor 2.17 (estimate 2.31), movement 0.2456 mm (estimate 0.2549), 50.79 g
+the solid of this body has a strip of a face
+body 4 of shape 3: safety factor 2.18 (estimate 2.31), movement 0.2535 mm (estimate 0.2549), 48.37 g
+the solid of this body has a strip of a face
+body 5 of shape 3: safety factor 2.17 (estimate 2.31), movement 0.2604 mm (estimate 0.2549), 47.5 g
+the solid of this body has a strip of a face
+body 6 of shape 4: safety factor 2.03 (estimate 2.21), movement 0.3017 mm (estimate 0.299), 41.4 g
+
+The body on disk from mill on 157dc973c54 (41.4 g, the sixth), judged without its density (cubes 2.33 mm):
+volume 15334 mm3, 1764 faces, valid, closed, clean, no strips; elements 0.0137 0.0127 0.0312; thin wedges on 3.8 mm2, at most 0.35 mm deep
+
+mv2 (ended last):
+mv2 free3         FAIL clean               303 s  tries 4 mended 0 dropped 0.0  quality 0.0045 0.0103 0.0155 again at 6, volume +0.81 % (1.14 of the density's), thinnest 2.60 mm at (28.4, -13.9, 11.6), density there 0.00; most lost 0.78 mm at (42.3, -9.3, 9.9), limit 1.17, on 0.00 mm2; thin wedges on 138.6 mm2, at most 1.21 mm deep, at (5.6, -14.0, 14.0); ribs lost 0, webs 0 a sliver of a face
+
+Size of free3's file: old 2327608, mv1 2813801, mv2 3702339, mv3 2821037 = the same bytes as ship and as f9466052.
