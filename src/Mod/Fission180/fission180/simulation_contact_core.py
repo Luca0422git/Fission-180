@@ -31,6 +31,47 @@ MANY_BENDS = (
 )
 
 
+# -- a round part pressed into a round hole ---------------------------------------------------------------
+# On the way in the solver takes a wrong state for a good one now and then (a push of 102 kN between 25 and 30,
+# research note): refused until that is cured. In its place such a fit is solved right (sim_quasi_check: ring_fits).
+FITS = 1e-4  # mm: so much thicker than its hole is a round part that still fits
+COAXIAL = 0.1  # of the radius: so far apart may the two axes be
+PRESSED_IN = (
+    "%s is %s mm thicker than the hole in %s, and it is moved along it. The push while a round part is pressed in "
+    "is not solved reliably yet. Draw it where it ends up and move it by 0 mm: the study then shows the pressure "
+    "between the two and their stress. The push to move it is about the friction coefficient x the pressure x the "
+    "area where they touch."
+)
+
+
+def pressed_in(pin, hole, way):
+    """Whether a round part is moved along a round hole that is too small for it.
+
+    pin, hole: (centre, axis, radius, least, most): a point on the axis, its direction (length 1), and from where
+    to where along the axis (from that point) the face goes. way: [(least, most) per axis] of the pin as seen from
+    the hole; None for one that a load can take anywhere."""
+    more = pin[2] - hole[2]
+    axis = hole[1]
+    if more <= FITS or abs(sum(a * b for a, b in zip(pin[1], axis))) < 0.999:
+        return False
+    off = [a - b for a, b in zip(pin[0], hole[0])]
+    ends = [sum((o + s * d) * a for o, d, a in zip(off, pin[1], axis)) for s in pin[3:5]]
+    first, last = min(ends), max(ends)
+    inside = min(last, hole[4]) - max(first, hole[3]) > FITS
+    if way is None:
+        way = [(0.0, 0.0)] * 3 if inside else [(-math.inf if a else 0.0, math.inf if a else 0.0) for a in axis]
+    # (how the way takes it nearest to the hole's axis, and how far along it)
+    near = [o + min(max(-o, low), high) for o, (low, high) in zip(off, way)]
+    along = sum(n * a for n, a in zip(near, axis))
+    if math.sqrt(sum((n - along * a) ** 2 for n, a in zip(near, axis))) > COAXIAL * hole[2]:
+        return False
+    low = sum(min(w[0] * a, w[1] * a) for w, a in zip(way, axis) if a)
+    high = sum(max(w[0] * a, w[1] * a) for w, a in zip(way, axis) if a)
+    if max(-low, high) <= more:
+        return False
+    return min(last + high, hole[4]) - max(first + low, hole[3]) > FITS
+
+
 # How long a solve takes, measured on two hooks (10 012 and 12 743 nodes, one core): about 25 rounds for every
 # element of the rounded edges that a part goes along, 0.1 to 0.17 ms a node each: 46 and 115 minutes. Others of
 # that size needed three tries, 69 and 78 minutes. That is all that is known, so no figure for other studies.

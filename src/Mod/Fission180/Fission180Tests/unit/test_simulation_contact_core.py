@@ -79,5 +79,40 @@ class TestLongest(unittest.TestCase):
         self.assertEqual(contact.steepest([(0, 1)]), 0.0)
 
 
+class TestPressedIn(unittest.TestCase):
+    HOLE = ((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0, 0.0, 10.0)
+
+    def asked(self, radius, way, centre=(0.0, 0.0, -13.0), axis=(0.0, 0.0, 1.0), ends=(0.0, 12.0)):
+        return contact.pressed_in((centre, axis, radius) + ends, self.HOLE, way)
+
+    def test_only_what_is_too_thick_and_goes_in(self):
+        still = (0.0, 0.0)
+        self.assertTrue(self.asked(5.02, [still, still, (0.0, 14.0)]))
+        self.assertFalse(self.asked(5.02, [still, still, (0.0, 0.5)]))  # stops before it
+        self.assertFalse(self.asked(5.0, [still, still, (0.0, 14.0)]))
+        self.assertFalse(self.asked(4.99, [still, still, (0.0, 14.0)]))
+
+    def test_an_axis_the_other_way_round(self):
+        still = (0.0, 0.0)
+        self.assertTrue(self.asked(5.02, [still, still, (0.0, 14.0)], (0, 0, -1), (0, 0, -1), (0.0, 12.0)))
+
+    def test_from_the_side(self):
+        still = (0.0, 0.0)
+        self.assertFalse(self.asked(5.02, [(0.0, 30.0), still, still]))
+        self.assertTrue(self.asked(5.02, [(0.0, 30.0), still, (0.0, 14.0)], (-20.0, 0.0, -13.0)))
+        self.assertFalse(self.asked(5.02, [still, still, (0.0, 14.0)], (-20.0, 0.0, -13.0)))
+        self.assertFalse(self.asked(5.02, [(0.0, 9.0)] * 3, axis=(1.0, 0.0, 0.0)))
+
+    def test_in_its_place(self):
+        still, at = (0.0, 0.0), (0.0, 0.0, 0.0)
+        self.assertFalse(self.asked(5.02, [still] * 3, at))
+        self.assertFalse(self.asked(5.02, None, at))
+        self.assertTrue(self.asked(5.02, [still, still, (-14.0, 0.0)], at))
+
+    def test_a_load_may_take_it_in(self):
+        self.assertTrue(self.asked(5.02, None))
+        self.assertFalse(self.asked(5.02, None, (-20.0, 0.0, -13.0)))
+
+
 if __name__ == "__main__":
     unittest.main()

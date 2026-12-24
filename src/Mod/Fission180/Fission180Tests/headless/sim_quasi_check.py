@@ -326,27 +326,26 @@ def ring_and_shaft(doc, ahead, friction, **settings):
     return study, hub, shaft
 
 
-def ring_half(doc):
-    """The push (N) of a shaft half-way in the ring: it is there from the start, without friction, and what presses
-    the two together times the friction is that push. Lame's pressure on that length alone is less (35.3 kN for
-    46.0): ring and shaft beyond the contact help to hold."""
-    study, hub, shaft = ring_and_shaft(doc, 13.0, 0.0, step_intervals=1)
+def ring_at_rest(doc, ahead, friction=0.0):
+    """(the study, the push in N) of a shaft that is in the ring from the start, `ahead` mm from where it waits in
+    front of it: what presses the two together times the friction coefficient is that push."""
+    study, hub, shaft = ring_and_shaft(doc, ahead, friction, step_intervals=1)
     side = hold(study, [flat(hub, 0, 0.0)], "frictionless")
     hold(study, [flat(hub, 1, 0.0)], "frictionless")
     hold(study, [flat(shaft, 0, 0.0)], "frictionless")
     hold(study, [flat(shaft, 1, 0.0)], "frictionless")
     hold(study, [flat(hub, 2, RING["length"])], x=False, y=False, z=True)
-    ways = {"x": None, "y": None, "z": 0.001}
-    sim.add_item(study, "constraint", "prescribed_translation", [flat(shaft, 2, -18.0)], ways)
+    ways = {"x": None, "y": None, "z": 0.0}
+    sim.add_item(study, "constraint", "prescribed_translation", [flat(shaft, 2, ahead - 31.0)], ways)
     last = solve(study)["moments"][-1]
     # (a quarter's push along X on its cut face is p r L; all round it is 2 pi of that)
     pressed = 2.0 * math.pi * abs(last["reactions"][side.Label][0])
     young = base.material(study, hub)["youngs_mpa"]
     lame = RING["over"] / RING["d"] * young * (RING["outer"] ** 2 - RING["d"] ** 2) / (2.0 * RING["outer"] ** 2)
-    alone = lame * math.pi * RING["d"] * 10.0
+    alone = lame * math.pi * RING["d"] * min(ahead - 3.0, RING["length"])
     push = RING["mu"] * pressed
-    print("  (half-way in, at rest: a push of %.0f N; Lame on that length: %.0f)" % (push, RING["mu"] * alone))
-    return push
+    print("  (%g mm in, at rest: a push of %.0f N; Lame on that length: %.0f)" % (ahead - 3, push, RING["mu"] * alone))
+    return study, push
 
 
 @on_demand
@@ -354,7 +353,7 @@ def ring(doc):
     """A shaft with a chamfer pushed into a ring too small for it by 0.1 mm (Lame). A quarter of both: the
     push ends at mu p pi d L; the ring's inside is pulled round by p (D2 + d2) / (D2 - d2)."""
     d, outer, length, over, mu = (RING[k] for k in ("d", "outer", "length", "over", "mu"))
-    r, travel = d / 2.0, 24.0
+    travel = 24.0
     study, hub, shaft = ring_and_shaft(doc, 0.0, mu, step_intervals=32)
     for body in (hub, shaft):
         hold(study, [flat(body, 0, 0.0)], "frictionless")
@@ -363,10 +362,16 @@ def ring(doc):
     push = sim.add_item(
         study, "constraint", "prescribed_translation", [flat(shaft, 2, -31.0)], {"x": None, "y": None, "z": travel}
     )
-    rows = solve(study, timeout=2400)["moments"]
+    refused = [text for level, text in bends.checks(study) if level == "error"]
+    if len(refused) != 1 or "not solved reliably" not in refused[0]:
+        bad("a shaft pressed into a ring, and the pre-check says %s" % refused)
+    real, bends.pressed_in = bends.pressed_in, lambda study: []  # (solved here all the same)
+    try:
+        rows = solve(study, timeout=2400)["moments"]
+    finally:
+        bends.pressed_in = real
     young = base.material(study, hub)["youngs_mpa"]
-    squeeze = over / d * young * (outer**2 - d**2) / (2.0 * outer**2)
-    whole = mu * squeeze * math.pi * d * length
+    whole = mu * over / d * young * (outer**2 - d**2) / (2.0 * outer**2) * math.pi * d * length
     pushes = [4.0 * abs(row["reactions"][push.Label][2]) for row in rows[1:]]
     for row, force in zip(rows[1:], pushes):
         inside = min(max(travel * row["seconds"] - 3.0, 0.0), length)
@@ -377,9 +382,17 @@ def ring(doc):
             bad("a push that stands out: %.0f, %.0f, %.0f N" % (before, force, after))
     ways = [travel * row["seconds"] - 3.0 for row in rows[1:]]
     half = float(np.interp(length / 2.0, ways, pushes))
-    check("Shaft pushed half-way in, against one at rest there: the force, N", ring_half(doc), half, 5.0)
-    check("Shaft pushed in: the force, N", whole, pushes[-1], 5.0)
-    last = sim.results(study, "t%d" % (len(rows) - 1))
+    check("Shaft pushed half-way in, against one at rest there: the force, N", ring_at_rest(doc, 13.0)[1], half, 5.0)
+    check("Shaft pushed in, against one at rest there: the force, N", ring_at_rest(doc, 24.0)[1], pushes[-1], 5.0)
+    pressed_round(study, len(rows) - 1)
+
+
+def pressed_round(study, moment):
+    """The pressure between ring and shaft and what pulls the ring round, in the middle of its length (Lame)."""
+    d, outer, length = (RING[k] for k in ("d", "outer", "length"))
+    r, young = d / 2.0, base.material(study, sim.study_bodies(study)[0])["youngs_mpa"]
+    squeeze = RING["over"] / d * young * (outer**2 - d**2) / (2.0 * outer**2)
+    last = sim.results(study, "t%d" % moment)
     felt, round_ = [], []
     values = {key: last.values(key) for key in ("contact_pressure", "sxx", "syy", "sxy")}
     for k, point in enumerate(last.points):
@@ -394,6 +407,13 @@ def ring(doc):
     check("Ring on a shaft: the pressure between them, MPa", squeeze, sum(felt) / len(felt), 5.0)
     pulled = squeeze * (outer**2 + d**2) / (outer**2 - d**2)
     check("Ring on a shaft: the ring's inside pulled round, MPa", pulled, sum(round_) / len(round_), 5.0)
+
+
+@case
+def ring_fits(doc):
+    """A shaft drawn where it sits in a ring too small for it by 0.1 mm, and not moved: Lame's pressure and hoop."""
+    study, _push = ring_at_rest(doc, 24.0, RING["mu"])
+    pressed_round(study, 1)
 
 
 class Snap:
@@ -616,6 +636,38 @@ def went_in(doc):
     said = " ".join(nl.sentences(KIND, done or {}))
     if "inside" not in said:
         bad("nothing says why the results stop: %s" % said)
+
+
+@case
+def press_fits_refused(doc):
+    """A round part moved along its axis into a hole too small for it is refused; one that fits, one that only
+    turns or stays, a flat press fit and a pin pushed from the side are not. Nothing is solved."""
+
+    def said(diameter, moves, back=False, slant=False):
+        ring = Part.makeCylinder(10, 10, V(0, 0, 0)).cut(Part.makeCylinder(5, 10, V(0, 0, 0)))
+        pin = Part.makeCylinder(diameter / 2.0, 12, V(0, 0, 0 if back else -13))
+        parts = [ring, pin]
+        if slant:
+            for shape in parts:
+                shape.rotate(V(0, 0, 0), V(0, 1, 0), 90.0)
+        parts = [make_body(doc, shape, name) for shape, name in zip(parts, ("Ring", "Pin"))]
+        study = study_of(doc, parts, 3.0)
+        sim.add_item(study, "constraint", "prescribed_translation", [(parts[1], "")], dict(zip("xyz", moves)))
+        return [text for level, text in bends.checks(study) if level == "error"]
+
+    for name, want, row in (
+        ("0.05 mm too thick, pushed in", 1, (10.05, (0, 0, 14))),
+        ("the same along X", 1, (10.05, (14, 0, 0), False, True)),
+        ("too thick, but it stops in front of the hole", 0, (10.05, (0, 0, 0.5))),
+        ("it fits exactly", 0, (10.0, (0, 0, 14))),
+        ("it has room", 0, (9.98, (0, 0, 14))),
+        ("too thick, in its place", 0, (10.05, (0, 0, 0), True)),
+        ("too thick, pushed out", 1, (10.05, (0, 0, -14), True)),
+        ("too thick, moved past the ring", 0, (10.05, (30, 0, 0))),
+    ):
+        found = said(*row)
+        if len(found) != want or (found and "Pin" not in found[0]):
+            bad("a pin in a ring, %s: %s" % (name, found))
 
 
 @case

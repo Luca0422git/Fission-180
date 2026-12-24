@@ -65,6 +65,47 @@ def ways(study):
     return out
 
 
+def _round(face):
+    """((centre, axis, radius, least, most) of a cylinder, whether it is a hole) of a face; None for another one."""
+    if face.Surface.TypeId != "Part::GeomCylinder":
+        return None
+    surface = face.Surface
+    u0, u1, v0, v1 = face.ParameterRange
+    u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+    away = face.valueAt(u, v) - surface.Center
+    away = away - surface.Axis * away.dot(surface.Axis)
+    ends = sorted((face.valueAt(u, s) - surface.Center).dot(surface.Axis) for s in (v0, v1))
+    return (tuple(surface.Center), tuple(surface.Axis), surface.Radius, *ends), face.normalAt(u, v).dot(away) < 0
+
+
+def pressed_in(study):
+    """[(the round part, the one with the hole, how much too thick in mm)] of what a movement presses in."""
+    from . import simulation_motion
+    from . import simulation_simplify as simplify
+
+    pairs = [row[:2] for row in simulation_motion.pairs(study) if row[2]["type"] == "separation"]
+    if not pairs:
+        return []
+    far, faces, out = ways(study), {}, []
+    for body in {b.Name: b for pair in pairs for b in pair}.values():
+        faces[body.Name] = [row for row in map(_round, simplify.shape_of(study, body).Faces) if row]
+    for a, b in pairs:
+        for pin, hole in ((a, b), (b, a)):
+            mine, other = far.get(pin.Name), far.get(hole.Name)
+            way = None
+            if mine and other:
+                way = [(m[0] - o[1], m[1] - o[0]) for m, o in zip(mine, other)]
+            much = [
+                2.0 * (p[2] - h[2])
+                for p, inner in faces[pin.Name]
+                for h, is_hole in faces[hole.Name]
+                if not inner and is_hole and rules.pressed_in(p, h, way)
+            ]
+            if much:
+                out.append((pin, hole, max(much)))
+    return out
+
+
 def _farthest(study):
     """The longest way (mm) that a Prescribed Translation moves something, there and back."""
     sim, far = studies._sim(), 0.0
@@ -185,6 +226,8 @@ def _same(one, other):
 def checks(study):
     """[(level, sentence)] for the pre-check."""
     out, said, controlled = [], set(), []
+    for pin, hole, much in pressed_in(study):
+        out.append(("error", rules.PRESSED_IN % (pin.Label, core.fmt(much, 3), hole.Label)))
     rows = plan(study, controlled)
     for label, size, radius in controlled:
         if rules.coarse_bend(radius, size) and label not in said:
