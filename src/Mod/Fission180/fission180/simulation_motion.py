@@ -364,7 +364,7 @@ class Moving(steps.Steps):
                 if row[4] is None or set(row[4]) & set(job._plain.groups["Solid"][index][0]):
                     young[body.Name] = max(row[1], young.get(body.Name, 0.0))
         self._look(cards)
-        touch = {(a.Name, b.Name) for a, b, _k in studies._sim()._contact_data(job.study)[0]}
+        touch = [{a.Name, b.Name} for a, b, _k in studies._sim()._contact_data(job.study)[0]]
         lines = []
         for a, b, opts in chosen:
             if a.Name not in outer or b.Name not in outer:
@@ -372,8 +372,6 @@ class Moving(steps.Steps):
             near_a, near_b = self._near(a.Name, b.Name, outer, boxes)
             if not near_a or not near_b:
                 continue
-            if (a.Name, b.Name) in touch or (b.Name, a.Name) in touch:
-                near_a, near_b = self._without_rims(a.Name, b.Name, near_a, near_b)
             self.meet.append((near_a, near_b))
             self.contacts.append(("%s and %s" % (a.Label, b.Label), a.Name, b.Name))
             soft = [n for n in (a.Name, b.Name) if n not in self.rigid]
@@ -385,6 +383,7 @@ class Moving(steps.Steps):
                 opts["friction"],
                 (a.Name in self.rigid, b.Name in self.rigid),
                 self.kind,
+                self._without_rims(a.Name, b.Name, near_a, near_b) if {a.Name, b.Name} in touch else None,
             )
         self.touching = bool(self.contacts)
         self.contact_lines = lines

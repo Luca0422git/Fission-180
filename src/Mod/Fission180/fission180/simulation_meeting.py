@@ -234,7 +234,8 @@ class Meeting:
 
     def _without_rims(self, a, b, near_a, near_b):
         """The element faces of two bodies that can meet, without those round the edge of the surfaces
-        that touch from the start (_surface_of)."""
+        that touch from the start (_surface_of): what the other's nodes are kept out of. (Their own nodes
+        keep all their faces: the share of the area that an edge node stands for comes from them.)"""
         sides = []
         for faces, other in ((near_a, b), (near_b, a)):
             touching = self._touching(faces, other)
