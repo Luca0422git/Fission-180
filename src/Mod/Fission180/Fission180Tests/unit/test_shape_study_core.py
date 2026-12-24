@@ -55,10 +55,15 @@ class Verdict(unittest.TestCase):
     def test_what_nobody_can_judge_is_never_green(self):
         fine = {"safety": 9.0, "surely": 9.0, "movement": 0.1, "cases": [], "notes": []}
         self.assertEqual(score.verdict(fine, 2.0)[0], score.GOOD)
-        state, text = score.verdict(score.together([fine, dict(fine, unjudged=[1.0, 2.0, 3.0])], 2.0), 2.0)
-        self.assertEqual(state, score.UNKNOWN)
+        place = {"at": [1.0, 2.0, 3.0], "safety": 1.9}
+        state, text = score.verdict(score.together([fine, dict(fine, unjudged=place)], 2.0), 2.0)
+        self.assertEqual((state, score.tone({"state": state, "text": text})), (score.UNKNOWN, "amber"))
         self.assertIn("at 1, 2, 3 mm", text)
-        self.assertEqual(score.verdict(dict(fine, surely=1.5, safety=1.5, unjudged=[1.0, 2.0, 3.0]), 2.0)[0], score.WEAK)
+        weak = dict(fine, surely=1.5, safety=1.5, unjudged=place)
+        self.assertEqual(score.verdict(weak, 2.0)[0], score.WEAK)
+        self.assertEqual(score.tone({"state": score.WEAK, "text": score.verdict(weak, 2.0)[1], "new": weak}), "red")
+        # (twice the highest single point there would still do: no doubt, and no word about it)
+        self.assertEqual(score.verdict(dict(fine, unjudged=dict(place, safety=2.1)), 2.0), score.verdict(fine, 2.0))
 
     def test_a_miss_never_reads_like_a_pass(self):
         for value, wanted, text in ((1.996, 2.0, "1.99"), (1.0996, 1.1, "1.09"), (1.9999999, 2.0, "2"), (2.004, 2.0, "2"), (2.355, 2.0, "2.35"), (0.9996, 1.0, "0.999"),

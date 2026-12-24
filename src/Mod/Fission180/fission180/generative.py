@@ -1359,7 +1359,7 @@ def _check(shape, setup, element_size=0.0, like=None, fine=(), rib=None):
     from . import shape_study_check
 
     if fine:
-        like.close = list(like.close) + list(fine)  # (Answer: closer() makes the mesh finer there too)
+        like.close = list(like.close) + list(fine)  # (Answer: finer_mesh() makes the mesh finer there too)
     check = shape_study_check.Check(shape, setup, element_size, like=like)
     if rib is not None:
         done = check._done

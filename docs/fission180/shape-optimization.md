@@ -56,6 +56,8 @@ counts. So a part that seems to pass at first may still turn out red, and the ch
 | "somewhere between 1.80 and 2.53" | The number comes from a sharp corner nobody can judge exactly. Put a fillet there, or let a bit more stay |
 | "at a sharp inside corner of the part itself" | You drew a corner without a rounding. Put a **fillet** on it in the original and solve again: the part gets stronger, and the number can be trusted |
 | "this computer hasn't enough free memory for a finer look" | Close other programs and solve again. The card says how much is needed |
+| "a mesh with small enough elements would be bigger than this check makes" | The body is too big or too detailed for an exact look. Let a bit more stay, or choose a coarser **Detail** |
+| "nobody can judge the stress in one inside corner" | A hair-thin face lies beside a very big one there. Solve again with another **Detail** or a slightly different weight |
 
 Two things to know about them. Where small faces of very different size meet, the check is stricter than it has to be, so a good
 part can come out amber. And a green card can still miss a sharp corner that you drew, when its own number is far from the limit: round
@@ -70,8 +72,6 @@ every inside corner that carries load.
   is stopped after ten minutes, tried once more another way, and then given up. Try another Detail or a slightly different weight.
 - **"Do not rely on it yet"**: the check and the estimate the shape was worked out by are far apart, often because a rib is nearly cut
   through. Try a finer Detail.
-- **"Nobody can judge the stress in one inside corner"**: a hair-thin face lies beside a very big one there. Solve again with another
-  Detail or a slightly different weight.
 - If the part you started from is already too weak, taking material away cannot help. It says that too.
 
 ### Other notes on the card

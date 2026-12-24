@@ -118,8 +118,13 @@ the highest node is elsewhere.
 
 **Splinters and small faces.** The shape is made from cubes, and nothing much smaller than a cube is in it. A face that is only a splinter
 says nothing about the shape, but its two creases would count with next to no mean and next to no turn. So no mean reaches less far than
-0.1 of a cube, and where a face is narrower than that, the corner is judged across it: the whole turn, and the faces beyond. A crease that
-would need more than 200,000 pieces of skin for its mean cannot be judged: amber, and said.
+0.1 of a cube, and where a face is narrower than that, the corner is judged across it: the whole turn, and the faces beyond. The mean
+is taken over small pieces of the skin, only as small as the reach at that place asks for: a long crease in sections one after the other, each
+end by itself with the size of the small face there, and long splinters cut across. (With one size for a whole crease an ordinary edge of
+7.2 mm with a tiny face at one end took more than 200,000 pieces, and a grown form of 43.29 g was red for it on 24 December 2026.) Should a
+place still take more than 200,000, it cannot be judged. That is said, in amber, but only where it could decide: when twice the highest
+single point there would still pass, there is no doubt and no word about it. Every triangle that comes within reach counts: until the same day
+they were looked up by their middle, and a long one beside short ones could be missed (one mean in thirty was off, by 16 % at most).
 
 **A second check that is one.** A smaller element size alone can leave the mesh as it was, where the held edges and the round faces set
 it. So the finer check puts elements less than half as long at the places the first numbers came from and at those within a tenth of
@@ -155,9 +160,11 @@ longer, and meshes once more with Gmsh's Frontal-Delaunay for the faces. Stuck a
 search goes on with its next try. Ordinary studies do not have this limit; their Cancel stops the mesher.
 
 **How big a finer mesh gets.** One of 252,809 nodes took 5.6 GB in the solver and 3 GB in FreeCAD beside it, and the solver was ended
-for want of memory (24 December 2026). A finer mesh is planned for at most 180,000 nodes: the weakest creases get shorter elements first, the
-rest keep theirs, which is never green under 1.9 times. The plan is right within a third or so (measured: 0.74 to 1.18 of what came out). Over
-200,000 it is made once more with fewer. Before a finer mesh is made, and again before it is solved, the check looks at the computer's
+for want of memory (24 December 2026). No mesh with more than 200,000 nodes is solved, the first one of a body included. A finer one is planned for at most 195,000. When there is
+not room for everything, the shorter elements everywhere else go first, then those near the highest stress, then those at the strongest of the
+unclear creases (which is never green under 1.9 times); the place that decides always gets them. A mesh that comes out bigger all the same is
+made once more with less, and if that does not help there is none: amber, "a mesh with small enough elements would be bigger than this check
+makes". Before a finer mesh is made, and again before it is solved, the check looks at the computer's
 free memory (85,000 nodes take about 2.6 GB with what reads the results, 160,000 about 4.4); with too little there is no finer mesh:
 amber, with both numbers. A solver that dies for want of memory is not started again on the same mesh. The computer's free memory is
 known on Linux and Windows; elsewhere the mesh is just tried. The look on Windows has not been tried on a real one.

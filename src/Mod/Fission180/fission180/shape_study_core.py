@@ -550,8 +550,9 @@ def verdict(found, wanted, movement=0.0):
         return WEAK, "Weaker than you asked for: safety factor %s, wanted %s." % (_missed(safety, wanted), fmt(wanted, 3))
     if movement and moved is not None and moved > movement * (1.0 + 1e-6):
         return WEAK, "It moves too far: %s mm, allowed %s mm." % (_missed(moved, movement), fmt(movement, 3))
-    if found.get("unjudged"):
-        return UNKNOWN, UNJUDGED % (shown(safety, wanted), fmt(wanted, 3), _place(found["unjudged"]))
+    unjudged = found.get("unjudged")  # ("safety": the least it can be, by the highest single point there)
+    if unjudged and unjudged["safety"] < wanted:
+        return UNKNOWN, UNJUDGED % (shown(safety, wanted), fmt(wanted, 3), _place(unjudged["at"]))
     if found.get("unseen"):  # (together(): all the rest is settled; "once": why there was no finer look at that corner)
         return UNKNOWN, UNSEEN % (shown(safety, wanted), fmt(wanted, 3), ": " + found["once"] if found.get("once") else ".")
     if found.get("once") is not None:  # (a narrow pass whose second check failed: why it failed)
@@ -611,7 +612,7 @@ def outcome(shape):
 def tone(shape):
     """"green", "amber" or "red": the colour of the verdict."""
     if shape["state"] != GOOD:
-        return "amber" if shape.get("text", "").startswith((ONCE[:19], UNSEEN[:20])) else "red"
+        return "amber" if shape.get("text", "").startswith((ONCE[:19], UNSEEN[:20], UNJUDGED[:14])) else "red"
     return "green" if outcome(shape) == PASSED else "amber"
 
 
@@ -707,7 +708,8 @@ UNSEEN = "The check is settled at safety factor %s (wanted %s), but a small insi
 STILL_ROUGH = "The elements at the highest stress stayed too long for the small faces there."
 
 
-TOO_MANY = "a mesh with small enough elements there would be too big (more than %d nodes)."
+OVER_NODES = 200000  # no bigger mesh is solved
+TOO_MANY = "a mesh with small enough elements would be bigger than this check makes ({:,} nodes at most).".format(OVER_NODES)
 NO_ROOM = "this computer hasn't enough free memory for a finer look (it needs about %s GB, %s GB are free). Close other programs and solve again."
 RAN_OUT = "this computer hasn't enough free memory to solve it (it ran out with a mesh of %d nodes). Close other programs and solve again."
 
@@ -749,7 +751,7 @@ def once_more(answers, wanted, movement=0.0):
         return True  # (the same on the second mesh, whose highest place is a new one: a bracket, 1.10, then 0.88 to 1.11)
     if not answers or len(answers) > MESHES or state != GOOD:
         return False
-    if len(answers) == MESHES:  # (the only reason for a fourth: finer at those creases alone, shape_study_check.closer())
+    if len(answers) == MESHES:  # (the only reason for a fourth: finer at those creases alone, shape_study_check.finer_mesh())
         return _only_unseen(answers, wanted, movement)
     return near_limit(answers[0], wanted, movement) if len(answers) == 1 else (
         _unsettled(answers, wanted, movement) or _still_rough(answers, wanted, movement) or _unseen(answers[-1], wanted))
