@@ -292,6 +292,24 @@ def mass_for(goal, tries, least=0.0, most=float("inf")):
     return float(mass) if tries[-1]["mass"] < mass <= most else None
 
 
+def form_text(row, length=None, mass=None):
+    """What an outcome is like as an editable form (it is a little off the body that was checked, so it was checked by itself), or ""."""
+    form, goal = row.get("form"), row["goal"]
+    if not form:
+        return ""
+    if form.get("safety") is None:
+        return "As an editable form: its Static Stress study could not be done. Check it before you rely on it."
+    asked, most = asked_of(goal)
+    out = "As an editable form: safety factor %s, %s." % (fmt(form["safety"], 3), (mass or (lambda kg: "%s g" % fmt(1e3 * kg, 4)))(form["mass"] or 0.0))
+    if asked and form["safety"] < asked:
+        out += " That is below the %s that was asked: make it a little thicker, or take the solid body." % fmt(asked, 3)
+    if most and (form.get("movement") or 0.0) > most:
+        out += " It moves %s, more than was asked." % (length or (lambda mm: "%s mm" % fmt(mm, 3)))(form["movement"])
+    if form.get("make") and form["make"]["level"] > row["make"]["level"]:
+        out += " It is harder to make than the solid body: %s" % form["make"]["words"]
+    return out
+
+
 def next_try(goal, tries, least=0.0, most=float("inf")):
     """{"mass": kg, "shape": number or None} of the next try, or None when no other one is worth it.
     tries: [{"shape": which search it came from, "found" (the real study's safety factor), "moved", "mass", "wanted" (the mass

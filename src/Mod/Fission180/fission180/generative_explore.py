@@ -19,6 +19,7 @@ OPEN = {"generate": None, "explore": None}
 DOCK = [None]
 WAY_COLORS = {core.FREE: "#5aa9e6", core.PRINT: "#f2a541", core.MILL: "#57c084", core.CUT: "#c58af0"}
 THUMB = (168, 122)
+FORM_TIP = "A form you can push and pull (Edit Form); it stays clear of the avoided bodies, and the kept ones stay as they are"
 HINT = "Click an outcome to see it in the 3D view; Ctrl+click up to four to compare them side by side."
 
 
@@ -431,6 +432,7 @@ def facts(row, say):
     lines.append(say.text(row["make"]["words"]))
     if row["stale"]:
         lines.append("The study or a body was changed since: these numbers are of what it was before. Generate again.")
+    lines += [core.form_text(row, say.length, say.mass)] if row.get("form") else []
     lines += [say.text(n) for n in row.get("notes") or []]
     return "\n".join(lines)
 
@@ -476,7 +478,7 @@ class ExplorePanel(QtWidgets.QWidget):
         row.addWidget(self.meets)
         row.addStretch(1)
         self.make_body = self._button(row, "Make a Body of It", lambda: self._make("solid"), "A solid body in the design; its faces can be changed like any body's")
-        self.make_form = self._button(row, "Make an Editable Form of It", lambda: self._make("form"), gen.FORM_NOT_YET or "A form you can push and pull (Edit Form)")
+        self.make_form = self._button(row, "Make an Editable Form of It", lambda: self._make("form"), FORM_TIP)
         self.drop = self._button(row, "Delete", self._delete, "Take the selected outcomes out of the study")
         self.again = self._button(row, "Generate", self._generate, "Work the outcomes out again")
         self._button(row, "Close", self.reject, "Back to the design (Esc)")
@@ -716,7 +718,9 @@ class ExplorePanel(QtWidgets.QWidget):
         self._chart()
         one = len(found) == 1
         self.make_body.setEnabled(one)
-        self.make_form.setEnabled(one and not gen.FORM_NOT_YET)
+        lacks = gen.no_form(self.study.Document.getObject(found[0]["name"])) if one else ""
+        self.make_form.setEnabled(one and not lacks)
+        self.make_form.setToolTip(lacks or FORM_TIP)
         self.drop.setEnabled(bool(found))
         if _ui().active():
             before = len(generative_view.shown())

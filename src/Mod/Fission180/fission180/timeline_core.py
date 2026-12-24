@@ -104,7 +104,6 @@ KINDS = {
     "base": ("Base Feature", "base_feature"),
     "form": ("Form", "form_create"),
     "generated": ("Generative Design", "gen_outcome"),
-    "generated_keep": ("Kept Bodies", "gen_keep"),
     "shape_optimized": ("Shape Optimization", "sim_shape"),
     "form_cut": ("Cut to the Original", "combine"),
     "remove": ("Remove", "remove"),
@@ -234,7 +233,6 @@ KIND_BY_FISSION180_TYPE = {
     "BaseFeature": "base",
     "Form": "form",
     "Generated": "generated",
-    "GeneratedKeep": "generated_keep",
     "ShapeOptimized": "shape_optimized",
     "FormCut": "form_cut",  # voxel_form.py
     "Remove": "remove",

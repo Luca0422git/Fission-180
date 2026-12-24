@@ -56,7 +56,8 @@ def made(folder, grid, density, shape, keep=(), volume=None, known=None, tell=No
         raise SimulationError("The body could not be made: the program that makes it stopped.")
     with np.load(os.path.join(folder, "out.npz")) as data:
         points, triangles = data["points"], data["triangles"]
-    return {"solid": os.path.join(folder, "solid.brep"), "points": points, "triangles": triangles,
+        free = (data["free_points"], data["free_triangles"])
+    return {"solid": os.path.join(folder, "solid.brep"), "points": points, "triangles": triangles, "free": free,
             "facts": json.loads(_read(folder, "out.json"))}
 
 
@@ -78,10 +79,10 @@ def _read(folder, name):
         return handle.read()
 
 
-def _run(folder, command, tell):
+def _run(folder, command, tell, code=SCRIPT):
     package = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     script = os.path.join(folder, "make_body.py")
-    _write(folder, "make_body.py", SCRIPT.format(package=package, folder=folder))
+    _write(folder, "make_body.py", code.format(package=package, folder=folder))
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with open(os.path.join(folder, "make.log"), "wb") as out:
         process = subprocess.Popen([command, script], stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -147,7 +148,8 @@ def work(folder, tell=None):
             found.facts.update(needles="", faces=len(better.Faces), solid_volume=better.Volume, solid_pieces=len(better.Solids))
         found.shape.exportBrep(os.path.join(folder, "solid.brep"))
         np.savez(os.path.join(folder, "out.npz"), points=np.asarray(found.points, float),
-                 triangles=np.asarray(found.triangles, np.int64))
+                 triangles=np.asarray(found.triangles, np.int64),
+                 free_points=found.work.in_mm(found.work.free[0]), free_triangles=found.work.free[1])  # (a form is laid on these)
         _write(folder, "out.json", json.dumps(found.facts, default=lambda v: v.item() if hasattr(v, "item") else str(v)))
     except Exception as exc:
         import traceback

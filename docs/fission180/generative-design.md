@@ -22,7 +22,9 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
    or pulled and type how hard. Loads that do not come at the same time go into load cases of their own (**New Load Case**):
    the part has to stand each of them.
 5. **CRITERIA > Objective**: "A light part that is strong enough" with a safety factor of 2 is a good beginning
-   (10 is the most: a Static Stress study shows nothing above 15).
+   (10 is the most: a Static Stress study shows nothing above 15). "The stiffest part" keeps the same safety factor. Without a
+   target mass it fills 30 % of the space, and more where that is too weak. A target mass you type stays as you typed it: when it is
+   too weak, the part says what mass may do.
 6. **CRITERIA > Ways of Making**: tick what you have. Each way gives parts of its own.
 7. **MATERIALS > Study Materials**: tick the ones you want to compare, or leave the bodies' own.
 8. **DESIGN SPACE > Preview Space** shows in blue where material may be. Wrong size? **STUDY > Study Settings** has the room
@@ -37,7 +39,7 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
 | **Unrestricted** | Any shape. Often the lightest, and the hardest to make. |
 | **3D print** | No overhang flatter than the angle you type (45° suits most printers), so it needs no supports inside. Tick several build directions to compare them. |
 | **Milling** | The tool reaches every place from the sides you tick, and nothing is narrower than the tool. Inside corners are as round as the tool. |
-| **Cutting** | The same outline all the way through, for a laser or a waterjet: walls of straight and round pieces that run into one another. |
+| **Cutting** | The same outline all the way through, for a laser or a waterjet: walls of straight and round pieces that run into one another. The sheet is as thick as what the kept bodies share along the cut, level with their faces. |
 
 ## Generate
 
@@ -60,6 +62,8 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 - The line at the top recommends one and says why.
 - Click a part to see it in the 3D view. Ctrl+click up to four to see them side by side.
 - A part that did not reach what you asked stays in the list and says so. It is never recommended.
+- "Strong enough, but cannot be milled like this" (or cut, or printed): it carries the load, but the way you ticked cannot make it.
+  It is amber in the 3D view, and is not recommended either.
 - **Makeable** is measured on the finished part. A milled part whose surface the cutter does not reach everywhere (more than
   1 %) says how much is left, and is not recommended. What only the bodies you keep are to blame for is named apart. Round holes in
   them are taken as drilled.
@@ -69,7 +73,11 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 
 - **Make a Body of It**: a solid. Its kept bodies are exactly the ones you drew, so your bolts fit. Add holes and fillets, make a
   drawing, export it.
-- **Make an Editable Form of It** is grey: a form over a part with holes does not come out as a closed body reliably yet.
+- **Make an Editable Form of It** puts a form into the design that you push and pull (Edit Form). A second step in the timeline, "Cut
+  to the Original", keeps the avoided bodies and the bolts' rooms free and the kept bodies exact, however you pull it. The form is a
+  little off the body that was checked, so it gets a Static Stress study of its own; the outcome's text says what it found ("As an
+  editable form: safety factor ..."). After pulling it, run a study again. The button is grey, with the reason, where no form came out
+  (thin or crowded places) or where the part does not hold.
 
 Your own bodies are hidden, not changed. One Undo takes it all back.
 
@@ -79,8 +87,9 @@ After you changed the body, check it again: SIMULATION > New Study > Static Stre
 
 - Begin with **Detail: Draft** (Study Settings). It shows within a minute or two whether loads and space are right.
 - More room gives lighter parts.
-- Round holes of the bodies you keep stay open, with room at their ends for a bolt's head or a washer: the whole end face of a boss,
-  or a ring twice as wide as the hole on a larger face.
+- Round holes of the bodies you keep stay open, with room at their ends for a bolt's head or a washer: the whole end face of a boss
+  and a little beside it, or a ring twice as wide as the hole on a larger face.
+- What grows onto a body you keep goes a little over that body's edges, in a round: a sharp corner there is where a part breaks first.
   Nothing grows in front of a flat face that is held or pushed either: something is screwed on or pushes there.
 - A part that comes out as a solid block: the load is too much for the material and the room.
 - A part with thin threads: type a thinnest wall in Study Settings.
