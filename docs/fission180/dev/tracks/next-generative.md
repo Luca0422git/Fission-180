@@ -22,7 +22,8 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Cutting | 2.35 | 45.3 g | 6 | 15 min | 2.37, 45.2 g | proven: the stress stays the same on four finer and finer meshes |
 | Milling from above and below, 6 mm cutter | 2.28 | 52.4 g | 3 | 24 min | 2.31, 52.4 g | holds, subject to the look on four meshes |
 | 3D print, upwards | 2.04 | 44.2 g | 4 | 26 min | 1.94, 44.2 g: **too weak** | the solid holds, barely: 2.27, 2.05 and 2.04 on three finer and finer meshes |
-| Any shape, own weight, two in one go | | | | | | running |
+| Any shape | 2.28 | 54.6 g | 3 | 25 min | not looked at yet | holds, but it is a fifth heavier than the printed one: it stopped too early. It runs again, and so does milling |
+| Own weight, two in one go | | | | | | running |
 | The jet engine bracket (GE, 2013) | | | | | | after those: in the first run it was held at the wrong faces, which says nothing |
 
 The stress right at the rim of a hole that is held Fixed grows with every finer mesh (such a rim is a sharp edge, held perfectly stiff).
@@ -44,6 +45,9 @@ part says how many that were.
   number counts (the rule of Shape Optimization); when the two differ by much, a third mesh decides, and a stress that keeps growing is no
   pass. The search begins at 1.3 times what was asked; once a part holds, the next ones aim at
   1.1 times. A lightest part that ends above 1.15 times says why it got no lighter, one that ends too weak why it got no stronger.
+- **Weight goes down as long as there is weight to win.** The line through the two lightest parts that hold says how light the next may be;
+  5 % or more, and it is made and checked. (It stopped before where the number was "near enough", though the strength hardly fell.)
+  When a part of any shape still comes out heavier than a printed or milled one, Explore says so.
 - When the check says too weak, the ribs get evenly thicker, or another shape is searched, six bodies at most. A body that does not come out
   sound, or that no study can be made of, counts as one of the six; the search goes on with another weight, and the part says how many
   were left out. It also says how much weight thicker ribs added; it can never get heavier than 98 % of the solid space.

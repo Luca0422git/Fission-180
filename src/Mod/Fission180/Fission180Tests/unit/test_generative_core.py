@@ -344,12 +344,45 @@ class Tries(unittest.TestCase):
         rows = self.tries((2, 49.69, 2.12), (2, 46.0, 2.12), (3, 40.0, 1.0))  # (below where it should come, and it holds all the same)
         self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 0.95 * 46.0)
 
+    def test_weight_that_can_still_go(self):
+        """The real parts of round four (24 December 2026). The one of any shape stopped at 54.57 g, a fifth above the printed one."""
+        free = self.tries((1, 75.75, 2.40), (2, 64.19, 2.37), (3, 54.57, 2.28))
+        self.assertLess(core.to_win(self.goal, free), 0.7)
+        new = core.next_try(self.goal, free, 18.9)
+        self.assertEqual(new["shape"], 3)
+        self.assertAlmostEqual(new["mass"], 0.95 * 54.57)
+        # it goes on while that holds, and at most as far as the line says
+        free.append(self.tries((3, 51.84, 2.26))[0])
+        self.assertAlmostEqual(core.next_try(self.goal, free, 18.9)["mass"], 0.9 * 51.84)
+        steeper = self.tries((1, 75.0, 2.6), (2, 64.0, 2.4), (3, 55.0, 2.18), (3, 52.0, 2.10))
+        win = core.to_win(self.goal, steeper)
+        self.assertTrue(0.9 < win < 0.95, win)
+        self.assertAlmostEqual(core.next_try(self.goal, steeper, 18.9)["mass"], win * 52.0)
+        # steep: nothing worth another study
+        self.assertIsNone(core.next_try(self.goal, self.tries((1, 60.0, 2.9), (2, 52.0, 2.5), (3, 46.0, 2.05)), 18.9))
+        # heavier and no stronger, two of one weight, one alone, one that is at its limit
+        self.assertEqual(core.to_win(self.goal, self.tries((1, 60.0, 2.2), (2, 50.0, 2.3))), 0.0)
+        for rows in (((1, 60.0, 2.4), (2, 59.0, 2.1)), ((1, 60.0, 2.4),), ((1, 60.0, 2.4), (2, 50.0, 2.0))):
+            self.assertEqual(core.to_win(self.goal, self.tries(*rows)), 1.0)
+
+    def test_the_freest_way_came_out_heavier(self):
+        def row(number, way, mass, **more):
+            return dict({"title": "Outcome %d" % number, "name": "O%d" % number, "number": number, "making": way, "material": "Aluminium",
+                         "goal": self.goal, "state": core.MEETS, "stale": False, "mass": mass, "safety": 2.2, "movement": 0.2,
+                         "make": {"level": 0, "share": 0.0, "words": "Fine."}}, **more)
+
+        free, printed = row(1, {"way": "free"}, 0.05457), row(2, {"way": "print", "up": "+z", "angle": 45.0}, 0.04422)
+        best, why = core.reasons([free, printed])
+        self.assertEqual(best["title"], "Outcome 2")
+        self.assertIn("Outcome 1 may have any shape and still came out 23 % heavier than Outcome 2 (54.6 g and 44.2 g)", why)
+        for other in (dict(printed, mass=0.0540), dict(printed, material="Steel"), dict(printed, goal=dict(self.goal, safety=1.5)), dict(printed, state=core.BELOW)):
+            self.assertNotIn("any shape", core.reasons([free, other])[1])
+
     def test_a_kept_body_that_decides_is_no_reason_to_stop(self):
         """A milled part (2026-12-24): three searches, all decided at the hole of Left, and near enough to the limit by the number."""
         rows = [dict(t, decides="Left") for t in self.tries((1, 72.41, 2.40), (2, 61.61, 2.35), (3, 52.40, 2.28))]
         self.assertEqual(core.decided(rows), "Left")
-        self.assertIsNone(core.next_try(self.goal, [dict(t, decides="") for t in rows], 18.9))
-        self.assertIsNone(core.next_try(self.goal, rows[:2] + [dict(rows[2], decides="Right")], 18.9))
+        self.assertEqual(core.decided(rows[:2] + [dict(rows[2], decides="Right")]), "")  # (it is only said; the weight goes down in any case)
         new = core.next_try(self.goal, rows, 18.9)
         self.assertEqual(new["shape"], 3)
         self.assertAlmostEqual(new["mass"], 0.95 * 52.40)

@@ -422,7 +422,7 @@ class Chart(QtWidgets.QWidget):
 def facts(row, say):
     """All there is to say about one outcome."""
     lines = [
-        "%s: %s" % (row["title"], core.status(row)),
+        core.heading(row),
         "%s, %s" % (core.way_text(row["making"]), row["material"]),
         "Mass %s" % say.mass(row["mass"]),
     ]

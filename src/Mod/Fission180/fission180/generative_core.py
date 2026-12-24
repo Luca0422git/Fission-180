@@ -408,6 +408,20 @@ def flat(rows):
     return abs(way) > 0.004 and float(np.log(two["found"] / one["found"])) / way < 1.0
 
 
+def to_win(goal, tries):
+    """How light the lightest of these bodies may get before it misses its limits, as a share of its weight (0..1): the line through it and
+    the next heavier one says so, whatever their shapes. 1 = nothing to win, or it is not known."""
+    known = sorted((t["mass"], near_aim(goal, t, 1.0)) for t in tries if t["mass"] and near_aim(goal, t) is not None)
+    if len(known) < 2 or known[0][1] >= 1.0:
+        return 1.0
+    mass, near = known[0]
+    other = next((k for k in known if k[0] > 1.04 * mass), None)  # (nearer ones say more about the mesh than about the weight)
+    if other is None:
+        return 1.0
+    steep = float(np.log(near / other[1]) / np.log(other[0] / mass))
+    return float(near ** (1.0 / steep)) if steep > 0.01 else 0.0
+
+
 def _far(goal, row):
     """Whether it moves nearly as far as it may: then that ends the search, whatever its strength does."""
     return bool(goal.get("movement") and (row.get("moved") or 0.0) > 0.9 * goal["movement"])
@@ -454,6 +468,14 @@ def mass_for(goal, tries, least=0.0, most=float("inf")):
     grown = max(tries[-1]["mass"] - least, 0.0)  # (what was kept gets no thicker: all of it has to come from what grew)
     mass = max(_mass_at(tries, goal), least + 1.05 * grown)
     return float(mass) if tries[-1]["mass"] < mass <= most else None
+
+
+def heading(row):
+    """The first line about an outcome: its state, and its form's where only that misses something."""
+    state = form_state(row) if row["state"] == MEETS and not row.get("stale") else None
+    form = "" if state is None or state[0] == MEETS else ". Its editable form: %s" % state_text(
+        dict(row, state=state[0], make=row["form"].get("make") or row["make"])).lower()
+    return "%s: %s%s" % (row["title"], status(row), form)
 
 
 def form_text(row, length=None, mass=None):
@@ -552,11 +574,13 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=(), thinner=True
 
     if best is not None and len(lines) < SEARCHES and all(t["good"] for t in tries) and lighter < WORTH * best["mass"] and new(lighter):
         return {"mass": float(lighter), "shape": None}
-    if best is not None and all(t["good"] for t in tries) and decided(tries) and not _far(goal, best):
-        # (a milled part, 2026-12-24: 72.4, 61.6 and 52.4 g at 2.40, 2.35 and 2.28 of 2, near enough by its number, and nobody knew
-        # what the ribs would bear. So down in weight until something else decides, or the tries are used up)
+    win = to_win(goal, tries) if best is not None and all(t["good"] for t in tries) else 1.0
+    if win <= 1.0 - FLAT_STEP:
+        # (24 December 2026: 72.4, 61.6 and 52.4 g of a milled part at 2.40, 2.35 and 2.28 of 2, and 75.8, 64.2 and 54.6 g of one of any
+        # shape at 2.40, 2.37 and 2.28: near enough by the number, and the last a fifth heavier than the printed one. So down in weight
+        # while the line through the last two promises it)
         mine = [t for t in tries if t["shape"] == best["shape"]]
-        mass = max(best["mass"] * (1.0 - FLAT_STEP * len(mine)), least + (1 - THICKER) * (best["mass"] - least))
+        mass = max(best["mass"] * max(1.0 - FLAT_STEP * len(mine), win), least + (1 - THICKER) * (best["mass"] - least))
         for _ in range(4):
             mass = between(mass, mine)
             if not mass or mass >= WORTH * best["mass"]:
@@ -938,6 +962,21 @@ def ordered(rows):
     return best + [r for r in rows if not any(r is b for b in best)]
 
 
+def _freer(rows, say_mass):
+    """[a sentence for each part of any shape that came out heavier than one made for a printer or a cutter with the same limits]: it
+    may have every shape the other one has, so that is the search's doing and not the way of making's."""
+    out = []
+    for row in rows:
+        if row["making"]["way"] == FREE and row["goal"]["goal"] == LIGHT:
+            other = min((r for r in rows if r["making"]["way"] != FREE and r["goal"] == row["goal"] and r["material"] == row["material"]),
+                        key=lambda r: r["mass"], default=None)
+            if other is not None and row["mass"] > 1.02 * other["mass"]:
+                out.append("%s may have any shape and still came out %s %% heavier than %s (%s and %s): its search found no lighter one, though "
+                           "%s shows that there is one." % (row["title"], fmt(100 * (row["mass"] / other["mass"] - 1), 2), other["title"],
+                                                            say_mass(row["mass"]), say_mass(other["mass"]), other["title"]))
+    return out
+
+
 def reasons(rows, say_mass=None, say_length=None):
     """(the recommended outcome or None, why in words)."""
     say_mass = say_mass or (lambda kg: "%s g" % fmt(1000.0 * kg, 3))
@@ -988,6 +1027,7 @@ def reasons(rows, say_mass=None, say_length=None):
                and r["mass"] < row["mass"] and r["make"]["level"] > row["make"]["level"]]
     if lighter:
         words += " %s is lighter but harder to make." % lighter[0]["title"]
+    words += "".join(" " + w for w in _freer(best, say_mass))
     return row, words
 
 

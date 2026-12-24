@@ -53,7 +53,8 @@ The cross beside a part cancels that one only.
 
 At the end every part is checked with an **ordinary Static Stress study** of the finished body. The safety factor you read in
 Explore is that study's answer, not the search's own guess. When the study says too weak, the ribs get thicker, or another shape
-is searched. When the part holds, lighter ones are tried. Six weights are checked at most, and the lightest that holds stays.
+is searched. When the part holds, lighter ones are tried, as long as the numbers so far promise at least 5 % less weight. Six weights are
+checked at most, and the lightest that holds stays.
 
 - The part says how many weights were tried. It is the lightest **of those**: a finer Detail may find a lighter one. When it is still
   much stronger than you asked, it says why it got no lighter.
@@ -68,7 +69,8 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 
 **EXPLORE > Explore** opens under the 3D view: pictures, a table, and a chart of weight against strength.
 
-- The line at the top recommends one and says why.
+- The line at the top recommends one and says why. An unrestricted part may have every shape a printed or milled one has. When it
+  still comes out heavier than one of those, the line says so: the search had less luck there, and the lighter part is the better one.
 - Click a part to see it in the 3D view. Ctrl+click up to four to see them side by side.
 - A part that did not reach what you asked stays in the list and says so. It is never recommended.
 - "Strong enough, but cannot be milled like this" (or cut, or printed): it carries the load, but the way you ticked cannot make it.
