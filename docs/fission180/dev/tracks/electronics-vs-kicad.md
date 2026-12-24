@@ -3,6 +3,72 @@
 KiCad runs as a separate program; its reports and files are the measure. Each part has its section: what was compared,
 with what command, and what is not the same (and why that is so, or what is still to do).
 
+## Fabrication files (`ecad/gerber.py`, `drill.py`, `positions.py`, `bom.py`, `stroke_font.py`)
+
+What was compared, for KiCad's demo boards and the open-source boards of `corpus.json`:
+
+- **Drill, position and parts lists**: `python3 tools/fission180/ecad/fab_vs_kicad.py [--version 9|10] board.kicad_pcb ...`
+  holds every hole, slot and tool, every part's place, angle and side, and every line of the parts list against
+  `kicad-cli pcb export drill`, `pcb export pos` and `sch export bom`. Not rounded, not sampled: every one.
+- **Gerber files**: both programs' files are turned into areas and subtracted from each other. "Thick" is what is left after
+  0.01 mm is taken off all round: a place where one has copper (or an opening) and the other has not. The rest is a hair's
+  breadth along the edges, because the two follow round shapes with other small steps. Letters are left out of the subtraction
+  (they have to differ, see below); instead the box each text fills is compared. (The table further down compares pictures, with
+  letters and all, and with a program that shares nothing with this one.)
+- **Assembly, comment, courtyard and the other drawing layers** were held against KiCad the same way on six boards (glasgow, splitflap,
+  orangecrab, esp32-c3, feeder, video), because the picture comparison below had spots there that nobody had looked into: at most
+  0.035 mm² different on a layer beside the letters, and every text in its place. (Cyrillic writing on esp32-c3 is 3% wider in ours.)
+- **An independent reader**: gerbonara (Apache 2.0; a check here, not part of Fission 180) opens our Gerber and drill files, and finds
+  the same outer sizes as in KiCad's.
+
+Result with KiCad 10, all with the same state of our code (24 December 2026):
+
+| | Board files | What was held against each other | Different |
+| --- | --- | --- | --- |
+| Drill files | 55 | 31,370 holes and slots, their tools, the layers they join | 0 |
+| Position files | 55 | 9,490 parts | 0 |
+| Parts lists | 44 | 1,864 lines | 0 |
+| Gerber files: copper, paste, outline | 40 | every layer (432 with mask and silkscreen) | no thick difference beyond the ones below |
+| Gerber files: solder mask, silkscreen | the same | every layer | see below |
+
+### What was wrong in ours and is fixed
+
+| Found on | What it was |
+| --- | --- |
+| kopflos, launch, solo | Mask webs thinner than the smallest allowed one stayed when they ran at an angle or beside round openings (up to 4.9 mm² on a board) |
+| a test board | A text ending in a line end stood 0.8 of a letter's height off |
+| custom-pads | A pad of a shape of its own without any drawing in it got no paste opening |
+| castor, cynthion, hackrf-one | The parts list missed parts whose own text field "DNP" says that they are not fitted |
+| One-Air-Max, tinytapeout | Fitted and not fitted parts of one value stood in one line of the parts list |
+| jetson-agx-thor-baseboard | Names of parts that would stand on their head were turned round together with the side they hang on, so about 100 of 1,190 names stood on the other side of their place. Settled with a test board of 96 texts (every angle of part and text, three ways to hang), KiCad 9 and 10. The rule check sees the names in the new place too |
+| vme-wren | Vias that leave out their unused rings and overlap each other lost the ring that joins them (6-25 mm² on each of 10 inner layers). Settled with a test board: a via counts for every neighbour, a pad only when it keeps its ring in any case or its neighbour is a via; two rings that only meet in a point do not count |
+
+### What is still different, and why
+
+| Where | How much | Why |
+| --- | --- | --- |
+| Letters in silkscreen, comment and assembly layers | the letters' own shapes; same place, height and width of line | KiCad's stroke font is its own work. Ours is drawn anew (`stroke_font.py`), so an "a" looks a little different. Widths are the same for all 108 characters held against each other; `# $ ( ) , / [ ] _ { } |` and the raised 2 and 3 reach up to a quarter of the letter's height more or less up or down, and with them the box they are cut out of (jetson, 0.85 mm²). No copper is touched unless someone writes in copper |
+| Texts in a font of the computer (royalblue54L, tinytapeout, ESP32-C3) | up to 100 mm² of silkscreen | The font is not on the machine that made the comparison, and KiCad then takes another one. When the board file has the letters' outlines in it, ours uses them; else ours writes in its own letters and says so in a note |
+| Letters cut out of a filled box (ESP32-C3, back) | 0.2 mm² | The letters' shapes again |
+| Copper near letters written in copper (launch) | 0.017 mm² on each layer | The ends of those letters |
+| Solder mask with a smallest web (kopflos, solo, cover, launch, fomu, pico-ice) | rims of 0.001-0.005 mm, which add up to 11.7 mm² on a board as full as launch; thicker than 0.01 mm: up to 0.74 mm² (solo-A, front), mostly rounded corners | KiCad joins the openings with rounder corners and coarser steps. Nothing that opens or closes a pad |
+| Tracks with arcs (glasgow, orangecrab) | 0.004-0.009 mm² on a layer | Steps along an arc |
+| Measurements written at an angle of 30° or 45° | 0.13 mm², drawing layer | The letters' shapes |
+| Two vias of **different** nets that overlap, both without their unused rings (no real board has it) | the inner rings | KiCad draws them; ours leaves them out. The rule check says that the two vias short |
+| Tool list of a blind via without a drill size | a tool of 0 mm | KiCad writes `T1C0.000`; ours leaves a hole of no size out and says so |
+| Boards of KiCad 9 that say "vias not covered" | all vias | KiCad 10 loses `(tenting none)` when it reads a KiCad 9 file. Ours does what the file says |
+| Mask openings of rounded pads, beside KiCad 9 (castor, cynthion) | 0.003 mm² at each corner, up to 2.7 mm² on a layer | KiCad 9 keeps the corner tighter, KiCad 10 lets it grow with the opening. Ours does as KiCad 10 |
+
+### What was not compared
+
+- **Parts lists without a schematic** beside the board: microwave, multichannel_mixer-unrouted, fomu, neapolitan, OrangeCrab, solo-A,
+  solo-C, cover-a, cover-c, chainlinkDriver.
+- **KiCad 9:** drill and position files of bitaxe, castor, cynthion, custom-pads, ecc83, mixer, pads-inside-pads and RoyalBlue54L (all the
+  same) and the Gerber files of bitaxe, castor, cynthion and kopflos. It cannot open 7 demo boards, glasgow and macropad, which
+  KiCad 10 wrote; the other boards were held against KiCad 10 only.
+- **Bar codes and pictures** on a board are not drawn into the Gerber files (KiCad leaves out pictures too). The export names the bar codes.
+- **ODB++ and IPC-2581** are not written.
+
 ## All real designs, all checks
 
 29 designs of other people (19 open-source projects and 10 of KiCad's own examples; `tools/fission180/ecad/corpus.json` says

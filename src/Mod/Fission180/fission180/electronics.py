@@ -8,7 +8,8 @@ board and the AI tools all go through here:
 
     obj = create(doc, "Lamp")            a new one, one undo step (or part of the step that is open)
     found = designs(doc)                 every one of a document
-    design = read(obj)                   the Design: the one in memory. Look, do not change it outside edit()
+    design = read(obj)                   the Design: the one in memory. Look, do not change it outside edit(). Unreadable:
+                                         the file is damaged; readable(doc) goes past such a one
     with edit(obj, "Route") as design:   change it: one undo step, only the changed sections are written; an exception
         ...                              takes everything back
     watch(callback)                      callback(obj, sections) after every change, undo and redo too
@@ -45,6 +46,10 @@ _OBSERVER = []
 
 class ElectronicsError(ValueError):
     """A refusal: its text is for the person."""
+
+
+class Unreadable(ElectronicsError):
+    """What a design's file holds of it cannot be read. It is left as it is: an earlier version can bring it back."""
 
 
 def _prop(section):
@@ -199,11 +204,17 @@ def remove(obj, name="Delete Electronics Design"):
     """The electronics design goes, with its 3D board: one undo step."""
     doc = obj.Document
     with _step(doc, name):
-        part = doc.getObject(read(obj).link.component or "?")
-        if part is not None:
-            from . import components
+        from . import electronics_board3d
 
-            components.remove(doc, part)
+        try:
+            part = electronics_board3d.component(obj)
+        except Unreadable:  # (the board says itself whose it is)
+            part = next((one for one in doc.findObjects("App::Part") if getattr(one, electronics_board3d.OWNER, "") == obj.Name), None)
+        if part is not None:
+            from . import components, timeline_ops
+
+            with timeline_ops.inside(doc):  # (else it is an undo step of its own, and one Undo brings the design back without its board)
+                components.remove(doc, part)
         doc.removeObject(obj.Name)
 
 
@@ -211,6 +222,20 @@ def rename(obj, name):
     """Its name in the browser and on its tabs: one undo step."""
     with edit(obj, "Rename %s" % obj.Label, ["design"]) as design:
         design.name = name
+
+
+DAMAGED = "%s is damaged in this file: %s. Nothing of it was changed: open an earlier version of this design (File > Version History), or delete it."
+
+
+def readable(doc):
+    """[(electronics design, its Design)] of a document: one that is damaged does not stop the others."""
+    found = []
+    for obj in designs(doc):
+        try:
+            found.append((obj, read(obj)))
+        except ElectronicsError:
+            pass  # (its row in the browser and its editors say why)
+    return found
 
 
 def texts_of(obj):
@@ -225,8 +250,10 @@ def read(obj):
         texts = texts_of(obj)
         try:
             design = store.load(texts, _BEFORE.pop(_key(obj), None))
-        except (ValueError, TypeError, KeyError, AttributeError) as exc:
-            raise ElectronicsError(str(exc))
+        except store.Damaged as exc:
+            raise Unreadable(DAMAGED % (obj.Label, exc))
+        except ValueError as exc:
+            raise Unreadable(str(exc))
         held = _CACHE[_key(obj)] = [design, texts]
         _companions(obj, design)
     return held[0]

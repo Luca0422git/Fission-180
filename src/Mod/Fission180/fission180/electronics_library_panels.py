@@ -942,13 +942,17 @@ class GeneratorWindow(LibWindow):
         self.editor.show_view("footprint")
 
 
+def _count(n, what):
+    return "%d %s%s" % (n, what, "" if n == 1 else "s")
+
+
 class ImportWindow(LibWindow):
     """What an opened KiCad library has: which of it, under which license, from where."""
 
     def __init__(self, page, opened, notes, place):
         super().__init__(page, "Fission180ElecLibImport", "Import Library", "Import")
-        self.opened = opened
-        self.over.addWidget(_label("%s: %d symbols, %d footprints" % (place, len(opened.symbols), len(opened.footprints)), head=True))
+        self.opened, self.place = opened, place
+        self.over.addWidget(_label("%s: %s, %s" % (place, _count(len(opened.symbols), "symbol"), _count(len(opened.footprints), "footprint")), head=True))
         if notes:
             self.over.addWidget(_label("\n".join(notes[:6]), quiet=True))
         self.search = QtWidgets.QLineEdit()
@@ -979,7 +983,12 @@ class ImportWindow(LibWindow):
         layout_items.add_layout(self.over, form)
         differ = "Some of them state their own: those keep it, this is for the others. " if lib_ops.says_different(opened) else ""
         self.over.addWidget(_label(differ + "Both are kept with the parts and shown. Left empty, the parts show “not stated”.", quiet=True))
-        self.replace = QtWidgets.QCheckBox("Replace the ones of the same name that are here")
+        self.into = QtWidgets.QComboBox()
+        self.into.setObjectName("Fission180ElecLibInto")
+        self.into.addItem("This design", "")
+        self.into.addItem("My Library (every design can place it)", "mine")
+        form.addRow("Into", self.into)
+        self.replace = QtWidgets.QCheckBox("Replace the ones of the same name that are there")
         self.over.addWidget(self.replace)
         self.finish()
         self.search.textChanged.connect(self._look)
@@ -996,6 +1005,15 @@ class ImportWindow(LibWindow):
         if not names:
             raise ValueError("Mark what is to be taken in.")
         page = self.editor
+        if self.into.currentData():
+            from . import electronics_my_library
+
+            title = self.place.rsplit(".", 1)[0]
+            entries, notes = electronics_my_library.add_library(
+                self.opened, title, names, self.replace.isChecked(), license=self.license.text(), source=self.source.text())
+            said = "%s is in My Library." % entries[0].name if len(entries) == 1 else "%d parts are in My Library." % len(entries)
+            page.notes_window("Imported", [said] + notes)
+            return
         more = library.read_chosen(self.opened, names)
         did = page.step("Import Library", lambda design: lib_ops.take_in(design, self.opened, names, self.license.text(), self.source.text(), self.replace.isChecked()), bare=True)
         page.notes_window("Imported", did.notes + more)
