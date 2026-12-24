@@ -1139,6 +1139,23 @@ def _paint_now(name):
     paint(App.listDocuments().get(name))
 
 
+def face_looks(step, faces):
+    """[the look of each face] of a step of the 3D board, as paint() gives them to the view; None for any other step."""
+    text = getattr(step, COLORS, "")
+    if not text:
+        return None
+    from . import appearance
+
+    out = []
+    try:
+        for color, opacity, count in json.loads(text):
+            rgb = tuple(int(color[i : i + 2], 16) / 255 for i in (1, 3, 5))
+            out += [appearance.custom(rgb, 0.4, 1 - opacity)] * count
+    except Exception as exc:
+        warn("3D board, colours of %s: %s" % (step.Label, exc))
+    return out if len(out) == faces else None
+
+
 def paint(doc):
     """The packages' and the board's colours on screen (a design made without a window has none yet)."""
     if not App.GuiUp or doc is None:

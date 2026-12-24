@@ -447,6 +447,12 @@ def looks_of(body, step, faces):
             warn("render: the appearances of the faces of %s: %s" % (body.Label, exc))
         if per_face is not None and (len(per_face) != faces or not any(per_face)):
             per_face = None
+    if step is not None and not data.get("body"):  # (a circuit board and its parts have colours of their own)
+        from . import electronics_board3d
+
+        own = electronics_board3d.face_looks(step, faces)
+        if own:
+            per_face = [mine or its for mine, its in zip(per_face or [None] * faces, own)]
     return whole, per_face
 
 
