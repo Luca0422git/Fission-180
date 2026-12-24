@@ -841,13 +841,52 @@ def bossed(gap, air=0.15):
             ("Sink", box(0, 0, top + 4 + gap, 40, 40, 15), ALU), ("Alone", box(120, 0, 0, 10, 10, 10), ALU)]
 
 
+def padded(boss, gap, pad="abs", board=True):
+    """Board, chip, 0.15 mm of air, a cap, a pad of 0.5 mm, a spreader with a boss, `gap`, a sink."""
+    rows = [("Board", box(0, 0, 0, 40, 40, 1.6), "fibreglass"), ("Chip", box(5, 5, 1.6, 30, 30, 2), ALU), ("Cap", box(5, 5, 3.75, 30, 30, 1), ALU),
+            ("Pad", box(5, 5, 4.75, 30, 30, 0.5), pad),
+            ("Spreader", box(5, 5, 5.25, 30, 30, 2).fuse(box(20 - boss / 2, 20 - boss / 2, 7.25, boss, boss, 2)).removeSplitter(), ALU),
+            ("Sink", box(0, 0, 9.25 + gap, 40, 40, 15), ALU)]
+    return rows if board else rows[1:]
+
+
+def airs(gap):
+    """Air twice on the heat's way, and the chip in the middle: a cover over 0.2 mm, the chip, 0.2 mm, a plate, `gap`, a sink."""
+    return [("Cover", box(5, 5, 0, 30, 30, 1), "abs"), ("Chip", box(5, 5, 1.2, 30, 30, 2), ALU), ("Plate", box(5, 5, 3.4, 30, 30, 1), "abs"),
+            ("Second", box(5, 5, 4.6, 30, 30, 2).fuse(box(18, 18, 6.6, 4, 4, 2)).removeSplitter(), ALU), ("Sink", box(0, 0, 8.6 + gap, 40, 40, 15), ALU)]
+
+
+@case
+def chains():
+    """Whatever lies between the chip and the lost gap (plastic, air twice, the chip in the middle): not judged; and judged as
+    before when nothing is lost."""
+    wide = [("Board", box(0, 0, 0, 40, 40, 1.6), "fibreglass"), ("Chip", box(18, 18, 1.6, 4, 4, 2), ALU), ("Cap", box(0, 0, 3.75, 80, 80, 0.8), "abs"),
+            ("Sink", box(0, 0, 4.61, 80, 80, 15), ALU)]  # (over the whole gap 2.8 W/K; the heat goes through one spot of it)
+    for what, rows, wanted in (("a plastic pad, boss 3.5", padded(3.5, 0.09), True), ("a plastic pad, boss 7", padded(7.0, 0.09), True),
+                               ("a metal pad", padded(3.5, 0.09, ALU), True), ("without the board", padded(3.5, 0.09, board=False), True),
+                               ("air twice", airs(0.09), True), ("a pad, nothing lost", padded(3.5, 0.0), False), ("air twice, nothing lost", airs(0.0), False),
+                               ("a large gap, the heat in one spot", wide, True)):
+        study, _parts = pile(rows, power=1.0)
+        sim.solve(study, timeout=300)
+        _state, short, found, said = judged(study)
+        expect("%s: the chip" % what, found["Chip"].startswith("Not judged: a gap") == wanted, "%s %s %s" % (short, found, said))
+        expect("%s: said" % what, "between" in said and "thin air" in said if wanted else "What is lost" not in said, said)
+        expect("%s: green" % what, wanted or "Stays cool enough" in found["Chip"], "%s %s" % (short, found))
+        App.closeDocument(study.Document.Name)
+    study, _parts = pile(bossed(0.09, 12.0), power=1.0)
+    sim.solve(study, timeout=300)
+    (part,) = [part for part in cooling.shown_of(study)["parts"] if part["label"] == "Chip"]
+    expect("12 mm of air: what is lost still counts as doubt", part["warmer"] > 2.0, str(part))
+    App.closeDocument(study.Document.Name)
+
+
 @case
 def across_the_air():
     """A lost gap also makes a part warmer that is joined to it only by a thin layer of air which the grid does have: that
     part is not judged either. It is by how much heat that air can carry, not by its width."""
     for what, rows, wanted in (("0.15 mm", bossed(0.09), True), ("0.5 mm", bossed(0.09, 0.5), True), ("1.5 mm", bossed(0.09, 1.5), True),
                                ("nothing lost", bossed(0.0), False)):
-        study, parts = pile(rows + [("Beside", box(70, 5, 0, 10, 10, 10), ALU)])  # (30 mm from the pile: a little warmer, by the guess)
+        study, parts = pile(rows + [("Beside", box(100, 5, 0, 10, 10, 10), ALU)])  # (60 mm from the pile: a little warmer, by the guess)
         for name in ("Alone", "Beside"):
             sim.add_item(study, "load", "part_heat", [(parts[name], "")], {"power": 0.2, "limited": True, "limit": 180.0})
         sim.solve(study, timeout=300)
@@ -855,8 +894,8 @@ def across_the_air():
         expect("%s: the chip" % what, found["Chip"].startswith("Not judged: a gap") == wanted, "%s %s" % (short, found))
         expect("%s: the part alone" % what, found["Alone"] == "Stays cool enough", str(found))
         expect("%s: the part beside" % what, found["Beside"] == "Stays cool enough", str(found))
-        expect("%s: what may reach it counts" % what, not wanted or "make Beside" in said, said)
-        expect("%s: which air" % what, ("between Chip and Spreader (%s)" % what in said) == wanted, str(said))
+        expect("%s: what may reach it counts" % what, not wanted or "Beside warmer than shown" in said, said)
+        expect("%s: which air" % what, ("Chip and Spreader (%s)" % what in said) == wanted, str(said))
         App.closeDocument(study.Document.Name)
 
 
