@@ -85,7 +85,8 @@ class Made:
         return uids
 
     def words(self):
-        text = "%d of %d connections routed, %d vias, %.0f mm of traces." % (self.joined, self.asked, self.via_count, self.length / 1e6)
+        text = "%d of %d connection%s routed, %d via%s, %.0f mm of traces." % (
+            self.joined, self.asked, "" if self.asked == 1 else "s", self.via_count, "" if self.via_count == 1 else "s", self.length / 1e6)
         if self.left:
             nets = list(dict.fromkeys(net for net, _a, _b in self.left))
             text += " Still open: %s%s." % (", ".join(nets[:8]), " and %d more nets" % (len(nets) - 8) if len(nets) > 8 else "")
@@ -93,7 +94,7 @@ class Made:
             text += " Thinner than their net class, to fit between the pads: %s." % ", ".join(self.narrower[:8])
         if self.stopped:
             text += " Stopped after %.0f seconds." % self.seconds
-        return text
+        return text if self.left or self.narrower or self.stopped else model.Fact(text)
 
 
 @dataclass

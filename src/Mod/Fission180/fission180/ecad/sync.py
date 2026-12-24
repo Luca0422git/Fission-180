@@ -490,7 +490,7 @@ def follow(design, footprints=None, nets=None):
     went += ["%d via%s" % (vias, "" if vias == 1 else "s")] if vias else []
     if went:
         text = went[0] if len(went) == 1 else ", ".join(went[:-1]) + " and " + went[-1]
-        out.notes.append("%s removed from the board." % text)
+        out.notes.append(m.Fact("%s removed from the board." % text))
     return out
 
 

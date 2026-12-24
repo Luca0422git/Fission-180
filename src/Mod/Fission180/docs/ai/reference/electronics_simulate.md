@@ -6,13 +6,13 @@ Fusion: ELECTRONICS > SIMULATE > Simulate. Category: Electronics. Read-only. Nee
 
 ## What it does
 
-Calculate what the drawn circuit does (SPICE), before a board is made: voltages of all nets against GND and the parts' currents. analysis: "op" (at rest), "tran 10u 5m" (over time: step, end), "dc +5V 0 12 0.1" (a supply net swept: from, to, step), "ac dec 20 10 1meg" (over frequency: points each decade, from, to Hz). A net called +5V or 3V3 is supplied with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words (PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC); sources the person set in the window count too. Answers op with every value; the others with min, max, last, period or corner frequency of each curve, and with points for the curves you name. verdict holds each part against what it stands: over_limit, look_at (an LED that stays dark, a regulator that gives too little), no_limit_known, and not_simulated with what the rule check finds about those parts' wiring. It is no proof that the circuit works: pass on what was left out. switches says how buttons and switches stand. Changes nothing.
+Calculate what the drawn circuit does (SPICE), before a board is made: voltages of all nets against GND and the parts' currents. analysis: "op" (at rest), "tran 10u 5m" (over time: step, end), "dc +5V 0 12 0.1" (a supply net swept: from, to, step), "ac dec 20 10 1meg" (over frequency: points each decade, from, to Hz). A net called +5V or 3V3 is supplied with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words (PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC); sources the person set in the window count too. Answers op with every value; the others with min, max, last, period or corner frequency of each curve, and with points for the curves you name. verdict holds each part against what it stands: over_limit, look_at (an LED that stays dark, a regulator that gives too little, what this analysis cannot show and the one that does), seen (an LED blinks: how often, with what current), no_limit_known, and not_simulated with what the rule check finds about those parts' wiring. It is no proof that the circuit works: pass on what was left out. switches says how buttons and switches stand. Changes nothing.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `analysis` | string |  | `"op"` |  | op, or tran, dc, ac with their values |
+| `analysis` | string |  |  |  | op, or tran, dc, ac with their values; left out: op, or over some periods where the circuit switches on and off by itself (a 555 that blinks an LED) |
 | `supplies` | object |  |  |  | net to its source, {"VIN": 12}; null: none for this net |
 | `switches` | object |  |  |  | switch to how it stands, {"SW1": "closed", "SW2": "3"} (a change-over switch: the pin its middle one joins); the others as the person set them, else open |
 | `curves` | array of strings |  |  | at least 1 item(s), at most 12 item(s) | only these, with points: ["V(OUT)", "I(R1)"] |
@@ -50,9 +50,9 @@ The call:
 The answer:
 
 ```text
-At rest, in V and A. Nothing exceeds a limit that is known. 1 part was not simulated.
-{"verdict":"Nothing exceeds a limit that is known. 1 part was not simulated.",
-"not_simulated":["J1 was not simulated: a connector or test point does nothing by itself; supply its nets. The rule check (Validate) finds nothing wrong with its wiring."],
+At rest, in V and A. Nothing exceeds a limit that is known.
+{"verdict":"Nothing exceeds a limit that is known.",
+"not_simulated":["J1: a connector, nothing to simulate."],
 "rest":{"I(D1)":0.009472,"I(R1)":0.009472,"I(supply +5V)":-0.009472,"V(+5V)":5,"V(GND)":0,"V(LED_A)":1.874},
 "supplies":{"+5V":"DC 5"},
 "notes":["+5V is supplied with 5 V, as its name says."]}
@@ -79,9 +79,9 @@ The call:
 The answer:
 
 ```text
-A supply swept. Nothing exceeds a limit that is known. 1 part was not simulated.
-{"verdict":"Nothing exceeds a limit that is known. 1 part was not simulated.",
-"not_simulated":["J1 was not simulated: a connector or test point does nothing by itself; supply its nets. The rule check (Validate) finds nothing wrong with its wiring."],
+A supply swept. Nothing exceeds a limit that is known.
+{"verdict":"Nothing exceeds a limit that is known.",
+"not_simulated":["J1: a connector, nothing to simulate."],
 "over":"+5V, V",
 "points_calculated":51,
 "from":0,
@@ -93,7 +93,7 @@ A supply swept. Nothing exceeds a limit that is known. 1 part was not simulated.
 
 ## More argument examples
 
-- every voltage and current at rest:
+- every voltage and current at rest; a blinker over some periods:
   `{}`
 - a curve over two seconds:
   `{"analysis": "tran 1m 2", "curves": ["V(OUT)"]}`

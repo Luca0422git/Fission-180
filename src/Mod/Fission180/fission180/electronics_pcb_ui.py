@@ -18,6 +18,7 @@ from . import electronics_pcb_dialogs as dialogs
 from . import electronics_pcb_tools as tools
 from .compat import QtCore
 from .ecad import board_ops, drc
+from .ecad.model import Fact, told
 from .electronics_canvas import design_unit
 from .electronics_pcb_editor import SECTIONS, BoardEditor
 
@@ -194,7 +195,7 @@ class PcbPage(BoardEditor):
         self.read()
         self._arrange()
         count = self.open_count
-        self.say("Ratsnest: %s." % ("nothing left to do" if not count else "%d connection%s still to be routed" % (count, "" if count == 1 else "s")))
+        self.say(Fact("Ratsnest: nothing left to do.") if not count else "Ratsnest: %d connection%s still to be routed." % (count, "" if count == 1 else "s"))
 
     # -- windows
     def open_window(self, window):
@@ -272,7 +273,7 @@ class PcbPage(BoardEditor):
 
         changes = sync.board_from_schematic(self.design)
         if not changes and not changes.problems:
-            return self.say("The board has everything the schematic has.")
+            return self.say(Fact("The board has everything the schematic has."))
         return self.open_window(dialogs.UpdateWindow(self, changes))
 
     # -- the check
@@ -294,7 +295,7 @@ class PcbPage(BoardEditor):
         if getattr(found, "stopped", False):
             return self.say("Stopped: not everything was checked.")
         bad = sum(one.severity == "error" for one in found)
-        self.say("DRC: nothing wrong." if not found else "DRC: %d error%s, %d warning%s." % (
+        self.say(Fact("DRC: nothing wrong.") if not found else "DRC: %d error%s, %d warning%s." % (
             bad, "" if bad == 1 else "s", len(found) - bad, "" if len(found) - bad == 1 else "s"))
 
     def show_errors(self):
@@ -327,7 +328,7 @@ class PcbPage(BoardEditor):
 
     def autorouter(self, nets=None, ends=None, at_once=False):
         if not self.open_count:
-            return self.say("Everything is routed already.")
+            return self.say(Fact("Everything is routed already."))
         nets = self._nets_chosen() if nets is None else nets
         return self.open_window(dialogs.AutorouterWindow(self, nets, ends, at_once=at_once or ends is not None))
 
@@ -446,8 +447,8 @@ def _first_parts(obj):
         count = len(design.board.footprints)
         if not count and not done.problems:
             return ""
-        said = "%d part%s came from the schematic." % (count, "" if count == 1 else "s")
-        return " ".join([said] + done.problems[:3] + (["%d more could not come: Update from Schematic lists them." % (len(done.problems) - 3)]
+        said = Fact("%d part%s came from the schematic." % (count, "" if count == 1 else "s"))
+        return told([said] + done.problems[:3] + (["%d more could not come: Update from Schematic lists them." % (len(done.problems) - 3)]
                                                       if len(done.problems) > 3 else []))
     except Exception as exc:
         warn("electronics, the board's first parts: %s" % exc)

@@ -18,6 +18,7 @@ from . import electronics_draw as draw
 from .compat import QtCore, QtGui
 from .ecad import board_ops, model, place
 from .ecad import route as routing
+from .ecad.model import Fact
 from .electronics_canvas import ALT, CTRL, SHIFT, Tool, length_text, read_length
 from .electronics_pcb_draw import _shape_prims, title
 
@@ -811,7 +812,7 @@ class ViaTool(BoardTool):
             return
         if self.editor.edit("Via", lambda design: board_ops.add_via(design, *spot, net, size, drill), ("board", "board_vias", "board_zones")):
             if spot != (x, y):
-                self.editor.say("The via was moved %s to keep the rules." % self.length(math.dist(spot, (x, y))))
+                self.editor.say(Fact("The via was moved %s to keep the rules." % self.length(math.dist(spot, (x, y)))))
 
     def paint(self, painter, view, palette):
         if self.at:
@@ -922,7 +923,7 @@ class ShapeTool(BoardTool):
             return True
         if name == "/":
             self.free = not self.free
-            self.editor.say("Any angle." if self.free else "Along the axes and at 45 degrees.")
+            self.editor.say(Fact("Any angle." if self.free else "Along the axes and at 45 degrees."))
             return True
         if name in tuple("0123456789.-") and self.points and self.at:
             box = self.canvas.ask(*self.at, name, self._typed, hint="Length")

@@ -583,6 +583,35 @@ class Simulating(Case):
         self.panel.probe("I(R1)", on=False)
         self.assertNotIn("I(R1)", [one.name for one in plot.curves])
 
+    def test_a_blinker_starts_over_time_and_the_rest_offers_it(self):
+        from fission180.ecad import script_sch
+        from Fission180Tests.unit.test_ecad_script import BLINK
+
+        def work(design):
+            design.schematic.sheets[self.page.sheet] = m.Sheet()
+            script_sch.run(design, BLINK)
+            return sch_ops.Did(self.page.sheet)
+
+        self.page.do("Blinker", work)
+        APP.processEvents()
+        self.assertEqual((self.panel.kind.currentData(), self.panel.rows["stop"].text()), ("tran", "3 s"))
+        self.panel._set(lambda setup: setup.update(kind="op"))
+        self.panel.run()
+        self.finish()
+        first = self.panel.lines.topLevelItem(0)
+        self.assertTrue(first.text(0).startswith("At rest cannot show whether D1 blinks") and first.text(0).endswith("Click here to see it over time (3 s)."), first.text(0))
+        self.panel.lines.itemClicked.emit(first, 0)
+        APP.processEvents()
+        self.assertEqual(self.panel.kind.currentData(), "tran")
+        self.finish()
+        said = [self.panel.lines.topLevelItem(n).text(0) for n in range(self.panel.lines.topLevelItemCount())]
+        self.assertTrue(said[0].startswith("D1 blinks: 1.4 times a second"), said)
+        self.assertIn("J1: a connector, nothing to simulate.", said)
+        self.assertIn("D1 blinks.", self.page.results().verdict.text())
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.panel.kind.currentData(), "op")
+
     def test_a_typed_field_is_kept_and_undone(self):
         self.panel._set(lambda setup: setup.update(kind="tran"))
         box = self.panel.rows["stop"]

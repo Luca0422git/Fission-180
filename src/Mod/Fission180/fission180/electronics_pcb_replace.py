@@ -3,6 +3,7 @@
 
 from .compat import QtCore, QtWidgets
 from .ecad import swap_footprint
+from .ecad.model import Fact
 from .electronics_pcb_dialogs import Window
 
 ROLE = QtCore.Qt.UserRole
@@ -79,5 +80,5 @@ class ReplaceWindow(Window):
         found, before = item.data(ROLE), self.editor.open_count
         self.change("Replace", lambda design: swap_footprint.replace(design, self.uids, found))
         more = self.editor.open_count - before
-        self.editor.say("%s is there now.%s" % (found.name, " %d connection%s to route again: the airwires show them." % (
-            more, "" if more == 1 else "s") if more > 0 else ""))
+        words = "%s is there now." % found.name
+        self.editor.say(Fact(words) if more <= 0 else words + " %d connection%s to route again: the airwires show them." % (more, "" if more == 1 else "s"))

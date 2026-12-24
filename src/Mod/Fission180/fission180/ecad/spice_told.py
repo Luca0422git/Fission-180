@@ -73,7 +73,7 @@ def tell(result, curves=None, points=40):
             line, across = [float(v.real) for v in curve], x
             told = {"min": short(min(line)), "max": short(max(line)), "last": short(line[-1])}
             if result.axis == "time":
-                told.update(_repeats(x, line))
+                told.update(repeats(x, line))
         if with_points:
             keep = thinned(across, line, points)
             told["points"] = [[short(x[i]), short(line[i])] + ([short(math.degrees(cmath.phase(curve[i])))] if result.axis == "frequency" else [])
@@ -100,7 +100,7 @@ def _spectrum(x, curve):
     return out, line
 
 
-def _repeats(x, line):
+def repeats(x, line):
     """{"period": s, "high": share} of a curve that swings to and fro (from its later half, when it has settled)."""
     low, high = min(line), max(line)
     if high - low < 1e-6 * max(1.0, abs(high)):

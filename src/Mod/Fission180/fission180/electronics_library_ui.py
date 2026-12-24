@@ -17,6 +17,7 @@ from . import electronics_library_tools as tools
 from .compat import QtCore, QtWidgets
 from .ecad import board_ops, lib_ops, sch_ops
 from .ecad import model as m
+from .ecad.model import told
 from .electronics_canvas import Canvas, EditorPage, design_unit
 from .electronics_draw import Grid, Scene
 from .electronics_pcb_panels import MIXED, Row
@@ -295,7 +296,7 @@ class LibraryPage(EditorPage):
         self.refresh()
         notes = list(getattr(did, "notes", ()))
         if notes:
-            self.tell(" ".join(notes[:3]))
+            self.tell(told(notes[:3]))
         return did
 
     def do(self, name, function, /, *args, **more):
@@ -1049,7 +1050,7 @@ class UpdateAllCommand(electronics_ui.Command):
             did = work(design)
         now = electronics_ui.front()
         if now is not None and hasattr(now[2], "tell"):
-            now[2].tell(" ".join(did.notes))
+            now[2].tell(told(did.notes))
 
 
 COMMANDS = {
