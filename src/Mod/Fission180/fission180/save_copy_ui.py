@@ -51,14 +51,14 @@ def why_not(component):
     return design_insert.busy_reason(component)
 
 
-def copy_to_design(component):
-    """(a new hidden design holding a copy of what is in `component`, labels of the parts of the
+def copy_to_design(component, sources=None):
+    """(a new hidden design holding a copy of what is in `component` (or only of `sources`: bodies of it), labels of the parts of the
     old design that had to come along hidden, labels of the joints that were left out).
     ValueError with the reason when there is nothing to save. The caller saves and closes it."""
-    why = why_not(component)
+    why = why_not(component) if sources is None else ""
     if why:
         raise ValueError(why)
-    sources = _inner(component)
+    sources = sources or _inner(component)
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     new = App.newDocument(TEMP, component.Label, True)
     try:

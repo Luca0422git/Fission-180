@@ -256,7 +256,7 @@ real("TP4056", "Regulators", "TP4056", "HSOP-8", "Charger for one Li-ion cell, 4
 # ================================================================================================ logic, timer, drivers
 for _number, _text in (("00", "Four NAND gates, 2 inputs"), ("02", "Four NOR gates, 2 inputs"), ("04", "Six inverters"), ("08", "Four AND gates, 2 inputs"), ("14", "Six inverters, Schmitt trigger"),
                        ("32", "Four OR gates, 2 inputs"), ("74", "Two D flip-flops"), ("86", "Four XOR gates, 2 inputs"), ("125", "Four 3-state buffers")):
-    real("74HC%s" % _number, "Logic", "74x%s" % _number, _FOURTEEN, _text)
+    real("74HC%s" % _number, "Logic", "74x%s" % _number, _FOURTEEN, _text, spice=behaviour.gates(_number) if _number in behaviour.GATES else None)
 for _number, _text in (("138", "Decoder 3 to 8"), ("165", "Shift register, parallel in, serial out"), ("595", "Shift register, serial in, parallel out, with latch")):
     real("74HC%s" % _number, "Logic", "74x%s" % _number, {"SOIC-16": "SOIC-16", "DIP-16": "DIP-16"}, _text)
 real("74HC245", "Logic", "74x245", {"SOIC-20": "SOIC-20W", "TSSOP-20": "TSSOP-20", "DIP-20": "DIP-20"}, "Transceiver, 8 bits, 3-state")
