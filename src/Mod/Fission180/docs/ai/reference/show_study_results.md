@@ -6,7 +6,7 @@ Fusion: SIMULATION > RESULTS (DEFORMATION, DISPLAY, Legend Min/Max, Slice Plane,
 
 ## What it does
 
-Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them. result: the legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at 5 % of the model); mesh, wireframe, undeformed_model (a ghost), loads, min_max: true / false; legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate true / false; compare: studies side by side on one scale; view: a standard view, fitted; finish true: Finish Results. Needs the window and refuses while the person has a dialog open; study_probe has the numbers without it. study: the study's id or name (create_study answers it; default the newest study).
+Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them. result: the legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at 5 % of the model); mesh, wireframe, undeformed_model (a ghost), loads, min_max: true / false; legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate true / false; compare: studies side by side on one scale; view: a standard view, fitted; finish true: Finish Results. Needs the window and refuses while the person has a dialog open; study_probe has the numbers without it. air: electronics_cooling's air on a cut and as lines. study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
@@ -29,6 +29,7 @@ Show a solved study's results in the window as the RESULTS tab does, so the pers
 | `compare` | array of strings |  |  | at least 1 item(s) | other studies to show side by side |
 | `view` | `iso` \| `front` \| `back` \| `top` \| `bottom` \| `left` \| `right` |  |  |  | look from this standard view, the part fitted |
 | `finish` | boolean |  | `false` |  | Finish Results: back to SETUP |
+| `air` | object or null |  |  |  | electronics_cooling: the air drawn: cut (speed \| temperature \| nothing: colours on a plane), axis (across x \| y \| z), at (mm, through the middle), arrows, lines (the way of the air); null: none |
 
 ## Answer
 

@@ -1,7 +1,5 @@
 # Electronics Cooling: does it get too hot?
 
-**Not switched on yet:** its card in New Simulation Study is grey until its results are checked and reviewed.
-
 SIMULATION > New Simulation Study > **Electronics Cooling** finds out how hot the parts of a box with electronics get, with
 the air moving around them: by itself (warm air rises) or pushed by a fan. You do not draw any air. Fission 180 finds it: it is
 the space your parts leave free.
@@ -38,7 +36,7 @@ the right size. Give each body its material first (MODIFY > Physical Material): 
 - **Under its limit, but not surely**: something the results name (narrow gaps, fast air, grille holes of unknown size) may make the
   part so much warmer that it could pass its limit. The headline says how warm it may get.
 - **"... are drawn with a little air between them"**: a gap too narrow for the grid's cells (a tenth of a millimetre, or a pin or a screw
-  with some play in its hole). Fission 180 measures it on your drawing and counts it as still air that holds the heat back, on every
+  with some play in its hole). It is counted as still air that holds the heat back, as wide as your drawing has it, on every
   grid. If the parts really touch, draw them together: they are cooler then.
 - **Not judged: a part in the heat's way is too thin for the grid**: a thin sleeve or a curved layer was made as thick as a cell, or is
   too small to have a temperature of its own. The number is a rough guess. A finer Grid may have it; else draw it thicker.
@@ -81,15 +79,17 @@ through). A real case is in between. Choose **Data sheet** in the Fan's dialog a
 
 ## What it does not know
 
-In four ways a part may really be **warmer** than shown, the dangerous side:
+In five ways a part may really be **warmer** than shown, the dangerous side:
 
 - **Narrow gaps with few cells across** (slots, fins, parts close together): too much air goes through. The results say by how much;
   a finer grid helps, and a part is amber then, not green, when it could pass its limit.
 - **A hairline gap under 0.03 mm between round or slanted faces** counts as touching: round parts are calculated with small flat sides, so
-  such a gap cannot be told from a part that fits. Between flat faces every gap from 0.001 mm on is counted. Wider ones are counted as
-  still air; tried with pins (round, square, leaning, with a thread), slanted faces, small feet and a foil between two gaps.
-  Compared by hand: within about 15 % on a fine enough grid. On a coarse one the gap round a pin can hold back up to twice what it really does
-  (the warm side).
+  such a gap cannot be told from a part that fits. Wider ones, and gaps between flat faces, are counted as still
+  air. That was tried with pins (round, square, leaning, with a thread), small feet, a foil and slightly tilted blocks, and came within about 15 % of a
+  calculation by hand on a fine enough grid. On a coarse one the gap round a pin can hold back twice what it really does (the warm side).
+- **A thin slanted or round sheet between a warm part and fins** (a sleeve, a leaning pad): the grid makes it thicker than it is, so too little heat may
+  reach the fins, and parts beside them may really be warmer than shown. A thin leaning sheet is not judged, nor what touches it; the parts
+  beside it are.
 - **Fast, whirling air between plates**: it takes up 5 to 9 % more heat than in reality.
 - **A grille without its Hole Size**: fine holes (a few mm) hold slow air back much more than their open share says. Holes you drew
   are measured; for a grille you did not draw, type the size. Solve and the results remind you.
