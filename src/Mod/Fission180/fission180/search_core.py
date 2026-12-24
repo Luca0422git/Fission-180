@@ -299,6 +299,18 @@ def why_never(name):
         return ""
 
 
+def electronics_says(name):
+    """What an electronics command waits for, in its own words (electronics_ui.waits_for); "" for others."""
+    if not name.startswith("Fission180_Elec"):
+        return ""
+    try:
+        from . import electronics_ui
+
+        return electronics_ui.waits_for(name)
+    except Exception:
+        return ""
+
+
 def why_greyed(name, note="", facts=None):
     """Why the command `name` cannot run now, in plain words for the search's greyed row.
     `note`: its menu entry's note (the ribbon's tooltip line); `facts`: what the window shows
@@ -322,6 +334,9 @@ def why_greyed(name, note="", facts=None):
         return never
     if name in WHY:
         return WHY[name]
+    said = electronics_says(name)
+    if said:
+        return said
     note = (note or "").strip()
     if note.lower().startswith(CONDITION_STARTS):
         return note if note.endswith(".") else note + "."

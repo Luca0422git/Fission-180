@@ -496,7 +496,22 @@ class SettingsCommand(electronics_ui.Command):
         _dialog(lambda: SettingsPanel(App.ActiveDocument, _design()))
 
 
+class PushOptionsCommand(electronics_ui.Command):
+    label = "Push to 3D PCB with Options"
+    tip = "Show the 3D board and choose what is on it: traces, small vias, copper as bodies"
+    icon = "elec_settings"
+
+    def why(self):
+        return electronics_ui.no_board3d() or ("" if _design() is not None else electronics_ui.NO_DESIGN)
+
+    def run(self):
+        obj = _design()
+        if electronics_ui.show_board3d(obj):
+            _dialog(lambda: SettingsPanel(obj.Document, obj))
+
+
 COMMANDS = {
+    "Fission180_ElecPush3DOptions": PushOptionsCommand,
     "Fission180_ElecAssociativePCB": AssociativeCommand,
     "Fission180_ElecIndependentPCB": IndependentCommand,
     "Fission180_ElecLinkOutline": LinkCommand,
