@@ -432,6 +432,7 @@ def facts(row, say):
     lines.append(say.text(row["make"]["words"]))
     if row["stale"]:
         lines.append("The study or a body was changed since: these numbers are of what it was before. Generate again.")
+    lines += [core.form_text(row, say.length, say.mass)] if row.get("form") else []
     lines += [say.text(n) for n in row.get("notes") or []]
     return "\n".join(lines)
 

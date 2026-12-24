@@ -73,7 +73,11 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 
 - **Make a Body of It**: a solid. Its kept bodies are exactly the ones you drew, so your bolts fit. Add holes and fillets, make a
   drawing, export it.
-- **Make an Editable Form of It** is grey: a form over a part with holes does not come out as a closed body reliably yet.
+- **Make an Editable Form of It** puts a form into the design that you push and pull (Edit Form). A second step in the timeline, "Cut
+  to the Original", keeps the avoided bodies and the bolts' rooms free and the kept bodies exact, however you pull it. The form is a
+  little off the body that was checked, so it gets a Static Stress study of its own; the outcome's text says what it found ("As an
+  editable form: safety factor ..."). After pulling it, run a study again. The button is grey, with the reason, where no form came out
+  (thin or crowded places) or where the part does not hold.
 
 Your own bodies are hidden, not changed. One Undo takes it all back.
 

@@ -1092,7 +1092,12 @@ class Run:
                 self._cancelled(task)
                 return
             if "measured" in self._box:
-                self._finish(task)
+                if self._box.get("form"):  # (it is a little off the body that was checked: it gets a check of its own)
+                    task.words = "Checking the form with a Static Stress study"
+                    self._box["part"] = _from_text(self._box["form"]["shape"])
+                    self._check = ENGINE["check"](self._box["part"], self.setups[task.wish["material"]["key"]])
+                else:
+                    self._finish(task)
                 return
             same = _repeats(task, self._box)
             if same is not None:  # (no try of its own: the study would say about the same again)
@@ -1121,6 +1126,10 @@ class Run:
                 self._cancelled(task)
                 return
             found = dict(getattr(check, "result", None) or {}) if state == "done" else {}
+            if "part" in self._box:
+                self._box["form"]["found"] = found
+                self._finish(task)
+                return
             first = self._box.get("first")
             if first is None and found and core.doubtful(task.wish["goal"], found):
                 self._box["first"] = found  # (a narrow pass is none until a finer mesh says so too)
@@ -1367,24 +1376,25 @@ class Run:
                 box["make"] = max(box["make"], solid, key=lambda m: m["share"])
             box["text"] = core.pack(made.points, made.triangles)
             box["volume"] = core.volume(made.points, made.triangles)
-            box["cage"], box["no_form"] = self._laid(task, best)
+            box["form"], box["no_form"] = self._laid(task, best)
+            if box["form"] and making["way"] != core.FREE:
+                box["form"]["make"] = core.makeability(*_tessellated(_from_text(box["form"]["shape"]), self.step), making, given)
         except BaseException as exc:
             box["error"] = exc
         box["measured"] = True
 
     def _laid(self, task, best):
-        """(the outcome's cage for an editable form, why there is none)."""
+        """(the outcome as an editable form, generative_form.cage_of's row, or None; why there is none)."""
         if not best["good"]:
-            return "", "A form is made only of a part that keeps the limits. Make a solid body of it."
+            return None, "A form is made only of a part that keeps the limits. Make a solid body of it."
         task.words = "Laying an editable form on it"
         try:
-            text = ENGINE["form"](best["made"], self.texts[0], self.texts[1], self.step, lambda *_a: not task.stopped)
-            return text, ""
+            return ENGINE["form"](best["made"], self.texts[0], self.texts[1], self.step, lambda *_a: not task.stopped), ""
         except Exception as exc:
             if not isinstance(exc, ValueError):
                 warn("%s: outcome %d, no form: %s: %s" % (self.label, task.number, type(exc).__name__, exc))
             log("%s: outcome %d, no form: %s" % (self.label, task.number, exc))
-            return "", "No editable form came out of this part: it has thin or crowded places. Make a solid body of it."
+            return None, "No editable form came out of this part: it has thin or crowded places. Make a solid body of it."
 
     def _finish(self, task):
         best, box, wish = self._best, self._box, task.wish
@@ -1431,8 +1441,12 @@ class Run:
             "seconds": round(time.time() - task.started, 1),
             "cube": self.step,
         }
+        form = box.get("form")
         row["no_form"] = box.get("no_form", "")
-        self._ready = (task, row, box["text"], best["made"].shape, box.get("cage", ""))
+        if form:
+            had = form.get("found") or {}
+            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make")}
+        self._ready = (task, row, box["text"], best["made"].shape, form["cage"] if form else "")
         self._write()
 
     def _beside(self, at):
@@ -1471,7 +1485,7 @@ class Run:
         if label:
             return (
                 "The highest stress is at the rim of the face of %s that is held Fixed: a study holds it perfectly stiff there, "
-                "which a real bolt does not. Hold it with a Pin, or make that body thicker." % label
+                "which a real bolt does not." % label
             )
         for label, shape in zip(self.space.kept_names, self.space.keep):
             if shape.isInside(place.Point, 1e-3, True) or shape.distToShape(place)[0] < 0.02 * self.step:

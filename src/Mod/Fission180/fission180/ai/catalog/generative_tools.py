@@ -175,7 +175,7 @@ _offer(
     "simulate",
     "GENERATIVE DESIGN > EXPLORE > Make a Body of It",
     "Put an outcome into the design. as solid: a body with flat and round faces where the kept bodies are, to go on with (holes, "
-    "fillets, drawing, export). as form (to push and pull) is not reliable yet and refused with the reason. "
+    "fillets, drawing, export). as form: one to push and pull (edit_form); it was checked by itself, and it is refused with the reason where none came out. "
     "The kept and avoided bodies stay as they are. One undo step.",
     schema(
         {

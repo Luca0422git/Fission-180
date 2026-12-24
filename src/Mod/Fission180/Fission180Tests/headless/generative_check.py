@@ -139,7 +139,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(unlaid=False, full=None)
+STATE.update(unlaid=False, full=None, formed=None)
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -199,7 +199,8 @@ def stand_in():
             from fission180.voxel_core import VoxelError
 
             raise VoxelError("This body could not be made into a form.")
-        return form_cage.box(74.0, 14.0, 6.0, (8, 3, 2), (30.0, 0.0, 5.0)).to_text()
+        STATE["safety"] = STATE["safety"] if STATE["formed"] is None else STATE["formed"]
+        return {"cage": form_cage.box(74.0, 14.0, 6.0, (8, 3, 2), (30.0, 0.0, 5.0)).to_text(), "shape": made.shape.exportBrepToString()}
 
     gen.ENGINE.update(
         optimize=optimize,
@@ -380,7 +381,9 @@ def outcomes_made():
     check(run.wait(120) == "done", "all worked out", [(t.state, t.words) for t in run.tasks])
     check(doc.UndoCount == 0, "outcomes are no undo steps", doc.UndoNames)
     found = gen.rows(study)
-    check(len(found) == 8 and all(r["state"] == core.MEETS for r in found), "all meet the limits", [(r["state"], r["why"]) for r in found])
+    # (the stand-in's body has sharp inner corners, which no round cutter reaches: strong enough, but not to be milled)
+    check(len(found) == 8 and all(r["state"] == (core.UNMADE if r["making"]["way"] == core.MILL else core.MEETS) for r in found),
+          "all meet the limits, the milled ones cannot be made", [(r["making"]["way"], r["state"], r["why"]) for r in found])  # fmt: skip
     near(found[0]["safety"], 2.2, "the safety factor is the check's")
     check(not any(r["stale"] for r in found), "none out of date")
     names = {r["material"] for r in found}
@@ -522,7 +525,7 @@ def corrected():
     Check.seen.clear()
     STATE["finer"] = 0.9
     run, row = go(1.2, searches=1)
-    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 2 and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements", (row, len(Check.seen)))
+    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 3 and not Check.seen[2].size and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, the form once", (row, len(Check.seen)))
     near(row["safety"], 2.4 * 0.9, "and the lower number counts")
     check(any("made twice" in n and "2.4" in n and "2.16" in n for n in row["notes"]), "both can be read", row["notes"])
     run, row = go(1.05, searches=1)
@@ -672,6 +675,8 @@ def a_form():
     gen.generate(study).wait(60)
     obj = gen.outcomes(study)[0]
     check(not gen.no_form(obj), "a part that holds can become a form", gen.no_form(obj))
+    row = gen.rows(study)[0]
+    check(row["form"]["safety"] is not None and "below" not in core.form_text(row), "it was checked by itself", core.form_text(row))
     space = gen.Space(study)
     solids = [gen.bodies.global_shape(b) for b in (left, right)]
 
