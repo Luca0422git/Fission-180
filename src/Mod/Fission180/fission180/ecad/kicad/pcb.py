@@ -404,7 +404,6 @@ class _Board:
 _TOLD = {
     "generated": "The board has length-tuned tracks: their copper is kept, the tuning itself can only be changed in KiCad.",
     "barcode": "The board has barcodes: they are kept for KiCad, but not drawn here.",
-    "table": "The board has tables: they are kept for KiCad, but not drawn here.",
     "variants": "The board has variants of its parts list: they are kept, but not shown here.",
 }
 
