@@ -1803,7 +1803,7 @@ class Run:
             flaw = (getattr(box["made"], "facts", None) or {}).get("needles")
             if flaw:  # (the study may find more stress there than there is)
                 log("%s: outcome %d, the solid of this body has %s" % (self.label, task.number, flaw))
-            row["answers"] = [core.answer_kept(a) for a in box.get("answers") or [found]]
+            row["answers"] = [shape_study_core.kept(a) for a in box.get("answers") or [found]]
             task.tries.append(row)
             again = self._next(task) if found.get("safety") is not None else None  # (no strength to compare with: no weight changes that)
             if again is not None:
@@ -1961,7 +1961,7 @@ class Run:
         if form:
             had = form.get("found") or {}
             row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make"), "broke": form.get("broke", ""), "coarse": had.get("coarse") or "", "near": form.get("near") or "",
-                           "answers": [core.answer_kept(a) for a in form.get("answers") or []]}
+                           "answers": [shape_study_core.kept(a) for a in form.get("answers") or []]}
         self._ready = (task, row, box["text"], best["made"].shape, form["cage"] if form else "")
         self._write()
 

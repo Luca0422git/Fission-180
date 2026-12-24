@@ -255,17 +255,6 @@ def say_heavy_prints(rows):
                                 fmt(1e3 * row["mass"], 3), fmt(1e3 * min(same), 3))] + list(row.get("notes") or [])
 
 
-def answer_kept(answer):
-    """What of one mesh's answer stays with the outcome: all that other limits need to judge it by."""
-    out = {k: answer[k] for k in ("safety", "movement", "surely", "open", "rough", "long") if answer.get(k) is not None}
-    for place in ("sharp", "unseen"):
-        if answer.get(place):
-            out[place] = {"safety": float(answer[place]["safety"]), "at": [float(v) for v in answer[place]["at"]]}
-    if len(answer.get("cases") or ()) > 1:  # (elements too long count only in a load case that could still decide)
-        out["cases"] = [{k: c[k] for k in ("safety", "rough", "long") if c.get(k) is not None} for c in answer["cases"]]
-    return out
-
-
 def _verdict(row, goal):
     """(state, why) of a body with the "answers" of all its checks (and "broke": why the last one gave none) by the limits of `goal`."""
     asked = asked_of(goal)

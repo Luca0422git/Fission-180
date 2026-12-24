@@ -663,6 +663,28 @@ def lower_of(first, second):
     return together([first, second], 1e-9)
 
 
+WORDS = ("notes",)  # of a check's answer: made anew from the numbers, or kept by who shows them
+
+
+def kept(answer):
+    """A check's answer as a file keeps it (plain numbers, texts, lists), so that together() and verdict() can judge it again by other
+    limits. All of it but WORDS: a list of what is needed forgot the sharp corners, and 2.6 of 2 at one became a pass with the next
+    change of a limit (2026-12-24)."""
+    def plain(value):
+        if isinstance(value, dict):
+            return {str(k): plain(v) for k, v in value.items()}
+        if value is None or isinstance(value, (bool, int, float, str)):
+            return value
+        if hasattr(value, "tolist"):  # (NumPy's numbers and rows)
+            return plain(value.tolist())
+        try:
+            return [plain(v) for v in value]
+        except TypeError:
+            return str(value)
+
+    return plain({k: v for k, v in answer.items() if k not in WORDS})
+
+
 MUCH = 1.5  # times the safety factor asked for: a part that strong could be lighter
 
 
