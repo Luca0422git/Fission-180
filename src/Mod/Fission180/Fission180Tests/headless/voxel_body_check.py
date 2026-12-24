@@ -73,6 +73,38 @@ def tetrahedra(shape, size):
     return len(corners), float(volume.sum()), volume * 6 * math.sqrt(2) / longest**3, ""
 
 
+def curved_volume(shape, size):
+    """The volume of Gmsh's mesh of ten-node elements with their middles on the shape, as Static Stress asks for it: each
+    element's own curved volume, by a rule of five points that is exact for it. (A cylinder comes out 0.001 % off.)"""
+    folder = tempfile.mkdtemp(prefix="fission180-voxel-")
+    try:
+        shape.exportBrep(os.path.join(folder, "part.brep"))
+        with open(os.path.join(folder, "part.geo"), "w", encoding="ascii") as handle:
+            handle.write('Merge "part.brep";\nMesh.CharacteristicLengthMax=%r;\nMesh.Optimize=1;\nMesh.OptimizeNetgen=1;\nMesh.ElementOrder=2;\n'
+                         "Mesh.MeshSizeFromCurvature=6;\nMesh.MshFileVersion=2.2;\nMesh 3;\nSave \"part.msh\";\n" % size)
+        subprocess.run([sim._binary("gmsh"), "-", "part.geo"], cwd=folder, capture_output=True, timeout=600)
+        if not os.path.exists(os.path.join(folder, "part.msh")):
+            return 0.0
+        with open(os.path.join(folder, "part.msh"), encoding="ascii") as handle:
+            lines = handle.read().split("\n")
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    at = lines.index("$Nodes")
+    points = {int(w[0]): tuple(map(float, w[1:4])) for w in (r.split() for r in lines[at + 2 : at + 2 + int(lines[at + 1])])}
+    at = lines.index("$Elements")
+    rows = [r.split() for r in lines[at + 2 : at + 2 + int(lines[at + 1])]]
+    nodes = np.array([[points[int(n)] for n in r[3 + int(r[2]) :]] for r in rows if r[1] == "11"])
+    if not len(nodes):
+        return 0.0
+    ways, whole = np.array([[-1, -1, -1], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float), 0.0
+    for place, weight in [((0.25,) * 3, -0.8)] + [(q, 0.45) for q in ((1 / 6,) * 3, (0.5, 1 / 6, 1 / 6), (1 / 6, 0.5, 1 / 6), (1 / 6, 1 / 6, 0.5))]:
+        c = (1.0 - sum(place),) + place
+        slopes = [(4 * c[i] - 1) * ways[i] for i in range(4)]
+        slopes += [4 * (c[i] * ways[j] + c[j] * ways[i]) for i, j in ((0, 1), (1, 2), (0, 2), (0, 3), (2, 3), (1, 3))]  # (Gmsh's order)
+        whole += weight / 6.0 * np.linalg.det(np.einsum("kd,ekc->edc", np.array(slopes), nodes)).sum()
+    return abs(float(whole))
+
+
 def sound(name, points, triangles, asked, inside=None, pieces=1):
     """The mesh, by readers and checks of the tests' own."""
     folder = tempfile.mkdtemp(prefix="fission180-voxel-")
@@ -110,13 +142,12 @@ def solid_too(name, made, original, size, step, percent=1.0):
     near("%s: the solid's volume" % name, made.facts["asked"], s.Volume, percent)
     out = s.cut(original).Volume
     _print(out < 1e-4 * s.Volume, "%s: the solid lies in the original (%.4g mm3 outside)" % (name, out))
-    many, volume, quality, said = tetrahedra(s, size)
+    many, _volume, quality, said = tetrahedra(s, size)
     _print(many > 0, "%s: Gmsh meshes it, %d tetrahedra %s" % (name, many, said))
     if many:
-        # (this mesh has straight edges: round holes become polygons, and the original itself comes out a little too full.
-        # "folded" had 449.1 mm3 too much, its original 451.1. The strength check's elements are curved)
-        polygons = tetrahedra(original, size)[1] - original.Volume if any(f.Surface.TypeId != "Part::GeomPlane" for f in original.Faces) else 0.0
-        near("%s: Gmsh's volume, without the %.1f mm3 its original gets too much" % (name, polygons), s.Volume, volume - polygons, 1.0)
+        # (that mesh has straight edges: round holes become polygons, and there is 1 % too much of it. The strength check's
+        # elements are curved, so their volume is what has to be the solid's)
+        near("%s: the volume of curved elements" % name, s.Volume, curved_volume(s, size), 0.1)
         # (needles in the solid gave 0.0004 and less. How many are only rather flat depends on the element size asked for
         # here against the size of the facets, so that is told, not judged)
         _print(quality.min() >= 0.001, "%s: the worst tetrahedron %.4f (1: even), %.2f %% under 0.05" % (
