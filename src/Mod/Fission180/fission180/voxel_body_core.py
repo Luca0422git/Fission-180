@@ -42,6 +42,8 @@ FAR = 4.0  # cubes: how far the surface moves in or out at most to meet the volu
 OPEN = 1.2  # cubes: half the width that an opening keeps when the body is made thicker (a narrower one keeps what it has), if the volume allows
 REACH = 0.6  # cubes: how far past a ball in the material a cube may lie and still count to it (the steps of the cubes)
 HOLD = 1.3  # cubes: how thick the material under a kept face is at least
+SHALLOW = 0.25  # cubes: how far a calmer surface may be pushed in for the weight asked for (then it stays heavier, and says so)
+EASED = 2.5  # cubes: how far round a place where facets go through one another the surface is rounded (Work.eased)
 BUBBLE = 8  # cubes: a closed space in the material smaller than this is filled
 FINE = 2.0**-17  # mm: the free surface's corners lie on multiples of this (keeps the exact cutting's numbers short)
 
@@ -100,6 +102,9 @@ class Work:
             raise VoxelError("Nothing is left of the body: no cube is at least half full.")
         self.smooth = float(np.clip(smooth, 0.02, 1.0))
         self.notes, self.dropped = [], 0.0
+        self.grew = False  # whether a surface was moved outwards: only then does the opening rule matter
+        self.calm = False  # whether the finer cubes keep to what is round them (calmer)
+        self.soft = None  # how much each padded cube is rounded, 0..1 (eased)
         self.density, self.known = density, known
         self.asked = None
         self.room = _depth(np.pad(np.maximum(self.filled, self.held), PAD) - 0.5)  # how deep in the original
@@ -110,6 +115,26 @@ class Work:
         """The same work once more with the older opening rule: another surface, where this one gives no good solid."""
         out = copy.copy(self)
         out.older, out.notes, out.dropped, out.halves, out.free = True, [], 0.0, None, None
+        return out
+
+    def calmer(self):
+        """The same work once more, with no swinging between the cubes, and hardly pushed in. A body that cannot be made as light as asked is pushed
+        in as far as it may be; there the depth jumps from +0.2 to -1.6 from one cube to the next, and the smooth curve through
+        such numbers swings: slits and holes in a rib two cubes thick that the study has none in, and fins beside it."""
+        out = copy.copy(self)
+        out.calm, out.notes, out.dropped, out.halves, out.free = True, [], 0.0, None, None
+        return out
+
+    def eased(self, places):
+        """The same work once more, rounded at these places (n, 3; in mm): a slit or a fin a fiftieth of a cube thin is gone
+        there, which no solid of flat facets can have (they go through one another) and no printer or cutter can make."""
+        out = copy.copy(self)
+        out.notes, out.dropped, out.halves, out.free = [], 0.0, None, None
+        middle = np.stack(np.meshgrid(*[np.arange(n + 2 * PAD) for n in self.grid.shape], indexing="ij"), axis=-1) - PAD + 0.5
+        soft = np.zeros(middle.shape[:3]) if self.soft is None else self.soft.copy()
+        for at in (np.asarray(places, dtype=float).reshape(-1, 3) - self.grid.origin) / self.step:
+            soft = np.maximum(soft, np.clip(EASED - np.linalg.norm(middle - at, axis=-1), 0.0, 1.0))
+        out.soft = soft
         return out
 
     def say(self, fraction, words):
@@ -219,7 +244,10 @@ class Work:
         f = np.pad(field, 1, mode="edge").astype(np.float32)
         if fine > 1:
             n = [2 * s - 1 for s in f.shape]
-            f = ndimage.zoom(f, [a / b for a, b in zip(n, f.shape)], order=3, mode="nearest", grid_mode=False)
+            coarse = f
+            f = ndimage.zoom(coarse, [a / b for a, b in zip(n, coarse.shape)], order=3, mode="nearest", grid_mode=False)
+            if self.calm:
+                f = np.clip(f, *_between(coarse))
         for axis in range(3):  # (closed at the far ends, whatever is there)
             ends = np.moveaxis(f, axis, 0)
             ends[0] = np.minimum(ends[0], -0.5)
@@ -316,6 +344,8 @@ class Work:
 
     def made(self, field):
         """The body of this field with the volume asked for: (points, triangles, facts)."""
+        from scipy import ndimage
+
         # how thick what is there is, and how wide what is not: in the original, not in what runs on past it
         within = np.minimum(field, self.room)
         half, gap = _half_width(within), _half_width(-within)
@@ -323,6 +353,9 @@ class Work:
         def at(shift):
             """The surface moved out by `shift` cubes, and the volume it gives."""
             self.say(min(0.55, 0.3 + 0.03 * len(tried)), "Finding the volume")
+            self.grew = self.grew or shift > 0
+            if self.calm:
+                shift = max(shift, -SHALLOW)
             moved = field + (np.maximum(shift, -0.5 * half) if shift < 0 else shift)
             moved = np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved)
             # (and an opening stays open: two walls that grow towards one another would leave a slit like a knife's cut. What
@@ -332,6 +365,10 @@ class Work:
             elif keep_open is not None:
                 grow = np.where(gap < 5.0, gap - keep_open, np.inf)
                 moved = np.where(field < 0, np.minimum(moved, np.maximum(field + grow, 0.4 * field)), moved)
+            if self.soft is not None:
+                # (only what is near the surface counts: how deep the empty beside it is would eat a rib away)
+                near = np.clip(moved, -0.4, 0.4)
+                moved += self.soft * (ndimage.gaussian_filter(near, 0.8, mode="nearest") - moved)
             free = self.surface(self.ruled(moved))
             have = self.volume_of(*free)
             tried.append((shift, have))
@@ -424,6 +461,20 @@ class Work:
 
 
 # ------------------------------------------------------------------ against the density
+def _between(coarse):
+    """(least, most) of the cubes round each point of a grid twice as fine (2 n - 1 points each way)."""
+    out = []
+    for one in (np.minimum, np.maximum):
+        a = coarse
+        for axis in range(3):
+            a = np.moveaxis(a, axis, 0)
+            b = np.empty((2 * len(a) - 1,) + a.shape[1:], dtype=a.dtype)
+            b[::2], b[1::2] = a, one(a[1:], a[:-1])
+            a = np.moveaxis(b, 0, axis)
+        out.append(a)
+    return out
+
+
 def _euler(there):
     """The Euler number of cubes joined face to face: pieces less loops plus closed hollows."""
     x = there.astype(np.int64)
@@ -1129,6 +1180,24 @@ def printable(p, t, up=(0.0, 0.0, 1.0), angle=45.0, wall=None, step=None):
 def crosses(p, t):
     """Whether triangles of a closed mesh go through one another (exact: mesh_boolean_core's own numbers)."""
     return crossing(p, t) is not None
+
+
+def crossings(p, t):
+    """The middles (n, 3) of the triangles of a closed mesh that go through another one."""
+    p, t = np.asarray(p, dtype=float), np.asarray(t, dtype=np.int64)
+    low, high = p.min(axis=0), p.max(axis=0)
+    step, out = 2.0 ** math.ceil(math.log2(float((high - low).max()) or 1.0)), []
+    away = np.floor(high / step) * step + 4 * step + step * np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)
+    try:
+        engine = mesh_boolean_core._Engine(p, t, away, [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)], "Join", None)
+        for one, other in zip(*(side.tolist() for side in engine._pairs())):
+            engine.crossed[0] = False
+            engine._intersect(one, other)
+            if engine.crossed[0]:
+                out += [engine.P[engine.F[one]].mean(axis=0), engine.P[engine.F[other]].mean(axis=0)]
+    except mesh_boolean_core.BooleanError:
+        pass
+    return np.array(out).reshape(-1, 3)
 
 
 def crossing(p, t, slack=0.0):

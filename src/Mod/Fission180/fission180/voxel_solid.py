@@ -27,6 +27,7 @@ TURNS = 8  # tries to mend it
 FLAT = 0.001  # a tetrahedron as flat as this gives a false peak of stress: the solid is made another way
 MESHED = (3.86, 2.57)  # cubes: the size of the elements in the trial meshes
 CUTS = 3  # cages that got as far as the cut, before the form is refused
+EASE = 2  # times at most that a surface is rounded off where its facets fold, before a body is refused
 LONG = 120.0  # seconds: no other cage is begun after that
 SPENT = 45000  # facets in all these tries together: about two minutes; then the best so far, or a refusal
 MOST = 2500  # faces of a form (form_wrap.MOST: more is no pleasure to edit)
@@ -71,18 +72,26 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
     else:
         best = _sizes(work, shape, volumes, facts, faces, say, 0.7)
     if not best.good:
-        # another surface altogether, with other small places: the better of the two is taken
-        other = work.anew()
-        other.tell = lambda fraction, words: say(0.85, words)
-        try:
-            q, u, more = other.run(volume)
-            second = _sizes(other, shape, volumes, more, faces, say, 0.88)
-            second.tries += best.tries
-            if second.rank < best.rank and abs(more["volume"] - work.asked) <= max(
-                    abs(facts["volume"] - work.asked), 0.01 * work.asked):
-                best, work, points, triangles, facts = second, other, q, u, more
-        except VoxelError:
-            pass  # (the first one's words count)
+        surfaces = [(facts, work)]
+        if work.grew:
+            # another surface altogether, with other small places: the better of the two is taken. (Where the body only had to
+            # shrink the opening rule changes nothing: it would be the same one again)
+            other = work.anew()
+            other.tell = lambda fraction, words: say(0.85, words)
+            try:
+                q, u, more = other.run(volume)
+                surfaces.append((more, other))
+                second = _sizes(other, shape, volumes, more, faces, say, 0.88)
+                second.tries += best.tries
+                if second.rank < best.rank and abs(more["volume"] - work.asked) <= max(
+                        abs(facts["volume"] - work.asked), 0.01 * work.asked):
+                    best, work, points, triangles, facts = second, other, q, u, more
+            except VoxelError:
+                pass  # (the first one's words count)
+        if best.shape is None:
+            found = _without_folds(surfaces, volume, shape, volumes, faces, say)
+            if found is not None:
+                best, work, points, triangles, facts = found
     if best.shape is None:
         raise VoxelError("The body could not be made into a clean solid (%s). Try cubes of another size." % best.words)
     out = best.shape
@@ -91,6 +100,36 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
         solid_deviation=_apart(out, points, triangles, grid.step), tries=best.tries, needles=best.words, quality=best.quality)
     say(1.0, "Done")
     return Solid(out, points, triangles, facts, work, shape, volumes)
+
+
+def _without_folds(surfaces, volume, shape, volumes, faces, say):
+    """For a body that would be refused: (Try, Work, points, triangles, facts), or None. A slit or a fin a fiftieth of a cube
+    thin was there, and big facets on its two sides go through one another. So the surface is made anew, without the swinging
+    between the cubes that was the reason so far (Work.calmer), and rounded just where facets fold (Work.eased).
+    `surfaces`: [(facts, Work)] so far; the one nearest the volume asked for is taken."""
+    import numpy as np
+
+    facts, work = min(surfaces, key=lambda one: abs(one[0]["volume"] - one[1].asked))
+    best, folds = None, work.folds
+    work = work.calmer()
+    for turn in range(EASE):
+        places = np.vstack([_folds(p, t, work) for p, t in folds] + [np.zeros((0, 3))])
+        if turn and not len(places):
+            break
+        work = work.eased(places)
+        work.tell = lambda fraction, words: say(0.95, words)
+        try:
+            points, triangles, facts = work.run(volume)
+        except VoxelError:
+            break
+        found = _sizes(work, shape, volumes, facts, faces, say, 0.95, 3)
+        folds, facts["eased"] = work.folds, turn + 1
+        facts["notes"].append("A slit or a wall too thin to make was rounded off.")
+        if found.shape is not None and (best is None or found.rank < best[0].rank):
+            best = found, work, points, triangles, facts
+        if found.good:
+            break
+    return best
 
 
 class Try:
@@ -109,11 +148,12 @@ class Try:
         return self.rank[:2] == (False, 0)
 
 
-def _sizes(work, shape, volumes, facts, faces, say, start):
+def _sizes(work, shape, volumes, facts, faces, say, start, patience=1):
     """The best Try with facets of several sizes. Big flat facets round a narrow neck can fold through one another, and
     OpenCASCADE calls that valid: no program can mesh it for a strength check. So facets and solid are looked at and meshed for
-    a trial, and made anew with facets of another size where that shows something."""
-    best, tries, words, work.spent = None, 0, "", 0
+    a trial, and made anew with facets of another size where that shows something. `patience`: so many times as long, and
+    all the sizes, before the best so far is good enough."""
+    best, tries, words, work.spent, work.folds, work.most = None, 0, "", 0, [], patience * SPENT
     for size in SIZES:
         tries += 1
         made, left = _one_solid(work, shape, volumes, facts, faces, size, lambda: say(start + 0.12 * tries / (tries + 2.0)))
@@ -124,7 +164,7 @@ def _sizes(work, shape, volumes, facts, faces, say, start):
             if best is None or now.rank < best.rank:
                 best = now
         # (tiny edges alone can be meshed, with a few poor elements: better than nothing where none of three sizes is without)
-        if work.spent >= 0.9 * SPENT or best is not None and (best.good or tries >= 3):
+        if work.spent >= 0.9 * work.most or best is not None and (best.good or tries >= 3 and patience == 1):
             break
     if best is None:
         return Try(None, words, None, tries)
@@ -199,10 +239,12 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
     p, t = coarse(work, faces, 0.0, size)
     best, off, why = None, 0.0, ""
     for turn in range(TURNS):
-        if work.spent + len(t) > SPENT and (best or work.spent):
+        if work.spent + len(t) > work.most and (best or work.spent):
             break
         work.spent += len(t)
         why = "it goes through itself" if folded(p, t, work) else ""
+        if why:
+            work.folds.append((p, t))
         tell()
         try:
             made = None if why else _common(
@@ -238,6 +280,18 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
 def folded(p, t, work=None):
     """Whether triangles of a closed mesh go through one another, or two with a side in common lie folded flat (with
     `work`: only inside its original counts; a thin fin outside it is cut off with all the rest there)."""
+    return bool(len(_shut(p, t, work))) or core.crosses(p, t)
+
+
+def _folds(p, t, work):
+    """The places (n, 3) that make a mesh `folded`."""
+    import numpy as np
+
+    return np.vstack([core.crossings(p, t), p[t[_shut(p, t, work)]].mean(axis=(1, 2)).reshape(-1, 3)])
+
+
+def _shut(p, t, work=None):
+    """The pairs of triangles with a side in common that lie folded flat."""
     import numpy as np
 
     beside = core._side_by_side(t)
@@ -247,7 +301,7 @@ def folded(p, t, work=None):
         there = ((cell >= 0) & (cell < work.grid.shape)).all(axis=1)
         there[there] = work.filled[tuple(cell[there].T)] > 0
         shut = shut[there]
-    return bool(len(shut)) or core.crosses(p, t)
+    return shut
 
 
 def flaw(shape, step):
