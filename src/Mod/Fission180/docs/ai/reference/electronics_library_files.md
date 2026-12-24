@@ -25,7 +25,7 @@ Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a
 | `on` | boolean |  |  |  | libraries: searched or not |
 | `forget` | boolean |  | `false` |  | libraries: off the list; its files stay |
 | `name` | string |  |  |  | export: the library's name (default: the design's) |
-| `design` | string |  |  |  | the design's name; only with several |
+| `design` | string |  |  |  | with several: its name |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer

@@ -5,6 +5,7 @@ FreeCAD window. Run with FreeCAD's own Python by unit/test_ecad_canvas_qt.py."""
 import contextlib
 import os
 import unittest
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -494,6 +495,25 @@ class Board(unittest.TestCase):
         self.assertIn((8 * MM, 3 * MM, 9 * MM, 4 * MM), [(t.x1, t.y1, t.x2, t.y2) for t in self.hold.now.board.tracks])
         self.canvas.key("Esc")
 
+    def test_what_the_live_check_said_goes_with_its_cause(self):
+        page, line = self.page, self.page.words
+
+        def move(name, x, y):
+            fp = self.part(name)
+            page.edit("Move", lambda design: board_ops.move(design, [fp.uid], round(x * MM - fp.x), round(y * MM - fp.y)))
+
+        rest = line.text()
+        move("R1", 6, 10)
+        self.assertIn("J1", line.text())
+        self.assertTrue(page.marks)
+        move("R1", 20, 20)
+        self.assertEqual((line.text(), page.marks), (rest, []))
+        move("R1", 6, 10)
+        self.assertIn("J1", line.text())
+        self.hold.undo(page)
+        page._reload_now()
+        self.assertEqual((line.text(), page.marks), (rest, []))
+
     def pairs(self):
         for name, x in (("R8", 8), ("R9", 32)):
             board_ops.place_footprint(self.hold.now, parts.footprint("R_0805"), x * MM, 22 * MM, 90, reference=name, nets={"1": "A_P", "2": "A_N"})
@@ -522,6 +542,51 @@ class Board(unittest.TestCase):
         self.canvas.key("Esc")
         self.hold.undo(self.page)
         self.assertFalse(self.hold.now.board.tracks)
+
+    def test_a_pair_over_vias(self):
+        self.pairs()
+        self.page.start_bundle()
+        tool = self.canvas.tool
+        self.canvas.click(*self.pad("R8", "1"))
+        for x, layer in ((14, "B.Cu"), (26, "F.Cu")):
+            self.canvas.move(x * MM, 22 * MM)
+            tool.settle()
+            self.canvas.key("Space")
+            self.assertEqual((tool.bundle.layer, self.page.look.active), (layer, layer))
+            self.assertIn("On ", tool.hint)
+            self.page.grab()
+        self.canvas.key("Backspace")
+        self.assertEqual(self.page.look.active, "B.Cu")
+        self.canvas.key("Ctrl+Up")
+        self.assertEqual(self.page.look.active, "F.Cu")
+        self.canvas.click(*self.pad("R9", "1"))
+        self.assertFalse(tool.busy)
+        self.assertEqual((self.hold.names, len(self.hold.now.board.vias)), (["Route Differential Pair"], 4))
+        self.assertFalse([w for w in self.page.live.wires.airwires() if w[0].startswith("A_")])
+        self.assertEqual([n.text for n in drc.check(self.hold.now) if n.rule in ("clearance", "shorting_items", "tracks_crossing", "hole_to_hole")], [])
+        self.canvas.key("Esc")
+        self.hold.undo(self.page)
+        self.assertFalse(self.hold.now.board.tracks or self.hold.now.board.vias)
+
+    def test_a_pair_whose_pads_are_swapped(self):
+        self.pairs()
+        fp = board_ops.footprint(self.hold.now, "R9")
+        for pad in fp.pads:
+            pad.net = {"A_P": "A_N", "A_N": "A_P"}[pad.net]
+        x, y = 32 * MM, 22 * MM
+        board_ops.add_keepout(self.hold.now, [(x + 2 * MM, y - 9 * MM), (x + 3 * MM, y - 9 * MM), (x + 3 * MM, y + 9 * MM), (x + 2 * MM, y + 9 * MM)], ["F.Cu"])
+        self.page.read()
+        self.page.start_bundle()
+        self.canvas.click(*self.pad("R8", "1"))
+        self.canvas.move(*self.pad("R9", "1"))
+        self.assertTrue(self.canvas.tool.bundle.swapped)
+        self.assertIn("other way round", self.canvas.tool.hint)
+        with mock.patch("fission180.electronics_pcb_bundle.ProgressWindow") as window:  # (it wants FreeCAD's main window)
+            window.return_value.cancelled.return_value = False
+            self.canvas.click(*self.pad("R9", "1"))
+        self.assertEqual(self.hold.names, ["Route Differential Pair"])
+        self.assertEqual(len(self.hold.now.board.vias), 4)
+        self.assertFalse([w for w in self.page.live.wires.airwires() if w[0].startswith("A_")])
 
     def test_a_pair_that_ends_in_the_open(self):
         self.pairs()

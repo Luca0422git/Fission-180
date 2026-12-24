@@ -36,7 +36,7 @@ BOARD = {
     "place": (("refs", "at|by|angle|side"), ()),
     "lock": (("refs",), ("on",)),
     "route": (("net|from|points",), ("to", "layer", "width")),
-    "route_pair": (("from", "to"), ("layer",)),
+    "route_pair": (("from", "to"), ("layer", "points")),
     "fanout": (("refs",), ()),
     "autoroute": ((), ("nets",)),
     "via": (("at",), ("net", "diameter", "drill")),
@@ -123,11 +123,11 @@ def _extra_board(args, problems):
             if what == "route" and "points" not in one and ("from" in one) != ("to" in one):
                 problems.append("%s: route goes from a pad to a pad, or along points" % where)
         for point in one.get("points") or ():
-            if what == "route":
+            if what in ("route", "route_pair"):
                 good = len(point) in (2, 3) and not any(isinstance(v, str) for v in point[:2])
                 if not good or (len(point) == 3 and not isinstance(point[2], str)):
                     problems.append(
-                        '%s: a point of route is [x, y], or [x, y, "B.Cu"]: a via there, on from it on that layer' % where)
+                        '%s: a point of %s is [x, y], or [x, y, "B.Cu"]: a via there, on from it on that layer' % (where, what))
                     break
             elif len(point) != 2 or any(isinstance(v, str) for v in point):
                 problems.append("%s: a corner is [x, y] in mm" % where)
@@ -582,7 +582,7 @@ def define_board(autoroute=True):
         "when there is none. place: refs to at or by, angle, side front or back; the tracks on it follow. lock: on false "
         "unlocks. route: from a pad to a pad, or along points: [x, y], or [x, y, layer] for a via there; without points "
         "it finds the way itself; net alone routes all of that net. route_pair: a differential pair (D+ and D-, CLK_P and "
-        "CLK_N), from a pad of one to the pad of the same signal, on one layer. fanout: a via at each surface pad of refs. "
+        "CLK_N), from a pad of one to the pad of the same signal; points: where both change the layer over vias. fanout: a via at each surface pad of refs. "
         + ("autoroute: every net (or nets) that is still open. " if autoroute else "")
         + "via. pour: copper of a net on layers (default: the back), the whole board or inside points. keepout: no tracks, vias "
         "or pour inside points. unroute: takes tracks and vias away. rules: the maker's smallest clearance, width, edge "

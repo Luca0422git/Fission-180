@@ -110,9 +110,11 @@ The two lists also have a place of their own in the same menu, as tables to look
   *Push* moves the other traces and vias aside.
 - **USB and other pairs** (two nets called alike but for `+` and `-`, or `_P` and `_N`): **ROUTE > Route Differential Pair** (`Ctrl+R`),
   click a pad of one of them, then the pads at the other end. Both traces run side by side; the line under the board says how long each is and
-  by how much they differ (the skew). They stay on one layer. Width and gap come from the net class.
+  by how much they differ (the skew). Width and gap come from the net class. **Space** gives each a via, side by side, and both go on
+  on the other side; **Shift+Space** puts one via behind the other, so that the two change places. Where the pads at the end are the
+  other way round, the click there makes such a crossing by itself, if there is room.
 - **Several traces beside each other:** **ROUTE > Route Multiple** (`Shift+R`), click their pads one after the other, press **Enter**,
-  then click where they go.
+  then click where they go. **Space** changes the layer here too.
 - **A part in another size:** choose it on the board, **MODIFY > Replace**. The list shows what has the same pins; the schematic is told.
 - **Distances on the drawing:** **DOCUMENT > Dimension**, click two places and then where the line goes. It is for people to read,
   and is not made in copper.

@@ -552,7 +552,7 @@ class Checker:
     def hole_layers(self, hole):
         return place.via_layers(hole.thing, self.copper) if hasattr(hole.thing, "size") else self.copper
 
-    def hole_and_copper(self, hole, most=None):
+    def hole_and_copper(self, hole, most=None, pours=True):
         """hole_clearance: this hole and the copper of other nets round it."""
         most = max(self.rules.hole_clearance, self.custom_most("hole_clearance")) if most is None else most
         most = max(most, self._own_hole(hole) or 0)
@@ -561,7 +561,7 @@ class Checker:
         bare = hole.kind == "npth"
         for layer in self.hole_layers(hole):
             for one in self.state.near(layer, hole.shape.bounds, most):
-                if one.thing is hole.thing or (not bare and hole.net and one.net == hole.net):
+                if one.thing is hole.thing or (not bare and hole.net and one.net == hole.net) or (one.kind == "zone" and not pours):
                     continue
                 self.hole_and_copper_pair(hole, one, most)
 
@@ -1883,7 +1883,7 @@ def check(design, only=None, area=None, progress=None, cancel=None, unit="mm", s
 # ------------------------------------------------------------------------------------------------------- live
 class Live:
     """The check while things are being moved: it keeps the board's shapes and connections, and looks only at what was
-    moved. Copper pours of other nets are left out (they are poured again when the thing is put down).
+    moved. Copper pours are left out (they are poured again when the thing is put down).
 
     A change of the rules, the layers, or of everything at once (undo) needs a new one."""
 
@@ -1934,7 +1934,7 @@ class Live:
             for item in there:
                 mine = order[id(item)]
                 if item.layer == "holes":
-                    look.hole_and_copper(item)
+                    look.hole_and_copper(item, pours=False)
                     for other in state.near("holes", item.shape.bounds, self.design.rules.hole_to_hole):
                         if order.get(id(other), -1) < mine:
                             look.hole_and_hole(item, other, self.design.rules.hole_to_hole)
