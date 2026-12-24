@@ -338,6 +338,13 @@ BOARD3D = {  # the 3D PCB tab (electronics_board3d_ui.py, electronics_enclosure_
         ["Click Link to 2D PCB.", "Click a sketch or a flat face in the 3D view.", "Click OK. To undo the link, open it again and click Break Link."],
         "link_outline", "Dragging an edge on the 2D board changes the linked sketch too, where the sketch's constraints allow it.",
     ),
+    "Fission180_ElecLinkAgain": _tip(
+        "Restore a broken link between the board's outline and its sketch.",
+        "After Break Link the board keeps its shape while the sketch goes its own way. This links them again: the board takes the shape the "
+        "sketch has now.",
+        ["Click Re-associate Derived Outline.", "Look at the board: its edge is the sketch's again. Undo takes it back."],
+        "link_outline", "Only for a link that was broken and whose sketch is still there. For another sketch use Link to 2D PCB.",
+    ),
     "Fission180_Elec3DSettings": _tip(
         "Choose what the 3D board shows and where 3D models are found.",
         "Parts of KiCad libraries name their 3D models as files: say here which folder they are in. Parts without a file get Fission 180's own "

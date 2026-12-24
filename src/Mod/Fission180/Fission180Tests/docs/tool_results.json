@@ -19974,6 +19974,100 @@
    "is_error": false
   }
  },
+ "electronics_to_design#3": {
+  "setup": "lamp_board",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   },
+   {
+    "tool": "electronics_schematic",
+    "args": {
+     "ops": [
+      {
+       "do": "place",
+       "part": "Pin header 1x02",
+       "ref": "J1",
+       "nets": {
+        "1": "+5V",
+        "2": "GND"
+       }
+      },
+      {
+       "do": "place",
+       "part": "Resistor 0805",
+       "ref": "R1",
+       "value": "330",
+       "nets": {
+        "1": "+5V",
+        "2": "LED_A"
+       }
+      },
+      {
+       "do": "place",
+       "part": "LED 0805",
+       "ref": "D1",
+       "nets": {
+        "A": "LED_A",
+        "K": "GND"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "electronics_board",
+    "args": {
+     "ops": [
+      {
+       "do": "outline",
+       "size": [
+        30,
+        20
+       ],
+       "radius": 2
+      },
+      {
+       "do": "arrange"
+      },
+      {
+       "do": "pour",
+       "net": "GND",
+       "layers": [
+        "B.Cu"
+       ]
+      },
+      {
+       "do": "autoroute"
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "enclosure": {
+    "wall": 2.5,
+    "openings": {
+     "J1": true
+    }
+   }
+  },
+  "note": "a box and a lid round the board, with a cut-out that follows the connector",
+  "answer": {
+   "text": "The board is in the 3D design, and follows every change from now on. The box round it follows it too.\n{\"component\":\"Component\",\n\"label\":\"Lamp PCB\",\n\"parts\":3,\n\"for_a_case\":{\"boxes\":\"[x1, y1, z1, x2, y2, z2] mm\",\"all\":[0,0,-1.4,30,20,10.14],\"board_thickness\":1.6,\"connectors\":{\"J1\":[9.96,16.23,-1.4,15.04,18.77,10.14]}},\n\"enclosure\":{\"component\":\"Component004\",\"label\":\"Lamp Enclosure\",\"bodies\":[\"Body005\",\"Body006\"],\"parameters\":\"Case_...\",\"openings\":[\"J1\"]},\n\"notes\":[\"The board has no mounting holes, so the base has no standoffs.\"]}",
+   "is_error": false
+  }
+ },
  "electronics_export#1": {
   "setup": "lamp_board",
   "setup_calls": [

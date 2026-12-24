@@ -3091,7 +3091,7 @@ ELEC_3D_PCB = group(
         item("Push to 2D PCB", "Fission180_ElecPush2D", "elec_push2d", note="The 2D board has followed already: this shows it"),
         item("Link to 2D PCB", "Fission180_ElecLinkOutline", "elec_outline_link"),
         item("3D PCB Settings", "Fission180_Elec3DSettings", "elec_settings"),
-        item("Re-associate Derived Outline", None),
+        item("Re-associate Derived Outline", "Fission180_ElecLinkAgain", "elec_outline_link"),
     ],
 )
 ELEC_3D_CREATE = group(

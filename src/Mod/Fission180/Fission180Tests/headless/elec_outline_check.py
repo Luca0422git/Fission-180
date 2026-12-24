@@ -175,8 +175,13 @@ def gives():
         sketch.setDatum("high", App.Units.Quantity("40 mm"))
         doc.recompute()
     say(size(obj) == (75, 44) and es.linked(obj) is None, "the link broken: the board stays", size(obj))
-    es.link(obj, sketch)
-    say(size(obj) == (75, 40), "linked again", size(obj))
+    say(es.before(obj) is sketch, "the sketch it followed is remembered")
+    steps = doc.UndoCount
+    say(es.link_again(obj) is sketch and size(obj) == (75, 40) and doc.UndoCount == steps + 1, "linked again, as the sketch is now", size(obj))
+    doc.undo()
+    say(size(obj) == (75, 44) and es.linked(obj) is None and es.before(obj) is sketch, "... undone", size(obj))
+    doc.redo()
+    say(es.linked(obj) is sketch and es.before(obj) is None, "... and redone")
     App.closeDocument(doc.Name)
 
 
