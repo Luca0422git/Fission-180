@@ -23,9 +23,9 @@ REACH = 0.2  # of a facet's width, away from the crease: the skin that counts wi
 LEAST = 0.1  # of a cube: no mean reaches less far, and a face narrower than that is no face of the form but a splinter: _over()
 MOST = 200000  # pieces of skin for one crease's mean: more, and it cannot be judged
 FINE = 0.2  # of the narrower facet's width: elements longer than the reach of the mean there do not see its stress
+BLIND = 0.3  # of that width: with longer elements the mean itself is far too low (score.SEEN)
 JOINT = 30.0  # degrees: where the new skin meets a flat face that stays in a sharper corner than this, no node has a final value either
 SMALL = 10.0  # degrees: a crease that turns no more than this does not ask how thick the part is
-STEEP = 60.0  # degrees: such a corner gets small elements from the first mesh on
 FLAT = 1.0  # degrees: less is no crease
 NEAR = 1e-3  # mm: on a face
 MEANS = True  # the mean counts in the creases of the new skin (False: every node counts, and a peak there may never settle)
@@ -109,7 +109,7 @@ class Skin:
         self.thick, self.sizes, self.lies = {}, {}, {}
         self.close = self.at_corner = self.lines = self.beside = None  # (made when they are asked for)
         self._creases()
-        if mesh is None:  # (steep() needs none)
+        if mesh is None:  # (the faces alone: a test needs no more)
             return
         self._mesh(mesh)
         self.tree = cKDTree(self.points[self.tri[:, :3]].mean(1))
@@ -647,7 +647,8 @@ class Skin:
             top = max(top, found[-1]["low"])
         done, ended = np.zeros(len(values), bool), set()
         for n in np.argsort(-values):
-            if values[n] == -math.inf or values[n] < least() or (within == 1.0 and values[n] <= top):
+            # (points far below the highest decide nothing on any mesh; only a crease with too long elements does)
+            if values[n] == -math.inf or values[n] < max(least(), top / CLOSE if within > CLOSE else 0.0) or (within == 1.0 and values[n] <= top):
                 break
             if done[n]:
                 continue
@@ -829,9 +830,9 @@ class Skin:
                             "edge": float(self.long[self.tree.query(self.points[top])[1]])})
         return out
 
-    def spots(self, found):
-        """[(place, how long the elements are there)] for a finer mesh around a row of highest(): all along a crease, and no longer than its
-        mean needs."""
+    def spots(self, found, part=FINE):
+        """[(place, how long the elements are there)] for a finer mesh around a row of highest(): all along a crease, and no longer than
+        `part` of its narrower face, as its mean needs."""
         import numpy as np
 
         crease = found["crease"]
@@ -840,20 +841,12 @@ class Skin:
             return [(found["at"], edge)]
         narrow = min(crease.widths)
         steps = int(min(max(math.ceil(crease.length / narrow), 1), 8))
-        edge = min(found["edge"], FINE / 0.4 * 0.9 * narrow)  # (a finer mesh asks for 0.4 of it: shape_study_check.FINER_TO)
+        edge = min(found["edge"], part / 0.4 * 0.9 * narrow)  # (a finer mesh asks for 0.4 of it: shape_study_check.FINER_TO)
         return [([round(float(x), 4) for x in at], edge) for at in crease.along(steps)]
 
-    def steep(self):
-        """[(place, element size)] for the first mesh: at every inside corner of the skin that turns STEEP degrees or more, elements half
-        as long as the narrower of its faces. Longer ones see a third too little there (measured on grown bodies, 2026-12-24)."""
-        spots = []
-        for crease in [c for c in self.creases if c.turn >= STEEP and (self._is_skin(c) or self._joint(c))] + [c for c in self._beside_round() if c.turn >= STEEP]:
-            narrow = min(crease.widths)
-            spots += [([round(float(x), 4) for x in at], 0.5 * narrow) for at in crease.along(int(min(max(math.ceil(crease.length / narrow), 1), 8)))]
-        return spots
-
-    def rough(self, found):
-        """True when the elements at a row of highest() are too long for the crease it is at, or that is right beside it."""
+    def rough(self, found, part=FINE):
+        """True when the elements at a row of highest() are too long for the crease it is at, or that is right beside it: longer than `part`
+        of its narrower face."""
         import numpy as np
 
         crease, edge = found["crease"], self.spots(found)[0][1] if found["crease"] is None else found["edge"]
@@ -861,7 +854,7 @@ class Skin:
             far = self._far(np.array(found["at"]))
             near = [self.creases[k] for k in np.flatnonzero(far <= edge) if self._is_skin(self.creases[k])]
             crease = min(near, key=lambda c: min(c.widths), default=None)
-        return crease is not None and edge > FINE * min(crease.widths)
+        return crease is not None and edge > part * min(crease.widths)
 
     def _wide(self, crease):
         """How wide the wider facet at a crease is against the thickness of the part there."""

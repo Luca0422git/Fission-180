@@ -571,6 +571,7 @@ def verdict(found, wanted, movement=0.0):
 
 NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again with elements FINER times as big (2026-12-23, a
 ROUGH = 1.5  # the same when the elements at the highest stress are too long for the crease it is at (2026-12-24, a body: 2.43, then 1.72)
+SEEN = 1.9  # with elements longer than 0.3 of its narrower face a crease can show as little as 0.54 of its stress (128 pairs of meshes, 2026-12-24)
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
@@ -643,8 +644,9 @@ def _too_long(found, key, wanted):
 
 
 def _unseen(found, wanted):
-    """True when a crease anywhere has elements too long to see its stress and could come under ROUGH times what is asked."""
-    return any(c.get("least") is not None and c["least"] < ROUGH * wanted for c in found.get("cases") or ())
+    """True when a crease anywhere has elements too long to see its stress and could come under what is asked: it shows less than SEEN
+    times that."""
+    return any(c.get("least") is not None and c["least"] < SEEN * wanted for c in found.get("cases") or ())
 
 
 def near_limit(found, wanted, movement=0.0):
@@ -689,6 +691,7 @@ def _still_rough(answers, wanted, movement):
     return len(answers) > 1 and verdict(answers[-1], wanted, movement)[0] == GOOD and _too_long(answers[-1], "long", wanted)
 
 
+UNSEEN = "The elements at another small inside corner stayed too long to see how high its stress is."
 STILL_ROUGH = "The elements at the highest stress stayed too long for the small faces there."
 
 
@@ -726,6 +729,8 @@ def together(answers, wanted, movement=0.0, failed=None):
         out["rising"] = fmt(100.0 * (max(steps) - 1.0), 2)
     elif _still_rough(answers, wanted, movement):
         out["once"] = STILL_ROUGH
+    elif len(answers) > 1 and verdict(answers[-1], wanted, movement)[0] == GOOD and _unseen(answers[-1], wanted):
+        out["once"] = UNSEEN
     return out
 
 

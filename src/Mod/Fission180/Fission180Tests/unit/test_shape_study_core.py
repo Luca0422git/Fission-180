@@ -185,13 +185,16 @@ class Verdict(unittest.TestCase):
         def answer(least):
             return {"safety": 2.6, "movement": 0.1, "cases": [{"safety": 3.2, "rough": False, "least": least}, {"safety": 2.6, "rough": False, "least": None}]}
 
-        self.assertTrue(score.once_more([answer(2.95)], 2.0))
-        self.assertFalse(score.once_more([answer(3.05)], 2.0))
+        self.assertTrue(score.once_more([answer(3.75)], 2.0))  # (elements too long show 0.54 of the stress at least: 3.8 may be 2.05)
+        self.assertFalse(score.once_more([answer(3.85)], 2.0))
         self.assertFalse(score.once_more([answer(None)], 2.0))
         # (the second mesh still cannot see one: a third; there is no fourth)
         self.assertTrue(score.once_more([answer(2.95), answer(2.95)], 2.0))
         self.assertFalse(score.once_more([answer(2.95), answer(None)], 2.0))
         self.assertFalse(score.once_more([answer(2.95)] * 3, 2.0))
+        state, text = score.verdict(score.together([answer(2.95)] * 3, 2.0), 2.0)
+        self.assertEqual((state, "too long to see" in text), (score.UNKNOWN, True), text)
+        self.assertEqual(score.verdict(score.together([answer(2.95), answer(None)], 2.0), 2.0)[0], score.GOOD)
 
     def test_between_two_numbers_from_a_coarse_mesh(self):
         """Free5's: 1.80 with its factor, 2.53 by the mean, elements of 2.23 mm; finer, the mean itself fails (2026-12-24)."""
