@@ -606,7 +606,9 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=(), thinner=True
     if best is not None:  # (no shape there is gives anything more: one more search with less in it, unless this is near enough)
         # (2.34 of 2 at 47.15 g, that shape's lightest body, and it ended with a try left: another shape held with 44.2 g, 2026-12-24)
         room = near_aim(goal, best, ENOUGH) < 1.0 or win <= 1.0 - FLAT_STEP
-        mass = next((m for m in (mass, LOWER * mass, (mass * best["mass"]) ** 0.5) if new(m) and m < WORTH * best["mass"]), None)
+        weak = max((t["mass"] for t in tries if not t["good"] and t["mass"] < best["mass"]), default=None)  # (nothing below what did not hold)
+        less = (mass, LOWER * mass) if weak is None else ((max(mass, weak) * best["mass"]) ** 0.5,)
+        mass = next((m for m in less if new(m) and m < WORTH * best["mass"]), None)
         return {"mass": float(mass), "shape": None} if room and mass else None
     if not (tried(edge, mine) or stuck(edge, mine)) and least < edge <= most:
         return {"mass": float(edge), "shape": shape}

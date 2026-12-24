@@ -576,9 +576,9 @@ def corrected():
         mine = [r for r in gen.rows(study) if r["key"] == run.tasks[0].wish["key"]]  # (another objective's outcome stays beside it)
         return run, (mine or gen.rows(study))[0]
 
-    run, row = go(0.95, searches=1)
+    run, row = go(0.98, searches=1)
     check(len(STATE["asked"]) == 1 and row["tries"] in (2, 3), "a little too weak: the same shape again, a little thicker", (STATE["asked"], row["tries"]))
-    near(row["safety"], 0.95 * 2.0 * STATE["more"] ** 4, "the last one is the outcome", 0.001)
+    near(row["safety"], 0.98 * 2.0 * STATE["more"] ** 4, "the last one is the outcome", 0.001)
     check(row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.9, "and it holds", row["safety"])
     run, row = go(0.3)
     check(len(STATE["asked"]) > 1 and STATE["options"][-1].goal == "stiff" and STATE["options"][-1].mass, "much too weak: another shape of a mass", STATE["asked"])
@@ -608,10 +608,10 @@ def corrected():
     run, row = go(0.3, refuse=True)
     check(run.tasks[0].state == gen.DONE and row["state"] == core.BELOW and row["tries"] == 1, "no stronger one possible: the first stays, marked", row)
     check(any("Even the whole part" in n for n in row["notes"]), "with the reason", row["notes"])
-    run, row = go(0.95, searches=1)
+    run, row = go(0.98, searches=1)
     tried = STATE["volume"]
     STATE["full"], count = 1.001 * STATE["first"], len(Check.seen)
-    run, row = go(0.95, searches=2)
+    run, row = go(0.98, searches=2)
     check(tried > STATE["first"] and len(STATE["asked"]) == 2 and row["state"] == core.MEETS, "a shape that gets no thicker: another search at once", (STATE["asked"], row["tries"]))
     masses = [c.result["mass"] for c in Check.seen[count:] if c.result and not c.size]
     check(sum(abs(m / masses[0] - 1) < 0.005 for m in masses) == 1, "and the body that missed its weight is no try", masses)

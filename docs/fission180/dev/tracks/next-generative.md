@@ -50,6 +50,9 @@ part says how many that were.
 - **Weight goes down as long as there is weight to win.** The line through the two lightest parts that hold says how light the next may be;
   5 % or more, and it is made and checked. (It stopped before where the number was "near enough", though the strength hardly fell.)
   When a part of any shape still comes out heavier than a printed or milled one, Explore says so.
+- **"Any shape" may now fill the 45 degree slopes beside every held or loaded face.** It had a round there, which left it less room than
+  a print had: one reason it came out heavier. Same part, 45 g asked for: 0.197 mm and a safety factor of 2.46 with slopes (47.1 g),
+  0.247 mm and 2.14 with rounds (45.1 g). One body each, so the finished runs decide.
 - **A shape at its lightest is left at once, and another one is searched with less** as long as the part is clearly stronger than asked and
   tries are left. (Four bodies in a row came out the same, a quarter of an hour, and then it ended.) What came out is what counts, not what was asked
   for: a sound body a little heavier than asked is checked like any other. The sentence under the outcome says
