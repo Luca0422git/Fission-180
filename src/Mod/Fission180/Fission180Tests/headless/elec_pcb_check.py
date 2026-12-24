@@ -549,6 +549,42 @@ class Board(unittest.TestCase):
         self.assertEqual(self.hold.names, ["Route Multiple"])
         self.assertFalse([w for w in self.page.live.wires.airwires() if w[0].startswith("A_")])
 
+    def test_a_dimension(self):
+        self.page.start_dimension()
+        tool = self.canvas.tool
+        for spot in (self.pad("R1", "1"), self.pad("D1", "2"), (25 * MM, 4 * MM)):
+            self.canvas.move(*spot)
+            self.page.grab()
+            self.canvas.click(*spot)
+        self.assertEqual(self.hold.names, ["Dimension"])
+        one = self.hold.now.board.graphics[-1]
+        self.assertIn(" mm", one.extra[0])
+        self.assertEqual([row.label for row in tool.options()], ["Measure", "Layer"])
+        self.canvas.key("Esc")
+        self.canvas.key("Esc")
+        self.assertIs(self.canvas.tool, self.canvas.idle)
+        self.assertEqual(self.canvas.pick(24 * MM, 4 * MM), [one.uid])
+        self.canvas.press(24 * MM, 4 * MM)
+        self.canvas.move(24 * MM, 3 * MM)
+        self.canvas.move(24 * MM, 2 * MM)
+        self.canvas.release(24 * MM, 2 * MM)
+        self.assertEqual(self.hold.names, ["Dimension", "Move"])
+        self.assertEqual(self.canvas.pick(24 * MM, 2 * MM), [one.uid])
+
+    def test_replace(self):
+        from fission180.electronics_pcb_replace import ReplaceWindow
+
+        uid = self.part("R1").uid
+        window = ReplaceWindow(self.page, [uid])
+        self.addCleanup(window.deleteLater)
+        window.search.setText("r_0603")
+        self.assertTrue(window.choose("R_0603"))
+        window.grab()
+        window._take()
+        self.assertEqual((self.hold.names, self.part("R1").name, self.part("R1").uid), (["Replace"], "R_0603", uid))
+        self.hold.undo(self.page)
+        self.assertEqual(self.part("R1").name, "R_0805")
+
     def test_push_and_shove(self):
         design = self.hold.now
         board_ops.add_track(design, [(14 * MM, 18 * MM), (14 * MM, 28 * MM)], "F.Cu", net="VCC")

@@ -315,12 +315,10 @@ def _text_shapes(one, matrix, text):
 
 
 def standing(style, angle, upright_too, at):
-    """(style, x, y, angle) of a text at `at`: turned round about its place where it would stand on its head."""
-    if upright_too and 90 < angle % 360 <= 270:
-        angle, style = angle + 180, style.copy()
-        style.justify = {"left": "right", "right": "left"}.get(style.justify, style.justify)
-        style.vertical = {"top": "bottom", "bottom": "top"}.get(style.vertical, style.vertical)
-    return style, at[0], at[1], angle % 360
+    """(style, x, y, angle) of a text at `at`: turned by 180 degrees about its place where it would stand on its head.
+    (What it is aligned to stays: a text that began at its place and ran to the left then runs to the right of it.
+    KiCad 10 prints it so, for every side, turn and alignment.)"""
+    return style, at[0], at[1], upright(angle) if upright_too else angle % 360
 
 
 def _box_shapes(one, matrix, text, style, points, angle):
@@ -352,13 +350,7 @@ def _turn_of(matrix):
 
 
 def upright(angle):
-    """The angle, turned round where the text would stand on its head."""
-    angle %= 360
-    return (angle + 180) % 360 if 90 < angle <= 270 else angle
-
-
-def upright(angle):
-    """The angle, turned round where a text would stand on its head (see standing(): what it hangs on turns too)."""
+    """The angle, turned round where a text would stand on its head (see standing())."""
     angle %= 360
     return (angle + 180) % 360 if 90 < angle <= 270 else angle
 
@@ -373,11 +365,61 @@ def shown_text(text, board=None, footprint=None, layer=""):
 
 
 # -------------------------------------------------------------------------------------------- thing by thing
+class Neighbours:
+    """The vias and pads with a hole that touch each other, net by net: also there a via or pad that drops its unused rings
+    keeps its ring. (Measured with KiCad 10: a via counts for every neighbour; a pad only when it is on that layer in any
+    case, or when the neighbour is a via.)"""
+
+    def __init__(self, board):
+        self.board, self.copper, self.nets = board, board.copper, None
+
+    def _made(self):
+        self.nets = {}
+        for via in self.board.vias:
+            if via.net:
+                self.nets.setdefault(via.net, []).append((via, None, via.x, via.y, via.size // 2 + 1))
+        for footprint in self.board.footprints:
+            for pad in footprint.pads:
+                if pad.net and pad.drill > 0:
+                    x, y = place.pad_position(footprint, pad)
+                    reach = pad.width + pad.height + abs(pad.offset_x) + abs(pad.offset_y)
+                    self.nets.setdefault(pad.net, []).append((pad, footprint, x, y, reach))
+
+    def touch(self, thing, layer, shapes):
+        """Whether `thing`, whose copper would be `shapes`, has such a neighbour on this layer."""
+        if self.nets is None:
+            self._made()
+        there = self.nets.get(thing.net, ()) if thing.net else ()
+        if len(there) < 2:
+            return False
+        is_via = not hasattr(thing, "number")
+        x1, y1, x2, y2 = join_boxes(one.bounds for one in shapes)
+        for one, footprint, x, y, reach in there:
+            if one is thing or not (x1 - reach <= x <= x2 + reach and y1 - reach <= y <= y2 + reach):
+                continue
+            if footprint is None:
+                on, theirs = place.via_layers(one, self.copper), [_via_shape(one, layer)]
+            elif is_via or not one.unused_layers:
+                on = place.expand_layers(one.layers, self.copper)
+                theirs = pad_shapes(one, place.pad_matrix(footprint, one), layer=layer) if has_copper(one) else []
+            else:
+                continue
+            # (1 nm less: two rings that only meet in a point do not count)
+            if layer in on and any(geom.touches(a, b.grown(-1) if b.radius else b) for a in shapes for b in theirs):
+                return True
+        return False
+
+
+def join_boxes(boxes):
+    boxes = list(boxes)
+    return min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+
+
 class _Ends:
     """Where the tracks of a net end, and what pours it has: which rings of a via or pad that drops its unused ones stay."""
 
     def __init__(self, board):
-        self.tracks, self.zones = {}, {}
+        self.tracks, self.zones, self.near = {}, {}, Neighbours(board)
         for one in board.tracks:
             self.tracks.setdefault((one.layer, one.net), []).append(one)
         for one in board.zones:
@@ -408,7 +450,7 @@ def _rings(thing, layers, copper, shapes, ends):
     keep = []
     for layer in layers:
         end = layer in (layers[0], layers[-1])
-        if (end and thing.unused_layers == "keep_ends") or ends.used(layer, thing.net, shapes):
+        if (end and thing.unused_layers == "keep_ends") or ends.used(layer, thing.net, shapes) or ends.near.touch(thing, layer, shapes):
             keep.append(layer)
     return keep
 
@@ -450,6 +492,10 @@ def _via_shape(via, layer):
             if name and one.layer == name:
                 return geom.disc(via.x, via.y, one.width)
     return geom.disc(via.x, via.y, via.size)
+
+
+def via_shapes(via, layer):
+    return [_via_shape(via, layer)]
 
 
 def of_zone(one, footprint=None):

@@ -1,0 +1,11 @@
+* A NAND gate with a load of 15 pF: levels, output resistance, delay; the second gate drives 1 kohm
+* only the outer nets: inside, a net between transistors that are all off has no voltage of its own, leakage decides
+.fission 74HC00 DIP-14
+V1 v 0 5
+V2 a 0 PULSE(0 5 10n 2n 2n 40n 100n)
+V3 b 0 4
+X1 a b q q b r 0 z 0 0 y v v v FISSION_74HC00
+C1 q 0 15p
+R1 r 0 1k
+R2 y v 1k
+.tran 0.5n 200n

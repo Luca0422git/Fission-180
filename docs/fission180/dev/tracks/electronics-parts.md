@@ -136,7 +136,96 @@ Our own, fitted by hand to a few numbers of the data sheets (forward voltage, ga
 gain-bandwidth). Good for bias points and switching. Not modelled: slew rate, offset and noise of op amps, heat, the
 spread between parts. No maker's model file is in the library.
 
+Regulators (78xx, 79xx, AMS1117, LM317, AP2112K), comparators (LM393, LM339), the NE555 and the TL431 have models of their
+behaviour (`ecad/parts/behaviour.py`), made from the public block diagrams; each says in its own words what it shows and
+what not, and the simulation passes that on. Beside ngspice: `tools/fission180/ecad/compare_spice.py`, the decks `chip_*`.
+
+## What the parts stand
+
+The verdict after a simulation (`ecad/spice_verdict.py`) holds each part against these numbers. The list is
+`ecad/parts/limits.py`; a test compares it with this table.
+
+**Where they are from.** The makers' pages could not be opened from where this list was made: every number is as a web
+search quoted it from the data sheet or table named beside it (23 and 24 December 2026). Before a board goes out, compare the ones
+that matter with the data sheet of the very part you buy. Where makers differ, the lower number is taken. What was not found
+is not in the list, and the verdict says that it does not know: 1812 resistors, the gate of the IRF540N and the IRF9540N, the
+LEDs 0201 and 0402 (they count as their larger relatives), coils, capacitors without a voltage in their value.
+
+* What a part's own fields or value say goes first: `Power`, `Current`, `Voltage` (a diode: `Reverse Voltage`), `10u/16V`.
+* "Heat" is without a heat sink. For regulators and parts in TO-220 it is our own sum: 100 degrees more than the air,
+  divided by the thermal resistance to the air that the data sheet gives.
+* What lasts is the highest mean over 20 ms (our own rule: one wave of 50 Hz). "For a moment" is held against the peak.
+* "At most": diodes the wrong way round, transistors from collector to emitter or drain to source, regulators from input to
+  ground, chips between their supply pins.
+
+| Part | Limits | From |
+|---|---|---|
+| FISSION_LED_RED | 30 mA; for a moment 80 mA; at most 5 V | Lite-On's data sheet LTST-C170KRKT; Kingbright's WP7113 and WP813 (5 and 10 mm) say the same 30 mA |
+| FISSION_LED_YELLOW | 30 mA; for a moment 80 mA; at most 5 V | Lite-On's data sheets LTST-C170KSKT and LTST-C191KSKT |
+| FISSION_LED_GREEN | 30 mA | Arrow's and Avnet's data of Lite-On's LTST-C170GKT |
+| FISSION_LED_BLUE | 20 mA; at most 5 V | Lite-On's LTST-C170TBKT: 76 mW, run at 20 mA (RS, datasheets.com) |
+| FISSION_LED_WHITE | 20 mA; at most 5 V | Lite-On's data sheet LTW-170TK |
+| 1N4148 | 200 mA; for a moment 450 mA; at most 100 V | Nexperia's data sheet 1N4148; 1N4448 |
+| 1N4148W | 150 mA; at most 100 V | data sheets of Diodes Inc., Vishay and Diotec for SOD-123 and SOD-323 |
+| 1N4148WS | 150 mA; at most 75 V | Vishay's data sheet 1N4148WS (75 V) and Diotec's (150 mA) |
+| 1N4001 | 1 A; for a moment 30 A; at most 50 V | onsemi's data sheet 1N4001/D |
+| 1N4007 | 1 A; for a moment 30 A; at most 1 kV | onsemi's data sheet 1N4001/D |
+| M7 | 1 A; at most 1 kV | Nexperia's GS1M, its like in the same package |
+| 1N5408 | 3 A; at most 1 kV | Vishay's data sheet 1N5400 to 1N5408 |
+| 1N5819 | 1 A; for a moment 25 A; at most 40 V | Vishay's data sheet 1N5817 to 1N5819 |
+| SS14 | 1 A; at most 40 V | onsemi's SS14 at DigiKey |
+| SS34 | 3 A; for a moment 100 A; at most 40 V | onsemi's SS34 at Arrow |
+| BZT52 | heat 0.3 W | Vishay's data sheet BZT52 (0.5 W; 0.3 W on the least copper) (makers differ: the lower number counts) |
+| 1N47 | heat 1 W | the makers' data sheets 1N4728A to 1N4758A |
+| 2N3904 | 200 mA; at most 40 V; heat 0.625 W | onsemi's data sheet 2N3903/D |
+| 2N3906 | 200 mA; at most 40 V; heat 0.625 W | onsemi's data sheet 2N3906/D |
+| MMBT3904 | 200 mA; at most 40 V; heat 0.35 W | Fairchild's data sheet 2N3904, MMBT3904 |
+| MMBT3906 | 200 mA; at most 40 V; heat 0.35 W | Fairchild's data sheet 2N3906, MMBT3906 |
+| PN2222A | 600 mA; at most 40 V; heat 0.625 W | Fairchild's data sheet PN2222A; ST's for the current (makers differ: the lower number counts) |
+| MMBT2222A | 600 mA; at most 40 V; heat 0.35 W | ST's data sheet MMBT2222A; Fairchild's for the heat |
+| BC547B | 100 mA; at most 45 V; heat 0.5 W | Diotec's data sheet BC547 |
+| BC557B | 100 mA; for a moment 200 mA; at most 45 V; heat 0.5 W | Philips' data sheet BC556; BC557 |
+| BC847B | 100 mA; at most 45 V; heat 0.25 W | Nexperia's data sheet BC847 series |
+| BC857B | 100 mA; at most 45 V; heat 0.25 W | Nexperia's data sheet BC856; BC857; BC858 |
+| TIP31C | 3 A; for a moment 5 A; at most 100 V; heat 2 W | ST's data sheet TIP31C |
+| TIP32C | 3 A; for a moment 5 A; at most 100 V; heat 2 W | the data sheet of its other half TIP31C, and onsemi's TIP32C/D |
+| 2N7002 | 115 mA; for a moment 800 mA; at most 60 V; gate 20 V; heat 0.2 W | onsemi's data sheet NDS7002A/D |
+| 2N7000 | 200 mA; for a moment 500 mA; at most 60 V; gate 20 V; heat 0.4 W | onsemi's data sheet NDS7002A/D |
+| BSS138 | 220 mA; for a moment 880 mA; at most 50 V; gate 20 V; heat 0.36 W | onsemi's data sheet BSS138/D |
+| BS170 | 500 mA; at most 60 V; gate 20 V; heat 0.35 W | onsemi's data sheet BS170/D (makers differ: the lower number counts) |
+| AO3400A | 5.7 A; for a moment 30 A; at most 30 V; gate 12 V; heat 1.4 W | Alpha & Omega's data sheet AO3400A |
+| AO3401A | 4 A; at most 30 V; gate 12 V; heat 1.4 W | Alpha & Omega's data sheet AO3401A |
+| IRF540N | 33 A; for a moment 110 A; at most 100 V; heat 1.61 W | International Rectifier's data sheet IRF540N (62 degrees/W) |
+| IRLZ44N | 47 A; at most 55 V; gate 16 V; heat 1.61 W | Infineon's data sheet IRLZ44NPbF (62 degrees/W) |
+| IRF9540N | 23 A; at most 100 V; heat 1.61 W | International Rectifier's data sheet IRF9540N; the heat as IRF540N's, the same package |
+| LM358 | at most 32 V; at least 3 V | TI's data sheet SLOS068 |
+| LM324 | at most 32 V; at least 3 V | TI's data sheet SLOS068 (LM358), the same family |
+| TL072 | at most 36 V | TI's data sheet TL07x |
+| TL074 | at most 36 V | TI's data sheet TL07x |
+| NE5532 | at most 44 V; at least 10 V | TI's data sheet SLOS075K |
+| MCP6001 | at most 7 V; at least 1.8 V | Microchip's data sheet DS20001733 |
+| MCP6002 | at most 7 V; at least 1.8 V | Microchip's data sheet DS20001733 |
+| LM741 | at most 36 V | TI's data sheet SNOSC25D (LM741C) |
+| LM393 | 20 mA; at most 36 V | TI's data sheet SLCS005 |
+| LM339 | 20 mA; at most 36 V | TI's data sheet SLCS006 |
+| AMS1117 | 1 A; at most 15 V; heat 1.11 W | Advanced Monolithic Systems' data sheet AMS1117 (90 degrees/W) |
+| LM78 | 1.5 A; at most 35 V; heat 1.54 W | TI's data sheet LM340 (35 V, 1.5 A) and Fairchild's (65 degrees/W) |
+| LM79 | 1.5 A; at most 35 V; heat 1.54 W | Fairchild's data sheet LM79XX |
+| LM317 | 1.5 A; input to output 40 V; heat TO-220: 1.54 W, SOT-223: 1.67 W | onsemi's data sheet LM317/D (65 degrees/W) and TI's LM317-N (SOT-223: 60 degrees/W) |
+| AP2112K | 600 mA; at most 6.5 V; at least 2.5 V; heat 0.54 W | Diodes Inc.'s data sheet AP2112 (184 degrees/W) |
+| TL431 | 100 mA; at most 36 V | TI's data sheet SLVS543S |
+| NE555 | 200 mA; at most 16 V; at least 4.5 V | TI's data sheet SLFS022 |
+| 74HC | 25 mA; at most 6 V; at least 2 V | TI's data sheet SN74HC00, SCLS181H, and Nexperia's 74HC595 |
+| SW_Push | 50 mA; at most 12 V | C&K's data sheet PTS645, a button of this size |
+| SW_Slide | 100 mA; at most 12 V | C&K's data sheet OS series (OS102011MS2Q) |
+| Chip resistors | 0201: 0.05 W; 0402: 0.0625 W; 0603: 0.1 W; 0805: 0.125 W; 1206: 0.25 W; 1210: 0.33 W; 2010: 0.66 W; 2512: 1 W | Vishay's CRCW and Yageo's RC_L data sheets, JLCPCB's table; 1210 and 2010: makers differ, the lower number counts |
+| MELF resistors | 0102: 0.2 W; 0204: 0.25 W; 0207: 0.4 W | Vishay's data sheet MMU 0102, MMA 0204, MMB 0207 |
+| Resistors with leads | 0204: 0.125 W; 0207: 0.25 W; 0309: 0.5 W; 0414: 1 W | the part's own name in the library |
+
+An electrolytic capacitor stands no voltage the wrong way (Nichicon's and Nippon Chemi-Con's guidelines); the verdict speaks up from 0.5 V.
+A closed contact is 0.1 ohm and an open one 100 Mohm, the bounds of C&K's PTS645.
+
 ## Not in it yet
 
-Comparators, regulators, logic, timers and other chips have no SPICE card. No connectors by Molex, no RJ45, no SD card
-holder, no displays, no radio modules but the ESP32-WROOM-32E.
+No SPICE card: microcontrollers, memories, interface chips, sensors, motor drivers, switching regulators, relays, crystals,
+fuses. No connectors by Molex, no RJ45, no SD card holder, no displays, no radio modules but the ESP32-WROOM-32E.

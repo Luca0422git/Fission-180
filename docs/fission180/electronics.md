@@ -14,8 +14,8 @@ about 9 mA, right for a small LED.
 
 ### 1. The schematic
 
-1. Open the **workspace button** at the left end of the ribbon and choose **ELECTRONICS**. Click **New Electronics Design** and call
-   it `Lamp`. The tab **Lamp Schematic** opens beside your 3D view.
+1. Open the **workspace button** at the left end of the ribbon and choose **ELECTRONICS**. Click **New Electronics Design**: the tab
+   **Electronics Schematic** opens beside your 3D view. To give it a name, right-click **Electronics** in the browser, **Rename**: `Lamp`.
 2. **PLACE > Place Component** (key `A`). Type `header 1x02` in the search, choose *Pin header 1x02*, **Place**, and click on the left
    side of the sheet. That is the connector, `J1`. **Esc** puts the tool away.
 3. The same with `resistor 0805` and `led 0805`, to the right of it. While a part hangs on the pointer, `R` turns it.
@@ -25,29 +25,31 @@ about 9 mA, right for a small LED.
    resistor, then the LED's **A** (the triangle's wide side). Click the LED's **K**, then pin 2 of the connector.
 6. Give the nets names: **CONNECT > Name** (key `N`), click the wire at pin 1: `+5V`; the one at pin 2: `GND`. Nets
    of the same name are one net, also without a wire between them and on another sheet.
-7. **VALIDATE > ERC** (`Ctrl+E`) checks the circuit. It will say that nothing feeds +5V and GND: right, the current comes in
-   through the connector, which it cannot know. Click each of the two lines, then **Add Power Flag** under the list: that says "power
-   comes in here", and the list is empty.
+7. **VALIDATE > ERC** (`Ctrl+E`) checks the circuit: *Nothing found*. In a circuit with chips, or with supply symbols from the library,
+   it will say that nothing feeds +5V and GND: the current comes in through the connector, which it cannot know. Click such a
+   line, then **Add Power Flag** under the list: that says "power comes in here".
 
 ### 2. The board
 
 8. **SWITCH > Switch to PCB Document** (`Ctrl+2`). The three parts are there, joined by thin lines, the **airwires**: they
    show what has to be connected.
-9. **PLACE > Board Shape**: click a corner, type `30 x 20`, **Enter**. (Or take the outline from a sketch of your design: then the
-   board follows the sketch, and a case drawn from the same sketch always fits.)
+9. **PLACE > Board Shape**: click a corner, type `30 x 20`, **Enter**. (Or click **From a Sketch...** in the Inspector on the right:
+   then the board follows a sketch of your design, and a case drawn from the same sketch always fits.)
 10. **PLACE > Move** (key `M`): drag the parts onto the board, the connector to an edge. A right click turns the part. Turn them
     until the airwires are short and do not cross.
 11. **ROUTE > Route Manual** (key `R`): click a pad, then corner by corner to the pad at the airwire's other end. The trace keeps
     its distance from everything else by itself. When something is in the way: `Space` makes a **via**, a small copper hole, and you go
     on below on the other side. **QUICK ROUTE > Autorouter** does what is left, or all of it.
-12. **COPPER POUR > Copper Pour from Outline**, net `GND`, layer `B.Cu`: the whole back becomes ground. Most boards have that.
+12. **COPPER POUR > Copper Pour from Outline**, signal `GND`, **Bottom** ticked and **Top** not: the whole back becomes ground. Most boards have that.
 13. **RULES > DRC** (`Ctrl+D`) looks for what a maker cannot make: gaps too narrow, traces too thin, and airwires you forgot.
     Click a line and the board shows the place. Go on when no error is left.
 
 ### 3. In 3D
 
-14. **SWITCH > Push to 3D PCB**: the board with its parts stands in your design as a component. Build the case round it as usual.
-    From now on it follows by itself: move the connector in 2D and it moves in 3D.
+14. **SWITCH > Push to 3D PCB**: the board with its parts stands in your design as a component. From now on it follows by itself: move the
+    connector in 2D and it moves in 3D.
+    **CREATE > Create Enclosure from Board** makes a case round it, a box and a lid. Tick the parts that need an opening, such as the
+    connector; the openings follow when the part moves. Or build your own case round the board as usual.
 
 ### 4. The files for the maker
 
@@ -95,17 +97,45 @@ The two lists also have a place of their own in the same menu, as tables to look
 - **Larger circuits** go on several sheets: the **+** beside the sheet's tab at the bottom makes one, the small arrow at the left lists
   them all. A net called `OUT` on one sheet is the same net as `OUT` on another.
 - **A pin that stays open on purpose** gets a cross: **CONNECT > No Connect**, or click its line in the ERC list, then **Mark as Unused**.
-- **Try the circuit before you build it:** **SIMULATE > Simulate** works out the voltages and currents, at rest, over time or over frequency.
-  Click **Voltage Probe** and a net to see its curve. Resistors, capacitors, inductors, diodes, transistors, op-amps, comparators,
-  voltage regulators and the NE555 have a model built in. The models show how a part works, not everything it does: what one leaves out
-  (heat, for example) stands with the results. Other chips (microcontrollers, logic, switching regulators) have none: the panel lists what it
-  leaves out, and you can give a part a SPICE model from its maker.
+- **Try the circuit before you build it:** see [Does my circuit work?](#does-my-circuit-work)
 - **Wider traces for one net:** right-click the net in the schematic, **Class**. The board takes it over.
 - **Title block:** click an empty place on the sheet; title, date and revision are in the Inspector. `${NAME}` stands for a variable of the
   project, as in KiCad.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
+
+## Does my circuit work?
+
+Two checks answer it together, before you pay for a board.
+
+1. **VALIDATE > ERC** looks at the **wiring**: a chip without a supply, a pin nobody connected, two outputs on one net. It knows
+   every part, also microcontrollers. It does not calculate anything.
+2. **SIMULATE > Simulate** **calculates** the circuit. Click it once for the panel, then **Simulate** in the panel. Nets called `+5V`,
+   `3V3` or `+12V` have their supply already; give others one with **Add a supply at...**. *At rest* suits a lamp; for something
+   that blinks choose *Over time* and a length of a few blinks.
+3. Read the **verdict** at the top of the panel. It holds every part against what it stands, and says what to change:
+
+   | It says | It means |
+   |---|---|
+   | *D1: 60 mA, it is made for 30 mA. A larger resistor helps: about 150 ohm in place of 47 (R1).* | the part gets too much: change it |
+   | *R1: 0.4 W, a 0805 takes 0.125 W* | the resistor gets too hot: a larger size, or more ohms |
+   | *D1 stays dark: 0 mA* | no harm, but it will not light: is it the wrong way round, is a switch open? |
+   | *U1 was not simulated... Its wiring: 1 finding* | nobody calculated this part; below it stands what the ERC finds about it |
+   | *Not known of C1: what voltage it takes* | write it behind the value, such as `10u/16V`, and it is checked |
+   | *Nothing exceeds a limit that is known.* | none of the parts that were calculated gets too much |
+
+   **Click a line** and the part shows on the sheet; click a finding below a part and the ERC's list opens at it.
+4. **Buttons and switches** are listed in the panel. Choose **Open** or **Closed**, and it calculates again.
+5. For the curves click **Voltage Probe** and a net or a part.
+
+**What this cannot tell you.** *Nothing exceeds a limit* is not the same as *it works*: compare the voltages with what you
+expect. Left out are microcontrollers (their program is not run; give a net a square wave to stand in for a pin that
+switches), memories, sensors, crystals, relays and chips that remember something, such as shift registers. Simple logic gates, the
+74HC14, the NE555, op amps, comparators and the usual voltage regulators take part. To a part
+that was left out you can give a SPICE model from its maker: click its line. Heat, noise, the board's copper and the
+differences between two parts of the same kind are not in it either. The limits come from data sheets
+([the list](dev/tracks/electronics-parts.md#what-the-parts-stand)); check the ones that matter with the sheet of the part you buy.
 
 ## A part of your own
 
