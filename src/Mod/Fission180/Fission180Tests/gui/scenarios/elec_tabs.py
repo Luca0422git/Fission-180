@@ -112,6 +112,29 @@ def a_checks():
     h.shot("tab")
 
 
+def a_grey():
+    """Whatever is in front, with a design and without one: a greyed command says what it waits for."""
+    from fission180 import electronics_ui, ribbon_config, search_core
+
+    entries = [one for tab in ribbon_config.TABS if tab["id"].startswith("elec_") for group in tab["groups"]
+               for one in ribbon_config.iter_items(group["items"]) if str(one.get("command")).startswith("Fission180_Elec")]
+    kind, design, bad, grey = electronics_ui.STATE["kind"], electronics_ui.active_design, [], 0
+    try:
+        for there in (design, lambda *_: None):
+            electronics_ui.active_design = there
+            for front in (None, "elec_schematic", "elec_pcb", "elec_library", "elec_pcb3d"):
+                electronics_ui.STATE["kind"] = front
+                for one in entries:
+                    if not Gui.Command.get(one["command"]).isActive():
+                        grey += 1
+                        said = search_core.why_greyed(one["command"], one.get("note") or "", {"design": True})
+                        if said == search_core.GENERIC or not said.endswith("."):
+                            bad.append((one["command"], front, said))
+    finally:
+        electronics_ui.STATE["kind"], electronics_ui.active_design = kind, design
+    h.check("A9 every greyed command says what it waits for", grey > 300 and not bad, (grey, sorted(set(bad), key=str)[:8]))
+
+
 def b_names():
     state["doc"].Label = "Other name"
     h.settle()
@@ -213,4 +236,4 @@ def e_cancel():
     h.check("E5 closing the design closes the tab", "Lamp Schematic" not in titles(), titles())
 
 
-h.run("elec_tabs", [a_open, a_checks, b_names, c_close, c_undo, c_redo, d_second, f_looks, e_last, e_cancel], paced_by="state")
+h.run("elec_tabs", [a_open, a_checks, a_grey, b_names, c_close, c_undo, c_redo, d_second, f_looks, e_last, e_cancel], paced_by="state")

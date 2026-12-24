@@ -3,7 +3,6 @@
 FreeCAD window. Run with FreeCAD's own Python by unit/test_ecad_canvas_qt.py."""
 
 import contextlib
-import importlib
 import os
 import unittest
 
@@ -571,37 +570,6 @@ class Board(unittest.TestCase):
         self.canvas.release(24 * MM, 2 * MM)
         self.assertEqual(self.hold.names, ["Dimension", "Move"])
         self.assertEqual(self.canvas.pick(24 * MM, 2 * MM), [one.uid])
-
-    def test_a_greyed_command_says_what_it_waits_for(self):
-        from fission180 import electronics_ui, ribbon_config, search_core
-
-        import FreeCAD as App
-
-        doc = App.newDocument("Waits", hidden=True)
-        App.setActiveDocument(doc.Name)
-        self.addCleanup(App.closeDocument, doc.Name)
-        made = {}
-        here = os.path.dirname(electronics_ui.__file__)
-        for file in sorted(os.listdir(here)):
-            if file.startswith("electronics_") and file.endswith("_ui.py"):
-                made.update(getattr(importlib.import_module("fission180." + file[:-3]), "COMMANDS", {}))
-        kind = electronics_ui.STATE["kind"]
-        self.addCleanup(electronics_ui.STATE.__setitem__, "kind", kind)
-        for front in (None, "elec_schematic", "elec_pcb"):
-            electronics_ui.STATE["kind"] = front
-            for tab in ribbon_config.TABS:
-                if not tab["id"].startswith("elec_"):
-                    continue
-                for group in tab["groups"]:
-                    for entry in ribbon_config.iter_items(group["items"]):
-                        name = entry.get("command")
-                        if not str(name).startswith("Fission180_Elec"):
-                            continue
-                        self.assertIn(name, made)
-                        if not made[name]().IsActive():
-                            said = search_core.why_greyed(name, entry.get("note") or "", {"design": True})
-                            self.assertNotEqual(said, search_core.GENERIC, name)
-                            self.assertTrue(said.endswith("."), (name, said))
 
     def test_slice(self):
         design = self.hold.now
