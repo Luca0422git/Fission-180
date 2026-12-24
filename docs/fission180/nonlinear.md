@@ -91,8 +91,6 @@ A spring steel clip is pushed open by 20 N.
 
 ## Snap fits and pressing parts together
 
-> **Still grey in the list: Quasi-Static Event Simulation.** Not all of its checks pass yet, so it cannot be made. This is how it will work.
-
 SIMULATION > New Simulation Study > **Quasi-Static Event Simulation** follows parts that move and meet, slowly: does the hook
 break when the lid clicks on? How hard must I push? Does the pin stay in?
 

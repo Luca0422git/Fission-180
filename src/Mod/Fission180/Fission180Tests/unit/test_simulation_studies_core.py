@@ -140,7 +140,7 @@ class Types(unittest.TestCase):
         for kind, title, available in core.STUDY_TYPES:
             if available and kind != rules.STATIC:
                 self.assertIn(kind, rules.LIMITS_OF, title)
-                once = kind in ("buckling", "nonlinear_static", "injection_molding")  # (solved on one mesh)
+                once = kind in ("buckling", "nonlinear_static", "quasi_static", "event", "injection_molding")  # (solved on one mesh)
                 self.assertEqual(bool(rules.no_adaptive(kind)), once, title)
                 self.assertTrue(rules.next_step(kind, False, False, False), title)
 

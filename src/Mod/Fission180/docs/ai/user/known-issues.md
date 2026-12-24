@@ -46,8 +46,9 @@ time you start it, but treat that as a safety net, not a plan.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
-- **Simulation has seven of Fusion's study types**: Static Stress, Modal Frequencies, Structural
-  Buckling, Thermal, Thermal Stress, Nonlinear Static Stress and Injection Molding (an estimate). Structural Buckling has no adaptive mesh refinement. A
+- **Simulation has eight of Fusion's study types**: Static Stress, Modal Frequencies, Structural
+  Buckling, Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static
+  Event Simulation and Injection Molding (an estimate). Structural Buckling has no adaptive mesh refinement. A
   Thermal study finds the temperatures after a long time, or over time (Study Settings > Heat over Time)
   under loads that stay the same; the stress over time is not worked out. Parts that touch pass it freely, and
   faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
@@ -59,8 +60,10 @@ time you start it, but treat that as a safety net, not a plan.
   is followed to about 70 degrees. A face with a Moment, a Remote Force, a Remote constraint or a Pin on it moves as one stiff piece. How much stronger
   a metal gets past its yield point comes from the material library, where it has the data. Lattices, 3D-printed bodies,
   Rigid Body Connectors and Bolt Connectors cannot be in it.
-- (Still grey in the list: Quasi-Static Event Simulation.) **Quasi-Static Event Simulation** ([Snap fits and pressing parts together](nonlinear.md#snap-fits-and-pressing-parts-together))
-  is for parts that are pushed together slowly: drops and blows are for the next one. It takes minutes. Nothing cracks or wears. Two rigid bodies pass
+- **Quasi-Static Event Simulation** ([Snap fits and pressing parts together](nonlinear.md#snap-fits-and-pressing-parts-together))
+  is for parts that are pushed together slowly: drops and blows are for the next one. It takes minutes, a snap fit from half an hour
+  to a few hours. Nothing cracks or wears. A round part pressed into a round hole that is too small for it is refused on the way in: draw it in its
+  place and move it by 0 mm. Tapered fits are not recognised. Two rigid bodies pass
   through each other. A hook that catches on a sharp edge can stop the solve early: it keeps what it reached and says how far
   that is. Remote constraints and loads, Point Masses and connectors cannot be in it.
 - (Still grey in the list: Event Simulation.) **Event Simulation** ([Drops and impacts](nonlinear.md#drops-and-impacts)) follows a drop or a blow over a few thousandths of a second. It

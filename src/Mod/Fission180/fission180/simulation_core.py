@@ -30,7 +30,7 @@ STUDY_TYPES = (
     ("buckling", "Structural Buckling", True),
     ("nonlinear_static", "Nonlinear Static Stress", True),
     ("event", "Event Simulation", False),
-    ("quasi_static", "Quasi-Static Event Simulation", False),
+    ("quasi_static", "Quasi-Static Event Simulation", True),
     ("shape_optimization", "Shape Optimization", False),
     ("electronics_cooling", "Electronics Cooling", False),
     ("injection_molding", "Injection Molding", True),

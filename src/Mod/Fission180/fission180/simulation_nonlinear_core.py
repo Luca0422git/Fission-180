@@ -694,6 +694,8 @@ def short(kind, done, length=None):
         return "meets", "Yields: %s permanent strain" % strain_text(plastic)
     if past_yield(done):
         return "meets", "Past the yield strength"
+    if done.get("strayed"):  # (never a calm "Nothing yields" above a force that is not to be trusted)
+        return "meets", "A force jumps: look closer"
     if done.get("can_yield"):
         return "above", "Nothing yields"
     return "none", "Moves %s" % length(max(r["displacement"] for r in rows))

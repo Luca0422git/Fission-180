@@ -209,6 +209,13 @@ class Sentences(unittest.TestCase):
         done["safety_basis"] = "ultimate"  # (the factor is about breaking, not yielding)
         self.assertIn("Nothing yields", " ".join(nl.sentences(nl.NONLINEAR, done)))
 
+    def test_a_force_that_jumps_is_never_in_blue(self):
+        rows = _moments((0, 0, 0, 0, 0), (1, 1, 2.0, 100.0, 0))
+        done = {"moments": rows, "reached": 1.0, "end": 1.0, "can_yield": True, "strayed": [[1, "Push"]]}
+        self.assertEqual(nl.short(nl.QUASI, done)[0], "meets")
+        self.assertIn("the force of Push jumps", " ".join(nl.sentences(nl.QUASI, done)))
+        self.assertEqual(nl.short(nl.QUASI, dict(done, strayed=[])), ("above", "Nothing yields"))
+
     def test_past_the_yield_strength_where_no_body_can_yield(self):
         """Every body told to stay elastic, or the only other one rigid: it is said all the same."""
         rows = _moments((0, 0, 0, 0, 0), (1, 1, 2.0, 291.0, 0))
