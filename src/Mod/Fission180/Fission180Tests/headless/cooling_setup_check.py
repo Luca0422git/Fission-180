@@ -815,13 +815,118 @@ def hairlines_of_any_shape():
         App.closeDocument(doc.Name)
 
 
+def pile(rows, power=5.0, limit=205.0):
+    """(study, parts) of [(name, shape, material)] standing in the open, the heat in "Chip"."""
+    doc = App.newDocument("Pile")
+    parts = {name: designs.make_body(doc, shape, name) for name, shape, _material in rows}
+    for name, _shape, material in rows:
+        designs.set_material(parts[name], material)
+    doc.recompute()
+    return study_of(doc, {"chip": parts["Chip"]}, power=power, limit=limit), parts
+
+
+def box(x, y, z, dx, dy, dz):
+    return Part.makeBox(dx, dy, dz, V(x, y, z))
+
+
+ALU = "aluminium_6061"
+
+
+def bossed(gap, air=0.15):
+    """Board, chip, `air`, a spreader with a small boss, `gap`, a sink."""
+    top = 3.6 + air
+    return [("Board", box(0, 0, 0, 40, 40, 1.6), "fibreglass"), ("Chip", box(5, 5, 1.6, 30, 30, 2), ALU),
+            ("Spreader", box(5, 5, top, 30, 30, 2).fuse(box(16.5, 16.5, top + 2, 7, 7, 2)).removeSplitter(), ALU),
+            ("Sink", box(0, 0, top + 4 + gap, 40, 40, 15), ALU), ("Alone", box(120, 0, 0, 10, 10, 10), ALU)]
+
+
+@case
+def across_the_air():
+    """A lost gap also makes a part warmer that is joined to it only by a thin layer of air which the grid does have: that
+    part is not judged either. It is by how much heat that air can carry, not by its width."""
+    for what, rows, wanted in (("0.15 mm", bossed(0.09), True), ("0.5 mm", bossed(0.09, 0.5), True), ("1.5 mm", bossed(0.09, 1.5), True),
+                               ("nothing lost", bossed(0.0), False)):
+        study, parts = pile(rows)
+        sim.add_item(study, "load", "part_heat", [(parts["Alone"], "")], {"power": 0.2, "limited": True, "limit": 180.0})
+        sim.solve(study, timeout=300)
+        _state, short, found, said = judged(study)
+        expect("%s: the chip" % what, found["Chip"].startswith("Not judged: a gap") == wanted, "%s %s" % (short, found))
+        expect("%s: the part alone" % what, found["Alone"] == "Stays cool enough", str(found))
+        expect("%s: which air" % what, ("between Chip and Spreader (%s)" % what in said) == wanted, str(said))
+        App.closeDocument(study.Document.Name)
+
+
+@case
+def every_false_touch():
+    """Wherever two parts touch on the grid and have air (or a layer too thin for it) between them as drawn, it is said,
+    however large the parts are; and not where they really touch."""
+    ag = cooling._grid()
+
+    def pin(shape, clearance, size=80, lean=0):
+        def rod(radius, low, high):
+            if shape == "round":
+                out = Part.makeCylinder(radius, high - low, V(15, 15, low))
+            elif shape == "square":
+                out = box(15 - radius, 15 - radius, low, 2 * radius, 2 * radius, high - low)
+            else:  # (a thread: rings)
+                out = Part.makeCylinder(radius, high - low, V(15, 15, low))
+                for k in range(int((high - low) / 1.0)):
+                    out = out.fuse(Part.makeCone(radius, radius + 0.6, 0.5, V(15, 15, low + k)).fuse(
+                        Part.makeCone(radius + 0.6, radius, 0.5, V(15, 15, low + k + 0.5))))
+            if lean:
+                out.rotate(V(15, 15, 6), V(0, 1, 0), lean)
+            return out
+        wide = 8 if shape == "thread" else 3
+        block = box(0, 0, 3.6, size, size, 5).cut(rod(wide + clearance, 0, 12))
+        sink = box(-20, -20, 13.6, size + 40, size + 40, 12).fuse(rod(wide, 4 if shape != "thread" else 0, 14)).removeSplitter()
+        return [("Chip", box(size / 2, size / 2, 1.6, 15, 15, 2), ALU), ("Block", block, ALU), ("Sink", sink, ALU)]
+
+    plate = lambda name, z, high, size=80: (name, box(0, 0, z, size, size, high), ALU)  # noqa: E731
+    pads = box(0, 0, 5.09, 80, 80, 8)
+    for x, y in ((10, 10), (60, 12), (33, 60), (70, 70)):
+        pads = pads.fuse(box(x, y, 5.0, 2.5, 2.5, 0.2))
+    sleeve = Part.makeCylinder(3.06, 8, V(15, 15, 3)).fuse(Part.makeCylinder(12, 3, V(15, 15, 11))).cut(Part.makeCylinder(3, 12, V(15, 15, 2)))
+    pinned = pin("round", 0.06)
+    block, collar = pinned[1][1], sleeve.removeSplitter()
+    sink = Part.makeCylinder(3, 14, V(15, 15, 3)).fuse(box(-20, -20, 17, 120, 120, 8)).removeSplitter()
+    slant = box(40, -5, -1, 0.12, 25.5, 7)
+    slant.rotate(V(40, 10, 0), V(0, 0, 1), 20)
+    cut = box(0, 0, 0, 80, 20, 5).cut(slant).fuse(box(0, 20, 0, 80, 1, 0.6)).removeSplitter()
+    tests = [("a %s pin, %g mm, %d" % (shape, wide, size), pin(shape, wide, size), {"Block", "Sink"})
+             for shape, wide, size in (("round", 0.09, 80), ("round", 0.06, 120), ("square", 0.09, 80), ("thread", 0.08, 80))]
+    tests += [
+        ("a leaning pin", pin("round", 0.08, 80, 12), {"Block", "Sink"}),
+        ("small feet", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 2.92), ("Sink", pads.removeSplitter(), ALU)], {"Block", "Sink"}),
+        ("a foil in the air round a pin", pin("round", 0.2) + [("Foil", Part.makeCylinder(3.12, 4, V(15, 15, 4)).cut(
+            Part.makeCylinder(3.07, 4, V(15, 15, 4))), ALU)], {"Block", "Sink"}),
+        ("a sleeve with a collar", [("Chip", box(40, 40, 1.6, 15, 15, 2), ALU), ("Block", block, ALU), ("Sleeve", collar, "abs"),
+                                    ("Sink", sink, ALU)], {"Sleeve"}),
+        ("a cut in one part", [("Chip", box(5, 5, 5, 10, 10, 2), ALU), ("Bar", cut, ALU), plate("Far", 40, 3)], {"Bar"}),
+        ("a pin that fits", pin("round", 0.0), set()),
+        ("plates that touch", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 3), plate("Sink", 5, 9)], set()),
+        ("feet that touch", [("Chip", box(30, 30, 0, 10, 10, 2), ALU), plate("Block", 2, 2.98), ("Sink", pads.fuse(
+            box(0, 0, 6, 80, 80, 7)).cut(box(-1, -1, 5.2, 90, 90, 0.7)).removeSplitter(), ALU)], None),
+    ]
+    for what, rows, wanted in tests:
+        study, _parts = pile(rows)
+        made = cooling.plan(study)
+        for cells in (60000, 200000):
+            grid = ag.make_grid(made.case, ag.Options(cells=cells))
+            label, there, _notes = ag.rasterize(made.case, grid)
+            lost = cooling._lost(made.case, grid, there, label)
+            found = {name for _level, _text, names in lost for name in names}
+            if wanted is not None:
+                expect("%s, %d cells" % (what, cells), found >= wanted if wanted else not found, "%s %s" % (sorted(found), [row[1][:90] for row in lost]))
+        App.closeDocument(study.Document.Name)
+
+
 @case
 def slots_with_a_given_flow():
     """Few cells across a slot let no more air through when a fan's fixed flow must go there: such slots cost no doubt. As
     soon as the air could go another way, or is not given, they do."""
     np, ag = cooling._np(), cooling._grid()
 
-    def given(change=None, options=None, back=0.0, more=1.0):
+    def given(change=None, options=None, back=0.0, more=1.0, cells=30000):
         """What _given_flow says of a case with a fan and three slots, with the air a solver would find there."""
         doc, parts = new(vents=True, fan=True)
         if change:
@@ -830,7 +935,7 @@ def slots_with_a_given_flow():
         study = study_of(doc, parts)
         sim.add_item(study, "load", "fan", [(parts["case"], designs.round_hole(parts["case"]))], options or {"flow": 3.0})
         case = cooling.plan(study).case
-        grid = ag.make_grid(case, ag.Options(cells=30000))
+        grid = ag.make_grid(case, ag.Options(cells=cells))
         label, openings, _notes = ag.rasterize(case, grid)
         x, y, z = np.meshgrid(*grid.centers(), indexing="ij")
         slots = (x > 118) & (x < 120) & (y > 20) & (y < 60) & (label < 0) & (z > 12) & (z < 32)
@@ -852,6 +957,53 @@ def slots_with_a_given_flow():
     expect("air that also comes back: nothing", not given(back=1.0)[0].any())
     expect("not the fan's air: nothing", not given(more=1.5)[0].any())
     expect("a fan with a data sheet: nothing", not given(options={"given": "curve", "free_flow": 4.0, "stall": 10.0})[0].any())
+
+    def unequal(doc, parts):
+        whole = parts["case"].Shape.fuse(box(118, 20, 12, 2, 40, 20)).cut(box(117, 20, 21, 4, 40, 9)).cut(box(117, 25, 15, 4, 30, 2.0))
+        doc.removeObject(parts["case"].Name)
+        parts["case"] = designs.make_body(doc, whole.removeSplitter(), "Case")
+        designs.set_material(parts["case"], "abs")
+
+    cells, _vents, split, runs, slots = given(unequal, cells=60000)
+    expect("a small slot beside a large one gets too much air", split > 0.3,
+           "%s, %d of %d, %s" % (split, (cells & slots).sum(), slots.sum(), sorted({run[:4] for run in runs})))
+
+    def flat_slot(doc, parts):
+        whole = parts["case"].Shape.fuse(box(118, 20, 12, 2, 40, 20)).cut(box(117, 20, 27, 4, 40, 4)).cut(box(117, 25, 14, 4, 30, 1.6))
+        doc.removeObject(parts["case"].Name)
+        parts["case"] = designs.make_body(doc, whole.removeSplitter(), "Case")
+        designs.set_material(parts["case"], "abs")
+
+    doc, parts = new(vents=True)
+    flat_slot(doc, parts)
+    doc.recompute()
+    case = cooling.plan(study_of(doc, parts)).case
+    grid = ag.make_grid(case, ag.Options(cells=60000))
+    label, there, _notes = ag.rasterize(case, grid)
+    runs = cooling._narrow_runs(case, grid, label)
+    found = {round(run[1] / much, 1): much for run, much in zip(runs, cooling.wider_than_drawn(case, grid, runs)) if run[2:4] == (2, 0)}
+    expect("a slot of 1.6 mm that is wider on the grid", found.get(1.6, 0.0) > 1.2, str(found))
+    expect("one of 4 mm is not", abs(found.get(4.0, 9.0) - 1.0) < 0.02, str(found))
+    result = type("Result", (), {"grid": grid, "solid": label, "notes": [], "velocity": np.zeros(label.shape + (3,))})
+    doubt, drawn, on_grid = cooling._gap_notes(result, case, there)[2]
+    expect("it is said and counts", doubt >= found[1.6] - 1.0 and abs(drawn - 1.6) < 0.01 and on_grid > 1.9, str((doubt, drawn, on_grid)))
+    App.closeDocument(doc.Name)
+
+    def channels(doc, parts):
+        case = parts["case"].Shape.fuse(box(0, 20, 5, 2, 40, 28)).cut(Part.makeCylinder(6, 4, V(-1, 40, 20), V(1, 0, 0)))
+        doc.removeObject(parts["case"].Name)
+        parts["case"] = designs.make_body(doc, case.removeSplitter(), "Case")
+        designs.set_material(parts["case"], "abs")
+        block = box(2, 34, 12.5, 45, 12, 15)
+        for y in (36.0, 41.0):
+            block = block.cut(box(1, y, 14, 50, 2, 15))
+        parts["sink"] = designs.make_body(doc, block, "Sink")
+        designs.set_material(parts["sink"], ALU)
+
+    cells, _vents, _split, runs, _slots = given(channels)
+    deep = [run for run in runs if run[3] > 0]
+    expect("the ways between the sink's fins are there", bool(deep), str({run[3] for run in runs}))
+    expect("they are not the fan's hole", not any(cells.ravel()[run[4]].any() for run in deep))
 
     def hole(doc, parts):
         lid = designs.make_body(doc, parts["lid"].Shape.cut(Part.makeBox(90, 60, 9, V(15, 10, 35))), "Open lid")
