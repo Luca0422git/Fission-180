@@ -490,6 +490,11 @@ def lost_gap_words(near, finer=True):
             "than shown. %s (or none, if they really touch)." % (_named(said), LOST_GAPS, what))
 
 
+def gaps_first(notes):
+    """The sentences with a lost gap in front: there the drawing must change, so nobody should try a finer grid first."""
+    return sorted(notes, key=lambda note: LOST_GAPS not in note)
+
+
 def closed_gap(note):
     """The solver's note on two bodies drawn so close that it takes them as touching (its Result.touching has them)."""
     return bool(re.match(r".* and .* are drawn \S+ mm apart\.", note))
