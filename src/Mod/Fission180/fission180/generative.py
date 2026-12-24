@@ -471,6 +471,34 @@ def _holes(shapes, box, how=None, outs=None, bores=None):
     return out, heads
 
 
+def _planes(solid):
+    """`solid` with every flat face as a plane. The sides of a loft are flat but not known as such, and in the finished part the check
+    took the corner between two of them for one the person drew (13, 13, -2.98 under a boss, 2026-12-24)."""
+    import Part
+
+    faces, new = solid.Faces, 0
+    for i, face in enumerate(faces):
+        plane = None if isinstance(face.Surface, Part.Plane) else face.findPlane(1e-6)
+        if plane is None:
+            continue
+        flat = Part.Face(plane, face.OuterWire) if len(face.Wires) == 1 else None
+        if flat is not None and flat.isValid() and abs(flat.Area - face.Area) < 1e-6 * face.Area:
+            faces[i], new = flat, new + 1
+    if not new:
+        return solid
+    try:
+        shell = Part.Shell(faces)
+        shell.sewShape()
+        out = Part.Solid(shell)
+        out.fix(1e-6, 1e-6, 1e-6)
+        out = out if out.Volume > 0 else out.reversed()
+        if out.isValid() and shell.isClosed() and abs(out.Volume - solid.Volume) < 1e-6 * solid.Volume:
+            return out
+    except Exception as exc:
+        log("the slopes of a room stay as they are: %s" % exc)
+    return solid
+
+
 def _open_room(line, out, deep, wide, how, strip=False):
     """The room in front of a flat face with the outline `line` (Part.Wire), `deep` along `out` (unit vector). What grows beside
     it must not meet the face in a sharp notch, where a part breaks first: the room gets wider by `wide`, in a round that starts level with
@@ -493,7 +521,7 @@ def _open_room(line, out, deep, wide, how, strip=False):
                 near = line.makeOffset2D(foot, 2) if foot else line
                 far = line.makeOffset2D(foot + run, 2)
                 far.translate(out * deep)
-                room = Part.makeLoft([near, far], True, True)
+                room = _planes(Part.makeLoft([near, far], True, True))
             if not (room.isValid() and room.Volume > deep * face.Area):
                 room = None
         except Exception as exc:
@@ -788,6 +816,9 @@ class Space:
         self.taken = taken
         first = len(self.holes) + len(self.outs)
         self.beside = range(first, first + len(slab))  # (of .taken: what is above and under the sheet a cut part comes from)
+        # (what the person drew of the space's sides: its corners in the part are theirs to round. Those of the rooms made here are not.)
+        drawn = [f for s in taken[first + len(slab):] + ([self.start] if self.start is not None else []) for f in s.Faces]
+        self.drawn = Part.Compound(drawn) if drawn else None
         self.avoided = {len(taken) - len(own) + i: label for i, label in enumerate(own)} if clear <= 0 else {}
         self.shape = _without(space, taken).fuse(self.keep)
         if self.shape.isNull() or not self.shape.Volume > 0:
@@ -1166,10 +1197,13 @@ def _cases(setup, grid, solid):
     return shape_setup.cases_of(setup, grid, solid)
 
 
-def _check(shape, setup, element_size=0.0, like=None):
-    """like: the first check's result, when the same body is solved again with other elements."""
+def _check(shape, setup, element_size=0.0, like=None, fine=()):
+    """like: the first check's result, when the same body is solved again with other elements. fine: [([x, y, z], mm)] places that need
+    elements 0.4 times that long, besides those where the stress is high."""
     from . import shape_study_check
 
+    if fine:
+        like.close = list(like.close) + list(fine)  # (Answer: closer() makes the mesh finer there too)
     return shape_study_check.Check(shape, setup, element_size, like=like)
 
 
@@ -1177,6 +1211,18 @@ def _form(made, shape, keep, step, tell):
     from . import generative_form
 
     return generative_form.cage_of(made, shape, keep, step, tell)
+
+
+def _size_at(answer, at, rib):
+    """How long the edges of the elements at a rib are, mm, or None (a check that does not know). The middle one of its nearest nodes'."""
+    import numpy as np
+
+    sizes = getattr(answer, "sizes", None)
+    if sizes is None or at is None or not len(sizes.points):
+        return None
+    far = np.linalg.norm(sizes.points - np.asarray(at, float), axis=1)
+    near = far <= max(float(far.min()) * 1.001, 0.6 * rib)
+    return float(np.median(sizes.edge[near]))
 
 
 WHOLE = 0.98  # of the whole space's weight: no body may get heavier than that by thicker ribs
@@ -1282,7 +1328,7 @@ class Run:
         self.strengths = {m["key"]: _strength(study, m) for m in found}
         self.setups = {m["key"]: ENGINE["setup"](study, keep, m, step) for m in found}
         for setup in self.setups.values():
-            setup.limits = self.space.shape
+            setup.limits = self.space.drawn
         for setup in self.setups.values():
             refused = list(getattr(setup, "refused", None) or [])
             if refused:
@@ -1483,7 +1529,7 @@ class Run:
             if task.stopped or state == "cancelled":
                 self._cancelled(task)
                 return
-            found = dict(getattr(check, "result", None) or {}) if state == "done" else {}
+            found = (getattr(check, "result", None) or {}) if state == "done" else {}  # (as it is: it knows its elements' sizes, Answer)
             if "part" in self._box:
                 form = self._box["form"]
                 again, found, form["broke"] = self._enough(task, self._box["part"], form.setdefault("answers", []), found, check, "the form")
@@ -1518,19 +1564,23 @@ class Run:
         return any(k.distToShape(spot)[0] < 0.6 * thick for k in self.space.keep)
 
     def _fine_enough(self, task, answers):
-        """None when the last check had two elements across the thinnest rib, or nobody has to know; else (the size for that, mm or None
-        when no mesh here gets so fine, the rib in mm)."""
+        """None when the last check had two elements across the thinnest rib, or nobody has to know; else (the places for a finer mesh, None
+        when no more is made, and the rib in mm). The elements that are there count, not the size asked for the whole part: a rib's own small
+        faces make them much smaller (46.4 g with 2.56 on two meshes could never pass, 2026-12-24)."""
         best = getattr(self, "_best", None) or {}
         result, made = self._box.get("result") or best.get("density"), self._box.get("made") or best.get("made")
         facts = getattr(made, "facts", None) or {}
         rib, at = facts.get("thinnest"), facts.get("thinnest_at")
         if rib and at is not None and self._stood_there(at, rib):
             return None
-        size = answers[-1].get("element") or answers[-1].get("usual") or self.step
-        if not rib or not self._may_be_thin(task, result) or size <= 0.5 * rib * 1.02:
+        if not rib or not self._may_be_thin(task, result):
             return None
-        least = shape_study_core.FINER**2 * (answers[0].get("usual") or answers[0].get("element") or self.step)
-        return (max(0.5 * rib, least) if size > 1.02 * least and len(answers) < shape_study_core.MESHES else None), rib
+        size = _size_at(answers[-1], at, rib) or answers[-1].get("element") or answers[-1].get("usual") or self.step
+        log("%s: outcome %d, its thinnest rib, %s mm at %s, has elements of %s mm" % (
+            self.label, task.number, core.fmt(rib, 3), ", ".join(core.fmt(v, 3) for v in at) if at is not None else "?", core.fmt(size, 3)))
+        if size <= 0.5 * rib * 1.02:
+            return None
+        return ([([float(v) for v in at], float(rib))] if at is not None and len(answers) < shape_study_core.MESHES else None), rib
 
     def _enough(self, task, shape, answers, found, check, what="it"):
         """After a check of `shape`: (True, None, "") when a finer one was begun, else (False, the answer of all of them, why the last one
@@ -1546,7 +1596,7 @@ class Run:
             coarse = self._fine_enough(task, answers)
             if coarse is not None and coarse[0] and shape_study_core.verdict(found, *asked)[0] == shape_study_core.GOOD:
                 task.words = "Its ribs are thin: checking %s with a finer mesh" % what
-                self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], coarse[0], like=found)
+                self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], found.get("element") or 0.0, like=found, fine=coarse[0])
                 return True, None, ""
         else:
             failed = getattr(check, "message", "") or ""
@@ -1780,6 +1830,7 @@ class Run:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
             row["doubt"] = shape_study_core.only_by_a_bound(found, *core.asked_of(goal))  # (a crease nobody can judge: it is not said that it failed)
+            row["reason"] = core.unsure(found, goal)
             row["unsure"] = found.get("safety") is not None and shape_study_core.verdict(found, *core.asked_of(goal))[0] == shape_study_core.UNKNOWN  # (no pass, though its number is no fail)
             row["met"] = getattr(box["result"], "met", None) is not False or self._may_be_thin(task, box["result"])  # (the way of making, on its cubes)
             row["missed"] = "" if row["met"] else str((list(getattr(box["result"], "notes", None) or []) or [""])[0]).partition(":")[0].rstrip(".")

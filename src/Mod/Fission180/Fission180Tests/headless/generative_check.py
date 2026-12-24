@@ -124,8 +124,8 @@ class Check:
 
     ratio, seen = 1.1, []
 
-    def __init__(self, shape, setup, element_size=0.0, like=None):
-        self.shape, self.setup, self.turns, self.size, self.like = shape, setup, 0, element_size, like
+    def __init__(self, shape, setup, element_size=0.0, like=None, fine=()):
+        self.shape, self.setup, self.turns, self.size, self.like, self.fine = shape, setup, 0, element_size, like, list(fine)
         Check.seen.append(self)
         self.message = "no answer"
 
@@ -155,7 +155,7 @@ class Check:
         if STATE["sharp"]:  # (times that: the safety factor at a sharp inside corner)
             self.result.update({STATE["kind"]: {"safety": STATE["sharp"] * self.result["safety"], "at": (1.0, 2.0, 3.0)}})
         if STATE["rib"]:
-            self.result.update(usual=3.0, element=self.size or 3.0)
+            self.result.update(usual=3.0, element=0.4 * self.fine[0][1] if self.fine and STATE["rib"] > 2.0 else 3.0)  # (no mesh gets finer than for 2 mm)
         if STATE.get("at"):
             self.result["at"] = STATE["at"]
         return "done"

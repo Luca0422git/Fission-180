@@ -400,6 +400,14 @@ class Tries(unittest.TestCase):
         said = core.no_lighter(self.goal, rows, rows[1], least=18.9, say=lambda kg: "%.1f g" % kg)
         self.assertIn("another shape with 45.2 g is too close to the limit to rely on", said)
         self.assertNotIn("did not hold", said)
+        # (free5: 46.4 g was left for its thin rib, 40.5 g for a corner and not named at all)
+        rows = self.tries((1, 52.86, 2.92), (2, 48.73, 2.52), (3, 46.37, 2.56), (4, 39.14, 1.996), (4, 40.52, 2.31))
+        for row, found in ((rows[2], {"safety": 2.56, "coarse": "2.46"}), (rows[4], {"safety": 2.31, "sharp": {"safety": 2.31, "at": (13, 13, -3)}})):
+            row.update(good=core.good(self.goal, found), unsure=True, reason=core.unsure(found, self.goal))
+        said = core.no_lighter(self.goal, rows, rows[1], least=18.9, say=lambda kg: "%.1f g" % kg)
+        self.assertIn("another shape with 46.4 g has a rib too thin for the finest mesh to judge (2.46 mm)", said)
+        self.assertIn("another shape with 40.5 g is stressed most at a sharp inside corner", said)
+        self.assertNotIn("too close", said)
 
     def test_a_hole_nothing_gets_into(self):
         """A plate over the one end of a hole is no fault while the other is open; over both it is; what a kept body shuts is the person's."""
@@ -464,6 +472,8 @@ class Tries(unittest.TestCase):
             state, why = shape_study_core.verdict(found, *core.asked_of(goal))
             self.assertEqual(state, shape_study_core.UNKNOWN, kind)
             self.assertIn(words, why)
+            short = {"STILL_ROUGH": "ONCE"}.get(kind, kind)
+            self.assertTrue(core.unsure(found, goal).startswith(core.UNSURE_WORDS[short].partition("%")[0]), (kind, core.unsure(found, goal)))
             answers = json.loads(json.dumps([shape_study_core.kept(a) for a in answers]))
             body = {"safety": found["safety"], "movement": 0.1, "mass": 0.05, "answers": answers, "broke": found.get("once") or "", "coarse": coarse}
             row = dict(body, goal=goal, making=making, state=core.UNCHECKED, why=why, notes=[], make={"level": 0, "words": ""}, form=dict(body, make=None))

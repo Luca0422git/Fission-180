@@ -997,6 +997,44 @@ thickness and meshes on its own; "clean" and "ribs" use the code's own checks, s
 boxes meet, in `mesh_boolean_core.py`, 298 of 560 seconds, only on parts with big flat faces beside fine curved ones.
 A second real case, 52,154 triangles with 446,359 pairs, went from 30 seconds to 1 with the same pairs in the same order.
 
+## Saying "strong enough", and a night of many helpers (2026-12-24, `next/generative`)
+
+A stress check that says green has to be right. What wrongly said green, and what found it:
+
+- **Two meshes that agree can both be too coarse.** 2.91 and 2.88, then 2.21 and 0.90. Ask how long the elements are for the face they
+  lie on, not only whether the number still moves. A sharp inside corner has no final stress at all: say so, suggest a fillet, and never
+  call a narrow pass there green.
+- **Leave out no place without proof.** The edge of a held face, the ends of a crease, a hole that a crease runs into, a crease below the
+  highest place: each one left out hid a part that was too weak. What is left out must be shown harmless in its own test.
+- **A factor measured on one kind of shape holds for that kind.** Notches and L corners gave 1.7; holes with four and five flat sides
+  needed 2.2. Collect every kind a real body can have first, then choose once, the worst case deciding. Tell the bad number first.
+- **An estimate that one design confirms proves nothing.** The heat across a gap thinner than a cell looked safe on one box; the reviewer
+  built another and it was 17 degrees over its limit. "Not judged" is an answer.
+- **Judge by what came out, not by what was asked.** The search asked for 40 g, got the same 45 g body again and spent a quarter of an
+  hour on it. Compare bodies, then decide.
+- **Keep a check's whole answer** when it is judged again later (`shape_study_core.kept`). A list of the needed parts forgot the reason
+  for an amber, and changing a limit made it green.
+- **A key must not depend on how a body is drawn.** OpenCASCADE's `BoundBox` is measured on the display mesh: a ring of 18.000 mm is
+  17.994 once drawn and 18.000 again after reopening. `shape.copy(True, False)` has none. Box-shaped tests never show it.
+- **`hashCode()` is a memory address**, so it cannot key a cache of shapes.
+
+About tests:
+
+- **A test that sets the flag by hand** hides that the real code never sets it (`only_thin`: the rule was in, and did nothing).
+  At least one test goes the whole way.
+- **A new test must fail on the old code.** Run it there once.
+- Search a log for `BAD`, `FAIL`, `ERROR` and `Traceback` together: one word alone turned "19 of 21" into "all passed".
+- A time limit in a test is read from a clock and has room for a slow machine; a wait counts nobody else's temporary folders.
+- **A reviewer who tries to build a wrong green** found in 40 minutes what the makers' own tests had not. Give the reviewer the code and
+  the question, not the maker's reasons, and let them look again after each repair.
+
+About many helpers:
+
+- Read what a merge printed before the commit and the push. Conflict markers went out once. The script stops at a conflict, searches for
+  markers, makes the AI pages and runs the quick tests before it pushes.
+- One queue for everything heavy; the big parts go to cloud machines that keep every body they make, so that a new rule can judge the
+  same bodies again in minutes, not hours.
+
 ## Building for the Quest (Android) (2026-12-14)
 
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and

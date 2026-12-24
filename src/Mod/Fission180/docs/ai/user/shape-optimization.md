@@ -53,6 +53,10 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
   pass may still turn out red.
 - **Too strong after too weak**: once both are known, the card offers the weight between them.
 - **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.
+- **Red, "the safety factor is between 0.9 and 1.7, wanted 2"**: the careful number and the plain one both miss it. The truth lies between.
+- **Lightest: "This is the best of 5 tries"**: no try passed the check, and you get the strongest one. The card then says what most
+  likely works: the stiffest part at a certain weight, or a higher safety factor in Shape Criteria. Each try has other small faces, so
+  its number can jump, and a heavier try is not always the stronger one.
 - **It moves too far**: only when you typed a length at **May move** in Shape Criteria. The part is strong enough, but bends more
   than that.
 - If the part you started from is already too weak, taking material away cannot help. It says that too.
@@ -62,8 +66,8 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
   So little material cannot reach the loads. Let more stay, or choose a finer Detail.
 - **The highest stress is at a sharp inside corner**: a corner without a rounding tears first, and no program can say exactly how hard
   it works. Put a **fillet** on it in the original and solve again: the part gets stronger and the number can be trusted. With less than
-  1.5 times the safety factor you asked for, the card stays amber because of it. A green card can still miss such a corner when its own
-  number is far from the limit on a coarse mesh: round every inside corner that carries load.
+  1.5 times the safety factor you asked for, the card stays amber because of it, also when the highest stress is somewhere else. A green
+  card can still miss such a corner when its own number is far from the limit on a coarse mesh: round every inside corner that carries load.
 - **The new body has not been checked**: the check could not be done, and the card says why. There is no strength number then, so
   do not use the part. Try another Detail or a slightly different weight.
 

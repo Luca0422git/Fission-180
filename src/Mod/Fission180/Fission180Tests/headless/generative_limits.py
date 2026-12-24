@@ -417,7 +417,7 @@ def thin_ribs():
         STATE.update(rib=rib, met=met)
         Check.seen.clear()
         try:
-            return made(study), [c.size for c in Check.seen]
+            return made(study), [c.fine for c in Check.seen]
         finally:
             STATE.update(rib=None, met=True)
 
@@ -425,11 +425,11 @@ def thin_ribs():
         row, sizes = go(8.0)
         check(row["state"] == core.MEETS and row["met"] and core.reasons([row])[0] is not None, "nobody typed a thickness: it is an outcome like the others", (row["state"], row["why"]))
         check(any(n.startswith("26 % of the shape is thinner") for n in row["notes"]), "and the note says it", row["notes"])
-        check(not sizes[0] and not any(sizes[:1]), "two elements fit across its thinnest rib: one mesh", sizes)
+        check(sizes == [[], []], "two elements fit across its thinnest rib: one mesh for the solid, one for the form", sizes)
         row, sizes = go(3.0)
-        check(row["state"] == core.MEETS and abs(sizes[1] - 1.5) < 1e-6, "a rib of 3 mm on elements of 3 mm: checked with 1.5 mm", sizes)
+        check(row["state"] == core.MEETS and sizes == 2 * [[], [([30.0, 0.0, 5.0], 3.0)]] and not any(c.size for c in Check.seen if c.size != 3.0), "a rib of 3 mm on elements of 3 mm: a finer mesh at the rib, not everywhere", sizes)
         row, sizes = go(1.0)
-        check(row["state"] == core.UNCHECKED and "thinnest rib, 1 mm, has less than two elements" in row["why"] and core.reasons([row])[0] is None, "no mesh gets that fine: not checked", (row["state"], row["why"], sizes))
+        check(row["state"] == core.UNCHECKED and len(sizes) == 3 and "thinnest rib, 1 mm, has less than two elements" in row["why"] and core.reasons([row])[0] is None, "no mesh gets that fine: not checked", (row["state"], row["why"], sizes))
         Check.ratio, was = 0.8, Check.ratio
         row, sizes = go(1.0)
         Check.ratio = was
@@ -444,6 +444,77 @@ def thin_ribs():
         check(row["state"] == core.UNMADE, "and so it is for a part that is cut", (row["state"], row["why"]))
     finally:
         core.TRIES = tried
+    App.closeDocument(doc.Name)
+
+
+def a_thin_rib_for_real():
+    """The real Static Stress check on two arms with a web of 1.5 mm between them, which carries nothing: the usual elements are longer
+    than the web is thick, so they get smaller there and only there, and the part holds. (No mesh was ever fine enough, 2026-12-24.)"""
+    doc, left, right, away = base.design("Web")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    sim.add_item(study, "constraint", "fixed", [hole(left)])
+    sim.add_item(study, "load", "force", [hole(right)], {"magnitude": 50.0, "direction": "vector", "vector": [0, 0, -1]})
+    gen.change_settings(study, {"detail": "draft", "materials": ["aluminium_6061"]})
+    was, tried, seen, at = dict(gen.ENGINE), core.TRIES, [], (40.75, 0.0, 5.0)
+
+    class Body(base.Made):
+        text = None
+
+    def solid(*_args, **_more):
+        arms = [Part.makeBox(42, 4, 10, V(9, y, 0)) for y in (6, -10)]
+        out = Body(Part.makeBox(1.5, 13, 10, V(40, -6.5, 0)).fuse(arms + [bodies.global_shape(b) for b in (left, right)]).removeSplitter())
+        out.facts = {"volume": out.shape.Volume, "asked": out.shape.Volume, "thinnest": 1.5, "thinnest_at": at}
+        return out
+
+    def real(*args, **more):
+        seen.append(gen._check(*args, **more))
+        return seen[-1]
+
+    def laid(*_args):
+        raise ValueError("no form in this test")
+
+    gen.ENGINE.update(solid=solid, setup=gen._setup, cases=gen._cases, check=real, form=laid)
+    core.TRIES, STATE["rib"], STATE["met"] = 1, 1.5, True
+    STATE.update(first=None, volume=1.0, follow=False)
+    try:
+        gen.generate(study).wait(300)
+        row = gen.rows(study)[0]
+    finally:
+        gen.ENGINE.update(was)
+        core.TRIES, STATE["rib"] = tried, None
+    sizes = [[c.result.sizes.at([p])[0] for p in (at, (60.0, 9.5, 5.0))] for c in seen]
+    print("the web and the boss, mm for each mesh:", [[round(v, 2) for v in s] for s in sizes], [len(c.result.sizes.points) for c in seen], row["safety"], flush=True)
+    check(row["state"] == core.MEETS, "it holds, on elements that say so", (row["state"], row["why"]))
+    check(1 < len(seen) <= 3 and sizes[0][0] > 0.75 >= sizes[-1][0] / 1.02, "the elements in the web got as small as half its thickness", sizes)
+    check(sizes[-1][1] > 0.6 * sizes[0][1], "and those far from it did not", sizes)
+    App.closeDocument(doc.Name)
+
+
+def slopes_are_planes():
+    """The corner between two slopes of the space is no corner that the person drew: the slopes are planes in the finished part too, and only
+    the bodies to avoid (and the starting shape) are handed over as theirs. (13, 13, -2.98 under a boss was theirs to round, 2026-12-24.)"""
+    from fission180 import shape_study_creases as creases
+
+    doc, left, right, away, study = ready("Slopes", materials=["aluminium"])
+    space = gen.Space(study)
+    kinds = {f.Surface.TypeId for f in space.shape.Faces}
+    check(kinds == {"Part::GeomPlane", "Part::GeomCylinder"}, "the space has flat faces and the holes, no loft", kinds)
+    corner = Part.Vertex(12.977, 12.977, -2.977)
+    check(any(e.distToShape(corner)[0] < 1e-6 for e in space.shape.Edges), "that place is a corner of the space")
+    check(space.drawn.distToShape(corner)[0] > 5 and space.drawn.distToShape(Part.Vertex(25, 5, 0))[0] < 1e-6, "not one of what was drawn; the tool's is")
+    part = space.shape.common(Part.makeBox(200, 200, 200, V(-100, -100, -100)))
+
+    class Bare:  # (no mesh: only the creases of the body are looked at)
+        Nodes, Volumes = {i + 1: V(*p) for i, p in enumerate(((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)))}, [1]
+
+        @staticmethod
+        def getElementNodes(_n):
+            return (1, 2, 3, 4)
+
+    skin = creases.Skin(part, Part.Compound([f for s in space.keep for f in s.Faces]), Bare, space.drawn)
+    here = [c for c in skin.creases if corner.distToShape(Part.makeLine(V(*c.a), V(*c.b)))[0] < 1e-6]
+    check(len(here) == 1 and abs(here[0].turn - 60) < 0.01 and skin._is_skin(here[0]), "it is a crease of the new skin that turns 60 degrees", [(c.turn, c.faces) for c in here])
+    check(not any(skin._cut(n) for n in here[0].faces), "cut by nobody's body")
     App.closeDocument(doc.Name)
 
 
@@ -491,7 +562,7 @@ def stopped_by_a_bound():
         row = made(study)
         said = " ".join(row["notes"])
         check(row["state"] == core.MEETS and row["tries"] > 1, "the one that holds is kept", (row["state"], row["tries"], row["why"]))
-        check("too close to the limit to rely on" in said and "did not hold" not in said, "the lighter ones could not be judged", row["notes"])
+        check("no mesh settles (a safety factor between 1.74 and 2.48)" in said and "the same goes for another shape" in said and "did not hold" not in said, "the lighter ones could not be judged", row["notes"])
     finally:
         gen.ENGINE["check"] = was
         STATE.update(follow=False)
@@ -504,10 +575,10 @@ def a_sharp_corner():
     tried, core.TRIES = core.TRIES, 1
     Check.ratio, STATE["sharp"] = 1.7, 0.76
     try:
-        for STATE["kind"] in ("sharp", "unseen"):  # (the highest stress is there; or it is not yet, and the elements there are too long)
+        for STATE["kind"] in ("sharp", "own"):  # (the highest stress is there; or it is not yet)
             gen.change_settings(study, {"light": {"safety": 2.0}})
             row = made(study)
-            check(row["state"] == core.UNCHECKED and "sharp inside corner" in row["why"] and ("may be" in row["why"]) == (STATE["kind"] == "unseen") and core.reasons([row])[0] is None, "a sharp corner: not checked, never recommended", (row["state"], row["why"]))
+            check(row["state"] == core.UNCHECKED and "sharp inside corner" in row["why"] and ("may be" in row["why"]) == (STATE["kind"] == "own") and core.reasons([row])[0] is None, "a sharp corner: not checked, never recommended", (row["state"], row["why"]))
             gen.change_settings(study, {"light": {"safety": 1.6}})
             check(gen.rows(study)[0]["state"] == core.MEETS, "1.6 asked: far enough", gen.rows(study)[0]["why"])
             gen.change_settings(study, {"light": {"safety": 1.9}})
@@ -696,7 +767,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, slopes_are_planes, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():
