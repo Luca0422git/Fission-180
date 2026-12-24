@@ -93,3 +93,68 @@ def slid(row, far):
         core.fmt(size, 2),
     )
     return wrong, text, stress
+
+
+# -- one part inside another ----------------------------------------------------------------------
+# The solver can find a balance in which a hook's nose sits inside its catch: every force adds up, and the one
+# the catch gives is half the right one. Nothing in its files says so; only the places of the nodes do.
+INSIDE = 0.3  # of the size of the element face it went through: right results had at most 0.003
+# (a round hole's elements, seen as flat ones, stand into it by up to 0.13 of their size at size = radius)
+WENT_IN = (
+    "The results stop at %s: after it the solver put %s inside %s, which no parts do, so what it found from there on "
+    "is left out. Smaller elements where the two meet (a Local Mesh Control on those faces) can help it over."
+)
+WENT_IN_AT_ONCE = (
+    "Right at the start the solver put %s inside %s, which no parts do: there is no result. Smaller elements where the "
+    "two meet (a Local Mesh Control on those faces) can help."
+)
+
+
+def deepest(points, corners, skin):
+    """(mm, share) of how deep a point lies inside a body, the one with the largest share of the size of the
+    outer face next to it; (0.0, 0.0) when none does. points: numpy (n, 3); corners: (elements, 4, 3) of the
+    body's tetrahedra; skin: (faces, 3, 3) of its outer triangles."""
+    import numpy as np
+
+    worst = (0.0, 0.0)
+    if not len(points) or not len(corners) or not len(skin):
+        return worst
+    low, high = corners.min(axis=1), corners.max(axis=1)
+    points = points[((points > low.min(axis=0)) & (points < high.max(axis=0))).all(axis=1)]
+    if not len(points):
+        return worst
+    near = ((low < points.max(axis=0)) & (high > points.min(axis=0))).all(axis=1)
+    low, high, corners = low[near], high[near], corners[near]
+    for point in points:
+        own = corners[((low < point) & (high > point)).all(axis=1)]
+        sides = np.stack([own[:, k] - own[:, 0] for k in (1, 2, 3)], axis=2)
+        good = np.abs(np.linalg.det(sides)) > 0.0
+        if not good.any():
+            continue
+        share = np.linalg.solve(sides[good], (point - own[good][:, 0])[:, :, None])[:, :, 0]
+        if ((share > 0).all(axis=1) & (share.sum(axis=1) < 1)).any():
+            far = _distance(point, skin)
+            k = int(far.argmin())
+            size = max(np.linalg.norm(skin[k][a] - skin[k][a - 1]) for a in range(3))
+            worst = max(worst, (float(far[k]), float(far[k] / size)), key=lambda row: row[1])
+    return worst
+
+
+def _distance(point, triangles):
+    """How far a point is from each of some triangles (faces, 3, 3)."""
+    import numpy as np
+
+    a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+    normal = np.cross(b - a, c - a)
+    size = np.einsum("ij,ij->i", normal, normal)
+    size = np.where(size > 0.0, size, 1.0)
+    over = np.ones(len(triangles), dtype=bool)
+    best = np.full(len(triangles), np.inf)
+    for start, end in ((a, b), (b, c), (c, a)):
+        way = end - start
+        over &= np.einsum("ij,ij->i", np.cross(way, point - start), normal) >= 0.0
+        long = np.einsum("ij,ij->i", way, way)
+        t = np.clip(np.einsum("ij,ij->i", point - start, way) / np.where(long > 0.0, long, 1.0), 0.0, 1.0)
+        best = np.minimum(best, np.linalg.norm(point - start - t[:, None] * way, axis=1))
+    flat = np.abs(np.einsum("ij,ij->i", point - a, normal)) / np.sqrt(size)
+    return np.where(over, flat, best)

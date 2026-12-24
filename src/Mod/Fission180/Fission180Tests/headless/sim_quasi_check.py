@@ -21,6 +21,7 @@ from fission180 import simulation_bends as bends
 from fission180 import simulation_contact_core as contact_core
 from fission180 import simulation_motion as motion
 from fission180 import simulation_nonlinear as steps
+from fission180 import simulation_nonlinear_core as nl
 from fission180 import transactions
 from Fission180Tests.headless import sim_nonlinear_check as base
 from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body, solve
@@ -384,8 +385,8 @@ def snaps(doc, snap, key):
     nose = [
         (arm, "Face%d" % k)
         for k, f in enumerate(arm.Shape.Faces, 1)
-        if f.BoundBox.ZMin > low - 1e-6 and f.BoundBox.ZLength > 1e-3
-    ]
+        if f.BoundBox.ZMin > low - 1e-6 and f.BoundBox.ZLength > 1e-3 and bends.rounded(f) is None
+    ]  # (its ramps; the rounded edges get their size from the product)
     sim.add_item(study, "mesh", "local", nose, {"size": size})
     moves = {"x": snap.travel, "y": 0.0, "z": 0.0}
     push = sim.add_item(study, "constraint", "prescribed_translation", [flat(arm, 0, 0.0)], moves)
@@ -444,6 +445,28 @@ def hook(doc):
 @still_open
 def hook_two(doc):
     snaps(doc, HOOK_TWO, "polypropylene")
+
+
+@case
+def went_in(doc):
+    """A block pushed through a gap of 1 mm and on into another one, with the contact taken out of the solver's
+    input behind Fission 180's back: the moments with one inside the other are no results."""
+    parts = [block(doc, "Anvil", (10, 10, 10), (0, 0, 0)), block(doc, "Ram", (10, 6, 6), (-11, 2, 2))]
+    study = study_of(doc, parts, 4.0, step_intervals=10)
+    hold(study, [flat(parts[0], 0, 10.0)])
+    ways = {"x": 6.0, "y": 0.0, "z": 0.0}
+    sim.add_item(study, "constraint", "prescribed_translation", [flat(parts[1], 0, -11.0)], ways)
+    real = motion.motion.contact_cards
+    motion.motion.contact_cards = lambda *_a, **_k: []
+    try:
+        done = solve(study, stops=True)
+    finally:
+        motion.motion.contact_cards = real
+    if not done or not done["went_in"] or not 0.15 < done["reached"] < 0.55:
+        bad("a block inside another is shown as a result: %s" % (done and (done["reached"], done["went_in"]),))
+    said = " ".join(nl.sentences(KIND, done or {}))
+    if "inside" not in said:
+        bad("nothing says why the results stop: %s" % said)
 
 
 @case

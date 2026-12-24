@@ -13,6 +13,7 @@ import math
 
 from . import simulation_core as core
 from . import simulation_event_core as event
+from . import simulation_meeting_core as meets
 
 fmt = core.fmt
 
@@ -603,6 +604,8 @@ def sentences(kind, done, length=None, stress=None):
     end, reached = done.get("end", 1.0), done.get("reached", 1.0)
     if done.get("crushed"):
         out.append(CRUSHED % moment_label(kind, rows[-1]).lower())
+    elif done.get("went_in"):
+        out.append(meets.WENT_IN % (moment_label(kind, rows[-1]).lower(), *done["went_in"]))
     elif reached < end * (1 - 1e-6):
         out.append(
             stopped_sentence(kind, reached, end, bool(done.get("yields_at")), bool(done.get("contact")))

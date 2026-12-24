@@ -680,6 +680,7 @@ class Steps(meeting.Meeting, studies.Side):
             wrong.whole = True
             raise wrong
         self._leave_out_crushed()
+        self._leave_out_inside()
         self.pin_forces = {
             name: [(t / self.pace, force) for t, force in rows]
             for name, rows in nl.reactions_over(self.text()).items()
@@ -991,7 +992,8 @@ class Steps(meeting.Meeting, studies.Side):
             "can_yield": any(b["yield"] for b in self.behaviours.values()),
             "contact": self._touches,
             "tries": len(self.tries),
-            "crushed": self.crushed,
+            "crushed": self.crushed and not self.went_in,
+            "went_in": list(self.went_in or ()),
             "safety_basis": sim.study_basis(job.study),
         }
         self._whole(load)
