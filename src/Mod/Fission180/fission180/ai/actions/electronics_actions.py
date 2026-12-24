@@ -45,6 +45,13 @@ def _script(ctx, module, args):
     """Runs the operations of a call: (the electronics design, the report)."""
     obj = the_design(ctx, args.get("design"))
     electronics = _elec()
+    if module is script_sch:
+        from ... import electronics_my_library
+
+        try:
+            electronics_my_library.prepare(electronics.read(obj), [op.get("part") for op in args["ops"] if isinstance(op, dict)])
+        except ValueError as exc:
+            raise UserError("Not done: %s. Nothing was changed." % str(exc).rstrip("."))
 
     def work():
         try:
@@ -326,14 +333,36 @@ def _search(ctx, args):
     names = {p.name for p in found}
     mine = [p for p in _all_parts(ctx, args)[0] if p.name not in names and all(
         w in " ".join([p.name, p.value, p.description, p.category]).lower() for w in words.lower().split())]
-    if not found and not mine:
+    further = _further(words) if not category else []
+    if not found and not mine and not further:
         return bridge_core.result(
             "No part fits all of %r. Try fewer words, or make one: electronics_library action make, with the sizes and pins of its data "
             "sheet (families lists the packages)." % words)
     rows = [dict({"part": p.name, "is": p.description, "footprint": p.footprint.split(":")[-1]}, **({"of_this_design": True} if p in mine else {}))
-            for p in mine + found]
+            for p in mine] + [row for row in further if row["from"] == "My Library"] + [
+        {"part": p.name, "is": p.description, "footprint": p.footprint.split(":")[-1]} for p in found] + [row for row in further if row["from"] != "My Library"]
     text = "%d parts%s:" % (len(rows), ", the 40 closest" if len(rows) > 40 else "")
     return json_result([{k: v for k, v in row.items() if v} for row in rows[:40]], text)
+
+
+def _further(words):
+    """Parts of My Library and of the other libraries on this computer: place them by the name that is given here."""
+    from ... import electronics_my_library as mine
+
+    if not mine.ready():
+        mine.refresh()
+    return [{"part": row.id, "is": row.description, "footprint": row.footprint.split(":")[-1], "from": row.place.title, "license": row.license or "not stated"}
+            for row in mine.SHELVES.search(words, 40)]
+
+
+def _lent(name):
+    from ... import electronics_my_library as mine
+
+    try:
+        row = mine.SHELVES.find(name)
+        return mine.SHELVES.fetch(row) if row is not None else None
+    except ValueError as exc:
+        raise UserError("Not done: %s" % exc)
 
 
 def _show(ctx, args):
@@ -343,11 +372,16 @@ def _show(ctx, args):
         part = next((p for p in list(mine) + list(theirs) if same(p)), None)
         if part is not None:
             break
+    lent = _lent(name) if part is None else None
+    if lent is not None:
+        part = lent.thing
     if part is None:
         near = [p.name for p in parts.find(name)][:8]
         raise UserError("There is no part %r%s." % (name, "; there is " + ", ".join(near) if near else ": search finds the names"))
     own = _own(ctx, args)
     shelves = ([_elec().read(own).library] if own is not None else []) + [parts.library()]
+    if lent is not None:
+        shelves = [lent.library]
     symbol, library = sch_ops.find_symbol(shelves, part.symbol)
     footprint = sch_ops.find_footprint(shelves, part.footprint) if part.footprint else None
     out = {"part": part.name, "is": part.description, "value": part.value, "category": part.category}

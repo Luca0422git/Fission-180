@@ -361,6 +361,12 @@ def test_bom_groups_equal_parts():
     assert "R2,R10" in bom.text(design, bom.Options(format="text"))
 
 
+def test_bom_does_not_mind_a_blank_after_a_value():
+    design, add = schematic()
+    add(design.schematic.top, "R11", "10k ")
+    assert [row.references for row in bom.rows(design)][0] == ["R2", "R10", "R11"]
+
+
 def test_bom_of_a_sheet_used_twice():
     design, add = schematic()
     top = design.schematic.top

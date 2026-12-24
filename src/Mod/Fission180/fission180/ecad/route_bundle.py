@@ -251,11 +251,11 @@ class Bundle:
             ends = self._ends[key]
         starts = [self.lead] if self.lead is not None else self._leads
         if not starts:
-            self.proposal = Proposal(legal=False, why="There is no room to bring the traces together before these pads.")
+            self.proposal = Proposal(legal=False, why="There is no room to bring the traces together before these pads: a smaller width or gap may help.")
             return self.proposal
         best, why, swapped = None, "", False
         if there is not None and not ends:
-            why = "There is no room to bring the traces together before those pads."
+            why = "There is no room to bring the traces together before those pads: a smaller width or gap may help."
         for start in starts:
             if ends:
                 for end in ends:

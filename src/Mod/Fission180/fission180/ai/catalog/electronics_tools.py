@@ -139,7 +139,7 @@ PINS = 'pins, "R1.1" or "U1.VCC"'
 
 
 def _which():
-    return string("which electronics design (its name); only needed with several")
+    return string("the design's name; only with several")
 
 
 def _names(description, most=500):
@@ -272,7 +272,8 @@ def define_library():
         "package {family, sizes} made from a family's sizes in mm, with a symbol that is there (R, LED) or a box with "
         "your pins. A real part's sizes and pins come from its data sheet, never from memory: say in source which one. "
         "families: the packages that can be made and the sizes each takes. The name also finds it again: a part of the design "
-        "comes before one of the library.",
+        "comes before one of the library. search and show also look in My Library and the other libraries on this computer that are "
+        "switched on (from says which); place takes the name as it is given, and copies the part into the design.",
         schema(
             {
                 "action": enum(("search", "show", "make", "families"), "what to do", default="search"),
@@ -414,41 +415,68 @@ def define_part():
 
 def _extra_library_files(args, problems):
     what = args.get("action")
-    for key, of in (("license", "import"), ("source", "import"), ("replace", "import"), ("name", "export"), ("overwrite", "export")):
-        if key in args and what != of:
-            problems.append("%s goes with action %s" % (key, of))
+    into = what == "keep" or what == "import" and args.get("into") == "my_library"
+    for key, of in [(key, ("import", "keep")) for key in ("license", "source", "replace")] + [
+        ("into", ("import",)), ("name", ("export",)), ("overwrite", ("export",)), ("on", ("libraries",)), ("forget", ("libraries",))]:
+        if key in args and what not in of:
+            problems.append("%s goes with action %s" % (key, " or ".join(of)))
+    for key in ("category", "supplier", "number"):
+        if key in args and not into:
+            problems.append("%s goes with My Library: action keep, or import with into my_library" % key)
+    if what in ("look", "import", "export") and not args.get("path"):
+        problems.append("path is needed: the file or folder")
+    if what == "keep" and "path" in args:
+        problems.append("path does not go with action keep: My Library has its own folder")
+    if what == "keep" and not args.get("names"):
+        problems.append("names is needed: which parts of the design")
+    if what == "libraries" and ("on" in args or "forget" in args) and not args.get("path"):
+        problems.append("path is needed: which library")
 
 
 def define_library_files():
     define(
         "electronics_library_files",
-        "Import or Export Parts",
+        "Import, Export and Keep Parts",
         "electronics",
-        "ELECTRONICS > LIBRARY > More > Import, Export",
+        "ELECTRONICS > LIBRARY > More > Import, Export, Copy to My Library, Libraries on This Computer",
         "Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a .pretty folder or a folder of them has, and the license it states; "
         "also a part website's .zip with such files and a STEP file, which become one part. "
-        "import: takes its symbols and footprints (names: only these) into the design's own library. license and source: only what "
+        "import: takes its symbols and footprints (names: only these) into the design's own library, or with into my_library into My Library, "
+        "which every design can place from. license and source: only what "
         "the files or the person say; ask when they say nothing, or leave them out: the part then says 'not stated'. export: writes "
-        "parts of the design (names; else all its own) into the folder path as a .kicad_sym, a .pretty folder and STEP files.",
+        "parts of the design (names; else all its own) into the folder path as a .kicad_sym, a .pretty folder and STEP files. "
+        "keep: copies parts of the design (names) into My Library. libraries: which libraries on this computer are searched (My Library, an "
+        "installed KiCad's, further ones); with path one is added to the list (it stays where it is and is only read), on switches it, "
+        "forget takes it off the list.",
         schema(
             {
-                "action": enum(("look", "import", "export"), "what to do"),
+                "action": enum(("look", "import", "export", "keep", "libraries"), "what to do"),
                 "path": string("the file or folder (a full path)"),
                 "names": _names("only these"),
-                "license": string("import: the license as its maker states it"),
-                "source": string("import: who made it, where it is from"),
-                "replace": boolean("import: instead of ones of the same name", default=False),
+                "into": enum(("design", "my_library"), "import: where to", default="design"),
+                "license": string("import, keep: the license as its maker states it"),
+                "source": string("import, keep: who made it, where it is from"),
+                "category": string("into My Library: where it stands there"),
+                "supplier": string("into My Library: who sells it"),
+                "number": string("into My Library: its part number"),
+                "replace": boolean("import, keep: instead of ones of the same name", default=False),
+                "on": boolean("libraries: searched or not"),
+                "forget": boolean("libraries: off the list; its files stay", default=False),
                 "name": string("export: the library's name (default: the design's)"),
                 "design": _which(),
             },
-            ["action", "path"],
+            ["action"],
         ),
         writes_files=True,
         confirm_overwrite=True,
         extra=_extra_library_files,
+        needs=(),
         own_id=False,
         title_fn=lambda a: "AI: Import Library",
-        examples=[example({"action": "look", "path": "/home/me/parts/mine.kicad_sym"}, "what a library has")],
+        examples=[example({"action": "look", "path": "/home/me/parts/mine.kicad_sym"}, "what a library has"),
+                  example({"action": "import", "path": "/home/me/Downloads/part.zip", "into": "my_library", "source": "the maker's website"}, "a downloaded part for every design"),
+                  example({"action": "keep", "names": ["Status LED"], "category": "LEDs"}, "a part of this design for every design"),
+                  example({"action": "libraries"}, "which libraries on this computer are searched")],
     )
 
 
