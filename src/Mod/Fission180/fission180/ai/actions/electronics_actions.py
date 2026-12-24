@@ -560,7 +560,7 @@ def electronics_check(ctx, args):
 
 @action("electronics_simulate")
 def electronics_simulate(ctx, args):
-    from ...ecad import sim_setup, spice, spice_design, spice_told, spice_verdict
+    from ...ecad import sim_setup, spice, spice_design, spice_swing, spice_told, spice_verdict
 
     obj = the_design(ctx, args.get("design"))
     design = _elec().read(obj)
@@ -576,7 +576,10 @@ def electronics_simulate(ctx, args):
             supplies[net] = words
         ground = kept["ground"] or None
         # (first the supplies alone: "dc +5V ..." means the source of that net)
-        analysis = spice_told.named(spice_design.deck(design, supplies, ground), args.get("analysis", "op"))
+        plain = spice_design.deck(design, supplies, ground)
+        found = [] if args.get("analysis") else spice_swing.swings(plain)
+        seconds = spice_swing.length(found) if found else 0
+        analysis = "tran %g %g" % (seconds / 200, seconds) if found else spice_told.named(plain, args.get("analysis") or "op")
         deck, result = spice_design.simulate(design, analysis, supplies, ground, switched=args.get("switches"))
         judged = spice_verdict.verdict(design, deck, result)
         out = spice_told.tell(spice_told.with_supplies(deck, result), args.get("curves"), args.get("points", 40))

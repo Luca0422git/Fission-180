@@ -136,6 +136,20 @@ def path(c, folder):
         _text, data = c.call("electronics_simulate")
         c.ok(data["supplies"] == {"+5V": "DC 3"} and abs(data["rest"]["I(R1)"] - (3 - data["rest"]["V(LED_A)"]) / 330) < 1e-5, "the person's source: %s" % data)
         doc.undo()
+        with electronics.edit(electronics.designs(doc)[0], "Blinker") as design:  # (what the window's panel says of a blinker, word for word)
+            from fission180.ecad import model, script_sch, spice_design, spice_verdict
+            from Fission180Tests.unit.test_ecad_script import BLINK
+
+            design.schematic.sheets, design.simulation = {design.schematic.root: model.Sheet()}, {}
+            script_sch.run(design, BLINK)
+        for asked, words in (("op", "At rest cannot show whether D1 blinks"), ("tran 0.015 3", "D1 blinks: 1.4 times a second")):
+            said = spice_verdict.verdict(design, *spice_design.simulate(design, asked)).told()
+            text, data = c.call("electronics_simulate", analysis=asked)
+            c.ok(all(data.get(name) == one for name, one in said.items()) and said["verdict"] in text and words in str(said), "the verdict on a blinker: %s, %s" % (text, said))
+            c.ok(data["not_simulated"] == ["J1: a connector, nothing to simulate."], "the connector: %s" % data["not_simulated"])
+        _text, data = c.call("electronics_simulate")
+        c.ok(data["to"] == 3 and "D1 blinks." in data["verdict"], "by itself it looks at a blinker over time: %s" % data["verdict"])
+        doc.undo()
     if "electronics_to_design" in names:
         steps = doc.UndoCount
         _text, data = c.call("electronics_to_design")

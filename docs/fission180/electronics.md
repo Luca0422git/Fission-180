@@ -130,8 +130,9 @@ Two checks answer it together, before you pay for a board.
 1. **VALIDATE > ERC** looks at the **wiring**: a chip without a supply, a pin nobody connected, two outputs on one net. It knows
    every part, also microcontrollers. It does not calculate anything.
 2. **SIMULATE > Simulate** **calculates** the circuit. Click it once for the panel, then **Simulate** in the panel. Nets called `+5V`,
-   `3V3` or `+12V` have their supply already; give others one with **Add a supply at...**. *At rest* suits a lamp; for something
-   that blinks choose *Over time* and a length of a few blinks.
+   `3V3` or `+12V` have their supply already; give others one with **Add a supply at...**. *At rest* suits a lamp. A circuit
+   that switches on and off by itself (a 555, a 74HC14 with a resistor and a capacitor, two transistors that take turns) starts with
+   *Over time*, some blinks long.
 3. Read the **verdict** at the top of the panel. It holds every part against what it stands, and says what to change:
 
    | It says | It means |
@@ -139,7 +140,10 @@ Two checks answer it together, before you pay for a board.
    | *D1: 60 mA, it is made for 30 mA. A larger resistor helps: about 150 ohm in place of 47 (R1).* | the part gets too much: change it |
    | *R1: 0.4 W, a 0805 takes 0.125 W* | the resistor gets too hot: a larger size, or more ohms |
    | *D1 stays dark: 0 mA* | no harm, but it will not light: is it the wrong way round, is a switch open? |
+   | *D1 blinks: 1.4 times a second, 5 mA while it is on* | what the lamp does over time |
+   | *At rest cannot show whether D1 blinks... Click here to see it over time (3 s)* | click it: *Over time* is set and calculated |
    | *U1 was not simulated... Its wiring: 1 finding* | nobody calculated this part; below it stands what the ERC finds about it |
+   | *J1, J2: connectors, nothing to simulate* | nothing to do about them |
    | *Not known of C1: what voltage it takes* | write it behind the value, such as `10u/16V`, and it is checked |
    | *Nothing exceeds a limit that is known.* | none of the parts that were calculated gets too much |
 

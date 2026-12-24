@@ -15,7 +15,7 @@ Read an electronics design: its parts, nets, sheets, the board's size and layers
 | `show` | array of strings |  |  | at least 1 item(s), at most 7 item(s) | what to tell (default: a summary) |
 | `refs` | array of strings |  |  | at least 1 item(s), at most 500 item(s) | only these parts, ["U1"] |
 | `nets` | array of strings |  |  | at least 1 item(s), at most 500 item(s) | only these nets |
-| `design` | string |  |  |  | the design's name; only with several |
+| `design` | string |  |  |  | with several: its name |
 
 ## Answer
 

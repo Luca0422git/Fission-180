@@ -13,7 +13,7 @@ Make or change the board: ops is a list, done in order as one undo step; when on
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `ops` (required) | array of objects |  |  | at least 1 item(s), at most 1000 item(s) | the operations, in order |
-| `design` | string |  |  |  | the design's name; only with several |
+| `design` | string |  |  |  | with several: its name |
 
 ## Answer
 
