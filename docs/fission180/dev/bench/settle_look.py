@@ -7,6 +7,7 @@ at its place. Nothing of the program is changed. In FreeCAD 1.1.4, with Mod/Fiss
 LOOK_NAME: a name for the printed lines. LOOK_MORE: finer meshes after the first (3). LOOK_OUT: a .json for the numbers.
 LOOK_TOOLS: a shape_study_check.py that has what_is_there(), when the commit's own has not (it came with d5bccbb82d7).
 LOOK_COARSE=1: the design was made by generative_real_check (its coarser cubes for Draft).
+LOOK_OUTCOME=1: only the outcome (or its form) of that number.
 LOOK_FORM=1: the editable forms that were put into the design, not the outcomes' solids (their own outcome's setup).
 LOOK_NEAR=x,y,z,r: also the highest stress outside the rims within r mm of that place; the mesh gets finer there as well.
 LOOK_HALF=1: instead, one check of its own with every element half as long, the rims' too, beside the usual one."""
@@ -50,10 +51,13 @@ def look():
         gen.core.DETAILS["draft"] = c.COARSE
     doc = App.openDocument(path); study = gen.studies(doc)[0]
     for r in gen.rows(study):
+        if get("LOOK_OUTCOME") and str(r.get("number")) != get("LOOK_OUTCOME"):
+            continue
         shape = gen.solid_of(doc.getObject(r["name"]))
         if get("LOOK_FORM"):
             from fission180 import bodies, form
-            made = [b for b in doc.Objects if b.TypeId == "PartDesign::Body" and any(form.is_form(x) for x in b.Group)]
+            made = [b for b in doc.Objects if b.TypeId == "PartDesign::Body" and any(form.is_form(x) for x in b.Group)
+                    and (not get("LOOK_OUTCOME") or re.match("Design from %s(?![0-9])" % re.escape(r["title"]), b.Label))]
             shape = bodies.global_shape(made[0]).copy() if len(made) == 1 else None
             print("LOOK %s: the form in the design: %s" % (n, "%d bodies with a form" % len(made) if shape is None else "%s, valid %s, %d solids, %d faces, %.2f mm3" % (
                 made[0].Label, shape.isValid(), len(shape.Solids), len(shape.Faces), shape.Volume)), flush=True)
