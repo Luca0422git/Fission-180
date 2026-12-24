@@ -21,6 +21,8 @@ from fission180 import bodies, generative as gen, generative_core as core
 from fission180 import simulation as sim
 from Fission180Tests.headless import generative_check as gc
 
+os.environ["FISSION180_GENERATIVE"] = "1"  # (what is still kept back is open here)
+
 V = App.Vector
 _count = [0]
 
@@ -63,7 +65,9 @@ def looked_at(study, row, away, keep):
     shape = gen.solid_of(obj)
     print("generative real", {k: row.get(k) for k in ("title", "mass", "safety", "movement", "stress", "state", "why", "make")}, flush=True)
     check(shape.isValid() and len(shape.Solids) == 1 and shape.isClosed(), "%s: one valid closed solid" % row["title"], "%d faces" % len(shape.Faces))
-    space = gen.Space(study)
+    space = gen.Space(study, row["making"])  # (the free room in front of the bolts is another one for each way of making)
+    thin = gen.strips(space, 0.1 * core.step_for(space.box, gen.settings(study)))
+    check(not thin, "%s: no strip of a face in its space" % row["title"], thin[:4])
     inside = sum(s.common(shape).Volume for s in space.taken)
     check(inside < 1e-3, "%s: the avoided body and the holes are free" % row["title"], "%.2g mm3 inside" % inside)
     lacking = sum(s.cut(shape).Volume for s in space.keep)
@@ -84,7 +88,7 @@ def put_into_the_design(doc, obj, kind, keep, away):
     check(solid.isValid() and len(solid.Solids) == 1, "a %s of %s in the design" % (kind, obj.Label),
           "%.1f s, %.0f mm3 (the outcome: %.0f)" % (took, solid.Volume, gen.solid_of(obj).Volume))  # fmt: skip
     check(before == [(b.Name, b.Shape.Volume, len(b.Shape.Faces)) for b in keep + [away]], "the kept and avoided bodies are as they were")
-    space = gen.Space(gen.studies(doc)[0])
+    space = gen.Space(gen.studies(doc)[0], bodies.load_meta(obj, gen.OUT_PROP)["making"])
     inside = sum(s.common(solid).Volume for s in space.taken)
     lacking = sum(s.cut(solid).Volume for s in space.keep)
     check(inside < 1e-2 and lacking < 1e-2, "in the %s too the holes are free and the kept bodies whole" % kind, "%.3g %.3g" % (inside, lacking))
@@ -99,13 +103,13 @@ def put_into_the_design(doc, obj, kind, keep, away):
 
 OUTCOMES = {
     # name: (ways of making, objectives, what is made of it)
-    "free": ({"free": {"on": True}}, {}, ("solid",)),
-    "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("solid",)),
-    "gravity": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
-    "print": ({"print": {"on": True, "up": ["+z"]}}, {}, ("solid",)),
-    "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid",)),
-    "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid",)),
-    "pair": ({"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
+    "free": ({"free": {"on": True}}, {}, ("solid", "form")),
+    "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("solid", "form")),
+    "gravity": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("form",)),
+    "print": ({"print": {"on": True, "up": ["+z"]}}, {}, ("solid", "form")),
+    "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid", "form")),
+    "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid", "form")),
+    "pair": ({"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}, {"light": {"on": False}, "stiff": {"on": True}}, ("form",)),
 }
 COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES
 TRIES = 6
@@ -134,6 +138,12 @@ def one(name, cubes=COARSE, **settings):
         if row["making"]["way"] != core.FREE:
             check(row["make"]["level"] < 2, "it can be made so", row["make"]["words"])
         for kind in kinds:
+            if kind == "form":  # (counted over all outcomes: not every body becomes one, but it says why and keeps its solid)
+                why = gen.no_form(obj)
+                print("generative form %s, %s: %s" % (name, row["title"], why or core.form_text(row)), flush=True)
+                check(gen.solid_of(obj) is not None and (not why or "solid body" in why), "a form, or the reason and the solid", why)
+                if why:
+                    continue
             put_into_the_design(doc, obj, kind, [left, right], away)
     path = os.path.join(tempfile.mkdtemp(), "generative.FCStd")
     doc.saveAs(path)

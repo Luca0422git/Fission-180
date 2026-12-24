@@ -310,13 +310,13 @@ class BodyTarget:
 
 def _looks(obj):
     """What changes when the body's surface or its place does."""
-    from . import mesh
+    from . import mesh, shape_id
 
     at = tuple(obj.getGlobalPlacement().toMatrix().A)
     if mesh.is_mesh(obj):
         box = obj.Mesh.BoundBox
         return obj.Name, at, obj.Mesh.CountPoints, obj.Mesh.CountFacets, box.XMin, box.YMin, box.ZMin, box.DiagonalLength
-    return obj.Name, at, obj.Shape.hashCode()
+    return obj.Name, at, shape_id.of(obj.Shape)
 
 
 def targets_in_sight(context):

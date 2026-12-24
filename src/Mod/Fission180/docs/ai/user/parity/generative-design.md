@@ -16,7 +16,7 @@ of making, and lets a person compare them. Fission 180 does it on the person's o
 | Obstacle offset | Clearance in Study Settings | there |
 | Symmetry planes | Symmetry: up to three planes, in the middle or at a typed place | there |
 | Structural constraints and loads, load cases, gravity | The Simulation's own dialogs, on the kept bodies | there |
-| Objectives: minimise mass with a safety factor; maximise stiffness with a mass target; displacement limit | The same, and both at once | there |
+| Objectives: minimise mass with a safety factor; maximise stiffness with a mass target; displacement limit | The same, and both at once, with one safety factor for both. Without a target mass the stiffest part gets heavier until it holds | there |
 | Unrestricted, additive (orientation, overhang angle, thickness) | Unrestricted, 3D print (build directions, angle; the thinnest wall in Study Settings) | there |
 | Milling 3 axis (tool directions, diameter, shoulder length) | Milling (sides, diameter, how deep the cutter reaches) | there |
 | 2 axis cutting | Cutting (along X, Y or Z) | there |
@@ -26,7 +26,7 @@ of making, and lets a person compare them. Fission 180 does it on the person's o
 | Outcome view: thumbnails, scatter plot, table, filters, compare up to four | Explore, under the 3D view: Pictures, Table, Chart, filters, up to four side by side | there |
 | Recommended outcomes | One, with the reason in words | there |
 | Create design from outcome as a solid | A solid with the kept bodies' exact faces | there |
-| Create design from outcome as an editable T-spline | Make an Editable Form of It is grey, with the reason | not yet |
+| Create design from outcome as an editable T-spline | Make an Editable Form of It: a form and a step that keeps the avoided bodies free and the kept ones exact; checked by itself. Grey until its rate on real parts is known | not yet |
 | Cloud credits, several hundred outcomes | On this computer, one after the other | differs |
 | Fluid paths (flow objective) | Not there | left out |
 | Piece costs (aPriori) | Not there | left out |

@@ -59,7 +59,7 @@ _offer(
             "lightest": obj(
                 {
                     "on": boolean(default=True),
-                    "safety_factor": positive("1 to 10, against yield, in every load case", default=2),
+                    "safety_factor": positive("1 to 10, against yield, in every load case; for the stiffest too", default=2),
                     "max_movement": {"type": ["number", "null"], "description": "mm; null: no limit"},
                 },
                 [],
@@ -68,10 +68,10 @@ _offer(
             "stiffest": obj(
                 {
                     "on": boolean(default=True),
-                    "mass": {"type": ["number", "null"], "description": "kg; null: a third of the space"},
+                    "mass": {"type": ["number", "null"], "description": "kg; null: 30 % of the space, more if too weak"},
                 },
                 [],
-                "the stiffest part of a given mass",
+                "the stiffest part",
             ),
             "ways": obj(
                 {
@@ -175,7 +175,7 @@ _offer(
     "simulate",
     "GENERATIVE DESIGN > EXPLORE > Make a Body of It",
     "Put an outcome into the design. as solid: a body with flat and round faces where the kept bodies are, to go on with (holes, "
-    "fillets, drawing, export). as form (to push and pull) is not reliable yet and refused with the reason. "
+    "fillets, drawing, export). as form: one to push and pull (edit_form); it was checked by itself, and it is refused with the reason where none came out. "
     "The kept and avoided bodies stay as they are. One undo step.",
     schema(
         {

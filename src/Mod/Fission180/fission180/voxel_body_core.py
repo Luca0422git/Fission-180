@@ -22,6 +22,7 @@ How:
    between them. Volumes to keep are joined the same way. Nothing is fitted, so nothing is off there.
 5. Loose crumbs go, needles are tidied away, and what came out is measured (`facts`)."""
 
+import copy
 import math
 
 import numpy as np
@@ -37,6 +38,8 @@ ROUNDS = 300  # of the smoothing
 THIN = 0.6  # of a rib's half width: how much of it may go at most
 WITHIN = 0.003  # of the volume asked for: near enough to stop looking
 SLIM = 0.25  # cubes: what a rib of up to two cubes may lose on each side
+FAR = 4.0  # cubes: how far the surface moves in or out at most to meet the volume asked for
+OPEN = 1.2  # cubes: half the width that an opening keeps when the body is made thicker (a narrower one keeps what it has), if the volume allows
 REACH = 0.6  # cubes: how far past a ball in the material a cube may lie and still count to it (the steps of the cubes)
 HOLD = 1.3  # cubes: how thick the material under a kept face is at least
 BUBBLE = 8  # cubes: a closed space in the material smaller than this is filled
@@ -73,6 +76,8 @@ class Work:
         self.grid, self.step = grid, grid.step
         self.rule = rule
         self.tell = progress
+        self.older = False  # (the opening rule voxel_solid tries where the usual one gives no good solid)
+        self.smoothed = None
         self.faces = faces
         density = np.asarray(density, dtype=float)
         if density.shape != grid.shape:
@@ -100,6 +105,12 @@ class Work:
         self.room = _depth(np.pad(np.maximum(self.filled, self.held), PAD) - 0.5)  # how deep in the original
         self.halves = None  # the material there must be, and there may be, in cubes half as big, for against_density
         self.outside = None  # cubes from each padded cube to where the free surface ends outside the original
+
+    def anew(self):
+        """The same work once more with the older opening rule: another surface, where this one gives no good solid."""
+        out = copy.copy(self)
+        out.older, out.notes, out.dropped, out.halves, out.free = True, [], 0.0, None, None
+        return out
 
     def say(self, fraction, words):
         if self.tell is not None and self.tell(fraction, words) is False:
@@ -261,7 +272,9 @@ class Work:
         from scipy import ndimage
 
         self.say(0.03, "Smoothing the surface")
-        field = self.without_crumbs(self.field())
+        if self.smoothed is None:
+            self.smoothed = self.field()
+        field = self.without_crumbs(self.smoothed.copy())
         cell = self.grid.cell_volume
         solid = np.where(self.known, self.density, 0.0) * self.filled
         most = float(np.maximum(self.filled, self.held).sum() * cell)
@@ -274,7 +287,7 @@ class Work:
             del self.notes[:]
             p, t, facts = self.made(field)
             ribs, webs = self.against_density(p, t)
-            if not ribs and not webs:
+            if not ribs and (not webs or self.crowded):  # (crowded: the volume cannot be met with the openings open)
                 break
             for sign, clumps in ((1, ribs), (-1, webs)):
                 if not clumps:
@@ -285,11 +298,16 @@ class Work:
                 there = ndimage.binary_dilation(there, np.ones((3, 3, 3)), iterations=2) & np.pad(self.known, PAD)
                 there &= sign * (np.pad(self.density, PAD) - 0.5) >= 0
                 field = np.where(there, sign * np.maximum(sign * field, 0.6), field)
-        else:
-            what, places = ("a thin rib would be cut", ribs) if ribs else ("an opening would be closed", webs)
-            place = self.grid.origin + 0.5 * self.step * (places[0][1].mean(axis=0) + 0.5)
-            raise VoxelError("The shape could not be made into a smooth body: %s near (%.4g, %.4g, %.4g) mm. Try smaller "
-                             "cubes, or let more material stay." % ((what,) + tuple(place)))
+        if ribs:
+            place = self.grid.origin + 0.5 * self.step * (ribs[0][1].mean(axis=0) + 0.5)
+            raise VoxelError("The shape could not be made into a smooth body: a thin rib would be cut near (%.4g, %.4g, %.4g) mm. "
+                             "Try smaller cubes, or let more material stay." % tuple(place))
+        facts["closed"] = len(webs)
+        if webs:  # (the volume asked for needs the room: said, and the solid is held against this body)
+            least, most = self.halves
+            half = Grid(self.grid.origin, 0.5 * self.step, least.shape)
+            self.halves = least, most | (voxelize_core.fill(half, p, t) >= 0.5)
+            self.notes.append("An opening of the shape grew shut, because of the material asked for.")
         if turn:
             self.notes.append("A thin place was held to its cubes, so that it stays as the study found it.")
         facts["mended"] = turn
@@ -307,14 +325,28 @@ class Work:
             self.say(min(0.55, 0.3 + 0.03 * len(tried)), "Finding the volume")
             moved = field + (np.maximum(shift, -0.5 * half) if shift < 0 else shift)
             moved = np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved)
-            # (and a narrow gap closes less: two walls that grow towards one another would leave a slit like a knife's cut)
-            moved = np.where((field < 0) & (gap < 1.2), np.minimum(moved, 0.4 * field), moved)
+            # (and an opening stays open: two walls that grow towards one another would leave a slit like a knife's cut. What
+            # is missing for the volume grows where there is room)
+            if self.older and keep_open is not None:  # (only the narrow ones, and they not at all)
+                moved = np.where((field < 0) & (gap < 1.2), np.minimum(moved, 0.4 * field), moved)
+            elif keep_open is not None:
+                grow = np.where(gap < 5.0, gap - keep_open, np.inf)
+                moved = np.where(field < 0, np.minimum(moved, np.maximum(field + grow, 0.4 * field)), moved)
             free = self.surface(self.ruled(moved))
             have = self.volume_of(*free)
             tried.append((shift, have))
             return free, have
 
-        tried, best, off = [], None, 0.0  # (off: what the exact cutting gives more than volume_of)
+        for keep_open in (OPEN, None) if self.older else (OPEN, 0.4 * OPEN, None):  # (less where the volume asked for cannot be met otherwise)
+            tried = []
+            at(0.0)
+            if tried[0][1] >= 0.99 * self.asked:
+                break
+            at(FAR)
+            if tried[1][1] >= 1.005 * self.asked:
+                break
+        self.crowded = keep_open is None
+        best, off = None, 0.0  # (off: what the exact cutting gives more than volume_of)
         for turn in range(3):
             shift, free = _found(at, tried, self.asked - off, WITHIN * self.asked)
             lo = 0.55 + 0.12 * turn
@@ -552,7 +584,7 @@ def _thickness(field):
     if not there.any():
         return np.full(field.shape, 0.05)
     out = np.minimum(np.where(there, field, 0.0), 0.5)
-    for radius in (0.5, 0.7, 0.9, 1.1, 1.3, 1.6, 2.0, 3.0):
+    for radius in (0.5, 0.7, 0.9, 1.1, 1.3, 1.6, 2.0, 3.0, 4.0, 5.5):
         middle = field >= radius
         if not middle.any():
             break
@@ -569,7 +601,7 @@ def _half_width(field):
     return np.minimum(thick, ndimage.uniform_filter(thick, 3, mode="nearest"))
 
 
-def _found(at, tried, want, near, reach=1.5):
+def _found(at, tried, want, near, reach=FAR):
     """(shift, surface) where the volume is `want`: at(shift) -> (surface, volume) grows with the shift. `tried`: what is
     known already [(shift, volume)], added to."""
     if not tried:

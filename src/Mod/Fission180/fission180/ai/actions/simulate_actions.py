@@ -323,6 +323,8 @@ def add_load(ctx, args):
     kind = args["kind"]
     if _core().kind_info("load", kind).get("family"):
         opts = dict(args.get("options") or {}, flip=bool(args.get("flip", False)))
+        if kind in cooling_actions.KINDS:
+            opts = cooling_actions.options(kind, dict({"flip": args["flip"]} if "flip" in args else {}, **args.get("options") or {}))
         for key in ("magnitude", "vector", "point"):
             if key in args:
                 opts[key] = args[key]
@@ -2024,6 +2026,8 @@ def edit_study_item(ctx, args):
         if _core().kind_info(category, kind).get("family") not in _IN_OPTIONS:
             raise UserError("options is for thermal and cooling loads: %s is a %s." % (label, kind))
         opts.update(args["options"])
+        if kind in cooling_actions.KINDS:
+            opts = cooling_actions.options(kind, opts, data["options"])
     if "direction" in args:
         opts["direction"] = args["direction"]
     for axis in ("x", "y", "z"):

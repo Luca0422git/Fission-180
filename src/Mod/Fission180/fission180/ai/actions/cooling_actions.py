@@ -6,7 +6,7 @@ a point, the air drawn in the window."""
 from ... import cooling_core
 from ..executor import UserError, json_result
 
-KIND, FAMILY = cooling_core.KIND, cooling_core.FAMILY
+KIND, FAMILY, KINDS = cooling_core.KIND, cooling_core.FAMILY, tuple(cooling_core.KINDS)
 
 
 def _cooling():
@@ -15,10 +15,25 @@ def _cooling():
     return cooling
 
 
+def _simulation():
+    from ... import simulation
+
+    return simulation
+
+
 def _sig(value, digits=4):
     from .. import workspaces_core as wc
 
     return None if value is None or value != value else wc.sig(value, digits)
+
+
+def options(kind, given, item=None):
+    """add_load's and edit_study_item's options for one of this study's kinds, with what they leave unsaid. item: its
+    values before the edit."""
+    try:
+        return cooling_core.filled(kind, given, item)
+    except ValueError as exc:
+        raise UserError("Not done: %s" % exc)
 
 
 def settings(ctx, study, args):
@@ -61,7 +76,7 @@ def settings(ctx, study, args):
 
 def results(study, summary):
     """study_results' rows of a solve: {"settled", "cooling", "units"}."""
-    done = summary["cooling"]
+    done = dict(summary["cooling"], stale=_simulation().out_of_date(study))
     flow = cooling_core.FLOW_SI
     balance = done.get("balance") or {}
     return {
@@ -82,6 +97,7 @@ def results(study, summary):
                     "heat_w": _sig(p.get("power")),
                     "may_be_off_by_c": _sig(p.get("unsure"), 2),
                     **({"swings_by_c": _sig(p.get("swing"), 2), "up_to_c": _sig(cooling_core.peak(p))} if p.get("swing") else {}),
+                    **({"may_be_warmer_by_c": _sig(p["warmer"], 2)} if p.get("warmer") else {}),
                 }
                 for p in done.get("parts") or []
             ],

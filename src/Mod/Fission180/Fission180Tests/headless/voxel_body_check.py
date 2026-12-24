@@ -50,7 +50,7 @@ def tetrahedra(shape, size):
     try:
         shape.exportBrep(os.path.join(folder, "part.brep"))
         with open(os.path.join(folder, "part.geo"), "w", encoding="ascii") as handle:
-            handle.write('Merge "part.brep";\nMesh.CharacteristicLengthMax=%r;\nMesh.Optimize=1;\n'
+            handle.write('Merge "part.brep";\nMesh.CharacteristicLengthMax=%r;\nMesh.Optimize=1;\nMesh.OptimizeNetgen=1;\n'
                          "Mesh.MshFileVersion=2.2;\nMesh 3;\nSave \"part.msh\";\n" % size)
         run = subprocess.run([sim._binary("gmsh"), "-", "part.geo"], cwd=folder, capture_output=True, text=True, timeout=600)
         path = os.path.join(folder, "part.msh")
@@ -118,6 +118,8 @@ def solid_too(name, made, original, size, step, percent=1.0):
         # here against the size of the facets, so that is told, not judged)
         _print(quality.min() >= 0.001, "%s: the worst tetrahedron %.4f (1: even), %.2f %% under 0.05" % (
             name, quality.min(), 100 * (quality < 0.05).mean()))
+    found = made.facts["quality"]
+    _print(found is None or found >= voxel_solid.FLAT, "%s: the step's own trial mesh %s" % (name, found))
     # needles, on the solid itself: next to the cubes no edge and no flat facet is tiny
     edge = min(e.Length for e in s.Edges)
     low = min(2 * f.Area / max(e.Length for e in f.Edges) for f in s.Faces)

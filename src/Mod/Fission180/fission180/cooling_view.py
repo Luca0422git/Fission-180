@@ -414,7 +414,7 @@ def shown(study, session):
     temperature is blue, in every study), and the Cooling window beside them."""
     done = cooling.cooling_of(study)
     try:
-        lo, hi = float(done["room"]), max(p["highest"] for p in done["parts"])
+        lo, hi = float(done["room"]), max(p["highest"] for p in done["parts"] if p["highest"] is not None)
         if hi > lo + 0.5 and session.result == "temperature" and not session.ranges:
             session.set_range((lo, hi))
     except Exception as exc:

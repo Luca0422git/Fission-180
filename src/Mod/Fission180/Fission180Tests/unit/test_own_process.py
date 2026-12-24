@@ -54,6 +54,10 @@ class TestOwnProcess(unittest.TestCase):
         self.assertEqual(there["sum"], here["sum"])
         self.assertEqual((self._count("runs"), self._count("here"), self._left()), (1, 0, []))
 
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "Linux")
+    def test_its_own_file_is_closed_while_it_works(self):
+        self.assertEqual([f for f in own_process.run(jobs.open_files) if "in.pkl" in f], [])  # (Windows deletes no open file)
+
     def test_it_says_how_far_it_is(self):
         said = []
         self.assertEqual(own_process.run(jobs.slow, 0.6, progress=lambda *a: said.append(a)), "done")

@@ -25,7 +25,7 @@ pp_slanted_neighbours).
 import math
 from . import kernel_offset
 from . import flat_faces, merge_faces, seam_edges
-from . import presspull_freeform
+from . import presspull_freeform, shape_id
 
 TOL = 1e-6
 
@@ -924,7 +924,7 @@ def _unmoved(base, moved):
     """The faces of `base` that stay, with their surfaces. Every preview of a drag asks
     this for the same base and faces: kept for the last one."""
     try:
-        key = (base.hashCode(), tuple(m.hashCode() for m in moved))
+        key = (shape_id.of(base), tuple(shape_id.of(m) for m in moved))
     except Exception:
         key = None
     kept = _UNMOVED.get("last")

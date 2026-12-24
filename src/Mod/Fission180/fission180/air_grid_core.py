@@ -288,6 +288,7 @@ class Result:
     seconds: float = 0.0
     coarse: Any = None  # the Result on the coarser grid, without its own `coarse`
     steady: str = "moving"  # the worst `steady` of its solids
+    touching: list = field(default_factory=list)  # [(body, body, mm)]: a hair of air between them was drawn and is closed here
     wall_cells: float = 0.0  # part of the rise that is missing because the first cells at the walls are thick
 
     def named(self, items, name):
@@ -355,6 +356,7 @@ def load_result(path):
             notes=head["notes"],
             history=head["history"],
             seconds=head["seconds"],
+            touching=[tuple(t) for t in head.get("touching", ())],
         )
     return r
 
@@ -373,6 +375,7 @@ def save_result(r, path):
         "notes": list(r.notes),
         "history": r.history,
         "seconds": r.seconds,
+        "touching": [list(t) for t in r.touching],
     }
     with open(path, "wb") as f:
         np.savez_compressed(
@@ -631,7 +634,8 @@ SOURCE_CELLS = 6  # along the plate across the heat source, and the same size ne
 PLATE_RESISTS = 1e-3, 1.0  # m2 K/W: ... of this resistance (thickness / conductivity); a circuit board has 5e-3, metal
 # far less, and through an insulator hardly any heat goes at all
 WALL = 0.45  # of its thickness: so near may another plane come to a wall's face
-TOUCH = 0.1  # mm: parts closer than this touch
+TOUCH = 0.1  # mm: parts closer than this touch ...
+TOUCHING = 1e-3  # mm: ... and from here on that is told: so little air still resists the heat like two dry faces that touch
 
 
 def _solid_planes(solid):
@@ -705,10 +709,53 @@ def _keep_gaps(found):
     return out
 
 
+def closed_gaps(case, grid, label):
+    """[(body, body, mm), ...]: bodies drawn with a hair of air between two flat faces that touch on this grid. The air
+    would keep much of the heat back (0.1 mm as much as 0.8 mm of plastic), so what they show may be far too cool."""
+    planes = [_solid_planes(solid) for solid in case.solids]
+    found = {}
+    for n in range(3):
+        lab, e = np.moveaxis(label, n, 0), grid.edges[n]
+        for a, below in enumerate(planes):
+            for b, above in enumerate(planes):
+                if a == b:
+                    continue
+                for p in (f[0] for f in below[n] if f[3] > 0 and f[1] > 0):
+                    for q in (f[0] for f in above[n] if f[3] < 0 and f[1] > 0):
+                        if TOUCHING < q - p <= TOUCH + 1e-9:
+                            i = int(np.argmin(np.abs(e - 0.5 * (p + q))))
+                            if 0 < i < len(e) - 1 and bool(((lab[i - 1] == a) & (lab[i] == b)).any()):
+                                pair = (min(a, b), max(a, b))
+                                found[pair] = max(found.get(pair, 0.0), q - p)
+    return [(case.solids[a].name, case.solids[b].name, float(wide)) for (a, b), wide in sorted(found.items())]
+
+
 def _opening_axis(o):
     if o.axis is not None:
         return int(o.axis)
     return int(np.argmin(np.abs(np.asarray(o.hi, float) - np.asarray(o.lo, float))))
+
+
+def same_hole(one, other):
+    """True when two openings lie on each other, at the same depth."""
+    n = _opening_axis(one)
+    if _opening_axis(other) != n:
+        return False
+    (a, b), (c, d) = (np.sort(np.array([o.lo, o.hi], float), axis=0) for o in (one, other))
+    over = np.minimum(b, d) - np.maximum(a, c)
+    across = [m for m in range(3) if m != n]
+    if min(over[m] for m in across) <= TOUCH:
+        return False
+    if over[n] <= TOUCH and abs(a[n] + b[n] - c[n] - d[n]) > 2 * TOUCH:  # one behind the other
+        return False
+    if one.round and other.round:  # their boxes may meet at the corners
+        apart = 0.5 * (a + b - c - d)[across]
+        return float(np.hypot(*(2 * apart / (b - a + d - c)[across]))) < 1.0
+    return True
+
+
+def one_hole(one, other):
+    return f"{one} and {other} blow through the same hole. Keep one of them there, with the flow or the curve of both together."
 
 
 def _merge(planes, lo, hi, near, most=90):

@@ -58,8 +58,9 @@ time you start it, but treat that as a safety net, not a plan.
   two grids and says how far the temperatures may be off; the Fast grid can be 10 °C and more off in a tight case, and in
   slots and between fins only a few mm apart it lets too much air through, which makes parts look cooler than they are (it says
   so). Use Normal or Fine before you trust a chip that is close to its limit. A part that
-  stands alone in a fan's air may really be cooler than shown (a measured bar warmed up to about 45 % less), so "too hot" may be too
-  strict there. Air behind a fan can keep swinging: a little is said and judged on its highest value, more counts as not settled. When it
+  stands alone in a fan's air may really be cooler than shown (a measured bar warmed up to about 47 % less), so "too hot" may be too
+  strict there. Parts may really be warmer than shown in narrow gaps with few cells, beside a gap of 0.1 mm or less between curved
+  or slanted faces (nothing notices that one), in fast air between plates (5 to 9 %), and behind a grille without its Hole Size. Air behind a fan can keep swinging: a little is said and judged on its highest value, more counts as not settled. When it
   says that the airflow did not settle, do not use its numbers ([electronics-cooling.md](electronics-cooling.md)).
 - **A part with a lattice in a study is a softer solid**: Static Stress says how far it bends (right to
   about 15 %), and the stress in its skin and in the solid parts round it. It does **not** say whether the

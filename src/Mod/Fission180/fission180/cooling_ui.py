@@ -39,7 +39,11 @@ class CoolingPanel(simulation_panels.ItemPanel):
 
     def _build_options(self):
         self._clear_options()
-        form, opts, kind = self.options_layout, self.opts, self.kind
+        form, opts, kind = self.options_layout, dict(self.opts), self.kind
+        # Open Area: what the drawing has (self._drawn, measured from holes or assumed) until one is typed
+        self._drawn, self._measured = (core.FREE_UNDRAWN if opts.get("free", 0.0) is None else None), False
+        if self._drawn is not None:
+            opts["free"] = self._drawn
         if kind == "fan":
             box = QtWidgets.QComboBox()
             box.setObjectName("Fission180Sim_given")
@@ -71,6 +75,7 @@ class CoolingPanel(simulation_panels.ItemPanel):
         self.way.setObjectName("Fission180SimCoolingWay")
         form.addRow(self.way)
         form.addRow(_hint(core.NOTES[kind]))
+        self._drawn_holes()
         self._show_rows()
         self._update_text()
 
@@ -100,6 +105,8 @@ class CoolingPanel(simulation_panels.ItemPanel):
                 opts[key] = _value(self.fields[key])
             except simulation_core.SimulationError as exc:
                 problem = problem or str(exc)
+        if self.kind == "vent" and not problem and self._measured and abs(opts["free"] - self._drawn) < 1e-6:
+            opts["free"] = None  # (as drawn: it follows the drawing)
         if self.kind == "circuit_board" and not problem:
             opts["layers"] = int(round(opts["layers"]))
         return simulation_core.options(self.category, self.kind, opts), problem
@@ -115,13 +122,12 @@ class CoolingPanel(simulation_panels.ItemPanel):
             field = self.fields.get("free")
             if self.kind != "vent" or field is None or not self.picks:
                 return
-            before = getattr(self, "_share", None if self.editing else core.KINDS["vent"]["options"]["free"])
-            if before is None or abs(_value(field) - before) > 1e-6:
-                return
+            if self._drawn is None or abs(_value(field) - self._drawn) > 1e-6:
+                return  # (typed)
             share = cooling.drawn_share(self.picks)
-            if share is not None:
-                self._share = round(share, 1)
-                simulation_panels._put(field, self._share)
+            self._measured = share is not None
+            self._drawn = float("%.3g" % share) if share is not None else core.FREE_UNDRAWN
+            simulation_panels._put(field, self._drawn)
         except Exception as exc:
             log("Cooling: %s" % exc)
 
@@ -151,9 +157,10 @@ class CoolingPanel(simulation_panels.ItemPanel):
             area = core.area_words(sum(o.area for o in found), self.units)
             many = "" if len(found) == 1 else "%d openings, " % len(found)
             holes = [o for o in found if getattr(o, "holes", 0.0)]
-            if self.kind == "vent" and holes and abs(opts["free"] - getattr(self, "_share", -1)) < 1e-6:
-                return "%s%s around the holes, %s of them holes." % (
-                    many, area, core.area_words(sum(o.holes for o in holes), self.units))
+            if self.kind == "vent" and holes and opts["free"] is None:
+                wide = "" if opts["hole"] else ", for the air like round holes of %s" % core.width_words(min(o.hole for o in holes), self.units)
+                return "%s%s around the holes, %s of them holes%s." % (
+                    many, area, core.area_words(sum(o.holes for o in holes), self.units), wide)
             if self.kind == "vent":
                 return "%s%s, of which %s %% is open." % (many, area, simulation_core.fmt(opts["free"], 3))
             way = "outwards" if opts["flip"] else "inwards"
@@ -338,6 +345,7 @@ LOOK = {
     "none": "#8a929d",
     "unknown": "#8a929d",
     "rough": "#f39b2f",
+    "stale": "#8a929d",
     "below": "#e5534b",
     "meets": "#f39b2f",
     "above": "#3cc46a",
@@ -506,7 +514,7 @@ class CoolingWindow(QtWidgets.QDialog):
             return
         self._filling = True
         try:
-            done, units = cooling.cooling_of(study), cooling.units(study.Document)
+            done, units = cooling.shown_of(study), cooling.units(study.Document)
             rows = core.table_rows(done, units)
             sentences = core.sentences(done, units)
             self.headline.setText(sentences[0] if sentences else "")
