@@ -6,6 +6,7 @@ Run by unit/test_cooling_freecad.py. Prints "setup BAD <what>" for what is wrong
 
 import os
 import tempfile
+import time
 import traceback
 
 import FreeCAD as App
@@ -1233,9 +1234,9 @@ def two_at_once():
     other, more = new(vents=True, fan=True)
     studies += [study_of(doc, parts, power=3.0), study_of(other, more, power=2.0)]
     jobs = [sim.Job(s) for s in studies]
-    for _n in range(100000):
-        if not [j for j in jobs if j.poll() == "running"]:
-            break
+    end = time.monotonic() + 300  # (a number of rounds ran out before the solvers did on a quick machine)
+    while [j for j in jobs if j.poll() == "running"] and time.monotonic() < end:
+        time.sleep(0.01)
     expect("all done", [j.state for j in jobs] == ["done"] * 3, str([(j.state, j.message) for j in jobs]))
     for study, power in zip(studies, (1.0, 3.0, 2.0)):
         chip = [p for p in cooling.cooling_of(study)["parts"] if p["label"] == "Chip"][0]

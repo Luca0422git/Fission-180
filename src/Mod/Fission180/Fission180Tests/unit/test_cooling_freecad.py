@@ -22,7 +22,7 @@ class Cooling(unittest.TestCase):
         self._check("cooling_setup_check", "setup", 28)
 
     def test_from_a_design_to_its_numbers(self):
-        self._check("cooling_check", "cooling", 17, COOLING_CELLS="12000")
+        self._check("cooling_check", "cooling", 17, timeout=1800, COOLING_CELLS="12000")  # (GitHub: 12 minutes)
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ def _command():
     return shlex.split(cmd) if cmd else None
 
 
-def _run(name, **env):
+def _run(name, timeout=900, **env):
     code = (
         "import sys; sys.path.insert(0, %r); "
         "from Fission180Tests.headless import %s as c; c.main()" % (MODULE, name)
@@ -30,7 +30,7 @@ def _run(name, **env):
         _command() + ["-c", code],
         capture_output=True,
         text=True,
-        timeout=900,
+        timeout=timeout,
         errors="replace",
         env=dict(os.environ, **env),
     )
