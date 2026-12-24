@@ -18,7 +18,7 @@ import os
 import re
 import time
 
-from . import bodies, log, shape_id
+from . import bodies, log, shape_box, shape_id
 from . import simulation_core as core
 from . import simulation_event_core as event
 from . import simulation_io as sio
@@ -787,7 +787,7 @@ def _shortest_hit(study):
         if body.Name in rigid:
             continue
         shape = bodies.global_shape(body, copy=False)
-        box = shape.BoundBox
+        box = shape_box.exact(shape)
         try:
             _name, props, _source = studies._sim().study_material(study, body)
             speed = event.wave_speed(props["youngs_mpa"], props["density"])
@@ -880,7 +880,7 @@ def _flies_long(one, other, found, end, speed):
     """("warning", sentence) when bodies that meet after `found` s, `speed` fast, fly too long before it."""
     if one["held"]:
         one, other = other, one
-    boxes = [bodies.global_shape(b, copy=False).BoundBox for b in one["bodies"]]
+    boxes = [shape_box.exact(bodies.global_shape(b, copy=False)) for b in one["bodies"]]
     size = min(min(b.XLength, b.YLength, b.ZLength) for b in boxes)
     if not event.flies_long(found, end, sum(c * c for c in speed) ** 0.5, size):
         return "", ""
@@ -897,7 +897,7 @@ def _gap(met, until):
     shapes = {b.Name: bodies.global_shape(b, copy=False) for pair in met for b in pair}
     boxes = {}
     for name, shape in shapes.items():
-        box = shape.BoundBox
+        box = shape_box.plain(shape)  # (never too small, as that of the drawn part is)
         boxes[name] = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
 
     def apart(way):
@@ -983,7 +983,7 @@ def _spins_too_fast(study, item, opts):
         if body is None:
             continue
         shape = bodies.global_shape(body, copy=False)
-        box = shape.BoundBox
+        box = shape_box.plain(shape)
         at = [float(c) for c in opts["point"] or shape.CenterOfGravity]
         reach = event.reach([(x, y, z) for x in (box.XMin, box.XMax) for y in (box.YMin, box.YMax)
                              for z in (box.ZMin, box.ZMax)], at, axis)  # fmt: skip

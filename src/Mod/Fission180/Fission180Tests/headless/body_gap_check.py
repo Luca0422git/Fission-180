@@ -403,6 +403,45 @@ def sixty_parts(doc):
         bad("check_design tells no gap")
 
 
+@case
+def drawn_or_not(doc):
+    """What touches, and how, is the same however finely the parts are drawn on the screen; and measuring an egg that
+    is drawn does not take FreeCAD down with it."""
+    import MeshPart
+
+    stretch = App.Matrix()
+    stretch.scale(1.0, 2.0, 1.4)
+    egg = Part.makeSphere(10.0).transformGeometry(stretch)
+    egg.Placement = App.Placement(V(0, 0, 14.0), App.Rotation())
+    pin = Part.makeCylinder(5.0, 20.0)
+    pin.Placement = App.Placement(V(40, 0, 0), App.Rotation(V(0, 0, 1), 20))  # (its seam is not where it touches)
+    rows = [
+        ("Floor", Part.makeBox(40, 40, 5, V(-20, -20, -5))),
+        ("Egg", egg),
+        ("Pin", pin),
+        ("Wall", Part.makeBox(10, 20, 20, V(45, -10, 0))),
+    ]
+    parts = [make_body(doc, shape, name) for name, shape in rows]
+    doc.recompute()
+    study = sim.create_study(doc)
+
+    def told():
+        body_gap.reset_counts()
+        sim._PAIRS.clear()
+        sim._MEASURED.clear()
+        touching, overlapping, slight = sim._contact_data(study)[:3]
+        return [sorted((a.Name, b.Name, str(c)) for a, b, c in rows) for rows in (touching, overlapping, slight)]
+
+    first = told()
+    if ("Pin", "Wall", "edge") not in first[2]:
+        bad("a pin along a wall touches on a line: %s" % first)
+    for away, degrees in ((0.5, 0.5), (0.05, 0.3)):
+        for body in parts:
+            MeshPart.meshFromShape(Shape=body.Shape, LinearDeflection=away, AngularDeflection=degrees, Relative=False)
+        if told() != first:
+            bad("drawn %s mm coarse, the contacts are others: %s, not %s" % (away, told(), first))
+
+
 def main():
     done = 0
     only = os.environ.get("GAPS_ONLY", "").split()

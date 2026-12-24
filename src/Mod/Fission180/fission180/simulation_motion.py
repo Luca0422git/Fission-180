@@ -13,7 +13,7 @@ The rules are simulation_motion_core.py's."""
 
 import math
 
-from . import bodies, log
+from . import bodies, log, shape_box
 from . import simulation_core as core
 from . import simulation_event_core as event
 from . import simulation_io as sio
@@ -118,7 +118,7 @@ def held_whole(item, kind, opts, axes):
         body = obj if bodies.is_body(obj) else (bodies.body_of(obj) or obj)
         if body.Name not in rigid and sub:
             return None
-        middle = bodies.global_shape(body, copy=False).BoundBox.Center
+        middle = shape_box.plain(bodies.global_shape(body, copy=False)).Center
         at = (middle.x, middle.y, middle.z)
         if kind == "fixed":
             out += [(body, at, axes[k]) for k, a in enumerate("xyz") if opts.get(a)]

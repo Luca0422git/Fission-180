@@ -15,7 +15,7 @@ import time
 
 import FreeCAD as App
 
-from . import simulation, simulation_balance, warn
+from . import shape_box, simulation, simulation_balance, warn
 from . import simulation_core as sim
 from . import simulation_molding_core as molding_core
 from . import simulation_motion_core as motion
@@ -237,7 +237,7 @@ class ResultData:
         for k, body in enumerate(found):
             try:
                 shape = body_tools.global_shape(body, copy=False)
-                box = shape.BoundBox
+                box = shape_box.plain(shape)  # (never too small, as that of the drawn part is)
             except Exception:
                 continue
             pad = 1e-6 * size

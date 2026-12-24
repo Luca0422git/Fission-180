@@ -6,6 +6,7 @@ contact finds no balance there and the solve stops. The rules and the numbers: s
 
 import math
 
+from . import shape_box
 from . import simulation_contact_core as rules
 from . import simulation_core as core
 from . import simulation_motion_core as motion
@@ -166,7 +167,7 @@ def plan(study, controlled=None):
     moved, own, found, area = ways(study), _own(study), {}, 0.0
     for pair in pairs:
         for mine, other in (pair, pair[::-1]):
-            box = shapes[other.Name].BoundBox
+            box = shape_box.plain(shapes[other.Name])  # (never too small, as that of the drawn part is)
             whole = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
             ways_mine, ways_other = moved[mine.Name], moved[other.Name]
             grown = None
@@ -176,10 +177,11 @@ def plan(study, controlled=None):
                     for k in range(3)
                 ]
                 grown = motion.swept(whole, seen, rules.NEAR * box.DiagonalLength)
+            bare = shapes[mine.Name].copy(True, False).Faces  # (not drawn)
             for index, face in enumerate(shapes[mine.Name].Faces, 1):
                 if (mine.Name, index) in found:
                     continue
-                here = face.BoundBox
+                here = bare[index - 1].BoundBox
                 here = (here.XMin, here.YMin, here.ZMin, here.XMax, here.YMax, here.ZMax)
                 if grown is not None and not motion.boxes_meet(here, grown):
                     continue
