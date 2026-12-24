@@ -17,7 +17,7 @@ Calculate what the drawn circuit does (SPICE), before a board is made: voltages 
 | `switches` | object |  |  |  | switch to how it stands, {"SW1": "closed", "SW2": "3"} (a change-over switch: the pin its middle one joins); the others as the person set them, else open |
 | `curves` | array of strings |  |  | at least 1 item(s), at most 12 item(s) | only these, with points: ["V(OUT)", "I(R1)"] |
 | `points` | integer |  | `40` | >= 2, <= 60 | points of each curve at most |
-| `design` | string |  |  |  | the design's name; only with several |
+| `design` | string |  |  |  | with several: its name |
 
 ## Answer
 
