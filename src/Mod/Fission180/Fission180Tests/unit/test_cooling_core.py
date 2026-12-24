@@ -513,8 +513,8 @@ class Tools(unittest.TestCase):
         self.assertEqual(out, [])
 
     def test_a_holes_width_in_the_designs_units(self):
-        self.assertEqual(core.width_words(3.64), "3.6 mm")
-        self.assertEqual(core.width_words(4.0, {"length": "in"}), "0.16 in")
+        self.assertEqual(cool.width_words(3.64), "3.6 mm")
+        self.assertEqual(cool.width_words(4.0, {"length": "in"}), "0.16 in")
 
 
 if __name__ == "__main__":
