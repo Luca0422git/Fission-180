@@ -94,8 +94,9 @@ checked at most, and the lightest that holds stays.
 - **Make a Body of It**: a solid. Its kept bodies are exactly the ones you drew, so your bolts fit. Add holes and fillets, make a
   drawing, export it. It is of the material the part was checked with. A body of a part that is too weak, out of date or not as you
   asked says so in its name, such as "Design from Outcome 1 (below its limits)".
-- **Make an Editable Form of It** (grey for now: it is still being tried on real parts) puts a form into the design that you push and pull (Edit Form). A second step in the timeline, "Cut
-  to the Original", keeps the avoided bodies and the bolts' rooms free and the kept bodies exact, however you pull it. The form is a
+- **Make an Editable Form of It** puts a form into the design that you push and pull (Edit Form). **Not every part can become one:** about
+  half of the parts tried so far did, and parts with thin or crowded ribs mostly do not. The solid is always there. A second step in
+  the timeline, "Cut to the Original", keeps the avoided bodies and the bolts' rooms free and the kept bodies exact, however you pull it. The form is a
   little off the body that was checked, so it gets a Static Stress study of its own; the outcome's text says what it found ("As an
   editable form: safety factor ..."). A form near the limit is checked on finer meshes as well, and one that is too weak says so in
   the outcome's text, in the message and in the body's name, even where the solid holds: take the solid then. After pulling it, run a

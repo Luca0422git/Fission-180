@@ -619,7 +619,7 @@ def corrected():
     STATE["safety"] = 2.0
     run, row = go(0.6)
     check(row["state"] == core.MEETS and row["safety"] >= 2.0 and row["tries"] > 1, "the stiffest without a mass gets heavier until it holds", (row["state"], row["safety"], row["tries"]))
-    check(any("30 % of the space was too weak" in n and "heavier" in n for n in row["notes"]), "which is said", row["notes"])
+    check(sum("With 30 % of the space, " in n and "until it held: it has %s g." % core.fmt(1e3 * row["mass"], 3) in n for n in row["notes"]) == 1 and not any("evenly" in n for n in row["notes"]), "which is said once, in weights", row["notes"])
     run, row = go(1.5)
     check(row["state"] == core.MEETS and row["tries"] == 1, "one that holds stays as stiff as it is", row["tries"])
     STATE["high"] = gen.materials(study)[0]["yield_mpa"] / 1.0  # (an estimate of 1 where 2 is asked)
@@ -640,7 +640,7 @@ def corrected():
     check(any("made twice" in n and "2.4" in n and "2.28" in n for n in row["notes"]), "both can be read", row["notes"])
     run, row = go(1.05, searches=1)
     check(row["state"] == core.MEETS and row["tries"] >= 2, "too weak on the finer mesh: another try", (row["tries"], row["safety"]))
-    check(any("ribs were made evenly thicker" in n and "%" in n for n in row["notes"]), "how much was added is said", row["notes"])
+    check(any("ribs were made evenly thicker" in n and " g to %s g" % core.fmt(1e3 * row["mass"], 3) in n for n in row["notes"]), "how much was added is said", row["notes"])
     STATE.update(flat=True, finer=1.0)
     Check.seen.clear()
     run, row = go(1.6, searches=1)
@@ -912,10 +912,6 @@ def a_form():
     except gen.GenerativeError as exc:
         check("solid body" in str(exc) and len(doc.Objects) == count, "no form was laid: refused in words, nothing is left behind", str(exc))
     check(gen.create(obj, "solid") is not None, "the solid is there all the same")
-    if gen.FORM_NOT_YET:
-        del os.environ["FISSION180_GENERATIVE"]
-        check(gen.no_form(obj) == gen.FORM_NOT_YET, "until enough real parts became one, no form is offered at all")
-        os.environ["FISSION180_GENERATIVE"] = "1"
     App.closeDocument(doc.Name)
 
 

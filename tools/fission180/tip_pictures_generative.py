@@ -52,11 +52,11 @@ def holder():
         return body, "Face%d" % (best[1] + 1)
 
     sim.add_item(study, "constraint", "fixed", [hole(b) for b in low])
-    sim.add_item(study, "load", "force", [hole(high)], {"magnitude": 900.0, "direction": "vector", "vector": [0, 0.6, -0.8]})
+    sim.add_item(study, "load", "force", [hole(high)], {"magnitude": 700.0, "direction": "vector", "vector": [0, 0.6, -0.8]})
     gen.change_settings(study, {
         "materials": ["aluminium_6061"], "margin": 6.0, "detail": "draft",
         "light": {"on": False}, "stiff": {"on": True, "mass": 0.075},
-        "ways": {"free": {"on": True}, "print": {"on": True, "up": ["+z"]}, "mill": {"on": True, "ways": ["+x", "-x", "+z"], "tool": 6}},
+        "ways": {"free": {"on": True}, "print": {"on": True, "up": ["+z"]}, "mill": {"on": True, "ways": ["+x", "-x", "+y", "-y", "+z"], "tool": 6}},
     })  # fmt: skip
     return doc, study
 

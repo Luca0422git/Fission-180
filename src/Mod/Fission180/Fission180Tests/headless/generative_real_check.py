@@ -32,13 +32,14 @@ def check(ok, what, detail=""):
     print("generative real %s %s %s" % ("ok" if ok else "BAD", what, detail), flush=True)
 
 
-def studied(name="Real", **settings):
+def studied(name="Real", aside=True, **settings):
     doc, left, right, away = gc.design(name)
     study = gen.create_study(doc, keep=[left, right], avoid=[away])
     gc.loaded(study, left, right)
-    case = sim.add_load_case(study, "Aside")
-    sim.add_item(study, "constraint", "fixed", [gc.hole(left)], None, None, case)
-    sim.add_item(study, "load", "force", [gc.hole(right)], {"magnitude": 300.0, "direction": "vector", "vector": [0, 1, 0]}, None, case)
+    if aside:
+        case = sim.add_load_case(study, "Aside")
+        sim.add_item(study, "constraint", "fixed", [gc.hole(left)], None, None, case)
+        sim.add_item(study, "load", "force", [gc.hole(right)], {"magnitude": 300.0, "direction": "vector", "vector": [0, 1, 0]}, None, case)
     gen.change_settings(study, dict({"detail": "draft", "materials": ["aluminium_6061"]}, **settings))
     return doc, study, left, right, away
 
@@ -103,7 +104,7 @@ def put_into_the_design(doc, obj, kind, keep, away):
 
 OUTCOMES = {
     # name: (ways of making, objectives, what is made of it)
-    "small": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True, "mass": 0.07}}, ("solid",)),
+    "small": ({"free": {"on": True}}, {"light": {"on": False, "safety": 1.2}, "stiff": {"on": True, "mass": 0.07}}, ("solid",)),
     "free": ({"free": {"on": True}}, {}, ("solid", "form")),
     "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("solid", "form")),
     "gravity": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("form",)),
@@ -114,14 +115,21 @@ OUTCOMES = {
 }
 COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES
 TRIES = 6
-SMALL = 1500  # cubes of the one that always runs: one weight, so one search, one body and its check
+SMALL = 1500  # cubes of the one that always runs: one weight and one load case, well above what is asked, and no form, so one search, one
+# body and one Static Stress study
+
+
+def _no_form(*_args):
+    raise ValueError("no form in this test")
 
 
 def one(name, cubes=None, **settings):
     ways, goals, kinds = OUTCOMES[name]
     cubes = cubes or (SMALL if name == "small" else COARSE)
     core.DETAILS["draft"], core.TRIES = cubes, TRIES
-    doc, study, left, right, away = studied(name, ways=dict({"free": {"on": False}}, **ways), **dict(goals, **settings))
+    doc, study, left, right, away = studied(name, name != "small", ways=dict({"free": {"on": False}}, **ways), **dict(goals, **settings))
+    if name == "small":
+        gen.ENGINE["form"] = _no_form
     if name == "gravity":  # (a load case with nothing but the part's own weight, a hundred times over)
         case = sim.add_load_case(study, "Own weight")
         sim.add_item(study, "constraint", "fixed", [gc.hole(left)], None, None, case)
@@ -131,6 +139,8 @@ def one(name, cubes=None, **settings):
     if name == "gravity":
         own = [c for r in rows for c in r["cases"] if c["label"] == "Own weight"]
         check(len(own) == 1 and (own[0]["movement"] or 0) > 1e-4, "its own weight bends it, in a load case of its own", own)
+    if name == "small":
+        check([r["tries"] for r in rows] == [1] and "answers" in rows[0] and len(rows[0]["answers"]) == 1, "one body, one study", [(r["tries"], r["answers"]) for r in rows])
     check(len(rows) == len(run.tasks) == (2 if name == "pair" else 1), "every outcome is there", "%d of %d" % (len(rows), len(run.tasks)))
     if len(rows) > 1:
         best, why = core.reasons(rows)

@@ -74,8 +74,11 @@ part says how many that were.
 
 ## Missing
 
-- **The editable form** works and is still grey. An outcome becomes a form you push and pull; a second step keeps the avoided bodies free
+- **An editable form of every part.** An outcome becomes a form you push and pull; a second step keeps the avoided bodies free
   and the kept ones exact, and the form gets a Static Stress check of its own. In round four 4 of 4 became one so far, and
-  3 of the 4 keep the limits. The button opens when the rate on all the parts above is known.
+  3 of the 4 keep the limits. Of 39
+  harder bodies kept for judging, 20 gave a right form, 19 were refused with the reason (13 thin or crowded places, 5 no strength check
+  could be run, 1 lost a rib or an opening), and none came out wrong. The solid is always there, and the button, the help page and the
+  AI tool say so.
 - Each part takes 3 to 4 MB in the design file.
 - Costs, casting, slanted tool or print directions, vibration limits.

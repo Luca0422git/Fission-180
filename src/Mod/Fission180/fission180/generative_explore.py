@@ -19,7 +19,10 @@ OPEN = {"generate": None, "explore": None}
 DOCK = [None]
 WAY_COLORS = {core.FREE: "#5aa9e6", core.PRINT: "#f2a541", core.MILL: "#57c084", core.CUT: "#c58af0"}
 THUMB = (168, 122)
-FORM_TIP = "A form you can push and pull (Edit Form); it stays clear of the avoided bodies, and the kept ones stay as they are"
+FORM_TIP = (
+    "A form you can push and pull (Edit Form); it stays clear of the avoided bodies, and the kept ones stay as they are.\n"
+    "Not every part gives one: about half of those tried so far did, and parts with thin or crowded ribs mostly do not. The solid is always there."
+)
 HINT = "Click an outcome to see it in the 3D view; Ctrl+click up to four to compare them side by side."
 
 

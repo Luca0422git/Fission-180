@@ -242,7 +242,7 @@ def _row(row):
         out["out_of_date"] = row["stale_why"]
     if row.get("notes"):
         out["notes"] = row["notes"]
-    if row.get("form") and not _gen().FORM_NOT_YET:
+    if row.get("form"):
         out["editable_form"] = _form(row)
     return out
 

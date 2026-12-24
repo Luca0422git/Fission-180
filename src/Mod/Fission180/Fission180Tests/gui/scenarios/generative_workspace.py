@@ -324,7 +324,7 @@ def in_design():
     h.check("the timeline is as low as before Explore", high < 120, high)
 
 
-def too_weak():
+def raise_limits():
     """Its limits were raised since: Explore says so at once, and so does the body somebody still makes of it."""
     keep["doc"].undo()
     gen().change_settings(study(), {"light": {"safety": 9.0}})
@@ -332,13 +332,28 @@ def too_weak():
     window = explore().window("explore")
     h.check("today's limits judge them", window.rows and all(r["state"] == "below" for r in window.rows), [r["state"] for r in window.rows])
     h.check("none is recommended", window.best is None, window.best)
-    count = len(window.rows)
-    window.meets.setChecked(True)
+    keep["count"] = len(window.rows)
+
+
+raise_limits.done = lambda: explore().window("explore") is not None and explore().window("explore").meets.isVisible()
+raise_limits.done_what = "Explore is shown again"
+
+
+def hide_them():
+    h.shot("explore weak")
+    explore().window("explore").meets.setChecked(True)
+
+
+hide_them.done = lambda: not explore().window("explore").rows
+hide_them.done_what = "nothing is left in Explore"
+
+
+def too_weak():
+    window, count = explore().window("explore"), keep["count"]
     h.check("only what meets the limits: none is left, and the line says why", not window.rows and "None of these %d outcomes" % count in window.advice.text(), window.advice.text())
     h.shot("explore none left")
     window.meets.setChecked(False)
     h.check("all of them again", len(window.rows) == count, len(window.rows))
-    h.shot("explore weak")
     st.click_widget(window.make_body)
 
 
@@ -446,6 +461,6 @@ def leftover_gone():
 steps = [design] + ws.leg("menu", lambda: ws.menu("generative"), "generative") + [new_study, keep_left, keep_right, avoid_one, space_set, loads]
 steps += [dialog("Objective"), objective, dialog("Ways of Making"), ways, undone, dialog("Study Materials"), materials]
 steps += [dialog("Symmetry", "DESIGN SPACE"), look("symmetry"), dialog("Study Settings", "STUDY"), look("settings")]
-steps += [space, space_seen, generate, go, generated, explored, table, chart, close, make, made, make_form, form_made, too_weak, weak_made]
+steps += [space, space_seen, generate, go, generated, explored, table, chart, close, make, made, make_form, form_made, raise_limits, hide_them, too_weak, weak_made]
 steps += ws.leg("menu_design", lambda: ws.menu("design"), "design") + [in_design, open_whole, open_leftover, leftover_gone]
 h.run("generative_workspace", steps, paced_by="state")

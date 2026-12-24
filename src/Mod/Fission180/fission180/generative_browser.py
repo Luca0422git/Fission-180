@@ -342,7 +342,7 @@ def build_menu(widget, item, node):
         add("Make a Body of It", lambda: _explore().make(obj, "solid"), "gen_make")
         form = add("Make an Editable Form of It", lambda: _explore().make(obj, "form"))
         form.setEnabled(not gen.no_form(obj))
-        form.setToolTip(gen.no_form(obj))
+        form.setToolTip(gen.no_form(obj) or _explore().FORM_TIP)
         menu.addSeparator()
         add("Rename", lambda key=node["key"]: widget._rename_key(key))
         add("Delete", lambda: delete(widget, [node]), "delete")

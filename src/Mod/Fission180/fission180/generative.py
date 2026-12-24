@@ -1816,8 +1816,10 @@ class Run:
             state = core.UNMADE
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         grown = [str(n) for n in (getattr(best["made"], "facts", None) or {}).get("notes") or []]  # (an opening that grew shut, ...)
+        weights = _weights(task, state, best)
+        grew = [] if weights and wish["goal"]["goal"] == core.STIFF else _thickened(best)
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
-        notes = ([self.space.sheet] if self.space.sheet else []) + _weights(task, state, best) + self._no_lighter(task, best) + _left_out(task) + _thickened(best) + ([hollow] if hollow else []) + grown + notes
+        notes = ([self.space.sheet] if self.space.sheet else []) + weights + self._no_lighter(task, best) + _left_out(task) + grew + ([hollow] if hollow else []) + grown + notes
         why = ""
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
@@ -2007,7 +2009,8 @@ def _weights(task, state, best):
     if task.wish["goal"]["goal"] == core.STIFF and not task.wish["goal"].get("mass"):
         first, now = task.start, best.get("mass")
         if first and now and now > 1.02 * first:
-            return ["No target mass was given: 30 %% of the space was too weak, so it was made %s %% heavier." % core.fmt(100 * (now / first - 1), 2)]
+            return ["No target mass was given. With 30 %% of the space, %s g, it was too weak, so it was made heavier%s: it has %s g." % (
+                core.fmt(1e3 * first, 3), " until it held" if best.get("good") else "", core.fmt(1e3 * now, 3))]
         return []
     if task.wish["goal"]["goal"] != core.LIGHT or state not in (core.MEETS, core.UNMADE):
         return []
@@ -2027,15 +2030,16 @@ def _left_out(task):
 
 
 def _thickened(best):
-    """[] or a sentence: how much weight the ribs gained (lost) after the search."""
+    """[] or a sentence: how much weight the ribs gained (lost) after the search. (Not beside _weights' own two weights: the part named
+    two different gains in a row, 70 % and 15 %, 2026-12-24.)"""
     was, now = best.get("searched"), best.get("mass")
     if not was or not now or abs(now / was - 1.0) < 0.01:
         return []
     if not best.get("wanted"):  # (what the way of making and the rounds beside the kept bodies need)
         return []
     until = ", until the Static Stress study was content" if best.get("good") else ""
-    return ["Its ribs were made evenly %s after the search%s: %s %% %s weight in all." % (
-        ("thicker", until, core.fmt(100 * (now / was - 1.0), 2), "more") if now > was else ("thinner", until, core.fmt(100 * (1.0 - now / was), 2), "less"))]
+    return ["Its ribs were made evenly %s after the search%s: from %s g to %s g." % (
+        "thicker" if now > was else "thinner", until, core.fmt(1e3 * was, 3), core.fmt(1e3 * now, 3))]
 
 
 def _voxel_error():
@@ -2205,14 +2209,8 @@ def _as_form(doc, shape, obj):
         raise GenerativeError("%s Make a solid body of it." % exc)
 
 
-# Why no editable form is offered at all, "" once enough real outcomes became one. (FISSION180_GENERATIVE=1 opens it for the tests.)
-FORM_NOT_YET = "Editable forms are still being tried on real parts: make a solid body of it."
-
-
 def no_form(obj):
     """Why no editable form can be made of this outcome, "" when one can."""
-    if FORM_NOT_YET and not os.environ.get("FISSION180_GENERATIVE"):
-        return FORM_NOT_YET
     if getattr(obj, CAGE_PROP, ""):
         return ""
     return bodies.load_meta(obj, OUT_PROP).get("no_form") or "It was worked out before forms could be made of it: Generate again."
