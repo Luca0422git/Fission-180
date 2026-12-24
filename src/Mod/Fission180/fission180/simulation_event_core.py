@@ -631,6 +631,41 @@ def spot_sentence(found, length):
     )
 
 
+# From this friction on, the explicit way's own error is told. (Blocks sliding to rest, off v2 / (2 mu g): at
+# most 0.5 % at 0.3; at 0.6 their way up to 3.0 % too long, the drag up to 3.7 % too low.)
+ROUGH = 0.5
+# Above this it is told before the solve too. (At 1.0: the way 4.2 and 7.6 % too long, the drag 3.9 and 9.5 %
+# too low, on two meshes.)
+TOO_ROUGH = 0.6
+TOO_ROUGH_SAID = (
+    "%s have a friction of %s. Above 0.6, friction can come out too weak in this study when parts slide: in tests "
+    "at 1 its force was up to 10 %% too low, and the way until the parts stop up to 8 %% too long."
+)
+
+
+def slid(rows, friction):
+    """Whether two bodies slid on each other. rows: for each moment [(pressure, shear, shear)] of the nodes that
+    press; sliding: together they carry most of what friction can hold."""
+    for row in rows:
+        press = sum(p for p, _a, _b in row)
+        if press > 0 and sum(math.hypot(a, b) for _p, a, b in row) > 0.8 * friction * press:
+            return True
+    return False
+
+
+def rough_sentence(found):
+    """found: {"bodies", "friction"} of the roughest contact that slid the explicit way; "" for none."""
+    if not found or found["friction"] < ROUGH:
+        return ""
+    at, force, way = (0.6, 4, 3) if found["friction"] <= TOO_ROUGH else (1, 10, 8)
+    return (
+        "%s slid on each other with a friction of %s. With that much, this way of solving makes the friction "
+        "too weak: in tests at %s its force came out up to about %d %% too low, and the way until the parts "
+        "stop up to about %d %% too long."
+        % (found["bodies"], fmt(found["friction"], 3), fmt(at, 2), force, way)
+    )
+
+
 def sentences(done, length=None):
     """What an event's solve found besides what every stepped study says. done: its summary ("peak"
     {"label", "force", "seconds"}, "energy" {"drift", "at"}, "coarse")."""
@@ -648,9 +683,9 @@ def sentences(done, length=None):
     said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0), energy.get("rubs"))
     if said:
         out.append(said)
-    said = spot_sentence(done.get("spot"), length)
-    if said:
-        out.append(said)
+    for said in (spot_sentence(done.get("spot"), length), rough_sentence(done.get("rough"))):
+        if said:
+            out.append(said)
     if done.get("coarse"):
         out.append(COARSE_SAID)
     return out

@@ -42,6 +42,7 @@ class Event(moving.Moving):
         self.probing = False  # only the first few steps, to see how long the solver makes them
         self.real = None  # that length, s
         self.touching_spot = None  # _spot()'s
+        self.rough = None  # _rough()'s
         self.forced = None  # the way that is left after the other one stopped
         self.plan = None  # how it is followed (simulation_event_core.plan)
         self.speeds = {}  # node -> (vx, vy, vz) at the start
@@ -390,6 +391,30 @@ class Event(moving.Moving):
             self.touching_spot = self._spot()
         except Exception as exc:  # (a hint: the results do not depend on it)
             log("simulation: how wide the touching spot is was not found: %s" % exc)
+        try:
+            self.rough = self._rough()
+        except Exception as exc:
+            log("simulation: whether rough parts slid was not found: %s" % exc)
+
+    def _rough(self):
+        """{"bodies", "friction"} of the roughest contact that slid, or None (only the explicit way needs it)."""
+        if self.plan["way"] != event.EXPLICIT:
+            return None
+        plain, worst = self.job._plain, None
+        much = {frozenset((a.Name, b.Name)): o["friction"] for a, b, o in moving.pairs(self.job.study)}
+        for (label, a, b), sides in zip(self.contacts, self.meet):
+            friction = much.get(frozenset((a, b)), 0.0)
+            if friction < event.ROUGH or (worst and friction <= worst["friction"]):
+                continue
+            own = {plain.volumes[v][c] for s in sides for v, f in s for c in sio.CCX_TET_FACES[f - 1]}
+            rows = []
+            for row in self.fields:
+                if row["contact"] is None or row["contact"][1].shape[1] < 6:
+                    continue
+                rows.append([tuple(v[3:6]) for n, v in zip(*row["contact"]) if n in own and v[3] > 0])
+            if event.slid(rows, friction):
+                worst = {"bodies": label, "friction": friction}
+        return worst
 
     def _spot(self):
         """The round contact with the fewest elements across it when it presses hardest: {"bodies", "across",
@@ -456,6 +481,7 @@ class Event(moving.Moving):
                 best = {"label": label, "force": size, "seconds": when}
         load["peak"] = best
         load["spot"] = self.touching_spot
+        load["rough"] = self.rough
         load["coarse"] = self.plan["coarse"]
         load["way"] = self.plan["way"]
         load["time_step"] = self.plan["step"]
@@ -630,6 +656,10 @@ def checks(study, case):
                 continue
             if speed > event.SHARE_OF_SOUND * c:
                 out.append(("warning", event.FAST_SAID % body.Label))
+    for a, b, opts in moving.pairs(study):
+        if opts["type"] == "separation" and opts["friction"] > event.TOO_ROUGH:
+            names = "%s and %s" % (a.Label, b.Label)
+            out.append(("warning", event.TOO_ROUGH_SAID % (names, core.fmt(opts["friction"], 3))))
     if not happens:
         out.append(("error", event.NOTHING_HAPPENS))
     return out
