@@ -426,6 +426,23 @@ class UsdzTest(unittest.TestCase):
         info = usd.read_usdz(self.path)
         self.assertEqual(len(info["looks"]), 1)
 
+    def test_a_picture_goes_into_the_archive(self):
+        picture = os.path.join(self.folder, "print.png")
+        with open(picture, "wb") as handle:
+            handle.write(b"a picture")
+        flat = {"name": "Print", "points": [(0, 0, 1), (9, 0, 1), (0, 9, 1)], "triangles": [(0, 1, 2)]}
+        flat.update(picture=picture, uvs=[(0, 0), (1, 0), (0, 1)])
+        usd.write_usdz(self.path, self.parts() + [flat, dict(flat, name="Again")], "Board")
+        info = usd.read_usdz(self.path)
+        self.assertEqual(info["files"], ["design.usda", "textures/picture_1.png"])
+        self.assertTrue(info["aligned"])
+        with open(self.path, "rb") as handle:
+            self.assertIn(b"a picture", handle.read())
+        text = info["layer"]
+        self.assertEqual(text.count("texCoord2f[] primvars:st = [(0, 0), (1, 0), (0, 1)]"), 2)
+        self.assertEqual(text.count("asset inputs:file = @textures/picture_1.png@"), 1)
+        self.assertEqual(text.count("{"), text.count("}"))
+
     def test_nothing_to_write_is_refused(self):
         with self.assertRaises(usd.UsdError):
             usd.write_usdz(self.path, [{"name": "Empty", "points": [], "triangles": []}])

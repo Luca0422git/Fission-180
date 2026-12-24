@@ -116,6 +116,7 @@ ORDER = (
     "materials",
     "threads",
     "pictures",
+    "print",
     "curved",
     "unit",
     # DXF of a sketch
@@ -331,6 +332,15 @@ def _material_lines(facts, out):
     n = _n(facts, "pictures")
     if n:
         out.append(_item("pictures", n, plural(n, "decal or canvas", "decals and canvases")))
+    n = _n(facts, "print")
+    if n:
+        out.append(
+            _item(
+                "print",
+                n,
+                "what is printed on %s (traces, pads, names): a picture, which only USDZ takes along" % plural(n, "circuit board"),
+            )
+        )
 
 
 def items(fmt, facts, purpose="file"):

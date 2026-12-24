@@ -59,7 +59,9 @@ def fingerprint(body):
     shape = step.Shape if step is not None else body.Shape
     place = body.getGlobalPlacement().toMatrix().A
     look = [appearance.get(body), appearance.default_look(body.Document), render._opacity(body)]
-    return json.dumps([shape.hashCode(), list(place), look], sort_keys=True, default=str)
+    from . import electronics_board3d_look
+
+    return json.dumps([shape.hashCode(), list(place), look, electronics_board3d_look.mark_of(body)], sort_keys=True, default=str)
 
 
 def _held(body):

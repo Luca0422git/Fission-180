@@ -14,6 +14,10 @@ part stands on the table at its real size.
 
     write_usdz(path, parts, name)   parts: [{"name", "points", "triangles", "color",
                                              "opacity", "metallic", "roughness"}]
+                                    A part with "picture" (a PNG file) and "uvs" (one (u, v) for
+                                    each corner of each triangle, v up) shows that picture, clear
+                                    where the picture is: the print of a circuit board. The
+                                    picture goes into the archive.
     read_usdz(path)                 what a file holds (the tests read back what was written;
                                     it is also what the Export report shows)
 """
@@ -76,9 +80,60 @@ def _color_key(part):
     )
 
 
+def pictures_in(parts):
+    """{a part's picture file: its name in the archive}."""
+    found = {}
+    for part in parts:
+        path = part.get("picture")
+        if path and path not in found:
+            found[path] = "textures/picture_%d.png" % (len(found) + 1)
+    return found
+
+
+def _picture_look(path, look, file):
+    """The material of a picture: its colours, and clear where it is clear."""
+    return [
+        '        def Material "%s"' % look,
+        "        {",
+        "            token outputs:surface.connect = <%s/Surface.outputs:surface>" % path,
+        "",
+        '            def Shader "Surface"',
+        "            {",
+        '                uniform token info:id = "UsdPreviewSurface"',
+        "                color3f inputs:diffuseColor.connect = <%s/Picture.outputs:rgb>" % path,
+        "                float inputs:opacity.connect = <%s/Picture.outputs:a>" % path,
+        "                float inputs:metallic = 0",
+        "                float inputs:roughness = 0.45",
+        "                token outputs:surface",
+        "            }",
+        "",
+        '            def Shader "Picture"',
+        "            {",
+        '                uniform token info:id = "UsdUVTexture"',
+        "                asset inputs:file = @%s@" % file,
+        '                token inputs:sourceColorSpace = "sRGB"',
+        "                float2 inputs:st.connect = <%s/Place.outputs:result>" % path,
+        '                token inputs:wrapS = "clamp"',
+        '                token inputs:wrapT = "clamp"',
+        "                float outputs:a",
+        "                float3 outputs:rgb",
+        "            }",
+        "",
+        '            def Shader "Place"',
+        "            {",
+        '                uniform token info:id = "UsdPrimvarReader_float2"',
+        '                string inputs:varname = "st"',
+        "                float2 outputs:result",
+        "            }",
+        "        }",
+        "",
+    ]
+
+
 def usda_text(parts, name="Design"):
     """The USD layer (text) of the parts. Raises UsdError when there is nothing to write."""
     parts = [p for p in parts if p.get("points") and p.get("triangles")]
+    pictures = pictures_in(parts)
     if not parts:
         raise UsdError("There is nothing to export: no body has a surface yet.")
     root = prim_name(name, fallback="Design")
@@ -99,7 +154,7 @@ def usda_text(parts, name="Design"):
         "{",
     ]
     for part in parts:
-        key = _color_key(part)
+        key = part.get("picture") or _color_key(part)
         if key not in looks:
             looks[key] = "Look_%d" % (len(looks) + 1)
         points = [to_ar(p) for p in part["points"]]
@@ -123,9 +178,18 @@ def usda_text(parts, name="Design"):
             "        int[] faceVertexIndices = [%s]"
             % ", ".join("%d, %d, %d" % tuple(t) for t in part["triangles"]),
             "        point3f[] points = [%s]" % ", ".join(_tuple(p) for p in points),
-            "        color3f[] primvars:displayColor = [%s] (" % _tuple(key[0]),
+            "        color3f[] primvars:displayColor = [%s] (" % _tuple(_color_key(part)[0]),
             '            interpolation = "constant"',
             "        )",
+            *(
+                [
+                    "        texCoord2f[] primvars:st = [%s] (" % ", ".join(_tuple(uv) for uv in part["uvs"]),
+                    '            interpolation = "faceVarying"',
+                    "        )",
+                ]
+                if part.get("picture")
+                else []
+            ),
             '        uniform token subdivisionScheme = "none"',
             "        rel material:binding = </%s/Looks/%s>" % (root, looks[key]),
             "    }",
@@ -133,8 +197,11 @@ def usda_text(parts, name="Design"):
         ]
     lines += ['    def Scope "Looks"', "    {"]
     for key, look in looks.items():
-        color, opacity, metallic, roughness = key
         path = "/%s/Looks/%s" % (root, look)
+        if key in pictures:
+            lines += _picture_look(path, look, pictures[key])
+            continue
+        color, opacity, metallic, roughness = key
         lines += [
             '        def Material "%s"' % look,
             "        {",
@@ -220,7 +287,11 @@ def write_usdz(path, parts, name="Design"):
     """Write the parts as a USDZ file (whole or not at all). Returns the number of
     triangles written."""
     text = usda_text(parts, name)
-    _write(path, pack_usdz([(LAYER_NAME, text.encode("utf-8"))]))
+    files = [(LAYER_NAME, text.encode("utf-8"))]
+    for file, inside in pictures_in(parts).items():
+        with open(file, "rb") as handle:
+            files.append((inside, handle.read()))
+    _write(path, pack_usdz(files))
     return _count(parts)
 
 
