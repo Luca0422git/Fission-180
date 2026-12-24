@@ -13,11 +13,12 @@ import hashlib
 import json
 import os
 import shutil
+import tempfile
 
 import FreeCAD as App
 
 from . import electronics, warn
-from .ecad import lib_ops, parts
+from .ecad import lib_ops, parts, together
 from .ecad.lib_ops import NotPossible
 
 SCHEME = "design:"
@@ -351,12 +352,33 @@ def _open_zip(path):
     return opened.library, notes
 
 
-def export(obj, names, folder, nickname):
-    """Writes the parts as a KiCad library: [the files], and what was left behind in words. 3D shapes go along as STEP files."""
+def export_name(nickname):
     from .ecad.kicad import project
 
-    nickname = project.safe_name(nickname or "library")
-    return write_library(lib_ops.to_write(electronics.read(obj), names, nickname), folder, nickname, obj.Document)
+    return project.safe_name(nickname or "library")
+
+
+def export(obj, names, folder, nickname):
+    """Writes the parts as a KiCad library: [the files], and what was left behind in words. 3D shapes go along as STEP files."""
+    nickname = export_name(nickname)
+    library, new = lib_ops.to_write(electronics.read(obj), names, nickname), []
+    with tempfile.TemporaryDirectory(prefix="fission180-") as scratch:
+        files, notes = write_library(library, scratch, nickname, obj.Document, folder)
+        goals = {}
+        for one in files:
+            with open(one, "rb") as file:
+                goals[os.path.join(folder, os.path.relpath(one, scratch))] = file.read()
+    try:
+        for place in dict.fromkeys(os.path.dirname(one) for one in goals):
+            if not os.path.isdir(place):
+                os.makedirs(place)
+                new.append(place)
+        together.write(goals)
+    except OSError:
+        for place in reversed(new):
+            shutil.rmtree(place, ignore_errors=True)  # (made here, and nothing of it is whole)
+        raise
+    return list(goals), notes
 
 
 def write_library(library, folder, nickname, doc=None, stands=None):

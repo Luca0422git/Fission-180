@@ -232,8 +232,61 @@ def choices():
     App.closeDocument(doc.Name)
 
 
+def state(doc, part):
+    """All that there is of a box but the order it was written in."""
+    data = case._load(part)
+    out = {"data": part.ElecCase, "names": sorted(one.Name for one in doc.Objects if one.Name.startswith(("Extrude", "Sketch", "Pad", "Pocket")) or one.TypeId.startswith(("Part::", "PartDesign::Sh", "Sketcher"))), "board": value(part, "Board")}
+    for body in [doc.getObject(data[one]) for one in ("base", "lid")]:
+        out[body.Label] = [round(body.Shape.Volume, 4), body.Tip.Name, box(body.Shape), body.isValid()]
+        for one in body.Group:
+            out[one.Label] = [getattr(one, "Suppressed", None), getattr(one, "Length", None), one.ExpressionEngine, getattr(one, "ConstraintCount", None)]
+            if one.TypeId == "Sketcher::SketchObject":
+                out[one.Label] += [[curve.Content for curve in one.Geometry], [c.Content for c in one.Constraints]]
+    return out
+
+
+def all_or_nothing():
+    """Something nobody expected goes wrong in the middle of following: the box is the one before, the board's change stays, and
+    the next change is followed again."""
+    doc, obj = scene("Halfway")
+    part = case.make(obj)
+    doc.recompute()
+
+    def bigger(design):
+        design.board.thickness += 400000
+        board_ops.set_outline(design, board_ops.rectangle(0, 0, 60 * MM, 40 * MM))
+        board_ops.place_footprint(design, packages.make("PinHeader_1x04_2.54mm"), 57_730_000, 20 * MM, reference="J2")
+        next(fp for fp in design.board.footprints if fp.reference == "J1").x += 20 * MM
+
+    for where, count in (("_draw", 0), ("_draw", 4), ("_extrude", 0), ("_switch", 0), ("_save", 0)):
+        was, steps, real, left = state(doc, part), doc.UndoCount, getattr(case, where), [count]
+
+        def breaks(*args, **kwargs):
+            if not left[0]:
+                raise RuntimeError("the disk is made of cheese")
+            left[0] -= 1
+            return real(*args, **kwargs)
+
+        setattr(case, where, breaks)
+        try:
+            with electronics.edit(obj, "Bigger") as design:
+                bigger(design)
+        finally:
+            setattr(case, where, real)
+        now = state(doc, part)
+        say(now == was, "an error in %s, %d: the box is as it was" % (where, count), {k: (was.get(k), now.get(k)) for k in set(was) | set(now) if was.get(k) != now.get(k)})
+        say(any(fp.reference == "J2" for fp in electronics.read(obj).board.footprints) and doc.UndoCount == steps + 1, "... the board is changed, one undo step", doc.UndoNames)
+        doc.undo()
+        doc.recompute()
+        say(state(doc, part) == was, "... and undone")
+    with electronics.edit(obj, "Bigger") as design:
+        bigger(design)
+    say(box(halves(part)[0])[:5] == [-3, -13, -5, 63, 33] and close(value(part, "Board"), 2.0), "without an error it follows", box(halves(part)[0]))
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for part_ in (made, follows, by_parameter, choices):
+    for part_ in (made, follows, by_parameter, choices, all_or_nothing):
         try:
             part_()
         except Exception as exc:

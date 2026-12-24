@@ -152,22 +152,38 @@ def picture_of(doc, size=PICTURE_SIZE):
 
 
 # -- into the library -----------------------------------------------------------------------------------
+def reach():
+    """LibraryError while the drive of the library's folder is away: a part added now went into a folder in the drive's empty
+    place, and was not to be seen any more when the drive was back."""
+    index = PROVIDER.index()
+    index.refresh()
+    if index.offline:
+        raise LibraryError(AWAY % root())
+
+
+AWAY = "My Library's folder %s cannot be reached now: connect its drive. If the folder was deleted, make an empty one there."
+
+
 def _store(doc, name, category, facts):
     """The open design `doc` as a part of the library; its entry."""
     from . import bodies, versions
 
     if not any(bodies.has_solid(b) for b in bodies.present_bodies(doc)):
         raise LibraryError("There is no solid in it.")
-    where = root()
-    path = core.free_path(where, category, name)
+    reach()
+    where, picture = root(), picture_of(doc)
     os.makedirs(cache_folder(), exist_ok=True)
     scratch = os.path.join(cache_folder(), "new-%d.FCStd" % os.getpid())
     try:
-        doc.Label = versions.design_name(path)
         facts = dict(facts, added=facts.get("added") or core.today())
         doc.Meta = core.as_meta(facts, doc.Meta)
-        doc.saveCopy(scratch)
-        core.write_facts(scratch, {}, picture_of(doc))
+        while True:
+            path = core.free_path(where, category, name)
+            doc.Label = versions.design_name(path)
+            doc.saveCopy(scratch)
+            core.write_facts(scratch, {}, picture)
+            if not os.path.exists(path):  # (else another Fission 180 has put a part of that name there meanwhile)
+                break
         os.makedirs(os.path.dirname(path), exist_ok=True)
         versions.atomic_copy(scratch, path)
     except OSError as exc:
@@ -275,12 +291,16 @@ def add_design(path, name=None, category=core.OTHER, **facts):
 
     known = core.read_facts(path)  # (LibraryError: no design)
     _refuse_links(path)
+    reach()
     where = root()
     target = core.free_path(where, category, name or versions.design_name(path))
     facts = {k: v for k, v in facts.items() if v}
     facts.setdefault("source", known["source"] or os.path.basename(path))
     facts.setdefault("added", core.today())
-    versions.atomic_copy(path, target)
+    try:
+        versions.atomic_copy(path, target)
+    except OSError as exc:
+        raise LibraryError("My Library's folder %s cannot be written to (%s)." % (where, exc.strerror or exc))
     try:
         core.write_facts(target, facts, None if versions.thumbnail_bytes(target) else _picture_of_file(target))
     except LibraryError:
@@ -436,10 +456,17 @@ def change(entry, name=None, category=None, **facts):
     """Another name, category or facts; the entry as it is now."""
     if entry.origin != core.MINE or entry.kind != "mechanical":
         raise LibraryError("%s cannot be changed here." % entry.name)
+    from . import versions
+
     _not_open(entry.path)
     path = core.move_part(root(), entry.path, name, category)
     if facts:
-        core.write_facts(path, facts)
+        try:
+            core.write_facts(path, facts)
+        except LibraryError:  # (all of it or nothing: its name and category as before)
+            if path != entry.path:
+                core.move_part(root(), path, versions.design_name(entry.path), os.path.relpath(os.path.dirname(entry.path), core.mechanical_folder(root())))
+            raise
     return _added(path)
 
 

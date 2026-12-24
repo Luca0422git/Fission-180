@@ -371,6 +371,9 @@ def _put(library, title, doc, replace, facts):
             m.set_field(one, key, value)
     _rename(library, nickname)
     folder = my_library.electronics_folder()
+    my_library.reach()
+    if _own().gone() and core.drive_away(my_library.root()):
+        raise LibraryError(my_library.AWAY % my_library.root())
     scratch = ""
     try:
         os.makedirs(folder, exist_ok=True)
@@ -487,10 +490,13 @@ def remove(entry):
     if row is None:
         raise LibraryError("%s is not in My Library any more." % entry.name)
     folder, nickname = my_library.electronics_folder(), row.library
-    if len({one.name for one in own.rows if one.library == nickname}) == 1:
-        trash = _to_trash(folder, nickname)
-    else:
-        trash = _without(own, row, folder, nickname)
+    try:
+        if len({one.name for one in own.rows if one.library == nickname}) == 1:
+            trash = _to_trash(folder, nickname)
+        else:
+            trash = _without(own, row, folder, nickname)
+    except OSError as exc:
+        raise LibraryError("%s could not be removed: %s cannot be written to (%s)." % (entry.name, folder, exc.strerror or exc)) from None
     own.refresh()
     log("My Library: removed %s (it is in %s)" % (entry.name, trash))
     my_library.changed()

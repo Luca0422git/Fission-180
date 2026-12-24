@@ -215,6 +215,10 @@ class Place:
             self._save()
         return changed
 
+    def gone(self):
+        """The folder is not there, and the last time there were libraries in it."""
+        return bool(self.missing and self._load())
+
     def _index(self, file):
         if file.suffix.lower() == ".lbr":
             return {"rows": _whole(self._library(file)), "version": 0}
@@ -228,8 +232,12 @@ class Place:
             with open(self.cache, encoding="utf-8") as file:
                 said = json.load(file)
             if said["format"] == FORMAT and said["path"] == str(self.path):
+                for one in said["files"].values():
+                    one["stamp"], one["name"], one["version"] + 0
+                    if any(type(value) is not str and key not in ("start", "end") for row in one["rows"] for key, value in row.items()):
+                        return {}
                 return said["files"]
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass  # (none yet, or not whole: it is made again)
         return {}
 

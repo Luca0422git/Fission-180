@@ -397,7 +397,7 @@ def _files(folder):
             yield os.path.relpath(path, folder).replace(os.sep, "/"), path, stat
 
 
-def _away(root):
+def drive_away(root):
     """The library's folder is not there because its drive is not (a NAS that is off, an unplugged disk: the folder it is in is
     missing or empty), rather than thrown away."""
     if os.path.isdir(root):
@@ -454,7 +454,7 @@ class Index:
         with self._looking:
             folder = mechanical_folder(self.root)
             there = os.path.isdir(folder)
-            if not there and self._rows and _away(self.root):
+            if not there and self._rows and drive_away(self.root):
                 changed, self.offline, self.looked = not self.offline, True, True
                 return changed
             changed, self.offline, self.looked = self.offline or not self.looked, False, True

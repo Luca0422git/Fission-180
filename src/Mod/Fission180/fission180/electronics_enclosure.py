@@ -607,7 +607,64 @@ def _key(plan, value):
 def _update(obj, design, part):
     """Inside an undo step. -> sentences for the person."""
     with board3d.progress("The enclosure follows...", "Stopped. Nothing was changed.", cancel=electronics.undoes(obj)):
-        return _work_out(obj, design, part)
+        before = _Before(part)
+        try:
+            return _work_out(obj, design, part)
+        except board3d.Stopped:
+            raise  # (offered only where the whole undo step goes)
+        except Exception:
+            before.back()
+            raise
+
+
+class _Before:
+    """A box before it follows. An error in the middle puts it back: the board's own change stays, so the undo step cannot go."""
+
+    def __init__(self, part):
+        self.part, doc, data = part, part.Document, _load(part)
+        self.text, self.steps = getattr(part, CASE), []
+        self.param = _names(data["prefix"])["Board"]
+        self.board = parameters.value_of(doc, self.param)
+        self.bodies = [(body, list(body.Group), body.Tip) for body in (_ours(doc, data, data[half]) for half in ("base", "lid")) if body is not None]
+        self.names = {one.Name for one in doc.Objects}
+        for sketch, feature in ([_ours(doc, data, one) for one in pair] for pair in data["steps"].values()):
+            drawn = (list(sketch.Geometry), list(sketch.Constraints)) if sketch is not None else None
+            values = {name: getattr(feature, name) for name in feature.PropertiesList if feature.getTypeIdOfProperty(name) in _PLAIN} if feature is not None else {}
+            self.steps.append((sketch, drawn, feature, values, bool(getattr(feature, "Suppressed", False))))
+
+    def back(self):
+        try:
+            self._back()
+        except Exception as exc:
+            warn("enclosure: it could not be put back: %s" % exc)
+
+    def _back(self):
+        doc = self.part.Document
+        for body, group, tip in self.bodies:
+            for one in reversed([one for one in body.Group if one not in group]):
+                body.removeObject(one)
+            body.Tip = tip
+        for name in reversed([one.Name for one in doc.Objects if one.Name not in self.names]):
+            if doc.getObject(name) is not None:
+                doc.removeObject(name)
+        if abs(parameters.value_of(doc, self.param) - self.board) > 1e-9:
+            parameters.set_user(doc, self.param, "%.6g mm" % self.board)
+        for sketch, drawn, feature, values, off in self.steps:
+            if sketch is not None and [one.Content for one in sketch.Geometry] != [one.Content for one in drawn[0]]:
+                sketch.Constraints = []
+                sketch.Geometry, sketch.Constraints = drawn
+            if feature is not None:
+                if bool(getattr(feature, "Suppressed", False)) != off:
+                    _switch(feature, not off)
+                for name, value in values.items():
+                    if getattr(feature, name) != value:
+                        setattr(feature, name, value)
+        if getattr(self.part, CASE) != self.text:
+            board3d._text(self.part, CASE, self.text)
+        doc.recompute()
+
+
+_PLAIN = {"App::Property" + one for one in ("String", "Length", "Distance", "Float", "Angle", "Bool", "Enumeration", "Integer")}
 
 
 def _work_out(obj, design, part):

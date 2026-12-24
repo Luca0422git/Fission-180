@@ -617,6 +617,28 @@ def _new_component(doc, label):
     return part
 
 
+def _call(part, name, design, wants):
+    """A part's component is called as the part. Where another thing of the document has that name (a second circuit's U1), the
+    design's name tells them apart: FreeCAD's own way is "U001". `wants`: {component: its part's name} of this board."""
+    if part.Label == name:
+        return
+    label, number = name, 1
+    while True:
+        holders = [one for one in part.Document.getObjectsByLabel(label) if one.Name != part.Name]
+        for one in [one for one in holders if one.Name in wants and wants[one.Name] != label]:  # (R1 and R2 change names: its turn comes)
+            one.Label = one.Name
+            holders.remove(one)
+        if not holders:
+            break
+        if number == 1 and label == name and design.name and not any(one.Name in wants for one in holders):
+            label = name = "%s (%s)" % (name, design.name)
+            continue
+        number += 1
+        label = "%s %d" % (name, number)
+    if part.Label != label:
+        part.Label = label
+
+
 def _place(part, placement):
     if PLACED not in part.PropertiesList:
         part.addProperty("App::PropertyPlacement", PLACED, "Fission180", "", 4 | 8)
@@ -881,6 +903,8 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed, said):
         step = _shape_step(part)
         if step is not None and getattr(step, KEY) not in shapes and not step.Shape.isNull():
             shapes[getattr(step, KEY)] = (step.Shape, json.loads(getattr(step, COLORS)), getattr(step, WORDS, ""))
+    names = {fp.uid: store.whole(fp.reference or fp.name or "Part") for fp in design.board.footprints}
+    wants = {part.Name: names.get(uid, "") for uid, part in there.items()}
     keep = set()
     for at, fp in enumerate(design.board.footprints):
         if changed is None:
@@ -890,7 +914,7 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed, said):
             continue
         if not wanted(fp):
             continue
-        name = store.whole(fp.reference or fp.name or "Part")
+        name = names[fp.uid]
         key = package_key(fp, files)
         if key not in shapes:
             shape, colors, words = package_shape(fp, files)
@@ -908,7 +932,8 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed, said):
             if part is not None:  # (somebody emptied it)
                 group.remove(part)
                 components.remove(doc, part, _top=False)
-            part = _new_component(doc, name)
+            part = _new_component(doc, "Component")
+            _call(part, name, design, wants)
             bodies.hide_from_timeline(part)
             _text(part, UID, fp.uid)
             body, step = _body(doc, fp.name or "Body1")
@@ -920,8 +945,7 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed, said):
             group.append(part)
             report.made += 1
             continue
-        if part.Label != name:
-            part.Label = name
+        _call(part, name, design, wants)
         if getattr(step, KEY) != key:
             _put_shape(step, key, shape, colors, words)
             body = step.getParentGeoFeatureGroup()
