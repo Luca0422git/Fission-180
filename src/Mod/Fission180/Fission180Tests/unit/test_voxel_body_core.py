@@ -299,6 +299,59 @@ class Body(unittest.TestCase):
 
 
 @unittest.skipIf(np is None, "needs numpy and scipy")
+class LastResort(unittest.TestCase):
+    """What voxel_solid tries before it refuses a body whose facets go through one another."""
+
+    def work(self, density, size):
+        grid = Grid((0, 0, 0), 1.0, size)
+        return vb.Work(grid, density, box((0, 0, 0), size), [], vb.SMOOTH, None, None, None)
+
+    def test_finer_cubes_keep_to_what_is_round_them(self):
+        rough = np.random.default_rng(4).normal(size=(4, 3, 5)).astype(np.float32)
+        low, high = vb._between(rough)
+        self.assertEqual(low.shape, (7, 5, 9))
+        self.assertTrue((low[::2, ::2, ::2] == rough).all() and (high[::2, ::2, ::2] == rough).all())
+        self.assertEqual(low[1, 2, 4], min(rough[0, 1, 2], rough[1, 1, 2]))
+        self.assertEqual(high[3, 1, 5], rough[1:3, 0:2, 2:4].max())
+
+    def test_no_holes_from_a_jump(self):
+        # a slanted rib two cubes thick, a little deep, and at once 1.7 outside beside it: the smooth curve through that swings
+        rng = np.random.default_rng(2)
+        field = np.full([n + 2 * vb.PAD for n in (20, 12, 12)], -1.7)
+        for x in range(4, 24):
+            y = 8 + (x - 4) // 4
+            field[x, y : y + 2, 4:16] = rng.uniform(0.03, 0.25, (2, 12))
+        self.assertEqual(2 * vb._euler(field > 0), 2)
+        work = self.work(np.ones((20, 12, 12)), (20, 12, 12))
+        rough, calm = work.surface(field.copy()), work.calmer().surface(field.copy())
+        euler = [len(np.unique(t)) - len(t) // 2 for _p, t in (rough, calm)]
+        self.assertEqual(euler[0], -2)  # (two holes nobody asked for)
+        self.assertEqual(euler[1], 2)
+
+    def test_a_slit_is_rounded_off_and_nothing_else(self):
+        density = np.zeros((24, 12, 10))
+        density[2:22, 2:10, 2:8] = 1.0
+        work = self.work(density, (24, 12, 10))
+        _p, _t, facts = work.run(None)
+        soft = work.eased([[5.0, 6.0, 5.0]])
+        self.assertIsNone(work.soft)
+        self.assertEqual(soft.soft.max(), 1.0)
+        x = np.argwhere(soft.soft > 0) - vb.PAD + 0.5
+        self.assertLess(np.linalg.norm(x - [5.0, 6.0, 5.0], axis=1).max(), vb.EASED)
+        _p, _t, again = soft.run(None)
+        self.assertAlmostEqual(again["volume"] / facts["volume"], 1.0, delta=0.02)
+        self.assertFalse(work.grew and not soft.grew)
+
+    def test_where_it_crosses(self):
+        p, t = box((0, 0, 0), (4, 4, 4))
+        q, u = box((3, 1, 1), (4, 2, 2))
+        both, tris = np.vstack([p, q]), np.vstack([t, np.asarray(u) + len(p)])
+        self.assertEqual(len(vb.crossings(p, t)), 0)
+        found = vb.crossings(both, tris)
+        self.assertGreater(len(found), 0)
+        self.assertTrue(vb.crosses(both, tris))
+
+
 class Measured(unittest.TestCase):
     def test_how_thin(self):
         for (p, f), want in ((box((0, 0, 0), (10, 10, 2)), 2.0), (tube(10, 8, holes=8.5, n=128), 1.5), (tube(2, 30), 4.0)):
