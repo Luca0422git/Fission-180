@@ -60,7 +60,7 @@ study's: 7 to 13 s each.
 |---|---|---|---|
 | Closed case, standing on a table | chip 109.3 °C; its sides and lid, 8.0 K over the room, give the air 0.830 W (0.836 W on 60,000 and on 198,000 cells) | 0.823 W by the formula for a whole warm block, see below | 0.002 % |
 | Slots in both ends | chip 106.3 °C | must be cooler than closed | 0.003 % |
-| The same slots as grilles that are not drawn | chip 100.6 °C; 2.731 x 10⁻⁵ m³/s in, 2.729 out; leaves at 39.7 °C | as much out as in | |
+| Closed case with one end and the lid as grilles that are not drawn, 40 % open | chip 100.6 °C; 2.731 x 10⁻⁵ m³/s in, 2.729 out; leaves at 39.7 °C | as much out as in | |
 | Fan, 3 m³/h | chip 77.9 °C; the air leaves at 26.5 °C | 26.7 °C by P / (rho c Q) | 0.03 % |
 | The same fan on the Normal grid, 194,000 cells, 197 s | chip 69.2 °C, may be off by 4.3 °C for the grid; the air leaves at 26.4 °C | 26.7 °C by P / (rho c Q) | 0.02 % |
 | Two grilles that are not drawn, on the Normal grid, 199,000 cells, 150 s | chip 96.9 °C, may be off by 1.9 °C for the grid | | 0.0002 % |

@@ -9,13 +9,14 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 | What | Proof |
 |---|---|
 | New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, 42 checks; its pictures looked at |
-| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (12 cases) |
+| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (13 cases) |
 | The numbers | two warm plates: 5 % above the published formula; the air behind a fan: 26.5 °C, 26.7 by hand; the solver's own comparisons with published measurements are in `parity/electronics-cooling.md` |
 | The heat that goes in comes out | within 0.03 % |
 | The window stays quick while it solves: the airflow is worked out by a second, invisible Fission 180 (`own_process.py`) | `sim_cooling`: the solve takes 10 s in the window (24 s before), the window never waited longer than 0.03 s; the same numbers to the last digit; Cancel, a crash and closing Fission leave nothing behind (`test_own_process`, on Linux) |
 | Numbers that do not add up are never judged | when more than 5 % of the heat is missing, no part is called fine or too hot, whatever the solver says of itself |
 | A wall that is too thin for the calculation is never quietly left out | the study does not solve then and names the part; checked on grids made by hand (`lost_on_the_grid`) and on closed cases of 12 to 120 cm with 1, 2 and 3 mm walls |
 | A grille clicked on a plain wall or lid opens only that wall, not the side walls, the floor or a rib behind it | `cooling_setup_check`, case `grille_not_drawn` |
+| A grid that is too coarse is not trusted | when a finer or coarser grid would change a part a lot, the study says "Not judged: use a finer grid" in the table, on the model, in the report and in Claude's answer (`few_cells`) |
 | Undo, save and reopen, out of date, clone, Cancel, inches (°F, BTU/h, CFM) | `cooling_setup_check` |
 | Claude sets it up, solves it and reads it alone | `cooling_check`, case `by_ai`, and a recipe in the AI docs |
 
@@ -28,9 +29,9 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
   The cause is not found. It errs on the safe side, and the results of every case with a fan say it.
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results
   say so, and such a part is not called fine when it is near its limit.
-- **The closed case is only roughly confirmed**: its walls get 10.7 °C warmer than the room, 7.6 by a simple sum by hand.
-- **The checks ran on small grids** (12,000 cells) because the computer was shared. Only the fan's case also ran on Normal
-  (194,000 cells, 2 min 44 s): its chip came out at 69.2 °C there and 77.9 °C on the small grid. So use Normal for numbers.
+- **The checks ran on small grids** (12,000 cells) because the computer was shared. Two cases also ran on Normal:
+  with a fan (194,000 cells, 3 min 17 s) the chip came out at 69.2 °C there and 77.9 °C on the small grid; with two grilles
+  (199,000 cells, 2 min 30 s) at 96.9 °C and 100.6 °C. So use Normal for numbers.
 - **Parts less than 0.1 mm apart count as touching**, and thin walls that stand slanted are worked out in steps: how much heat they
   spread is a rough guess. The results say so.
 - **Fast, whirling air** takes up heat within about 20 % of what is calculated. Such a part is only green with that much to spare.
