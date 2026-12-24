@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 256 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 260 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -262,6 +262,10 @@ Fission 180 offers 256 tools to AI apps (through MCP, the built-in chat panel an
 | [`check_configurations`](fission180://docs/reference/check_configurations.md) | Check configurations | Parameters | SOLID > CONFIGURE > Configuration Table > Check All | read-only | an open design |
 | [`repair_configuration_table`](fission180://docs/reference/repair_configuration_table.md) | Repair the configuration table | Parameters | SOLID > CONFIGURE > Configuration Table (of a design whose table is damaged) | changes the design (one undo step) | an open design |
 | [`lattice`](fission180://docs/reference/lattice.md) | Volumetric Lattice | Modify | SOLID > MODIFY > Volumetric Lattice | changes the design (one undo step) | an open design |
+| [`generative_study`](fission180://docs/reference/generative_study.md) | Generative Study | Simulation | GENERATIVE DESIGN > STUDY > New Study | changes the design (one undo step) | an open design |
+| [`generate_outcomes`](fission180://docs/reference/generate_outcomes.md) | Generate | Simulation | GENERATIVE DESIGN > GENERATE > Generate | changes the design (one undo step) | an open design, a solid body |
+| [`list_outcomes`](fission180://docs/reference/list_outcomes.md) | Explore | Simulation | GENERATIVE DESIGN > EXPLORE > Explore | read-only | an open design |
+| [`make_outcome`](fission180://docs/reference/make_outcome.md) | Make a Body of an Outcome | Simulation | GENERATIVE DESIGN > EXPLORE > Make a Body of It | changes the design (one undo step) | an open design, a solid body |
 | [`code_part`](fission180://docs/reference/code_part.md) | Code | Create (SOLID) | SOLID > CREATE > Code | changes the design (one undo step) | nothing |
 | [`run_steps`](fission180://docs/reference/run_steps.md) | Run several steps | Timeline (history) | Several commands in a row, as one Undo step | changes the design (one undo step) | nothing |
 
@@ -546,6 +550,10 @@ Fission 180 offers 256 tools to AI apps (through MCP, the built-in chat panel an
 - [`study_setup`](fission180://docs/reference/study_setup.md): Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and DOF View): every constraint, load and mesh control (id, kind, values, what it is on, status ok / suppressed / lost its faces), each body's study material, gravity, the bonded contacts (bodies closer than the contact tolerance are glued), bodies that overlap or touch only along an edge or at a corner, how each piece could still move (free_motions: empty when everything is held), and the last mesh.
 - [`edit_study_item`](fission180://docs/reference/edit_study_item.md): Change a constraint, load or local mesh control of a study (what its browser row's Edit, Suppress and Delete do), one undo step.
 - [`show_study_results`](fission180://docs/reference/show_study_results.md): Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them.
+- [`generative_study`](fission180://docs/reference/generative_study.md): Make a generative study, or change one (study): parts found between the bodies to keep, drawn first as separate bodies (a boss round each bolt).
+- [`generate_outcomes`](fission180://docs/reference/generate_outcomes.md): Work out the outcomes of a generative study on this computer: one for each way of making, objective and material.
+- [`list_outcomes`](fission180://docs/reference/list_outcomes.md): The outcomes of a generative study: mass, safety factor, largest movement and stress of its Static Stress check, how well it can be made, whether it meets today's limits, and the recommended one with the reason.
+- [`make_outcome`](fission180://docs/reference/make_outcome.md): Put an outcome into the design.
 
 ## Manufacture
 
@@ -608,7 +616,7 @@ Before you build (any job bigger than one step): 1. Call plan_approach with the 
 
 ### workspaces
 
-Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode), and DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every tool works from any workspace: never switch first. show_workspace shows one in the window so the person sees where you work; inspect_design says which is shown. To find a tool: list_tools with goal in plain words ("round the edges", "make it hollow", "turn a mesh into a solid") or with workspace; get_help topic tools lists them all.
+Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode), GENERATIVE DESIGN (generative_study) and DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every tool works from any workspace: never switch first. show_workspace shows one in the window so the person sees where you work; inspect_design says which is shown. To find a tool: list_tools with goal in plain words ("round the edges", "make it hollow", "turn a mesh into a solid") or with workspace; get_help topic tools lists them all.
 
 <a id="help-selectors"></a>
 

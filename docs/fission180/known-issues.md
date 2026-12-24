@@ -157,9 +157,9 @@ time you start it, but treat that as a safety net, not a plan.
   the Simulation workspace's linear studies (Static Stress, Modal Frequencies, Structural Buckling,
   Thermal, Thermal Stress); Render ([render.md](render.md): its renderer comes with the next full build);
   Electronics Cooling ([electronics-cooling.md](electronics-cooling.md));
-  Animation; and Manufacture's milling. Shape Optimization and Generative Design
-  ([generative-design.md](generative-design.md)) are built but still greyed out
-  while their results are being checked. It does **not** have
+  Animation; Generative Design ([generative-design.md](generative-design.md)); and
+  Manufacture's milling. Shape Optimization is built but still greyed out
+  while its results are being checked. It does **not** have
   the other simulation studies (nonlinear, event), turning, multi-axis or additive CAM, electronics or
   cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)

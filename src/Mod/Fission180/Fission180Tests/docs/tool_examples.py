@@ -2625,6 +2625,6 @@ GEN_EXAMPLES = [
     },
     {"tool": "generate_outcomes", "setup": "gen_study", "cubes": 1500, "volatile": True, "args": {"study": "Link"}, "note": "worked out and checked"},
     {"tool": "list_outcomes", "setup": "gen_done", "cubes": 1500, "volatile": True, "args": {}, "note": "the outcomes and which one to take"},
-    {"tool": "make_outcome", "setup": "gen_done", "cubes": 1500, "volatile": True, "args": {"as": "solid"}, "note": "the recommended one as a body"},
+    {"tool": "make_outcome", "setup": "gen_done", "cubes": 1500, "volatile": True, "args": {}, "note": "the recommended one as a body: its solid, or its form where only that keeps the limits"},
 ]  # fmt: skip
 EXAMPLES += GEN_EXAMPLES if generative_tools.READY else []  # (none for a grey workspace)

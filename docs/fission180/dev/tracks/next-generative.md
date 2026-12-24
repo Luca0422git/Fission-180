@@ -9,17 +9,18 @@ you choose becomes a body.
 
 ## State
 
-**Switched off:** the workspace is grey and Claude is not offered its tools. All of it is built, from the ribbon to the finished body. The
-last independent review found one serious point here, which is mended. Before it is switched on:
+**Switched on** since 24 December, for the release after 0.1.0-beta.6. All of it is there, from the ribbon to the finished body, and Claude has
+its four tools with recorded example answers. An independent reviewer looked at ec3e8e33b1a and said yes; what came after
+is one mended bug (a closed design's run), clearer words and docs.
 
-1. "Any shape" and milling run once more with the newest rules, and the bracket's print gets to its end.
-2. The whole set of tests is green on the joined branch, in the window too.
-3. The strength check it shares with Shape Optimization has its last review points in (another helper is at it).
-4. The four example answers for Claude are recorded.
+What that rests on, and what is still open:
+
+- The strength check it shares with Shape Optimization has its last review points in, and the finished parts below were judged with it.
+- One small search ran from Generate to the editable form in the window, with nothing replaced by a stand-in.
+- **Not done:** a whole new run of every way of making with the final check. The parts below were found with older rules and judged again. The
+  bracket as a 3D print has never got to its end.
 
 ## Look at it in five minutes
-
-It is grey in a normal start. To look before it is switched on, start Fission 180 with `FISSION180_GENERATIVE=1` set.
 
 1. Draw two rings (outside 18 mm, hole 8 mm, 10 mm high), 60 mm apart, and a box between them where a tool needs room.
 2. Workspace button > **GENERATIVE DESIGN**, **New Study**. **Keep**: the two rings. **Avoid**: the box.
