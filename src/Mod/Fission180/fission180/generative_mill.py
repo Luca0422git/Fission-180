@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """What a round cutter leaves, for the smooth body of a milled outcome, and one outline all through, for a cut one (NumPy and
-SciPy only).
+SciPy only, but for Outline.exact).
 
 The optimizer keeps the tool's ways free on its cubes. Smoothing the surface and moving it for the volume then close
 corners and narrow slots again, and an avoided body with square corners cannot be cut round by a round tool at all. So the
@@ -73,6 +73,181 @@ class Outline:
         inner = slice(pad, layers.shape[0] - pad)
         one = (layers[inner] * count[inner]).sum(axis=0) / count[inner].sum(axis=0)
         return np.moveaxis(np.broadcast_to(one, layers.shape), 0, self.axis).copy()
+
+    def exact(self, made):
+        """What voxel_solid.solid made, as a plate cut along one smooth line all through, in place of flat facets that lean a
+        little; None where that gives no sound solid. FreeCAD only."""
+        import FreeCAD as App
+        import Part
+
+        from . import voxel_solid
+
+        work, want = made.work, made.facts["volume"]
+        points, triangles = work.free
+        middle = 0.5 * made.work.grid.shape[self.axis] + 0.137  # (beside every cube's middle and side)
+        lines = [work.in_mm(line) for line in sliced(points, triangles, self.axis, middle)]
+        if not lines:
+            return None
+        box = made.original.BoundBox
+        low, high = ((box.XMin, box.XMax), (box.YMin, box.YMax), (box.ZMin, box.ZMax))[self.axis]
+        way = [0.0] * 3
+        way[self.axis] = high - low + 4.0 * work.step
+        flat = [a for a in range(3) if a != self.axis]
+
+        def corner(q):
+            at = [low - 2.0 * work.step] * 3
+            at[flat[0]], at[flat[1]] = float(q[0]), float(q[1])
+            return App.Vector(*at)
+
+        def plate(rings):
+            wires = []
+            for ring in rings:
+                edges = []
+                for a, middle, b in arcs(ring, 0.08 * work.step):  # (so close they stay to the line)
+                    a, b = corner(a), corner(b)
+                    edges.append((Part.LineSegment(a, b) if middle is None else Part.Arc(a, corner(middle), b)).toShape())
+                if edges:
+                    wires.append(Part.Wire(edges))
+            face = Part.makeFace(wires, "Part::FaceMakerBullseye")
+            return voxel_solid._common(face.extrude(App.Vector(*way)), made.original, made.volumes, made.facts["pieces"])
+
+        rings, best = [evenly(line[:, flat], 0.5 * work.step) for line in lines], None
+        for turn in range(12):
+            try:
+                out = plate(rings)
+                words, places = voxel_solid._looked_at(out, work.step)
+            except Exception:  # (a line that crosses itself, or a cut OpenCASCADE gives up on)
+                out, words, places = None, "", []
+            sound = out is not None and (places or not words) and abs(out.Volume / want - 1.0) < 0.02
+            if sound and (best is None or (words != "", len(places)) < (best[1] != "", len(best[2]))):
+                best = out, words, places, rings
+            if best is None:  # (all of it a little to one side)
+                rings = [shifted(ring, ring, 0.04 * work.step * (1 if turn % 2 else -1) * (turn + 1), FAR) for ring in rings]
+                continue
+            if not best[1]:
+                break
+            # where the line nearly runs along a face or past an edge, the cut leaves a strip: there it goes a little aside
+            spots = np.array(best[2], float)[:, flat]
+            by = 0.05 * work.step * (turn // 2 + 1) * (1 if turn % 2 else -1)
+            rings = [shifted(ring, spots, by, 2.0 * work.step) for ring in best[3]]
+        return best[0] if best else None
+
+
+def shifted(ring, spots, by, around):
+    """A closed line in a plane moved aside by `by` near the spots, less and less up to `around` from them."""
+    if not len(ring):
+        return ring
+    far = np.min(np.linalg.norm(ring[:, None] - np.asarray(spots)[None], axis=2), axis=1)
+    along = np.roll(ring, -2, axis=0) - np.roll(ring, 2, axis=0)
+    aside = np.stack([along[:, 1], -along[:, 0]], axis=1) / np.maximum(np.linalg.norm(along, axis=1), 1e-12)[:, None]
+    return ring + (by * np.clip(1.5 - 1.5 * far / around, 0.0, 1.0))[:, None] * aside
+
+
+def sliced(points, triangles, axis, at):
+    """The closed lines [(n, 3) points] in which a closed mesh meets the plane x[axis] = at."""
+    points, triangles = np.asarray(points, float), np.asarray(triangles, np.int64)
+    side = points[:, axis] > at
+    onward = {}
+    for t in triangles[side[triangles].any(axis=1) & ~side[triangles].all(axis=1)]:
+        cut = [(a, b) for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])) if side[a] != side[b]]
+        cut.sort(key=lambda ab: side[ab[0]])  # (in by the edge that goes up, out by the one that comes down)
+        onward[tuple(sorted(cut[0]))] = tuple(sorted(cut[1]))
+    out = []
+    while onward:
+        first, now = next(iter(onward.items()))
+        del onward[first]
+        line = [first]
+        while now != first and now in onward:
+            line.append(now)
+            now = onward.pop(now)
+        a, b = points[[e[0] for e in line]], points[[e[1] for e in line]]
+        share = (at - a[:, axis]) / (b[:, axis] - a[:, axis])
+        out.append(a + share[:, None] * (b - a))
+    return out
+
+
+def evenly(line, apart):
+    """A closed line (n, 2 or 3) with about so much between its points; none for a crumb of less than twelve of them."""
+    line = np.asarray(line, float)
+    around = np.vstack([line, line[:1]])
+    way = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(around, axis=0), axis=1))])
+    many = int(round(way[-1] / apart))
+    if many < 12:
+        return line[:0]
+    at = np.arange(many) * way[-1] / many
+    return np.stack([np.interp(at, way, around[:, i]) for i in range(line.shape[1])], axis=1)
+
+
+def arcs(ring, near):
+    """A closed line in a plane (n, 2) as arcs and straight pieces that run into one another without a corner, within `near`
+    of its points: [(from, a point on the arc or None when it is straight, to)]. Each piece goes as far as it may."""
+    n = len(ring)
+    if n < 12:
+        return []
+    ring = 0.25 * np.roll(ring, 1, axis=0) + 0.5 * ring + 0.25 * np.roll(ring, -1, axis=0)
+    along = np.roll(ring, -2, axis=0) - np.roll(ring, 2, axis=0)
+    along = along / np.maximum(np.linalg.norm(along, axis=1), 1e-12)[:, None]
+    out, i = [], 0
+    while i < n:
+        best, far, step = None, i, 2
+        while step:
+            j = min(far + step, n) if best else min(i + step, n)
+            pair = _two_arcs(ring[i], along[i], ring[j % n], along[j % n])
+            if pair and _off(pair, ring[np.arange(i + 1, j) % n]) <= near and j - i <= n // 3:
+                best, far, step = pair, j, 0 if j == n else 2 * step
+            elif best or step > 1:
+                step //= 2
+            else:  # (two neighbours: as they are)
+                best, far, step = [(ring[i], None, ring[j % n])], j, 0
+        out += best
+        i = far
+    return out
+
+
+def _two_arcs(p, u, q, v):
+    """Two arcs from p (going along u) to q (going along v) that meet without a corner, or None."""
+    way, both, bend = q - p, u + v, 2.0 * (1.0 - float(u @ v))
+    if bend < 1e-9:
+        if float(way @ v) <= 0:
+            return None
+        d = float(way @ way) / (4.0 * float(way @ v))
+    else:
+        d = (-float(way @ both) + math.sqrt(float(way @ both) ** 2 + bend * float(way @ way))) / bend
+    if not 0.0 < d < 2.0 * float(np.linalg.norm(way)) + 1e-12:
+        return None
+    joint = 0.5 * (p + q + d * (u - v))
+    return [(p, _between(p, u, joint), joint), (joint, _between(q, -v, joint), q)]
+
+
+def _between(p, u, q):
+    """The middle of the arc that leaves p along u and ends in q; None when it is straight."""
+    chord = q - p
+    length = max(float(np.linalg.norm(chord)), 1e-12)
+    aside = u - float(u @ chord) / length**2 * chord
+    height = 0.5 * length * math.tan(0.5 * math.atan2(float(np.linalg.norm(aside)), float(u @ chord) / length))
+    if height < 1e-4 * length:
+        return None
+    return p + 0.5 * chord + aside / np.linalg.norm(aside) * height
+
+
+def _off(pieces, points):
+    """The farthest of the points from the pieces (they lie beside them, not past their ends)."""
+    if not len(points):
+        return 0.0
+    least = np.full(len(points), np.inf)
+    for a, middle, b in pieces:
+        if middle is None:
+            way = b - a
+            share = np.clip((points - a) @ way / max(float(way @ way), 1e-300), 0.0, 1.0)
+            off = np.linalg.norm(points - a - share[:, None] * way, axis=1)
+        else:
+            chord = 0.5 * (a + b)
+            high = middle - chord
+            height = float(np.linalg.norm(high))
+            radius = (0.25 * float((b - a) @ (b - a)) + height**2) / (2.0 * height)
+            off = abs(np.linalg.norm(points - (middle - high / height * radius), axis=1) - radius)
+        least = np.minimum(least, off)
+    return float(least.max())
 
 
 class Rule:

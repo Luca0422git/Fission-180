@@ -119,5 +119,52 @@ class Cutter(unittest.TestCase):
         self.assertGreater(out[PAD + 30, PAD + 30, PAD + 3], 0)
 
 
+class Line(unittest.TestCase):
+    """A cut part's outline as arcs and straight pieces."""
+
+    def flower(self, n=300):
+        a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+        far = 12 + 3 * np.cos(5 * a)
+        return np.stack([far * np.cos(a), far * np.sin(a)], axis=1)
+
+    def test_a_slice_of_a_closed_mesh_is_its_closed_lines(self):
+        p = np.array([(x, y, z) for x in (0, 4) for y in (0, 3) for z in (0, 2)], float)
+        t = np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)])
+        both = np.vstack([p, p + (10, 0, 0)])
+        lines = generative_mill.sliced(both, np.vstack([t, t + 8]), 2, 0.7)
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertTrue(np.allclose(line[:, 2], 0.7))
+            x, y = line[:, 0], line[:, 1]
+            self.assertAlmostEqual(abs(0.5 * (x * np.roll(y, -1) - y * np.roll(x, -1)).sum()), 12.0)
+
+    def test_arcs_stay_near_and_join_without_a_corner(self):
+        ring = generative_mill.evenly(self.flower(), 0.5)
+        for near in (0.05, 0.2):
+            pieces = generative_mill.arcs(ring, near)
+            self.assertLess(len(pieces), len(ring) / 2)
+            self.assertLess(generative_mill._off(pieces, ring), near + 0.03)  # (0.03: what smoothing the line takes)
+            for (a, middle, b), (c, other, d) in zip(pieces, pieces[1:] + pieces[:1]):
+                self.assertTrue(np.allclose(b, c))
+                self.assertGreater(float(self.end(a, middle, b) @ -self.end(d, other, c)), 0.99)
+
+    @staticmethod
+    def end(a, middle, b):
+        """The way an arc goes at its end b."""
+        if middle is None:
+            return (b - a) / np.linalg.norm(b - a)
+        chord, high = b - a, middle - 0.5 * (a + b)
+        half = 2.0 * np.arctan2(2.0 * np.linalg.norm(high), np.linalg.norm(chord))
+        out = chord / np.linalg.norm(chord) * np.cos(half) - high / np.linalg.norm(high) * np.sin(half)
+        return out / np.linalg.norm(out)
+
+    def test_a_crumb_is_no_line_and_a_nudge_is_local(self):
+        self.assertEqual(generative_mill.arcs(generative_mill.evenly(0.05 * self.flower(), 0.5), 0.05), [])
+        ring = generative_mill.evenly(self.flower(), 0.5)
+        moved = np.linalg.norm(generative_mill.shifted(ring, ring[:1], 0.2, 2.0) - ring, axis=1)
+        self.assertAlmostEqual(moved[0], 0.2)
+        self.assertEqual(moved[len(ring) // 2], 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

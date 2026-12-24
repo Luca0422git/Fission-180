@@ -141,6 +141,10 @@ def work(folder, tell=None):
                 rule = pickle.load(handle)
         found = voxel_solid.solid(grid, density, shape, keep=keep, volume=asked["volume"],
                                   known=known if known.size else None, progress=progress, rule=rule, **asked["more"])
+        better = rule.exact(found) if hasattr(rule, "exact") else None  # (a cut part: one line all through)
+        if better is not None:
+            found.shape = better
+            found.facts.update(needles="", faces=len(better.Faces), solid_volume=better.Volume, solid_pieces=len(better.Solids))
         found.shape.exportBrep(os.path.join(folder, "solid.brep"))
         np.savez(os.path.join(folder, "out.npz"), points=np.asarray(found.points, float),
                  triangles=np.asarray(found.triangles, np.int64))

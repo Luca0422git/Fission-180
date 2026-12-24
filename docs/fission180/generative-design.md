@@ -36,7 +36,7 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
 | **Unrestricted** | Any shape. Often the lightest, and the hardest to make. |
 | **3D print** | No overhang flatter than the angle you type (45° suits most printers), so it needs no supports inside. Tick several build directions to compare them. |
 | **Milling** | The tool reaches every place from the sides you tick, and nothing is narrower than the tool. Inside corners are as round as the tool. |
-| **Cutting** | The same outline all the way through, for a laser or a waterjet. |
+| **Cutting** | The same outline all the way through, for a laser or a waterjet: walls of straight and round pieces that run into one another. |
 
 ## Generate
 
