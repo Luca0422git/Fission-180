@@ -16,6 +16,7 @@ What does the work comes from the other pieces, through ENGINE (the tests put a 
 
 import json
 import math
+import os
 import shutil
 import tempfile
 import threading
