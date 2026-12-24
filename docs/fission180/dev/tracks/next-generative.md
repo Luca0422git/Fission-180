@@ -16,40 +16,44 @@ you choose becomes a body.
 The same part each time: two small aluminium bosses 60 mm apart with a tool's room between them, 3,500 cubes, a safety factor of 2 asked.
 "Found" is the Static Stress study's answer, never the search's own guess.
 
-| Way | Found | Weight | Time | Result |
-|---|---|---|---|---|
-| Any shape, lightest | 2.79 | 49.9 g | 84 s | holds, first try |
-| 3D print, upwards | 2.18, and 2.07 on the finer mesh | 41.6 g | 227 s | holds; two weights tried; 0.9 % of the surface needs supports, and 7.1 % more on the bodies kept |
-| Milling from above and below, 6 mm cutter | | | | no result: the smooth body is refused as unsound; being looked into |
-| Cutting | | | | not run yet |
-| Two parts in one go | | | | not run yet |
-| The jet engine bracket (GE, 2013) | | | | not run yet |
+**These are trials (third round, 24 December): the smooth body and the check itself are still being changed, so everything runs once more.**
 
-The same lightest part on a finer grid (6,000 cubes) came out heavier, not lighter: 53.7 g with 2.17 (2.07 on the finer mesh), five
-weights tried, 574 s. An earlier version found 40.0 g with 2.95 on that grid. So the weight of one search is a matter of luck to
-about a quarter, and the grid is not the reason. "The lightest" means the lightest of the ones tried that holds, and the part says how
-many that were.
+| Way | Found | Weight | Weights tried | Time | Result |
+|---|---|---|---|---|---|
+| Any shape, lightest | 2.07 | 50.5 g | 3 | 332 s | holds |
+| 3D print, upwards | 2.67 | 45.7 g | 5 | 637 s | holds |
+| Milling from above and below, 6 mm cutter | 2.13 | 48.9 g | 3 | 300 s | holds; the cutter misses 0.009 % of the surface |
+| Cutting | 1.97 | 54.3 g | 4 | 247 s | **too weak** by a little, and says so |
+| Stiffest, any shape and printed, in one go | 2.06 and 2.72 | 43.0 g and 48.3 g | 1 each | 335 s | both hold |
+| With its own weight a hundred times over | 2.07 | 43.0 g | 1 | 228 s | holds |
+| The jet engine bracket (GE, 2013) | | | | | the first run held it at the wrong faces (the outside of the bolts' rings) and says nothing; it is made again |
 
-In two of these parts the highest stress sat where material had grown over a boss's end face to the edge of its bolt hole. Nothing grows
-there any more: the whole end face of a boss stays free, and a ring twice as wide as the hole on a larger face. The corner between a
-kept body and what grew on it is rounded, because sharp notches there broke first. The runs above are from before that.
+The safety factors of most of these are read at the rim of a hole that is held Fixed. Such a rim is a sharp edge held perfectly stiff, and
+the stress there grows with every finer mesh (129 MPa as checked, 282 MPa with elements a sixteenth as long). The shared check is being
+changed for that, so the weights above will change too.
+
+The weight of one search is a matter of luck to about a quarter. "The lightest" means the lightest of the ones tried that holds, and the
+part says how many that were.
 
 ## What I decided
 
 - **A narrow pass is not a pass yet.** Under 1.25 times the safety factor asked, the part is checked again on a finer mesh and the lower
   number counts (the rule of Shape Optimization). So the parts aim at 1.3 times what was asked and are a little heavier for it.
-- When the check says too weak, the ribs get evenly thicker, or another shape is searched, six bodies at most. The part says how much
-  weight that added; it can never get heavier than 98 % of the solid space.
+- When the check says too weak, the ribs get evenly thicker, or another shape is searched, six bodies at most. A body that does not come out
+  sound, or that no study can be made of, counts as one of the six; the search goes on with another weight, and the part says how many
+  were left out. It also says how much weight thicker ribs added; it can never get heavier than 98 % of the solid space.
 - A milled part whose surface the cutter does not reach (more than 1 %) says so and is not recommended. The bodies you keep are
   counted apart. Inside corners round an avoided body get the cutter's radius.
 - A part whose check gives no answer is "Not checked", never green.
-
 - A part whose search could not keep everything that was asked (too thin, not makeable that way) says so and is never recommended.
+- Cut parts come from one sheet, as thick as what the kept bodies share along the cut. The part says how thick that is.
 - Headset and phone leave this workspace out, like Simulation: the solver and SciPy are not there. A design with such parts opens
   there and keeps them.
 
 ## Missing
 
-- **The editable form.** The button is there and grey: make a solid body instead.
-- Each part takes about 3 MB in the design file.
+- **The editable form** works and is still grey. An outcome becomes a form you push and pull; a second step keeps the avoided bodies free
+  and the kept ones exact, and the form gets a Static Stress check of its own. On real bodies 2 of 3 became one so far. The button
+  opens when the rate on all the parts above is known.
+- Each part takes 3 to 4 MB in the design file.
 - Costs, casting, slanted tool or print directions, vibration limits.

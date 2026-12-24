@@ -24,7 +24,7 @@ of making, and lets a person compare them. Fission 180 does it on the person's o
 | Outcome view: thumbnails, scatter plot, table, filters, compare up to four | Explore, under the 3D view: Pictures, Table, Chart, filters, up to four side by side | there |
 | Recommended outcomes | One, with the reason in words | there |
 | Create design from outcome as a solid | A solid with the kept bodies' exact faces | there |
-| Create design from outcome as an editable T-spline | Make an Editable Form of It: a form and a step that keeps the avoided bodies free and the kept ones exact; checked by itself | there |
+| Create design from outcome as an editable T-spline | Make an Editable Form of It: a form and a step that keeps the avoided bodies free and the kept ones exact; checked by itself. Grey until its rate on real parts is known | not yet |
 | Cloud credits, several hundred outcomes | On this computer, one after the other | differs |
 | Fluid paths (flow objective) | Not there | left out |
 | Piece costs (aPriori) | Not there | left out |

@@ -21,6 +21,8 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
 4. **CONDITIONS > Structural Constraints**: click the bolt holes and choose Fixed. **Structural Loads**: click what is pushed
    or pulled and type how hard. Loads that do not come at the same time go into load cases of their own (**New Load Case**):
    the part has to stand each of them.
+   Click the **inside** of a hole, not the round outside of the ring: material may grow over the outside, and what is covered cannot
+   be held or pushed any more. Fission 180 refuses such a face and says which one it is.
 5. **CRITERIA > Objective**: "A light part that is strong enough" with a safety factor of 2 is a good beginning
    (10 is the most: a Static Stress study shows nothing above 15). "The stiffest part" keeps the same safety factor. Without a
    target mass it fills 30 % of the space, and more where that is too weak. A target mass you type stays as you typed it: when it is
@@ -54,6 +56,8 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 - The part says how many weights were tried. It is the lightest **of those**: a finer Detail may find a lighter one.
 - A part that only just passes is checked a second time with a finer mesh, and the lower number counts. You can read both.
 - When none passes, the part says so and is never recommended.
+- A part that lost more than a quarter of a face that is held or loaded has no safety factor: the study would not have pressed on what
+  you asked for.
 
 ## Explore
 
@@ -73,7 +77,7 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 
 - **Make a Body of It**: a solid. Its kept bodies are exactly the ones you drew, so your bolts fit. Add holes and fillets, make a
   drawing, export it.
-- **Make an Editable Form of It** puts a form into the design that you push and pull (Edit Form). A second step in the timeline, "Cut
+- **Make an Editable Form of It** (grey for now: it is still being tried on real parts) puts a form into the design that you push and pull (Edit Form). A second step in the timeline, "Cut
   to the Original", keeps the avoided bodies and the bolts' rooms free and the kept bodies exact, however you pull it. The form is a
   little off the body that was checked, so it gets a Static Stress study of its own; the outcome's text says what it found ("As an
   editable form: safety factor ..."). After pulling it, run a study again. The button is grey, with the reason, where no form came out

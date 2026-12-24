@@ -347,6 +347,32 @@ class Tries(unittest.TestCase):
         rows[0]["stuck"] = [75.93]
         self.assertEqual(core.next_try(self.goal, rows, 18.9)["shape"], 1)  # (thinner may do)
 
+    def test_a_refused_body_is_a_try_that_failed(self):
+        def refused(*rows):
+            return [{"shape": s, "mass": m, "searched": w, "density": "there"} for s, m, w in rows]
+
+        new = core.after_refusal(self.goal, [], refused((1, 40.0, 40.0)), 18.9)
+        self.assertEqual((new["shape"], round(new["mass"], 3)), (1, 43.2))
+        new = core.after_refusal(self.goal, [], refused((1, 40.0, 40.0), (1, 43.2, 40.0)), 18.9)
+        self.assertEqual((new["shape"], round(new["mass"], 3)), (None, 46.0))
+        self.assertIsNone(core.after_refusal(self.goal, [], refused(*[(i, 40.0 + 5 * i, 40.0 + 5 * i) for i in range(core.TRIES)]), 18.9))
+        held = self.tries((1, 50.0, 3.0))  # (one that holds: nothing heavier is worth it)
+        new = core.after_refusal(self.goal, held, refused((2, 47.0, 47.0)), 18.9)
+        self.assertEqual((new["shape"], round(new["mass"], 2)), (None, 40.89))
+        self.assertEqual(len(held), 1)
+        for step in range(8):  # (never the same twice, never for ever)
+            row = core.after_refusal(self.goal, held, rows := (rows if step else refused((2, 42.5, 42.5))), 18.9)
+            if row is None:
+                break
+            self.assertTrue(18.9 < row["mass"] < 50.0)
+            self.assertFalse(any(abs(row["mass"] / r["mass"] - 1) < 0.004 and r["shape"] == row["shape"] for r in rows))
+            rows.append({"shape": row["shape"] or 3 + step, "mass": row["mass"], "searched": row["mass"], "density": "there"})
+        self.assertIsNone(row)
+        typed = dict(self.goal, goal=core.STIFF, mass=0.05)
+        new = core.after_refusal(typed, [], refused((1, 50.0, 50.0), (1, 54.0, 50.0)), 18.9)
+        self.assertEqual((new["shape"], round(new["mass"], 3)), (None, 52.0))
+        self.assertIsNone(core.next_try(self.goal, self.tries((1, 37.4, 1.93)), 18.9, refused=refused(*[(2, 40.0, 40.0)] * 5)))
+
     def test_the_same_search_is_not_made_twice(self):
         """2026-12-24: 44.96 g gave no sound solid, 48.51 g of the same shape was too weak, and 44.96 g was searched again."""
         rows = self.tries((1, 52.9, 2.54), (2, 48.51, 1.33))

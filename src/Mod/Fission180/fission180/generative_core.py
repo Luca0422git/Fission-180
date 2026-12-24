@@ -258,6 +258,8 @@ def near_aim(goal, row):
 OVER = 1.04 * shape_study_core.NEAR  # times the safety factor asked
 UNDER = 1.07  # the movement allowed is so many times what is aimed at
 WORTH = 0.98  # with a body that holds, another try has to promise at least so much less weight (5 % less strength)
+THICKER_BY = 1.08  # the next body's mass after one that did not come out sound
+OTHERS, NEARBY = (1.15, 0.87, 1.3, 0.75), (1.04, 0.96)  # times the weight of a shape that gave no sound body: other shapes to search
 LOWER = 0.85  # of its weight: what another search is asked for then
 STEEP = 3.0  # to begin with: 1 % more weight makes a shape about so many % stronger
 
@@ -310,17 +312,37 @@ def form_text(row, length=None, mass=None):
     return out
 
 
-def next_try(goal, tries, least=0.0, most=float("inf")):
+def after_refusal(goal, tries, refused, least=0.0, most=float("inf")):
+    """next_try's row after a body that did not come out sound or that no study could be made of, or None. refused: [{"shape", "mass"
+    (kg, asked for), "searched" (what its search gave), "density" (None: no shape was found at all)}], the newest last. It is a try that
+    failed: the shape gets another chance with thicker ribs, where narrow places close, and then another weight is searched."""
+    if len(tries) + len(refused) >= TRIES:
+        return None
+    last = refused[-1]
+    best = min((t["mass"] for t in tries if t["good"] and t["mass"]), default=None)
+    most = most if best is None else min(most, WORTH * best)
+    first = sum(r["shape"] == last["shape"] for r in refused) == 1 and all(t["shape"] != last["shape"] for t in tries)
+    if first and last.get("density") is not None and THICKER_BY * last["mass"] <= most:
+        return {"mass": float(THICKER_BY * last["mass"]), "shape": last["shape"]}
+    had = [m for row in list(tries) + list(refused) for m in (row["mass"], row.get("searched")) if m]
+    for step in NEARBY if goal.get("mass") else OTHERS:  # (a mass that was typed is kept to about that)
+        mass = step * last["searched"]
+        if 1.02 * least < mass <= most and all(abs(mass / m - 1.0) > 0.02 for m in had):
+            return {"mass": float(mass), "shape": None}
+    return None
+
+
+def next_try(goal, tries, least=0.0, most=float("inf"), refused=()):
     """{"mass": kg, "shape": number or None} of the next try, or None when no other one is worth it.
     tries: [{"shape": which search it came from, "found" (the real study's safety factor), "moved", "mass", "wanted" (the mass
-    asked for), "good"}], the newest last. least, most: kg, what the kept bodies and the whole space weigh.
+    asked for), "good"}], the newest last. least, most: kg, what the kept bodies and the whole space weigh. refused: after_refusal's.
 
     The optimizer knows the highest stress from its cubes only, and that can be off by two; the real study leads. Every
     search ends in another shape, so its strength jumps. One shape with its ribs evenly thicker or thinner (shape: its number)
     gets steadily stronger with its weight: that is how the limit is met, with the shape that gets there lightest. Where none
     does (shape None) a new search is made for the mass. A body that holds is not the end while tries are left: a thinner one, and
     then another search with less material, may hold too."""
-    if not tries or len(tries) >= TRIES:
+    if not tries or len(tries) + len(refused) >= TRIES:
         return None
     if goal["goal"] != LIGHT and (goal.get("mass") or any(t["good"] for t in tries)):
         return None  # (the stiffest part: a mass that was asked for stays; without one it gets heavier until it holds)
@@ -335,7 +357,8 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
         lines.append((wish, shape, min(max(wish, least + grown * (1 - part)), least + grown * (1 + part)), there, mine))
 
     def tried(mass, mine):  # (or it came out at another weight than it was asked for)
-        return any(abs(mass / m - 1.0) < 0.004 for t in mine for m in (t["mass"], t.get("wanted")) if m)
+        had = [t["mass"] for t in refused if t["shape"] == mine[0]["shape"]]
+        return any(abs(mass / m - 1.0) < 0.004 for m in had + [m for t in mine for m in (t["mass"], t.get("wanted")) if m])
 
     def stuck(mass, mine):  # (thicker, or thinner, this shape came out as the same body again)
         return any((mass > t["mass"]) == (other > t["mass"]) for t in mine for other in t.get("stuck") or ())
@@ -352,7 +375,7 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
         if mass >= WORTH * best["mass"]:
             return None
     # (nor what a search was made for before, whose body came out sound only with thicker ribs)
-    new = mass > 1.02 * least and all(abs(mass / m - 1.0) > 0.02 for t in tries for m in (t["mass"], t.get("searched")) if m)
+    new = mass > 1.02 * least and all(abs(mass / m - 1.0) > 0.02 for t in list(tries) + list(refused) for m in (t["mass"], t.get("searched")) if m)
     if new and len(lines) < SEARCHES:
         return {"mass": float(min(mass, most)), "shape": None}
     if best is not None or tried(edge, mine) or stuck(edge, mine) or not least < edge <= most:

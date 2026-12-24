@@ -20,6 +20,8 @@ from fission180 import bodies, generative as gen, generative_core as core
 from fission180 import simulation as sim
 from Fission180Tests.headless.sim_benchmarks import material as give_material
 
+os.environ["FISSION180_GENERATIVE"] = "1"  # (what is still kept back is open here)
+
 V = App.Vector
 _count = [0]
 
@@ -70,7 +72,10 @@ def face(thing, test):
 
 
 def hole(thing):
-    return thing, face(thing, lambda f: isinstance(f.Surface, Part.Cylinder))
+    """The inside of its narrowest hole. (The first cylinder of a ring is its outside: the bracket was held there, 2026-12-24.)"""
+    faces = bodies.global_shape(thing).Faces
+    inside = [i for i, f in enumerate(faces) if isinstance(f.Surface, Part.Cylinder) and gen._face_words(f) == "the inside of a hole"]
+    return thing, "Face%d" % (min(inside, key=lambda i: faces[i].Surface.Radius) + 1)
 
 
 def top(thing):
@@ -107,8 +112,8 @@ class Check:
 
     ratio, seen = 1.1, []
 
-    def __init__(self, shape, setup, element_size=0.0):
-        self.shape, self.setup, self.turns, self.size = shape, setup, 0, element_size
+    def __init__(self, shape, setup, element_size=0.0, like=None):
+        self.shape, self.setup, self.turns, self.size, self.like = shape, setup, 0, element_size, like
         Check.seen.append(self)
         self.message = "no answer"
 
@@ -139,7 +144,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(unlaid=False, full=None, formed=None)
+STATE.update(shut=None, unlaid=False, full=None, formed=None)
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -180,10 +185,10 @@ def stand_in():
         STATE["first"], STATE["volume"] = STATE["first"] or volume, volume
         STATE["more"] = volume / STATE["first"] if STATE["follow"] else 1.0
         STATE["bodies"].append(volume)
-        if STATE["unsound"]:
+        if STATE["unsound"] or STATE["shut"] and STATE["shut"](volume):
             from fission180.voxel_core import VoxelError
 
-            STATE["unsound"] -= 1
+            STATE["unsound"] -= STATE["unsound"] > 0
             raise VoxelError("The body could not be made into a clean solid.")
         slab = Part.makeBox(80, 14 if len(STATE["asked"]) % 2 else 18, 6, V(-10, -7, 2))
         read = []
@@ -345,8 +350,8 @@ def mouths():
     def cone(a, b, high):
         return math.pi * high / 3 * (a * a + a * b + b * b)
 
-    def how(way, lean=45.0):
-        return gen._Rooms({"way": way, "along": "z"}, lean)
+    def how(way, lean=45.0, build="-z"):
+        return gen._Rooms({"way": way, "along": "z", "up": build}, lean)
 
     up, top = V(0, 0, 1), V(0, 0, 10)
     hole = Part.makeCylinder(4, 10)
@@ -357,11 +362,89 @@ def mouths():
     # (12.2 mm wide, a round of 2.88 mm taken off its foot: Pappus)
     off = 2 * math.pi * (12.2 - 2.88 * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * (1 - math.pi / 4) * 2.88**2
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), math.pi * 12.2**2 * 8 - off, "a round that starts flush with the end face")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print", 45.0, "+z"))), math.pi * 12.2**2 * 8 - off, "and where a print goes up from the face")
+    check(how("print", 45.0, "+z").key != how("print").key, "each build direction has rooms of its own")
     plate = Part.makeBox(80, 60, 10, V(-20, -30, 0)).cut(hole)
     near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), cone(8, 16, 8), "a hole in a plate: a ring round it")
     wall = Part.makeBox(4, 60, 20, V(10, -30, 10))
     room = gen._mouth([boss, wall], top, up, 4.0)
     check(all(s.isValid() and s.common(wall).Volume < 1e-6 for s in room), "another kept body beside it stays whole")
+
+
+def faces_that_stay():
+    """What is held or loaded has to be there in the finished part: said before Generate, and looked at after it."""
+    doc = App.newDocument("Stay")
+    doc.UndoMode = 1
+    rings = [body(doc, "Ring %d" % n, Part.makeCylinder(12, 9, V(x, 0, 0)).cut(Part.makeCylinder(5, 9, V(x, 0, 0)))) for n, x in ((1, 0), (2, 70))]
+    study = gen.create_study(doc, keep=rings)
+    outside = next("Face%d" % (i + 1) for i, f in enumerate(bodies.global_shape(rings[0]).Faces) if isinstance(f.Surface, Part.Cylinder) and f.Surface.Radius > 11)
+    check(hole(rings[0])[1] != outside, "the hole's inside is taken, not the ring's outside", (hole(rings[0]), outside))
+    held = sim.add_item(study, "constraint", "fixed", [(rings[0], outside)])
+    sim.add_item(study, "load", "force", [hole(rings[1])], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+    found = gen.precheck(study)
+    check([level for level, _t in found] == ["error"] and held.Label in found[0][1] and "the round outside of Ring 1" in found[0][1] and "inside of the hole" in found[0][1],
+          "a hold on a ring's outside: refused, with the face and the cure", found)
+    refused(lambda: gen.generate(study), "can grow over", "and Generate does not start")
+    collar = Part.makeBox(60, 60, 60, V(-30, -30, -25)).cut([Part.makeCylinder(12, 60, V(0, 0, -25)), Part.makeBox(40, 8, 60, V(0, -4, -25))])
+    gen.set_space(study, avoid=[body(doc, "Collar", collar)])
+    found = gen.precheck(study)
+    check([level for level, _t in found] == ["warning"] and "grow over 1" in found[0][1], "all but a slot of 8 mm kept free: a note", found)
+    gen.set_space(study, avoid=[])
+    doc.removeObject(held.Name)
+    sim.add_item(study, "constraint", "fixed", [hole(rings[0])])
+    check(gen.precheck(study) == [], "on the hole's inside: nothing to say", gen.precheck(study))
+
+    side = next(f for f in bodies.global_shape(rings[1]).Faces if isinstance(f.Surface, Part.Cylinder) and f.Surface.Radius > 11)
+    inner = bodies.global_shape(rings[1]).getElement(hole(rings[1])[1])
+    whole = gen.Space(study).keep
+    cover = whole[1].fuse(Part.makeBox(40, 40, 9, V(70, -20, 0)).cut(Part.makeCylinder(5, 9, V(70, 0, 0))))
+
+    class Asked(Setup):
+        items = [{"category": "load", "kind": "force", "label": "Force 1", "options": {}, "elements": [side]}, {"category": "constraint", "kind": "fixed", "label": "Fixed 1", "options": {}, "elements": [inner]}]
+
+    check(gen.lost_faces(whole[1], Asked({})) == [], "both faces are whole")
+    lost = gen.lost_faces(cover, Asked({}))
+    check(len(lost) == 1 and lost[0][0] == "Force 1" and abs(lost[0][1] - 0.5) < 0.01, "half of one is covered", lost)
+    before = gen.ENGINE["setup"], gen.ENGINE["solid"]
+    gen.ENGINE["setup"] = lambda study_, keep, row, step: Asked(row)
+    gen.ENGINE["solid"] = lambda *_a: Made(Part.makeCompound([whole[0].fuse([cover, Part.makeBox(53, 6, 9, V(8, -3, 0))])]).Solids[0])
+    try:
+        Check.ratio = 1.5
+        gen.generate(study).wait(60)
+    finally:
+        gen.ENGINE["setup"], gen.ENGINE["solid"] = before
+    row = gen.rows(study)[0]
+    check(row["state"] == core.UNCHECKED and row["safety"] is None, "a part that lost half of a loaded face has no verdict", (row["state"], row["safety"]))
+    check("% of the face that Force 1 is on" in row["why"] and "Only 4" in row["why"], "and says why", row["why"])
+    check(core.reasons(gen.rows(study))[0] is None, "and is not recommended")
+    App.closeDocument(doc.Name)
+
+
+def no_strips():
+    """No face of the space is a strip, for every way of making: strips end up in the finished part. (Rounds that began 0.05 mm before the
+    space's side.)"""
+    doc, left, right, away = design("Strips")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    ways = [{"way": core.MILL, "ways": ["+z", "-z"], "tool": t} for t in (1, 3, 5, 6, 7, 8, 10, 12)] + [{"way": core.FREE}, {"way": core.CUT, "along": "z"}]
+    ways += [{"way": core.PRINT, "up": up, "angle": 45.0} for up in ("+z", "-z", "+y")]
+    for margin in (None, 3.0, 5.0, 9.0):
+        gen.change_settings(study, {"margin": margin})
+        found = []
+        for making in ways:
+            space = gen.Space(study, making)
+            cube = core.step_for(space.box, gen.settings(study))
+            found += [(making["way"], making.get("tool"), making.get("up"), row) for row in gen.strips(space, 0.1 * cube)]
+            alone = sum(s.Volume for s in space.keep)
+            if len(space.shape.Solids) != 1 or space.shape.Volume < 2 * alone:  # (a cut that went wrong left the kept bodies alone)
+                found.append((making["way"], making.get("tool"), making.get("up"), len(space.shape.Solids), space.shape.Volume / alone))
+        check(not found, "no strip of a face in the space, whatever the way of making (margin %s)" % margin, found[:4])
+    thin = Part.makeBox(20, 0.05, 1, V(-10, 9.95, 10))
+    left.Tip.Shape = left.Tip.Shape.fuse(thin)
+    doc.recompute()
+    space = gen.Space(study)
+    check(any(2 * f.Area / f.Length < 0.1 for f in space.shape.Faces) and not gen.strips(space, 0.2), "one that a kept body has itself is not the space's fault", gen.strips(space, 0.2))
+    App.closeDocument(doc.Name)
 
 
 def outcomes_made():
@@ -525,7 +608,7 @@ def corrected():
     Check.seen.clear()
     STATE["finer"] = 0.9
     run, row = go(1.2, searches=1)
-    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 3 and not Check.seen[2].size and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, the form once", (row, len(Check.seen)))
+    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 3 and not Check.seen[2].size and Check.seen[1].like == Check.seen[0].result and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, the form once", (row, len(Check.seen)))
     near(row["safety"], 2.4 * 0.9, "and the lower number counts")
     check(any("made twice" in n and "2.4" in n and "2.16" in n for n in row["notes"]), "both can be read", row["notes"])
     run, row = go(1.05, searches=1)
@@ -546,12 +629,25 @@ def corrected():
     check(row["state"] == core.MEETS and STATE["options"][-1].goal == "stiff" and "1.2" not in str(row["why"]) + str(row["notes"]), "the search's own guess of the strength stops nothing and is not shown", (row["state"], row["notes"]))
     STATE.update(unsound=2, bodies=[], blind=False)
     run, row = go(1.0, searches=1)
-    check(row["state"] == core.MEETS and len(STATE["asked"]) == 1, "no sound solid: the same shape with thicker ribs", (row, STATE["asked"]))
-    near(STATE["bodies"][2] / STATE["bodies"][0], gen.THICKER_BY**2, "a step thicker each time")
+    check(row["state"] == core.MEETS and len(STATE["asked"]) == 2, "no sound solid: the same shape with thicker ribs, then another shape", (row, STATE["asked"]))
+    near(STATE["bodies"][1] / STATE["bodies"][0], core.THICKER_BY, "a step thicker")
+    near(STATE["bodies"][2] / STATE["bodies"][0], core.OTHERS[0], "and the other one heavier")
+    check(any("2 more bodies did not come out sound" in n for n in row["notes"]), "it is said how many failed", row["notes"])
+    STATE["bodies"] = []
+    STATE["shut"] = lambda volume: len(STATE["bodies"]) > 1 and volume < 0.93 * STATE["first"]
+    Check.seen.clear()
+    run, row = go(1.6)
+    held = [c.result["mass"] for c in Check.seen if c.result and not c.size]
+    check(row["state"] == core.MEETS and row["mass"] < 0.99 * held[0] and len(STATE["bodies"]) > 3, "a lighter body that is refused does not end the search: one in between is found", (row["mass"], held, STATE["bodies"]))
+    check(len(STATE["bodies"]) <= core.TRIES, "each refused one counts as a try", STATE["bodies"])
+    STATE.update(bodies=[], shut=lambda volume: len(STATE["bodies"]) > 1)
+    run, row = go(1.6)
+    check(row["state"] == core.MEETS and row["tries"] == 1, "all others refused: the first one stays", (row["state"], row["tries"]))
+    STATE["shut"] = None
     STATE["unsound"] = 99
     run = gen.generate(study)
     run.wait(60)
-    check(run.tasks[0].state == "failed" and STATE["unsound"] == 99 - 1 - gen.REFUSED and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words))
+    check(run.tasks[0].state == "failed" and STATE["unsound"] == 99 - core.TRIES and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words))
     STATE.update(unsound=0, breaks=2)
     Check.seen.clear()
     run, row = go(1.6)
@@ -574,6 +670,43 @@ def corrected():
     row = gen.rows(study)[0]
     check(row["state"] == core.UNCHECKED and row["safety"] is None, "a check that failed shows no strength", row)
     Check.ratio = 1.1
+    App.closeDocument(doc.Name)
+
+
+def poor_ones():
+    """The real optimizer on a small study with nothing but the part's own weight, where it calls every shape poor: such an outcome may
+    be strong enough and is never recommended."""
+    from fission180 import shape_opt_core
+
+    doc, left, right, away = design("Poor")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    sim.add_item(study, "constraint", "fixed", [hole(left)])
+    sim.set_case_gravity(study, sim.active_case(study), {"on": True, "direction": [0, 0, -1], "g": 9810.0})
+    gen.change_settings(study, {"detail": "draft", "light": {"on": False}, "stiff": {"on": True}})
+    before, cubes, softness, share = dict(gen.ENGINE), core.DETAILS["draft"], shape_opt_core._softness, []
+
+    def soft(result, least, tuning, kept=0.0, heavy=0.0):
+        share.append(heavy)
+        return 2.0
+
+    gen.ENGINE.update(optimize=shape_opt_core.optimize, setup=gen._setup, cases=gen._cases, check=lambda shape, setup, size=0.0, like=None: Check(
+        shape, Setup(gen.materials(study)[0]), size, like))  # fmt: skip
+    core.DETAILS["draft"], shape_opt_core._softness = 700, soft
+    STATE.update(follow=False, first=None, safety=2.0)
+    Check.ratio = 1.5
+    try:
+        run = gen.generate(study)
+        run.wait(100)
+    finally:
+        gen.ENGINE.update(before)
+        core.DETAILS["draft"], shape_opt_core._softness = cubes, softness
+    rows = gen.rows(study)
+    check(len(rows) == 1 and share and min(share) > 0.9, "a part under its own weight alone", ([t.words for t in run.tasks], share))
+    if rows:
+        row = rows[0]
+        check(row["safety"] >= 2.0 and row["state"] == core.UNMADE and not row["met"], "strong enough, but a poor shape", (row["safety"], row["state"]))
+        check("This shape is poor: under its own weight" in row["why"], "with the reason", row["why"])
+        check(core.reasons(rows)[0] is None, "and not recommended", core.reasons(rows))
     App.closeDocument(doc.Name)
 
 
@@ -722,6 +855,10 @@ def a_form():
     except gen.GenerativeError as exc:
         check("solid body" in str(exc) and len(doc.Objects) == count, "no form was laid: refused in words, nothing is left behind", str(exc))
     check(gen.create(obj, "solid") is not None, "the solid is there all the same")
+    if gen.FORM_NOT_YET:
+        del os.environ["FISSION180_GENERATIVE"]
+        check(gen.no_form(obj) == gen.FORM_NOT_YET, "until enough real parts became one, no form is offered at all")
+        os.environ["FISSION180_GENERATIVE"] = "1"
     App.closeDocument(doc.Name)
 
 
@@ -852,7 +989,7 @@ def main():
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, sheets, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
+    for one in (studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
         start = time.time()
         try:
             one()
