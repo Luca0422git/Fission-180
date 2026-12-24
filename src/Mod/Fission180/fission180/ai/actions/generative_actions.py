@@ -190,12 +190,36 @@ def generate_outcomes(ctx, args):
         run = _asked(lambda: gen.generate(study))
         _show_run()
     start = time.time()
-    _wait_turns(run, float(args.get("timeout", 900)), lambda: "working %s out: %s" % (study.Label, run.now.words if run.now else ""))
+    # (a form takes ten minutes and more: the answer comes with the solids. list_outcomes waits for the forms: this one, called again a
+    # moment too late, would begin a whole new search)
+    _wait_turns(_Solids(run), float(args.get("timeout", 900)), lambda: "working %s out: %s" % (study.Label, run.now.words if run.now else ""))
+    if run.only_forms():
+        answer = _table(study, gen.rows(study))
+        return json_result(answer, "Done in %d s: every outcome is there and its solid can be used. %s The editable forms are being made now, about "
+                           "ten minutes each: list_outcomes with wait waits for them, and this with cancel true leaves them out." % (time.time() - start, answer["advice"]))
     if run.state == gen.WORKING:
         return json_result(_progress(run), "Still working after %d s: it goes on by itself. list_outcomes says how far it is." % (time.time() - start))
     lines = ["Task %d (%s): %s" % (i + 1, _wish(t.wish), t.words) for i, t in enumerate(run.tasks) if t.state == "failed"]
     answer = _table(study, gen.rows(study))
     return json_result(answer, "Done in %d s. %s%s" % (time.time() - start, answer["advice"], " " + " ".join(lines) if lines else ""))
+
+
+class _Solids:
+    """A run for _wait_turns that ends when only the editable forms are missing."""
+
+    def __init__(self, run):
+        self.run, self.cancel = run, run.cancel
+
+    def poll(self):
+        state = self.run.poll()
+        return "forms" if self.run.only_forms() else state
+
+
+class _Watched:
+    """A run for _wait_turns that goes on when the waiting is stopped."""
+
+    def __init__(self, run):
+        self.poll, self.cancel = run.poll, lambda: None
 
 
 def _show_run():
@@ -283,6 +307,8 @@ def list_outcomes(ctx, args):
     run = gen.run_of(study)
     if run is not None:
         run.poll()
+        if args.get("wait"):
+            _wait_turns(_Watched(run), float(args["wait"]), lambda: "working %s out: %s" % (study.Label, run.now.words if run.now else ""))
     rows = gen.rows(study)
     if not rows and run is None:
         raise UserError("%s has no outcome yet: generate_outcomes works them out." % study.Label)

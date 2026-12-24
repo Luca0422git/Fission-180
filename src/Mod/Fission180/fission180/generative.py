@@ -1519,6 +1519,9 @@ def generate(study, only=None):
     if reason:
         raise GenerativeError(reason)
     other = busy()
+    if other is not None and not other._alive():  # (its design was closed: it ends at its next safe place)
+        other.wait(30)
+        other = busy()
     if other is not None:
         raise GenerativeError("%s is still being worked out: wait for it, or cancel it." % other.label)
     spaces = {}
