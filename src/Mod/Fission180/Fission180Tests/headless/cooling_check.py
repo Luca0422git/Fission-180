@@ -179,6 +179,16 @@ def fan():
     for other in ("closed", "vents"):
         if other in DONE:
             expect("a fan is better than %s" % other, chip(done)["highest"] < chip(DONE[other])["highest"] - 2.0)
+    # On the Normal grid the chip shows 64.7 degrees and is green against 85, with "84" in the documents. That 84 is the bound, not
+    # the estimate: the highest value of the swing, plus the grid's doubt (4.0), plus 20 % of the rise for turbulent air and
+    # 18 % for how the fan's air divides between the slots, all added up though they hardly come together. A green means that
+    # even the bound is under the limit. What the study puts no number on (a real case was never measured) is not in it.
+    part = chip(done)
+    top = max(part["highest"], part["peak"]) + max(cooling_core.MARGIN, part["unsure"] + part["warmer"])
+    print("cooling    chip %.1f, at most %.1f with every doubt, limit %g: %s" % (
+        part["highest"], top, part["limit"], cooling_core.judged_words(done, part)), flush=True)
+    expect("green only when the bound is under the limit", (cooling_core.judged(done, part) == "ok") == (
+        top <= part["limit"] and not cooling_core.too_rough(done, part)), "%.2f, %s" % (top, cooling_core.judged(done, part)))
     # the air that leaves by the slots, on a probe row just inside them
     result = cooling.air_result(study)
     import numpy as np
