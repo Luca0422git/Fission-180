@@ -34,6 +34,9 @@ The study is **on**: its card can be clicked and Claude can use it. It still nee
 - **Big parts take long.** The check meshes a part up to four times. A bracket took 6 minutes for the first and 11 for the second mesh, and
   several GB of memory. More than 200,000 nodes are never solved; the card then says that the part is too big for an exact look.
   Medium and Fine were not timed from start to end.
+- **"The lightest part" is slow.** It makes and checks several shapes, one after the other. For a small bar of 100 x 20 x 40 mm with
+  2.5 mm cubes it had not finished after 20 minutes here, on a computer that other tests were using too. "Stiffest at a weight" makes
+  one shape and is much quicker. Cancel works at any time and keeps the last result.
 - **The back rim of the big bracket came out crumpled** at the bottom: closed and strong enough, but not pretty.
 - The rule for held edges gives away up to a tenth of the strength where the edge's own number is not real, so a part can be a little
   heavier than needed. It was not measured for twisted parts or two bolts that share a load. The Static Stress study you get with the
