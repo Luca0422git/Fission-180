@@ -13,7 +13,7 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | print | finished | 21 | 0 | Outcome 1 | 44.22 | 2.04 (asked 2) | 2.3 -> 2.28, 2.27, 2.05 -> 2.04 | 4 | meets:  | 1589.0 |
 | free | finished | 20 | 0 | Outcome 1 | 54.57 | 2.28 (asked 2) | 2.41 -> 2.4, 2.43 -> 2.37, 2.28 -> 2.29 | 3 | meets:  | 1505.9 |
 | free2 | running | 0 | 0 | | | | |  | |  |
-| mill2 | waiting | 0 | 0 | | | | |  | |  |
+| mill2 | running | 0 | 0 | | | | |  | |  |
 | pair | finished | 28 | 0 | Outcome 1 | 45.05 | 2.1 (asked 2) | 2.1 -> 2.1 | 2 | meets:  | 1553.5 |
 | pair | finished | 28 | 0 | Outcome 2 | 46.32 | 2.26 (asked 2) | 2.26 -> 2.29 | 1 | meets:  | same run |
 | gravity | waiting | 0 | 0 | | | | |  | |  |
@@ -46,6 +46,7 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | free | outcome 1, body 3 of shape 3 | 2.28 (2.47) | 54.57 | 120.9 MPa, is at 3.88, -0.978, 10 (0 mm from the surface of Left) |
 | free2 | outcome 1, body 1 of shape 1 | 2.4 (2.68) | 75.75 | 114.8 MPa, is at 4, -0.173, 10 (0 mm from the surface of Left) |
 | free2 | outcome 1, body 2 of shape 2 | 2.37 (2.63) | 64.19 | 116.4 MPa, is at 3.99, 0.247, 0 (0 mm from the surface of Left) |
+| free2 | outcome 1, body 3 of shape 3 | 2.28 (2.47) | 54.57 | 120.9 MPa, is at 3.88, -0.978, 10 (0 mm from the surface of Left) |
 | pair | outcome 1, body 1 of shape 1 | 1.69 (2.22) | 39.03 | 163.6 MPa, is at 4, 0.2, 10 (0.000017 mm from the surface of Left) |
 | pair | outcome 1, body 2 of shape 1 | 2.1 (2.22) | 45.05 | 131.7 MPa, is at 3.99, -0.226, 10 (0.000016 mm from the surface of Left) |
 | pair | outcome 2, body 1 of shape 1 | 2.26 (2.54) | 46.32 | 122 MPa, is at 4, -0.194, 10 (0 mm from the surface of Left) |
@@ -104,6 +105,8 @@ make: which of the bodies made (`make-N` in the kept inputs). Stress is the one 
 | free2 | 1 (finer mesh) | done | 75.75 | 2.4 | 114.8 | 4, -0.173, 10 | 0.13 | 1 | 129.8 (129) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 274.8, mean grew 1.196, share 0.00, counted 114.8 (outside 104.4 MPa) | Fixed 1, case 1: 274.8 MPa, times 1.2, share 0; Fixed 1, case 2: 36.72 MPa, times 1.01, share 1 |
 | free2 | 2 | done | 64.19 | 2.43 | 113.7 | 3.98, -0.398, 0 | 0.22 | 2 | 67.1 (63.7) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 232.3, mean grew 1.293, share 0.00, counted 113.7 (outside 103.4 MPa) | Fixed 1, case 1: 232.3 MPa, times 1.29, share 0; Fixed 1, case 2: 36.66 MPa, times 1.01, share 1 |
 | free2 | 2 (finer mesh) | done | 64.19 | 2.37 | 116.4 | 3.99, 0.247, 0 | 0.24 | 1 | 126.6 (124) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 288.3, mean grew 1.293, share 0.00, counted 116.4 (outside 105.8 MPa) | Fixed 1, case 1: 288.3 MPa, times 1.29, share 0; Fixed 1, case 2: 36.8 MPa, times 1.01, share 1 |
+| free2 | 3 | done | 54.57 | 2.28 | 120.9 | 3.88, -0.978, 10 | 0.19 | 2 | 53.9 (50.6) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 230.0, mean grew 1.163, share 0.00, counted 120.9 (outside 109.9 MPa) | Fixed 1, case 1: 230 MPa, times 1.16, share 0; Fixed 1, case 2: 35.5 MPa, times 1.01, share 1 |
+| free2 | 3 (finer mesh) | done | 54.57 | 2.29 | 120.3 | 3.97, -0.478, 10 | 0.16 | 1 | 82.2 (79.8) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 312.4, mean grew 1.163, share 0.00, counted 120.3 (outside 109.4 MPa) | Fixed 1, case 1: 312.4 MPa, times 1.16, share 0; Fixed 1, case 2: 35.5 MPa, times 1.01, share 1 |
 | pair | 1 | done | 39.03 | 1.69 | 163.6 | 4, 0.2, 10 | 0.11 | 2 | 54.0 (50.3) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 258.3, mean grew 1.232, share 0.00, counted 163.6 (outside 148.8 MPa) | Fixed 1, case 1: 258.3 MPa, times 1.23, share 0; Fixed 1, case 2: 41.97 MPa, times 1.02, share 0.97 |
 | pair | 2 | done | 45.05 | 2.1 | 131.5 | 4, 0.199, 10 | 0.097 | 2 | 54.1 (50.5) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 247.7, mean grew 1.252, share 0.00, counted 131.5 (outside 119.6 MPa) | Fixed 1, case 1: 247.7 MPa, times 1.25, share 0; Fixed 1, case 2: 41.18 MPa, times 1.02, share 0.99 |
 | pair | 2 (finer mesh) | done | 45.05 | 2.1 | 131.7 | 3.99, -0.226, 10 | 0.21 | 1 | 57.9 (55.6) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 350.4, mean grew 1.252, share 0.00, counted 131.7 (outside 119.8 MPa) | Fixed 1, case 1: 350.4 MPa, times 1.25, share 0; Fixed 1, case 2: 41.26 MPa, times 1.02, share 0.99 |
@@ -210,6 +213,42 @@ Made afterwards from the saved design with the check of 1a299c96ead (a script ou
 - `LOOK      [2.1832, 3.3516, 4.7578]: []`
 - `LOOK done`
 - `LOOK pair Outcome 1: 45.05 g, safety in the run 2.095, 1540 faces, cube 2.331 mm`
+- `LOOK   mesh 1, Load Case 1: 44226 nodes, 52 s, safety 2.099, counted 131.51 MPa, at the edge of what Fixed 1 holds (there 247.7 MPa, grown 1.25 times); OUTSIDE the rims 119.55 MPa at [4.8521, -0.7849, 0.4273], elements 0.68 mm`
+- `LOOK      [4.8521, -0.7849, 0.4273]: [(1.01, 90.0, 'outside', 12.586, [(419.562, 'Plane'), (251.327, 'Cylinder')]), (1.235, 90.0, 'outside', 12.221, [(419.562, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 1, Aside: 44226 nodes, 53 s, safety 6.522, counted 42.316 MPa, away from held edges; OUTSIDE the rims 42.316 MPa at [10.3506, -10.2408, 7.9812], elements 1.54 mm`
+- `LOOK      [10.3506, -10.2408, 7.9812]: [(0.148, 67.7, 'inside', 1.884, [(2.916, 'Plane'), (1.904, 'Plane')]), (0.507, 51.3, 'outside', 1.952, [(1.572, 'Plane'), (1.904, 'Plane')]), (0.556, 28.9, 'outside', 2.503, [(1.134, 'Plane'), (2.916, 'Plane')]), (0.627, 3.5, 'outside', 0.956, [(0.882, 'Plane'), (1.134, 'Plane')]), (0.627, 20.0, 'inside', 1.577, [(0.882, 'Plane'), (1.52, 'Plane')]), (0.627, 13.9, 'inside', 1.994, [(1.52, 'Plane'), (1.572, 'Plane')])]`
+- `LOOK   mesh 2, Load Case 1: 59550 nodes, 56 s, safety 2.095, counted 131.73 MPa, at the edge of what Fixed 1 holds (there 350.4 MPa, grown 1.25 times); OUTSIDE the rims 119.75 MPa (+0.2 %) at [4.9733, -0.2011, 0.3724], elements 0.45 mm`
+- `LOOK      [4.9733, -0.2011, 0.3724]: [(1.046, 90.0, 'outside', 12.586, [(419.562, 'Plane'), (251.327, 'Cylinder')]), (1.061, 90.0, 'outside', 12.221, [(419.562, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 2, Aside: 59550 nodes, 57 s, safety 5.761, counted 47.904 MPa, away from held edges; OUTSIDE the rims 47.904 MPa (+13.2 %) at [10.2337, -9.8196, 7.4817], elements 0.718 mm`
+- `LOOK      [10.2337, -9.8196, 7.4817]: [(0.0, 67.7, 'inside', 1.884, [(2.916, 'Plane'), (1.904, 'Plane')]), (0.255, 66.6, 'inside', 0.729, [(1.904, 'Plane'), (1.311, 'Plane')]), (0.295, 90.0, 'outside', 2.667, [(1.311, 'Plane'), (1.849, 'Plane')]), (0.298, 49.2, 'inside', 0.899, [(1.904, 'Plane'), (1.849, 'Plane')]), (0.628, 128.8, 'inside', 0.913, [(2.916, 'Plane'), (1.311, 'Plane')]), (1.048, 28.9, 'outside', 2.503, [(1.134, 'Plane'), (2.916, 'Plane')])]`
+- `LOOK   mesh 3, Load Case 1: 68243 nodes, 71 s, safety 2.075, counted 132.98 MPa, at the edge of what Fixed 1 holds (there 456.8 MPa, grown 1.25 times); OUTSIDE the rims 120.89 MPa (+1.0 %) at [4.9257, 0.4781, 9.6373], elements 0.601 mm`
+- `LOOK      [4.9257, 0.4781, 9.6373]: [(1.016, 90.0, 'outside', 12.712, [(419.625, 'Plane'), (251.327, 'Cylinder')]), (1.103, 90.0, 'outside', 12.247, [(419.625, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 3, Aside: 68243 nodes, 72 s, safety 4.551, counted 60.648 MPa, away from held edges; OUTSIDE the rims 60.648 MPa (+26.6 %) at [10.1169, -9.8246, 7.4149], elements 0.321 mm`
+- `LOOK      [10.1169, -9.8246, 7.4149]: [(0.098, 67.7, 'inside', 1.884, [(2.916, 'Plane'), (1.904, 'Plane')]), (0.127, 66.6, 'inside', 0.729, [(1.904, 'Plane'), (1.311, 'Plane')]), (0.211, 90.0, 'outside', 2.667, [(1.311, 'Plane'), (1.849, 'Plane')]), (0.236, 49.2, 'inside', 0.899, [(1.904, 'Plane'), (1.849, 'Plane')]), (0.545, 128.8, 'inside', 0.913, [(2.916, 'Plane'), (1.311, 'Plane')]), (0.971, 44.1, 'inside', 1.428, [(1.904, 'Plane'), (1.651, 'Plane')])]`
+- `LOOK   mesh 4: no answer after 130 s: The mesh did not get finer where the stress is highest.`
+- `LOOK   mesh 4, Load Case 1, turned down, but measured: OUTSIDE the rims 120.55 MPa (-0.3 %) at [4.9062, -0.5949, 0.3937], elements 0.63 mm`
+- `LOOK      [4.9062, -0.5949, 0.3937]: [(1.021, 90.0, 'outside', 12.586, [(419.562, 'Plane'), (251.327, 'Cylinder')]), (1.153, 90.0, 'outside', 12.221, [(419.562, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 4, Aside, turned down, but measured: OUTSIDE the rims 94.322 MPa (+55.5 %) at [10.0298, -9.582, 7.1151], elements 0.14 mm`
+- `LOOK      [10.0298, -9.582, 7.1151]: [(0.03, 67.7, 'inside', 1.884, [(2.916, 'Plane'), (1.904, 'Plane')]), (0.032, 66.6, 'inside', 0.729, [(1.904, 'Plane'), (1.311, 'Plane')]), (0.15, 128.8, 'inside', 0.913, [(2.916, 'Plane'), (1.311, 'Plane')]), (0.419, 90.0, 'outside', 2.667, [(1.311, 'Plane'), (1.849, 'Plane')]), (0.553, 49.2, 'inside', 0.899, [(1.904, 'Plane'), (1.849, 'Plane')]), (0.901, 44.1, 'inside', 1.428, [(1.904, 'Plane'), (1.651, 'Plane')])]`
+- `LOOK pair Outcome 2: 46.32 g, safety in the run 2.263, 1620 faces, cube 2.331 mm`
+- `LOOK   mesh 1, Load Case 1: 39968 nodes, 52 s, safety 2.263, counted 121.95 MPa, at the edge of what Fixed 1 holds (there 238.8 MPa, grown 1.24 times); OUTSIDE the rims 110.86 MPa at [4.9157, -0.128, 9.544], elements 0.683 mm`
+- `LOOK      [4.9157, -0.128, 9.544]: [(1.024, 90.0, 'outside', 5.83, [(409.249, 'Plane'), (251.327, 'Cylinder')]), (1.031, 90.0, 'outside', 11.285, [(409.249, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 1, Aside: 39968 nodes, 52 s, safety 6.548, counted 42.15 MPa, at the edge of what Fixed 1 holds (there 42.15 MPa, grown 1.01 times); OUTSIDE the rims 39.824 MPa at [1.485, 3.7141, 1.0994], elements 0.472 mm`
+- `LOOK      [1.485, 3.7141, 1.0994]: [(1.099, 90.0, 'outside', 25.133, [(349.735, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 2, Load Case 1: 49727 nodes, 37 s, safety 2.295, counted 120.27 MPa, at the edge of what Fixed 1 holds (there 326.9 MPa, grown 1.24 times); OUTSIDE the rims 109.34 MPa (-1.4 %) at [4.9666, 0.1108, 9.6627], elements 0.449 mm`
+- `LOOK      [4.9666, 0.1108, 9.6627]: [(1.025, 90.0, 'outside', 11.285, [(409.249, 'Plane'), (251.327, 'Cylinder')]), (1.03, 90.0, 'outside', 5.83, [(409.249, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 2, Aside: 49727 nodes, 38 s, safety 6.455, counted 42.76 MPa, at the edge of what Fixed 1 holds (there 42.76 MPa, grown 1.01 times); OUTSIDE the rims 39.918 MPa (+0.2 %) at [1.3508, 3.765, 1.0647], elements 0.277 mm`
+- `LOOK      [1.3508, 3.765, 1.0647]: [(1.065, 90.0, 'outside', 25.133, [(349.735, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 3, Load Case 1: 57164 nodes, 48 s, safety 2.318, counted 119.08 MPa, at the edge of what Fixed 1 holds (there 405.7 MPa, grown 1.24 times); OUTSIDE the rims 108.25 MPa (-1.0 %) at [4.8898, 0.0955, 9.5073], elements 0.332 mm`
+- `LOOK      [4.8898, 0.0955, 9.5073]: [(1.018, 90.0, 'outside', 11.285, [(409.249, 'Plane'), (251.327, 'Cylinder')]), (1.022, 90.0, 'outside', 5.83, [(409.249, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 3, Aside: 57164 nodes, 48 s, safety 6.274, counted 43.991 MPa, at the edge of what Fixed 1 holds (there 43.99 MPa, grown 1.01 times); OUTSIDE the rims 39.985 MPa (+0.2 %) at [1.3573, 3.7627, 1.0003], elements 0.152 mm`
+- `LOOK      [1.3573, 3.7627, 1.0003]: [(1.0, 90.0, 'outside', 25.133, [(349.735, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 4: no answer after 73 s: The mesh did not get finer where the stress is highest.`
+- `LOOK   mesh 4, Load Case 1, turned down, but measured: OUTSIDE the rims 108.87 MPa (+0.6 %) at [4.9009, -0.4522, 9.6046], elements 0.25 mm`
+- `LOOK      [4.9009, -0.4522, 9.6046]: [(1.003, 90.0, 'outside', 5.83, [(409.249, 'Plane'), (251.327, 'Cylinder')]), (1.083, 90.0, 'outside', 11.285, [(409.249, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK   mesh 4, Aside, turned down, but measured: OUTSIDE the rims 39.984 MPa (-0.0 %) at [1.3318, 3.7718, 1.0007], elements 0.077 mm`
+- `LOOK      [1.3318, 3.7718, 1.0007]: [(1.001, 90.0, 'outside', 25.133, [(349.735, 'Plane'), (251.327, 'Cylinder')])]`
+- `LOOK done`
 
 ## Passes where a finer mesh raised the stress by more than the room left
 
@@ -235,6 +274,7 @@ Rise: safety factor before / after - 1; room: the lower safety factor / what was
 - free make-3, own finer check: safety 2.283 -> 2.294 (rise -0.5 %, room +14.1 %), stress there 120.3 MPa at 3.97, -0.478, 10 (Load Case 1), nodes 42591 -> 69935
 - free2 make-1, own finer check: safety 2.414 -> 2.404 (rise +0.4 %, room +20.2 %), stress there 114.8 MPa at 4, -0.173, 10 (Load Case 1), nodes 36337 -> 83707
 - free2 make-2, own finer check: safety 2.426 -> 2.371 (rise +2.3 %, room +18.5 %), stress there 116.4 MPa at 3.99, 0.247, 0 (Load Case 1), nodes 49413 -> 82108
+- free2 make-3, own finer check: safety 2.283 -> 2.294 (rise -0.5 %, room +14.1 %), stress there 120.3 MPa at 3.97, -0.478, 10 (Load Case 1), nodes 42591 -> 69935
 - pair make-2, own finer check: safety 2.099 -> 2.095 (rise +0.2 %, room +4.8 %), stress there 131.7 MPa at 3.99, -0.226, 10 (Load Case 1), nodes 44226 -> 59550
 - pair make-3, own finer check: safety 2.263 -> 2.295 (rise -1.4 %, room +13.2 %), stress there 120.3 MPa at 4, -0.0753, 10 (Load Case 1), nodes 39968 -> 49727
 
@@ -935,6 +975,34 @@ KEPT inputs of make-2
 [Fission 180] Generative Study 1: outcome 1, next: 54.56 g, another shape
 [Fission 180] Generative Study 1: outcome 1, a search for 54.56 g
 KEPT inputs of make-3
+[Fission 180] simulation Study 1 - Static Stress solved: 26235 nodes, max von Mises 193 MPa, max displacement 0.2138 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 26235 nodes, max von Mises 35.37 MPa, max displacement 0.05267 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 42591 nodes, max von Mises 230 MPa, max displacement 0.2139 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 42591 nodes, max von Mises 35.55 MPa, max displacement 0.05269 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.283, 120.9 MPa at 3.878, -0.9784, 10, at the edge of what Fixed 1 holds (there 230 MPa, grown 1.16 times); elements 0.306 mm there, evenness 0.35
+[Fission 180] shape check: Aside: safety factor 7.763, 35.55 MPa at 2.115, 3.395, 5.14, away from held edges; elements 0.729 mm there, evenness 0.19
+[Fission 180] shape check done: Done
+[Fission 180] simulation Study 1 - Static Stress solved: 69935 nodes, max von Mises 312.4 MPa, max displacement 0.2149 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 69935 nodes, max von Mises 35.72 MPa, max displacement 0.05283 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.294, 120.3 MPa at 3.971, -0.4784, 10, at the edge of what Fixed 1 holds (there 312.4 MPa, grown 1.16 times); elements 0.123 mm there, evenness 0.31
+[Fission 180] shape check: Aside: safety factor 7.728, 35.72 MPa at 2.339, -3.245, 7.553, away from held edges; elements 0.727 mm there, evenness 0.16
+[Fission 180] shape check: elements at 4.928, -0.2228, 0.4027: 0.48 mm, before 0.642: finer
+[Fission 180] shape check: elements at 3.878, -0.9784, 10: 0.139 mm, before 0.306: finer
+[Fission 180] shape check: elements at 2.115, 3.395, 5.14: 0.339 mm, before 0.729: finer
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.28, 2.29
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 2.28 (estimate 2.47), movement 0.2149 mm (estimate 0.2111), 54.57 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.23, too thin 0.0696, met True: 7 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 120.9 MPa, is at 3.88, -0.978, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 51.85 g, the same shape
+KEPT inputs of make-4
+```
+
+## mill2: what it printed
+
+```
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
 ```
 
 ## pair: what it printed
