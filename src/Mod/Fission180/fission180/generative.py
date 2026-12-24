@@ -344,13 +344,13 @@ class _Rooms:
         self.up = App.Vector(*core.SIDE_VECTORS[up]) if up else None
         self.key = (self.opens, self.lean, self.foot, self.along, up)
 
-    def foot_of(self, line, out, wide, turn):
-        """`foot` for the outline `line` of a face that looks along `out`, or a little more: neither the round (`turn` mm, at the end of
+    def foot_of(self, line, out, wide, turn, foot=None):
+        """`foot` (this room's own, or the one given) for the outline `line` of a face that looks along `out`, or a little more: neither the round (`turn` mm, at the end of
         `wide`) nor what stands behind the room may be a strip along a side or in a corner of the space. (Eight faces 0.05 mm wide came
         of a round that began just before it: a strip in the finished part, and flat elements in the study, 2026-12-24.)"""
         import Part
 
-        foot = self.foot
+        foot = self.foot if foot is None else foot
         if self.sides is None:
             return foot
         (box, cube), level, found = self.sides, line.CenterOfMass.dot(out), []
@@ -618,10 +618,14 @@ def _swept(line, out, points, turns, turn=0.0):
     return room.Solids[0]
 
 
+LEVEL = 2.5  # cubes: the radius of the round in which a slope leaves a face's level. (It began at the face's edge, a notch of 45 degrees
+# there, and that decided the weight of a part: 44.1 g 1.87, 46.8 g 1.91 of 2, 2026-12-24.)
+
+
 def _open_room(line, out, deep, wide, how, strip=False, slope=False, clear=None):
     """The room in front of a flat face with the outline `line` (Part.Wire), `deep` along `out` (unit vector). What grows beside
     it must not meet the face in a sharp notch, where a part breaks first: the room gets wider by `wide`, in a round that starts level with
-    the face, or by a slope that prints without supports. Cutting knows only straight sides (_Rooms). strip: a slope starts a cube beside
+    the face, or by a slope that prints without supports and leaves the face's level in a round (LEVEL). Cutting knows only straight sides (_Rooms). strip: a slope starts a cube beside
     the face, level with it, where that prints too (on a face that looks sideways). slope: a slope for every way of making. clear: (a
     place, mm round it that the rounded corners of the outline must leave free). Up to the space's side, where that is near."""
     import Part
@@ -643,19 +647,29 @@ def _open_room(line, out, deep, wide, how, strip=False, slope=False, clear=None)
         else:
             lean = 1.0 / math.tan(math.radians(max(how.lean, 45.0)))
             steep = min(wide / deep, lean)
+            # (A print goes level beside the face too, but not where that would be a ceiling: there its slope starts at the face's edge.)
+            level = how.up is None or out.dot(how.up) > -0.7
             foot = how.foot_of(line, out, steep * deep, steep * deep) if strip and sideways else 0.0
             half = 0.5 * deep + how.more * cube
             points, turns = [(0.0, 0.0)], [0]
-            if foot:  # (the strip beside the face stays flat: the round begins after it)
-                foot += 2.0 * cube * math.tan(0.5 * (0.5 * math.pi - math.atan(steep)))
+            onward = steep < 0.99 * lean or sideways or opened and side <= 1.5 * half  # (a slope all the way: a ceiling must lean)
+            high = side + 1.0 if opened else deep
+            if foot or level:  # (the strip beside the face stays flat: the round begins after it)
+                part = math.tan(0.5 * (0.5 * math.pi - math.atan(steep)))
+                most = 0.5 * half * math.hypot(steep, 1.0) / part
+                if foot:
+                    bend = min(2.0 * cube, most)
+                    foot += bend * part
+                else:
+                    foot = how.foot_of(line, out, steep * ((side if opened else deep) if onward else half), 0.0, min(LEVEL * cube, most) * part)
+                    bend = foot / part
                 points.append((foot, 0.0))
-                turns.append(2.0 * cube)
-            if steep < 0.99 * lean or sideways or opened and side <= 1.5 * half:  # (a slope all the way: a ceiling must lean)
-                high = side + 1.0 if opened else deep
+                turns.append(bend)
+            if onward:
                 points.append((foot + steep * high, high))
                 turns.append(0.0 if opened else min(1.5 * cube, 0.4 * deep))
             else:  # (then straight on: what a slope that goes on takes is lost to the part)
-                points += [(steep * half, half), (steep * half, side + 1.0 if opened else deep)]
+                points += [(foot + steep * half, half), (foot + steep * half, side + 1.0 if opened else deep)]
                 turns += [2.0 * cube, 0.0 if opened else min(2.0 * cube, 0.3 * deep)]
             if not foot:  # (the corners of the outline are rounded, by little of a face that carries a load)
                 turn = 2.0 * cube if clear else min(2.0 * cube, math.sqrt(0.005 * face.Area))
@@ -1752,7 +1766,9 @@ class Run:
 
     def _look(self, task, shape, size=0.0, like=None, fine=()):
         """Begins a Static Stress check of `shape`."""
-        self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], size, like=like, fine=fine, rib=self._rib(task))
+        setup = self.setups[task.wish["material"]["key"]]
+        setup.asked = core.asked_of(task.wish["goal"])[0] or None  # (outcomes of one material share it; core._raised: a higher one later)
+        self._check = ENGINE["check"](shape, setup, size, like=like, fine=fine, rib=self._rib(task))
 
     def _enough(self, task, shape, answers, found, check, what="it"):
         """After a check of `shape`: (True, None, "") when a finer one was begun, else (False, the answer of all of them, why the last one

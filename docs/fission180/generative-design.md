@@ -79,7 +79,8 @@ checked at most, and the lightest that holds stays.
   them are taken as drilled.
 - **Every part is judged by today's limits.** Raise the safety factor from 2 to 4, and the parts made for 2 say "Below the limits" at
   once, without a new run; put it back, and they hold again. A part that comes close to a limit it was not made for says "Not checked"
-  until you generate again, because it was not checked finely enough for that limit.
+  until you generate again, because it was not checked finely enough for that limit. After you raise the safety factor that goes for
+  every part with less than 1.5 times the new one: raise it from 2 to 2.5, and a part needs 3.75 to count without a new run.
 - "Out of date" means that another part would come out today, so generate again. That is after a change of the space, the loads, the
   kept or avoided bodies or their material, and after a change of how it is made: print angle, build direction, cutter, sheet. It is
   never recommended. A part that is too weak as well says both. So is a part made for a target mass once you take the target away.

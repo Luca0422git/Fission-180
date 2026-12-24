@@ -487,6 +487,22 @@ class Tries(unittest.TestCase):
                     self.assertEqual(core.form_state(now)[0], core.UNCHECKED, core.form_state(now))
         self.assertEqual(shape_study_core.kept({"safety": 2, "a_new_kind": {"at": (1, 2)}, "notes": ["x"]}), {"safety": 2, "a_new_kind": {"at": [1, 2]}})
 
+    def test_a_raised_limit_needs_a_new_check(self):
+        """The checks look closer only at what could come under 1.5 times what they were made for: 3 times on three meshes that agree is no
+        pass by 2.5 where 2 was asked; 3.8 is. The solid and the form."""
+        chosen = copy.deepcopy(core.DEFAULTS)
+        chosen["light"].update(on=True, safety=2.0, movement=0.0)
+        goal, making = core.objectives(chosen)[0], core.makings(chosen)[0]
+        for safety, today, state in ((3.0, 2.0, core.MEETS), (3.0, 1.5, core.MEETS), (3.0, 2.5, core.UNCHECKED), (3.8, 2.5, core.MEETS), (3.0, 3.5, core.BELOW)):
+            for meshes in (1, 2, 3):
+                with self.subTest(safety=safety, today=today, meshes=meshes):
+                    body = {"safety": safety, "movement": 0.1, "mass": 0.05, "answers": [{"safety": safety, "movement": 0.1}] * meshes}
+                    row = dict(body, goal=goal, making=making, state=core.MEETS, why="", notes=[], make={"level": 0, "words": ""}, form=dict(body, make=None))
+                    chosen["light"]["safety"] = today
+                    now = core.judged(row, chosen)
+                    self.assertEqual((now["state"], core.form_state(now)[0]), (state, state), now["why"])
+                    self.assertEqual("Generate again" in now["why"], state == core.UNCHECKED, now["why"])
+
     def test_none_left_to_show(self):
         """"There is no outcome yet" was said of six that were hidden."""
         one, two = dict(making={"way": "free"}, material="Steel", state=core.BELOW), dict(making={"way": "mill"}, material="Steel", state=core.UNMADE)

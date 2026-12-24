@@ -126,7 +126,7 @@ class Check:
 
     def __init__(self, shape, setup, element_size=0.0, like=None, fine=(), rib=None):
         self.shape, self.setup, self.turns, self.size, self.like, self.fine = shape, setup, 0, element_size, like, list(fine)
-        self.rib = rib
+        self.rib, self.asked = rib, getattr(setup, "asked", None)
         Check.seen.append(self)
         self.message = "no answer"
 
@@ -374,15 +374,18 @@ def sheets():
 
 def mouths():
     """The room in front of a hole's end, against volumes by hand: 8 mm deep, a slope to half of that, then upright, 4 mm of round between
-    the two and 2 mm at the rim."""
+    the two and 2 mm at the rim; for any shape it leaves the level of the face in a round of 5 mm."""
 
-    def turned(least, lean=45.0):
+    def turned(least, lean=45.0, bend=0.0):
         turn = math.radians(90.0 - lean)  # (from the slope to upright)
-        aside, cut = 4 / math.tan(math.radians(lean)), 4 * math.tan(0.5 * turn)
+        foot = bend * math.tan(0.5 * math.radians(lean))
+        aside, cut = foot + 4 / math.tan(math.radians(lean)), 4 * math.tan(0.5 * turn)
 
         def wide(z):
+            if z < bend * (1 - math.cos(math.radians(lean))):
+                return least + math.sqrt(bend**2 - (bend - z) ** 2)
             if z < 4 - cut * math.cos(turn):
-                return least + z * math.tan(turn)
+                return least + foot + z * math.tan(turn)
             if z < 4 + cut:
                 return least + aside - 4 + math.sqrt(16 - (4 + cut - z) ** 2)
             return least + aside - (2 - math.sqrt(4 - (z - 6) ** 2) if z > 6 else 0)
@@ -401,11 +404,11 @@ def mouths():
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("cut"))), math.pi * 81 * 8, "straight for cutting")
     # (12.2 mm wide, a round of 2.88 mm taken off its foot and one of 3.2 mm off its rim: Pappus)
     off = sum(2 * math.pi * (12.2 - r * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * (1 - math.pi / 4) * r**2 for r in (2.88, 3.2))
-    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), turned(9), "any shape: a slope on every side")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), turned(9, bend=5), "any shape: a slope on every side, level with the face at first")
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print", 45.0, "+z"))), math.pi * 12.2**2 * 8 - off, "where a print goes up from the face: a round that starts flush with it")
     check(how("print", 45.0, "+z").key != how("print").key, "each build direction has rooms of its own")
     plate = Part.makeBox(80, 60, 10, V(-20, -30, 0)).cut(hole)
-    near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), turned(8), "a hole in a plate: a ring round it")
+    near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), turned(8, bend=5), "a hole in a plate: a ring round it")
     wall = Part.makeBox(4, 60, 20, V(10, -30, 10))
     room = gen._mouth([boss, wall], top, up, 4.0)
     check(all(s.isValid() and s.common(wall).Volume < 1e-6 for s in room), "another kept body beside it stays whole")
@@ -659,6 +662,7 @@ def corrected():
     STATE["finer"] = 0.95
     run, row = go(1.2, searches=1)
     check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 4 and not Check.seen[2].size and Check.seen[3].size > 0 and Check.seen[1].like == Check.seen[0].result and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, and so is its form", (row, len(Check.seen)))
+    check([c.asked for c in Check.seen] == [2.0] * 4, "and each check knows the safety factor asked for", [c.asked for c in Check.seen])
     near(row["safety"], 2.4 * 0.95, "and the lower number counts")
     check(any("made twice" in n and "2.4" in n and "2.28" in n for n in row["notes"]), "both can be read", row["notes"])
     run, row = go(1.05, searches=1)

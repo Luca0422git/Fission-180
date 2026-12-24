@@ -231,7 +231,7 @@ def judged(row, chosen):
         row.update(stale=True, stale_why="The target mass is %s g now; this part has %s g. Generate again." % (fmt(1e3 * target, 4), fmt(1e3 * weight, 4)))
     if row.get("safety") is None:
         return row  # (no study could judge it: still so)
-    row["state"], row["why"] = _verdict(row, today)
+    row["state"], row["why"] = _verdict(row, today, goal)
     if row["state"] == MEETS and target and target != goal.get("mass") and weight > 1.01 * target:
         row.update(state=BELOW, why="It weighs %s g, and the target mass is %s g now. Generate again." % (fmt(1e3 * weight, 4), fmt(1e3 * target, 4)))
     elif row["state"] == MEETS and row.get("unmade"):
@@ -270,11 +270,20 @@ def rough_rib(answers, safety):
     return "" if None not in known and min(known) >= RIB_SPARE * safety else fmt(ribs[-1]["mm"], 2)
 
 
-def _verdict(row, goal):
-    """(state, why) of a body with the "answers" of all its checks (and "broke": why the last one gave none) by the limits of `goal`."""
+def _raised(answers, asked, made_for):
+    """True when a pass by a higher safety factor than the checks were made for says too little: they look closer only at creases that could
+    come under ROUGH times what they were made for (Setup.asked), and say nothing of the others. From ROUGH times today's on it holds."""
+    if not made_for or asked[0] <= asked_of(made_for)[0] or shape_study_core.verdict(answers[-1], *asked)[0] != shape_study_core.GOOD:
+        return False
+    return min(a["safety"] for a in answers) < shape_study_core.ROUGH * asked[0]
+
+
+def _verdict(row, goal, made_for=None):
+    """(state, why) of a body with the "answers" of all its checks (and "broke": why the last one gave none) by the limits of `goal`.
+    made_for: the goal those checks were made for, when it is another one."""
     asked = asked_of(goal)
     answers = row.get("answers") or [{"safety": row["safety"], "movement": row.get("movement") or 0.0}]
-    more = shape_study_core.once_more(answers, *asked)
+    more = shape_study_core.once_more(answers, *asked) or _raised(answers, asked, made_for)
     found = shape_study_core.together(answers, *asked, (row.get("broke") or ONE_MESH.strip()) if more else None)
     found["coarse"] = rough_rib(answers, asked[0]) if any(a.get("rib") for a in answers) else row.get("coarse") or ""
     state, why = shape_study_core.verdict(found, *asked)
@@ -295,7 +304,7 @@ def form_state(row):
         return None
     if form.get("safety") is None:
         return UNCHECKED, "Its Static Stress study could not be done. Check it before you rely on it."
-    state, why = _verdict(form, row["goal"])
+    state, why = _verdict(form, row["goal"], row.get("made_for"))
     if state == MEETS and form.get("make") and form["make"]["level"] == 2:
         return UNMADE, form["make"]["words"]
     if state == MEETS and form.get("near"):

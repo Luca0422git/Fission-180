@@ -509,7 +509,8 @@ def a_thin_rib_for_real():
 
 
 def _own_corners(space, more=20.0):
-    """[(degrees, mm long, place)] of the edges where two faces that only the rooms made meet in a notch of the part."""
+    """[(degrees, mm long, place)] of the edges where a face that only the rooms made meets another one, theirs or a kept body's, in a
+    notch of the part."""
     drawn = [f for k in space.keep for f in k.Faces] + (space.drawn.Faces if space.drawn is not None else [])
     rows, faces = {}, space.shape.Faces
 
@@ -524,11 +525,11 @@ def _own_corners(space, more=20.0):
     own = [ours(f) for f in faces]
     for n, face in enumerate(faces):
         for edge in face.Edges:
-            if own[n] and not edge.Degenerated:
+            if not edge.Degenerated:
                 rows.setdefault(edge.hashCode(), []).append((n, edge))
     out = []
     for pair in rows.values():
-        if len(pair) != 2 or pair[0][0] == pair[1][0]:
+        if len(pair) != 2 or pair[0][0] == pair[1][0] or not (own[pair[0][0]] or own[pair[1][0]]):
             continue
         edge = pair[0][1]
         middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
@@ -541,7 +542,8 @@ def _own_corners(space, more=20.0):
 
 def no_corner_in_a_room():
     """A corner of the rooms in front of holes and faces is a notch in every part: 60 degrees between two slopes under a boss, and the
-    stress there climbed on every finer mesh (2.53, 1.73, 1.37, 1.14 of 2, 2026-12-24)."""
+    stress there climbed on every finer mesh (2.53, 1.73, 1.37, 1.14 of 2, 2026-12-24). So is one of 45 where a slope begins at a face's
+    edge (44.1 g 1.87, 46.8 g 1.91): only a print's ceilings have it, where nothing level can be printed."""
     ways = ({"way": core.FREE}, {"way": core.PRINT, "up": "+z"}, {"way": core.PRINT, "up": "+x"}, {"way": core.MILL, "ways": ["+z", "-z"], "tool": 6})
     doc, left, right, away, study = ready("Rooms", materials=["aluminium"])
     plate = base.body(doc, "Plate", Part.makeBox(60, 60, 8, V(-30, 70, 0)).cut(Part.makeCylinder(3, 8, V(0, 100, 0))))
@@ -554,8 +556,10 @@ def no_corner_in_a_room():
     def look(study, what):
         for way in ways:
             space = gen.Space(study, way)
-            found, name = _own_corners(space), "%s, %s %s" % (what, way["way"], way.get("up", ""))
-            check(space.shape.isValid() and not found, "%s: no notch between two faces of the rooms" % name, found[:3])
+            up = V(*core.SIDE_VECTORS[way["up"]]) if way.get("up") else None
+            found = [r for r in _own_corners(space) if up is None or r[0] > 45.1 or space.shape.isInside(V(*r[2]) - up * 0.3, 1e-6, True)]
+            name = "%s, %s %s" % (what, way["way"], way.get("up", ""))
+            check(space.shape.isValid() and not found, "%s: no notch in the rooms or where they begin" % name, found[:3])
             thin = gen.strips(space, 0.1 * core.step_for(space.box, gen.settings(study)))
             check(not thin, "%s: no strip" % name, thin[:3])
             check(not any(room.common(k).Volume > 1e-6 for room in space.taken for k in space.keep), "%s: nothing kept is given up" % name)
