@@ -1150,3 +1150,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   down what it saw in every run; the difference between a good and a bad one says it.
 - **Luca's server runs twelve test files at a time**: a limit in seconds is read with `work_clock`, and what needs the machine to itself says
   `ALONE = True`.
+- **Volume, area, box and middle do not tell a shape** (2026-12-24): two holes moved apart, or a ring of holes turned, keep all four,
+  and a study went on showing 2.45 where 1.62 was right; toolpaths, linked parts and drawings had the same hole. Anything kept
+  for later that depends on a shape asks `shape_print.marks(shape)`. Test it with a change that keeps the part's size.
+- **`run_tests.sh` runs the unit tests side by side in ONE profile**: what a test puts there (a material, a setting) is seen by the others
+  and by what runs after. Give it a name of its own (process id) and take it away at the end.
+- **Look whether a file's name is free before writing a new one**: `cat > new_test.py` wrote over an old test of the same name;
+  `git status` said "M", not "??" (2026-12-24).
