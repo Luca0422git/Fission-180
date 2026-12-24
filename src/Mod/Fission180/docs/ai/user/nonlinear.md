@@ -47,6 +47,8 @@ Drag the bar in the view to see the part at every step. It is drawn at its true 
 
 - **Displacement**: how far it moves.
 - **Stress: Von Mises**: past the yield point this hardly rises any more, so a safety factor close to 1 says little here.
+  A body that yields never shows more than its own curve allows at that strain: the overshoot at the corners of the mesh is
+  taken off.
 - **Strain: Equivalent Plastic**: what stays. 0 is springy; 0.2 % is about where a metal "yields" in a data sheet; a few
   percent is a bend you see. Compare it with the strain at break in the material's data sheet: well below it, it bends
   and holds; near it, it cracks.
