@@ -539,7 +539,9 @@ def the_same_on_both_sides():
         study = sim.create_study(doc, "static_stress", None, [body])
         sim.add_item(study, "constraint", "fixed", [(body, one_face(body, lambda f: abs(f.CenterOfMass.x) < 1e-6))])
         now, meshes = sim._fingerprint(study), sim._mesh_signatures(study)
-        check(len(set(now)) == 3 and len(meshes) == 3, "%s: now, and two older ways" % words)
+        # (the two older ways differ only in how they round: for a plain plate they can be the same)
+        check(len(now) == len(meshes) == 3 and now[0] not in now[1:] and meshes[0] not in meshes[1:],
+              "%s: now, and two older ways" % words)
         for other, shape in (("20 mm apart to 76", plate(38, **kind)), ("0.02 mm apart", plate(10.01, **kind)),
                              ("turned a quarter", plate(10, across=True, **kind))):
             body.BaseFeature.Shape = shape
