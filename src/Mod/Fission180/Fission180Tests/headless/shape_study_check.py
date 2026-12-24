@@ -301,11 +301,11 @@ def odd():
     done, notes = shape_study.found(study), sim.summary(study)["notes"]
     check("a shape that misses what was asked for says so, with every note", done["state"] == "good" and done["text"].endswith("read the notes.")
           and {"One said by the engine.", "And 7 mm of another."} <= set(notes), (done["text"], notes))
-    before = done
 
     with StandIns():
         job = sim.Job(study)
         job.wait(100)
+    before = shape_study.found(study)
     again = np.load(keep_input(job, "a try"))
     check("what a body is made of can be kept for another try", (again["density"] == job.found.density).all() and len(str(again["part"])) > 1000
           and len(again["kept"]) == 2, {k: again[k].shape for k in again.files})
