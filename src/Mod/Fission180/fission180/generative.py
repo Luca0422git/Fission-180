@@ -279,14 +279,13 @@ def _box_of(shapes):
     return [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
 
 
+WASHER = 4.0  # an end face that reaches no farther from its hole than so many times the hole's radius is all contact face
 HEAD = 2.0  # a bolt's head and washer: so many times as wide as the hole
 
 
 def _holes(shapes, box):
     """([solid cylinders], [solids]): what fills the round holes of the kept bodies and stands out of them on both sides by
-    a diameter, so that nothing grows into a bolt's or a pin's place; and the room round the holes' mouths, where a bolt's head
-    or a washer sits (what grew there also came down to the hole's edge in slivers, where the check then found the highest
-    stress of the whole part, 2026-12-23)."""
+    a diameter, so that nothing grows into a bolt's or a pin's place; and the room at the holes' mouths (_mouth)."""
     import Part
 
     found, heads = [], []
@@ -329,10 +328,39 @@ def _holes(shapes, box):
             mouth = centre + axis * end
             if any(s.isInside(mouth + axis * (way * 0.01 * radius), 1e-6, True) for s in shapes):
                 continue  # (the bottom of a hole that does not go through)
-            # (wider and wider: what grows beside it leans away from the bolt, and meets the end face without a sharp notch)
-            room = Part.makeCone(HEAD * radius, (HEAD + 2) * radius, 2 * radius, mouth, axis * way).cut(shapes)
-            heads += [s for s in room.Solids if s.Volume > 0]
+            heads += _mouth(shapes, mouth, axis * way, radius)
     return out, heads
+
+
+def _mouth(shapes, mouth, out, radius):
+    """What stays free in front of a hole's end, as deep as the hole is wide: a bolt's head or a washer sits there, or the part
+    beside it. On a boss that is all of its end face, on a larger face a ring round the hole. It gets wider outwards by 45
+    degrees: what grows beside it leans away and meets the body without a sharp notch. (What grew on an end face came down
+    to the hole or to the head's room in slivers, and there the check found the highest stress of the whole part,
+    2026-12-23.)"""
+    import Part
+
+    deep, room = 2.0 * radius, None
+    side = out.cross(App.Vector(1, 0, 0) if abs(out.x) < 0.9 else App.Vector(0, 1, 0)).normalize() * radius
+    rim = Part.Vertex(mouth + side)
+    for face in (f for s in shapes for f in s.Faces):
+        if not isinstance(face.Surface, Part.Plane) or face.normalAt(0, 0).dot(out) < 0.9999 or face.distToShape(rim)[0] > 1e-3 * radius:
+            continue
+        line = face.OuterWire
+        if max((p - mouth).Length for p in line.discretize(Number=60) + [v.Point for v in line.Vertexes]) > WASHER * radius:
+            continue
+        try:
+            wide = line.makeOffset2D(deep, 2)
+            wide.translate(out * deep)
+            made = Part.makeLoft([line, wide], True, True)
+            if made.isValid() and made.Volume > deep * Part.Face(line).Area:
+                room = made
+        except Exception as exc:
+            log("the room in front of an end face is a ring instead: %s" % exc)
+        break
+    if room is None:
+        room = Part.makeCone(HEAD * radius, (HEAD + 2) * radius, deep, mouth, out)
+    return [s for s in room.cut(shapes).Solids if s.Volume > 0]
 
 
 def _in_front(study, keep):
