@@ -204,11 +204,16 @@ def spot_fields(study, lines, finals, n, usual):
     return n
 
 
+def deciding(result):
+    """[(place, how long the elements' edges are there, mm)] that a check's numbers came from."""
+    return [(at, edge) for case in result.get("cases") or () for at, edge in case.get("places") or ()]
+
+
 def closer(study, like):
     """A mesh that is finer where it counts than the one of an earlier check of the body (its result: like). A smaller element size alone
     changes nothing where the held rims and the round faces set the mesh (2026-12-24, a bracket: 79,892 nodes both times)."""
     mesh = _sim().settings(study)["mesh"]
-    spots = [c["at"] + [2.0 * c["edge"], max(0.5 * c["edge"], RIM_LEAST)] for c in like.get("cases") or () if c.get("edge") and c.get("at")]
+    spots = [at + [2.0 * edge, max(0.5 * edge, RIM_LEAST)] for at, edge in deciding(like)]
     least = min([s[4] for s in spots], default=mesh["size_mm"])
     percent = min(mesh["min_pct"], 50.0 * least / mesh["size_mm"]) if mesh["size_mm"] else mesh["min_pct"]
     _sim().set_settings(study, {"mesh": {"max_turn": 0.5 * mesh["max_turn"], "min_pct": percent}})
@@ -435,15 +440,19 @@ def judged(rows, before=None, known=None, held=()):
             else:
                 times = _times((earlier.get(row["id"]) or {"rims": {}})["rims"].get(face), now)
             share = min(max((RIM_GROWS - times) / (RIM_GROWS - RIM_SETTLED), 0.0), 1.0)
-            counts.append(_counted(away, now, share))
             of = labels.get(face) or {}
+            counts.append(dict(_counted(away, now, share), where="at the edge of what %s holds (there %.4g MPa, grown %.3g times)" % (
+                of.get("label", face), now["stress"], times)))
             told.append(dict(now, case=row["id"], face=face, label=of.get("label", face), band=of.get("band", 0.0),
                              coarser=of.get("coarser", 1.0), times=times, share=share, counted=counts[-1]["stress"]))
         safety = [c["safety"] for c in counts if c["safety"] is not None]
         top = max(counts, key=lambda c: c["stress"] or 0.0)
         cases.append({"id": row["id"], "label": row["label"], "safety": min(safety) if safety else None, "movement": row["movement"],
                       "stress": top["stress"], "at": top["at"], "even": top.get("even", 1.0),
-                      "edge": top.get("edge", 0.0)})
+                      "edge": top.get("edge", 0.0),
+                      # (where the numbers come from: what is beside the held edges sets them too when an edge decides)
+                      "places": [[p["at"], p["edge"]] for p in ([away] if top is away else [away, top]) if p.get("edge") and p.get("at")],
+                      "where": top.get("where") or "away from held edges"})
     worst = max(cases, key=lambda c: c["stress"] or 0.0)
     known_ = [c["safety"] for c in cases if c["safety"] is not None]
     return {
@@ -587,10 +596,14 @@ class Check:
         self.result["seconds"] = round(self.elapsed, 1)
         mesh = (self.job.summary or {}).get("mesh") or {}
         self.result["nodes"] = mesh.get("nodes")
+        for case in self.result["cases"]:
+            log("shape check: %s: safety factor %s, %s MPa at %s, %s; elements %s mm there, evenness %s" % (
+                case["label"], score.fmt(case["safety"] or 0.0, 4), score.fmt(case["stress"] or 0.0, 4),
+                ", ".join(score.fmt(v, 4) for v in case["at"] or ()), case["where"], score.fmt(case["edge"], 3), score.fmt(case["even"], 2)))
 
     def _finer(self):
         """True when the elements are at most FINER_BY as long as in the earlier check (`like`) at every place its numbers came from."""
-        spots = [(c["at"], c["edge"]) for c in self.like.get("cases") or () if c.get("edge") and c.get("at")]
+        spots = deciding(self.like)
         now = edges_at(self.job.study, [at for at, _edge in spots]) if spots else []
         log("shape check: elements at the deciding places, mm: %s, before %s" % (
             ", ".join(score.fmt(e, 3) for e in now), ", ".join(score.fmt(e, 3) for _at, e in spots)))
