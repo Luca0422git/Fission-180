@@ -130,6 +130,12 @@ parts that already touch (Bonded), or let two parts pass through each other (No 
 **When it stops early**, look at the last step. Often the hook is caught on an edge: give both parts a slope or a small radius where they meet, or a
 finer mesh (Local Mesh Control) on the hook and on the edge it slides over.
 
+**A round shaft pressed into a hole too small for it** (a press fit): Fission 180 refuses to push it in, because the push came out wrong at some
+moments in its own checks. It says by how many millimetres the shaft is too thick, also when that is only 0.001 mm in an imported part. Draw the
+shaft where it ends up and move it by 0 mm instead: the study then shows the Contact Pressure and the stress of both parts. The push to move it is
+about the friction coefficient x that pressure x the area where the two touch. A cone in a cone, or a face that only looks round (some imported
+parts), is not recognised: there you get a push, and the same doubt holds. A shaft that fits or has room, flat parts and snap hooks are not meant.
+
 Good to know: move a part by a distance, not by a force. Past its tightest point a snap fit lets go, and a force would throw the part. Two
 rigid bodies pass through each other. Nothing swings in this study: a drop or a blow is not for it, but for the next one.
 

@@ -227,7 +227,7 @@ def checks(study):
     """[(level, sentence)] for the pre-check."""
     out, said, controlled = [], set(), []
     for pin, hole, much in pressed_in(study):
-        out.append(("error", rules.PRESSED_IN % (pin.Label, core.fmt(much, 3), hole.Label)))
+        out.append(("error", rules.PRESSED_IN % (pin.Label, core.fmt(much, 4), hole.Label)))
     rows = plan(study, controlled)
     for label, size, radius in controlled:
         if rules.coarse_bend(radius, size) and label not in said:

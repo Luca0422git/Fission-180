@@ -103,7 +103,7 @@ class SimStudies(unittest.TestCase):
         )
         self._steps("sim_quasi_check", "quasi", "glued", "used", "pressed", "edge_on")
         self._steps("sim_quasi_check", "quasi", "bent_onto", "moved_only", "thrown")
-        self._steps("sim_quasi_check", "quasi", "leaves", "rounded_edges", "went_in", "misses", "stopped")
+        self._steps("sim_quasi_check", "quasi", "leaves", "rounded_edges", "went_in", "misses", "stopped", "press_fits_refused")
 
     def test_what_the_solver_makes_of_an_event(self):
         self._check("sim_event_solver_check", "event solver", 4)

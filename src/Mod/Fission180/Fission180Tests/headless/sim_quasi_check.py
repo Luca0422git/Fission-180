@@ -20,6 +20,7 @@ import Part
 from fission180 import simulation as sim
 from fission180 import simulation_bends as bends
 from fission180 import simulation_contact_core as contact_core
+from fission180 import simulation_core as core
 from fission180 import simulation_motion as motion
 from fission180 import simulation_nonlinear as steps
 from fission180 import simulation_nonlinear_core as nl
@@ -659,6 +660,7 @@ def press_fits_refused(doc):
         ("0.05 mm too thick, pushed in", 1, (10.05, (0, 0, 14))),
         ("the same along X", 1, (10.05, (14, 0, 0), False, True)),
         ("too thick, but it stops in front of the hole", 0, (10.05, (0, 0, 0.5))),
+        ("0.001 mm too thick, as an imported part can be", 1, (10.001, (0, 0, 14))),
         ("it fits exactly", 0, (10.0, (0, 0, 14))),
         ("it has room", 0, (9.98, (0, 0, 14))),
         ("too thick, in its place", 0, (10.05, (0, 0, 0), True)),
@@ -666,7 +668,8 @@ def press_fits_refused(doc):
         ("too thick, moved past the ring", 0, (10.05, (30, 0, 0))),
     ):
         found = said(*row)
-        if len(found) != want or (found and "Pin" not in found[0]):
+        too = " is %s mm thicker" % core.fmt(row[0] - 10.0)
+        if len(found) != want or (found and too not in found[0]):
             bad("a pin in a ring, %s: %s" % (name, found))
 
 
