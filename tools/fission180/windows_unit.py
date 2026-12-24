@@ -17,6 +17,8 @@ import subprocess
 import sys
 import time
 
+import unit_parallel
+
 TIMEOUT_S = 420  # (only to end what hangs: these machines need twice the time of the Linux ones)
 # tests that cannot pass on Windows, with the reason (never for a real bug: fix that)
 _UNIX = "Linux paths / programs of the Linux or Android side"
@@ -42,6 +44,8 @@ KNOWN = {
 def run(module, name):
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     command = [sys.executable, "-m", "unittest", "-v", "Fission180Tests/unit/" + name]
+    if unit_parallel.with_pytest(os.path.join(module, "Fission180Tests", "unit", name)):
+        command = [sys.executable, "-m", "pytest", "-v", "-s", "-p", "no:cacheprovider", "--color=no", command[-1]]
     started = time.time()
     try:
         done = subprocess.run(
@@ -66,18 +70,17 @@ def main():
     with open(os.path.join(out, "unit-windows.log"), "w", encoding="utf-8") as log:
         for name, code, text, seconds in results:
             log.write("==== %s: %s (%.1f s)\n%s\n" % (name, code, seconds, text))
-            ran = re.search(r"^Ran (\d+) test", text, re.M)
-            tests += int(ran.group(1)) if ran else 0
+            tests += max(unit_parallel.counts(text, pytest)[0] for pytest in (False, True))
             if code != 0:
-                bad = set(re.findall(r"^(?:FAIL|ERROR): (\w+)", text, re.M))
+                bad = set(re.findall(r"^(?:FAIL|ERROR): (\w+)|^(?:FAILED|ERROR) \S+::(\w+)", text, re.M))
+                bad = {one or other for one, other in bad}
                 failed.append((name, code, text, bool(bad) and bad <= set(KNOWN)))
     stop = False
     for name, code, text, known in failed:
         stop = stop or not known
         print("[Fission 180] unit %s: %s%s" % (name, code, " (known: see KNOWN)" if known else ""))
         if not known:
-            start = text.find("======")
-            print(text[start if start >= 0 else 0 :][:6000])
+            print(unit_parallel.failures(text)[:6000])
     for name, _code, text, _seconds in results:
         if name == "test_windows_files.py":  # (what ran for real: network drives may be missing)
             print("\n".join(r for r in text.splitlines() if "[Fission 180]" in r or "skipped" in r))

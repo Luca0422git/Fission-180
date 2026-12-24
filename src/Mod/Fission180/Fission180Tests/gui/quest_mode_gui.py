@@ -100,9 +100,9 @@ N  VR's message line (fission180/vr_messages.py) on the right controller: a tool
 N  the Quest's shell (fission180/quest_shell.py): with no design in front a start card stands in
    front of you ("≡ › New, Open or Recent": one of VR's layers, before the panels), and goes once
    a design is in front. The ≡ menu (opened, its buttons clicked where they are on its panel):
-   Recent in Home's place on the quick-access row; no Simulation or Manufacture workspace, no
+   Recent in Home's place on the quick-access row; no Simulation, Manufacture or Electronics workspace, no
    drawing, simulation or manufacture toolbar tab; the document rows list the designs only (no
-   Home tab); one line says "Drawings, Simulation and Manufacture are on the PC"; the File page
+   Home tab); one line says "Drawings, Simulation, Manufacture and Electronics are on the PC"; the File page
    has no New Drawing. The Recent page lists a design saved and closed, and a click on it opens
    it: VR shows it. The Y palette's UTILITIES tab has no VR item. Updates (android_update, against
    a fake GitHub with a newer release and its .apk): the automatic check at start shows a box in VR
@@ -1656,7 +1656,7 @@ def n_menu_main():
     quick = [label for action, label, _c in entries if action[0] in ("quick", "file_menu", "recent_page")]
     h.check("N the ≡ menu's quick-access row has Recent where Home was", quick == list(core.QUICK), quick)
     workspaces = [action[1] for action, _l, _c in entries if action[0] == "workspace"]
-    h.check("N ... no Simulation or Manufacture workspace (Design, Render, Animation and View stay)",
+    h.check("N ... no Simulation, Manufacture or Electronics workspace (Design, Render, Animation and View stay)",
             workspaces == ["design", "render", "animation", "view"], workspaces)
     tabs = [action[1] for action, _l, _c in entries if action[0] == "tab"]
     h.check("N ... no drawing, simulation or manufacture toolbar tab", bool(tabs)

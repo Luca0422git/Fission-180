@@ -136,7 +136,10 @@ def test_nothing_is_written_outside(tmp_path):
     # a folder in it that is a link to somewhere else
     (tmp_path / "other").mkdir()
     (tmp_path / "d").mkdir()
-    (tmp_path / "d/sub").symlink_to(tmp_path / "other")
+    try:
+        (tmp_path / "d/sub").symlink_to(tmp_path / "other")
+    except OSError:
+        pytest.skip("a link needs rights on Windows")
     schematic.sheets["sub/x.kicad_sch"] = model.Sheet()
     with pytest.raises(pieces.KiCadFileError, match="outside"):
         project.save_project(design, tmp_path / "d")

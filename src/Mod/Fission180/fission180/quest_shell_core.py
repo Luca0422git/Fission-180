@@ -5,18 +5,19 @@ Quest only (a PC never changes); fission180/vr_start_card.py draws the start car
 unit tested in Fission180Tests/unit/test_quest_shell_core.py (no FreeCAD, no Qt).
 
 Luca's choices for the first Quest version (2026-12-14): a proper modeling program; drawings,
-Simulation, Manufacture, DWG and video export stay on the PC. The finish audit's should-fix
+Simulation, Manufacture, DWG and video export stay on the PC (and Electronics, 2026-12-24: its
+schematic and board are flat pages, like a drawing). The finish audit's should-fix
 items (.fission180-cache/quest-native/finish-audit/audit.json) this answers:
 
 - Start screen: with no design in front VR's world was empty, with no hint. A small card in
   front of you says where to start (START_CARD), and the ≡ menu's quick-access row has Recent
   where Home was (QUICK: Home is a tab VR cannot show); its Recent page lists Home's recent
   designs (recent_rows), so they open from VR.
-- What the first Quest version leaves out is not offered: the Simulation and Manufacture
-  workspaces, the drawing, simulation and manufacture toolbar tabs, New Drawing, Publish Video,
+- What the first Quest version leaves out is not offered: the Simulation, Manufacture and Electronics
+  workspaces, the drawing, simulation, manufacture and electronics toolbar tabs, New Drawing, Publish Video,
   the palette's VR item (VR is already on and cannot be ended there), DWG export (left_out_*,
-  keep_items). One line says where they are (ON_THE_PC). A design that has a drawing, a study
-  or a setup still opens, and keeps them: they are only not listed.
+  keep_items). One line says where they are (ON_THE_PC). A design that has a drawing, a study,
+  a setup or a circuit board still opens, and keeps them: they are only not listed.
 - Updates: the Quest app is updated by installing its new .apk in the headset: the update check offers
   a newer release's .apk and the browser downloads it (fission180/android_update.py); UPDATES_TEXT
   says how to do it by hand when no browser opens.
@@ -35,11 +36,12 @@ import os
 from . import vr_math as m
 
 # -- what the first Quest version leaves out ------------------------------------------------------
-ON_THE_PC = "Drawings, Simulation and Manufacture are on the PC"
+ON_THE_PC = "Drawings, Simulation, Manufacture and Electronics are on the PC"
 # ribbon_ui.WORKSPACES' ids not offered
-LEFT_OUT_WORKSPACES = ("simulation", "manufacture")
+LEFT_OUT_WORKSPACES = ("simulation", "manufacture", "electronics")
 # ribbon_config.TABS' ids not offered (their workspace, or a drawing sheet, brings them)
-LEFT_OUT_TABS = ("drawing", "sim_setup", "sim_results", "cam_milling")
+LEFT_OUT_TABS = ("drawing", "sim_setup", "sim_results", "cam_milling",
+                 "elec_schematic", "elec_pcb", "elec_pcb3d", "elec_library")
 # commands not offered wherever an entry runs them (the tabs above hold the rest of their kind)
 LEFT_OUT_COMMANDS = frozenset((
     "Fission180_NewDrawing",  # File > New Drawing, the browser's Create Drawing
@@ -51,6 +53,9 @@ LEFT_OUT_COMMANDS = frozenset((
     "Fission180_VR",  # VR is the only screen: it is on and cannot be ended (quest_mode)
     "Fission180_Sim",  # (the workspaces' own entry commands)
     "Fission180_Cam",
+    "Fission180_NewElectronicsDesign",  # (its pages are flat windows beside the 3D view, which VR does not show)
+    "Fission180_ElecAssociativePCB",
+    "Fission180_ElecIndependentPCB",
     "Std_AddonMgr",  # (FreeCAD's Add-on Manager is not in the APK)
     "Fission180_SelectOther",  # what is under the laser: picked from the palette, that is the palette
 ))
