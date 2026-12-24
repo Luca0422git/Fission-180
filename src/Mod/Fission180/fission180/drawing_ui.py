@@ -218,6 +218,7 @@ def open_drawing(page):
     try:
         page.ViewObject.show()
         log("drawing %s shown (active: %s)" % (page.Label, getattr(active_page(), "Label", None)))
+        _hold_the_middle()
     except Exception as exc:
         warn("could not open %s: %s" % (page.Label, exc))
         return
@@ -227,6 +228,19 @@ def open_drawing(page):
         _not_modified(gdoc)
         _later(_not_modified, gdoc, ms=0)
     _later(sync_mode, ms=50)
+
+
+def _hold_the_middle():
+    """A sheet keeps its middle where it is when its view changes size. TechDraw keeps the point under
+    the pointer instead (its Zoom at Cursor setting does that for the wheel and for sizes alike): a
+    drawing opened with the pointer over the view jumped off the screen as the toolbar, the task
+    panel and the sheet tabs took their places (2026-12-24). The wheel still zooms at the pointer."""
+    try:
+        gv = page_widget()
+        if gv is not None:
+            gv.setResizeAnchor(QtWidgets.QGraphicsView.AnchorViewCenter)
+    except Exception as exc:
+        warn("the sheet's place: %s" % exc)
 
 
 def _not_modified(gdoc):

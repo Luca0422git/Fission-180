@@ -438,5 +438,177 @@ class Portions(unittest.TestCase):
         self.assertGreater(len(portions[2]), 10)
 
 
+
+def _box_pairs_before(lo, hi, sa, sb, same):
+    """mesh_boolean_core._box_pairs as it was until 2026-12-24 (a triangle over many cells was held against every other one):
+    kept as what the faster one must agree with, pair for pair."""
+    empty = (np.zeros(0, np.int64), np.zeros(0, np.int64))
+    if not len(sa) or not len(sb):
+        return empty
+    la, ha, lb, hb = lo[sa], hi[sa], lo[sb], hi[sb]
+    glo = np.maximum(la.min(axis=0), lb.min(axis=0))
+    ghi = np.minimum(ha.max(axis=0), hb.max(axis=0))
+    if np.any(glo > ghi):
+        return empty
+    ka_ = np.nonzero(np.all(la <= ghi, axis=1) & np.all(ha >= glo, axis=1))[0]
+    kb_ = np.nonzero(np.all(lb <= ghi, axis=1) & np.all(hb >= glo, axis=1))[0]
+    sa, sb = sa[ka_], sb[kb_]
+    if not len(sa) or not len(sb):
+        return empty
+    ext = np.concatenate([(hi[sa] - lo[sa]).max(axis=1), (hi[sb] - lo[sb]).max(axis=1)])
+    size = float(np.median(ext))
+    span = float((ghi - glo).max())
+    if size <= 0:
+        size = span if span > 0 else 1.0
+    size = max(size, span / 512.0) if span > 0 else size
+    dims = np.maximum(1, np.floor((ghi - glo) / size).astype(np.int64) + 1)
+
+    def cells(ids):
+        c0 = np.clip(np.floor((lo[ids] - glo) / size).astype(np.int64), 0, dims - 1)
+        c1 = np.clip(np.floor((hi[ids] - glo) / size).astype(np.int64), 0, dims - 1)
+        return c0, c1 - c0 + 1
+
+    def expand(ids, c0, n):
+        count = n[:, 0] * n[:, 1] * n[:, 2]
+        owner = np.repeat(np.arange(len(ids)), count)
+        start = np.repeat(np.cumsum(count) - count, count)
+        local = np.arange(int(count.sum())) - start
+        nx, ny = n[owner, 0], n[owner, 1]
+        dx = local % nx
+        dy = (local // nx) % ny
+        dz = local // (nx * ny)
+        cx, cy, cz = c0[owner, 0] + dx, c0[owner, 1] + dy, c0[owner, 2] + dz
+        return (cx + dims[0] * (cy + dims[1] * cz)), ids[owner]
+
+    c0a, na = cells(sa)
+    c0b, nb = cells(sb)
+    big_a = na.prod(axis=1) > 64
+    big_b = nb.prod(axis=1) > 64
+    ka, ta = expand(sa[~big_a], c0a[~big_a], na[~big_a])
+    kb, tb = expand(sb[~big_b], c0b[~big_b], nb[~big_b])
+    found_a, found_b = [], []
+    if len(ka) and len(kb):
+        order = np.argsort(kb, kind="stable")
+        kb, tb = kb[order], tb[order]
+        first = np.searchsorted(kb, ka, side="left")
+        last = np.searchsorted(kb, ka, side="right")
+        count = last - first
+        # (in portions, only the pairs whose boxes meet kept of each: all at once took 6 GB for
+        # a mesh of a million triangles)
+        total = np.cumsum(count)
+        cuts = np.searchsorted(total, np.arange(0, int(total[-1]), mb.PAIRS_AT_ONCE)[1:], "right")
+        for begin, end in zip([0] + cuts.tolist(), cuts.tolist() + [len(ka)]):
+            many = count[begin:end]
+            if not many.sum():
+                continue
+            one = np.repeat(ta[begin:end], many)
+            two = tb[
+                np.repeat(first[begin:end], many)
+                + np.arange(int(many.sum()))
+                - np.repeat(np.cumsum(many) - many, many)
+            ]
+            if same:  # (both ways round here: once is enough)
+                once = one < two
+                one, two = one[once], two[once]
+            meet = np.all(lo[one] <= hi[two], axis=1) & np.all(lo[two] <= hi[one], axis=1)
+            found_a.append(one[meet])
+            found_b.append(two[meet])
+    # triangles over many cells: against every triangle of the other set
+    for i in sa[big_a]:
+        hit = np.nonzero(np.all(lo[sb] <= hi[i], axis=1) & np.all(hi[sb] >= lo[i], axis=1))[0]
+        found_a.append(np.full(len(hit), i))
+        found_b.append(sb[hit])
+    for j in sb[big_b]:
+        hit = np.nonzero(np.all(lo[sa] <= hi[j], axis=1) & np.all(hi[sa] >= lo[j], axis=1))[0]
+        found_a.append(sa[hit])
+        found_b.append(np.full(len(hit), j))
+    if not found_a:
+        return empty
+    ia = np.concatenate(found_a).astype(np.int64)
+    ib = np.concatenate(found_b).astype(np.int64)
+    if same:
+        ia, ib = np.minimum(ia, ib), np.maximum(ia, ib)
+        keep = ia != ib
+        ia, ib = ia[keep], ib[keep]
+    big = int(len(lo)) + 1
+    code = np.unique(ia * big + ib)
+    ia, ib = code // big, code % big
+    keep = np.all(lo[ia] <= hi[ib], axis=1) & np.all(lo[ib] <= hi[ia], axis=1)
+    return ia[keep], ib[keep]
+
+
+class PairsOfBoxes(unittest.TestCase):
+    """The search for triangles whose boxes meet: the same pairs, in the same order, as the search before it."""
+
+    def same(self, low, high, split=None):
+        low, high = np.asarray(low, dtype=float).reshape(-1, 3), np.asarray(high, dtype=float).reshape(-1, 3)
+        every = np.arange(len(low))
+        half = len(low) // 2 if split is None else split
+        found = 0
+        for one, two, alike in ((every, every, True), (every[:half], every[half:], False)):
+            was, now = _box_pairs_before(low, high, one, two, alike), mb._box_pairs(low, high, one, two, alike)
+            for a, b in zip(was, now):
+                self.assertEqual(a.dtype, b.dtype)
+                np.testing.assert_array_equal(a, b)
+            found += len(now[0])
+        return found
+
+    def test_random(self):
+        rng, found = np.random.default_rng(5), 0
+        for case in range(240):
+            n = int(rng.integers(1, 200))
+            low = rng.random((n, 3)) * 10.0 ** rng.integers(0, 3)
+            size = np.exp(rng.normal(-3, rng.choice([0.1, 1.0, 2.5]), (n, 1))) * rng.random((n, 3))
+            size *= rng.random((n, 3)) > 0.2  # (some are flat, or a line, or a point)
+            if case % 3 == 0:  # (many just touch)
+                low, size = np.round(low, 1), np.round(size, 1)
+            if case % 4 == 1:  # (far from the origin, where little is left behind the point)
+                low = low + np.array([1e6, -3e7, 2e5])
+            found += self.same(low, low + size)
+        self.assertGreater(found, 5000)  # (not a test of nothing: 6920 with this seed)
+
+    def test_touching_only(self):
+        corner = np.stack(np.meshgrid(*[np.arange(6.0)] * 3, indexing="ij"), axis=-1).reshape(-1, 3)
+        # 6 x 6 x 6 cubes, each touching its neighbours at a side, an edge or a corner. Along one axis 6 pairs of a place with
+        # itself and 2 x 5 with the next one; less each cube with itself, and each pair once
+        low, high = corner, corner + 1.0
+        now = mb._box_pairs(low, high, np.arange(216), np.arange(216), True)
+        self.assertEqual(len(now[0]), ((6 + 2 * 5) ** 3 - 216) // 2)
+        self.same(low, high)
+        self.same(low + 1e7, high + 1e7)
+
+    def test_one_over_the_whole_field(self):
+        rng = np.random.default_rng(7)
+        low = rng.random((3000, 3)) * 100
+        high = low + 0.5
+        for place in (0, 1500, 2999):
+            low[place], high[place] = 0.0, 101.0
+        self.assertGreater(self.same(low, high), 2 * 3 * 1400)
+        low[[0, 1500, 2999], 2] = high[[0, 1500, 2999], 2] = 50.0  # (and flat ones)
+        self.same(low, high)
+
+    def test_nothing_there(self):
+        self.assertEqual(self.same(np.zeros((0, 3)), np.zeros((0, 3))), 0)
+        self.assertEqual(self.same([[0, 0, 0]], [[1, 1, 1]]), 0)
+        self.assertEqual(self.same([[0, 0, 0], [5, 5, 5]], [[1, 1, 1], [6, 6, 6]]), 0)  # (two fields that do not meet)
+        self.assertEqual(self.same(np.ones((4, 3)), np.ones((4, 3))), 6 + 4)  # (all in one point)
+
+    def test_memory(self):
+        """Large ones beside tiny ones, about what an optimized part has: not noticeably more memory than before."""
+        import tracemalloc
+
+        rng = np.random.default_rng(11)
+        low = rng.random((20000, 3)) * 30
+        high = low + np.where(rng.random((20000, 1)) < 0.1, 8.0, 0.4) * rng.random((20000, 3))
+        every, peak = np.arange(len(low)), []
+        for search in (_box_pairs_before, mb._box_pairs):
+            tracemalloc.start()
+            pairs = search(low, high, every, every, True)
+            peak.append(tracemalloc.get_traced_memory()[1])
+            tracemalloc.stop()
+            self.assertGreater(len(pairs[0]), 10000)
+        self.assertLess(peak[1], 1.3 * peak[0] + 5e6)
+
+
 if __name__ == "__main__":
     unittest.main()

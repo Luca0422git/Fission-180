@@ -630,7 +630,7 @@ def corrected():
     core.TRIES, tries = 1, core.TRIES
     run, row = go(1.05)
     core.TRIES = tries
-    check(row["state"] == core.UNCHECKED and row["why"].startswith("Not checked well enough: safety factor 2.1, wanted 2,") and "no answer" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
+    check(row["state"] == core.UNCHECKED and row["why"].startswith("Close to the limit: safety factor 2.1, wanted 2,") and "no answer" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
     STATE.update(finer=1.0, met=False)
     run, row = go(1.3)
     check(row["state"] == core.UNMADE and not row["met"] and core.reasons([row])[0] is None, "a search that did not keep what was asked is never recommended", (row["state"], row["met"]))
