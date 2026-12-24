@@ -525,16 +525,20 @@ def verdict(found, wanted, movement=0.0):
         return WEAK, "It moves too far: %s mm, allowed %s mm." % (_missed(moved, movement), fmt(movement, 3))
     if found.get("once") is not None:  # (a narrow pass whose second check failed: why it failed)
         return UNKNOWN, ONCE % (fmt(safety, 3), fmt(wanted, 3), ": " + found["once"] if found["once"] else ".")
+    if found.get("doubt"):  # (it comes from a place where the stress has no settled value: together())
+        return UNKNOWN, DOUBT % (fmt(safety, 3), fmt(wanted, 3), found["doubt"])
     if found.get("rising"):  # (it had not settled on the finest mesh: together())
         return UNKNOWN, RISING % (fmt(safety, 3), fmt(wanted, 3), found["rising"])
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
 NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again with elements FINER times as big (2026-12-23, a
+ROUGH = 1.5  # the same when the elements at the highest stress are too long for the crease it is at (2026-12-24, a body: 2.43, then 1.72)
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
 RISING = "Close to the limit: safety factor %s, wanted %s, and it still got worse with every finer mesh (the last time by %s %%)."
+DOUBT = "Close to the limit: safety factor %s, wanted %s, and the stress there has no settled value: %s. A fillet there helps."
 ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
 
 
@@ -567,7 +571,7 @@ def near_limit(found, wanted, movement=0.0):
     """True when the body passes so narrowly that the size of the mesh could decide it."""
     if verdict(found, wanted, movement)[0] != GOOD:
         return False
-    return found["safety"] < NEAR * wanted or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
+    return found["safety"] < (ROUGH if found.get("rough") else NEAR) * wanted or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
 
 
 MESHES = 3  # a narrow pass is checked on so many meshes at most
@@ -610,6 +614,8 @@ def together(answers, wanted, movement=0.0, failed=None):
         out["notes"] = [said] + list(out.get("notes") or [])
     if failed is not None:
         out["once"] = failed
+    elif out.get("open") and near_limit(out, wanted, movement):
+        out["doubt"] = out["open"]
     elif _unsettled(answers, wanted, movement):
         out["rising"] = fmt(100.0 * (_worse(answers[-2], answers[-1], movement) - 1.0), 2)
     return out

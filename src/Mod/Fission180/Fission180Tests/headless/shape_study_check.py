@@ -265,10 +265,10 @@ def the_check():
     real, passes = shape_study_check.measured, []
 
     def flattened(times):
-        def measured(study, held=()):
+        def measured(study, held=(), skin_of=None):
             mesh = next(o for o in study.Document.Objects if "OptimizeNetgen" in o.PropertiesList)
             passes.append((round(sim.settings(study)["mesh"]["size_mm"], 2), mesh.OptimizeNetgen))
-            rows = real(study, held)
+            rows = real(study, held, skin_of)
             for row in rows if passes[-1][0] == 0 or times > 1 else ():
                 for place in [row["away"], *row["rims"].values()]:
                     place["even"] = 1e-5
@@ -753,6 +753,67 @@ def the_gravity():
     App.closeDocument(doc.Name)
 
 
+def the_creases():
+    """The creases of a grown skin: a pulled bar with a round notch, drawn round and with flat facets, on two meshes; and what must not be
+    taken for one: a real notch, and a corner of the original."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import shape_setup, shape_study_check as checking, shape_study_core as score
+
+    doc = new_doc("ShapeCreases")
+    size = (60.0, 6.0, 15.0)
+    body, study = cantilever(doc, size, 2000.0, down=(1, 0, 0))
+    setup = shape_setup.setup_of(study)
+    bar = body.Shape.copy()
+
+    def notched(points):
+        points = [App.Vector(30 + x, -1, 15 + z) for x, z in points]
+        return bar.cut(Part.Face(Part.makePolygon(points + points[:1])).extrude(App.Vector(0, 8, 0))).Solids[0]
+
+    def arc(step, first=0.0):  # (5 mm deep; the corners of the facets lie on the circle)
+        turns = [-90.0] + [a for a in (first + step * n for n in range(-9, 10)) if -88.0 < a < 88.0] + [90.0]
+        corners = [(5 * math.sin(math.radians(a)), -5 * math.cos(math.radians(a))) for a in turns]
+        return notched(corners + [(5.0, 1.0), (-5.0, 1.0)])
+
+    def twice(shape, setup=setup):
+        first = checking.check_part(shape, setup)
+        return first, checking.check_part(shape, setup, score.FINER * (first["element"] or first["usual"]), like=first)
+
+    true = twice(bar.cut(Part.makeCylinder(5, 8, App.Vector(30, -1, 15), App.Vector(0, 1, 0))).Solids[0])[1]["stress"]
+    check("the round notch: about one and a half times the 83 MPa of its neck, which is pulled and bent", 110.0 < true < 140.0, true)
+    for step, first in ((25.0, 0.0), (40.0, 0.0), (40.0, 20.0)):
+        one, two = twice(arc(step, first))
+        check("the same with facets that turn %g degrees%s: 3 %% too low to 25 %% too high, not the peak of one point" % (step, ", a facet lowest" if first else ""),
+              0.97 * true <= two["stress"] <= 1.25 * true and "in a crease" in two["cases"][0]["where"] and two["cases"][0]["peak"] > 1.2 * two["stress"],
+              (true, one["stress"], two["stress"], two["cases"][0]))
+        third = checking.check_part(arc(step, first), setup, score.FINER * (two["element"] or two["usual"]), like=two)
+        check("... and a third mesh says the same", abs(third["stress"] / two["stress"] - 1.0) < 0.05 and third["open"] == "", (two["stress"], third["stress"]))
+    # a notch that is one: 5 mm deep, with 60 and with 130 degrees between its sides
+    neck = 2000.0 / (6 * 10.0) + 2000.0 * 2.5 * 6 / (6 * 10.0 ** 2)
+    for half in (30.0, 65.0):
+        wide = 6.0 * math.tan(math.radians(half))
+        deep = twice(notched([(0.0, -5.0), (wide, 1.0), (-wide, 1.0)]))[1]
+        check("a V of %g degrees counts with more than its neck with the bending in it" % (2 * half), deep["stress"] > 1.2 * neck, (neck, deep["cases"][0]))
+        check("... and a part that is too weak for it fails", score.verdict(deep, 200.0 / (1.2 * neck))[0] == score.WEAK, deep["safety"])
+        if half == 30.0:
+            check("... its number is not settled, and says so", "inside corner" in deep["open"] and deep["cases"][0]["peak"] is None, deep["open"])
+            narrow = score.together([deep], deep["safety"] / 1.1)
+            state, text = score.verdict(narrow, deep["safety"] / 1.1)
+            check("... a narrow pass there is none", state == score.UNKNOWN and "no settled value" in text and "fillet" in text, text)
+    # the same facets, but they are the original's own
+    whole = arc(25.0)
+    own = make_body(doc, whole, "Own")
+    from fission180 import material, simulation as sim
+
+    material.assign(own, "steel")
+    other = sim.create_study(doc, "static_stress", None, [own])
+    sim.add_item(other, "constraint", "fixed", [(own, one_face(own, at("x", 0.0)))])
+    sim.add_item(other, "load", "force", [(own, one_face(own, at("x", size[0])))], {"magnitude": 2000.0, "direction": "vector", "vector": [1, 0, 0]})
+    real = checking.check_part(whole, shape_setup.setup_of(other))
+    check("the original's own corners are real ones", "in a crease" not in real["cases"][0]["where"], real["cases"][0])
+
+
 def the_rims():
     """Where a rigid hold stops: its edges only, not between two held faces, not a hole's seam; the band in mm round it; and
     what is made of two meshes, on numbers typed here."""
@@ -809,10 +870,20 @@ def the_rims():
                  "rims": {"Face1": {"safety": 200.0 / p[1], "stress": p[1], "at": [1, 0, 0], "mean": p[-1]}}} for n, p in enumerate(pairs, 1)]
 
     # is a second mesh finer where it matters? Two load cases, each with one place: (safety factor before, now, element before, now)
+    class Before:
+        def __init__(self, sizes):
+            self.sizes = sizes
+
+        def at(self, places):
+            return [self.sizes[int(p[0])] for p in places]
+
+    def answer(cases, sizes=None):
+        out = checking.Answer(safety=min(c[0] for c in cases), cases=[{"id": n, "safety": c[0], "places": [[[n, 0, 0], c[1]]]} for n, c in enumerate(cases)])
+        out.sizes = Before(sizes)
+        return out
+
     def finer(*cases):
-        before, now = ({"safety": min(c[k] for c in cases), "cases": [{"id": n, "safety": c[k], "places": [[[n, 0, 0], c[2]]]} for n, c in enumerate(cases)]}
-                       for k in (0, 1))
-        return checking.finer_there(before, now, lambda places: [cases[p[0]][3] for p in places])
+        return checking.finer_there(answer([(c[0], c[2]) for c in cases], [c[2] for c in cases]), answer([(c[1], c[3]) for c in cases]))
 
     check("finer where it decides; another load case far from it, at the smallest element there is, does not matter",
           finer((1.43, 1.2, 0.384, 0.169), (3.5, 3.4, 0.0556, 0.0493)))
@@ -820,6 +891,9 @@ def the_rims():
     check("... near it and simply not finer: no second answer", not finer((1.43, 1.2, 0.384, 0.169), (1.5, 1.45, 1.5, 1.4)))
     check("the deciding place at the smallest element there is: could not be checked finer", not finer((1.43, 1.2, 0.0556, 0.0493), (3.5, 3.4, 0.4, 0.2)))
     check("a case that turned into the deciding one has to be finer too", not finer((1.43, 1.4, 0.4, 0.2), (3.0, 1.2, 1.5, 1.4)))
+    first = answer([(1.43, 0.334)], [9.0, 0.6])  # (the deciding place moves from x = 0 to x = 1, where the elements were 0.6 mm long)
+    moved = checking.Answer(safety=1.4, cases=[{"id": 0, "safety": 1.4, "places": [[[1, 0, 0], 0.26]]}])
+    check("... compared with the elements that were at the same place before", checking.finer_there(first, moved))
 
     held = [{"face": "Face1", "label": "Fixed 1", "band": 1.0, "coarser": 1.0}]
     # an edge at its cap, its elements as small as they get: the place beside it sets the number, and only that has to be finer
@@ -830,8 +904,10 @@ def the_rims():
     coarse = checking.judged(beside(250, 0.052, 0.53, 250), beside(200, 0.1, 0.53, 200), None, held)
     check("an edge at its cap: the place beside it is the deciding one", checking.deciding(coarse) == [([9, 0, 0], 0.53)] and coarse["stress"] > 109.9, coarse["cases"])
     fine = checking.judged(beside(310, 0.047, 0.37, 310), None, coarse["rims"], held)
-    check("... and the finer check passes when that got finer", checking.finer_there(coarse, fine, lambda places: [0.37 if p == [9, 0, 0] else 0.047 for p in places])
-          and not checking.finer_there(coarse, fine, lambda places: [0.5 for _p in places]))
+    rough = checking.judged(beside(310, 0.047, 0.5, 310), None, coarse["rims"], held)
+    before = checking.Answer(coarse)
+    before.sizes = Before({9: 0.53, 1: 0.052})
+    check("... and the finer check passes when that got finer", checking.finer_there(before, fine) and not checking.finer_there(before, rough))
     settled = checking.judged(beside(250, 0.4, 0.53, 250), beside(249, 0.8, 0.53, 249), None, held)
     check("... an edge that counts in full decides itself", checking.deciding(settled) == [([1, 0, 0], 0.4)], settled["cases"])
     out = checking.judged(rows((100, 160), (50, 61)), rows((100, 125), (50, 50)), None, held)
@@ -1703,7 +1779,7 @@ def settles(name, more=3):
     os._exit(0)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "hold": the_hold,
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped, "rims": the_rims, "creases": the_creases, "hold": the_hold,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 

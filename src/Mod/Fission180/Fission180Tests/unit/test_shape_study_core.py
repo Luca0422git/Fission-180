@@ -158,6 +158,15 @@ class Verdict(unittest.TestCase):
         # no third mesh: amber, with its reason
         state, text = score.verdict(score.together(rising, 2.0, failed="It did not get finer."), 2.0)
         self.assertEqual((state, text), (score.UNKNOWN, "Close to the limit: safety factor 2.19, wanted 2, and it could not be checked on a finer mesh: It did not get finer."))
+        # elements too long for the crease it comes from: checked again from further away
+        self.assertTrue(score.once_more([dict(mesh(2.9), rough=True)], 2.0))
+        self.assertFalse(score.once_more([dict(mesh(3.1), rough=True)], 2.0))
+        # the number has no settled value there: a narrow pass is none, a wide one is
+        steep = dict(mesh(2.2), open="it is an inside corner of 280 degrees")
+        state, text = score.verdict(score.together([mesh(2.3), steep], 2.0), 2.0)
+        self.assertEqual((state, score.tone({"state": state, "text": text})), (score.UNKNOWN, "amber"))
+        self.assertIn("no settled value: it is an inside corner of 280 degrees. A fillet there helps.", text)
+        self.assertEqual(score.verdict(score.together([dict(steep, safety=3.0)], 2.0), 2.0)[0], score.GOOD)
         # the same for a limit on the movement
         self.assertTrue(score.once_more([mesh(5, 0.0480), mesh(5, 0.0492)], 2.0, 0.05))
         self.assertFalse(score.once_more([mesh(5, 0.0480), mesh(5, 0.0481)], 2.0, 0.05))

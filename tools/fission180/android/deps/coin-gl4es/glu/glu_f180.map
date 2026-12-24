@@ -1,9 +1,0 @@
-/* SPDX-License-Identifier: LGPL-2.1-or-later
-   Fission 180 on the Quest: libGLU_f180.so exports only GLU's API, renamed f180_glu<name>
-   (glu/CMakeLists.txt). */
-{
-  global:
-    f180_glu*;
-  local:
-    *;
-};
