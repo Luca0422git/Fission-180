@@ -2167,7 +2167,7 @@ class Run:
         """(the outcome as an editable form, generative_form.cage_of's row, or None; why there is none)."""
         if not best["good"] and not best.get("unsure"):  # (a doubt about the solid is often one about its flat pieces: the form has none)
             return None, "A form is made only of a part that keeps the limits. Make a solid body of it."
-        task.words = "Laying an editable form on it"
+        task.words = "Making the editable form"
         try:
             return ENGINE["form"](best["made"], self.texts[0], self.texts[1], self.step, lambda *_a: not task.stopped), ""
         except Exception as exc:

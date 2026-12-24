@@ -53,6 +53,24 @@ looked up a second time, so compare its weight roughly.
 The stress right at the rim of a hole that is held Fixed grows with every finer mesh (such a rim is a sharp edge, held perfectly stiff).
 The check leaves those rims out and says so; the numbers above are from everywhere else.
 
+### The free rooms at the bosses' faces, without edges (24 December)
+
+A slope now leaves the face's level in a round of 2.5 cubes. Inside edges over 20 degrees, against all faces but the person's own bodies,
+in four test parts: none for any shape, a print to the side and milling; a print straight up keeps those of exactly 45 degrees under faces
+that look down (16 in each boss part, 1 in the plate), because a level start there would be steeper than a print can do.
+
+One real run of each, any shape, 46 g asked, 3,500 cubes, both judged by the same check on two finer and finer meshes:
+
+| | Old rooms | New rooms |
+|---|---|---|
+| Weight | 46.37 g | 46.05 g |
+| Safety factor, first and second mesh | 2.61 / 2.58 | 2.48 / 2.38 |
+| Second load case | 5.14 / 3.68 | 4.37 / 3.83 |
+| Inside edges over 20 degrees in the finished body | 452 | 268 |
+
+**The new rooms are not shown to make a part stronger.** Both parts are decided at the rim of the hole that is held, not at a room. They stay
+for the fewer inside edges.
+
 The weight of one search is a matter of luck to about a quarter. "The lightest" means the lightest of the ones tried that holds, and the
 part says how many that were.
 
