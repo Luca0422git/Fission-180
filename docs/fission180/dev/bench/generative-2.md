@@ -3,6 +3,8 @@
 Commit: `0b6f69f158e85043c6731475f173b40ee31c93ca` (`next/gen-f`), FreeCAD 1.1.4 without a window, `generative_real_check.one(name)` and `generative_bracket.main()`.
 Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a time, two cores each. No code was changed; a small wrapper outside the repository writes down every weight tried and lets the search wait 55 minutes instead of the check's own 15.
 
+**Older commit: the third round, on 68f058c8e44, is in generative-3.md.**
+
 ## The BAD lines of cut and print are the check's, not the parts'
 
 Since this commit the room in front of a flat face has another form for each way of making (`generative.OPENS`: print slope, cut straight, the rest round). The parts are made with the right one, but `generative_real_check.py` (lines 66 and 87) measures with `gen.Space(study)`, which is always the round one. Measured again on the kept files with `gen.Space(study, opens)`, mm3 inside what must stay free:
@@ -23,7 +25,7 @@ The part of print is the same as on 2d8758055f4 to the last digit, where it pass
 | mill | finished | 12 | 1 | Outcome 1 | 71.49 | 1.82 (asked 2) | not run (not near the limit) | 2 | below: Checked with a Static Stress study: a safety factor of 1.82 was found where 2 was asked. The highest stress is at Left, a body you keep: made thicker or bigger it carries more. | 374.8 |
 | print | finished | 11 | 2 | Outcome 1 | 48.95 | 2 (asked 2) | 2.38 -> 2 | 2 | meets:  | 379.8 |
 | free | finished | 12 | 0 | Outcome 1 | 52.25 | 2.04 (asked 2) | 2.44 -> 2.22, 2.04 -> 2.05 | 3 | meets:  | 363.8 |
-| bracket | running | 0 | 0 | | | | |  | |  |
+| bracket | stopped on purpose, runs again on the newer commit | 0 | 0 | | | | |  | | 501.4 |
 
 ## Where each weight tried has its highest stress
 
