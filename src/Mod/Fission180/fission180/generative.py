@@ -338,6 +338,7 @@ class _Rooms:
         if making["way"] == core.MILL:
             self.foot = 0.525 * making["tool"]
         self.sides, self.rounds = None, None  # (the space's box, a cube), these rooms with rounds (front): set by Space
+        self.more = 0.0  # cubes: a little wider, where a strip of material would stay between a room and something else
         self.ways = [App.Vector(*core.SIDE_VECTORS[w]) for w in making["ways"]] if making["way"] == core.MILL else []
         up = making["up"] if making["way"] == core.PRINT else None
         self.up = App.Vector(*core.SIDE_VECTORS[up]) if up else None
@@ -376,6 +377,13 @@ class _Rooms:
                 if 0 < end - foot < 0.3 * cube:
                     foot, moved = end + 0.01, True
         return foot
+
+    def side_of(self, at, out):
+        """How far the space's side is from a place along `out`, mm; None where it is not known, or `out` is slanted."""
+        axis = max(range(3), key=lambda i: abs(out[i]))
+        if self.sides is None or abs(out[axis]) < 0.9999:
+            return None
+        return self.sides[0][axis + 3] - at[axis] if out[axis] > 0 else at[axis] - self.sides[0][axis]
 
     def deep_of(self, at, out, deep):
         """`deep`, or up to the space's side where only a thin layer would be left between."""
@@ -471,35 +479,209 @@ def _holes(shapes, box, how=None, outs=None, bores=None):
     return out, heads
 
 
-def _open_room(line, out, deep, wide, how, strip=False):
+def _outline(line, out, turn=0.0):
+    """The outline of a flat face (Part.Wire) as [("line", from, to) | ("arc", middle, radius, from, angle)], anticlockwise seen against
+    `out`; angle: radians, below 0 for an arc that is hollow. turn: mm, its sharp outside corners are rounded by that much."""
+    import Part
+
+    face = Part.Face(line)
+    if face.normalAt(*[0.5 * (a + b) for a, b in zip(face.ParameterRange[::2], face.ParameterRange[1::2])]).dot(out) < 0:
+        face = face.reversed()
+    middle, rows = line.CenterOfMass, []
+    for edge in line.OrderedEdges:
+        ends = [edge.valueAt(q) for q in (edge.FirstParameter, edge.LastParameter)]
+        ends = ends if edge.Orientation == "Forward" else ends[::-1]
+        if isinstance(edge.Curve, Part.Line):
+            rows.append(["line"] + ends)
+        elif isinstance(edge.Curve, Part.Circle):
+            sweep = (edge.LastParameter - edge.FirstParameter) * (1.0 if edge.Curve.Axis.dot(out) > 0 else -1.0) * (1.0 if edge.Orientation == "Forward" else -1.0)
+            rows.append(["arc", edge.Curve.Center, edge.Curve.Radius, ends[0], sweep])
+        else:  # (a free curve: in pieces that turn little)
+            points = edge.discretize(24)
+            points = points if edge.Orientation == "Forward" else points[::-1]
+            rows += [["line", a, b] for a, b in zip(points, points[1:])]
+
+    def way(row, end):
+        if row[0] == "line":
+            return (row[2] - row[1]).normalize()
+        at = App.Rotation(out, math.degrees(row[4]) if end else 0.0).multVec(row[3] - row[1])
+        return out.cross(at).normalize() * (1.0 if row[4] > 0 else -1.0)
+
+    def end_of(row):
+        return row[2] if row[0] == "line" else row[1] + App.Rotation(out, math.degrees(row[4])).multVec(row[3] - row[1])
+
+    # (the way round, by the area it encloses)
+    points = [p for row in rows for p in ([row[1]] if row[0] == "line" else [row[1] + App.Rotation(out, math.degrees(row[4]) * k / 8).multVec(row[3] - row[1]) for k in range(8)])]
+    if sum(((a - middle).cross(b - middle)).dot(out) for a, b in zip(points, points[1:] + points[:1])) < 0:
+        rows = [["line", r[2], r[1]] if r[0] == "line" else ["arc", r[1], r[2], end_of(r), -r[4]] for r in reversed(rows)]
+    done = []
+    for i, row in enumerate(rows):
+        last = rows[i - 1]
+        angle = math.atan2(way(last, True).cross(way(row, False)).dot(out), way(last, True).dot(way(row, False))) if len(rows) > 1 else 0.0
+        corner = end_of(last)
+        if angle > 1e-4:  # (an outside corner: an arc of radius 0, or of `turn` between two straight sides)
+            cut = turn * math.tan(0.5 * angle) if row[0] == last[0] == "line" and angle < 3.0 else 0.0
+            done.append(["arc", corner, 0.0, corner, angle, cut])
+        done.append(list(row))
+    for i, row in enumerate(done):
+        if row[0] == "arc" and len(row) == 6:
+            cut, one, two = row.pop(), done[i - 1], done[(i + 1) % len(done)]
+            if cut > 0:
+                a, b = way(one, True), way(two, False)
+                begin = row[1] - a * cut
+                one[2], two[1] = begin, row[1] + b * cut
+                row[1:4] = [begin + out.cross(a) * turn, turn, begin]
+    return done
+
+
+def _rounded(points, turns):
+    """The corners [(aside, up)] of a room's profile as Part edges in the plane x (aside), z (up), each rounded with its radius, or less
+    where its sides are short."""
+    import Part
+
+    at = [App.Vector(x, 0, z) for x, z in points]
+    edges, begin = [], at[0]
+    for i in range(1, len(at)):
+        if i == len(at) - 1 or not turns[i]:
+            end, arc = at[i], None
+        else:
+            a, b = (at[i - 1] - at[i]), (at[i + 1] - at[i])
+            half = 0.5 * a.getAngle(b)
+            # (half of a side that has a round at its other end too: two that meet leave no strip between them)
+            cut = min(turns[i] / math.tan(half), a.Length * (0.5 if turns[i - 1] else 1.0), b.Length * (0.5 if turns[i + 1] else 1.0))
+            a, b = a.normalize(), b.normalize()
+            end, after, middle = at[i] + a * cut, at[i] + b * cut, (a + b).normalize()
+            radius = cut * math.tan(half)
+            arc = Part.Arc(end, at[i] + middle * (radius / math.sin(half) - radius), after).toShape()
+        if (end - begin).Length > 1e-7:
+            edges.append(Part.makeLine(begin, end))
+        begin = end
+        if arc is not None:
+            edges.append(arc)
+            begin = after
+    return edges
+
+
+def _swept(line, out, points, turns, turn=0.0):
+    """The room over the outline `line` that is as wide beside it as its profile says (_rounded), all the way round. Its sides are
+    planes, cylinders, cones and tori that go over into each other: a corner in a room is a notch in the part. (Two slopes met in an edge
+    of 60 degrees under a boss, and the stress there had no end: 2.53, 1.73, 1.37, 1.14 on ever finer meshes, 2026-12-24.)"""
+    import Part
+
+    rows, high = _outline(line, out, turn), points[-1][1]
+    side = _rounded(points, turns)
+    edges = []
+    for row in rows:
+        if row[0] == "line":
+            edges.append(Part.makeLine(row[1], row[2]))
+        elif row[2] > 0:
+            if abs(row[4]) > 2 * math.pi - 1e-6:
+                edges.append(Part.makeCircle(row[2], row[1], out))
+                continue
+            spin = [App.Rotation(out, math.degrees(row[4]) * k).multVec(row[3] - row[1]) for k in (0.5, 1.0)]
+            edges.append(Part.Arc(row[3], row[1] + spin[0], row[1] + spin[1]).toShape())
+    parts = [Part.Face(Part.Wire(edges)).extrude(out * high)]
+
+    def profile(at, aside, back):
+        """The profile's face at a point of the outline; back: mm that it reaches the other way."""
+        corners = [App.Vector(-back, 0, 0)] + ([App.Vector(0, 0, 0)] if back else [])
+        lines = [Part.makeLine(a, b) for a, b in zip(corners, corners[1:])] + side
+        closing = [App.Vector(points[-1][0], 0, high), App.Vector(-back, 0, high), App.Vector(-back, 0, 0)]
+        lines += [Part.makeLine(a, b) for a, b in zip(closing, closing[1:]) if (a - b).Length > 1e-7]
+        flat = Part.Face(Part.Wire(lines))
+        third = out.cross(aside)
+        flat.transformShape(App.Matrix(aside.x, third.x, out.x, at.x, aside.y, third.y, out.y, at.y, aside.z, third.z, out.z, at.z, 0, 0, 0, 1), True)
+        return flat
+
+    widest = max(x for x, _z in points)
+    for i, row in enumerate(rows):
+        if row[0] == "line":
+            along = row[2] - row[1]
+            if along.Length > 1e-7:
+                parts.append(profile(row[1], App.Vector(along).cross(out).normalize(), 0.0).extrude(along))
+            continue
+        if row[4] < 0:
+            if widest < 0.98 * row[2]:  # (else what is beside it fills the hollow)
+                parts.append(profile(row[3], (row[1] - row[3]).normalize(), 0.0).revolve(row[1], out, math.degrees(row[4])))
+            continue
+        if row[2] > 0:
+            first = (row[3] - row[1]).normalize()
+        else:
+            before = rows[i - 1]
+            first = (before[2] - before[1]).cross(out).normalize() if before[0] == "line" else (before[1] + App.Rotation(out, math.degrees(before[4])).multVec(before[3] - before[1]) - before[1]).normalize() * (1.0 if before[4] > 0 else -1.0)
+        parts.append(profile(row[1] + first * row[2], first, row[2]).revolve(row[1], out, math.degrees(row[4])))
+    parts = [part if part.Volume > 0 else part.reversed() for part in parts]
+    room = parts[0].fuse(parts[1:], 1e-6) if len(parts) > 1 else parts[0]
+    room = merge_faces.refined(room)
+    if len(room.Solids) != 1 or not room.isValid() or not parts[0].Volume * (1 - 1e-9) <= room.Volume <= sum(part.Volume for part in parts) * (1 + 1e-6):
+        raise ValueError("no sound body")
+    return room.Solids[0]
+
+
+def _open_room(line, out, deep, wide, how, strip=False, slope=False, clear=None):
     """The room in front of a flat face with the outline `line` (Part.Wire), `deep` along `out` (unit vector). What grows beside
     it must not meet the face in a sharp notch, where a part breaks first: the room gets wider by `wide`, in a round that starts level with
     the face, or by a slope that prints without supports. Cutting knows only straight sides (_Rooms). strip: a slope starts a cube beside
-    the face, level with it, where that prints too (on a face that looks sideways)."""
+    the face, level with it, where that prints too (on a face that looks sideways). slope: a slope for every way of making. clear: (a
+    place, mm round it that the rounded corners of the outline must leave free). Up to the space's side, where that is near."""
     import Part
 
-    face, room, deep = Part.Face(line), None, how.deep_of(line.CenterOfMass, out, deep)
-    if how.opens != STRAIGHT and wide > 0:
-        try:
-            if how.of(out) == ROUND:
-                turn = 0.9 * min(wide, deep)
-                block = Part.Face(line.makeOffset2D(how.foot_of(line, out, wide, turn) + wide, 0)).extrude(out * deep)
-                base = line.CenterOfMass.dot(out)
-                rim = [e for e in block.Edges if all(abs(p.dot(out) - base) < 1e-6 * deep for p in e.discretize(3))]
-                room = block.makeFillet(turn, rim)
-            else:
-                run = min(wide, deep / math.tan(math.radians(max(how.lean, 45.0))))
-                foot = how.foot_of(line, out, run, run) if strip and how.up is not None and abs(out.dot(how.up)) < 0.7 else 0.0
-                near = line.makeOffset2D(foot, 2) if foot else line
-                far = line.makeOffset2D(foot + run, 2)
-                far.translate(out * deep)
-                room = Part.makeLoft([near, far], True, True)
-            if not (room.isValid() and room.Volume > deep * face.Area):
-                room = None
-        except Exception as exc:
-            log("the room in front of a face has straight sides: %s" % exc)
-            room = None
-    return how.through(room if room is not None else face.extrude(out * deep), out)
+    face, deep = Part.Face(line), how.deep_of(line.CenterOfMass, out, deep)
+    if how.opens == STRAIGHT or wide <= 0:
+        return how.through(face.extrude(out * deep), out)
+    side, cube = how.side_of(line.CenterOfMass, out), how.sides[1] if how.sides else 0.25 * deep
+    sideways = how.up is not None and abs(out.dot(how.up)) < 0.7
+    opened = side is not None and (side <= deep + 0.3 * cube or any(out.dot(way) > 0.9999 for way in how.ways))
+    try:
+        turn = 0.0
+        if how.of(out) == ROUND and not slope:
+            turn_ = 0.9 * min(wide, deep)
+            far = how.foot_of(line, out, wide, turn_) + wide
+            points, turns = [(0.0, 0.0), (far, 0.0), (far, deep)], [0, turn_, 0.4 * deep]
+            points[2] = (far, max(deep, side + 1.0)) if opened else points[2]
+            turns[2] = 0.0 if opened else min(turns[2], deep - turn_, 2.0 * cube)
+        else:
+            lean = 1.0 / math.tan(math.radians(max(how.lean, 45.0)))
+            steep = min(wide / deep, lean)
+            foot = how.foot_of(line, out, steep * deep, steep * deep) if strip and sideways else 0.0
+            half = 0.5 * deep + how.more * cube
+            points, turns = [(0.0, 0.0)], [0]
+            if foot:
+                points.append((foot, 0.0))
+                turns.append(2.0 * cube)
+            if steep < 0.99 * lean or sideways or opened and side <= 1.5 * half:  # (a slope all the way: a ceiling must lean)
+                high = side + 1.0 if opened else deep
+                points.append((foot + steep * high, high))
+                turns.append(0.0 if opened else min(1.5 * cube, 0.4 * deep))
+            else:  # (then straight on: what a slope that goes on takes is lost to the part)
+                points += [(steep * half, half), (steep * half, side + 1.0 if opened else deep)]
+                turns += [2.0 * cube, 0.0 if opened else min(2.0 * cube, 0.3 * deep)]
+            if not foot:  # (the corners of the outline are rounded, by little of a face that carries a load)
+                turn = 2.0 * cube if clear else min(2.0 * cube, math.sqrt(0.005 * face.Area))
+                while clear and turn > 0.05 * cube and _corner_near(line, out, turn, *clear):
+                    turn *= 0.7
+        points.append((0.0, points[-1][1]))
+        turns.append(0)
+        shortest = min([e.Length for e in line.Edges], default=0.0)
+        for less in (1.0, 0.5, 0.25):
+            try:
+                return _swept(line, out, points, turns, min(turn, 0.45 * shortest) * less)
+            except Exception as exc:
+                why = exc
+        raise why
+    except Exception as exc:
+        log("the room in front of a face has straight sides: %s" % exc)
+    return how.through(face.extrude(out * deep), out)
+
+
+def _corner_near(line, out, turn, at, free):
+    """True when an outline with corners rounded by `turn` comes nearer to a place than `free`, and it did not with sharp ones."""
+    import Part
+
+    spot = Part.Vertex(at)
+    if line.distToShape(spot)[0] < free:
+        return False
+    return any(row[0] == "arc" and row[2] == turn and (row[1] - at).Length + turn < free for row in _outline(line, out, turn))
 
 
 def _mouth(shapes, mouth, out, radius, how=None):
@@ -518,12 +700,12 @@ def _mouth(shapes, mouth, out, radius, how=None):
             continue
         line = face.OuterWire
         if max((p - mouth).Length for p in line.discretize(Number=60) + [v.Point for v in line.Vertexes]) <= WASHER * radius:
-            room = _open_room(line, out, deep, TIGHT * deep if how.of(out) == ROUND else deep, how)
+            room = _open_room(line, out, deep, TIGHT * deep if how.of(out) == ROUND else deep, how, clear=(mouth, HEAD * radius))
         break
     if room is None and how.opens == STRAIGHT:
         room = Part.makeCylinder(HEAD * radius, deep, mouth, out)
     if room is None:  # (a round that starts flush with the larger face would end what grows on it in an edge like a knife's)
-        room = how.through(Part.makeCone(HEAD * radius, HEAD * radius + deep / math.tan(math.radians(max(how.lean, 45.0))), deep, mouth, out), out)
+        room = _open_room(Part.Wire(Part.makeCircle(HEAD * radius, mouth, out)), out, deep, deep, how, slope=True)
     return [s for s in room.cut(shapes).Solids if s.Volume > 0]
 
 
@@ -764,7 +946,7 @@ class Space:
             self.box[axis], self.box[axis + 3] = place - half, place + half
         if how.opens != STRAIGHT:
             how.foot = max(how.foot, core.step_for(self.box, chosen)) + more * core.step_for(self.box, chosen)
-        how.sides = (self.box, core.step_for(self.box, chosen))
+        how.sides, how.more = (self.box, core.step_for(self.box, chosen)), more
         how.rounds = copy.copy(how)
         how.rounds.opens = ROUND
         self.sheet, self.layer = "", None  # (axis, low, high) of the sheet a cut part comes from
@@ -788,6 +970,9 @@ class Space:
         self.taken = taken
         first = len(self.holes) + len(self.outs)
         self.beside = range(first, first + len(slab))  # (of .taken: what is above and under the sheet a cut part comes from)
+        # (what the person drew of the space's sides: its corners in the part are theirs to round. Those of the rooms made here are not.)
+        drawn = [f for s in taken[first + len(slab):] + ([self.start] if self.start is not None else []) for f in s.Faces]
+        self.drawn = Part.Compound(drawn) if drawn else None
         self.avoided = {len(taken) - len(own) + i: label for i, label in enumerate(own)} if clear <= 0 else {}
         self.shape = _without(space, taken).fuse(self.keep)
         if self.shape.isNull() or not self.shape.Volume > 0:
@@ -1166,11 +1351,48 @@ def _cases(setup, grid, solid):
     return shape_setup.cases_of(setup, grid, solid)
 
 
-def _check(shape, setup, element_size=0.0, like=None):
-    """like: the first check's result, when the same body is solved again with other elements."""
+def _check(shape, setup, element_size=0.0, like=None, fine=(), rib=None):
+    """like: the first check's result, when the same body is solved again with other elements. fine: [([x, y, z], mm)] places that need
+    elements 0.4 times that long, besides those where the stress is high. rib: ([x, y, z], mm) the thinnest one: what the study says there
+    comes in the result's "rib" (_at_rib)."""
     from . import shape_study_check
 
-    return shape_study_check.Check(shape, setup, element_size, like=like)
+    if fine:
+        like.close = list(like.close) + list(fine)  # (Answer: closer() makes the mesh finer there too)
+    check = shape_study_check.Check(shape, setup, element_size, like=like)
+    if rib is not None:
+        done = check._done
+
+        def with_rib(rows, job):  # (while the solved study is still there)
+            done(rows, job)
+            check.result["rib"] = _at_rib(job.study, check.result.sizes, *rib)
+            log("shape check: the thinnest rib, %s mm at %s: elements of %s mm, safety factor %s there" % (
+                core.fmt(rib[1], 3), ", ".join(core.fmt(v, 3) for v in rib[0]), core.fmt(check.result["rib"]["size"], 3), core.fmt(check.result["rib"]["safety"], 3)))
+
+        check._done = with_rib
+    return check
+
+
+def _at_rib(study, sizes, at, rib):
+    """{"mm", "size": how long the elements' edges are there, mm, "safety": the lowest safety factor within a rib's thickness and an element}."""
+    import numpy as np
+
+    out = {"mm": rib, "size": None, "safety": None}
+    if sizes is None or not len(sizes.points):
+        return out
+    far = np.linalg.norm(sizes.points - np.asarray(at, float), axis=1)
+    out["size"] = float(np.median(sizes.edge[far <= max(float(far.min()) * 1.001, 0.6 * rib)]))
+    lowest, reach = [], rib + out["size"]
+    for case in _sim().load_cases(study):
+        found = _sim().results(study, case["id"])
+        if found is None:
+            return out
+        near = [v for p, v in zip(found.points, found.values("safety")) if p is not None and v is not None and v == v and math.dist(tuple(p), at) <= reach]
+        lowest += near
+        if not near:
+            return out
+    out["safety"] = float(min(lowest)) if lowest else None
+    return out
 
 
 def _form(made, shape, keep, step, tell):
@@ -1282,7 +1504,7 @@ class Run:
         self.strengths = {m["key"]: _strength(study, m) for m in found}
         self.setups = {m["key"]: ENGINE["setup"](study, keep, m, step) for m in found}
         for setup in self.setups.values():
-            setup.limits = self.space.shape
+            setup.limits = self.space.drawn
         for setup in self.setups.values():
             refused = list(getattr(setup, "refused", None) or [])
             if refused:
@@ -1450,7 +1672,7 @@ class Run:
                 if self._box.get("form"):  # (it is a little off the body that was checked: it gets a check of its own)
                     task.words = "Checking the form with a Static Stress study"
                     self._box["part"] = _from_text(self._box["form"]["shape"])
-                    self._check = ENGINE["check"](self._box["part"], self.setups[task.wish["material"]["key"]])
+                    self._look(task, self._box["part"])
                 else:
                     self._finish(task)
                 return
@@ -1471,7 +1693,7 @@ class Run:
             task.words, task.share = "Checking it with a Static Stress study", max(task.share, 0.7)
             if hasattr(self._box["made"], "read"):
                 self._box["made"].read()
-            self._check = ENGINE["check"](self._box["made"].shape, self.setups[task.wish["material"]["key"]])
+            self._look(task, self._box["made"].shape)
             return
         if self._check is not None:
             if task.stopped:
@@ -1483,7 +1705,7 @@ class Run:
             if task.stopped or state == "cancelled":
                 self._cancelled(task)
                 return
-            found = dict(getattr(check, "result", None) or {}) if state == "done" else {}
+            found = (getattr(check, "result", None) or {}) if state == "done" else {}  # (as it is: it knows its elements' sizes, Answer)
             if "part" in self._box:
                 form = self._box["form"]
                 again, found, form["broke"] = self._enough(task, self._box["part"], form.setdefault("answers", []), found, check, "the form")
@@ -1517,36 +1739,36 @@ class Run:
         spot = Part.Vertex(*[float(v) for v in at])
         return any(k.distToShape(spot)[0] < 0.6 * thick for k in self.space.keep)
 
-    def _fine_enough(self, task, answers):
-        """None when the last check had two elements across the thinnest rib, or nobody has to know; else (the size for that, mm or None
-        when no mesh here gets so fine, the rib in mm)."""
+    def _rib(self, task):
+        """([x, y, z], mm): the thinnest rib of the body that is checked, when its study has to show it well enough; else None."""
         best = getattr(self, "_best", None) or {}
         result, made = self._box.get("result") or best.get("density"), self._box.get("made") or best.get("made")
         facts = getattr(made, "facts", None) or {}
         rib, at = facts.get("thinnest"), facts.get("thinnest_at")
-        if rib and at is not None and self._stood_there(at, rib):
+        if not rib or at is None or not self._may_be_thin(task, result) or self._stood_there(at, rib):
             return None
-        size = answers[-1].get("element") or answers[-1].get("usual") or self.step
-        if not rib or not self._may_be_thin(task, result) or size <= 0.5 * rib * 1.02:
-            return None
-        least = shape_study_core.FINER**2 * (answers[0].get("usual") or answers[0].get("element") or self.step)
-        return (max(0.5 * rib, least) if size > 1.02 * least and len(answers) < shape_study_core.MESHES else None), rib
+        return [float(v) for v in at], float(rib)
+
+    def _look(self, task, shape, size=0.0, like=None, fine=()):
+        """Begins a Static Stress check of `shape`."""
+        self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], size, like=like, fine=fine, rib=self._rib(task))
 
     def _enough(self, task, shape, answers, found, check, what="it"):
         """After a check of `shape`: (True, None, "") when a finer one was begun, else (False, the answer of all of them, why the last one
         gave none or ""). answers: the ones before; a narrow pass is none until finer meshes say so too."""
-        asked, failed, coarse = core.asked_of(task.wish["goal"]), None, None
+        asked, failed = core.asked_of(task.wish["goal"]), None
         if found and (not answers or found.get("safety") is not None):
             answers.append(found)
             if shape_study_core.once_more(answers, *asked):
                 task.words = "Close to the limit: checking %s %s with a finer mesh" % (what, "once more" if len(answers) == 1 else "a third time")
                 size = shape_study_core.FINER * (found.get("element") or found.get("usual") or self.step)
-                self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], size, like=found)
+                self._look(task, shape, size, found)
                 return True, None, ""
-            coarse = self._fine_enough(task, answers)
-            if coarse is not None and coarse[0] and shape_study_core.verdict(found, *asked)[0] == shape_study_core.GOOD:
+            rib = self._rib(task)
+            if rib is not None and core.rough_rib(answers, asked[0]) and len(answers) < shape_study_core.MESHES and shape_study_core.verdict(found, *asked)[0] == shape_study_core.GOOD:
                 task.words = "Its ribs are thin: checking %s with a finer mesh" % what
-                self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], coarse[0], like=found)
+                size = 0.75 * rib[1] * 0.6 ** (len(answers) - 1)  # (a mesh comes out about 1.4 times as coarse as it was asked for)
+                self._look(task, shape, found.get("element") or 0.0, found, [(rib[0], size)])
                 return True, None, ""
         else:
             failed = getattr(check, "message", "") or ""
@@ -1554,8 +1776,9 @@ class Run:
             log("%s: outcome %d, %s checked with finer meshes: safety factors %s%s" % (
                 self.label, task.number, what, ", ".join(core.fmt(a["safety"], 3) for a in answers), "" if failed is None else ", then no answer: %s" % failed))
             found = shape_study_core.together(answers, *asked, failed)
-        if coarse is not None and failed is None:
-            found = dict(found, coarse=core.fmt(coarse[1], 2))
+        coarse = core.rough_rib(answers, asked[0]) if failed is None else ""
+        if coarse:
+            found = dict(found, coarse=coarse)
         return False, found, failed or ""
 
     def _start(self, task, new=None):
@@ -1780,6 +2003,7 @@ class Run:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
             row["doubt"] = shape_study_core.only_by_a_bound(found, *core.asked_of(goal))  # (a crease nobody can judge: it is not said that it failed)
+            row["reason"] = core.unsure(found, goal)
             row["unsure"] = found.get("safety") is not None and shape_study_core.verdict(found, *core.asked_of(goal))[0] == shape_study_core.UNKNOWN  # (no pass, though its number is no fail)
             row["met"] = getattr(box["result"], "met", None) is not False or self._may_be_thin(task, box["result"])  # (the way of making, on its cubes)
             row["missed"] = "" if row["met"] else str((list(getattr(box["result"], "notes", None) or []) or [""])[0]).partition(":")[0].rstrip(".")

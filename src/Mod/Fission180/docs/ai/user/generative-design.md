@@ -121,7 +121,7 @@ After you changed the body, check it again: SIMULATION > New Study > Static Stre
   Nothing grows in front of a flat face that is held or pushed either: something is screwed on or pushes there.
 - A part that comes out as a solid block: the load is too much for the material and the room.
 - A part with thin threads: type a thinnest wall in Study Settings. Then it is a limit. Without one a thin rib is only a note, and the
-  check uses a finer mesh for it; a rib too thin for any mesh leaves the part "Not checked".
+  check uses a finer mesh there when the rib has little to spare; a rib too thin for any mesh leaves the part "Not checked".
 - The check is a linear one: it says when the material begins to bend for good. It does not know about impacts, wear or millions of
   load changes. For a part that people depend on, ask an engineer.
 

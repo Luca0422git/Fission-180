@@ -40,7 +40,7 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Cutting | 2.35 | 45.3 g | 6 | 15 min | 2.37, 45.2 g | proven: the stress stays the same on four finer and finer meshes |
 | Milling from above and below, 6 mm cutter | 2.33 | 45.4 g | 6 | 29 min | 2.31 | holds. A shape of 39.0 g was left out: where the new skin meets a face that stays, in a corner of 72 degrees, nobody can say the stress. Counted carefully it has 1.23, else 2.02 |
 | 3D print, upwards | 2.04 | 44.2 g | 4 | 26 min | 1.94, 44.2 g: **too weak** | the solid holds, barely: 2.27, 2.05 and 2.04 on three finer and finer meshes |
-| Any shape | 2.47 | 48.7 g | 6 | 33 min | none | holds, but still heavier than the printed one. Two parts of 46 g held as well and were left out for thin ribs, which was a fault of the program. It is mended, and the run is to be done again |
+| Any shape | 2.47 | 48.7 g | 6 | 33 min | none | holds, but still heavier than the printed one. Two parts of 46 g held as well and were left out for thin ribs, which was a fault of the program (one of them, 46.4 g, holds with 2.05 on four finer and finer meshes). It is mended, and the run is to be done again |
 | Stiffest, any shape (two in one go) | 2.10 | 45.1 g | 2 | | 2.08 | **not settled**: with the newer rule for sharp creases a careful count gives 1.74, so it would be "Not checked" now |
 | Stiffest, 3D print (two in one go) | 2.26 | 46.3 g | | | 2.33 | holds, recommended: it gives way less, 0.220 mm against 0.253 mm |
 | Own weight pulls too | 2.37 | 50.3 g | 2 | 19 min | 2.39, 50.2 g | holds |
@@ -78,8 +78,13 @@ part says how many that were.
   stood on the face's edge in a sharp notch, and a 20 g part fell from 3.59 to 1.37. A print keeps that strip beside a face that
   looks sideways: on the second mesh 2.08 instead of 1.63, for a part that moves 15 % more. One part each.
 - **Thin ribs are a note, not a fault, for "any shape"** when you typed no thinnest wall. The strength check then has to have two
-  elements across the thinnest rib; where no mesh here gets that fine, the part is "Not checked". A thickness you type stays a limit, and so do a
+  elements across the thinnest rib, unless the rib holds more than twice what you asked: then nobody needs to look closer (one element
+  across a rib of 2.46 mm saw 53 MPa, three saw 62). When it does need them, the mesh gets finer at that rib, not everywhere; where that fails, the part is "Not checked". A thickness you type stays a limit, and so do a
   print's and a cutter's own. (46 g held with 2.54 on three meshes and was left out for 48.7 g.)
+- **The free rooms in front of holes and faces have no sharp corner any more.** Two of their slopes met in an edge under each boss, which became a
+  notch in the part: 40.5 g looked like 2.32 and fell to 1.14 on finer and finer meshes. And you were told to round a corner you never drew.
+  Now the rooms go round their corners, and only corners of bodies you drew are called yours.
+- **The last sentence names the real reason** a lighter part was left out: a rib too thin to judge, a corner no mesh settles, a check that failed.
 - **A bolt has to get in.** In a milled part the room over a bolt's head stays open up to the side the cutter comes from. Any other part
   says so when new material stands in front of every mouth of a hole.
 - **A shape at its lightest is left at once, and another one is searched with less** as long as the part is clearly stronger than asked and

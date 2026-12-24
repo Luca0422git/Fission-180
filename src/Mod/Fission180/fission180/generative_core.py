@@ -10,6 +10,7 @@ import base64
 import copy
 import json
 import math
+import re
 import zlib
 
 import numpy as np
@@ -255,14 +256,27 @@ def say_heavy_prints(rows):
                                 fmt(1e3 * row["mass"], 3), fmt(1e3 * min(same), 3))] + list(row.get("notes") or [])
 
 
+RIB_SPARE = 2.0  # times: a thin rib that holds so much more than asked may be judged by elements as long as it is thick. (One element across
+# a rib of 2.46 mm saw 53 MPa where three saw 62, 2026-12-24.)
+
+
+def rough_rib(answers, safety):
+    """The thinnest rib, mm in words, when the meshes of all these checks leave open whether it holds: its elements are longer than half of
+    it on the last one, and it has not RIB_SPARE times the safety factor asked; else "". Checks that say nothing of a rib ("rib") have none."""
+    ribs = [a["rib"] for a in answers if a.get("rib")]
+    if not ribs or ribs[-1]["size"] is not None and ribs[-1]["size"] <= 0.51 * ribs[-1]["mm"]:
+        return ""
+    known = [r["safety"] for r in ribs]
+    return "" if None not in known and min(known) >= RIB_SPARE * safety else fmt(ribs[-1]["mm"], 2)
+
+
 def _verdict(row, goal):
     """(state, why) of a body with the "answers" of all its checks (and "broke": why the last one gave none) by the limits of `goal`."""
     asked = asked_of(goal)
     answers = row.get("answers") or [{"safety": row["safety"], "movement": row.get("movement") or 0.0}]
     more = shape_study_core.once_more(answers, *asked)
     found = shape_study_core.together(answers, *asked, (row.get("broke") or ONE_MESH.strip()) if more else None)
-    if row.get("coarse"):
-        found["coarse"] = row["coarse"]
+    found["coarse"] = rough_rib(answers, asked[0]) if any(a.get("rib") for a in answers) else row.get("coarse") or ""
     state, why = shape_study_core.verdict(found, *asked)
     if state == shape_study_core.GOOD:
         return MEETS, ""
@@ -653,6 +667,41 @@ def _listed(words):
     return words[0] if len(words) == 1 else "%s and %s" % (", ".join(words[:-1]), words[-1])
 
 
+UNSURE_WORDS = {  # shape_study_core's reasons for "not checked" -> what is said of a lighter part that was left for it
+    "ONCE": "could not be checked on a finer mesh",
+    "COARSE": "has a rib too thin for the finest mesh to judge (%s mm)",
+    "RISING": "got weaker with every finer mesh",
+    "SHARP": "is stressed most at a sharp inside corner of a body you drew, where no mesh settles",
+    "OWN": "may be weakest at a sharp inside corner of a body you drew, where no mesh settles",
+    "CUT": "may be weakest at a sharp corner that a body to avoid, or the starting shape, cuts into it",
+    "DOUBT": "has a corner whose stress no mesh settles (a safety factor between %s and %s)",
+}
+
+
+def unsure(found, goal):
+    """Why the shared verdict calls a body not checked, for the middle of a sentence; "" when it does not."""
+    state, text = shape_study_core.verdict(found, *asked_of(goal))
+    if state != shape_study_core.UNKNOWN:
+        return ""
+    for kind, words in UNSURE_WORDS.items():  # (its own sentence tells: no second list of what comes first)
+        pattern = ".*?".join(re.escape(part) for part in getattr(shape_study_core, kind).replace("%%", "%").split("%s"))
+        if re.fullmatch(pattern, text, re.S):
+            return words % {"COARSE": (found.get("coarse"),), "DOUBT": (fmt(found["safety"], 3), fmt(found.get("surely"), 3))}.get(kind, ())
+    return CLOSE_CALL
+
+
+CLOSE_CALL = "is too close to the limit to rely on"
+
+
+def _left_for(tried, goal, say, own, named):
+    """"this shape with 45 g did not hold": a lighter part that was tried, and why it is not the one. named: those said before it."""
+    close = tried.get("doubt") or tried.get("unsure") and (tried.get("found") or 0) >= goal["safety"]
+    who = "%s with %s" % ("this shape" if own else "another shape", say(tried["mass"]))
+    if close and tried.get("reason") and any(t.get("reason") == tried["reason"] for t in named):
+        return "the same goes for %s" % who
+    return "%s %s" % (who, (tried.get("reason") or CLOSE_CALL) if close else "did not hold")
+
+
 def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True):
     """Why the lightest part found is a good deal stronger than asked, a sentence, or "" (it is not, or that is not what was asked).
     best: the one of `tries` that is the outcome. say(kg): a weight in words."""
@@ -661,13 +710,13 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True)
     if near_aim(goal, best, ENOUGH) >= 1.0 or goal.get("movement") and best.get("moved") and best["moved"] * ENOUGH >= goal["movement"]:
         return ""
     say = say or (lambda kg: "%s g" % fmt(1e3 * kg, 3))
-    floor, why, lighter = False, [], [t for t in tries if not t["good"] and t["mass"] and t["mass"] < best["mass"]]
+    floor, why, named, lighter = False, [], [], [t for t in tries if not t["good"] and t["mass"] and t["mass"] < best["mass"]]
     mine = [t for t in tries if t.get("shape") == best.get("shape")] or [best]
     for own in (True, False):  # (this shape's own reasons first)
         next_ = max((t for t in lighter if (t.get("shape") == best.get("shape")) == own), key=lambda t: t["mass"], default=None)
         if next_ is not None:
-            why.append("%s with %s %s" % ("this shape" if own else "another shape", say(next_["mass"]),
-                                          "is too close to the limit to rely on" if next_.get("doubt") or next_.get("unsure") and (next_.get("found") or 0) >= goal["safety"] else "did not hold"))
+            why.append(_left_for(next_, goal, say, own, named))
+            named.append(next_)
         elif own:
             floor = any(t.get("floor") for t in mine)
             if floor:
@@ -675,6 +724,9 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True)
         elif floor:  # (what is true of other shapes, once this one is at its end)
             others = [t for t in tries if t.get("shape") != best.get("shape") and (t.get("searched") or t["mass"]) < best["mass"]]
             why.append("another shape searched with less came out heavier" if others else "no other shape was searched with less")
+    last = min((t for t in lighter if t.get("reason")), key=lambda t: t["mass"], default=None)  # (the lightest that nobody found too weak)
+    if last is not None and not any(last is t for t in named):
+        why.append(_left_for(last, goal, say, last.get("shape") == best.get("shape"), named))
     held = min((t for t in tries if t["good"] and not t.get("met", True) and t["mass"] and t["mass"] < WORTH * best["mass"]), key=lambda t: t["mass"], default=None)
     if held is not None:
         why.append("one with %s held but is not what was asked%s" % (say(held["mass"]), " (%s)" % held["missed"] if held.get("missed") else ""))
