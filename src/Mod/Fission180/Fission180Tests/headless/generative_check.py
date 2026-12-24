@@ -347,8 +347,8 @@ def mouths():
     def cone(a, b, high):
         return math.pi * high / 3 * (a * a + a * b + b * b)
 
-    def how(way, lean=45.0):
-        return gen._Rooms({"way": way, "along": "z"}, lean)
+    def how(way, lean=45.0, build="-z"):
+        return gen._Rooms({"way": way, "along": "z", "up": build}, lean)
 
     up, top = V(0, 0, 1), V(0, 0, 10)
     hole = Part.makeCylinder(4, 10)
@@ -359,6 +359,8 @@ def mouths():
     # (12.2 mm wide, a round of 2.88 mm taken off its foot: Pappus)
     off = 2 * math.pi * (12.2 - 2.88 * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * (1 - math.pi / 4) * 2.88**2
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), math.pi * 12.2**2 * 8 - off, "a round that starts flush with the end face")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print", 45.0, "+z"))), math.pi * 12.2**2 * 8 - off, "and where a print goes up from the face")
+    check(how("print", 45.0, "+z").key != how("print").key, "each build direction has rooms of its own")
     plate = Part.makeBox(80, 60, 10, V(-20, -30, 0)).cut(hole)
     near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), cone(8, 16, 8), "a hole in a plate: a ring round it")
     wall = Part.makeBox(4, 60, 20, V(10, -30, 10))

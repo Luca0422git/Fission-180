@@ -303,7 +303,7 @@ OPENS = {core.PRINT: SLOPE, core.CUT: STRAIGHT}  # for these ways of making; the
 class _Rooms:
     """How the rooms in front of faces are for one way of making. opens: ROUND, SLOPE, STRAIGHT; lean: degrees, a SLOPE's; foot: mm
     that a ROUND one goes on flat beside the face, level with it (a cutter's radius, or a cube: only the exact cut gives a clean edge
-    there); along: the axis of a cut (0, 1, 2) or None."""
+    there); along: the axis of a cut (0, 1, 2) or None; up: a print's build direction or None."""
 
     def __init__(self, making=None, lean=45.0):
         making = making or {"way": core.FREE}
@@ -311,7 +311,13 @@ class _Rooms:
         self.along = "xyz".index(making["along"]) if making["way"] == core.CUT else None
         if making["way"] == core.MILL:
             self.foot = 0.525 * making["tool"]
-        self.key = (self.opens, self.foot, self.along)
+        self.up = App.Vector(*core.SIDE_VECTORS[making["up"]]) if self.opens == SLOPE else None
+        self.key = (self.opens, self.foot, self.along, making["up"] if self.opens == SLOPE else None)
+
+    def of(self, out):
+        """How a room that opens along `out` is. (What stands round one that opens upwards hangs over nothing, so it is round for a
+        print too: a slope left a sharp corner along the edge of the kept body, 233 MPa in a body of 39 g, 2026-12-24.)"""
+        return ROUND if self.up is not None and out.dot(self.up) > 0.7 else self.opens
 
 
 WASHER = 4.0  # an end face that reaches no farther from its hole than so many times the hole's radius is all contact face
@@ -381,7 +387,7 @@ def _open_room(line, out, deep, wide, how):
     face, room = Part.Face(line), None
     if how.opens != STRAIGHT and wide > 0:
         try:
-            if how.opens == ROUND:
+            if how.of(out) == ROUND:
                 block = Part.Face(line.makeOffset2D(how.foot + wide, 0)).extrude(out * deep)
                 base = line.CenterOfMass.dot(out)
                 rim = [e for e in block.Edges if all(abs(p.dot(out) - base) < 1e-6 * deep for p in e.discretize(3))]
@@ -414,7 +420,7 @@ def _mouth(shapes, mouth, out, radius, how=None):
             continue
         line = face.OuterWire
         if max((p - mouth).Length for p in line.discretize(Number=60) + [v.Point for v in line.Vertexes]) <= WASHER * radius:
-            room = _open_room(line, out, deep, TIGHT * deep if how.opens == ROUND else deep, how)
+            room = _open_room(line, out, deep, TIGHT * deep if how.of(out) == ROUND else deep, how)
         break
     if room is None and how.opens == STRAIGHT:
         room = Part.makeCylinder(HEAD * radius, deep, mouth, out)
@@ -502,7 +508,7 @@ class Space:
                 )
             half = max(place - self.box[axis], self.box[axis + 3] - place)
             self.box[axis], self.box[axis + 3] = place - half, place + half
-        if how.opens == ROUND:
+        if how.opens != STRAIGHT:
             how.foot = max(how.foot, core.step_for(self.box, chosen))
         self.sheet = ""
         slab = self._one_sheet(how.along, middle) if how.along is not None else []
