@@ -1063,7 +1063,7 @@ def refuses(command):
     return _REFUSED.get(str(command).replace("Fission180_Sim", "", 1), "")
 
 
-def refused_item(category, family):
+def refused_item(category, family, item=""):
     if category in ("constraint", "load") and family != FAMILY:
         return NOT_HERE if family != "thermal" else _REFUSED["ThermalLoads"]
     if category in ("mesh", "simplify"):

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """simulation_own.py without FreeCAD: the shared rules asked of a type's own rules."""
 
+import inspect
 import types
 import unittest
 
@@ -23,6 +24,29 @@ class TestAnswers(unittest.TestCase):
     def test_a_types_own_rules_answer(self):
         self._pretend(refuses=lambda command: "no " + command)
         self.assertEqual(rules.refuses("electronics_cooling", "x"), "no x")
+
+    def test_a_types_own_rules_take_what_the_shared_ones_are_asked_with(self):
+        """A question that got another argument in simulation_studies_core.py broke Electronics Cooling's dialog once."""
+        for kind in own.MODULES:
+            module = own.rules_of(kind)
+            for name in own.ANSWERS:
+                if getattr(module, name, None) is not None:
+                    asked = list(inspect.signature(getattr(rules, name).shared).parameters)[1:]
+                    self.assertGreaterEqual(len(inspect.signature(getattr(module, name)).parameters), len(asked), (kind, name))
+
+    def test_the_other_types_items_are_refused(self):
+        """In a study with a solver of its own: what belongs to the event, molding and cooling studies or to Shape Optimization."""
+        for kind, theirs in (("shape_optimization", ()), ("electronics_cooling", ("cooling",))):
+            for category, table in (("load", score.core.LOADS), ("constraint", score.core.CONSTRAINTS)):
+                for item, info in table.items():
+                    if info.get("family") in ("motion", "start", "molding", "cooling", "thermal"):
+                        self.assertEqual(bool(rules.refused_item(kind, category, info["family"], item)), info["family"] not in theirs, (kind, item))
+            for name in ("PrescribedTranslation", "LinearVelocity", "RigidBodies", "DropTest", "InjectionLocations", "ProcessSettings", "ThermalLoads"):
+                self.assertTrue(rules.refuses(kind, "Fission180_Sim" + name), (kind, name))
+        self.assertTrue(rules.refuses("shape_optimization", "Fission180_SimCooling"))
+        self.assertTrue(rules.refuses("electronics_cooling", "Fission180_SimShapeCriteria"))
+        self.assertFalse(rules.refuses("shape_optimization", "Fission180_SimShapeCriteria"))
+        self.assertFalse(rules.refuses("electronics_cooling", "Fission180_SimCooling"))
 
     def test_the_shared_rules_answer_the_rest(self):
         self._pretend()

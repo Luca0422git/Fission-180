@@ -99,7 +99,9 @@ def answers(shared):
         module = rules_of(kind)
         own = getattr(module, name, None) if module is not None else None
         if own is not None:
-            return own(*args, **kwargs)
+            said = own(*args, **kwargs)
+            if said or name not in ("refuses", "refused_item"):
+                return said  # (what a type does not refuse itself, the rules of all types may: another type's loads and commands)
         if name == "refuses" and refused_command(kind, args[0]):
             return refused_command(kind, args[0])
         if name == "refused_item" and len(args) > 1:

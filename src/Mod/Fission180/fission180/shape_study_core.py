@@ -1248,7 +1248,7 @@ def refuses(command):
     return _NOT_HERE.get(str(command).replace("Fission180_Sim", "", 1), "")
 
 
-def refused_item(category, family):
+def refused_item(category, family, item=""):
     if family == "thermal":
         return _NOT_HERE["ThermalLoads"]
     return ""
