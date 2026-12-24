@@ -376,10 +376,11 @@ def the_gravity():
         # (a plain bar sags as much whatever its width; the cubes are coarse, 4 x 8 of them, and the kept end is dead weight)
         check("its own weight alone: not much softer than a plain bar of that weight", done["new"]["movement"] < 1.5 * sag,
               (done["new"]["movement"], sag))
-    done = run(study, "a movement limit under its own weight", goal="light", safety=1.0, movement=1.5 * sag)
+    # (less than the whole bar moves: under its own weight a lighter one can)
+    done = run(study, "a movement limit under its own weight", goal="light", safety=1.0, movement=0.9 * sag)
     if done:
-        check("a movement limit under its own weight: kept, or said", (done["new"]["movement"] <= 1.5 * sag) == (done["state"] == "good"),
-              (done["state"], done["text"], done["part"], 1.5 * sag))
+        check("a movement limit the whole bar breaks under its own weight: a lighter one keeps it", done["state"] == "good"
+              and done["new"]["movement"] <= 0.9 * sag < done["original"]["movement"], (done["state"], done["text"], done["part"], 0.9 * sag))
     body, study, _ends = bar(30.0, 500.0)
     done = run(study, "its weight and a load, askew")
     if done:
