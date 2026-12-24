@@ -31,9 +31,9 @@ def case(function):
     return function
 
 
-def solve(study, cells, timeout=1500):
-    """The study solved on about `cells` cells; its numbers printed and returned."""
-    cells = int(os.environ.get("COOLING_CELLS", cells))
+def solve(study, cells, timeout=1500, always=False):
+    """The study solved on about `cells` cells (always: whatever COOLING_CELLS says); its numbers printed and returned."""
+    cells = cells if always else int(os.environ.get("COOLING_CELLS", cells))
     kept = cooling_core.GRIDS
     cooling_core.GRIDS = tuple((key, words, cells) for key, words, _n in kept)
     start = time.time()
@@ -245,6 +245,38 @@ def big():
     # (15 %: how good the formula is, settled before the case was first solved this way)
     expect("the walls give what the formula says", abs((10.0 - carried) / by_hand - 1.0) < 0.15,
            "%.2f, by hand %.2f" % (10.0 - carried, by_hand))
+
+
+@case
+def few_cells():
+    """A big closed steel case on far too few cells: it settles and its heat adds up, but the second grid says something else
+    by more than the chip's way to its limit. It is not judged then, wherever the result is shown."""
+    from fission180 import simulation_results
+    from Fission180Tests.headless.ai_cam_sim_check import call, data
+
+    doc = App.newDocument("Few")
+    parts = designs.boxed(doc, size=(300.0, 200.0, 100.0), wall=1.0)
+    doc.removeObject(parts["board"].Name)
+    parts["board"] = make_body(doc, Part.makeBox(200, 130, 1.6, V(50, 35, 10)), "Board")
+    for key, material in (("board", "fibreglass"), ("case", "steel"), ("lid", "steel")):
+        designs.set_material(parts[key], material)
+    doc.recompute()
+    study = sim.create_study(doc, cooling_core.KIND)
+    sim.add_item(study, "load", "part_heat", [(parts["board"], "")], {"power": 10.0})
+    sim.add_item(study, "load", "circuit_board", [(parts["board"], "")])
+    sim.add_item(study, "load", "temperature_limit", [(parts["chip"], "")], {"limit": 88.0})
+    doc.recompute()
+    done = solve(study, 3000, always=True)
+    balanced(done, 10.0)
+    found = chip(done)
+    expect("the doubt is more than the way to the limit", found["unsure"] > abs(found["limit"] - cooling_core.peak(found)), str(found))
+    wanted = "Not judged: use a finer grid"
+    expect("in the table", dict((c[0], c[4]) for _s, c in cooling_core.table_rows(done)["parts"])["Chip"] == wanted)
+    for where, (state, first) in (("on the model", simulation_results.short_verdict(study, None, None)[:2]),
+                                  ("in the report", simulation_results.report_data(study)["verdict"][:2])):
+        expect("%s: amber, and why" % where, state == "meets" and "judged" in first.lower(), "%s %s" % (state, first))
+    told = [p for p in data(call("study_results"))["cooling"]["parts"] if p["body"] == "Chip"][0]
+    expect("in the AI tools' answer", told["judged"] == wanted, str(told))
 
 
 # -- a published benchmark, as a design ------------------------------------------------------------------

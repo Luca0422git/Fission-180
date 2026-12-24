@@ -72,8 +72,8 @@ through). A real case is in between. Choose **Data sheet** in the Fan's dialog a
 - A part that stands alone in a fan's air may really be cooler than shown: a measured bar warmed up to about 45 % less.
 - Fine holes (a few mm) hold slow air back much more than their open share says. Without a fan, give a Vent its **Hole Size**, or
   its parts may really get warmer than shown. Solve and the results remind you. Holes you drew are measured from the drawing.
-- Air behind a fan can keep swinging. When it swings a little, the study gives both numbers ("81.7 °C, up to 82.4 °C") and
-  judges a part by the higher one. When it swings more, the study says it did not settle and calls no part cool enough or too hot.
+- Air behind a fan can keep swinging. When it swings evenly, the study gives both numbers ("81.7 °C, up to 82.4 °C") and
+  judges a part by the higher one. When it does not come back to the same numbers, the study says it did not settle and calls no part cool enough or too hot.
 - Narrow slots and fins need a fine grid. With a coarse one too much air goes through and parts look cooler than they are. The
   results say so, and a part near its limit is amber then, not green.
 - The air is worked out in small boxes. Should a wall be too thin for them, Fission 180 does not solve and names the part:

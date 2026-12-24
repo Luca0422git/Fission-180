@@ -577,7 +577,7 @@ def too_rough(cooling, part):
 
 
 def swings(cooling):
-    """Whether the air swings a little (the solver's word: Result.steady): judged on the highest value of the swing."""
+    """Whether the air swings evenly (the solver's word: Result.steady): judged on the highest value of the swing."""
     return trusted(cooling) and cooling.get("steady") == "swings"
 
 
