@@ -530,6 +530,10 @@ def coverable(study, space):
     return list(dict.fromkeys(out))
 
 
+def _listed(names):
+    return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1])
+
+
 def _face_words(face):
     import Part
 
@@ -804,15 +808,17 @@ def _space_checks(study, chosen, keep):
                 out.append(
                     ("warning", "%s is thinner than two cubes of the grid (%s mm each): choose a finer detail or a thicker body." % (label, core.fmt(step, 2)))
                 )
-        covered = {}
+        covered = {}  # (item, words for the face) -> {body: share}: one line for each item, not for each of its faces
         for one in spaces:
             for item, words, label, share in coverable(study, one):
-                covered[item, words, label] = max(share, covered.get((item, words, label), 0.0))
-        for (item, words, label), share in covered.items():
-            if share > COVERED:
-                out.append(("error", "%s is on %s of %s, and new material can grow over %d %% of it. Pick a face that stays free, such as the inside of the hole, or put an avoided body in front of it." % (item, words, label, round(100 * share))))
+                row = covered.setdefault((item, words, share > COVERED), {})
+                row[label] = max(share, row.get(label, 0.0))
+        for (item, words, much), row in covered.items():
+            on, share = "%s of %s" % (words, _listed(list(row))), max(round(100 * max(row.values())), 1)
+            if much:
+                out.append(("error", "%s is on %s, and new material can grow over %d %% of it. Pick a face that stays free, such as the inside of the hole, or put an avoided body in front of it." % (item, on, share)))
             else:
-                out.append(("warning", "%s is on %s of %s: new material can grow over %d %% of it." % (item, words, label, max(round(100 * share), 1))))
+                out.append(("warning", "%s is on %s: new material can grow over %d %% of it." % (item, on, share)))
         apart = [sum(any(s.distToShape(k)[0] < 1e-6 for _l, k in shapes) for s in one.shape.Solids) > 1 for one in spaces]
         if len(shapes) > 1 and any(apart):
             out.append(("error", "The avoided bodies cut the kept ones off from each other: no part can join them."))
