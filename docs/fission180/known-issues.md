@@ -51,6 +51,13 @@ time you start it, but treat that as a safety net, not a plan.
   faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
   of a perfectly straight part: real ones give way earlier, so 3 or more is a usual margin. Many modes
   (50 and more) of a small part take minutes.
+- **Shape Optimization is careful, so its card is often yellow** ([shape-optimization.md](shape-optimization.md)): a part that comes out just
+  as strong as you asked mostly has one steep corner, where the new skin runs into a flat face or into a body it has to go round. The
+  stress there has no exact number, so the card says "close to the limit" or "somewhere between" two numbers, and does not promise anything.
+  Many such parts would hold. *Workaround:* let 5 to 10 % more stay and solve again, or round that corner with a fillet.
+- **Checking a new shape can take long**: up to four times, each time with smaller elements. A big part takes ten minutes and more and several
+  GB of memory. One that would need more than 200,000 mesh nodes is not looked at that closely, and the card says so. *Workaround:*
+  Detail: Coarse for the first tries.
 - **Electronics Cooling is a good guide, not a measurement**: it finds the state after a long time, parts that touch
   pass heat perfectly (no solder, paste or thin gap), a board is one even plate, a fan blows straight. It works on
   two grids and says how far the temperatures may be off; the Fast grid can be 10 °C and more off in a tight case, and in
@@ -156,10 +163,9 @@ time you start it, but treat that as a safety net, not a plan.
   the Form workspace (sculpting: [sculpting.md](sculpting.md));
   the Simulation workspace's linear studies (Static Stress, Modal Frequencies, Structural Buckling,
   Thermal, Thermal Stress); Render ([render.md](render.md): its renderer comes with the next full build);
-  Electronics Cooling ([electronics-cooling.md](electronics-cooling.md));
-  Animation; Generative Design ([generative-design.md](generative-design.md)); and
-  Manufacture's milling. Shape Optimization is built but still greyed out
-  while its results are being checked. It does **not** have
+  Shape Optimization ([shape-optimization.md](shape-optimization.md)); Generative Design
+  ([generative-design.md](generative-design.md)); Electronics Cooling
+  ([electronics-cooling.md](electronics-cooling.md)); Animation; and Manufacture's milling. It does **not** have
   the other simulation studies (nonlinear, event), turning, multi-axis or additive CAM, electronics or
   cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)

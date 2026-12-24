@@ -369,6 +369,18 @@ class Verdict(unittest.TestCase):
                            (0.3, answer(2.6, movement=0.07))], movement=0.05)
         self.assertEqual((near[1], len(near[2])), (2, 5))
 
+    def test_the_same_body_once_more(self):
+        opts, whole = {"safety": 2.0, "movement": 0.0}, {"safety": 9.0, "movement": 0.02}
+
+        def row(part, safety, asked, same=False):
+            return {"part": part, "found": {"safety": safety, "surely": safety, "open": "", "movement": 0.05}, "asked": asked, "allowed": 0.0, "same": same}
+
+        weak, best = row(0.2, 1.5, 1.0), row(0.4, 4.0, 1.5)
+        self.assertIsNotNone(score.next_try([weak, best], whole, opts))
+        self.assertIsNone(score.next_try([weak, best, row(0.4, 4.0, 1.2, True)], whole, opts))  # (no lighter one is to be had)
+        self.assertGreater(score.next_try([weak, row(0.2, 1.5, 1.5, True)], whole, opts)[0], 1.3)  # (asked for clearly more, once)
+        self.assertIsNone(score.next_try([weak, row(0.2, 1.5, 1.5, True), row(0.2, 1.5, 2.2, True)], whole, opts))
+
     def test_the_lightest_leaves_no_wide_gap(self):
         def answer(safety, surely=None):
             return {"safety": safety, "surely": surely or safety, "open": "a doubt" if surely else "", "movement": 0.05}

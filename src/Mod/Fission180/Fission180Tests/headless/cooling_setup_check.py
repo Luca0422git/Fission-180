@@ -937,6 +937,44 @@ def beside_a_leaning_pad():
         App.closeDocument(study.Document.Name)
 
 
+@case
+def round_parts_are_no_sheets():
+    """The grid makes a round post fatter, not longer: the heat runs along it as drawn, so nobody has to doubt the parts beside it. A sleeve
+    round a pin gets longer the way the heat goes."""
+    rod = lambda radius, high, x, y, z: Part.makeCylinder(radius, high, V(x, y, z))  # noqa: E731
+    tube = lambda radius, hole, high, x, y, z: rod(radius, high, x, y, z).cut(rod(hole, high + 2, x, y, z - 1))  # noqa: E731
+    floor, plate = ("Floor", box(-40, -40, -4, 120, 120, 4), ALU), lambda high: ("Chip", box(0, 0, high, 40, 40, 4), ALU)
+    tests = [("a post of %g mm, %g high" % (2 * radius, high), [floor, plate(high), ("Between", rod(radius, high, 20, 20, 0), "abs")], False)
+             for radius, high in ((1.5, 8.0), (3.0, 8.0), (10.0, 0.3), (10.0, 3.0))]
+    tests += [("a spacer", [floor, plate(8.0), ("Between", tube(3, 1.6, 8, 20, 20, 0), ALU)], False),
+              ("a thin tube", [floor, plate(8.0), ("Between", tube(5, 4, 8, 20, 20, 0), ALU)], False),
+              ("a sleeve", [floor, ("Chip", rod(5, 30, 20, 20, 0), ALU), ("Between", tube(5.06, 5, 20, 20, 20, 5), "abs"),
+                            ("Fins", box(0, 0, 5, 40, 40, 20).cut(rod(5.06, 40, 20, 20, 0)), ALU)], True)]
+    ag = cooling._grid()
+    for what, rows, wanted in tests:
+        study, _parts = pile(rows)
+        case_ = cooling.plan(study).case
+        for cells in (60000, 200000):
+            grid, ways = ag.make_grid(case_, ag.Options(cells=cells)), {}
+            label, openings, _notes = ag.rasterize(case_, grid)
+            cooling._lost(case_, grid, openings, label, ways=ways)
+            sheets = {case_.solids[n].name for n in ways["sheets"]}
+            expect("%s, %d cells" % (what, cells), sheets == ({"Between"} if wanted else set()), str(sheets))
+        App.closeDocument(study.Document.Name)
+    # a board on four round spacers in a closed case: the battery on it has room, so it is green
+    rows = [("Case", box(0, 0, 0, 120, 80, 40).cut(box(2, 2, 2, 116, 76, 40)), "abs"), ("Lid", box(0, 0, 40, 120, 80, 2), "abs"),
+            ("Board", box(20, 15, 10, 80, 50, 1.6), "abs"), ("Chip", box(50, 32, 11.6, 16, 16, 2), ALU), ("Battery", box(25, 20, 11.6, 14, 10, 5), ALU)]
+    rows += [("Spacer%d" % n, tube(3, 1.6, 8, x, y, 2), ALU) for n, (x, y) in enumerate(((25, 18), (95, 18), (25, 62), (95, 62)))]
+    study, parts = pile(rows, power=3.0, limit=900.0)
+    sim.add_item(study, "load", "temperature_limit", [(parts["Battery"], "")], {"limit": 70.0})
+    cooling.set_settings(study, {"grid": "normal"})
+    sim.solve(study, timeout=300)
+    _state, _short, rows, said = judged(study)
+    expect("the battery is green", rows["Battery"] == "Stays cool enough", "%s %s" % (rows, said))
+    expect("no doubt about the spacers", "between two other parts" not in said, said)
+    App.closeDocument(study.Document.Name)
+
+
 def posts(doc, parts, pins=0.0, screws=0.0):
     """Puts the board of a boxed design on four round posts of 6 mm, over holes of 3.4 mm: empty ones, or with pins of the case or steel
     screws that have so many mm of play."""
