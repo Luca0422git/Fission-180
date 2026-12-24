@@ -1,0 +1,8 @@
+* The two thresholds of the Schmitt trigger: a slow triangle; the second one turns the first one's output again, into 330 ohm
+* only the outer nets: inside, a net between transistors that are all off has no voltage of its own, leakage decides
+.fission 74HC14 DIP-14
+V1 v 0 4.5
+V2 a 0 PULSE(0 4.5 0 50u 50u 1n 100.001u)
+X1 a q q r 0 n6 0 n8 0 n10 0 n12 v v FISSION_74HC14
+R1 r 0 330
+.tran 0.5u 200u

@@ -603,13 +603,16 @@ class Layers:
 
     def has_copper(self, placed, one, layer):
         """Whether a hole's copper is wanted on a layer where it can be left out: at its ends (when they are kept) and
-        where a track, a pour or another pad of its net touches it."""
+        where a track, a pour, a via or a pad of its net touches it."""
         ends = self.copper if placed is not None else via_layers(one, self.copper)
         if one.unused_layers == "keep_ends" and layer in (ends[0], ends[-1]):
             return True
         if self.connected is None:
-            self.connected = _Touching(self)
-        return self.connected.touches(placed, one, layer)
+            self.connected, self.neighbours = _Touching(self), items.Neighbours(self.board)
+        if self.connected.touches(placed, one, layer):
+            return True
+        shapes = items.via_shapes(one, layer) if placed is None else items.pad_shapes(one, pad_matrix(placed, one), layer=layer)
+        return self.neighbours.touch(one, layer, shapes)
 
     def tracks(self, layer):
         out = []

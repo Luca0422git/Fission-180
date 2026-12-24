@@ -996,8 +996,9 @@ class ImportWindow(LibWindow):
         if not names:
             raise ValueError("Mark what is to be taken in.")
         page = self.editor
+        more = library.read_chosen(self.opened, names)
         did = page.step("Import Library", lambda design: lib_ops.take_in(design, self.opened, names, self.license.text(), self.source.text(), self.replace.isChecked()), bare=True)
-        page.notes_window("Imported", did.notes)
+        page.notes_window("Imported", did.notes + more)
         first = next((one.name for one in did.added if isinstance(one, m.Part)), None)
         if first:
             page.show_part(first)

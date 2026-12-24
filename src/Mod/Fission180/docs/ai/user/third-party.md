@@ -90,6 +90,9 @@ Which pin of a real part does what is a fact, not somebody's drawing. We compare
 Adafruit's libraries and with the makers' data sheets, mostly as other pages quote them. Nothing of those libraries is in Fission 180; each
 real part says under "Checked with" what its pins were compared with.
 
+**In your own designs the parts are free to use**, also in things you sell, without naming Fission 180: the permission is in
+[parts-license.md](parts-license.md) (Luca, 2026-12-23).
+
 **What a person brings in** (a KiCad library of their own, a STEP file from a maker) stays under its own license. The import asks for
 license and source, keeps them with the part, shows them and writes them on export; where they are missing, the part says "not stated". Fission
 180 never fills them in by itself.

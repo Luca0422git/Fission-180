@@ -123,7 +123,7 @@ def check(c, folder):
     part = lib_ops.find(electronics.read(radio), "REG1")
     c.ok(lib_ops.origin_of(electronics.read(radio), part) == ("my own", "drawn by hand") and part.fields.get("MPN") == "R-1", "taken in: %s" % data)
     footprint = lib_ops.footprint_of(electronics.read(radio), part)
-    c.ok(footprint is not None and len(footprint.pads) == 3 and os.path.isfile(footprint.models[0].path), "with its footprint and its STEP file: %s" % footprint)
+    c.ok(footprint is not None and len(footprint.pads) == 3 and footprint.models[0].path.startswith("design:") and len(kept(radio)) == 1, "with its footprint, and its STEP file's shape kept in the design: %s" % footprint)
 
     # what is refused leaves nothing
     before, steps, there = same(doc), doc.UndoCount, kept(obj)

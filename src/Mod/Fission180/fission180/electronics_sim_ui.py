@@ -3,20 +3,26 @@
 
 The settings are the design's (ecad/sim_setup.py: Design.simulation), so they are saved and undone with it; the solver is the program's own
 (ecad/spice.py). It works in a thread; Stop ends it with what there is so far. A result belongs to the drawing it was made from: when the
-schematic changes, the values on the sheet go and the panel says so."""
+schematic changes, the values on the sheet go and the panel says so.
+
+Above the numbers stands the verdict (ecad/spice_verdict.py): each part against what it stands, and what the rule check finds about the
+parts that took no part. A click on a line goes to the part or the finding."""
 
 import threading
 import time
 
 from . import electronics_ui, layout_items, theme, warn
+from . import electronics_draw as draw
 from .compat import QtCore, QtWidgets
 from .ecad import model as m
-from .ecad import netlist, sch_ops, sim_setup, spice
+from .ecad import netlist, sch_ops, sim_setup, spice, spice_design, spice_verdict
 from .electronics_draw import Item
 from .electronics_plot import Curve, Plot
+from .electronics_sch_panels import _Wrapped
 
 KIND = "elec_schematic"
 ROLE = QtCore.Qt.UserRole
+TONE = ROLE + 1  # (the name of a line's colour)
 _BEHIND = ("frame", "fill", "marks", "values")  # (layers a voltage may stand on)
 MODELS = [  # what a part can be: (words, Sim.Device, its ends, what the parameters look like)
     ("Resistor", "R", ("+", "-"), "r=1k"), ("Capacitor", "C", ("+", "-"), "c=100n"), ("Coil", "L", ("+", "-"), "l=10u"),
@@ -47,6 +53,7 @@ class Work:
 
     def __init__(self, ready):
         self.ready, self.result, self.error = ready, None, ""
+        self.old = False  # the schematic changed while it worked
         self.began, self._stop = time.monotonic(), False
         self.thread = threading.Thread(target=self._run, name="Fission180Spice", daemon=True)
         self.thread.start()
@@ -99,6 +106,9 @@ class ResultPane(QtWidgets.QWidget):
             top.addWidget(button)
             self.buttons[name] = button
         layout_items.add_layout(over, top)
+        self.verdict = _label()
+        self.verdict.hide()
+        over.addWidget(self.verdict)
         self.stack = QtWidgets.QStackedWidget()
         self.plot = Plot()
         self.table = QtWidgets.QTreeWidget()
@@ -115,6 +125,10 @@ class ResultPane(QtWidgets.QWidget):
 
     def set_title(self, words):
         self.title.setText(words)
+
+    def set_verdict(self, words):
+        self.verdict.setText(words)
+        self.verdict.setVisible(bool(words))
 
     def _no_chips(self):
         while self.chips.count():
@@ -203,7 +217,31 @@ class SimPanel(QtWidgets.QScrollArea):
         self.said = _label(quiet=True)
         self.said.setObjectName("Fission180ElecSimSaid")
         self.said.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        self.verdict, self.at_part = None, {}
+        self.verdict_head = _label(head=True)
+        self.verdict_head.setObjectName("Fission180ElecSimVerdict")
+        self.lines = QtWidgets.QTreeWidget()
+        self.lines.setObjectName("Fission180ElecSimVerdictList")
+        self.lines.setHeaderHidden(True)
+        self.lines.setIndentation(12)
+        self.lines.setWordWrap(True)
+        self.lines.setItemDelegate(_Wrapped(self.lines))
+        self.lines.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.lines.setToolTip("Click a line: the part or the finding it is about shows on the sheet")
+        self.lines.itemClicked.connect(lambda item, _c: self._guard(self._line_clicked, item.data(0, ROLE)))
+        for item in (self.lines.itemExpanded, self.lines.itemCollapsed):
+            item.connect(lambda *_: self._fit())
+        over.addWidget(self.verdict_head)
+        over.addWidget(self.lines)
+        self.verdict_head.hide()
+        self.lines.hide()
         over.addWidget(self.said)
+        self.switch_head = _label("Switches", head=True)
+        self.switch_form = QtWidgets.QFormLayout()
+        self.switch_form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+        self.switch_rows = {}
+        over.addWidget(self.switch_head)
+        layout_items.add_layout(over, self.switch_form)
         over.addWidget(_label("Supplies", head=True))
         self.supplies = QtWidgets.QTreeWidget()
         self.supplies.setObjectName("Fission180ElecSimSupplies")
@@ -297,10 +335,15 @@ class SimPanel(QtWidgets.QScrollArea):
                 return
             design = page.design
             setup, names = self.setup(), sorted(page.nets.nets, key=netlist.natural)
-            state = (setup, names, self.net, self.model_of, repr(self._model_part()))
+            switches = spice_design.switches(design, page.nets)
+            state = (setup, names, self.net, self.model_of, repr(self._model_part()), switches)
             if state == self._shown:
                 return
             self._shown = state
+            if self.verdict is not None and self._asked(setup) != self._asked(self.ready.setup):
+                self._no_verdict()
+                self._say("The settings have changed since: simulate again.")
+            self._switches(switches)
             self.kind.setCurrentIndex(max(self.kind.findData(setup["kind"]), 0))
             self._fields(setup, names)
             given = sim_setup.supplies(design, setup, page.nets)
@@ -352,6 +395,29 @@ class SimPanel(QtWidgets.QScrollArea):
             self._line(self.form, self.rows, "to", "To", setup["dc"]["to"], put("to"), "5")
             self._line(self.form, self.rows, "step", "Step", setup["dc"]["step"], put("step"), "0.1")
         self.form.addRow("0 V is", self._nets_box("ground", setup["ground"], lambda net: self._set(lambda made: made.update(ground=net)), "GND"))
+
+    # -- the switches
+    def _switches(self, switches):
+        """A row for each switch of the drawing: how it stands."""
+        self._clear(self.switch_form)
+        self.switch_rows = {}
+        self.switch_head.setVisible(bool(switches))
+        for reference, (now, ways) in switches.items():
+            box = _combo("switch_" + reference)
+            for way in ways:
+                box.addItem(way.capitalize() if way in ("open", "closed") else "At pin %s" % way, way)
+            box.setCurrentIndex(box.findData(now))
+            box.activated.connect(lambda n, reference=reference, box=box: QtCore.QTimer.singleShot(0, lambda: self._guard(lambda way: self.set_switch(reference, way), box.itemData(n))))
+            self.switch_form.addRow(reference, box)
+            self.switch_rows[reference] = box
+
+    def set_switch(self, reference, way):
+        """Puts a switch where the person wants it; what has been worked out is worked out again."""
+        if spice_design.switches(self.page.design, self.page.nets).get(reference, (way,))[0] == way:
+            return
+        self._set(lambda setup: setup["switches"].__setitem__(reference, way))
+        if self.result is not None:
+            self.run()
 
     # -- the supplies
     def edit_supply(self, net):
@@ -413,12 +479,8 @@ class SimPanel(QtWidgets.QScrollArea):
         QtCore.QTimer.singleShot(0, lambda: self.ensureWidgetVisible(self.model_head))
 
     def _out_clicked(self, reference):
-        placed = sch_ops.symbol_called(self.page.design, reference) if reference else []
-        if placed:
-            _file, path, one = placed[0]
-            self.page.go_to(one.uid, path=path)
-            self.page.show_panel(self)
-            self.add_model(one.uid)
+        if reference:
+            self._go_part(reference, model=True)
 
     def _model(self):
         self._clear(self.model_form)
@@ -549,6 +611,7 @@ class SimPanel(QtWidgets.QScrollArea):
             warn("simulation: %s" % exc)
             self._say("The simulation could not start: %s" % exc)
             return False
+        self._no_verdict()
         self._left_out(self.ready.deck.left_out)
         self.work = Work(self.ready)
         self.run_button.setEnabled(False)
@@ -587,8 +650,12 @@ class SimPanel(QtWidgets.QScrollArea):
             notes = [note for note in work.result.notes if "takes no part" not in note]
             if work.ready.lost:
                 notes.append("No longer in the drawing: %s." % ", ".join(work.ready.lost))
+            if work.old:
+                notes = ["The schematic has changed since: simulate again."]
             self._say(" ".join(notes) or "Done.")
             self.show_result()
+            if not work.old:
+                self.judge()
         except Exception as exc:
             warn("simulation result: %s" % exc)
 
@@ -601,6 +668,95 @@ class SimPanel(QtWidgets.QScrollArea):
             self.out.addItem(item)
         self.out_head.setVisible(bool(many))
         self.out.setVisible(bool(many))
+
+    # -- the verdict
+    @staticmethod
+    def _asked(setup):
+        return {key: value for key, value in setup.items() if key != "probes"}
+
+    def judge(self):
+        """The verdict on the result that is there, of the drawing as it is now."""
+        try:
+            self.verdict = spice_verdict.verdict(self.page.design, self.ready.deck, self.result)
+        except Exception as exc:
+            warn("simulation verdict: %s" % exc)
+            return
+        self.at_part = {}
+        self._left_out(())  # (they stand in the verdict, with their wiring)
+        self.verdict_head.setText(self.verdict.head)
+        self.verdict_head.show()
+        self.page.results().set_verdict(self.verdict.head)
+        self.lines.clear()
+        for number, line in enumerate(self.verdict.lines):
+            item = QtWidgets.QTreeWidgetItem([line.brief or line.text])
+            item.setData(0, ROLE, ("line", number))
+            item.setToolTip(0, line.text)
+            item.setData(0, TONE, {"over": "error", "look": "warning"}.get(line.level))
+            self.lines.addTopLevelItem(item)
+            for one in line.findings:
+                child = QtWidgets.QTreeWidgetItem([draw.plain(one.text)])
+                child.setToolTip(0, draw.plain(one.text))
+                child.setData(0, ROLE, ("finding", one.key()))
+                child.setData(0, TONE, one.severity)
+                item.addChild(child)
+            item.setExpanded(len(line.findings) <= 4)
+        self.lines.setVisible(bool(self.verdict.lines))
+        self._colour()
+        self._fit()
+
+    def _colour(self):
+        """The lines in the theme's red and orange."""
+        palette, items = draw.Palette(), [self.lines.topLevelItem(n) for n in range(self.lines.topLevelItemCount())]
+        for item in items + [one.child(n) for one in items for n in range(one.childCount())]:
+            if item.data(0, TONE):
+                item.setForeground(0, palette.colour(item.data(0, TONE)))
+
+    def changeEvent(self, event):  # noqa: N802
+        super().changeEvent(event)
+        if event.type() in (QtCore.QEvent.StyleChange, QtCore.QEvent.PaletteChange) and getattr(self, "verdict", None) is not None:
+            QtCore.QTimer.singleShot(0, lambda: self._guard(lambda _v: self._colour(), None))
+
+    def _no_verdict(self):
+        self.verdict = None
+        self.lines.clear()
+        self.lines.hide()
+        self.verdict_head.hide()
+        if self.page._results is not None:
+            self.page.results().set_verdict("")
+
+    def _fit(self):
+        """The list as high as its lines, up to a third of a usual window."""
+        high, item = 4, self.lines.topLevelItem(0)
+        while item is not None:
+            high += self.lines.sizeHintForIndex(self.lines.indexFromItem(item)).height()
+            item = self.lines.itemBelow(item)
+        self.lines.setFixedHeight(min(high, 280))
+
+    def resizeEvent(self, event):  # noqa: N802
+        super().resizeEvent(event)
+        if self.verdict is not None:
+            QtCore.QTimer.singleShot(0, lambda: self._guard(lambda _v: self._fit(), None))
+
+    def _line_clicked(self, what):
+        kind, which = what
+        if kind == "finding":
+            self.page.check()  # (of the drawing as it is now)
+            if not self.page.errors.open(which):
+                self.page.tell("The check does not find that any more.")
+            return
+        line = self.verdict.lines[which]
+        if line.references:  # (a line about several parts: each click goes to the next)
+            turn = self.at_part[which] = (self.at_part.get(which, -1) + 1) % len(line.references)
+            self._go_part(line.references[turn], model=line.level == "left")
+
+    def _go_part(self, reference, model=False):
+        placed = sch_ops.symbol_called(self.page.design, reference)
+        if placed:
+            _file, path, one = placed[0]
+            self.page.go_to(one.uid, path=path)
+            self.page.show_panel(self)
+            if model:
+                self.add_model(one.uid)
 
     def show_result(self, keep=False):
         """The result under the sheet, and at rest at its nets."""
@@ -636,7 +792,10 @@ class SimPanel(QtWidgets.QScrollArea):
 
     def stale(self):
         """The schematic changed: the values on it are of the drawing before."""
+        if self.work is not None:
+            self.work.old = True
         if self.result is not None and self.ready is not None:
+            self._no_verdict()
             self._say("The schematic has changed since: simulate again.")
             if not self.page.net_values:
                 return
