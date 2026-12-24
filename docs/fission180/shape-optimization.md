@@ -76,6 +76,8 @@ These rules cost some stiffness. The part gets a little heavier or bends a littl
 
 - One body, one material. No threads, bolts, glue or moving parts.
 - No Remote constraint, no heat loads, no point masses in this study: they are greyed or refused, with the reason.
+- With nothing but its own weight on it, a part loses whatever carries only itself, whole ends too. Keep what must stay with
+  Preserve Region, or add the load it is there for.
 - It only knows the loads you typed. A part that is dropped, or pushed from another side, may break: add a load case for it.
 - Check important parts yourself, and with a real test. The numbers are a guide, not a promise.
 

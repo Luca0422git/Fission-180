@@ -323,12 +323,17 @@ def the_gravity():
         print("-- %s" % name, flush=True)
         done = solve(study)
         if done:
-            apart = done["new"]["movement"] / done["estimate"]["movement"]
+            guess = done["estimate"]["movement"]
+            apart = done["new"]["movement"] / guess if guess else 0.0  # (0: the engine did not say)
             check("%s: movement, the check and the estimate" % name, 1 / 1.5 < apart < 1.5, (done["new"]["movement"], done["estimate"]))
         return done
 
     # by hand: q L^4 / 8 E I + F L^3 / 3 E I + shear
-    body, study, _ends = bar()
+    body, study, ends = bar()
+    alone = [t for _level, t in shape_study.precheck(study)]
+    shape_study.add_region(study, [(body, ends[1])])  # (or nothing would need the far end)
+    check("its own weight alone: what goes away is said before", shape_study.ONLY_WEIGHT in alone
+          and shape_study.ONLY_WEIGHT not in [t for _level, t in shape_study.precheck(study)], alone)
     card = shape_setup.setup_of(study).material
     e, area, inertia = card["youngs_mpa"], size[1] * size[2], size[1] * size[2] ** 3 / 12.0
     q = float(card["density"]) * 1e-12 * g * area

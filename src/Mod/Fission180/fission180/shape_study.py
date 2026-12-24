@@ -117,6 +117,11 @@ def fingerprint(study):
     return json.dumps(criteria(study), sort_keys=True)
 
 
+ONLY_WEIGHT = (
+    "Only its own weight acts on the part, so whatever carries nothing but itself goes away, whole ends too. Keep what must stay "
+    "with Preserve Region, or add the load it is there for.")
+
+
 def spoken(doc):
     """A function that puts a sentence's lengths in the unit the design shows."""
     from . import simulation_browser as browser
@@ -182,6 +187,8 @@ def _precheck(study, case):
         out.append(("error", "Nothing holds the part: add a constraint (a Fixed face is the simplest)."))
     if not loaded and not extras.acts_on_mass(study, case) and not sim.case_gravity(study, sim.active_case(study) if case == "active" else case)["on"]:
         out.append(("error", "Nothing pushes on the part: add a load. The shape follows the loads."))
+    elif not loaded and not regions(study):
+        out.append(("warning", ONLY_WEIGHT))
     if held:
         for piece, free in sim.not_held(study, [], case):
             if body in piece:
