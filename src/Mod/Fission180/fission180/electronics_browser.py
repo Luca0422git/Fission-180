@@ -87,6 +87,11 @@ def rows(obj):
                       tip="An electronics design: schematic and circuit board, linked")  # fmt: skip
 
 
+def _damaged_row(obj, why):
+    """A design that cannot be read keeps its row: it says why, and can be deleted."""
+    return core._node("elec:%s" % obj.Name, obj.Label, "workspace_electronics", "elec_design", obj.Name, children=[], tip=str(why))
+
+
 def _sheets(design):
     """{file: its name}, in the order of the pages."""
     found = {}
@@ -107,7 +112,12 @@ def with_electronics(doc, tree):
             stamp = (obj.Label,) + tuple(electronics.texts_of(obj).values())
             held = _ROWS.get(key)
             if held is None or held[0] != stamp:
-                held = _ROWS[key] = (stamp, rows(obj))
+                try:
+                    made = rows(obj)
+                except Exception as exc:  # (the others keep theirs)
+                    warn("browser, electronics: %s" % exc)
+                    made = _damaged_row(obj, exc)
+                held = _ROWS[key] = (stamp, made)
             new.append(held[1])
         first = ("settings", "views", "selection_sets", "motion_studies", "analysis")
         at = sum(1 for n in tree["children"] if n["key"] in first or n["key"].startswith("origin"))
