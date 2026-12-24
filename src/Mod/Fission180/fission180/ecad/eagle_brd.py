@@ -9,7 +9,7 @@ from collections import Counter
 
 from . import board_ops, geom, items, model, place, poly
 from . import eagle_draw as draw
-from .eagle_lib import Shelf, clean, hole, say_counts
+from .eagle_lib import Shelf, clean, hole, say_counts, variants_said
 from .eagle_xml import EagleFileError, Turn, barred, number_of, plain, some, turn_of
 from .units import MM, angle as tidy
 
@@ -41,6 +41,9 @@ class Source:
         self.attributes = attributes
         known = set(attributes) | {a.get("name") for one in node.inside("elements", "element") for a in one.all("attribute")}
         self.shelf = Shelf(node.inside("libraries", "library"), self.rules, self.layers, known, stem)
+        defined = node.inside("variantdefs", "variantdef")
+        self.variants = [one.get("name") for one in defined if one.get("name")]
+        self.variant = next((one.get("name") for one in defined if one.yes("current")), "")
         self.counts = Counter()
         self.pads = {}  # {(element, pad): net}
         self.out = model.Board()
@@ -232,8 +235,10 @@ class Source:
         one = model.BoardFootprint.from_dict(found.to_dict())
         one.x, one.y, one.locked = x, y, node.yes("locked")
         one.fitted = node.yes("populate", True)
-        for variant in node.all("variant"):  # (which one counts is said in the schematic's file)
-            self.counts["variants"] += 1 if not variant.yes("populate", True) else 0
+        value = node.get("value")
+        for variant in node.all("variant"):
+            if variant.get("name") == self.variant:
+                one.fitted, value = variant.yes("populate", True), variant.get("value", value)
         if turn.mirror:
             board_ops.turn_over(one, self.out.copper if self.out.layers else self._copper())
             one.angle = tidy(180 - turn.angle)  # (EAGLE turns a part over left <-> right, we up <-> down)
@@ -246,7 +251,7 @@ class Source:
         self._copper_drawings(one)
         self._texts(node, one, key, turn)
         model.set_field(one, "Reference", name)
-        model.set_field(one, "Value", node.get("value").strip())
+        model.set_field(one, "Value", value.strip())
         self.out.footprints.append(one)
 
     def _copper(self):
@@ -500,7 +505,8 @@ class Source:
         if counts["packages whose copper joins two nets"]:
             report.say("%s copper that touches pads of two nets (a jumper that is closed on the board, an antenna): they are kept as net ties."
                        % number_of(counts.pop("packages whose copper joins two nets"), "part has", "parts have"))
-        counts.pop("variants", 0)
+        if self.variants:  # (the same words as for the schematic: said once)
+            report.say(variants_said(self.variants, self.variant))
         say_counts(self.shelf.counts, report)
         say_counts(+counts, report)
         for number, count in sorted(self.layers.missing.items()):
