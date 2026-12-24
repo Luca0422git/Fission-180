@@ -1,0 +1,110 @@
+mill2 ended after 313 s, 2 meshes: @@ VERDICT mill2 (2 asked): green good | Strong enough: safety factor 2.34, wanted 2. 
+gravity ended after 450 s, 2 meshes: @@ VERDICT gravity (2 asked): green good | Strong enough: safety factor 2.41, wanted 2. 
+free5 ended after 650 s, 2 meshes: @@ VERDICT free5 (2 asked): red weak | Weaker than you asked for: the safety factor is between 1.05 and 1.84, wanted 2. 
+print3 ended after 854 s, 2 meshes: @@ VERDICT print3 (2 asked): green good | Strong enough: safety factor 2.59, wanted 2. 
+== gravity
+@@ gravity goal {'goal': 'stiff', 'mass': None, 'safety': 2.0}
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity look 1: of 2567 nodes above 33 % of the deciding 112.6 MPa, 25 stood under a crease that never looked at them; the highest [(66.82, [12.79, -5.72, 0.0]), (57.34, [12.79, 4.29, 10.0]), (56.25, [12.79, -4.29, 10.0])]; they decide nothing: the verdict stays (3 s)
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity look 2: of 5785 nodes above 33 % of the deciding 35.56 MPa, 1 stood under a crease that never looked at them; the highest [(11.88, [-1.24, -6.93, 10.0])]; they decide nothing: the verdict stays (5 s)
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity look 3: of 2185 nodes above 33 % of the deciding 5.347 MPa, 20 stood under a crease that never looked at them; the highest [(2.73, [12.79, -5.72, 0.0]), (2.36, [12.79, 4.29, 10.0]), (2.33, [12.79, -4.29, 10.0])]; they decide nothing: the verdict stays (4 s)
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity look 4: of 5703 nodes above 33 % of the deciding 104.2 MPa, 37 stood under a crease that never looked at them; the highest [(55.44, [12.79, 4.29, 10.0]), (54.73, [12.79, -4.29, 10.0]), (41.96, [3.24, 10.25, 10.0])]; they decide nothing: the verdict stays (4 s)
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity look 5: of 15935 nodes above 33 % of the deciding 35.92 MPa, 0 stood under a crease that never looked at them; the highest []; none (8 s)
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity look 6: of 5280 nodes above 33 % of the deciding 4.949 MPa, 45 stood under a crease that never looked at them; the highest [(2.28, [12.79, 4.29, 10.0]), (2.26, [12.79, -4.29, 10.0]), (1.89, [3.24, 10.25, 10.0])]; they decide nothing: the verdict stays (6 s)
+@@ gravity mesh 1: 42875 nodes 177 s, most memory so far 1.0 GB solver 1.0 GB FreeCAD, counted 2.407 surely 2.407 at [3.9952, -0.1953, 0.0], sharp None own None cut None
+@@    Load Case 1 SF 2.407 / 2.407, 114.6 MPa at [3.9952, -0.1953, 0.0], at the edge of what Fixed 1 holds (there 229.4 MPa, grown 1.17 times), elements 0.338, open '' rough False long False least 4.156444896528711
+@@    Aside SF 7.684 / 7.684, 35.92 MPa at [4.0, -0.0, 4.6677], away from held edges, elements 1.5, open '' rough False long False least 10.30137722215076
+@@    Own weight SF 15 / 15, 5.444 MPa at [3.9952, -0.1953, 0.0], at the edge of what Fixed 1 holds (there 11.22 MPa, grown 1.18 times), elements 0.338, open '' rough False long False least 103.81738954980038
+[Fission 180] shape check: the weakest 1 of 1 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 88000 nodes, the last one had 42875
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity look 7: of 28160 nodes above 33 % of the deciding 104.2 MPa, 101 stood under a crease that never looked at them; the highest [(71.64, [12.79, -5.72, 0.0]), (61.54, [12.79, -5.0, 10.0]), (58.85, [12.79, 4.29, 0.0])]; they decide nothing: the verdict stays (10 s)
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity look 8: of 37225 nodes above 33 % of the deciding 36.07 MPa, 2 stood under a crease that never looked at them; the highest [(12.58, [12.02, -0.13, 10.0]), (12.57, [12.27, -0.61, 10.0])]; they decide nothing: the verdict stays (11 s)
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity look 9: of 26547 nodes above 33 % of the deciding 4.934 MPa, 108 stood under a crease that never looked at them; the highest [(2.92, [12.79, -5.72, 0.0]), (2.52, [12.79, -5.0, 10.0]), (2.44, [12.79, 4.29, 0.0])]; they decide nothing: the verdict stays (8 s)
+@@ gravity mesh 2: 90288 nodes 272 s, most memory so far 1.7 GB solver 1.5 GB FreeCAD, counted 2.408 surely 2.408 at [3.9985, 0.1088, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.408 / 2.408, 114.6 MPa at [3.9985, 0.1088, 10.0], at the edge of what Fixed 1 holds (there 281.7 MPa, grown 1.17 times), elements 0.165, open '' rough False long False least 4.401058661381653
+@@    Aside SF 7.652 / 7.652, 36.07 MPa at [4.0, -0.0, 5.8144], away from held edges, elements 0.669, open '' rough False long False least 11.89501727335946
+@@    Own weight SF 15 / 15, 5.428 MPa at [3.9985, 0.1088, 10.0], at the edge of what Fixed 1 holds (there 13.75 MPa, grown 1.18 times), elements 0.165, open '' rough False long False least 105.54270987115788
+@@ VERDICT gravity (2 asked): green good | Strong enough: safety factor 2.41, wanted 2.
+@@ done
+== mill2
+@@ mill2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@    creases 824, judged only in part 0, unjudged []
+@@ mill2 look 1: of 3180 nodes above 33 % of the deciding 109.8 MPa, 25 stood under a crease that never looked at them; the highest [(63.81, [14.01, -5.71, 0.0]), (45.06, [4.51, 10.19, 0.0]), (44.82, [4.12, -10.0, 0.0])]; they decide nothing: the verdict stays (4 s)
+@@    creases 824, judged only in part 0, unjudged []
+@@ mill2 look 2: of 7584 nodes above 33 % of the deciding 35.78 MPa, 0 stood under a crease that never looked at them; the highest []; none (5 s)
+@@    creases 824, judged only in part 0, unjudged []
+@@ mill2 look 3: of 5840 nodes above 33 % of the deciding 107.3 MPa, 35 stood under a crease that never looked at them; the highest [(45.17, [3.98, -10.16, 0.0]), (44.92, [4.05, 9.75, 0.0]), (44.79, [3.78, -9.66, 0.0])]; they decide nothing: the verdict stays (4 s)
+@@    creases 824, judged only in part 0, unjudged []
+@@ mill2 look 4: of 17586 nodes above 33 % of the deciding 36.02 MPa, 0 stood under a crease that never looked at them; the highest []; none (5 s)
+@@ mill2 mesh 1: 45308 nodes 131 s, most memory so far 1.0 GB solver 1.0 GB FreeCAD, counted 2.337 surely 2.337 at [3.9954, 0.1909, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.337 / 2.337, 118.1 MPa at [3.9954, 0.1909, 10.0], at the edge of what Fixed 1 holds (there 229.7 MPa, grown 1.2 times), elements 0.342, open '' rough False long False least 4.318012462082111
+@@    Aside SF 7.662 / 7.662, 36.02 MPa at [4.0, -0.0, 3.0136], away from held edges, elements 1.33, open '' rough False long False least 8.825111160278368
+[Fission 180] shape check: the weakest 2 of 2 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 90000 nodes, the last one had 45308
+@@    creases 824, judged only in part 0, unjudged []
+@@ mill2 look 5: of 27880 nodes above 33 % of the deciding 107.1 MPa, 50 stood under a crease that never looked at them; the highest [(70.12, [14.01, 6.59, 0.0]), (68.61, [14.01, 6.01, 0.0]), (68.32, [14.01, -5.76, 0.0])]; they decide nothing: the verdict stays (10 s)
+@@    creases 824, judged only in part 0, unjudged []
+@@ mill2 look 6: of 38937 nodes above 33 % of the deciding 36.05 MPa, 0 stood under a crease that never looked at them; the highest []; none (9 s)
+@@ mill2 mesh 2: 89557 nodes 181 s, most memory so far 1.6 GB solver 1.4 GB FreeCAD, counted 2.343 surely 2.343 at [3.9556, 0.5946, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.343 / 2.343, 117.8 MPa at [3.9556, 0.5946, 10.0], at the edge of what Fixed 1 holds (there 284.2 MPa, grown 1.2 times), elements 0.2, open '' rough False long False least 4.347942320104625
+@@    Aside SF 7.657 / 7.657, 36.05 MPa at [4.0, -0.0, 4.6723], away from held edges, elements 0.577, open '' rough True long False least 8.179392766823485
+@@ VERDICT mill2 (2 asked): green good | Strong enough: safety factor 2.34, wanted 2.
+@@ done
+== print3
+@@ print3 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@    creases 1195, judged only in part 0, unjudged []
+@@ print3 look 1: of 2422 nodes above 33 % of the deciding 95.31 MPa, 20 stood under a crease that never looked at them; the highest [(51.9, [12.79, -7.15, 10.0]), (51.6, [12.79, 7.15, 10.0]), (47.14, [12.79, -5.72, 10.0])]; they decide nothing: the verdict stays (9 s)
+@@    creases 1195, judged only in part 0, unjudged []
+@@ print3 look 2: of 5127 nodes above 33 % of the deciding 34.9 MPa, 4 stood under a crease that never looked at them; the highest [(12.25, [-2.1, -6.08, 10.0]), (12.23, [-1.69, -6.32, 10.0]), (11.89, [-2.96, 5.66, 10.0])]; they decide nothing: the verdict stays (25 s)
+@@    creases 1195, judged only in part 0, unjudged []
+@@ print3 look 3: of 4779 nodes above 33 % of the deciding 97 MPa, 22 stood under a crease that never looked at them; the highest [(52.69, [12.79, -7.15, 10.0]), (49.36, [12.79, 7.15, 10.0]), (48.42, [12.79, -5.72, 10.0])]; they decide nothing: the verdict stays (19 s)
+@@    creases 1195, judged only in part 0, unjudged []
+@@ print3 look 4: of 14589 nodes above 33 % of the deciding 35.29 MPa, 2 stood under a crease that never looked at them; the highest [(12.26, [-2.64, -5.81, 10.0]), (12.19, [-2.39, 6.03, 10.0])]; they decide nothing: the verdict stays (54 s)
+@@ print3 mesh 1: 40379 nodes 195 s, most memory so far 1.1 GB solver 1.1 GB FreeCAD, counted 2.587 surely 2.587 at [3.995, 0.1994, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.587 / 2.587, 106.7 MPa at [3.995, 0.1994, 10.0], at the edge of what Fixed 1 holds (there 216.3 MPa, grown 1.29 times), elements 0.311, open '' rough True long False least 4.1677050497515715
+@@    Aside SF 7.821 / 7.821, 35.29 MPa at [4.0, -0.0, 2.3518], away from held edges, elements 1.03, open '' rough False long False least 9.169679930099495
+[Fission 180] shape check: the weakest 4 of 4 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 117000 nodes, the last one had 40379
+@@    creases 1195, judged only in part 0, unjudged []
+@@ print3 look 5: of 54160 nodes above 33 % of the deciding 72.2 MPa, 125 stood under a crease that never looked at them; the highest [(55.96, [12.79, 7.86, 10.0]), (55.71, [12.79, -7.86, 10.0]), (54.62, [12.79, -7.14, 10.0])]; they decide nothing: the verdict stays (248 s)
+@@    creases 1195, judged only in part 0, unjudged []
+@@ print3 look 6: of 46723 nodes above 33 % of the deciding 35.19 MPa, 8 stood under a crease that never looked at them; the highest [(12.27, [-1.96, 6.15, 10.0]), (12.12, [-2.87, 5.71, 10.0]), (12.06, [-2.73, -5.82, 10.0])]; they decide nothing: the verdict stays (153 s)
+@@ print3 mesh 2: 118380 nodes 658 s, most memory so far 2.5 GB solver 1.7 GB FreeCAD, counted 2.614 surely 2.614 at [3.9979, -0.1308, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.614 / 2.614, 105.6 MPa at [3.9979, -0.1308, 10.0], at the edge of what Fixed 1 holds (there 260.8 MPa, grown 1.29 times), elements 0.194, open '' rough False long False least 4.360903106416649
+@@    Aside SF 7.819 / 7.819, 35.3 MPa at [0.6594, 3.9453, 0.0], at the edge of what Fixed 1 holds (there 35.3 MPa, grown 1.01 times), elements 0.326, open '' rough False long False least 9.122416905355372
+@@ VERDICT print3 (2 asked): green good | Strong enough: safety factor 2.59, wanted 2.
+@@ done
+== free5
+@@ free5 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@    creases 1358, judged only in part 0, unjudged []
+@@ free5 look 1: of 7528 nodes above 33 % of the deciding 75.56 MPa, 0 stood under a crease that never looked at them; the highest []; none (10 s)
+@@    creases 1358, judged only in part 0, unjudged []
+@@ free5 look 2: of 3126 nodes above 33 % of the deciding 65.29 MPa, 0 stood under a crease that never looked at them; the highest []; none (4 s)
+@@    creases 1358, judged only in part 0, unjudged []
+@@ free5 look 3: of 10909 nodes above 33 % of the deciding 74.62 MPa, 1 stood under a crease that never looked at them; the highest [(53.75, [31.91, -9.31, 14.0])]; they decide nothing: the verdict stays (9 s)
+@@    creases 1358, judged only in part 0, unjudged []
+@@ free5 look 4: of 9917 nodes above 33 % of the deciding 65.19 MPa, 0 stood under a crease that never looked at them; the highest []; none (6 s)
+[Fission 180] shape check: 84 inside creases have elements too long to see the stress there and could still decide
+@@ free5 mesh 1: 42093 nodes 132 s, most memory so far 1.2 GB solver 1.2 GB FreeCAD, counted 1.795 surely 2.526 at [19.6029, 7.2385, 6.3899], sharp None own None cut None
+@@    Load Case 1 SF 1.795 / 2.526, 153.8 MPa at [19.6029, 7.2385, 6.3899], in a crease, an inside corner of 92.8 degrees between two faces of its skin (at one point there 82.86 MPa), elements 2.23, open 'two faces of the new skin meet there in an inside corner of 93 degrees' rough True long True least 1.7947648437170165
+@@    Aside SF 2.029 / 4.234, 136 MPa at [17.9448, 13.8438, 10.0198], in a crease, an inside corner of 113 degrees between two faces of its skin (at one point there 72.37 MPa), elements 0.484, open 'two faces of the new skin meet there in an inside corner of 113 degrees' rough True long True least 2.8553976145439575
+[Fission 180] shape check: the weakest 23 of 40 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 194000 nodes, the last one had 42093; the elements stay as they are everywhere else
+@@    creases 1358, judged only in part 0, unjudged []
+@@ free5 look 5: of 55220 nodes above 33 % of the deciding 133.4 MPa, 25 stood under a crease that never looked at them; the highest [(70.76, [15.83, -14.0, 11.91]), (70.58, [15.89, 14.0, -1.6]), (69.56, [15.56, -14.0, 11.63])]; they decide nothing: the verdict stays (59 s)
+@@    creases 1358, judged only in part 0, unjudged []
+@@ free5 look 6: of 26224 nodes above 33 % of the deciding 85.23 MPa, 0 stood under a crease that never looked at them; the highest []; none (24 s)
+[Fission 180] shape check: 16 inside creases have elements too long to see the stress there and could still decide
+@@ free5 mesh 2: 184396 nodes 516 s, most memory so far 3.8 GB solver 2.2 GB FreeCAD, counted 1.05 surely 1.841 at [18.7663, -7.4335, 3.2379], sharp None own None cut None
+@@    Load Case 1 SF 1.05 / 1.841, 262.8 MPa at [18.7663, -7.4335, 3.2379], in a crease, an inside corner of 109 degrees between two faces of its skin (at one point there 206.2 MPa), elements 0.314, open 'two faces of the new skin meet there in an inside corner of 109 degrees' rough True long False least 1.8660813849088045
+@@    Aside SF 1.552 / 3.194, 177.8 MPa at [17.9996, 13.5314, 10.0861], in a crease, an inside corner of 113 degrees between two faces of its skin (at one point there 143.9 MPa), elements 0.201, open 'two faces of the new skin meet there in an inside corner of 113 degrees' rough False long False least 4.174693730288128
+@@ VERDICT free5 (2 asked): red weak | Weaker than you asked for: the safety factor is between 1.05 and 1.84, wanted 2.
+@@ done
