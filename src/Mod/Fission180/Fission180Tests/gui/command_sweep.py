@@ -110,6 +110,7 @@ def build():
     if s.get("workspace") == "generative":
         from fission180 import generative
 
+        doc.recompute()  # (a kept body has to have its solid)
         generative.create_study(doc, keep=[lid])
     doc.recompute()
     s.update(body=body.Name, sketch=loose.Name, lid=lid.Name, part=part.Name)

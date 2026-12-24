@@ -83,6 +83,19 @@ WORKSPACE_STEPS = {
 }
 
 
+def refused(name):
+    """Why the workspace `name` cannot be entered at all (its row in the menu is grey), "" when it can."""
+    if name != "generative":
+        return ""
+    try:
+        from . import generative_ui
+
+        return generative_ui.not_ready()
+    except Exception as exc:
+        warn("workspace menu: %s" % exc)
+        return "It could not be loaded."
+
+
 def switch_workspace(name):
     """The workspace menu's choice `name` (WORKSPACES): its steps, each on its own (one that
     fails is reported and the others still run, as the menu always did)."""

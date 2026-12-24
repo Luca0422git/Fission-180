@@ -165,7 +165,7 @@ class Measures(unittest.TestCase):
         half = core.makeability(p, t, making, [box(30, 0, -5, 50, 60, 30)])  # (the web is kept: its two sides are the person's)
         self.assertAlmostEqual(half["share"], alone["share"] / 2, delta=0.02)
         self.assertAlmostEqual(half["kept"] + half["share"], alone["share"], places=6)
-        self.assertIn("The bodies you keep and their holes:", half["words"])
+        self.assertIn("The bodies you keep have places it cannot reach:", half["words"])
 
     @unittest.skipIf(scipy is None, "SciPy needed")
     def test_an_undercut_cannot(self):
