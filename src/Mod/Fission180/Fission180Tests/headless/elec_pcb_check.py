@@ -226,6 +226,11 @@ class Board(unittest.TestCase):
         self.page.accept(one)
         self.assertNotIn(one.key(), [other.key() for other in self.page.found])
         self.assertIn(one.key(), [other.key() for other in self.page.found.accepted])
+        if one.value is not None:
+            self.assertEqual(self.hold.now.rules.measured, {one.key(): one.value})
+        self.hold.now.rules.measured.clear()  # (accepted by an older version)
+        self.page.check()
+        self.assertEqual(self.page.remembered, one.value is not None)
         self.page.accept(one, False)
         self.assertIn(one.key(), [other.key() for other in self.page.found])
 

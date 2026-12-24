@@ -900,6 +900,7 @@ class Rules(Thing):
     erc_severities: dict = plain(dict)
     pin_map: list = plain(list)  # the ERC's table where it was changed
     exclusions: list = plain(list)  # findings the person has accepted (drc.key / erc.key)
+    measured: dict = plain(dict)  # {drc.key: what was measured when it was accepted (nm)}; none for KiCad's: drc.remember()
     custom: str = ""  # the text of a .kicad_dru file (kept; what we understand of it is in drc.py)
     project: dict = plain(dict)  # everything else of the .kicad_pro file, as it was read
 

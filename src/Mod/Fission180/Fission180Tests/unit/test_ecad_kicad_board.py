@@ -413,7 +413,9 @@ def test_accepted_findings():
     other = Finding("clearance", "error", "", ["u1", "u9"])
     assert pro.excluded(rules, mine) and not pro.excluded(rules, other)
     rules.exclusions.append(other.key())
+    rules.measured = {mine.key(): 180_000}
     back = pro.read(pro.write(rules))
+    assert back.measured == rules.measured and back.exclusions == rules.exclusions
     assert pro.excluded(back, other) and pro.excluded(back, mine)
 
 
