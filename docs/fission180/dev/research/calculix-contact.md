@@ -1,12 +1,12 @@
 # CalculiX and parts that slide on each other: what was measured
 
-What CalculiX 2.23 (the one FreeCAD ships) does with contact, long ways and friction, measured for Quasi-Static Event
-Simulation (2026-12-23). 10-node tetrahedra from Gmsh, irregular unless it says otherwise; one processor, SPOOLES (it has
-no other solver). Units mm, N, MPa, s, t, mJ. E / h = Young's modulus over the size of the slave side's elements.
-Its manual could not be read from where this was done: what cards do is known from trying them.
+What CalculiX 2.23 (the one FreeCAD ships) does with contact, long ways and friction, measured for Quasi-Static Event Simulation
+(2026-12-23). 10-node tetrahedra from Gmsh, irregular unless it says otherwise; one processor, SPOOLES (it has no other solver). Units mm,
+N, MPa, s, t, mJ. E / h = Young's modulus over the size of the slave side's elements. Its manual could not be read here: what cards do is
+known from trying them.
 
-Rules made from this: `fission180/simulation_motion_core.contact_cards`, `fission180/simulation_contact_core.py`;
-the solve: `fission180/simulation_quasi.py`; checks: `Fission180Tests/headless/sim_quasi_check.py`.
+Rules made from this: `fission180/simulation_motion_core.contact_cards`, `fission180/simulation_contact_core.py`; the solve:
+`fission180/simulation_quasi.py`; checks: `Fission180Tests/headless/sim_quasi_check.py`.
 
 ## Which contact
 
@@ -22,10 +22,10 @@ Block 10 x 10 x 5 pushed 20 mm over a plate under 1000 N, friction 0.3: the drag
 MORTAR is not used, for it is wrong without saying so: with every node of one side held there was no force at all (a hook went
 through its catch, "converged"), and a hook under a catch that can bend had 5 to 7 N before they touched.
 
-**Used**: NODE TO SURFACE, looked at from both sides (two `*CONTACT PAIR` lines), `LINEAR` with 5 E / h and 0.001 as its
-second number (Event Simulation 0.01), `*FRICTION` with a stick slope of 0.1 of that, and controls that wait longer before a try is given up
-(`simulation_nonlinear_core.PATIENT`). From one side only, with the hook as slave, the catch's edge falls between two
-nodes: the force jumped to 33 and 43 N where 0.3 N is right.
+**Used**: NODE TO SURFACE, looked at from both sides (two `*CONTACT PAIR` lines), `LINEAR` with 5 E / h and 0.001 as its second number
+(Event Simulation 0.01), `*FRICTION` with a stick slope of 0.1 of that, and controls that wait longer before a try is given up
+(`simulation_nonlinear_core.PATIENT`). From one side only, with the hook as slave, the catch's edge falls between two nodes: the force
+jumped to 33 and 43 N where 0.3 N is right.
 
 ## A snap hook
 
@@ -58,11 +58,11 @@ rounded edges (as the nose, 0.15, 0.1 mm for a radius of 0.3), steps that grow t
 Ten times more tolerance on the forces changed nothing, nor did leaving out the arm's side faces. So a rounded edge that a part
 runs over gets elements of a third of its radius (`simulation_bends.py`).
 
-**It can also settle in a state that is wrong.** Another hook (arm 30 x 1.6 x 1.5, undercut 0.9, ramps 25 and 50 degrees,
-friction 0.15, polypropylene), its nose's edges still 0.5 mm: at the crest an increment of 0.012 mm "converged" with the nose
-0.36 mm inside the catch, at half the right force. Nothing in the solver's files says so. Now every moment is measured: how deep a
-node of one part lies in the other, as a share of the outer face next to it. Right results had at most 0.007, that one 1.5
-and 3.7; the results end before the first above 0.3 (`simulation_meeting_core.deepest`).
+**It can also settle in a state that is wrong.** Another hook (arm 30 x 1.6 x 1.5, undercut 0.9, ramps 25 and 50 degrees, friction 0.15,
+polypropylene), its nose's edges still 0.5 mm: at the crest an increment of 0.012 mm "converged" with the nose 0.36 mm inside the catch,
+at half the right force. Nothing in the solver's files says so. Now every moment is measured: how deep a node of one part lies in the
+other, as a share of the outer face next to it. Right results had at most 0.007, that one 1.5 and 3.7; the results end before the first
+above 0.3 (`simulation_meeting_core.deepest`).
 
 **How stiff the contact is hardly matters for the forces, but for the work.** That hook with 0.1 mm on all rounded edges, bare deck,
 up to 0.45 of 2 (just over the crest); the force across within 3 % of the formula in all three, along within 4 % but for the
@@ -92,11 +92,9 @@ E 1800, noses of 0.5, 0.25, 0.125 mm:
 
 | | Outcome |
 |---|---|
-| plain | stops at the first touch, in balance (see below) |
 | ballast, 20 periods, 1/100 | whole way in and back, 0.278 to 0.343 N, kinetic energy at most 4.4 %; 1600 increments, 3728 rounds, 1147 s |
-| ballast, 300 equal increments a way (`DIRECT`; way in only) | 875 rounds for 1921, same forces; **stops on the ramp at 5 E / h** |
 
-Why it stops: at a new touch CalculiX compares its sum of energies with that at the start, without the work of a prescribed movement. The
+Without ballast it stops at the first touch, in balance: there CalculiX compares its sum of energies with that at the start, without the work of a prescribed movement. The
 **ballast**, one free element far away with much energy, switches that check off, it does not repair it. With the static way through, this
 way was taken out of the product (2026-12-24).
 
@@ -113,8 +111,11 @@ pressure -4.2 %, hoop +1.5 % (2 mm; 3 mm: -6.2, +1.1; the usual 4.1: -8.1, -2.9)
   sharp edge of the bore and one of the shaft that had just passed it held each other. With the contact written one way: no such moment.
 - Bore rounded by 1 mm at the entrance: 5 E / h, with h from the small elements there, crept by 0.02 mm. A fifth of it: even up to 20.6 mm
   (71.7 kN; at rest 72.0), push / pressing force 0.150 to 0.154. Then 60.6: two nodes past the **sharp exit** press on the ring's end face.
-- Another ring (16 / 24, 12 long, 0.04 tight), entrance rounded, forecast first: +2.2, +0.3 % against the shaft at rest; 3 % too much at the exit.
+- Another ring (16 / 24, 12 long, 0.04 tight), forecast first, entrance rounded: +2.2, +0.3 % against the shaft at rest; 3 % too much at the
+  exit. **Both ends rounded**: no jump, nothing at the exit, in either ring, and half-way +2.5 %. But the first ring misses two limits: 5.03 %
+  above the shaft at rest half-way (limit 5; 4.9 with sharp edges), and 6.2 % beside its neighbours right after the first touch (limit 6).
 
 ## Not done
 
-A ring with both ends rounded, then the contact written one way; a ball on a flat (Hertz); a body held by nothing but contact and friction; explicit `*DYNAMIC` for the slow hook.
+Where the 5 % half-way come from; the third ring (`RING_THREE`), its forecast written down and never solved; the contact written one way;
+a ball on a flat (Hertz); a body held by nothing but contact and friction; explicit `*DYNAMIC` for the slow hook.

@@ -31,7 +31,7 @@ from Fission180Tests.headless.sim_nonlinear_check import materials
 
 KIND = "quasi_static"
 CASES = []
-OPEN = []  # what passes but takes an hour or more: runs only when QUASI_ONLY names it
+OPEN = []  # runs only when QUASI_ONLY names it: hooks (half an hour or more) and the rings, which do not all pass
 
 
 def case(function):
@@ -309,8 +309,8 @@ RING = {"d": 20.0, "outer": 40.0, "length": 20.0, "over": 0.1, "mu": 0.15, "roun
 # 200 000 MPa; Lame): pressure 138.9 MPa, the ring's inside pulled round by 361 MPa, a push of 8.38 kN at the end
 # (a little more, for the shaft is longer than the ring).
 RING_TWO = {"d": 16.0, "outer": 24.0, "length": 12.0, "over": 0.04, "mu": 0.1, "round": 0.8, "size": 2.0}
-# The third, which decides: the other two were changed after they had failed. Its numbers, before it was solved
-# for the first time (Lame): pressure 111.1 MPa, pull round 288.9 MPa, a push of 31.4 kN at the end or a little more.
+# The third, never solved so far (the first misses two limits, calculix-contact.md). It decides, for the other two
+# were changed after they had failed. Lame's numbers: pressure 111.1 MPa, pull round 288.9 MPa, a push of 31.4 kN at the end or a little more.
 RING_THREE = {"d": 30.0, "outer": 45.0, "length": 25.0, "over": 0.06, "mu": 0.12, "round": 1.2, "size": 3.0}
 
 
