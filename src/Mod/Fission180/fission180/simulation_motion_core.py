@@ -198,21 +198,27 @@ STIFF = {QUASI: 5.0, EVENT: 5.0}  # contact stiffness: so many times Young's mod
 # The solver's second number of a linear contact (MPa): how much two sides pull before they part. A hook's
 # first touch stopped 3 of 6 solves with 0.01 and none with a tenth of it, on three meshes.
 PULL = {QUASI: 0.001, EVENT: core.CONTACT_PULL}
-STICK = 0.1  # the stiffness along the faces before they slide, as a share of the one across
+# The stiffness along the faces before they slide, as a share of the one across (an event has its own for each
+# way of solving: simulation_event_core.sticking)
+STICK = 0.1
 
 
-def contact_cards(number, sides, youngs, sizes, friction, rigid, kind):
+def contact_cards(number, sides, youngs, sizes, friction, rigid, kind, targets=None):
     """CalculiX's lines for two sides that can meet. sides: ([(volume, face number)], ...); youngs: MPa
     of the bodies that bend; sizes: mm, of each side's elements; rigid: which side does not bend.
 
     One side's nodes ("slave") are kept out of the other's faces ("master"): the finer side of the two,
-    and never the rigid one; a second line looks at the same contact the other way round."""
+    and never the rigid one; a second line looks at the same contact the other way round. targets: the
+    faces of each side the other's nodes are kept out of, where that is not all of them."""
     slave = 0 if sizes[0] <= sizes[1] else 1
     if rigid[slave]:
         slave = 1 - slave
     stiff = STIFF[kind] * min(youngs) / sizes[slave]
     lines = ["** contact %d" % number]
-    for name, faces in (("SFM", sides[1 - slave]), ("SFS", sides[slave])):
+    surfaces = [("SFM", sides[1 - slave]), ("SFS", sides[slave])]
+    if targets:
+        surfaces += [("SFMT", targets[1 - slave]), ("SFST", targets[slave])]
+    for name, faces in surfaces:
         lines.append("*SURFACE,NAME=%s%d,TYPE=ELEMENT" % (name, number))
         lines += ["%d,S%d" % row for row in faces]
     lines += ["*SURFACE INTERACTION,NAME=SFMEET%d" % number]
@@ -221,9 +227,10 @@ def contact_cards(number, sides, youngs, sizes, friction, rigid, kind):
         lines += ["*FRICTION", "%.6g,%.6g" % (friction, STICK * stiff)]
     way = CONTACT_TYPE[kind]
     lines += ["*CONTACT PAIR,INTERACTION=SFMEET%d,TYPE=%s" % (number, way)]
-    lines += ["SFS%d,SFM%d" % (number, number)]
+    end = "T" if targets else ""
+    lines += ["SFS%d,SFM%s%d" % (number, end, number)]
     # (and the other way round: an edge of the coarser or rigid side does not sink in between the nodes)
-    lines += ["SFM%d,SFS%d" % (number, number)]
+    lines += ["SFM%d,SFS%s%d" % (number, end, number)]
     return lines
 
 

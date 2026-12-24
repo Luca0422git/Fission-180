@@ -246,11 +246,13 @@ def crushed(doc):
 @case
 def on_a_beam(doc):
     """1 kg falls from 100 mm on the end of a beam that gives 100 N/mm: m g h + m g d = k d2 / 2 for a beam
-    without mass (4.53 mm). This one has some: 33/140 of it counts at the end of a cantilever and has to be
-    set moving, which takes that share of the energy (Roark's correction)."""
+    without mass (4.53 mm). This one has some: 33/140 of it counts at the end of a cantilever (Rayleigh), and
+    a weight that stays on it shares its speed with that much more: m / (m + 33/140 of the beam) of the energy
+    is left. Poisson's ratio 0: the formula's beam is free to get narrower where it is held, this wide one is
+    not, and would be stiffer than the formula says."""
     length, b, k, mass = 100.0, 20.0, 100.0, 1e-3
     h = (4 * k * length**3 / (210000.0 * b)) ** (1 / 3.0)
-    beam = block(doc, "Beam", (length + 1, b, h), (0, -b / 2, -h), stuff(210.0, 0.3, 7.85))
+    beam = block(doc, "Beam", (length + 1, b, h), (0, -b / 2, -h), stuff(210.0, 0.0, 7.85))
     # (narrow: one that is wide tips on its inner edge and presses nearer to the hold)
     weight = block(
         doc, "Weight", (2, b, 30), (length - 1, -b / 2, 0), stuff(210.0, 0.3, mass / (2 * b * 30) * 1e9)
@@ -272,13 +274,13 @@ def on_a_beam(doc):
 
 @case
 def slides(doc):
-    """A block sliding on a floor stops after v2 / (2 mu g) (gravity a thousand times stronger, so that
-    it is a matter of milliseconds)."""
-    g, speed, mu = 1000 * G, 5000.0, 0.3
+    """A block sliding on a floor stops after v2 / (2 mu g) (gravity four thousand times stronger, so
+    that it is a matter of half a millisecond)."""
+    g, speed, mu = 4000 * G, 5000.0, 0.3
     slider = block(doc, "Slider", (10, 10, 10), (0, 0, 0))
     floor = block(doc, "Floor", (30, 20, 4), (-5, -5, -4))
     end = speed / mu / g
-    study = study_of(doc, [slider, floor], 5.0, event_duration=1.2 * end, event_intervals=12, friction=mu)
+    study = study_of(doc, [slider, floor], 10.0, event_duration=1.2 * end, event_intervals=12, friction=mu)
     motion.set_rigid(study, [floor])
     stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     thrown(study, slider, (speed, 0, 0))
@@ -289,6 +291,21 @@ def slides(doc):
     pushes = [sum((b[0] - a[0]) * abs(a[k] + b[k]) / 2 for a, b in zip(force, force[1:])) for k in (1, 3)]
     check("Block sliding to rest: drag / weight", mu, pushes[0] / pushes[1], 3)
     print("  (energy %.2f %%)" % (100 * done["energy"]["drift"]))
+
+
+@case
+def flush(doc):
+    """Two equal blocks lying on each other, their edges flush, without friction: the upper one slides off
+    with the speed it was given. (Contact over the whole skin can catch at such an edge.)"""
+    low = block(doc, "Low", (10, 10, 5), (0, 0, -5))
+    high = block(doc, "High", (10, 10, 5), (0, 0, 0))
+    study = study_of(doc, [high, low], 12.0, event_duration=1e-4, event_intervals=10, friction=0.0)
+    hold(study, [flat(low, 2, -5.0)])
+    thrown(study, high, (10000.0, 0, 0))
+    done = solve(study)
+    check("Flush blocks: way of the upper one, mm", 1.0, middle(study, 10, high)[0], 2)
+    check("Flush blocks: way across, mm", 0.0, middle(study, 10, high)[1], 1, whole=1.0)
+    check("Flush blocks: energy lost, %", 0.0, 100 * done["energy"]["drift"], 3, whole=100)
 
 
 def _quarter_ball(r, turn):
@@ -318,13 +335,17 @@ def ball(doc):
     steps.set_choice(study, body, {"model": "elastic"})
     # (where they touch, on a circle of 1.3 mm at the most, the elements have to be much smaller than that)
     cap = one_face(body, lambda f: f.Surface.TypeId == "Part::GeomSphere" and f.BoundBox.ZMax < r / 2)
-    sim.add_item(study, "mesh", "local", [(body, cap)], {"size": 0.5})
+    fine = float(os.environ.get("EVENT_BALL_MM", 0.5))
+    sim.add_item(study, "mesh", "local", [(body, cap)], {"size": fine})
     motion.set_rigid(study, [floor])
     stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     hold(study, [flat(body, 0, 0.0)], x=True, y=False, z=False)
     hold(study, [flat(body, 1, 0.0)], x=False, y=True, z=False)
     thrown(study, body, (0, 0, -speed))
     done = solve(study)
+    print("  (elements across the spot: %s)" % done["spot"])
+    if (done["spot"] is None or done["spot"]["across"] < event.ACROSS) == (fine <= 0.5):
+        bad("Ball on a floor: %s across the spot" % done["spot"])
     check("Ball on a floor (Hertz): largest force, N", most, 4 * done["peak"]["force"], 3)
     if done["peak"]["label"] != stop.Label:
         bad("the largest force is not on the floor: %s" % done["peak"])
@@ -373,6 +394,7 @@ def used(doc):
     if not 0 < 30.0 - top < 0.1 * speed * 2e-5:
         bad("the floor is %s under the part" % (30.0 - top))
     done = solve(study)
+    print("  (energy %+.2f %%)" % (100 * done["energy"]["drift"]))
     if not done["energy"]["rows"] or abs(done["energy"]["drift"]) > 0.05:
         bad("the energies: %s" % done["energy"]["drift"])
     if not done["peak"] or not done["peak"]["force"] > 100.0:

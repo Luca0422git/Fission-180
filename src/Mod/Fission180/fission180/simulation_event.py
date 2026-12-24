@@ -16,7 +16,7 @@ does with each card: docs/fission180/dev/research/calculix-dynamics.md."""
 import os
 import re
 
-from . import bodies
+from . import bodies, log
 from . import simulation_core as core
 from . import simulation_event_core as event
 from . import simulation_io as sio
@@ -41,6 +41,8 @@ class Event(moving.Moving):
         super()._fresh()
         self.probing = False  # only the first few steps, to see how long the solver makes them
         self.real = None  # that length, s
+        self.touching_spot = None  # _spot()'s
+        self.forced = None  # the way that is left after the other one stopped
         self.plan = None  # how it is followed (simulation_event_core.plan)
         self.speeds = {}  # node -> (vx, vy, vz) at the start
         self.spin = 0.0  # the fastest turning, rad/s
@@ -159,7 +161,7 @@ class Event(moving.Moving):
             self.touching,
             calm=calm,
             spin=self.spin,
-            way=way or self.opts.get("event_way"),
+            way=way or self.forced or self.opts.get("event_way"),
             driven=any(v for row in self.whole.values() for k, (_l, v) in row.items() if k != "point")
             or bool(self.moved),
             real=self.real,
@@ -183,12 +185,15 @@ class Event(moving.Moving):
         self.note(said)
 
     def _write(self, path):
-        plain = self.materials
+        plain, given = self.materials, self._given
         self.materials = [(row, text + self.damping) for row, text in plain]
+        extra = given[3]
+        lines = event.sticking(extra["model"].split("\n"), self.plan["way"])
+        self._given = given[:3] + (dict(extra, model="\n".join(lines)),)
         try:
             super()._write(path)
         finally:
-            self.materials = plain
+            self.materials, self._given = plain, given
 
     def _finer(self, times):
         """`times` with moments between them, for the curves."""
@@ -202,13 +207,18 @@ class Event(moving.Moving):
 
     def step(self, inner, plastic, contact):
         output = nl.OUTPUT
-        if self.plan["way"] == event.EXPLICIT:
-            # (its *TIME POINTS are not kept to: every step is written)
+        self.plan = event.rounded(self.plan, len(self.kept) - 1)
+        if self._counted():
+            # (the explicit way does not keep to *TIME POINTS, even steps may not have them)
             every = max(1, self.plan["steps"] // (len(self.kept) - 1))
             output = "FREQUENCY=%d" % (event.PROBE_WRITES if self.probing else every)
             inner = inner.replace(nl.OUTPUT, output)
         most = {"most": event.PROBE} if self.probing else {}
         return event.dynamic_step(self.plan, self.end, inner, output, plastic, contact, **most)
+
+    def _counted(self):
+        """The results are written every so many steps, not at given times."""
+        return self.plan["way"] == event.EXPLICIT or bool(self.plan.get("even"))
 
     # -- while it solves
     def _sta(self):
@@ -251,14 +261,14 @@ class Event(moving.Moving):
             reached = self.end
         if reached < self.end * (1 - 1e-6):
             if not reached and not self.tries and not nl.gave_up(out) and not count:
-                if self.plan["way"] != event.EXPLICIT:
+                if self.plan["way"] != event.EXPLICIT and not self.plan.get("even"):
                     return self.failed()  # (it never came to solving)
             self.tries.append((job._input, self.kept, reached, self.plan, out))
-            other = event.shorter(self.plan, len(self.tries))
-            if other is None and self.plan["way"] != event.EXPLICIT:
-                other = self._made(event.EXPLICIT)
-                if other["steps"] > event.MOST_EXPLICIT:
-                    other = None
+            other = self._made(event.EXPLICIT) if self.plan["way"] != event.EXPLICIT else None
+            if other is not None and event.worth_it(other, self.plan):
+                self.forced, self.probing = event.EXPLICIT, True
+            else:
+                other = event.shorter(self.plan, len(self.tries))
             if other is not None:
                 self.plan = other
                 self._damp()
@@ -276,12 +286,13 @@ class Event(moving.Moving):
     def _blocks(self, path, times):
         """Only the moments kept, and the speeds right before and after each."""
         stamps = sio.frd_times(path)
-        if self.plan["way"] == event.EXPLICIT:
-            self._chosen = event.nearest(stamps, self.shown, self.end)
+        if self._counted():
+            self._chosen = event.nearest(stamps, self.shown, self.end, self.reached)
         else:
             self._chosen = [(k, t) for k, t in super()._moments(stamps)]
         whole = {stamps[k] for k, _t in self._chosen}
         beside = {stamps[k + d] for k, _t in self._chosen for d in (-1, 1) if 0 <= k + d < len(stamps)}
+        beside = {t for t in beside if event.balanced(t, self.reached)}
         self.stamps, self.velocities = stamps, {}
 
         def wanted(name, t):
@@ -344,13 +355,87 @@ class Event(moving.Moving):
             props[sim.EVENT_PROPS[key]] = keys[key] = size
         return props, keys
 
+    def _kinetic(self):
+        """([(time, mJ)], mJ at the start) with the mass where the explicit way has it, or None."""
+        import numpy as np
+
+        plain = self.job._plain
+        index = {n: i for i, n in enumerate(plain.nodes)}
+        points = np.array([plain.nodes[n] for n in plain.nodes], float)
+        dense = {}
+        for row, _text in self.materials:
+            for v in plain.volumes if row[4] is None else row[4]:
+                dense[v] = row[3] * 1e-12
+        mass = np.zeros(len(points))
+        for size in {len(nodes) for nodes in plain.volumes.values()}:
+            if size not in event.NODE_SHARES:
+                return None
+            own = [v for v, nodes in plain.volumes.items() if len(nodes) == size]
+            if any(v not in dense for v in own):
+                return None
+            table = [[index[n] for n in plain.volumes[v]] for v in own]
+            mass += event.node_masses(points, table, [dense[v] for v in own])
+
+        def energy(ids, speeds):
+            where = [(index[n], i) for i, n in enumerate(ids) if n in index]
+            to, frm = (list(x) for x in zip(*where))
+            return float(0.5 * (mass[to] * (np.asarray(speeds)[frm] ** 2).sum(axis=1)).sum())
+
+        start = energy(list(self.speeds), list(self.speeds.values())) if self.speeds else 0.0
+        return [(self.stamps[k], energy(*v)) for k, v in self.velocities.items()], start
+
+    def _read(self):
+        super()._read()
+        try:  # (now: the moments are not kept)
+            self.touching_spot = self._spot()
+        except Exception as exc:  # (a hint: the results do not depend on it)
+            log("simulation: how wide the touching spot is was not found: %s" % exc)
+
+    def _spot(self):
+        """The round contact with the fewest elements across it when it presses hardest: {"bodies", "across",
+        "size"}, or None."""
+        import numpy as np
+
+        job, plain, least = self.job, self.job._plain, None
+        index = {n: i for i, n in enumerate(self.node_ids)}
+        round_, groups = set(), plain.groups.get("Face") or {}
+        for k, face in enumerate(job._model_shape.Faces, 1):
+            if k in groups and face.Surface.TypeId != "Part::GeomPlane":
+                elements, nodes = groups[k][:2]
+                round_.update(nodes or [n for e in elements or () for n in plain.element_nodes(e)])
+        for (label, _a, _b), sides in zip(self.contacts, self.meet):
+            faces = [[plain.volumes[v][c] for c in sio.CCX_TET_FACES[f - 1][:3]] for s in sides for v, f in s]
+            own = {n for face in faces for n in face}
+            best, top = [], 0.0
+            for row in self.fields:
+                if row["contact"] is None or row["contact"][1].shape[1] < 4:
+                    continue
+                press = {n: v[3] for n, v in zip(*row["contact"]) if n in own and n in index and v[3] > 0}
+                if sum(press.values()) > top:
+                    top, most = sum(press.values()), max(press.values())
+                    best = [n for n, p in press.items() if p > 0.01 * most]
+            if not best or not round_ & set(best):
+                continue
+            there = [face for face in faces if set(face) & set(best) & round_]
+            points = np.array([[plain.nodes[n] for n in face] for face in there], float)
+            size = float(np.median(np.linalg.norm(points - np.roll(points, 1, axis=1), axis=2)))
+            width, across = event.spot([plain.nodes[n] for n in best], size)
+            if least is None or across < least["across"]:
+                least = {"bodies": label, "across": across, "size": event.finer_spot(width, size)}
+        return least
+
     def _whole(self, load):
-        rows = event.energies(self.told)
+        rows = [r for r in event.energies(self.told) if event.balanced(r["seconds"], self.reached)]
+        if self.plan["way"] == event.EXPLICIT:
+            found = self._kinetic()
+            if found:
+                rows = event.lumped(rows, found[0], found[1], 0.6 * self.plan["step"]) or rows
         share, at = event.losing(rows)
         load["energy"] = {
             "rows": event.thinned(rows),
             "drift": share,
             "at": at,
+            "rubs": event.rubbing(rows),
         }
         load["forces"], load["hits"], best = {}, {}, None
         floors = {i.Label for i in self.rigid_items if studies._sim().item_data(i)["kind"] == "fixed"}
@@ -370,6 +455,7 @@ class Event(moving.Moving):
             if best is None or size > best["force"]:
                 best = {"label": label, "force": size, "seconds": when}
         load["peak"] = best
+        load["spot"] = self.touching_spot
         load["coarse"] = self.plan["coarse"]
         load["way"] = self.plan["way"]
         load["time_step"] = self.plan["step"]

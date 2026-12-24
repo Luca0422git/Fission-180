@@ -45,7 +45,10 @@ PASS_SECONDS, PASS_NODES, PASS_POWER = 0.19, 1700.0, 1.5
 STEP_SECONDS = 9e-6  # per element
 STEP_LEAST = 1.5e-3  # what a step costs however small the model
 PASSES = 2.2  # implicit passes per step
-CONTACT_PASSES = 1.5  # so many times as many steps where parts meet
+HOUR = 3600.0
+BEARABLE = 300.0  # s: waves are followed in a long event as long as that takes no longer than this
+# Where parts meet without being pressed together the solver holds its steps at the shortest one it may take
+# (1184 steps for 300). Steps of one fixed length do without that; the first try takes them ("even").
 
 
 def wave_speed(youngs, density, poisson=0.0):
@@ -100,7 +103,7 @@ def plan(
     if count > MOST_STEPS:
         count = max(LONG_STEPS, int(intervals))
     step = duration / count
-    passes = count * PASSES * (CONTACT_PASSES if touches else 1.0)
+    passes = count * PASSES
     slow = passes * PASS_SECONDS * (max(nodes, 100) / PASS_NODES) ** PASS_POWER
     small = min([h / cd for _l, _c, h, cd in parts] or [duration / FEWEST_STEPS / STABLE]) * STABLE
     small = real or small
@@ -109,7 +112,7 @@ def plan(
     if way not in (IMPLICIT, EXPLICIT):
         # (one that would have to skip over the waves loses to one that can follow them, if that is
         # not much dearer)
-        slack = 3.0 if wanted > count else 1.0
+        slack = 3.0 if wanted > count and quick < BEARABLE else 1.0
         quicker = quick < slack * slow or (driven and touches)
         way = EXPLICIT if quicker and many <= MOST_EXPLICIT and not calm else IMPLICIT
     if way == EXPLICIT:
@@ -126,6 +129,7 @@ def plan(
     per = back / step
     return {
         "way": IMPLICIT,
+        "even": bool(touches),
         "step": step,
         "least": step / SHORTER,
         "first": step,
@@ -148,11 +152,41 @@ def real_step(times):
     return (times[-1] - times[0]) / (len(times) - 1) / PROBE_WRITES
 
 
+# The stiffness along the faces before they slide, as a share of the one across. The implicit way needs a soft
+# one: with 0.1 the friction of a block that comes to rest turns round within one step, and there is no
+# balance. The explicit way needs a hard one: its nodes chatter, and every touch winds the spring up again.
+# With 0.01 a touch of a dozen steps ended before the friction was all there (a block went 23 % too far); with
+# 0.1 it still was 3 to 6 % too far with a friction of 0.6 (docs: calculix-dynamics.md has the grid).
+STICK = {IMPLICIT: 0.01, EXPLICIT: 1.0}
+
+
+def sticking(lines, way):
+    """The contact cards with the sticking stiffness of a way of solving."""
+    out, across = [], 0.0
+    for before, line in zip([""] + list(lines), lines):
+        if before.startswith("*SURFACE BEHAVIOR"):
+            across = float(line.split(",")[0])
+        if before == "*FRICTION":
+            line = "%s,%.6g" % (line.split(",")[0], STICK[way] * across)
+        out.append(line)
+    return out
+
+
+def worth_it(explicit, stopped):
+    """Whether the explicit way comes next after an implicit try that stopped. It has no balance to miss;
+    shorter implicit steps mostly stop at the same touch again (a block that slides: four tries, 15 minutes),
+    so they come first only where the explicit way would take far longer than they do."""
+    return explicit["steps"] <= MOST_EXPLICIT and explicit["seconds"] <= max(HOUR, 20 * stopped["seconds"])
+
+
 def shorter(made, tried):
-    """The plan of another try when the solver stopped: implicit steps a quarter as long, twice; then
-    the explicit way, which has no balance to miss. None: nothing left. tried: how many there were."""
+    """The plan of another try when the solver stopped: steps it may cut itself after steps of one length;
+    then implicit steps a quarter as long; then the explicit way, which has no balance to miss. None: nothing
+    left. tried: how many there were."""
     if made["way"] == EXPLICIT:
         return None
+    if made.get("even"):  # (it may come to four times as many steps)
+        return dict(made, even=False, seconds=made["seconds"] * SHORTER)
     if tried <= 2:
         out = dict(made, first=made["first"] / 4, step=made["step"] / 4, least=made["least"] / 4)
         out["steps"] = made["steps"] * 4
@@ -212,6 +246,15 @@ NO_BETA = (
 )
 
 
+def rounded(made, moments):
+    """A plan of even steps with a whole number of them between two of `moments` results."""
+    if not made.get("even"):
+        return made
+    steps = int(math.ceil(made["steps"] / float(moments))) * int(moments)
+    step = made["step"] * made["steps"] / steps
+    return dict(made, steps=steps, step=step, first=step, seconds=made["seconds"] * steps / made["steps"])
+
+
 def dynamic_step(made, duration, inner, results, plastic=True, contact=False, most=100_000_000):
     """The step of an event. made: plan()'s; inner: its loads, boundaries and printed output; results:
     the parameter that says when the results are written ("TIME POINTS=..." or "FREQUENCY=..."); most: so
@@ -219,6 +262,8 @@ def dynamic_step(made, duration, inner, results, plastic=True, contact=False, mo
     out = "*STEP,NLGEOM,INC=%d\n" % most
     if made["way"] == EXPLICIT:
         out += "*DYNAMIC,EXPLICIT\n%.13g,%.13g\n" % (made["step"], duration)
+    elif made.get("even"):  # (a hair short: the last step is cut to fit, instead of one of no length after it)
+        out += "*DYNAMIC,DIRECT\n%.13g,%.13g\n" % (made["step"], duration * (1 - 1e-7))
     else:
         first, least, step = (OFF_BEAT * made[k] for k in ("first", "least", "step"))
         out += "*DYNAMIC\n%.13g,%.13g,%.13g,%.13g\n" % (first, duration, least, step)
@@ -319,6 +364,57 @@ def drift(rows):
     return [v / most if most > 0 else 0.0 for v in off]
 
 
+# The explicit way moves a part as if its mass sat in the nodes of its elements; the solver's sum of the
+# energies spreads it evenly instead, and then swings by some per cent although nothing takes any. With the
+# mass where the explicit way has it the sum stays the same (docs: calculix-dynamics.md).
+NODE_SHARES = {10: [1 / 36.0] * 4 + [4 / 27.0] * 6, 4: [0.25] * 4}
+
+
+def node_masses(points, elements, density):
+    """The mass (t) the explicit way gives each node: array like `points`. elements: rows of indices into
+    points (4 or 10 per tetrahedron); density: t/mm^3, one or one per element."""
+    import numpy as np
+
+    points, elements = np.asarray(points, float), np.asarray(elements, int)
+    x = points[elements]
+    a = 0.1381966011250105
+    if elements.shape[1] == 10:  # (sides may be curved: four points inside)
+        volume = 0.0
+        for k in range(4):
+            place = [1 - 3 * a if j == k else a for j in range(4)]
+            volume = volume + _stretch(x, place) / 24.0
+    else:
+        volume = np.abs(np.linalg.det(x[:, 1:] - x[:, :1])) / 6.0
+    mass = volume * np.asarray(density, float)
+    out = np.zeros(len(points))
+    np.add.at(out, elements.ravel(), np.outer(mass, NODE_SHARES[elements.shape[1]]).ravel())
+    return out
+
+
+def _stretch(x, place):
+    """How much larger than the unit one each 10-node tetrahedron is at a place (four shares)."""
+    import numpy as np
+
+    slopes = np.zeros((10, 4))
+    for i in range(4):
+        slopes[i, i] = 4 * place[i] - 1
+    for k, (i, j) in enumerate(((0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)), 4):
+        slopes[k, i], slopes[k, j] = 4 * place[j], 4 * place[i]
+    slopes = slopes[:, 1:] - slopes[:, :1]
+    return np.abs(np.linalg.det(np.einsum("eni,nj->eij", x, slopes)))
+
+
+def lumped(rows, kinetic, start, near):
+    """The energies() of an explicit run with the right kinetic energy: rows at the moments it is known
+    for. kinetic: [(time, mJ)]; start: mJ at the start; near: how far apart (s) two times may be."""
+    out = []
+    for time, value in sorted(kinetic):
+        row = min(rows, key=lambda r: abs(r["seconds"] - time), default=None)
+        if row is not None and abs(row["seconds"] - time) <= near:
+            out.append(dict(row, kinetic=value, start=start))
+    return out
+
+
 def losing(rows):
     """(share that came or went, time it was worst) over a whole event."""
     shares = drift(rows)
@@ -348,15 +444,24 @@ def finer(count, nodes):
     return max(1, min(FINER, int(room)))
 
 
-def nearest(stamps, times, end):
-    """[(index into `stamps`, its own time)] of the solver's moments nearest to `times` (its explicit way
-    writes where its steps end, not where it was asked); each once."""
+def balanced(stamp, reached):
+    """Whether what the solver wrote at a time is a result: it writes the attempt that found no balance too,
+    one step after the last good one. (Its files round the times, to less than 0.01 %.)"""
+    return stamp <= reached * (1 + 1e-4)
+
+
+def nearest(stamps, times, end, reached=None):
+    """[(index into `stamps`, its own time)] of the solver's moments nearest to `times` (it writes where
+    its steps end, not where it was asked); each once. reached: how far the solver came. What it wrote after
+    that is the attempt that found no balance, and a time it did not come to has no result."""
     out, used = [], set()
+    known = [i for i, stamp in enumerate(stamps) if balanced(stamp, end if reached is None else reached)]
+    apart = max([b - a for a, b in zip(times, times[1:])] or [end])
     for t in times:
-        if t <= 0 or not stamps:
+        if t <= 0 or not known:
             continue
-        k = min(range(len(stamps)), key=lambda i: abs(stamps[i] - t))
-        if k not in used and abs(stamps[k] - t) <= 0.5 * end:
+        k = min(known, key=lambda i: abs(stamps[i] - t))
+        if k not in used and abs(stamps[k] - t) <= 0.5 * apart:
             used.add(k)
             out.append((k, stamps[k]))
     return sorted(out)
@@ -458,11 +563,24 @@ STILL_TOUCHES = (
 STOPPED = "The solver came only to %s of %s; what it found up to there is kept."
 
 
-def energy_sentence(share, at):
-    """What the energy check says ("" when it is fine)."""
+def rubbing(rows):
+    """Whether parts rub in energies() so much that the heat is missed: the solver counts only a part of it
+    (6.6 mJ where a sliding block had lost 25.7)."""
+    most = max([max(abs(r["start"]), abs(r["work"]), r["kinetic"]) for r in rows] or [0.0])
+    return bool(rows) and max(abs(r["friction"]) for r in rows) > 0.002 * most > 0
+
+
+def energy_sentence(share, at, rubs=False):
+    """What the energy check says ("" when it is fine). rubs: rubbing()'s."""
     if abs(share) < DRIFT_SAID:
         return ""
     much = "%s %% of the energy" % fmt(100.0 * abs(share), 2)
+    if share < 0 and rubs:
+        return (
+            "%s is not accounted for by %s: parts rub on each other, and the solver counts only a part of the "
+            "heat of friction. How much was lost in the arithmetic cannot be told; a solve with friction 0 "
+            "shows it." % (much, time_text(at))
+        )
     if share > 0:
         text = "%s came from nowhere by %s: the time steps are too long there." % (much, time_text(at))
     else:
@@ -470,6 +588,47 @@ def energy_sentence(share, at):
     if abs(share) >= DRIFT_BAD:
         return text + " Do not trust this result: use a finer mesh."
     return text + " Speeds after a hit are off by about half of that share."
+
+
+# Elements across the spot where a round face touches. (A steel ball on a floor: with 5 its highest force was
+# 0.3 % off Hertz's formula, with a coarse mesh 9 %.)
+ACROSS = 3.0
+
+
+def spot(points, size):
+    """(how wide the spot is that carries, mm; elements across it): points: the nodes that press, (n, 3);
+    size: mm, the elements there. A long narrow one (a roller) counts across its narrow side."""
+    import numpy as np
+
+    points = np.asarray(points, float)
+    narrow = 0.0
+    if len(points) > 2:
+        off = points - points.mean(axis=0)
+        ways = np.linalg.svd(off, full_matrices=False)[2]
+        narrow = float(np.ptp(off @ ways[1]))
+    width = narrow + 0.5 * size  # (it ends somewhere between two nodes)
+    return width, width / size
+
+
+def finer_spot(width, size):
+    """The element size (mm) that puts ACROSS elements over the spot. Seen with too few of them it looks
+    wider than it is: at the most half the size there is now."""
+    return min(width / ACROSS, 0.5 * size)
+
+
+def spot_sentence(found, length):
+    """found: {"bodies", "across", "size" (mm to use)}; "" where there are enough elements."""
+    if not found or found["across"] >= ACROSS or length is None:
+        return ""
+    return (
+        "%s touch on a spot only about %s wide: the highest force can be a tenth off. For a better one "
+        "put a Local Mesh Control of about %s on the round face there."
+        % (
+            found["bodies"],
+            "1 element" if found["across"] < 1.5 else "2 elements",
+            length(found["size"]),
+        )
+    )
 
 
 def sentences(done, length=None):
@@ -486,7 +645,10 @@ def sentences(done, length=None):
         if not found["ended"]:
             out.append(STILL_TOUCHES % (label, time_text(found["from"])))
     energy = done.get("energy") or {}
-    said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0))
+    said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0), energy.get("rubs"))
+    if said:
+        out.append(said)
+    said = spot_sentence(done.get("spot"), length)
     if said:
         out.append(said)
     if done.get("coarse"):
