@@ -26,6 +26,8 @@ NARROW = 0.05  # cubes: and up to here it is mended where that can be done
 TURNS = 8  # tries to mend it
 FLAT = 0.001  # a tetrahedron as flat as this gives a false peak of stress: the solid is made another way
 MESHED = (3.86, 2.57)  # cubes: the size of the elements in the trial meshes
+CUTS = 3  # cages that got as far as the cut, before the form is refused
+LONG = 120.0  # seconds: no other cage is begun after that
 SPENT = 45000  # facets in all these tries together: about two minutes; then the best so far, or a refusal
 MOST = 2500  # faces of a form (form_wrap.MOST: more is no pleasure to edit)
 
@@ -454,7 +456,10 @@ class Form:
 
 def form(made, faces=800, progress=None):
     """What solid() made, as a Form of about `faces` faces (more where that is needed for its holes or its shape).
-    Raises VoxelError where no sound form of at most MOST faces comes out: the solid is there all the same."""
+    Raises VoxelError with the reason where none comes out that a strength check can mesh: after CUTS cages that got as far as
+    the cut, or LONG seconds. The solid is there all the same."""
+    import time
+
     import numpy as np
 
     from . import form_brep, form_cage, form_check
@@ -464,36 +469,64 @@ def form(made, faces=800, progress=None):
             raise core.Stopped()
 
     points, triangles = made.work.in_mm(made.work.free[0]), made.work.free[1]
-    want, step, tries = made.facts["volume"], made.work.step, 8
+    want, step, begun = made.facts["volume"], made.work.step, time.monotonic()
     space, holes = mesh_of(made.original, step), _through(made.triangles)
-    for turn, cage in enumerate(start_cages(points, triangles, space, holes, faces)):
-        if turn == tries:
+    turn, cuts, why = 0, 0, "it has thin or crowded places"
+    for cage in start_cages(points, triangles, space, holes, faces):
+        done = max(turn / 8.0, cuts / CUTS)
+        if turn == 8 or cuts == CUTS or time.monotonic() - begun > LONG:
             break
-        say(turn / tries)
+        turn += 1
+        say(0.98 * done)
         try:
-            cage, _far = laid_on(cage, points, triangles, tick=lambda t=turn: say((t + 0.3) / tries))
+            cage, _far = laid_on(cage, points, triangles, tick=lambda d=done: say(0.98 * (d + 0.03)))
             if form_check.note(cage):
                 continue  # (it crosses itself: other cubes may not)
             clay = form_brep.shape(cage)
             if not (clay.isValid() and clay.Solids):
                 continue
-            say((turn + 0.6) / tries, "Cutting the form to the part")
+            cuts += 1
+            say(0.98 * (done + 0.08), "Cutting the form to the part")
             shape = cut(clay, made.original, made.volumes, made.facts["pieces"])
         except (form_cage.FormError, Part.OCCError, VoxelError):
             continue
         if not shape.isValid() or len(shape.Solids) != made.facts["pieces"] or abs(shape.Volume / want - 1.0) > 0.02:
+            why = "the smooth form comes out more than 2 % lighter or heavier"
             continue
         p, t = shape.tessellate(0.02 * step)
         p, t = np.array([tuple(q) for q in p]), np.array(t)
         if core.mesh_boolean_core.is_closed(t) and _through(t) != holes:
-            continue  # (a rib is missing in it, or an opening is closed)
+            why = "a rib or an opening is lost in the smooth form"
+            continue
+        said, quality = form_flaw(shape, step)
+        if said:
+            why = said
+            continue
         off = np.linalg.norm(mesh_distance_core.nearest(p, made.points[made.triangles], 5.0 * step) - p, axis=1)
         say(1.0, "Done")
         return Form(cage, clay, shape, {
-            "cage_faces": len(cage.faces), "faces": len(shape.Faces), "volume": shape.Volume, "valid": True, "tries": turn + 1,
-            "pieces": len(shape.Solids), "average": float(off.mean()), "largest": float(off.max())}, made.original, made.volumes)
-    raise VoxelError("This body could not be made into a form that can be edited: it has thin or crowded places. "
-                     "Take the solid, or a body with a larger smallest thickness.")
+            "cage_faces": len(cage.faces), "faces": len(shape.Faces), "volume": shape.Volume, "valid": True, "tries": turn,
+            "cuts": cuts, "quality": quality, "pieces": len(shape.Solids), "average": float(off.mean()),
+            "largest": float(off.max())}, made.original, made.volumes)
+    raise VoxelError("This body could not be made into a form that can be edited: %s. Take the solid instead, or a body with a "
+                     "larger smallest thickness." % why)
+
+
+def form_flaw(shape, step):
+    """(what keeps a finished form's part from being checked or made, in a few words, or ""; its worst element, as
+    worst_element() tells it). flaw() is for bodies of flat faces: short edges and strips count there, here the mesh does."""
+    if not shape.isValid() or not shape.Solids:
+        return "its surface is not sound", None
+    for solid in shape.Solids:
+        for near in (0.02, 0.1):
+            p, t = solid.tessellate(near * step)
+            p, t = core._whole([tuple(q) for q in p], t)
+            if not core.mesh_boolean_core.is_closed(t):
+                return "its surface has a gap", None
+            if core.crossing(p, t, 0.01 * step) is not None:
+                return "its surface goes through itself", None
+    quality = worst_element(shape, step)
+    return ("a strength check could not be run on it" if quality is not None and quality < FLAT else ""), quality
 
 
 def cut(clay, original, volumes=(), pieces=1):
