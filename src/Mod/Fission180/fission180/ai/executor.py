@@ -176,6 +176,11 @@ class Host:
                 App.setActiveDocument(doc.Name)
                 return doc
         doc = App.openDocument(path)
+        # (the window does this itself. Left for the first change, that change began on a design that was
+        # not up to date, and its Undo computed all of it again: two minutes for a large one, 2026-12-24)
+        from .. import sketch_area_id
+
+        sketch_area_id.heal(doc, opened=True)
         self._active.pop(doc.Name, None)  # (a design closed before had this name)
         App.setActiveDocument(doc.Name)
         return doc

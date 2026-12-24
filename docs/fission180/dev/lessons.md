@@ -1358,6 +1358,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   or the step fails and stays red.
 - **A progress window costs a drawing of the whole 3D view each time it is looked at.** Long work holds the view and the panels still
   (`setUpdatesEnabled(False)`, `doc_epoch.hold()`) and looks at its window only as often as that is cheap (`partdown_ui._progress`).
+- **What makes an Undo slow is said by `FISSION180_UNDO_DEBUG=1`** ("after Undo / Redo, … rebuilt: Joint018 has no shape to put back"). One
+  object that `undo_fast` cannot vouch for makes it build the whole design again. An object whose result is all in its own values
+  (a joint, a ground, a component) belongs in `VALUE_ONLY` / `VALUE_ONLY_TYPES`.
 - **Look at a picture of the result, not only at its numbers.** All 39 bodies agreed to a hundredth of a percent while the hidden cutting
   shapes lay over them on the screen: `opened_look` switched on every body of a design saved without a window. What
   the file says is hidden is read from its `Document.xml` (`opened_look.hidden_in`), before FreeCAD's restore changes it.

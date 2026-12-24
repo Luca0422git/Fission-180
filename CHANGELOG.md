@@ -72,6 +72,8 @@ writes.**
 - Changing the colour or material of many parts at once worked every step out a second time.
 - **AI apps without the window:** changing one parameter worked out every step that uses any parameter. Now only the steps it
   reaches (a large design: 5 seconds in place of 2 minutes), as in the window.
+- **Undo and Redo in a design with joints** built every part again when the change touched a part with a joint. A design of 39 parts took two
+  minutes for one Undo through Claude (AI); now it takes a second or two.
 - **Pipe** along a ring that is not flat gave a broken solid. **Volumes** of smooth parts with many faces were a few percent off.
 - **Moving faces** could move one of them twice, and refused the sides of a tapered extrude as "not flat". Sketches with hundreds of lines (a gear) are many times faster to extrude and change.
 - After **Cancel** on a command that had deleted a step, the step was back but no longer followed its parameters.
