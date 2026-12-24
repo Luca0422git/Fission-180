@@ -237,7 +237,8 @@ class Work:
             """The surface moved out by `shift` cubes, and the volume it gives."""
             self.say(min(0.55, 0.3 + 0.03 * len(tried)), "Finding the volume")
             moved = field + (np.maximum(shift, -0.5 * half) if shift < 0 else shift)
-            free = self.surface(self.ruled(np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved)))
+            moved = np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved)
+            free = self.surface(self.ruled(_gaps_filled(moved)))
             have = self.volume_of(*free)
             tried.append((shift, have))
             return free, have
@@ -360,6 +361,17 @@ def _depth(f):
     along = np.sqrt(np.maximum(far**2 - flat**2, 0.0))
     far = np.where(along < 0.45, flat, far).reshape(f.shape)
     return np.where(f > 0, far, -far)
+
+
+def _gaps_filled(field, gap=1.2):
+    """The field with every gap narrower than `gap` cubes filled, and valleys no sharper than that: between two walls that
+    grow towards one another a slit is left that nobody can make, clean or mesh. (The material grown by half the gap and
+    shrunk again.)"""
+    half = 0.5 * gap
+    if not (field < 0).any() or not (field > 0).any():
+        return field
+    # (0.08: what the two steps lose on a round surface stays as it was)
+    return np.maximum(field, _depth(field + half) - half - 0.08)
 
 
 def _may_give(first, free):
@@ -535,10 +547,7 @@ def clear_of(p, f, tri, distance):
         at, along, steep = at[some], along[some], steep[some]
         moved = p.copy()
         moved[at] += along * ((distance - far[at]) / steep)[:, None]
-        before, after = (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) for q in (p, moved))
-        held = np.unique(f[_dot(before, after) < 0.5 * _dot(before, before)])
-        moved[held] = p[held]
-        p = moved
+        p = _unturned(p, moved, f, 0.5)
     return p
 
 
@@ -564,15 +573,35 @@ def flush(p, f, tri, out, near=0.2, past=0.5):
     return _unturned(p, moved, f)
 
 
-def _unturned(p, moved, f, least=0.3):
-    """`moved`, but for the corners of triangles that would turn over or shrink to nothing: they stay at `p`."""
-    for _ in range(4):
-        before, after = (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) for q in (p, moved))
-        held = np.unique(f[_dot(before, after) < least * _dot(before, before)])
+def _unturned(p, moved, f, least=0.3, close=-0.7):
+    """`moved`, but for the corners of triangles that would turn over, shrink to nothing, or shut like a book with the one
+    beside them: they stay at `p`."""
+    beside = _side_by_side(f)
+    before = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    size, shut = _dot(before, before), _bend(before, beside)
+    for _ in range(12):
+        after = np.cross(moved[f[:, 1]] - moved[f[:, 0]], moved[f[:, 2]] - moved[f[:, 0]])
+        bend = _bend(after, beside)
+        bad = np.concatenate([
+            np.flatnonzero(_dot(before, after) < least * size),
+            beside[(bend < close) & (bend < shut - 1e-9)].reshape(-1)])
+        held = np.unique(f[bad])
         if not len(held) or (moved[held] == p[held]).all():
             break
         moved[held] = p[held]
     return moved
+
+
+def _side_by_side(f):
+    """(n, 2): the two triangles at every side of a closed mesh."""
+    a, b = f.reshape(-1), np.roll(f, -1, axis=1).reshape(-1)
+    return np.argsort(np.minimum(a, b) * (int(f.max()) + 1) + np.maximum(a, b), kind="stable").reshape(-1, 2) // 3
+
+
+def _bend(cross, beside):
+    """The cosine between the triangles beside one another: -1 is shut."""
+    n = cross / np.maximum(np.linalg.norm(cross, axis=1), 1e-300)[:, None]
+    return _dot(n[beside[:, 0]], n[beside[:, 1]])
 
 
 def nudged(p, f, places, by, turn):
@@ -589,42 +618,58 @@ def nudged(p, f, places, by, turn):
     return _unturned(p, moved, f)
 
 
-def clear_of_edges(p, f, tri, distance):
-    """Where an edge of the original (between two of its faces `tri`) runs through the free surface it should not pass
-    just beside a side of a triangle there: that side would leave an edge a thousandth of a mm long. Such a side is slid
-    along until it is `distance` away."""
+def clear_of_edges(p, f, tri, distance, rounds=8):
+    """Nowhere should a side of a triangle of the free surface pass nearer than `distance` to a sharp edge of the original
+    (between two of its faces `tri`), whether that edge goes through the surface there or just misses it: the cut leaves an
+    edge a thousandth of a mm long, or a strip of a face no wider. Such a side is pushed off until it is far enough."""
     a, b = _edges_of(tri)
     if not len(a) or not len(f):
         return p
-    p = p.copy()
-    for _ in range(4):
-        which, at = _pierced(p, f, a, b)
-        moved, touched = p.copy(), np.zeros(len(p), dtype=bool)
-        for face, place in zip(which.tolist(), at):
-            own = f[face]
-            corners = p[own]
-            normal = np.cross(corners[1] - corners[0], corners[2] - corners[0])
-            size = np.linalg.norm(normal)
-            if size < 1e-12:
-                continue
-            best = None
-            for k in range(3):
-                side = corners[(k + 1) % 3] - corners[k]
-                inward = np.cross(normal / size, side) / max(np.linalg.norm(side), 1e-300)
-                far = float((place - corners[k]) @ inward)
-                if far < distance and (best is None or far < best[0]):
-                    best = far, inward, own[k], own[(k + 1) % 3]
-            if best is None or touched[[best[2], best[3]]].any():
-                continue
-            moved[[best[2], best[3]]] -= (distance * 1.05 - best[0]) * best[1]
-            touched[[best[2], best[3]]] = True
-        if not touched.any():
+    sides = np.unique(np.sort(np.vstack([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1), axis=0)
+    for _ in range(rounds):
+        side, part, away, far = _beside(p, sides, a, b, distance)
+        if not len(side):
             break
-        before, after = (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) for q in (p, moved))
-        held = np.unique(f[_dot(before, after) < 0.3 * _dot(before, before)])
-        moved[held] = p[held]
-        p = moved
+        # each corner goes the way of the nearest edge beside one of its sides
+        order = np.argsort(-far, kind="stable")
+        side, part, away, far = side[order], part[order], away[order], far[order]
+        push = ((1.05 * distance - far) / ((1.0 - part) ** 2 + part**2))[:, None] * away
+        by = np.zeros_like(p)
+        for end, share in ((0, 1.0 - part), (1, part)):
+            by[sides[side, end]] = share[:, None] * push
+        p = _unturned(p, p + by, f)
     return p
+
+
+def _beside(p, sides, a, b, distance):
+    """(side, where on it 0..1, the way off, how far) for the sides (corners of p) nearer than `distance` to a line a-b."""
+    from scipy.spatial import cKDTree
+
+    start, along = p[sides[:, 0]], p[sides[:, 1]] - p[sides[:, 0]]
+    half = 0.5 * float(np.linalg.norm(along, axis=1).max())
+    many = np.maximum(1, np.ceil(np.linalg.norm(b - a, axis=1) / (2.0 * half))).astype(np.int64)
+    line, turn = lattice_core._spread(many)
+    way = (b - a)[line] / many[line][:, None]
+    low = a[line] + turn[:, None] * way
+    near = cKDTree(start + 0.5 * along).query_ball_point(low + 0.5 * way, 2.0 * half + distance)
+    piece = np.repeat(np.arange(len(low)), [len(k) for k in near])
+    if not len(piece):
+        return np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros((0, 3)), np.zeros(0)
+    side = np.concatenate([np.asarray(k, dtype=np.int64) for k in near])
+    # the nearest places of two pieces of lines: on the endless lines, then each held to its piece in turn
+    u, v, w = along[side], way[piece], start[side] - low[piece]
+    uu, vv, uv = np.maximum(_dot(u, u), 1e-300), np.maximum(_dot(v, v), 1e-300), _dot(u, v)
+    det = uu * vv - uv * uv
+    s = np.clip(np.where(det > 1e-9 * uu * vv, (uv * _dot(v, w) - vv * _dot(u, w)) / np.maximum(det, 1e-300), 0.5), 0.0, 1.0)
+    t = np.clip((s * uv + _dot(v, w)) / vv, 0.0, 1.0)
+    s = np.clip((t * uv - _dot(u, w)) / uu, 0.0, 1.0)
+    gap = w + s[:, None] * u - t[:, None] * v
+    far = np.linalg.norm(gap, axis=1)
+    here = np.flatnonzero(far < distance)
+    cross = np.cross(u[here], v[here])  # (they meet: off to one side then)
+    cross /= np.maximum(np.linalg.norm(cross, axis=1), 1e-300)[:, None]
+    off = np.where((far[here] > 1e-6)[:, None], gap[here] / np.maximum(far[here], 1e-300)[:, None], cross)
+    return side[here], s[here], off, far[here]
 
 
 def _edges_of(tri, least=0.94):
@@ -640,35 +685,6 @@ def _edges_of(tri, least=0.94):
     one, other = order[pair], order[pair + 1]
     one = one[_dot(n[one // 3], n[other // 3]) < least]
     return q[a[one]], q[b[one]]
-
-
-def _pierced(p, f, a, b):
-    """(triangle, place) wherever one of the lines a-b goes through a triangle."""
-    from scipy.spatial import cKDTree
-
-    corners = p[f]
-    middle = corners.mean(axis=1)
-    reach = float(np.linalg.norm(corners - middle[:, None], axis=2).max())
-    many = np.maximum(1, np.ceil(np.linalg.norm(b - a, axis=1) / reach)).astype(np.int64)
-    line, turn = lattice_core._spread(many)
-    way = (b - a)[line] / many[line][:, None]
-    start = a[line] + turn[:, None] * way
-    near = cKDTree(middle).query_ball_point(start + 0.5 * way, 1.5 * reach + 1e-9)
-    piece = np.repeat(np.arange(len(start)), [len(k) for k in near])
-    if not len(piece):
-        return np.zeros(0, dtype=np.int64), np.zeros((0, 3))
-    face = np.concatenate([np.asarray(k, dtype=np.int64) for k in near])
-    o, d = start[piece], way[piece]
-    c0, u, v = corners[face, 0], corners[face, 1] - corners[face, 0], corners[face, 2] - corners[face, 0]
-    h = np.cross(d, v)
-    det = _dot(u, h)
-    ok = np.abs(det) > 1e-12
-    o, d, c0, u, v, h, det, face = (x[ok] for x in (o, d, c0, u, v, h, det, face))
-    s = o - c0
-    x, k = _dot(s, h) / det, np.cross(s, u)
-    y, far = _dot(d, k) / det, _dot(v, k) / det
-    hit = (x >= 0) & (y >= 0) & (x + y <= 1) & (far >= 0) & (far < 1)
-    return face[hit], (o + far[:, None] * d)[hit]
 
 
 def shells(p, t):

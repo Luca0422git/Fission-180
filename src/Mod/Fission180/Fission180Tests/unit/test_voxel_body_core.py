@@ -184,6 +184,35 @@ class Body(unittest.TestCase):
         self.assertAlmostEqual(p[:, 2].max(), 6.5, delta=0.05)
         self.assertAlmostEqual(facts["volume"] / (24 * 12 * 6.5), 1.0, delta=0.01)
 
+    def test_no_side_passes_just_beside_an_edge(self):
+        inside, grid = box((0, 0, 0), (24, 12, 12)), Grid((0, 0, 0), 1.0, (24, 12, 12))
+        x, y, z = np.meshgrid(*[np.arange(n) + 0.5 for n in grid.shape], indexing="ij")
+        round_ = np.hypot(y - 6.0, z - 6.0) < 5.5
+        p, t = vb.body(grid, round_.astype(float), inside)[:2]
+        # the edges of a block that pokes out of the bar here and there, turned a little
+        q, f = box((4, -0.2, 3), (20, 9.7, 9.3))
+        turn = np.array([[1, 0.01, 0.02], [-0.01, 1, 0.015], [-0.02, -0.015, 1]])
+        tri = (np.asarray(q, dtype=float) @ turn)[np.asarray(f)]
+        a, b = vb._edges_of(tri)
+        sides = np.unique(np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1), axis=0)
+        self.assertGreater((vb._beside(p, sides, a, b, 0.05)[3] < 0.05).sum(), 3)
+        out = vb.clear_of_edges(p, t, tri, 0.08)
+        self.assertLessEqual((vb._beside(out, sides, a, b, 0.05)[3] < 0.05).sum(), 1)
+        self.assertFalse(vb.crosses(out, t))
+        self.assertLess(np.linalg.norm(out - p, axis=1).max(), 0.5)
+
+    def test_a_slit_narrower_than_a_cube_is_filled_a_wider_one_stays(self):
+        x, y, z = np.meshgrid(*[np.arange(n) + 0.5 for n in (20, 20, 20)], indexing="ij")
+        block = np.minimum.reduce([x - 2, 18 - x, y - 2, 18 - y, z - 2, 18 - z])
+        for wide, filled in ((0.8, True), (2.0, False)):
+            field = np.minimum(block, np.maximum(np.abs(x - 10.25) - wide / 2, z - 12.0))  # (a slit from below, 10 deep)
+            out = vb._gaps_filled(field)
+            self.assertEqual(out[10, 10, 5] > 0, filled, wide)
+            near = (np.abs(field) < 1.5) & (np.abs(x - 10.25) > 3)
+            self.assertLess(np.abs(out - field)[near].max(), 0.1)  # (the surface elsewhere as it was)
+        ball = 6.0 - np.sqrt((x - 10) ** 2 + (y - 10) ** 2 + (z - 10) ** 2)
+        self.assertLess((vb._gaps_filled(ball) - ball)[np.abs(ball) < 2].max(), 0.05)
+
     def test_a_big_hollow_stays_and_is_told(self):
         grid = Grid((0, 0, 0), 1.0, (20, 20, 20))
         density = (np.linalg.norm(grid.centers() - 10, axis=-1) > 6).astype(float)

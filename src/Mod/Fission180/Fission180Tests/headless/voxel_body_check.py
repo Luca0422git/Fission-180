@@ -417,12 +417,22 @@ def check_folded():
     made = voxel_solid.solid(grid, density, original, round_faces(original), known=known)
     solid_too("folded", made, original, 4.0, 2.5)
     holes_kept("folded", made, original)
+    # a groove that stops 0.01 mm before the edge of a block: no short edge, but Gmsh has to squeeze through
+    block = Part.makeBox(20, 20, 20)
+    prism = Part.Face(Part.makePolygon([V(5, 0.01, 21), V(3, 8, 21), V(7, 8, 21), V(5, 0.01, 21)])).extrude(V(0, 0, -5))
+    _print(voxel_solid.flaw(block.cut(prism), 2.0) == "a strip of a face", "a groove next to an edge is seen")
+    _print(voxel_solid.flaw(block.cut(prism.translated(V(0, 1, 0))), 2.0) == "", "one a mm away is no flaw")
     # a ball with one corner pushed out through the far side: every program but ours calls it a fine solid
-    ball = Part.makeSphere(10).tessellate(1.0)
-    p, t = vb._whole([tuple(q) for q in ball[0]], ball[1])
+    corners = [np.array([(sx, 0, 0), (0, sy, 0), (0, 0, sz)][:: sx * sy * sz], dtype=float)
+               for sx in (1, -1) for sy in (1, -1) for sz in (1, -1)]
+    for _ in range(2):
+        corners = [np.array(k) for x, y, z in corners for u, v, w in [((x + y) / 2, (y + z) / 2, (z + x) / 2)]
+                   for k in ((x, u, w), (u, y, v), (w, v, z), (u, v, w))]
+    corners = np.round(np.array(corners) / np.linalg.norm(corners, axis=2)[:, :, None] * 10.0, 6)
+    p, t = vb._whole([tuple(q) for q in corners.reshape(-1, 3)], np.arange(3 * len(corners)).reshape(-1, 3))
     _print(voxel_solid.flaw(voxel_solid._facetted(p, t), 2.0) == "", "a ball of facets: no flaw")
     p = p.copy()
-    p[int(np.argmin(np.abs(p[:, 2]) - p[:, 0] * 1e-3))] *= -1.4
+    p[int(np.argmax(p[:, 0]))] *= -1.4
     through = voxel_solid._facetted(p, t)
     _print(through.isValid() and voxel_solid.flaw(through, 2.0) == "it goes through itself",
            "a solid that goes through itself is seen (isValid: %s, %s)" % (through.isValid(), voxel_solid.flaw(through, 2.0)))
