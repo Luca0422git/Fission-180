@@ -176,7 +176,53 @@ def stress(solid=None, original=None):
     check("the safety factor near the solid's, within 15 %", abs(b["safety_min"] / a["safety_min"] - 1) < 0.15)
 
 
-CASES = {"way": way, "stress": stress}
+def limits():
+    """What may not come out as a form, and what the look at the distances finds, on bodies with known answers."""
+    from fission180 import voxel_core
+
+    def facets(shape):
+        points, triangles = shape.tessellate(0.02)
+        return np.array([tuple(p) for p in points])[np.array(triangles)]
+
+    def far(one, other):
+        away, at = voxel_solid._far_off(facets(one), facets(other), 1.0)
+        return float(away.max()), at[away.argmax()]
+
+    plate = Part.makeBox(20, 10, 4)
+    more = Part.makeCompound([plate, Part.makeBox(2, 10, 4, V(30, 0, 0))])
+    drilled = plate.cut(Part.makeCylinder(2, 4, V(5, 5, 0)))
+    check("the same body: no distance", far(plate, plate)[0] < 1e-3)
+    check("a piece that is gone: seen from the body, as 4 cubes or more", far(more, plate)[0] >= 4.0, far(more, plate))
+    check("... and not from the form alone", far(plate, more)[0] < 1e-3)
+    check("a filled hole of radius 2: nearly 2 at its middle", 1.6 < far(plate, drilled)[0] <= 2.0, far(plate, drilled))
+    check("a filled hole: seen from its wall too", far(drilled, plate)[0] > 1.6, far(drilled, plate))
+
+    grid = voxel_core.Grid((0, 0, 0), 1.0, (14, 10, 4))
+    density = np.zeros(grid.shape)
+    density[1:13] = 1.0
+    density[5:9, 3:7] = 0.0
+    solid = voxel_solid.solid(grid, density, Part.makeBox(14, 10, 4))
+    got = voxel_solid.form(solid, 150)
+    check("a small plate with an opening: a form", got.shape.isValid() and got.facts["largest"] < 1.0, got.facts)
+
+    def refused(what, name, other, word):
+        own = getattr(voxel_solid, name)
+        setattr(voxel_solid, name, other)
+        try:
+            voxel_solid.form(solid, 150)
+            check(what, False, "a form came out")
+        except voxel_solid.VoxelError as exc:
+            check(what, word in str(exc) and "Take the solid" in str(exc), exc)
+        finally:
+            setattr(voxel_solid, name, own)
+
+    cut = voxel_solid.cut
+    pit = Part.makeCylinder(1.15, 1.2, V(2.5, 5, 0))  # (1.2 % of it: too little for the look at the volume)
+    refused("a form with a pit the body has not: refused, with the place", "cut", lambda *a: cut(*a).cut(pit), "mm away from the body near")
+    refused("a form no strength check could mesh: refused", "FLAT", 2.0, "strength check")
+
+
+CASES = {"way": way, "stress": stress, "limits": limits}
 
 
 def main(which=None):
