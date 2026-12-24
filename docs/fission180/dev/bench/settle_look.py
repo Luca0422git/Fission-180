@@ -7,6 +7,8 @@ at its place. Nothing of the program is changed. In FreeCAD 1.1.4, with Mod/Fiss
 LOOK_NAME: a name for the printed lines. LOOK_MORE: finer meshes after the first (3). LOOK_OUT: a .json for the numbers.
 LOOK_TOOLS: a shape_study_check.py that has what_is_there(), when the commit's own has not (it came with d5bccbb82d7).
 LOOK_COARSE=1: the design was made by generative_real_check (its coarser cubes for Draft).
+LOOK_FORM=1: the editable forms that were put into the design, not the outcomes' solids (their own outcome's setup).
+LOOK_NEAR=x,y,z,r: also the highest stress outside the rims within r mm of that place; the mesh gets finer there as well.
 LOOK_HALF=1: instead, one check of its own with every element half as long, the rims' too, beside the usual one."""
 import json, math, os, re, time, traceback
 import FreeCAD as App
@@ -21,11 +23,25 @@ def look():
     box = {"math": math}
     exec(re.search(r"(?ms)^def what_is_there.*?(?=^def )", open(tools, encoding="utf-8").read())[0], box)
     there_ = box["what_is_there"]
-    away, measured0, out = {}, ssc.measured, []
+    away, beside, measured0, out = {}, {}, ssc.measured, []
+    near_ = [float(x) for x in (get("LOOK_NEAR") or "").split(",") if x]
 
     def measured(*a, **k):  # (only listens)
         rows = measured0(*a, **k)
         away.clear()
+        if near_:
+            import numpy as np
+            sim, study_, held = ssc._sim(), a[0], a[1] if len(a) > 1 else k.get("held", ())
+            for r in rows:
+                got = sim.results(study_, r["id"])
+                p = np.array([tuple(q) if q is not None else (np.nan,) * 3 for q in got.points], float)
+                v = np.array([np.nan if x is None else x for x in got.values("von_mises")], float)
+                ok = np.flatnonzero((np.linalg.norm(p - np.array(near_[:3]), axis=1) <= near_[3]) & np.isfinite(v))
+                if len(ok) and held:
+                    ok = ok[~ssc.near_rims(p[ok], held)[0]]
+                if len(ok):
+                    top = ok[np.argmax(v[ok])]; at = [float(x) for x in p[top]]
+                    beside[str(r["id"])] = (float(v[top]), at, ssc.edges_at(study_, [at])[0], len(ok))
         away.update({str(r["id"]): (r["away"]["stress"], [float(x) for x in r["away"]["at"]], r["away"].get("edge")) for r in rows})
         return rows
     ssc.measured = measured
@@ -35,6 +51,13 @@ def look():
     doc = App.openDocument(path); study = gen.studies(doc)[0]
     for r in gen.rows(study):
         shape = gen.solid_of(doc.getObject(r["name"]))
+        if get("LOOK_FORM"):
+            from fission180 import bodies, form
+            made = [b for b in doc.Objects if b.TypeId == "PartDesign::Body" and any(form.is_form(x) for x in b.Group)]
+            shape = bodies.global_shape(made[0]).copy() if len(made) == 1 else None
+            print("LOOK %s: the form in the design: %s" % (n, "%d bodies with a form" % len(made) if shape is None else "%s, valid %s, %d solids, %d faces, %.2f mm3" % (
+                made[0].Label, shape.isValid(), len(shape.Solids), len(shape.Faces), shape.Volume)), flush=True)
+            shape = shape.Solids[0] if shape is not None and len(shape.Solids) == 1 else shape
         if shape is None:
             print("LOOK %s %s: no body" % (n, r["title"]), flush=True); continue
         found = gen.materials(study); mat = next((x for x in found if x["name"] == r["material"]), found[0])
@@ -42,9 +65,14 @@ def look():
         setup, res, size, part, before = gen.ENGINE["setup"](study, gen.kept(study), mat, step), None, 0.0, 1.0, None
         print("LOOK %s %s: %.2f g, safety in the run %.4g, %d faces, cube %.4g mm%s" % (
             n, r["title"], 1e3 * r["mass"], r["safety"] or 0, len(shape.Faces), step, ", EVERYTHING AT HALF SIZE" if half else ""), flush=True)
+        def said():
+            for i, (s, at, edge, count) in beside.items():
+                print("LOOK   mesh %d, case %s, within %g mm of %s: %.5g MPa at %s, elements %.3g mm, %d nodes there" % (
+                    k + 1, i, near_[3], near_[:3], s, [round(x, 4) for x in at], edge, count), flush=True)
+                print("LOOK      %s: %s" % ([round(x, 4) for x in at], there_(shape, at)[:6]), flush=True)
         for k in range(2 if half else more + 1):
             begun = time.time()
-            away.clear()
+            away.clear(); beside.clear()
             try:
                 res = ssc.check_part(shape, setup, size, timeout=2400, like=None if half else res, part=part)
             except Exception as exc:
@@ -56,6 +84,7 @@ def look():
                             k + 1, c["label"], s, " (%+.1f %%)" % (100 * (s / before[str(c["id"])] - 1)) if (before or {}).get(str(c["id"])) else "",
                             [round(x, 4) for x in at], edge or 0), flush=True)
                         print("LOOK      %s: %s" % ([round(x, 4) for x in at], there_(shape, at)[:6]), flush=True)
+                said()
                 break
             size, part = ((0.5 * res["usual"], 0.5) if half else (score.FINER * (res["element"] or res["usual"]), 1.0))
             for c in res["cases"]:
@@ -67,6 +96,9 @@ def look():
                 print("LOOK      %s: %s" % ([round(x, 4) for x in at], near), flush=True)
                 out.append(dict(run=n, title=r["title"], half=bool(half), mesh=k + 1, case=c["label"], nodes=res["nodes"], safety=c["safety"],
                                 counted=c["stress"], outside=s, at=at, edge=edge, there=near))
+                if str(c["id"]) in beside:  # (made finer there too on the next mesh)
+                    c.setdefault("places", []).append([beside[str(c["id"])][1], beside[str(c["id"])][2]])
+            said()
             before = {i: a[0] for i, a in away.items()}
     if get("LOOK_OUT"):
         with open(get("LOOK_OUT"), "w") as f:
