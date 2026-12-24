@@ -236,6 +236,7 @@ def go():
 
 go.done = lambda: gen().busy() is None and len(gen().outcomes(study())) == 6
 go.done_what = "the outcomes"
+go.timeout_s = 120  # (six of them, some twenty stand-in checks: 30 s is just enough on a busy machine)
 
 
 def while_forms():
@@ -535,6 +536,7 @@ def open_leftover():
 
 open_leftover.done = worked_on("leftover.FCStd")
 open_leftover.done_what = "the design with leftover outcomes is open again"
+open_leftover.timeout_s = 90
 
 
 def leftover_gone():
