@@ -43,7 +43,7 @@ def marks(doc):
 
 def fingerprint(body):
     """What the picture of a body depends on: another one, and it is read again."""
-    from . import decal
+    from . import decal, mesh
 
     if decal.is_decal(body):
         own = [str(decal.drawn_place(body)), [str(p) for p in decal.copy_places(body)], body.ImageFile]
@@ -54,6 +54,8 @@ def fingerprint(body):
         whole = body.Mesh  # (not a copy in the design's place: a big one takes seconds)
         look, _faces = render.looks_of(body, None, 0)
         own = [whole.CountFacets, str(whole.BoundBox), repr(whole.Area), repr(whole.Volume)]
+        # (a hole that went to the other side of the middle keeps all four)
+        own.append(mesh.mesh_stamp(body))
         return json.dumps(own + [list(body.getGlobalPlacement().toMatrix().A), look, render._opacity(body)])
     step = render._step_of(body)
     shape = step.Shape if step is not None else body.Shape

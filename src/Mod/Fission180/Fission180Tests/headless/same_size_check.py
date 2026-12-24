@@ -219,8 +219,30 @@ def drawing_of_a_configuration():
         App.closeDocument(doc.Name)
 
 
+def mesh_bodies():
+    """The live picture and a section keep what they read of a mesh body."""
+    import Mesh
+
+    from fission180 import render_live, section_mesh
+
+    doc = App.newDocument("Kept")
+    body = doc.addObject("Mesh::Feature", "MeshBody")
+    one, other = [Mesh.Mesh(s.tessellate(0.1)) for s in (ring(4, 0), ring(4, 45))]
+    body.Mesh = one
+    looks = {
+        "the live picture": lambda: render_live.fingerprint(body),
+        "a section": lambda: section_mesh._key(body, body.Placement),
+    }
+    before = {what: look() for what, look in looks.items()}
+    check(all(look() == before[what] for what, look in looks.items()), "a mesh body looked at twice: the same")
+    body.Mesh = other
+    for what, look in looks.items():
+        check(look() != before[what], "a mesh body with its holes turned: %s" % what)
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (every_change_is_seen, toolpaths, results_of_an_older_version, drawing_of_a_configuration):
+    for part in (mesh_bodies, every_change_is_seen, toolpaths, results_of_an_older_version, drawing_of_a_configuration):
         try:
             part()
         except Exception as exc:
