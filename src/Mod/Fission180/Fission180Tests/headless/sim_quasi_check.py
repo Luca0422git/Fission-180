@@ -437,8 +437,9 @@ def pressed_round(study, shape, moment):
 
 @case
 def ring_fits(doc):
-    """A shaft drawn where it sits in a ring too small for it by 0.1 mm, and not moved: Lame's pressure and hoop."""
-    study, _push = ring_at_rest(doc, dict(RING, round=0.0), 24.0, RING["mu"])
+    """A shaft drawn where it sits in a ring too small for it by 0.1 mm, not moved, without friction: Lame's pressure and
+    hoop. (With friction it needs a second try with elements of 3 mm, and more than 15 minutes with 2 mm.)"""
+    study, _push = ring_at_rest(doc, dict(RING, round=0.0), 24.0)
     pressed_round(study, RING, 1)
 
 

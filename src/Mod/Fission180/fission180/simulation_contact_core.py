@@ -38,9 +38,9 @@ FITS = 1e-4  # mm: so much thicker than its hole is a round part that still fits
 COAXIAL = 0.1  # of the radius: so far apart may the two axes be
 PRESSED_IN = (
     "%s is %s mm thicker than the hole in %s, and it is moved along it. The push while a round part is pressed in "
-    "is not solved reliably yet. Draw it where it ends up and move it by 0 mm: the study then shows the pressure "
-    "between the two and their stress. The push to move it is about the friction coefficient x the pressure x the "
-    "area where they touch."
+    "is not solved reliably yet. Draw it where it ends up, move it by 0 mm and set Friction to 0: the study "
+    "then shows the pressure between the two and their stress. The push to move it is about the friction coefficient "
+    "x that pressure x the area where they touch."
 )
 
 
