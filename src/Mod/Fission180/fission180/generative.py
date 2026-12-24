@@ -1024,15 +1024,15 @@ class Run:
                 task.stopped = True
 
     def _rule(self, making):
-        """What has to hold for the final surface too: a round cutter's reach, or one outline all through."""
+        """What has to hold for the final surface too: a round cutter's reach, one outline all through, bare kept bodies."""
         if making["way"] == core.CUT:
             from .generative_mill import Outline
 
             return Outline(making["along"])
-        if making["way"] != core.MILL:
-            return None
         from .generative_mill import Rule
 
+        if making["way"] != core.MILL:
+            return Rule([], 0.0)  # (no skin on the kept bodies' own faces: generative_mill.bare)
         # (the kept bodies' holes are drilled: they stay as they are)
         return Rule(making["ways"], making["tool"], making.get("depth"), self.meshes["avoid"][len(self.space.holes) :])
 

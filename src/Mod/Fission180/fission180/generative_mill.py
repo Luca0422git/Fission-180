@@ -23,6 +23,7 @@ SIDES = {"+x": (0, 1), "-x": (0, -1), "+y": (1, 1), "-y": (1, -1), "+z": (2, 1),
 ROUND = 1.0 - 1.0 / math.sqrt(2.0)  # of the radius: so much wider, a square corner is cut clear
 CELLS = 12.0  # of the finer grid in the cutter's radius
 FAR = 1e3
+SPARE = 0.2  # cubes: the rule is kept for a cutter with so much more radius; making facets of the surface takes about that
 
 
 def _way(way):
@@ -56,6 +57,21 @@ def _shrink(depth, by):
 def _mean(layer, k):
     """The layer on cells k times as big."""
     return layer.reshape(layer.shape[0] // k, k, layer.shape[1] // k, k).mean(axis=(1, 3))
+
+
+def bare(depth, held):
+    """The depth field with the surface a little inside a kept body wherever nothing grows on it. Smoothing and moving the
+    surface for the volume else lay a skin on the body's own faces, half a cube thick at most, with shadows of its own; the
+    body itself is put in exactly in the end."""
+    if held is None:
+        return depth
+    inside = np.asarray(held) > 0.5
+    least = np.full(depth.shape, FAR)
+    for axis in range(depth.ndim):
+        for way in (1, -1):
+            beside = np.roll(np.where(inside, FAR, np.abs(np.minimum(depth, 0.0)) + np.where(depth > 0, FAR, 0.0)), way, axis=axis)
+            least = np.minimum(least, beside)
+    return np.where(inside & (least < 0.5 * FAR), np.minimum(depth, 0.25 * least), depth)
 
 
 class Outline:
@@ -263,8 +279,12 @@ class Rule:
     def __getstate__(self):
         return dict(self.__dict__, _free=None)
 
+    def _radius(self, step):
+        """The cutter's, in cubes, with something to spare."""
+        return 0.5 * self.tool / step + SPARE if self.tool else 0.0
+
     def _finer(self, grid):
-        radius = 0.5 * self.tool / grid.step
+        radius = self._radius(grid.step)
         return min(max(int(math.ceil(CELLS / max(radius, 1e-9))), 1), 6) if radius > 0.05 else 1
 
     def free(self, grid, pad=0):
@@ -282,7 +302,7 @@ class Rule:
         k = self._finer(grid)
         shape = [n + 2 * pad for n in grid.shape]
         fine = voxel_core.Grid([o - pad * grid.step for o in grid.origin], grid.step / k, [n * k for n in shape])
-        radius = 0.5 * self.tool / fine.step
+        radius = k * self._radius(grid.step)
         out = np.full(shape, -FAR)
         for points, triangles in self.avoid:
             body = voxelize_core.fill(fine, points, triangles)
@@ -315,21 +335,27 @@ class Rule:
     def apply(self, depth, grid, pad, held=None):
         """The depth field with the rule kept. held: 0..1, the kept bodies' part of each cube (same shape): material too, but
         there already and not to be changed."""
-        depth = np.asarray(depth, float)
+        depth = bare(np.asarray(depth, float), held)
         free = self.free(grid, pad)
         if free is not None:
             depth = np.minimum(depth, -free)
         solid = depth
         if held is not None:
             held = np.asarray(held, float)
-            solid = np.where(held >= 0.98, 1.0, np.where(held > 0.02, np.maximum(depth, held - 0.5), depth))
+            deep = held >= 0.98
+            for axis in range(3):
+                for way in (1, -1):
+                    deep = deep & (np.roll(held, way, axis=axis) >= 0.98)
+            solid = np.where(deep, 1.0, np.where(held > 0.02, np.maximum(depth, held - 0.5), depth))
         blocked = None
         for axis, sign in self.ways:
             one = np.moveaxis(solid, axis, 0)
             one = self._shadow(one if sign < 0 else one[::-1], self._finer(grid), grid.step)
             one = np.moveaxis(one if sign < 0 else one[::-1], 0, axis)
             blocked = one if blocked is None else np.minimum(blocked, one)
-        depth = np.maximum(depth, blocked) if blocked is not None else depth
+        if blocked is not None:  # (only what is really in a shadow: a kept body's own wall is there already)
+            some = blocked > solid + 0.1
+            depth = np.where(some if held is None else some & (held <= 0.5), np.maximum(depth, blocked), depth)
         return np.minimum(depth, -free) if free is not None else depth
 
     def _shadow(self, solid, k, step):
@@ -337,7 +363,7 @@ class Rule:
         from scipy import ndimage
 
         behind = np.maximum.accumulate(solid, axis=0)
-        radius = 0.5 * self.tool / step * k  # (cells of the finer grid)
+        radius = k * self._radius(step)  # (cells of the finer grid)
         if radius >= 0.5:
             rim, out = int(math.ceil(radius / k)) + 2, []
             for layer in behind:

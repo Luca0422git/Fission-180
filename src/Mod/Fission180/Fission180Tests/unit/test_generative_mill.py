@@ -100,6 +100,20 @@ class Cutter(unittest.TestCase):
         self.assertGreater(out[(np.abs(x - 15) < 4) & (np.abs(y - 15) < 10) & (z < 4) & (z > 0)].min(), 0)
         self.assertLess(out[np.abs(x - 15) > 7].max(), 0)
 
+    def test_no_skin_on_a_kept_body(self):
+        g = grid(20, 12, 8)
+        held = np.zeros([n + 2 * PAD for n in g.shape])
+        held[PAD + 5 : PAD + 12, PAD + 2 : PAD + 10, PAD + 2 : PAD + 6] = 1.0
+        held[PAD + 12, PAD + 2 : PAD + 10, PAD + 2 : PAD + 6] = 0.03  # (its face is a little inside this cube)
+        depth = np.where(held > 0.5, 2.0, -0.3)
+        depth[PAD : PAD + 5] = 1.5  # (what grew on its other side)
+        for rule in (generative_mill.Rule([], 0.0), generative_mill.Rule(["+z", "-z"], 4.0)):
+            out = rule.apply(depth, g, PAD, held)
+            line = out[:, PAD + 6, PAD + 4]
+            self.assertGreater(line[PAD + 11], 0)
+            self.assertLess(line[PAD + 11] / (line[PAD + 11] - line[PAD + 12]), 0.3)  # (the surface runs inside the body)
+            self.assertGreater(min(line[PAD : PAD + 11]), 0.05)  # (joined to what grew there)
+
     def test_a_cut_part_has_one_outline(self):
         g = grid(30, 30, 8)
         field = plate(g, self.square) + 0.3 * np.random.default_rng(1).normal(size=[c + 2 * PAD for c in g.shape])
