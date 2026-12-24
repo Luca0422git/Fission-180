@@ -571,8 +571,12 @@ BRIEF = {
     "ac (over frequency); supplies for nets whose name tells no voltage; a verdict on each part against its limits. Changes nothing.",
     "electronics_export": "The files a board maker needs: gerber with drill (zip: one file), bom, positions for the machine, a drawing in real size; "
     "or the design as a KiCad project.",
+    "electronics_part": "Change a design's own electronic parts: ops, one undo step, all or none. Fission 180's own parts never "
+    "change: copy one first. A new part: electronics_library make.",
     "electronics_picture": "A picture of the schematic or the board: look at your work after each arrange and before export.",
     "electronics_to_design": "The circuit board with its parts as a component of the 3D design; enclosure: a box and lid round it too. Both follow the board.",
+    "my_library": "The person's own parts, kept for every design: search (look here before drawing a bought part), insert a copy, "
+    "add a STEP, IGES or FCStd file or a component. supplier, number, link and license: only what is stated, never a guess.",
     # -- form ---------------------------------------------------------------------------------
     "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
     "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "
@@ -606,6 +610,21 @@ _REFS = (
     '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
 )
 ARGS = {
+    "my_library.search": "words, a size or a part number",
+    "my_library.part": "insert: its name or key",
+    "my_library.at": "insert: [x, y, z]",
+    "my_library.path": "add: a full path",
+    "my_library.component": "add: a component or body, id or name",
+    "my_library.name": "add: the part's name",
+    "my_library.category": "Fasteners/Metric",
+    "my_library.number": "add: the supplier's",
+    "my_library.words": "add: to find it by",
+    "electronics_part.checked_with": "data sheet and page of its sizes and pins",
+    "electronics_part.source": "who made it",
+    "electronics_part.prefix": "R, U",
+    "electronics_part.card": "spice: the .model or .subckt text",
+    "electronics_part.package": "{\"family\": \"soic\", \"sizes\": {...}}",
+    "electronics_board.angle": "degrees, counter-clockwise",
     "lattice.body": "(default: the only one)",
     "lattice.lattice": "change this one (its id)",
     "lattice.fill": "hollow: the closed hollow of a shelled body",

@@ -28,7 +28,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `enclosure.screw` | number |  |  | > 0 | its hole |
 | `enclosure.gap` | number |  |  |  | round a connector; 0.5 |
 | `enclosure.openings` | object |  |  |  | {"J1": false}: no cut-out there |
-| `design` | string |  |  |  | which electronics design (its name); only needed with several |
+| `design` | string |  |  |  | the design's name; only with several |
 
 ## Answer
 
