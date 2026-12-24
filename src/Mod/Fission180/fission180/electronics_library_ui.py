@@ -925,11 +925,11 @@ class LibraryPage(EditorPage):
             self.panels_.NotesWindow(self, title, notes).show_()
 
     def import_library(self, folder=False, path=None):
-        """KiCad's .kicad_sym, .kicad_mod, .pretty or a folder of them, EAGLE's .lbr: a person's own copy."""
+        """KiCad's .kicad_sym, .kicad_mod, .pretty or a folder of them, EAGLE's .lbr, a part website's zip: a person's own copy."""
         if path is None and folder:
             path = QtWidgets.QFileDialog.getExistingDirectory(self, "Import Library Folder")
         elif path is None:
-            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, "Import Library", "", "Libraries of KiCad and EAGLE (*.kicad_sym *.kicad_mod *.lib *.lbr)")
+            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, "Import Library", "", "Libraries of KiCad and EAGLE, zip files of part websites (*.kicad_sym *.kicad_mod *.lib *.lbr *.zip)")
         if not path:
             return None
         try:

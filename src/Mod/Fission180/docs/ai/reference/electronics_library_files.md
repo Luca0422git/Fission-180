@@ -6,7 +6,7 @@ Fusion: ELECTRONICS > LIBRARY > More > Import, Export. Category: Electronics. Ch
 
 ## What it does
 
-Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a .pretty folder or a folder of them has, and the license it states. import: takes its symbols and footprints (names: only these) into the design's own library. license and source: only what the files or the person say; ask when they say nothing, or leave them out: the part then says 'not stated'. export: writes parts of the design (names; else all its own) into the folder path as a .kicad_sym, a .pretty folder and STEP files.
+Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a .pretty folder or a folder of them has, and the license it states; also a part website's .zip with such files and a STEP file, which become one part. import: takes its symbols and footprints (names: only these) into the design's own library. license and source: only what the files or the person say; ask when they say nothing, or leave them out: the part then says 'not stated'. export: writes parts of the design (names; else all its own) into the folder path as a .kicad_sym, a .pretty folder and STEP files.
 
 ## Arguments
 

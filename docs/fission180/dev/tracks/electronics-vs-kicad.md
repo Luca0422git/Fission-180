@@ -427,36 +427,47 @@ Custom rules for clearance, holes, the board's edge, thermal gap, spoke width an
 
 KiCad 10.0.9 does not finish filling `neapolitan` (it stands still for minutes): that board is **not compared**.
 
-In mm2, on 2026-12-23. Measured by our own check, no pour of ours was nearer to anything than its clearance allows on any of
+In mm2, on 2026-12-24. Measured by our own check, no pour of ours was nearer to anything than its clearance allows on any of
 these 22 boards. "KiCad's DRC" says which of its counts differ between its pours and ours. The clearance findings on
 custom_pads_test, pic_programmer, interf_u and coldfire are texts: KiCad measures its own letters, which are up to 0.09 mm wider there than
-ours (our Gerbers draw ours).
+ours (our Gerbers draw ours). Three more were looked into; each is a tie of a few thousandths of a millimetre, not another rule:
+
+- `isolated_copper` on view_base: four strips of 0.1 mm2 between U4's pads, just as wide as the pour's smallest width (0.254 to 0.262 mm).
+  KiCad's round edges keep up to 0.005 mm more distance (measured there), which leaves such a strip too narrow.
+- `connection_width` on multichannel_mixer: two spokes of C2 pad 2 that end within 0.003 mm of KiCad's limit for a spoke. We draw
+  them, KiCad does not. No one limit fits all boards: on castor KiCad draws one that is nearer to it still.
+- `starved_thermal` on castor: at U6 pad 5 KiCad's DRC counts spokes halfway across the gap. Our pour reaches 0.005 mm over that
+  line and counts as one spoke of two, KiCad's own ends 0.002 mm before it and is not counted. Tried: with KiCad's pour moved
+  over the line, KiCad reports its own too.
+
+A pad with thermal spokes that no spoke reaches, and pads on a piece of pour that is cut off from the biggest one, are named in
+the notes of `pour.fill`, so also when an EAGLE board is opened.
 
 | Board | Copper poured | off | thick | time (processor) | KiCad's DRC |
 | --- | --- | --- | --- | --- | --- |
-| StickHub | 725 | 0.6 | 0.00 | 1.1 s | the same |
-| ecc83-pp | 1254 | 0.3 | 0.00 | 0.1 s | the same |
-| xy-limit | 3557 | 0.9 | 0.00 | 0.1 s | the same |
+| StickHub | 725 | 0.6 | 0.00 | 1.6 s | the same |
+| ecc83-pp | 1254 | 0.3 | 0.00 | 0.2 s | the same |
+| xy-limit | 3557 | 0.9 | 0.00 | 0.2 s | the same |
 | solo-C | 1.25 | 0.0 | 0.00 | 0.1 s | the same |
-| chainlinkDriver | 5211 | 0.6 | 0.00 | 0.3 s | the same |
-| sonde xilinx | 2108 | 0.4 | 0.01 | 0.2 s | the same |
-| complex_hierarchy | 5353 | 9.9 | 0.04 | 0.9 s | the same |
-| video | 40955 | 17.8 | 0.08 | 5.1 s | the same |
-| tomu-fpga (fomu) | 129 | 0.7 | 0.09 | 1.7 s | unconnected 27 to 26 |
-| kit-dev-coldfire-xilinx_5213 | 30021 | 5.3 | 0.16 | 3.7 s | clearance 0 to 1 |
-| ESP32-C3-DevKit-Lipo_Rev_D | 737 | 1.8 | 0.25 | 2.0 s | starved_thermal 4 to 1 |
-| bitaxeGamma | 9495 | 1.9 | 0.25 | 0.6 s | starved_thermal 0 to 1 |
-| pic_programmer | 10617 | 4.7 | 0.27 | 0.6 s | clearance 0 to 1 |
-| One-Air-Max | 15237 | 5.4 | 0.29 | 8.0 s | copper_sliver 4 to 0 |
-| feeder-mobo-ott | 8619 | 2.5 | 0.33 | 1.2 s | starved_thermal 3 to 5 |
-| view_base | 6180 | 3.0 | 0.40 | 1.0 s | isolated_copper 15 to 19, starved_thermal 0 to 1 |
-| custom_pads_test | 8716 | 3.4 | 0.51 | 0.2 s | clearance 0 to 1 |
-| mainboard (castor) | 20975 | 8.4 | 0.68 | 7.9 s | starved_thermal 3 to 4 |
-| kopflos | 9539 | 4.6 | 0.70 | 3.7 s | the same |
-| multichannel_mixer | 17775 | 4.1 | 1.02 | 1.6 s | connection_width 4 to 7 |
-| pico-ice | 2263 | 4.8 | 1.43 | 3.7 s | starved_thermal 10 to 12 |
-| interf_u | 5565 | 10.0 | 1.61 | 0.6 s | clearance 0 to 1 |
+| chainlinkDriver | 5211 | 0.6 | 0.00 | 0.6 s | the same |
+| sonde xilinx | 2108 | 0.4 | 0.01 | 0.4 s | the same |
+| feeder-mobo-ott | 8620 | 2.1 | 0.01 | 1.9 s | the same |
+| complex_hierarchy | 5355 | 9.9 | 0.04 | 1.0 s | the same |
+| video | 40955 | 17.8 | 0.08 | 7.1 s | the same |
+| tomu-fpga (fomu) | 129 | 0.7 | 0.09 | 2.7 s | unconnected 27 to 26 |
+| kit-dev-coldfire-xilinx_5213 | 30021 | 5.3 | 0.16 | 4.7 s | clearance 0 to 1 |
+| ESP32-C3-DevKit-Lipo_Rev_D | 736 | 1.8 | 0.25 | 3.1 s | the same |
+| pic_programmer | 10633 | 4.7 | 0.27 | 1.1 s | clearance 0 to 1 |
+| One-Air-Max | 15237 | 5.4 | 0.29 | 13.0 s | copper_sliver 4 to 0 |
+| view_base | 6180 | 3.0 | 0.40 | 1.7 s | isolated_copper 15 to 19 |
+| bitaxeGamma | 9464 | 2.0 | 0.50 | 0.6 s | the same |
+| custom_pads_test | 8716 | 3.4 | 0.51 | 0.3 s | clearance 0 to 1 |
+| mainboard (castor) | 20976 | 8.4 | 0.68 | 12.7 s | starved_thermal 3 to 4 |
+| kopflos | 9541 | 4.6 | 0.70 | 6.5 s | the same |
+| pico-ice | 2264 | 4.3 | 0.90 | 4.4 s | the same |
+| multichannel_mixer | 17775 | 4.1 | 1.02 | 2.3 s | connection_width 4 to 7 |
+| interf_u | 5565 | 10.0 | 1.61 | 1.1 s | clearance 0 to 1 |
 
-`launch` (385 parts, 370 zones, 98 647 mm2 on 4 layers) was compared just before the last small corrections: off 44.6, thick
-12.6, none too near. It took 93 s of the processor: boards of that size are slow to pour.
+`launch` (385 parts, 370 zones, 98 644 mm2 on 4 layers), without KiCad's DRC: off 46.8, thick 12.6, none too near. It took 80 s of
+the processor: boards of that size are slow to pour. (The machine was busy: the times above are longer than on a quiet one.)
 

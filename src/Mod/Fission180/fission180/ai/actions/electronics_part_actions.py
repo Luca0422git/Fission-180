@@ -105,6 +105,7 @@ def _import(ctx, args):
             if not found:
                 raise UserError("Not done: %s has no %r%s." % (os.path.basename(path), name, script.near(name, [one.name for one in many])))
             ids |= found
+    notes = notes + _library().read_chosen(library, ids)
 
     def work():
         try:

@@ -421,3 +421,40 @@ def test_round_things_get_their_whole_clearance():
                     if y < middle - nm(0.5) and abs(x - middle) < nm(2.9):
                         near.append(abs(math.dist((x, y), (middle, middle)) - radius))
     assert min(near) >= nm(0.125) + nm(0.3)
+
+
+def test_a_pad_that_the_pour_cannot_reach_is_told():
+    walls = [track(3.6, 3.6, 6.4, 3.6), track(3.6, 6.4, 6.4, 6.4), track(3.6, 3.6, 3.6, 6.4), track(6.4, 3.6, 6.4, 6.4)]
+    design = board(zone(), pad(5, 5, w=1.4), pad(1.5, 1.5, w=1), *walls)
+    for footprint, name in zip(design.board.footprints, ("R4", "R5")):
+        model.set_field(footprint, "Reference", name)
+    (note,) = pour.fill(design).notes
+    assert "R4 pad 1" in note and "R5" not in note and "GND" in note and "no room for a spoke" in note
+    design = board(zone(), pad(5, 5, w=1.4), pad(1.5, 1.5, w=1), track(5, 5, 1.5, 1.5, "GND"), *walls)
+    assert not pour.fill(design).notes  # (joined another way)
+
+
+def test_pads_on_a_piece_that_is_cut_off_are_told_as_that():
+    """(They do have their spokes: what is missing is a connection between the two pieces.)"""
+    design = board(zone(), pad(1.5, 5, w=1), pad(8, 5, w=1), pad(8, 2, w=1), track(4, -1, 4, 11))
+    for footprint, name in zip(design.board.footprints, ("R4", "R5", "R6")):
+        model.set_field(footprint, "Reference", name)
+    (note,) = pour.fill(design).notes
+    assert "R4 pad 1" in note and "R5" not in note and "cut into pieces" in note and "spoke" not in note
+
+
+def test_a_spoke_must_meet_the_next_pads_spoke_not_only_the_pad():
+    """As KiCad (feeder-mobo-ott, U8): a corner pad's spoke that ends inside the next pad of the net is no connection."""
+    corner, big = pad(3, 3, "rect", 1, 1), pad(5.2, 5.2, "rect", 3, 3)
+    corner.pads[0].thermal_angle = 45
+    design = filled(zone(thermal_gap=nm(0.5), thermal_width=nm(0.5)), corner, big)
+    assert not any(geom.contains(geom.area(p), nm(3.6), nm(3.6)) for p in design.board.zones[0].filled["F.Cu"])
+
+
+@pytest.mark.parametrize("more", [{}, dict(kind="thru_hole", drill=nm(0.35), layers=["*.Cu"])])
+def test_a_pads_spokes_are_one_copper(more):
+    """As KiCad (feeder-mobo-ott, U3): what lies on the two sides of a pad hangs together through it, so it is no island;
+    also when a track makes one of the two spokes narrower."""
+    design = filled(zone(ring=square(0, 4.4, 10, 5.6), thermal_gap=nm(0.4), thermal_width=nm(0.4)),
+                    pad(5, 5, "circle", 1, 1, **{**more, "thermal_angle": 90}), track(6, 5.5, 6.6, 5.5))  # fmt: skip
+    assert len(design.board.zones[0].filled["F.Cu"]) == 1

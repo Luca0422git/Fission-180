@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from . import annotate, netlist, parts, place, units
 from . import model as m
+from . import shelf as lending
 
 GRID = 1_270_000  # KiCad's and Fusion's symbols have their pins on it (2.54 mm mostly, 1.27 at least)
 
@@ -929,8 +930,16 @@ def place_part(
         if found is None and what in design.schematic.symbols:
             found = design.schematic.symbols[what]
         if found is None:
+            found = _lent(lending.lend, what)
+        if found is None:
             raise NotPossible("There is no part or symbol %s in the libraries." % what)
         what = found
+    if isinstance(what, lending.Loan):  # (of a library on this computer: a copy comes into the design)
+        from . import lib_ops
+
+        did.notes += what.notes
+        what = lib_ops.bring(design, what)
+        shelves = _shelves(design, libraries)
     part = what if isinstance(what, m.Part) else None
     if part is not None:
         symbol, library = find_symbol(shelves, part.symbol)
@@ -1012,9 +1021,16 @@ def place_part(
     return _Tidy(design, did.sheet, did).run((), [(px, py) for _p, px, py in pin_places(design, placed)])
 
 
+def _lent(ask, name):
+    try:
+        return ask(name)
+    except lending.ShelfError as exc:
+        raise NotPossible(str(exc)) from None
+
+
 def _keep_footprint(design, shelves, name):
     if name and find_footprint([design.library], name) is None:
-        found = find_footprint(shelves[1:], name)
+        found = find_footprint(shelves[1:], name) or _lent(lending.lend_footprint, name)
         if found is not None:
             copy = found.copy()
             if ":" in name:
