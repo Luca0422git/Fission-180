@@ -21,6 +21,7 @@ FACES = 2500  # facets of the free surface, about
 SIZES = (1.0, 0.88, 1.13, 0.76, 0.66, 0.55, 0.45)  # of the facets, one after the other, until the solid is sound
 FOLD = -0.94  # the cosine between two facets side by side: less than 20 degrees between them is a fold
 SHUT = -0.85  # and from here on the facets are made half as big there
+INTO = 0.5  # cubes: how far the free surface goes into a kept body whose face it runs along
 NEEDLE = 0.02  # cubes: a shorter edge or a lower face is one
 NARROW = 0.05  # cubes: and up to here it is mended where that can be done
 TURNS = 8  # tries to mend it
@@ -421,7 +422,7 @@ def coarse(work, faces, off=0.0, size=1.0):
     work.edge = edge
     many = len(work.inside[1])
     for past in (0.5, 0.3, 0.15):  # (less where that much would turn a triangle over)
-        q = core.flush(core.flush(q, f, original[many:], -1, past=past), f, original[:many], 1, past=past)
+        q = core.flush(core.flush(q, f, original[many:], -1, past=min(past, INTO)), f, original[:many], 1, past=past)
     q = core.clear_of(q, f, original, 0.2 * edge)
     return work.in_mm(core.clear_of_edges(q, f, original, 0.12 * edge)), f
 
