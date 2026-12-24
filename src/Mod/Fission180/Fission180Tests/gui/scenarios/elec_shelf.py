@@ -7,7 +7,8 @@
   C  a part website's zip goes straight into My Library
   D  Copy to My Library, with what is known about the part
   E  another design places both; saved, closed and opened without the libraries: the same
-  F  INSERT > My Library in a design without electronics: a zip dropped on it, the search, the part's 3D model as a component, on Move
+  F  INSERT > My Library in a design without electronics: a zip dropped on it, the search, the part's 3D model as a component, on Move;
+     and over a design with electronics: the part on the schematic's pointer
   G  Dark, Light, Neon Lights
 """
 
@@ -340,6 +341,42 @@ def f_checks():
     h.check("F3 Undo takes it out", not [one for one in doc.Objects if one.TypeId == "App::Part"], doc.UndoNames)
 
 
+def f_back():
+    from fission180 import electronics
+
+    doc = next(one for one in App.listDocuments().values() if electronics.designs(one) and one.FileName)
+    App.setActiveDocument(doc.Name)
+    state["other"] = doc.Name
+    h.settle()
+    Gui.runCommand("Fission180_MyLibrary")
+
+
+f_back.done = lambda: _shown() and "REG5" in _cards()
+f_back.done_what = "My Library is open again, over a design with electronics"
+
+
+def f_sheet():
+    common().cards.setCurrentRow(_cards().index("REG5"))
+    h.settle()
+    press(common().insert)
+
+
+f_sheet.done = lambda: sch() is not None and sch().obj.Document.Name == state["other"] and sch().canvas.tool.name == "Place Component"
+f_sheet.done_what = "the part hangs on the pointer in the schematic"
+
+
+def f_put():
+    sheet = sch().canvas
+    px, py = sheet.view.to_px(30 * G, 35 * G)
+    spot = QtCore.QPoint(round(px), round(py))
+    h.pointer_to(sheet, spot)
+    QtTest.QTest.mouseClick(sheet, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, spot)
+    QtTest.QTest.keyClick(sheet, QtCore.Qt.Key_Escape)
+    h.settle()
+    h.check("F4 placed on the sheet", sorted(sch().nets.parts) == ["U1", "U2", "U3"], sorted(sch().nets.parts))
+    h.shot("from_window")
+
+
 def g_looks():
     from fission180 import electronics, electronics_my_library_ui, electronics_ui, theme
 
@@ -364,6 +401,6 @@ def g_looks():
 
 h.run(
     "elec_shelf",
-    [a_new, a_find, b_open, b_switch, b_tick, b_close, c_zip, d_copy, d_checks, e_other, e_place, f_open, f_drop, f_search, f_plain, f_checks, g_looks],
+    [a_new, a_find, b_open, b_switch, b_tick, b_close, c_zip, d_copy, d_checks, e_other, e_place, f_open, f_drop, f_search, f_plain, f_checks, f_back, f_sheet, f_put, g_looks],
     paced_by="state",
 )

@@ -43,14 +43,24 @@ have one; the 2.5D X-Cell has a separate pipe for every opening.
 
 Tick **Drain Holes** and each of them gets one:
 
-- **Hole Diameter**: 3 mm to start with. Bigger holes drain better.
-- **Drain Faces**: nothing picked, the holes go into the lowest places, from below. Or click the faces they may go through;
+- **Hole Diameter**: 3 mm to start with. Bigger holes drain better. A hole goes straight in through the skin, and is not made where
+  it would leave the skin, or the wall to the next pipe, thinner than asked.
+- **Drain Faces**: nothing picked, the holes go into the lowest places, from below, as the part stands when you tick the box. Or click the faces they may go through;
   they come as near as they can to where you clicked.
 - The text says how many holes there are, and how many empty spaces stay closed and why: "there is no room for a hole of that
-  size" (try a smaller one), or "no straight way leads in from the picked faces" (pick others).
+  size that leaves the walls and the skin beside it whole" (try a smaller one), or "no straight way leads in from the picked faces" (pick others).
 
 One hole for each space lets resin out slowly, because air has to come in through the same hole. Turn the part while it
 drains, or leave a whole face open (Skin: With Open Faces).
+
+## How far does it bend?
+
+SIMULATION > a **Static Stress** study takes a body with a lattice: hold and load the faces of the solid you made it in. The
+skin is solid, the inside as soft and as light as the lattice. How far it moves is right to about 15 %. Whether the thin
+walls themselves hold is **not** worked out: they are grey in the results. Print a piece and break it.
+
+Some lattices cannot be in a study, and it says why. What helps most often: a skin on all faces, smaller cells (the body
+should be a few cells thick; 2 for Cross, 3 for X-Cell), a smaller Blend Distance, or Gyroid as the shape.
 
 ## With Claude connected
 

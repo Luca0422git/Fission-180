@@ -497,7 +497,7 @@ TURNED = {
     "wedge": ("XZ", "YZ"), "plate": ("XZ", "YZ"), "base": ("XZ", "YZ"), "cap": ("YZ",),
 }  # fmt: skip
 QUICK = {
-    "duct": ("all",), "case": ("all",), "tray": ("both",), "sprocket": ("all_wide",),
-    "wedge": ("both_cut",), "flush": ("all", "no_pads"), "plate": ("two_wide", "whole"),
+    "duct": ("all", "wide"), "case": ("all",), "tray": ("both",), "sprocket": ("all_wide", "thick"),
+    "wedge": ("both_cut", "hole_late"), "flush": ("all", "no_pads"), "plate": ("two_wide", "whole"),
     "base": ("all", "lifted"), "cap": ("half_high",),
 }  # fmt: skip

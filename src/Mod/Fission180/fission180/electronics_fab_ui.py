@@ -15,7 +15,7 @@ import FreeCADGui as Gui
 from . import electronics, electronics_ui, export_ui, layout_items, theme, warn
 from . import electronics_draw as draw
 from .compat import QtCore, QtGui, QtWidgets
-from .ecad import bom, fab, fab_view, positions
+from .ecad import bom, fab, fab_view, positions, together
 from .electronics_canvas import Canvas, Grid, length_text
 from .electronics_fab_drawing import drawing_pdf
 
@@ -585,8 +585,7 @@ class ListWindow(QtWidgets.QDialog):
         if path.lower().endswith(".txt"):
             options.format = "text"
         text = self._what().text(self.design, options)
-        with open(path, "w", encoding="utf-8", newline="") as out:
-            out.write(text)
+        together.write({path: text.encode("utf-8", "replace")})
         self.said.setStyleSheet("")
         self.said.setText("Saved: %s" % path)
 

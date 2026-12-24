@@ -424,16 +424,38 @@ ENDINGS = (".3dshapes", ".pretty", ".kicad_sym")  # (the symbols last: who looks
 
 
 def _swap(new, folder, nickname):
-    """The new files into place, what was there into the trash folder."""
+    """The new files into place, what was there into the trash folder. When one cannot be, the part is there as it was."""
     from . import os_files
 
-    _to_trash(folder, nickname)
-    for ending in ENDINGS:
-        if os.path.exists(os.path.join(new, nickname + ending)):
-            os_files.move_path(os.path.join(new, nickname + ending), os.path.join(folder, nickname + ending))
+    moved = []
+    _to_trash(folder, nickname, moved)
+    try:
+        for ending in ENDINGS:
+            if os.path.exists(os.path.join(new, nickname + ending)):
+                here = os.path.join(folder, nickname + ending)
+                os_files.move_path(os.path.join(new, nickname + ending), here)
+                moved.append((None, here))
+    except OSError:
+        _back(moved)
+        raise
 
 
-def _to_trash(folder, nickname):
+def _back(moved):
+    """What was moved ([(from where, to where)]) goes back, the last first; from None: it was not there before."""
+    from . import os_files
+
+    for old, now in reversed(moved):
+        try:
+            if old is None:
+                (shutil.rmtree if os.path.isdir(now) else os.remove)(now)
+            else:
+                os_files.move_path(now, old)
+        except OSError as exc:
+            warn("My Library: %s could not be put back (it is %s): %s" % (os.path.basename(now), now, exc))
+
+
+def _to_trash(folder, nickname, moved=None):
+    """The files of a library into the trash folder (its path), all or none. `moved` gets [(from where, to where)]."""
     from . import os_files, versions
 
     there = [one for one in reversed(ENDINGS) if os.path.exists(os.path.join(folder, nickname + one))]
@@ -443,8 +465,15 @@ def _to_trash(folder, nickname):
     while any(os.path.exists(os.path.join(trash, "%s %d%s" % (nickname, n, one))) for one in ENDINGS):
         n += 1
     os.makedirs(trash, exist_ok=True)
-    for one in there:
-        os_files.move_path(os.path.join(folder, nickname + one), os.path.join(trash, "%s %d%s" % (nickname, n, one)))
+    moved = [] if moved is None else moved
+    try:
+        for one in there:
+            place = os.path.join(folder, nickname + one), os.path.join(trash, "%s %d%s" % (nickname, n, one))
+            os_files.move_path(*place)
+            moved.append(place)
+    except OSError:
+        _back(moved)
+        raise
     return trash
 
 
@@ -542,6 +571,9 @@ class Electronic:
         return refresh()
 
     def search(self, words, category="", limit=200):
+        if not words.strip() and not category:  # (one's own; thousands of others show when searched for, or in their category)
+            own = _place(MINE) if ready() else _own()
+            return sorted((entry_of(row) for row in own.rows if not row.power), key=lambda one: one.name.lower())[:limit] if own.on else []
         top = core.clean_category(category) if category else ""
         out = []
         for row in SHELVES.search(" ".join(core.words_of(words)), 1 << 30 if top else limit):

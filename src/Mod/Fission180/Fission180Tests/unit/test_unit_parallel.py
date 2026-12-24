@@ -71,6 +71,25 @@ class Runner(unittest.TestCase):
         self.assertGreater(len(paths), 500)
         self.assertIn("freecad", first)
 
+    def test_the_shares_together_are_every_file_once(self):
+        paths = [os.path.join(up.UNIT, n) for n in os.listdir(up.UNIT) if n.startswith("test_") and n.endswith(".py")]
+        shares = [up.share(paths, "%d/3" % k) for k in (1, 2, 3)]
+        self.assertEqual(sorted(sum(shares, [])), sorted(paths))
+        self.assertLessEqual(max(map(len, shares)) - min(map(len, shares)), 1)
+        slow = [sum("freecad" in os.path.basename(p) for p in s) for s in shares]
+        self.assertLessEqual(max(slow) - min(slow), 2)  # (none gets all the slow ones)
+        for wrong in ("0/2", "3/2"):
+            with self.assertRaises(ValueError):
+                up.share(paths, wrong)
+
+    def test_side_by_side_the_solver_gets_one_processor(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("OMP_NUM_THREADS", None)
+            self.assertEqual(up.surroundings(4)["OMP_NUM_THREADS"], "1")
+            self.assertNotIn("OMP_NUM_THREADS", up.surroundings(1))
+            os.environ["OMP_NUM_THREADS"] = "2"
+            self.assertEqual(up.surroundings(4)["OMP_NUM_THREADS"], "2")
+
 
 if __name__ == "__main__":
     unittest.main()

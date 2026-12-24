@@ -23,6 +23,9 @@ The step's settings ("spec") are a plain dict, saved as JSON on the step:
       full_round {"count": 3, "chain": true}  (side face, centre face, side face; chain: the
                  centre's smoothly joined faces too)
                  "count" is how many of the step's picks (in order) belong to the set.
+                 A Variable or Asymmetric set that goes on without an edge that is gone
+                 (some_picks.py) also has "was", what it remembers of itself with all its edges
+                 (runs_note(), or {"sides": [...]}), and "here", which of those it has now.
   rule          "all" | "between"   (Rule Fillet: every edge of the faces / features in
                 the first box, or only the edges shared by the two boxes)
   rounds        Rule Fillet rounds outside (convex) edges
@@ -258,6 +261,14 @@ def runs(edges):
     return out
 
 
+SMOOTH_LOOP = (
+    "These edges run all the way round smoothly (a closed loop with no corner "
+    "where it starts): its start and end are one spot, so the Start and End "
+    "Radius must be the same. Make them equal (radius points can still change "
+    "the radius along it), or start at a corner."
+)
+
+
 def run_laws(start, end, points, found, smooth=()):
     """The radius law of each run of a Variable set (variable_points' form): Start Radius at
     the run's start, End Radius at its end, the run's own radius points between, straight
@@ -274,12 +285,7 @@ def run_laws(start, end, points, found, smooth=()):
         if run["closed"]:
             r0, r1 = float(start), float(end)
             if first in smooth and abs(r0 - r1) > 1e-9:
-                raise SetError(
-                    "These edges run all the way round smoothly (a closed loop with no corner "
-                    "where it starts): its start and end are one spot, so the Start and End "
-                    "Radius must be the same. Make them equal (radius points can still change "
-                    "the radius along it), or start at a corner."
-                )
+                raise SetError(SMOOTH_LOOP)
         else:
             r0 = known.get(first, float(start))
             r1 = r0 if last == first else known.get(last, float(end))
@@ -289,6 +295,185 @@ def run_laws(start, end, points, found, smooth=()):
             if vertex not in known:
                 known[vertex] = law(found_law, position)
     return laws
+
+
+# -- a Variable set that lost one of its edges ----------------------------------------------------
+def runs_note(found, picked):
+    """What a Variable set remembers of its runs, to go on with the same radii when one of its edges
+    is gone. `picked`: how many of the edges were picked (the first ones; the others go on smoothly
+    from those: Tangent Chain). {"runs": [[begin, end, is it a loop]]: None for the set's own Start /
+    End Radius, [run, position] where an earlier run gives the radius (a fork), "begin" for an end that
+    is its begin; "picks": [[run, position at the edge's first vertex, at its last one, and where the edges that
+    go on smoothly from it end, beyond its first and beyond its last vertex]]}. Round a loop the
+    positions go on below 0 and above 1."""
+    known, ends, picks = {}, [], [None] * picked
+    for k, run in enumerate(found):
+        path, bounds, closed = run["edges"], run["bounds"], run["closed"]
+        first, last, count = run["vertices"][0], run["vertices"][-1], len(path)
+        if closed:
+            ends.append([None, None, True])
+        else:
+            ends.append([known.get(first), "begin" if last == first else known.get(last), False])
+        for vertex, position in zip(run["vertices"], bounds):
+            known.setdefault(vertex, [k, position])
+        for at, (i, reverse) in enumerate(path):
+            if i >= picked:
+                continue
+            reach = []
+            for step in (-1, 1):
+                j, far = at + step, bounds[at + (step > 0)]
+                while (closed or 0 <= j < count) and abs(j - at) < count:
+                    if path[j % count][0] < picked:
+                        break
+                    far = bounds[j % count + (step > 0)] + j // count
+                    j += step
+                reach.append(far)
+            ways = -1 if reverse else 1
+            picks[i] = [k] + [bounds[at], bounds[at + 1]][::ways] + reach[::ways]
+    return {"runs": ends, "picks": picks}
+
+
+def laws_kept(start, end, points, was, kept, found, smooth=()):
+    """(runs, their laws) of a Variable set that lost some of its edges: every edge that is left has the
+    radii it had on its run, whatever runs they make now. `was`: runs_note() of the whole set; `kept`:
+    {edge index: its entry of was["picks"]} of the picked edges among those of `found` (runs()). A run
+    of `found` is cut where two radii meet (at the corner a loop began at)."""
+    whole = []
+    for k, (begin, stop, _loop) in enumerate(was["runs"]):
+        r0 = law(whole[begin[0]], begin[1]) if begin else float(start)
+        if stop == "begin":
+            r1 = r0
+        else:
+            r1 = law(whole[stop[0]], stop[1]) if stop else float(end)
+        whole.append(variable_points(r0, r1, run_points(points, k)))
+
+    def radius(k, position):
+        inside = -TINY <= position <= 1.0 + TINY
+        return law(whole[k], position if inside else position % 1.0)
+
+    loops = {k for k, ends in enumerate(was["runs"]) if ends[2]}
+    runs_now, laws = [], []
+    for run in found:
+        radii = []  # of each edge, the run's way: [(position on the edge, radius)]
+        for span in _spans(run, kept, loops):
+            k, p, q = span or (0, 0.0, 0.0)  # (None: only edges that go on smoothly from others)
+            inner = [
+                ((position + turn - p) / (q - p), r)
+                for position, r in whole[k]
+                for turn in (-1, 0, 1)
+                if abs(q - p) > TINY
+            ]
+            inner = sorted((f, r) for f, r in inner if TINY < f < 1 - TINY)
+            radii.append([(0.0, radius(k, p))] + inner + [(1.0, radius(k, q))])
+        for part, edges in _parts(run, radii, smooth):
+            found_law = []
+            for at, marks in enumerate(edges):
+                low, high = part["bounds"][at], part["bounds"][at + 1]
+                for f, r in marks:
+                    position = low + f * (high - low)
+                    if not found_law or position - found_law[-1][0] > POINT_GAP * 0.5:
+                        found_law.append((position, r))
+            found_law[-1] = (1.0, found_law[-1][1])
+            runs_now.append(part)
+            laws.append(bends(found_law))
+    return runs_now, laws
+
+
+def bends(marks):
+    """The marks of a law without those on the straight line between the ones beside them."""
+    out = list(marks)
+    for at in range(len(out) - 2, 0, -1):
+        (p0, r0), (p, r), (p1, r1) = out[at - 1 : at + 2]
+        if abs(r0 + (r1 - r0) * (p - p0) / (p1 - p0) - r) <= 1e-9:
+            del out[at]
+    return out
+
+
+def _parts(run, radii, smooth):
+    """[(run, the radii of its edges)]: `run` cut at the corners where the radius of one edge ends and
+    another one begins (`radii`: laws_kept)."""
+    count, closed = len(radii), run["closed"]
+    steps = [
+        at
+        for at in range(0 if closed else 1, count)
+        if abs(radii[at - 1][-1][1] - radii[at][0][1]) > 1e-9
+    ]
+    if any(run["vertices"][at] in smooth for at in steps):
+        raise SetError(SMOOTH_LOOP)
+    if not steps:
+        return [(run, radii)]
+    begins = steps if closed else [0] + steps
+    out = []
+    for n, begin in enumerate(begins):
+        stop = begins[n + 1] if n + 1 < len(begins) else (begins[0] + count if closed else count)
+        places = [at % count for at in range(begin, stop)]
+        lengths = [run["bounds"][at + 1] - run["bounds"][at] for at in places]
+        bounds = [0.0]
+        for length in lengths:
+            bounds.append(bounds[-1] + length / sum(lengths))
+        bounds[-1] = 1.0
+        part = {
+            "edges": [run["edges"][at] for at in places],
+            "vertices": [run["vertices"][at] for at in places] + [run["vertices"][places[-1] + 1]],
+            "bounds": bounds,
+            "closed": closed and len(begins) == 1,
+            "length": run["length"] * sum(lengths),
+        }
+        out.append((part, [radii[at] for at in places]))
+    return out
+
+
+def _spans(run, kept, loops):
+    """[(run it was on, position at its begin, at its end)] of each edge of `run`, going the run's way:
+    a picked edge's own; those that go on smoothly from it share what went on from it before, or what
+    was between it and the next picked edge of the same old run. `loops`: the old runs that were loops.
+    """
+    path, bounds, closed = run["edges"], run["bounds"], run["closed"]
+    count, spans, reach = len(path), [None] * len(path), {}
+    for at, (i, reverse) in enumerate(path):
+        if i in kept:
+            k, a, b, before, after = kept[i]
+            spans[at] = (k, b, a) if reverse else (k, a, b)
+            reach[at] = (after, before) if reverse else (before, after)
+    for at in sorted(reach):
+        for step in (1, -1):
+            group, j = [], at + step
+            while (closed or 0 <= j < count) and len(group) < count and spans[j % count] is None:
+                group.append(j % count)
+                j += step
+            if not group:
+                continue
+            k, begin, stop = spans[at]
+            near, far = (stop, reach[at][1]) if step > 0 else (begin, reach[at][0])
+            if step > 0 and (closed or j < count):  # (up to the next picked edge)
+                other, onto, off = spans[j % count]
+                way = 1 if stop > begin else -1
+                if k in loops and way * (onto - near) <= TINY:
+                    onto, off = onto + way, off + way
+                if other == k and way * (off - onto) > 0 and way * (onto - near) > TINY:
+                    far = onto
+            length = sum(bounds[j + 1] - bounds[j] for j in group)
+            for j in group:
+                share = bounds[j + 1] - bounds[j]
+                to = near + (far - near) * share / length
+                spans[j] = (k, near, to) if step > 0 else (k, to, near)
+                near, length = to, length - share or 1.0
+    return spans
+
+
+def points_anew(points, was, here, found):
+    """[index of the radius point, the run it is on now] of a set that is to be one of the edges it has
+    (its dialog was opened): the points on runs that kept all their edges. `here`: which of the picks
+    in `was` it has; `found`: the runs those make."""
+    out = []
+    for now, run in enumerate(found):
+        old = {was["picks"][here[i]][0] for i, _reverse in run["edges"] if i < len(here)}
+        if len(old) != 1:
+            continue
+        k = old.pop()
+        if all(j in here for j, pick in enumerate(was["picks"]) if pick[0] == k):
+            out += [[n, now] for n, point in enumerate(points) if point_run(point) == k]
+    return out
 
 
 def vertex_radius(found, laws, vertex):
@@ -301,7 +486,7 @@ def vertex_radius(found, laws, vertex):
 
 
 # -- Asymmetric: which face gets Distance 1 -----------------------------------------------------
-def d1_faces(edges, reference):
+def d1_faces(edges, reference, kept=None):
     """The face of each edge of an Asymmetric set that Distance 1 is measured on (Distance 2
     on the other). `edges`: [(a, b, (face, face))] in the order they were picked (vertex ids,
     face ids: anything hashable); `reference(i)`: the face edge i takes when nothing else
@@ -312,8 +497,9 @@ def d1_faces(edges, reference):
     there, on the edge's other face when the shared face has Distance 2 (round the top of a
     triangular prism: all on the top, or all on the sides). An edge apart from those goes on
     a face an edge decided before has Distance 1 on (two separate top edges of a box: both
-    on the top), else on its reference face. Returns [face id] per edge."""
-    chosen = [None] * len(edges)
+    on the top), else on its reference face. `kept`: {edge: its face} decided already (a set that
+    lost an edge goes on as it was). Returns [face id] per edge."""
+    chosen = [(kept or {}).get(i) for i in range(len(edges))]
     touching = {}
     for i, (a, b, _faces) in enumerate(edges):
         touching.setdefault(a, []).append(i)
@@ -333,10 +519,11 @@ def d1_faces(edges, reference):
                 return other(i, other(j, face))
         return reference(i)
 
-    for seed in range(len(edges)):
-        if chosen[seed] is not None:
-            continue
-        chosen[seed] = apart(seed)
+    for seed in sorted(range(len(edges)), key=lambda i: chosen[i] is None):
+        if seed not in (kept or {}):
+            if chosen[seed] is not None:
+                continue
+            chosen[seed] = apart(seed)
         todo = [seed]
         while todo:
             i = todo.pop(0)

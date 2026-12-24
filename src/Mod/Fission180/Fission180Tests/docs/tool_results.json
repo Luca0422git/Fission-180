@@ -7999,7 +7999,7 @@
   },
   "note": "printed in PETG with 30 % infill and 4 walls: an estimate",
   "answer": {
-   "text": "Done: Body1 is PET-Generic, 3D-printed, 30 % in Study 1 - Static Stress (units MPa, kg/m3).\n{\"material\":\"PET-Generic, 3D-printed, 30 %\",\n\"from\":\"this study\",\n\"youngs_mpa\":807.516707,\n\"poisson\":0.36000001430511475,\n\"density\":714.188972,\n\"yield_mpa\":21.689434,\n\"ultimate_mpa\":13.400478,\n\"printed\":{\"infill\":30,\"walls\":4,\"line_width\":0.45,\"layers\":5,\"layer_height\":0.2,\"direction\":[0,0,1],\"solid_share\":0.311,\"across_layers\":{\"stiffness\":0.8,\"strength\":0.38}},\n\"estimate\":\"The values are the body's average along its layers, from published tests of other prints; across_layers: times these. Sources: Prusament PLA and PETG data sheets; Materials 2025, 18, 3262 (PLA at 25 to 100 % infill); Biomimetics 2026, 11, 774 (PLA gyroid); CNC Kitchen (layer adhesion); Gibson and Ashby, Cellular Solids.\",\n\"safety_basis\":\"yield\"}",
+   "text": "Done: Body1 is PET-Generic, 3D-printed, 30 % in Study 1 - Static Stress (units MPa, kg/m3).\n{\"material\":\"PET-Generic, 3D-printed, 30 %\",\n\"from\":\"this study\",\n\"youngs_mpa\":807.516707,\n\"poisson\":0.36000001430511475,\n\"density\":714.188972,\n\"yield_mpa\":21.689434,\n\"ultimate_mpa\":13.400478,\n\"note\":\"PET-Generic, 3D-printed, 30 %: the material's yield strength is above its ultimate tensile strength, so it breaks before it yields. A safety factor by yield strength uses the lower of the two, the ultimate tensile strength.\",\n\"printed\":{\"infill\":30,\"walls\":4,\"line_width\":0.45,\"layers\":5,\"layer_height\":0.2,\"direction\":[0,0,1],\"solid_share\":0.311,\"across_layers\":{\"stiffness\":0.8,\"strength\":0.38}},\n\"estimate\":\"The values are the body's average along its layers, from published tests of other prints; across_layers: times these. Sources: Prusament PLA and PETG data sheets; Materials 2025, 18, 3262 (PLA at 25 to 100 % infill); Biomimetics 2026, 11, 774 (PLA gyroid); CNC Kitchen (layer adhesion); Gibson and Ashby, Cellular Solids.\",\n\"safety_basis\":\"yield\"}",
    "is_error": false
   }
  },
@@ -19102,7 +19102,7 @@
   },
   "note": "a first look at the plate, from the front right and above",
   "answer": {
-   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 20.7 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":20.7,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
+   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 28.4 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":28.4,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
    "is_error": false,
    "image": [
     640,
@@ -19182,7 +19182,7 @@
   },
   "note": "a picture of every configuration, all at one scale",
   "answer": {
-   "text": "Rendered 2 of 2 configurations, 320 x 240 pixels each, in 37.1 s. The small copy shows them side by side, in the order of files.\n{\"files\":[{\"configuration\":\"Example\",\"file\":\"/home/me/fission180/plate-Example.png\"},{\"configuration\":\"Thick\",\"file\":\"/home/me/fission180/plate-Thick.png\"}],\n\"not_done\":[],\n\"width\":320,\n\"height\":240,\n\"quality\":\"draft\",\n\"scale\":\"same\",\n\"seconds\":37.1,\n\"scene\":{\"environment\":\"studio\",\"rotation\":0,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"view\",\"focal_length\":50,\"exposure\":0,\"aspect\":\"view\"}}",
+   "text": "Rendered 2 of 2 configurations, 320 x 240 pixels each, in 15.6 s. The small copy shows them side by side, in the order of files.\n{\"files\":[{\"configuration\":\"Example\",\"file\":\"/home/me/fission180/plate-Example.png\"},{\"configuration\":\"Thick\",\"file\":\"/home/me/fission180/plate-Thick.png\"}],\n\"not_done\":[],\n\"width\":320,\n\"height\":240,\n\"quality\":\"draft\",\n\"scale\":\"same\",\n\"seconds\":15.6,\n\"scene\":{\"environment\":\"studio\",\n\"rotation\":0,\n\"brightness\":100,\n\"background\":\"color\",\n\"color\":\"#ffffff\",\n\"ground\":true,\n\"reflections\":false,\n\"camera\":\"view\",\n\"focal_length\":50,\n\"exposure\":0,\n\"blur\":false,\n\"f_number\":5.6,\n\"focus\":[],\n\"aspect\":\"view\",\n\"relief\":true,\n\"lamps\":[],\n\"picture\":\"\"}}",
    "is_error": false,
    "image": [
     646,

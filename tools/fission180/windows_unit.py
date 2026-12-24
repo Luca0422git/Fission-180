@@ -17,7 +17,7 @@ import subprocess
 import sys
 import time
 
-TIMEOUT_S = 240
+TIMEOUT_S = 420  # (only to end what hangs: these machines need twice the time of the Linux ones)
 # tests that cannot pass on Windows, with the reason (never for a real bug: fix that)
 _UNIX = "Linux paths / programs of the Linux or Android side"
 KNOWN = {
@@ -81,6 +81,8 @@ def main():
     for name, _code, text, _seconds in results:
         if name == "test_windows_files.py":  # (what ran for real: network drives may be missing)
             print("\n".join(r for r in text.splitlines() if "[Fission 180]" in r or "skipped" in r))
+    slow = sorted(results, key=lambda r: -r[3])[:6]  # (one grew up to the limit unseen)
+    print("[Fission 180] the longest: " + ", ".join("%s %.0f s" % (r[0], r[3]) for r in slow))
     print("[Fission 180] Windows unit tests: %d files, %d tests, %d files failed, %d of them known"
           % (len(names), tests, len(failed), sum(1 for f in failed if f[3])))  # fmt: skip
     sys.exit(1 if stop else 0)

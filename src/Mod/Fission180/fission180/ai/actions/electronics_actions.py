@@ -744,30 +744,32 @@ def electronics_to_design(ctx, args):
     elec, how, done = _elec(), args.get("outline"), ""
     zero = list(elec.read(obj).link.origin)
     case, about = None, []
+    if how == "own" and electronics_sketch.linked(obj) is None:
+        raise UserError("The outline follows no sketch: it is the board's own already.")
+    sketch = _sketch(ctx, how) if how and how != "own" else None
 
     def all_of_it():
+        """One undo step: when the box cannot be made, the outline is as it was too."""
         nonlocal case
+        if how == "own":
+            electronics_sketch.unlink(obj)
+        elif how:
+            (electronics_sketch.link if args.get("follow", True) else electronics_sketch.copy)(obj, sketch)
+        if script_board.size(elec.read(obj)) == "no outline yet":
+            raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
         report = electronics_board3d.update(obj)
         if args.get("enclosure") is not None:
             case = _enclosure(obj, args["enclosure"], about)
         return report
 
     try:
-        if how == "own":
-            if electronics_sketch.linked(obj) is None:
-                raise UserError("The outline follows no sketch: it is the board's own already.")
-            ctx.change(lambda: electronics_sketch.unlink(obj))
-            done = " The outline is the board's own again."
-        elif how:
-            sketch = _sketch(ctx, how)
-            take = electronics_sketch.link if args.get("follow", True) else electronics_sketch.copy
-            ctx.change(lambda: take(obj, sketch))
-            done = " Its outline %s the sketch %s." % ("follows" if args.get("follow", True) else "was taken from", sketch.Label)
-        if script_board.size(elec.read(obj)) == "no outline yet":
-            raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
         report = ctx.change(all_of_it)
     except elec.ElectronicsError as exc:
         raise UserError("Not done: %s" % exc)
+    if how == "own":
+        done = " The outline is the board's own again."
+    elif how:
+        done = " Its outline %s the sketch %s." % ("follows" if args.get("follow", True) else "was taken from", sketch.Label)
     design = elec.read(obj)
     board = electronics_board3d.component(obj)
     out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board)), "for_a_case": _for_a_case(design, board)}
@@ -867,7 +869,8 @@ def electronics_export(ctx, args):
                 pdf = drawing_pdf(order.sheets(house), order.name)
                 if pdf:
                     made["%s-drawing.pdf" % fab.gerber.safe_name(order.name)] = pdf
-            _check_overwrite(ctx, [os.path.join(folder, name) for name in made])
+            zips = ["%s-gerbers.zip" % fab.gerber.safe_name(order.name)] if args.get("zip") else []
+            _check_overwrite(ctx, [os.path.join(folder, name) for name in list(made) + zips])
             order.look_over(seconds=60)
             report.problems, report.notes = order.problems, order.notes + [n for n in report.notes if n not in order.notes]
             if "drawing" in makers and not pdf:
