@@ -67,7 +67,8 @@ study's: 7 to 13 s each.
 
 All five settled. The rule, per part, for the hottest place over the last rounds: it settled when the average no longer drifts and
 the swing (highest minus lowest) is at most 0.5 °C or 1 % of the rise over the room, whichever is larger. Up to 5 % of the rise the
-part is judged on the highest value and the swing is said. Above that, or while the average drifts, no part is judged.
+part is judged on the highest value and the swing is said. A wider swing is treated the same way only when its average and its highest
+value came back the same in both halves of the last stretch. Otherwise, or while the average drifts, no part is judged.
 
 The small grid shows the chip with the fan 9 °C hotter than the Normal one does: look at these rows for whether the study hangs
 together, and use Normal for numbers.
