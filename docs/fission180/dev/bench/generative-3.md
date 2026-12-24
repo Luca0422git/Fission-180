@@ -12,7 +12,7 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | pair | finished | 12 | 0 | Outcome 1 | 42.99 | 2.06 (asked 2) | 2.12 -> 2.06 | 1 | meets:  | 334.9 |
 | pair | finished | 12 | 0 | Outcome 2 | 48.26 | 2.72 (asked 2) | not run (not near the limit) | 1 | meets:  | same run |
 | gravity | finished | 7 | 0 | Outcome 1 | 42.97 | 2.07 (asked 2) | 2.08 -> 2.07 | 1 | meets:  | 227.5 |
-| print | running | 0 | 0 | | | | |  | |  |
+| print | finished | 13 | 0 | Outcome 1 | 45.7 | 2.67 (asked 2) | 2.48 -> 2.76 | 5 | meets:  | 637.2 |
 | free | finished | 12 | 0 | Outcome 1 | 50.49 | 2.07 (asked 2) | 2.25 -> 2.27, 2.13 -> 2.11, 2.13 -> 2.07 | 3 | meets:  | 332.4 |
 | bracket | running | 0 | 0 | | | | |  | |  |
 
@@ -32,6 +32,9 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | gravity | outcome 1, body 1 of shape 1 | 2.07 (2.61) | 42.97 | 133.6 MPa, is at 3.71, 1.5, 0 (0.0000014 mm from the surface of Left) |
 | print | outcome 1, body 1 of shape 1 | 1.85 (2.93) | 49.16 | 149.3 MPa, is at 10.9, -1.99, 4.13 (0.95 mm from the surface of Left) |
 | print | outcome 1, body 2 of shape 1 | 2.86 (2.93) | 55.15 | 96.46 MPa,   282.2 s  It holds, trying a lighter one: a safety factor of 2.86 was found |
+| print | outcome 1, body 3 of shape 1 | 2.48 (2.93) | 53.84 | 111.3 MPa, is at 3.74, -1.43, 10 (0.000019 mm from the surface of Left) |
+| print | outcome 1, body 4 of shape 2 | 2.67 (2.77) | 45.7 | 103.2 MPa, is at 3.65, -1.64, 0 (0.000033 mm from the surface of Left) |
+| print | outcome 1, body 5 of shape 3 | 1.19 (1.85) | 39.06 | 232.8 MPa, is at 10.1, -9.86, 10.1 (0.12 mm from the surface of Left) |
 | free | outcome 1, body 1 of shape 1 | 2.25 (2.66) | 69.65 | 122.8 MPa, is at 4, 0, 0 (0 mm from the surface of Left) |
 | free | outcome 1, body 2 of shape 2 | 2.11 (2.56) | 59.11 | 130.8 MPa, is at 4, 0, 0 (0 mm from the surface of Left) |
 | free | outcome 1, body 3 of shape 3 | 2.07 (2.38) | 50.49 | 133.1 MPa, is at 4, 0, 10 (0 mm from the surface of Left) |
@@ -132,6 +135,108 @@ Highest von Mises stress (MPa) among the nodes farther than d (mm) from the held
 - d = 1 mm (a quarter of the radius) is the smallest at which the usual mesh and the finest agree within about 3 % (mill -3.4 and -1.4 %, pair -1.9 %). Part of that is luck: on the meshes between them (1/2, 1/4) the same number is up to 13 % higher. The usual mesh has only 27 (mill) and 18 (pair) nodes between 0.5 and 1 mm from the face and 53 and 64 between 1 and 1.5 mm, so what it shows depends on where they happen to lie. With elements of about 0.4 mm at the rim (1/8, a tenth of the radius) the number at 1 mm is 1.7 % (mill) and 2.2 % (pair) off the finest where both rims are refined (4.5 % for mill with only one refined).
 - Only d = 3 mm stays within about 4 % on all five meshes, but the number is then 24 to 29 % lower than at 1 mm.
 - Pin with its usual options is refused: the part could still turn about the pin ("Body is not held enough"). With Tangential on as well it gives the same numbers as Fixed to the last digit. With a sideways hold at the other boss its peak at the rim is higher than with Fixed and grows with every finer mesh too.
+
+## Does it carry over? Simple parts of our own
+
+Aluminium 6061 (yield 276 MPa), one end loaded. Plate 120 x 60 x 10 mm, hole 30 mm from one end, held Fixed on the whole hole; far end pushed down (200 N, across the plate) or aside (500 N, in its plane). Beam 100 x 20 x 10 mm, held Fixed on its end face; pushed down 100 N (over the 10 mm) or aside 200 N (over the 20 mm). Local Mesh Control on the rims, sizes as a share of the radius r or the thickness t = 10 mm. Highest von Mises stress (MPa) among nodes farther than the distance (same shares) from the held face.
+
+**The rim's number is not always unreal.** Pushed aside, in the plate's own plane, it settles (second finest against finest -0.1, -0.1 and -0.6 %), and leaving out 0.25 r would lose about a third of it: 216.7 of 316.3, 53.6 of 80.8 and 9.7 of 15.0 MPa. For the 2 mm hole that turns a safety factor of 0.87 into 1.27. Pushed down, it grows with every finer mesh.
+
+### hole radius 2 mm, down
+
+| Rim elements | rim included | > 0.0625 r | > 0.125 r | > 0.25 r | > 0.375 r | > 0.5 r | > 0.75 r | > 1 r |
+|---|---|---|---|---|---|---|---|---|
+| usual | 102.52 | 82.90 | 82.90 | 82.90 | 82.90 | 72.61 | 69.60 | 55.49 |
+| 0.4r | 143.73 | 113.03 | 113.03 | 100.24 | 93.54 | 73.13 | 64.82 | 54.34 |
+| 0.2r | 168.14 | 130.32 | 121.93 | 108.62 | 85.52 | 77.70 | 61.03 | 54.28 |
+| 0.1r | 226.23 | 156.15 | 133.03 | 93.27 | 79.72 | 73.09 | 61.21 | 51.55 |
+| 0.05r | 261.66 | 167.64 | 118.24 | 94.15 | 81.97 | 72.58 | 61.36 | 53.29 |
+| the usual mesh against the finest | -60.8 % | -50.6 % | -29.9 % | -11.9 % | +1.1 % | +0.0 % | +13.4 % | +4.1 % |
+| the second finest against the finest | -13.5 % | -6.9 % | +12.5 % | -0.9 % | -2.7 % | +0.7 % | -0.2 % | -3.3 % |
+
+### hole radius 2 mm, aside
+
+| Rim elements | rim included | > 0.0625 r | > 0.125 r | > 0.25 r | > 0.375 r | > 0.5 r | > 0.75 r | > 1 r |
+|---|---|---|---|---|---|---|---|---|
+| usual | 287.47 | 202.27 | 193.35 | 193.35 | 184.24 | 160.43 | 129.59 | 108.97 |
+| 0.4r | 305.37 | 243.66 | 241.16 | 208.96 | 175.46 | 157.18 | 122.78 | 92.16 |
+| 0.2r | 319.19 | 268.93 | 247.16 | 208.55 | 182.08 | 158.39 | 123.31 | 83.74 |
+| 0.1r | 315.94 | 278.50 | 253.00 | 211.25 | 189.60 | 159.70 | 106.81 | 85.53 |
+| 0.05r | 316.33 | 278.78 | 253.42 | 216.66 | 177.02 | 159.61 | 111.31 | 86.06 |
+| the usual mesh against the finest | -9.1 % | -27.4 % | -23.7 % | -10.8 % | +4.1 % | +0.5 % | +16.4 % | +26.6 % |
+| the second finest against the finest | -0.1 % | -0.1 % | -0.2 % | -2.5 % | +7.1 % | +0.1 % | -4.0 % | -0.6 % |
+
+### hole radius 4 mm, down
+
+| Rim elements | rim included | > 0.0625 r | > 0.125 r | > 0.25 r | > 0.375 r | > 0.5 r | > 0.75 r | > 1 r |
+|---|---|---|---|---|---|---|---|---|
+| usual | 50.44 | 39.94 | 39.94 | 39.94 | 39.94 | 34.51 | 33.24 | 29.85 |
+| 0.4r | 65.26 | 53.82 | 53.82 | 48.31 | 44.55 | 38.58 | 35.81 | 26.97 |
+| 0.2r | 78.61 | 63.66 | 58.70 | 54.70 | 43.67 | 38.93 | 30.60 | 26.72 |
+| 0.1r | 97.03 | 76.74 | 67.80 | 46.07 | 39.97 | 36.49 | 32.23 | 28.27 |
+| 0.05r | 121.87 | 81.18 | 61.54 | 46.74 | 41.25 | 37.78 | 31.80 | 27.28 |
+| the usual mesh against the finest | -58.6 % | -50.8 % | -35.1 % | -14.6 % | -3.2 % | -8.6 % | +4.5 % | +9.4 % |
+| the second finest against the finest | -20.4 % | -5.5 % | +10.2 % | -1.4 % | -3.1 % | -3.4 % | +1.4 % | +3.6 % |
+
+### hole radius 4 mm, aside
+
+| Rim elements | rim included | > 0.0625 r | > 0.125 r | > 0.25 r | > 0.375 r | > 0.5 r | > 0.75 r | > 1 r |
+|---|---|---|---|---|---|---|---|---|
+| usual | 73.78 | 48.98 | 48.98 | 48.98 | 44.54 | 41.67 | 26.43 | 20.99 |
+| 0.4r | 78.84 | 62.73 | 62.73 | 52.62 | 45.37 | 39.47 | 28.41 | 19.95 |
+| 0.2r | 80.51 | 69.47 | 64.56 | 53.51 | 45.98 | 37.11 | 27.13 | 20.97 |
+| 0.1r | 80.71 | 71.12 | 63.99 | 53.69 | 44.71 | 36.58 | 27.19 | 21.09 |
+| 0.05r | 80.77 | 71.49 | 64.33 | 53.56 | 43.37 | 37.21 | 28.14 | 21.15 |
+| the usual mesh against the finest | -8.7 % | -31.5 % | -23.9 % | -8.5 % | +2.7 % | +12.0 % | -6.1 % | -0.8 % |
+| the second finest against the finest | -0.1 % | -0.5 % | -0.5 % | +0.2 % | +3.1 % | -1.7 % | -3.4 % | -0.3 % |
+
+### hole radius 10 mm, down
+
+| Rim elements | rim included | > 0.0625 r | > 0.125 r | > 0.25 r | > 0.375 r | > 0.5 r | > 0.75 r | > 1 r |
+|---|---|---|---|---|---|---|---|---|
+| usual | 23.07 | 21.14 | 21.14 | 21.14 | 19.88 | 19.88 | 17.42 | 15.67 |
+| 0.4r | 27.54 | 26.36 | 26.36 | 25.81 | 25.07 | 19.33 | 16.86 | 15.67 |
+| 0.2r | 33.24 | 30.11 | 29.55 | 27.64 | 22.13 | 20.13 | 16.55 | 14.72 |
+| 0.1r | 41.40 | 34.37 | 32.83 | 26.09 | 21.65 | 20.03 | 17.17 | 14.82 |
+| 0.05r | 49.18 | 38.16 | 28.28 | 24.13 | 21.75 | 20.02 | 16.40 | 14.42 |
+| the usual mesh against the finest | -53.1 % | -44.6 % | -25.2 % | -12.4 % | -8.6 % | -0.7 % | +6.2 % | +8.7 % |
+| the second finest against the finest | -15.8 % | -9.9 % | +16.1 % | +8.1 % | -0.5 % | +0.0 % | +4.7 % | +2.8 % |
+
+### hole radius 10 mm, aside
+
+| Rim elements | rim included | > 0.0625 r | > 0.125 r | > 0.25 r | > 0.375 r | > 0.5 r | > 0.75 r | > 1 r |
+|---|---|---|---|---|---|---|---|---|
+| usual | 13.08 | 9.43 | 9.43 | 9.43 | 8.21 | 7.60 | 5.74 | 5.74 |
+| 0.4r | 14.55 | 11.54 | 11.54 | 9.81 | 8.35 | 7.06 | 5.70 | 5.70 |
+| 0.2r | 14.71 | 12.65 | 11.73 | 10.01 | 8.22 | 7.17 | 5.74 | 5.74 |
+| 0.1r | 14.93 | 13.11 | 11.83 | 9.55 | 8.16 | 6.94 | 5.72 | 5.72 |
+| 0.05r | 15.03 | 13.17 | 11.78 | 9.69 | 8.07 | 7.01 | 5.72 | 5.72 |
+| the usual mesh against the finest | -13.0 % | -28.4 % | -20.0 % | -2.7 % | +1.7 % | +8.5 % | +0.2 % | +0.2 % |
+| the second finest against the finest | -0.6 % | -0.4 % | +0.4 % | -1.4 % | +1.0 % | -1.0 % | -0.0 % | -0.0 % |
+
+### beam, flat held face, down
+
+| Rim elements | rim included | > 0.025 t | > 0.05 t | > 0.1 t | > 0.15 t | > 0.2 t | > 0.25 t | > 0.5 t | > 1 t |
+|---|---|---|---|---|---|---|---|---|---|
+| usual | 28.29 | 28.29 | 28.29 | 28.29 | 28.29 | 28.29 | 28.29 | 28.29 | 26.28 |
+| 0.2t | 30.19 | 30.19 | 30.19 | 30.19 | 30.19 | 28.86 | 28.15 | 28.00 | 26.72 |
+| 0.1t | 39.63 | 35.05 | 32.54 | 29.81 | 28.26 | 28.26 | 28.26 | 27.85 | 26.81 |
+| 0.05t | 50.45 | 40.43 | 33.58 | 28.37 | 28.09 | 28.09 | 28.09 | 27.98 | 26.74 |
+| 0.025t | 60.84 | 40.12 | 30.85 | 28.04 | 28.03 | 28.03 | 28.03 | 27.92 | 26.75 |
+| the usual mesh against the finest | -53.5 % | -29.5 % | -8.3 % | +0.9 % | +0.9 % | +0.9 % | +0.9 % | +1.3 % | -1.7 % |
+| the second finest against the finest | -17.1 % | +0.8 % | +8.9 % | +1.2 % | +0.2 % | +0.2 % | +0.2 % | +0.2 % | -0.0 % |
+
+### beam, flat held face, aside
+
+| Rim elements | rim included | > 0.025 t | > 0.05 t | > 0.1 t | > 0.15 t | > 0.2 t | > 0.25 t | > 0.5 t | > 1 t |
+|---|---|---|---|---|---|---|---|---|---|
+| usual | 30.01 | 30.01 | 30.01 | 30.01 | 30.01 | 30.01 | 30.01 | 27.99 | 26.11 |
+| 0.2t | 35.27 | 33.29 | 33.29 | 32.07 | 31.34 | 29.21 | 29.18 | 28.30 | 27.04 |
+| 0.1t | 48.96 | 42.54 | 37.63 | 32.24 | 28.45 | 28.26 | 28.26 | 28.13 | 26.95 |
+| 0.05t | 63.31 | 47.09 | 39.49 | 30.78 | 29.27 | 28.46 | 28.14 | 28.14 | 26.83 |
+| 0.025t | 76.76 | 50.57 | 35.44 | 30.62 | 28.86 | 28.19 | 28.19 | 28.19 | 26.80 |
+| the usual mesh against the finest | -60.9 % | -40.7 % | -15.3 % | -2.0 % | +4.0 % | +6.4 % | +6.4 % | -0.7 % | -2.6 % |
+| the second finest against the finest | -17.5 % | -6.9 % | +11.4 % | +0.5 % | +1.4 % | +1.0 % | -0.2 % | -0.2 % | +0.1 % |
 
 ## BAD lines in full
 
@@ -397,6 +502,55 @@ KEPT inputs of make-3
 CHECKED {"state": "done", "make": 3, "safety": 2.478763266514565, "stress": 111.34584884666648, "at": [3.7359, -1.4293, 10.0], "element": 0.0, "usual": 10.577334257741882, "nodes": 17896, "movement": 0.17738486307499038, "mass": 0.05383751423817081}
 CHECKED {"state": "done", "make": 3, "safety": 2.755143131917284, "stress": 100.1762836938107, "at": [4.0, -0.0, 10.0], "element": 6.346400554645129, "usual": 6.346400554645129, "nodes": 19850, "movement": 0.17758818603829168, "mass": 0.05383751423817081}
 KEPT inputs of make-4
+CHECKED {"state": "done", "make": 4, "safety": 2.6738442424319864, "stress": 103.22216815029027, "at": [3.6488, -1.6389, 0.0], "element": 0.0, "usual": 10.577334257741882, "nodes": 19275, "movement": 0.20782927731850004, "mass": 0.04569686496931274}
+KEPT inputs of make-5
+[Fission 180] Generative Study 1: outcome 1, next: 53.78 g, the same shape
+[Fission 180] simulation Study 1 - Static Stress solved: 17896 nodes, max von Mises 111.3 MPa, max displacement 0.1774 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 17896 nodes, max von Mises 33.82 MPa, max displacement 0.04773 mm
+[Fission 180] shape check done: Done
+[Fission 180] simulation Study 1 - Static Stress solved: 19850 nodes, max von Mises 100.2 MPa, max displacement 0.1776 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 19850 nodes, max von Mises 32.43 MPa, max displacement 0.0478 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, checked again with a finer mesh: safety factor 2.76, before 2.48
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 1: safety factor 2.48 (estimate 2.93), movement 0.1776 mm (estimate 0.2122), 53.84 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.1, too thin 0.0748, met True: 7 % of the shape is thinner than the 4.66 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.: The least material is an estimate on cubes. A study of the finished body mostly finds more stress (up to 1.5 times as much in the parts compared), so check it before you rely on it.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 111.3 MPa, is at 3.74, -1.43, 10 (0.000019 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 45.76 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 45.76 g
+[Fission 180] simulation Study 1 - Static Stress solved: 19275 nodes, max von Mises 103.2 MPa, max displacement 0.2078 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 19275 nodes, max von Mises 33.03 MPa, max displacement 0.0618 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 4 of shape 2: safety factor 2.67 (estimate 2.77), movement 0.2078 mm (estimate 0.2017), 45.7 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.21, too thin 0.148, met True: 15 % of the shape is thinner than the 4.66 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 103.2 MPa, is at 3.65, -1.64, 0 (0.000033 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 38.84 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 38.84 g
+generative real task 3D print, up +Z {'goal': 'light', 'safety': 2.0, 'movement': None} done Meets the limits 629 s
+generative real ok every outcome is there 1 of 1
+generative real {'title': 'Outcome 1', 'mass': 0.04569686496931274, 'safety': 2.6738442424319864, 'movement': 0.20782927731850004, 'stress': 103.22216815029027, 'state': 'meets', 'why': '', 'make': {'area': 90.55229413372642, 'kept': 0.08889189956527958, 'level': 0, 'share': 0.0114698057619703, 'words': '1.1 % of its surface hangs over flatter than 45 degrees and needs supports. The bodies you keep and their holes: 8.9 % more.'}}
+generative real ok Outcome 1: one valid closed solid 1700 faces
+generative real ok Outcome 1: the avoided body and the holes are free 0 mm3 inside
+generative real ok Outcome 1: the kept bodies are in it 0 mm3 missing
+generative real ok it holds what was asked meets:
+generative real ok it can be made so 1.1 % of its surface hangs over flatter than 45 degrees and needs supports. The bodies you keep and their holes: 8.9 % more.
+generative real ok a solid of Outcome 1 in the design 0.1 s, 16925 mm3 (the outcome: 16925)
+generative real ok the kept and avoided bodies are as they were
+generative real ok in the solid too the holes are free and the kept bodies whole 0 0
+generative real ok it weighs what the outcome does
+generative real ok one Undo takes it away
+generative real ok Redo brings it back
+generative real ok saved and opened again 2.95 MB
+generative real done 13
+wrapper done 637 s
+[Fission 180] simulation Study 1 - Static Stress solved: 18632 nodes, max von Mises 232.8 MPa, max displacement 0.349 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 18632 nodes, max von Mises 76.65 MPa, max displacement 0.09495 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 3: safety factor 1.19 (estimate 1.85), movement 0.349 mm (estimate 0.3296), 39.06 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 0.872, too thin 0.153, met True: 15 % of the shape is thinner than the 4.66 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.: For its weight this part is 13 % softer than the whole one: so little material makes ribs of only a few cubes, or the areas to keep take up most of it. More material or smaller cubes make a better one.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 232.8 MPa, is at 10.1, -9.86, 10.1 (0.12 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, out of reach or hanging: mesh 1.15 %, solid 1.14 %, the kept bodies' own 8.88 %
+[Fission 180] Generative Study 1: done in 629 s
+[Fission 180] Design from Outcome 1 made from Outcome 1
 ```
 
 ## free: what it printed
@@ -471,6 +625,7 @@ wrapper done 332 s
 ```
 bracket materials [{'youngs_mpa': 114000.0, 'poisson': 0.33000001311302185, 'density': 4430.0, 'yield_mpa': 910.0, 'ultimate_mpa': 975.5, 'key': 'titanium', 'name': 'Titanium'}]
 bracket precheck []
+KEPT inputs of make-1
 ```
 
 ## Kept files of runs with a BAD line
