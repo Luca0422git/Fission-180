@@ -84,7 +84,23 @@ def blended(depth, held):
     near = ndimage.distance_transform_edt(~inside) <= ROUNDED + 1.0
     # (a corner or a gap that the kept bodies have themselves stays)
     some = near & ~inside & (out > before + 0.1) & (alone <= bodies + 0.1)
-    return np.where(some, np.maximum(depth, out), depth)
+    return _carried_in(np.where(some, np.maximum(depth, out), depth), inside)
+
+
+def _carried_in(depth, inside):
+    """What grew on a kept body goes on into it, two cubes deep, the way it runs outside: where its surface stepped back at the body's
+    own face it left an undercut along the whole seam, and the highest stress of the part there (2026-12-24)."""
+    out = depth.copy()
+    for axis in range(depth.ndim):
+        for way in (1, -1):  # (the cube beside, on the outside, and the one after it)
+            one, two = np.roll(depth, way, axis=axis), np.roll(depth, 2 * way, axis=axis)
+            free, free2 = ~np.roll(inside, way, axis=axis), ~np.roll(inside, 2 * way, axis=axis)
+            wider = one + np.where(free2, np.clip(one - two, 0.0, 1.0), 0.0)
+            first = inside & free
+            out = np.where(first, np.maximum(out, wider), out)
+            second = inside & np.roll(first, way, axis=axis)
+            out = np.where(second, np.maximum(out, np.roll(wider, way, axis=axis)), out)
+    return out
 
 
 def _held_depth(held):

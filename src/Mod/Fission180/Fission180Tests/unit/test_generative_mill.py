@@ -130,6 +130,28 @@ class Cutter(unittest.TestCase):
         self.assertEqual(float(abs(out - depth)[PAD + 12 :].max()), 0.0)
         self.assertEqual(float(abs(out - depth)[:, :, PAD + 10 :].max()), 0.0)
 
+    def test_no_undercut_along_the_seam(self):
+        """The same corner, the kept block's face partway through a cube: what grew on it is nowhere narrower at the face than a
+        cube outside, where the body's own (smoothed) field stepped back (2026-12-24: 0.78 found where 3.2 was estimated)."""
+        for share in (0.3, 0.5, 0.8, 1.0):
+            shape = [32, 24, 28]
+            held = np.zeros(shape)
+            held[:14] = 1.0
+            held[14] = share
+            z = np.arange(shape[2]) + 0.5
+            depth = np.broadcast_to(12.0 - z, shape).copy()
+            depth[:15] -= 0.8  # (inside the body the field is only smoothed cubes)
+            out = generative_mill.Rule([], 0.0).apply(depth, grid(20, 12, 16), PAD, held)
+
+            def ends(x):  # (where the surface is, along z)
+                line = out[x, 12]
+                k = int(np.flatnonzero(line > 0).max())
+                return k + 0.5 + line[k] / (line[k] - line[k + 1])
+
+            outside = 15 if share > 0.5 else 14
+            self.assertGreater(ends(outside), 12.0 + 0.2, share)
+            self.assertGreaterEqual(ends(outside - 1), ends(outside) - 1e-6, share)
+
     def test_a_cut_part_has_one_outline(self):
         g = grid(30, 30, 8)
         field = plate(g, self.square) + 0.3 * np.random.default_rng(1).normal(size=[c + 2 * PAD for c in g.shape])
