@@ -1,0 +1,61 @@
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_bljdpqo6/SimModel_Geometry.brep
+  /tmp/fission180_sim_bljdpqo6/SimModel_Mesh.unv
+  /tmp/fission180_sim_bljdpqo6/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 46540 nodes, max von Mises 68.11 MPa, max displacement 0.02954 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 46540 nodes, max von Mises 22.3 MPa, max displacement 0.005349 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_if1gfyq4/SimModel_Geometry.brep
+  /tmp/fission180_sim_if1gfyq4/SimModel_Mesh.unv
+  /tmp/fission180_sim_if1gfyq4/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 119573 nodes, max von Mises 79.65 MPa, max displacement 0.02963 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 119573 nodes, max von Mises 24.95 MPa, max displacement 0.005363 mm
+[Fission 180] shape check done: Done
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_r648qaol/SimModel_Geometry.brep
+  /tmp/fission180_sim_r648qaol/SimModel_Mesh.unv
+  /tmp/fission180_sim_r648qaol/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 55493 nodes, max von Mises 107.2 MPa, max displacement 0.0728 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 55493 nodes, max von Mises 41.96 MPa, max displacement 0.0222 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_gwz9tdgr/SimModel_Geometry.brep
+  /tmp/fission180_sim_gwz9tdgr/SimModel_Mesh.unv
+  /tmp/fission180_sim_gwz9tdgr/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 107692 nodes, max von Mises 134.9 MPa, max displacement 0.07281 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 107692 nodes, max von Mises 51.28 MPa, max displacement 0.0222 mm
+[Fission 180] shape check done: Done
+[Fission 180] Study 1 - Shape Optimization: Weaker than you asked for: safety factor 1.53, wanted 2. {'volume': 37544.56453052226, 'area': 16879.116865644857, 'triangles': 11648, 'watertight': True, 'hollows': 0, 'thinnest': 0.7085746491134117, 'thinnest_at': [20.08147317300176, 20.039317191589813, 25.327468359840868], 'asked': 37521.85072999566, 'pieces': 1, 'dropped': 0.0, 'shift': 0.07545375282533226, 'keep_deviation': 0.0010405247204032472, 'closed': 0, 'mended': 0, 'valid': True, 'faces': 2827, 'solid_volume': 37652.56878720601, 'solid_pieces': 1, 'solid_deviation': 0.6856753650641438, 'tries': 2, 'needles': '', 'quality': 0.017214943282658695}
+   solved: done Done {'shape': 63.451019525527954, 'body': 67.88073492050171, 'check': 370.41230154037476} {'text': 'Weaker than you asked for: safety factor 1.53, wanted 2.', 'doubt': '', 'efficiency': 0.9400916903569652, 'estimate': {'movement': 0.07539927743411542, 'safety': 1.7720266460665337}, 'advice': {'percent': 55, 'text': 'Try again with 55 % of the weight.'}, 'facts': {'area': 16879.116865644857, 'asked': 37521.85072999566, 'closed': 0, 'dropped': 0.0, 'faces': 2827, 'hollows': 0, 'keep_deviation': 0.0010405247204032472, 'mended': 0, 'needles': '', 'pieces': 1, 'quality': 0.017214943282658695, 'shift': 0.07545375282533226, 'solid_deviation': 0.6856753650641438, 'solid_pieces': 1, 'solid_volume': 37652.56878720601, 'thinnest': 0.7085746491134117, 'thinnest_at': [20.08147317300176, 20.039317191589813, 25.327468359840868], 'triangles': 11648, 'tries': 2, 'valid': True, 'volume': 37544.56453052226, 'watertight': True}, 'cube': 2.5, 'cubes': 6960}
+   notes: ['15 % of the shape is thinner than the 5 mm its ribs should have: let more material stay, or use cubes smaller than 2.5 mm.', 'The ribs are only about two cubes (5 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.7 mm show them better.', 'Fission 180 made 1 curved mesh element straight-sided: at tight curves it would have turned inside out.']
+ok   solved, and checked by CalculiX Weaker than you asked for: safety factor 1.53, wanted 2.
+ok   near its limit ({'at': [19.3045, 23.6747, 27.4899], 'cases': [{'at': [19.3045, 23.6747, 27.4899], 'edge': 1.8857119412353465, 'even': 0.037968, 'id': '1', 'label': 'Load Case 1', 'movement': 0.07280544229795465, 'safety': 1.534135053586677, 'stress': 134.92945064781074}, {'at': [20.0, 30.0, 31.5], 'edge': 0.3243126185208939, 'even': 0.354565, 'id': '2', 'label': 'Sideways', 'movement': 0.022201233559074596, 'safety': 4.943060929288046, 'stress': 41.87688619687203}], 'element': 0.0, 'even': 0.037968, 'mass': 0.2974552934189262, 'movement': 0.07280544229795465, 'nodes': 107692, 'notes': ['Fission 180 made 1 curved mesh element straight-sided: at tight curves it would have turned inside out.'], 'rims': [{'at': [0.0, 30.0, 31.5], 'band': 0.8750000000000001, 'case': '1', 'coarser': 1.0, 'counted': 119.31920626657774, 'edge': 0.29415712282280293, 'even': 0.402318, 'face': 'Face852', 'label': 'Fixed 1', 'mean': 106.84198698540243, 'safety': 1.7348422477562386, 'share': 0.0, 'stress': 119.31920626657774, 'times': 1.200159179952205}, {'at': [20.0, 28.3261, 64.9262], 'band': 0.8750000000000001, 'case': '1', 'coarser': 1.0, 'counted': 0.24003207279834252, 'edge': 0.27608182594120934, 'even': 0.312939, 'face': 'Face853', 'label': 'Fixed 1', 'mean': 0.21273138885401446, 'safety': 15.0, 'share': 0.047918696894091964, 'stress': 0.24003207279834252, 'times': 1.0961665042484727}, {'at': [0.0, 9.6515, 31.5174], 'band': 0.8750000000000001, 'case': '1', 'coarser': 1.0, 'counted': 118.69183042825813, 'edge': 0.2803727770742267, 'even': 0.332419, 'face': 'Face762', 'label': 'Fixed 1', 'mean': 106.71777242381992, 'safety': 1.7440121974116718, 'share': 0.0, 'stress': 118.69183042825813, 'times': 1.2169571473253942}, {'at': [20.0, 11.6739, 64.9262], 'band': 0.8750000000000001, 'case': '1', 'coarser': 1.0, 'counted': 0.22012204293593587, 'edge': 0.28867795838245947, 'even': 0.382299, 'face': 'Face763', 'label': 'Fixed 1', 'mean': 0.1998621456937086, 'safety': 15.0, 'share': 0.0, 'stress': 0.22012204293593587, 'times': 1.1172394204844955}, {'at': [20.0, 30.0, 31.5], 'band': 0.8750000000000001, 'case': '2', 'coarser': 1.0, 'counted': 41.87688619687203, 'edge': 0.3243126185208939, 'even': 0.354565, 'face': 'Face852', 'label': 'Fixed 1', 'mean': 46.76625774854444, 'safety': 4.09055081008771, 'share': 0.0, 'stress': 50.60443192381749, 'times': 1.2214786973959824}, {'at': [20.0, 31.6739, 64.9262], 'band': 0.8750000000000001, 'case': '2', 'coarser': 1.0, 'counted': 0.14146658103456236, 'edge': 0.2754254399506782, 'even': 0.325545, 'face': 'Face853', 'label': 'Fixed 1', 'mean': 0.12162080622780828, 'safety': 15.0, 'share': 0.3202612882960945, 'stress': 0.14146658103456236, 'times': 1.0743790969363125}, {'at': [20.0, 9.6515, 31.5174], 'band': 0.8750000000000001, 'case': '2', 'coarser': 1.0, 'counted': 41.87688619687203, 'edge': 0.30088138230007155, 'even': 0.361675, 'face': 'Face762', 'label': 'Fixed 1', 'mean': 46.88106367431543, 'safety': 4.03695337901768, 'share': 0.0, 'stress': 51.276291937354436, 'times': 1.1965633645878087}, {'at': [20.0, 8.0284, 65.1082], 'band': 0.8750000000000001, 'case': '2', 'coarser': 1.0, 'counted': 0.1373600081524732, 'edge': 0.30697110801840205, 'even': 0.344309, 'face': 'Face763', 'label': 'Fixed 1', 'mean': 0.12087937389172046, 'safety': 15.0, 'share': 0.21427732802097846, 'stress': 0.1373600081524732, 'times': 1.0828578137583218}], 'safety': 1.534135053586677, 'seconds': 105.6, 'stress': 134.92945064781074, 'usual': 11.393007283338873, 'volume': 37652.56878720584}, {'movement': 0.07539927743411542, 'safety': 1.7720266460665337})
+ok   near its limit: movement, the check and the estimate 0.0728054, by hand 0.0753993 (3.44 %)
+ok   said to be too weak Weaker than you asked for: safety factor 1.53, wanted 2.
+ok   a heavier part is offered {'percent': 55, 'text': 'Try again with 55 % of the weight.'}
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_83yfk1bp/SimModel_Geometry.brep
+  /tmp/fission180_sim_83yfk1bp/SimModel_Mesh.unv
+  /tmp/fission180_sim_83yfk1bp/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 59373 nodes, max von Mises 70.09 MPa, max displacement 0.03716 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 59373 nodes, max von Mises 23.08 MPa, max displacement 0.008095 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_9t2h63tj/SimModel_Geometry.brep
+  /tmp/fission180_sim_9t2h63tj/SimModel_Mesh.unv
+  /tmp/fission180_sim_9t2h63tj/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 113746 nodes, max von Mises 84.6 MPa, max displacement 0.03719 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 113746 nodes, max von Mises 27.37 MPa, max displacement 0.008101 mm
+[Fission 180] shape check done: Done
+[Fission 180] Study 1 - Shape Optimization: Strong enough: safety factor 3.8, wanted 2. {'volume': 58981.803674769915, 'area': 15929.11528086411, 'triangles': 9772, 'watertight': True, 'hollows': 0, 'thinnest': 2.6928625829951653, 'thinnest_at': [25.713569275465954, 1.4389048871672014, 18.978375292809975], 'asked': 58964.55978816282, 'pieces': 1, 'dropped': 0.0, 'shift': 0.07039559137098264, 'keep_deviation': 1.5987211554602254e-14, 'closed': 0, 'mended': 0, 'valid': True, 'faces': 2059, 'solid_volume': 59082.69413553244, 'solid_pieces': 1, 'solid_deviation': 0.7285954383860533, 'tries': 1, 'needles': '', 'quality': 0.026263991093263484}
+   solved: done Done {'shape': 16.121317386627197, 'body': 49.945961236953735, 'check': 139.57761883735657} {'text': 'Strong enough: safety factor 3.8, wanted 2.', 'doubt': '', 'efficiency': 1.3106303797277956, 'estimate': {'movement': 0.03569564435116901, 'safety': 3.8613971000281437}, 'advice': None, 'facts': {'area': 15929.11528086411, 'asked': 58964.55978816282, 'closed': 0, 'dropped': 0.0, 'faces': 2059, 'hollows': 0, 'keep_deviation': 1.5987211554602254e-14, 'mended': 0, 'needles': '', 'pieces': 1, 'quality': 0.026263991093263484, 'shift': 0.07039559137098264, 'solid_deviation': 0.7285954383860533, 'solid_pieces': 1, 'solid_volume': 59082.69413553244, 'thinnest': 2.6928625829951653, 'thinnest_at': [25.713569275465954, 1.4389048871672014, 18.978375292809975], 'triangles': 9772, 'tries': 1, 'valid': True, 'volume': 58981.803674769915, 'watertight': True}, 'cube': 2.5, 'cubes': 6960}
+   notes: ['The thinnest place is only 2.7 mm (at 25.7, 1.44, 19 mm), the ribs were to be 5 mm: too little weight for cubes this big.', 'Right at the edge of what Fixed 1 holds (at 20, 29.3, 31.6 mm) the calculated safety factor is 2.45, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted with up to a tenth on top of the highest stress beside it: 3.8. Check the bolt and what it presses on separately.', 'Fission 180 made 3 curved mesh elements straight-sided: at tight curves they would have turned inside out.']
+ok   solved, and checked by CalculiX Strong enough: safety factor 3.8, wanted 2.
+ok   and that one is strong enough 55 % : Strong enough: safety factor 3.8, wanted 2.
+-- limit: 712.4 s
+SHAPE STUDY: 7 checks, 0 failed
