@@ -32,6 +32,8 @@ import traceback
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
+
 V = App.Vector
 _count = [0]
 
@@ -433,9 +435,9 @@ def refusals():
 
     winding = [f for f in hole.Shape.Faces if kernel_limit.winds(f)]
     if check(winding and hole.isValid(), "a tapped hole with its own thread"):
-        started = time.time()
+        started = work_clock.start()
         refused(lambda: thread_pull.find(hole, winding), "put a Thread (Modeled)", "a tapped hole")
-        check(time.time() - started < 10, "and at once")
+        check(work_clock.since(started) < 10, "and at once")
     App.closeDocument(doc.Name)
 
 
@@ -543,10 +545,10 @@ def limit():
     check(not any(kernel_limit.winds(f) for f in others), "the other faces do not")
     kernel_limit.LIMIT_S[0] = 8.0
     runs = kernel_limit.STATE["runs"]
-    started = time.time()
+    started = work_clock.start()
     pull_step = presspull.make(body, step, winding, -0.2)
     doc.recompute()
-    took = time.time() - started
+    took = work_clock.since(started)
     check(
         "within 8 seconds, so nothing was changed" in pull_step.getStatusString(),
         pull_step.getStatusString(),

@@ -329,6 +329,14 @@ class ShapeJob(own.OwnJob):
     # -- the part
     def stage_model(self):
         sim = _sim()
+        try:  # (as simulation.Job: a face with another name after an edit is found again by its shape)
+            repaired = sim.repair_picks(self.study)
+            sim.refresh_signatures(self.study)
+        except Exception as exc:
+            warn("shape optimization: finding picks again: %s" % exc)
+            repaired = []
+        if repaired:
+            self.notes.append("The design changed, so Fission 180 found again the faces of %s by their shape." % ", ".join(repaired))
         errors = [t for level, t in sim.precheck(self.study, "every") if level == "error"]
         if errors:
             raise SimulationError(" ".join(errors))
@@ -545,6 +553,8 @@ class ShapeJob(own.OwnJob):
         notes = ([doubt] if doubt else [score.at_corner(at)] if corner else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
         thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
+        if self.answer:
+            notes = [n for n in notes if "estimate on cubes" not in n]  # ("so check it": it has been checked)
         if any("thinner than the" in n for n in notes):
             thin = ""  # (the engine has said it already: three sentences about one thing read like an alarm)
         notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))

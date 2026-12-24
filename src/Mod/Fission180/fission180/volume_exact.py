@@ -29,6 +29,7 @@ WIDE = 1e-3  # of the area: at most so much more for edges the kernel left open
 FINER = 4  # pieces of a stretch of a rational surface
 SANE = 0.03  # (FreeCAD's own area is up to 1 % off on a stretched face)
 STEPS = 16  # an outline's curve in so many stretches, at least
+EASY_DEGREE = 3  # (in a plane a piece of such a curve sums up polynomials of degree 14: 8 places are exact)
 ROUND = ("Cylinder", "Cone", "Sphere", "Toroid")
 OTHERS = ("SurfaceOfExtrusion", "SurfaceOfRevolution", "BezierSurface")
 BOUNDS = ("Forward", "Reversed")  # (a cut of two rings left lines and faces lying inside the part, "Internal")
@@ -197,6 +198,14 @@ def _way(face):
 
 def _summed(face, patch):
     """The sums over a part of a patch, from its outline."""
+    other = patch.turned() if isinstance(patch, _Patch) else None
+    if other is not None:  # (first along the way with fewer stretches: u and v change places)
+        found = _summed(face, other)
+        if found is not None:
+            area = found[1]
+            found = -found
+            found[1] = area
+        return found
     outline = _outline(face, patch)
     if outline is None:
         return None
@@ -211,14 +220,27 @@ def _summed(face, patch):
     return _way(face) * np.sign(around) * (dv @ patch.along_u(u, v))
 
 
-def _along(curve, a, b, numbers, more=()):
-    """Gauss points along a curve from a to b: (the places, their steps with the weights)."""
+def _along(curve, a, b, numbers, more=(), reach=None):
+    """Gauss points along a curve from a to b: (the places, their steps with the weights). reach: how far a piece
+    of a polynomial curve may go in each of the two ways without steps in it (_reach), or None."""
     breaks = [a, b, *more]
+    kind = type(curve).__name__
     if hasattr(curve, "getKnots"):
         breaks += curve.getKnots()
     ends = np.unique(np.array([x for x in breaks if a <= x <= b], dtype=float))
     ends = ends[np.concatenate([[True], np.diff(ends) > 1e-12 * (b - a)])]
-    steps = 1 if type(curve).__name__.startswith("Line") else max(2, -(-STEPS // (len(ends) - 1)))
+    most = max(2, -(-STEPS // (len(ends) - 1)))
+    if kind.startswith("Line"):
+        steps = 1
+    elif reach and kind.startswith("BSpline") and curve.Degree <= EASY_DEGREE and not curve.isRational():
+        # (a line where two bodies cut comes in 20 to 50 short pieces: with 16 places in each they took most
+        # of the time of a part with hundreds of faces)
+        corners = np.array([numbers(curve.value(t)) for t in ends.tolist()])
+        steps = min(most, max(1, math.ceil((np.abs(np.diff(corners, axis=0)).max(axis=0) / reach).max())))
+    elif reach and kind.startswith(("Circle", "ArcOfCircle")) and min(reach) == math.inf:
+        steps = max(1, math.ceil((b - a) / (math.pi / 4.0)))
+    else:
+        steps = most
     if steps > 1:
         ends = np.unique(np.concatenate([np.linspace(p, q, steps + 1) for p, q in zip(ends, ends[1:])]))
     half = np.diff(ends) / 2.0
@@ -232,6 +254,7 @@ def _along(curve, a, b, numbers, more=()):
 def _outline(face, patch):
     """The outline in the patch's own u and v: (u, v, steps in v) at places all along it."""
     found_at, found_way = [], []
+    reach = _reach(face, patch)
     for wire in face.Wires:
         edges = [e for e in wire.Edges if e.Orientation in BOUNDS]
         for edge in edges + _far_sides(face, edges, patch):
@@ -243,15 +266,56 @@ def _outline(face, patch):
             if type(curve).__name__.startswith("Line"):  # (stops at every knot of the patch it passes)
                 p, q = curve.value(a), curve.value(b)
                 more = [a + (b - a) * (k - x) / (y - x) for x, y, knots in (
-                    (p.x, q.x, patch.knots[0][2]), (p.y, q.y, patch.knots[1][2]))
+                    (p.x, q.x, patch.knots[patch.swapped][2]), (p.y, q.y, patch.knots[1 - patch.swapped][2]))
                     if abs(y - x) > 1e-9 * (knots[-1] - knots[0]) for k in knots]  # fmt: skip
-            at, way = _along(curve, a, b, lambda p: (p.x, p.y), more)
+            elif patch.swapped:
+                more = _stops(curve, a, b, patch)
+            at, way = _along(curve, a, b, (lambda p: (p.y, p.x)) if patch.swapped else (lambda p: (p.x, p.y)),
+                             more, reach)  # fmt: skip
             found_at.append(at)
             found_way.append(-way if edge.Orientation == "Reversed" else way)
     if not found_at:
         return None
     at, way = np.vstack(found_at), np.vstack(found_way)
     return at[:, 0], at[:, 1], way[:, 1]
+
+
+def _reach(face, patch):
+    """How far along u and v a piece of the outline may go for PLACES points to be enough: in a plane any way (the
+    sums are polynomials), round a cylinder or cone a sixteenth, on a patch a quarter of a stretch. None: not known
+    (a patch with stretches in the way that is summed last, whose ends the outline does not stop at)."""
+    kind = type(face.Surface).__name__
+    if kind == "Plane":
+        return (math.inf, math.inf)
+    if kind in ("Cylinder", "Cone"):
+        return (math.pi / 8.0, math.inf)
+    if not isinstance(patch, _Patch) or patch.weights is not None or patch.moved:
+        return None
+    if not patch.swapped and len(patch.knots[1][2]) > 2:
+        return None
+    return tuple(float(np.diff(knots).min()) / 4.0 for _every, _degree, knots in patch.knots)
+
+
+def _stops(curve, a, b, patch):
+    """Where a curve of the outline passes a knot of the patch in the way that is summed last: a smooth curve
+    between two of them has smooth sums."""
+    knots = patch.knots[1][2]
+    at = np.linspace(a, b, 2 * STEPS + 1)
+    x = np.array([curve.value(t).x for t in at.tolist()])  # (swapped: the patch's own u is summed last)
+    out = []
+    for t0, t1, x0, x1 in zip(at, at[1:], x, x[1:]):
+        first, last = np.searchsorted(knots, (min(x0, x1), max(x0, x1)), side="right")
+        for knot in knots[first:last]:
+            low, high, x_low = t0, t1, x0
+            for _ in range(30):
+                middle = (low + high) / 2.0
+                there = curve.value(middle).x
+                if (there > knot) == (x_low > knot):
+                    low, x_low = middle, there
+                else:
+                    high = middle
+            out.append((low + high) / 2.0)
+    return out
 
 
 def _far_sides(face, edges, patch):
@@ -270,6 +334,8 @@ def _far_sides(face, edges, patch):
         return (q, p) if edge.Orientation == "Reversed" else (p, q)
 
     size = np.array([patch.ends[1] - patch.ends[0], patch.ends[3] - patch.ends[2]]) * 1e-3 + 1e-9
+    if patch.swapped:
+        size = size[::-1]
 
     def meet(lines):
         left = [np.array(q) for _p, q in lines]
@@ -320,6 +386,7 @@ class _Round:
     also past a whole turn. (As a B-spline surface each place of the outline had 136 others summed up to it: two
     rings that cut into each other took 1 s.)"""
 
+    swapped = 0
     WAVES = 5
     AROUND = 2 * WAVES + 1
 
@@ -392,6 +459,22 @@ def _summands(at, n):
 class _Patch:
     """A B-spline surface (or a plane, as one flat patch; or one moved out along its normals, the inside of
     a shelled form) as arrays; its places are counted from `origin`."""
+
+    swapped = 0  # 1: u and v have changed places (turned)
+
+    def turned(self):
+        """The patch with u and v in each other's place when it has far fewer stretches along v, else None. What
+        is summed along u is summed at every place of the outline: a wall of a long sketch spline with grooves cut
+        into it had 10,000 places, each with hundreds along the spline before it (27 s for one face), and 8 this way."""
+        if self.swapped or 2 * (len(self.knots[1][2]) - 1) > len(self.knots[0][2]) - 1:
+            return None
+        other = object.__new__(_Patch)
+        other.swapped, other.moved, other.turns = 1, self.moved, self.turns[::-1]
+        other.knots = self.knots[::-1]
+        other.poles = np.swapaxes(self.poles, 0, 1)
+        other.weights = None if self.weights is None else self.weights.T
+        other.ends = (*self.ends[2:], *self.ends[:2])
+        return other
 
     def __init__(self, face, origin):
         surface, self.weights, self.moved = face.Surface, None, 0.0
@@ -493,23 +576,31 @@ class _Patch:
             v = v - np.floor((v - others[0]) / self.turns[1]) * self.turns[1]
         u = np.clip(u, breaks[0], breaks[-1])
         v = np.clip(v, others[0], others[-1])
-        at, weight = self._spread(0)
-        whole = self._grid(at, v) * weight[:, None, None]
-        whole = whole.reshape(-1, PLACES, len(v), whole.shape[-1]).sum(axis=1)
-        whole = np.concatenate([np.zeros((1, *whole.shape[1:])), np.cumsum(whole, axis=0)])
+        whole = np.zeros((1, 1, SUMS))
+        if len(breaks) > 2 or rounds.any():  # (the stretches before the one a place is in)
+            at, weight = self._spread(0)
+            whole = self._grid(at, v) * weight[:, None, None]
+            whole = whole.reshape(-1, PLACES, len(v), whole.shape[-1]).sum(axis=1)
+            whole = np.concatenate([np.zeros((1, *whole.shape[1:])), np.cumsum(whole, axis=0)])
         k = np.clip(np.searchsorted(breaks, u, side="right") - 1, 0, len(breaks) - 2)
         half = (u - breaks[k]) / 2.0
         near = (breaks[k] + half)[:, None] + half[:, None] * _X
-        bu, bv = basis(*self.knots[0][:2], near.ravel()), basis(*self.knots[1][:2], v)
+        first_u, bu = near_basis(*self.knots[0][:2], near.ravel())
+        first_v, bv = near_basis(*self.knots[1][:2], v)
         bu = [b.reshape(len(v), PLACES, -1) for b in bu]
+        first_u = first_u.reshape(len(v), PLACES)[:, 0]  # (the places of one row lie in one stretch)
+        rows = first_u[:, None, None] + np.arange(bu[0].shape[2])[None, :, None]
+        columns = first_v[:, None, None] + np.arange(bv[0].shape[1])[None, None, :]
 
         def on(poles, ways):
-            along = [np.einsum("pj,ij...->pi...", b, poles) for b in bv]
+            few = poles[rows, columns]  # (the control points each place feels)
+            along = [np.einsum("pj,pij...->pi...", b, few) for b in bv]
             return [np.einsum("pgi,pi...->pg...", bu[i], along[j]) for i, j in ways]
 
         rest = self._sums(*on(self.poles, self._ways()), w=self._weights(on))
         rest = np.einsum("pgk,g,p->pk", rest, _W, half)
-        return whole[k, np.arange(len(v))] + rest + rounds[:, None] * whole[-1]
+        before = whole[k, np.arange(len(v))] if whole.shape[1] > 1 else 0.0
+        return before + rest + rounds[:, None] * whole[-1]
 
 
 def _finer(breaks):
@@ -518,12 +609,42 @@ def _finer(breaks):
     return np.unique(np.concatenate([np.linspace(a, b, pieces + 1) for a, b in zip(breaks, breaks[1:])]))
 
 
+def _spans(knots, degree, x):
+    span = np.clip(np.searchsorted(knots, x, side="right") - 1, degree, len(knots) - degree - 2)
+    return np.where(x >= knots[-1], len(knots) - degree - 2, span)
+
+
+def near_basis(knots, degree, x):
+    """basis(), only the degree + 1 functions that are not 0 at each place: (the number of the first one, the
+    three arrays). On a long spline that is a tenth of them."""
+    span = _spans(knots, degree, x)
+    levels = [np.ones((len(x), 1))]
+    for d in range(1, degree + 1):
+        lower, out = levels[-1], np.zeros((len(x), d + 1))
+        for k in range(d):  # (function span - d + 1 + k of the degree below goes into two)
+            low, high = knots[span - d + 1 + k], knots[span + 1 + k]
+            share = lower[:, k] / (high - low)
+            out[:, k] += (high - x) * share
+            out[:, k + 1] += (x - low) * share
+        levels.append(out)
+
+    def slopes(lower, d):  # of the d + 1 functions of degree d, from the d of the degree below
+        out = np.zeros((len(x), d + 1))
+        for k in range(d):
+            share = d * lower[:, k] / (knots[span + 1 + k] - knots[span - d + 1 + k])
+            out[:, k] -= share
+            out[:, k + 1] += share
+        return out
+
+    first = slopes(levels[-2], degree)
+    second = slopes(slopes(levels[-3], degree - 1), degree) if degree > 1 else np.zeros_like(first)
+    return span - degree, (levels[-1], first, second)
+
+
 def basis(knots, degree, x):
     """(the B-spline functions at the places x, their slopes, how those change): three arrays, a row for
     each place."""
-    last = knots[-1]
-    span = np.clip(np.searchsorted(knots, x, side="right") - 1, degree, len(knots) - degree - 2)
-    span = np.where(x >= last, len(knots) - degree - 2, span)
+    span = _spans(knots, degree, x)
     b = np.zeros((len(x), len(knots) - 1))
     b[np.arange(len(x)), span] = 1.0
 

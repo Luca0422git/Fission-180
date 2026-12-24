@@ -586,7 +586,7 @@ def _part_left(obj, low, high, volume, area, bare, box, sides, look):
 # Measured 2026-12-23 on 119 lattices, one at a time on one core. Right within a factor of 2: where the faces cut
 # the lattice off it is worked out one to three times, until the solidity is right and no triangle is too thin.
 SECONDS_A_POINT = (0.25e-6, 2e-6)  # of the grid, and once more for those in the body
-SECONDS_A_DRAIN = (1.3e-6, 0.2)  # with drain holes: for each triangle (which space is where), and for each hole
+SECONDS_A_DRAIN = (1.3e-6, 0.3)  # with drain holes: for each triangle (which space is where), and for each hole
 SECONDS_A_GUESS = 6e-6  # of the first look at how much of the solidity the blend takes
 SECONDS_A_TRIANGLE = (0.8e-6, 3e-6, 9e-6)  # with a skin all round; cut off by the faces: a quick look, the result
 
@@ -752,10 +752,14 @@ def drain_words(facts, doc=None):
     size, picked = design_units.length_text(asked[0], doc), asked[1]
     text = "%s, %s drain hole%s of %s" % (
         many, facts["holes"] or "no", "" if facts["holes"] == 1 else "s", size)
+    if facts.get("thin"):
+        text += " (%s into a wall of the lattice; a smaller one may not)" % (
+            "it cuts" if facts["thin"] == facts["holes"] == 1 else "%d cut%s" % (
+                facts["thin"], "s" if facts["thin"] == 1 else ""))
     if not facts["left"]:
         return text
     why = {
-        "narrow": "there is no room for a hole of that size",
+        "narrow": "there is no room for a hole of that size that leaves the walls and the skin beside it whole",
         "away": "no straight way leads in from the picked faces" if picked else "no straight way leads up into them",
         "many": "more holes than that are not made in one body",
     }

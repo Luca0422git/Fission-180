@@ -445,6 +445,9 @@ def _blend_again(body, base, found):
         raise FeatureError("The edges of %s did not come back." % found["title"])
     for row, group in zip(spec["sets"], groups):
         row["count"] = len(group)
+        if len(row.get("here") or ()) != len(group):  # (some_picks: which of its edges it had)
+            row.pop("was", None)
+            row.pop("here", None)
     if fillet_core.needs_step(spec, groups):
         flat, _counts = fillet_core.join_refs(groups)
         return fillet_sets.make(body, base, spec, flat)

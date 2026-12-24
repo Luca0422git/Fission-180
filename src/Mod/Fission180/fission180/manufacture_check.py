@@ -35,7 +35,7 @@ def model_heights(setup, stock):
     """The part's top over the simulation's stock grid (setup coordinates; None when the part
     cannot be read), kept while the setup, its bodies and the grid are the same."""
     try:
-        key = (setup.Document.Uid, setup.Name, cam.setup_signature(setup))
+        key = (setup.Document.Uid, setup.Name, cam.setup_signature(setup), cam.shape_mark(setup))
         key += (tuple(stock.box), stock.cell)
         if _TOPS.get("key") != key:
             _TOPS.update(key=key, heights=cam.part_heights(setup, stock))

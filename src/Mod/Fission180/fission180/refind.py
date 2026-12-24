@@ -44,6 +44,7 @@ alike elements) are read as "the only one like it, or clearly the nearest".
 """
 
 import itertools
+import re
 import math
 
 from . import log
@@ -249,11 +250,18 @@ class Pool:
 
     def beside(self, index):
         """The indices of the faces on both sides of edge `index`."""
-        self.neighbours("Edge", index)
         edge = self.element("Edge", index)
-        if edge is None or not self._edge_faces:
-            return []
-        return self._edge_faces.get(edge.hashCode(), [])
+        return self._faces_of_edges().get(edge.hashCode(), []) if edge is not None else []
+
+    def _faces_of_edges(self):
+        """{hash of an edge: the indices of its faces}"""
+        if self._edge_faces is None:
+            faces = {}
+            for f, face in enumerate(self.items("Face"), start=1):
+                for edge in face.Edges:
+                    faces.setdefault(edge.hashCode(), []).append(f)
+            self._edge_faces = faces
+        return self._edge_faces
 
     def around(self, index):
         """The indices of the faces that meet in corner `index`."""
@@ -327,8 +335,11 @@ class Pool:
 
     def sure_ends(self, rec):
         """True when the extrude whose start or end `rec` was goes to one side, then and now. (To two sides,
-        or changed from one way to the other: which end FreeCAD calls which cannot be told that surely.)"""
-        return bool(self.owner is not None and rec.get("way") and self.extruded_way(origins_of(rec)))
+        or changed from one way to the other: which end FreeCAD calls which cannot be told that surely.)
+        """
+        return bool(
+            self.owner is not None and rec.get("way") and self.extruded_way(origins_of(rec))
+        )
 
     def _end_turned(self, kind, index, rec):
         """True for the start or the end of an extrude, or an edge of it, that faces the other way because the
@@ -378,16 +389,17 @@ class Pool:
         was, now = rec.get("n") or [], self.neighbours(kind, index) or []
         if len(was) != 2 or len(now) != 2:
             return True
-        if any(
-            not turned(was[0], one) and not turned(was[1], other) for one, other in (now, now[::-1])
-        ):
-            return True
-        # (a side of the outline swapped for an arc, or both that meet: a wall is round now, and the corners are
-        # the corners they were; a wall that stayed tells)
-        stays = [one for one in was if any(not turned(one, other) for other in now)]
-        went = [one for one in was if one not in stays]
-        came = [other for other in now if all(turned(one, other) for one in stays)]
-        return len(went) == len(came) and all(a[0] != b[0] for a in went for b in came)
+        for one, other in (now, now[::-1]):
+            first, second = not turned(was[0], one), not turned(was[1], other)
+            if first and second:
+                return True
+            # (a side of the outline swapped for an arc: a wall is round now, and the corners are the corners
+            # they were; the wall that stayed tells. One to one: a duct's slope is a flat face at one width
+            # and a spline at another, and was taken for the top beside it, which faces up as well: the
+            # bevel of its rim went to the inside of its wall without a word, 2026-12-24)
+            if (first and was[1][0] != other[0]) or (second and was[0][0] != one[0]):
+                return True
+        return all(a[0] != b[0] for a in was for b in now)  # (or both that meet)
 
     def extruded_way(self, origins):
         """1 or -1, the way it goes, when a start or an end is among the origins and its extrude goes to one
@@ -423,15 +435,8 @@ class Pool:
             return self._neighbours[index]
         found = None
         try:
-            if self._edge_faces is None:
-                faces = {}
-                for f, face in enumerate(self.items("Face"), start=1):
-                    for edge in face.Edges:
-                        faces.setdefault(edge.hashCode(), []).append(f)
-                self._edge_faces = faces
-            edge = self.element("Edge", index)
             found = []
-            for f in self._edge_faces.get(edge.hashCode(), []):
+            for f in self.beside(index):
                 rec = self.shape_rec("Face", f)
                 found.append([rec.get("t", ""), rec.get("d")])
             found.sort(key=lambda item: (item[0], item[1] or []))
@@ -472,6 +477,15 @@ class Pool:
         after one edit)."""
         if "c" not in rec:
             return None
+        if len(among) <= FEW:  # (not worth the grid, which needs the place of every element)
+            return next(
+                (
+                    i
+                    for i in sorted(among)
+                    if i not in but and _same_place(rec, self.place_rec(kind, i), scale)
+                ),
+                None,
+            )
         cell = 1e-3 * scale
         spots = self._spots.get((kind, scale))
         if spots is None:
@@ -498,8 +512,11 @@ class Pool:
         return rec
 
 
+FEW = 40
 _POOLS = []  # [(shape, Pool)] most recent last
-POOLS_KEPT = 24  # (6 were too few for the step by step look after an Undo: each was read three times)
+POOLS_KEPT = (
+    24  # (6 were too few for the step by step look after an Undo: each was read three times)
+)
 
 
 def pool_of(shape, owner=None):
@@ -699,12 +716,14 @@ class Found:
         return "Found(%r, %r)" % (self.name, self.why)
 
 
+_OF_BEFORE = re.compile(r"/(SHL|D\d*)(?=[/|]|$)")
+
+
 def origins_of(rec):
     """The origins `rec` remembers, [] when it is from before they could be read rightly."""
     made = (rec.get("m") or []) if rec.get("v", 0) >= VERSION else []
-    return [
-        one.replace("/SHL", "") for one in made
-    ]  # (written until 2026-12-23: sewn, the same face)
+    # (written until 2026-12-23: /SHL: sewn, the same face; /D338: a random number, lineage._TWIN)
+    return [_OF_BEFORE.sub("", one) for one in made]
 
 
 def strayed(pool, name, rec):
@@ -1017,6 +1036,28 @@ def pieces(pool, rec, name):
     return ["%s%d" % (kind, i) for i in _pieces_of(pool, kind, index, found)]
 
 
+def _whole_again(pool, kind, rec, scale):
+    """The name of the edge or flat face that the piece `rec` is a part of again (the slot that
+    cut it was made shorter), or None: the only one left of those origins, bigger than the piece was and
+    where the piece was. (The other piece alone may be left too: that one lies beside it.) Only when the
+    step had every piece of it (some_picks.note_every_piece)."""
+    import Part
+
+    if not rec.get("al") or rec.get("cp") or getattr(pool, "owner", None) is None:
+        return None
+    if kind != "Edge" and rec.get("t") != PLANE:  # (its middle has to lie on it)
+        return None
+    made = pool.made_by(kind, rec)
+    if len(made) != 1:
+        return None
+    if pool.place_rec(kind, made[0]).get("s", 0.0) <= rec.get("s", 0.0) * (1.0 + 1e-6):
+        return None
+    there = Part.Vertex(*rec["c"])
+    if pool.element(kind, made[0]).distToShape(there)[0] > 1e-6 * scale:
+        return None
+    return "%s%d" % (kind, made[0]) if _itself(pool, kind, made[0], rec) is not False else None
+
+
 def _by_origin(pool, kind, rec, taken, scale):
     """Found for the element made by the same sketch curves, or None (not known by them, or one
     of several that were alike before: told by place and size)."""
@@ -1027,7 +1068,8 @@ def _by_origin(pool, kind, rec, taken, scale):
         return None
     if len(found) == 1:
         if rec.get("mc") != 1:
-            return None
+            whole = _whole_again(pool, kind, rec, scale)
+            return Found(whole, MADE, 1) if whole and whole not in taken else None
         itself = _itself(pool, kind, found[0], rec)
         if not itself:
             why = "gone" if itself is False else "not sure"
@@ -1068,8 +1110,12 @@ def find_again(pool, rec, taken=()):
         if "%s%d" % (kind, i) in taken:
             return Found(None, "not sure: another pick of the step is there", len(alike))
         return Found("%s%d" % (kind, i), SAME, len(alike))
-    if kind == "Edge":  # (the outline drawn again with arcs: the corner is where it was, its walls are other ones)
-        there = {i for i in range(1, pool.count(kind) + 1) if _shape_alike(rec, pool.shape_rec(kind, i))}
+    if (
+        kind == "Edge"
+    ):  # (the outline drawn again with arcs: the corner is where it was, its walls are other ones)
+        there = {
+            i for i in range(1, pool.count(kind) + 1) if _shape_alike(rec, pool.shape_rec(kind, i))
+        }
         i = pool.spot(kind, rec, scale, there - among)
         name = "%s%d" % (kind, i or 0)
         if i is not None and name not in taken and not _was_another(pool, kind, name, rec):

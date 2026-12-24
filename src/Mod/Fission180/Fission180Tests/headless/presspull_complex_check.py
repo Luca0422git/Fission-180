@@ -436,7 +436,7 @@ def check_many(limit_first=2.8, limit_again=1.4):
         2.0,
         want,
         206,
-        limit=6.5,  # one big face: not done piece by piece
+        limit=10.0,  # one big face: not done piece by piece (4 s; 6.7 on GitHub beside three other files; 38 the slow way)
     )
 
 

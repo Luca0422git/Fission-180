@@ -361,7 +361,7 @@ def escaped():
 # -- T: another design ----------------------------------------------------------------------------
 def leave_running():
     keep["path"] = os.path.join(FOLDER, "left.png")
-    fill(keep["path"], (900, 700), "Standard")
+    fill(keep["path"], (600, 460), "Standard")
     h.task_button("OK")
 
 
@@ -392,7 +392,8 @@ finished_behind.done_what = "the design is in Render again"
 # -- O: a second design's dialog, a design closed ----------------------------------------------------
 def long_one():
     keep["path"] = os.path.join(FOLDER, "long %s.png" % App.ActiveDocument.Name)
-    fill(keep["path"], (900, 700), "Standard")
+    # (not bigger: the renderer gives way to every other program, and on a busy computer 900 x 700 took over 300 s)
+    fill(keep["path"], (600, 460), "Standard")
     h.task_button("OK")
 
 

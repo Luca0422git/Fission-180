@@ -275,7 +275,7 @@ class ObjectivePanel(_Panel):
     def rows(self):
         light, stiff = self.now["light"], self.now["stiff"]
         self.light = self.tick("Light", "A light part that is strong enough", light["on"])
-        self.safety = _spin(PREFIX + "Safety", 1.0, 100.0, light["safety"], 2, step=0.25,
+        self.safety = _spin(PREFIX + "Safety", 1.0, core.MOST_SAFE, light["safety"], 2, step=0.25,
                             tip="How many times the load it must carry before it bends for good (its yield strength over the highest stress)")
         self.limit = self.tick("LimitMovement", "It may move at most", light["movement"] is not None)
         self.movement = self.length("Movement", 0.0001, 1e4, light["movement"] or 0.5, 0.1, "The largest movement of any point under the loads")

@@ -51,6 +51,7 @@ LEFT_OUT_COMMANDS = frozenset((
     "Fission180_VR",  # VR is the only screen: it is on and cannot be ended (quest_mode)
     "Fission180_Sim",  # (the workspaces' own entry commands)
     "Fission180_Cam",
+    "Std_AddonMgr",  # (FreeCAD's Add-on Manager is not in the APK)
     "Fission180_SelectOther",  # what is under the laser: picked from the palette, that is the palette
 ))
 LEFT_OUT_EXPORT_TYPES = ("DWG",)  # (the Export dialog's Type list: a DWG needs a PC program)
@@ -228,7 +229,7 @@ PHONE_REFUSED = ("Simulation, Generative Design and Manufacture are on the PC: o
                  "(its studies and setups are kept)")
 PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "manufacture", "generative"),
                  tabs=("sim_setup", "sim_results", "cam_milling", "gen_design"),
-                 commands=("Fission180_DrawingExportDWG", "Fission180_DrawingPrint"),
+                 commands=("Fission180_DrawingExportDWG", "Fission180_DrawingPrint", "Std_AddonMgr"),
                  of_tabs=True, export_types=("DWG",))
 
 

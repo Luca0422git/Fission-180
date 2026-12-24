@@ -441,6 +441,11 @@ def _what_uses_them(doc, again):
     if not users:
         return
     order = [o.Name for o in doc.TopologicalSortedObjects]
+    if not set(users) <= set(order):
+        # (a step was dragged and the picks still stand on the old step before them: in a circle, which
+        # FreeCAD does not sort. _rebase puts them right and all is computed again. This stopped the
+        # move of a hole behind a Revolve of a face: 2026-12-24.)
+        return
     for name in sorted(users, key=order.index, reverse=_users_first(doc, order)):
         obj = users[name]
         if not _computed_again(obj) and _is_solid_step(obj) and body_of(obj) is not None:
@@ -4111,6 +4116,11 @@ def _rebase(doc, order, geometry, tl):
             if names is None and prop not in MOVE_PROPS and not _is_sheet_step(obj):
                 if step_makers.stands(obj, prop, base):
                     continue  # (the face an Extrude goes up to, on a step still before it)
+            if names is None and picks.put_back(doc):
+                # (a sketch before it stood on another face since the move: the pins drawn on it lay
+                # on their side, and the bevel on their rims was refused, 2026-12-23)
+                recompute(doc)
+                names = _names_on(base, elements, slack, one_each=_one_each(obj, prop))
             if names is None:
                 raise TimelineError("%s uses geometry made by a step it would move before." % title)
             # Always set it again: the same "Edge2" may hide a stale internal name.

@@ -113,6 +113,8 @@ class Check:
         self.turns += 1
         if self.turns < 3:
             return "running"
+        if STATE["breaks"] and len(Check.seen) == STATE["breaks"]:
+            raise RuntimeError("the solver is gone")
         if Check.ratio is None or (self.size and STATE["finer"] is None):
             return "failed"
         volume = STATE["volume"] if STATE["follow"] else self.shape.Volume
@@ -133,7 +135,7 @@ class Check:
         self.poll = lambda: "cancelled"
 
 
-STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True}
+STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
 
@@ -453,7 +455,8 @@ def corrected():
     STATE.update(finer=1.0, met=False)
     run, row = go(1.3)
     check(row["state"] == core.MEETS and not row["met"] and core.reasons([row])[0] is None, "a search that did not keep what was asked is never recommended", (row["state"], row["met"]))
-    check(any("12 cubes" in n for n in row["notes"]) and "not recommended" in row["why"], "and what it was is said", (row["notes"], row["why"]))
+    check("12 cubes" in core.reasons([row])[1], "the advice says what was missed", core.reasons([row])[1])
+    check(any("12 cubes" in n for n in row["notes"]) and "not recommended" in row["why"] and "12 cubes" in row["why"], "and what it was is said", (row["notes"], row["why"]))
     STATE.update(met=True, blind=True)
     run, row = go(1.3)
     check(row["state"] == core.MEETS and STATE["options"][-1].goal == "stiff" and "1.2" not in str(row["why"]) + str(row["notes"]), "the search's own guess of the strength stops nothing and is not shown", (row["state"], row["notes"]))
@@ -465,7 +468,23 @@ def corrected():
     run = gen.generate(study)
     run.wait(60)
     check(run.tasks[0].state == "failed" and STATE["unsound"] == 99 - 1 - gen.REFUSED and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words))
-    STATE.update(refuse=False, follow=False, unsound=0)
+    STATE.update(unsound=0, breaks=2)
+    Check.seen.clear()
+    run, row = go(1.6)
+    check(run.tasks[0].state == gen.DONE and row["state"] == core.MEETS and row["tries"] == 1, "a second try that breaks off takes nothing from the first", (run.tasks[0].state, row["tries"]))
+    check(any("the solver is gone" in n for n in row["notes"]), "and it is said", row["notes"])
+    Check.seen.clear()
+    core.TRIES = 1
+    run, row = go(1.2, searches=1)
+    core.TRIES = tries
+    check(run.tasks[0].state == gen.DONE and row["state"] == core.UNCHECKED and "the solver is gone" in row["why"], "nor one of the finer check, which leaves it unchecked", (run.tasks[0].state, row["state"], row["why"]))
+    STATE["breaks"] = 0
+    real, core.makeability = core.makeability, lambda *_a, **_k: 1 / 0
+    run = gen.generate(study)
+    state = run.wait(60)
+    core.makeability = real
+    check(state == gen.DONE and run.tasks[0].state == "failed", "measuring that breaks ends the outcome, not in a circle", (state, run.tasks[0].state))
+    STATE.update(refuse=False, follow=False)
     Check.ratio = None
     gen.generate(study).wait(60)
     row = gen.rows(study)[0]
@@ -559,6 +578,85 @@ def the_real_study():
     App.closeDocument(doc.Name)
 
 
+def renumbered():
+    """A change of the design that gives the faces other numbers: the loads and the room in front of them follow."""
+    doc, left, right, away = design("Renumbered")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    sim.add_item(study, "constraint", "fixed", [hole(left)])
+    end = next("Face%d" % (i + 1) for i, f in enumerate(bodies.global_shape(right).Faces) if f.normalAt(0, 0).x > 0.9 and isinstance(f.Surface, Part.Plane))
+    load = sim.add_item(study, "load", "force", [(right, end)], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+    gen.change_settings(study, {"detail": "draft"})
+
+    def room():
+        return sorted(round(s.CenterOfMass.x, 3) for s in gen._in_front(study, gen.Space(study).keep))
+
+    before = room()
+    right.Tip.Shape = Part.makeBox(20, 20, 10, V(50, -10, 0)).cut([Part.makeCylinder(4, 10, V(60, 0, 0)), Part.makeBox(3, 3, 10, V(50, -10, 0))])
+    doc.recompute()
+    now = next("Face%d" % (i + 1) for i, f in enumerate(bodies.global_shape(right).Faces) if f.normalAt(0, 0).x > 0.9 and isinstance(f.Surface, Part.Plane) and f.CenterOfMass.x > 69)
+    check(now != end, "the faces have other numbers now", (end, now))
+    check(room() == before and before == [77.071], "the room stays in front of the loaded face", (before, room()))
+    check(gen._on(load) == [(right, now)] and not [t for level, t in gen.precheck(study) if level == "error"], "and nothing is missing", gen.precheck(study))
+    gen.generate(study).wait(60)
+    check(gen.rows(study) and not gen.rows(study)[0]["stale"], "its outcome is up to date after the faces were found again")
+    right.Tip.Shape = Part.makeSphere(9, V(60, 0, 5)).cut(Part.makeCylinder(4, 20, V(60, 0, -5)))
+    doc.recompute()
+    lost = [t for level, t in gen.precheck(study) if level == "error"]
+    check(any("what it was on is gone" in t for t in lost), "a face that is gone is said", lost)
+    refused(lambda: gen.generate(study), "is gone", "and stops Generate")
+    App.closeDocument(doc.Name)
+
+
+def thin_ones():
+    """A wall thinner than the cubes, kept or avoided, is there for the search too; the strength is what the study divides."""
+    doc, left, right, away = design("Thin")
+    wall = body(doc, "Wall", Part.makeBox(0.2, 60, 60, V(30, -30, -20)))
+    study = gen.create_study(doc, keep=[left, right], avoid=[wall])
+    loaded(study, left, right)
+    gen.change_settings(study, {"detail": "draft", "margin": 40.0})
+    run = gen.Run(study)
+    grid, free, _keep = run._cubes()
+    i = int((30.1 - grid.origin[0]) / grid.step)
+    middle = [int((v - grid.origin[a]) / grid.step) for a, v in ((1, 0.0), (2, 5.0))]
+    check(not free[i, middle[0], middle[1]] and free[i - 3, middle[0], middle[1]], "a thin avoided wall blocks its cubes")
+    check(any(n.startswith("Wall is thinner") for n in run.space.notes), "and it is said", run.space.notes)
+    plate = body(doc, "Plate", Part.makeBox(0.3, 20, 20, V(30, -10, 0)))
+    gen.set_space(study, keep=[left, right, plate], avoid=[])
+    run = gen.Run(study)
+    grid, _free, keep = run._cubes()
+    check(keep[int((30.1 - grid.origin[0]) / grid.step), int((0 - grid.origin[1]) / grid.step), int((10 - grid.origin[2]) / grid.step)], "a thin kept wall too")
+    check(any(n.startswith("Plate is thinner") for n in run.space.notes), "and it is said", run.space.notes)
+    row = dict(gen.materials(study)[0], yield_mpa=300.0, ultimate_mpa=450.0)
+    near(gen._strength(study, row), 300.0, "the yield strength at first")
+    before = gen.fingerprint(study)
+    for one in gen.kept(study):
+        sim.set_body_basis(study, one, "ultimate")
+    near(gen._strength(study, row), 450.0, "the ultimate one when the study says so")
+    check(gen.fingerprint(study) != before, "and outcomes from before are out of date")
+    near(gen._strength(study, dict(row, ultimate_mpa=200.0)), 200.0, "the lower one of what breaks first")
+    now = gen.fingerprint(study)
+    gen.change_settings(study, {"planes": [5.0, None, None], "clearance": 3.0})
+    check(gen.fingerprint(study) == now, "a setting that does nothing makes nothing out of date")
+    refused(lambda: gen.change_settings(study, {"light": {"safety": 12.0}}), "10 at most", "more than the check can show")
+    App.closeDocument(doc.Name)
+
+
+def others_stay():
+    """A Static Stress study of the whole design does not take the new body in."""
+    doc, left, right, away = design("Others")
+    static = sim.create_study(doc)
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    gen.change_settings(study, {"detail": "draft"})
+    gen.generate(study).wait(60)
+    before = [b.Name for b in sim.study_bodies(static)]
+    made = gen.create(gen.outcomes(study)[0])
+    check([b.Name for b in sim.study_bodies(static)] == before and made.Name not in before, "a study of the whole design keeps its bodies", before)
+    doc.undo()
+    check(not static.SimBodies and [b.Name for b in sim.study_bodies(static)] == before, "undone with the body")
+    App.closeDocument(doc.Name)
+
+
 def refusal():
     """The FreeCAD beside this one refuses a body: it arrives as what makes the run try thicker ribs, not as the end of it."""
     from fission180.voxel_core import Grid, VoxelError
@@ -577,15 +675,17 @@ def main():
     import traceback
 
     try:
-        inspect.signature(gen.ENGINE["optimize"]).bind("problem", "options", "progress", "tuning")
-        check(True, "the real optimizer takes what a second try gives it")
+        inspect.signature(gen.ENGINE["optimize"]).bind("problem", "options", "progress")
+        check(True, "the real optimizer takes what a try gives it")
     except TypeError as exc:
-        check(False, "the real optimizer takes what a second try gives it", exc)
+        check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, refusal):
+    for one in (studies_apart, checks_before, the_space, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, renumbered, thin_ones, others_stay, refusal):
+        start = time.time()
         try:
             one()
+            print("generative %s: %.1f s" % (one.__name__, time.time() - start))
         except Exception:
             traceback.print_exc()
             check(False, one.__name__, "stopped: %s" % traceback.format_exc().replace("\n", " | "))

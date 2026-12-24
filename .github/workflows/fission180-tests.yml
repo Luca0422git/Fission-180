@@ -42,8 +42,9 @@ env:
   FREECAD_VERSION: "1.1.4"
 
 jobs:
-  # The tests run side by side on 12 machines (one machine takes about 10 hours): "base" runs
-  # the unit tests, golden models, smoke test and journey; "1/11".."11/11" each run a share
+  # The tests run side by side on 14 machines (one machine takes about 10 hours): "unit 1/2" and
+  # "unit 2/2" run the unit tests (79 minutes on one machine, 2026-12-23), "base" the golden
+  # models, headless checks, smoke test and journey; "1/11".."11/11" each run a share
   # of the GUI scenarios that takes about the same time (tools/fission180/run_tests.sh --shard,
   # scenario_shares.py; `--plan 11` says how long each takes). Four parts of 481 scenarios
   # took 83-91 minutes (one hit the 90-minute limit, run #258); the merge of experimental
@@ -60,8 +61,14 @@ jobs:
       matrix:
         include:
           - part: base
-            args: --only base
+            args: --only checks
             id: base
+          - part: unit 1/2
+            args: --only unit --shard 1/2
+            id: unit-1
+          - part: unit 2/2
+            args: --only unit --shard 2/2
+            id: unit-2
           - part: scenarios 1/11
             args: --only scenarios --shard 1/11
             id: scenarios-1
@@ -142,11 +149,13 @@ jobs:
           if [ "${REPEAT}" != 1 ] || [ -n "${ONLY_SCENARIOS}${STRESS}${FISSION180_PACED_BY}" ]; then
             trial=1
           fi
-          if [ "${{ matrix.id }}" = base ] && [ -n "${trial}" ]; then
+          base=""
+          case "${{ matrix.id }}" in base | unit-*) base=1 ;; esac
+          if [ -n "${base}" ] && [ -n "${trial}" ]; then
             echo "A repeat run is about the GUI scenarios: the base tests are skipped."
             exit 0
           fi
-          if [ "${{ matrix.id }}" != base ]; then
+          if [ -z "${base}" ]; then
             if [ "${REPEAT}" != 1 ]; then extra+=(--repeat "${REPEAT}"); fi
             if [ -n "${ONLY_SCENARIOS}" ]; then extra+=(--scenario "${ONLY_SCENARIOS}"); fi
             if [ -n "${STRESS}" ]; then extra+=("${STRESS}"); fi

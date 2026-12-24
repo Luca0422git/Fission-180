@@ -215,6 +215,7 @@ WIDTH = 344
 CARD_STYLE = view_mod.LEGEND_STYLE.replace("Fission180SimLegend", "Fission180ShapeCard")
 ROWS = {"weight": "Weight", "share": "Of the original", "safety": "Safety factor", "movement": "Moves"}
 GOOD_COLOUR, BAD_COLOUR = ("#7ee0a0", "#1b7f3f"), ("#ff8a80", "#c62828")
+STALE, STALE_COLOUR = "Out of date, solve again. As it was solved: ", ("#ffd666", "#9a6b00")
 
 
 class Card(QtWidgets.QFrame):
@@ -280,8 +281,7 @@ class Card(QtWidgets.QFrame):
         light = _light()
         good = done["state"] == score.GOOD
         colour = (GOOD_COLOUR if good else BAD_COLOUR)[light]
-        self.verdict.setText(done["text"])
-        self.verdict.setStyleSheet("QLabel { color: %s; font-weight: bold; }" % colour)
+        self.said = (done["text"], colour)
         while self.table.count():
             self.table.takeAt(0).widget().deleteLater()
         for column, text in enumerate(("Original", "Target", "New part"), 1):
@@ -306,7 +306,7 @@ class Card(QtWidgets.QFrame):
         self.again.setText(self.advice.get("text", "").rstrip(".") if offer else "")
         self.again.setVisible(bool(offer))
         if self.advice and not offer:
-            self.verdict.setText("%s %s" % (done["text"], self.advice["text"]))
+            self.said = ("%s %s" % (done["text"], self.advice["text"]), colour)
         self.refresh()
 
     def _cell(self, row, column, text, role=None, colour=None, bold=False):
@@ -323,7 +323,12 @@ class Card(QtWidgets.QFrame):
 
         study = self.study
         if study is not None:
-            self.warning.setVisible(simulation.out_of_date(study))
+            stale = simulation.out_of_date(study)
+            text, colour = self.said
+            # (a green sentence about a part that is another one by now is read before the warning under it)
+            self.verdict.setText(STALE + text if stale else text)
+            self.verdict.setStyleSheet("QLabel { color: %s; font-weight: bold; }" % (STALE_COLOUR[_light()] if stale else colour))
+            self.warning.setVisible(stale)
             self.place()
 
     def _again(self):
