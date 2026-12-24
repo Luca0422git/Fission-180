@@ -402,9 +402,11 @@ def pressed_in(doc, shape):
     for row, force in zip(rows[1:], pushes):
         inside = min(max(travel * row["seconds"] - 3.0, 0.0), length)
         print("  (%.2f mm in: push %.0f N, the simple line %.0f)" % (inside, force, whole * inside / length), flush=True)
-    # (it grows evenly: no moment stands out from its neighbours, but where the two first meet it starts at once)
+    # (it grows evenly: no moment stands out from its neighbours. Where the two first meet it starts at once, so
+    # there it only may not fall back: 6 % too)
     for before, force, after in zip(pushes, pushes[1:], pushes[2:]):
-        if before > whole / 100.0 and force > whole / 5.0 and abs(force / ((before + after) / 2.0) - 1.0) > 0.06:
+        off = force / (after if before < whole / 100.0 else (before + after) / 2.0) - 1.0
+        if force > whole / 5.0 and (off if before < whole / 100.0 else abs(off)) > 0.06:
             bad("a push that stands out: %.0f, %.0f, %.0f N" % (before, force, after))
     ways = [travel * row["seconds"] - 3.0 for row in rows[1:]]
     half = float(np.interp(length / 2.0, ways, pushes))
