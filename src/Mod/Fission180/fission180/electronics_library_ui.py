@@ -971,6 +971,10 @@ class LibraryPage(EditorPage):
             place = folder or QtWidgets.QFileDialog.getExistingDirectory(self, "Export to Folder")
             if not place:
                 raise ValueError("No folder was chosen.")
+            there = os.path.join(place, electronics_library.export_name(how["name"]) + ".kicad_sym")
+            if os.path.exists(there) and how.get("asked") != there:
+                how["asked"] = there
+                raise ValueError("%s is in that folder already. Give this library another name, or export once more to replace that one." % os.path.basename(there))
             files, notes = electronics_library.export(self.obj, [self.name] if how["which"] == "this" else own, place, how["name"])
             self.notes_window("Exported", ["%d files are in %s." % (len(files), place)] + notes)
 

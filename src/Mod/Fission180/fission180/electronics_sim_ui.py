@@ -8,6 +8,7 @@ schematic changes, the values on the sheet go and the panel says so.
 Above the numbers stands the verdict (ecad/spice_verdict.py): each part against what it stands, and what the rule check finds about the
 parts that took no part. A click on a line goes to the part or the finding."""
 
+import os
 import threading
 import time
 
@@ -15,7 +16,7 @@ from . import electronics_ui, layout_items, theme, warn
 from . import electronics_draw as draw
 from .compat import QtCore, QtWidgets
 from .ecad import model as m
-from .ecad import netlist, sch_ops, sim_setup, spice, spice_design, spice_verdict
+from .ecad import netlist, sch_ops, sim_setup, spice, spice_design, spice_verdict, together
 from .ecad.model import Fact
 from .electronics_draw import Item
 from .electronics_plot import Curve, Plot
@@ -849,8 +850,8 @@ class SimPanel(QtWidgets.QScrollArea):
         names = None if not self.result.axis else [one.name for one in self.page.results().plot.curves]
         text = sim_setup.table(self.result, names)
         try:
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(text.replace("\t", ",") if path.lower().endswith(".csv") else text)
+            text = text.replace("\t", ",") if path.lower().endswith(".csv") else text
+            together.write({path: text.replace("\n", os.linesep).encode("utf-8")})
             self.page.tell(Fact("Saved: %s" % path))
         except OSError as exc:
             self.page.tell("It could not be saved: %s" % exc)

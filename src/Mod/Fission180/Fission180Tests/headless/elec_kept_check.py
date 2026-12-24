@@ -179,6 +179,99 @@ def names():
     App.closeDocument(doc.Name)
 
 
+def called():
+    """The components of the parts are called as the parts, with two circuits in one design too."""
+    doc = new_doc("Called")
+    obj, other = lamp(doc), lamp(doc, "Radio")
+
+    def names(one):
+        return sorted(part.Label for part in board3d.parts_in(board3d.component(one)).values())
+
+    say(names(obj) == ["D1", "J1", "R1"] and names(other) == ["D1 (Radio)", "J1 (Radio)", "R1 (Radio)"], "a second circuit's parts say whose they are", names(other))
+    with electronics.edit(other, "Move") as design:
+        for one in design.board.footprints:
+            one.x += MM
+    say(names(other) == ["D1 (Radio)", "J1 (Radio)", "R1 (Radio)"], "and keep their names", names(other))
+
+    def swap(design):
+        found = {one.reference: one for one in design.board.footprints}
+        for one, name in ((found["R1"], "D1"), (found["D1"], "R1")):
+            next(f for f in one.fields if f.name == "Reference").value = name
+
+    with electronics.edit(obj, "Swap") as design:
+        swap(design)
+    right = all(board3d.part_of(obj, one.uid).Label == one.reference for one in electronics.read(obj).board.footprints)
+    say(right and names(obj) == ["D1", "J1", "R1"], "two parts change names", names(obj))
+    App.closeDocument(doc.Name)
+
+
+def in_my_library():
+    """My Library when its drive is away, with a damaged index, and when a change of a part breaks off."""
+    from fission180 import electronics_my_library, my_library
+    from fission180 import my_library_core as core
+
+    def refused(work, words):
+        try:
+            work()
+        except core.LibraryError as exc:
+            return words in str(exc)
+        return False
+
+    def forget():
+        electronics_my_library._state["places"].clear()
+        my_library.PROVIDER._index = None
+
+    drive, before = tempfile.mkdtemp(), os.environ.get("FISSION180_MY_LIBRARY")
+    os.environ["FISSION180_MY_LIBRARY"] = os.path.join(drive, "My Library")
+    forget()
+    doc = new_doc("Shelf")
+    obj = lamp(doc)
+    try:
+        with electronics.edit(obj, "Copies") as design:
+            lib_ops.copy_part(design, "LED 0805", "One")
+            lib_ops.copy_part(design, "LED 0805", "Two")
+        electronics_my_library.keep(obj, ["One"])
+        file = os.path.join(tempfile.mkdtemp(), "Cube.FCStd")
+        cube = new_doc("Cube")
+        body = cube.addObject("PartDesign::Body", "Body")
+        body.addObject(cube.addObject("PartDesign::AdditiveBox", "Box"))
+        cube.recompute()
+        cube.saveAs(file)
+        App.closeDocument(cube.Name)
+        entry, _notes = my_library.add_design(file)
+
+        real = core.write_facts
+        core.write_facts = lambda *_args: (_ for _ in ()).throw(core.LibraryError("the disk is full"))
+        try:
+            say(refused(lambda: my_library.change(entry, "Dice", "Games", supplier="x"), "full") and os.path.isfile(entry.path), "a change of a part that breaks off leaves its name",
+                os.listdir(core.mechanical_folder(my_library.root())))
+        finally:
+            core.write_facts = real
+
+        os.rename(my_library.root(), drive + "-away")
+        for what, work in (("a design", lambda: my_library.add_design(file)), ("a part", lambda: electronics_my_library.keep(obj, ["Two"]))):
+            forget()
+            say(refused(work, "cannot be reached") and not os.listdir(drive), "%s is not put where the drive will be" % what, os.listdir(drive))
+        os.rename(drive + "-away", my_library.root())
+
+        place = electronics_my_library._place(electronics_my_library.MINE)
+        place.refresh()
+        good = json.load(open(place.cache, encoding="utf-8"))
+        name = next(iter(good["files"]))
+        for files in ([], {name: {}}, {name: dict(good["files"][name], rows=[{"name": 5}])}):
+            with open(place.cache, "w", encoding="utf-8") as out:
+                json.dump(dict(good, files=files), out)
+            forget()
+            electronics_my_library.refresh()
+            say([row.title for row in electronics_my_library._place(electronics_my_library.MINE).rows] == ["One"], "a damaged index is made again", files)
+    finally:
+        forget()
+        os.environ.pop("FISSION180_MY_LIBRARY")
+        if before is not None:
+            os.environ["FISSION180_MY_LIBRARY"] = before
+        App.closeDocument(doc.Name)
+
+
 def asked():
     """What an AI asks wrongly or too much of: refused with a sentence, all or nothing, one undo step."""
     from fission180.ai import headless
@@ -283,6 +376,8 @@ def main():
         names()
         asked()
         copied()
+        called()
+        in_my_library()
     except Exception:
         say(False, "stopped", traceback.format_exc())
     print("[Fission 180] electronics kept done %d" % _count[0], flush=True)

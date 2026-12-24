@@ -7,7 +7,7 @@ import os
 import sys
 
 from ... import log
-from ...ecad import auto_place, board_ops, netlist, parts, sch_ops, script, script_board, script_sch, units
+from ...ecad import auto_place, board_ops, netlist, parts, sch_ops, script, script_board, script_sch, together, units
 from ...ecad import model as m
 from ..executor import UserError, bridge_core, json_result
 from . import action
@@ -691,8 +691,7 @@ def electronics_picture(ctx, args):
         raise UserError("The picture could not be made.")
     data = bytes(buffer.data())
     if path:
-        with open(path, "wb") as handle:
-            handle.write(data)
+        together.write({path: data})
     text = "The %s of %s, %d x %d%s." % (view, obj.Label, image.width(), image.height(), ": " + path if path else "")
     if view == "board" and below:
         text += " Seen from below."
