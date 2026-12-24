@@ -1,0 +1,173 @@
+Inside corners: old / flat / fill, four bodies. Measured 2026-12-24, 14:59 to 15:48 UTC, at d5d03e24a2e with scratch/corners/run.sh unchanged, AT=3 (4 cores, 14 GB free), FreeCAD 1.1.4.
+
+== free2-fill.txt
+@@ MADE free2 fill: 17547 mm3 (16653 asked), 1715 faces, worst element 0.006647496338159473, tries 1, needles '', valid True, 131 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 32/68/11/17  limit-limit 0/0/28/30  limit-skin 0/149/0/0  skin-skin 117/56/7/10 ['The body came out with 17.5 cm3 of material, and 16.7 cm3 were asked for.']
+@@ FORM free2 fill refused: This body could not be made into a form that can be edited: it has thin or crowded places. Take the solid instead, or a body with a larger smallest thickness.
+@@ body /home/user/Fission-180/scratch/corners/free2-fill.brep 17546.6 mm3, 1715 faces
+@@ free2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ free2 mesh 1: 41869 nodes 98 s, most memory so far 1.1 GB solver 1.2 GB FreeCAD, counted 2.387 surely 2.504 at [-1.071, -10.762, -0.3765], sharp None own None cut None
+@@    Load Case 1 SF 2.387 / 2.504, 115.6 MPa at [-1.071, -10.762, -0.3765], in a crease, an inside corner of 134 degrees between two faces of its skin (at one point there 89.1 MPa), elements 0.338, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 3.028461694642822
+@@    Aside SF 6.31 / 7.783, 43.74 MPa at [38.9928, 6.8417, 10.1477], in a crease, an inside corner of 161 degrees between two faces of its skin (at one point there 34.86 MPa), elements 2.24, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 6.310377703225315
+@@ free2 mesh 2: 117909 nodes 251 s, most memory so far 2.3 GB solver 1.8 GB FreeCAD, counted 2.06 surely 2.508 at [-1.0482, -10.8301, -0.252], sharp None own None cut None
+@@    Load Case 1 SF 2.06 / 2.508, 134 MPa at [-1.0482, -10.8301, -0.252], in a crease, an inside corner of 134 degrees between two faces of its skin (at one point there 160.3 MPa), elements 0.124, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 3.8133974496245857
+@@    Aside SF 4.903 / 6.204, 56.29 MPa at [38.4195, 7.2325, 9.9138], in a crease, an inside corner of 161 degrees between two faces of its skin (at one point there 49.34 MPa), elements 0.711, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 4.9030318469803325
+@@ VERDICT free2 (2 asked): red unknown | Safety factor 2.06, wanted 2, but nobody can judge the stress in one inside corner of the new skin (at 25, -5, 5.37 mm): its faces are too different in size there.
+@@ done
+
+== free2-flat.txt
+@@ MADE free2 flat: 17550 mm3 (16653 asked), 1711 faces, worst element 0.0039800130351591535, tries 1, needles '', valid True, 89 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 35/51/15/4  limit-limit 0/0/28/30  limit-skin 0/148/0/0  skin-skin 115/54/7/9 ['The body came out with 17.5 cm3 of material, and 16.7 cm3 were asked for.']
+@@ FORM free2 flat refused: This body could not be made into a form that can be edited: it has thin or crowded places. Take the solid instead, or a body with a larger smallest thickness.
+@@ body /home/user/Fission-180/scratch/corners/free2-flat.brep 17550.0 mm3, 1711 faces
+@@ free2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ free2 mesh 1: 42048 nodes 116 s, most memory so far 1.1 GB solver 1.3 GB FreeCAD, counted 2.355 surely 2.46 at [-1.071, -10.762, -0.3765], sharp None own None cut None
+@@    Load Case 1 SF 2.355 / 2.46, 117.2 MPa at [-1.071, -10.762, -0.3765], in a crease, an inside corner of 134 degrees between two faces of its skin (at one point there 92.49 MPa), elements 0.43, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 3.2949104172289165
+@@    Aside SF 6.3 / 7.785, 43.81 MPa at [38.9928, 6.8417, 10.1477], in a crease, an inside corner of 161 degrees between two faces of its skin (at one point there 34.97 MPa), elements 2.24, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 6.299761007894951
+@@ free2 mesh 2: 126547 nodes 290 s, most memory so far 2.6 GB solver 1.8 GB FreeCAD, counted 2.089 surely 2.514 at [-1.0482, -10.8301, -0.252], sharp None own None cut None
+@@    Load Case 1 SF 2.089 / 2.514, 132.1 MPa at [-1.0482, -10.8301, -0.252], in a crease, an inside corner of 134 degrees between two faces of its skin (at one point there 147.2 MPa), elements 0.122, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 3.0631884541078076
+@@    Aside SF 4.908 / 6.21, 56.24 MPa at [38.4195, 7.2325, 9.9138], in a crease, an inside corner of 161 degrees between two faces of its skin (at one point there 49.29 MPa), elements 0.711, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 4.907617112771084
+@@ VERDICT free2 (2 asked): red unknown | Safety factor 2.09, wanted 2, but nobody can judge the stress in one inside corner of the new skin (at 25, -5, 5.37 mm): its faces are too different in size there.
+@@ done
+
+== free2-old.txt
+@@ MADE free2 old: 17275 mm3 (16653 asked), 2990 faces, worst element 0.006037663725100307, tries 2, needles '', valid True, 215 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 27/69/28/7  limit-limit 0/0/28/32  limit-skin 0/150/0/0  skin-skin 194/114/43/76 ['The body came out with 17.2 cm3 of material, and 16.7 cm3 were asked for.', 'A thin place was held to its cubes, so that it stays as the study found it.']
+@@ FORM free2 old refused: This body could not be made into a form that can be edited: it would be 5.9 mm away from the body near (13.1, 6.663, 5). Take the solid instead, or a body with a larger smallest thickness.
+@@ body /home/user/Fission-180/scratch/corners/free2-old.brep 17275.2 mm3, 2990 faces
+@@ free2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ free2 mesh 1: 52461 nodes 147 s, most memory so far 1.6 GB solver 1.7 GB FreeCAD, counted 2.512 surely 2.512 at [3.9952, 0.1969, 0.0], sharp None own None cut None
+@@    Load Case 1 SF 2.512 / 2.512, 109.9 MPa at [3.9952, 0.1969, 0.0], at the edge of what Fixed 1 holds (there 220.1 MPa, grown 1.18 times), elements 0.31, open '' rough True long False least 2.780186687626008
+@@    Aside SF 3.674 / 7.139, 75.11 MPa at [20.5365, 4.6085, 6.1586], in a crease, an inside corner of 94.1 degrees between two faces of its skin (at one point there 39.26 MPa), elements 0.865, open 'two faces of the new skin meet there in an inside corner of 94 degrees' rough True long True least 3.6744079320633647
+@@ free2 mesh 2: 148301 nodes 402 s, most memory so far 3.1 GB solver 2.5 GB FreeCAD, counted 2.305 surely 2.511 at [-0.1657, -11.4234, 10.855], sharp None own None cut None
+@@    Load Case 1 SF 2.305 / 2.511, 119.8 MPa at [-0.1657, -11.4234, 10.855], in a crease, an inside corner of 147 degrees between two faces of its skin (at one point there 130.1 MPa), elements 0.14, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 3.1019693369840864
+@@    Aside SF 2.747 / 5.411, 100.5 MPa at [20.5365, 4.6085, 6.1586], in a crease, an inside corner of 94.1 degrees between two faces of its skin (at one point there 65.89 MPa), elements 0.239, open 'two faces of the new skin meet there in an inside corner of 94 degrees' rough True long True least 3.728154137641826
+@@ VERDICT free2 (2 asked): red unknown | Safety factor 2.3, wanted 2, but nobody can judge the stress in one inside corner of the new skin (at 25, -5, 5.76 mm): its faces are too different in size there.
+@@ done
+
+== r3_print_1-fill.txt
+@@ MADE r3_print_1 fill: 18019 mm3 (18085 asked), 1681 faces, worst element 0.0026847858478237455, tries 1, needles '', valid True, 44 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 25/67/12/20  limit-limit 0/0/28/24  limit-skin 0/136/0/0  skin-skin 93/35/5/0 []
+@@ FORM r3_print_1 fill: 17979 mm3 246 faces, 65 s
+@@ body /home/user/Fission-180/scratch/corners/r3_print_1-fill.brep 18019.0 mm3, 1681 faces
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 42703 nodes 101 s, most memory so far 1.1 GB solver 1.2 GB FreeCAD, counted 2.384 surely 2.572 at [14.0, 14.0, -4.0], sharp None own None cut None
+@@    Load Case 1 SF 2.384 / 2.572, 115.8 MPa at [14.0, 14.0, -4.0], in a crease, an inside corner of 120 degrees between two faces of its skin (at one point there 71.71 MPa), elements 3.46, open 'two faces of the new skin meet there in an inside corner of 120 degrees' rough True long True least 2.383597884318217
+@@    Aside SF 7.308 / 7.497, 37.77 MPa at [14.0, 14.0, -4.0], in a crease, an inside corner of 120 degrees between two faces of its skin (at one point there 28.7 MPa), elements 3.46, open 'two faces of the new skin meet there in an inside corner of 120 degrees' rough True long True least 7.307828850056261
+@@ print mesh 2: 116896 nodes 241 s, most memory so far 2.3 GB solver 1.7 GB FreeCAD, counted 1.901 surely 2.592 at [1.464, -10.0, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 1.901 / 2.592, 145.2 MPa at [1.464, -10.0, 10.0], in a crease, an inside corner of 135 degrees between two faces of its skin (at one point there 126.3 MPa), elements 0.163, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 3.7051688031477163
+@@    Aside SF 5.875 / 7.497, 46.98 MPa at [1.464, -10.0, 10.0], in a crease, an inside corner of 135 degrees between two faces of its skin (at one point there 41.42 MPa), elements 0.163, open 'the faces of the new skin are wide there against the thickness of the part' rough True long False least 7.048876926608532
+@@ VERDICT print (2 asked): amber unknown | Close to the limit: the safety factor is somewhere between 1.9 and 2.59, wanted 2. The stress there has no settled value: the faces of the new skin are wide there against the thickness of the part.
+@@ done
+
+== r3_print_1-flat.txt
+@@ MADE r3_print_1 flat: 18023 mm3 (18085 asked), 1680 faces, worst element 0.0026827718745243865, tries 1, needles '', valid True, 67 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 26/49/18/8  limit-limit 0/0/28/24  limit-skin 0/142/0/0  skin-skin 86/30/5/0 []
+@@ FORM r3_print_1 flat: 17979 mm3 246 faces, 71 s
+@@ body /home/user/Fission-180/scratch/corners/r3_print_1-flat.brep 18023.2 mm3, 1680 faces
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 42058 nodes 91 s, most memory so far 1.1 GB solver 1.2 GB FreeCAD, counted 2.354 surely 2.71 at [12.9333, 12.9333, -2.9333], sharp None own None cut None
+@@    Load Case 1 SF 2.354 / 2.71, 117.3 MPa at [12.9333, 12.9333, -2.9333], in a crease, an inside corner of 120 degrees between two faces of its skin (at one point there 75.13 MPa), elements 3.46, open 'two faces of the new skin meet there in an inside corner of 120 degrees' rough True long True least 2.3536750271125504
+@@    Aside SF 7.288 / 7.511, 37.87 MPa at [14.0, 14.0, -4.0], in a crease, an inside corner of 120 degrees between two faces of its skin (at one point there 28.55 MPa), elements 2.98, open 'two faces of the new skin meet there in an inside corner of 120 degrees' rough True long True least 7.288117710029788
+@@ print mesh 2: 107933 nodes 203 s, most memory so far 2.0 GB solver 1.6 GB FreeCAD, counted 2.136 surely 2.648 at [14.0, 14.0, -4.0], sharp None own None cut None
+@@    Load Case 1 SF 2.136 / 2.648, 129.2 MPa at [14.0, 14.0, -4.0], in a crease, an inside corner of 120 degrees between two faces of its skin (at one point there 103.4 MPa), elements 0.845, open 'two faces of the new skin meet there in an inside corner of 120 degrees' rough True long False least 3.7176457150148363
+@@    Aside SF 6.659 / 7.502, 41.44 MPa at [14.0, 14.0, -4.0], in a crease, an inside corner of 120 degrees between two faces of its skin (at one point there 33.64 MPa), elements 0.845, open 'two faces of the new skin meet there in an inside corner of 120 degrees' rough True long False least 7.292958764300681
+@@ VERDICT print (2 asked): red unknown | Safety factor 2.14, wanted 2, but nobody can judge the stress in one inside corner of the new skin (at 35, -5, 5 mm): its faces are too different in size there.
+@@ done
+
+== r3_print_1-old.txt
+@@ MADE r3_print_1 old: 18188 mm3 (18085 asked), 1757 faces, worst element 0.0026874838220860503, tries 1, needles '', valid True, 131 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 25/64/27/24  limit-limit 0/0/28/30  limit-skin 0/134/0/0  skin-skin 121/81/27/16 []
+@@ FORM r3_print_1 old refused: This body could not be made into a form that can be edited: it has thin or crowded places. Take the solid instead, or a body with a larger smallest thickness.
+@@ body /home/user/Fission-180/scratch/corners/r3_print_1-old.brep 18188.5 mm3, 1757 faces
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 43480 nodes 100 s, most memory so far 1.2 GB solver 1.2 GB FreeCAD, counted 1.046 surely 1.959 at [11.2731, -2.1735, 3.921], sharp None own None cut None
+@@    Load Case 1 SF 1.046 / 1.959, 263.9 MPa at [11.2731, -2.1735, 3.921], in a crease, an inside corner of 97.9 degrees between two faces of its skin (at one point there 128.1 MPa), elements 0.907, open 'two faces of the new skin meet there in an inside corner of 98 degrees' rough True long True least 1.045699529966677
+@@    Aside SF 6.437 / 7.467, 42.88 MPa at [11.2731, -2.1735, 3.921], in a crease, an inside corner of 97.9 degrees between two faces of its skin (at one point there 20.46 MPa), elements 0.907, open 'two faces of the new skin meet there in an inside corner of 98 degrees' rough True long True least 6.436933948151931
+@@ print mesh 2: 162987 nodes 695 s, most memory so far 4.3 GB solver 2.1 GB FreeCAD, counted 0.6091 surely 1.29 at [11.2194, -1.9714, 3.9434], sharp None own None cut None
+@@    Load Case 1 SF 0.6091 / 1.29, 453.2 MPa at [11.2194, -1.9714, 3.9434], in a crease, an inside corner of 97.9 degrees between two faces of its skin (at one point there 387.1 MPa), elements 0.151, open 'two faces of the new skin meet there in an inside corner of 98 degrees' rough False long False least None
+@@    Aside SF 4.037 / 7.44, 68.37 MPa at [11.0447, -1.9163, 4.0576], in a crease, an inside corner of 44.5 degrees between two faces of its skin (at one point there 43.03 MPa), elements 0.176, open 'two faces of the new skin meet there in an inside corner of 44 degrees' rough True long False least 6.856518263247239
+@@ VERDICT print (2 asked): red weak | Weaker than you asked for: the safety factor is between 0.609 and 1.28, wanted 2.
+@@ done
+
+== r3_print_3-fill.txt
+@@ MADE r3_print_3 fill: 19889 mm3 (19918 asked), 1721 faces, worst element 0.005969311376844577, tries 1, needles '', valid True, 87 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 16/44/20/29  limit-limit 0/0/28/51  limit-skin 0/151/0/0  skin-skin 125/34/6/4 []
+@@ FORM r3_print_3 fill: 19847 mm3 261 faces, 36 s
+@@ body /home/user/Fission-180/scratch/corners/r3_print_3-fill.brep 19888.8 mm3, 1721 faces
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 42042 nodes 99 s, most memory so far 1.1 GB solver 1.2 GB FreeCAD, counted 2.627 surely 2.627 at [3.9952, 0.1961, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.627 / 2.627, 105 MPa at [3.9952, 0.1961, 10.0], at the edge of what Fixed 1 holds (there 213.4 MPa, grown 1.14 times), elements 0.308, open '' rough True long False least 3.1435816780121417
+@@    Aside SF 7.819 / 7.819, 35.3 MPa at [4.0, 0.0, 2.6411], away from held edges, elements 1.18, open '' rough False long False least 9.493354877393866
+@@ print mesh 2: 97359 nodes 196 s, most memory so far 1.9 GB solver 1.7 GB FreeCAD, counted 2.597 surely 2.597 at [3.9642, 0.5341, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.597 / 2.597, 106.3 MPa at [3.9642, 0.5341, 10.0], at the edge of what Fixed 1 holds (there 242 MPa, grown 1.14 times), elements 0.202, open '' rough True long False least 3.5942806876845523
+@@    Aside SF 7.855 / 7.855, 35.14 MPa at [3.9731, 0.4627, 1.8528], away from held edges, elements 0.505, open '' rough False long False least 9.376513444000219
+@@ VERDICT print (2 asked): red unknown | Safety factor 2.6, wanted 2, but nobody can judge the stress in one inside corner of the new skin (at 35, 5, 5 mm): its faces are too different in size there.
+@@ done
+
+== r3_print_3-flat.txt
+@@ MADE r3_print_3 flat: 19937 mm3 (19918 asked), 1708 faces, worst element 0.003296333001837732, tries 2, needles '', valid True, 253 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 20/37/19/14  limit-limit 0/0/28/53  limit-skin 0/141/0/0  skin-skin 110/25/11/1 []
+@@ FORM r3_print_3 flat refused: This body could not be made into a form that can be edited: its surface goes through itself. Take the solid instead, or a body with a larger smallest thickness.
+@@ body /home/user/Fission-180/scratch/corners/r3_print_3-flat.brep 19937.2 mm3, 1708 faces
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 41022 nodes 87 s, most memory so far 1.1 GB solver 1.2 GB FreeCAD, counted 2.591 surely 2.591 at [3.9953, 0.1942, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.591 / 2.591, 106.5 MPa at [3.9953, 0.1942, 10.0], at the edge of what Fixed 1 holds (there 216.7 MPa, grown 1.22 times), elements 0.342, open '' rough True long False least 3.046797837088043
+@@    Aside SF 7.852 / 7.852, 35.15 MPa at [4.0, 0.0, 1.1948], away from held edges, elements 0.623, open '' rough False long False least 10.603154460147852
+@@ print mesh 2: 87664 nodes 189 s, most memory so far 1.7 GB solver 1.6 GB FreeCAD, counted 2.603 surely 2.603 at [3.9976, -0.1382, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.603 / 2.603, 106 MPa at [3.9976, -0.1382, 10.0], at the edge of what Fixed 1 holds (there 261 MPa, grown 1.22 times), elements 0.226, open '' rough True long False least 3.7275173246678075
+@@    Aside SF 7.857 / 7.857, 35.13 MPa at [3.9914, 0.2621, 1.7847], away from held edges, elements 0.243, open '' rough False long False least 9.490002671776764
+@@ VERDICT print (2 asked): red unknown | Safety factor 2.59, wanted 2, but nobody can judge the stress in one inside corner of the new skin (at 35, 5, 5 mm): its faces are too different in size there.
+@@ done
+
+== r3_print_3-old.txt
+@@ MADE r3_print_3 old: 19957 mm3 (19918 asked), 1606 faces, worst element 0.005548024712657462, tries 1, needles '', valid True, 116 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 17/40/15/23  limit-limit 0/0/28/53  limit-skin 0/152/0/0  skin-skin 155/112/9/9 []
+@@ FORM r3_print_3 old refused: This body could not be made into a form that can be edited: a strength check could not be run on it. Take the solid instead, or a body with a larger smallest thickness.
+@@ body /home/user/Fission-180/scratch/corners/r3_print_3-old.brep 19957.0 mm3, 1606 faces
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 40325 nodes 89 s, most memory so far 1.1 GB solver 1.2 GB FreeCAD, counted 2.582 surely 2.582 at [3.9586, 0.5741, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.582 / 2.582, 106.9 MPa at [3.9586, 0.5741, 10.0], at the edge of what Fixed 1 holds (there 210.9 MPa, grown 1.19 times), elements 0.316, open '' rough False long False least 3.352017069883864
+@@    Aside SF 7.664 / 7.895, 36.01 MPa at [18.4793, -13.8051, 1.8882], in a crease, an inside corner of 133 degrees between two faces of its skin (at one point there 24.97 MPa), elements 1.21, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 7.663540408314136
+@@ print mesh 2: 90805 nodes 152 s, most memory so far 1.6 GB solver 1.6 GB FreeCAD, counted 2.584 surely 2.584 at [3.9978, -0.1328, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.584 / 2.584, 106.8 MPa at [3.9978, -0.1328, 10.0], at the edge of what Fixed 1 holds (there 267.4 MPa, grown 1.19 times), elements 0.215, open '' rough True long False least 3.8707754557509744
+@@    Aside SF 5.905 / 7.891, 46.74 MPa at [18.4483, -13.7077, 1.8964], in a crease, an inside corner of 133 degrees between two faces of its skin (at one point there 36.24 MPa), elements 0.359, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 5.904598788471164
+@@ VERDICT print (2 asked): red unknown | Safety factor 2.58, wanted 2, but nobody can judge the stress in one inside corner of the new skin (at 35, 5, 5 mm): its faces are too different in size there.
+@@ done
+
+== r4_print_3-fill.txt
+@@ MADE r4_print_3 fill: 18524 mm3 (18435 asked), 1483 faces, worst element 0.004394199493232848, tries 1, needles '', valid True, 210 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 15/37/6/22  limit-limit 0/0/28/0  limit-skin 0/83/0/0  skin-skin 9/3/0/1 ['A slit or a wall too thin to make was rounded off.']
+@@ FORM r4_print_3 fill refused: This body could not be made into a form that can be edited: a strength check could not be run on it. Take the solid instead, or a body with a larger smallest thickness.
+@@ body /home/user/Fission-180/scratch/corners/r4_print_3-fill.brep 18523.6 mm3, 1483 faces
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 39523 nodes 82 s, most memory so far 1.0 GB solver 1.1 GB FreeCAD, counted 2.671 surely 2.671 at [3.9551, -0.5976, 0.0], sharp None own None cut None
+@@    Load Case 1 SF 2.671 / 2.671, 103.3 MPa at [3.9551, -0.5976, 0.0], at the edge of what Fixed 1 holds (there 205.9 MPa, grown 1.19 times), elements 0.323, open '' rough False long False least 3.549438692733196
+@@    Aside SF 7.58 / 7.58, 36.41 MPa at [4.0, -0.0, 10.0], at the edge of what Fixed 1 holds (there 36.41 MPa, grown 1.01 times), elements 0.392, open '' rough False long False least 12.915399469321745
+@@ print mesh 2: 89551 nodes 177 s, most memory so far 1.7 GB solver 1.5 GB FreeCAD, counted 2.692 surely 2.692 at [3.9992, -0.0778, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.692 / 2.692, 102.5 MPa at [3.9992, -0.0778, 10.0], at the edge of what Fixed 1 holds (there 273.2 MPa, grown 1.19 times), elements 0.127, open '' rough False long False least 4.434415678902071
+@@    Aside SF 7.558 / 7.558, 36.52 MPa at [4.0, -0.0, 10.0], at the edge of what Fixed 1 holds (there 36.52 MPa, grown 1.01 times), elements 0.138, open '' rough False long False least 12.780632986285912
+@@ VERDICT print (2 asked): green good | Strong enough: safety factor 2.67, wanted 2.
+@@ done
+
+== r4_print_3-flat.txt
+@@ MADE r4_print_3 flat: 18531 mm3 (18435 asked), 1486 faces, worst element 0.004345049493651702, tries 1, needles '', valid True, 225 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 27/19/11/6  limit-limit 0/0/28/0  limit-skin 0/88/0/0  skin-skin 8/2/0/0 ['A slit or a wall too thin to make was rounded off.']
+@@ FORM r4_print_3 flat refused: This body could not be made into a form that can be edited: a strength check could not be run on it. Take the solid instead, or a body with a larger smallest thickness.
+@@ body /home/user/Fission-180/scratch/corners/r4_print_3-flat.brep 18531.3 mm3, 1486 faces
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 39433 nodes 85 s, most memory so far 1.0 GB solver 1.1 GB FreeCAD, counted 2.691 surely 2.691 at [3.995, -0.1994, 0.0], sharp None own None cut None
+@@    Load Case 1 SF 2.691 / 2.691, 102.6 MPa at [3.995, -0.1994, 0.0], at the edge of what Fixed 1 holds (there 205.7 MPa, grown 1.18 times), elements 0.343, open '' rough False long False least 3.569526176974824
+@@    Aside SF 7.593 / 7.593, 36.35 MPa at [4.0, -0.0, 10.0], at the edge of what Fixed 1 holds (there 36.35 MPa, grown 1.01 times), elements 0.42, open '' rough False long False least 12.91995073696831
+@@ print mesh 2: 101198 nodes 212 s, most memory so far 2.0 GB solver 1.5 GB FreeCAD, counted 2.678 surely 2.678 at [3.9991, 0.0833, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.678 / 2.678, 103.1 MPa at [3.9991, 0.0833, 10.0], at the edge of what Fixed 1 holds (there 283.1 MPa, grown 1.18 times), elements 0.131, open '' rough False long False least 4.790443075758846
+@@    Aside SF 7.557 / 7.557, 36.52 MPa at [4.0, -0.0, 10.0], at the edge of what Fixed 1 holds (there 36.52 MPa, grown 1.01 times), elements 0.138, open '' rough False long False least 13.079150015124478
+@@ VERDICT print (2 asked): green good | Strong enough: safety factor 2.68, wanted 2.
+@@ done
+
+== r4_print_3-old.txt
+@@ MADE r4_print_3 old: 18452 mm3 (18435 asked), 1423 faces, worst element 0.009572190163939823, tries 1, needles '', valid True, 213 s; mm of inside corners at 30-40/40-55/55-70/70+: kept-skin 19/24/22/18  limit-limit 0/0/28/0  limit-skin 0/83/0/0  skin-skin 31/12/6/1 ['A slit or a wall too thin to make was rounded off.']
+@@ FORM r4_print_3 old: 18412 mm3 154 faces, 47 s
+@@ body /home/user/Fission-180/scratch/corners/r4_print_3-old.brep 18451.9 mm3, 1423 faces
+@@ print goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@ print mesh 1: 39499 nodes 89 s, most memory so far 1.0 GB solver 1.1 GB FreeCAD, counted 2.692 surely 2.692 at [3.9573, -0.5827, 0.0], sharp None own None cut None
+@@    Load Case 1 SF 2.692 / 2.692, 102.5 MPa at [3.9573, -0.5827, 0.0], at the edge of what Fixed 1 holds (there 203 MPa, grown 1.2 times), elements 0.344, open '' rough False long False least 3.634208221723073
+@@    Aside SF 7.561 / 7.561, 36.5 MPa at [4.0, -0.0, 10.0], at the edge of what Fixed 1 holds (there 36.5 MPa, grown 1.01 times), elements 0.397, open '' rough False long False least 9.458010116495817
+@@ print mesh 2: 79815 nodes 144 s, most memory so far 1.4 GB solver 1.4 GB FreeCAD, counted 2.685 surely 2.685 at [3.9992, 0.0793, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.685 / 2.685, 102.8 MPa at [3.9992, 0.0793, 10.0], at the edge of what Fixed 1 holds (there 287.9 MPa, grown 1.2 times), elements 0.127, open '' rough False long False least 3.7000112074869747
+@@    Aside SF 7.529 / 7.529, 36.66 MPa at [4.0, -0.0, 10.0], at the edge of what Fixed 1 holds (there 36.66 MPa, grown 1.01 times), elements 0.135, open '' rough False long False least 8.763779232092222
+@@ print mesh 3: 176735 nodes 580 s, most memory so far 4.5 GB solver 2.2 GB FreeCAD, counted 2.682 surely 2.682 at [3.9999, 0.0267, 10.0], sharp None own None cut None
+@@    Load Case 1 SF 2.682 / 2.682, 102.9 MPa at [3.9999, 0.0267, 10.0], at the edge of what Fixed 1 holds (there 389.6 MPa, grown 1.2 times), elements 0.045, open '' rough False long False least 3.4383195305784273
+@@    Aside SF 7.52 / 7.52, 36.7 MPa at [3.9996, 0.0534, 10.0], at the edge of what Fixed 1 holds (there 36.7 MPa, grown 1.01 times), elements 0.0467, open '' rough False long False least 9.25635861290571
+@@ VERDICT print (2 asked): amber unknown | Close to the limit: safety factor 2.68, wanted 2, and it could not be checked on a finer mesh: The elements at another small inside corner stayed too long to see how high its stress is.
+@@ done
+
