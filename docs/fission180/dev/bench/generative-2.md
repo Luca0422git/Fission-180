@@ -3,6 +3,18 @@
 Commit: `0b6f69f158e85043c6731475f173b40ee31c93ca` (`next/gen-f`), FreeCAD 1.1.4 without a window, `generative_real_check.one(name)` and `generative_bracket.main()`.
 Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a time, two cores each. No code was changed; a small wrapper outside the repository writes down every weight tried and lets the search wait 55 minutes instead of the check's own 15.
 
+## The BAD lines of cut and print are the check's, not the parts'
+
+Since this commit the room in front of a flat face has another form for each way of making (`generative.OPENS`: print slope, cut straight, the rest round). The parts are made with the right one, but `generative_real_check.py` (lines 66 and 87) measures with `gen.Space(study)`, which is always the round one. Measured again on the kept files with `gen.Space(study, opens)`, mm3 inside what must stay free:
+
+| Part | round (what the check uses) | slope | straight | its own form |
+|---|---|---|---|---|
+| print | 1310 | 0 | 0 | slope: 0 |
+| cut | 1486 | 549.5 | 0 | straight: 0 |
+| mill | 0 | 0 | 0 | round: 0 |
+
+The part of print is the same as on 2d8758055f4 to the last digit, where it passed this check.
+
 ## Every run
 
 | Run | State | ok | BAD | Outcome | Weight (g) | Safety factor | Finer mesh (before -> finer) | Weights tried | Verdict | Seconds (whole run) |
@@ -10,7 +22,7 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | cut | finished | 11 | 2 | Outcome 1 | 39.7 | 2.09 (asked 2) | 2.44 -> 2.43, 2.09 -> 2.11 | 6 | meets:  | 357.3 |
 | mill | finished | 12 | 1 | Outcome 1 | 71.49 | 1.82 (asked 2) | not run (not near the limit) | 2 | below: Checked with a Static Stress study: a safety factor of 1.82 was found where 2 was asked. The highest stress is at Left, a body you keep: made thicker or bigger it carries more. | 374.8 |
 | print | finished | 11 | 2 | Outcome 1 | 48.95 | 2 (asked 2) | 2.38 -> 2 | 2 | meets:  | 379.8 |
-| free | running | 11 | 0 | Outcome 1 | 52.25 | 2.04 (asked 2) | 2.44 -> 2.22 | 3 | meets:  |  |
+| free | finished | 12 | 0 | Outcome 1 | 52.25 | 2.04 (asked 2) | 2.44 -> 2.22, 2.04 -> 2.05 | 3 | meets:  | 363.8 |
 | bracket | running | 0 | 0 | | | | |  | |  |
 
 ## Where each weight tried has its highest stress
@@ -28,6 +40,8 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | print | outcome 1, body 1 of shape 1 | 2 (2.93) | 48.95 | 138 MPa, is at 1.84, -10, 10 (0.062 mm from the surface of Left) |
 | print | outcome 1, body 2 of shape 2 | 1.73 (1.81) | 45.07 | 159.6 MPa, is at 1.23, 10.1, 10.1 (0.079 mm from the surface of Left) |
 | free | outcome 1, body 1 of shape 1 | 2.54 (2.68) | 72.39 | 108.7 MPa, is at 4, 0, 10 (0 mm from the surface of Left) |
+| free | outcome 1, body 2 of shape 2 | 2.22 (2.58) | 61.46 | 124.1 MPa, is at 4, 0, 0 (0 mm from the surface of Left) |
+| free | outcome 1, body 3 of shape 3 | 2.04 (2.49) | 52.25 | 135.2 MPa, is at 3.78, -1.3, 10 (0 mm from the surface of Left) |
 
 pair and gravity are left out: their default weight for "stiff" is still being changed.
 
@@ -241,6 +255,25 @@ generative real ok in the solid too the holes are free and the kept bodies whole
 generative real ok it weighs what the outcome does
 generative real ok one Undo takes it away
 generative real ok Redo brings it back
+generative real ok saved and opened again 2.43 MB
+generative real done 12
+wrapper done 363 s
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 124.1 MPa, is at 4, 0, 0 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, the solid of this body has a strip of a face
+[Fission 180] Generative Study 1: outcome 1, next: 52.24 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 52.24 g
+[Fission 180] simulation Study 1 - Static Stress solved: 17065 nodes, max von Mises 135.2 MPa, max displacement 0.2135 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 17065 nodes, max von Mises 37.05 MPa, max displacement 0.05453 mm
+[Fission 180] shape check done: Done
+[Fission 180] simulation Study 1 - Static Stress solved: 19754 nodes, max von Mises 134.6 MPa, max displacement 0.2143 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 19754 nodes, max von Mises 37.03 MPa, max displacement 0.05461 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, checked again with a finer mesh: safety factor 2.05, before 2.04
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 2.04 (estimate 2.49), movement 0.2143 mm (estimate 0.2232), 52.25 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.23, too thin 0.0744, met True: 7 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 135.2 MPa, is at 3.78, -1.3, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: done in 357 s
+[Fission 180] Design from Outcome 1 made from Outcome 1
 ```
 
 ## bracket: what it printed
