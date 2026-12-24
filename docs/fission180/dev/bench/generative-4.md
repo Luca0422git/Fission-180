@@ -11,7 +11,7 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | mill | finished | 21 | 0 | Outcome 1 | 52.4 | 2.28 (asked 2) | 2.4 -> 2.42, 2.35 -> 2.4, 2.31 -> 2.28 | 3 | meets:  | 1428.9 |
 | cut2 | finished | 21 | 0 | Outcome 1 | 45.27 | 2.35 (asked 2) | 2.06 -> 1.72, 2.39 -> 2.34, 2.4 -> 2.37, 2.37 -> 2.36, 2.38 -> 2.35 | 6 | meets:  | 911.6 |
 | print | finished | 21 | 0 | Outcome 1 | 44.22 | 2.04 (asked 2) | 2.3 -> 2.28, 2.27, 2.05 -> 2.04 | 4 | meets:  | 1589.0 |
-| free | running | 19 | 0 | Outcome 1 | 54.57 | 2.28 (asked 2) | 2.41 -> 2.4, 2.43 -> 2.37, 2.28 -> 2.29 | 3 | meets:  |  |
+| free | finished | 20 | 0 | Outcome 1 | 54.57 | 2.28 (asked 2) | 2.41 -> 2.4, 2.43 -> 2.37, 2.28 -> 2.29 | 3 | meets:  | 1505.9 |
 | pair | running | 0 | 0 | | | | |  | |  |
 | gravity | waiting | 0 | 0 | | | | |  | |  |
 | bracket | waiting | 0 | 0 | | | | |  | |  |
@@ -169,6 +169,7 @@ Made afterwards from the saved design with the check of 1a299c96ead (a script ou
 - `LOOK   mesh 4, Aside, turned down, but measured: OUTSIDE the rims 93.363 MPa (+22.9 %) at [39.6699, 6.9833, 0.9901], elements 0.169 mm`
 - `LOOK      [39.6699, 6.9833, 0.9901]: [(0.0, 33.1, 'inside', 2.478, [(1.918, 'Plane'), (1.483, 'Plane')]), (0.0, 20.9, 'inside', 2.217, [(1.918, 'Plane'), (2.129, 'Plane')]), (0.0, 38.6, 'outside', 2.018, [(2.129, 'Plane'), (1.684, 'Plane')]), (0.0, 90.3, 'outside', 1.64, [(1.483, 'Plane'), (1.65, 'Plane')]), (0.0, 49.7, 'outside', 2.216, [(1.684, 'Plane'), (2.051, 'Plane')]), (0.0, 33.0, 'inside', 2.39, [(2.036, 'Plane'), (2.051, 'Plane')])]`
 - `LOOK done`
+- `LOOK free Outcome 1: 54.57 g, safety in the run 2.283, 1393 faces, cube 2.331 mm`
 
 ## Passes where a finer mesh raised the stress by more than the room left
 
@@ -818,6 +819,9 @@ generative real ok in the form too the holes are free and the kept bodies whole 
 generative real ok it weighs what the outcome does
 generative real ok one Undo takes it away
 generative real ok Redo brings it back
+generative real ok saved and opened again 6.70 MB
+generative real done 20
+wrapper done 1505 s
 ```
 
 ## pair: what it printed
