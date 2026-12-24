@@ -579,13 +579,13 @@ COVERED = 0.25  # of such a face: more than that open to new material, and Gener
 
 
 def strips(space, width):
-    """[(mm wide, [x, y, z])] of the space's faces narrower than `width` that no kept body has itself: they end up in the finished part."""
+    """[(mm wide, [x, y, z])] of the space's faces narrower than `width` that no kept or avoided body has itself: they end up in the finished part."""
     import Part
 
     def wide(face):
         return 2.0 * face.Area / face.Length if face.Length else 0.0
 
-    own, out = [f for s in space.keep for f in s.Faces if wide(f) < width], []
+    own, out = [f for s in space.keep + space.avoid for f in s.Faces if wide(f) < width], []
     for face in space.shape.Faces:
         if wide(face) < width:
             at = face.valueAt(*[0.5 * (a + b) for a, b in zip(face.ParameterRange[::2], face.ParameterRange[1::2])])
@@ -1629,8 +1629,9 @@ class Run:
         if state == core.MEETS and (box["make"]["level"] == 2 or not best.get("met", True)):
             state = core.UNMADE
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
+        grown = [str(n) for n in (getattr(best["made"], "facts", None) or {}).get("notes") or []]  # (an opening that grew shut, ...)
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
-        notes = ([self.space.sheet] if self.space.sheet else []) + _weights(task, state, best) + self._no_lighter(task, best) + _left_out(task) + _thickened(best) + ([hollow] if hollow else []) + notes
+        notes = ([self.space.sheet] if self.space.sheet else []) + _weights(task, state, best) + self._no_lighter(task, best) + _left_out(task) + _thickened(best) + ([hollow] if hollow else []) + grown + notes
         why = ""
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
