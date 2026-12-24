@@ -68,7 +68,7 @@ class Opening(unittest.TestCase):
             Name, UndoMode = "Nowhere", 1
 
             def __init__(self, steps):
-                self.UndoCount = steps
+                self.UndoNames, self.RedoNames, self.HasPendingTransaction = ["Step"] * steps, [], False
                 self.seen = []
 
             def __setattr__(self, name, value):

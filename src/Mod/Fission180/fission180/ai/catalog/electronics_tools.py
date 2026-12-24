@@ -139,7 +139,7 @@ PINS = 'pins, "R1.1" or "U1.VCC"'
 
 
 def _which():
-    return string("the design's name; only with several")
+    return string("with several: its name")
 
 
 def _names(description, most=500):
