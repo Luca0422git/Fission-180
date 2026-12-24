@@ -12,6 +12,17 @@ release after 6.0. How to use it: [`docs/fission180/electronics.md`](../../elect
 5. **SWITCH > Push to 3D PCB**, then **CREATE > Create Enclosure from Board**. Move the connector in 2D: its opening goes with it.
 6. **MANUFACTURING > Export Gerber...**: what the window shows is read back from the finished files.
 
+## Pictures
+
+Made by the program itself while I walked through it (`elec_long_walk`).
+
+| | |
+|---|---|
+| ![Simulate: a sentence says that the light blinks, below it the signal over three seconds](pictures/electronics-simulate.jpg) | ![The board: twelve parts, traces laid by the autorouter, a ground pour, the rule check found nothing](pictures/electronics-board.jpg) |
+| **Simulate** says in words what happens | **The board**, routed by the autorouter |
+| ![The enclosure: a box with a lid](pictures/electronics-enclosure.jpg) | ![The board as a photo: green, with its parts and traces](pictures/electronics-render.jpg) |
+| **The enclosure** made from the board | **Render** makes a photo-like picture of it |
+
 ## What works
 
 | | What you can do |
