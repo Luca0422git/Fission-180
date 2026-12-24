@@ -8,6 +8,20 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.6.0.2
+
+**A small update:** results and toolpaths stay in date when only the way a part is drawn changes. Only Fission 180's own files changed.
+
+### Fixed
+
+- **Study results and toolpaths no longer go out of date when nobody changed the part.** A finer or coarser Display Detail was
+  enough on a round part, and so was hiding it, saving, and opening the design again: Simulation asked you to solve again and
+  Manufacture to generate again. Results you saved with an older version are still in date when you open them, if the part
+  is the same.
+- **A linked part no longer counts as changed** because it was drawn finer in one design than in the other.
+- **A free-form part gets the same mesh whether it has been on the screen or not.** Hidden since the design was opened, or solved by
+  an AI app without a window, a sculpted part got a mesh up to half as coarse again as the same part in view.
+
 ## 0.1.0-beta.6.0.1
 
 **A small update:** drawings that open in sight, a smooth gloss on sculpted parts, and answers that can no longer belong to another

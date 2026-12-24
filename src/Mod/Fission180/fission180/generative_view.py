@@ -206,7 +206,7 @@ def _coat_key(study):
     for role, found in (("keep", gen.kept(study)), ("avoid", gen.avoided(study)), ("start", [gen.starting(study)])):
         for body in found:
             if body is not None and _visible(body):
-                rows.append((role, body.Name, sim._shape_key(sim._shape_facts(body, bare=True))))
+                rows.append((role, body.Name, sim._shape_key(sim._shape_facts(body))))
     return (study.Name, tuple(rows))
 
 

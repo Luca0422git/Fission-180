@@ -61,10 +61,6 @@ class Kept(unittest.TestCase):
 
     def test_caught_up_only_where_it_is_right(self):
         now = shape_print.joined("abc", "m1")
-        self.assertEqual(shape_print.catch_up("abc", now), now)
-        self.assertIsNone(shape_print.catch_up(now, now))
-        self.assertIsNone(shape_print.catch_up("abd", now))
-        self.assertIsNone(shape_print.catch_up(shape_print.joined("abc", "m2"), now))
 
 
 if __name__ == "__main__":

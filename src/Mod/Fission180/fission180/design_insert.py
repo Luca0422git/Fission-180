@@ -38,7 +38,7 @@ import shutil
 
 import FreeCAD as App
 
-from . import bodies, components, log, shape_print, taken_over, warn
+from . import bodies, components, log, shape_box, shape_print, taken_over, warn
 
 LINKED_FILE = "Fission180LinkedFile"
 LINKED_STAMP = "Fission180LinkedStamp"  # a digest of the other design's file when last taken
@@ -1657,9 +1657,10 @@ def _same(a, b):
     try:
         if abs(a.Volume - b.Volume) > 1e-6 * max(1.0, abs(b.Volume)):
             return False
+        one, other = shape_box.plain(a), shape_box.plain(b)  # (not as they are drawn)
         return (
-            a.BoundBox.isInside(b.BoundBox.Center)
-            and abs(a.BoundBox.DiagonalLength - b.BoundBox.DiagonalLength) < 1e-6
+            one.isInside(other.Center)
+            and abs(one.DiagonalLength - other.DiagonalLength) < 1e-6
             and shape_print.alike(a, b)  # (a hole moved: the same size, 2026-12-24)
         )
     except Exception:
