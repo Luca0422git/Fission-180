@@ -631,7 +631,7 @@ class Router:
         be moved it is walking round."""
         held, until = set(), time.monotonic() + (0.12 if self.quick else 0.8)
         if self.corner not in ("free", "arc"):
-            for _n in range(2 if self.quick else 5):
+            for _n in range(6 if self.quick else 20):  # (each time one more that cannot give way; the time is the limit)
                 usual, self._field = self._field, self._soft_field(held)
                 try:
                     made = self._walk(goal)
