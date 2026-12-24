@@ -31,9 +31,9 @@ def case(function):
     return function
 
 
-def solve(study, cells, timeout=1500):
-    """The study solved on about `cells` cells; its numbers printed and returned."""
-    cells = int(os.environ.get("COOLING_CELLS", cells))
+def solve(study, cells, timeout=1500, always=False):
+    """The study solved on about `cells` cells (always: whatever COOLING_CELLS says); its numbers printed and returned."""
+    cells = cells if always else int(os.environ.get("COOLING_CELLS", cells))
     kept = cooling_core.GRIDS
     cooling_core.GRIDS = tuple((key, words, cells) for key, words, _n in kept)
     start = time.time()
@@ -75,6 +75,35 @@ def chip(done):
     return [p for p in done["parts"] if p["label"] == "Chip"][0]
 
 
+def still_air(warmer, area):
+    """W/(m2 K) that a warm block as a whole gives to still air of 25 °C when it is `warmer` K over it; area: m2 of the faces
+    the air reaches. M. M. Yovanovich's form for blocks of any shape, on the square root of the area:
+    Nu = 3.47 + 0.97 x 0.513 Ra^0.25. A formula, not read in the original (two people wrote it down from memory alike);
+    good for about 15 %. Flat walls added up give a third too much: the air warmed at the sides flows on over the top."""
+    from fission180 import air_grid_core as ag
+
+    a = ag.air_at(25.0 + warmer / 2.0)
+    length = math.sqrt(area)
+    ra = 9.80665 * a.expansion * warmer * length**3 / (a.viscosity / a.density * a.conductivity / a.density / a.heat)
+    return (3.47 + 0.97 * 0.513 * ra**0.25) * a.conductivity / length
+
+
+def outer_walls(result, size):
+    """((m2, K over the room) of the four outer sides, the same of the lid) of a case standing on Z = 0 at the origin."""
+    import numpy as np
+
+    grid, wide = result.grid, [np.diff(e) for e in result.grid.edges]
+    rows = []
+    for axis, end, at in ((0, -1, 0.0), (0, 1, size[0]), (1, -1, 0.0), (1, 1, size[1]), (2, 1, size[2])):
+        k = int(np.argmin(np.abs(grid.edges[axis] - at)))
+        body, room = (k, k - 1) if end < 0 else (k - 1, k)
+        on = (np.take(result.solid, body, axis=axis) >= 0) & (np.take(result.solid, room, axis=axis) < 0)
+        area = np.outer(*[wide[n] for n in range(3) if n != axis])[on] * 1e-6
+        rows.append((float(area.sum()), float((np.take(result.temperature, body, axis=axis)[on] * area).sum())))
+    parts = [tuple(sum(c) for c in zip(*some)) for some in (rows[:4], rows[4:])]
+    return [(area, warm / area - 25.0) for area, warm in parts]
+
+
 @case
 def closed():
     """No air gets in or out: all the heat goes through the walls, whose outside is as warm as the hand
@@ -89,11 +118,14 @@ def closed():
     # numbers count both sides, so only the sum with the chip and the board is the 2 W)
     inside = sum(walls[n]["to_air"] + walls[n]["radiated"] for n in ("Chip", "Board"))
     near("the walls pass on what the parts give", out + inside, 2.0, 0.1)
-    # by hand: 0.0256 m2 of wall in still air, natural convection about 5 and radiation 0.9 x 5.9 W/(m2 K)
-    wall = 0.5 * (walls["Case"]["mean"] + walls["Lid"]["mean"]) - 25.0
-    by_hand = 2.0 / (0.0256 * (5.0 + 0.9 * 5.9))
-    print("cooling    walls %.1f K over the room, by hand %.1f K" % (wall, by_hand), flush=True)
-    expect("the walls are as warm as by hand", 0.6 * by_hand < wall < 1.6 * by_hand, "%.1f, by hand %.1f" % (wall, by_hand))
+    # by hand: the four sides and the lid (the floor stands on a table) in still air, by the formula for a whole block
+    (sides, side), (top, over) = outer_walls(cooling.air_result(study), (120.0, 80.0, 40.0))
+    area = sides + top
+    warmer = (sides * side + top * over) / area
+    by_air, by_hand = done["balance"]["by_air"], area * warmer * still_air(warmer, area)
+    print("cooling    outside: sides %.1f K, lid %.1f K over the room; by air %.3f W, by the formula %.3f W"
+          % (side, over, by_air, by_hand), flush=True)
+    expect("the walls give the air what the formula says", abs(by_air / by_hand - 1.0) < 0.15, "%.3f, by hand %.3f" % (by_air, by_hand))
 
 
 @case
@@ -167,14 +199,16 @@ def big():
     doc = App.newDocument("Big")
     parts = designs.boxed(doc, size=size, wall=1.0)
     holes = {"case": Part.makeBox(3, 80, 25, V(-1, 60, 10)), "lid": Part.makeBox(80, 80, 3, V(200, 60, 98))}
-    for key, hole in holes.items():
-        shape = parts[key].Shape.cut(hole).removeSplitter()
+    shapes = {key: parts[key].Shape.cut(hole).removeSplitter() for key, hole in holes.items()}
+    shapes["board"] = Part.makeBox(200, 130, 1.6, V(50, 35, 10))
+    for key, shape in shapes.items():
         doc.removeObject(parts[key].Name)
         parts[key] = make_body(doc, shape, key.title())
-        designs.set_material(parts[key], "steel")
+        designs.set_material(parts[key], "fibreglass" if key == "board" else "steel")
     doc.recompute()
     study = sim.create_study(doc, cooling_core.KIND)
-    sim.add_item(study, "load", "part_heat", [(parts["chip"], "")], {"power": 10.0})
+    sim.add_item(study, "load", "part_heat", [(parts["chip"], "")], {"power": 2.0})
+    sim.add_item(study, "load", "part_heat", [(parts["board"], "")], {"power": 8.0})  # (its many small parts together)
     sim.add_item(study, "load", "circuit_board", [(parts["board"], "")])
     low = [f for f in ("Face%d" % n for n in range(1, len(parts["case"].Shape.Faces) + 1))
            if (lambda b: b.XMax < 1.01 and b.XLength > 0.9 and b.YMin > 59 and b.YMax < 141)(parts["case"].Shape.getElement(f).BoundBox)]
@@ -196,14 +230,53 @@ def big():
     come, leave = wall["flow_in"] - wall["flow_out"], lid["flow_out"] - lid["flow_in"]
     near("in by the wall, out by the lid", leave, come, 0.03 * abs(come))
     expect("air goes in below", come > 0, str(done["vents"]))
-    rows = {p["label"]: p for p in done["parts"]}
-    walls = (rows["Case"]["mean"] * parts["case"].Shape.Volume + rows["Lid"]["mean"] * parts["lid"].Shape.Volume) / (
-        parts["case"].Shape.Volume + parts["lid"].Shape.Volume)
-    inside = float(result.temperature_at(np.array([[60.0, 100.0, 90.0], [150.0, 40.0, 90.0], [150.0, 160.0, 90.0]])).mean())
-    print("cooling    big: walls %.1f, air under the lid %.1f, the lid's air leaves at %s" % (walls, inside, lid["temperature"]), flush=True)
-    # 0.22 m2 of wall giving off at most all 10 W, at about 4 + 0.3 x 5.9 .. 5 + 0.9 x 5.9 W/(m2 K)
-    expect("the walls are warm, not more than by hand", 25.5 < walls < 25.0 + 10.0 / (0.2 * 5.5), "%.1f" % walls)
-    expect("the air inside is warmer than the walls", inside > walls + 0.5, "%.1f, walls %.1f" % (inside, walls))
+    (sides, side), (top, over) = outer_walls(result, size)
+    inside = float(result.temperature_at(np.array([[60.0, 100.0, 90.0], [150.0, 40.0, 90.0], [150.0, 160.0, 90.0]])).mean()) - 25.0
+    expect("the air inside is warmer than the walls", inside > max(side, over), "%.1f, walls %.1f and %.1f" % (inside, side, over))
+    # by hand: what does not leave with the air through the lid's grille goes through the sides and the lid (the floor
+    # stands on a table), to still air by the formula for a whole block and as radiation from bare steel
+    carried = 1.184 * 1006.0 * lid["flow_out"] * (lid["temperature"] - 25.0)
+    area = sides + top
+    warmer = (sides * side + top * over) / area
+    shine = cooling_core.emissivity_of("Steel-Generic", 50.0) * 4.0 * 5.67e-8 * (298.15 + warmer / 2.0) ** 3
+    by_hand = area * warmer * (still_air(warmer, area) + shine)
+    print("cooling    big: sides %.1f K, lid %.1f K, air under it %.1f K over the room; the grille carries off %.2f W, the walls "
+          "give %.2f W, by the formula %.2f W" % (side, over, inside, carried, 10.0 - carried, by_hand), flush=True)
+    # (15 %: how good the formula is, settled before the case was first solved this way)
+    expect("the walls give what the formula says", abs((10.0 - carried) / by_hand - 1.0) < 0.15,
+           "%.2f, by hand %.2f" % (10.0 - carried, by_hand))
+
+
+@case
+def few_cells():
+    """A big closed steel case on far too few cells: it settles and its heat adds up, but the second grid says something else
+    by more than the chip's way to its limit. It is not judged then, wherever the result is shown."""
+    from fission180 import simulation_results
+    from Fission180Tests.headless.ai_cam_sim_check import call, data
+
+    doc = App.newDocument("Few")
+    parts = designs.boxed(doc, size=(300.0, 200.0, 100.0), wall=1.0)
+    doc.removeObject(parts["board"].Name)
+    parts["board"] = make_body(doc, Part.makeBox(200, 130, 1.6, V(50, 35, 10)), "Board")
+    for key, material in (("board", "fibreglass"), ("case", "steel"), ("lid", "steel")):
+        designs.set_material(parts[key], material)
+    doc.recompute()
+    study = sim.create_study(doc, cooling_core.KIND)
+    sim.add_item(study, "load", "part_heat", [(parts["board"], "")], {"power": 10.0})
+    sim.add_item(study, "load", "circuit_board", [(parts["board"], "")])
+    sim.add_item(study, "load", "temperature_limit", [(parts["chip"], "")], {"limit": 88.0})
+    doc.recompute()
+    done = solve(study, 3000, always=True)
+    balanced(done, 10.0)
+    found = chip(done)
+    expect("the doubt is more than the way to the limit", found["unsure"] > abs(found["limit"] - cooling_core.peak(found)), str(found))
+    wanted = "Not judged: use a finer grid"
+    expect("in the table", dict((c[0], c[4]) for _s, c in cooling_core.table_rows(done)["parts"])["Chip"] == wanted)
+    for where, (state, first) in (("on the model", simulation_results.short_verdict(study, None, None)[:2]),
+                                  ("in the report", simulation_results.report_data(study)["verdict"][:2])):
+        expect("%s: amber, and why" % where, state == "meets" and "judged" in first.lower(), "%s %s" % (state, first))
+    told = [p for p in data(call("study_results"))["cooling"]["parts"] if p["body"] == "Chip"][0]
+    expect("in the AI tools' answer", told["judged"] == wanted, str(told))
 
 
 # -- a published benchmark, as a design ------------------------------------------------------------------

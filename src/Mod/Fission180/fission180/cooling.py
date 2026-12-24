@@ -745,6 +745,8 @@ def _air_checks(made, air):
     said += ["A gap of %.2g mm has only %d cells across it" % (wide, cells) for cells, wide, _n in ag.narrow_gaps(grid, label, shut)[:1]]
     warned = [core.grid_words(n, air["grid"]) for n in said]
     warned = [n for n in dict.fromkeys(warned) if n]
+    if _coarse_outside(case, grid):
+        warned.append(core.COARSE_OUTSIDE)
     out += [("error" if "closed off" in n else "warning", n) for n in warned]
     if not case.fans and not air["natural"]:
         out.append(("warning", "The air stands still: there is no fan, and warm air does not rise (Airflow Settings). Heat "
@@ -828,6 +830,26 @@ def _as_thick_beside(column, thick, shape):
 
 
 GAP_DRAWN = 0.05  # mm: parts closer than this are taken as touching (round parts are drawn with flat sides)
+
+
+def _coarse_outside(case, grid):
+    """True when fewer than two cells lie in the warm air that creeps up the outside of the case. A block held warm then gave
+    the air 5 % less (cells of 9 mm) to 12 % more (5 mm) than with cells of 1 mm at its walls."""
+    ag, np = _grid(), _np()
+    pull = np.abs(np.asarray(case.gravity, float))
+    if not pull.max() > 0 or any(s.mesh is None or not len(s.mesh[0]) for s in case.solids):
+        return False
+    corners = np.concatenate([np.asarray(s.mesh[0], float) for s in case.solids])
+    low, high, down = corners.min(axis=0), corners.max(axis=0), int(pull.argmax())
+    room = ag.air_at(case.ambient)
+    layer = core.warm_layer(high[down] - low[down], room.viscosity / room.density, room.conductivity / room.density / room.heat,
+                            case.ambient)
+    for n in range(3):
+        middles = grid.centers()[n]
+        for end, near in ((0, (middles < low[n]) & (middles > low[n] - layer)), (1, (middles > high[n]) & (middles < high[n] + layer))):
+            if n != down and case.side(ag.SIDES[2 * n + end]).kind == "open" and near.sum() < 2:
+                return True
+    return False
 
 
 def _lost(case, grid, openings, label):
@@ -1165,6 +1187,8 @@ class Job(simulation_own.OwnJob):
         grid, room = settings(self.study)["grid"], self.plan.case.ambient
         missing = _lost(self.plan.case, r.grid, *_grid().rasterize(self.plan.case, r.grid)[1::-1])
         self.notes += [text for _level, text in missing]
+        if _coarse_outside(self.plan.case, r.grid):
+            self.notes.append(core.COARSE_OUTSIDE)
         said = [(note, core.grid_words(note, grid)) for note in r.notes
                 if not core.said_by_lost(note, missing) and not core.only_time(note)]
         # (coarse gaps let too much air through, turbulent air takes up heat within a band: parts may be warmer)

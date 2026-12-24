@@ -21,8 +21,9 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 
 ## What does not work, or not well
 
-- **With a fan the answer may be "did not settle".** Air behind a fan often keeps swinging. A little is fine: the study gives both
-  numbers and judges by the higher one. More than 5 % of the rise over the room shows red, and no part is judged. In the test case the air came to rest, on the small grid and on the Normal one.
+- **With a fan the answer may be "did not settle".** Air behind a fan often keeps swinging. When it swings evenly
+  that is fine: the study gives both numbers and judges by the higher one. When it does not come back to the same numbers it shows red,
+  and no part is judged. In the test case the air came to rest, on the small grid and on the Normal one.
 - **Parts that stand alone in a fan's air come out too hot.** A measured heated bar warmed up to about 45 % less than calculated.
   The cause is not found. It errs on the safe side, and the results of every case with a fan say it.
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results

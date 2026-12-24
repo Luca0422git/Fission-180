@@ -69,10 +69,15 @@ study's: 7 to 13 s each.
 
 All five settled. The rule, per part, for the hottest place over the last rounds: it settled when the average no longer drifts and
 the swing (highest minus lowest) is at most 0.5 °C or 1 % of the rise over the room, whichever is larger. Up to 5 % of the rise the
-part is judged on the highest value and the swing is said. Above that, or while the average drifts, no part is judged.
+part is judged on the highest value and the swing is said. A wider swing is treated the same way only when its average and its highest
+value came back the same in both halves of the last stretch. Otherwise, or while the average drifts, no part is judged.
 
 The small grid shows the chip with the fan 9 °C hotter than the Normal one does: look at these rows for whether the study hangs
 together, and use Normal for numbers.
 
 What the results count as doubt when a part is held against its limit: how much the second grid changed, how much the air
 swings, 2 / n² of the rise over the room where only n < 6 cells fit across a gap, and 20 % of the rise in turbulent air.
+
+When the second grid moved a part by more than a quarter of its rise over the room (and more than 2 °C), or by more than its way to
+the limit, or when no second grid could be compared, the part is not judged at all: "Not judged: use a finer grid", amber, never
+green, in the table, on the model, in the report and in the AI tools' answer. A coarse grid can settle and still be far too hot.

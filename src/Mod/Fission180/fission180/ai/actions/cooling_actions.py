@@ -66,7 +66,7 @@ def results(study, summary):
     balance = done.get("balance") or {}
     return {
         "settled": cooling_core.trusted(done),
-        "steady": {"settled": "settled", "swings": "the air swings a little: judged on up_to_c, always say it"}.get(
+        "steady": {"settled": "settled", "swings": "the air swings evenly: judged on up_to_c, always say it"}.get(
             done.get("steady") if cooling_core.trusted(done) else "", "NOT settled: judge no part by these numbers"
         ),
         "units": "°C, W, m³/h, Pa, m/s",

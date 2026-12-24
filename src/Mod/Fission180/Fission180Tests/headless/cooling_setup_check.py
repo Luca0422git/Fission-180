@@ -241,6 +241,25 @@ def _lost_on_the_grid(ag):
 
 
 @case
+def the_air_outside():
+    """Two cells or more in the warm layer round the case, or it is said that the numbers may be off."""
+    doc, parts = new()
+    made = cooling.plan(study_of(doc, parts))
+    ag = cooling._grid()
+    for cells, wanted in ((12000, True), (cooling_core.cells_of("fast"), False), (cooling_core.cells_of("normal"), False)):
+        grid = ag.make_grid(made.case, ag.Options(cells=cells))
+        expect("%d cells" % cells, cooling._coarse_outside(made.case, grid) is wanted)
+    study = doc.getObject(sim.studies(doc)[0].Name)
+    expect("not said on Fast", not any("thin layer of warm air" in t for _level, t in sim.precheck(study)))
+    kept = cooling_core.GRIDS
+    cooling_core.GRIDS = tuple((key, words, 12000) for key, words, _n in kept)
+    try:
+        expect("said when coarse", any("thin layer of warm air" in t for level, t in sim.precheck(study) if level == "warning"))
+    finally:
+        cooling_core.GRIDS = kept
+
+
+@case
 def filter_drawn_as_a_body():
     """A square filter plate over a square hole, wider than it: the whole hole goes through the filter, and no air
     gets in by its corners or its rim."""
