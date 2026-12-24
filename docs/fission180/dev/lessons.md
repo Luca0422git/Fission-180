@@ -978,15 +978,23 @@ test there only checks that the border is asked for.
 - **A ramp in the cubes does not round the corners at kept bodies** (tried 2026-12-24, half a cube and one cube long, three bodies).
   Rim over 45 degrees, in mm, without / half / one: 94/87/92, 90/84/60, 106/102/110. The exact cut comes after it, and one body
   got sharper. A rounding of the finished solid is untried. Compare lengths, not numbers of corners: those follow the facet size.
+- **A smooth curve through numbers that jump swings.** A body that cannot get as light as asked was pushed in as far as allowed; there
+  the depth went from +0.2 to -1.6 from one cube to the next, and the cubic refinement made slits 0.02 cubes wide in a rib that was
+  solid in the study (12 openings by the Euler number where the study had 8). Facets on the two sides of such a slit go through one
+  another: "it goes through itself". `Work.calmer` holds each refined value between its neighbours and hardly pushes (the body stays a few % heavier, and says so); it is used only
+  for a body that would be refused, so no other body changes. `pins.py` in the set counts such openings.
+- **A form with only one cage to try is a sign of those pinholes**, not of a filter that is too strict: round a sound body nearly
+  every grid of cubes gives the right number of holes.
 - **Fix the cause once, then judge the whole set.** Three changes that mended one body each broke another. Only the set showed it.
 
-**The set** (branch `next/gen-b-set`, test data, never merged) holds the inputs of 39 real optimizer results and three programs.
+**The set** (branch `next/gen-b-set`, test data, never merged) holds the inputs of 41 real optimizer results and four programs.
 FREECAD is the unpacked FreeCAD's folder with `AppRun`; `-j` the number at once; an interrupted run goes on where it stopped:
 
-    ./run.sh <checkout> <new out folder> -j 3 [name ...]                    the solids: seven criteria each, "SET ok 39 of 39"
+    ./run.sh <checkout> <new out folder> -j 3 [name ...]                    the solids: seven criteria each
     SCRIPT=forms.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    the forms: right, refused in words, or wrong
     SCRIPT=bytes.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    the old search for touching triangles against the new one
                                                                             (needs a checkout from before e3943611f15, such as fca1ffda318)
+    SCRIPT=pins.py ./run.sh <checkout> <out folder of the solids>           openings under half a cube in the finished solids
 
 Run it after every change of those files. A body that newly fails somewhere goes into `bodies/` as another one. The judge measures
 thickness and meshes on its own; "clean" and "ribs" use the code's own checks, so an error in those two would not show.
