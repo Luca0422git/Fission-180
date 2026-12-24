@@ -341,6 +341,9 @@ def make_all(design, options=None, progress=None, cancel=None):
         opts = options.positions or positions.Options(preset=house.positions)
         made.update(positions.files(design, opts, name))
         _tell_preset(report, positions.PRESETS[opts.preset], "position file")
+        if options.house:
+            report.notes.append("If %s solders the parts: their page shows them on the board before you pay. Look there that pin 1 of every chip, diode "
+                                "and LED is at its mark: makers count the turn of a package differently." % house.title)
     if options.facts:
         report.summary = summary(design, state)
     report.upload = upload

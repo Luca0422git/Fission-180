@@ -3,7 +3,7 @@
 
 import pytest
 
-from fission180.ecad import drc, fab, fab_view, model as m, script_board, script_sch, sync
+from fission180.ecad import drc, fab, fab_view, gerber, model as m, script_board, script_sch, sync
 
 MM = 1_000_000
 
@@ -180,3 +180,12 @@ def covered(lamp):
 def test_what_a_factory_would_make_without_a_word(lamp, change, words):
     change(lamp)
     assert words in said(lamp)[0]
+
+
+def test_two_layers_of_one_name_are_two_files():
+    design = m.new_design("T", 4)
+    for layer in design.board.layers:
+        if layer.name in ("In1.Cu", "In2.Cu"):
+            layer.title = "GND" if layer.name == "In1.Cu" else "Gnd"
+    made = gerber.files(design, gerber.Options(protel=False))
+    assert len(made) == len(gerber.default_layers(design.board)) + 1
