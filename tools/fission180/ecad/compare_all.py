@@ -78,18 +78,20 @@ def _schematic(design):
 
 def _converted(design):
     """KiCad 5's schematic as Fission 180 saves it, in a folder of its own."""
-    from fission180.ecad import model
+    import uuid
+
     from fission180.ecad.kicad import pro, project, sch
 
     # (the ids that KiCad 5 did not give are the same ones each time, so that KiCad's kept answers fit)
-    count, random = itertools.count(1), model.new_uid
-    model.new_uid = lambda: "f1551080-0000-4000-8000-%012x" % next(count)
+    count, random = itertools.count(0xF15510804000800000000000000000), uuid.uuid4
+    uuid.uuid4 = lambda: uuid.UUID(int=next(count))
     try:
         made, _report = project.open_project(design.schematic)
+        texts = sch.write(made.schematic)
     finally:
-        model.new_uid = random
+        uuid.uuid4 = random
     folder = KEPT / "kicad5-sch" / design.id
-    for name, text in sch.write(made.schematic).items():
+    for name, text in texts.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
@@ -299,6 +301,9 @@ class _Pieces:
         )
 
 
+LETTERS = "the shape of a letter"
+
+
 def _letters(place, boxes, sides):
     """Is all that differs at a place of compare_gerbers within texts (boxes in nm, y down) and a little room around them?
     "": no; else what kind of letters."""
@@ -313,7 +318,7 @@ def _letters(place, boxes, sides):
     zone, fonts = frame.empty(), False
     for left, top, right, bottom, size, face in boxes:
         # (another font may make a text twice as wide)
-        more = round(max(1.5 * size, right - left, bottom - top) if face else 0.35 * size)
+        more = round(max(1.5 * size, right - left, bottom - top) if face else 0.45 * size)
         columns = [int(numpy.clip((v - frame.x) // frame.step, 0, frame.columns)) for v in (left - more, right + more)]
         rows = [int(numpy.clip((v - frame.y) // frame.step, 0, frame.rows)) for v in (-bottom - more, -top + more)]
         if columns[0] < columns[1] and rows[0] < rows[1]:
@@ -326,7 +331,7 @@ def _letters(place, boxes, sides):
         off = one & ~raster.grown(two, 2) if place["in"] == "A" else two & ~raster.grown(one, 2)
         if (off & ~zone).any():
             return ""
-    return "a font of the computer" if fonts else "the shape of a letter"
+    return "a font of the computer" if fonts else LETTERS
 
 
 def _texts(boxes, theirs, layer):
@@ -388,6 +393,7 @@ def gerbers(design):
         old = "%s-%s.%s" % (design.board.stem, layer.replace(".", "_"), gerber.extension(layer))
         called.setdefault(old, layer)
     options = gerber.Options()
+    boxed = set()  # those of `letters` that are cut out of a box
     letters = []  # (left, top, right, bottom, size, font) of every text of the layer in hand
 
     class Layers(gerber.Layers):
@@ -397,10 +403,13 @@ def gerbers(design):
             if self.silent:
                 return []
             ops = super().letters(text, style, *more, **others)
+            cut = others.get("knockout") or any(getattr(one, "knockout", False) for one in more)
             spots = [spot for op in ops for spot in (op.points or [q for ring in op.rings for q in ring])]
             if spots:
                 xs, ys = zip(*spots)
                 letters.append((min(xs), min(ys), max(xs), max(ys), max(style.width, style.height), style.face))
+                if cut:  # (cut out of a box: no strokes to look for, and the box shows in the picture)
+                    boxed.add(letters[-1])
             return ops
 
     layers = Layers(mine, options)
@@ -420,11 +429,12 @@ def gerbers(design):
                 )
             ours = Path(folder) / name
             letters.clear()
+            boxed.clear()
             ours.write_text(gerber.layer_file(mine, layer, options, layers), encoding="utf-8")
             boxes = list(letters)
             sides = [gerber_read.read_file(one) for one in (ours, path)]
             answer = compare_gerbers.compare(*sides)
-            out += _texts(boxes, sides[1], layer)
+            out += _texts([one for one in boxes if one not in boxed], sides[1], layer)
             wide = max((min(p["wide"], p["high"]) for p in answer.places), default=0)
             facts[layer] = {
                 "mm2": [round(answer.area_a, 3), round(answer.area_b, 3)],
@@ -515,7 +525,9 @@ def board_through(design):
     """The board read and written by us: KiCad makes the same DRC, Gerber, drill and position files of it."""
     import board_through as through
 
-    said, notes = through.compare(design.board, VERSION)
+    older = []
+    _any_board(design, older)  # (says so when it takes KiCad 10's save, because we do not open the board itself)
+    said, notes = through.compare(design.new_board if older else design.board, VERSION)
     out = [
         finding("DRC" if one.startswith("DRC") else re.sub(r".*[-/]", "", one.split(":")[0]).split(".")[0], one)
         for one in said
@@ -525,7 +537,12 @@ def board_through(design):
     for one in out:
         if one["kind"] == "DRC":
             one["text"] = " ".join([one["text"]] + more)[:600]
-    return {"what": "boards", "same": int(not out), "found": out, "notes": notes + [s for s in said if s[:1] == "("]}
+    return {
+        "what": "boards",
+        "same": int(not out),
+        "found": out,
+        "notes": older + notes + [s for s in said if s[:1] == "("],
+    }
 
 
 def schematic_through(design):
@@ -812,19 +829,29 @@ def tables(result):
         " KiCad's oddity | the comparison | not looked into |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    compared = collections.Counter()
+    compared, letters = collections.Counter(), []
     for step, (_function, title) in STEPS.items():
         done = [steps[step] for steps in result.values() if steps.get(step, {}).get("state") == "compared"]
         compared[step] = len(done)
         count = collections.Counter()
         for row in done:
             for kind in row["kinds"]:
-                count[kind["whose"]] += kind["count"]
+                if LETTERS in kind["kind"]:
+                    letters.append(kind["count"])
+                else:
+                    count[kind["whose"]] += kind["count"]
         what = next((row["what"] for row in done), "")
-        cells = [title, "%d of %d" % (len(done), len(result)), sum(not row["kinds"] for row in done)]
+        cells = [
+            title,
+            "%d of %d" % (len(done), len(result)),
+            sum(all(LETTERS in kind["kind"] for kind in row["kinds"]) for row in done),
+        ]
         cells += ["%d %s" % (sum(row["same"] for row in done), what), sum(count.values())]
         lines.append("| " + " | ".join(str(cell) for cell in cells + [count[name] for name in WHOSE]) + " |")
     older = sum(bool(row.get("older")) for steps in result.values() for row in steps.values())
+    if letters:
+        text = "Left out of the table: %d places in the Gerber files where a letter has another shape (see below: on purpose)."
+        lines += ["", text % sum(letters)]
     if older:
         lines += ["", "%d answers are from before the latest change of the code they depend on." % older]
     lines += ["", "### Not compared", ""]

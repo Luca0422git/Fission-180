@@ -88,7 +88,25 @@ class Plan:
 def enclosures(obj):
     names = electronics.read(obj).link.options.get(OPTION) or []
     found = [obj.Document.getObject(name) for name in names]
-    return [one for one in found if components.is_component(one) and getattr(one, CASE, "")]
+    return [one for one in found if components.is_component(one) and getattr(one, CASE, "") and _load(one)["of"] == obj.Name]
+
+
+def board_of(part):
+    """The electronics design a box is made for; None when that is gone (another one can have its name by now)."""
+    obj = part.Document.getObject(_load(part)["of"])
+    if obj is None or not electronics.is_design(obj):
+        return None
+    try:
+        return obj if part in enclosures(obj) else None
+    except electronics.Unreadable:
+        return None
+
+
+def _ours(doc, data, name):
+    """The box's own object of that name: FreeCAD gives the name of a deleted sketch, step or body to the next one that is
+    made, and what the person made is not drawn over."""
+    one = doc.getObject(name) if name else None
+    return one if one is not None and data.get("ids", {}).get(name, one.ID) == one.ID else None
 
 
 def _edge_wire(design):
@@ -523,7 +541,7 @@ def _update(obj, design, part):
     key = _key(plan, value)
     if key == data["key"]:
         return plan.words
-    base, lid = doc.getObject(data["base"]), doc.getObject(data["lid"])
+    base, lid = _ours(doc, data, data["base"]), _ours(doc, data, data["lid"])
     halves = {"base": base, "lid": lid}
     made, touched = data["steps"], []
 
@@ -538,7 +556,7 @@ def _update(obj, design, part):
             made[name] = [sketch.Name, feature.Name]
             touched.extend((sketch, feature))
             return feature
-        sketch, feature = (doc.getObject(one) for one in held)
+        sketch, feature = (_ours(doc, data, one) for one in held)
         if sketch is not None and _draw(sketch, curves):
             touched.append(sketch)
         return feature
@@ -549,32 +567,37 @@ def _update(obj, design, part):
         curves = [curve for loop in loops for curve in _curves(getattr(plan, loop))]
         step(name, halves[half], sketch_label, step_name, operation, curves, start, distance)
     if base is not None:
-        _standoffs(plan, value, base, step, made, doc)
+        _standoffs(plan, value, base, step, made, doc, data)
         for one in plan.openings:
             _open(one, [b for b in (base, lid) if b is not None], step, made, doc, value, prefix)
     wanted = {"opening " + one.uid for one in plan.openings}
     for name in [name for name in made if name.startswith("opening ")]:
-        _switch(doc, made[name], name in wanted)
+        _switch(_ours(doc, data, made[name][1]), name in wanted)
     data["key"] = key
+    ids = data.setdefault("ids", {})
+    for name in [data["base"], data["lid"]] + [name for pair in made.values() for name in pair]:
+        one = doc.getObject(name)
+        if one is not None:
+            ids.setdefault(name, one.ID)
     _save(part, data)
     doc.recompute()
-    broken = [one.Label for pair in made.values() for one in [doc.getObject(pair[1])] if one is not None and not one.isValid()]
+    broken = [one.Label for pair in made.values() for one in [_ours(doc, data, pair[1])] if one is not None and not one.isValid()]
     if broken:
         plan.words.append("These steps of the enclosure could not be worked out: %s." % ", ".join(broken))
     return plan.words
 
 
-def _switch(doc, names, on):
+def _switch(feature, on):
     """A step that is not needed now is suppressed, with its sketch left alone."""
-    feature = doc.getObject(names[1])
     if feature is not None and "Suppressed" in feature.PropertiesList and bool(feature.Suppressed) == on:
         from . import timeline_ops
 
+        doc = feature.Document
         with timeline_ops.inside(doc):  # (else it is an undo step of its own, and one undo takes back half)
             (timeline_ops.unsuppress if on else timeline_ops.suppress)(doc, [feature.Name])
 
 
-def _standoffs(plan, value, base, step, made, doc):
+def _standoffs(plan, value, base, step, made, doc, data):
     import Part
 
     if plan.mounts:
@@ -584,7 +607,7 @@ def _standoffs(plan, value, base, step, made, doc):
                 curves.append(Part.Circle(App.Vector(x, y, 0), up, wide / 2))
         step("standoffs", base, "Standoffs", "Standoffs", "join", curves, "-Below", "Below")
     if "standoffs" in made:
-        _switch(doc, made["standoffs"], bool(plan.mounts))
+        _switch(_ours(doc, data, made["standoffs"][1]), bool(plan.mounts))
 
 
 def _open(one, bodies, step, made, doc, value, prefix):
@@ -601,11 +624,14 @@ def _open(one, bodies, step, made, doc, value, prefix):
             extrude.update(feature, profiles, options)
 
 
+NO_BOARD = "The enclosure's circuit board is no longer in the design."
+
+
 def update(part):
     """The box as the board and the parameters are now, one undo step. -> sentences for the person"""
-    obj = part.Document.getObject(_load(part)["of"])
-    if obj is None or not electronics.is_design(obj):
-        return ["The enclosure's circuit board is no longer in the design."]
+    obj = board_of(part)
+    if obj is None:
+        return [NO_BOARD]
     with electronics.edit(obj, "Update Enclosure", []) as design:
         return _update(obj, design, part)
 
@@ -613,13 +639,17 @@ def update(part):
 def words(part):
     """What there is to say about a box as it is: parts it is too low for, a standoff in a part's way."""
     data = _load(part)
-    obj = part.Document.getObject(data["of"])
+    obj = board_of(part)
+    if obj is None:
+        return [NO_BOARD]
     return _plan(obj, electronics.read(obj), _read_values(part.Document, data["prefix"]), data.get("chosen") or {}).words
 
 
 def choose(part, chosen):
     """Which parts have a cut-out: {footprint uid: True/False}. One undo step."""
-    obj = part.Document.getObject(_load(part)["of"])
+    obj = board_of(part)
+    if obj is None:
+        raise EnclosureError(NO_BOARD)
     with electronics.edit(obj, "Enclosure Openings", []) as design:
         data = _load(part)
         data["chosen"] = {**(data.get("chosen") or {}), **chosen}
@@ -672,7 +702,7 @@ class _Watch:
             doc = obj.Document
             if doc.Transacting or doc.Restoring or obj is not parameters.container(doc):
                 return
-            for design in electronics.designs(doc):
+            for design, _read in electronics.readable(doc):
                 for part in enclosures(design):
                     if prop in _names(_load(part)["prefix"]).values():
                         _PENDING.setdefault(doc.Name, set()).add(part.Name)
@@ -711,7 +741,7 @@ _PENDING, _WATCH = {}, []
 
 def _take(doc, names):
     for part in [doc.getObject(name) for name in sorted(names)]:
-        obj = doc.getObject(_load(part)["of"]) if part is not None else None
+        obj = board_of(part) if part is not None else None
         if obj is None or electronics.editing(obj):
             continue
         with electronics.edit(obj, "Update Enclosure", []) as design:
