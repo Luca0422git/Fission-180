@@ -2708,6 +2708,12 @@ EXAMPLES += [
         "note": "the board's edge from a sketch, and following it from now on",
     },
     {
+        "tool": "electronics_to_design",
+        "setup": "lamp_board",
+        "args": {"enclosure": {"wall": 2.5, "openings": {"J1": True}}},
+        "note": "a box and a lid round the board, with a cut-out that follows the connector",
+    },
+    {
         "tool": "electronics_export",
         "setup": "lamp_board",
         "args": {"folder": "{tmp}/lamp", "zip": True},

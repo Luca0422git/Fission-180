@@ -374,6 +374,141 @@ def wire(design, points, sheet=None, bus=False, first="h", free=False, width=0, 
     return _Tidy(design, did.sheet, did).run(made)
 
 
+def _strangers(design, sheet, wires, chains):
+    """The first net other than that of `wires` a wire along one of the chains would be joined to, as words, or ""."""
+    use = next((one for one in netlist.uses(design.schematic) if one.file == sheet), None)
+    if use is None:
+        return ""
+    mine = {id(one) for one in wires}
+    for group in netlist.groups_on(design.schematic, use):
+        if any(id(one) in mine for one in group.wires) or not any(_meets(group, chain) for chain in chains):
+            continue
+        if group.pins:
+            pin = group.pins[0]
+            return "pin %s of %s" % (pin.pin.number, pin.reference)
+        return "another net"
+    return ""
+
+
+def split_way(wire, x, y, side="b", free=False):
+    """The way of a wire that is split and led over (x, y): its two ends stay. With right angles the part up to the end `side`
+    ("a": the first, "b": the second) goes along; `free`: straight to the point and on."""
+    a, b = (tuple(p) for p in wire.points)
+    way = _flat(wire)
+    if free or not way:
+        chain = [a, (x, y), b]
+    else:
+        if side == "a":
+            a, b = b, a
+        if way == "h":
+            low, high = sorted((a[0], b[0]))
+            x = min(max(x, low), high)
+            chain = [a, (x, a[1]), (x, y), (b[0], y), b]
+        else:
+            low, high = sorted((a[1], b[1]))
+            y = min(max(y, low), high)
+            chain = [a, (a[0], y), (x, y), (x, b[1]), b]
+        if side == "a":
+            chain.reverse()
+    return [p for n, p in enumerate(chain) if n == 0 or p != chain[n - 1]]
+
+
+def split(design, uid, x, y, sheet=None, side="b", free=False):
+    """Split: a wire gets a corner and runs over (x, y); see split_way. What it is joined to stays the same."""
+    file, wire, _many = find(design, uid) or (None, None, None)
+    if not isinstance(wire, m.Wire):
+        raise NotPossible("Click a wire.")
+    file, did = sheet or file, Did(file)
+    here = sheet_of(design, file)
+    chain = split_way(wire, x, y, side, free)
+    if len(chain) < 3 or all(netlist.on_line(p[0], p[1], *wire.points[0], *wire.points[1]) for p in chain):
+        raise NotPossible("Click beside the wire: the corner goes there.")
+    old = [tuple(p) for p in wire.points]
+    if any(_on_chain([old[0], old[1]], p.x, p.y) and (p.x, p.y) not in old for p in here.entries):
+        raise NotPossible("Nets come out of this bus here: take them off first.")
+    other = "" if wire.bus else _strangers(design, file, [wire], [chain])
+    if other:
+        raise NotPossible("There it would be joined to %s. Choose another place." % other)
+    for label in here.labels:  # (a name on the wire goes along with it)
+        if _on_chain(old, label.x, label.y) and not _on_chain(chain, label.x, label.y):
+            spot = (label.x, y) if _flat(wire) == "h" else (x, label.y) if _flat(wire) else (x, y)
+            label.x, label.y = spot if _on_chain(chain, *spot) else (x, y)
+            did.changed.append(label)
+    wire.points = [chain[0], chain[1]]
+    did.changed.append(wire)
+    made = [m.Wire([p, q], wire.bus, wire.width, wire.line, wire.color) for p, q in zip(chain[1:], chain[2:])]
+    here.wires += made
+    did.added += made
+    return _Tidy(design, file, did).run([wire] + made)
+
+
+def _corner(design, sheet, x, y):
+    """The two wires, level and upright, whose corner is at a place where nothing else ends."""
+    there = attached(design, sheet).get((x, y), [])
+    pieces = [one for kind, one in there if kind == "wire"]
+    if len(pieces) == 2 and {_flat(one) for one in pieces} == {"h", "v"}:
+        if len(there) > 2:
+            raise NotPossible("Something is joined at this corner: it stays as it is.")
+        return pieces
+    raise NotPossible("Click a corner of a wire.")
+
+
+def _far_end(wire, x, y):
+    return tuple(wire.points[1] if tuple(wire.points[0]) == (x, y) else wire.points[0])
+
+
+def miter(design, x, y, size=2_540_000, sheet=None):
+    """Miter: the corner at (x, y) is cut off at 45 degrees, `size` from it (less where a wire is shorter)."""
+    sheet = sheet or design.schematic.root
+    here, did = sheet_of(design, sheet), Did(sheet)
+    one, two = _corner(design, sheet, x, y)
+    ends = [_far_end(wire, x, y) for wire in (one, two)]
+    size = min([size] + [abs(px - x) + abs(py - y) for px, py in ends])
+    if size <= 0:
+        raise NotPossible("The size must be more than nothing.")
+    cut = [(x + (px > x) * size - (px < x) * size, y + (py > y) * size - (py < y) * size) for px, py in ends]
+    other = "" if one.bus else _strangers(design, sheet, [one, two], [cut])
+    if other:
+        raise NotPossible("There it would be joined to %s." % other)
+    for wire, end, spot in zip((one, two), ends, cut):
+        if end == spot:
+            here.wires.remove(wire)
+            did.removed.append(wire)
+        else:
+            wire.points = [end, spot]
+            did.changed.append(wire)
+    made = m.Wire(cut, one.bus, one.width, one.line, one.color)
+    here.wires.append(made)
+    did.added.append(made)
+    return did
+
+
+def sharpen(design, uid):
+    """The other way round: a slanted piece between a level and an upright wire becomes their corner again."""
+    sheet, wire, _many = find(design, uid) or (None, None, None)
+    if not isinstance(wire, m.Wire) or _flat(wire):
+        raise NotPossible("Click a corner of a wire.")
+    here, ends = sheet_of(design, sheet), attached(design, sheet)
+    arms = {}
+    for spot in map(tuple, wire.points):
+        others = [one for kind, one in ends.get(spot, []) if one is not wire]
+        if len(others) != 1 or not isinstance(others[0], m.Wire) or not _flat(others[0]):
+            raise NotPossible("This piece is not a corner that was cut off.")
+        arms[_flat(others[0])] = (others[0], spot)
+    if len(arms) != 2:
+        raise NotPossible("This piece is not a corner that was cut off.")
+    corner = arms["v"][1][0], arms["h"][1][1]
+    other = "" if wire.bus else _strangers(design, sheet, [wire], [[arms["h"][1], corner, arms["v"][1]]])
+    if other:
+        raise NotPossible("There it would be joined to %s." % other)
+    did = Did(sheet, removed=[wire])
+    here.wires.remove(wire)
+    for one, spot in arms.values():
+        one.points = [_far_end(one, *spot), corner]
+        did.changed.append(one)
+    return _Tidy(design, sheet, did).run([one for one, _spot in arms.values()])
+
+
 def _what_it_joins(design, sheet, chain, given):
     """The sentences for a wire about to be drawn: nets that become one, and pins that merely lie under it."""
     here, notes = sheet_of(design, sheet), []
@@ -1120,6 +1255,11 @@ def _reach(one):
         (cx, cy), (px, py) = one.points
         r = int(((px - cx) ** 2 + (py - cy) ** 2) ** 0.5)
         return [(cx - r, cy - r), (cx + r, cy + r)]
+    if one.kind == "other":
+        from . import dimension
+
+        box = dimension.box(one)
+        return [box[:2], box[2:]] if box else []
     return [tuple(p) for p in one.points]
 
 
@@ -1252,6 +1392,60 @@ def swap_unit(design, uid, unit, path=None):
     one.instances[path] = [reference, unit]
     did.changed.insert(0, one)
     return did
+
+
+def swap_pins(design, uid, one, two, path=None):
+    """Two pins of one part change places in its drawing: what was joined to the one is joined to the other. Only this part gets
+    the new drawing (and all its units: they share it). One kind of pin only; whether the part allows it, its data sheet says."""
+    file, placed, _many = find(design, uid) or (None, None, None)
+    drawn = netlist.drawing(design.schematic, placed) if isinstance(placed, m.SheetSymbol) else None
+    if drawn is None or drawn.power:
+        raise NotPossible("That is no part with pins.")
+    one, two = str(one), str(two)
+    if one == two:
+        raise NotPossible("Choose two different pins.")
+    path = path or paths_of(design, file)[0]
+    reference, unit = netlist.reference_of(placed, path), netlist.unit_of(placed, path)
+    seats = {}
+    for pin in drawn.pins:
+        if pin.number in (one, two) and pin.unit in (0, unit):
+            seats.setdefault(pin.body, {})[pin.number] = pin
+    for number in (one, two):
+        if not any(number in both for both in seats.values()):
+            raise NotPossible("%s has no pin %s here." % (reference, number))
+    pairs = [both for both in seats.values() if len(both) == 2]
+    if not pairs or len(pairs) != len(seats):
+        raise NotPossible("Pins %s and %s of %s are not of one drawing: they cannot change places." % (one, two, reference))
+    if any(both[one].kind != both[two].kind for both in pairs):
+        raise NotPossible("Pin %s and pin %s of %s are of different kinds: only pins that do the same can change places." % (one, two, reference))
+    made = drawn.copy()
+    for both in pairs:
+        a, b = (made.pins[next(n for n, pin in enumerate(drawn.pins) if pin is both[number])] for number in (one, two))
+        for name in ("x", "y", "angle", "length"):
+            old = getattr(a, name)
+            setattr(a, name, getattr(b, name))
+            setattr(b, name, old)
+    key = _same_drawing(design, placed.symbol, made) or _keep_drawing(design, made)
+    did, before = Did(file), placed.drawn_as or placed.symbol
+    for sheet in {sheet for sheet, _where, _other in symbol_called(design, reference)} | {file}:
+        for other in sheet_of(design, sheet).symbols:
+            if (other.drawn_as or other.symbol) == before and (other is placed or reference in [name for name, _unit in other.instances.values()]):
+                other.drawn_as = "" if key == other.symbol else key
+                did.changed.append(other)
+    if not any((other.drawn_as or other.symbol) == before for sheet in design.schematic.sheets.values() for other in sheet.symbols):
+        design.schematic.symbols.pop(before, None)
+    names = {pin.number: pin.name for pin in made.pins if pin.name not in ("", "~")}
+    words = " and ".join("%s%s" % (number, " (%s)" % names[number] if number in names else "") for number in (one, two))
+    did.notes.append("%s: pins %s changed places, and so did their nets. Its data sheet says whether the part allows that." % (reference, words))
+    return did
+
+
+def _same_drawing(design, symbol, made):
+    """The key of a drawing of this symbol in the design that looks like `made` whatever it is called there, or None."""
+    for key, one in design.schematic.symbols.items():
+        if (key == symbol or one.id == made.id) and one.to_dict() == made.to_dict():
+            return key
+    return None
 
 
 def change_footprint(design, uid, name, libraries=None):
@@ -1498,7 +1692,11 @@ def _anchors(design, one):
 
 
 def _shift(one, dx, dy):
-    if hasattr(one, "points"):
+    if getattr(one, "kind", "") == "other":  # (a table, kept in KiCad's own words)
+        from .kicad import mod
+
+        mod.move_other(one, place.turn(0, dx, dy))
+    elif hasattr(one, "points"):
         one.points = [(x + dx, y + dy) for x, y in one.points]
     else:
         one.x, one.y = one.x + dx, one.y + dy
@@ -1590,6 +1788,8 @@ def _mirrored(design, one, middle, axis):
 
 
 def _apply(design, one, about, angle, across):
+    if getattr(one, "kind", "") == "other":
+        raise NotPossible("A table can be moved here, but not turned.")
     if hasattr(one, "points"):
         one.points = [about(x, y) for x, y in one.points]
         return
@@ -1872,6 +2072,10 @@ def paste(design, clip, dx=0, dy=0, sheet=None, keep_references=False):
             one = one.copy(fresh=True)
             if isinstance(one, m.Graphic) and not one.uid:
                 one.uid = m.new_uid()
+            if isinstance(one, m.Graphic) and one.kind == "other":
+                from . import dimension
+
+                dimension.renamed(one)
             _shift(one, dx, dy)
             if isinstance(one, m.SheetSymbol):
                 reference, unit = clip.get("references", {}).get(old_uid) or [m.field_value(one, "Reference"), one.unit]

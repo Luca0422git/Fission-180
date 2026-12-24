@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 820 / 857 (95.7%)**
+**Fusion commands present: 824 / 857 (96.1%)**
 
-In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **819 / 841 (97.4%)**.
+In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **823 / 841 (97.9%)**.
 
 What the number means:
 
@@ -170,11 +170,11 @@ What the number means:
 | | VIEW | 1 | 1 | 100.0% |
 | | PUBLISH | 1 | 1 | 100.0% |
 | **ELECTRONICS DESIGN** | all | **4** | **2** | **50.0%** |
-| **ELECTRONICS SCHEMATIC** | all | **49** | **44** | **89.8%** |
+| **ELECTRONICS SCHEMATIC** | all | **49** | **47** | **95.9%** |
 | | SWITCH | 1 | 1 | 100.0% |
 | | PLACE | 3 | 2 | 66.7% |
 | | CONNECT | 9 | 9 | 100.0% |
-| | MODIFY | 13 | 10 | 76.9% |
+| | MODIFY | 13 | 13 | 100.0% |
 | | DOCUMENT | 6 | 6 | 100.0% |
 | | VALIDATE | 3 | 3 | 100.0% |
 | | SIMULATE | 5 | 5 | 100.0% |
@@ -192,8 +192,8 @@ What the number means:
 | | DOCUMENT | 7 | 7 | 100.0% |
 | | RULES | 6 | 5 | 83.3% |
 | | MANUFACTURING | 5 | 3 | 60.0% |
-| **ELECTRONICS 3D PCB** | all | **7** | **6** | **85.7%** |
-| | PCB | 4 | 3 | 75.0% |
+| **ELECTRONICS 3D PCB** | all | **7** | **7** | **100.0%** |
+| | PCB | 4 | 4 | 100.0% |
 | | CREATE | 1 | 1 | 100.0% |
 | | MODIFY | 2 | 2 | 100.0% |
 | **ELECTRONICS LIBRARY** | all | **19** | **17** | **89.5%** |
@@ -217,12 +217,9 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Reference a Schematic (greyed)
 - CREATE > Reference a PCB (greyed)
 
-### ELECTRONICS SCHEMATIC (5)
+### ELECTRONICS SCHEMATIC (2)
 
 - PLACE > Insert Electronic Design (greyed, not sure)
-- MODIFY > Pin Swap (greyed)
-- MODIFY > Miter (greyed)
-- MODIFY > Split (greyed)
 - AUTOMATE > Run ULP (greyed)
 
 ### ELECTRONICS 2D PCB (11)
@@ -238,10 +235,6 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - RULES > Design Preferences (greyed, not sure)
 - MANUFACTURING > CAM Processor (greyed)
 - MANUFACTURING > Export ODB++ (greyed)
-
-### ELECTRONICS 3D PCB (1)
-
-- PCB > Re-associate Derived Outline (greyed, not sure)
 
 ### ELECTRONICS LIBRARY (2)
 

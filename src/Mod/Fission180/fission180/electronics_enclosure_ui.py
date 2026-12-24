@@ -5,7 +5,7 @@ takes it away. With a part of an enclosure picked the dialog edits that one."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import electronics, electronics_board3d_ui, electronics_ui, parameters, taskui, warn
+from . import electronics_board3d_ui, electronics_ui, parameters, taskui, warn
 from . import electronics_enclosure as case
 from .compat import QtCore, QtWidgets
 
@@ -73,9 +73,7 @@ class EnclosurePanel(taskui.Panel):
         return parameters.value_of(self.doc, self._full(name))
 
     def _words(self):
-        design = electronics.read(self.obj)
-        data = case._load(self.part)
-        return case._plan(self.obj, design, case._read_values(self.doc, data["prefix"]), data.get("chosen") or {}).words
+        return case.words(self.part)
 
     def _say(self, words):
         self.message.setText(" ".join(words))

@@ -142,6 +142,16 @@ class Looking(unittest.TestCase):
         )
         self.assertLess(other, 60)
 
+    def test_the_grid_shows_on_a_board_and_under_the_rest(self):
+        def spots(*layers):
+            made = c.Canvas(d.Scene([d.Layer(name, name, ground=name == "board") for name in layers],
+                                    [d.Item(None, name, [("area", [box(0, 0, 40 * MM, 30 * MM)], None)]) for name in layers]), look="dark")
+            image = made.render_image(400, 300, box=(5 * MM, 5 * MM, 35 * MM, 25 * MM))
+            return len({image.pixel(x, y) for x in range(0, 400) for y in range(0, 300)})
+
+        self.assertGreater(spots("board"), 1)
+        self.assertEqual(spots("board", "wire"), 1)
+
     def test_grid(self):
         grid = d.Grid(2_540_000, 1_270_000)
         self.assertEqual(grid.put(1_300_000, -1_200_000), (2_540_000, 0))

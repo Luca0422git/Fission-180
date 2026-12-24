@@ -400,6 +400,22 @@ class LinkCommand(electronics_ui.Command):
         create_pcb(True, _design())
 
 
+class AgainCommand(electronics_ui.Command):
+    label = "Re-associate Derived Outline"
+    tip = "The board's outline follows the sketch again whose link was broken"
+    icon = "elec_outline_link"
+
+    def why(self):
+        obj = _design()
+        if obj is None:
+            return electronics_ui.NO_DESIGN
+        return "" if electronics_sketch.before(obj) is not None else "No link of this board to a sketch was broken."
+
+    def run(self):
+        sketch = electronics_sketch.link_again(_design())
+        commands.tell("The board's outline follows %s again." % sketch.Label)
+
+
 class PushCommand(electronics_ui.Command):
     label = "Push to 2D PCB"
     tip = "Show the 2D board: it has followed already what was moved here"
@@ -484,6 +500,7 @@ COMMANDS = {
     "Fission180_ElecAssociativePCB": AssociativeCommand,
     "Fission180_ElecIndependentPCB": IndependentCommand,
     "Fission180_ElecLinkOutline": LinkCommand,
+    "Fission180_ElecLinkAgain": AgainCommand,
     "Fission180_ElecPush2D": PushCommand,
     "Fission180_ElecMovePart": MoveCommand,
     "Fission180_ElecFlipPart": FlipCommand,

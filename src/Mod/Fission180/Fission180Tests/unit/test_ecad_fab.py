@@ -642,6 +642,72 @@ def test_hatched_areas_have_kicads_lines():
     assert len(layer(design, "Dwgs.User").strokes) >= 7 + 1
 
 
+TABLE = """(table (column_count 2) (uuid "t") (locked no) %s
+ (border (external yes) (header yes) (stroke (width 0.3) (type solid)))
+ (separators (rows yes) (cols yes) (stroke (width 0.1) (type %s)))
+ (column_widths 10 20) (row_heights 3 4 5)
+ (cells %s))"""
+
+
+def table_cells(form, spans=None, texts=("A", "", "", "", "", "F")):
+    found = []
+    for number, text in enumerate(texts):
+        row, column = divmod(number, 2)
+        x, wide, y, high = (0, 10)[column], (10, 20)[column], (0, 3, 7)[row], (3, 4, 5)[row]
+        where = (x, y, wide, high) if form.startswith("(at") else (x, y, x + wide, y + high)
+        found.append('(table_cell "%s" %s (margins 1 1 1 1) (span %s) (effects (font (size 1 1) (thickness 0.1)) (justify left top)))'
+                     % (text, form % where, (spans or {}).get(number, "1 1")))
+    return " ".join(found)
+
+
+def test_a_table_is_drawn():
+    for form in ("(at %d %d 0) (size %d %d)", "(start %d %d) (end %d %d)"):  # (of a sheet; of a board)
+        made = drawings.table(TABLE % ('(layer "F.SilkS")', "solid", table_cells(form)))
+        thick = [points for width, points in made.lines if width == 300_000]
+        thin = [points for width, points in made.lines if width == 100_000]
+        assert thick[0] == [(10 * MM, 3 * MM), (0, 3 * MM)] and thick[1] == [(30 * MM, 3 * MM), (10 * MM, 3 * MM)]  # (the header)
+        assert thick[2] == [(0, 0), (30 * MM, 0), (30 * MM, 12 * MM), (0, 12 * MM), (0, 0)]
+        assert len(thin) == 5 and [(10 * MM, 7 * MM), (0, 7 * MM)] in thin and [(10 * MM, 7 * MM), (10 * MM, 12 * MM)] in thin
+        assert [(text, x, y) for text, _style, x, y, _angle in made.texts] == [("A", MM, MM), ("F", 11 * MM, 8 * MM)]
+
+
+def test_a_table_without_a_header_line_has_a_plain_line_there():
+    text = TABLE % ('(layer "F.SilkS")', "solid", table_cells("(start %d %d) (end %d %d)"))
+    made = drawings.table(text.replace("(header yes)", "(header no)"))
+    assert (100_000, [(10 * MM, 3 * MM), (0, 3 * MM)]) in made.lines  # (as kicad-cli draws it)
+
+
+def test_a_cell_that_covers_its_neighbour_has_no_line_through_it():
+    cells = table_cells("(start %d %d) (end %d %d)", {0: "2 1", 1: "0 0"}, ("A", "covered", "", "", "", ""))
+    made = drawings.table(TABLE % ('(layer "F.SilkS")', "dash", cells))
+    assert [text for text, *_ in made.texts] == ["A"]
+    assert not [points for _, points, _ in made.dashed if points[0] == (10 * MM, 0)] and len(made.dashed) == 4
+
+
+def test_a_table_and_a_dimension_on_copper_are_in_the_gerber_file_and_in_the_rule_check():
+    design = board()
+    text = TABLE % ('(layer "F.Cu")', "solid", table_cells("(start %d %d) (end %d %d)"))
+    design.board.graphics.append(Graphic("other", layer="F.Cu", text="table", extra=[text], uid="t"))
+    layers = gerber.Layers(design)
+    ops = [op for op in layers.ops("F.Cu") if op.owner == "t"]
+    assert len([op for op in ops if op.width in (100_000, 300_000)]) >= 8 and not layers.notes
+    found = [one for one in items.copper(design.board, "F.Cu") if one.uid == "t"]
+    assert found and {one.kind for one in found} == {"graphic"}
+    assert not items.on(design.board, "B.Cu")
+    design.board.graphics[-1].layer = "F.SilkS"  # (printed: it may run over a pad)
+    assert [one for one in items.on(design.board, "F.SilkS") if one.uid == "t"]
+
+
+def test_a_damaged_drawing_is_told_and_stops_nothing():
+    from fission180.ecad.kicad import kept
+
+    design = board()
+    design.board.graphics.append(Graphic("other", layer="F.SilkS", text="table", extra=["(table (column_count x) (cells (table_cell)))"]))
+    layers = gerber.Layers(design)
+    assert layers.ops("F.SilkS") == [] and "table on F.SilkS" in layers.notes[0]
+    assert "1 dimension, table or mark that cannot be read" in kept.notes(design)[0]
+
+
 def test_a_text_that_would_stand_on_its_head_keeps_the_side_it_hangs_on():
     """Measured with KiCad 9 and 10: only the letters turn; "left" still means that they stand to the right of the place."""
     for turned, own in ((180, 0), (0, 180), (90, 90)):  # on the board they all stand at 180 degrees
