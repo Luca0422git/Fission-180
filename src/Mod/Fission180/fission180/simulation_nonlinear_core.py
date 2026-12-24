@@ -363,18 +363,16 @@ TIMES = "SFTIMES"  # the *TIME POINTS of the results
 OUTPUT = "TIME POINTS=" + TIMES
 
 
-def static_step(
-    times, large=True, inner="", wider=False, most=None, plastic=True, contact=False, least=SMALLEST
-):
+def static_step(times, large=True, inner="", wider=False, most=None, plastic=True, contact=False):
     """The one step of a static study that ends at times[-1] and keeps its results at `times`. inner:
-    its loads, boundaries and printed output; least: the smallest increment, as a share of the whole."""
+    its loads, boundaries and printed output."""
     end = times[-1]
     kept = [t for t in times if t > 0]
     gaps = [b - a for a, b in zip([0.0] + kept, kept)]
     most = most or max(gaps)
     first = min(FIRST_SHARE * end, min(gaps), most)
     out = "*STEP%s,INC=%d\n*STATIC\n" % (",NLGEOM" if large else "", MOST_INCREMENTS)
-    out += "%.13g,%.13g,%.13g,%.13g\n" % (first, end, min(least * end, first), most)
+    out += "%.13g,%.13g,%.13g,%.13g\n" % (first, end, SMALLEST * end, most)
     out += (WIDER if wider else CLOSER) + (PATIENT if wider or contact else GROWING) + inner
     return out + results_asked(plastic, contact)
 

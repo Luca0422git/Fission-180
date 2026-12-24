@@ -21,6 +21,10 @@ SECOND_TRY = False
 PERIODS = 20  # of the slowest swing, for a step of the study (10: a hook's force rang by 25 %)
 PER_STEP = 150  # solver steps for a step of the study, at the longest
 SMALLEST = 100  # the shortest is this much shorter (4 was too coarse where a hook lets go)
+# After every new touch the solver goes down to its shortest step and lets it grow by 1 % at a time: 830
+# steps for a way that 300 equal ones went too, with the same forces. Equal ones end at the first that finds
+# no balance, so the solver's own are the second choice.
+EQUAL = 300
 LOSSY = -0.3  # CalculiX's ALPHA: the most damping its time stepping has, of quick swings only
 MODES = 10
 STILL = 1e-3  # a swing this much slower than the next is a free movement of the whole part, not one
@@ -66,10 +70,6 @@ def slowest(dat):
     return None
 
 
-LEAST_STATIC = 1e-4  # of a step: with shorter ones a static solve only creeps up to where it stops (a pin
-# that bends a post needed 5e-4 and then went on with long ones)
-
-
 # -- the solver's cards ----------------------------------------------------------------------------
 # At a new touch CalculiX compares its sum of energies with that at the start, and asks for ever shorter
 # steps when it is off. The work of a prescribed movement is not in that sum, so with a driven part it is
@@ -107,19 +107,33 @@ def ballast_cards(node, element, box, energy):
     return lines
 
 
-def slow_step(end, seconds, controls=""):
-    """The first lines of the slow step. end: how many steps the study has; seconds: what each takes."""
-    # (1.001: never a whole number of steps between two results. The solver then lands beside a result's
-    # time by rounding and takes a step of no length, which ended a solve in the event studies' trials)
-    longest = 1.001 * seconds / PER_STEP
-    return "*STEP,NLGEOM,INC=1000000\n*DYNAMIC,ALPHA=%g\n%.13g,%.13g,%.13g,%.13g\n%s" % (
-        LOSSY,
-        longest,
-        end * seconds,
-        longest / SMALLEST,
-        longest,
-        controls,
-    )
+def even_steps(times):
+    """(solver steps for a step of the study, results every so many of them) when equal ones of at most
+    1 / EQUAL can meet all the times (in steps), None when they cannot."""
+    times = [t for t in times if t > 0]
+    if not times:
+        return None
+    gap = min(b - a for a, b in zip([0.0] + times, times))
+    if any(abs(t / gap - round(t / gap)) > 1e-6 for t in times):
+        return None
+    between = max(int(math.ceil(gap * EQUAL - 1e-9)), 1)
+    return between / gap, between
+
+
+def slow_step(end, seconds, controls="", equal=None):
+    """The first lines of the slow step. end: how many steps the study has; seconds: what each takes;
+    equal: solver steps for a step of the study when all are to be the same, None: as the solver likes."""
+    whole = end * seconds
+    if equal:
+        size = seconds / equal
+        first, least, longest, word = size, size, size, ",DIRECT"
+    else:
+        # (1.001: never a whole number of steps between two results. A solver that lands beside a result's
+        # time by rounding takes a step of no length there: that ended one solve of the event studies)
+        longest = 1.001 * seconds / PER_STEP
+        first, least, word = longest, longest / SMALLEST, ""
+    text = "*STEP,NLGEOM,INC=1000000\n*DYNAMIC%s,ALPHA=%g\n%.13g,%.13g,%.13g,%.13g\n%s"
+    return text % (word, LOSSY, first, whole, least, longest, controls)
 
 
 # -- is it true ------------------------------------------------------------------------------------
@@ -128,20 +142,28 @@ PEAK = 3.0  # a force so many times both its neighbours is no force of the part
 
 
 def energies(text, name):
-    """([kinetic mJ], [strain mJ]) of an element set, one of each per moment, from the solver's .dat."""
-    found = {"internal": [], "kinetic": []}
-    key = None
+    """[(seconds, kinetic mJ, strain mJ)] of an element set, from the solver's .dat."""
+    found = {"internal": {}, "kinetic": {}}
+    key, at = None, 0.0
     for line in (text or "").splitlines():
         words = line.split()
         if len(words) > 5 and words[0] == "total" and words[2] == "energy":
             key = words[1] if words[5].upper() == name.upper() else None
+            at = float(words[-1])
         elif key in found and len(words) == 1:
             try:
-                found[key].append(float(words[0]))
+                found[key][at] = float(words[0])
             except ValueError:
                 pass
             key = None
-    return found["kinetic"], found["internal"]
+    both = sorted(found["kinetic"].keys() & found["internal"].keys())
+    return [(t, found["kinetic"][t], found["internal"][t]) for t in both]
+
+
+def at_moments(rows, moments):
+    """([kinetic], [strain]) at the moments, from energies() with its times in the same unit."""
+    near = [min(rows, key=lambda row: abs(row[0] - t)) for t in moments] if rows else []
+    return [row[1] for row in near], [row[2] for row in near]
 
 
 def judge(kinetic, strain, forces=()):
