@@ -276,23 +276,23 @@ def _work(folder):
     # (this file's own folder is on the path: its modules would hide others of the same name)
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path[:] = [_ROOT] + [p for p in sys.path if os.path.abspath(p or ".") not in (here, _ROOT)]
-    with open(os.path.join(folder, "in.pkl"), "rb") as handle:
-        _put(folder, "started", b"")
-        trace, ok = "", False
-        try:
+    trace, ok = "", False
+    try:
+        with open(os.path.join(folder, "in.pkl"), "rb") as handle:  # (closed before the work: Windows deletes no open file)
+            _put(folder, "started", b"")
             job = pickle.load(handle)
-            threading.Thread(target=_with_the_parent, args=(folder, job["parent"]), daemon=True).start()
-            if hasattr(os, "nice"):
-                os.nice(5)  # (the window comes first; Windows: _start says so)
-            function = getattr(importlib.import_module(job["module"]), job["function"])
-            result = pickle.dumps(function(*job["args"], progress=_teller(folder), **job["more"]), 5)
-            ok = True
-        except BaseException as exc:
-            if not isinstance(exc, (ValueError, MemoryError)):  # (those have a sentence for the person)
-                import traceback
+        threading.Thread(target=_with_the_parent, args=(folder, job["parent"]), daemon=True).start()
+        if hasattr(os, "nice"):
+            os.nice(5)  # (the window comes first; Windows: _start says so)
+        function = getattr(importlib.import_module(job["module"]), job["function"])
+        result = pickle.dumps(function(*job["args"], progress=_teller(folder), **job["more"]), 5)
+        ok = True
+    except BaseException as exc:
+        if not isinstance(exc, (ValueError, MemoryError)):  # (those have a sentence for the person)
+            import traceback
 
-                trace = traceback.format_exc()
-            result = pickle.dumps(_sendable(exc), 5)
+            trace = traceback.format_exc()
+        result = pickle.dumps(_sendable(exc), 5)
     _put(folder, "result.pkl", result)
     _put(folder, "done.json", json.dumps({"ok": ok, "trace": trace}).encode("utf-8"))
 

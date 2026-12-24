@@ -72,9 +72,9 @@ KINDS = {
         "title": "Vent",
         "family": FAMILY,
         "targets": ("faces", "bodies"),
-        # free: the open part of its area (%); hole: how wide one hole is (mm, 0: not known); filter: Pa it
-        # takes for every m/s (a filter mat)
-        "options": {"free": 50.0, "hole": 0.0, "filter": 0.0},
+        # free: the open part of its area (%; None: as its holes are drawn, FREE_UNDRAWN where none are); hole: how wide
+        # one hole is (mm, 0: as drawn, or not known); filter: Pa it takes for every m/s (a filter mat)
+        "options": {"free": None, "hole": 0.0, "filter": 0.0},
         "built": True,
     },
     "circuit_board": {
@@ -152,6 +152,39 @@ VALUES = {
 }
 
 
+FREE_UNDRAWN = 50.0  # %: how open a Vent is when nobody said it and no holes are drawn
+
+
+def filled(kind, given, before=None):
+    """The values given for an item with what they leave unsaid (AI tools, scripts): a free airflow or a highest pressure
+    means the data sheet's curve, a limit means there is one. before: the item's values when it is edited. ValueError with a
+    sentence when they contradict each other."""
+    out = dict(given)
+    for key in ("limited", "flip"):
+        if key in out and not isinstance(out[key], bool):
+            raise ValueError("%s is true or false, not %r." % (key, out[key]))
+    if kind == "fan":
+        curve = [k for k in ("free_flow", "stall") if k in out]
+        if "given" not in out and curve:
+            if "flow" in out:
+                raise ValueError("A fan has either flow (always this much air) or free_flow and stall (from its data sheet).")
+            out["given"] = "curve"
+        elif "given" not in out and "flow" in out:
+            out["given"] = "flow"
+        elif out.get("given") == "flow" and curve:
+            raise ValueError("%s goes with given curve; given flow takes flow." % " and ".join(curve))
+        elif out.get("given") == "curve" and "flow" in out:
+            raise ValueError("flow goes with given flow; given curve takes free_flow and stall.")
+        if out.get("given") == "curve" and (before or {}).get("given") != "curve" and len(curve) == 1:
+            raise ValueError("A data sheet's fan needs both: free_flow (m³/h, nothing in its way) and stall (Pa, its highest "
+                             "static pressure).")
+    if kind == "part_heat" and "limit" in out:
+        if out.get("limited") is False:
+            raise ValueError("limited false means there is no highest temperature: leave limit out, or limited.")
+        out["limited"] = True
+    return out
+
+
 def shown_values(kind, opts):
     """The value rows of VALUES that count with these options."""
     left_out = set()
@@ -169,7 +202,12 @@ def _number(value):
 def problems(kind, opts, picks=()):
     """What is wrong with an item's values, as sentences (simulation_core.check asks)."""
     title, out = KINDS[kind]["title"], []
+    for key in ("limited", "flip"):
+        if key in KINDS[kind]["options"] and not isinstance(opts.get(key), bool):
+            out.append("%s: %s is true or false." % (title, key))
     for key, label, _family, _tip in shown_values(kind, opts):
+        if key == "free" and opts.get(key) is None:
+            continue  # (as drawn)
         if not _number(opts.get(key)):
             out.append("%s needs a number for %s." % (title, label))
     if out:
@@ -184,7 +222,7 @@ def problems(kind, opts, picks=()):
         elif opts["given"] == "curve" and (opts["free_flow"] <= 0 or opts["stall"] <= 0):
             out.append("A Fan's free airflow and highest pressure are both above 0 (its data sheet has them).")
     if kind == "vent":
-        if not 0 < opts["free"] <= 100:
+        if opts["free"] is not None and not 0 < opts["free"] <= 100:
             out.append("Vent: the open area is above 0 and at most 100 %.")
         if opts["hole"] < 0:
             out.append("Vent: the hole size is 0 (not known) or more.")
@@ -206,9 +244,26 @@ def problems(kind, opts, picks=()):
 
 
 def asks_hole(opts):
-    """Whether a Vent is a grille whose hole size is not given."""
+    """Whether a Vent (its open area known) is a grille whose hole size is not given."""
     return opts["free"] < 100.0 and not opts.get("hole")
 
+
+def undrawn_words(name):
+    return "%s: no holes are drawn there and its Open Area is not given, so %d %% of it is taken as open." % (name, FREE_UNDRAWN)
+
+
+def nearly_shut_words(name, free):
+    return (
+        "%s: only %s %% of it is open as drawn. If you only want the air through those holes, you need no Vent: air goes "
+        "through every hole that is drawn." % (name, _fmt(free, 2))
+    )
+
+
+def hole_doubt(loss_known, loss_fine):
+    """The part (0 .. 1) of a rise over the room by which parts may be warmer when nobody said how wide a grille's holes are:
+    warm air that rises through it by itself gets warmer by the cube root of the grille's resistance (its lift grows with the
+    warmth, its speed with the root of the lift, the heat it takes along with its speed)."""
+    return min(1.0, max(0.0, (loss_fine / loss_known) ** (1.0 / 3.0) - 1.0)) if loss_known > 0 else 1.0
 
 def hole_words(name):
     return (
@@ -238,7 +293,7 @@ def describe(kind, opts, units=None):
             text = shown("flow", "airflow")
         text += ", flipped" if opts["flip"] else ""
     elif kind == "vent":
-        text = shown("free", "percent") + " open"
+        text = "open as drawn" if opts["free"] is None else shown("free", "percent") + " open"
         if opts.get("hole"):
             text += ", %s holes" % shown("hole", "length")
         if opts["filter"]:
@@ -369,7 +424,7 @@ def grid_words(note, grid):
             "through them, so the parts there may really be warmer than shown.%s" % (min(100, round(200.0 / cells**2)), finer)
         )
     if _LOST.search(note):
-        return lost_wall_words([_LOST.search(note).group(1)], True)
+        return lost_wall_words([_LOST.search(note).group(1)], True, grid == "fine")
     if _MANY.search(note):
         return "Thin walls and gaps need %d cells here, more than this grid has by itself: solving takes longer." % int(
             _MANY.search(note).group(1))
@@ -392,10 +447,11 @@ def _named(labels):
     return ", ".join(labels[:4]) + (" and others" if len(labels) > 4 else "")
 
 
-def lost_wall_words(labels, opened):
+def lost_wall_words(labels, opened, finest=False):
     """A wall that is drawn and missing on the grid: nothing is solved with it."""
-    return "The walls of %s are %s go straight through them%s. Airflow Settings: choose a finer Grid, or draw them thicker." % (
-        _named(labels), LOST_WALLS, ", and the case would be open where it is drawn closed" if opened else "")
+    return "The walls of %s are %s go straight through them%s. %s" % (
+        _named(labels), LOST_WALLS, ", and the case would be open where it is drawn closed" if opened else "",
+        "This is the finest grid: draw them thicker." if finest else "Airflow Settings: choose a finer Grid, or draw them thicker.")
 
 
 def lost_part_words(labels):
@@ -409,16 +465,23 @@ def thick_part_words(label, finer):
         label, finer)
 
 
+def lost_part(note):
+    """The body the solver's note calls thinner than its cells all over, or None."""
+    found = _THIN.search(note)
+    return found.group(1) if found and not note.startswith("Parts of ") else None
+
+
 def only_time(note):
     """The solver's note is about how long it takes, not about the numbers."""
     return bool(_MANY.search(note))
 
 
-def lost_gap_words(near):
-    """near: [(one, other, mm)] of drawn air gaps that the grid does not have."""
+def lost_gap_words(near, finer=True):
+    """near: [(one, other, mm)] of drawn air gaps that the grid does not have. finer: a finer grid may have them."""
     said = ["%s and %s" % (a, b) if a != b else "the faces of a slot in %s" % a for a, b, _wide in near]
+    what = "Airflow Settings: choose a finer Grid, or draw a wider gap" if finer else "No finer grid helps: draw a wider gap"
     return ("The gap between %s is too narrow for the grid: heat passes there %s, so the parts may really be much warmer "
-            "than shown. Airflow Settings: choose a finer Grid, or draw a wider gap (or none, if they really touch)." % (_named(said), LOST_GAPS))
+            "than shown. %s (or none, if they really touch)." % (_named(said), LOST_GAPS, what))
 
 
 def said_by_lost(note, lost):
@@ -439,6 +502,9 @@ def warm_layer(high, viscosity, spreading, room, warmer=10.0):
     long = max(float(high), 1.0) * 1e-3
     ra = 9.80665 / (room + warmer / 2.0 + 273.15) * warmer * long**3 / (viscosity * spreading)
     return 2e3 * long / (0.68 + 0.670 * ra**0.25 / (1.0 + (0.492 * spreading / viscosity) ** (9.0 / 16.0)) ** (4.0 / 9.0))
+
+
+COARSE_OUTSIDE_DOUBT = 0.15
 
 
 def grid_doubt(notes):
@@ -509,8 +575,18 @@ def emissivity_of(name, conductivity):
 # -- judging a result --------------------------------------------------------------------------------
 MARGIN = 10.0  # K: closer to its limit than this (or than the result's own doubt) is "close"
 STATES = {"over": "Too hot", "close": "Close to its limit", "ok": "Stays cool enough", "none": "No limit given",
-          "unknown": "Not known: it did not settle", "rough": "Not judged: use a finer grid"}
+          "unknown": "Not known: it did not settle", "rough": "Not judged: use a finer grid", "stale": "Out of date: solve again"}
 TO_BE_SURE = " (use a finer grid to be sure)"  # behind "Too hot" when the doubt could take it back
+NOT_SURE = " (even this finest grid is not sure)"  # the same where there is no finer one
+MAYBE = "Under its limit, but not surely"  # "close" only because it may really be warmer
+# why a part is not judged, whatever its number (part["why"]): (in the table, in a sentence)
+WHY = {
+    "gap": ("Not judged: a gap beside it is lost on the grid", "it gets to %s on a grid that lost the gap beside it, and may really be much warmer"),
+    "wall": ("Not judged: walls are lost on the grid", "it gets to %s on a grid that lost walls of the design"),
+    "thin": ("Not judged: too thin for the grid", "it gets to %s, but it is too thin for the grid and that is only a rough guess"),
+    "opening": ("Not judged: it is a fan or a vent", "it stands for a fan or a vent and has no temperature of its own"),
+    "small": ("Not judged: too small for the grid", "it is too small for the grid and has no temperature of its own"),
+}
 # the grid's doubt that is too much to judge a part by: this share of its rise over the room (from 2 K on), or its way to the limit
 DOUBT_MOST, DOUBT_LEAST = 0.25, 2.0
 # more heat than this share missing in the balance: not a result to trust
@@ -540,6 +616,19 @@ def heat_missing(cooling):
     return max(abs(balance["missing"]), abs(made - sum(out)) / most if most > 1e-9 else 0.0)
 
 
+HEAT_COUNTED = 0.01
+
+
+def heat_counted(cooling):
+    """Whether the calculation had all the heat the study gives its parts (a body that is no part of it, or lies inside
+    another, would make none)."""
+    balance = cooling.get("balance") or {}
+    given, made = balance.get("given"), balance.get("made")
+    if given is None:
+        return True  # (nothing was said of it)
+    return made is not None and made == made and abs(made - given) <= HEAT_COUNTED * max(abs(given), 1e-9)
+
+
 def trusted(cooling):
     """Whether a solve settled and its heat adds up. The solver's word for it is not enough: its sentence and its numbers
     must say so too."""
@@ -550,15 +639,19 @@ def trusted(cooling):
         and "not settled" not in str(cooling.get("words") or "").lower()
         and missing is not None
         and missing <= MISSING_MOST
+        and heat_counted(cooling)
     )
 
 
 def judged(cooling, part):
     """A part's state as it may be said, everywhere (table, 3D view, report, AI tools): "unknown" where the solve is not to
     be trusted, whatever its number, "rough" where the grid leaves too much doubt to call it cool enough. The doubt stands in
-    the way of a green, never of a red: a part over its limit is "over" (judged_words says what the doubt is)."""
+    the way of a green, never of a red: a part over its limit is "over" (judged_words says what the doubt is). "stale": the
+    design or the study changed after the solve."""
     if part["state"] == "none":
         return "none"
+    if cooling.get("stale"):
+        return "stale"
     if not trusted(cooling):
         return "unknown"
     return "rough" if part["state"] != "over" and too_rough(cooling, part) else part["state"]
@@ -567,14 +660,36 @@ def judged(cooling, part):
 def judged_words(cooling, part):
     """The same in words, for the table and the AI tools."""
     state = judged(cooling, part)
-    return STATES[state] + (TO_BE_SURE if state == "over" and too_rough(cooling, part) else "")
+    if state == "over":
+        return STATES[state] + _to_be_sure(cooling, part)
+    if state == "rough" and part.get("why"):
+        return WHY[part["why"]][0]
+    if state == "rough" and finest(cooling):
+        return "Not judged: too much doubt, even on this finest grid"
+    return MAYBE if state == "close" and maybe(part) else STATES[state]
+
+
+def finest(cooling):
+    return cooling.get("grid") == "fine"
+
+
+def maybe(part):
+    """Whether a part is "close" only because it may really be warmer than shown."""
+    return peak(part) <= part["limit"] - MARGIN
+
+
+def _to_be_sure(cooling, part):
+    """Behind "Too hot": what could take it back. A lost gap could not: the part is really warmer still."""
+    if not too_rough(cooling, dict(part, why=None) if part.get("why") == "gap" else part):
+        return ""
+    return NOT_SURE if finest(cooling) else TO_BE_SURE
 
 
 def too_rough(cooling, part):
     """Whether finer cells may still change a part's temperature so much that it cannot be held against its limit. A coarse
     grid can settle and still be twice too hot. Not known at all (None) is too much as well."""
-    if part.get("vague"):
-        return True  # (the solver says so itself)
+    if part.get("vague") or part.get("why"):
+        return True  # (the solver says so itself; it is not on the grid as it is drawn)
     if "unsure" not in part:
         return False  # (nothing was said of it)
     doubt = part["unsure"]
@@ -592,8 +707,12 @@ def swings(cooling):
 
 
 def peak(part):
-    """The hottest a part gets, at the top of a swing."""
-    return max(part["highest"], part.get("peak") or part["highest"])
+    """The hottest a part gets, at the top of a swing. None: it has no temperature."""
+    return None if part["highest"] is None else max(part["highest"], part.get("peak") or part["highest"])
+
+
+def _known(parts):
+    return [p for p in parts if p["highest"] is not None]
 
 
 def _moved(parts):
@@ -601,11 +720,11 @@ def _moved(parts):
 
 
 def _hottest(parts):
-    return max(parts, key=peak) if parts else None
+    return max(_known(parts), key=peak, default=None)
 
 
 def _closest(parts):
-    judged = [p for p in parts if p.get("limit") is not None]
+    judged = [p for p in _known(parts) if p.get("limit") is not None]
     return min(judged, key=lambda p: p["limit"] - peak(p)) if judged else None
 
 
@@ -613,12 +732,16 @@ NO_DOUBT_KNOWN = (
     "How far off the temperatures are is not known: no second grid could be compared. Solve again with a finer grid."
 )
 HEAT_LOST = "The heat that leaves is not the heat the parts make: the calculation did not work out for this design."
+HEAT_GONE = "The parts are given %s of heat, but the calculation had only %s of it: no temperature here can be trusted."
+OUT_OF_DATE = "Out of date: the design or the study changed after this was solved. Solve again."
 NOT_SETTLED = "The airflow did not settle: do not trust these numbers."
 ONLY_AVERAGES = "The airflow did not settle, the temperatures keep moving: these numbers are only averages."
 
 
 def state_of(cooling):
     """As simulation_results_core.verdict: "below" (red), "meets" (amber), "above" (fine), "none"."""
+    if cooling.get("stale"):
+        return "none"
     if not trusted(cooling):
         return "below"
     states = {judged(cooling, p) for p in cooling.get("parts") or []}
@@ -647,9 +770,15 @@ def sentences(cooling, units=None):
         mean = shown(part["highest"], "temperature")
         return "%s, up to %s as the air swings" % (mean, shown(peak(part), "temperature")) if peak(part) > part["highest"] else mean
 
+    if cooling.get("stale"):
+        before = sentences(dict(cooling, stale=False), units)
+        return [OUT_OF_DATE] + ["Before the change: " + text for text in before[:1]] + before[1:]
     parts = cooling.get("parts") or []
     out = []
-    if not trusted(cooling):
+    if not heat_counted(cooling):
+        balance = cooling["balance"]
+        out.append(HEAT_GONE % (shown(balance["given"], "power"), shown(balance["made"] or 0.0, "power")))
+    elif not trusted(cooling):
         out.append(ONLY_AVERAGES if _moved(parts) and cooling.get("steady") == "moving" else NOT_SETTLED)
         words, missing = str(cooling.get("words") or ""), heat_missing(cooling)
         if (missing is None or missing > MISSING_MOST) and "not settled" not in words.lower():
@@ -657,46 +786,62 @@ def sentences(cooling, units=None):
         elif words:
             out.append(words)
     over = sorted((p for p in parts if judged(cooling, p) == "over"), key=lambda p: p["limit"] - peak(p))
-    rough = sorted((p for p in parts if judged(cooling, p) == "rough"), key=lambda p: p["limit"] - peak(p))
+    rough = sorted((p for p in parts if judged(cooling, p) == "rough"), key=lambda p: p["limit"] - (peak(p) or 0.0))
     close = [p for p in parts if judged(cooling, p) == "close"]
+    unsure_ones = sorted((p for p in close if maybe(p)), key=lambda p: p["limit"] - peak(p) - float(p.get("warmer") or 0.0))
     hottest, closest = (_hottest(parts), _closest(parts)) if trusted(cooling) else (None, None)
     for part in over:
         out.append(
             "%s is too hot: %s, %s over its limit of %s%s."
             % (part["label"], hot(part), apart(peak(part) - part["limit"]),
-               shown(part["limit"], "temperature"), TO_BE_SURE if too_rough(cooling, part) else "")
+               shown(part["limit"], "temperature"), _to_be_sure(cooling, part))
         )
     for part in rough:
+        if part.get("why"):
+            said = WHY[part["why"]][1]
+            out.append("%s is not judged against its limit of %s: %s."
+                       % (part["label"], shown(part["limit"], "temperature"), said % hot(part) if "%s" in said else said))
+            continue
         known = part["unsure"] is not None and part["unsure"] == part["unsure"]
         out.append(
-            "%s is not judged against its limit of %s: it gets to %s, but %s. Airflow Settings: choose a finer Grid."
+            "%s is not judged against its limit of %s: it gets to %s, but %s. %s"
             % (part["label"], shown(part["limit"], "temperature"), hot(part),
                "that may be off by %s or more because of the grid" % apart(part["unsure"]) if known
-               else "how far off that is because of the grid is not known")
+               else "how far off that is because of the grid is not known",
+               "This is the finest grid: measure it." if finest(cooling) else "Airflow Settings: choose a finer Grid.")
         )
-    if not over and not rough and closest is not None:
+    really = [p for p in close if not maybe(p)]
+    if not over and not rough and closest is not None and (really or not unsure_ones):
         out.append(
             "%s: %s gets to %s%s and may have %s."
             % (
-                "Under the limit, but close" if close else "Every part with a limit stays cool enough",
+                "Under the limit, but close" if really else "Every part with a limit stays cool enough",
                 closest["label"],
                 hot(closest),
                 "," if peak(closest) > closest["highest"] else "",
                 shown(closest["limit"], "temperature"),
             )
         )
-    if hottest is not None and not any(hottest is p for p in (over + rough or [closest])):
+    for part in unsure_ones:
+        out.append(
+            "%s is under its limit of %s, but not surely: it gets to %s and may really get up to %s."
+            % (part["label"], shown(part["limit"], "temperature"), hot(part),
+               shown(peak(part) + float(part.get("unsure") or 0.0) + float(part.get("warmer") or 0.0), "temperature"))
+        )
+    if hottest is not None and not any(hottest is p for p in (over + rough or [closest]) + unsure_ones):
         out.append("The hottest place is in %s: %s." % (hottest["label"], hot(hottest)))
     if hottest is not None and closest is None:
         out.append("No part has a highest temperature to compare with: give one in its Heat Source or a Temperature Limit.")
     unsure = max([float(p.get("unsure") or 0.0) for p in parts] or [0.0])
     if unsure > 0:
         out.append("The temperatures may be off by about %s because of the grid." % apart(unsure))
-    elif parts and all(p.get("unsure") is None for p in parts):
+    elif _known(parts) and all(p.get("unsure") is None for p in _known(parts)):
         out.append(NO_DOUBT_KNOWN)
-    loose = [p["label"] for p in parts if p["limit"] is None and p.get("unsure") is not None and too_rough(cooling, p)]
+    loose = [p["label"] for p in _known(parts) if p["limit"] is None and p.get("unsure") is not None and too_rough(cooling, p)]
     if loose and trusted(cooling):
-        out.append("Do not rely on the temperature of %s yet: choose a finer Grid in Airflow Settings." % ", ".join(loose))
+        helps = not finest(cooling) and any(not p.get("why") for p in parts if p["label"] in loose)
+        out.append("Do not rely on the temperature of %s%s." % (
+            ", ".join(loose), " yet: choose a finer Grid in Airflow Settings" if helps else ""))
     out += [text for text in cooling.get("rough") or [] if text]
     if _moved(parts) and cooling.get("steady") != "settled":
         out.append("The air never comes to rest: the hottest places move by up to %s from lowest to highest."
@@ -743,7 +888,7 @@ def table_rows(cooling, units=None):
             (
                 part["label"],
                 shown(part["highest"], "temperature")
-                + (", up to " + shown(peak(part), "temperature") if peak(part) > part["highest"] and trusted(cooling) else ""),
+                + (", up to " + shown(peak(part), "temperature") if part["highest"] is not None and peak(part) > part["highest"] and trusted(cooling) else ""),
                 shown(part["limit"], "temperature"),
                 shown(part["power"], "power") if part.get("power") else "-",
                 judged_words(cooling, part) if part["state"] != "none" else "",
@@ -908,12 +1053,18 @@ def default_result():
 
 def headline(done):
     words = [str(w) for w in done.get("words") or []]
-    return state_of(done.get("cooling") or {}), (words[0] if words else ""), words[1:]
+    if done.get("stale") and words and words[0] != OUT_OF_DATE:
+        words = [OUT_OF_DATE, "Before the change: " + words[0]] + words[1:]
+    return state_of(dict(done.get("cooling") or {}, stale=done.get("stale"))), (words[0] if words else ""), words[1:]
 
 
 def short_headline(done):
     cooling = done.get("cooling") or {}
+    if done.get("stale") or cooling.get("stale"):
+        return "none", STATES["stale"]
     state, parts = state_of(cooling), cooling.get("parts") or []
+    if not heat_counted(cooling):
+        return state, "Heat is missing: not to be trusted"
     if not trusted(cooling):
         return state, "Did not settle: only averages" if _moved(parts) and cooling.get("steady") == "moving" else "Did not settle: not to be trusted"
     over, closest = [p for p in parts if judged(cooling, p) == "over"], _closest(parts)
@@ -921,13 +1072,18 @@ def short_headline(done):
     if over:
         worst = min(over, key=lambda p: p["limit"] - peak(p))
         said = "%s is too hot" % worst["label"] if len(over) == 1 else "%d parts are too hot" % len(over)
-        said += TO_BE_SURE if all(too_rough(cooling, p) for p in over) else ""
+        said += min((_to_be_sure(cooling, p) for p in over), key=len)
     elif rough:
-        said = "Not judged: use a finer grid"
+        said = "Not judged: use a finer grid" if not finest(cooling) and not any(p.get("why") for p in rough) else (
+            "%s is not judged" % rough[0]["label"] if len(rough) == 1 else "%d parts are not judged" % len(rough))
     elif closest is None:
         said = "No limits given"
     else:
-        said = "%s is close to its limit" % closest["label"] if state == "meets" else "All cool enough"
+        near = [p for p in parts if judged(cooling, p) == "close"]
+        if near and all(maybe(p) for p in near):
+            said = "%s may be over its limit" % near[0]["label"] if len(near) == 1 else "%d parts may be over their limit" % len(near)
+        else:
+            said = "%s is close to its limit" % closest["label"] if state == "meets" else "All cool enough"
     return state, said + (" (the air swings)" if swings(cooling) else "")
 
 
