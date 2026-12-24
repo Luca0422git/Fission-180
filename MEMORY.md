@@ -4,20 +4,17 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
-**2026-12-23, for every session that starts now: 0.1.0-beta.6.0 is being finished; push nothing to `develop` until it is out.**
-Session_01FXUmC61yiA69kiCkpNBTtJ makes that release (Luca: "Your job now is to just finish this release"; other sessions work on
-other items). Its code is on **`track/all`**, far ahead of `develop`: sculpting, lattices, rendering, Code, new simulation studies,
-configurations, reliability. `develop` gets all of it in one step, is then tested and built on exactly that commit, and a push in
-between would start that over. **Locked 2026-12-24, 03:50 UTC**: `develop` holds it now; tests and the full build run on that commit, then it is released.
-- Work on a branch of your own that **starts from `origin/track/all`**, push it, and join it to `develop` after the release (this note is
-  gone then). Do not push to `track/all`. Every push without `[skip ci]` in the subject line starts an hour of tests.
-- What is there already: `docs/fission180/dev/tracks/*.md`, `docs/fission180/dev/remaining-gaps.md` and `CHANGELOG.md` on `track/all`.
+**0.1.0-beta.6.0 is out (2026-12-24): `develop` is open again.** Branches that started from `track/all` join `develop` now (`git merge
+origin/develop` first). Before a push that starts the tests, run all quick unit tests (under four minutes: `docs/fission180/dev/lessons.md`).
+- **The next patch (6.0.1):** the gloss on a finished form is slightly jagged on screen; GitHub's own building blocks that still name
+  Node.js 20 (the yellow warnings of every run: `actions/cache` and others in `.github/workflows/`).
 - The Partdown importer is paused, about half done, on `track/partdown` (hand-over: `docs/fission180/dev/briefs/partdown.md` there).
+- `shape_print.marks(shape)` is what tells a changed shape (volume, area, box and middle do not): anything kept for later asks it.
 **2026-12-23/24: beyond Fusion, everything into one release, 0.1.0-beta.6.0 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca's goal
 (23 Dec): "take Fission 180 beyond Fusion parity into the most universal modeling program", seven tracks, hard stop Thu 24 Dec 5 PM
 Pacific. Then: "Just put the form release with everything else. Nothing needs my approval. Once it's done, release it"; and "lets aim
 for tonight? 9pm? no shortcuts". Reports with what works, what does not and what was decided: `docs/fission180/dev/tracks/<name>.md`;
-the rules for helpers: `docs/fission180/dev/briefs/tracks.md`, `swarm.md`; the write-up for Luca: `docs/fission180/dev/tracks/README.md`. Everything is joined on `track/all`.
+the rules for helpers: `docs/fission180/dev/briefs/tracks.md`, `swarm.md`; the write-up for Luca: `docs/fission180/dev/tracks/README.md`. It is all on `develop`.
 - [x] **A reliability** (`a.md`, `a-check.md`): steps, sizes, joints, milling paths, sections and selection sets stay on their faces and
   edges after big edits of early steps; what cannot be found again is said. G-04 is narrowed to four rare cases.
 - [x] **B sculpt** (`b2-sculpt.md`, `b-check.md`): Create Form, Edit Form, brushes, Wrap Mesh, Clay Analysis, a shell after holes.
@@ -29,7 +26,10 @@ the rules for helpers: `docs/fission180/dev/briefs/tracks.md`, `swarm.md`; the w
 - [x] **G code** (`g2-code.md`, `g-check.md`): SOLID > CREATE > Code, reads the design's bodies, threads, OpenSCAD import.
 - [x] **Together** (`together.md`): Solve Configurations, a picture of every size, a lattice in a Static Stress study as a softer solid.
 - [x] Upgrade from beta.5.0 tried with 395 designs, settings and the updater itself (`upgrade.md`).
-- [ ] The release: tests and full build green on one commit of `develop`, then the patch-release workflow with `build=<run>`.
+- [x] The release: tests (run 51503629741, 19 of 19) and full build (run 51503641612) on 407fc7f086, published from that build. Five locks
+  were needed; each red had a cause: a test over its time on Windows, results that stayed "in date" after a hole moved (found by Luca's
+  other session), a test's material left for the docs examples, numpy loaded at FreeCAD's start, a test that read the Pre-check light too
+  early. A build can be started from `track/all` on the same commit, so that an older build's window tests on `develop` go on.
 - **Its own branch, NOT in 6.0: the Partdown importer** (`track/partdown`, brief `docs/fission180/dev/briefs/partdown.md`; Luca, 23 Dec).
   Luca's rules: do not release it until Luca says so; the Partdown manual has no known licence, keep it out of this public repository
   (own notes and tests only); Luca's own design files (the Nreal kit) stay out until Luca says yes; parse the files, never run them;
