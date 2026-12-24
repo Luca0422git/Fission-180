@@ -30,12 +30,16 @@ Faces that are held or loaded stay by themselves. For everything else (the wall 
 - **Cylinder**, **Box**, **Sphere**: click a hole, an edge or a corner; the shape goes round it. Leave the fields empty and
   the size is taken from what you clicked.
 
+The shape is built from small cubes, so an area thinner than a cube keeps one whole layer of them. The result says so.
+
 ## Green or red
 
 - **Green**: the check says the new part reaches the safety factor you wanted (2 at first).
 - **Just enough** is checked twice, the second time with a finer mesh, and the lower number counts. So a part that seems to pass
   may still turn out red.
 - **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.
+- **It moves too far**: only when you typed a length at **May move** in Shape Criteria. The part is strong enough, but bends more
+  than that.
 - If the part you started from is already too weak, taking material away cannot help. It says that too.
 - **Do not rely on it yet**: the check and the estimate the shape was worked out by are far apart. Something is wrong with the
   body, often a rib that is nearly cut through. Try a finer Detail.
@@ -46,8 +50,8 @@ Faces that are held or loaded stay by themselves. For everything else (the wall 
 - **The new body has not been checked**: the check could not be done, and the card says why. There is no strength number then, so
   do not use the part. Try another Detail or a slightly different weight.
 
-A body you create from a result that is not green is called "(too weak)" or "(not checked)" in the browser, so nobody mistakes it for a
-finished part later.
+A body you create from a result that is not green is called "(too weak)", "(moves too far)" or "(not checked)" in the browser, so
+nobody mistakes it for a finished part later.
 
 The colours on the shape show how hard each place works. They are an estimate; the numbers in the table are from the check.
 
@@ -78,6 +82,7 @@ These rules cost some stiffness. The part gets a little heavier or bends a littl
 
 - One body, one material. No threads, bolts, glue or moving parts.
 - No Remote constraint, no heat loads, no point masses in this study: they are greyed or refused, with the reason.
+- Solve Configurations does not take this study: switch to one configuration at a time and solve.
 - With nothing but its own weight on it, a part loses whatever carries only itself, whole ends too. Keep what must stay with
   Preserve Region, or add the load it is there for.
 - It only knows the loads you typed. A part that is dropped, or pushed from another side, may break: add a load case for it.

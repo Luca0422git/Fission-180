@@ -425,21 +425,39 @@ def cases_of(setup, grid, solid):
     return out
 
 
-def keep_of(setup, grid, solid, keep_loaded=True, depth=0.0):
-    """bool cells that stay: under what is held and loaded, and the Preserve Regions. depth: mm, 0 = two cubes."""
+def keep_of(setup, grid, solid, keep_loaded=True, depth=0.0, notes=None):
+    """bool cells that stay: under what is held and loaded, and the Preserve Regions. depth: mm, 0 = two cubes. notes: a list
+    that gets a sentence for each that is thinner than a cube (one layer stays) or has no material in it."""
     import numpy as np
 
     keep = np.zeros(grid.shape, bool)
+    said, fmt = [], score.fmt
+
+    def thin(label, deep):
+        if deep < grid.step * (1.0 - 1e-6):
+            said.append(score.THIN_KEEP % (label, fmt(deep, 3), fmt(grid.step, 3)))
+
     depth = depth or score.KEEP_CUBES * grid.step
-    if keep_loaded:
+    if keep_loaded and setup.kept:
+        thin("What is held or loaded", depth)
         for _label, _face, points in setup.kept:
             keep |= score.cells_near(grid, solid, setup.local(points), depth)
     for region in setup.regions:
         if region["shape"] == "faces":
-            keep |= score.cells_near(grid, solid, setup.local(region["points"]), region["depth"] or depth)
+            deep = region["depth"] or depth
+            thin(region["label"], deep)
+            cells = score.cells_near(grid, solid, setup.local(region["points"]), deep)
         else:
             turned = dict(region, centre=setup.local([region["centre"]])[0], axes=setup.local(region["axes"]))
-            keep |= score.cells_in(grid, solid, turned)
+            turned, grown = score.at_least_a_cube(turned, grid.step)
+            cells = score.cells_in(grid, solid, turned)
+            if grown and cells.any():
+                said.append(score.SMALL_KEEP % (region["label"], fmt(grid.step, 3)))
+        if not cells.any():
+            said.append(score.EMPTY_KEEP % region["label"])
+        keep |= cells
+    if notes is not None:
+        notes += said
     return keep
 
 
@@ -450,6 +468,6 @@ def problem_of(setup, grid, solid, keep=None):
     card = setup.material
     return voxel_core.Problem(
         grid, solid, keep_of(setup, grid, solid) if keep is None else keep, e=float(card["youngs_mpa"]),
-        nu=float(card["poisson"]), density=float(card.get("density") or 0.0) * 1e-12, yield_=card.get("yield_mpa"),
+        nu=float(card["poisson"]), density=float(card.get("density") or 0.0) * 1e-12, yield_=core.strength(card, setup.basis),
         cases=cases_of(setup, grid, solid),
     )

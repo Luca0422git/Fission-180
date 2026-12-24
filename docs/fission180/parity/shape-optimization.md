@@ -12,12 +12,12 @@ dialogs and commands `shape_study_ui.py`; the 3D view and the card `shape_study_
 
 | # | Fusion | Fission 180 | |
 |---|---|---|---|
-| S1 | A study type of its own; materials, constraints, loads, load cases as in Static Stress | Same dialogs and items. Refused with the reason: Remote constraint, connectors, thermal loads, a prescribed movement other than 0, Angular Global Load, point masses | |
+| S1 | A study type of its own; materials, constraints, loads, load cases as in Static Stress | Same dialogs and items. Refused with the reason: Remote constraint, connectors, thermal loads, a prescribed movement other than 0, Angular Global Load, point masses, Solve Configurations (one configuration at a time) | |
 | S2 | Works on one body or several | One body: the one that is held and loaded; more are refused with a sentence | G |
 | S3 | Preserve Region: box, cylinder, sphere, placed with a click on a face, edge or corner, sized by hand | Same, the size taken from the pick when nothing is typed; also **faces with a depth** | |
-| S4 | A switch keeps what is held or loaded | "Keep what is held or loaded" in Shape Criteria, on; how deep: two cubes unless typed | |
+| S4 | A switch keeps what is held or loaded | "Keep what is held or loaded" in Shape Criteria, on; how deep: two cubes unless typed, one layer of cubes at least | |
 | S5 | Symmetry planes, up to three | The three middle planes of the part, each on or off, drawn on the part | G |
-| S6 | Criteria: a target mass in %, the stiffest shape for it; 30 % at first | Same; also a weight in g / kg / oz / lb, or the lightest part with a safety factor (and a largest movement) | |
+| S6 | Criteria: a target mass in %, the stiffest shape for it; 30 % at first | Same; also a weight in g / kg / oz / lb, or the lightest part with a safety factor (15 at most: a check counts no further). "May move" holds the check of both goals to a largest movement | |
 | S7 | Maximum member size, minimum member size | Thinnest rib; no thickest one | G |
 | S8 | Mesh size | Detail: Coarse, Medium, Fine: about 15,000, 60,000, 200,000 cubes of material | G |
 | S9 | Solves in the cloud, for tokens | On this computer, free, Cancel at any moment; the material is seen going away on the model | |

@@ -14,7 +14,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, shape_setup, shape_study_make
+from . import bodies, log, shape_setup, shape_study_make, warn
 from . import shape_study_check as checking
 from . import shape_study_core as score
 from . import simulation_core as core
@@ -117,6 +117,15 @@ def fingerprint(study):
     return json.dumps(criteria(study), sort_keys=True)
 
 
+def fingerprint_bodies(study):
+    """The body a solve depends on: a study of the whole design goes on when another body comes (its own new one, by Create
+    Body, too). None while that is not clear."""
+    try:
+        return [the_body(study)]
+    except SimulationError:
+        return None
+
+
 ONLY_WEIGHT = (
     "Only its own weight acts on the part, so whatever carries nothing but itself goes away, whole ends too. Keep what must stay "
     "with Preserve Region, or add the load it is there for.")
@@ -130,6 +139,12 @@ def spoken(doc):
     unit = browser._units(doc).get("length") or "mm"
     factor = setup_core.unit_factor("length", unit)
     return lambda text: score.in_units(text, unit, factor)
+
+
+def _imperial(doc):
+    from . import simulation_browser as browser
+
+    return browser._units(doc).get("mass") == "lb"
 
 
 def precheck(study, case="active"):
@@ -164,7 +179,7 @@ def _precheck(study, case):
     volume, area, box = shape.Volume, shape.Area, shape.BoundBox
     if len(shape.Solids) > 1:
         out.append(("error", "%s is made of %d separate pieces: join them, or make a study for each." % (body.Label, len(shape.Solids))))
-    out += [("error", t) for t in score.problems(opts, volume * density * 1e-9)]
+    out += [("error", t) for t in score.problems(opts, volume * density * 1e-9, _imperial(study.Document))]
     if volume > 0:
         thin = score.too_coarse(volume, area, score.cube_size(volume, (box.XLength, box.YLength, box.ZLength), opts))
         if thin:
@@ -317,12 +332,13 @@ class ShapeJob(own.OwnJob):
         errors = [t for level, t in sim.precheck(self.study, "every") if level == "error"]
         if errors:
             raise SimulationError(" ".join(errors))
-        self.signature = sim.signature(self.study)
+        yield
+        # (all in one turn: a design changed later on makes the result out of date, and never gets another one's numbers)
         self.opts = criteria(self.study)
         self.body = the_body(self.study)
-        self.key = _original_key(self.study, self.body)
-        yield
         self.setup = setup = shape_setup.setup_of(self.study, [self.body])
+        self.signature = sim.signature(self.study)
+        self.key = _original_key(self.study, self.body)
         if setup.refused:
             raise SimulationError(" ".join(setup.refused))
         yield
@@ -348,7 +364,7 @@ class ShapeJob(own.OwnJob):
         solid = filled >= 0.5
         if not solid.any():
             raise SimulationError("The part is thinner than the cubes: choose a finer detail in Shape Criteria.")
-        keep = shape_setup.keep_of(self.setup, self.grid, solid, self.opts["keep_loaded"], self.opts["depth"])
+        keep = shape_setup.keep_of(self.setup, self.grid, solid, self.opts["keep_loaded"], self.opts["depth"], self.notes)
         self.problem = shape_setup.problem_of(self.setup, self.grid, solid, keep)
         self.solid = solid
         self.density = solid.astype(np.float32)
@@ -418,6 +434,8 @@ class ShapeJob(own.OwnJob):
             self.original = self.answer
             if self.original is not None:
                 _ORIGINALS[self.key] = self.original
+            elif not self._cancel:
+                self.notes.append(score.ORIGINAL_UNCHECKED % self.unchecked)
         yield from self._checked_well("The new body")
         while self.tries < TRIES and any(self._missed()):
             # (the estimate on cubes was kinder than the real check: ask the engine for that much more)
@@ -430,8 +448,11 @@ class ShapeJob(own.OwnJob):
                 yield from self._shape()
                 yield from self._make()
                 yield from self._checked_well("The new body, try %d" % self.tries)
-            except SimulationError as exc:  # (it cannot be made stronger: the last one stays, with its verdict)
+            except Exception as exc:  # (it cannot be made stronger: the last one stays, with its verdict)
+                if not isinstance(exc, SimulationError):
+                    warn("shape optimization, try %d: %r" % (self.tries, exc))
                 self.found, self.made, self.new, self.answer = kept
+                self.density, self.tries = self.found.density, self.tries - 1
                 self.notes.append("A stronger shape could not be found: %s" % exc)
                 break
         self.timings["check"] = time.time() - started
@@ -442,7 +463,7 @@ class ShapeJob(own.OwnJob):
         if opts["goal"] != "light":
             return 0.0, 0.0
         weak = far = 0.0
-        if new.get("safety") and (whole.get("safety") or 0.0) > opts["safety"] > new["safety"]:
+        if new.get("safety") and (whole.get("safety") or 1e9) > opts["safety"] > new["safety"]:
             weak = opts["safety"] / new["safety"]
         if opts["movement"] and new.get("movement") and (whole.get("movement") or 1e9) < opts["movement"] < new["movement"]:
             far = new["movement"] / opts["movement"]
@@ -536,6 +557,7 @@ class ShapeJob(own.OwnJob):
             "part": part, "wanted": opts["safety"], "criteria": opts, "material": setup.material.get("name"),
             "cube": self.grid.step, "cubes": int(self.solid.sum()), "tries": self.tries, "facts": facts,
             "efficiency": self.found.efficiency, "estimate": estimate, "doubt": doubt, "met": bool(self.found.met),
+            "imperial": _imperial(self.study.Document),
         }
         return {
             "solved": time.strftime("%Y-%m-%d %H:%M:%S"),
