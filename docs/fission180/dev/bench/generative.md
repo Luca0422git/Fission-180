@@ -12,8 +12,8 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | print | running | 0 | 0 | | | | |  | |  |
 | pair | finished | 9 | 3 | Outcome 1 | 30.78 | 0.489 (asked none) | not run (not near the limit) | 1 | below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.489. | 248.3 |
 | pair | finished | 9 | 3 | Outcome 2 | 30.62 | 0.328 (asked none) | not run (not near the limit) | 1 | below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.328. | same run |
-| gravity | running | 0 | 0 | | | | |  | |  |
-| bracket | waiting | 0 | 0 | | | | |  | |  |
+| gravity | finished | 6 | 1 | Outcome 1 | 30.68 | 0.697 (asked none) | not run (not near the limit) | 1 | below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.697. | 128.9 |
+| bracket | running | 0 | 0 | | | | |  | |  |
 
 ## BAD lines in full
 
@@ -22,6 +22,7 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 - pair: `generative real BAD one of them is recommended None: None is recommended: no outcome kept the limits when it was checked with a Static Stress study. A stronger material, more room or a lower safety factor helps.`
 - pair: `generative real BAD it holds what was asked below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.489.`
 - pair: `generative real BAD it holds what was asked below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.328.`
+- gravity: `generative real BAD it holds what was asked below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.697.`
 
 ## mill: what it printed
 
@@ -182,6 +183,33 @@ wrapper done 248 s
 ## gravity: what it printed
 
 ```
+generative real task Unrestricted {'goal': 'stiff', 'mass': None} done Below the limits 125 s
+generative real ok its own weight bends it, in a load case of its own [{'at': [-0.1212, 10.1776, -0.1776], 'id': '3', 'label': 'Own weight', 'movement': 0.020635932973594735, 'safety': 15.0, 'stress': 10.445269347057309}]
+generative real ok every outcome is there 1 of 1
+generative real {'title': 'Outcome 1', 'mass': 0.030677781292449646, 'safety': 0.6967084034540381, 'movement': 0.7429622168349566, 'stress': 396.1485158377421, 'state': 'below', 'why': 'Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.697.', 'make': {'area': 0.0, 'kept': 0.0, 'level': 0, 'share': 0.0, 'words': 'Any shape was allowed: check yourself how to make it.'}}
+generative real ok Outcome 1: one valid closed solid 1454 faces
+generative real ok Outcome 1: the avoided body and the holes are free 0 mm3 inside
+generative real ok Outcome 1: the kept bodies are in it 0 mm3 missing
+generative real BAD it holds what was asked below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.697.
+generative real ok saved and opened again 0.81 MB
+generative real done 7
+wrapper done 129 s
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] simulation Study 1 - Static Stress solved: 17666 nodes, max von Mises 396.1 MPa, max displacement 0.743 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 17666 nodes, max von Mises 139.7 MPa, max displacement 0.2194 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 17666 nodes, max von Mises 10.45 MPa, max displacement 0.02064 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 0.697 (estimate 0.854), movement 0.743 mm (estimate 0.7312), 30.68 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 0.475, too thin 0.485, met False: 49 % of the shape is thinner than the 4.66 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.: For its weight this part is 52 % softer than the whole one: so little material makes ribs of only a few cubes, or the areas to keep take up most of it. More material or smaller cubes make a better one.
+[Fission 180] Generative Study 1: done in 125 s
+```
+
+## bracket: what it printed
+
+```
+bracket materials [{'youngs_mpa': 114000.0, 'poisson': 0.33000001311302185, 'density': 4430.0, 'yield_mpa': 910.0, 'ultimate_mpa': 975.5, 'key': 'titanium', 'name': 'Titanium'}]
+bracket precheck []
 ```
 
 ## Kept files of runs with a BAD line
@@ -189,3 +217,4 @@ wrapper done 248 s
 - mill: `generative-mill.FCStd` (3.33 MB)
 - cut: `generative-cut.FCStd` (0.10 MB)
 - pair: `generative-pair.FCStd` (1.66 MB)
+- gravity: `generative-gravity.FCStd` (0.81 MB)
