@@ -11,7 +11,7 @@ Changed since air-4.md, as told by the coordinator: mirrored radiation is counte
 
 ## Rows that moved by more than 2 % against air-4.md (commit 7f77190b367)
 
-Measured on our own number (new / old), not on the difference from the published one. 80 rows so far; 68 moved by 2 % or less.
+Measured on our own number (new / old), not on the difference from the published one. 108 rows so far; 92 moved by 2 % or less.
 
 - quick, Cube of emissivity 0.9 in a closed shell of 0.09: degrees above it: new row, not in air-4.md, 73.46
 - quick, Cube of emissivity 0.2 in a closed shell of 0.2: degrees above it: new row, not in air-4.md, 117.5
@@ -23,27 +23,31 @@ Measured on our own number (new / old), not on the difference from the published
 - quick, Closed cabinet, 100 W, black: warmest middle board above the room (K): 74.66 -> 68.62 (-8.1 %; published 59)
 - quick, Closed cabinet: a bare one is warmer than a black one by (K): 16.1 -> 15.61 (-3.1 %; published 22)
 - fine, Closed cabinet, 100 W, bare: warmest middle board above the room (K): 87.51 -> 81.98 (-6.3 %; published 81)
+- fine, Closed cabinet, 100 W, black: warmest middle board above the room (K): 71.45 -> 66.26 (-7.3 %; published 59)
+- fine, Closed cabinet: a bare one is warmer than a black one by (K): 16.07 -> 15.73 (-2.1 %; published 22)
 - fine, Upright heat sink, fins 25 mm, 25 W: degrees above the room: 23.4 -> 21.4 (-8.5 %; published 20.6)
 - fine, Upright heat sink, fins 25 mm, 25 W: W given to the air: 19.67 -> 18.48 (-6.0 %; published 18.35)
+- fine, Upright heat sink, fins 25 mm, 125 W: degrees above the room: 83.46 -> 77.29 (-7.4 %; published 71)
+- fine, Upright heat sink, fins 25 mm, 125 W: W given to the air: 103 -> 96.98 (-5.9 %; published 97.5)
 
-In air-4.md but not (yet) here: 49 rows.
+In air-4.md but not (yet) here: 21 rows.
 
 Jobs:
 
 | Job | State | Started | Ended | Seconds | Load at start (1, 5, 15 min) | Load at end |
 |---|---|---|---|---|---|---|
 | quick | finished | 2026-12-24T02:08:13Z | 2026-12-24T02:14:36Z | 383.6 | 0.18 0.05 0.01 | 4.00 2.93 1.39 |
-| fine-closed_cabinet | running | 2026-12-24T02:08:13Z |  |  | 0.18 0.05 0.01 |  |
+| fine-closed_cabinet | finished | 2026-12-24T02:08:13Z | 2026-12-24T02:17:28Z | 555.2 | 0.18 0.05 0.01 | 4.00 3.41 1.84 |
 | fine-heat_sink_upright | running | 2026-12-24T02:08:13Z |  |  | 0.18 0.05 0.01 |  |
 | fine-cavity_warm | finished | 2026-12-24T02:08:13Z | 2026-12-24T02:11:26Z | 193.1 | 0.18 0.05 0.01 | 3.90 1.96 0.78 |
 | fine-cube_warm | finished | 2026-12-24T02:11:26Z | 2026-12-24T02:14:06Z | 160.7 | 3.90 1.96 0.78 | 4.00 2.81 1.30 |
 | fine-gaps | finished | 2026-12-24T02:14:06Z | 2026-12-24T02:15:19Z | 72.8 | 4.00 2.81 1.30 | 4.06 3.08 1.50 |
-| fine-heat_sink_blown | running | 2026-12-24T02:14:36Z |  |  | 4.00 2.93 1.39 |  |
-| fine-step_back | running | 2026-12-24T02:15:19Z |  |  | 4.06 3.08 1.50 |  |
-| fine-cavity_lid | waiting |  |  |  |  |  |
-| fine-channels | waiting |  |  |  |  |  |
-| fine-block_in_channel | waiting |  |  |  |  |  |
-| fine-plates | waiting |  |  |  |  |  |
+| fine-heat_sink_blown | finished | 2026-12-24T02:14:36Z | 2026-12-24T02:18:11Z | 214.6 | 4.00 2.93 1.39 | 4.00 3.50 1.94 |
+| fine-step_back | finished | 2026-12-24T02:15:19Z | 2026-12-24T02:16:10Z | 51.3 | 4.06 3.08 1.50 | 4.02 3.24 1.65 |
+| fine-cavity_lid | running | 2026-12-24T02:16:10Z |  |  | 4.02 3.24 1.65 |  |
+| fine-channels | finished | 2026-12-24T02:17:28Z | 2026-12-24T02:18:22Z | 54.3 | 4.00 3.41 1.84 | 4.00 3.51 1.96 |
+| fine-block_in_channel | running | 2026-12-24T02:18:11Z |  |  | 4.00 3.50 1.94 |  |
+| fine-plates | running | 2026-12-24T02:18:22Z |  |  | 4.00 3.51 1.96 |  |
 | fine-small | waiting |  |  |  |  |  |
 
 ## Quick set
@@ -114,13 +118,17 @@ Jobs:
 
 ## Fine
 
-21 rows, 0 marked MISS.
+49 rows, 0 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
 | ok | closed_cabinet | Closed cabinet, 100 W, bare: warmest middle board above the room (K) | 81.98 | 81 | +1.2 % | 25 % | measured: Wankhede and others, THERMINIC 2007 (arXiv 0801.1043), figure 15a, read off the chart (+-1 K) (original) | swings; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Board 4 is at 112.0 degrees on average and goes up to 113.2. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Finer cells could still change the highest temperatures by about 7.7 degrees." | 272.1 |
+| ok | closed_cabinet | Closed cabinet, 100 W, black: warmest middle board above the room (K) | 66.26 | 59 | +12.3 % | 25 % | measured: Wankhede and others, THERMINIC 2007 (arXiv 0801.1043), figure 15a, read off the chart (+-1 K) (original) | swings; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Board 5 is at 96.1 degrees on average and goes up to 97.8. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Finer cells could still change the highest temperatures by about 6.9 degrees." | 282.6 |
+| ok | closed_cabinet | Closed cabinet: a bare one is warmer than a black one by (K) | 15.73 | 22 | -28.5 % | 30 % | measured: Wankhede and others, THERMINIC 2007 (arXiv 0801.1043), figure 15a, read off the chart (+-1 K) (original) | swings; the difference of two results, the worse state of the two: swings | 0.0 |
 | ok | heat_sink_upright | Upright heat sink, fins 25 mm, 25 W: degrees above the room | 21.4 | 20.6 | +3.9 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 269.8 |
 | ok | heat_sink_upright | Upright heat sink, fins 25 mm, 25 W: W given to the air | 18.48 | 18.35 | +0.7 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
+| ok | heat_sink_upright | Upright heat sink, fins 25 mm, 125 W: degrees above the room | 77.29 | 71 | +8.9 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 253.9 |
+| ok | heat_sink_upright | Upright heat sink, fins 25 mm, 125 W: W given to the air | 96.98 | 97.5 | -0.5 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
 | ok | cavity_warm | Warm and cold side, square, Ra 1e+03: Nusselt number | 1.118 | 1.118 | -0.0 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 104.4 |
 | ok | cavity_warm | Warm and cold side, square, Ra 1e+04: Nusselt number | 2.245 | 2.243 | +0.1 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 53.1 |
 | ok | cavity_warm | Warm and cold side, square, Ra 1e+05: Nusselt number | 4.523 | 4.519 | +0.1 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 27.1 |
@@ -139,6 +147,30 @@ Jobs:
 | ok | plates_channel | Upright plates 12 mm apart, Ra' 638.3: Nusselt number | 3.094 | 2.947 | +5.0 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 5.5 |
 | ok | plates_channel | Upright plates 16 mm apart, Ra' 2017.4: Nusselt number | 4.117 | 3.95 | +4.2 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 4.7 |
 | ok | plates_channel | Upright plates 24 mm apart, Ra' 10213.1: Nusselt number | 6.005 | 5.93 | +1.3 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 4.4 |
+| ok | heat_sink_blown | Heat sink with 4 fins, air at 3.7 m/s: K/W | 1.622 | 1.48 | +9.6 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 107.8 |
+| ok | heat_sink_blown | Heat sink with 4 fins: pressure drop in Pa | 9.381 | 9.3 | +0.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 0.0 |
+| ok | heat_sink_blown | Heat sink with 7 fins, air at 3.7 m/s: K/W | 1.047 | 1.04 | +0.7 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 42.5 degrees on average and goes up to 43.1. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 106.5 |
+| ok | heat_sink_blown | Heat sink with 7 fins: pressure drop in Pa | 11.1 | 11.2 | -0.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 42.5 degrees on average and goes up to 43.1. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 0.0 |
+| ok | heat_sink_blown | The same with 7 fins: K/W against the measurement | 1.047 | 1.123 | -6.8 % | 25 % | measured: 8 % above the finer calculation, arXiv 2612.24937 (with 2 mm of plate and paste more; +-5 to 7 %) (original) | swings; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 42.5 degrees on average and goes up to 43.1. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 0.0 |
+| ok | step_back | Step, Re 800: eddy behind the step ends | 5.929 | 6.1 | -2.8 % | 5 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 51.1 |
+| ok | step_back | Step, Re 800: eddy at the top begins | 4.689 | 4.85 | -3.3 % | 5 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
+| ok | step_back | Step, Re 800: eddy at the top ends | 10.38 | 10.48 | -1.0 % | 5 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
+| ok | cavity_lid | Sliding lid, Re 100: largest speed difference on the middle line (part of the lid's speed) | 0.004573 | 0 | 0.0046 (absolute) | 0.012 (absolute) | Ghia, Ghia, Shin, J. Comput. Phys. 48 (1982) 387, table I (copied) | settled | 49.7 |
+| ok | cavity_lid | Sliding lid, Re 400: largest speed difference on the middle line (part of the lid's speed) | 0.001756 | 0 | 0.0018 (absolute) | 0.012 (absolute) | Ghia, Ghia, Shin, J. Comput. Phys. 48 (1982) 387, table I (copied) | settled | 44.2 |
+| ok | channel_slow | Two plates, Re 500: friction times Re | 95.89 | 96 | -0.1 % | 1 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 3.2 |
+| ok | channel_slow | Two plates, walls at one temperature: Nusselt number | 7.545 | 7.541 | +0.0 % | 1 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 0.0 |
+| ok | channel_slow | Two plates, even heating: Nusselt number | 8.239 | 8.235 | +0.0 % | 1 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 3.2 |
+| ok | channel_slow | Square duct, Re 500: friction times Re | 57.34 | 56.91 | +0.7 % | 1 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 40.0 |
+| ok | channel_slow | Square duct, walls at one temperature: Nusselt number | 2.99 | 2.976 | +0.5 % | 1.5 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 0.0 |
+| ok | channel_fast | Two plates, Re 10000: friction factor | 0.03627 | 0.0292 | +24.2 % | 28 % | Dean, J. Fluids Eng. 100 (1978) 215 (formula) | settled | 1.2 |
+| ok | channel_fast | Two plates, Re 10000: Nusselt number | 32.21 | 30.03 | +7.3 % | 20 % | Gnielinski, Int. Chem. Eng. 16 (1976) 359, with Petukhov's friction (formula) | settled | 0.0 |
+| ok | channel_fast | Two plates, Re 30000: friction factor | 0.02539 | 0.02219 | +14.4 % | 28 % | Dean, J. Fluids Eng. 100 (1978) 215 (formula) | settled | 1.0 |
+| ok | channel_fast | Two plates, Re 30000: Nusselt number | 74.13 | 70.82 | +4.7 % | 20 % | Gnielinski, Int. Chem. Eng. 16 (1976) 359, with Petukhov's friction (formula) | settled | 0.0 |
+| ok | channel_fast | Two plates, Re 100000: friction factor | 0.01915 | 0.01642 | +16.6 % | 28 % | Dean, J. Fluids Eng. 100 (1978) 215 (formula) | settled | 1.6 |
+| ok | channel_fast | Two plates, Re 100000: Nusselt number | 191.7 | 180.2 | +6.4 % | 20 % | Gnielinski, Int. Chem. Eng. 16 (1976) 359, with Petukhov's friction (formula) | settled | 0.0 |
+| ok | channel_fast | Square duct, Re 10000: friction factor | 0.02723 | 0.03148 | -13.5 % | 20 % | Petukhov (1970) on the hydraulic diameter (formula) | settled | 3.9 |
+| ok | channel_fast | Square duct, Re 10000: Nusselt number | 23.46 | 30.03 | -21.9 % | 25 % | Gnielinski (1976) (formula) | settled | 0.0 |
+| ok | block_in_channel | Heated bar in a channel, Re 800: Nusselt number | 18.05 | 19.12 | -5.6 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | settled | 15.0 |
 
 ## Totals as printed
 
@@ -160,6 +192,8 @@ Jobs:
 - quick: closed_cabinet: 239.7 s
 - quick: fan_and_grille: 0.4 s
 - quick: 57 of 59 within their tolerance, 383 s
+- fine-closed_cabinet: closed_cabinet: 554.7 s
+- fine-closed_cabinet: 3 of 3 within their tolerance, 555 s
 - fine-cavity_warm: cavity_warm: 192.6 s
 - fine-cavity_warm: 4 of 4 within their tolerance, 193 s
 - fine-cube_warm: cube_warm: 160.5 s
@@ -167,3 +201,10 @@ Jobs:
 - fine-gaps: gap_narrow: 5.3 s
 - fine-gaps: plates_channel: 67.3 s
 - fine-gaps: 12 of 12 within their tolerance, 73 s
+- fine-heat_sink_blown: heat_sink_blown: 214.3 s
+- fine-heat_sink_blown: 5 of 5 within their tolerance, 214 s
+- fine-step_back: step_back: 51.1 s
+- fine-step_back: 3 of 3 within their tolerance, 51 s
+- fine-channels: channel_slow: 46.4 s
+- fine-channels: channel_fast: 7.6 s
+- fine-channels: 13 of 13 within their tolerance, 54 s
