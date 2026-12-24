@@ -24,6 +24,8 @@ SHUT = -0.85  # and from here on the facets are made half as big there
 NEEDLE = 0.02  # cubes: a shorter edge or a lower face is one
 NARROW = 0.05  # cubes: and up to here it is mended where that can be done
 TURNS = 8  # tries to mend it
+FLAT = 0.001  # a tetrahedron as flat as this gives a false peak of stress: the solid is made another way
+MESHED = (3.86, 2.57)  # cubes: the size of the elements in the trial meshes
 SPENT = 45000  # facets in all these tries together: about two minutes; then the best so far, or a refusal
 MOST = 2500  # faces of a form (form_wrap.MOST: more is no pleasure to edit)
 
@@ -61,29 +63,132 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
             raise core.Stopped()
 
     say(0.7)
-    # Big flat facets round a narrow neck can fold through one another, and OpenCASCADE calls that valid: no program can mesh
-    # it for a strength check. So facets and solid are looked at, and made anew with facets of another size where that is so.
-    out, tries, needles, work.spent = None, 0, "", 0
     if facts["pieces"] == 1 and abs(facts["volume"] / core._volume(*core._closed(*inside, "The part")) - 1.0) < 1e-9:
         out = shape.Solids[0] if len(shape.Solids) == 1 else shape  # (nothing is taken away)
-    worst = ""
-    for size in SIZES if out is None else ():
-        tries += 1
-        made, left = _one_solid(work, shape, volumes, facts, faces, size, lambda: say(0.7 + 0.28 * tries / (tries + 2.0)))
-        if made is None:
-            worst = left or worst
-        elif out is None or not left:
-            out, needles = made, left
-        # (tiny edges alone can be meshed, with a few poor elements: better than nothing where none of three sizes is without)
-        if work.spent >= 0.9 * SPENT or out is not None and (not needles or tries >= 3):
-            break
-    if out is None:
-        raise VoxelError("The body could not be made into a clean solid (%s). Try cubes of another size." % worst)
+        best = Try(out, "", None, 1)
+    else:
+        best = _sizes(work, shape, volumes, facts, faces, say, 0.7)
+    if not best.good:
+        # another surface altogether, with other small places: the better of the two is taken
+        other = work.anew()
+        other.tell = lambda fraction, words: say(0.85, words)
+        try:
+            q, u, more = other.run(volume)
+            second = _sizes(other, shape, volumes, more, faces, say, 0.88)
+            second.tries += best.tries
+            if second.rank < best.rank and abs(more["volume"] - work.asked) <= max(
+                    abs(facts["volume"] - work.asked), 0.01 * work.asked):
+                best, work, points, triangles, facts = second, other, q, u, more
+        except VoxelError:
+            pass  # (the first one's words count)
+    if best.shape is None:
+        raise VoxelError("The body could not be made into a clean solid (%s). Try cubes of another size." % best.words)
+    out = best.shape
     facts.update(
         valid=bool(out.isValid()), faces=len(out.Faces), solid_volume=out.Volume, solid_pieces=len(out.Solids),
-        solid_deviation=_apart(out, points, triangles, grid.step), tries=max(tries, 1), needles=needles)
+        solid_deviation=_apart(out, points, triangles, grid.step), tries=best.tries, needles=best.words, quality=best.quality)
     say(1.0, "Done")
     return Solid(out, points, triangles, facts, work, shape, volumes)
+
+
+class Try:
+    """One solid that came out: what is still wrong with it (words), how flat its worst tetrahedron is, how many it took."""
+
+    def __init__(self, shape, words, quality, tries):
+        self.shape, self.words, self.quality, self.tries = shape, words, quality, tries
+
+    @property
+    def rank(self):  # (the less the better)
+        flat = self.quality is not None and self.quality < FLAT
+        return self.shape is None, bool(self.words) + flat, -(1.0 if self.quality is None else self.quality)
+
+    @property
+    def good(self):
+        return self.rank[:2] == (False, 0)
+
+
+def _sizes(work, shape, volumes, facts, faces, say, start):
+    """The best Try with facets of several sizes. Big flat facets round a narrow neck can fold through one another, and
+    OpenCASCADE calls that valid: no program can mesh it for a strength check. So facets and solid are looked at and meshed for
+    a trial, and made anew with facets of another size where that shows something."""
+    best, tries, words, work.spent = None, 0, "", 0
+    for size in SIZES:
+        tries += 1
+        made, left = _one_solid(work, shape, volumes, facts, faces, size, lambda: say(start + 0.12 * tries / (tries + 2.0)))
+        if made is None:
+            words = left or words
+        else:
+            now = Try(made, left, None if left else worst_element(made, work.step), tries)
+            if best is None or now.rank < best.rank:
+                best = now
+        # (tiny edges alone can be meshed, with a few poor elements: better than nothing where none of three sizes is without)
+        if work.spent >= 0.9 * SPENT or best is not None and (best.good or tries >= 3):
+            break
+    if best is None:
+        return Try(None, words, None, tries)
+    best.tries = tries
+    return best
+
+
+def worst_element(shape, step):
+    """How flat the worst tetrahedron is (1: even, 0: flat) that Gmsh makes of the solid at the sizes a strength check uses,
+    each with a second try at 0.85 of the size, as in that check. None: Gmsh is not there, so nothing can be said."""
+    try:
+        from .simulation import _binary
+
+        gmsh = _binary("gmsh")
+    except Exception:
+        return None
+    worst = 1.0
+    for size in MESHED:
+        found = 0.0
+        for part in (1.0, 0.85):
+            found = max(found, _meshed(shape, part * size * step, gmsh))
+            if found >= FLAT:
+                break
+        worst = min(worst, found)
+        if worst < FLAT:
+            break
+    return worst
+
+
+def _meshed(shape, size, gmsh):
+    """The worst tetrahedron's volume against that of an even one with the same longest side; 0.0 where there is no mesh."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    import numpy as np
+
+    from . import os_files
+
+    folder = tempfile.mkdtemp(prefix="fission180-voxel-")
+    try:
+        shape.exportBrep(os.path.join(folder, "part.brep"))
+        with open(os.path.join(folder, "part.geo"), "w", encoding="ascii") as handle:
+            handle.write('Merge "part.brep";\nMesh.CharacteristicLengthMax=%r;\nMesh.Optimize=1;\nMesh.OptimizeNetgen=1;\n'
+                         'Mesh.MshFileVersion=2.2;\nMesh 3;\nSave "part.msh";\n' % size)
+        subprocess.run([gmsh, "-", "part.geo"], cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       stdin=subprocess.DEVNULL, timeout=120, **os_files.no_window())
+        with open(os.path.join(folder, "part.msh"), encoding="ascii") as handle:
+            lines = handle.read().split("\n")
+        at = lines.index("$Nodes")
+        rows = np.array([line.split() for line in lines[at + 2 : at + 2 + int(lines[at + 1])]], dtype=float)
+        points = np.zeros((int(rows[:, 0].max()) + 1, 3))
+        points[rows[:, 0].astype(int)] = rows[:, 1:4]
+        at = lines.index("$Elements")
+        rows = [line.split() for line in lines[at + 2 : at + 2 + int(lines[at + 1])]]
+        corners = points[np.array([row[-4:] for row in rows if row[1] == "4"], dtype=int).reshape(-1, 4)]
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return 0.0
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    if not len(corners):
+        return 0.0
+    a, b, c = (corners[:, k] - corners[:, 0] for k in (1, 2, 3))
+    longest = np.max([np.linalg.norm(corners[:, i] - corners[:, j], axis=1) for i in range(4) for j in range(i)], axis=0)
+    return float((np.abs(np.einsum("ij,ij->i", a, np.cross(b, c))) * math.sqrt(2) / longest**3).min())
 
 
 def _one_solid(work, shape, volumes, facts, faces, size, tell):
@@ -359,21 +464,20 @@ def form(made, faces=800, progress=None):
             raise core.Stopped()
 
     points, triangles = made.work.in_mm(made.work.free[0]), made.work.free[1]
-    want, step, tried = made.facts["volume"], made.work.step, set()
-    for turn, many in enumerate((faces, 1.6 * faces, 2.5 * faces)):
-        say(0.3 * turn)
-        cage = start_cage(points, triangles, min(many, MOST))
-        if cage is None or len(cage.faces) in tried or len(cage.faces) > 1.3 * MOST:
-            continue
-        tried.add(len(cage.faces))
+    want, step, tries = made.facts["volume"], made.work.step, 8
+    space, holes = mesh_of(made.original, step), _through(made.triangles)
+    for turn, cage in enumerate(start_cages(points, triangles, space, holes, faces)):
+        if turn == tries:
+            break
+        say(turn / tries)
         try:
-            cage, _far = laid_on(cage, points, triangles, tick=lambda t=turn: say(0.3 * t + 0.1))
+            cage, _far = laid_on(cage, points, triangles, tick=lambda t=turn: say((t + 0.3) / tries))
             if form_check.note(cage):
-                continue  # (it crosses itself: finer faces may not)
+                continue  # (it crosses itself: other cubes may not)
             clay = form_brep.shape(cage)
             if not (clay.isValid() and clay.Solids):
                 continue
-            say(0.3 * turn + 0.2, "Cutting the form to the part")
+            say((turn + 0.6) / tries, "Cutting the form to the part")
             shape = cut(clay, made.original, made.volumes, made.facts["pieces"])
         except (form_cage.FormError, Part.OCCError, VoxelError):
             continue
@@ -381,10 +485,12 @@ def form(made, faces=800, progress=None):
             continue
         p, t = shape.tessellate(0.02 * step)
         p, t = np.array([tuple(q) for q in p]), np.array(t)
+        if core.mesh_boolean_core.is_closed(t) and _through(t) != holes:
+            continue  # (a rib is missing in it, or an opening is closed)
         off = np.linalg.norm(mesh_distance_core.nearest(p, made.points[made.triangles], 5.0 * step) - p, axis=1)
         say(1.0, "Done")
         return Form(cage, clay, shape, {
-            "cage_faces": len(cage.faces), "faces": len(shape.Faces), "volume": shape.Volume, "valid": True,
+            "cage_faces": len(cage.faces), "faces": len(shape.Faces), "volume": shape.Volume, "valid": True, "tries": turn + 1,
             "pieces": len(shape.Solids), "average": float(off.mean()), "largest": float(off.max())}, made.original, made.volumes)
     raise VoxelError("This body could not be made into a form that can be edited: it has thin or crowded places. "
                      "Take the solid, or a body with a larger smallest thickness.")
@@ -395,49 +501,45 @@ def cut(clay, original, volumes=(), pieces=1):
     return _common(clay, original, list(volumes), pieces)
 
 
-def start_cage(points, triangles, faces):
-    """A cage of about `faces` four-cornered faces round a closed mesh, with as many pieces and holes as the mesh, or
-    None. (Cubes at least half full; how big and where they lie is tried out: a rib thinner than a cube is easily lost,
-    and with it a hole.)"""
+def start_cages(points, triangles, space, holes, faces):
+    """Cages of about `faces` four-cornered faces and more round a closed mesh, one after the other, each with the part's
+    `holes` (_through). Cubes at least half full; how big and where they lie is tried out: a rib thinner than a cube is
+    easily lost, and with it a hole. Only what is in the `space` (the original's mesh) counts: past it the surface has
+    pockets and skins of its own, which are cut away."""
     import numpy as np
 
     from . import form_wrap, voxelize_core
 
     p, t = np.asarray(points, dtype=float), np.asarray(triangles)
-    want = _holes(len(np.unique(t)), 3 * len(t) // 2, len(t)), len(np.unique(core.shells(p, t)[0]))
     area = 0.5 * np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1).sum()
-    low = p.min(axis=0)
+    low, seen = p.min(axis=0), set()
     first = math.sqrt(1.4 * area / faces)  # (the outside of cubes has about 1.4 times the area)
     for size in (1.0, 0.9, 0.8, 0.7, 0.6, 0.5):
-        edge = first * size
+        edge, given = first * size, 0
         for shift in ((0, 0, 0), (0.5, 0.5, 0.5), (0.5, 0, 0), (0, 0.5, 0), (0, 0, 0.5)):
             origin = low - edge * (1.0 + np.array(shift))
             counts = np.ceil((p.max(axis=0) - origin) / edge).astype(int) + 1
-            if counts.prod() > 4_000_000:
-                return None
-            share = voxelize_core.fill(core.Grid(origin, edge, counts), p, t)
+            if counts.prod() > 4_000_000 or given == 2:
+                break
+            grid = core.Grid(origin, edge, counts)
+            share, room = voxelize_core.fill(grid, p, t), voxelize_core.fill(grid, *space) > 0.02
             for least in (0.5, 0.35):
                 full = form_wrap._joined_well(share >= least)
-                if not full.any():
+                if not full.any() or 2 * core._euler(full & room) != holes:
                     continue
                 cage = form_wrap._outside_of(full, origin, edge)
-                if (_holes(len(cage.points), len(cage.edges()), len(cage.faces)), _pieces(cage)) == want:
-                    return cage
-    return None
+                if len(cage.faces) not in seen and len(cage.faces) <= 1.3 * MOST:
+                    seen.add(len(cage.faces))
+                    given += 1
+                    yield cage
+                break
 
 
-def _holes(corners, edges, faces):
-    return corners - edges + faces  # (Euler: 2 for each piece, less 2 for each hole through it)
-
-
-def _pieces(cage):
+def _through(triangles):
+    """The Euler number of a closed surface: 2 for each piece, less 2 for each hole through it, and 2 for each hollow."""
     import numpy as np
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
 
-    pairs = np.array(list(cage.edges()))
-    many = len(cage.points)
-    return connected_components(coo_matrix((np.ones(len(pairs)), pairs.T), (many, many)), False)[0]
+    return len(np.unique(triangles)) - len(triangles) // 2
 
 
 def laid_on(cage, points, triangles, rounds=10, tick=None):
