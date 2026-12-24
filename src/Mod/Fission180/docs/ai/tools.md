@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 268 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 269 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -265,7 +265,7 @@ Fission 180 offers 268 tools to AI apps (through MCP, the built-in chat panel an
 | [`electronics_info`](fission180://docs/reference/electronics_info.md) | Electronics Info | Electronics | ELECTRONICS > Design Manager | read-only | an open design |
 | [`electronics_library`](fission180://docs/reference/electronics_library.md) | Electronics Library | Electronics | ELECTRONICS > LIBRARY > Library | changes the design (one undo step) | nothing |
 | [`electronics_part`](fission180://docs/reference/electronics_part.md) | Edit Own Part | Electronics | ELECTRONICS > LIBRARY > Create, Symbol, Footprint, Package, Connect | changes the design (one undo step) | an open design |
-| [`electronics_library_files`](fission180://docs/reference/electronics_library_files.md) | Import or Export Parts | Electronics | ELECTRONICS > LIBRARY > More > Import, Export | changes the design (one undo step), writes files | an open design |
+| [`electronics_library_files`](fission180://docs/reference/electronics_library_files.md) | Import, Export and Keep Parts | Electronics | ELECTRONICS > LIBRARY > More > Import, Export, Copy to My Library, Libraries on This Computer | changes the design (one undo step), writes files | nothing |
 | [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md) | Schematic | Electronics | ELECTRONICS > SCHEMATIC | changes the design (one undo step) | an open design |
 | [`electronics_board`](fission180://docs/reference/electronics_board.md) | 2D PCB | Electronics | ELECTRONICS > 2D PCB | changes the design (one undo step) | an open design |
 | [`electronics_check`](fission180://docs/reference/electronics_check.md) | ERC and DRC | Electronics | ELECTRONICS > VALIDATE > ERC, RULES > DRC | read-only | an open design |
@@ -273,6 +273,7 @@ Fission 180 offers 268 tools to AI apps (through MCP, the built-in chat panel an
 | [`electronics_picture`](fission180://docs/reference/electronics_picture.md) | Look at Schematic or Board | Electronics | ELECTRONICS > SCHEMATIC / 2D PCB | writes files | an open design |
 | [`electronics_to_design`](fission180://docs/reference/electronics_to_design.md) | 3D PCB | Electronics | ELECTRONICS > 3D PCB | changes the design (one undo step) | an open design |
 | [`electronics_export`](fission180://docs/reference/electronics_export.md) | Manufacturing Files | Electronics | ELECTRONICS > MANUFACTURING > Export | writes files | an open design |
+| [`my_library`](fission180://docs/reference/my_library.md) | My Library | Import and export | INSERT > My Library, and Add to My Library in the browser | changes the design (one undo step) | nothing |
 | [`lattice`](fission180://docs/reference/lattice.md) | Volumetric Lattice | Modify | SOLID > MODIFY > Volumetric Lattice | changes the design (one undo step) | an open design |
 | [`code_part`](fission180://docs/reference/code_part.md) | Code | Create (SOLID) | SOLID > CREATE > Code | changes the design (one undo step) | nothing |
 | [`run_steps`](fission180://docs/reference/run_steps.md) | Run several steps | Timeline (history) | Several commands in a row, as one Undo step | changes the design (one undo step) | nothing |
@@ -509,6 +510,7 @@ Fission 180 offers 268 tools to AI apps (through MCP, the built-in chat panel an
 - [`insert_svg`](fission180://docs/reference/insert_svg.md): Bring the curves of an SVG (or DXF) file into a sketch (Fusion's Insert SVG / Insert DXF), ready to extrude, emboss or cut: logos, outlines from a drawing program.
 - [`derive`](fission180://docs/reference/derive.md): Fusion's Derive: copies of another design's bodies, sketches, construction planes, parameters or components that stay linked and update when that design is saved again (a part made from a master design).
 - [`export_configurations`](fission180://docs/reference/export_configurations.md): Write configurations of the design to a file each, named <design>-<configuration>: all of them, or those named.
+- [`my_library`](fission180://docs/reference/my_library.md): The person's own parts, kept for every design (a folder of theirs).
 
 ## Drawings
 

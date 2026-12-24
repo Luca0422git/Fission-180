@@ -16,6 +16,7 @@ A part that was made here has the nickname OWN: "Design:LM317". A step takes the
 Keys of what is in a drawing: ("pin", n), ("graphic", n), ("field", name), ("pad", n), n being its place in the list.
 Symbols: y UP; footprints: y DOWN; whole nm; angles counter-clockwise as seen."""
 
+import json
 from dataclasses import dataclass, field
 
 from . import annotate, auto_symbol, netlist, parts, place, sch_ops
@@ -1332,6 +1333,7 @@ def update_placed(design, names=None):
         symbol = symbol_of(design, part)
         drawn, _changed = sch_ops._with_pads(symbol.copy(), part.pads, part.name)
         before = _joined(design, placed)
+        untouched = [one for _file, one in placed if _texts(one) == _texts_laid(design, one)]
         paths = [one for one in netlist.uses(design.schematic)]
         for _file, one in placed:
             old = one.drawn_as or one.symbol
@@ -1352,6 +1354,8 @@ def update_placed(design, names=None):
                 if any(two is one for two in use.sheet.symbols):
                     references.add(netlist.reference_of(one, use.path))
             did.changed.append(one)
+            if any(two is one for two in untouched):  # (a hand put none of its texts elsewhere: they go with the new drawing)
+                sch_ops.place_fields(design, one)
         now = {(id(one), pin.number): (x, y) for _file, one in placed for pin, x, y in sch_ops.pin_places(design, one)}
         moved += ["%s pin %s" % (m.field_value(one, "Reference"), number) for (one, number, spot) in before if now.get((id(one), number)) != spot]
     count = _update_board(design, references, did, sync)
@@ -1368,6 +1372,18 @@ def update_placed(design, names=None):
     if count:
         did.notes.append("Traces stay where they are: look at them, or run the DRC.")
     return did
+
+
+def _texts(placed):
+    """Where the name and the value stand."""
+    return [(one.x, one.y) for one in placed.fields if one.name in ("Reference", "Value") and not one.hidden]
+
+
+def _texts_laid(design, placed):
+    """Where they would stand had nobody moved them."""
+    trial = placed.copy()
+    sch_ops.place_fields(design, trial)
+    return _texts(trial)
 
 
 def _joined(design, placed):
@@ -1492,7 +1508,6 @@ def take_in(design, library, names=None, license="", source="", replace=False):
         made.library = nick(one)
         if not put(made, own_.symbols) or made.power:
             continue
-        fields = {f.name: f.value for f in made.fields if f.value and not f.name.startswith("ki_") and f.name not in STANDARD and f.name not in ("License", "Source")}
         name = made.name
         old = next((p for p in own_.parts if p.symbol == made.id), None)
         if old is None and any(p.name.lower() == name.lower() for shelf in shelves(design) for p in shelf.parts):
@@ -1515,11 +1530,8 @@ def take_in(design, library, names=None, license="", source="", replace=False):
                 if given.footprint and not part.footprint:
                     did.notes.append("%s: its footprint %s is in no library here: choose one." % (part.name, given.footprint))
             continue
-        part = m.Part(
-            name=old.name if old else name, description=m.field_value(made, "Description"), category=made.library, symbol=made.id, value=m.field_value(made, "Value") or made.name,
-            footprint=_there(design, m.field_value(made, "Footprint")), fields=fields, origin=dict(made.origin),
-            datasheet=m.field_value(made, "Datasheet") if m.field_value(made, "Datasheet") != "~" else "",
-        )
+        part = part_of(made)
+        part.name, part.footprint = old.name if old else name, _there(design, part.footprint)
         if old is not None:
             own_.parts[own_.parts.index(old)] = part
         else:
@@ -1541,6 +1553,160 @@ def take_in(design, library, names=None, license="", source="", replace=False):
     if not license:
         did.notes.append("Their license is not stated: the parts show that.")
     return did
+
+
+def part_of(symbol):
+    """The Part that a symbol of KiCad's is by itself: its fields say what it is and which footprint it has."""
+    fields = {f.name: f.value for f in symbol.fields if f.value and not f.name.startswith("ki_") and f.name not in STANDARD and f.name not in ("License", "Source", "Category", SPICE)}
+    sheet = m.field_value(symbol, "Datasheet")
+    return m.Part(
+        name=symbol.name, description=m.field_value(symbol, "Description"), category=m.field_value(symbol, "Category") or symbol.library, symbol=symbol.id, value=m.field_value(symbol, "Value") or symbol.name,
+        footprint=m.field_value(symbol, "Footprint"), fields=fields, origin=dict(symbol.origin), datasheet="" if sheet == "~" else sheet,
+        spice=_spice_of(symbol),
+    )
+
+
+SPICE = "Fission180.Simulation"  # the field a part's simulation model travels in: a KiCad file has no other place for all of it
+
+
+def _spice_of(symbol):
+    try:
+        said = json.loads(m.field_value(symbol, SPICE) or "{}")
+        pins = {pin.number for pin in symbol.pins}
+        good = isinstance(said, dict) and said.get("device") in DEVICES and set(said.get("pins", ())) <= pins
+        return {key: said[key] for key in ("device", "pins", "model", "card") if key in said} if good else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def state_origin(one):
+    """A Symbol or Footprint out of a file: its own fields License and Source, where it has them, are its origin."""
+    if not one.origin:
+        said = {"license": m.field_value(one, "License"), "source": m.field_value(one, "Source")}
+        one.origin = {key: value for key, value in said.items() if value}
+    return one
+
+
+# ----------------------------------------------------------------------------------------------- libraries on this computer (shelf.py)
+def _bare(value):
+    """A to_dict() without what no two copies share: uids."""
+    if isinstance(value, dict):
+        return {key: _bare(one) for key, one in value.items() if key not in ("uid", "origin", "came")}
+    return [_bare(one) for one in value] if isinstance(value, (list, tuple)) else value
+
+
+def _drawing(symbol):
+    return {key: value for key, value in _bare(symbol.to_dict()).items() if key not in ("name", "library")}
+
+
+def _package(footprint):
+    """What a footprint is, without the place its 3D model's file has here."""
+    said = _bare(_plain(footprint))
+    said["models"] = [{key: value for key, value in one.items() if key != "path"} for one in said["models"]]
+    return said
+
+
+def mark_of(part, symbol, footprint):
+    """A short text that is another one when the part is another one: its drawing, package and data."""
+    import hashlib
+
+    data = [part.description, part.value, part.pads, part.fields, part.datasheet, part.spice]
+    said = [data, _drawing(symbol) if symbol is not None else None, _package(footprint) if footprint is not None else None]
+    return hashlib.sha1(json.dumps(said, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def _mark(design, part):
+    return mark_of(part, symbol_of(design, part), footprint_of(design, part))
+
+
+def bring(design, loan):
+    """A part of a library on this computer (shelf.Loan) becomes a part of the design, if it is not one yet; returns the Part (a
+    power symbol: the Symbol). What is placed afterwards needs that library no more."""
+    if not isinstance(loan.thing, m.Part):
+        return loan.thing
+    library = design.library
+    here = next((one for one in library.parts if one.came.get("id") == loan.id), None)
+    if here is not None:
+        return here
+    symbol, footprint = loan.library.symbols[0].copy(), next((one.copy() for one in loan.library.footprints), None)
+
+    def put(one, many, like):
+        _from(one, loan)
+        old = next((two for two in many if two.id == one.id), None)
+        if old is not None and like(old) == like(one):
+            return old
+        if old is not None:
+            one.name = _free(one.name, {two.name for two in many if two.library == one.library})
+        many.append(one)
+        return one
+
+    part = loan.thing.copy()
+    part.symbol = put(symbol, library.symbols, _drawing).id
+    part.footprint = put(footprint, library.footprints, _package).id if footprint is not None else ""
+    taken = {one.name for shelf in shelves(design) for one in shelf.parts}
+    if part.name.lower() in {one.lower() for one in taken}:
+        part.name = _free("%s (%s)" % (part.name, symbol.library), taken)
+    part.origin = dict(symbol.origin)
+    library.parts.append(part)
+    part.came = {"id": loan.id, "mark": _mark(design, part)}
+    return part
+
+
+def _from(one, loan):
+    if not one.origin.get("source"):
+        one.origin = dict(one.origin, source="%s, library %s" % (loan.title, loan.id.split(":")[0]))
+
+
+def came_ids(design):
+    """The ids of the libraries' parts that this design has copies of."""
+    return list(dict.fromkeys(one.came["id"] for one in design.library.parts if one.came.get("id")))
+
+
+def renew(design, loans):
+    """The copies of the libraries' parts become what the libraries have now ({id: Loan}); one that was changed in this design stays
+    as it is. Did.changed: the Parts; the placed ones follow with update_placed()."""
+    did, library, kept = Did(), design.library, []
+    for part in library.parts:
+        loan = loans.get(part.came.get("id"))
+        if loan is None or not isinstance(loan.thing, m.Part):
+            continue
+        new = loan.library.symbols[0], next(iter(loan.library.footprints), None)
+        if mark_of(loan.thing, *new) == part.came["mark"]:
+            continue
+        if _mark(design, part) != part.came["mark"]:
+            kept.append(part.name)
+            continue
+        for many, one, key in ((library.symbols, new[0], "symbol"), (library.footprints, new[1], "footprint")):
+            if one is None:
+                continue
+            made, old = _from_loan(one, loan), next((n for n, two in enumerate(many) if two.id == getattr(part, key)), None)
+            if old is None or any(getattr(two, key) == getattr(part, key) for two in library.parts if two is not part):
+                made.name = _free(made.name, {two.name for two in many if two.library == made.library})
+                many.append(made)
+            else:
+                made.name, made.library = many[old].name, many[old].library
+                many[old] = made
+            setattr(part, key, made.id)
+        fresh = loan.thing.copy()
+        for key in ("description", "value", "datasheet", "pads", "fields", "spice"):
+            setattr(part, key, getattr(fresh, key))
+        part.came = {"id": loan.id, "mark": _mark(design, part)}
+        did.changed.append(part)
+    if did.changed:
+        did.notes.append("New from the libraries: %s." % _some([one.name for one in did.changed]))
+    if kept:
+        did.notes.append("Changed in this design, left as %s: %s." % ("it is" if len(kept) == 1 else "they are", _some(kept)))
+    return did
+
+
+def _from_loan(one, loan):
+    made = one.copy()
+    _from(made, loan)
+    return made
+
+
+def _some(names, most=6):
+    return ", ".join(names[:most]) + (" and %d more" % (len(names) - most) if len(names) > most else "")
 
 
 def _there(design, name):
@@ -1569,6 +1735,10 @@ def to_write(design, names, nickname=""):
         m.set_field(made, "Value", part.value or part.name)
         m.set_field(made, "Datasheet", part.datasheet)
         m.set_field(made, "Description", part.description)
+        if part.category and part.category != symbol.library:
+            texts["Category"] = part.category
+        if part.spice:
+            texts[SPICE] = json.dumps(part.spice, sort_keys=True)
         for label, text in texts.items():
             if text:
                 m.set_field(made, label, text)

@@ -45,6 +45,13 @@ def _script(ctx, module, args):
     """Runs the operations of a call: (the electronics design, the report)."""
     obj = the_design(ctx, args.get("design"))
     electronics = _elec()
+    if module is script_sch:
+        from ... import electronics_my_library
+
+        try:
+            electronics_my_library.prepare(electronics.read(obj), [op.get("part") for op in args["ops"] if isinstance(op, dict)])
+        except ValueError as exc:
+            raise UserError("Not done: %s. Nothing was changed." % str(exc).rstrip("."))
 
     def work():
         try:
@@ -326,14 +333,36 @@ def _search(ctx, args):
     names = {p.name for p in found}
     mine = [p for p in _all_parts(ctx, args)[0] if p.name not in names and all(
         w in " ".join([p.name, p.value, p.description, p.category]).lower() for w in words.lower().split())]
-    if not found and not mine:
+    further = _further(words) if not category else []
+    if not found and not mine and not further:
         return bridge_core.result(
             "No part fits all of %r. Try fewer words, or make one: electronics_library action make, with the sizes and pins of its data "
             "sheet (families lists the packages)." % words)
     rows = [dict({"part": p.name, "is": p.description, "footprint": p.footprint.split(":")[-1]}, **({"of_this_design": True} if p in mine else {}))
-            for p in mine + found]
+            for p in mine] + [row for row in further if row["from"] == "My Library"] + [
+        {"part": p.name, "is": p.description, "footprint": p.footprint.split(":")[-1]} for p in found] + [row for row in further if row["from"] != "My Library"]
     text = "%d parts%s:" % (len(rows), ", the 40 closest" if len(rows) > 40 else "")
     return json_result([{k: v for k, v in row.items() if v} for row in rows[:40]], text)
+
+
+def _further(words):
+    """Parts of My Library and of the other libraries on this computer: place them by the name that is given here."""
+    from ... import electronics_my_library as mine
+
+    if not mine.ready():
+        mine.refresh()
+    return [{"part": row.id, "is": row.description, "footprint": row.footprint.split(":")[-1], "from": row.place.title, "license": row.license or "not stated"}
+            for row in mine.SHELVES.search(words, 40)]
+
+
+def _lent(name):
+    from ... import electronics_my_library as mine
+
+    try:
+        row = mine.SHELVES.find(name)
+        return mine.SHELVES.fetch(row) if row is not None else None
+    except ValueError as exc:
+        raise UserError("Not done: %s" % exc)
 
 
 def _show(ctx, args):
@@ -343,11 +372,16 @@ def _show(ctx, args):
         part = next((p for p in list(mine) + list(theirs) if same(p)), None)
         if part is not None:
             break
+    lent = _lent(name) if part is None else None
+    if lent is not None:
+        part = lent.thing
     if part is None:
         near = [p.name for p in parts.find(name)][:8]
         raise UserError("There is no part %r%s." % (name, "; there is " + ", ".join(near) if near else ": search finds the names"))
     own = _own(ctx, args)
     shelves = ([_elec().read(own).library] if own is not None else []) + [parts.library()]
+    if lent is not None:
+        shelves = [lent.library]
     symbol, library = sch_ops.find_symbol(shelves, part.symbol)
     footprint = sch_ops.find_footprint(shelves, part.footprint) if part.footprint else None
     out = {"part": part.name, "is": part.description, "value": part.value, "category": part.category}
@@ -526,7 +560,7 @@ def electronics_check(ctx, args):
 
 @action("electronics_simulate")
 def electronics_simulate(ctx, args):
-    from ...ecad import sim_setup, spice, spice_design, spice_told
+    from ...ecad import sim_setup, spice, spice_design, spice_told, spice_verdict
 
     obj = the_design(ctx, args.get("design"))
     design = _elec().read(obj)
@@ -543,23 +577,23 @@ def electronics_simulate(ctx, args):
         ground = kept["ground"] or None
         # (first the supplies alone: "dc +5V ..." means the source of that net)
         analysis = spice_told.named(spice_design.deck(design, supplies, ground), args.get("analysis", "op"))
-        deck, result = spice_design.simulate(design, analysis, supplies, ground)
+        deck, result = spice_design.simulate(design, analysis, supplies, ground, switched=args.get("switches"))
+        judged = spice_verdict.verdict(design, deck, result)
         out = spice_told.tell(spice_told.with_supplies(deck, result), args.get("curves"), args.get("points", 40))
     except spice.Problem as exc:
         raise UserError(str(exc))
     kind = analysis.split()[0].lower()
     if kind != "op":
         out = {"over": {"time": "time, s", "frequency": "frequency, Hz"}.get(result.axis, spice_told.supply_of(deck, result.axis) + ", V"), **out}
+    out = {**judged.told(), **out}
+    if deck.switches:
+        out["switches"] = deck.switches
     out["supplies"] = {net.strip("/"): words for net, words in deck.supplies.items()}
-    if deck.left_out:
-        out["left_out"] = {ref: why for ref, why in deck.left_out}
     notes = list(dict.fromkeys(n for n in list(result.notes) + list(deck.notes) if " takes no part: " not in n))
     if notes:
         out["notes"] = notes[:20]
     text = {"op": "At rest, in V and A.", "tran": "Over time.", "dc": "A supply swept.", "ac": "Small signals over frequency."}[kind]
-    if deck.left_out:
-        text += " Not simulated: %s." % ", ".join(ref for ref, _why in deck.left_out[:20])
-    return json_result(out, text)
+    return json_result(out, "%s %s" % (text, judged.head))
 
 
 def _finding(design, kind, one):
@@ -709,6 +743,15 @@ def electronics_to_design(ctx, args):
     obj = the_design(ctx, args.get("design"))
     elec, how, done = _elec(), args.get("outline"), ""
     zero = list(elec.read(obj).link.origin)
+    case, about = None, []
+
+    def all_of_it():
+        nonlocal case
+        report = electronics_board3d.update(obj)
+        if args.get("enclosure") is not None:
+            case = _enclosure(obj, args["enclosure"], about)
+        return report
+
     try:
         if how == "own":
             if electronics_sketch.linked(obj) is None:
@@ -722,19 +765,53 @@ def electronics_to_design(ctx, args):
             done = " Its outline %s the sketch %s." % ("follows" if args.get("follow", True) else "was taken from", sketch.Label)
         if script_board.size(elec.read(obj)) == "no outline yet":
             raise UserError("The board has no outline yet: electronics_board outline (or arrange) draws one, or outline here names a sketch.")
-        report = ctx.change(lambda: electronics_board3d.update(obj))
+        report = ctx.change(all_of_it)
     except elec.ElectronicsError as exc:
         raise UserError("Not done: %s" % exc)
     design = elec.read(obj)
     board = electronics_board3d.component(obj)
     out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board)), "for_a_case": _for_a_case(design, board)}
-    notes = list(report.words or [])
+    notes = list(report.words or []) + about
     if list(design.link.origin) != zero and design.board.footprints:
         notes.append("The board's zero is now %s: places of electronics_board count from there." % (
             "the sketch's own" if done else "its lower left corner"))
+    if case is not None:
+        out["enclosure"] = case
+        done += " The box round it follows it too."
     if notes:
         out["notes"] = notes
     return json_result(out, "The board is in the 3D design%s, and follows every change from now on.%s" % ("" if report or done else " already", done))
+
+
+def _enclosure(obj, wanted, notes):
+    """The box and the lid round the board: made, or the one that is there changed. Inside the call's undo step."""
+    from ... import electronics_enclosure as case
+    from ... import parameters
+    from ...extrude import ExtrudeError
+
+    near = {name: uid for uid, name, _wants in case.openings(obj)}
+    chosen = {}
+    for name, on in (wanted.get("openings") or {}).items():
+        if name not in near:
+            raise UserError("%s is not at the board's edge, so it gets no cut-out. At the edge: %s." % (name, ", ".join(sorted(near)) or "nothing"))
+        chosen[near[name]] = bool(on)
+    names = {"gap": "Opening"}
+    values = {names.get(key, key.capitalize()): float(value) for key, value in wanted.items() if key != "openings"}
+    part = next(iter(case.enclosures(obj)), None)
+    try:
+        if part is None:
+            part = case.make(obj, values, chosen)
+        else:
+            for name, value in values.items():
+                parameters.set_user(obj.Document, "%s_%s" % (case._load(part)["prefix"], name), "%.6g mm" % value)
+            case.choose(part, chosen)
+    except (_elec().ElectronicsError, ExtrudeError) as exc:
+        raise UserError("No enclosure: %s" % exc)
+    notes += case.words(part)
+    data = case._load(part)
+    return {"component": part.Name, "label": part.Label, "bodies": [data["base"], data["lid"]], "parameters": data["prefix"] + "_...",
+            "openings": sorted(name for name, uid in near.items() if "opening " + uid in data["steps"]
+                               and not getattr(obj.Document.getObject(data["steps"]["opening " + uid][1]), "Suppressed", False))}  # fmt: skip
 
 
 def _for_a_case(design, board):

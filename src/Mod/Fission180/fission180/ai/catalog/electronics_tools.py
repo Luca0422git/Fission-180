@@ -36,6 +36,8 @@ BOARD = {
     "place": (("refs", "at|by|angle|side"), ()),
     "lock": (("refs",), ("on",)),
     "route": (("net|from|points",), ("to", "layer", "width")),
+    "route_pair": (("from", "to"), ("layer",)),
+    "fanout": (("refs",), ()),
     "autoroute": ((), ("nets",)),
     "via": (("at",), ("net", "diameter", "drill")),
     "pour": (("net",), ("layers", "points", "clearance", "connect", "rank")),
@@ -45,6 +47,8 @@ BOARD = {
     "net_class": (("name",), ("nets", "clearance", "width", "via", "drill")),
     "text": (("text", "at"), ("layer", "height", "angle")),
     "delete": (("refs|at",), ()),
+    "replace": (("refs", "footprint"), ()),
+    "dimension": (("points", "at"), ("way", "layer")),
 }
 
 PART = {
@@ -112,9 +116,11 @@ def _extra_board(args, problems):
             problems.append("%s: give one of size, points and diameter" % where)
         if what == "place" and len(one.get("refs") or ()) > 1 and "at" in one:
             problems.append("%s: at is for one part: one entry in refs (by moves several)" % where)
-        if what == "route":
+        if what == "dimension" and len(one.get("points") or ()) not in (0, 2):
+            problems.append("%s: dimension measures between two points" % where)
+        if what in ("route", "route_pair"):
             _pins([one[k] for k in ("from", "to") if k in one], where, problems)
-            if "points" not in one and ("from" in one) != ("to" in one):
+            if what == "route" and "points" not in one and ("from" in one) != ("to" in one):
                 problems.append("%s: route goes from a pad to a pad, or along points" % where)
         for point in one.get("points") or ():
             if what == "route":
@@ -133,7 +139,7 @@ PINS = 'pins, "R1.1" or "U1.VCC"'
 
 
 def _which():
-    return string("which electronics design (its name); only needed with several")
+    return string("the design's name; only with several")
 
 
 def _names(description, most=500):
@@ -266,7 +272,8 @@ def define_library():
         "package {family, sizes} made from a family's sizes in mm, with a symbol that is there (R, LED) or a box with "
         "your pins. A real part's sizes and pins come from its data sheet, never from memory: say in source which one. "
         "families: the packages that can be made and the sizes each takes. The name also finds it again: a part of the design "
-        "comes before one of the library.",
+        "comes before one of the library. search and show also look in My Library and the other libraries on this computer that are "
+        "switched on (from says which); place takes the name as it is given, and copies the part into the design.",
         schema(
             {
                 "action": enum(("search", "show", "make", "families"), "what to do", default="search"),
@@ -408,40 +415,68 @@ def define_part():
 
 def _extra_library_files(args, problems):
     what = args.get("action")
-    for key, of in (("license", "import"), ("source", "import"), ("replace", "import"), ("name", "export"), ("overwrite", "export")):
-        if key in args and what != of:
-            problems.append("%s goes with action %s" % (key, of))
+    into = what == "keep" or what == "import" and args.get("into") == "my_library"
+    for key, of in [(key, ("import", "keep")) for key in ("license", "source", "replace")] + [
+        ("into", ("import",)), ("name", ("export",)), ("overwrite", ("export",)), ("on", ("libraries",)), ("forget", ("libraries",))]:
+        if key in args and what not in of:
+            problems.append("%s goes with action %s" % (key, " or ".join(of)))
+    for key in ("category", "supplier", "number"):
+        if key in args and not into:
+            problems.append("%s goes with My Library: action keep, or import with into my_library" % key)
+    if what in ("look", "import", "export") and not args.get("path"):
+        problems.append("path is needed: the file or folder")
+    if what == "keep" and "path" in args:
+        problems.append("path does not go with action keep: My Library has its own folder")
+    if what == "keep" and not args.get("names"):
+        problems.append("names is needed: which parts of the design")
+    if what == "libraries" and ("on" in args or "forget" in args) and not args.get("path"):
+        problems.append("path is needed: which library")
 
 
 def define_library_files():
     define(
         "electronics_library_files",
-        "Import or Export Parts",
+        "Import, Export and Keep Parts",
         "electronics",
-        "ELECTRONICS > LIBRARY > More > Import, Export",
-        "Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a .pretty folder or a folder of them has, and the license it states. "
-        "import: takes its symbols and footprints (names: only these) into the design's own library. license and source: only what "
+        "ELECTRONICS > LIBRARY > More > Import, Export, Copy to My Library, Libraries on This Computer",
+        "Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a .pretty folder or a folder of them has, and the license it states; "
+        "also a part website's .zip with such files and a STEP file, which become one part. "
+        "import: takes its symbols and footprints (names: only these) into the design's own library, or with into my_library into My Library, "
+        "which every design can place from. license and source: only what "
         "the files or the person say; ask when they say nothing, or leave them out: the part then says 'not stated'. export: writes "
-        "parts of the design (names; else all its own) into the folder path as a .kicad_sym, a .pretty folder and STEP files.",
+        "parts of the design (names; else all its own) into the folder path as a .kicad_sym, a .pretty folder and STEP files. "
+        "keep: copies parts of the design (names) into My Library. libraries: which libraries on this computer are searched (My Library, an "
+        "installed KiCad's, further ones); with path one is added to the list (it stays where it is and is only read), on switches it, "
+        "forget takes it off the list.",
         schema(
             {
-                "action": enum(("look", "import", "export"), "what to do"),
+                "action": enum(("look", "import", "export", "keep", "libraries"), "what to do"),
                 "path": string("the file or folder (a full path)"),
                 "names": _names("only these"),
-                "license": string("import: the license as its maker states it"),
-                "source": string("import: who made it, where it is from"),
-                "replace": boolean("import: instead of ones of the same name", default=False),
+                "into": enum(("design", "my_library"), "import: where to", default="design"),
+                "license": string("import, keep: the license as its maker states it"),
+                "source": string("import, keep: who made it, where it is from"),
+                "category": string("into My Library: where it stands there"),
+                "supplier": string("into My Library: who sells it"),
+                "number": string("into My Library: its part number"),
+                "replace": boolean("import, keep: instead of ones of the same name", default=False),
+                "on": boolean("libraries: searched or not"),
+                "forget": boolean("libraries: off the list; its files stay", default=False),
                 "name": string("export: the library's name (default: the design's)"),
                 "design": _which(),
             },
-            ["action", "path"],
+            ["action"],
         ),
         writes_files=True,
         confirm_overwrite=True,
         extra=_extra_library_files,
+        needs=(),
         own_id=False,
         title_fn=lambda a: "AI: Import Library",
-        examples=[example({"action": "look", "path": "/home/me/parts/mine.kicad_sym"}, "what a library has")],
+        examples=[example({"action": "look", "path": "/home/me/parts/mine.kicad_sym"}, "what a library has"),
+                  example({"action": "import", "path": "/home/me/Downloads/part.zip", "into": "my_library", "source": "the maker's website"}, "a downloaded part for every design"),
+                  example({"action": "keep", "names": ["Status LED"], "category": "LEDs"}, "a part of this design for every design"),
+                  example({"action": "libraries"}, "which libraries on this computer are searched")],
     )
 
 
@@ -546,12 +581,14 @@ def define_board(autoroute=True):
         "ring. layers: count (2, 4...), thickness. arrange: places all parts (or refs) for you, and draws an outline that fits "
         "when there is none. place: refs to at or by, angle, side front or back; the tracks on it follow. lock: on false "
         "unlocks. route: from a pad to a pad, or along points: [x, y], or [x, y, layer] for a via there; without points "
-        "it finds the way itself; net alone routes all of that net. "
+        "it finds the way itself; net alone routes all of that net. route_pair: a differential pair (D+ and D-, CLK_P and "
+        "CLK_N), from a pad of one to the pad of the same signal, on one layer. fanout: a via at each surface pad of refs. "
         + ("autoroute: every net (or nets) that is still open. " if autoroute else "")
         + "via. pour: copper of a net on layers (default: the back), the whole board or inside points. keepout: no tracks, vias "
         "or pour inside points. unroute: takes tracks and vias away. rules: the maker's smallest clearance, width, edge "
         "distance, ring, via and drill. net_class: width, clearance and via for nets. text: on the silkscreen. delete: a hole "
-        "(refs), or what lies at a point.\n"
+        "(refs), or what lies at a point. replace: another footprint with the same pins. dimension: the distance between two points, "
+        "its line through at; way: parallel, horizontal or vertical.\n"
         "Coordinates: mm, x to the right, y up. Layers: F.Cu (top), In1.Cu..., B.Cu (bottom), F.SilkS. The answer says what is "
         "still not routed.",
         schema(
@@ -589,6 +626,8 @@ def define_board(autoroute=True):
                             "count": integer("copper layers", minimum=2, maximum=32),
                             "thickness": positive("the board's (mm)"),
                             "name": string("net_class: its name"),
+                            "footprint": string('replace: its name, "R_0603"'),
+                            "way": enum(("parallel", "horizontal", "vertical"), "dimension: what it measures", default="parallel"),
                             "text": string("what to write"),
                             "height": positive("a letter's (mm)"),
                             "on": boolean("false: unlock"),
@@ -664,6 +703,9 @@ def _extra_simulate(args, problems):
     for net, given in (args.get("supplies") or {}).items():
         if isinstance(given, bool) or not (given is None or isinstance(given, (int, float, str))):
             problems.append('supplies: %s is a voltage (12), a source in SPICE\'s words ("PULSE(0 5 0 1n 1n 1m 2m)") or null' % net)
+    for name, how in (args.get("switches") or {}).items():
+        if not isinstance(how, str):
+            problems.append('switches: %s is "open", "closed", or the number of a pin as a text ("3")' % name)
 
 
 def define_simulate():
@@ -677,12 +719,15 @@ def define_simulate():
         'to, step), "ac dec 20 10 1meg" (over frequency: points each decade, from, to Hz). A net called +5V or 3V3 is supplied '
         "with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words "
         "(PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC); sources the person set in the window count too. Answers op with every value; the others with "
-        "min, max, last, period or corner frequency of each curve, and with points for the curves you name. What it "
-        "leaves out for want of a model it says in left_out: judge the result with that. Changes nothing.",
+        "min, max, last, period or corner frequency of each curve, and with points for the curves you name. verdict holds each part against "
+        "what it stands: over_limit, look_at (an LED that stays dark, a regulator that gives too little), no_limit_known, and not_simulated "
+        "with what the rule check finds about those parts' wiring. It is no proof that the circuit works: pass on what was left out. "
+        "switches says how buttons and switches stand. Changes nothing.",
         schema(
             {
                 "analysis": string("op, or tran, dc, ac with their values", default="op"),
                 "supplies": {"type": "object", "description": 'net to its source, {"VIN": 12}; null: none for this net'},
+                "switches": {"type": "object", "description": 'switch to how it stands, {"SW1": "closed", "SW2": "3"} (a change-over switch: the pin its middle one joins); the others as the person set them, else open'},
                 "curves": array(string(), 'only these, with points: ["V(OUT)", "I(R1)"]', 1, 12),
                 "points": integer("points of each curve at most", default=40, minimum=2, maximum=60),
                 "design": _which(),
@@ -787,19 +832,40 @@ def define_3d():
         "follows every change of the board by itself; calling it again brings everything up to date. outline: a sketch of the design "
         "whose closed curves become the board's edge (inner ones: cut-outs), and stay it: a change of the sketch changes the "
         "board (follow false: taken once). own: the link ends, the outline stays. Then place the parts inside with electronics_board. "
-        "The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates.",
+        "The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates. "
+        "enclosure: makes a box and a lid round the board in the same call ({} takes the usual sizes; called again it changes that "
+        "box): standoffs under the mounting holes, cut-outs for the connectors at the edge, and it follows the board. It is made of "
+        "sketches and extrudes with user parameters (Case_Wall ...): add your own steps with the ordinary tools.",
         schema(
             {
-                "outline": string('a sketch (its id or name) that gives the outline, or "own"'),
-                "follow": boolean("outline: the board follows the sketch from now on", default=True),
+                "outline": string('a sketch (id or name), or "own"'),
+                "follow": boolean("the sketch from now on", default=True),
+                "enclosure": obj(
+                    {
+                        "wall": positive("mm; 2"),
+                        "clearance": number("board to wall; 1"),
+                        "radius": number("outer corners; 3"),
+                        "floor": positive(),
+                        "lid": positive(),
+                        "below": positive("room under the board"),
+                        "above": positive("... over it"),
+                        "standoff": positive("diameter"),
+                        "screw": positive("its hole"),
+                        "gap": number("round a connector; 0.5"),
+                        "openings": {"type": "object", "additionalProperties": {"type": "boolean"},
+                                     "description": '{"J1": false}: no cut-out there'},
+                    },
+                    description="a box and a lid round it (mm; the rest is worked out)",
+                ),
                 "design": _which(),
             }
         ),
         own_id=False,
-        title_fn=lambda a: "AI: 3D PCB",
+        title_fn=lambda a: "AI: Enclosure" if a.get("enclosure") is not None else "AI: 3D PCB",
         examples=[
             example({}, "the board as a component"),
             example({"outline": "Board outline"}, "its edge from a sketch, and following it"),
+            example({"enclosure": {"wall": 2.5, "openings": {"J1": True}}}, "a box and a lid round it"),
         ],
     )
 

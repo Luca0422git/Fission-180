@@ -109,6 +109,22 @@ def test_a_pour_joins_its_pads():
     assert "N2" not in {one.net for one in design.board.tracks}
 
 
+def test_it_costs_more_where_a_pour_holds_a_pad():
+    """(so that traces do not cut the spokes off: of five such pads on a real board two are left)"""
+    from .test_ecad_route import board
+
+    design = board((10, 14, "A"), (30, 14, "A"), (20, 15, "GND"))
+    board_ops.set_outline(design, board_ops.rectangle(0, 0, 40 * MM, 30 * MM))
+
+    def dear(x, y):
+        made = autoroute._Board(design, ["A"], None, lambda net: 250_000)
+        return made.past[0][round((y * MM - made.y0) / made.pitch) * made.columns + round((x * MM - made.x0) / made.pitch)]
+
+    assert dear(20, 14.1) == 0
+    board_ops.pour_from_outline(design, ["F.Cu"], "GND")
+    assert dear(20, 14.1) == dear(20.9, 15) == autoroute.SPOKE and dear(20, 12) == dear(10, 13.1) == 0
+
+
 def test_no_outline_is_said():
     design = bare_lamp()
     design.board.graphics.clear()

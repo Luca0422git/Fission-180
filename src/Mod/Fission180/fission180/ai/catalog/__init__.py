@@ -64,6 +64,7 @@ from . import form_tools  # noqa: F401,E402  (the FORM workspace: create_form, e
 # gap G-66: the CONFIGURE panel (list / edit / export_configurations)
 from . import configuration_tools  # noqa: F401,E402
 from . import electronics_tools  # noqa: F401,E402  (the ELECTRONICS workspace)
+from . import library_tools  # noqa: F401,E402  (INSERT > My Library)
 from . import lattice_tools  # noqa: F401,E402  (SOLID > MODIFY > Volumetric Lattice)
 from . import code_tools  # noqa: F401,E402  (SOLID > CREATE > Code)
 from . import batch_tools  # noqa: F401,E402  (run_steps: several calls in one)

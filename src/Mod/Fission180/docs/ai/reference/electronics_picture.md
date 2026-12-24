@@ -19,7 +19,7 @@ A picture of the schematic or the board, to see your own work: after every arran
 | `nets` | array of strings |  |  | at least 1 item(s), at most 200 item(s) | show these nets bright |
 | `width` | integer |  | `1200` | >= 200, <= 4000 | pixels |
 | `path` | string |  |  |  | also write a PNG here (a full path) |
-| `design` | string |  |  |  | which electronics design (its name); only needed with several |
+| `design` | string |  |  |  | the design's name; only with several |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer

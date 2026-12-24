@@ -41,14 +41,21 @@ Against KiCad's import (ours follows EAGLE):
 The findings our own check has after pouring are the design's own, as far as they were looked at: silk over pads (most of them), tracks closer
 than the board's rules, tracks that close a solder jumper (Metro Mini) and four-wire resistors (sapog), reported as shorts.
 
+Two of them were opened in the window and looked at (2026-12-24): RedBoard (65 parts, 8 s) and FreeSoC2 (110 parts, 4 sheets, 4
+copper layers, 5 s). Findings that look like mistakes of ours and are not: FreeSoC2's three shorts are lone vias (N$9 to N$11) inside the shield
+pads of the USB sockets; RedBoard's six vias do lie in an area where its designer allows none (vRestrict); its header pads do run over the
+board's edge.
+
 Against EAGLE:
 
 - open-ephys' extension board: two pins lie on a net's line without being joined to it. We join them, as KiCad does; the
   report names them.
 - A pad thinner than the line of its pour gets no spokes here (EAGLE's are wider than the pad): it is joined whole.
 - A pin with several pads and no net (USB shields: Pro Micro, SAMD51 Thing Plus; RedBoard's JP10): our check asks to join the pads, EAGLE
-  does not. In a few
-  places (MicroMod Artemis, sapog, PyPortal Pynt) our pours find no room for a spoke between neighbouring pads.
+  does not.
+- In two places a pour does not join what EAGLE's joins: MicroMod Artemis (R4 pad 1, no room for a spoke) and PyPortal Pynt
+  (C3 pad 2 and C13 pad 2 hang on a small piece of the pour that is cut off). KiCad 10 fills the same boards with the same
+  two connections open. The notes after opening name these pads; a track or a via closes them.
 - `nc` pins that a net joins become passive, and a bus that ends on a pin goes on 0.6 mm: KiCad would read other nets.
 - Square and octagonal vias are round. The milling layer is only drawn. Distances inside one net and the autorouter's
   settings are kept in `extra`, not used. EAGLE's drawing frame lies over our own sheet's frame.

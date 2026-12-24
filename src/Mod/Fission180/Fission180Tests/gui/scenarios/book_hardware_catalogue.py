@@ -14,7 +14,7 @@ A  INSERT > Insert Catalogue Part... The dialog says in one line that the catalo
 B  The "download": a second STEP file lands in the folder. The dialog finds it by itself
    and picks it (the newest). "Insert the file I downloaded": it comes in as a component
    named after the file, at the origin, and the Move dialog opens (as Fusion's command
-   ends). X Distance 30, OK.
+   ends). X Distance 30, OK. It is in My Library too, with its supplier and part number.
 C  The dialog again. + : a supplier of one's own (a name, an address with {} for the search
    words). Its address is built from what is typed. - takes it off the list again.
 D  An empty Downloads folder: OK is refused with what to do; Browse takes a file from
@@ -83,6 +83,7 @@ def setup():
     bh.done()
     S["downloads"] = tempfile.mkdtemp(prefix="Downloads-")
     S["empty"] = tempfile.mkdtemp(prefix="EmptyDownloads-")
+    os.environ["FISSION180_MY_LIBRARY"] = S["library"] = tempfile.mkdtemp(prefix="MyLibrary-")
     os.environ["FISSION180_DOWNLOADS"] = S["downloads"]
     step_file(S["downloads"], "old_bracket.step", 3, 4, age=3600)
     with open(os.path.join(S["downloads"], "notes.txt"), "w") as handle:
@@ -188,6 +189,17 @@ def b_placed():
     solids = [b for b in components.bodies_in(bh.doc(), comp, recursive=True) if b.Shape.Solids]
     want = math.pi * 4 * 6
     h.check("its solid", len(solids) == 1 and abs(solids[0].Shape.Volume - want) < 1e-6 * want)
+    # "Keep in My Library" is on until it is switched off: the part is there for the next design too,
+    # with the supplier and the part number that were typed here
+    from fission180 import my_library
+
+    kept = my_library.PROVIDER.index().entries()
+    h.check(
+        "kept in My Library, with what is known about it",
+        [(e.name, e.supplier, e.number, e.link) for e in kept]
+        == [(PART, "McMaster-Carr", "91390A098", "https://www.mcmaster.com/91390A098")],
+        kept,
+    )
     S["after"] = len(bh.doc().Objects)
     open_dialog()
 
@@ -299,6 +311,7 @@ def d_cancelled():
     h.check("Cancel changed nothing", len(bh.doc().Objects) == S["after"], len(bh.doc().Objects))
     bh.no_dialog("Cancel")
     os.environ.pop("FISSION180_DOWNLOADS", None)
+    os.environ.pop("FISSION180_MY_LIBRARY", None)
     h.fit()
     h.shot("D-end")
 

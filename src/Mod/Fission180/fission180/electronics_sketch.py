@@ -177,6 +177,7 @@ def link(obj, sketch, name="Create Associative PCB"):
         _clear(design)
         design.link.outline = sketch.Name
         design.link.options["sketch_label"] = sketch.Label
+        design.link.options.pop(BEFORE, None)
         _take(design, sketch)
     if App.GuiUp:
         electronics_board3d.paint(obj.Document)
@@ -204,12 +205,17 @@ def _clear(design):
     design.board.graphics[:] = [one for one in design.board.graphics if one.layer != EDGE]
 
 
+BEFORE = "outline_before"  # (the sketch whose link was broken: before())
+
+
 def _own(design):
     """The outline's things become the board's own: with uids of their own, so that a later link does not take them."""
     held = set(design.link.options.pop(UIDS, ()))
     for one in design.board.graphics:
         if one.uid in held:
             one.uid = model.new_uid()
+    if design.link.outline:
+        design.link.options[BEFORE] = design.link.outline
     design.link.outline = ""
     design.link.options.pop("sketch_label", None)
 
@@ -217,6 +223,22 @@ def _own(design):
 def unlink(obj):
     with electronics.edit(obj, "Break Link to Sketch", ["design", "board_graphics"]) as design:
         _own(design)
+
+
+def before(obj):
+    """The sketch the outline followed until its link was broken, when it is still there."""
+    design = electronics.read(obj)
+    sketch = obj.Document.getObject(design.link.options.get(BEFORE) or "") if not design.link.outline else None
+    return sketch if is_sketch(sketch) else None
+
+
+def link_again(obj):
+    """The outline follows that sketch again, as the sketch is now."""
+    sketch = before(obj)
+    if sketch is None:
+        raise OutlineError("There is no broken link to a sketch to restore. Link to 2D PCB links the outline to any sketch.")
+    link(obj, sketch, "Re-associate Derived Outline")
+    return sketch
 
 
 def sketch_of_face(shape_object, face_name):

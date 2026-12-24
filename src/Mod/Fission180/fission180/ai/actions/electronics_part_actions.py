@@ -67,7 +67,47 @@ def electronics_part(ctx, args):
 
 @action("electronics_library_files")
 def electronics_library_files(ctx, args):
-    return (_export if args["action"] == "export" else _look if args["action"] == "look" else _import)(ctx, args)
+    what = args["action"]
+    return {"export": _export, "look": _look, "import": _import, "keep": _keep, "libraries": _libraries}[what](ctx, args)
+
+
+def _mine():
+    from ... import electronics_my_library
+
+    return electronics_my_library
+
+
+def _keep(ctx, args):
+    """Copy to My Library: parts of the design."""
+    obj = the_design(ctx, args.get("design"))
+    if not args.get("names"):
+        raise UserError("Say in names which parts of the design go into My Library.")
+    facts = {key: args[key] for key in ("license", "source", "category", "supplier", "number") if args.get(key)}
+    try:
+        entries, notes = _mine().keep(obj, args["names"], bool(args.get("replace")), **facts)
+    except ValueError as exc:
+        raise UserError("Not done: %s" % exc)
+    return json_result({"parts": [one.name for one in entries], "notes": notes}, "In My Library: every design can place them now. This design was not changed.")
+
+
+def _libraries(ctx, args):
+    """Which libraries on this computer are searched; one is added, taken off the list, or switched."""
+    mine = _mine()
+    try:
+        if args.get("path"):
+            path = os.path.abspath(ctx.full_path(args["path"]))
+            place = next((one for one in mine.places() if str(one.path) == path), None)
+            if args.get("forget"):
+                mine.drop_place(place.key if place is not None else path)
+            elif place is None:
+                place = mine.add_place(path)
+            if place is not None and "on" in args and not args.get("forget"):
+                mine.switch(place.key, bool(args["on"]))
+        mine.refresh()
+    except ValueError as exc:
+        raise UserError("Not done: %s" % exc)
+    rows = [{"library": one.title, "path": str(one.path), "searched": one.on, "parts": len(one.rows), "read_only": not one.own, "problems": one.problems[:5]} for one in mine.places()]
+    return json_result([{k: v for k, v in row.items() if v not in ("", [], None)} for row in rows], "electronics_library search finds their parts; a part that is placed is copied into the design.")
 
 
 def _opened(ctx, args):
@@ -95,7 +135,8 @@ def _look(ctx, args):
 
 
 def _import(ctx, args):
-    obj, electronics = the_design(ctx, args.get("design")), _elec()
+    mine = args.get("into") == "my_library"  # (needs no electronics design)
+    obj, electronics = None if mine else the_design(ctx, args.get("design")), _elec()
     path, library, notes = _opened(ctx, args)
     ids = None
     if args.get("names"):
@@ -105,6 +146,15 @@ def _import(ctx, args):
             if not found:
                 raise UserError("Not done: %s has no %r%s." % (os.path.basename(path), name, script.near(name, [one.name for one in many])))
             ids |= found
+    if mine:
+        facts = {key: args[key] for key in ("license", "source", "category", "supplier", "number") if args.get(key)}
+        try:
+            entries, more = _mine().add_library(library, os.path.splitext(os.path.basename(path))[0], ids, bool(args.get("replace")), **facts)
+        except ValueError as exc:
+            raise UserError("Not done: %s" % exc)
+        out = {"parts": [one.name for one in entries][:MOST], "of": len(entries), "notes": (notes + more)[:40]}
+        return json_result({k: v for k, v in out.items() if v}, "Taken into My Library: every design can place them.")
+    notes = notes + _library().read_chosen(library, ids)
 
     def work():
         try:

@@ -797,6 +797,89 @@ class PickTool(PageTool):
         self._click(found[0], x, y)
 
 
+class SplitTool(PageTool):
+    """Split: a click takes hold of a wire, the next one says where its new corner goes (or in one drag)."""
+
+    cursor = QtCore.Qt.PointingHandCursor
+    keys = ("Space",)
+    BEGIN = "Click a wire: it gets a corner there"
+    ON = "Click where the corner goes; right click: the other end goes along; Shift: straight"
+
+    def __init__(self, page):
+        super().__init__(page)
+        self.name, self.hint = "Split", self.BEGIN
+        self.uid, self.side, self.from_, self.at, self.free = None, "b", None, None, False
+
+    def _wire(self):
+        one = self.page.thing(self.uid) if self.uid else None
+        return one if isinstance(one, m.Wire) else None
+
+    def move(self, x, y, mods=frozenset()):
+        if self._wire() is None:
+            self.uid = None
+            self.canvas.hover([key for key in self.canvas.pick(x, y) if isinstance(self.page.thing(key), m.Wire)][:1])
+            return
+        self.at, self.free = self.canvas.grid.put(x, y, ALT in mods), SHIFT in mods
+
+    def press(self, x, y, mods=frozenset()):
+        if self._wire() is not None:
+            self.move(x, y, mods)
+            self._done()
+            return
+        found = [key for key in self.canvas.pick(x, y) if isinstance(self.page.thing(key), m.Wire)]
+        if not found:
+            return
+        self.uid, self.from_ = found[0], (x, y)
+        (x1, y1), (x2, y2) = self._wire().points
+        self.side = "a" if abs(x - x1) + abs(y - y1) < abs(x - x2) + abs(y - y2) else "b"  # (the shorter part goes along)
+        self.canvas.hover([])
+        self.say(self.ON)
+        self.move(x, y, mods)
+
+    def release(self, x, y, mods=frozenset()):
+        if self.from_ is None:
+            return
+        (px, py), self.from_ = self.from_, None
+        if self._wire() is not None and self.canvas.pixels(x - px, y - py) > 3 * self.canvas.slip:  # (in one drag)
+            self.move(x, y, mods)
+            self._done()
+
+    def _done(self):
+        if self.page.split_wire(self.uid, self.at, self.side, self.free):
+            self._drop()
+
+    def _drop(self):
+        self.uid, self.at, self.from_ = None, None, None
+        self.say(self.BEGIN)
+
+    def right(self, x, y, mods=frozenset()):
+        if self._wire() is None:
+            return False
+        self.side = "a" if self.side == "b" else "b"
+        return True
+
+    def key(self, name, mods=frozenset()):
+        return name == "Space" and self.right(0, 0)
+
+    def half_done(self):
+        return self.uid is not None
+
+    def cancel(self):
+        if self.uid is None:
+            return False
+        self._drop()
+        return True
+
+    def paint(self, painter, view, palette):
+        wire = self._wire()
+        if wire is None or self.at is None:
+            return
+        chain = sch_ops.split_way(wire, *self.at, side=self.side, free=self.free)
+        if len(chain) > 2:
+            shown = ("line", chain, sch_draw.BUS if wire.bus else sch_draw.WIRE, "bus" if wire.bus else "wire")
+            draw.paint_items(painter, [draw.Item(None, "wires", [shown])], palette, view.scale, "ghost", 1.0)
+
+
 class ShapeTool(PageTool):
     """Decoration: Line (a chain), Rectangle, Circle, Arc; and the box of a sheet. `make(points)` puts it down."""
 

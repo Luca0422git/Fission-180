@@ -64,7 +64,7 @@ def run(folder):
     step, wanted = make_pin(downloads)
     design = App.newDocument("Robot")
     entry, notes = my_library.add_step(step, category="Fasteners", supplier="Test Supplier", number="91290A115", link="https://example.com/91290A115")
-    check(entry.name == "91290A115 Test Pin" and entry.category == "Fasteners", "the part is named after its file", entry)
+    check(entry.name == "91290A115_Test Pin" and entry.category == "Fasteners", "the part is named after its file", entry)
     check((entry.supplier, entry.number, entry.source) == ("Test Supplier", "91290A115", os.path.basename(step)), "its facts", entry)
     check(entry.license == "" and entry.added == core.today(), "nothing is filled in by guessing", entry)
     check(App.ActiveDocument is design and list(App.listDocuments()) == [design.Name], "the design in front stays, nothing else is left open", list(App.listDocuments()))
@@ -135,6 +135,48 @@ def run(folder):
     shutil.copyfile(alone.path, single)
     report = core.add_files([single, os.path.join(downloads, "photo.jpg")], category="Pads")
     check([e.name for e in report.added] == ["Single"] and len(report.refused) == 1, "files of any kind: taken or refused in words", report)
+
+    # -- a zip as a part website hands it out: only its STEP files, nothing outside the folder
+    block = os.path.join(downloads, "Hinge block.stp")
+    Part.makeBox(12, 8, 6).exportStep(block)
+    parcel = os.path.join(downloads, "HB-12.zip")
+    with zipfile.ZipFile(parcel, "w") as archive:
+        archive.write(block, "HB-12/Hinge block.stp")
+        archive.writestr("HB-12/read me.txt", "terms")
+        archive.writestr("../outside.step", "ISO-10303-21;")
+    report = core.add_files([parcel], category="Hinges", number="HB-12")
+    check([(e.name, e.category, e.number, e.source) for e in report.added] == [("Hinge block", "Hinges", "HB-12", "HB-12.zip")], "a zip with a STEP file", report)
+    check(not os.path.exists(os.path.join(my_library.cache_folder(), "outside.step")) and not [n for n in os.listdir(my_library.cache_folder()) if n.startswith("zip-")], "nothing leaves its folder, nothing is left over", os.listdir(my_library.cache_folder()))
+    with zipfile.ZipFile(parcel, "w") as archive:
+        archive.write(block, "HB-12/Hinge block.stp")
+        archive.writestr("HB-12/part.kicad_sym", "(kicad_symbol_lib)")
+    check(not provider.can_take(parcel), "a zip with a KiCad part is the electronic half's")
+
+    # -- the AI tool, on the same steps
+    from fission180.ai import executor, headless
+
+    host = headless.HeadlessHost()
+    robot = App.newDocument("Robot arm")
+
+    def ask(**args):
+        answer = executor.run("my_library", args, host)
+        return answer["is_error"], answer["text"]
+
+    said = ask(action="search", search="hinge")
+    check(not said[0] and '"Hinge block"' in said[1] and '"Hinges"' in said[1], "AI: found", said)
+    robot.UndoMode = 1
+    said = ask(action="insert", part="HB-12", at=[10, 20, 30])
+    comp = next((c for c in components.list_components(robot) if c.Label == "Hinge block"), None)
+    check(not said[0] and comp is not None and "[10, 20, 30] to [22, 28, 36]" in said[1], "AI: inserted by its part number, where it was told", said)
+    check(robot.UndoCount == 1, "AI: one undo step", robot.UndoNames)
+    said = ask(action="add", component="Hinge block", name="Hinge copy")
+    check(not said[0] and "Supplier" not in said[1] and [e.name for e in core.search("hinge copy")] == ["Hinge copy"], "AI: a component of the design is kept", said)
+    said = ask(action="insert", part="Hinge blok")
+    check(said[0] and "Hinge block" in said[1] and robot.UndoCount == 1, "AI: a name that is not there is refused, naming what is", said)
+    said = ask(action="search", search="m5 cap screw")
+    check("insert_hardware" in said[1], "AI: the standard hardware is found, with its own tool", said[1][:300])
+    App.closeDocument(robot.Name)
+    App.setActiveDocument(maker.Name)
     from fission180 import design_insert
 
     design.saveAs(os.path.join(folder, "Robot.FCStd"))

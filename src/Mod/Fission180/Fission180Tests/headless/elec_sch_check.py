@@ -475,7 +475,7 @@ class Simulating(Case):
         self.assertEqual(self.page.net_values["+5V"], "5 V")
         self.assertEqual(self.page.net_values["GND"], "0 V")
         self.assertTrue(self.canvas.scene.has(("value", "+5V")))
-        self.assertIn("J1", [self.panel.out.item(n).data(QtCore.Qt.UserRole) for n in range(self.panel.out.count())])
+        self.assertEqual([line.references for line in self.panel.verdict.of("left")], [["J1"]])
         tags = [item for item in self.canvas.scene.items if item.layer == "values"]
         others = [item.box for item in self.canvas.scene.items if item.layer in ("symbols", "texts", "joints")]
         for tag in tags:
@@ -485,6 +485,70 @@ class Simulating(Case):
         self.page.show_net_values({})
         self.assertFalse(self.canvas.scene.has(("value", "+5V")))
         self.assertEqual(self.doc.UndoCount, steps)
+
+    def lines(self):
+        tree = self.panel.lines
+        return [tree.topLevelItem(n) for n in range(tree.topLevelItemCount())]
+
+    def click(self, item):
+        self.panel.lines.itemClicked.emit(item, 0)
+        APP.processEvents()
+
+    def test_the_verdict_and_its_clicks(self):
+        self.page.do("t", sch_ops.set_value, sch_ops.symbol_called(self.page.design, "R1")[0][2].uid, "47")
+        self.panel.run()
+        self.finish()
+        self.assertFalse(self.panel.verdict_head.isHidden())
+        self.assertIn("more than", self.panel.verdict_head.text())
+        self.assertEqual(self.page.results().verdict.text(), self.panel.verdict_head.text())
+        led = next(item for item in self.lines() if item.text(0).startswith("D1: "))
+        self.assertIn("A larger resistor helps", led.text(0))
+        self.click(led)
+        self.assertEqual(list(self.canvas.selection), [sch_ops.symbol_called(self.page.design, "D1")[0][2].uid])
+        self.assertIs(self.page.panels.currentWidget(), self.panel)
+        # what the rule check finds about a part that took no part, of the drawing as it is now
+        self.page.do("t", sch_ops.delete, [sch_ops.symbol_called(self.page.design, "J1")[0][2].uid])
+        self.assertTrue(self.panel.verdict_head.isHidden())
+        self.assertIn("changed", self.panel.said.text())
+        self.put("ATtiny85-20PU", 60, 40)
+        self.panel.run()
+        self.finish()
+        left = next(item for item in self.lines() if "was not simulated" in item.text(0))
+        self.assertIn("Its wiring: ", left.text(0))
+        self.assertGreater(left.childCount(), 0)
+        kind, key = left.child(0).data(0, QtCore.Qt.UserRole)
+        self.assertEqual(kind, "finding")
+        self.click(left.child(0))
+        self.assertIs(self.page.panels.currentWidget(), self.page.errors)
+        self.assertEqual([item.data(0, QtCore.Qt.UserRole) for item in self.page.errors.tree.selectedItems()], [key])
+
+    def test_other_settings_take_the_verdict_away(self):
+        self.panel.run()
+        self.finish()
+        self.panel.supply_at("+5V")
+        self.panel._set(lambda setup: setup["supplies"].update({"+5V": {"kind": "dc", "v": "9"}}))
+        self.assertIsNone(self.panel.verdict)
+        self.assertIn("settings have changed", self.panel.said.text())
+
+    def test_a_switch_is_closed_undone_and_saved(self):
+        self.assertTrue(self.panel.switch_head.isHidden())
+        self.put("Push button 6 x 6 mm", 60, 30)
+        self.panel.refresh()
+        (name,) = self.panel.switch_rows
+        box = self.panel.switch_rows[name]
+        self.assertEqual([box.itemData(n) for n in range(box.count())], ["open", "closed"])
+        self.panel.run()
+        self.finish()
+        box.setCurrentIndex(1)
+        box.activated.emit(1)
+        APP.processEvents()
+        self.assertEqual(self.page.design.simulation["switches"], {name: "closed"})
+        self.finish()  # (it was worked out again by itself)
+        self.assertEqual(self.panel.ready.deck.switches, {name: "closed"})
+        self.assertIsNotNone(self.panel.verdict)
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.panel.switch_rows[name].currentData(), "open")
 
     def test_a_changed_drawing_takes_its_values_away(self):
         self.panel.run()
@@ -610,6 +674,16 @@ class Classes(Case):
 
 
 class Order(Case):
+    def test_a_step_runs_without_the_sweep(self):
+        import gc
+
+        during, usual = [], gc.get_threshold()
+        self.page.do("Look", lambda design: during.append(gc.get_threshold()) or sch_ops.Did(self.page.sheet))
+        self.page.do("Fail", lambda design: 1 / 0)
+        self.assertEqual(during, [(*usual[:2], 1_000_000)])
+        self.assertEqual(gc.get_threshold(), usual)
+        self.assertTrue(gc.isenabled())
+
     def test_optimize_joins_the_pieces(self):
         with electronics.edit(self.obj, "t") as design:
             sch_ops.sheet_of(design, self.page.sheet).wires = [m.Wire([(a * G, 10 * G), (b * G, 10 * G)]) for a, b in ((10, 15), (15, 20), (20, 30))]
@@ -619,6 +693,63 @@ class Order(Case):
         self.doc.undo()
         APP.processEvents()
         self.assertEqual(len(self.sheet.wires), 3)
+
+    def test_two_pins_change_places(self):
+        self.lamp()
+        self.wire(self.pin("J1", 1), self.pin("R1", 1))
+        self.canvas.cancel()
+        old, one, two = self.nets(), self.pin("R1", 1), self.pin("R1", 2)
+        self.page.pin_swap()
+        self.canvas.click(*one)
+        self.canvas.click(*self.pin("D1", 1))  # (another part: refused, and the first pin has to be clicked again)
+        self.canvas.click(*one)
+        self.canvas.tool.move(*two)
+        self.canvas.grab()
+        self.canvas.click(*two)
+        nets = self.nets()
+        self.assertEqual(nets.get(("R1", "2")), nets[("J1", "1")])
+        self.assertNotIn(("R1", "1"), nets)
+        self.assertEqual((self.pin("R1", 2), self.pin("R1", 1)), (one, two))
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.nets(), old)
+
+    def test_a_wire_is_split(self):
+        self.page.net()
+        self.canvas.click(10 * G, 10 * G)
+        self.canvas.click(30 * G, 10 * G)
+        self.canvas.tool.double(30 * G, 10 * G)
+        self.canvas.cancel()
+        self.assertEqual(len(self.sheet.wires), 1)
+        self.page.start_split()
+        self.canvas.click(24 * G, 10 * G)
+        self.assertTrue(self.canvas.tool.half_done())
+        self.canvas.tool.move(24 * G, 14 * G)
+        self.canvas.grab()
+        self.canvas.click(24 * G, 14 * G)
+        ends = {point for wire in self.sheet.wires for point in map(tuple, wire.points)}
+        self.assertEqual(ends, {(10 * G, 10 * G), (24 * G, 10 * G), (24 * G, 14 * G), (30 * G, 14 * G), (30 * G, 10 * G)})
+        self.canvas.click(12 * G, 10 * G)  # the next one; right click: the other end goes along
+        side = self.canvas.tool.side
+        self.canvas.tool.right(0, 0)
+        self.assertNotEqual(self.canvas.tool.side, side)
+        self.canvas.cancel()
+        self.assertFalse(self.canvas.tool.half_done())
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(len(self.sheet.wires), 1)
+
+    def test_a_corner_is_cut_off_and_made_again(self):
+        with electronics.edit(self.obj, "t") as design:
+            sch_ops.wire(design, [(10 * G, 10 * G), (20 * G, 10 * G), (20 * G, 20 * G)])
+        APP.processEvents()
+        self.page.miter()
+        self.canvas.click(20 * G, 10 * G)
+        self.assertEqual(len(self.sheet.wires), 3)
+        self.canvas.click(int(19.5 * G), int(10.5 * G))
+        self.assertEqual(sorted(sorted(map(tuple, wire.points)) for wire in self.sheet.wires), [[(10 * G, 10 * G), (20 * G, 10 * G)], [(20 * G, 10 * G), (20 * G, 20 * G)]])
+        self.canvas.click(10 * G, 10 * G)
+        self.assertEqual(len(self.sheet.wires), 2)
 
     def test_layers_hide_and_come_back(self):
         self.lamp()
@@ -776,6 +907,38 @@ class Drawing(Case):
         for one in parts.library().symbols:
             scene = sch_draw.symbol_scene(sch_ops.flat(one, parts.library()))
             self.assertIsNotNone(scene.bounds(), one.name)
+
+    def test_a_table_and_a_text_box_are_drawn(self):
+        """What KiCad has and we keep in its own words: on the sheet, and on the board."""
+        from fission180 import electronics_pcb_draw, electronics_sch_draw
+
+        cells = " ".join('(table_cell "%s" (at %d 10 0) (size 20 5) (span 1 1) (effects (font (size 1 1))))' % one
+                         for one in (("Layer", 10), ("Copper", 30)))
+        table = ('(table (column_count 2) (border (external yes) (header yes) (stroke (width 0) (type solid)))'
+                 ' (separators (rows yes) (cols yes) (stroke (width 0.1) (type dash))) (cells %s))' % cells)
+        kept = m.Graphic("other", [], 0, layer="F.SilkS", text="table", uid="t", extra=[table])
+        self.sheet.graphics.append(kept)
+        long = "a note that is much longer than its box is wide"
+        self.sheet.graphics.append(m.Graphic("textbox", [(0, 0), (20_000_000, 9_000_000)], 0, text=long, uid="n", style=m.TextStyle()))
+        shown = electronics_sch_draw.Sheet(self.page.design).items()
+        drawn = {one.key: one.prims for one in shown}
+        self.assertEqual([one[3] for one in drawn["t"] if one[0] == "text"], ["Layer", "Copper"])
+        self.assertEqual(sum(one[0] == "line" for one in drawn["t"]), 2)
+        note = next(one for one in drawn["n"] if one[0] == "text")
+        self.assertIn("\n", note[3])
+        where = sch_ops.bounds_of(self.page.design, kept)
+        self.assertEqual([round(one / 1e6) for one in where], [10, 10, 50, 15])
+        design = self.page.design
+        sch_ops.move(design, ["t"], G, 0)
+        self.assertEqual(sch_ops.bounds_of(design, kept)[0] - where[0], G)
+        with self.assertRaises(sch_ops.NotPossible):
+            sch_ops.turn(design, ["t"])
+        sch_ops.paste(design, sch_ops.copy(design, ["t"]), 0, 10 * G)
+        self.assertEqual(sch_ops.bounds_of(design, self.sheet.graphics[-1])[1] - where[1], 10 * G)
+        self.page.design.board.graphics.append(kept)
+        shown = electronics_pcb_draw.Picture(self.page.design.board)._graphic(kept)
+        (there,) = shown
+        self.assertEqual((there.layer, sum(one[0] == "text" for one in there.prims)), ("F.SilkS", 2))
 
     def test_a_trial_leaves_the_design_alone(self):
         self.lamp()
