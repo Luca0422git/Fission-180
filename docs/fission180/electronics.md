@@ -101,6 +101,16 @@ The two lists also have a place of their own in the same menu, as tables to look
 - **Wider traces for one net:** right-click the net in the schematic, **Class**. The board takes it over.
 - **Title block:** click an empty place on the sheet; title, date and revision are in the Inspector. `${NAME}` stands for a variable of the
   project, as in KiCad.
+- **When a trace is in the way:** while Route Manual runs, the Inspector's **Obstacles** says what happens. *Walkaround* goes round it,
+  *Push* moves the other traces and vias aside.
+- **USB and other pairs** (two nets called alike but for `+` and `-`, or `_P` and `_N`): **ROUTE > Route Differential Pair** (`Ctrl+R`),
+  click a pad of one of them, then the pads at the other end. Both traces run side by side; the line under the board says how long each is and
+  by how much they differ (the skew). They stay on one layer. Width and gap come from the net class.
+- **Several traces beside each other:** **ROUTE > Route Multiple** (`Shift+R`), click their pads one after the other, press **Enter**,
+  then click where they go.
+- **A part in another size:** choose it on the board, **MODIFY > Replace**. The list shows what has the same pins; the schematic is told.
+- **Distances on the drawing:** **DOCUMENT > Dimension**, click two places and then where the line goes. It is for people to read,
+  and is not made in copper.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
@@ -185,6 +195,11 @@ you draw for it. It is one step of Undo.
 **A library** (`.kicad_sym`, `.kicad_mod`, EAGLE's `.lbr`): the same command opens the Library tab and shows what is in the file. Mark
 what you want, and say which license it has and where it is from. `Place Component` offers the parts at once. A part of the same
 name stays as it is unless you tick `Replace`.
+
+**A part from a website.** Most part websites hand out a zip. Leave it packed: import the `.zip` the same way, or drop it on the
+window while your electronics design is open. Symbol, footprint and 3D model (STEP) come in as one part, and the 3D model is
+kept in your design. Take the download for KiCad 6 or newer, or for EAGLE. If the files do not say where the 3D model stands, it
+is put over the middle of the pads and you are told: look at it once in the Library tab.
 
 **Go back to KiCad.** `File > Export KiCad Project`, then choose a folder. When files are there already, you see which ones would be
 replaced, and nothing is written before you say so. Export into the folder the project came from and the files that did not

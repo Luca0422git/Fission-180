@@ -541,6 +541,8 @@ class Part(Thing):
     extra: list = plain(list)
     # {"license", "source"} as the person (or the file) gave them, {}: not said. Never filled in by a guess
     origin: dict = plain(dict)
+    # of a copy from a library on this computer (shelf.py): {"id": "Timer:NE555P", "mark": what it was like there, lib_ops.mark_of}
+    came: dict = plain(dict)
 
 
 @dataclass

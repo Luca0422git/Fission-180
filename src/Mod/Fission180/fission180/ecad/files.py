@@ -18,13 +18,14 @@ DESIGN, LIBRARY = "design", "library"
 READERS = {  # program: (its name for the person, the module, its function for a design, for a library)
     "kicad": ("KiCad", "kicad.project", "open_project", "open_library"),
     "eagle": ("EAGLE", "eagle", "open_design", "read_library"),
+    "zip": ("A part's zip", "zipped", "", "read_library"),
 }
 # ending: (design or library, the program when the ending alone says it)
 ENDINGS = {
     ".kicad_pro": (DESIGN, "kicad"), ".kicad_sch": (DESIGN, "kicad"), ".kicad_pcb": (DESIGN, "kicad"),
     ".pro": (DESIGN, ""), ".sch": (DESIGN, ""), ".brd": (DESIGN, ""),
     ".kicad_sym": (LIBRARY, "kicad"), ".kicad_mod": (LIBRARY, "kicad"), ".pretty": (LIBRARY, "kicad"),
-    ".lib": (LIBRARY, ""), ".lbr": (LIBRARY, ""),
+    ".lib": (LIBRARY, ""), ".lbr": (LIBRARY, ""), ".zip": (LIBRARY, ""),
 }  # fmt: skip
 
 
@@ -37,8 +38,8 @@ def ending(path):
 
 
 def is_ours(path):
-    """By its ending alone: may this be an electronics file?"""
-    return ending(path) in ENDINGS
+    """By its ending: may this be an electronics file? A zip has all kinds of things: it is looked into."""
+    return ending(path) in ENDINGS and (ending(path) != ".zip" or kind_of(path) == "zip")
 
 
 def is_library(path):
@@ -76,6 +77,13 @@ def kind_of(path):
         return ""
     if known[1]:
         return known[1]
+    if ending(path) == ".zip":
+        from . import zipped
+
+        try:
+            return "zip" if zipped.look(path).electronic else ""
+        except zipped.ZipError:
+            return ""
     if ending(path) == ".pro":  # (KiCad 5's: plain settings; what stands beside it tells)
         return "kicad" if any(path.with_suffix(one).is_file() for one in (".sch", ".kicad_sch", ".kicad_pcb")) else ""
     try:
