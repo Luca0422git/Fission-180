@@ -444,7 +444,8 @@ def test_a_spoke_must_meet_the_next_pads_spoke_not_only_the_pad():
 
 @pytest.mark.parametrize("more", [{}, dict(kind="thru_hole", drill=nm(0.35), layers=["*.Cu"])])
 def test_a_pads_spokes_are_one_copper(more):
-    """As KiCad: what lies on the two sides of a pad hangs together through it, so it is no island."""
-    ring = square(0, 4.4, 10, 5.6)
-    design = filled(zone(ring=ring, thermal_gap=nm(0.4), thermal_width=nm(0.4)), pad(5, 5, "circle", 1, 1, **{**more, "thermal_angle": 90}))
+    """As KiCad (feeder-mobo-ott, U3): what lies on the two sides of a pad hangs together through it, so it is no island;
+    also when a track makes one of the two spokes narrower."""
+    design = filled(zone(ring=square(0, 4.4, 10, 5.6), thermal_gap=nm(0.4), thermal_width=nm(0.4)),
+                    pad(5, 5, "circle", 1, 1, **{**more, "thermal_angle": 90}), track(6, 5.5, 6.6, 5.5))  # fmt: skip
     assert len(design.board.zones[0].filled["F.Cu"]) == 1
