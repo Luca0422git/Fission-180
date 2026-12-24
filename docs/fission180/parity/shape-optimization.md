@@ -33,6 +33,17 @@ dialogs and commands `shape_study_ui.py`; the 3D view and the card `shape_study_
 A pass by less than 1.25 times the wanted safety factor is checked again on a finer mesh, and the lower number counts. The 1.25 rests on
 the parts measured so far (brackets and bars; the largest gap between the usual and a much finer mesh was 1.19), not on a theory.
 
+**The edge of what is held.** A face held rigidly stops being held at its edge all at once. Some loads make a calculated stress there
+that has no highest value: every finer mesh finds a higher one. So the check is solved twice, the second time with elements half as
+big along those edges (a tenth of a hole's radius, or of a flat face's smaller side), and for each held face in each load case it
+looks at how much the stress there grew: up to 10 % it counts, from 20 % on it does not and the lowest safety factor outside a narrow
+band round the edge does (a quarter of the radius, a fifth of the smaller side), in between part of it counts. What could not be
+compared counts. The band goes round the edge only: a hold that is too weak in its middle is still found. The numbers come from
+plates with holes of 2, 4 and 10 mm radius and from bars held by an end, on five meshes each (`dev/bench/generative-3.md`); not
+covered by those: moments and twist, two holes that share a load, plates of other thicknesses than 10 mm. The Static Stress study
+Fission 180 gives you with the body leaves nothing out, so it can show a lower safety factor right at such an edge.
+Checks: `FISSION180_SHAPE_ONLY=rims,hold`.
+
 The forces and moments the cubes get against statics for every kind of load, straight and askew, within 2e-3; the check against a study
 made by hand (the same numbers) and against beam formulas; the whole chain on a bar of 100 x 20 x 40 mm: see
 `headless/shape_study_check.py` (`FISSION180_SHAPE_ONLY=whole`). The engine's published benchmarks are in its own tests.

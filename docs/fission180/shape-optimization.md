@@ -33,6 +33,9 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
 ## Green or red
 
 - **Green**: the check says the new part reaches the safety factor you wanted (2 at first).
+- **"Right at the edge of what Fixed 1 holds ..."** in the notes: the study holds a bolt hole perfectly stiff, a real bolt gives a
+  little. The calculated stress just at that edge can then be no real number: it grows with every finer mesh. Fission 180 tries that
+  out, and leaves the edge out only where it grows. Check the bolt and what it presses on separately.
 - **Just enough** is checked twice, the second time with a finer mesh, and the lower number counts. So a part that seems to pass
   may still turn out red.
 - **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.
