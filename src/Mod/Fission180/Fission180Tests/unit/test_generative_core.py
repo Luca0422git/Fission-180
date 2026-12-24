@@ -409,6 +409,23 @@ class Tries(unittest.TestCase):
         self.assertEqual(core.shut_holes(*aside, [], [("Bolt 1", 4.0, ends[1:])]), ["Bolt 1"])
         self.assertEqual(core.shut_holes(*aside, [], [("Bolt 1", 2.5, ends[1:])]), [])
 
+    def test_a_print_much_heavier_than_any_shape(self):
+        def row(way, mass, **more):
+            return dict({"making": {"way": way}, "state": core.MEETS, "mass": mass, "material_key": "ti", "goal": {"goal": core.LIGHT, "safety": 1.5}, "notes": ["old"]}, **more)
+
+        def said(*rows):
+            core.say_heavy_prints(list(rows))
+            return [len(r["notes"]) - 1 for r in rows]
+
+        first = row(core.PRINT, 0.79)
+        self.assertEqual(said(row(core.FREE, 0.47), first), [0, 1])
+        self.assertTrue(first["notes"][0].startswith("It weighs 790 g, and the unrestricted part 470 g."), first["notes"])
+        self.assertEqual(said(row(core.FREE, 0.47), row(core.PRINT, 0.58)), [0, 0])
+        self.assertEqual(said(row(core.FREE, 0.47), row(core.MILL, 0.79)), [0, 0])
+        for other in (dict(material_key="al"), dict(goal={"goal": core.LIGHT, "safety": 2.0}), dict(stale=True), dict(state=core.BELOW), dict(state=core.UNCHECKED)):
+            self.assertEqual(said(row(core.FREE, 0.47, **other), row(core.PRINT, 0.79)), [0, 0], other)
+        self.assertEqual(said(row(core.PRINT, 0.79)), [0])
+
     def test_none_left_to_show(self):
         """"There is no outcome yet" was said of six that were hidden."""
         one, two = dict(making={"way": "free"}, material="Steel", state=core.BELOW), dict(making={"way": "mill"}, material="Steel", state=core.UNMADE)

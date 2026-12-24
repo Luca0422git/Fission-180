@@ -1067,6 +1067,10 @@ def rows(study, now=None):
             warn("%s: %s: %s" % (row["title"], type(exc).__name__, exc))
             row.update(stale=True, stale_why="It cannot be read well from the file. Generate again.")
         out.append(row)
+    try:
+        core.say_heavy_prints(out)
+    except Exception as exc:  # (damaged numbers again: the lists go without the sentence)
+        warn("no comparison of the prints' weights: %s: %s" % (type(exc).__name__, exc))
     return out
 
 

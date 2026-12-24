@@ -521,12 +521,12 @@ def nothing_left_behind():
             hook[0]()
         return {"solid": path, "points": points, "triangles": triangles, "free": (points, triangles), "facts": {"volume": whole.Volume, "asked": whole.Volume, "pieces": 1}}
 
-    def left():
-        return glob.glob(os.path.join(tempfile.gettempdir(), gen.FOLDER + "*"))
+    def left():  # (this program's own: another Fission 180 beside it has folders of its own, 2026-12-24)
+        return glob.glob(os.path.join(tempfile.gettempdir(), "%s%d_*" % (gen.FOLDER, os.getpid())))
 
     dead = os.path.join(tempfile.gettempdir(), gen.FOLDER + "999999999_old")
     os.makedirs(dead, exist_ok=True)
-    before = [f for f in left() if f != dead]
+    before = left()
     shape_study_make.made, gen.ENGINE["solid"] = stand_in, gen._solid
     try:
         doc, _l, _r, _a, study = ready("Folders", materials=["aluminium"])
