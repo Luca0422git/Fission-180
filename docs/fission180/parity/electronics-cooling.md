@@ -58,14 +58,24 @@ study's: 7 to 13 s each.
 
 | Case | Found | To compare with | Heat missing |
 |---|---|---|---|
-| Closed case | chip 109.3 °C, walls 10.7 K over the room | walls 7.6 K by hand (5 W/(m² K) of still air, radiation at 0.9, all walls even) | 0.002 % |
+| Closed case, standing on a table | chip 109.3 °C; its sides and lid, 8.0 K over the room, give the air 0.830 W (0.836 W on 60,000 and on 198,000 cells) | 0.823 W by the formula for a whole warm block, see below | 0.002 % |
 | Slots in both ends | chip 106.3 °C | must be cooler than closed | 0.003 % |
+| Closed case with one end and the lid as grilles that are not drawn, 40 % open | chip 100.6 °C; 2.731 x 10⁻⁵ m³/s in, 2.729 out; leaves at 39.7 °C | as much out as in | |
 | Fan, 3 m³/h | chip 77.9 °C; the air leaves at 26.5 °C | 26.7 °C by P / (rho c Q) | 0.03 % |
-| The same fan on the Normal grid, 194,000 cells, 164 s | chip 69.2 °C, may be off by 4.3 °C for the grid; the air leaves at 26.4 °C | 26.7 °C by P / (rho c Q) | 0.04 % |
+| The same fan on the Normal grid, 194,000 cells, 197 s | chip 69.2 °C, may be off by 4.3 °C for the grid; the air leaves at 26.4 °C | 26.7 °C by P / (rho c Q) | 0.02 % |
+| Two grilles that are not drawn, on the Normal grid, 199,000 cells, 150 s | chip 96.9 °C, may be off by 1.9 °C for the grid | | 0.0002 % |
 | Two warm plates, 8 mm apart, 80 mm high | 6.26 W/(m² K) | 5.97, Bar-Cohen and Rohsenow 1984 (their formula, worked out here): +5 % | 0.0003 % |
 | A fan's case drawn, solved and read with the AI tools | chip 75.8 °C | within 12 K of the one above (a little smaller case) | |
+| Shut case of 1 mm bare steel, 240 x 160 x 80 mm, 6 W in the board, 59,000 cells | its outside is 13.47 K over the room | 13.89 K by hand (the formula below and radiation): -3 % | 0.0004 % |
+| Shut case of 1 mm bare steel, 300 x 200 x 100 mm, 10 W, 20,000 cells: its radiation | 1.533 W | 1.531 W by hand from the temperature of its outside | |
 
-All five settled. The rule, per part, for the hottest place over the last rounds: it settled when the average no longer drifts and
+The shut 240 mm case was a blind test: its size and power were in no solve before, and the rule (within 15 %) was in the
+repository before the case was solved. One case within 3 % does not show 3 % accuracy: the formula itself is good for about 15 %.
+
+The formula for a whole warm block in still air is M. M. Yovanovich's, Nu = 3.47 + 0.97 x 0.513 Ra^0.25 on the square root of
+the area. A formula, not read in the original.
+
+All of them settled. The rule, per part, for the hottest place over the last rounds: it settled when the average no longer drifts and
 the swing (highest minus lowest) is at most 0.5 °C or 1 % of the rise over the room, whichever is larger. Up to 5 % of the rise the
 part is judged on the highest value and the swing is said. A wider swing is treated the same way only when its average and its highest
 value came back the same in both halves of the last stretch. Otherwise, or while the average drifts, no part is judged.

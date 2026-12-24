@@ -565,6 +565,8 @@ def judged(cooling, part):
 def too_rough(cooling, part):
     """Whether finer cells may still change a part's temperature so much that it cannot be held against its limit. A coarse
     grid can settle and still be twice too hot. Not known at all (None) is too much as well."""
+    if part.get("vague"):
+        return True  # (the solver says so itself)
     if "unsure" not in part:
         return False  # (nothing was said of it)
     doubt = part["unsure"]
@@ -684,6 +686,9 @@ def sentences(cooling, units=None):
         out.append("The temperatures may be off by about %s because of the grid." % apart(unsure))
     elif parts and all(p.get("unsure") is None for p in parts):
         out.append(NO_DOUBT_KNOWN)
+    loose = [p["label"] for p in parts if p["limit"] is None and p.get("unsure") is not None and too_rough(cooling, p)]
+    if loose and trusted(cooling):
+        out.append("Do not rely on the temperature of %s yet: choose a finer Grid in Airflow Settings." % ", ".join(loose))
     out += [text for text in cooling.get("rough") or [] if text]
     if _moved(parts) and cooling.get("steady") != "settled":
         out.append("The air never comes to rest: the hottest places move by up to %s from lowest to highest."
@@ -786,7 +791,7 @@ def solver_words(words):
 HARDLY_MOVES = "Settled: the air still moves a little, but the temperatures hardly change with it."
 
 
-_DEGREES = re.compile(r"^Finer cells could| is at \S+ degrees on average | went up and down between ")
+_DEGREES = re.compile(r"^Finer cells could|^That is too much to judge | is at \S+ degrees on average | went up and down between ")
 
 
 LIMITS_SHORT = "Steady air and heat on a grid of small boxes: a good guide, not a measurement. Check a critical part on the real thing."

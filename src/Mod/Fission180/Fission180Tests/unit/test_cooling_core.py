@@ -91,8 +91,22 @@ class Doubt(unittest.TestCase):
         self.assertEqual(self._said(40.0, None), "rough")
         self.assertEqual(self._said(40.0, float("nan")), "rough")
 
+    def test_the_solvers_own_word_is_enough(self):
+        done = dict(result(27.0, 85.0, unsure=1.2), room=25.0, steady="settled")
+        self.assertEqual(cool.judged(done, done["parts"][0]), "ok")
+        done["parts"][0]["vague"] = True
+        self.assertEqual(cool.judged(done, done["parts"][0]), "rough")
+
     def test_a_part_without_a_limit_has_nothing_to_judge(self):
         self.assertEqual(self._said(200.0, 90.0, limit=None), "none")
+        done = dict(result(200.0, None, unsure=90.0), room=25.0, steady="settled")
+        self.assertIn("Do not rely on the temperature of U1 yet", " ".join(cool.sentences(done)))
+        done["parts"][0]["unsure"] = 5.0
+        self.assertNotIn("Do not rely", " ".join(cool.sentences(done)))
+
+    def test_the_solvers_sentence_about_it_is_said_in_our_words(self):
+        said = cool.solver_words("Settled. Finer cells could change it by 9 degrees. That is too much to judge Chip: use a finer grid.")
+        self.assertEqual(said, "Settled.")
 
 
 class Air(unittest.TestCase):
