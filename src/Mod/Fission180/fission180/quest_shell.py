@@ -15,7 +15,7 @@ is loaded early for this), or at once when it already is:
   its page of Home's recent designs; the Simulation, Manufacture and Generative Design workspaces, the drawing,
   simulation, manufacture and generative toolbar tabs, New Drawing, Publish Video and the palette's VR item
   not offered; the document rows only the designs (no Home tab, no drawing sheet); one line says
-  "Drawings, Simulation, Generative Design and Manufacture are on the PC";
+  "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC";
 - the browser (browser_core): no Drawings folder, no Create Drawing (a design's drawings are kept);
 - updates (update_ui): the check looks for a newer release's .apk instead of the PC's files
   (fission180/android_update.py): at start (once a day) and on Check for Updates a box "Fission 180

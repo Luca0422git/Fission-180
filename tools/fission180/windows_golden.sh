@@ -65,7 +65,7 @@ rm -f "${OUT}/golden-report.json"
 # The unit tests, with the machine's Python (only from the repository: --stock).
 unit=0
 if [ "${MODE}" = "--stock" ]; then
-    python -m pip install -q numpy || echo "[Fission 180] no numpy: its tests are skipped"
+    python -m pip install -q numpy pytest || echo "[Fission 180] no numpy or pytest: the tests that need them do not run"
     python "$(cygpath -w "${REPO}/tools/fission180/windows_unit.py")" \
         "${FISSION180_GOLDEN_OUT}" || unit=1
 fi

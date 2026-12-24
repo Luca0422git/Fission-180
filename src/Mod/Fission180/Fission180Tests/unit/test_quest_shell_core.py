@@ -89,7 +89,7 @@ class LeftOutTest(unittest.TestCase):
         self.assertFalse(any(a is cfg.SEP and b is cfg.SEP for a, b in zip(kept, kept[1:])))
         self.assertEqual(cfg.FILE_MENU, before)  # (the ribbon's own data is never changed)
 
-    def test_the_tabs_left_out_are_the_drawing_simulation_and_manufacture_ones(self):
+    def test_the_tabs_left_out_are_the_drawing_simulation_manufacture_and_electronics_ones(self):
         ids = [t["id"] for t in cfg.TABS]
         for tab_id in core.LEFT_OUT_TABS:
             self.assertIn(tab_id, ids)
@@ -122,13 +122,15 @@ class LeftOutTest(unittest.TestCase):
         self.assertIsNot(utility[-1], cfg.SEP)  # (VR stood after a separator)
         self.assertEqual(core.keep_items(cfg.ANIM_PUBLISH["items"], cfg.SEP), [])  # (the group goes)
         for group in (cfg.SOLID_CREATE, cfg.SOLID_MODIFY, cfg.SKETCH_CREATE, cfg.UTIL_MAKE):
-            self.assertEqual(flat_labels(core.keep_items(group["items"], cfg.SEP)), flat_labels(group["items"]),
-                             group["title"])
+            boards = ("Create Associative PCB", "Create Independent PCB")  # (Electronics is on the PC)
+            self.assertEqual(flat_labels(core.keep_items(group["items"], cfg.SEP)),
+                             [label for label in flat_labels(group["items"]) if label not in boards], group["title"])
 
     def test_workspaces(self):
         self.assertTrue(core.left_out_workspace("simulation"))
         self.assertTrue(core.left_out_workspace("manufacture"))
         self.assertTrue(core.left_out_workspace("generative"))
+        self.assertTrue(core.left_out_workspace("electronics"))
         for workspace in ("design", "render", "animation", "view"):
             self.assertFalse(core.left_out_workspace(workspace))
 
@@ -252,11 +254,11 @@ class QuestUnchangedTest(unittest.TestCase):
         self.assertEqual(quest.ON_THE_PC, core.ON_THE_PC)
         self.assertEqual(quest.workspaces, core.LEFT_OUT_WORKSPACES)
         self.assertEqual(quest.tabs, core.LEFT_OUT_TABS)
-        enter = {"Fission180_SimulationWorkspace", "Fission180_ManufactureWorkspace", "Fission180_GenWorkspace"}  # (go with their workspaces)
+        enter = {"Fission180_%sWorkspace" % name for name in ("Simulation", "Manufacture", "Electronics", "Gen")}  # (go with them)
         self.assertEqual(quest.command_names(), core.LEFT_OUT_COMMANDS | enter)
         self.assertEqual(quest.export_types_left_out, core.LEFT_OUT_EXPORT_TYPES)
         self.assertEqual(quest.browser, core.LEFT_OUT_BROWSER)
-        self.assertEqual(core.ON_THE_PC, "Drawings, Simulation, Generative Design and Manufacture are on the PC")
+        self.assertEqual(core.ON_THE_PC, "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC")
         for name in ("left_out_command", "left_out_entry", "left_out_workspace", "left_out_tab", "keep_items",
                      "keep_menu", "export_types"):
             self.assertIs(getattr(core, name).__self__, quest, name)

@@ -56,8 +56,10 @@ def test_open(folder):
     assert design.rules.project["text_variables"] == {"REV": "7"} and "clearance" in design.rules.custom
     assert [one.id for one in design.library.symbols] == ["Own:R", "Own:R9"]
     said = report.text()
-    for word in ("gone.kicad_sch", "Else", "child.kicad_sch", "Amp.kicad_pcb"):
+    for word in ("gone.kicad_sch", "Else", "Amp.kicad_pcb"):
         assert word in said
+    # (where the disk takes Child for child, as on Windows, the file is simply there: nothing to say)
+    assert ("child.kicad_sch" in said) != (folder / "sub/Child.kicad_sch").exists()
     for file in ("Amp.kicad_pro", "Amp.kicad_sch"):
         assert project.open_project(folder / file)[0].schematic.top.uid == "top"
     assert model.Design.from_dict(json.loads(json.dumps(design.to_dict()))) == design
@@ -136,7 +138,10 @@ def test_nothing_is_written_outside(tmp_path):
     # a folder in it that is a link to somewhere else
     (tmp_path / "other").mkdir()
     (tmp_path / "d").mkdir()
-    (tmp_path / "d/sub").symlink_to(tmp_path / "other")
+    try:
+        (tmp_path / "d/sub").symlink_to(tmp_path / "other")
+    except OSError:
+        pytest.skip("a link needs rights on Windows")
     schematic.sheets["sub/x.kicad_sch"] = model.Sheet()
     with pytest.raises(pieces.KiCadFileError, match="outside"):
         project.save_project(design, tmp_path / "d")

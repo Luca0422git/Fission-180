@@ -3,6 +3,7 @@
 are made by the tests."""
 
 import json
+import os
 
 import pytest
 
@@ -190,7 +191,7 @@ def test_model_files(tmp_path):
     for one in ("3dmodels/A.3dshapes/a.step", "Mine.3dshapes/b.step"):
         (folder / one).write_text("x")
     place = shelf.Place("x", folder)
-    find = lambda path: place.model_file("Mine", path)[len(str(folder)) + 1:]  # noqa: E731
+    find = lambda path: place.model_file("Mine", path)[len(str(folder)) + 1:].replace(os.sep, "/")  # noqa: E731
     assert find("${KICAD9_3DMODEL_DIR}/A.3dshapes/a.wrl") == "3dmodels/A.3dshapes/a.step"
     assert find("/somewhere/else/Mine.3dshapes/b.step") == "Mine.3dshapes/b.step" == find("Mine.3dshapes/b.step") and find("c.step") == ""
     assert place.model_file("Mine", "../../etc/passwd.step") == ""
