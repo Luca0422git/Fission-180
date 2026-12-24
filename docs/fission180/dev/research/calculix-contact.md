@@ -39,8 +39,9 @@ Arm 20 long, 2 thick, 1 wide, nose 0.667 over the catch, ramps 30 and 45 degrees
 | 0.5, 0.667 | -2.2 % | -2.2 % | +2.3 % | +0.3 % | the first; 1717 s, 10 012 nodes (5 E / h: the first too, 2734 s) |
 | 0.4, 0.667 | -3.5 % | -2.2 % | +2.5 % | +0.3 % | the first; 1739 s (5 E / h stopped at 1.30 of 2) |
 | 0.3, 0.667 | -4.5 % | -2.1 % | +2.8 % | +0.4 % | 5 E / h, the first; 3288 s |
+| 0.3, 0.667 | -3.2 % | -2.5 % | **-17.1 %** | 0.0 % | the third; 3558 s. One moment is wrong: 0.156 N at 4.8 mm on the way out for about 0.244, and half-way up lies beside it. 0.021 and 0.028 N at 2.2 and 2.1 mm for 0.085 |
 | 0.5, 0.6 | -3.2 % | -2.0 % | +1.8 % | +0.2 % | the first; 1650 s (5 E / h stopped at 0.83 of 2) |
-| 0.5, 0.75 | -5.3 % | -2.4 % | +2.3 % | +0.3 % | 5 E / h, the first; 2903 s |
+| 0.5, 0.75 | -5.5 % | -2.5 % | +2.5 % | +0.2 % | the first; 1534 s (5 E / h: the first too, 2903 s; -5.3, -2.4, +2.3, +0.3) |
 | **the other hook below, forecast before its first solve** | -2.0 % | -0.2 % | +2.6 % | +0.9 % | the first; 3596 s, 12 743 nodes (5 E / h, its first solve ever: the first, 6909 s; -0.8, -0.1, +2.6, +1.0) |
 
 The bare formula would be 30 and 20 % off on the ramp out. Single moments of the small force along the arm under the catch lie up
@@ -77,7 +78,7 @@ two moments at the crest (up to 13 %):
 The same on the meshes of the table above, where both tries have the moment: across within 0.3 and 1.7 %. **At 5 E / h the solver also
 settled on a wrong moment**: undercut 0.6, at 1.3 mm 0.117 N along the arm, 0.049 at the next; right is 0.042 and 0.079, and 1 E / h gave
 0.041 and 0.081. So parts at least ten times as long as thick, and those with small elements on rounded edges, start with 1 E / h, others
-with 5, then shorter steps, then softer (`simulation_quasi.py`); and a force that leaves its neighbours and comes back by more than 8 % of
+with 5, then shorter steps, then softer (`simulation_quasi.py`); and a force that lies in a dent, more than 12 % of the largest off every line through its neighbours, or that leaves its neighbours and comes back by more than 8 % of
 the largest is named (`simulation_meeting_core.strays`): that one stood out by 15 %, no right one by more than 5.
 
 **The bare formula is not enough for a ramp** (P = 3 E I y / L^3, W = P (mu + tan a) / (1 - mu tan a)). Static run to half height,

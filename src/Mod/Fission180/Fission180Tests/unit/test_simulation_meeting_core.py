@@ -183,6 +183,17 @@ class TestStrays(unittest.TestCase):
         self.assertEqual([(round(t, 6), label) for t, label, _share in found], [(1.3, "Push")])
         self.assertAlmostEqual(found[0][2], 0.151, delta=0.005)
 
+    def test_a_dent_while_the_force_climbs(self):
+        """The same hook with finer elements on its nose, on the way out: 0.156 N at 4.8 mm, 0.244 is right."""
+        along = [0, 0.0821, 0.1643, 0.1561, 0.3229, 0.3882, 0.4032, 0.3089, 0.234, 0.1713, 0.1187, 0.1133]
+        across = [0, 0.0449, 0.0936, 0.1491, 0.1846, 0.2285, 0.2753, 0.3226, 0.3527, 0.3718, 0.3787, 0.3791]
+        found = meeting.strays([(k, {"Push": (x, y, 0)}) for k, (x, y) in enumerate(zip(along, across))])
+        self.assertEqual([(t, label) for t, label, _share in found], [(3, "Push")])
+
+    def test_a_force_that_begins_and_one_that_ends(self):
+        self.assertEqual(self._found([(0, 0), (1, 0), (2, 16.4), (3, 12.7), (4, 40), (5, 70)]), [])
+        self.assertEqual(self._found([(0, 70), (1, 40), (2, 12.7), (3, 13), (4, 0), (5, 0)]), [])
+
     def test_the_ring_with_a_whole_element_in_one_increment(self):
         rows = [(0, 0), (3, 21.9), (6, 33.0), (9, 67.2), (12, 55.2), (15, 64.8), (18, 71.3), (20, 74.0)]
         self.assertEqual(self._found(rows), [(9, "Push")])

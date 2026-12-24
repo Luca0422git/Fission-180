@@ -297,28 +297,35 @@ def _distance(point, triangles):
 # 0.042, and came back in the next moments: 15 % of the largest force. The ring's 67 kN stood out by 16 %. In five good
 # runs of two hooks no moment did by more than 4 %, in a good one of the ring by 5.
 STRAY = 0.08  # of the largest force
+# While the force climbs steeply, a deep dent is hardly outside of its neighbours: 0.164, 0.156, 0.323 N where 0.244
+# belongs (nose of 0.3 mm elements, the way out). It is 17 % off every line through them; in a good run of a hook
+# no moment was by more than 6 %.
+OFF_LINE = 0.12  # of the largest force
 STRAYS = "At %s the force of %s jumps and comes back: do not trust that moment, nor those right beside it."
 
 
 def _stands_out(times, row, k):
-    """How far value k lies outside of both its neighbours, and off every line through those round it. A jump
-    counts only as far as the force comes back: 0, 16.4, 12.7 kN at a first touch stands out by 3.7."""
+    """(how far value k lies outside of both its neighbours and off every line through those round it, how far
+    off the lines alone). A jump counts only as far as the force comes back: 0, 16.4, 12.7 kN at a first touch
+    stands out by 3.7. The second is 0 where no line tells: beside a force of nothing, and near an end."""
     t, value, before, after = times[k], row[k], row[k - 1], row[k + 1]
 
     def line(a, b):
         return row[a] + (row[b] - row[a]) * (t - times[a]) / (times[b] - times[a])
 
-    off = [max(value - max(before, after), min(before, after) - value), abs(value - line(k - 1, k + 1))]
+    outside = max(value - max(before, after), min(before, after) - value)
+    off = [abs(value - line(k - 1, k + 1))]
     if k > 1:
         off.append(abs(value - line(k - 2, k - 1)))
     if k + 2 < len(row):
         off.append(abs(value - line(k + 1, k + 2)))
-    return max(min(off), 0.0)
+    told = len(off) == 3 and min(abs(before), abs(after)) > 1e-3 * abs(value)
+    return max(min(off + [outside]), 0.0), min(off) if told else 0.0
 
 
 def strays(moments):
     """[(time, label, share of the largest force)] of the moments whose force leaves its neighbours and comes
-    back. moments: [(time, {label: (x, y, z)})], close enough to each other
+    back, or lies in a dent of it. moments: [(time, {label: (x, y, z)})], close enough to each other
     (simulation_contact_core.looks). A peak that the force climbs to and comes down from is none: it lies on a
     line through the moments beside it."""
     times = [t for t, _forces in moments]
@@ -326,15 +333,20 @@ def strays(moments):
     largest = max([math.hypot(*f) for _t, forces in moments for f in forces.values()] + [0.0])
     if not largest:
         return []
-    out = {}
+    out, dents = {}, []
     for label in labels:
         for axis in range(3):
             row = [forces.get(label, (0.0, 0.0, 0.0))[axis] for _t, forces in moments]
             for k in range(1, len(row) - 1):
-                share = _stands_out(times, row, k) / largest
-                if share > max(STRAY, out.get(times[k], ("", 0.0))[1]):
-                    out[times[k]] = (label, share)
-    return [(t,) + out[t] for t in sorted(out)]
+                outside, lines = (far / largest for far in _stands_out(times, row, k))
+                if outside > max(STRAY, out.get(k, ("", 0.0))[1]):
+                    out[k] = (label, outside)
+                if lines > OFF_LINE:
+                    dents.append((lines, k, label))
+    for share, k, label in sorted(dents, reverse=True):
+        if not {k - 1, k, k + 1} & set(out):  # (a wrong moment bends the lines of those beside it)
+            out[k] = (label, share)
+    return [(times[k],) + out[k] for k in sorted(out)]
 
 
 # -- parts that never met --------------------------------------------------------------------------
