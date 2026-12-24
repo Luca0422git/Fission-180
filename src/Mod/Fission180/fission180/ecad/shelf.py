@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import model as m
 
-FORMAT = 1  # of the cache: another number and it is made again
+FORMAT = 2  # of the cache: another number and it is made again
 _TOP = re.compile(rb'\n(?:\t|  )\(symbol "((?:[^"\\]|\\.)*)"')
 _INSIDE = re.compile(
     rb'\n(?:\t\t|    )\((?:property "((?:[^"\\]|\\.)*)"\s+"((?:[^"\\]|\\.)*)"|extends "((?:[^"\\]|\\.)*)"|(power)|(symbol))'
@@ -30,10 +30,11 @@ _FIELDS = {  # the field in the file, its lower case name without signs: what we
     "reference": "prefix", "value": "value", "footprint": "footprint", "description": "description", "kidescription": "description",
     "kikeywords": "keywords", "kifpfilters": "filters", "mpn": "number", "manufacturerpartnumber": "number", "mfrpartnumber": "number",
     "manufacturer": "maker", "manufacturername": "maker", "mfr": "maker", "license": "license", "source": "source",
+    "supplier": "supplier", "suppliername": "supplier", "vendor": "supplier", "productpage": "link", "supplierlink": "link", "category": "category",
 }  # fmt: skip
 _KEEP = (
     "name", "prefix", "value", "footprint", "description", "keywords", "filters", "number", "maker", "license", "source", "extends", "power",
-    "part", "category", "start", "end",
+    "part", "category", "supplier", "link", "start", "end",
 )  # fmt: skip
 
 
@@ -52,7 +53,7 @@ class Row:
         self.place, self.library, self.file = place, library, file
         self.low = self.title.lower()
         self.said = " ".join((
-            self.low, self.name, library, self.description, self.keywords, self.value, self.number, self.maker, self.footprint.split(":")[-1], self.category,
+            self.low, self.name, library, self.description, self.keywords, self.value, self.number, self.maker, self.footprint.split(":")[-1], self.category, self.supplier,
         )).lower()  # fmt: skip
 
     @property
@@ -152,6 +153,7 @@ class Place:
     def __init__(self, title, path, cache="", on=True, off=(), key="", own=False):
         self.title, self.path, self.cache, self.on, self.off = title, Path(path), cache, on, set(off)
         self.key, self.own = key or str(path), own
+        self.lend = None  # function(file, self): told of every 3D model's file that is about to be used
         self.rows, self.files, self.prints, self.missing, self.ready = [], {}, {}, "", False
         self._read = {}  # {file: (stamp, Library)} of the few that were read as a whole
         self._broken = {}
@@ -355,6 +357,8 @@ class Place:
             file = self.model_file(footprint.library, one.path)
             if file:
                 out[file], one.path = one.path, file
+                if self.lend is not None:
+                    self.lend(file, self)
         return out
 
 
@@ -461,6 +465,49 @@ class Shelves:
                     part.footprint = found.id
         mine.parts.append(part)
         return Loan(mine, part, row.id, place.title, notes, models)
+
+
+# ------------------------------------------------------------------------------------------------- an installed KiCad
+def installed_kicads(folders=None):
+    """[(title, folder with symbols/ and footprints/)] of the KiCads on this computer, the newest first; read where they are.
+    FISSION180_KICAD: the tests' own folders (none when it is empty)."""
+    if folders is None and "FISSION180_KICAD" in os.environ:
+        folders = [one for one in os.environ["FISSION180_KICAD"].split(os.pathsep) if one]
+    if folders is None:
+        folders = []
+        for name in ("ProgramFiles", "ProgramW6432", "LOCALAPPDATA"):
+            base = os.environ.get(name)
+            if base:
+                folders += _inside(Path(base) / ("Programs/KiCad" if name == "LOCALAPPDATA" else "KiCad"), "*/share/kicad")
+        folders += [Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport"), Path.home() / "Applications/KiCad/KiCad.app/Contents/SharedSupport"]
+        folders += [Path("/usr/share/kicad"), Path("/usr/local/share/kicad"), Path("/snap/kicad/current/usr/share/kicad")]
+        for base in (Path("/var/lib/flatpak"), Path.home() / ".local/share/flatpak"):
+            folders += [base / "app/org.kicad.KiCad/current/active/files/share/kicad"]
+        for name, value in sorted(os.environ.items()):  # (KiCad's own way to say where they are)
+            if re.fullmatch(r"KICAD\d*_SYMBOL_DIR", name) and value:
+                folders.append(Path(value).parent)
+    out, seen = [], set()
+    for folder in folders:
+        try:
+            first = next(iter(sorted((Path(folder) / "symbols").glob("*.kicad_sym"))), None)
+            real = os.path.realpath(folder)
+            if first is None or real in seen:
+                continue
+            with open(first, "rb") as file:
+                said = re.search(rb'generator_version "?(\d+(?:\.\d+)?)', file.read(2000))
+        except OSError:
+            continue
+        seen.add(real)
+        out.append(("KiCad %s" % said.group(1).decode() if said else "KiCad", str(folder)))
+    out.sort(key=lambda one: [-float(n) for n in re.findall(r"\d+(?:\.\d+)?", one[0])] or [0])
+    return out
+
+
+def _inside(folder, pattern):
+    try:
+        return sorted(folder.glob(pattern))
+    except OSError:
+        return []
 
 
 def _glob(text):

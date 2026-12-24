@@ -5,7 +5,7 @@ from . import electronics_draw as draw
 from . import electronics_sch_draw as sch_draw
 from . import layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
-from .ecad import netlist, parts, sch_ops, textvars
+from .ecad import netlist, parts, sch_ops, shelf, textvars
 from .ecad import model as m
 from .electronics_canvas import fill_menu
 
@@ -138,6 +138,10 @@ class PlacePanel(QtWidgets.QWidget):
         self.button = QtWidgets.QPushButton("Place")
         self.button.setObjectName("Fission180ElecPlaceButton")
         self.button.setEnabled(False)
+        self.where = QtWidgets.QPushButton("Libraries...")
+        self.where.setObjectName("Fission180ElecPlaceLibraries")
+        self.where.setToolTip("Which libraries on this computer are searched: My Library, KiCad's, your own")
+        self.where.clicked.connect(self._libraries)
         over.addWidget(self.search)
         over.addWidget(self.tree, 3)
         both = QtWidgets.QHBoxLayout()
@@ -145,7 +149,10 @@ class PlacePanel(QtWidgets.QWidget):
         both.addWidget(self.footprint)
         layout_items.add_layout(over, both, 1)
         over.addWidget(self.words)
-        over.addWidget(self.button)
+        keys = QtWidgets.QHBoxLayout()
+        keys.addWidget(self.button, 1)
+        keys.addWidget(self.where)
+        layout_items.add_layout(over, keys)
         self.part, self.instead = None, []
         self._late = QtCore.QTimer(self)
         self._late.setSingleShot(True)
@@ -158,7 +165,23 @@ class PlacePanel(QtWidgets.QWidget):
         self.tree.itemActivated.connect(lambda item, _c: self.place())
         self.tree.itemClicked.connect(lambda item, _c: self.place() if item.data(0, ROLE) is not None and not self.instead else None)
         self.button.clicked.connect(self.place)
+        _mine().on_new(self.fill)
         self.fill()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        _mine().look()  # (what is new in the libraries on this computer; beside the window)
+
+    def closing(self):
+        _mine().forget(self.fill)
+
+    def _libraries(self, *_):
+        try:
+            from . import electronics_my_library_ui
+
+            electronics_my_library_ui.show_libraries(self)
+        except Exception as exc:
+            warn("libraries: %s" % exc)
 
     def eventFilter(self, _who, event):
         """The arrows in the search box go through the list."""
@@ -196,13 +219,27 @@ class PlacePanel(QtWidgets.QWidget):
                     one for one in library.symbols
                     if one.id not in used and one.name not in used and all(word in _all_words(one) for word in words)
                 ]
+                many.sort(key=lambda one: _far(one.name, words))
             for one in many:
                 if (type(one), one.name) in seen:
                     continue
                 seen.add((type(one), one.name))
                 group = "In this design" if own else (getattr(one, "category", "") or library.name or "Symbols")
                 out.setdefault(group, []).append(one)
-        return list(out.items())
+        mine, further = {}, {}
+        for row in _mine().SHELVES.search(text, MOST_FOUND):
+            if row.place.own:
+                mine.setdefault("My Library", []).append(row)
+            elif text:
+                further.setdefault("%s: %s" % (row.place.title, row.library), []).append(row)
+        first = [one for one in out.items() if one[0] == "In this design"]
+        return first + list(mine.items()) + [one for one in out.items() if one[0] != "In this design"] + list(further.items())
+
+    def _waiting(self, text):
+        """What the further libraries have to say for themselves: that they are only searched, that they are being read."""
+        if _mine().progress() is not None and not _mine().ready():
+            return ["The libraries on this computer are being read..."]
+        return [] if text else ["%s: %s. Type to search." % (one.title, "1 part" if len(one.rows) == 1 else "{:,} parts".format(len(one.rows))) for one in _mine().places() if one.on and not one.own and one.rows]
 
     def fill(self):
         """The list for what is typed: whole categories closed, a search's finds open."""
@@ -219,12 +256,17 @@ class PlacePanel(QtWidgets.QWidget):
                 head.setFlags(QtCore.Qt.ItemIsEnabled)
                 self.tree.addTopLevelItem(head)
                 for one in many[:400]:
-                    item = QtWidgets.QTreeWidgetItem([one.name])
+                    item = QtWidgets.QTreeWidgetItem([_name(one)])
                     item.setData(0, ROLE, one)
                     item.setToolTip(0, _words(one))
                     head.addChild(item)
                     first = first or item
                 head.setExpanded(bool(text) or name == "In this design")
+            for words in self._waiting(text):
+                item = QtWidgets.QTreeWidgetItem([words])
+                item.setFlags(QtCore.Qt.NoItemFlags)
+                item.setToolTip(0, words)
+                self.tree.addTopLevelItem(item)
         finally:
             self.tree.blockSignals(False)
         if text and first is not None:
@@ -242,7 +284,7 @@ class PlacePanel(QtWidgets.QWidget):
             return
         heads = [self.tree.topLevelItem(n) for n in range(self.tree.topLevelItemCount())]
         shut = {one.text(0).rsplit(" (", 1)[0]: one.isExpanded() for one in heads}
-        chosen, spot = self.part.name if self.part is not None else "", self.tree.verticalScrollBar().value()
+        chosen, spot = _name(self.part) if self.part is not None else "", self.tree.verticalScrollBar().value()
         self.fill()
         for n in range(self.tree.topLevelItemCount()):
             one = self.tree.topLevelItem(n)
@@ -260,7 +302,19 @@ class PlacePanel(QtWidgets.QWidget):
             self.footprint.show_scene(None)
             self.words.setText(words or "Choose a part: it hangs on the pointer until Esc.")
             return
-        shelves = libraries(self.page.design)
+        if isinstance(part, shelf.Row):
+            try:
+                loan = _mine().SHELVES.fetch(part)
+            except (ValueError, OSError) as exc:
+                self.button.setEnabled(False)
+                self.symbol.show_scene(None, "No picture")
+                self.footprint.show_scene(None)
+                self.words.setText(str(exc))
+                return
+            shelves, said = [loan.library], part
+            part = loan.thing
+        else:
+            shelves, said = libraries(self.page.design), part
         symbol, library = (part, None) if isinstance(part, m.Symbol) else sch_ops.find_symbol(shelves, part.symbol)
         try:
             self.symbol.show_scene(sch_draw.symbol_scene(sch_ops.flat(symbol, library)) if symbol is not None else None, "No symbol")
@@ -274,7 +328,8 @@ class PlacePanel(QtWidgets.QWidget):
         except Exception as exc:
             warn("footprint preview: %s" % exc)
             self.footprint.show_scene(None, "No picture")
-        self.words.setText(_words(part))
+        self.words.setText(_words(said))
+        self.words.setToolTip(m.field_value(said, "Description") if isinstance(said, m.Symbol) else said.description)
 
     def _entered(self):
         if self._late.isActive():
@@ -284,11 +339,17 @@ class PlacePanel(QtWidgets.QWidget):
     def place(self, *_):
         if self.part is None:
             return None
+        part = self.part
+        if isinstance(part, shelf.Row):
+            try:
+                part = _mine().fetch(part)  # (with its 3D model)
+            except ValueError as exc:
+                return self.page.tell(str(exc))
         if self.instead:
-            uids, part = self.instead, self.part
+            uids = self.instead
             self.replace(())
             return self.page.replace_with(uids, part)
-        return self.page.place_component(self.part)
+        return self.page.place_component(part)
 
     def replace(self, uids):
         """The next part goes in the place of these (none: it is placed)."""
@@ -307,16 +368,46 @@ class PlacePanel(QtWidgets.QWidget):
         return False
 
 
+MOST_FOUND = 300  # rows of the libraries on this computer
+
+
+def _mine():
+    from . import electronics_my_library
+
+    return electronics_my_library
+
+
+def _name(one):
+    return one.title if isinstance(one, shelf.Row) else one.name
+
+
 def _all_words(one):
     if isinstance(one, m.Symbol):
         return " ".join([one.name] + [f.value for f in one.fields]).lower()
     return " ".join([one.name, one.value, one.category, one.description, one.symbol, one.footprint] + [str(v) for v in one.fields.values()]).lower()
 
 
+def _far(name, words):
+    """How far a name is from what is typed: it is that, begins with it, has it, has none of it."""
+    name = name.lower()
+    return 0 if name == " ".join(words) else 1 if words and name.startswith(words[0]) else 2 if any(word in name for word in words) else 3
+
+
+def _short(text):
+    """A description in a few lines (EAGLE's libraries tell whole stories); the tooltip has all of it."""
+    text = " ".join(text.split())
+    return text if len(text) <= 200 else text[:200].rsplit(" ", 1)[0] + "..."
+
+
 def _words(one):
+    if isinstance(one, shelf.Row):
+        lines = [_short(one.description) or one.title, "From %s" % one.place.title + ("" if one.place.own else ", library %s" % one.library)]
+        lines += ["%s: %s" % (label, text) for label, text in (
+            ("Footprint", one.footprint.split(":")[-1]), ("Maker", one.maker), ("Part number", one.number), ("License", one.license or "not stated")) if text]
+        return "\n".join(lines)
     if isinstance(one, m.Symbol):
-        return m.field_value(one, "Description") or one.name
-    lines = [one.description or one.name]
+        return _short(m.field_value(one, "Description")) or one.name
+    lines = [_short(one.description) or one.name]
     if one.footprint:
         lines.append("Footprint: %s" % one.footprint.split(":")[-1])
     lines += ["%s: %s" % (key, value) for key, value in list(one.fields.items())[:4]]
@@ -545,12 +636,16 @@ class InspectorPanel(QtWidgets.QScrollArea):
             for one in library.footprints:
                 if numbers and numbers <= {pad.number for pad in one.pads} and len(one.pads) <= len(numbers) + 2:
                     fitting.append(one.id)
+        if drawn is not None and m.field_value(drawn, "ki_fp_filters"):  # (KiCad's symbols say which ones fit)
+            fitting += _mine().SHELVES.prints(m.field_value(drawn, "ki_fp_filters"))
         fitting = list(dict.fromkeys(fitting))
         fitting.sort(key=lambda name: (name.split(":")[-1].split("_")[0] != now.split(":")[-1].split("_")[0], name))
         entries = [("None", "")] + ([(now.split(":")[-1], now)] if now and now not in fitting else []) + [(name.split(":")[-1], name) for name in fitting[:300]]
         shelves = libraries(design)[1 if libraries(design)[0] is design.library else 0:]
 
         def take(name):
+            _mine().prepare_footprint(design, name)
+
             def work(design_):
                 did = sch_ops.Did(self.page.sheet)
                 for uid in uids:
