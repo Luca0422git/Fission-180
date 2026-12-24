@@ -1,6 +1,6 @@
 # Air solver: benchmark record, third run
 
-**OUT OF DATE: see air-4.md.** Kept for comparison; the solver has changed since (thin sheet walls no longer left out of the grid).
+**OUT OF DATE: see air-5.md.** Kept for comparison; the solver has changed since (thin sheet walls no longer left out of the grid).
 
 Commit benchmarked: `f2ecb78ca7939873304baf96788b0a2e607492fc` (`air_benchmarks.py`).
 Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB. Four jobs at a time, each pinned to one core (`taskset`), OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1, 2 hours per job at most. Load averages are in the job table.
