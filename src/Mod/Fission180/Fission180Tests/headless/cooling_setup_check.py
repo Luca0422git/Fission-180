@@ -242,7 +242,7 @@ def _lost_on_the_grid(ag):
 
 @case
 def the_air_outside():
-    """Two cells or more in the warm layer round the case, or it is said that parts come out a little too warm."""
+    """Two cells or more in the warm layer round the case, or it is said that the numbers may be off."""
     doc, parts = new()
     made = cooling.plan(study_of(doc, parts))
     ag = cooling._grid()

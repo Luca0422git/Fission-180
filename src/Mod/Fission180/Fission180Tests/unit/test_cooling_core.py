@@ -52,6 +52,49 @@ class Items(unittest.TestCase):
         self.assertTrue(cool.problems("part_heat", dict(heat, power=float("nan"))))
 
 
+class Doubt(unittest.TestCase):
+    """A coarse grid can settle and still be twice too hot: what it says is then held against no limit."""
+
+    def _said(self, highest, unsure, limit=85.0, room=25.0):
+        done = dict(result(highest, limit, unsure=unsure), room=room, steady="settled")
+        state = cool.judged(done, done["parts"][0])
+        # everywhere the same: the table, the 3D view and the report (headline), the short form
+        row = cool.table_rows(done)["parts"][0]
+        self.assertEqual(row[0], state)
+        colour, first, _more = cool.headline({"cooling": done, "words": cool.sentences(done)})
+        short = cool.short_headline({"cooling": done})
+        self.assertEqual(short[0], colour)
+        if state == "rough":
+            self.assertEqual(row[1][4], "Not judged: use a finer grid")
+            self.assertEqual((colour, short[1]), ("meets", "Not judged: use a finer grid"))
+            self.assertIn("is not judged against its limit", first)
+            self.assertNotIn("cool enough", " ".join(cool.sentences(done)))
+        return state
+
+    def test_more_than_a_quarter_of_the_rise(self):
+        self.assertEqual(self._said(45.0, 4.9), "ok")
+        self.assertEqual(self._said(45.0, 5.1), "rough")
+        self.assertEqual(self._said(200.0, 50.0), "rough")  # (also far over the limit: it may be half as hot)
+        self.assertEqual(self._said(200.0, 40.0), "over")
+
+    def test_more_than_the_way_to_the_limit(self):
+        self.assertEqual(self._said(80.0, 4.9), "close")
+        self.assertEqual(self._said(80.0, 5.1), "rough")
+        self.assertEqual(self._said(86.0, 1.5), "rough")
+        self.assertEqual(self._said(86.0, 0.5), "over")
+
+    def test_a_cool_part_is_not_held_up_by_a_degree(self):
+        self.assertEqual(self._said(27.0, 1.5), "ok")
+        self.assertEqual(self._said(27.0, 2.1), "rough")
+
+    def test_a_doubt_nobody_knows_is_never_green(self):
+        self.assertEqual(self._said(40.0, None), "rough")
+        self.assertEqual(self._said(40.0, float("nan")), "rough")
+
+    def test_a_part_without_a_limit_has_nothing_to_judge(self):
+        self.assertEqual(self._said(200.0, 90.0, limit=None), "none")
+
+
 class Air(unittest.TestCase):
     def test_settings_fall_back(self):
         self.assertEqual(cool.air_settings(None), cool.AIR)
@@ -280,7 +323,7 @@ class Window(unittest.TestCase):
                                   "and may have 85 °C.")
         self.assertEqual(cool.table_rows(done)["parts"][0][1][1], "71.7 °C, up to 72.4 °C")
         self.assertIn("(the air swings)", cool.short_headline({"cooling": done})[1])
-        done["parts"][0].update(highest=84.7, peak=85.6, state=cool.part_state(85.6, 85.0))
+        done["parts"][0].update(highest=84.7, peak=85.6, state=cool.part_state(85.6, 85.0), unsure=0.3)
         self.assertTrue(cool.sentences(done)[0].startswith("Chip is too hot: 84.7 °C, up to 85.6 °C as the air swings, 0.6 °C over"))
         self.assertEqual(cool.state_of(done), "below")
         plain = self._cool(steady="settled")

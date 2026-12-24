@@ -428,8 +428,8 @@ def said_by_lost(note, lost):
 
 
 COARSE_OUTSIDE = (
-    "The grid is coarse for the thin layer of warm air around the case: the case and the parts in it may really be a little "
-    "cooler than shown."
+    "The grid is coarse for the thin layer of warm air around the case: how warm the case gets over the room, and the parts in "
+    "it with it, may be off by about 15 %, up or down."
 )
 
 
@@ -509,7 +509,9 @@ def emissivity_of(name, conductivity):
 # -- judging a result --------------------------------------------------------------------------------
 MARGIN = 10.0  # K: closer to its limit than this (or than the result's own doubt) is "close"
 STATES = {"over": "Too hot", "close": "Close to its limit", "ok": "Stays cool enough", "none": "No limit given",
-          "unknown": "Not known: it did not settle"}
+          "unknown": "Not known: it did not settle", "rough": "Not judged: use a finer grid"}
+# the grid's doubt that is too much to judge a part by: this share of its rise over the room (from 2 K on), or its way to the limit
+DOUBT_MOST, DOUBT_LEAST = 0.25, 2.0
 # more heat than this share missing in the balance: not a result to trust
 MISSING_MOST = 0.05
 
@@ -551,8 +553,27 @@ def trusted(cooling):
 
 
 def judged(cooling, part):
-    """A part's state as it may be said: "unknown" where the solve is not to be trusted, whatever its number."""
-    return part["state"] if part["state"] == "none" or trusted(cooling) else "unknown"
+    """A part's state as it may be said, everywhere (table, 3D view, report, AI tools): "unknown" where the solve is not to
+    be trusted, whatever its number, "rough" where the grid leaves too much doubt."""
+    if part["state"] == "none":
+        return "none"
+    if not trusted(cooling):
+        return "unknown"
+    return "rough" if too_rough(cooling, part) else part["state"]
+
+
+def too_rough(cooling, part):
+    """Whether finer cells may still change a part's temperature so much that it cannot be held against its limit. A coarse
+    grid can settle and still be twice too hot. Not known at all (None) is too much as well."""
+    if "unsure" not in part:
+        return False  # (nothing was said of it)
+    doubt = part["unsure"]
+    if doubt is None or doubt != doubt:
+        return True
+    room, limit = cooling.get("room"), part.get("limit")
+    if limit is not None and doubt > abs(limit - peak(part)):
+        return True
+    return room is not None and doubt > max(DOUBT_MOST * (peak(part) - room), DOUBT_LEAST)
 
 
 def swings(cooling):
@@ -590,8 +611,8 @@ def state_of(cooling):
     """As simulation_results_core.verdict: "below" (red), "meets" (amber), "above" (fine), "none"."""
     if not trusted(cooling):
         return "below"
-    states = {p["state"] for p in cooling.get("parts") or []}
-    for state, said in (("over", "below"), ("close", "meets"), ("ok", "above")):
+    states = {judged(cooling, p) for p in cooling.get("parts") or []}
+    for state, said in (("over", "below"), ("rough", "meets"), ("close", "meets"), ("ok", "above")):
         if state in states:
             return said
     return "none"
@@ -626,7 +647,8 @@ def sentences(cooling, units=None):
         elif words:
             out.append(words)
     over = sorted((p for p in parts if judged(cooling, p) == "over"), key=lambda p: p["limit"] - peak(p))
-    close = [p for p in parts if p["state"] == "close"]
+    rough = sorted((p for p in parts if judged(cooling, p) == "rough"), key=lambda p: p["limit"] - peak(p))
+    close = [p for p in parts if judged(cooling, p) == "close"]
     hottest, closest = (_hottest(parts), _closest(parts)) if trusted(cooling) else (None, None)
     for part in over:
         out.append(
@@ -634,7 +656,15 @@ def sentences(cooling, units=None):
             % (part["label"], hot(part), apart(peak(part) - part["limit"]),
                shown(part["limit"], "temperature"))
         )
-    if not over and closest is not None:
+    for part in rough:
+        known = part["unsure"] is not None and part["unsure"] == part["unsure"]
+        out.append(
+            "%s is not judged against its limit of %s: it gets to %s, but %s. Airflow Settings: choose a finer Grid."
+            % (part["label"], shown(part["limit"], "temperature"), hot(part),
+               "that may be off by %s or more because of the grid" % apart(part["unsure"]) if known
+               else "how far off that is because of the grid is not known")
+        )
+    if not over and not rough and closest is not None:
         out.append(
             "%s: %s gets to %s%s and may have %s."
             % (
@@ -645,7 +675,7 @@ def sentences(cooling, units=None):
                 shown(closest["limit"], "temperature"),
             )
         )
-    if hottest is not None and hottest is not (over[0] if over else closest):
+    if hottest is not None and not any(hottest is p for p in (over + rough or [closest])):
         out.append("The hottest place is in %s: %s." % (hottest["label"], hot(hottest)))
     if hottest is not None and closest is None:
         out.append("No part has a highest temperature to compare with: give one in its Heat Source or a Temperature Limit.")
@@ -873,10 +903,13 @@ def short_headline(done):
     state, parts = state_of(cooling), cooling.get("parts") or []
     if not trusted(cooling):
         return state, "Did not settle: only averages" if _moved(parts) and cooling.get("steady") == "moving" else "Did not settle: not to be trusted"
-    over, closest = [p for p in parts if p["state"] == "over"], _closest(parts)
+    over, closest = [p for p in parts if judged(cooling, p) == "over"], _closest(parts)
+    rough = [p for p in parts if judged(cooling, p) == "rough"]
     if over:
         worst = min(over, key=lambda p: p["limit"] - peak(p))
         said = "%s is too hot" % worst["label"] if len(over) == 1 else "%d parts are too hot" % len(over)
+    elif rough:
+        said = "Not judged: use a finer grid"
     elif closest is None:
         said = "No limits given"
     else:
