@@ -202,6 +202,9 @@ class Window(unittest.TestCase):
         many = "The many small faces need 104490 cells, more than the 60000 asked for."
         self.assertIn("104490 cells", cool.grid_words(many, "fast"))
         self.assertEqual((cool.only_time(many), cool.only_time(thin)), (True, False))
+        # (an upright plate 40 mm high, 10 K warmer: Ra 60,000 and Nu 8.72 by the formula, so 2 x 40 / 8.72 mm)
+        self.assertAlmostEqual(cool.warm_layer(40.0, 1.56e-5, 2.21e-5, 25.0), 9.17, delta=0.02)
+        self.assertLess(cool.warm_layer(40.0, 1.56e-5, 2.21e-5, 25.0), cool.warm_layer(400.0, 1.56e-5, 2.21e-5, 25.0))
         self.assertIn("a slot in Sink", cool.lost_gap_words([("Sink", "Sink", 0.4)]))
         self.assertIn("Lid and Can", cool.lost_gap_words([("Lid", "Can", 0.4)]))
 
