@@ -458,6 +458,20 @@ def check_slit():
     _print(made.facts["tries"] == 1 and not made.facts["needles"], "slit: clean at the first try (%d, %r)" % (
         made.facts["tries"], made.facts["needles"]))
     solid_too("slit", made, original, 4.0, grid.step)
+    _print(voxel_solid.NARROW_PLACE not in made.facts["notes"], "slit: nothing to say of a clean skin (%s)" % made.facts["notes"])
+    real = voxel_solid._sizes
+
+    def strip(*args):
+        found = real(*args)
+        found.words = "a strip of a face"
+        return found
+
+    voxel_solid._sizes = strip
+    try:
+        made = voxel_solid.solid(grid, density, original, keep=keep, volume=volume, known=known)
+    finally:
+        voxel_solid._sizes = real
+    _print(made.facts["notes"].count(voxel_solid.NARROW_PLACE) == 1, "a narrow place that no try is without: the person hears of it (%s)" % made.facts["notes"])
 
 
 def check_folded():

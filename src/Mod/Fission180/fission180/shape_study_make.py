@@ -147,6 +147,7 @@ def work(folder, tell=None):
         better = rule.exact(found) if hasattr(rule, "exact") else None  # (a cut part: one line all through)
         if better is not None:
             found.shape = better
+            found.facts["notes"] = [n for n in found.facts["notes"] if n != voxel_solid.NARROW_PLACE]
             found.facts.update(needles="", faces=len(better.Faces), solid_volume=better.Volume, solid_pieces=len(better.Solids))
         found.shape.exportBrep(os.path.join(folder, "solid.brep"))
         np.savez(os.path.join(folder, "out.npz"), points=np.asarray(found.points, float),

@@ -25,6 +25,8 @@ INTO = 0.5  # cubes: how far the free surface goes into a kept body whose face i
 NEEDLE = 0.02  # cubes: a shorter edge or a lower face is one
 NARROW = 0.05  # cubes: and up to here it is mended where that can be done
 TURNS = 8  # tries to mend it
+# for the person, when no try was without (the strength check looks after itself: it meshes again where such a place decides)
+NARROW_PLACE = "The skin has a very narrow place. It prints and cuts as usual, but Fillet or Press Pull may not work there."
 FLAT = 0.001  # a tetrahedron as flat as this gives a false peak of stress: the solid is made another way
 MESHED = (3.86, 2.57)  # cubes: the size of the elements in the trial meshes
 CUTS = 3  # cages that got as far as the cut, before the form is refused
@@ -99,6 +101,8 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
     facts.update(
         valid=bool(out.isValid()), faces=len(out.Faces), solid_volume=out.Volume, solid_pieces=len(out.Solids),
         solid_deviation=_apart(out, points, triangles, grid.step), tries=best.tries, needles=best.words, quality=best.quality)
+    if best.words or best.flat:
+        facts["notes"].append(NARROW_PLACE)
     say(1.0, "Done")
     return Solid(out, points, triangles, facts, work, shape, volumes)
 
