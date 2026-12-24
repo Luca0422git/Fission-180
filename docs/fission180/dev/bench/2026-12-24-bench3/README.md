@@ -33,3 +33,20 @@ Rods, counted MPa on meshes 1, 2, 3 against the smooth truth:
 
 `judge.py` ran as a copy with three additions that change no number: the made nodes before each solve, the body's weight, and a stop above
 200,000 nodes (never needed). At ec3e8e33b1a the slow count of nodes nobody looked at was left out.
+
+## Electronics Cooling with the real solver, `next/gen-try` 8fe97d1d
+
+All 19 cases of `headless/cooling_check.py`: 18 green, one red. `through_a_part`, last check: it wants the chip hotter behind a 0.06 mm sleeve
+than behind a 1 mm one; the program gives 63.4 and 75.9 °C. The same on 028a130b (which brought the check), 97197ce8, 6fae0036, 905051ed and
+11df2a65: red since it was written. That commit also began to count thin sheets as drawn, so 63.4 below 75.9 is probably right and the
+comparison is the wrong way round; not mended here. The file prints "cooling ok" for a case even after a BAD line: count the BAD lines.
+
+## Generative Design's real searches, `next/gen-try` 157dc973c54 (`headless/generative_real_check.py`, the 900 s limit raised from outside)
+
+| Search | Outcome | Tries | Weight | Safety factor, 2 asked | Verdict |
+|---|---|---|---|---|---|
+| reach | the cutter's rule | - | - | - | green, 6 checks, 77 s |
+| pair | unrestricted | 1 | 47.38 g | 2.45 | meets the limits; form 2.51 |
+| pair | 3D print, up +Z | 1 | 48.51 g | 2.31 | meets the limits; form 2.32 |
+
+pair: 28 checks green, 3090 s beside other work. No try failed; both are decided at the edge of what is held.
