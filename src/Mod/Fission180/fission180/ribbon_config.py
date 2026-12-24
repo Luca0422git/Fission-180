@@ -2747,7 +2747,7 @@ ELEC_SCH_SWITCH = group(
         item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
         item("Import Electronics", "Fission180_ElecImport", "elec_import"),
         item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
-        item("Reference a Schematic", None),
+        item("Reference a Schematic", None, note="A design holds its schematic itself. Import Electronics brings one in from a file."),
     ],
 )
 ELEC_SCH_PLACE = group(
@@ -2757,7 +2757,7 @@ ELEC_SCH_PLACE = group(
     [
         item("Place Component", "Fission180_ElecSchPlace", "elec_place", "A"),
         item("Move", "Fission180_ElecSchMove", "move", "M"),
-        item("Insert Electronic Design", None),
+        item("Insert Electronic Design", None, note="One electronics design cannot stand inside another yet. Copy and Paste takes parts and wires over."),
     ],
 )
 ELEC_SCH_CONNECT = group(
@@ -2840,7 +2840,7 @@ ELEC_SCH_AUTOMATE = group(
     "AUTOMATE",
     ["Run Script"],
     [
-        item("Run ULP", None),
+        item("Run ULP", None, note="ULP is EAGLE's own script language. Run Script runs Python here."),
         item("Run Script", "Fission180_ElecSchScript", "elec_script"),
     ],
 )
