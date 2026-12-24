@@ -44,8 +44,11 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - **The checks ran on small grids** because the computer was shared. Two cases also ran on Normal: with a fan (198,000 cells,
   5 and a half minutes) the chip came out at 64.7 °C there and 68.7 °C on the small grid; with two grilles (2 and a half minutes) at 88.5
   and 91.2 °C. So use Normal for numbers.
+- **Short upright fins without a fan** (5 mm) come out up to 22 % too warm against the published numbers. Not explained.
+- **Black paint in a closed cabinet** helps in reality by 22 °C, in the study by 16.
 - **Fins in a fan's air need 4 cells between them**, or they read up to 30 % too hot.
-- **Parts drawn less than 0.1 mm apart count as touching.** The results say so and do not judge them. Thin walls that stand slanted
+- **Parts drawn less than 0.1 mm apart count as touching.** The results say so and do not judge them. Between curved or
+  slanted faces such a gap is not noticed. Thin walls that stand slanted
   are worked out in steps: how much heat they spread is a rough guess. The results say so too.
 - **Fast, whirling air** takes up heat within about 20 % of what is calculated. Such a part is only green with that much to spare.
 - **Fine holes in a grille that is not drawn**: give the Vent its Hole Size, or parts may get warmer than shown. The study asks for it,

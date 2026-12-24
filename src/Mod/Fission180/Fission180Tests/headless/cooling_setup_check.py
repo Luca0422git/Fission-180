@@ -690,6 +690,25 @@ def no_green_past_a_doubt():
     study = study_of(doc, parts, power=1.0, limit=46.0)
     sim.solve(study, timeout=300)
     expect("nothing said, far under: green", judged(study)[0] == "above", str(judged(study)))
+    # a hair of air that only the solver found, with its own note
+    real = cooling.solver
+
+    def hair(case, *more, **kind):
+        result = real(case, *more, **kind)
+        result.touching = [("Chip", "Board", 0.05)]
+        result.notes.append("Chip and Board are drawn 0.05 mm apart. Gaps up to 0.1 mm are closed here, so heat goes too easily.")
+        return result
+
+    cooling.solver = hair
+    try:
+        sim.solve(study, timeout=300)
+        state, short, rows, said = judged(study)
+        expect("a hair of air: not judged", state == "meets" and "gap" in rows["Chip"] and rows["Chip"].startswith("Not judged"),
+               "%s %s" % (state, rows))
+        expect("said once", said.count("between Chip and Board") == 1 and "are closed here" not in said, said)
+        expect("no finer grid", "finer Grid" not in said and "finer grid" not in short + rows["Chip"], short + said)
+    finally:
+        cooling.solver = real
     kept, cooling._coarse_outside = cooling._coarse_outside, lambda *_a: True
     try:
         sim.update_item(sim.items(study, "load")[0], opts={"power": 5.0, "limit": 80.0})  # (40 K warmer: 15 % is 6 K)

@@ -121,6 +121,7 @@ the AI tools' answer.
 
 A part that is shown under its limit is not judged ("Not judged: use a finer grid", amber, never green) when the grid's doubt is more
 than a quarter of its rise over the room (and more than 2 °C), or more than its way to the limit, or when the solver itself says so (it
-adds the error of thick cells at the walls, and a floor), or when no second grid could be compared. It says so in the table, on the
+adds the error of thick cells at the walls, and a floor: 15 % of the rise with a fan and 6 % without on fewer than 100,000 cells,
+10 % with a fan on more), or when no second grid could be compared. It says so in the table, on the
 model, in the report and in the AI tools' answer. A coarse grid can settle and still be far off. The doubt stands in the way of a green, never of a red: a part shown over its limit is always "Too hot", with "(use a finer
 grid to be sure)" behind it when the doubt is that large.
