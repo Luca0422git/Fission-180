@@ -120,8 +120,9 @@ class NoReaderOfItsOwn(unittest.TestCase):
         for name, text in self.sources():
             for match in re.finditer(r"float\([^\n]*replace\(\s*[\"'],[\"'],\s*[\"']\.[\"']\)", text):
                 found.append("%s: %s" % (name, match.group()))
-        # (taskui and blend_field look at the text first: "1,000" does not get there)
-        found = [f for f in found if not f.startswith(("taskui.py", "blend_field.py"))]
+        # (taskui and blend_field look at the text first: "1,000" does not get there;
+        # ecad/kicad/old.py reads what KiCad 5 wrote in a file: there a comma is the decimal point of the writer's country)
+        found = [f for f in found if not f.startswith(("taskui.py", "blend_field.py", "old.py"))]
         self.assertEqual(found, [], "use typed_number.plain")
 
     def test_no_box_of_qt(self):

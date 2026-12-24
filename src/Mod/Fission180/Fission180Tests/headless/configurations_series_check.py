@@ -4,11 +4,11 @@ window; run by Fission180Tests/unit/test_configurations_freecad.py. The design o
 configurations_check.py; volumes by hand. Prints "configurations series BAD <what>" for every failed
 check and "configurations series done <n>" at the end."""
 
-import time
 import traceback
 
 import FreeCAD as App
 
+from Fission180Tests.headless import work_clock
 from Fission180Tests.headless import configurations_check as cc
 from fission180 import configurations as conf
 from fission180 import configurations_core as core
@@ -166,15 +166,15 @@ def the_names():
 def many():
     doc, _block, by = configured()
     width, height = by["width"], next(c for c in by.values() if c.kind == "model")
-    start = time.time()
+    start = work_clock.start()
     made = series.plan(
         doc,
         [(width, series.ranged(width, "21", "45", "1")[0]), (height, series.ranged(height, "1", "20", "1")[0])],
         "{width} x {depth} x {%s}" % height.word,
     )
-    planned = time.time() - start
+    planned = work_clock.since(start)
     series.make(doc, made)
-    took = time.time() - start
+    took = work_clock.since(start)
     print("configurations series 500 rows: planned %.2f s, made %.2f s" % (planned, took), flush=True)
     check(len(names(doc)) == 501 and took < 20, "500 rows", (len(names(doc)), took))
     check("45 x 22.5 x 20" in names(doc), "the last name", names(doc)[-1])

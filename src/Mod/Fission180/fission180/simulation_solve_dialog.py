@@ -1036,7 +1036,10 @@ def generate_mesh(study):
         )
         return False
     if not _sim().study_bodies(study):
-        commands.tell("%s has no solid body to mesh." % study.Label)
+        from . import simulation_lattice
+
+        said = "%s has no solid body to mesh. %s" % (study.Label, simulation_lattice.refused(study.Document))
+        commands.tell(said.strip())
         return False
     if not commands.finish_open_dialog():
         return False

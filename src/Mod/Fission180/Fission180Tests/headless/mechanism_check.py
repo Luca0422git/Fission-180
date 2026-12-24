@@ -13,6 +13,7 @@ import traceback
 
 import FreeCAD as App
 
+from Fission180Tests.headless import work_clock
 from Fission180Tests.headless.assembly_hunt_check import bar, bottom_hole, boxes, joined, pick
 from Fission180Tests.headless.joints_reach_check import (
     apart,
@@ -561,13 +562,13 @@ def thin_wall():
     check("...and says so", last.get("contact"), last)
     joints.drive(hinge, angle=0.0)
     path = joints.loop_path(hinge)
-    began = time.time()
+    began = work_clock.start()
     seen = []
     for k in range(48):  # an animation: 48 frames there and back
         asked = 120.0 * math.sin(2 * math.pi * k / 48)
         path.go(sign * asked, None)
         seen.append(turned(arm_))
-    took = time.time() - began
+    took = work_clock.since(began)
     check("an animation never goes through it", max(seen) < want + 0.06, max(seen))
     check("...and touches it", max(seen) > want - 0.1, max(seen))
     check("...48 frames in less than 3 s", took < 3.0, took)
@@ -771,9 +772,9 @@ def oval_cam():
     _doc, wheel, block, hinge, _slider, _made = cam([ellipse], 9)
     bad, slowest = [], 0.0
     for angle in range(0, 361, 20):
-        began = time.time()
+        began = work_clock.start()
         joints.drive(hinge, angle=angle)
-        slowest = max(slowest, time.time() - began)
+        slowest = max(slowest, work_clock.since(began))
         t = math.radians(turned(wheel))
         want = math.hypot(14 * math.sin(t), 8 * math.cos(t))
         if abs(block.Placement.Base.y - want) > 2e-3:

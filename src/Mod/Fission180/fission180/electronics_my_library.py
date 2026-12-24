@@ -571,6 +571,9 @@ class Electronic:
         return refresh()
 
     def search(self, words, category="", limit=200):
+        if not words.strip() and not category:  # (one's own; thousands of others show when searched for, or in their category)
+            own = _place(MINE) if ready() else _own()
+            return sorted((entry_of(row) for row in own.rows if not row.power), key=lambda one: one.name.lower())[:limit] if own.on else []
         top = core.clean_category(category) if category else ""
         out = []
         for row in SHELVES.search(" ".join(core.words_of(words)), 1 << 30 if top else limit):

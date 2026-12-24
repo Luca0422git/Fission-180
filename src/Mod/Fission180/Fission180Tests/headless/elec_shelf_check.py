@@ -235,6 +235,9 @@ class Mine(Case):
 
     def test_pictures_and_places(self):
         elec.look()
+        self.assertEqual(elec.PROVIDER.search(""), [])  # (only one's own without a word)
+        self.assertEqual([one.name for one in elec.PROVIDER.search("", "KiCad 9.0")], ["REG8"])
+        self.assertIn("LED 0805", [one.name for one in elec.PROVIDER.search("", "Optoelectronics")])
         found = elec.PROVIDER.search("reg8")
         self.assertEqual((found[0].origin, found[0].category), ("KiCad 9.0", "KiCad 9.0/REG8"))
         theirs = next(one for one in elec.PROVIDER.search("led 0805") if one.origin == my_library_core.FISSION)
