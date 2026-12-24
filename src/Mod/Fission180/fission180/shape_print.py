@@ -17,8 +17,6 @@ than the way from one to the next adds up to the same however the ring is turned
 
 import math
 
-import numpy as np
-
 # (radians per mm along x, y, z: no simple ratio among them)
 WAYS = ((0.0731, 0.1129, 0.1907), (0.2113, -0.0877, 0.0613), (-0.0541, 0.1787, 0.1019))
 # (how much shorter the waves are, and the digits kept: each length sees a corner move by about 0.001 mm, and what is
@@ -28,6 +26,8 @@ LENGTHS = ((1.0, 4), (6.93, 3), (41.7, 2))
 
 def raw_marks(shape):
     """[[sums of the first length], [of the second], [of the third]]"""
+    import numpy as np  # (here: this module is there from FreeCAD's start on, numpy only once it is needed)
+
     points = np.array([(p.x, p.y, p.z) for p in (corner.Point for corner in shape.Vertexes)], dtype=float).reshape(-1, 3)
     out = []
     for shorter, _digits in LENGTHS:
