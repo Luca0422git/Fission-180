@@ -42,6 +42,44 @@ def cantilever(shape=(24, 10, 14), force=(0, 0, -100.0), **more):
     return Problem(grid, np.ones(shape, bool), keep, 70000.0, 0.3, 2.7e-9, 250.0, [case], **more)
 
 
+def bridge():
+    """72 x 20 x 28 mm on both lower ends, pushed in the middle of the top."""
+    grid = Grid((0, 0, 0), 2.0, (36, 10, 14))
+    i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+    ends = np.flatnonzero((k == 0) & ((i <= 2) | (i >= 34)))
+    middle = np.flatnonzero((k == 14) & (abs(i - 18) <= 1))
+    case = Case("down").hold(ends).push(middle, (0, 0, -1000.0))
+    return Problem(grid, np.ones(grid.shape, bool), None, 70000.0, 0.33, 2.7e-9, 240.0, [case])
+
+
+def bracket():
+    """A steel L of 80 x 40 x 80 mm, 20 thick, 8 mm round inside, on four 7 mm bolts; a 12 mm hole is pushed down, and in
+    a second case sideways: nearly the cubes that headless/shape_study_check.py's l_bracket gives."""
+    grid = Grid((0, 0, 0), 2.5, (32, 16, 32))
+    x, y, z = np.moveaxis(grid.centers(), -1, 0)
+    box = (x < 20) | (z < 20) | ((x < 28) & (z < 28) & ((x - 28) ** 2 + (z - 28) ** 2 > 50))
+    far = np.minimum.reduce([np.hypot(y - a, z - b) for a in (10, 30) for b in (35, 68)])
+    hole = np.hypot(x - 65, y - 20)
+    bolts, load = (far < 3.5) & (x < 20), (hole < 6) & (z < 20)
+    solid = box & ~bolts & ~load
+    keep = solid & (((far < 8.6) & (x < 20)) | ((hole < 11) & (z < 20)))
+
+    def rim(air):
+        """The nodes between these cells and the material."""
+        touch = [np.zeros(grid.node_shape, bool) for _ in range(2)]
+        for corner in np.ndindex(2, 2, 2):
+            window = tuple(slice(c, c + n) for c, n in zip(corner, grid.node_shape))
+            for found, cells in zip(touch, (air, solid)):
+                found |= np.pad(cells, 1)[window]
+        return np.flatnonzero(touch[0] & touch[1])
+
+    cases = [
+        Case(name).hold(rim(bolts)).push(rim(load), force)
+        for name, force in (("down", (0, 0, -500.0)), ("sideways", (0, 175.0, 0)))
+    ]
+    return Problem(grid, solid & ~keep, keep, 210000.0, 0.3, 7.9e-9, 207.0, cases)
+
+
 @unittest.skipIf(np is None, "NumPy is not here")
 class TheGrid(unittest.TestCase):
     def test_places(self):
@@ -165,6 +203,26 @@ class TheSolver(unittest.TestCase):
         self.assertLess(loads.solvers[0].iterations, 60)
 
 
+    def test_a_comb_of_thin_bars(self):
+        """The coarser grids know nothing of gaps between long thin bars: what they leave over is not passed on."""
+        shape = (60, 60, 8)
+        grid = Grid((0, 0, 0), 1.0, shape)
+        comb = np.zeros(shape)
+        for at in range(0, 60, 6):
+            comb[at : at + 2, :, 3:5] = 1
+        comb[:, :2, 3:5] = 1
+        i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+        on = grid.touched(comb > 0).reshape(-1)
+        tip, wall = np.flatnonzero(on & (j == 60) & (i >= 54)), np.flatnonzero(on & (i == 0))
+        problem = Problem(grid, np.ones(shape, bool), e=70000.0, yield_=250.0, cases=[Case().push(tip, (0, 0, -1.0)).hold(wall)])
+        loads = opt.Loads(problem, fem.Brick(0.3))
+        value, _slope, _each, moves = loads.solve(comb, opt.Tuning(), 1e-6)
+        self.assertLess(loads.left, 1e-5)
+        solver = loads.solvers[0]
+        rest = (loads.forces[0] - solver._apply(moves[0], np.where(comb > 0, solver.e64, 0))) * solver.free64
+        self.assertLess(np.sqrt((rest**2).sum() / (loads.forces[0] ** 2).sum()), 1e-5)
+        self.assertAlmostEqual(value, float((loads.forces[0] * moves[0]).sum()), delta=1e-4 * value)
+
     def test_pieces_that_do_not_touch(self):
         """While it looks for a shape the optimizer meets parts with a gap, whose far end hangs on empty cells: that has
         to be solved as well, whatever the part before looked like (it once ended in numbers that are none)."""
@@ -213,8 +271,8 @@ class TheSlope(unittest.TestCase):
             Mill([(0, 0, -1), (1, 0, 0)], 4, 6), Cut((0, 1, 0)),
         ):
             with self.subTest(make=type(make).__name__):
-                mirrors = opt.Mirrors(grid, problem.design, (False, True, False), None)
-                blur = opt.Blur(problem.solid, 1.9)
+                mirrors = opt.Mirrors(grid, problem.design, (False, True, False), opt._middle(grid, problem.solid))
+                blur = opt.Blur(problem.solid, 1.9, 0.5 if make else 0.0, tip)
                 chain = opt.Chain(problem.design, problem.keep, mirrors, blur, opt._made(Options(make=make), problem))
                 x = random.random(shape) * 0.6 + 0.2
                 way = random.standard_normal(shape) * problem.design
@@ -307,10 +365,26 @@ class TheOptimizer(unittest.TestCase):
                     self.assertGreater(result.efficiency, 0.95 * last.efficiency)
                 last = result
 
+    def test_parts_that_were_softer_once(self):
+        """Floors, so that a change that helps one kind of part cannot cost another unseen."""
+        for name, problem, part, floor in (("bridge", bridge(), 0.3, 1.5), ("bracket", bracket(), 0.35, 0.9)):
+            with self.subTest(part=name):
+                result = opt.optimize(problem, Options(part=part, mirror=(False, True, False)))
+                self.assertGreater(result.efficiency, floor)
+                self.assertTrue(result.met)
+                self.assertEqual(scipy.ndimage.label(result.density >= 0.5)[1], 1)
+
+    def test_idle_areas(self):
+        """Kept areas that carry nothing are not held against a part; the walls of its loaded holes are not idle."""
+        problem = bracket()
+        self.assertEqual(opt._idle(problem), 0.0)
+        problem.keep[-4:, :2, :2] = True
+        self.assertAlmostEqual(opt._idle(problem), 16 / problem.solid.sum(), delta=1e-4)
+
     def test_a_poor_shape_is_said(self):
         """Without the hold on the loads' places the judged part comes apart: no such part is called good."""
         problem = cantilever()
-        found = opt.Result(problem.keep, [(1, 5000.0, 0.3, 0.0)], 1.0, 0.3, full=0.3)
+        found = opt.Result(problem.keep, [(1, 5000.0, 0.3, 0.0)], 1.0, 0.3, full=0.25)
         self.assertGreater(opt._softness(found, 2.0, opt.Tuning()), 1)
         found.history = [(1, 2.0, 0.3, 0.0)]
         self.assertLess(opt._softness(found, 2.0, opt.Tuning()), 1)
@@ -347,6 +421,10 @@ class TheOptimizer(unittest.TestCase):
         gap = np.ones(base.grid.shape, bool)
         gap[10:12] = False
         whole = np.ones(base.grid.shape, bool)
+        foot = whole.copy()
+        foot[12:20, :, :3] = False
+        i, _j, k = np.indices(base.grid.node_shape).reshape(3, -1)
+        below = np.flatnonzero((i >= 14) & (i <= 18) & (k == 0))
         for words, design, case, options in (
             ("Nothing is held", whole, Case().push(tip, (0, 0, -1)), {}),
             ("load is 0", whole, Case().push(tip, (0, 0, 0)).hold(wall), {}),
@@ -356,6 +434,12 @@ class TheOptimizer(unittest.TestCase):
             ("no load case", whole, None, {}),
             ("already", whole, Case().push(tip, (0, 0, -1)).hold(wall), {"part": 0.002}),
             ("more than 0", whole, Case().push(tip, (0, 0, -1)).hold(wall), {"part": 0}),
+            ("more than 0", whole, Case().push(tip, (0, 0, -1)).hold(wall), {"mass": 0.0}),
+            ("constraint .* no material", foot, Case().push(tip, (0, 0, -1)).hold(wall).hold(below), {}),
+            ("falls", gap, Case(pull=(0, 0, -9810.0)).hold(wall), {}),
+            ("mirror plane at X = 500 mm lies outside", whole, Case().push(tip, (0, 0, -1)).hold(wall),
+             {"mirror": (True, False, False), "planes": (500.0, 0, 0)}),
+            ("moves about", whole, Case(pull=(0, 0, -9810.0)).hold(wall), {"goal": "light", "movement": 1e-12}),
             ("weighs less", whole, Case().push(tip, (0, 0, -1)).hold(wall), {"mass": 1.0}),
             ("safety factor of about", whole, Case().push(tip, (0, 0, -1e6)).hold(wall), {"goal": "light"}),
         ):
@@ -363,6 +447,91 @@ class TheOptimizer(unittest.TestCase):
                 problem = Problem(base.grid, design, base.keep, yield_=250.0, cases=[case] if case else [])
                 with self.assertRaisesRegex(VoxelError, words):
                     opt.optimize(problem, Options(**options))
+        problem = Problem(base.grid, ~whole, None, yield_=250.0, cases=base.cases)
+        with self.assertRaisesRegex(VoxelError, "no material to work on"):
+            opt.optimize(problem, Options())
+        most, opt.MOST = opt.MOST, 1000
+        try:
+            with self.assertRaisesRegex(VoxelError, "too many"):
+                opt.optimize(base, Options())
+        finally:
+            opt.MOST = most
+
+    def test_all_of_it_kept(self):
+        base = cantilever()
+        whole = np.ones(base.grid.shape, bool)
+        problem = Problem(base.grid, whole, whole, 70000.0, 0.3, 2.7e-9, 250.0, base.cases)
+        for goal in ("stiff", "light"):
+            result = opt.optimize(problem, Options(goal=goal))
+            self.assertEqual(result.part, 1.0)
+            self.assertIn(opt.ALL_KEPT, result.notes)
+            self.assertEqual(result.met, goal == "light")
+
+    def test_lists_may_come_as_tuples(self):
+        problem = cantilever((12, 6, 6))
+        problem.cases[0].pull = (0.0, 0.0, -9810.0)
+        self.assertGreater(opt.optimize(problem, Options(part=0.4, rounds=10)).compliance, 0)
+
+    def test_crumbs_do_not_fall(self):
+        """A bit of a few cubes that hangs on nothing is left out where own weight pulls."""
+        problem = cantilever()
+        problem.cases[0].pull = (0.0, 0.0, -9810.0)
+        problem.design[8:14, 3:8, 9:] = False
+        problem.design[10:12, 5:7, 12:14] = True
+        found, cells = opt._without_crumbs(problem)
+        self.assertEqual(cells, 8)
+        self.assertFalse(found.design[10:12, 5:7, 12:14].any())
+        self.assertGreater(opt.Loads(found, fem.Brick(0.3)).solve(np.where(found.solid, 1.0, 0), opt.Tuning())[0], 0)
+
+    def test_a_small_load_keeps_its_material(self):
+        """0.3 N far away from 1000 N: hardly worth a thing to the goal, and still something has to carry it."""
+        grid = Grid((0, 0, 0), 2.0, (30, 8, 16))
+        i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+        small = np.flatnonzero((i == 30) & (j == 4) & (k == 8))
+        case = Case().push(np.flatnonzero((i >= 6) & (i <= 10) & (k == 16)), (0, 0, -1000.0)).push(small, (0, 0, -0.3))
+        case.hold(np.flatnonzero(i == 0))
+        problem = Problem(grid, np.ones(grid.shape, bool), None, 70000.0, yield_=250.0, cases=[case])
+        result = opt.optimize(problem, Options(part=0.2))
+        labels, count = scipy.ndimage.label(result.density >= 0.5)
+        self.assertEqual(count, 1)
+        self.assertEqual(opt._touching(grid, labels, small).max(), 1)
+        self.assertLess(result.movement, 0.1)
+        self.assertTrue(any("small load" in n for n in result.notes))
+
+    def test_what_a_lightest_part_breaks_is_said(self):
+        """A bridge between two walls cannot be printed as it is, and there is hardly a gram to spare."""
+        problem = cantilever((24, 6, 10))
+        problem.design[4:20, :, :4] = False
+        full = fem.solve(problem, np.ones(problem.grid.shape))[1][0].max()
+        problem.yield_ = float(full) * 2.02
+        result = opt.optimize(problem, Options(goal="light", safety=2.0, make=Print()))
+        bad = making.broken(Print(), problem, result.density)
+        self.assertGreater(int(bad["cells"].sum()) - bad["kept"], 0.01 * (result.density >= 0.5).sum())
+        self.assertFalse(result.met)
+        self.assertTrue(any("cannot be made" in n for n in result.notes))
+
+    def test_mirrors(self):
+        """The plane is in the middle of the whole part, kept areas counted; what is not the same on both sides is said."""
+        problem = cantilever()
+        problem.keep[20:] = True
+        problem.design &= ~problem.keep
+        planes = opt._planes(problem, Options(mirror=(True, False, False)))
+        self.assertEqual(planes[0], 5 + 24)
+        options = Options(mirror=(True, False, True), planes=planes)
+        even = np.ones(problem.grid.shape)
+        self.assertEqual(opt._uneven(problem, options, even, 1.0), ([], False))
+        even[6:10, :, :3] = 0  # neither at the other end nor at the top
+        words, bad = opt._uneven(problem, options, even, 1.0)
+        self.assertTrue(bad)
+        self.assertIn("no twin", words[0])
+        lone = np.zeros(problem.grid.shape)
+        lone[20:] = 1
+        words, bad = opt._uneven(problem, Options(mirror=(True, False, False), planes=planes), lone, 1.0)
+        self.assertFalse(bad)
+        self.assertIn("not the same on both sides", words[0])
+        result = opt.optimize(cantilever(), Options(part=0.35, mirror=(False, False, True), make=Mill([(0, 0, -1)])))
+        self.assertFalse(result.met)
+        self.assertTrue(any("way of making does not allow it" in n for n in result.notes))
 
     def test_the_lightest_part(self):
         problem = cantilever(force=(0, 0, -1500.0))

@@ -42,7 +42,7 @@ import scipy.sparse.linalg  # noqa: E402
 
 from fission180 import shape_opt_core as opt  # noqa: E402
 from fission180 import voxel_fem_core as fem  # noqa: E402
-from fission180.voxel_core import Case, Grid, Options, Problem  # noqa: E402
+from fission180.voxel_core import Case, Grid, Mill, Options, Print, Problem  # noqa: E402
 
 PAGE = os.path.join(MODULE, "..", "..", "..", "docs", "fission180", "parity", "shape-optimization.md")
 rows = []
@@ -89,15 +89,16 @@ def beams(fine):
             wanted = 10**3 * 12 / 3000 + 6 * 10 * 2.6 / 5000
             row(
                 f"Beam, {cells} cubes high, {kind} brick: movement of the end", "beam formula with shear", wanted, got,
-                0.02 if kind == "bending" else (0.6, 1.0), "mm",
+                0.002 if kind == "bending" else {2: (0.87, 0.89), 4: (0.96, 0.975), 8: (0.985, 1.0)}[cells], "mm",
                 "" if kind == "bending" else "the ordinary brick is too stiff; not used for parts",
             )
 
 
 # ------------------------------------------------------------------ Ferrari and Sigmund 2020
 class Dirichlet(opt.Blur):
-    """Their "Dirichlect" filter: 0 beyond the edge, and each cell's number is shared out whole among its neighbours
-    (imfilter(x ./ Hs, h)), where ours takes the mean of the neighbours."""
+    """Their "Dirichlect" filter: 0 beyond the edge, and each cell gives its whole number away to its neighbours,
+    in shares that add up to 1 (at an edge the fewer neighbours get more each), where in ours each cell takes the mean of its
+    neighbours."""
 
     def __init__(self, cells, radius, _edge=0, _touched=()):
         super().__init__(cells, radius)
@@ -125,6 +126,38 @@ class Symmetric(opt.Blur):
         return scipy.ndimage.correlate(v, self.kernel, mode="reflect")
 
 
+def their_way(problem, blur, part, rounds, sharp=2.0, move=0.2):
+    """The rounds of their listing, with our solver, blur and step: the mean of the numbers themselves is held at `part`, and
+    the step is cut where it leaves that share as it is. The compliance in the last round."""
+    loads = opt.Loads(problem, fem.Brick(problem.nu, "plain"))
+    tuning = plain(1.0, rounds)
+    x = np.full(problem.grid.shape, part)
+
+    def where(good):
+        """The number at which `good` turns from yes to no, by halving."""
+        low, high = 0.0, 1.0
+        while good(high) and high < 1e12:
+            low, high = high, 10 * high
+        for _ in range(50):
+            middle = (low + high) / 2
+            low, high = (middle, high) if good(middle) else (low, middle)
+        return low
+
+    for _round in range(rounds):
+        blurred = blur.forward(x)
+        at = min(where(lambda at, b=blurred: opt.step(b, min(at, 1.0), sharp).mean() > part and at < 1), 1.0)
+        value, slope, _each, _moves = loads.solve(opt.step(blurred, at, sharp), tuning, 1e-5)
+        steep = opt.step_slope(blurred, at, sharp)
+        best = x * np.sqrt(np.maximum(-blur.back(slope * steep) / blur.back(steep), 0))
+        size = float(best.max())
+
+        def new(price, best=best / size, x=x):
+            return np.clip(np.clip(best / max(price, 1e-12), x - move, x + move), 0, 1)
+
+        x = new(where(lambda price: new(price).mean() > part))
+    return value
+
+
 def cantilever_3d(fine):
     """top3D125(48, 24, 24, 0.12, 3, sqrt(3), 1, 'N' or 'D', ..., 0.2, 100): held on the wall x = 0, pushed down along
     the lower edge at x = L with sin(pi y / W) for each node."""
@@ -148,8 +181,15 @@ def cantilever_3d(fine):
             opt.Blur = usual
         row(
             f"3D cantilever 48 x 24 x 24, 12 %, filter {words}: compliance after {len(result.history)} rounds",
-            "Ferrari and Sigmund 2020, Fig. 8, read", wanted, result.compliance, 0.02 if fine else 0.06, "", "a step of steepness 2, which the paper does not name for this part",
+            "Ferrari and Sigmund 2020, Fig. 8, read", wanted, result.compliance, 0.02 if fine else 0.03, "",
+            "the steepness of the step, 2, is our assumption: the paper does not give it for this part",
         )
+        if fine:
+            row(
+                f"The same, filter {words}, with the paper's own rounds and our solver: compliance after 100 rounds",
+                "Ferrari and Sigmund 2020, Fig. 8, read", wanted,
+                their_way(problem, blur(problem.solid, math.sqrt(3)), 0.12, 100), 0.02, "", "steepness 2 again",
+            )
 
 
 def flat_compliance(density, forces, held, power=3.0):
@@ -203,7 +243,7 @@ def mbb(fine):
     result, got = half_mbb(150, 50, plain(6.0, 300 if fine else 60, tolerance=1e-4))
     row(
         f"MBB beam 150 x 50, half full, filter 6: compliance after {len(result.history)} rounds",
-        "He, Wei and Tian 2025 (SOPTX), Fig. 10, read", 235.7337, got, 0.02 if fine else 0.04, "",
+        "He, Wei and Tian 2025 (SOPTX), Fig. 10, read", 235.7337, got, 0.005 if fine else 0.015, "",
         f"with their flat squares; {result.compliance:.1f} with our own cubes",
     )
     steps = plain(
@@ -212,7 +252,7 @@ def mbb(fine):
     result, got = half_mbb(150, 50, steps)
     row(
         f"The same, filter 4.5, black and white by a step: compliance after {len(result.history)} rounds",
-        "He, Wei and Tian 2025 (SOPTX), Fig. 10, read", 191.4873, got, (0.9, 1.02) if fine else (0.9, 1.05), "",
+        "He, Wei and Tian 2025 (SOPTX), Fig. 10, read", 191.4873, got, 0.025, "",
         f"with their flat squares; {result.compliance:.1f} with our own cubes",
     )
     if fine:
@@ -247,12 +287,93 @@ def michell(fine):
     got = 2 * result.compliance  # half the load moves as far
     row(
         f"Load between two fixed points, {part * 100:.0f} % of {a} x {shape[1]} cells: compliance",
-        "Michell 1904, formula", bound, got, (0.97, 1.25), "", "his frame is the limit for ever thinner bars",
+        "Michell 1904, formula", bound, got, (1.0, 1.18 if fine else 1.22), "", "his frame is the limit for ever thinner bars",
     )
     return result
 
 
-CASES = {"beams": beams, "cantilever": cantilever_3d, "mbb": mbb, "michell": michell}
+# ------------------------------------------------------------------ the engine's own steps
+def steps(_fine):
+    """The two things a wrong result would not show (the optimum hardly moves with a slightly wrong slope or blur): the slope
+    against differences, and the blur against its definition."""
+    shape = (12, 8, 9)
+    grid = Grid((0, 0, 0), 1.0, shape)
+    i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+    wall, tip = np.flatnonzero(i == 0), np.flatnonzero((i == 12) & (j == 4))
+    cases = [
+        Case("push").push(tip, (0, 0, -100.0)).hold(wall),
+        Case("weight", 2.0, pull=(0, 0, -9.81e8)).push(tip[:3], (30.0, 20.0, 0)).hold(wall),
+        Case("moved").hold(wall).hold(tip, (False, False, True), (0, 0, 0.01)),
+    ]
+    problem = Problem(grid, np.ones(shape, bool), e=1000.0, cases=cases)
+    loads = opt.Loads(problem, fem.Brick(0.3))
+    random = np.random.default_rng(1)
+    x = random.random(shape) * 0.6 + 0.2
+    for words, make in (("no way of making", None), ("3D print", Print()), ("milling two ways", Mill([(0, 0, -1), (1, 0, 0)]))):
+        tuning = opt.Tuning(tolerance=1e-12)
+        mirrors = opt.Mirrors(grid, problem.design, (False, True, False), opt._middle(grid, problem.solid))
+        blur = opt.Blur(problem.solid, 2.2, tuning.edge, np.concatenate([wall, tip]))
+        chain = opt.Chain(problem.design, problem.keep, mirrors, blur, opt._made(Options(make=make), problem))
+
+        def goal(x, chain=chain, tuning=tuning):
+            part = chain.part(chain.blurred(x), 0.5 + tuning.erode, 4.0)
+            value, slope, _each, _moves = loads.solve(part.density, tuning)
+            return value, chain.back(part.back(slope))
+
+        slope = goal(x)[1]
+        # along the slope itself, where every cell's share of an error adds up
+        way = np.abs(slope) / np.abs(slope).max()
+        difference = (goal(x + 1e-5 * way)[0] - goal(x - 1e-5 * way)[0]) / 2e-5
+        row(
+            f"Slope of the goal along the steepest way, 3 load cases, {words}", "differences of the goal", difference,
+            float((slope * way).sum()), 1e-3,
+        )
+    for radius in (2.2, 3.4):
+        one = np.zeros((15, 15, 15))
+        one[7, 7, 7] = 1.0
+        far = np.sqrt(((np.indices(one.shape) - 7) ** 2).sum(axis=0))
+        wanted = (radius - 2) / np.maximum(radius - far, 0).sum()
+        got = opt.Blur(np.ones(one.shape, bool), radius).forward(one)[9, 7, 7]
+        row(
+            f"Blur of radius {radius}: what a full cell gives to the one 2 further on", "its definition (a cone; Bruns and "
+            "Tortorelli 2001)", wanted, float(got), 1e-6,
+        )
+
+
+# ------------------------------------------------------------------ what people get
+def everyday(fine):
+    """The settings nobody changes (ribs of three cubes, the judged part, emptiness beyond the edge, a start on bigger
+    cubes), against what no part can beat: of a volume V carrying a load F, by Michell's rule."""
+    n = 2 if fine else 1
+    # a straight pull over a length L: a tie is best, F^2 L^2 / (E V)
+    shape = (40 * n, 20 * n, 20 * n)
+    grid = Grid((0, 0, 0), 1.0 / n, shape)
+    i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+    near = (abs(j - 10 * n) <= 3 * n) & (abs(k - 10 * n) <= 3 * n)
+    case = Case().push(np.flatnonzero((i == 40 * n) & near), (1.0, 0, 0)).hold(np.flatnonzero((i == 0) & near))
+    problem = Problem(grid, np.ones(shape, bool), e=1.0, nu=0.3, cases=[case])
+    result = opt.optimize(problem, Options(part=0.12))
+    row(
+        f"Usual settings: a pull along {shape[0]} x {shape[1]} x {shape[2]} cubes, 12 %: compliance", "a straight tie, formula",
+        40.0**2 / (result.density.sum() / n**3), result.compliance, (1.0, 1.12), "", "",
+    )
+    # Michell's load between two points, as a plate 6 thick
+    shape = (80 * n, 70 * n, 6 * n)
+    grid = Grid((0, 0, 0), 1.0 / n, shape)
+    i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+    load = np.flatnonzero((i <= n) & (j == 0))
+    case = Case().push(load, (0, -0.5, 0)).hold(np.flatnonzero(i == 0), (True, False, False))
+    case.hold(np.flatnonzero((i >= 79 * n) & (j == 0))).hold(np.flatnonzero((i == 0) & (k == 3 * n)), (False, False, True))
+    problem = Problem(grid, np.ones(shape, bool), e=1.0, nu=0.3, cases=[case])
+    result = opt.optimize(problem, Options(part=0.25, mirror=(False, False, True)))
+    row(
+        f"Usual settings: load between two fixed points, {shape[0]} x {shape[1]} x {shape[2]} cubes, 25 %: compliance",
+        "Michell 1904, formula", (1 + math.pi / 2) ** 2 * 80.0**2 / (2 * result.density.sum() / n**3), 2 * result.compliance,
+        (1.0, 1.4), "", "his frame is the limit for ever thinner bars",
+    )
+
+
+CASES = {"steps": steps, "everyday": everyday, "beams": beams, "cantilever": cantilever_3d, "mbb": mbb, "michell": michell}
 
 
 def table():

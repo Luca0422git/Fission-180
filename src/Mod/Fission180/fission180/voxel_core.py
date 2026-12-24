@@ -105,18 +105,27 @@ class Case:
     pull     (3,) mm/s2: every bit of material weighs its mass times this, so (0, 0, -9810) is gravity downwards
     """
 
+    _KINDS = {  # what each list is, however it is set
+        "nodes": (np.int64, (-1,)), "forces": (float, (-1, 3)), "held": (np.int64, (-1,)), "axes": (bool, (-1, 3)),
+        "moved": (float, (-1, 3)), "guided": (np.int64, (-1,)), "along": (float, (-1, 3)), "pull": (float, (3,)),
+    }
+
+    def __setattr__(self, name, value):
+        kind = self._KINDS.get(name)
+        object.__setattr__(self, name, np.asarray(value, kind[0]).reshape(kind[1]) if kind else value)
+
     def __init__(self, name="", weight=1.0, nodes=(), forces=(), held=(), axes=None, moved=None, pull=(0, 0, 0)):
         self.name = str(name)
         self.weight = float(weight)
-        self.nodes = np.asarray(nodes, np.int64).reshape(-1)
-        self.forces = np.asarray(forces, float).reshape(-1, 3)
-        self.held = np.asarray(held, np.int64).reshape(-1)
+        self.nodes = nodes
+        self.forces = forces
+        self.held = held
         n = len(self.held)
         self.axes = np.ones((n, 3), bool) if axes is None else np.broadcast_to(np.asarray(axes, bool), (n, 3)).copy()
         self.moved = np.zeros((n, 3)) if moved is None else np.broadcast_to(np.asarray(moved, float), (n, 3)).copy()
-        self.guided = np.zeros(0, np.int64)
-        self.along = np.zeros((0, 3))
-        self.pull = np.asarray(pull, float).reshape(3)
+        self.guided = ()
+        self.along = ()
+        self.pull = pull
         if len(self.nodes) != len(self.forces):
             raise VoxelError("Every pushed node needs one force.")
         if not self.weight > 0:
@@ -223,12 +232,13 @@ class Options:
                None: 3 cells, or 2 with a note where the share is too small for 3 or 2 make a much stiffer part
     mirror     (x, y, z) bool: the same on both sides of the plane x = planes[0], y = planes[1], z = planes[2]
     planes     (3,) mm; None = the middle of design + keep. A plane that does not lie on a cell's side or middle is
-               moved to the nearest one.
+               moved to the nearest one; one outside the part is refused. Where a kept area or the way of making has no
+               twin on the other side, a note says so
     make       None | Print | Mill | Cut
     rounds     at most so many rounds (None: as many as it takes, about 60 to 120)
     seed       a whole number: another one gives another starting point, and so perhaps another shape; 0 = even start
     safety     for "light": yield / highest stress, at least
-    movement   for "light": mm, no loaded node moves further (None = no limit)
+    movement   for "light": mm, no loaded node moves further, with own weight no bit of the part (None = no limit)
     """
 
     def __init__(
@@ -237,7 +247,7 @@ class Options:
     ):
         self.goal = goal
         self.part = float(part) if part is not None else None
-        self.mass = float(mass) if mass else None
+        self.mass = float(mass) if mass is not None else None
         self.thinnest = float(thinnest) if thinnest else None
         self.mirror = tuple(bool(m) for m in mirror)
         self.planes = None if planes is None else tuple(float(p) for p in planes)
@@ -265,7 +275,7 @@ class Result:
                 than themselves, and at a sharp inside corner there is no true highest value at all
     safety      yield / highest, or None without a yield strength: an estimate before the check, mostly on the
                 kind side for the same reason. Never show it as the safety factor of the part
-    movement    mm: the furthest any loaded node moves
+    movement    mm: the furthest any loaded node moves; when the part's own weight pulls, the furthest any bit of it moves
     thin        0..1: how much of the shape (without the kept areas) is thinner than the thinnest rib asked for: what no
                 ball of that size, wholly inside the part, reaches (a third of a cube is let through for slanted ribs)
     efficiency  how stiff the part is for its weight: (full / compliance) / part. 1 = as stiff for its weight as the whole
