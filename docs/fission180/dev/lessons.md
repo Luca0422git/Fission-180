@@ -985,7 +985,8 @@ FREECAD is the unpacked FreeCAD's folder with `AppRun`; `-j` the number at once;
 
     ./run.sh <checkout> <new out folder> -j 3 [name ...]                    the solids: seven criteria each, "SET ok 39 of 39"
     SCRIPT=forms.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    the forms: right, refused in words, or wrong
-    SCRIPT=bytes.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    one change of the search for touching triangles
+    SCRIPT=bytes.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    the old search for touching triangles against the new one
+                                                                            (needs a checkout from before e3943611f15, such as fca1ffda318)
 
 Run it after every change of those files. A body that newly fails somewhere goes into `bodies/` as another one. The judge measures
 thickness and meshes on its own; "clean" and "ribs" use the code's own checks, so an error in those two would not show.
