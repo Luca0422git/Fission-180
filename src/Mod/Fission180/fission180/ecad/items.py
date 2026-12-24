@@ -403,7 +403,8 @@ class Neighbours:
                 theirs = pad_shapes(one, place.pad_matrix(footprint, one), layer=layer) if has_copper(one) else []
             else:
                 continue
-            if layer in on and any(geom.touches(a, b) for a in shapes for b in theirs):
+            # (1 nm less: two rings that only meet in a point do not count)
+            if layer in on and any(geom.touches(a, b.grown(-1) if b.radius else b) for a in shapes for b in theirs):
                 return True
         return False
 

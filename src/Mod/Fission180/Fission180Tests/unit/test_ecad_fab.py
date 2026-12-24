@@ -645,7 +645,7 @@ def test_a_text_that_would_stand_on_its_head_keeps_the_side_it_hangs_on():
 
 
 @pytest.mark.parametrize("other, step, kept", [
-    ("via", 0.75, True), ("via", 0.81, False), ("pad", 0.75, True), ("full pad", 0.75, True), ("other net", 0.75, False),
+    ("via", 0.75, True), ("via", 0.8, False), ("via", 0.81, False), ("pad", 0.75, True), ("full pad", 0.75, True), ("other net", 0.75, False),
 ])  # fmt: skip
 def test_unused_rings_stay_where_vias_touch(other, step, kept):
     """Measured with KiCad 10 (vme-wren has such rows of vias): the files and the checks see the same rings."""
