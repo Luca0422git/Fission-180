@@ -602,20 +602,27 @@ class Steps(meeting.Meeting, studies.Side):
                 " (second try, with shorter steps)" if self.tries else "",
             )
         elif not self.flew:
-            try:
-                with open(self.base(self.job._input + ".cvg"), encoding="utf-8") as handle:
-                    self.flew = nl.flew_off(handle.read())
-            except OSError:
-                return
+            self.flew = self.flies_off()
             if self.flew and self.job._process is not None:
                 self.job._process.kill()
+
+    def flies_off(self):
+        """Whether a part is thrown away by its load, from this try and those before it."""
+        tables = []
+        for name in [row[0] for row in self.tries] + [self.job._input]:
+            try:
+                with open(self.base(name + ".cvg"), encoding="utf-8") as handle:
+                    tables.append(handle.read())
+            except OSError:
+                pass
+        return nl.flew_off(*tables)
 
     # -- the results
     def solved(self):
         job = self.job
-        if self.flew:
-            raise SimulationError(THROWN)
         reached, _count = self._sta()
+        if self.flew or (not reached and self.flies_off()):  # (its last attempts may be newer than the last look)
+            raise SimulationError(THROWN)
         if reached < self.end * (1 - 1e-6):
             if not reached and not self.tries and not nl.gave_up(job._output):
                 return self.failed()  # (it never came to solving)

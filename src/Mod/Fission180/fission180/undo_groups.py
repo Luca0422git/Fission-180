@@ -13,6 +13,19 @@ in between, never takes back more than is there. Pure Python; tested in Fission1
 _GROUPS = {}  # design name -> [{"names": oldest first, "undone": bool, "title"}], oldest first
 KEPT = 50  # groups remembered per design
 _busy = {"on": False}
+_COMING = set()  # designs of which one Ctrl+Z is not finished: its other steps go a moment later
+
+
+def more_coming(doc_name, on=True):
+    """The other steps of this Undo (Redo) go once FreeCAD is out of the first one (on), or have gone."""
+    (_COMING.add if on else _COMING.discard)(doc_name)
+
+
+def unfinished(doc_name):
+    """True between the steps of one Ctrl+Z. Who builds the design again after an Undo waits for the
+    last one: FreeCAD deletes no object while it builds, so the undone step stayed in the design,
+    red (2026-12-24: the timeline was told of an Undo before sketch_mode, which goes on with it)."""
+    return doc_name in _COMING
 
 
 def note(doc_name, names, title):

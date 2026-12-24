@@ -54,6 +54,12 @@ BEST = {
     "Trim": "face",
 }
 FROM_THE_PART = ("Maximum Size",)  # (Select By Size starts with the diagonal of the body)
+BOARD = 1.6  # mm: what a circuit board is made as everywhere, "0.063 in" to a person who thinks in inches
+
+
+def a_board(case, row, mm):
+    """Create PCB starts at the thickness boards are sold in, not at a rounded one nobody makes."""
+    return row == "Thickness" and " PCB, " in case and mm == BOARD
 
 
 def round_inches(mm):
@@ -200,7 +206,7 @@ def _look(form, case):
     entry["wrong"] += [
         "%s starts at %s (%.4f mm, %.5f in)" % (row, text, mm, mm / IN)
         for row, text, mm in entry["boxes"]
-        if row not in FROM_THE_PART and not round_inches(mm)
+        if row not in FROM_THE_PART and not round_inches(mm) and not a_board(case, row, mm)
     ]
     entry["wrong"] += [
         "%s starts at %s" % (row, text)

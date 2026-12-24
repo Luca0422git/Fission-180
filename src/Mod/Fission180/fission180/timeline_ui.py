@@ -22,7 +22,7 @@ import FreeCADGui as Gui
 
 from . import _remember, components, deleted_need, display_detail, doc_epoch, hidden_helpers, opened_look
 from . import picks, plain_tip, plane_resize, plane_size
-from . import timeline_core as core, undo_fast
+from . import timeline_core as core, undo_fast, undo_groups
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
@@ -944,6 +944,9 @@ class TimelineWidget(QtWidgets.QWidget):
         try:
             doc = _doc()
             if doc is None or Gui.Control.activeDialog():
+                return
+            if undo_groups.unfinished(doc.Name):  # (one Ctrl+Z of several steps: after the last)
+                QtCore.QTimer.singleShot(20, self.after_undo)
                 return
             if getattr(doc, "Recomputing", False):
                 # A long recompute runs Qt's events from inside it, so this can come in the

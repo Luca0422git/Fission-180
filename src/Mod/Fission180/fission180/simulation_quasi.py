@@ -155,10 +155,10 @@ class Quasi(simulation_motion.Moving):
 
     def solved(self):
         job = self.job
-        if self.flew and not any(row[2] for row in self.tries):
+        reached, _count = self._sta()
+        if (self.flew or (not reached and self.flies_off())) and not any(row[2] for row in self.tries):
             raise core.SimulationError(steps.THROWN)
         self.flew = False
-        reached, _count = self._sta()
         reached = min(reached, self.end)
         if reached < self.end * (1 - 1e-6) and not reached and not self.tries and not nl.gave_up(job._output):
             return self.failed()  # (it never came to solving)

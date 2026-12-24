@@ -3032,7 +3032,7 @@ ELEC_PCB_DOCUMENT = group(
 ELEC_PCB_RULES = group(
     "elec_pcb_rules",
     "RULES",
-    ["Design Rules", "DRC", "Layer Stack Manager"],
+    ["Design Rules", "DRC"],  # (22 icons in all: one too many for a window 1538 wide)
     [
         item("Design Rules", "Fission180_ElecPcbRules", "elec_rules"),
         item("DRC", "Fission180_ElecPcbDrc", "elec_erc", "Ctrl+D"),

@@ -1189,6 +1189,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Qt takes one application per run, and the first one decides** (2026-12-24): without a window a drawing started a `QCoreApplication` (events
   only), and the AI's pictures of a circuit then had no fonts until the end. Whoever needs Qt without a window asks `compat.running_qt()`.
   Each tool was green alone; only the run of ALL tools one after the other (`run_tests.sh --only headless`) showed it: run it after a merge.
+- **The order in which FreeCAD tells observers of an Undo is the order they were added in, and that changes** (2026-12-24): the timeline
+  now watches from the start, so it built the design again between the two steps of one Ctrl+Z, and FreeCAD deletes nothing while it builds
+  ("Cannot delete ... while recomputing"): the chamfer stayed in the design, red. What needs an order says so (`undo_groups.unfinished`).
 - **A new workspace asks what the headset and the phone do with it** (`quest_shell_core`: `LEFT_OUT_WORKSPACES`, `PHONE`), and
   `tools/fission180/android/quest_mode_check.sh` (three minutes here) says whether it was forgotten.
 - **"The app has settled" knows the browser's and the timeline's clock, not every panel's**: the Pre-check light looks at the design on a

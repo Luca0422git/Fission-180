@@ -313,6 +313,14 @@ class Thrown(unittest.TestCase):
         lost = "".join(self.ROW % (k, "0.2497E+42") for k in (1, 2, 3))
         self.assertTrue(nl.flew_off("  STEP   INC  ATT   ITER\n  (#)     (%)\n" + lost))
 
+    def test_all_tries_count_together(self):
+        two = "".join(self.ROW % (k, "0.3478E+38") for k in (3, 4))
+        self.assertFalse(nl.flew_off(two))
+        self.assertTrue(nl.flew_off(two, self.ROW % (3, "0.3478E+38")))
+        self.assertFalse(nl.flew_off(two, self.ROW % (3, "0.1E+07")))
+        got_on = "     1     2     1     1        0  0.1E+02  0.1E+01  0.0E+00  0.0E+00\n"
+        self.assertFalse(nl.flew_off(two, two + got_on))
+
     def test_a_hard_start_is_not_that(self):
         self.assertFalse(nl.flew_off(""))
         self.assertFalse(nl.flew_off("".join(self.ROW % (k, "0.3164E+08") for k in range(1, 6))))

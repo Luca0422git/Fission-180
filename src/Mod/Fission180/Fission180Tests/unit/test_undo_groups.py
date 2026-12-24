@@ -43,6 +43,15 @@ class Groups(unittest.TestCase):
         undo_groups.forget("D")
         self.doc = Doc()
 
+    def test_who_builds_after_an_undo_waits_for_its_last_step(self):
+        self.assertFalse(undo_groups.unfinished("D"))
+        undo_groups.more_coming("D")
+        self.assertTrue(undo_groups.unfinished("D"))
+        self.assertFalse(undo_groups.unfinished("E"))
+        undo_groups.more_coming("D", False)
+        undo_groups.more_coming("D", False)  # (told twice: no harm)
+        self.assertFalse(undo_groups.unfinished("D"))
+
     def test_a_group_goes_and_comes_back_as_one(self):
         doc = self.doc
         doc.do("box", "sketch", "extrude", "hole")

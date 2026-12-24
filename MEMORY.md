@@ -11,6 +11,10 @@ done, what was learned, what is next. Newest session goes at the top of the log.
   `elec_my_library_check`); the AI tool `drop_test` had no headless call; three help texts still said drops do not exist. GitHub's first run
   then found: Electronics was offered in the headset (now "on the PC", as drawings are: flat pages), no circuit picture for the AI once a drawing
   had been changed without a window (`compat.running_qt`), and the circuit tests had never run on Windows (now: all but two passed at once).
+  Found by the session on `next/generative`: a part its load throws away was told after minutes, in vaguer words, when the solver used two
+  threads (its first tries lost two attempts each, the rule wanted three in one try): all tries count together now (`nl.flew_off`).
+  The window tests found a real one: the timeline now watches from the start (Electronics), so it built the design between the two halves of one
+  Ctrl+Z, and the undone chamfer stayed in the design, red. It waits for the whole Undo now (`undo_groups.unfinished`, `sketch_mode._go_on`).
 - [ ] `track/partdown` (its session sends the commit; one squashed commit) and [ ] `next/generative` (many conflicts with simulation: keep both sides).
 - [ ] Then: the version number, `docs/fission180/dev/next-release-notes.md` into `CHANGELOG.md`, `core_id.sh` says whether a full build is needed.
 - Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy: it is in the finished Windows program (6.0.2 looked at).

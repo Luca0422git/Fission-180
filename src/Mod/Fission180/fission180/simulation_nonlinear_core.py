@@ -416,12 +416,14 @@ def gave_up(output):
     return any(word in low for word in ("increment size smaller", "too many cutbacks", "divergence"))
 
 
-def flew_off(cvg):
+def flew_off(*tables):
     """Whether a part is thrown away by its load at the very start, from the solver's table of how well each
-    attempt went (.cvg): three attempts at the first moment of which what is left over grew past all measure. (A
-    part that is free until it touches something: the solver would go on for many minutes, to the same end.)"""
+    attempt went (.cvg), one table per try: three attempts at the first moment of which what is left over grew
+    past all measure. (A part that is free until it touches something: the solver would go on for many minutes,
+    to the same end. All tries count together: with two solver threads each had only two such attempts, and the
+    person waited minutes for a reason that said less, 2026-12-24.)"""
     lost = set()
-    for line in (cvg or "").splitlines():
+    for number, line in ((k, line) for k, cvg in enumerate(tables) for line in (cvg or "").splitlines()):
         words = line.split()
         if len(words) < 7 or not words[0].isdigit():
             continue
@@ -432,7 +434,7 @@ def flew_off(cvg):
         except ValueError:
             continue
         if not over < 1e12:  # (%; the hardest starts that still found a balance: 1e7)
-            lost.add(words[2])
+            lost.add((number, words[2]))
     return len(lost) >= 3
 
 

@@ -25,6 +25,7 @@ INTENDED = {
     # Fusion saves the open design before inserting another one into it: an unsaved
     # design (the sweep's) gets the Save dialog first (versions_ui.save_design).
     "Insert Component": "Save",
+    "My Library...": "My Library",  # (a window of its own: search, folders, pictures)
     "Change Parameters": "Parameters",
     "Manage Materials": "Material Browser",
     "Decal": "Insert Decal",  # the picture's file picker (decal_ui.pick_image)

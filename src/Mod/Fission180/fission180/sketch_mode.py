@@ -842,8 +842,7 @@ def _merge_recompute_step(doc, undo):
         # (what an AI built in one call goes in one Ctrl+Z, however many steps it is)
         more = undo_groups.rest(doc, undo)
         if more:
-            name = doc.Name
-            QtCore.QTimer.singleShot(0, lambda: _rest_of_group(name, undo, more))
+            _go_on(doc.Name, lambda name: _rest_of_group(name, undo, more))
             return
         if undo:
             # the step just undone is first in the redo list
@@ -855,8 +854,30 @@ def _merge_recompute_step(doc, undo):
     except Exception:
         return
     if go_on:
-        name = doc.Name
-        QtCore.QTimer.singleShot(0, lambda: _one_more_step(name, undo))
+        _go_on(doc.Name, lambda name: _one_more_step(name, undo))
+
+
+def _go_on(name, step, wait_ms=0):
+    """step(name) once FreeCAD is out of the Undo, and out of a recompute if one runs Qt's events:
+    it deletes no object while it builds, and the step would only be half undone."""
+    from . import undo_groups
+
+    undo_groups.more_coming(name)
+
+    def run():
+        try:
+            doc = App.listDocuments().get(name)
+            if doc is not None and getattr(doc, "Recomputing", False):
+                _go_on(name, step, 20)
+                return
+            undo_groups.more_coming(name, False)
+            if doc is not None:
+                step(name)
+        except Exception as exc:
+            undo_groups.more_coming(name, False)
+            warn("undo: %s" % exc)
+
+    QtCore.QTimer.singleShot(wait_ms, run)
 
 
 def _rest_of_group(doc_name, undo, more):
