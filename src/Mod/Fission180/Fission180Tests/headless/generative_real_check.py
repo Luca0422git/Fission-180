@@ -189,10 +189,13 @@ def reach():
         folder = tempfile.mkdtemp(prefix="Fission180-")
         try:
             made = shape_study_make.made(folder, grid, rough, shape, [keep], rule=rule)
+            solid = shape_study_make.read_solid(made["solid"])
         finally:
             shutil.rmtree(folder, ignore_errors=True)
-        shares.append(core.makeability(made["points"], made["triangles"], cut, [flat(keep)])["share"])
-    check(shares[0] > 0.01 > 0.002 > shares[1], "one outline all through for a cut part", shares)
+        shares.append([core.makeability(*m, cut, [flat(keep)])["share"] for m in ((made["points"], made["triangles"]), flat(solid))])
+    check(min(shares[0]) > 0.01 > 0.002 > max(shares[1]), "one outline all through for a cut part, mesh and solid", shares)
+    leaning = [f for f in solid.Faces if not isinstance(f.Surface, (Part.Plane, Part.Cylinder))]
+    check(not leaning and len(solid.Faces) < 200, "its walls are flat or round, as a cutting machine wants them", len(solid.Faces))
     print("generative real done %d" % _count[0], flush=True)
 
 
