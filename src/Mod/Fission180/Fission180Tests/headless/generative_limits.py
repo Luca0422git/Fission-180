@@ -3,6 +3,7 @@
 stand-ins; run by Fission180Tests/unit/test_generative_limits_freecad.py."""
 
 import glob
+import math
 import os
 import tempfile
 import time
@@ -427,9 +428,16 @@ def thin_ribs():
         check(any(n.startswith("26 % of the shape is thinner") for n in row["notes"]), "and the note says it", row["notes"])
         check(sizes == [[], []], "two elements fit across its thinnest rib: one mesh for the solid, one for the form", sizes)
         row, sizes = go(3.0)
-        check(row["state"] == core.MEETS and sizes == 2 * [[], [([30.0, 0.0, 5.0], 3.0)]] and not any(c.size for c in Check.seen if c.size != 3.0), "a rib of 3 mm on elements of 3 mm: a finer mesh at the rib, not everywhere", sizes)
+        check(row["state"] == core.MEETS and sizes == 2 * [[], [([30.0, 0.0, 5.0], 2.25)]] and not any(c.size for c in Check.seen if c.size != 3.0), "a rib of 3 mm on elements of 3 mm: a finer mesh at the rib, not everywhere", sizes)
         row, sizes = go(1.0)
         check(row["state"] == core.UNCHECKED and len(sizes) == 3 and "thinnest rib, 1 mm, has less than two elements" in row["why"] and core.reasons([row])[0] is None, "no mesh gets that fine: not checked", (row["state"], row["why"], sizes))
+        STATE["rib_holds"] = 4.5
+        row, sizes = go(1.0)
+        check(row["state"] == core.MEETS and sizes == [[], []], "a rib that holds more than twice what is asked: nobody needs a finer mesh for it", (row["state"], row["why"], sizes))
+        gen.change_settings(study, {"light": {"safety": 2.3}})
+        check("thinnest rib, 1 mm" in gen.rows(study)[0]["why"], "but one that was made for less is judged again", gen.rows(study)[0]["why"])
+        gen.change_settings(study, {"light": {"safety": 2.0}})
+        STATE["rib_holds"] = 2.5
         Check.ratio, was = 0.8, Check.ratio
         row, sizes = go(1.0)
         Check.ratio = was
@@ -448,14 +456,15 @@ def thin_ribs():
 
 
 def a_thin_rib_for_real():
-    """The real Static Stress check on two arms with a web of 1.5 mm between them, which carries nothing: the usual elements are longer
-    than the web is thick, so they get smaller there and only there, and the part holds. (No mesh was ever fine enough, 2026-12-24.)"""
+    """The real Static Stress check on two arms with a web of 1.5 mm between them: the usual elements are longer than the web is thick. It
+    carries nothing, so nobody needs finer ones for it; asked for as much as a tenth of what it holds, they get smaller there and only
+    there, and the part holds. (No mesh was ever fine enough, 2026-12-24.)"""
     doc, left, right, away = base.design("Web")
     study = gen.create_study(doc, keep=[left, right], avoid=[away])
     sim.add_item(study, "constraint", "fixed", [hole(left)])
     sim.add_item(study, "load", "force", [hole(right)], {"magnitude": 50.0, "direction": "vector", "vector": [0, 0, -1]})
     gen.change_settings(study, {"detail": "draft", "materials": ["aluminium_6061"]})
-    was, tried, seen, at = dict(gen.ENGINE), core.TRIES, [], (40.75, 0.0, 5.0)
+    was, spare, tried, seen, at = dict(gen.ENGINE), core.RIB_SPARE, core.TRIES, [], (40.75, 0.0, 5.0)
 
     class Body(base.Made):
         text = None
@@ -473,48 +482,103 @@ def a_thin_rib_for_real():
     def laid(*_args):
         raise ValueError("no form in this test")
 
-    gen.ENGINE.update(solid=solid, setup=gen._setup, cases=gen._cases, check=real, form=laid)
-    core.TRIES, STATE["rib"], STATE["met"] = 1, 1.5, True
-    STATE.update(first=None, volume=1.0, follow=False)
-    try:
+    def go():
+        seen.clear()
+        STATE.update(first=None, volume=1.0, follow=False)
         gen.generate(study).wait(300)
         row = gen.rows(study)[0]
+        ribs = [c.result["rib"] for c in seen]
+        print("the web, mesh by mesh:", ribs, "nodes", [len(c.result.sizes.points) for c in seen], "safety", row["safety"], flush=True)
+        return row, ribs
+
+    gen.ENGINE.update(solid=solid, setup=gen._setup, cases=gen._cases, check=real, form=laid)
+    core.TRIES, STATE["rib"], STATE["met"] = 1, 1.5, True
+    try:
+        row, ribs = go()
+        check(row["state"] == core.MEETS and len(ribs) == 1, "it holds many times what is asked: one mesh is enough", (row["state"], row["why"], ribs))
+        check(ribs[0]["size"] > 0.75 and ribs[0]["safety"] > 4.0, "though the elements are longer than half the web", ribs)
+        core.RIB_SPARE = 1e6
+        row, ribs = go()
+        far = [c.result.sizes.at([(60.0, 9.5, 5.0)])[0] for c in seen]
     finally:
         gen.ENGINE.update(was)
-        core.TRIES, STATE["rib"] = tried, None
-    sizes = [[c.result.sizes.at([p])[0] for p in (at, (60.0, 9.5, 5.0))] for c in seen]
-    print("the web and the boss, mm for each mesh:", [[round(v, 2) for v in s] for s in sizes], [len(c.result.sizes.points) for c in seen], row["safety"], flush=True)
-    check(row["state"] == core.MEETS, "it holds, on elements that say so", (row["state"], row["why"]))
-    check(1 < len(seen) <= 3 and sizes[0][0] > 0.75 >= sizes[-1][0] / 1.02, "the elements in the web got as small as half its thickness", sizes)
-    check(sizes[-1][1] > 0.6 * sizes[0][1], "and those far from it did not", sizes)
+        core.TRIES, core.RIB_SPARE, STATE["rib"] = tried, spare, None
+    check(row["state"] == core.MEETS and 1 < len(ribs) <= 3 and ribs[-1]["size"] <= 0.765, "one that needs it: the elements in the web got as small as half its thickness", (row["state"], row["why"], ribs))
+    check(far[-1] > 0.6 * far[0], "and those far from it did not", far)
     App.closeDocument(doc.Name)
 
 
-def slopes_are_planes():
-    """The corner between two slopes of the space is no corner that the person drew: the slopes are planes in the finished part too, and only
-    the bodies to avoid (and the starting shape) are handed over as theirs. (13, 13, -2.98 under a boss was theirs to round, 2026-12-24.)"""
-    from fission180 import shape_study_creases as creases
+def _own_corners(space, more=20.0):
+    """[(degrees, mm long, place)] of the edges where two faces that only the rooms made meet in a notch of the part."""
+    drawn = [f for k in space.keep for f in k.Faces] + (space.drawn.Faces if space.drawn is not None else [])
+    rows, faces = {}, space.shape.Faces
 
-    doc, left, right, away, study = ready("Slopes", materials=["aluminium"])
+    def ours(face):
+        u0, u1, v0, v1 = face.ParameterRange
+        tries = ((0.5, 0.5), (0.31, 0.27), (0.73, 0.71), (0.03, 0.03), (0.97, 0.97), (0.03, 0.97), (0.97, 0.03), (0.12, 0.5), (0.5, 0.12))
+        spots = [face.valueAt(u0 + a * (u1 - u0), v0 + b * (v1 - v0)) for a, b in tries]
+        spot = next((p for p in spots if face.distToShape(Part.Vertex(p))[0] < 1e-7), face.Vertexes[0].Point)
+        side = isinstance(face.Surface, Part.Plane) and any(all(abs(v.Point[i % 3] - space.box[i]) < 1e-6 for v in face.Vertexes) for i in range(6))
+        return not side and not any(k.distToShape(Part.Vertex(spot))[0] < 1e-6 for k in drawn)
+
+    own = [ours(f) for f in faces]
+    for n, face in enumerate(faces):
+        for edge in face.Edges:
+            if own[n] and not edge.Degenerated:
+                rows.setdefault(edge.hashCode(), []).append((n, edge))
+    out = []
+    for pair in rows.values():
+        if len(pair) != 2 or pair[0][0] == pair[1][0]:
+            continue
+        edge = pair[0][1]
+        middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+        one, two = (faces[n].normalAt(*faces[n].Surface.parameter(middle)) for n, _e in pair)
+        turn = math.degrees(one.getAngle(two))
+        if turn > more and space.shape.isInside(middle + (one - two).normalize() * 0.02, 1e-7, False):
+            out.append((round(turn, 1), round(edge.Length, 1), [round(c, 1) for c in middle]))
+    return sorted(out, reverse=True)
+
+
+def no_corner_in_a_room():
+    """A corner of the rooms in front of holes and faces is a notch in every part: 60 degrees between two slopes under a boss, and the
+    stress there climbed on every finer mesh (2.53, 1.73, 1.37, 1.14 of 2, 2026-12-24)."""
+    ways = ({"way": core.FREE}, {"way": core.PRINT, "up": "+z"}, {"way": core.PRINT, "up": "+x"}, {"way": core.MILL, "ways": ["+z", "-z"], "tool": 6})
+    doc, left, right, away, study = ready("Rooms", materials=["aluminium"])
+    plate = base.body(doc, "Plate", Part.makeBox(60, 60, 8, V(-30, 70, 0)).cut(Part.makeCylinder(3, 8, V(0, 100, 0))))
+    post = base.body(doc, "Post", Part.makeBox(10, 30, 20, V(60, 85, 30)))
+    wide = gen.create_study(doc, keep=[plate, post])
+    sim.add_item(wide, "constraint", "fixed", [hole(plate)])
+    sim.add_item(wide, "load", "force", [(post, base.face(post, lambda f: f.normalAt(0, 0).x > 0.9))], {"magnitude": 100.0, "direction": "vector", "vector": [0, 0, -1]})
+    gen.change_settings(wide, {"detail": "draft"})
+
+    def look(study, what):
+        for way in ways:
+            space = gen.Space(study, way)
+            found, name = _own_corners(space), "%s, %s %s" % (what, way["way"], way.get("up", ""))
+            check(space.shape.isValid() and not found, "%s: no notch between two faces of the rooms" % name, found[:3])
+            thin = gen.strips(space, 0.1 * core.step_for(space.box, gen.settings(study)))
+            check(not thin, "%s: no strip" % name, thin[:3])
+            check(not any(room.common(k).Volume > 1e-6 for room in space.taken for k in space.keep), "%s: nothing kept is given up" % name)
+
+    look(study, "two bosses")
     space = gen.Space(study)
-    kinds = {f.Surface.TypeId for f in space.shape.Faces}
-    check(kinds == {"Part::GeomPlane", "Part::GeomCylinder"}, "the space has flat faces and the holes, no loft", kinds)
-    corner = Part.Vertex(12.977, 12.977, -2.977)
-    check(any(e.distToShape(corner)[0] < 1e-6 for e in space.shape.Edges), "that place is a corner of the space")
-    check(space.drawn.distToShape(corner)[0] > 5 and space.drawn.distToShape(Part.Vertex(25, 5, 0))[0] < 1e-6, "not one of what was drawn; the tool's is")
-    part = space.shape.common(Part.makeBox(200, 200, 200, V(-100, -100, -100)))
-
-    class Bare:  # (no mesh: only the creases of the body are looked at)
-        Nodes, Volumes = {i + 1: V(*p) for i, p in enumerate(((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)))}, [1]
-
-        @staticmethod
-        def getElementNodes(_n):
-            return (1, 2, 3, 4)
-
-    skin = creases.Skin(part, Part.Compound([f for s in space.keep for f in s.Faces]), Bare, space.drawn)
-    here = [c for c in skin.creases if corner.distToShape(Part.makeLine(V(*c.a), V(*c.b)))[0] < 1e-6]
-    check(len(here) == 1 and abs(here[0].turn - 60) < 0.01 and skin._is_skin(here[0]), "it is a crease of the new skin that turns 60 degrees", [(c.turn, c.faces) for c in here])
-    check(not any(skin._cut(n) for n in here[0].faces), "cut by nobody's body")
+    check(space.drawn.distToShape(Part.Vertex(12.977, 12.977, -2.977))[0] > 5 and space.drawn.distToShape(Part.Vertex(25, 5, 0))[0] < 1e-6, "the room's corner is not handed over as drawn, the tool's is")
+    for end in (V(0, 0, 10), V(60, 0, -4)):  # (a bolt's head with its washer, twice as wide as the hole)
+        check(space.shape.common(Part.makeCylinder(8, 4, end)).Volume < 1e-6, "the rounded room leaves a bolt's head its place")
+    gen.change_settings(study, {"margin": 20.0})  # (the rooms end inside the space)
+    look(study, "a wide space")
+    gen.change_settings(study, {"margin": None})
+    sim.add_item(study, "load", "force", [base.top(right)], {"magnitude": 10.0, "direction": "vector", "vector": [0, 0, -1]})
+    look(study, "a loaded end face")
+    look(wide, "a hole in a plate, a loaded side")
+    line = Part.makePolygon([V(0, 0, 0), V(30, 0, 0), V(30, 10, 0), V(10, 10, 0), V(10, 30, 0), V(0, 30, 0), V(0, 0, 0)])  # (an L)
+    room = gen._swept(line, V(0, 0, 1), [(0.0, 0.0), (4.0, 4.0), (4.0, 10.0), (0.0, 10.0)], [0, 2.0, 2.0, 0], 2.0)
+    check(room.isValid() and Part.Face(line).extrude(V(0, 0, 1)).cut(room).Volume < 10 and len(room.Solids) == 1, "an L too, with its hollow corner", room.Volume)
+    bite = Part.makeBox(40, 20, 1, V(-20, -20, 0)).cut(Part.makeCylinder(8, 1, V(0, 0, 0)))
+    line = next(f for f in bite.Faces if f.CenterOfMass.z > 0.99).OuterWire
+    room = gen._swept(line, V(0, 0, 1), [(0.0, 0.0), (4.0, 4.0), (4.0, 10.0), (0.0, 10.0)], [0, 2.0, 2.0, 0], 2.0)
+    inside = [room.isInside(V(0, -y, z), 1e-6, True) for y, z in ((8.1, 1.05), (6.0, 1.5), (6.0, 4.0), (3.0, 8.0))]
+    check(inside == [True, False, True, False] and room.isValid(), "and beside a hollow arc it gets wider too", inside)
     App.closeDocument(doc.Name)
 
 
@@ -767,7 +831,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, slopes_are_planes, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

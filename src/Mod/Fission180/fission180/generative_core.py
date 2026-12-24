@@ -256,14 +256,27 @@ def say_heavy_prints(rows):
                                 fmt(1e3 * row["mass"], 3), fmt(1e3 * min(same), 3))] + list(row.get("notes") or [])
 
 
+RIB_SPARE = 2.0  # times: a thin rib that holds so much more than asked may be judged by elements as long as it is thick. (One element across
+# a rib of 2.46 mm saw 53 MPa where three saw 62, 2026-12-24.)
+
+
+def rough_rib(answers, safety):
+    """The thinnest rib, mm in words, when the meshes of all these checks leave open whether it holds: its elements are longer than half of
+    it on the last one, and it has not RIB_SPARE times the safety factor asked; else "". Checks that say nothing of a rib ("rib") have none."""
+    ribs = [a["rib"] for a in answers if a.get("rib")]
+    if not ribs or ribs[-1]["size"] is not None and ribs[-1]["size"] <= 0.51 * ribs[-1]["mm"]:
+        return ""
+    known = [r["safety"] for r in ribs]
+    return "" if None not in known and min(known) >= RIB_SPARE * safety else fmt(ribs[-1]["mm"], 2)
+
+
 def _verdict(row, goal):
     """(state, why) of a body with the "answers" of all its checks (and "broke": why the last one gave none) by the limits of `goal`."""
     asked = asked_of(goal)
     answers = row.get("answers") or [{"safety": row["safety"], "movement": row.get("movement") or 0.0}]
     more = shape_study_core.once_more(answers, *asked)
     found = shape_study_core.together(answers, *asked, (row.get("broke") or ONE_MESH.strip()) if more else None)
-    if row.get("coarse"):
-        found["coarse"] = row["coarse"]
+    found["coarse"] = rough_rib(answers, asked[0]) if any(a.get("rib") for a in answers) else row.get("coarse") or ""
     state, why = shape_study_core.verdict(found, *asked)
     if state == shape_study_core.GOOD:
         return MEETS, ""

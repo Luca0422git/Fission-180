@@ -124,8 +124,9 @@ class Check:
 
     ratio, seen = 1.1, []
 
-    def __init__(self, shape, setup, element_size=0.0, like=None, fine=()):
+    def __init__(self, shape, setup, element_size=0.0, like=None, fine=(), rib=None):
         self.shape, self.setup, self.turns, self.size, self.like, self.fine = shape, setup, 0, element_size, like, list(fine)
+        self.rib = rib
         Check.seen.append(self)
         self.message = "no answer"
 
@@ -155,7 +156,9 @@ class Check:
         if STATE["sharp"]:  # (times that: the safety factor at a sharp inside corner)
             self.result.update({STATE["kind"]: {"safety": STATE["sharp"] * self.result["safety"], "at": (1.0, 2.0, 3.0)}})
         if STATE["rib"]:
-            self.result.update(usual=3.0, element=0.4 * self.fine[0][1] if self.fine and STATE["rib"] > 2.0 else 3.0)  # (no mesh gets finer than for 2 mm)
+            self.result.update(usual=3.0, element=3.0)
+        if self.rib:  # (no mesh gets finer than for 2 mm)
+            self.result["rib"] = {"mm": self.rib[1], "size": 0.5 * self.fine[0][1] if self.fine and self.rib[1] > 2.0 else 3.0, "safety": STATE["rib_holds"]}
         if STATE.get("at"):
             self.result["at"] = STATE["at"]
         return "done"
@@ -167,6 +170,7 @@ class Check:
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
 STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None, thin_shapes=99, over=1.0, rib=None, doubt=None, sharp=None, kind="sharp")  # over: a body comes out so many times heavier than asked
+STATE["rib_holds"] = 2.5  # the safety factor at its thinnest rib
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -308,8 +312,10 @@ def the_space():
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
     # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
-    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 at the face, 30 x 30 at the end
-    heads = 4 * ((30**3 - 20**3) / 6 - math.pi * 16 * 5)
+    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 at the face, 30 x 30 at the end, the
+    # corners rounded by two cubes at the face and 5 mm more at the end
+    turn = min(2 * core.step_for(space.box, gen.settings(study)), 9.0)
+    heads = 4 * ((30**3 - 20**3) / 6 - (4 - math.pi) * ((turn + 5) ** 3 - turn**3) / 3 - math.pi * 16 * 5)
     near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume", 1e-5)
     screw = Part.makeCylinder(8, 5, V(0, 0, 10))  # (a head with its washer, twice as wide as the hole)
     check(space.shape.common(screw).Volume < 1e-6, "a screw's head has its place on the boss", space.shape.common(screw).Volume)
@@ -751,8 +757,8 @@ def poor_ones():
         share.append(heavy)
         return 2.0
 
-    gen.ENGINE.update(optimize=shape_opt_core.optimize, setup=gen._setup, cases=gen._cases, check=lambda shape, setup, size=0.0, like=None: Check(
-        shape, Setup(gen.materials(study)[0]), size, like))  # fmt: skip
+    gen.ENGINE.update(optimize=shape_opt_core.optimize, setup=gen._setup, cases=gen._cases, check=lambda shape, setup, size=0.0, like=None, **more: Check(
+        shape, Setup(gen.materials(study)[0]), size, like, **more))  # fmt: skip
     core.DETAILS["draft"], shape_opt_core._softness = 700, soft
     STATE.update(follow=False, first=None, safety=2.0)
     Check.ratio = 1.5
