@@ -71,7 +71,7 @@ a test's size and not a study's.
 | The fan with a fixed flow, without and with that guard | chip 68.7 °C both times; the fan must make 2.75 and 64.4 Pa | the flow is given, so only the pressure may change; few small fans make 64 Pa | 0.01 % |
 | Chip, spreader, 0.09 mm of air, sink; the same with 0.11 mm; 5 W, limit 180 °C | chip 138.7 °C, "Not judged"; 266.7 °C, "Too hot" | the gap must count for the chip too, though the spreader is between; a part that touches none keeps its verdict | |
 | Chip, 0.15 mm of air, spreader with a boss of 7 x 7 mm, 0.09 mm of air, sink; the same with 0.11 mm; 5 W, limit 205 °C | chip 148.7 °C, "Not judged"; 222.7 °C, "Too hot" | the lost gap must count through the air too | |
-| Board, chip, 0.15 mm of air, a cap, a plastic pad, a spreader with a boss of 3.5 x 3.5 mm, 0.09 mm of air, sink; with 0.11 mm; limit 210 °C | @A@ | a green was wrong here before | |
+| Board, chip, 0.15 mm of air, a cap, a plastic pad, a spreader with a boss of 3.5 x 3.5 mm, 0.09 mm of air, sink; with 0.11 mm; limit 210 °C | chip 159.2 °C, "Not judged"; 234.4 °C, "Too hot" (boss of 7 x 7 mm: 153.1 and 213.7) | a green was wrong here before | |
 | A pin in a bore with a plastic sleeve of 0.06 mm that the grid does not have | chip 112.5 °C | must say "Not judged" | |
 | The fan's slots with six cells each instead of one | chip 64.37 instead of 68.71 °C | the change must lie inside the doubt that is left: 6.6 °C for the grid alone | |
 | A sink drawn 0.08 mm over the chip | chip 84.2 °C, sink 84.1 °C | both must say "Not judged", with the gap named before any finer grid | 0.003 % |
