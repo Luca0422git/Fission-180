@@ -16,7 +16,8 @@ from . import simulation_core as core
 SimulationError = core.SimulationError
 TYPE = "ShapeOptimized"  # Fission180Type of the step
 KINDS = ("solid", "mesh")
-NOT_FINISHED = {score.TOO_WEAK: " (too weak)", score.MOVES: " (moves too far)", score.NOT_KNOWN: " (not checked)"}
+NOT_FINISHED = {score.TOO_WEAK: " (too weak)", score.MOVES: " (moves too far)", score.NOT_KNOWN: " (not checked)", score.POOR: " (poor shape)",
+                score.NOT_ASKED: " (not as asked)"}
 STUDY_LINK = "Fission180ShapeStudy"  # on the step: the study it came from
 SAFETY_PROP = "Fission180ShapeSafety"  # on the step: the safety factor it was made for
 

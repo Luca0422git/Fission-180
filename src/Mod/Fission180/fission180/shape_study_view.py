@@ -215,7 +215,8 @@ WIDTH = 344
 CARD_STYLE = view_mod.LEGEND_STYLE.replace("Fission180SimLegend", "Fission180ShapeCard")
 ROWS = {"weight": "Weight", "share": "Of the original", "safety": "Safety factor", "movement": "Moves"}
 GOOD_COLOUR, BAD_COLOUR = ("#7ee0a0", "#1b7f3f"), ("#ff8a80", "#c62828")
-STALE, STALE_COLOUR = "Out of date, solve again. As it was solved: ", ("#ffd666", "#9a6b00")
+AMBER = ("#ffd666", "#9a6b00")  # (strong enough, but a poor shape; or out of date)
+STALE = "Out of date, solve again. As it was solved: "
 
 
 class Card(QtWidgets.QFrame):
@@ -280,7 +281,7 @@ class Card(QtWidgets.QFrame):
         done = shape_study.found(study)
         light = _light()
         good = done["state"] == score.GOOD
-        colour = (GOOD_COLOUR if good else BAD_COLOUR)[light]
+        colour = {"green": GOOD_COLOUR, "amber": AMBER, "red": BAD_COLOUR}[score.tone(done)][light]
         self.said = (done["text"], colour)
         while self.table.count():
             self.table.takeAt(0).widget().deleteLater()
@@ -327,7 +328,7 @@ class Card(QtWidgets.QFrame):
             text, colour = self.said
             # (a green sentence about a part that is another one by now is read before the warning under it)
             self.verdict.setText(STALE + text if stale else text)
-            self.verdict.setStyleSheet("QLabel { color: %s; font-weight: bold; }" % (STALE_COLOUR[_light()] if stale else colour))
+            self.verdict.setStyleSheet("QLabel { color: %s; font-weight: bold; }" % (AMBER[_light()] if stale else colour))
             self.warning.setVisible(stale)
             self.place()
 

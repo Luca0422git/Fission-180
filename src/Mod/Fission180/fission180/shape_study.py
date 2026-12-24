@@ -484,17 +484,17 @@ class ShapeJob(own.OwnJob):
         if self._cancel or not score.near_limit(first, self.opts["safety"], self.opts["movement"]):
             return
         size = score.FINER * (first["element"] or first["usual"])
-        yield from self._checked(self.new, words + ", once more with a finer mesh", 0.7, 0.3, size)
+        yield from self._checked(self.new, words + ", once more with a finer mesh", 0.7, 0.3, size, first)
         if self.answer is not None and self.answer["safety"] is not None:
             self.answer = score.lower_of(first, self.answer)
         elif not self._cancel:
             self.answer = dict(first, once=self.unchecked)  # (no green without the second answer: score.verdict)
         self.unchecked = ""
 
-    def _checked(self, shape, words, start, share, element_size=0.0):
-        """self.answer: the check's numbers, or None (self.unchecked says why)."""
+    def _checked(self, shape, words, start, share, element_size=0.0, like=None):
+        """self.answer: the check's numbers, or None (self.unchecked says why). like: those of the first check of this body."""
         self.answer, self.unchecked = None, ""
-        self.check = check = checking.Check(shape, self.setup, element_size)
+        self.check = check = checking.Check(shape, self.setup, element_size, like)
         while check.poll() == "running":
             if not self.tell(start + share * check.share, "%s: %s" % (words, check.message)):
                 return
@@ -544,7 +544,7 @@ class ShapeJob(own.OwnJob):
             text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
                 core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
         if state == score.GOOD and not self.found.met:
-            text += score.NOT_MET
+            text = score.not_met(text, getattr(self.found, "notes", []) or [])
         advice = None
         if state == score.WEAK or damaged:
             advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None,
