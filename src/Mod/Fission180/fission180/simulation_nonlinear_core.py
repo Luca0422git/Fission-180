@@ -638,7 +638,8 @@ def sentences(kind, done, length=None, stress=None):
     )
     last = rows[-1]
     plastic = max(r.get("plastic") or 0.0 for r in rows)
-    if done.get("can_yield"):
+    beyond = past_yield(done)  # (also where no body can yield: all told to stay elastic, or the other one rigid)
+    if done.get("can_yield") or beyond:
         if plastic > PERMANENT:
             first = next(r for r in rows if (r.get("plastic") or 0.0) > PERMANENT)
             out.append(
@@ -647,7 +648,7 @@ def sentences(kind, done, length=None, stress=None):
             )
         else:
             high = max(r["von_mises"] for r in rows)
-            if past_yield(done):
+            if beyond:
                 out.append(
                     "The highest stress is %s: past the yield strength, in a body that was told to stay "
                     "elastic. A real one would stay bent." % stress(high)
@@ -683,6 +684,8 @@ def short(kind, done, length=None):
     plastic = max(r.get("plastic") or 0.0 for r in rows)
     if plastic > PERMANENT:
         return "meets", "Yields: %s permanent strain" % strain_text(plastic)
+    if past_yield(done):
+        return "meets", "Past the yield strength"
     if done.get("can_yield"):
-        return ("meets", "Past the yield strength") if past_yield(done) else ("above", "Nothing yields")
+        return "above", "Nothing yields"
     return "none", "Moves %s" % length(max(r["displacement"] for r in rows))

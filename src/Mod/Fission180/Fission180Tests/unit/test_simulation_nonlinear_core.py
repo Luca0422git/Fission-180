@@ -209,6 +209,18 @@ class Sentences(unittest.TestCase):
         done["safety_basis"] = "ultimate"  # (the factor is about breaking, not yielding)
         self.assertIn("Nothing yields", " ".join(nl.sentences(nl.NONLINEAR, done)))
 
+    def test_past_the_yield_strength_where_no_body_can_yield(self):
+        """Every body told to stay elastic, or the only other one rigid: it is said all the same."""
+        rows = _moments((0, 0, 0, 0, 0), (1, 1, 2.0, 291.0, 0))
+        rows[-1]["safety"] = 0.71
+        done = {"moments": rows, "reached": 1.0, "end": 1.0, "can_yield": False, "safety_basis": "yield"}
+        for kind in (nl.NONLINEAR, nl.QUASI):
+            self.assertIn("291 MPa: past the yield strength", " ".join(nl.sentences(kind, done)))
+            self.assertEqual(nl.short(kind, done), ("meets", "Past the yield strength"))
+        rows[-1]["safety"] = 1.5
+        self.assertNotIn("yield", " ".join(nl.sentences(nl.QUASI, done)))
+        self.assertEqual(nl.short(nl.QUASI, done)[0], "none")
+
     def test_it_stopped_early(self):
         done = {"moments": _moments((0, 0, 0, 0, 0), (0.5, 0.5, 2.0, 250.0, 0.02)), "reached": 0.83, "end": 1.0}
         done.update(can_yield=True, yields_at=0.5)
