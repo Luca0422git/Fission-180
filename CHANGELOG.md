@@ -8,6 +8,19 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.6.0.1
+
+**A small update:** a smooth gloss on sculpted parts, and answers that can no longer belong to another part. Only Fission 180's own
+files changed, so **Update now** is quick.
+
+### Fixed
+
+- **The gloss on a finished form is smooth.** It ran over the soft curves in little jags, because the 3D view drew them too
+  coarsely. The solid itself was always smooth. A form you saved with an older version is drawn smoothly when you open it.
+- **A drawing no longer leaves out the radius of a round hole now and then.** It happened on parts with free-form faces: Fission
+  sometimes looked the hole up in the part you had before. The same mix-up is ruled out for section and thread lines, Draft, Press
+  Pull, forms, lattices, Render, Simulation and what an AI app is told about a part.
+
 ## 0.1.0-beta.6.0
 
 **Beyond Fusion: sculpting, lattices, photo-like pictures, parts made by a short program, and four new kinds of simulation.**

@@ -1163,3 +1163,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **"The app has settled" knows the browser's and the timeline's clock, not every panel's**: the Pre-check light looks at the design on a
   clock of its own (0.5 s), so a test read it before its turn, once in many runs (2026-12-24). `simsetup_steps.light()` waits for it now.
   To prove such a race, set the clock to the worst moment on purpose (`timer.start(700)` just before the click): it fails every time.
+- **Two pictures in one test step show the same thing**: `h.shot` right after a change in the same step photographs the view as it was.
+  One step for the change, one for the picture (2026-12-24: five settings of the drawing looked like three).
+- **A highlight that runs in jags is a coarse drawing, not a bad surface**: the light is worked out at the triangles' corners only.
+  What helps is the distance to the true surface (`Deviation`), not the angle: 0.05 % for a form (`display_detail.FORMS`).
+- **What opening a design changes must not count as a change**: look at `Modified` and `UndoNames` in a test with a file that the last
+  release would have saved (`form_reopened`). Setting it on opening is needed too: `bodies_gui.sync` runs at the first change only.
