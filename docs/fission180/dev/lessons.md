@@ -996,6 +996,10 @@ test there only checks that the border is asked for.
   to skin on two finished solids: 233 to 78 mm and 20 to 5 mm. Skin to a volume to keep hardly changes with a ball of any size:
   `coarse` pushes the skin half a cube into such a face, so its last facet drops in steeply. `INTO` = 0.15 helps there.
 - **The facets decide too.** Two facets a cube wide turn 46 degrees where the smooth surface turns 29.
+- **Fewer steep corners is not the same as stronger.** All four bodies tried lost over 40 % of their steep skin corners; for its weight
+  one came out 3.5 times as strong, two the same within 1 %, one 10.8 % weaker, and one lost its form. Only a body that fails in such a
+  corner gains. It stays off; the table and the next step: `tracks/next-generative.md`, "Missing".
+- **Write down the rule for "in" before the numbers arrive.** The first number (3.5 times) alone would have put it in.
 - **A flat element in the trial mesh is not always a needle.** On one body a single spot had it, where the skin crosses an edge of the
   original, and mending needles elsewhere used up all the tries. Now another facet size has its turn (`_sizes`).
 
