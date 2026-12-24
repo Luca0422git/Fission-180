@@ -3,6 +3,7 @@
 
 
 import math
+import types
 import unittest
 
 from fission180 import simulation_io as sio
@@ -61,6 +62,32 @@ class Surfaces(unittest.TestCase):
             self.assertEqual(refused, wrong)
             self.assertIn(size, text)
             self.assertTrue(seen / 2 < stress < 2 * seen, (radius, stress, seen))
+
+    def test_middle_nodes_that_follow_a_hole(self):
+        # (an element at the edge of a hole in a cylinder: its middle node lies on the cylinder, but aside)
+        def on(turn, z):
+            return (5.0 * math.cos(turn), 5.0 * math.sin(turn), z)
+
+        nodes = {1: on(0.0, 0.0), 2: on(0.25, 0.0), 3: on(0.1, 1.2)}
+        nodes.update({4: on(0.125, 0.0), 5: on(0.175, 0.6), 6: on(0.02, 0.6)})
+        mesh = types.SimpleNamespace(nodes=nodes, faces={7: (1, 2, 3, 4, 5, 6)})
+        face = {"centre": (0.0, 0.0, 3.0), "axis": (0.0, 0.0, 1.0), "radius": 5.0, "elements": [7, 99]}
+        before, longest = meeting.face_error([nodes[n] for n in range(1, 7)], lambda p: meeting.on_round(p, face))
+        self.assertGreater(before / longest, 5 * meeting.COARSE)
+        self.assertLess(meeting.fit(mesh, face), meeting.COARSE)
+        self.assertAlmostEqual(0.05, math.atan2(nodes[6][1], nodes[6][0]), 4)
+        self.assertAlmostEqual(5.0, math.hypot(*nodes[6][:2]))
+        self.assertIsNone(meeting.fit(mesh, dict(face, elements=[99])))
+
+    def test_how_much_smaller(self):
+        self.assertEqual(1.0, meeting.smaller(None))
+        self.assertEqual(1.0, meeting.smaller(0.8 * meeting.COARSE))
+        self.assertAlmostEqual(0.85, meeting.smaller(1.14 * meeting.COARSE), 2)  # (a shaft of radius 1.5, 6 long)
+        self.assertEqual(0.6, meeting.smaller(50 * meeting.COARSE))
+
+    def test_next_to_a_ball(self):
+        ball = {"centre": (1.0, 0.0, 0.0), "axis": None, "radius": 2.0}
+        self.assertEqual((1.0, 2.0, 0.0), meeting.on_round((1.0, 7.0, 0.0), ball))
 
     def test_two_materials(self):
         row = {"label": "", "type": "sliding", "radius": 5.0, "off": 2.46e-5, "edge": 1.2, "youngs": [2300.0, 2e5]}

@@ -1052,7 +1052,15 @@ def checks(study, case):
             title = core.kind_info(info["category"], info["kind"])["title"]
             out.append(("error", "%s: %s" % (item.Label, TURNS_WRONG % title)))
     if not motion.moving(studies.kind_of(study)):
-        for a, b, _face, size, many in meeting.round_plan(study):
-            if many:
-                out.append(("warning", meets.MANY % (a.Label, b.Label, core.fmt(size, 3))))
+        linear = sim.settings(study)["mesh"]["order"] != "parabolic"
+        for row in meeting.round_plan(study):
+            names, size, own = (row["a"].Label, row["b"].Label), row["size"], row["own"]
+            most = row["face"].Surface.Radius
+            if linear:
+                out.append(("warning", meets.STRAIGHT % names))
+            elif own is None and row["many"]:
+                out.append(("warning", meets.MANY % (names + (core.fmt(size, 3),))))
+            elif own is not None and own > most / meets.OWN_COARSE:
+                sizes = core.fmt(own, 3), core.fmt(most / meets.ROUND_PARTS, 3)
+                out.append(("warning", meets.OWN % (names + sizes)))
     return out
