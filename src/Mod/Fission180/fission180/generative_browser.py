@@ -94,14 +94,14 @@ def _visible(body):
 def objective_text(chosen, units):
     out = []
     if chosen["light"]["on"]:
-        words = "light, safety factor %s" % core.fmt(chosen["light"]["safety"], 3)
+        words = "light"
         if chosen["light"]["movement"]:
             words += ", at most %s" % score.format_quantity(chosen["light"]["movement"], "length", 3, units["length"])
         out.append(words)
     if chosen["stiff"]["on"]:
         mass = chosen["stiff"]["mass"]
         out.append("stiffest" + (" of %s" % score.format_quantity(mass, "mass", 3, units["mass"]) if mass else ""))
-    return "; ".join(out) or "none"
+    return "; ".join(out) + ", safety factor %s" % core.fmt(chosen["light"]["safety"], 3) if out else "none"
 
 
 def _study(study, active):

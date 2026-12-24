@@ -261,7 +261,8 @@ def _draw_space(part, study, force=False):
     STATE["space_key"] = key
     part.removeAllChildren()
     try:
-        space = gen.Space(study)
+        # (each way of making has free room of its own shape in front of the bolts: the first one ticked is shown)
+        space = gen.Space(study, next(iter(core.makings(gen.settings(study))), None))
     except core.GenerativeError:
         return  # (Pre-check says why)
     size = space.shape.BoundBox.DiagonalLength

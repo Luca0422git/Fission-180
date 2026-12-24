@@ -115,7 +115,8 @@ class Cutter(unittest.TestCase):
             self.assertGreater(min(line[PAD : PAD + 11]), 0.05)  # (joined to what grew there)
 
     def test_the_corner_beside_a_kept_body_is_rounded(self):
-        """A kept block and a plate that grew against it: the corner between them is rounded by about 2.5 cubes, nothing else moves."""
+        """A kept block and a plate that grew against it: the corner between them is rounded by about 2.5 cubes, on a collar of half a cube, and
+        nothing else moves."""
         g = grid(20, 12, 16)
         shape = [n + 2 * PAD for n in g.shape]
         held = np.zeros(shape)
@@ -125,10 +126,32 @@ class Cutter(unittest.TestCase):
         out = generative_mill.blended(depth, held)
         more = np.maximum(np.minimum(out, 0.5), -0.5) - np.maximum(np.minimum(depth, 0.5), -0.5)
         filled = more[PAD + 8 :, PAD + 6, :].sum()  # (cubes, for each layer)
-        self.assertLess(filled, (1 - np.pi / 4) * 3.0**2)
+        self.assertLess(filled, (1 - np.pi / 4) * 3.0**2 + 0.6 * (1.5 + 2.5 / 2) + 0.2)
         self.assertGreater(filled, (1 - np.pi / 4) * 2.2**2)
         self.assertEqual(float(abs(out - depth)[PAD + 12 :].max()), 0.0)
-        self.assertEqual(float(abs(out - depth)[:, :, PAD + 10 :].max()), 0.0)
+        self.assertLess(float(out[PAD + 8 :, :, PAD + 6 + 6 :].max()), -0.5)
+
+    def test_no_groove_along_a_kept_bodys_edge(self):
+        """A rib as wide as the kept body that ends a hair inside its edge: the surface goes on over the edge, and runs out flat on the
+        body's own face (2026-12-24: 151 to 841 MPa in that groove, where the rib had 100)."""
+        for short in (-0.3, 0.05, 0.2, 0.4):
+            shape = [32, 24, 28]
+            held = np.zeros(shape)
+            held[:14, :, :12] = 1.0
+            z = np.arange(shape[2]) + 0.5
+            depth = np.broadcast_to(12.0 - short - z, shape).copy()
+            depth[:9] = np.where(z < 12, depth[:9], -2.0)
+            out = generative_mill.Rule([], 0.0).apply(depth, grid(20, 12, 16), PAD, held)
+            ends = []
+            for x in range(6, 20):
+                line = out[x, 12]
+                k = int(np.flatnonzero(line > 0).max())
+                ends.append(k + 0.5 + line[k] / (line[k] - line[k + 1]))
+            at = 14 - 6  # (the first cube outside)
+            self.assertGreater(min(ends[at - 1 : at + 1]), 12.03, short)  # (over the edge, on both sides of it)
+            self.assertLess(ends[0], 12.02, short)  # (farther along the face the body is as it was)
+            if short > 0:
+                self.assertLess(max(abs(np.diff(ends[: at + 2]))), 0.6, short)  # (nowhere steeper than 30 degrees)
 
     def test_no_undercut_along_the_seam(self):
         """The same corner, the kept block's face partway through a cube: what grew on it is nowhere narrower at the face than a
@@ -162,6 +185,15 @@ class Cutter(unittest.TestCase):
         self.assertEqual(out.shape, field.shape)
         self.assertEqual(float(np.ptp(out, axis=2).max()), 0.0)
         self.assertAlmostEqual(air(g, out), 144, delta=6)
+
+    def test_a_cut_part_stays_clear_all_through(self):
+        """An avoided body that takes only a part of the sheet's thickness."""
+        g = grid(30, 30, 8)
+        field = np.where(plate(g, lambda x, y, z: -9.0 + 0 * x) > 0, 2.0, -2.0)
+        out = generative_mill.Outline("z", [box(10, 10, -1, 20, 20, 3)]).apply(field, g, PAD, np.zeros(field.shape))
+        self.assertEqual(float(np.ptp(out, axis=2).max()), 0.0)
+        self.assertGreater(air(g, out), 100)
+        self.assertLess(air(g, out), 121)
 
     def test_depth_and_pickle(self):
         g = grid(30, 30, 12)

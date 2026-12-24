@@ -279,7 +279,8 @@ class Result:
     thin        0..1: how much of the shape (without the kept areas) is thinner than the thinnest rib asked for: what no
                 ball of that size, wholly inside the part, reaches (a third of a cube is let through for slanted ribs)
     efficiency  how stiff the part is for its weight: (full / compliance) / part. 1 = as stiff for its weight as the whole
-                part; a bent part at a small share comes to 0.4..1.3, far less means a poor shape
+                part; a bent part at a small share comes to 0.4..1.3, far less means a poor shape. Under its own weight a
+                lighter part has less to carry, and the number reads up to 1 / part^2 too high: it says nothing there
     met         bool: everything asked for was reached (share, and for "light" safety and movement)
     notes       [sentence, ...]: what the person should know (plain words). What was missed comes first: without `met` there is
                 always such a sentence

@@ -8,6 +8,7 @@ The design: two bosses 20 x 20 x 10 mm with an 8 mm hole, 60 mm apart, and a blo
 
 import math
 import os
+import re
 import sys
 import tempfile
 import time
@@ -136,6 +137,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
+STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
 
@@ -165,7 +167,7 @@ def stand_in():
                 density[problem.design] = cells / problem.design.sum()
             elif STATE["follow"]:
                 density[problem.design] = 0.4
-            part = 0.3
+            part, highest = 0.3, STATE["high"]
             notes = ["A note."] if STATE["met"] else ["12 cubes cannot be made the way asked for."]
             met = STATE["met"]
 
@@ -259,12 +261,12 @@ def the_space():
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
     # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
-    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 and 8 mm more all round, but for a
-    # round of 7.2 mm at its foot
+    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 and a cube and 8 mm more all
+    # round, but for a round of 7.2 mm at its foot
     import numpy as np
 
     high = (np.arange(20000) + 0.5) / 20000 * 5
-    wide = 8 - 7.2 + np.sqrt(7.2**2 - (7.2 - high) ** 2)
+    wide = core.step_for(space.box, gen.settings(study)) + 8 - 7.2 + np.sqrt(7.2**2 - (7.2 - high) ** 2)
     in_box = np.minimum(wide, 5)  # (the box ends 5 mm beside the bosses, on three sides)
     corner = lambda x, y: np.array([np.minimum(np.sqrt(np.maximum(w * w - ((np.arange(400) + 0.5) / 400 * min(x, w)) ** 2, 0)), y).mean() * min(x, w) for w in wide[100::200]])
     area = 400 + 20 * (3 * in_box + wide)
@@ -299,18 +301,44 @@ def the_space():
     App.closeDocument(doc.Name)
 
 
+def sheets():
+    """A part that is cut comes from one sheet, as thick as what the kept bodies share."""
+    doc, left, right, away = design("Sheet")
+    study = gen.create_study(doc, keep=[left, right])
+    cut = {"way": core.CUT, "along": "z"}
+    space = gen.Space(study, cut)
+    near(space.box[2], 0.0, "level with the bodies' lower faces")
+    near(space.box[5], 10.0, "and with their upper ones")
+    near(space.shape.Volume, (space.box[3] - space.box[0]) * (space.box[4] - space.box[1]) * 10 - 2 * math.pi * 160, "all of the sheet but the holes")
+    left.Tip.Shape = left.Tip.Shape.fuse(Part.makeBox(4, 4, 6, V(-10, -10, 10)))
+    doc.recompute()
+    space = gen.Space(study, cut)
+    near(space.box[5], 16.0, "the room reaches round a taller body")
+    near(space.shape.Volume, (space.box[3] - space.box[0]) * (space.box[4] - space.box[1]) * 10 - 2 * math.pi * 160 + 96, "but the sheet stays as thick as what they share")
+    left.Tip.Shape = left.Tip.Shape.translated(V(0, 0, 40))
+    doc.recompute()
+    loaded(study, left, right)
+    gen.change_settings(study, {"ways": {core.CUT: {"on": True, "along": ["z"]}}})
+    said = [text for _level, text in gen.precheck(study)]
+    check(any("share no thickness along Z" in text for text in said), "no sheet that joins them: the pre-check says so", said)
+    App.closeDocument(doc.Name)
+
+
 def mouths():
     """The room in front of a hole's end, against the volumes of cones by hand."""
 
     def cone(a, b, high):
         return math.pi * high / 3 * (a * a + a * b + b * b)
 
+    def how(way, lean=45.0):
+        return gen._Rooms({"way": way, "along": "z"}, lean)
+
     up, top = V(0, 0, 1), V(0, 0, 10)
     hole = Part.makeCylinder(4, 10)
     boss = Part.makeCylinder(9, 10).cut(hole)
-    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, gen.SLOPE)), cone(9, 17, 8), "a round boss: all of its end face")
-    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, gen.SLOPE, 60.0)), cone(9, 9 + 8 / math.sqrt(3), 8), "as steep as the printer needs")
-    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, gen.STRAIGHT)), math.pi * 81 * 8, "straight for cutting")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print"))), cone(9, 17, 8), "a round boss: all of its end face")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print", 60.0))), cone(9, 9 + 8 / math.sqrt(3), 8), "as steep as the printer needs")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("cut"))), math.pi * 81 * 8, "straight for cutting")
     # (17 mm wide, a round of 7.2 mm taken off its foot: Pappus)
     off = 2 * math.pi * (17 - 7.2 * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * (1 - math.pi / 4) * 7.2**2
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), math.pi * 17**2 * 8 - off, "a round that starts flush with the end face")
@@ -427,7 +455,8 @@ def corrected():
         run = gen.generate(study)
         run.wait(60)
         core.SEARCHES = most
-        return run, gen.rows(study)[0]
+        mine = [r for r in gen.rows(study) if r["key"] == run.tasks[0].wish["key"]]  # (another objective's outcome stays beside it)
+        return run, (mine or gen.rows(study))[0]
 
     run, row = go(0.95, searches=1)
     check(len(STATE["asked"]) == 1 and row["tries"] in (2, 3), "a little too weak: the same shape again, a little thicker", (STATE["asked"], row["tries"]))
@@ -451,6 +480,23 @@ def corrected():
     run, row = go(0.3, refuse=True)
     check(run.tasks[0].state == gen.DONE and row["state"] == core.BELOW and row["tries"] == 1, "no stronger one possible: the first stays, marked", row)
     check(any("Even the whole part" in n for n in row["notes"]), "with the reason", row["notes"])
+    gen.change_settings(study, {"light": {"on": False}, "stiff": {"on": True}})
+    STATE["safety"] = 2.0
+    run, row = go(0.6)
+    check(row["state"] == core.MEETS and row["safety"] >= 2.0 and row["tries"] > 1, "the stiffest without a mass gets heavier until it holds", (row["state"], row["safety"], row["tries"]))
+    check(any("30 % of the space was too weak" in n and "heavier" in n for n in row["notes"]), "which is said", row["notes"])
+    run, row = go(1.5)
+    check(row["state"] == core.MEETS and row["tries"] == 1, "one that holds stays as stiff as it is", row["tries"])
+    STATE["high"] = gen.materials(study)[0]["yield_mpa"] / 1.0  # (an estimate of 1 where 2 is asked)
+    run, row = go(1.5)
+    check(len(STATE["asked"]) == 2 and STATE["options"][-1].mass and row["tries"] == 1, "far too weak by the search's own estimate: searched once more with more before any body is made", (STATE["asked"], row["tries"]))
+    STATE["high"] = None
+    gen.change_settings(study, {"stiff": {"mass": 0.12}})
+    run, row = go(0.6)
+    check(row["state"] == core.BELOW and row["tries"] == 1, "a mass that was typed stays", (row["state"], row["tries"]))
+    said = re.search(r"try about ([0-9.]+) g", row["why"])
+    check(said and float(said.group(1)) > 1e3 * row["mass"], "and what may hold is said", row["why"])
+    gen.change_settings(study, {"light": {"on": True}, "stiff": {"on": False, "mass": None}})
     Check.seen.clear()
     STATE["finer"] = 0.9
     run, row = go(1.2, searches=1)
@@ -718,7 +764,7 @@ def main():
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, renumbered, turned, thin_ones, others_stay, refusal):
+    for one in (studies_apart, checks_before, the_space, sheets, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, renumbered, turned, thin_ones, others_stay, refusal):
         start = time.time()
         try:
             one()

@@ -310,6 +310,43 @@ class Tries(unittest.TestCase):
         self.assertIsNotNone(core.next_try(self.goal, rows, 18.9))
         self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 0.98 * 49.93)
 
+    def test_what_stands_in_a_cuts_way(self):
+        design, keep = np.ones((4, 3, 6), bool), np.zeros((4, 3, 6), bool)
+        design[:, :, 0] = design[:, :, 5] = False  # (above and under the sheet)
+        design[1, 1, 2] = False  # (an avoided body in one layer)
+        design[0], keep[0, :, 1:5] = False, True
+        out = core.through(design, keep, 2)
+        self.assertFalse(out[1, 1].any())
+        self.assertEqual(int(out.sum()), int(design.sum()) - 3)
+
+    def test_the_stiffest_without_a_mass_gets_heavier_until_it_holds(self):
+        """2026-12-24: 30 % of the space gave 0.49 and 0.33, and that was the end of it."""
+        goal = {"goal": "stiff", "mass": None, "safety": 2.0}
+        rows = self.tries((1, 30.78, 0.489))
+        self.assertGreater(core.next_try(goal, rows, 18.9)["mass"], 30.78)
+        self.assertIsNone(core.next_try(dict(goal, mass=30.78), rows, 18.9))
+        rows = self.tries((1, 30.78, 0.489), (2, 45.0, 2.4))
+        self.assertIsNone(core.next_try(goal, rows, 18.9))  # (not lighter again)
+
+    def test_the_mass_that_may_hold(self):
+        goal = {"goal": "stiff", "mass": 30.78, "safety": 2.0}
+        self.assertGreater(core.mass_for(goal, self.tries((1, 30.78, 0.489)), 18.9), 31.3)
+        self.assertIsNone(core.mass_for(goal, self.tries((1, 30.78, 0.489)), 18.9, 31.0))  # (more than there is room for)
+        self.assertIsNone(core.mass_for(goal, self.tries((1, 30.78, 3.5)), 18.9))
+        self.assertIsNone(core.mass_for(goal, [{"mass": 1.0, "found": None, "shape": 1}]))
+
+    def test_a_shape_that_gets_no_thicker_is_left(self):
+        """2026-12-24, milled: 75.93 g of a shape came out as the same 71.49 g again, a window of it closes at once or not at all."""
+        rows = self.tries((1, 71.49, 1.82))
+        self.assertEqual(core.next_try(self.goal, rows, 18.9)["shape"], 1)
+        rows[0]["stuck"] = [75.93]
+        again = core.next_try(self.goal, rows, 18.9)
+        self.assertIsNone(again["shape"])  # (a search of its own)
+        self.assertGreater(again["mass"], 73)
+        rows = self.tries((1, 71.49, 4.0))
+        rows[0]["stuck"] = [75.93]
+        self.assertEqual(core.next_try(self.goal, rows, 18.9)["shape"], 1)  # (thinner may do)
+
     def test_the_same_search_is_not_made_twice(self):
         """2026-12-24: 44.96 g gave no sound solid, 48.51 g of the same shape was too weak, and 44.96 g was searched again."""
         rows = self.tries((1, 52.9, 2.54), (2, 48.51, 1.33))
