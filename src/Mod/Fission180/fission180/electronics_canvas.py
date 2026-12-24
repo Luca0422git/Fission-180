@@ -17,8 +17,6 @@ ten thousand items follow the pointer.
 A tool is fed the place as it is, not snapped: `self.snap(x, y)` puts it on the grid. Tests drive one with
 canvas.press / move / release / click / drag / key: the same way in as the mouse, without a pixel or a clock."""
 
-import contextlib
-import gc
 import sys
 import time
 
@@ -26,6 +24,7 @@ from . import electronics_draw as draw
 from . import touch_core, touchpad_core, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
 from .ecad import units
+from .ecad.store import unswept
 
 Scene, Layer, Item, Grid, View, Palette = draw.Scene, draw.Layer, draw.Item, draw.Grid, draw.View, draw.Palette
 
@@ -59,19 +58,6 @@ def theme_changed():
     """theme.py: the look was switched."""
     for one in canvases():
         one.new_look()
-
-
-@contextlib.contextmanager
-def unswept():
-    """While a step runs Python does not look for forgotten objects: in a design of 800 parts there are half a million to look at,
-    which took half a second in the middle of every move. It does that as before once the step is over."""
-    was = gc.isenabled()
-    gc.disable()
-    try:
-        yield
-    finally:
-        if was:
-            gc.enable()
 
 
 def _guard(what):

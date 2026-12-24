@@ -405,6 +405,20 @@ BOARD = {
         "route", "Backspace takes the last corner back; type a number for another width.", "Push in the Inspector moves other traces aside.",
         "/ or a right click lets the corner go the other way.",
     ),
+    "Fission180_ElecPcbPair": _tip(
+        "Draw the two traces of a pair of signals side by side.",
+        "Fast signals such as USB travel on two traces that keep the same gap and should be equally long. The Inspector shows both lengths and the "
+        "difference while you draw.",
+        ["Name the two nets alike but for the end: D+ and D-, or CLK_P and CLK_N.", "Click the pad of one of them.", "Click the corners.",
+         "Click a pad at the other end."],
+        "pcb_pair", "Width and gap come from the net class; type others in the Inspector.", "It ends in the open too: press Enter.",
+    ),
+    "Fission180_ElecPcbMultiple": _tip(
+        "Draw several traces beside each other in one go.",
+        "For a bus or a ribbon of signals: the traces run in parallel at the distance the rules ask for and turn their corners together.",
+        ["Click Route Multiple.", "Click the pads the traces begin at, then press Enter.", "Click the corners.", "Click a pad at the other end."],
+        "pcb_multiple", "Backspace takes the last corner back.",
+    ),
     "Fission180_ElecPcbVia": _tip(
         "Put a via: a small plated hole that joins the layers.",
         "It takes the net of what it lands on. When the place is a little too near to other copper it moves aside, and when there is no "

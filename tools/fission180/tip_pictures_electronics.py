@@ -1016,6 +1016,47 @@ def route():
     return b.look()
 
 
+def bundled(multiple, name, count, nets):
+    """Two connectors, and traces side by side from one to the other."""
+    from fission180.ecad import parts
+
+    b = Board2D(routed=False, placed=False, outline=False)
+
+    def put(design):
+        for reference, x, y in (("J5", 102, 6), ("J6", 126, 10)):
+            b.ops.place_footprint(design, parts.footprint(name), x * MM, y * MM, 0, reference=reference)
+            for pad in b.part(reference, design).pads:
+                if pad.number in nets:
+                    pad.net = nets[pad.number]
+        b.ops.set_outline(design, b.ops.rectangle(98 * MM, 0, 130 * MM, 21 * MM, 2 * MM))
+        return []
+
+    b.do(put)
+    b.canvas.choose([])
+    b.page.start_bundle(multiple)
+    for number in list(nets)[:count]:
+        b.click(*b.pad("J5", number))
+    if multiple:
+        b.key("Enter")
+    b.click(114, 10)
+    b.click(*b.pad("J6", list(nets)[0]))
+    if not b.design.board.tracks:
+        raise RuntimeError("nothing was routed")
+    b.page.select()
+    b.canvas.choose([])
+    return b.look((98, 0, 130, 21))
+
+
+@tp.picture("elec_pcb_pair.png")
+def pcb_pair():
+    return bundled(False, "R_0805", 1, {"1": "D_P", "2": "D_N"})
+
+
+@tp.picture("elec_pcb_multiple.png")
+def pcb_multiple():
+    return bundled(True, "PinHeader_1x04_2.54mm", 4, {str(n): "BUS%d" % n for n in (1, 2, 3, 4)})
+
+
 @tp.picture("elec_via.png")
 def via():
     b = Board2D()
@@ -1085,6 +1126,7 @@ def quick_net():
         for name, (x, y) in spots.items():
             got += b.ops.place_footprint(design, parts.footprint("R_1206"), x * MM, y * MM, 0, reference=name) or []
             b.part(name, design).pads[1].net = "SIG"
+        b.ops.set_outline(design, b.ops.rectangle(90 * MM, -9 * MM, 118 * MM, 31 * MM, 0))
         return got
 
     b.do(put)

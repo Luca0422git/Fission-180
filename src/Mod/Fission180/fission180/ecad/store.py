@@ -5,6 +5,8 @@ A document keeps each section in a property of its own (electronics.py): moving 
 and not the whole library, and the undo step holds only that."""
 
 import copy
+import contextlib
+import gc
 import json
 
 from . import model
@@ -66,6 +68,20 @@ def dump(design, only=None):
     return out
 
 
+@contextlib.contextmanager
+def unswept():
+    """While a step runs Python does not go through everything it holds in search of forgotten objects: in a design of 800 parts
+    those are half a million, which took half a second in the middle of every move. What is new is looked through as always (a
+    step can be long: the autorouter), and the big round comes once the step is over."""
+    young, middle, old = gc.get_threshold()
+    gc.set_threshold(young, middle, 1_000_000)
+    try:
+        yield
+    finally:
+        gc.set_threshold(young, middle, old)
+
+
+@unswept()
 def load(texts, held=None):
     """The Design of {section: text}; a section that is not there or empty is left at its default. `held`: (a Design, its texts)
     from before: only the sections whose text is another one are read, the others are taken over as they are (an undo in a big

@@ -613,10 +613,11 @@ class Order(Case):
     def test_a_step_runs_without_the_sweep(self):
         import gc
 
-        during = []
-        self.page.do("Look", lambda design: during.append(gc.isenabled()) or sch_ops.Did(self.page.sheet))
+        during, usual = [], gc.get_threshold()
+        self.page.do("Look", lambda design: during.append(gc.get_threshold()) or sch_ops.Did(self.page.sheet))
         self.page.do("Fail", lambda design: 1 / 0)
-        self.assertEqual(during, [False])
+        self.assertEqual(during, [(*usual[:2], 1_000_000)])
+        self.assertEqual(gc.get_threshold(), usual)
         self.assertTrue(gc.isenabled())
 
     def test_optimize_joins_the_pieces(self):
