@@ -1,0 +1,70 @@
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_lgvisk4i/SimModel_Geometry.brep
+  /tmp/fission180_sim_lgvisk4i/SimModel_Mesh.unv
+  /tmp/fission180_sim_lgvisk4i/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 2407 nodes, max von Mises 11.99 MPa, max displacement 0.008991 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_6qiu2_c9/SimModel_Geometry.brep
+  /tmp/fission180_sim_6qiu2_c9/SimModel_Mesh.unv
+  /tmp/fission180_sim_6qiu2_c9/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 6806 nodes, max von Mises 15.18 MPa, max displacement 0.008995 mm
+[Fission 180] shape check done: Done
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_2nf1ylax/SimModel_Geometry.brep
+  /tmp/fission180_sim_2nf1ylax/SimModel_Mesh.unv
+  /tmp/fission180_sim_2nf1ylax/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 32368 nodes, max von Mises 29.25 MPa, max displacement 0.02477 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_8yswq3j0/SimModel_Geometry.brep
+  /tmp/fission180_sim_8yswq3j0/SimModel_Mesh.unv
+  /tmp/fission180_sim_8yswq3j0/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 35952 nodes, max von Mises 35.22 MPa, max displacement 0.0248 mm
+[Fission 180] shape check done: Done
+[Fission 180] Study 1 - Shape Optimization: Strong enough: safety factor 6.99, wanted 2. {'volume': 31995.832341147467, 'area': 15820.964359080686, 'triangles': 2592, 'watertight': True, 'hollows': 0, 'thinnest': 2.6340665937002177, 'thinnest_at': [1.3164027105198213, 4.972864588860394, 21.33784993819295], 'asked': 32001.11292397788, 'pieces': 1, 'dropped': 0.0, 'shift': -0.10778546730833152, 'keep_deviation': 7.944109290391274e-15, 'closed': 0, 'mended': 0, 'valid': True, 'faces': 3017, 'solid_volume': 32006.10442124906, 'solid_pieces': 1, 'solid_deviation': 0.43786271779947256, 'tries': 1, 'needles': '', 'quality': 0.023746405922140654}
+ok   cut: solves ('Done', {'shape': 20.987319946289062, 'body': 27.233659505844116, 'check': 43.59521484375})
+ok   cut: the weight asked for 0.400076, by hand 0.4 (0.0191 %)
+ok   cut: movement, the check and the estimate (0.02479958530255193, {'movement': 0.027121530278364378, 'safety': 6.968034810506124})
+ok   cut: the same all the way through [1599.9032498204065, 1599.7276606681714, 1599.957443373306]
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_0kmbt4aq/SimModel_Geometry.brep
+  /tmp/fission180_sim_0kmbt4aq/SimModel_Mesh.unv
+  /tmp/fission180_sim_0kmbt4aq/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 27517 nodes, max von Mises 21.68 MPa, max displacement 0.02005 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_if76oy6g/SimModel_Geometry.brep
+  /tmp/fission180_sim_if76oy6g/SimModel_Mesh.unv
+  /tmp/fission180_sim_if76oy6g/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 31771 nodes, max von Mises 27.24 MPa, max displacement 0.02006 mm
+[Fission 180] shape check done: Done
+[Fission 180] Study 1 - Shape Optimization: Strong enough: safety factor 9.53, wanted 2. {'volume': 31992.36546967039, 'area': 11801.299772889346, 'triangles': 4464, 'watertight': True, 'hollows': 0, 'thinnest': 2.7684656984653286, 'thinnest_at': [1.3836396622406304, 13.45817442760379, 16.47840182975801], 'asked': 32000.34723778067, 'pieces': 1, 'dropped': 0.0, 'shift': 0.0836078189265163, 'keep_deviation': 7.944109290391274e-15, 'closed': 0, 'mended': 0, 'valid': True, 'faces': 2699, 'solid_volume': 31995.098272974054, 'solid_pieces': 1, 'solid_deviation': 0.27524421928605736, 'tries': 1, 'needles': '', 'quality': 0.02983191346640267}
+ok   mill: solves ('Done', {'shape': 7.5591864585876465, 'body': 20.364756107330322, 'check': 33.98649716377258})
+ok   mill: the weight asked for 0.399939, by hand 0.4 (0.0153 %)
+ok   mill: movement, the check and the estimate (0.020061926849104898, {'movement': 0.020593106365922913, 'safety': 10.025770852569524})
+ok   mill: no hollow the cutter cannot reach 
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_lwvja7ju/SimModel_Geometry.brep
+  /tmp/fission180_sim_lwvja7ju/SimModel_Mesh.unv
+  /tmp/fission180_sim_lwvja7ju/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 23692 nodes, max von Mises 28.15 MPa, max displacement 0.01801 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_1qvqfbki/SimModel_Geometry.brep
+  /tmp/fission180_sim_1qvqfbki/SimModel_Mesh.unv
+  /tmp/fission180_sim_1qvqfbki/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 27297 nodes, max von Mises 29.58 MPa, max displacement 0.01803 mm
+[Fission 180] shape check done: Done
+[Fission 180] Study 1 - Shape Optimization: Strong enough: safety factor 7, wanted 2. {'volume': 31923.509994895943, 'area': 13497.005060736432, 'triangles': 3494, 'watertight': True, 'hollows': 0, 'thinnest': 1.545242232927836, 'thinnest_at': [35.90939699490333, 1.182629130642245, 39.26003938997159], 'asked': 31955.19273202397, 'pieces': 1, 'dropped': 0.0, 'shift': -0.13264306144061178, 'keep_deviation': 7.944109290391274e-15, 'closed': 0, 'mended': 0, 'valid': True, 'faces': 2792, 'solid_volume': 31928.15691717581, 'solid_pieces': 1, 'solid_deviation': 0.4382258996236131, 'tries': 1, 'needles': '', 'quality': 0.02463197066163766}
+ok   print: solves ('Done', {'shape': 17.007216453552246, 'body': 19.950582027435303, 'check': 34.05347299575806})
+ok   print: the weight asked for 0.399102, by hand 0.4 (0.225 %)
+ok   print: movement, the check and the estimate (0.018026407291092214, {'movement': 0.01854550639940007, 'safety': 9.815130537411228})
+ok   print: hardly an underside flatter than the printer can do 184 of 13480 mm2
+-- ways: 231.1 s
+SHAPE STUDY: 12 checks, 0 failed

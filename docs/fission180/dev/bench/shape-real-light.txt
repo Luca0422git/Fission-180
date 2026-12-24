@@ -1,0 +1,57 @@
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_ezcc3174/SimModel_Geometry.brep
+  /tmp/fission180_sim_ezcc3174/SimModel_Mesh.unv
+  /tmp/fission180_sim_ezcc3174/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 2407 nodes, max von Mises 23.97 MPa, max displacement 0.01798 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_bepqakpc/SimModel_Geometry.brep
+  /tmp/fission180_sim_bepqakpc/SimModel_Mesh.unv
+  /tmp/fission180_sim_bepqakpc/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 6806 nodes, max von Mises 30.36 MPa, max displacement 0.01799 mm
+[Fission 180] shape check done: Done
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_as7c094c/SimModel_Geometry.brep
+  /tmp/fission180_sim_as7c094c/SimModel_Mesh.unv
+  /tmp/fission180_sim_as7c094c/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 24929 nodes, max von Mises 124 MPa, max displacement 0.115 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_mbe6s38c/SimModel_Geometry.brep
+  /tmp/fission180_sim_mbe6s38c/SimModel_Mesh.unv
+  /tmp/fission180_sim_mbe6s38c/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 28364 nodes, max von Mises 124 MPa, max displacement 0.1151 mm
+[Fission 180] shape check done: Done
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_5yes3h8t/SimModel_Geometry.brep
+  /tmp/fission180_sim_5yes3h8t/SimModel_Mesh.unv
+  /tmp/fission180_sim_5yes3h8t/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 27228 nodes, max von Mises 83.61 MPa, max displacement 0.07463 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_f23he0un/SimModel_Geometry.brep
+  /tmp/fission180_sim_f23he0un/SimModel_Mesh.unv
+  /tmp/fission180_sim_f23he0un/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 31171 nodes, max von Mises 85.29 MPa, max displacement 0.07466 mm
+[Fission 180] shape check done: Done
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_p0lq6tb9/SimModel_Geometry.brep
+  /tmp/fission180_sim_p0lq6tb9/SimModel_Mesh.unv
+  /tmp/fission180_sim_p0lq6tb9/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 32977 nodes, max von Mises 94.53 MPa, max displacement 0.07466 mm
+[Fission 180] shape check: elements at the deciding places, mm: 0.497, before 1.31
+[Fission 180] shape check done: Done
+[Fission 180] Study 1 - Shape Optimization: Strong enough: safety factor 2.19, wanted 2. {'volume': 18767.130643613742, 'area': 10873.574180388245, 'triangles': 5396, 'watertight': True, 'hollows': 0, 'thinnest': 2.736747967745443, 'thinnest_at': [1.3670798927362133, 14.705036326072358, 27.575777771687434], 'asked': 18773.771467341718, 'pieces': 1, 'dropped': 0.0, 'shift': -0.03968607960430346, 'keep_deviation': 7.944109290391274e-15, 'closed': 0, 'mended': 0, 'valid': True, 'faces': 2816, 'solid_volume': 18772.799048319775, 'solid_pieces': 1, 'solid_deviation': 0.4629761914746226, 'tries': 1, 'needles': '', 'quality': 0.03825308063885146}
+   solved: done Done {'shape': 110.29978656768799, 'body': 38.858805418014526, 'check': 141.29765391349792} {'text': 'Strong enough: safety factor 2.19, wanted 2.', 'doubt': '', 'efficiency': 0.9426421802869926, 'estimate': {'movement': 0.08276248487287857, 'safety': 2.724036423423503}, 'advice': None, 'facts': {'area': 10873.574180388245, 'asked': 18773.771467341718, 'closed': 0, 'dropped': 0.0, 'faces': 2816, 'hollows': 0, 'keep_deviation': 7.944109290391274e-15, 'mended': 0, 'needles': '', 'pieces': 1, 'quality': 0.03825308063885146, 'shift': -0.03968607960430346, 'solid_deviation': 0.4629761914746226, 'solid_pieces': 1, 'solid_volume': 18772.799048319775, 'thinnest': 2.736747967745443, 'thinnest_at': [1.3670798927362133, 14.705036326072358, 27.575777771687434], 'triangles': 5396, 'tries': 1, 'valid': True, 'volume': 18767.130643613742, 'watertight': True}, 'cube': 2.5, 'cubes': 5120}
+   notes: ['What is held or loaded: 2 mm deep is less than a cube, so one layer of cubes stays: 2.5 mm.', 'The ribs are only about two cubes (5 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.7 mm show them better.', 'The thinnest place is only 2.7 mm (at 1.37, 14.7, 27.6 mm), the ribs were to be 5 mm: too little weight for cubes this big.', 'This close to the limit the check was made twice: safety factor 2.43, and 2.19 with a finer mesh. The lower one counts.']
+ok   solved, and checked by CalculiX Strong enough: safety factor 2.19, wanted 2.
+ok   strong enough by CalculiX ('Strong enough: safety factor 2.19, wanted 2.', 2)
+ok   and not much more than asked for 2.1898941858823617
+ok   lighter than the 35 % of the_whole 0.23465998810399724
+-- light: 238.8 s
+SHAPE STUDY: 4 checks, 0 failed
