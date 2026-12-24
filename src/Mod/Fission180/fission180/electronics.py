@@ -250,7 +250,7 @@ class Gone(ElectronicsError):
 def there(obj):
     """It is still in its document. (Writing into one that is not crashes FreeCAD.)"""
     try:
-        return obj.Document is not None and obj.Document.getObject(obj.Name) is not None
+        return obj.Document is not None and bool(obj.Name) and obj.Document.getObject(obj.Name) is not None
     except (ReferenceError, RuntimeError, AttributeError):
         return False
 
