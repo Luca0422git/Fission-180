@@ -1308,7 +1308,6 @@ class Run:
             row["met"] = getattr(box["result"], "met", None) is not False  # (the way of making and the ribs' thickness, on its cubes)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
             row["apart"] = _apart(found, box["result"])
-            row["rim"] = self._held_rim(found.get("at"))
             facts, missed = getattr(box["made"], "facts", None) or {}, _missed(box["made"])
             if missed and row["mass"]:
                 row["stuck"] = [row["mass"] * missed / facts["volume"]]
@@ -1400,7 +1399,7 @@ class Run:
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
         elif state == core.BELOW:
-            why = " ".join(x for x in (_below(wish["goal"], found), self._heavier(task), self._weakest(found), core.of_no_use(task.tries)) if x)
+            why = " ".join(x for x in (_below(wish["goal"], found), self._heavier(task), self._weakest(found)) if x)
         elif state == core.UNMADE and box["make"]["level"] == 2:
             why = "%s: %s" % (core.state_text({"state": state, "make": box["make"], "making": wish["making"]}), box["make"]["words"])
         elif state == core.UNMADE:
