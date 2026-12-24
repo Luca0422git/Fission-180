@@ -272,7 +272,7 @@ class OverTime(unittest.TestCase):
 
     def test_the_sticking_spring_of_each_way(self):
         lines = ["*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR", "50000,0.01", "*FRICTION", "0.3,5000", "X"]
-        self.assertEqual(event.sticking(lines, event.EXPLICIT)[3], "0.3,5000")
+        self.assertEqual(event.sticking(lines, event.EXPLICIT)[3], "0.3,50000")
         self.assertEqual(event.sticking(lines, event.IMPLICIT)[3], "0.3,500")
         self.assertEqual(event.sticking(lines, event.IMPLICIT)[4], "X")
         self.assertEqual(event.sticking(lines[:2], event.IMPLICIT), lines[:2])

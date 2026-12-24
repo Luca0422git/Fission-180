@@ -62,9 +62,18 @@ A peak force read in the first few steps of a hard, flat hit is therefore too hi
   Its **impact rule**: while bodies touch it holds every step at the smallest one allowed (1184 steps for
   300 planned; dt/20 or less creeps). `*DYNAMIC,DIRECT` with `dt, T` and `FREQUENCY=n` keeps the steps
   (301 steps, 5 s for 39 s, same movement; the bar at the wall as good as before) or stops at once.
-- Friction's sticking stiffness: 0.01 of the one across. With 0.1 a sliding block finds no balance when it
-  comes to rest; with 0.01 it stops after 4.2488 mm (formula 4.2488), explicit 4.2544; with 0.001 the
-  explicit way is 8 % off.
+- Friction's sticking stiffness, as a share of the one across: **implicit 0.01** (with 0.1 a sliding block finds
+  no balance when it comes to rest), **explicit 1.0**. There the nodes chatter, and every touch winds that
+  spring up again: with 0.01 a block went 23 % too far. The way until rest, off v2 / (2 mu g), 4 decks each:
+
+  | mu | explicit 0.1 | explicit 0.3 | explicit 1.0 | implicit 0.01, where it did not stop |
+  |---|---|---|---|---|
+  | 0.1 | 0.0 to 0.1 % | 0.0 to 0.2 % | 0.0 to 0.2 % | 0.0 % |
+  | 0.3 | 0.1 to 0.6 % | 0.1 to 0.5 % | 0.1 to 0.5 % | 0.4 % (one deck) |
+  | 0.6 | 3.1 to 6.4 % | 1.6 to 3.4 % | 1.1 to 3.0 % | none |
+
+  With 1.0 every node carries mu x its pressure. What is left at 0.6 is the block's own shaking, which near
+  the end is faster than its slide and turns the friction aside.
 - Contact: `*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR` with `5 E/h, 0.001`,
   `*CONTACT PAIR,TYPE=NODE TO SURFACE`. Without the second number open contacts pull with 3 MPa.
 - Speeds at the start: `*INITIAL CONDITIONS,TYPE=VELOCITY`, before the step; no empty step first. A rigid

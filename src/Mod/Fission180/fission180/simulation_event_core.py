@@ -155,8 +155,9 @@ def real_step(times):
 # The stiffness along the faces before they slide, as a share of the one across. The implicit way needs a soft
 # one: with 0.1 the friction of a block that comes to rest turns round within one step, and there is no
 # balance. The explicit way needs a hard one: its nodes chatter, and every touch winds the spring up again.
-# With 0.01 a touch of a dozen steps ended before the friction was all there (a block went 23 % too far).
-STICK = {IMPLICIT: 0.01, EXPLICIT: 0.1}
+# With 0.01 a touch of a dozen steps ended before the friction was all there (a block went 23 % too far); with
+# 0.1 it still was 3 to 6 % too far with a friction of 0.6 (docs: calculix-dynamics.md has the grid).
+STICK = {IMPLICIT: 0.01, EXPLICIT: 1.0}
 
 
 def sticking(lines, way):
