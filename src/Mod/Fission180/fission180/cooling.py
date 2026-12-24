@@ -1107,9 +1107,9 @@ def _joined(why, label, solids, ways):
     air it goes through; {part: K} for those that stand apart: about how much warmer what is lost may make them, at most).
 
     No estimate decides who is judged: how much gets through a chain of parts depends on where in them the heat runs, and an
-    estimate with one temperature for each part said 1.11 times as warm where the solver finds 1.53 times. For a part that stands apart: no part that heat may pile up in gets warmer than
-    all the watts would make its own open faces, and of that comes over what wide air and radiation carry, against that and what
-    the part's own open faces give off."""
+    estimate with one temperature for each part said 1.11 times as warm where the solver finds 1.53 times. For a part that stands
+    apart: no part that heat may pile up in gets warmer than all the watts would make its own open faces, and of that comes over
+    what wide air and radiation carry, against that and what the part's own open faces give off."""
     np = _np()
     names = [s.name for s in solids]
     index = {name: n for n, name in enumerate(names)}
