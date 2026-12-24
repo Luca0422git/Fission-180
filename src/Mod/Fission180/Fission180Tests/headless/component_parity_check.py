@@ -8,6 +8,7 @@
            copy of Pin and a copy of Screw, a component beside it, pasted into another design:
            the same tree, places and volumes, nothing loose beside it, its own Width
   clash    the other design has a Width of its own (50): the plate keeps 20, as Width_1
+  edit     a slot cut through two bodies, copied (Paste New, another design), then edited in the copy
   linked   Motor (Case, turned and moved, with a Screw and its copy in it) inserted with a link:
            the tree, the places and the part numbers; saved and opened again; the design
            changed, then Get Latest; Break Link: the features come in, one set of parameters
@@ -172,6 +173,66 @@ def check_clash():
     _say(rows == {"Width": 50.0, "Half": 10.0, "Width_1": 20.0}, "clash: both widths %s" % rows)
     App.closeDocument(doc.Name)
     App.closeDocument(into.Name)
+
+
+def check_edit():
+    """A copied extrude that cuts two bodies is edited: its own sketch and bodies change, the first component's do not."""
+    import Part
+
+    from fission180 import components, design_paste, extrude, instances, parameters
+
+    def solid(body):
+        return round(body.Shape.Volume, 4)
+
+    doc = App.newDocument("EditCopy")
+    doc.UndoMode = 1
+    parameters.add_user(doc, "Deep", "mm", "4 mm")
+    pair = components.new_component(doc, "Pair")
+    first, _box_ = _box(doc, pair, (20, 20, 10), "First")
+    second, _box_ = _box(doc, pair, (20, 20, 10), "Second", (0, 0, -10))
+    sketch = first.newObject("Sketcher::SketchObject", "Sketch")
+    spots = [V(5, 5, 0), V(15, 5, 0), V(15, 15, 0), V(5, 15, 0)]
+    sketch.addGeometry([Part.LineSegment(a, b) for a, b in zip(spots, spots[1:] + spots[:1])], False)
+    doc.recompute()
+    options = {"operation": "cut", "start": "offset", "start_offset": 2.0, "distance": -4.0, "bodies": [first, second], "expressions": {"distance": "-Deep"}}
+    extrude.make(first, sketch, options, "Slot")
+    doc.recompute()
+    _say((solid(first), solid(second)) == (3800.0, 3800.0), "edit: a slot in two bodies %s" % [solid(first), solid(second)])
+
+    def through(there, copied, what):
+        a, b = components.bodies_in(there, copied)
+        feature = next(o for o in a.Group if o.TypeId == "PartDesign::Pocket")
+        profiles, had = extrude.read(feature)
+        own = profiles[0][0] in a.Group and had["bodies"] == [a, b]
+        _say(own, "edit, %s: its own sketch and bodies %s" % (what, [o.Name for o, _s in profiles] + [o.Name for o in had["bodies"]]))
+        had.update(distance=-5.0, expressions={})
+        extrude.update(feature, profiles, had)
+        there.recompute()
+        _say((solid(a), solid(b)) == (3800.0, 3700.0), "edit, %s: the copy changed %s" % (what, [solid(a), solid(b)]))
+        _say((solid(first), solid(second)) == (3800.0, 3800.0), "edit, %s: the first did not %s" % (what, [solid(first), solid(second)]))
+
+    copy = instances.paste_new(pair)
+    doc.recompute()
+    sets = [o.Name for o in doc.Objects if o.TypeId == "App::VarSet"]
+    _say(sets == ["Parameters"], "edit: Paste New shares the design's parameters %s" % sets)
+    parameters.set_user(doc, "Deep", "6 mm")
+    doc.recompute()
+    got = [solid(b) for b in components.bodies_in(doc, copy)]
+    _say(got == [3800.0, 3600.0], "edit: and follows them %s" % got)
+    parameters.set_user(doc, "Deep", "4 mm")
+    doc.recompute()
+    through(doc, copy, "Paste New")
+    other = App.newDocument("EditThere")
+    holder = components.new_component(other, "Busy")  # (objects that have the names of the first design's)
+    taken, _box_ = _box(other, holder, (5, 5, 5), "Taken")
+    taken.newObject("Sketcher::SketchObject", "Sketch")
+    other.recompute()
+    pasted = design_paste.paste(other, [pair])[0]
+    other.recompute()
+    through(other, pasted, "in another design")
+    _say(solid(taken) == 125.0, "edit: what was there has not changed %s" % solid(taken))
+    App.closeDocument(other.Name)
+    App.closeDocument(doc.Name)
 
 
 def _motor(folder):
@@ -770,6 +831,7 @@ def check_flat():
 CHECKS = (
     ("paste", check_paste),
     ("clash", check_clash),
+    ("edit", check_edit),
     ("linked", check_linked),
     ("scale", check_scale),
     ("step", check_step),

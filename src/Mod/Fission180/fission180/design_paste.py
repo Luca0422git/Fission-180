@@ -311,28 +311,25 @@ def copy_between(doc, sources, names=None):
     """``doc.copyObject`` of `sources`, objects of another open design, with what they use,
     tidied up (see the module's text). Returns the copies, in order. The caller holds the undo
     step and recomputes. `names` (a dict): filled with the parameters' names here."""
+    from . import design_sync, electronics_carry
+
     other = sources[0].Document
     before = {o.Name for o in doc.Objects}
+    had = parameters.user_names(doc)
     made_set = False
     if parameters.container(other) is not None and parameters.container(doc) is None:
         parameters.container(doc, create=True)  # else the copied set would become this one's
         made_set = True
-    copies = doc.copyObject(list(sources), True)
-    if not isinstance(copies, (list, tuple)):
-        copies = [copies]
-    copies = list(copies)
+    copies, _names = design_sync.copy_all(doc, sources)
     new = [o for o in doc.Objects if o.Name not in before]
     for source, copied in zip(sources, copies):
         _same_labels(source, copied)
     made_names = [o.Name for o in new if o.Name != parameters_core.CONTAINER]
     cut_loose(doc, copies, made_names)
     left = [o for o in (doc.getObject(n) for n in made_names) if o is not None]
-    found = merge_parameters(doc, other, left)
-    if names is not None:
-        names.update(found)
-    from . import electronics_carry
-
-    electronics_carry.carry(zip(sources, copies), found)
+    names = {} if names is None else names
+    names.update(merge_parameters(doc, other, left))
+    electronics_carry.carry(zip(sources, copies), names, had)
     own = parameters.container(doc)
     if made_set and own is not None and not parameters.user_names(doc):
         doc.removeObject(own.Name)

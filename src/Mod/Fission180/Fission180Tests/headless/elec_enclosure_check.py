@@ -5,6 +5,7 @@ The volumes are worked out by hand from the parameters."""
 
 import math
 import os
+import re
 import tempfile
 
 import FreeCAD as App
@@ -288,7 +289,7 @@ def all_or_nothing():
 def copies():
     """A copy of a board (Insert, Paste New, Save Copy As) has a circuit of its own, with a box that follows it; the first design is
     only read. A copy's change is not in the first one, nor the other way round."""
-    from fission180 import components, design_insert, instances, save_copy_ui
+    from fission180 import components, design_insert, electronics_carry, instances, save_copy_ui
 
     def bigger(design):
         design.board.thickness += 400000
@@ -304,14 +305,36 @@ def copies():
         boxes = case.enclosures(one)
         say(part is not None and b3d.owner_of(part) is one and len(b3d.parts_in(part)) == 2, "%s: its board is its own" % what, len(b3d.parts_in(part)))
         say(len(boxes) == box_too, "%s: its boxes" % what, [b.Label for b in boxes])
-        was, steps, high = [halves(b)[0].Volume for b in boxes], there.UndoCount, header(one)
+        was, steps, high, thick = [halves(b)[0].Volume for b in boxes], there.UndoCount, header(one), electronics.read(one).board.thickness / MM
         with electronics.edit(one, "Bigger") as design:
             bigger(design)
         one = there.getObject(name)
         say(close(header(one), high - 3), "%s: the header moves" % what, (high, header(one)))
         if box_too:
-            say(close(value(boxes[0], "Board"), 2.0) and not close(halves(boxes[0])[0].Volume, was[0]), "%s: the box follows" % what, value(boxes[0], "Board"))
+            say(close(value(boxes[0], "Board"), thick + 0.4) and not close(halves(boxes[0])[0].Volume, was[0]), "%s: the box follows" % what, value(boxes[0], "Board"))
         say(there.UndoCount == steps + 1, "%s: one undo step" % what, there.UndoNames)
+        if box_too:
+            names = case._names(case._load(boxes[0])["prefix"])
+            own = [o.Name for body in b3d_bodies(boxes[0]) for o in body.Group]
+            used = {word for name in own for _path, text in there.getObject(name).ExpressionEngine for word in re.findall(r"Case\d*_\w+", text)}
+            say(used and used <= set(names.values()), "%s: its formulas name its own parameters" % what, sorted(used - set(names.values())))
+            before = [halves(b)[0].Volume for b in others(one)]
+            there.openTransaction("Change")
+            parameters.set_user(there, names["Wall"], "4 mm")
+            there.recompute()
+            there.commitTransaction()
+            there.recompute()
+            now = box(halves(boxes[0])[0])
+            say(close(now[3] - now[0], 50 + 2 * (1 + 4)), "%s: the box follows its own parameter" % what, now)
+            say([halves(b)[0].Volume for b in others(one)] == before, "%s: another box does not" % what)
+            there.undo()
+            say(close(value(boxes[0], "Wall"), 2), "%s: and one Undo" % what, value(boxes[0], "Wall"))
+
+    def b3d_bodies(part):
+        return [o for o in part.Group if o.TypeId == "PartDesign::Body"]
+
+    def others(one):
+        return [b for o in electronics.designs(one.Document) if o.Name != one.Name for b in case.enclosures(o)]
 
     doc, obj = scene("Original")
     case.make(obj)
@@ -320,7 +343,8 @@ def copies():
     texts, boxed = electronics.texts_of(obj), state(doc, case.enclosures(obj)[0])
 
     def untouched(what):
-        say(electronics.texts_of(obj) == texts and state(doc, case.enclosures(obj)[0]) == boxed, "%s: the first design is as it was" % what)
+        now = {**state(doc, case.enclosures(obj)[0]), "names": boxed["names"]}  # (the copies' objects stand in the same design)
+        say(electronics.texts_of(obj) == texts and now == boxed, "%s: the first design is as it was" % what, [(key, boxed.get(key), now.get(key)) for key in {**boxed, **now} if boxed.get(key) != now.get(key)])
 
     host = bc.new_doc("Host")
     host.openTransaction("Insert")
@@ -338,13 +362,34 @@ def copies():
     design_insert.insert_copy(host, doc)
     host.commitTransaction()
     found = electronics.designs(host)
-    say(len({one.Label for one in found}) == 3 and [len(case.enclosures(one)) for one in found] == [0, 1, 0], "inserted twice: one box follows, the other keeps its shape", [(one.Label, len(case.enclosures(one))) for one in found])
+    say(len({one.Label for one in found}) == 3 and [len(case.enclosures(one)) for one in found] == [0, 1, 1], "inserted twice: two boxes", [(one.Label, len(case.enclosures(one))) for one in found])
     follows(found[1], "the first of two")
+    follows(found[2], "the second of two")
+    parameters.set_user(host, case._names(case._load(case.enclosures(found[1])[0])["prefix"])["Floor"], "5 mm")
+    host.recompute()
+    names = set(parameters.user_names(host))
+    host.openTransaction("Insert")
+    third = design_insert.insert_copy(host, doc)
+    host.commitTransaction()
+    fresh = sorted(set(parameters.user_names(host)) - names)
+    say(fresh == sorted(case._names("Case3").values()), "one more, beside a box that was changed: its own sizes, nothing left over", fresh)
+    last = electronics.designs(host)[-1]
+    say(close(value(case.enclosures(last)[0], "Floor"), 2) and components.is_inside(case.enclosures(last)[0], third), "... as they are in its own design")
+    host.undo()
+    say(set(parameters.user_names(host)) == names and len(electronics.designs(host)) == 3, "... and one Undo takes them away")
     App.closeDocument(host.Name)
 
     saved, _hidden, _left = save_copy_ui.copy_to_design(b3d.component(obj))
     say([len(electronics.read(one).board.footprints) for one in electronics.designs(saved)] == [6], "Save Copy As of the board: its circuit is in the new design")
+    saved.UndoMode = 1
+    follows(electronics.designs(saved)[0], "Save Copy As of the board", box_too=False)
+    place = b3d.component(electronics.designs(saved)[0]).Placement
+    say(place.isIdentity() and not _left.words, "... at the new design's origin", place)
     untouched("Save Copy As")
+    App.closeDocument(saved.Name)
+    saved, hidden, left = save_copy_ui.copy_to_design(case.enclosures(obj)[0])
+    said = save_copy_ui.notes(hidden, left)
+    say("its board was not copied" not in said and not electronics.designs(saved), "Save Copy As of the box: two bodies, no circuit", said)
     App.closeDocument(saved.Name)
 
     pasted = instances.paste_new(b3d.component(obj))
@@ -353,6 +398,68 @@ def copies():
     if own:
         follows(own[0], "Paste New", box_too=False)
     untouched("Paste New")
+
+    # a component that holds both, and sizes that are formulas
+    parameters.add_user(doc, "Sheet", "mm", "1 mm")
+    parameters.set_user(doc, "Case_Wall", "Sheet * 2")
+    parameters.set_user(doc, "Case_Lid", "Case_Wall")
+    doc.recompute()
+    texts, boxed = electronics.texts_of(obj), state(doc, case.enclosures(obj)[0])
+    whole = components.new_component(doc, "Device")
+    for one in (b3d.component(obj), case.enclosures(obj)[0]):
+        whole.addObject(one)
+    doc.recompute()
+    names, count = set(parameters.user_names(doc)), len(electronics.designs(doc))
+    doc.openTransaction("Paste New")
+    twin = instances.paste_new(whole)
+    doc.recompute()
+    doc.commitTransaction()
+    say([o.Name for o in doc.Objects if o.TypeId == "App::VarSet"] == ["Parameters"], "one set of parameters")
+    new = electronics.designs(doc)[-1]
+    say(len(electronics.designs(doc)) == count + 1 and components.is_inside(case.enclosures(new)[0], twin), "Paste New of both: a box of its own")
+    rows = {one["name"]: one["expression"] for one in parameters.user_rows(doc)}
+    say((rows["Case2_Wall"], rows["Case2_Lid"], rows["Case_Lid"]) == ("Sheet * 2", "Case2_Wall", "Case_Wall"), "... with the same formulas", rows)
+    follows(new, "Paste New of both")
+    untouched("Paste New of both")
+    while doc.UndoNames[0] != "Paste New":
+        doc.undo()
+    doc.undo()
+    say(set(parameters.user_names(doc)) == names and len(electronics.designs(doc)) == count, "... one Undo takes all of it back")
+    doc.recompute()
+
+    # the board and the box as two copied components
+    doc.openTransaction("Paste New")
+    with electronics_carry.together() as words:
+        pair = [instances.paste_new(one) for one in (case.enclosures(obj)[0], b3d.component(obj))]
+    doc.recompute()
+    doc.commitTransaction()
+    new = electronics.designs(doc)[-1]
+    say(case.enclosures(new) == pair[:1] and b3d.component(new) is pair[1] and not words, "both picked and pasted: the box follows the pasted board", words)
+    follows(new, "both picked")
+    doc.openTransaction("Paste New")
+    with electronics_carry.together() as words:
+        alone = instances.paste_new(case.enclosures(obj)[0])
+    doc.commitTransaction()
+    say(len(words) == 1 and alone.Label in words[0] and "its board was not copied" in words[0] and case.board_of(alone) is None, "the box alone: said that it does not follow", words)
+
+    # linked, then Break Link
+    path = os.path.join(tempfile.mkdtemp(), "Device.FCStd")
+    doc.saveAs(path)
+    host = bc.new_doc("Linker")
+    host.saveAs(os.path.join(os.path.dirname(path), "Linker.FCStd"))
+    host.openTransaction("Insert")
+    linked = design_insert.insert_linked(host, doc)
+    host.recompute()
+    host.commitTransaction()
+    host.openTransaction("Break Link")
+    design_insert.break_link(linked)
+    host.recompute()
+    host.commitTransaction()
+    found = [one for one in electronics.designs(host) if case.enclosures(one)]
+    say(len(found) == 2 and len(electronics.designs(host)) == 3, "Break Link: the circuits and their boxes", [(o.Label, len(case.enclosures(o))) for o in electronics.designs(host)])
+    if found:
+        follows(found[-1], "Break Link")
+    App.closeDocument(host.Name)
     App.closeDocument(doc.Name)
 
 

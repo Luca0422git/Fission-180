@@ -457,6 +457,12 @@ def _names(prefix):
     return {name: "%s_%s" % (prefix, name) for name, _words, _value in VALUES}
 
 
+def free_prefix(doc):
+    """"Case", or "Case2" ... where there are parameters of that name."""
+    taken = {name.lower() for name in parameters.user_names(doc)}
+    return next(p for p in ["Case"] + ["Case%d" % n for n in range(2, 9999)] if not any(one.lower() in taken for one in _names(p).values()))
+
+
 def _read_values(doc, prefix):
     out = {}
     for name, full in _names(prefix).items():
@@ -577,8 +583,7 @@ def _make(obj, values, chosen, label):
         start = {name: value for name, _words, value in VALUES if value is not None}
         start.update(_started(obj, design))
         start.update(values or {})
-        taken = {name.lower() for name in parameters.user_names(doc)}
-        prefix = next(p for p in ["Case"] + ["Case%d" % n for n in range(2, 999)] if not any(one.lower() in taken for one in _names(p).values()))
+        prefix = free_prefix(doc)
         known = parameters.dimension_entries(doc)
         for name, words, _value in VALUES:
             parameters.add_user(doc, _names(prefix)[name], "mm", "%.6g mm" % start[name], words, favorite=name in ("Wall", "Clearance", "Radius", "Above", "Split"), taken=known)

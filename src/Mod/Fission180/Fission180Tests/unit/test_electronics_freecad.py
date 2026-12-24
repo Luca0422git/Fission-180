@@ -20,7 +20,7 @@ CHECKS = {  # what it calls itself: (module, how many checks)
     "library": ("elec_library_check", 25),
     "my_library": ("elec_my_library_check", 33),
     "outline": ("elec_outline_check", 39),
-    "enclosure": ("elec_enclosure_check", 76),
+    "enclosure": ("elec_enclosure_check", 137),
     "thin_path": ("elec_thin_path", 10),
 }
 

@@ -1097,9 +1097,12 @@ def paste_new(source, parent=components.KEEP, placement=None):
         raise ValueError("That component's original was deleted: Paste New cannot copy it.")
     doc = source.Document
     labels = [o.Label for o in components.list_components(doc)]
-    copy = doc.copyObject(source, True)
-    if isinstance(copy, (list, tuple)):
-        copy = copy[0]
+    before = {o.Name for o in doc.Objects}
+    from . import design_paste, design_sync
+
+    copy = design_sync.copy_all(doc, [source])[0][0]
+    # (FreeCAD copies the set of user parameters too: the copy followed that hidden second set, not Change Parameters)
+    design_paste.merge_parameters(doc, doc, [o for o in doc.Objects if o.Name not in before])
     copy.Label = core.paste_new_label(source.Label, labels)
     components.mark(copy)
     where = components.container_of(source) if parent is components.KEEP else parent

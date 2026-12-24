@@ -339,14 +339,49 @@ stop_edit.done = stopped
 stop_edit.done_what = "a thicker wall stopped: the dialog closes"
 
 
-def end():
+def paste_both():
+    """The board and its box picked, Ctrl+C, Paste New: the pasted box follows the pasted board."""
     as_before("a thicker wall")
     h.check("the wall is what it was", ec.value(keep["case"], "Wall") == 3, ec.value(keep["case"], "Wall"))
+    clipboard = lib("clipboard_ui")
+    clipboard.copy([keep["case"], lib("electronics_board3d").component(keep["obj"])])
+    clipboard.paste(new=True)
+
+
+paste_both.done = lambda: getattr(dialog(), "pasted", None) is not None
+paste_both.done_what = "Move opens on what was pasted"
+
+
+def pasted():
+    h.shot("pasted")
+    accept()
+
+
+pasted.done = closed
+pasted.done_what = "the pasted board and box stay"
+
+
+def end():
+    electronics, board_ops, case = lib("electronics"), lib("ecad.board_ops"), lib("electronics_enclosure")
+    old, new = keep["obj"], design()[-1]
+    boxes = case.enclosures(new)
+    if not h.check("the pasted board has a circuit and a box of its own", new is not old and len(boxes) == 1 and boxes != [keep["case"]], [b.Label for b in boxes]):
+        return
+    h.check("with its wall", ec.value(boxes[0], "Wall") == 3, ec.value(boxes[0], "Wall"))
+    was, first = ec.halves(boxes[0])[0].Volume, ec.halves(keep["case"])[0].Volume
+    with electronics.edit(new, "Move J1") as d:
+        fp = board_ops.footprint(d, "J1")
+        board_ops.move_to(d, fp.uid, fp.x, fp.y - 8 * MM)
+        d.board.thickness += 400_000
+    h.check("it follows its own board", ec.value(boxes[0], "Board") == 2.0 and abs(ec.halves(boxes[0])[0].Volume - was) > 1, ec.value(boxes[0], "Board"))
+    h.check("the first box does not", abs(ec.halves(keep["case"])[0].Volume - first) < 1e-3)
+    h.shot("pasted_follows")
+    h.expect_no_errors("the pasted box")
 
 
 end.done = lambda: True
 end.done_what = "the end"
 
-steps = [sketched, make, linked, broken, face, face_ok, face_seen, hole, hole_at, hole_ok, box, box_wall, box_ok, box_seen, cancel, cancelled, stop_new, stop_follow, edit_box, stop_edit, end]
+steps = [sketched, make, linked, broken, face, face_ok, face_seen, hole, hole_at, hole_ok, box, box_wall, box_ok, box_seen, cancel, cancelled, stop_new, stop_follow, edit_box, stop_edit, paste_both, pasted, end]
 
 h.run("electronics_enclosure", steps, paced_by="state")

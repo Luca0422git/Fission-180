@@ -50,6 +50,8 @@ about 9 mA, right for a small LED.
     connector in 2D and it moves in 3D.
     **CREATE > Create Enclosure from Board** makes a case round it, a box and a lid. Tick the parts that need an opening, such as the
     connector; the openings follow when the part moves. Or build your own case round the board as usual.
+    A copy of the board (**Paste New**, Insert, Save Copy As) has a circuit of its own. Pick the box together with the board: the copied
+    box then follows the copied board, with sizes of its own in Change Parameters. A box copied alone follows no board.
     Traces, pads and names are a picture on the board. You see it in the 3D view, in a picture made in **RENDER**, and in a
     **USDZ** file (to look at the board on a phone). STEP, 3MF, STL and OBJ hold shapes only; the export says so.
 
