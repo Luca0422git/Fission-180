@@ -51,7 +51,7 @@ RIM_MOST = 40000  # nodes the rims may add; above it their elements, and with th
 SMOOTH_PROP = "SimMeshSmooth"  # on the check's study: that pass (simulation.py reads it)
 SPOTS_PROP = "SimSpots"  # on a finer check's study, JSON: [[x, y, z, radius, element size]] mm (spot_fields)
 FINER_TO, FINER_BY = 0.4, 0.75  # times as long: what is asked for at a deciding place, and what it takes to say something new
-CLOSE, NEAR_MOST = 1.1, 30  # near()
+CLOSE, NEAR_MOST, BLIND_MOST = 1.1, 30, 40  # near(): places near the highest stress; creases with too long elements
 NOT_FINER = "The mesh did not get finer where the stress is highest."
 FLAT = 0.001  # of the volume of an even element with the same longest side
 FLAT_AGAIN = 0.85  # of the element size, once more
@@ -258,9 +258,18 @@ def finer_there(like, now):
 
 def near(rows, result):
     """[(place, how long the edges are there)]: the places near the highest stress (measured()'s "close"), of the load cases that could
-    decide. On a finer mesh the highest is often one of these."""
+    decide, and the creases of every load case whose elements are too long and that could still decide ("blind"), the weakest BLIND_MOST of
+    them. On a finer mesh the highest is often one of these."""
     cases = {c["id"]: c["safety"] for c in result["cases"]}
-    return [spot for row in rows if cases.get(row["id"]) and cases[row["id"]] <= score.NEAR * result["safety"] for spot in row.get("close") or ()]
+    close = [spot for row in rows if cases.get(row["id"]) and cases[row["id"]] <= score.NEAR * result["safety"] for spot in row.get("close") or ()]
+    blind, one = [], {}
+    for safety, name, spots in sorted((b for row in rows for b in row.get("blind") or () if b[0] <= score.ROUGH * result["safety"]), key=lambda b: b[0]):
+        if name not in one:  # (a crease can be weak in more than one load case)
+            one[name] = True
+            blind.append(spots)
+    if len(blind) > BLIND_MOST:
+        log("shape check: %d inside creases have elements too long to see their stress; the weakest %d get shorter ones" % (len(blind), BLIND_MOST))
+    return close + [spot for spots in blind[:BLIND_MOST] for spot in spots if spot not in close]
 
 
 def closer(study, like, also=()):
@@ -421,11 +430,17 @@ def measured(study, held=(), skin_of=None):
                 skin, number = skin_of(found.mesh), {n: k for k, n in enumerate(found.node_ids)}
                 row_of = np.array([number.get(n, -1) for n in skin.ids.tolist()], int)
             free = (row_of >= 0) & (used & ~inside)[row_of]
-            tops = skin.highest(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, CLOSE)
-            top, low = tops[0], max(tops, key=lambda t: t["low"])
+            every = skin.highest(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, score.ROUGH)
+            low = max(every, key=lambda t: t["low"])
+            tops = [t for t in every if t["stress"] * CLOSE >= low["low"]]
+            top = tops[0]
+            # (a crease whose elements are too long to see its stress may be far below the highest here, and the highest on the next mesh:
+            # 100 MPa, then 179, 2026-12-24)
+            blind = [t for t in every if t["crease"] is not None and skin.rough(t)]
             row["low"] = {"stress": low["low"], "safety": away["safety"] * away["stress"] / low["low"], "at": low["at"], "edge": low["edge"],
                           "long": low["crease"] is not None and skin.rough(low)}
-            row["points"] = [{"safety": away["safety"] * away["stress"] / t["stress"], "at": t["at"], "edge": skin.spots(t)[0][1]} for t in tops if t["crease"] is None]
+            row["points"] = [{"safety": away["safety"] * away["stress"] / t["stress"], "at": t["at"], "edge": skin.spots(t)[0][1],
+                              "own": skin.beside_own(np.array(t["at"]), max(0.5, skin.spots(t)[0][1]))} for t in tops if t["crease"] is None and not t["open"]]
             for key, corners in (("own", skin.own), ("cut", skin.cut)):
                 row[key] = [{"safety": away["safety"] * away["stress"] / u["stress"], "at": u["at"]}
                             for u in corners(np.nan_to_num(stress[row_of]), free) if u["stress"] > 0.0]
@@ -433,14 +448,17 @@ def measured(study, held=(), skin_of=None):
                 row["low"]["node"] = found.node_ids[row_of[low["node"]]]
                 places.append(row["low"])
             row["rough"] = any(skin.rough(t) for t in tops)
+            row["blind"] = [(away["safety"] * away["stress"] / t["stress"], tuple(t["crease"].a) + tuple(t["crease"].b), skin.spots(t)) for t in blind]
+            row["least"] = min((b[0] for b in row["blind"]), default=None)
             row["close"] = [spot for t in tops for spot in skin.spots(t)][:NEAR_MOST]
-            if top["crease"] is not None:  # (a mean, not a node's; the same strength)
+            if top["crease"] is not None or top["open"]:  # (a mean, or a careful number, not a node's; the same strength)
                 places.remove(away)
                 row["away"] = {
                     "stress": top["stress"], "safety": away["safety"] * away["stress"] / top["stress"], "at": top["at"],
                     "even": 1.0, "edge": top["edge"], "peak": top["peak"], "open": top["open"], "long": skin.rough(top),
                     "where": "in a crease, an inside corner of %.3g degrees %s (at one point there %.4g MPa)" % (
-                        180.0 - top["crease"].turn, "between its skin and a face that stays" if top["crease"].joint else "between two faces of its skin", top["peak"])}
+                        180.0 - top["crease"].turn, "between its skin and a face that stays" if top["crease"].joint else "between two faces of its skin", top["peak"])
+                    if top["crease"] is not None else "where its skin meets a round face (%.4g MPa there)" % top["peak"]}
             else:
                 n = row_of[top["node"]]
                 away.update(stress=float(stress[n]), safety=float(safety[n]), at=top["at"], node=found.node_ids[n])
@@ -557,8 +575,9 @@ def judged(rows, before=None, known=None, held=()):
                       # (the place that sets the number: that of an edge at its cap is beside it)
                       "places": [[p["at"], p["edge"]] for p in [beside if top is not away and _capped(low, top) else top] if p.get("edge") and p.get("at")],
                       "where": top.get("where") or "away from held edges", "open": top.get("open", ""),
-                      # (elements too long for a crease near the highest stress; for the very one whose mean sets the number)
-                      "rough": bool(row.get("rough")), "long": bool((beside if top is not away and _capped(low, top) else top).get("long")), "peak": top.get("peak")})
+                      # (elements too long for a crease near the highest stress; the safety factor at the weakest crease with such elements; those
+                      # for the very one whose mean sets the number)
+                      "rough": bool(row.get("rough")), "least": row.get("least"), "long": bool((beside if top is not away and _capped(low, top) else top).get("long")), "peak": top.get("peak")})
     worst = max(cases, key=lambda c: c["stress"] or 0.0)
     known_ = [c["safety"] for c in cases if c["safety"] is not None]
     return {
@@ -727,12 +746,12 @@ class Check:
 
     def _sharp(self, rows):
         """{"safety", "at"} where the highest stress of a load case, or one within a tenth of it, lies within an element of a sharp
-        inside corner that no rule judges (the lowest of them), or None: a corner of the part as it was drawn, or one where the new skin
-        meets a round face that stays. What a held edge does is judged() already."""
+        inside corner that a person drew (the lowest of them), or None: of the part, or of a body to keep. What a held edge does is judged()
+        already."""
         found = [dict(p, safety=min(p["safety"], core.SAFETY_CAP)) for row in rows for p in row.get("points") or ()]
         for place in sorted(found, key=lambda f: f["safety"]):
             near_ = max(0.5, place["edge"])
-            if all(inside_corner(s, place["at"], near_) for s in (self.setup.shape, self.shape)) or creases.MEANS and inside_corner(self.shape, place["at"], 0.02):
+            if place["own"] or all(inside_corner(s, place["at"], near_) for s in (self.setup.shape, self.shape)):
                 return place
         return None
 

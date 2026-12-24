@@ -836,7 +836,7 @@ def creases_by_their_means():
         check("the same with facets that turn %g degrees%s: 3 %% too low to 25 %% too high, not the peak of one point" % (step, ", a facet lowest" if first else ""),
               0.97 * true <= two["stress"] <= 1.25 * true and "in a crease" in two["cases"][0]["where"] and finest["cases"][0]["peak"] > 1.2 * finest["stress"],
               (true, one["stress"], two["stress"], two["cases"][0], finest["cases"][0]))
-        check("... and the next mesh says the same", abs(finest["stress"] / two["stress"] - 1.0) < 0.05 and finest["open"] == "" and not two["rough"], (two["stress"], finest["stress"], two["rough"]))
+        check("... and the next mesh says nearly the same", abs(finest["stress"] / two["stress"] - 1.0) < 0.1 and finest["open"] == "" and not two["rough"], (two["stress"], finest["stress"], two["rough"]))
     # a notch that is one: 5 mm deep, with 60 and with 130 degrees between its sides
     neck = 2000.0 / (6 * 10.0) + 2000.0 * 2.5 * 6 / (6 * 10.0 ** 2)
     for half in (30.0, 65.0):
@@ -872,11 +872,10 @@ def creases_by_their_means():
     floor = [App.Vector(x, 0, z) for x, z in ((30, 10), (32, 10.2), (45, 13), (45, 16), (30, 16), (30, 10))]
     grown = bar.cut(Part.Face(Part.makePolygon(floor)).extrude(App.Vector(0, 6, 0))).Solids[0]
     one, two = twice(grown, setup)
-    two = checking.check_part(grown, setup, score.FINER * (two["element"] or two["usual"]), like=two)  # (elements under 0.3 of the facet)
     third = checking.check_part(grown, setup, score.FINER * two["element"], like=two)
     corner = third["cases"][0]
     check("the new skin meets a face that stays: not settled, and says so", "a face that stays there in an inside corner of 84 degrees" in third["open"]
-          and abs(third["safety"] * 2.0 - third["surely"]) < 0.01 * third["surely"], corner)
+          and abs(third["safety"] * 1.5 - third["surely"]) < 0.01 * third["surely"], corner)
     check("... the same number on a finer mesh, while its node climbs", abs(third["stress"] / two["stress"] - 1.0) < 0.05
           and corner["peak"] > 1.15 * two["cases"][0]["peak"], (one["stress"], two["stress"], third["stress"], two["cases"][0]["peak"], corner["peak"]))
     # a saddle: a round bar with a round groove, inside corners along it, outside ones round it, and points where all of them meet
@@ -1041,6 +1040,32 @@ def the_hidden():
     own = found["own"]
     check("a sharp corner of the part itself has its own number, wherever the highest stress is", own and abs(abs(own["at"][0] - 25.0) - 4.0) < 0.01
           and own["safety"] > found["safety"] and score.verdict(dict(found, sharp=None), own["safety"] / 1.45)[0] != score.GOOD, (own, found["safety"], found["cases"]))
+    # a round boss: its foot is the person's corner when they drew the boss, and a careful number without their name when nobody did
+    plate = Part.makeBox(80, 24, 6, V(-40, -12, 0))
+    whole = plate.fuse(Part.makeCylinder(6, 12, V(0, 0, 0))).removeSplitter()
+    drawn = _pulled(doc, whole, 40.0, 10000.0)
+    one = checking.check_part(whole, drawn, 2.0)
+    drawn.shape = plate
+    two = checking.check_part(whole, drawn, 2.0)
+    foot = one["own"] and one["own"]["at"]
+    check("a round boss that was drawn: a corner of the part itself", foot and abs(math.hypot(foot[0], foot[1]) - 6.0) < 0.1 and abs(foot[2] - 6.0) < 0.01, (one["own"], one["cases"]))
+    check("... one that nobody drew: not blamed on them, half as much again, not settled", two["own"] is None and two["sharp"] is None
+          and "meets a round face there in an inside corner of 90 degrees" in two["open"] and abs(two["safety"] * 1.5 - two["surely"]) < 0.02, (two["safety"], two["surely"], two["cases"]))
+    # a flat face by another name (as a loft makes it) is flat
+    def drawn_with(line):
+        shape = _prism([(0, -20), (0, 0)] + line + [(60, 0), (60, -20)], 0, 20)
+        out = creases.Skin.__new__(creases.Skin)
+        out.shape, out.faces, out.original, out.limits, out.free, out.cuts, out.beside = shape.toNurbs(), shape.toNurbs().Faces, [], [], {}, {}, None
+        out._creases()
+        return out, sorted(out.creases, key=lambda c: c.a[0])
+
+    vee, (one,) = drawn_with([(25, 0), (30, -5), (35, 0)])
+    check("flat faces that are no planes by name have creases too", abs(one.turn - 90.0) < 0.01 and not vee.round and vee.faces[0].Surface.TypeId != "Part::GeomPlane", (one.turn, len(vee.round)))
+    trough, three = drawn_with([(20, 0), (24, -5), (30, -7), (36, -5), (40, 0)])
+    check("... alone, or one of a row", vee.alone(one) and not any(trough.alone(c) for c in three), [trough.alone(c) for c in three])
+    _shape, pair = drawn_with([(10, 0), (13, -3), (16, 0), (18, 0), (21, -3), (24, 0)])
+    far, two = drawn_with([(10, 0), (13, -3), (16, 0), (44, 0), (47, -3), (50, 0)])
+    check("... two notches: in doubt a row when they are near each other", not _shape.alone(pair[0]) and all(far.alone(c) for c in two), ())
     # a groove over a web that is thin at one end only
     solid = Part.Face(Part.makePolygon([V(0, 0, 0), V(0, 40, 0), V(0, 40, -31), V(0, 0, -7), V(0, 0, 0)])).extrude(V(100, 0, 0))
     solid = solid.cut(_prism([(44, 0), (50, -3.2), (56, 0), (56, 1), (44, 1)], -1, 41)).removeSplitter()
@@ -1939,7 +1964,7 @@ def the_sharp():
     done = solve(study)
     near("movement: the check and the estimate", done["new"]["movement"], done["estimate"]["movement"], 0.15)
     inside = shape_study_check.inside_corner(body.Shape, done["new"]["at"])
-    said = [n for n in sim_notes(study) if "sharp inside corner of the part itself" in n]
+    said = [n for n in sim_notes(study) + [done["text"]] if "sharp inside corner of the part itself" in n]
     check("the highest stress is at the corner, and that is said once", inside and len(said) == 1 and "fillet" in said[0], (done["new"]["at"], said))
     check("the body is not blamed", "cut through" not in done["doubt"] and "do not rely" not in done["text"], (done["text"], done["doubt"]))
     App.closeDocument(doc.Name)

@@ -576,7 +576,7 @@ class ShapeJob(own.OwnJob):
             notes = [n for n in notes if "estimate on cubes" not in n]  # ("so check it": it has been checked)
         if any("thinner than the" in n for n in notes):
             thin = ""  # (the engine has said it already: three sentences about one thing read like an alarm)
-        notes += ([thin] if thin else []) + [n for n in (self.answer or {}).get("notes", []) if not (corner and doubt and n == score.at_corner(at))]
+        notes += ([thin] if thin else []) + score.not_twice((self.answer or {}).get("notes", []), text + (doubt if corner else ""))
         hollow = score.hollow(int(facts.get("hollows") or 0))
         notes += [hollow] if hollow else []
         notes, text, doubt = [self.say(n) for n in notes], self.say(text), self.say(doubt)
