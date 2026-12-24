@@ -6,6 +6,7 @@ import math
 
 import FreeCAD as App
 
+from . import log
 from . import simulation_core as core
 from . import simulation_io as sio
 from . import simulation_meeting_core as rules
@@ -388,3 +389,55 @@ class Meeting:
             if past(*one) + past(*other) > room:
                 both = [" with ".join(labels[n] for n in parts(name)) for name in (one[0], other[0])]
                 self.note(WENT_PAST % tuple(both))
+
+    def _leave_out_inside(self):
+        """The moments from the first one on where the solver put one part inside another are no results
+        (simulation_meeting_core.deepest). self.went_in: the two parts, when there were such."""
+        import numpy as np
+
+        self.went_in = None
+        plain, most = self.job._plain, 0.0
+        at = {n: i for i, n in enumerate(self.node_ids)}
+        xyz = np.array([plain.nodes[n] for n in self.node_ids], dtype=float)
+        owner = {}
+        for index in range(1, len(self.job._owners) + 1):
+            for volume in plain.groups["Solid"][index][0] if self.meet else ():
+                owner[volume] = index
+
+        def rows(faces):
+            corners = [[plain.volumes[v][k] for k in sio.CCX_TET_FACES[n - 1]] for v, n in faces]
+            return np.array([[at[n] for n in c] for c in corners if all(n in at for n in c)], dtype=int)
+
+        looks = []
+        for one, other in self.meet:
+            for mine, its in ((one, other), (other, one)):
+                solids = {owner[v] for v, _n in its if v in owner}
+                body = [plain.volumes[v][:4] for v, index in owner.items() if index in solids]
+                body = np.array([[at[n] for n in c] for c in body if all(n in at for n in c)], dtype=int)
+                points, skin = rows(mine), rows(its)
+                if len(points) and len(skin) and len(body):
+                    # (a node the two share is on both)
+                    points = np.setdiff1d(points, body)
+                    looks.append((points, body, skin, mine[0][0], its[0][0]))
+        for k, row in enumerate(self.fields):
+            now = xyz + row["displacement"]
+            for points, body, skin, mine, its in looks:
+                if self.job._cancelled_check():
+                    return
+                deep, share = rules.deepest(now[points], now[body], now[skin])
+                most = max(most, share)
+                if share <= rules.INSIDE:
+                    continue
+                names = tuple(self.job._owners[owner[v] - 1].Label for v in (mine, its))
+                told = (row["seconds"], names[0], deep, names[1])
+                log("simulation: at %.4g %s is %.3g mm inside %s: left out from there" % told)
+                if not k:
+                    wrong = core.SimulationError(rules.WENT_IN_AT_ONCE % names)
+                    wrong.whole = True
+                    raise wrong
+                self.went_in = names
+                self.fields = self.fields[:k]
+                self.reached = self.fields[-1]["seconds"]
+                return
+        if looks:
+            log("simulation: the parts overlap by at most %.2g of an element" % most)

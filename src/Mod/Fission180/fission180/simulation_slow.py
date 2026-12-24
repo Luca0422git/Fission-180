@@ -10,9 +10,11 @@ import os
 from . import log
 from . import simulation_contact_core as slow
 from . import simulation_core as core
+from . import simulation_io as sio
 from . import simulation_motion
 from . import simulation_nonlinear as steps
 from . import simulation_nonlinear_core as nl
+from . import simulation_studies as studies
 
 STATIC, SWINGS, SLOW = "static", "swings", "slow"
 BENDS = "SFBENDS"  # the elements of the parts that bend
@@ -25,10 +27,81 @@ class Quasi(simulation_motion.Moving):
         super()._fresh()
         self.phase = STATIC
         self.period = None
-        self.first_input = None
+        self.first_input = None  # of the static solve that was the last
+        self.static = set()  # the inputs of the static solves
+        self.even = None  # slow.even_steps()'s for the solve that runs
         self.alone = None  # the moments of a static solve with a force that cannot be
         self.wrong = None  # slow.judge()'s of the slow solve
+        self.slopes = []
         self.lively = None  # the most kinetic energy, as a share of the strain energy
+
+    # -- is the mesh fine enough
+    def _contact_cards(self, cards):
+        super()._contact_cards(cards)
+        self.slopes = []
+        try:
+            for _label, a, b in self.contacts:
+                for mine, other in ((a, b), (b, a)):
+                    if mine not in self.rigid:
+                        self.slopes += self._slopes(mine, other)
+        except (KeyError, IndexError, ValueError) as exc:  # (only a note depends on it)
+            log("simulation: could not look at the slopes of the parts: %s" % exc)
+
+    def _slopes(self, mine, other):
+        """[(label, its nodes, length along the way, size of its elements)] of a body's flat faces that
+        stand at an angle to the way the other body comes."""
+        import numpy as np
+
+        ways = self._ways(mine), self._ways(other)
+        if None in ways:
+            return []
+        far = [
+            max(ways[0][k][1], -ways[0][k][0]) + max(ways[1][k][1], -ways[1][k][0])
+            for k in range(3)
+        ]
+        far = np.array(far)
+        if not far.any() or np.count_nonzero(far > 0.05 * far.max()) > 1:
+            return []  # (one straight way only: along two axes at once it is not known which way)
+        axis = int(far.argmax())
+        plain, out = self.job._plain, []
+        low, high = (np.sin(np.radians(a)) for a in slow.SLOPES)
+        for index, solids in studies._sim()._face_solids(self.job._model_shape).items():
+            if len(solids) != 1 or self.job._owners[solids[0] - 1].Name != mine:
+                continue
+            group = plain.groups["Face"].get(index)
+            faces = sio.element_faces(plain, list(group[0])) if group else []
+            if not faces:
+                continue
+            corners = [
+                [plain.nodes[plain.volumes[v][k]] for k in sio.CCX_TET_FACES[n - 1]]
+                for v, n in faces
+            ]
+            corners = np.array(corners, dtype=float)
+            cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+            area = np.linalg.norm(cross, axis=1)
+            normal = np.abs(cross / area[:, None])
+            if np.ptp(normal, axis=0).max() > 0.01:
+                continue  # (a round face)
+            if not low < normal[0][axis] < high:
+                continue
+            along = corners[:, :, axis]
+            size = 1.52 * float(
+                np.sqrt(np.median(area) / 2.0)
+            )  # (the side of a triangle of that area)
+            label = next(o.Label for o in self.job._owners if o.Name == mine)
+            out.append((label, set(group[1]), float(along.max() - along.min()), size))
+        return out
+
+    def gather(self):
+        pressed = set()
+        for row in self.fields:
+            if row["contact"] is not None:
+                ids, values = row["contact"]
+                pressed.update(n for n, v in zip(ids, values) if len(v) >= 4 and v[3] > 0)
+        touched = [row[:1] + row[2:] for row in self.slopes if len(row[1] & pressed) > 2]
+        for label, count, size in slow.coarse(touched):
+            self.note(slow.COARSE % (nl.fmt(count), label, "%s mm" % nl.fmt(slow.two_digits(size))))
+        yield from super().gather()
 
     # -- the inputs
     def _write(self, path):
@@ -96,13 +169,12 @@ class Quasi(simulation_motion.Moving):
 
     def step(self, inner, plastic, contact):
         if self.phase != SLOW:
-            least = slow.LEAST_STATIC / self.end if self.touching else nl.SMALLEST
-            return nl.static_step(
-                self.kept, True, inner, False, plastic=plastic, contact=contact, least=least
-            )
-        out = slow.slow_step(self.end, self.pace, nl.PATIENT) + inner
+            return super().step(inner, plastic, contact)
+        equal, between = self.even if self.even else (None, 0)
+        out = slow.slow_step(self.end, self.pace, nl.PATIENT, equal) + inner
         out += "*EL PRINT,ELSET=%s,%s,TOTALS=ONLY\nELSE,ELKE\n" % (BENDS, nl.OUTPUT)
-        return out + nl.results_asked(plastic, contact)
+        out += nl.results_asked(plastic, contact)
+        return out.replace(nl.OUTPUT, "FREQUENCY=%d" % between) if equal else out
 
     def watch(self):
         super().watch()
@@ -118,23 +190,30 @@ class Quasi(simulation_motion.Moving):
             return self._start_slow()
         reached, _count = self._sta()
         short = reached < self.end * (1 - 1e-6)
-        if self.phase == SLOW:
-            if short:
-                self._say_why(reached)
-                self.tries.append((self.job._input, self.kept, reached))
-                best = max(self.tries, key=lambda row: row[2])
-                if not best[2]:
-                    raise core.SimulationError(steps.NO_START)
-                if best[0] == self.first_input:  # (the static solve came further)
-                    self.phase, self.pace = STATIC, 1.0
-                self.job._input, self.kept, reached = best
-            return self._take(reached)
-        if not short or not self.touching or (not reached and not nl.gave_up(self.job._output)):
-            return super().solved()
-        self._say_why(reached)
-        self.tries.append((self.job._input, self.kept, reached))
-        self._ask_swings("found no balance at %.4g of %.4g" % (reached, self.end))
-        return True
+        if self.phase == STATIC:
+            # (both static tries first, as they always were: a block that starts to slide needs shorter
+            # increments than a hook that will never get over its catch, so the first try tells nothing)
+            if not short or not self.tries or not self.touching:
+                return super().solved()
+            self._say_why(reached)
+            self.tries.append((self.job._input, self.kept, reached))
+            self._ask_swings("found no balance at %.4g of %.4g" % (reached, self.end))
+            return True
+        if short:
+            self._say_why(reached)
+            self.tries.append((self.job._input, self.kept, reached))
+            if self.even:
+                log("simulation: once more, with steps as the solver likes them")
+                self.even = None
+                self.run(self.first_input + "T", "Slowly, with the parts' mass", self._write)
+                return True
+            best = max(self.tries, key=lambda row: row[2])
+            if not best[2]:
+                raise core.SimulationError(steps.NO_START)
+            if best[0] in self.static:  # (a static solve came further)
+                self.phase, self.pace = STATIC, 1.0
+            self.job._input, self.kept, reached = best
+        return self._take(reached)
 
     def _take(self, reached):
         self.reached = min(reached, self.end)
@@ -155,6 +234,7 @@ class Quasi(simulation_motion.Moving):
     def _ask_swings(self, why):
         log("simulation: the static solve %s: once more, slowly, with the parts' mass" % why)
         self.first_input = self.job._input
+        self.static = {name for name, _kept, _reached in self.tries}
         self.phase = SWINGS
         self.run(self.first_input + "F", "Looking how the parts swing", self._write)
 
@@ -170,6 +250,7 @@ class Quasi(simulation_motion.Moving):
         self.phase, self.pace = SLOW, slow.stretch(self.period)
         log("simulation: slowest swing %.4g s, %.4g s for each step" % (self.period, self.pace))
         self.kept = self.shown
+        self.even = slow.even_steps(self.kept)
         self.run(self.first_input + "S", "Slowly, with the parts' mass", self._write)
         return True
 
@@ -195,27 +276,26 @@ class Quasi(simulation_motion.Moving):
 
     def _read(self):
         super()._read()
-        if self.phase == STATIC and self.touching and not self.tries:
-            peaks = slow.judge((), (), self._forces())["peaks"]
-            if peaks:
+        if self.phase == STATIC and self.touching:
+            self.wrong = slow.judge((), (), self._forces())
+            peaks = self.wrong["peaks"]
+            if peaks and not self.tries:
                 self.alone = ", ".join("%.4g" % self.fields[k]["seconds"] for k in peaks)
                 self.ready = False  # (goes_on)
         if self.phase == SLOW:
-            kinetic, strain = slow.energies(self.text(), BENDS)
+            moments = [field["seconds"] * self.pace for field in self.fields]
+            kinetic, strain = slow.at_moments(slow.energies(self.text(), BENDS), moments)
             self.wrong = slow.judge(kinetic, strain, self._forces())
             self.lively = max(kinetic + [0.0]) / max(strain + [1e-30])
 
     def _whole(self, load):
         super()._whole(load)
-        if self.phase != SLOW:
-            return
-        load["slow"] = {"period": self.period, "lively": self.lively}
-        self.note(slow.NOTE)
-        label = lambda k: load["moments"][k + 1][
-            "label"
-        ].lower()  # noqa: E731 (moment 0 is the start)
-        last = len(load["moments"]) - 1
-        for key in ("quick", "peaks"):
-            at = [label(k) for k in self.wrong[key] if k < last]
+        if self.phase == SLOW:
+            load["slow"] = {"period": self.period, "lively": self.lively}
+            self.note(slow.NOTE)
+        # (moment 0 is the start)
+        labels = [row["label"].lower() for row in load["moments"][1:]]
+        for key, text in slow.WRONG.items():
+            at = [labels[k] for k in (self.wrong or {}).get(key, ()) if k < len(labels)]
             if at:
-                self.note(slow.WRONG[key] % ", ".join(at[:5] + ["..."] * (len(at) > 5)))
+                self.note(text % ", ".join(at[:5] + ["..."] * (len(at) > 5)))

@@ -87,6 +87,20 @@ class TestCards(unittest.TestCase):
         self.assertNotAlmostEqual(0.03 / most, round(0.03 / most), places=3)
         self.assertEqual(lines[3], "*CONTROLS")
 
+    def test_equal_steps(self):
+        self.assertEqual(slow.even_steps([0.0, 0.1, 0.2, 1.0]), (300.0, 30))
+        per, between = slow.even_steps([k / 60 for k in range(121)])
+        self.assertAlmostEqual(per, 300.0)
+        self.assertEqual(between, 5)
+        per, between = slow.even_steps([k / 7 for k in range(1, 8)])
+        self.assertAlmostEqual(per, 301.0)
+        self.assertEqual(between, 43)
+        self.assertIsNone(slow.even_steps([0.1, 0.25]))
+        self.assertIsNone(slow.even_steps([0.0]))
+        lines = slow.slow_step(2.0, 0.03, "", 300.0).splitlines()
+        self.assertEqual(lines[1], "*DYNAMIC,DIRECT,ALPHA=-0.3")
+        self.assertEqual(lines[2], "0.0001,0.06,0.0001,0.0001")
+
     def test_ballast_has_the_energy_asked_for_and_is_out_of_the_way(self):
         box = (0.0, 0.0, 0.0, 30.0, 10.0, 5.0)
         lines = slow.ballast_cards(101, 7, box, 50.0)
@@ -112,10 +126,13 @@ class TestCards(unittest.TestCase):
 
 class TestJudge(unittest.TestCase):
     def test_energies_of_the_parts_alone(self):
-        kinetic, strain = slow.energies(ENERGY, "SFBENDS")
-        self.assertEqual(kinetic, [2.867496e-03, 1.8e-03])
-        self.assertEqual(strain, [2.598137e-04, 0.102])
-        self.assertEqual(slow.energies("", "SFBENDS"), ([], []))
+        rows = slow.energies(ENERGY, "SFBENDS")
+        self.assertEqual(
+            rows, [(3.733333e-04, 2.867496e-03, 2.598137e-04), (7.466667e-04, 1.8e-03, 0.102)]
+        )
+        self.assertEqual(slow.at_moments(rows, [7.4667e-04]), ([1.8e-03], [0.102]))
+        self.assertEqual(slow.energies("", "SFBENDS"), [])
+        self.assertEqual(slow.at_moments([], [1.0]), ([], []))
 
     def test_too_quick(self):
         strain = [0.0, 0.0001, 0.05, 0.1, 0.001]
@@ -133,6 +150,29 @@ class TestJudge(unittest.TestCase):
         self.assertEqual(peaks(100.0, 0.0, 1.0, 0.0, 100.0), [])  # small beside the rest
         self.assertEqual(peaks(1.0), [])
         self.assertEqual(slow.judge((), (), [(1, 9, 1, 1), (1, 1, 9, 1)])["peaks"], [1, 2])
+
+
+class TestMesh(unittest.TestCase):
+    def test_too_few_elements_on_a_slope(self):
+        rows = [("Hook", 1.33, 0.5), ("Hook", 0.77, 0.5), ("Catch", 5.0, 1.0)]
+        ((label, count, size),) = slow.coarse(rows)
+        self.assertEqual(label, "Hook")
+        self.assertAlmostEqual(count, 1.54)
+        self.assertAlmostEqual(size, 0.1925)
+        self.assertEqual(slow.coarse([("Hook", 2.0, 0.5), ("Hook", 0.0, 0.5)]), [])
+
+    def test_a_size_to_type(self):
+        self.assertEqual(slow.two_digits(0.1925), 0.19)
+        self.assertEqual(slow.two_digits(0.33), 0.33)
+        self.assertEqual(slow.two_digits(12.96), 12.0)
+
+
+class TestBends(unittest.TestCase):
+    def test_a_rounded_edge_gets_a_third_of_its_radius(self):
+        self.assertAlmostEqual(slow.bend_size(0.3, 0.5), 0.1)
+        self.assertIsNone(slow.bend_size(1.5, 0.5))  # (the usual elements follow it well enough)
+        self.assertIsNone(slow.bend_size(3.0, 0.5))
+        self.assertIsNone(slow.bend_size(0.0, 0.5))
 
 
 class TestWhy(unittest.TestCase):

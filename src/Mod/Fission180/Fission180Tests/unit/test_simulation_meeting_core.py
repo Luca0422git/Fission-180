@@ -103,5 +103,33 @@ class Surfaces(unittest.TestCase):
         self.assertIn("200000,1e+09,0.05", lines)
 
 
+class TestInside(unittest.TestCase):
+    def setUp(self):
+        import numpy as np
+
+        self.np = np
+        # (a cube of side 2 at the origin: six tetrahedra round the diagonal, twelve triangles)
+        c = np.array([[x, y, z] for x in (0, 2) for y in (0, 2) for z in (0, 2)], dtype=float)
+        ways = ((4, 6), (6, 2), (2, 3), (3, 1), (1, 5), (5, 4))
+        self.corners = np.array([[c[0], c[a], c[b], c[7]] for a, b in ways])
+        self.skin = np.array([[c[0], c[a], c[b]] for a, b in ways] + [[c[7], c[a], c[b]] for a, b in ways])
+
+    def deep(self, *points):
+        return meeting.deepest(self.np.array(points, dtype=float), self.corners, self.skin)[0]
+
+    def test_how_deep_a_point_lies_in_a_body(self):
+        self.assertAlmostEqual(self.deep((0.3, 0.9, 1.1)), 0.3)
+        self.assertAlmostEqual(self.deep((1.2, 0.7, 1.75), (3, 1, 1)), 0.25)
+        self.assertAlmostEqual(self.deep((0.1, 0.9, 1.1), (0.9, 1.0, 1.05)), 0.9)
+
+    def test_the_share_goes_by_the_face_next_to_it(self):
+        deep, share = meeting.deepest(self.np.array([[0.3, 0.9, 1.1]]), self.corners, self.skin)
+        self.assertAlmostEqual(share, 0.3 / 8**0.5)
+
+    def test_what_is_outside_or_only_touches(self):
+        self.assertEqual(self.deep((3, 1, 1), (-0.1, 1, 1)), 0.0)
+        self.assertLess(self.deep((2.0, 0.9, 1.1)), 1e-9)
+
+
 if __name__ == "__main__":
     unittest.main()

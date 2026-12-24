@@ -33,46 +33,49 @@ nodes: the force jumped to 33 and 43 N where 0.3 N is right.
 
 ## A snap hook
 
-Arm 20 long, 2 thick, 1 wide, E 1800, nose 0.667 over the catch, ramps 30 and 45 degrees, edges rounded 0.3, friction
-0.3; 2300 nodes, nose elements 0.5 mm. The beam formula gives 0.300 N under the catch.
+Arm 20 long, 2 thick, 1 wide, nose 0.667 over the catch, ramps 30 and 45 degrees, edges rounded 0.3, friction 0.3.
 
-**Static: no run went over the catch and back.** The increments shrink to 0.0004 of the way at the crest, without friction
-too: a hook that jumps has no balance for a moment.
+**Static goes over the catch** with the contact as above (both sides, 5 E / h, the patient controls). Through the product, ABS
+(E 2300), nose elements 0.5 mm; cut off by our own time limit at 1.58 of 2 steps (in, and most of the way out):
 
-**With mass (`*DYNAMIC`), slowly:**
+| | Bare formula | With the corrections below | Found |
+|---|---|---|---|
+| under the catch, in / out | 0.384 N | | 0.402 / 0.380 N, even to 1 % |
+| half-way up the ramp, in | 0.204 N | 0.231 N | 0.232 N |
+| half-way up the ramp, out | 0.356 N | 0.273 N | 0.280 N |
+
+3368 rounds; 136 of 582 increments were tried in vain and took more than half of them. Earlier bare decks stopped at the crest
+(contact looked at from one side only, or other controls).
+
+**The bare formula is not enough for a ramp** (P = 3 E I y / L^3, W = P (mu + tan a) / (1 - mu tan a)). Static run to half height,
+E 1800, noses of 0.5, 0.25, 0.125 mm:
+
+| Link | Off | Why, and how that was checked |
+|---|---|---|
+| bending force for the deflection, bare formula | +11.1, +10.8, +10.8 % | the force along the arm acts 1.5 mm above its axis. The same two forces as plain loads, without a catch, bend it as far (0.3487 mm for 0.3484; 0.3505 for 0.3503) |
+| along / across, with the ramp as it stands bent | +2.5, -0.7, -0.3 % | its angle measured in the bent mesh: 31.4 degrees going in, the bent arm tilts it |
+
+**With mass (`*DYNAMIC`), slowly** (E 1800, 1 E / h unless it says so; formula 0.300 N under the catch):
 
 | | Outcome |
 |---|---|
 | plain | stops at the first touch, in balance (see below) |
 | a carrier of `*MASS` elements in place of the prescribed movement | stops the same way: their energy is not in CalculiX's sum |
-| with a ballast, 20 periods a way, smallest increment 1/4 of the largest | stops where the hook lets go |
-| 10 periods, smallest 1/100 | whole way, but it swings: 0.22 to 0.37 N under the catch, kinetic energy up to 24 % |
-| 20 periods, 1/100 | **whole way in and back**, no lone peak, kinetic energy at most 4.4 % of the most strain energy |
-| the same with 5 % mass damping | no better |
+| ballast, 10 periods a way, smallest increment 1/100 of the largest | whole way, but it swings: 0.22 to 0.37 N, kinetic energy up to 24 % |
+| ballast, 20 periods, 1/100 | whole way in and back, 0.278 to 0.343 N, kinetic energy at most 4.4 %; 1600 increments, 3728 rounds, 1147 s |
+| the same, ballast x 100, smallest 1/20 (way in only) | hardly cheaper: 748 increments for 830 |
+| ballast, 300 equal increments a way (`DIRECT`; way in only) | 875 rounds for 1921, same forces; **stops on the ramp at 5 E / h** |
+| 180 or 120 equal ones | stop under the catch |
+| equal ones without ballast | stop at the first touch |
 
-Why it stopped: at a new touch CalculiX compares its sum of energies with that at the start, and asks for shorter increments
+Why it stops: at a new touch CalculiX compares its sum of energies with that at the start, and asks for shorter increments
 when it is off. The work of a prescribed movement is not in that sum. The **ballast** is one free element far away, whose energy
-is so large that the sum stays right in percent. It switches that check off, it does not repair it. So Fission 180 judges for
-itself: kinetic against strain energy of the parts, and forces that stand alone (`simulation_contact_core.judge`).
+is so large that the sum stays right in percent. It switches that check off, it does not repair it, so the energies and the forces
+that stand alone have to be judged by us. After every touch the solver also goes down to its shortest increment and lets it grow
+by 1 % at a time: that, not the ballast, sets the price.
 
-The run that went the whole way, contact stiffness 1 E / h (the product has 5):
-
-| | Formula | Found | Off |
-|---|---|---|---|
-| under the catch, going in: mean (moments) | 0.300 N | 0.314 N (0.296 to 0.343) | +4.8 % |
-| under the catch, going out: mean (moments) | 0.300 N | 0.299 N (0.278 to 0.337) | -0.4 % |
-| half-way up the ramp, in | 0.159 N | 0.109 N | **-32 %** |
-| half-way up the ramp, out | 0.279 N | 0.260 N | -7 % |
-
-The ramp is one or two elements high here, and its force goes up and down from one 0.1 mm to the next (0.135, 0.076, 0.085,
-0.121, 0.160, 0.156 N), so one place says little; 0.25 mm elements gave 0.129 N on the way in (-19 %). **Open** until
-finer meshes have been run.
-
-Time: 1147 s, 1600 increments, 3728 rounds, 0.3 s a round. Every increment converged at once; CalculiX's own
-impact rule kept them short. **Open**: how to make that cheaper.
-
-**How slowly**: the slowest swing of the parts as they are held (`*FREQUENCY`, 1 s: 414 Hz here, sideways, for the arm is
-narrower than thick; 822 Hz in its own plane). The run above went by 822 Hz; the product takes the lowest.
+One place on the ramp says little in these runs: the force swings from one 0.1 mm to the next. The slow way never ran a hook
+through the product.
 
 ## A ring pressed on a shaft
 
@@ -88,5 +91,4 @@ The end is 4.7 % off. The 67 kN at 9 mm is **not explained**, so this is no proo
 
 ## Not done
 
-A ball on a flat (Hertz); a body held by nothing but contact and friction; the hook with 5 E / h; explicit
-`*DYNAMIC` for the slow hook.
+A ball on a flat (Hertz); a body held by nothing but contact and friction; explicit `*DYNAMIC` for the slow hook.
