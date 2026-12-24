@@ -344,13 +344,13 @@ class _Rooms:
         self.up = App.Vector(*core.SIDE_VECTORS[up]) if up else None
         self.key = (self.opens, self.lean, self.foot, self.along, up)
 
-    def foot_of(self, line, out, wide, turn):
-        """`foot` for the outline `line` of a face that looks along `out`, or a little more: neither the round (`turn` mm, at the end of
+    def foot_of(self, line, out, wide, turn, foot=None):
+        """`foot` (this room's own, or the one given) for the outline `line` of a face that looks along `out`, or a little more: neither the round (`turn` mm, at the end of
         `wide`) nor what stands behind the room may be a strip along a side or in a corner of the space. (Eight faces 0.05 mm wide came
         of a round that began just before it: a strip in the finished part, and flat elements in the study, 2026-12-24.)"""
         import Part
 
-        foot = self.foot
+        foot = self.foot if foot is None else foot
         if self.sides is None:
             return foot
         (box, cube), level, found = self.sides, line.CenterOfMass.dot(out), []
@@ -562,7 +562,43 @@ def _rounded(points, turns):
     return edges
 
 
+_ROOMS = {}  # _placed's key, the profile -> (the room, where it stands): both ends of each boss, and every way of making, have the same few
+MANY = 60
+
+
+def _placed(rows, out):
+    """(a key of the outline `rows` (_outline) wherever it stands, the matrix from its own axes to the design's)."""
+    found = []
+    for i, first in enumerate(rows):
+        x = first[2] - first[1] if first[0] == "line" else first[3] - first[1]
+        if x.Length < 1e-7:
+            continue
+        at, x = first[1], x.normalize()
+        y, key = out.cross(x), []
+        for row in rows[i:] + rows[:i]:
+            key.append(row[0])
+            for value in row[1:]:
+                key += [round((value - at).dot(way), 7) + 0.0 for way in (x, y, out)] if isinstance(value, App.Vector) else [round(value, 9) + 0.0]
+        found.append((tuple(key), App.Matrix(x.x, y.x, out.x, at.x, x.y, y.y, out.y, at.y, x.z, y.z, out.z, at.z, 0, 0, 0, 1)))
+    return min(found, key=lambda f: repr(f[0]))
+
+
 def _swept(line, out, points, turns, turn=0.0):
+    """_make_room, or a copy of the room that was made for the same outline and profile elsewhere (one takes 0.2 s, and a study with three ways
+    of making has twelve and more)."""
+    outline, stands = _placed(_outline(line, out, turn), out)
+    key = outline, tuple((round(x, 9), round(z, 9)) for x, z in points), tuple(round(t, 9) for t in turns)
+    if key not in _ROOMS:
+        while len(_ROOMS) >= MANY:
+            _ROOMS.pop(next(iter(_ROOMS)))
+        _ROOMS[key] = _make_room(line, out, points, turns, turn), stands
+    room, there = _ROOMS[key]
+    room = room.copy()
+    room.transformShape(stands.multiply(there.inverse()), True)
+    return room
+
+
+def _make_room(line, out, points, turns, turn=0.0):
     """The room over the outline `line` that is as wide beside it as its profile says (_rounded), all the way round. Its sides are
     planes, cylinders, cones and tori that go over into each other: a corner in a room is a notch in the part. (Two slopes met in an edge
     of 60 degrees under a boss, and the stress there had no end: 2.53, 1.73, 1.37, 1.14 on ever finer meshes, 2026-12-24.)"""
@@ -618,10 +654,14 @@ def _swept(line, out, points, turns, turn=0.0):
     return room.Solids[0]
 
 
+LEVEL = 2.5  # cubes: the radius of the round in which a slope leaves a face's level. (It began at the face's edge, a notch of 45 degrees
+# there, and that decided the weight of a part: 44.1 g 1.87, 46.8 g 1.91 of 2, 2026-12-24.)
+
+
 def _open_room(line, out, deep, wide, how, strip=False, slope=False, clear=None):
     """The room in front of a flat face with the outline `line` (Part.Wire), `deep` along `out` (unit vector). What grows beside
     it must not meet the face in a sharp notch, where a part breaks first: the room gets wider by `wide`, in a round that starts level with
-    the face, or by a slope that prints without supports. Cutting knows only straight sides (_Rooms). strip: a slope starts a cube beside
+    the face, or by a slope that prints without supports and leaves the face's level in a round (LEVEL). Cutting knows only straight sides (_Rooms). strip: a slope starts a cube beside
     the face, level with it, where that prints too (on a face that looks sideways). slope: a slope for every way of making. clear: (a
     place, mm round it that the rounded corners of the outline must leave free). Up to the space's side, where that is near."""
     import Part
@@ -635,6 +675,7 @@ def _open_room(line, out, deep, wide, how, strip=False, slope=False, clear=None)
     try:
         turn = 0.0
         if how.of(out) == ROUND and not slope:
+            wide = max(wide, 2.25 * cube) if how.sides else wide  # (a round of less than two cubes is a corner to them)
             turn_ = 0.9 * min(wide, deep)
             far = how.foot_of(line, out, wide, turn_) + wide
             points, turns = [(0.0, 0.0), (far, 0.0), (far, deep)], [0, turn_, 0.4 * deep]
@@ -643,19 +684,29 @@ def _open_room(line, out, deep, wide, how, strip=False, slope=False, clear=None)
         else:
             lean = 1.0 / math.tan(math.radians(max(how.lean, 45.0)))
             steep = min(wide / deep, lean)
+            # (A print goes level beside the face too, but not where that would be a ceiling: there its slope starts at the face's edge.)
+            level = how.up is None or out.dot(how.up) > -0.7
             foot = how.foot_of(line, out, steep * deep, steep * deep) if strip and sideways else 0.0
             half = 0.5 * deep + how.more * cube
             points, turns = [(0.0, 0.0)], [0]
-            if foot:  # (the strip beside the face stays flat: the round begins after it)
-                foot += 2.0 * cube * math.tan(0.5 * (0.5 * math.pi - math.atan(steep)))
+            onward = steep < 0.99 * lean or sideways or opened and side <= 1.5 * half  # (a slope all the way: a ceiling must lean)
+            high = side + 1.0 if opened else deep
+            if foot or level:  # (the strip beside the face stays flat: the round begins after it)
+                part = math.tan(0.5 * (0.5 * math.pi - math.atan(steep)))
+                most = 0.5 * half * math.hypot(steep, 1.0) / part
+                if foot:
+                    bend = min(2.0 * cube, most)
+                    foot += bend * part
+                else:
+                    foot = how.foot_of(line, out, steep * ((side if opened else deep) if onward else half), 0.0, min(LEVEL * cube, most) * part)
+                    bend = foot / part
                 points.append((foot, 0.0))
-                turns.append(2.0 * cube)
-            if steep < 0.99 * lean or sideways or opened and side <= 1.5 * half:  # (a slope all the way: a ceiling must lean)
-                high = side + 1.0 if opened else deep
+                turns.append(bend)
+            if onward:
                 points.append((foot + steep * high, high))
                 turns.append(0.0 if opened else min(1.5 * cube, 0.4 * deep))
             else:  # (then straight on: what a slope that goes on takes is lost to the part)
-                points += [(steep * half, half), (steep * half, side + 1.0 if opened else deep)]
+                points += [(foot + steep * half, half), (foot + steep * half, side + 1.0 if opened else deep)]
                 turns += [2.0 * cube, 0.0 if opened else min(2.0 * cube, 0.3 * deep)]
             if not foot:  # (the corners of the outline are rounded, by little of a face that carries a load)
                 turn = 2.0 * cube if clear else min(2.0 * cube, math.sqrt(0.005 * face.Area))
@@ -1024,8 +1075,8 @@ def _tessellated(shape, step):
 
 
 # -- before it runs --------------------------------------------------------------------------------
-def precheck(study):
-    """[("error" | "warning", sentence)]: an error stops Generate."""
+def precheck(study, spaces=None):
+    """[("error" | "warning", sentence)]: an error stops Generate. spaces: a dict that gets the spaces it made, by their rooms' key."""
     from . import shape_setup, simulation_core
 
     out, sim = [], _sim()
@@ -1079,11 +1130,11 @@ def precheck(study):
     if chosen["materials"] and len(rows) < len(chosen["materials"]):
         out.append(("warning", "A material this study uses is no longer in the list."))
     if keep and not any(level == "error" for level, _t in out):
-        out += _space_checks(study, chosen, keep)
+        out += _space_checks(study, chosen, keep, spaces)
     return out
 
 
-def _space_checks(study, chosen, keep):
+def _space_checks(study, chosen, keep, made=None):
     out = []
     try:
         shapes = [(b.Label, bodies.global_shape(b, copy=False)) for b in keep]
@@ -1102,6 +1153,8 @@ def _space_checks(study, chosen, keep):
                     out.append(("error", "The starting shape does not touch %s: it has to reach every kept body." % label))
         ways = {_Rooms(making).key: making for making in reversed(core.makings(chosen))}  # (each has free room of its own shape)
         spaces = [Space(study, making) for making in ways.values()] or [Space(study)]
+        if made is not None:
+            made.update(zip(ways, spaces))
         space = spaces[-1]
         out += [("warning", text) for text in dict.fromkeys(text for one in spaces for text in one.notes)]
         step = core.step_for(space.box, chosen)
@@ -1461,12 +1514,13 @@ def generate(study, only=None):
     other = busy()
     if other is not None:
         raise GenerativeError("%s is still being worked out: wait for it, or cancel it." % other.label)
-    bad = [text for level, text in precheck(study) if level == "error"]
+    spaces = {}
+    bad = [text for level, text in precheck(study, spaces) if level == "error"]
     if bad:
         raise GenerativeError(" ".join(bad))
     _sweep()
     _sim().repair_picks(study)  # (as a simulation does before it solves)
-    run = Run(study, only)
+    run = Run(study, only, spaces)
     RUNS[study.Document.Name] = run
     return run
 
@@ -1474,7 +1528,9 @@ def generate(study, only=None):
 class Run:
     """The outcomes of one Generate. poll() from a timer (or wait()); .state "working" / "done" / "cancelled"; .tasks."""
 
-    def __init__(self, study, only=None):
+    def __init__(self, study, only=None, spaces=None):
+        """spaces: the ones that were just made for the pre-check (precheck), not to make them all again."""
+        spaces = spaces or {}
         self.study = study
         self.study_name = study.Name
         self.doc = study.Document
@@ -1483,7 +1539,7 @@ class Run:
         self.state = WORKING
         self.started = time.time()
         self.chosen = settings(study)
-        self.space = Space(study)
+        self.space = spaces.get(_Rooms().key) or Space(study)
         self.signature = fingerprint(study)
         found = materials(study)
         wishes = core.plan(self.chosen, found)
@@ -1517,7 +1573,7 @@ class Run:
             key = _Rooms(making).key
             if key in self.places:
                 continue
-            space = Space(study, making) if key != _Rooms().key else self.space
+            space = spaces.get(key) or (Space(study, making) if key != _Rooms().key else self.space)
             self.places[key] = {
                 "space": space,
                 "meshes": {
@@ -1752,7 +1808,9 @@ class Run:
 
     def _look(self, task, shape, size=0.0, like=None, fine=()):
         """Begins a Static Stress check of `shape`."""
-        self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], size, like=like, fine=fine, rib=self._rib(task))
+        setup = self.setups[task.wish["material"]["key"]]
+        setup.asked = core.asked_of(task.wish["goal"])[0] or None  # (outcomes of one material share it; core._raised: a higher one later)
+        self._check = ENGINE["check"](shape, setup, size, like=like, fine=fine, rib=self._rib(task))
 
     def _enough(self, task, shape, answers, found, check, what="it"):
         """After a check of `shape`: (True, None, "") when a finer one was begun, else (False, the answer of all of them, why the last one
@@ -1984,10 +2042,10 @@ class Run:
                 self.label, task.number, core.fmt(1e3 * again["mass"], 4), "the same shape" if again["shape"] else "another shape"))
         return again
 
-    def _no_lighter(self, task, best):
+    def _no_lighter(self, task, best, form=None):
         """[] or [why the lightest part got no lighter]."""
         weight = (task.wish["material"]["density"] or 0.0) * 1e-9
-        words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight, None, not self.chosen["thinnest"])
+        words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight, None, not self.chosen["thinnest"], form)
         body = core.decided(task.tries) if task.wish["goal"]["goal"] == core.LIGHT and best["good"] else ""
         if body:
             words += " Its strength hardly changes with its weight: %s, a body you keep, decides it. Thicker there helps." % body
@@ -2107,7 +2165,7 @@ class Run:
 
     def _laid(self, task, best):
         """(the outcome as an editable form, generative_form.cage_of's row, or None; why there is none)."""
-        if not best["good"]:
+        if not best["good"] and not best.get("unsure"):  # (a doubt about the solid is often one about its flat pieces: the form has none)
             return None, "A form is made only of a part that keeps the limits. Make a solid body of it."
         task.words = "Laying an editable form on it"
         try:
@@ -2139,10 +2197,15 @@ class Run:
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         grown = [str(n) for n in (getattr(best["made"], "facts", None) or {}).get("notes") or []]  # (an opening that grew shut, ...)
         grown = [n for n in grown if not n.startswith(voxel_body_core.OFF)] + _off(best)
+        held = None  # the form, where it holds and the solid does not
+        if box.get("form") and state != core.MEETS:
+            had = box["form"].get("found") or {}
+            part = dict(box["form"], safety=had.get("safety"), movement=had.get("movement"), mass=had.get("mass"), coarse=had.get("coarse") or "")
+            held = part if (core.taken({"state": state, "met": best.get("met", True), "make": box["make"], "goal": wish["goal"], "form": part, "title": ""}) or {}).get("take") == core.FORM else None
         weights = _weights(task, state, best)
         grew = [] if weights and wish["goal"]["goal"] == core.STIFF else _thickened(best)
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
-        notes = ([self.space.sheet] if self.space.sheet else []) + weights + self._no_lighter(task, best) + _left_out(task) + grew + ([hollow] if hollow else []) + grown + notes
+        notes = ([self.space.sheet] if self.space.sheet else []) + weights + self._no_lighter(task, best, held) + _left_out(task) + grew + ([hollow] if hollow else []) + grown + notes
         if box.get("shut"):
             notes = [SHUT % _listed(box["shut"])] + notes
         why = ""
@@ -2252,7 +2315,7 @@ class Run:
         bodies.save_meta(obj, OUT_PROP, row)
         _sim()._clean(obj)
         task.outcome, task.state, task.share = obj, DONE, 1.0
-        task.words = core.state_text(row)
+        task.words = ". ".join(x for x in (core.state_text(row), core.form_line(row).capitalize()) if x)
         self._leave(task)
 
     def _leave(self, task):
@@ -2496,6 +2559,8 @@ def _misses(row, kind):
     """[(what, state, why)] of what is made of an outcome and does not meet the limits: the form's own first, then the solid's, which the
     form is laid on."""
     found = [("The form", *core.form_state(row))] if kind == "form" and core.form_state(row) else []
+    if found and (core.taken(dict(row, stale=False)) or {}).get("take") == core.FORM:
+        return []  # (its own check says that it holds: a doubt about the solid is none about the form)
     found.append(("The solid it was laid on" if found else "It", row["state"], row.get("why") or ""))
     return [f for f in found if f[1] != core.MEETS]
 
@@ -2514,6 +2579,8 @@ def warning(row, spoken=lambda text: text, kind="solid"):
     out = ["%s does not meet what was asked: %s" % (what, spoken(why or core.state_text(dict(row, state=state)))) for what, state, why in _misses(row, kind)]
     if row["stale"]:
         out.append("It is out of date: %s" % spoken(row.get("stale_why") or core.CHANGED))
+    elif kind == "solid" and out and (core.taken(row) or {}).get("take") == core.FORM:
+        out.append("Its editable form does: make that one instead.")
     return " ".join(out)
 
 

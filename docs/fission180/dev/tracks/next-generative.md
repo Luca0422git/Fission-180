@@ -84,6 +84,10 @@ part says how many that were.
 - **The free rooms in front of holes and faces have no sharp corner any more.** Two of their slopes met in an edge under each boss, which became a
   notch in the part: 40.5 g looked like 2.32 and fell to 1.14 on finer and finer meshes. And you were told to round a corner you never drew.
   Now the rooms go round their corners, and only corners of bodies you drew are called yours.
+  They also leave the face they stand on gently: first level with it, then in a round. A slope that began right at the face's edge was a
+  notch too. One place keeps it: under a face that looks down in a part that is printed, because nothing level can be printed there.
+- **Raising the safety factor asks for a new check sooner.** The study looks closer only at what could come under 1.5 times what you asked
+  for. So after you raise it, a part from before counts only with 1.5 times the new number; otherwise it says "Not checked".
 - **The last sentence names the real reason** a lighter part was left out: a rib too thin to judge, a corner no mesh settles, a check that failed.
 - **A bolt has to get in.** In a milled part the room over a bolt's head stays open up to the side the cutter comes from. Any other part
   says so when new material stands in front of every mouth of a hole.

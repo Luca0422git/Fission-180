@@ -244,6 +244,8 @@ def _row(row):
         out["notes"] = row["notes"]
     if row.get("form"):
         out["editable_form"] = _form(row)
+        take = core.taken(row)
+        out["take"] = {core.SOLID: "the solid body", core.FORM: "the editable form"}[take["take"]] if take else "neither"
     return out
 
 
@@ -336,8 +338,8 @@ def make_outcome(ctx, args):
         if best is None:
             raise UserError("There is no outcome to recommend: %s Say which one with outcome." % why)
         obj = ctx.need_doc().getObject(best["name"])
-    kind = args.get("as", "solid")
     row = gen.row_of(obj)
+    kind = args.get("as") or (_core().taken(row) or {}).get("take") or "solid"  # (the one that keeps the limits)
     body = _asked(lambda: ctx.change(lambda: gen.create_now(obj, kind, args.get("hide_kept", True))))
     _follow()
     facts = dict(_row(row), body=body.Label, id=body.Name)

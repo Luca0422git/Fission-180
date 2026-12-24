@@ -75,6 +75,8 @@ def label_text(row, say):
         lines.append("SF %s" % core.safety_text(row))
     if row.get("stale") or row["state"] != core.MEETS:
         lines.append(core.status(row).lower())
+    if core.form_line(row):
+        lines.append(core.form_line(row, True))
     return "\n".join(lines)
 
 
@@ -306,6 +308,7 @@ class Chart(QtWidgets.QWidget):
         self.what, self.say, self.asked = "safety", None, None
 
     def show_rows(self, rows, chosen, what, say):
+        rows = [dict(t, title="%s (form)" % r["title"]) if t and t["take"] == core.FORM else r for r in rows for t in [core.taken(r)]]
         self.rows = [r for r in rows if r.get("mass") and r.get(what) is not None]
         self.chosen, self.what, self.say = list(chosen), what, say
         asked = {r["goal"].get("safety" if what == "safety" else "movement") for r in rows}
@@ -409,7 +412,7 @@ class Chart(QtWidgets.QWidget):
     def mouseMoveEvent(self, event):
         try:
             row = self.at(event.position() if hasattr(event, "position") else event.pos())
-            self.setToolTip(facts(row, self.say) if row is not None else "")
+            self.setToolTip(facts(row.get("whole", row), self.say) if row is not None else "")
         except Exception as exc:
             warn("generative chart: %s" % exc)
 
@@ -628,7 +631,7 @@ class ExplorePanel(QtWidgets.QWidget):
                 "★ " if r["name"] == self.best else "", r["title"], self.say.mass(r["mass"]),
                 "SF %s" % core.safety_text(r) if r.get("safety") else "not checked",
                 "\n" + core.status(r).lower() if r["stale"] or r["state"] != core.MEETS else "",
-            )  # fmt: skip
+            ) + ("\n" + core.form_line(r, True) if core.form_line(r) else "")  # fmt: skip
             item = QtWidgets.QListWidgetItem(words)
             item.setData(QtCore.Qt.UserRole, r["name"])
             item.setToolTip(facts(r, self.say))
@@ -658,7 +661,7 @@ class ExplorePanel(QtWidgets.QWidget):
                 _Number(core.safety_text(r), r.get("safety")),
                 _Number(self.say.length(r.get("movement")), r.get("movement")),
                 _Number({0: "yes", 1: "with some help", 2: "hard"}[r["make"]["level"]], r["make"]["share"]),
-                QtWidgets.QTableWidgetItem(core.status(r)),
+                QtWidgets.QTableWidgetItem(". ".join(x for x in (core.status(r), core.form_line(r).capitalize()) if x)),
             ]
             for column, cell in enumerate(cells):
                 cell.setToolTip(facts(r, self.say))
@@ -730,6 +733,9 @@ class ExplorePanel(QtWidgets.QWidget):
         lacks = gen.no_form(self.study.Document.getObject(found[0]["name"])) if one else ""
         self.make_form.setEnabled(one and not lacks)
         self.make_form.setToolTip(lacks or "\n".join(x for x in (FORM_TIP, core.form_text(found[0], self.say.length, self.say.mass) if one else "") if x))
+        take = (core.taken(found[0]) or {}).get("take") if one else None
+        for button, kind in ((self.make_body, core.SOLID), (self.make_form, core.FORM)):  # (the one that keeps the limits stands out)
+            _grey_words(button, take == kind)
         self.drop.setEnabled(bool(found))
         if _ui().active():
             before = len(generative_view.shown())
@@ -795,11 +801,12 @@ def _guarded(fn):
     return run
 
 
-def _grey_words(button):
-    """The dark and the light look grey only a push button's icon: its words too, so that it is seen it cannot be used."""
+def _grey_words(button, first=False):
+    """The dark and the light look grey only a push button's icon: its words too, so that it is seen it cannot be used. first: the one to
+    use, with a blue edge."""
     from .value_limits import _disabled_color
 
-    button.setStyleSheet("QPushButton:disabled { color: %s; }" % _disabled_color())
+    button.setStyleSheet("QPushButton:disabled { color: %s; }%s" % (_disabled_color(), " QPushButton { border: 2px solid #3d8bd9; font-weight: bold; }" if first else ""))
 
 
 def _put_away(panel):
