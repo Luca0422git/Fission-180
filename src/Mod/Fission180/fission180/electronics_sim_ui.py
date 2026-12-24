@@ -714,7 +714,7 @@ class SimPanel(QtWidgets.QScrollArea):
     def changeEvent(self, event):  # noqa: N802
         super().changeEvent(event)
         if event.type() in (QtCore.QEvent.StyleChange, QtCore.QEvent.PaletteChange) and getattr(self, "verdict", None) is not None:
-            QtCore.QTimer.singleShot(0, lambda: self._guard(lambda _v: self._colour(), None))
+            QtCore.QTimer.singleShot(0, lambda: self._guard(lambda _v: (self._colour(), self._fit()), None))
 
     def _no_verdict(self):
         self.verdict = None
@@ -725,12 +725,16 @@ class SimPanel(QtWidgets.QScrollArea):
             self.page.results().set_verdict("")
 
     def _fit(self):
-        """The list as high as its lines, up to a third of a usual window."""
+        """The list as high as its lines (the panel round it scrolls); what stands below moves at once, not with the next event."""
         high, item = 4, self.lines.topLevelItem(0)
         while item is not None:
             high += self.lines.sizeHintForIndex(self.lines.indexFromItem(item)).height()
             item = self.lines.itemBelow(item)
-        self.lines.setFixedHeight(min(high, 280))
+        high = min(high, 440)
+        if high != self.lines.height() or high != self.lines.maximumHeight():
+            self.lines.setFixedHeight(high)
+        self.widget().layout().invalidate()
+        self.widget().layout().activate()
 
     def resizeEvent(self, event):  # noqa: N802
         super().resizeEvent(event)

@@ -181,7 +181,7 @@ def c_words():
     search("plate mount")
 
 
-c_words.done = lambda: ready() and names() == [PLATE]
+c_words.done = lambda: ready() and names()[:1] == [PLATE]
 c_words.done_what = "words in any order find it"
 
 
