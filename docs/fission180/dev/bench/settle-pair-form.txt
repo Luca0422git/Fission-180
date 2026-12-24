@@ -1,0 +1,66 @@
+LOOK pair-form: the form in the design: Design from Outcome 1, valid True, 1 solids, 238 faces, 16645.37 mm3
+LOOK pair-form Outcome 1: 45.05 g, safety in the run 2.095, 238 faces, cube 2.331 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.082, 132.6 MPa at 3.98, -0.3983, 0, at the edge of what Fixed 1 holds (there 246.8 MPa, grown 1.24 times); elements 0.353 mm there, evenness 0.29
+[Fission 180] shape check: Aside: safety factor 6.721, 41.07 MPa at 1.461, 3.724, 10, at the edge of what Fixed 1 holds (there 41.07 MPa, grown 1.02 times); elements 0.348 mm there, evenness 0.34
+[Fission 180] shape check done: Done
+LOOK   mesh 1, Load Case 1: 40105 nodes, 94 s, safety 2.082, counted 132.57 MPa, at the edge of what Fixed 1 holds (there 246.8 MPa, grown 1.24 times); OUTSIDE the rims 120.52 MPa at [5.0177, -0.4497, 0.0], elements 0.815 mm
+LOOK      [5.0177, -0.4497, 0.0]: [(1.038, 90.0, 'inside', 25.133, [(251.327, 'Cylinder'), (417.077, 'Plane')])]
+LOOK   mesh 1, Aside: 40105 nodes, 94 s, safety 6.721, counted 41.067 MPa, at the edge of what Fixed 1 holds (there 41.07 MPa, grown 1.02 times); OUTSIDE the rims 39.453 MPa at [2.0515, -3.4338, 7.6425], elements 0.649 mm
+LOOK      [2.0515, -3.4338, 7.6425]: []
+LOOK   mesh 1, case 1, within 3 mm of [10.03, -9.58, 7.12]: 80.943 MPa at [10.7597, -10.4812, 9.8608], elements 0.3 mm, 177 nodes there
+LOOK      [10.7597, -10.4812, 9.8608]: [(0.14, 84.6, 'outside', 2.101, [(83.81, 'BSplineSurface'), (419.571, 'Plane')]), (0.165, 0.0, 'inside', 3.372, [(83.81, 'BSplineSurface'), (24.591, 'BSplineSurface')]), (0.218, 83.2, 'outside', 1.046, [(24.591, 'BSplineSurface'), (419.571, 'Plane')]), (1.219, 0.2, 'outside', 5.979, [(24.591, 'BSplineSurface'), (2.666, 'BSplineSurface')]), (1.219, 71.5, 'outside', 6.147, [(2.666, 'BSplineSurface'), (419.571, 'Plane')])]
+LOOK   mesh 1, case 2, within 3 mm of [10.03, -9.58, 7.12]: 28.779 MPa at [10.5828, -10.5257, 9.1154], elements 1.05 mm, 177 nodes there
+LOOK      [10.5828, -10.5257, 9.1154]: [(0.0, 0.0, 'inside', 3.372, [(83.81, 'BSplineSurface'), (24.591, 'BSplineSurface')]), (0.888, 83.4, 'outside', 2.101, [(83.81, 'BSplineSurface'), (419.571, 'Plane')]), (0.888, 83.2, 'outside', 1.046, [(24.591, 'BSplineSurface'), (419.571, 'Plane')]), (1.363, 0.2, 'outside', 5.979, [(24.591, 'BSplineSurface'), (2.666, 'BSplineSurface')]), (1.363, 71.5, 'outside', 6.147, [(2.666, 'BSplineSurface'), (419.571, 'Plane')])]
+[Fission 180] shape check: Load Case 1: safety factor 2.106, 131.1 MPa at 3.991, -0.2636, 0, at the edge of what Fixed 1 holds (there 344.7 MPa, grown 1.24 times); elements 0.138 mm there, evenness 0.29
+[Fission 180] shape check: Aside: safety factor 6.553, 42.12 MPa at 1.548, 3.688, 10, at the edge of what Fixed 1 holds (there 42.12 MPa, grown 1.02 times); elements 0.158 mm there, evenness 0.29
+[Fission 180] shape check: elements at 5.018, -0.4497, 0: 0.364 mm, before 0.815: finer
+[Fission 180] shape check: elements at 3.98, -0.3983, 0: 0.164 mm, before 0.353: finer
+[Fission 180] shape check: elements at 10.76, -10.48, 9.861: 0.155 mm, before 0.3: finer
+[Fission 180] shape check: elements at 2.051, -3.434, 7.643: 0.379 mm, before 0.649: finer
+[Fission 180] shape check: elements at 1.461, 3.724, 10: 0.156 mm, before 0.348: finer
+[Fission 180] shape check: elements at 10.58, -10.53, 9.115: 0.224 mm, before 1.05: finer
+[Fission 180] shape check done: Done
+LOOK   mesh 2, Load Case 1: 70832 nodes, 91 s, safety 2.106, counted 131.05 MPa, at the edge of what Fixed 1 holds (there 344.7 MPa, grown 1.24 times); OUTSIDE the rims 119.14 MPa (-1.1 %) at [4.9636, -0.4607, 9.7924], elements 0.63 mm
+LOOK      [4.9636, -0.4607, 9.7924]: [(1.007, 90.0, 'outside', 25.133, [(419.571, 'Plane'), (251.327, 'Cylinder')])]
+LOOK   mesh 2, Aside: 70832 nodes, 91 s, safety 6.553, counted 42.12 MPa, at the edge of what Fixed 1 holds (there 42.12 MPa, grown 1.02 times); OUTSIDE the rims 39.636 MPa (+0.5 %) at [1.598, 3.6669, 5.1916], elements 0.556 mm
+LOOK      [1.598, 3.6669, 5.1916]: []
+LOOK   mesh 2, case 1, within 3 mm of [10.03, -9.58, 7.12]: 82.714 MPa at [10.6444, -10.4673, 9.915], elements 0.135 mm, 2064 nodes there
+LOOK      [10.6444, -10.4673, 9.915]: [(0.05, 0.0, 'inside', 3.372, [(83.81, 'BSplineSurface'), (24.591, 'BSplineSurface')]), (0.085, 83.8, 'outside', 2.101, [(83.81, 'BSplineSurface'), (419.571, 'Plane')]), (0.1, 83.2, 'outside', 1.046, [(24.591, 'BSplineSurface'), (419.571, 'Plane')]), (1.099, 0.2, 'outside', 5.979, [(24.591, 'BSplineSurface'), (2.666, 'BSplineSurface')]), (1.099, 71.5, 'outside', 6.147, [(2.666, 'BSplineSurface'), (419.571, 'Plane')])]
+LOOK   mesh 2, case 2, within 3 mm of [10.03, -9.58, 7.12]: 29.483 MPa at [10.7065, -10.5349, 8.7835], elements 0.37 mm, 2064 nodes there
+LOOK      [10.7065, -10.5349, 8.7835]: [(0.134, 0.0, 'inside', 3.372, [(83.81, 'BSplineSurface'), (24.591, 'BSplineSurface')]), (1.219, 84.2, 'outside', 2.101, [(83.81, 'BSplineSurface'), (419.571, 'Plane')]), (1.224, 83.2, 'outside', 1.046, [(24.591, 'BSplineSurface'), (419.571, 'Plane')])]
+[Fission 180] shape check: Load Case 1: safety factor 2.076, 133 MPa at 4, -0.0345, 0, at the edge of what Fixed 1 holds (there 424 MPa, grown 1.24 times); elements 0.0649 mm there, evenness 0.22
+[Fission 180] shape check: Aside: safety factor 6.314, 43.72 MPa at 1.501, 3.708, 10, at the edge of what Fixed 1 holds (there 43.81 MPa, grown 1.02 times); elements 0.0679 mm there, evenness 0.31
+[Fission 180] shape check: elements at 4.964, -0.4607, 9.792: 0.354 mm, before 0.63: finer
+[Fission 180] shape check: elements at 3.991, -0.2636, 0: 0.0589 mm, before 0.138: finer
+[Fission 180] shape check: elements at 10.64, -10.47, 9.915: 0.0687 mm, before 0.135: finer
+[Fission 180] shape check: elements at 1.598, 3.667, 5.192: 0.29 mm, before 0.556: finer
+[Fission 180] shape check: elements at 1.548, 3.688, 10: 0.0743 mm, before 0.158: finer
+[Fission 180] shape check: elements at 10.71, -10.53, 8.784: 0.242 mm, before 0.37: finer
+[Fission 180] shape check done: Done
+LOOK   mesh 3, Load Case 1: 81523 nodes, 108 s, safety 2.076, counted 132.97 MPa, at the edge of what Fixed 1 holds (there 424 MPa, grown 1.24 times); OUTSIDE the rims 120.88 MPa (+1.5 %) at [4.9201, 0.5111, 0.3547], elements 0.544 mm
+LOOK      [4.9201, 0.5111, 0.3547]: [(1.011, 90.0, 'inside', 25.133, [(251.327, 'Cylinder'), (417.077, 'Plane')])]
+LOOK   mesh 3, Aside: 81523 nodes, 108 s, safety 6.314, counted 43.715 MPa, at the edge of what Fixed 1 holds (there 43.81 MPa, grown 1.02 times); OUTSIDE the rims 39.472 MPa (-0.4 %) at [1.7133, 3.6145, 4.449], elements 0.315 mm
+LOOK      [1.7133, 3.6145, 4.449]: []
+LOOK   mesh 3, case 1, within 3 mm of [10.03, -9.58, 7.12]: 82.911 MPa at [10.6786, -10.4711, 9.9013], elements 0.0646 mm, 2972 nodes there
+LOOK      [10.6786, -10.4711, 9.9013]: [(0.084, 0.0, 'inside', 3.372, [(83.81, 'BSplineSurface'), (24.591, 'BSplineSurface')]), (0.099, 84.0, 'outside', 2.101, [(83.81, 'BSplineSurface'), (419.571, 'Plane')]), (0.131, 83.2, 'outside', 1.046, [(24.591, 'BSplineSurface'), (419.571, 'Plane')]), (1.135, 0.2, 'outside', 5.979, [(24.591, 'BSplineSurface'), (2.666, 'BSplineSurface')]), (1.135, 71.5, 'outside', 6.147, [(2.666, 'BSplineSurface'), (419.571, 'Plane')])]
+LOOK   mesh 3, case 2, within 3 mm of [10.03, -9.58, 7.12]: 29.582 MPa at [10.7387, -10.5369, 8.6293], elements 0.202 mm, 2972 nodes there
+LOOK      [10.7387, -10.5369, 8.6293]: [(0.172, 0.0, 'inside', 3.372, [(83.81, 'BSplineSurface'), (24.591, 'BSplineSurface')]), (1.373, 84.5, 'outside', 2.101, [(83.81, 'BSplineSurface'), (419.571, 'Plane')]), (1.381, 83.2, 'outside', 1.046, [(24.591, 'BSplineSurface'), (419.571, 'Plane')])]
+[Fission 180] shape check: Load Case 1: safety factor 2.106, 131.1 MPa at 3.998, -0.1241, 0, at the edge of what Fixed 1 holds (there 452.8 MPa, grown 1.24 times); elements 0.0405 mm there, evenness 0.41
+[Fission 180] shape check: Aside: safety factor 6.181, 44.66 MPa at 1.609, 3.662, 10, at the edge of what Fixed 1 holds (there 44.78 MPa, grown 1.02 times); elements 0.0493 mm there, evenness 0.36
+[Fission 180] shape check: elements at 4.92, 0.5111, 0.3547: 0.373 mm, before 0.544: finer
+[Fission 180] shape check: elements at 4, -0.0345, 0: 0.0453 mm, before 0.0649: finer
+[Fission 180] shape check: elements at 10.68, -10.47, 9.901: 0.0608 mm, before 0.0646: not finer
+[Fission 180] shape check: elements at 1.713, 3.615, 4.449: 0.169 mm, before 0.315: finer
+[Fission 180] shape check: elements at 1.501, 3.708, 10: 0.0509 mm, before 0.0679: finer
+[Fission 180] shape check: elements at 10.74, -10.54, 8.629: 0.117 mm, before 0.202: finer
+[Fission 180] shape check failed: The mesh did not get finer where the stress is highest.
+LOOK   mesh 4: no answer after 139 s: The mesh did not get finer where the stress is highest.
+LOOK   mesh 4, Load Case 1, turned down, but measured: OUTSIDE the rims 119.15 MPa (-1.4 %) at [5.0358, 0.0106, 9.7404], elements 0.648 mm
+LOOK      [5.0358, 0.0106, 9.7404]: [(1.068, 90.0, 'outside', 25.133, [(419.571, 'Plane'), (251.327, 'Cylinder')])]
+LOOK   mesh 4, Aside, turned down, but measured: OUTSIDE the rims 39.509 MPa (+0.1 %) at [1.9172, 3.5106, 5.6015], elements 0.46 mm
+LOOK      [1.9172, 3.5106, 5.6015]: []
+LOOK   mesh 4, case 1, within 3 mm of [10.03, -9.58, 7.12]: 82.929 MPa at [10.677, -10.4702, 9.909], elements 0.0608 mm, 2962 nodes there
+LOOK      [10.677, -10.4702, 9.909]: [(0.083, 0.0, 'inside', 3.372, [(83.81, 'BSplineSurface'), (24.591, 'BSplineSurface')]), (0.092, 84.0, 'outside', 2.101, [(83.81, 'BSplineSurface'), (419.571, 'Plane')]), (0.124, 83.2, 'outside', 1.046, [(24.591, 'BSplineSurface'), (419.571, 'Plane')]), (1.132, 0.2, 'outside', 5.979, [(24.591, 'BSplineSurface'), (2.666, 'BSplineSurface')]), (1.132, 71.5, 'outside', 6.147, [(2.666, 'BSplineSurface'), (419.571, 'Plane')])]
+LOOK   mesh 4, case 2, within 3 mm of [10.03, -9.58, 7.12]: 29.619 MPa at [10.6449, -10.5375, 8.6275], elements 0.109 mm, 2962 nodes there
+LOOK      [10.6449, -10.5375, 8.6275]: [(0.079, 0.0, 'inside', 3.372, [(83.81, 'BSplineSurface'), (24.591, 'BSplineSurface')]), (1.375, 83.8, 'outside', 2.101, [(83.81, 'BSplineSurface'), (419.571, 'Plane')]), (1.376, 83.2, 'outside', 1.046, [(24.591, 'BSplineSurface'), (419.571, 'Plane')])]
+LOOK done
