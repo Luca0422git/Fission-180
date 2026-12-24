@@ -14,6 +14,7 @@ APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 from fission180 import electronics_canvas as c  # noqa: E402
 from fission180 import electronics_draw as d  # noqa: E402
+from fission180.ecad import model  # noqa: E402
 
 MM = 1_000_000
 
@@ -42,6 +43,36 @@ def canvas(size=(800, 600), **more):
     made.resize(*size)
     made.fit()
     return made
+
+
+class Told(unittest.TestCase):
+    """The line under the picture: orange only for what needs attention, good news in the colour of all text."""
+
+    def test_colours(self):
+        page = c.EditorPage(canvas())
+        page.resize(900, 600)
+        self.addCleanup(page.deleteLater)
+
+        def colour():
+            page.grab()
+            picture = page.words.grab().toImage()
+            found = {}
+            for x in range(picture.width()):
+                for y in range(picture.height()):
+                    one = picture.pixelColor(x, y)
+                    found[one.name()] = found.get(one.name(), 0) + 1
+            return [name for name in ("#ffb74d", "#c3cad4") if found.get(name)]
+
+        page._hint("Click a pad")
+        self.assertEqual(colour(), ["#c3cad4"])
+        page.tell("There is no room for a via here.")
+        self.assertEqual(colour(), ["#ffb74d"])
+        page.canvas.tell(model.Fact("22 of 22 connections routed."))  # (also straight after a refusal, and through the signal)
+        self.assertEqual((page.words.text(), colour()), ("22 of 22 connections routed.", ["#c3cad4"]))
+        page.canvas.tell("3 connections still to be routed.")
+        self.assertEqual(colour(), ["#ffb74d"])
+        page._hint_back()
+        self.assertEqual(colour(), ["#c3cad4"])
 
 
 class Finding(unittest.TestCase):

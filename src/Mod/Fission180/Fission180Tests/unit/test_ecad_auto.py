@@ -155,6 +155,15 @@ class Wires(unittest.TestCase):
         r = layout.Router([], pins, [((-10 * g, -6 * g), (10 * g, -6 * g), "n")])
         self.assertEqual(r.route((0, 0), "a", "n"), [(0, 0), (0, -6 * g)])
 
+    def test_no_wire_crosses_where_a_label_holds_its_net(self):
+        # (a label on a crossing names both wires: the drawing of two transistors that switch each other off was refused)
+        g = self.G
+        r = layout.Router([], {(0, 0): (1, 0, "a"), (10 * g, 0): (-1, 0, "b")}, [((5 * g, -5 * g), (5 * g, 5 * g), "c")])
+        self.assertEqual(r.route((0, 0), "a", "b"), [(0, 0), (10 * g, 0)])
+        r.names.append(((5 * g, 0), "c"))
+        points = r.route((0, 0), "a", "b")
+        self.assertFalse(any(ay == by == 0 and min(ax, bx) <= 5 * g <= max(ax, bx) for (ax, ay), (bx, by) in zip(points, points[1:])))
+
     def test_no_way(self):
         g = self.G
         walls = [(-3 * g, -3 * g, 3 * g, -2 * g), (-3 * g, 2 * g, 3 * g, 3 * g), (-3 * g, -3 * g, -2 * g, 3 * g),

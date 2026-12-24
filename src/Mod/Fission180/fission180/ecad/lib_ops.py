@@ -278,7 +278,7 @@ def delete_part(design, name):
     _tidy(design, part)
     count = len(_placed(design, part))
     if count:
-        did.notes.append("%s is out of the library. The %s in the schematic stay%s." % (part.name, "one" if count == 1 else "%d" % count, "s" if count == 1 else ""))
+        did.notes.append(m.Fact("%s is out of the library. The %s in the schematic stay%s." % (part.name, "one" if count == 1 else "%d" % count, "s" if count == 1 else "")))
     return did
 
 
@@ -331,7 +331,7 @@ def own_symbol(design, name, did=None):
     design.library.symbols.append(made)
     part.symbol = made.id
     if did is not None:
-        did.notes.append("%s has a symbol of its own now: Fission 180's %s stays as it is." % (part.name, symbol.name))
+        did.notes.append(m.Fact("%s has a symbol of its own now: Fission 180's %s stays as it is." % (part.name, symbol.name)))
     return made
 
 
@@ -354,7 +354,7 @@ def own_footprint(design, name, did=None):
         made = old.copy()
         made.origin = _copied(old, "")
         if did is not None:
-            did.notes.append("%s has a footprint of its own now: Fission 180's %s stays as it is." % (part.name, old.name))
+            did.notes.append(m.Fact("%s has a footprint of its own now: Fission 180's %s stays as it is." % (part.name, old.name)))
     made.name, made.library = _footprint_name(design, part.name), OWN
     design.library.footprints.append(made)
     part.footprint = made.id
@@ -914,7 +914,7 @@ def draw_outline(design, name, width, length, yard=250_000, silk=True):
             old.x, old.y, old.layer = new.x, new.y, old.layer or new.layer
     did.changed.append(footprint)
     if gone:
-        did.notes.append("The outline, silkscreen and courtyard that were there are replaced.")
+        did.notes.append(m.Fact("The outline, silkscreen and courtyard that were there are replaced."))
     return did
 
 
@@ -1366,9 +1366,9 @@ def update_placed(design, names=None):
         did.board = sync.follow(design)
         did.notes += did.board.notes
     if not did.changed:
-        did.notes.append("None of them is placed.")
+        did.notes.append(m.Fact("None of them is placed."))
         return did
-    did.notes.insert(0, "%d placed part%s brought up to date%s." % (len(references), "" if len(references) == 1 else "s", ", %d package%s on the board changed" % (count, "" if count == 1 else "s") if count else ""))
+    did.notes.insert(0, m.Fact("%d placed part%s brought up to date%s." % (len(references), "" if len(references) == 1 else "s", ", %d package%s on the board changed" % (count, "" if count == 1 else "s") if count else "")))
     if moved:
         words = ", ".join(moved[:6]) + (" and %d more" % (len(moved) - 6) if len(moved) > 6 else "")
         did.notes.append("%s: at another place now, the net did not follow. Draw it anew, then run the ERC." % words)
@@ -1546,11 +1546,11 @@ def take_in(design, library, names=None, license="", source="", replace=False):
     if len(did.notes) > 6:
         did.notes[5:] = ["%d more parts have a footprint that is in no library here." % (len(did.notes) - 5)]
     count = [sum(isinstance(one, kind) for one in did.added) for kind in (m.Symbol, m.Footprint)]
-    did.notes.insert(0, "Taken in: %d symbol%s, %d footprint%s." % (count[0], "" if count[0] == 1 else "s", count[1], "" if count[1] == 1 else "s"))
+    did.notes.insert(0, m.Fact("Taken in: %d symbol%s, %d footprint%s." % (count[0], "" if count[0] == 1 else "s", count[1], "" if count[1] == 1 else "s")))
     if drawn_as:
-        did.notes.append("%d symbol%s drawn as another one %s a drawing of %s own now." % (drawn_as, "" if drawn_as == 1 else "s", "has" if drawn_as == 1 else "have", "its" if drawn_as == 1 else "their"))
+        did.notes.append(m.Fact("%d symbol%s drawn as another one %s a drawing of %s own now." % (drawn_as, "" if drawn_as == 1 else "s", "has" if drawn_as == 1 else "have", "its" if drawn_as == 1 else "their")))
     if same:
-        did.notes.append("%d were here already, just the same." % same)
+        did.notes.append(m.Fact("%d were here already, just the same." % same))
     if clash:
         did.notes.append("Here already and different, left as %s: %s." % ("it is" if len(clash) == 1 else "they are", ", ".join(clash[:6]) + (" and %d more" % (len(clash) - 6) if len(clash) > 6 else "")))
     if not license:
@@ -1696,7 +1696,7 @@ def renew(design, loans):
         part.came = {"id": loan.id, "mark": _mark(design, part)}
         did.changed.append(part)
     if did.changed:
-        did.notes.append("New from the libraries: %s." % _some([one.name for one in did.changed]))
+        did.notes.append(m.Fact("New from the libraries: %s." % _some([one.name for one in did.changed])))
     if kept:
         did.notes.append("Changed in this design, left as %s: %s." % ("it is" if len(kept) == 1 else "they are", _some(kept)))
     return did

@@ -14,6 +14,7 @@ from . import electronics_sch_draw as sch_draw
 from . import my_library_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from .ecad import lib_ops, parts
+from .ecad.model import Fact, told
 from .electronics_library_panels import LibForm
 from .electronics_pcb_dialogs import Window
 from .electronics_pcb_panels import Row
@@ -123,7 +124,7 @@ def copy_form(page):
     def make():
         facts = {key: str(how[key]).strip() for key in ("category", "supplier", "number", "license", "source")}
         entries, notes = elec.keep(page.obj, [part.name], bool(how["replace"]), **facts)
-        page.tell(" ".join(["%s is in My Library." % entries[0].name] + notes))
+        page.tell(told([Fact("%s is in My Library." % entries[0].name)] + list(notes)))
 
     return LibForm(page, "Fission180ElecLibKeep", "Copy %s to My Library" % part.name, rows, make, "Copy").show_()
 

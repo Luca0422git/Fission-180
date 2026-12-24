@@ -11,6 +11,7 @@ swing from step to step), held between two limits by diodes, copied by E."""
 
 import textwrap
 
+UNITS = {}  # {model: [(+, -, out)]} of the comparators and op amps
 IDEAL = ".model FISSION_LIMIT D(IS=1e-14 N=1)"  # (0.5 to 0.7 V at the currents used here: the limits count with 0.6)
 
 
@@ -63,6 +64,7 @@ def regulator(name, pins, volts, drop, limit, rest, line, load, adjust=0.0, enab
 
 def comparator(name, units, plus, minus, rest):
     """Comparators with open collector outputs. units: [(+, -, out)]; rest: the chip's own current (A)."""
+    UNITS["FISSION_" + name] = [tuple(unit) for unit in units]
     lines, vp, vm = [], "p%d" % plus, "p%d" % minus
     for n, (a, b, out) in zip("abcd", units):
         lines += [

@@ -19,6 +19,7 @@ from . import electronics_pcb_tools as tools
 from . import warn
 from .compat import QtCore, QtWidgets
 from .ecad import board_ops, drc, model, outline, place, tidy
+from .ecad.model import Fact
 from .electronics_canvas import Canvas, EditorPage, length_text
 from .electronics_pcb_draw import title
 from .electronics_pcb_panels import MIXED, Errors, Inspector, Layers, Row
@@ -511,7 +512,7 @@ class BoardEditor(EditorPage):
             self.canvas.turn_over(below)
             self._layer_box()
             self._arrange()
-            self.say("The board from below." if below else "The board from above.")
+            self.say(Fact("The board from below." if below else "The board from above."))
 
     # --------------------------------------------------------------------------------------------- selection
     def _chosen(self, keys):
@@ -811,7 +812,7 @@ class BoardEditor(EditorPage):
             return self.say("There are no parts on the board yet.")
         on = not all(one.locked for one in self.board.footprints)
         if self.edit("Lock All" if on else "Unlock All", lambda design: board_ops.lock(design, uids, on)):
-            self.say("All parts are locked." if on else "All parts can be moved again.")
+            self.say(Fact("All parts are locked." if on else "All parts can be moved again."))
 
     def lock_chosen_or_not(self):
         things = [self.thing(uid) for uid in self.chosen_uids()]
@@ -833,7 +834,7 @@ class BoardEditor(EditorPage):
 
         def put(x, y):
             if self.edit("Miter", lambda design: tidy.miter(design, x, y, how["size"], how["rounded"], self.canvas.tool.reach * 2)):
-                self.say("Click the next corner.")
+                self.say(Fact("Click the next corner."))
 
         def rows():
             return [Row("Corner", "choice", how["rounded"], lambda v: how.update(rounded=v), [(False, "Straight"), (True, "Rounded")]),
@@ -851,7 +852,7 @@ class BoardEditor(EditorPage):
             return self.say("There is nothing routed yet.")
         trial = self.design.copy()
         if not tidy.optimize(trial, uids):
-            return self.say("There is no needless joint in %s." % ("these traces" if chosen else "the traces"))
+            return self.say(Fact("There is no needless joint in %s." % ("these traces" if chosen else "the traces")))
         told = []
 
         def change(design):
@@ -861,7 +862,7 @@ class BoardEditor(EditorPage):
 
         self.edit("Optimize", change)
         if told:
-            self.say("%d piece%s of traces taken together. The copper is as it was." % (told[0], "" if told[0] == 1 else "s"))
+            self.say(Fact("%d piece%s of traces taken together. The copper is as it was." % (told[0], "" if told[0] == 1 else "s")))
 
     def name_chosen(self, value=False):
         """Name (N) and Value (V)."""
@@ -877,7 +878,7 @@ class BoardEditor(EditorPage):
         if kind == "graphic":
             return self.edit_text(one.uid) if one.kind == "text" else self.say("A drawing has no name.")
         self.show_panel(self.inspector)
-        return self.say("Its net is %s: choose another one beside Signal." % (one.net or "not named"))
+        return self.say(Fact("Its net is %s: choose another one beside Signal." % (one.net or "not named")))
 
     def show_by_name(self):
         """Show: a part or a net by its name."""
@@ -895,7 +896,7 @@ class BoardEditor(EditorPage):
                 box = draw.join([one.box for one in self._items_of_net(nets[0])])
                 if box:
                     self.canvas.go_to(box)
-                self.say("%s is lit up. Esc puts it out." % nets[0])
+                self.say(Fact("%s is lit up. Esc puts it out." % nets[0]))
             return None
 
         x1, y1, x2, y2 = self.canvas.view.box(self.canvas.width(), self.canvas.height())
@@ -911,7 +912,7 @@ class BoardEditor(EditorPage):
             self.say(str(exc))
             return False
         self.copied = held, board_ops.centre(self.design, uids)
-        self.say("Copied %s." % many(len(uids), "thing"))
+        self.say(Fact("Copied %s." % many(len(uids), "thing")))
         return True
 
     def paste(self):

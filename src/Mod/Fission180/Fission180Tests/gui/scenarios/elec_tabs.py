@@ -191,14 +191,33 @@ def d_second():
     _tabs().open_tab(state["obj"], "Schematic", make_page)
 
 
+def _ink(label):
+    """The colour of a label's letters: the one most pixels have after the paper's."""
+    import collections
+
+    picture = label.grab().toImage()
+    seen = collections.Counter(picture.pixelColor(x, y).name() for x in range(picture.width()) for y in range(picture.height()))
+    return [name for name, _count in seen.most_common(2)][-1]
+
+
 def f_looks():
     from fission180 import theme
+    from fission180.ecad import model
 
     for look in ("light", "neon", "dark"):
         theme.set_theme(look)
         h.settle()
         colour = canvas().grab().toImage().pixelColor(3, 3).name()
         h.check("F %s" % look, colour == _ec().Palette().hex("paper"), colour)
+        page = state["page"]
+        page._said.stop()
+        page._hint_back()
+        page._hint("Click a pad")
+        plain = _ink(page.words)
+        page.tell(model.Fact("22 of 22 connections routed."))
+        good = _ink(page.words)
+        page.tell("3 connections still to be routed.")
+        h.check("F %s: good news in the colour of all text, what is open not" % look, good == plain != _ink(page.words), (plain, good, _ink(page.words)))
         h.shot(look)
 
 
