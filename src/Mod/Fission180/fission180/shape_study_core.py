@@ -577,6 +577,31 @@ def at_corner(at):
     return "The highest stress is at a sharp inside corner of the original%s: %s" % (_place(at), FILLET)
 
 
+def at_rims(rims, result):
+    """[sentence] about the edges of what is held (shape_study_check.judged()["rims"]) where the safety factor there is lower than
+    the one that counts, or could not be judged. result: the numbers that count."""
+    lowest = result.get("safety")
+    if lowest is None or not rims:
+        return []
+    worst = min(rims, key=lambda r: r["safety"])
+    where = "Right at the edge of what %s holds%s" % (worst["label"], _place(worst["at"]))
+    if worst["share"] == 1.0:
+        if worst["times"] or worst["safety"] > lowest * (1.0 + 1e-9) or lowest >= core.SAFETY_CAP:
+            return []  # (it settled: a number like any other)
+        return ["%s the stress is highest. It could not be compared with a second mesh, so it counts." % where]
+    if worst["safety"] >= 0.98 * lowest:
+        return []
+    grew = "with elements half as big the stress there grew by %d %%" % round(100.0 * (worst["times"] - 1.0))
+    more = " (further away than usual: the held edges are too long for finer elements)" if worst["coarser"] > 1.01 else ""
+    said = "%s the calculated safety factor is %s, " % (where, fmt(worst["safety"], 3))
+    if worst["share"] > 0:
+        said += "but that is only partly settled (%s), so part of it is counted: %s." % (grew, fmt(lowest, 3))
+    else:
+        said += "but that is no real number: %s, and it would go on, because a real bolt or wall gives a little. What counts is %s, the lowest " \
+                "without the %s mm round that edge%s." % (grew, fmt(lowest, 3), fmt(worst["band"], 2), more)
+    return [said + " Check the bolt and what it presses on separately."]
+
+
 def disagree(found, estimate, corner=False):
     """A sentence when the check of the body and the estimate on the cubes do not tell the same story ("" when they do). The
     movement comes from the whole body: more than MOVEMENT_APART times apart, the body is not the shape that was worked out.
