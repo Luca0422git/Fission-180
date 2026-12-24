@@ -250,6 +250,7 @@ class Options:
         self.part = float(part) if part is not None else None
         self.mass = float(mass) if mass is not None else None
         self.thinnest = float(thinnest) if thinnest else None
+        self.typed = bool(self.thinnest)  # False: `thinnest` is the search's own second go with finer ribs, nobody's wish (shape_opt_core)
         self.mirror = tuple(bool(m) for m in mirror)
         self.planes = None if planes is None else tuple(float(p) for p in planes)
         self.make = make

@@ -886,7 +886,7 @@ def _lightest(problem, options, tuning, progress):
     for turn in range(turns):
         ask = copy.copy(options)
         if fine and not (options.thinnest or tuning.radius):
-            ask.thinnest = FEWEST * problem.grid.step
+            ask.thinnest, ask.typed = FEWEST * problem.grid.step, False
         ask.mass, ask.part = None, share
         inside = copy.copy(tuning)
         if begun and abs(math.log(share / begun)) > 0.15:
@@ -1075,7 +1075,7 @@ def _stiffest(problem, options, tuning, loads, progress):
     usual = tuning.usual
     if not asked and (result is None or bad > 1 or result.thin > 0.2 or (result.efficiency or usual) < usual):
         thin = copy.copy(options)
-        thin.thinnest = FEWEST * step
+        thin.thinnest, thin.typed = FEWEST * step, False
         kept, was, good = best, bad, best is not None and bad <= 1 and best.thin <= 0.2
         best, bad = None, 0.0
         if problem.solid.sum() < 4 * tuning.big:
@@ -1398,5 +1398,5 @@ def _finish(problem, options, tuning, loads, out, exact=True):
         density.astype(np.float32), out.history, value, share / whole, stress, full=out.full,
         mass=share * problem.grid.cell_volume * problem.density, highest=highest,
         safety=problem.yield_ / highest if problem.yield_ and highest > 0 else None,
-        movement=loads.furthest(moves, density), met=not missed, notes=missed + notes, thin=thin, only_thin=thin >= 0.2 and len(missed) == 1 and not options.thinnest,
+        movement=loads.furthest(moves, density), met=not missed, notes=missed + notes, thin=thin, only_thin=thin >= 0.2 and len(missed) == 1 and not options.typed,
     )
