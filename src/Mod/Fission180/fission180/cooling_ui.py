@@ -158,8 +158,9 @@ class CoolingPanel(simulation_panels.ItemPanel):
             many = "" if len(found) == 1 else "%d openings, " % len(found)
             holes = [o for o in found if getattr(o, "holes", 0.0)]
             if self.kind == "vent" and holes and opts["free"] is None:
-                return "%s%s around the holes, %s of them holes." % (
-                    many, area, core.area_words(sum(o.holes for o in holes), self.units))
+                wide = "" if opts["hole"] else ", %s wide" % core.width_words(min(o.hole for o in holes), self.units)
+                return "%s%s around the holes, %s of them holes%s." % (
+                    many, area, core.area_words(sum(o.holes for o in holes), self.units), wide)
             if self.kind == "vent":
                 return "%s%s, of which %s %% is open." % (many, area, simulation_core.fmt(opts["free"], 3))
             way = "outwards" if opts["flip"] else "inwards"

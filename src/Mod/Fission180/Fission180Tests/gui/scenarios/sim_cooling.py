@@ -159,7 +159,7 @@ def c_vent():
 def c_vent_ok():
     h.shot("vent")
     words = s.item_panel().way.text()
-    h.check("the slots' area", "480 mm² of them holes" in words, words)
+    h.check("the slots' area", "480 mm² of them holes, " in words and " mm wide." in words, words)
     share = s.panel_field("Fission180Sim_free", QtWidgets.QLineEdit).text()
     h.check("and what is open of it", share == "60 %", share)
     s.ok()

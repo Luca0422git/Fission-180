@@ -139,7 +139,7 @@ VALUES = {
     ),
     "vent": (
         ("free", "Open Area", "percent", "How much of it is holes"),
-        ("hole", "Hole Size", "length", "How wide one hole of the grille is (0: not known). Fine holes let less air through"),
+        ("hole", "Hole Size", "length", "How wide one hole of the grille is (0: as drawn, or not known). Fine holes let less air through"),
         ("filter", "Filter Resistance", "air pressure", "Pressure a filter mat takes at 1 m/s (0: no filter)"),
     ),
     "circuit_board": (
@@ -313,6 +313,12 @@ def area_words(mm2, units=None):
     if str((units or {}).get("length", "")) in ("in", "ft"):
         return "%s in²" % _fmt(mm2 / 645.16, 3)
     return "%s mm²" % _fmt(mm2, 3) if mm2 < 1000 else "%s cm²" % _fmt(mm2 / 100.0, 3)
+
+
+def width_words(mm, units=None):
+    """A hole's width in the design's units: "4 mm" or "0.16 in"."""
+    inch = str((units or {}).get("length", "")) in ("in", "ft")
+    return "%s in" % _fmt(mm / 25.4, 2) if inch else "%s mm" % _fmt(mm, 2)
 
 
 def _fmt(value, digits=3):

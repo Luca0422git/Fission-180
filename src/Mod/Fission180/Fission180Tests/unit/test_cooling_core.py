@@ -512,6 +512,10 @@ class Tools(unittest.TestCase):
         tools.problems({"kind": "vent", "options": {"free": None}}, out)
         self.assertEqual(out, [])
 
+    def test_a_holes_width_in_the_designs_units(self):
+        self.assertEqual(core.width_words(3.64), "3.6 mm")
+        self.assertEqual(core.width_words(4.0, {"length": "in"}), "0.16 in")
+
 
 if __name__ == "__main__":
     unittest.main()
