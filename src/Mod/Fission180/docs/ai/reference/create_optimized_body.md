@@ -38,7 +38,7 @@ Starting from this design (made by these calls):
   {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10}},
   {"tool": "create_study", "args": {"type": "shape_optimization"}},
   {"tool": "add_constraint", "args": {"kind": "fixed", "on": [{"face": {"normal": [-1, 0, 0], "count": 1}}]}},
-  {"tool": "add_load", "args": {"kind": "force", "on": [{"face": {"normal": [1, 0, 0], "count": 1}}], "magnitude": 500, "direction": "vector", "vector": [0, 0, -1]}},
+  {"tool": "add_load", "args": {"kind": "force", "on": [{"face": {"normal": [1, 0, 0], "count": 1}}], "magnitude": 200, "direction": "vector", "vector": [0, 0, -1]}},
   {"tool": "study_settings", "args": {"shape": {"percent": 60, "cube": 2.5}}},
   {"tool": "solve_study", "args": {}}
 ]

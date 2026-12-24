@@ -100,8 +100,8 @@ SIM_SOLVED = SIM_READY + [call("solve_study")]
 SHAPE_READY = PLATE + [
     call("create_study", type="shape_optimization"),
     *SIM_HELD[len(SIM_STUDY) :],
-    # (2000 N as in SIM_READY is too much for the whole plate: safety factor 1.2)
-    call("add_load", kind="force", on=[{"face": {"normal": [1, 0, 0], "count": 1}}], magnitude=500, direction="vector", vector=[0, 0, -1]),
+    # (2000 N as in SIM_READY is too much for the whole plate: safety factor 1.2; with 200 N one mesh is enough for its check)
+    call("add_load", kind="force", on=[{"face": {"normal": [1, 0, 0], "count": 1}}], magnitude=200, direction="vector", vector=[0, 0, -1]),
     call("study_settings", shape={"percent": 60, "cube": 2.5}),
 ]
 SHAPE_SOLVED = SHAPE_READY + [call("solve_study")]

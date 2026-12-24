@@ -20509,7 +20509,7 @@
        }
       }
      ],
-     "magnitude": 500,
+     "magnitude": 200,
      "direction": "vector",
      "vector": [
       0,
@@ -20616,7 +20616,7 @@
        }
       }
      ],
-     "magnitude": 500,
+     "magnitude": 200,
      "direction": "vector",
      "vector": [
       0,
@@ -20729,7 +20729,7 @@
        }
       }
      ],
-     "magnitude": 500,
+     "magnitude": 200,
      "direction": "vector",
      "vector": [
       0,
