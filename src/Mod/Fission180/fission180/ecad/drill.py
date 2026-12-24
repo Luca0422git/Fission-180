@@ -79,6 +79,8 @@ def holes(board, notes=None):
         matrix = footprint_matrix(placed)
         for pad in placed.pads:
             if pad.drill <= 0 or pad.kind in ("smd", "edge"):
+                if pad.drill > 0 and notes is not None:
+                    notes.append("Pad %s of %s has a hole, but is a pad for soldering on top: the hole is not drilled." % (pad.number, placed.reference))
                 continue
             x, y = apply(matrix, pad.x, pad.y)
             hole = Hole(x, y, pad.drill, plated=pad.kind != "npth", layers=(1, len(copper)), use="component",

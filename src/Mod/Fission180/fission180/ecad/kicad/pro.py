@@ -145,6 +145,7 @@ def read(text, custom=""):
     own = data.pop("fission180", None)
     if isinstance(own, dict):
         rules.exclusions += [str(x) for x in _list(own, "exclusions")]
+        rules.measured = {str(key): value for key, value in _dict(own, "measured").items() if type(value) in (int, float)}
     erc = _dict(data, "erc")
     if erc.get("rule_severities") is not None:
         rules.erc_severities = {str(k): str(v) for k, v in _dict(erc, "rule_severities").items()}
@@ -234,8 +235,8 @@ def write(rules, name=""):
     settings["drc_exclusions"] = kept
     known = {str(one[0]) if isinstance(one, list) and one else str(one) for one in kept}
     ours = [one for one in rules.exclusions if one not in known]
-    if ours:
-        data["fission180"] = {"exclusions": ours}
+    if ours or rules.measured:
+        data["fission180"] = dict({"exclusions": ours} if ours else {}, **({"measured": dict(rules.measured)} if rules.measured else {}))
     if rules.erc_severities or rules.pin_map:
         erc = _under(data, "erc")
         erc.setdefault("meta", {"version": 0})

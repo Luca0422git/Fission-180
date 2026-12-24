@@ -84,6 +84,36 @@ def test_a_flipped_part_holds_what_kicad_writes():
     assert (ref.y, ref.angle, ref.layer, ref.style.mirror) == (1_170_000, 0, "B.SilkS", True)
 
 
+def test_a_pad_that_differs_by_layer_turns_over_with_all_its_copper():
+    """The wide pad for the solder joint was on the back; on the turned part it is on the front."""
+    from fission180.ecad import items
+
+    d = model.new_design("T", 4)
+    ops.place_footprint(d, chip(pads=((0, 0),)), 0, 0)
+    fp = d.board.footprints[0]
+    pad = fp.pads[0]
+    pad.kind, pad.shape, pad.drill, pad.layers, pad.stack_mode = "thru", "circle", MM // 2, ["*.Cu", "*.Mask"], "front_inner_back"
+    pad.width = pad.height = MM
+    pad.stack = [model.PadLayer("Inner", "circle", MM, MM), model.PadLayer("B.Cu", "rect", 4 * MM, 2 * MM, 500_000, 300_000)]
+
+    def box(layer):
+        shapes = items.pad_shapes(pad, place.pad_matrix(fp, pad), layer=layer)
+        return tuple(round(v / 1000) for v in shapes[0].bounds)
+
+    front, back = box("F.Cu"), box("B.Cu")
+    ops.flip(d, [fp.uid], about=(0, 0))
+    assert box("F.Cu") == (-back[2], back[1], -back[0], back[3]) and box("B.Cu") == front
+    ops.flip(d, [fp.uid], about=(0, 0))
+    assert (box("F.Cu"), box("B.Cu")) == (front, back)
+
+
+def test_a_via_turns_over_with_its_mask(design):
+    design.board.vias.append(model.Via(0, 0, 600_000, stack=[model.PadLayer("B.Cu", width=900_000, height=900_000)], tented={"front": True, "back": False}))
+    via = design.board.vias[0]
+    ops.flip(design, [via.uid])
+    assert (via.size, via.stack[0].width, via.tented) == (900_000, 600_000, {"front": False, "back": True})
+
+
 def test_inner_layers_turn_over():
     names = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
     assert [ops.opposite(n, names) for n in names] == names[::-1]

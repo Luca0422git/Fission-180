@@ -350,6 +350,8 @@ class FabricationWindow(QtWidgets.QDialog):
                 parts.append("<p>RULES &gt; DRC in the 2D PCB lists every error and shows where it is.</p>")
         elif self.order.check_stopped:
             parts.append("<p><b style='color:%s'>The rule check was stopped</b></p>" % _amber())
+        elif self.report.schematic_errors:
+            parts.append("<p><b style='color:%s'>The board keeps its rules; look at the schematic</b></p>" % _amber())
         else:
             parts.append("<p><b>The checks found nothing wrong.</b></p>")
         if self.report.notes:
