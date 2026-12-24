@@ -980,15 +980,23 @@ test there only checks that the border is asked for.
 - **A ramp in the cubes does not round the corners at kept bodies** (tried 2026-12-24, half a cube and one cube long, three bodies).
   Rim over 45 degrees, in mm, without / half / one: 94/87/92, 90/84/60, 106/102/110. The exact cut comes after it, and one body
   got sharper. A rounding of the finished solid is untried. Compare lengths, not numbers of corners: those follow the facet size.
+- **A smooth curve through numbers that jump swings.** A body that cannot get as light as asked was pushed in as far as allowed; there
+  the depth went from +0.2 to -1.6 from one cube to the next, and the cubic refinement made slits 0.02 cubes wide in a rib that was
+  solid in the study (12 openings by the Euler number where the study had 8). Facets on the two sides of such a slit go through one
+  another: "it goes through itself". `Work.calmer` holds each refined value between its neighbours and hardly pushes (the body stays a few % heavier, and says so); it is used only
+  for a body that would be refused, so no other body changes. `pins.py` in the set counts such openings.
+- **A form with only one cage to try is a sign of those pinholes**, not of a filter that is too strict: round a sound body nearly
+  every grid of cubes gives the right number of holes.
 - **Fix the cause once, then judge the whole set.** Three changes that mended one body each broke another. Only the set showed it.
 
-**The set** (branch `next/gen-b-set`, test data, never merged) holds the inputs of 39 real optimizer results and three programs.
+**The set** (branch `next/gen-b-set`, test data, never merged) holds the inputs of 41 real optimizer results and four programs.
 FREECAD is the unpacked FreeCAD's folder with `AppRun`; `-j` the number at once; an interrupted run goes on where it stopped:
 
-    ./run.sh <checkout> <new out folder> -j 3 [name ...]                    the solids: seven criteria each, "SET ok 39 of 39"
+    ./run.sh <checkout> <new out folder> -j 3 [name ...]                    the solids: seven criteria each
     SCRIPT=forms.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    the forms: right, refused in words, or wrong
     SCRIPT=bytes.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    the old search for touching triangles against the new one
                                                                             (needs a checkout from before e3943611f15, such as fca1ffda318)
+    SCRIPT=pins.py ./run.sh <checkout> <out folder of the solids>           openings under half a cube in the finished solids
 
 Run it after every change of those files. A body that newly fails somewhere goes into `bodies/` as another one. The judge measures
 thickness and meshes on its own; "clean" and "ribs" use the code's own checks, so an error in those two would not show.
@@ -996,6 +1004,44 @@ thickness and meshes on its own; "clean" and "ribs" use the code's own checks, s
 **Time**: measure first. My guess (the crossing check) was half a second of 87; the real cause was the search for triangles whose
 boxes meet, in `mesh_boolean_core.py`, 298 of 560 seconds, only on parts with big flat faces beside fine curved ones.
 A second real case, 52,154 triangles with 446,359 pairs, went from 30 seconds to 1 with the same pairs in the same order.
+
+## Saying "strong enough", and a night of many helpers (2026-12-24, `next/generative`)
+
+A stress check that says green has to be right. What wrongly said green, and what found it:
+
+- **Two meshes that agree can both be too coarse.** 2.91 and 2.88, then 2.21 and 0.90. Ask how long the elements are for the face they
+  lie on, not only whether the number still moves. A sharp inside corner has no final stress at all: say so, suggest a fillet, and never
+  call a narrow pass there green.
+- **Leave out no place without proof.** The edge of a held face, the ends of a crease, a hole that a crease runs into, a crease below the
+  highest place: each one left out hid a part that was too weak. What is left out must be shown harmless in its own test.
+- **A factor measured on one kind of shape holds for that kind.** Notches and L corners gave 1.7; holes with four and five flat sides
+  needed 2.2. Collect every kind a real body can have first, then choose once, the worst case deciding. Tell the bad number first.
+- **An estimate that one design confirms proves nothing.** The heat across a gap thinner than a cell looked safe on one box; the reviewer
+  built another and it was 17 degrees over its limit. "Not judged" is an answer.
+- **Judge by what came out, not by what was asked.** The search asked for 40 g, got the same 45 g body again and spent a quarter of an
+  hour on it. Compare bodies, then decide.
+- **Keep a check's whole answer** when it is judged again later (`shape_study_core.kept`). A list of the needed parts forgot the reason
+  for an amber, and changing a limit made it green.
+- **A key must not depend on how a body is drawn.** OpenCASCADE's `BoundBox` is measured on the display mesh: a ring of 18.000 mm is
+  17.994 once drawn and 18.000 again after reopening. `shape.copy(True, False)` has none. Box-shaped tests never show it.
+- **`hashCode()` is a memory address**, so it cannot key a cache of shapes.
+
+About tests:
+
+- **A test that sets the flag by hand** hides that the real code never sets it (`only_thin`: the rule was in, and did nothing).
+  At least one test goes the whole way.
+- **A new test must fail on the old code.** Run it there once.
+- Search a log for `BAD`, `FAIL`, `ERROR` and `Traceback` together: one word alone turned "19 of 21" into "all passed".
+- A time limit in a test is read from a clock and has room for a slow machine; a wait counts nobody else's temporary folders.
+- **A reviewer who tries to build a wrong green** found in 40 minutes what the makers' own tests had not. Give the reviewer the code and
+  the question, not the maker's reasons, and let them look again after each repair.
+
+About many helpers:
+
+- Read what a merge printed before the commit and the push. Conflict markers went out once. The script stops at a conflict, searches for
+  markers, makes the AI pages and runs the quick tests before it pushes.
+- One queue for everything heavy; the big parts go to cloud machines that keep every body they make, so that a new rule can judge the
+  same bodies again in minutes, not hours.
 
 ## Building for the Quest (Android) (2026-12-14)
 
