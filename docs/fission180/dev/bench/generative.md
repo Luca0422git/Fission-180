@@ -3,17 +3,19 @@
 Commit: `2d8758055f4fa69d4d926feaca5bad92595817d3` (`next/gen-f`), FreeCAD 1.1.4 without a window, `generative_real_check.one(name)` and `generative_bracket.main()`.
 Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a time, two cores each. No code was changed; a small wrapper outside the repository writes down every weight tried and lets the search wait 55 minutes instead of the check's own 15.
 
+**Older commit: the round on 0b6f69f158e is in generative-2.md.**
+
 ## Every run
 
 | Run | State | ok | BAD | Outcome | Weight (g) | Safety factor | Finer mesh (before -> finer) | Weights tried | Verdict | Seconds (whole run) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | mill | finished | 12 | 1 | Outcome 1 | 66.57 | 2.26 (asked 2) | 2.3 -> 2.26 | 3 | meets:  | 343.0 |
 | cut | finished | 12 | 1 | Outcome 1 | 40.65 | 2.13 (asked 2) | 2.17 -> 2.13 | 3 | meets:  | 221.3 |
-| print | running | 0 | 0 | | | | |  | |  |
+| print | finished | 13 | 0 | Outcome 1 | 48.95 | 2 (asked 2) | 2.38 -> 2 | 3 | meets:  | 553.5 |
 | pair | finished | 9 | 3 | Outcome 1 | 30.78 | 0.489 (asked none) | not run (not near the limit) | 1 | below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.489. | 248.3 |
 | pair | finished | 9 | 3 | Outcome 2 | 30.62 | 0.328 (asked none) | not run (not near the limit) | 1 | below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.328. | same run |
 | gravity | finished | 6 | 1 | Outcome 1 | 30.68 | 0.697 (asked none) | not run (not near the limit) | 1 | below: Checked with a Static Stress study: it breaks or bends for good: the safety factor is 0.697. | 128.9 |
-| bracket | running | 0 | 0 | | | | |  | |  |
+| bracket | stopped, to run on the newer commit | 0 | 0 | | | | |  | | 46.0 |
 
 ## BAD lines in full
 
@@ -140,6 +142,40 @@ wrapper done 221 s
 [Fission 180] Generative Study 1: outcome 1, a search for 41.61 g
 [Fission 180] making the body: exit 0:      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 [Fission 180] Generative Study 1: outcome 1, 41.59 g of shape 2 gives no sound solid, trying it thicker: The body could not be made into a clean solid (it goes through itself). Try cubes of another si  244.8 s  Try 2: finding the shape
+generative real task 3D print, up +Z {'goal': 'light', 'safety': 2.0, 'movement': None} done Meets the limits 545 s
+generative real ok every outcome is there 1 of 1
+generative real {'title': 'Outcome 1', 'mass': 0.048953465668317805, 'safety': 2.000476253399665, 'movement': 0.2085617869491571, 'stress': 137.96714633875703, 'state': 'meets', 'why': '', 'make': {'area': 97.17059938862873, 'kept': 0.08814962381490792, 'level': 0, 'share': 0.012223228837587544, 'words': '1.2 % of its surface hangs over flatter than 45 degrees and needs supports. The bodies you keep and their holes: 8.8 % more.'}}
+generative real ok Outcome 1: one valid closed solid 1556 faces
+generative real ok Outcome 1: the avoided body and the holes are free 0 mm3 inside
+generative real ok Outcome 1: the kept bodies are in it 0 mm3 missing
+generative real ok it holds what was asked meets:
+generative real ok it can be made so 1.2 % of its surface hangs over flatter than 45 degrees and needs supports. The bodies you keep and their holes: 8.8 % more.
+[Fission 180] simulation Study 1 - Static Stress solved: 20695 nodes, max von Mises 159.6 MPa, max displacement 0.2423 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 20695 nodes, max von Mises 52.86 MPa, max displacement 0.0628 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 1.73 (estimate 1.81), movement 0.2423 mm (estimate 0.2725), 45.07 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 0.99, too thin 0.152, met True: 15 % of the shape is thinner than the 4.66 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.
+[Fission 180] Generative Study 1: outcome 1, next: 41.61 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 41.61 g
+[Fission 180] making the body: exit 0:      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[Fission 180] Generative Study 1: outcome 1, 41.59 g of shape 3 gives no sound solid, trying it thicker: The body could not be made into a clean solid (it goes through itself). Try cubes of another size.
+[Fission 180] simulation Study 1 - Static Stress solved: 20695 nodes, max von Mises 159.6 MPa, max displacement 0.2423 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 20695 nodes, max von Mises 52.86 MPa, max displacement 0.0628 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 1.73 (estimate 1.81), movement 0.2423 mm (estimate 0.2725), 45.07 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 0.99, too thin 0.152, met True: 15 % of the shape is thinner than the 4.66 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.
+[Fission 180] Generative Study 1: outcome 1, out of reach or hanging: mesh 1.06 %, solid 1.22 %, the kept bodies' own 8.81 %
+[Fission 180] Generative Study 1: done in 545 s
+generative real ok a solid of Outcome 1 in the design 0.1 s, 18131 mm3 (the outcome: 18131)
+generative real ok the kept and avoided bodies are as they were
+generative real ok in the solid too the holes are free and the kept bodies whole 0 0
+generative real ok it weighs what the outcome does
+generative real ok one Undo takes it away
+generative real ok Redo brings it back
+generative real ok saved and opened again 2.76 MB
+generative real done 13
+wrapper done 553 s
+[Fission 180] Design from Outcome 1 made from Outcome 1
 ```
 
 ## pair: what it printed
