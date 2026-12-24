@@ -6,9 +6,14 @@
 Runs each body of bodies/ in a process of its own through voxel_solid.solid of that checkout and writes <out>/<name>.brep and
 .json; bodies already in <out> are left alone, so it can be started again. Prints a table and "SET ok 24 of 24".
 1 valid: one closed valid solid         2 clean: voxel_solid.flaw finds nothing (crossings, tiny edges, slivers, strips)
-3 gmsh: meshes at 6 and 3 mm            4 quality: the worst tetrahedron is not below 0.001 (0: flat, 1: even)
+3 gmsh: meshes at 9, 6 and 3 mm         4 quality: the worst tetrahedron is not below 0.001 (0: flat, 1: even)
+  3 and 4 as the strength check has to do it: with Gmsh's Netgen pass, and once more with 0.85 of the size where there is no
+  mesh or a worse element than that (told as "again").
 5 volume: within 1 % of what was asked  6 thin: nowhere more than half a cube thinner than the density is at that place
-7 ribs: no rib of the density missing, no opening of it closed
+  and no skin, anywhere: every place thinner than half a cube has material at least half a cube thick within one cube of it. So
+  the edge of a wedge that runs out on a face or ends in a corner is allowed, a sheet with air on both sides is not.
+7 ribs: no rib of the density missing, no opening of it closed (closed is allowed where 10 % more than the density's own
+  volume was asked for, and is told)
 Written on its own, not with the code it judges: 6 (rays) uses none of its measures. 2 and 7 are that code's own checks."""
 import argparse, json, os, pickle, subprocess, sys, time
 
@@ -81,12 +86,69 @@ def thinner(solid, density, known, origin, h, shape, vs, np):
         (thick[i],) + tuple(middle[i]) + (there[i], less[j]) + tuple(middle[j]) + (0.5 * h, bad))
 
 
+def skins(solid, h, vtk, np):
+    """(ok, words): the thin places (under half a cube, walls at less than 60 degrees to each other), and how far from each the
+    nearest place is that is at least half a cube thick."""
+    from scipy.spatial import cKDTree
+    p, t = solid.tessellate(0.02 * h)
+    p, t = np.array([tuple(q) for q in p]), np.array(t)
+    for _ in range(5):  # (big facets in pieces, so that each has one thickness)
+        c = p[t]
+        big = np.linalg.norm(c - np.roll(c, -1, axis=1), axis=2).max(axis=1) > 0.3 * h
+        if not big.any():
+            break
+        a, b, d = (c[big][:, k] for k in range(3))
+        n, u, k = int(big.sum()), t[big], np.arange(int(big.sum()))
+        x, y, z = len(p) + k, len(p) + n + k, len(p) + 2 * n + k
+        p = np.vstack([p, (a + b) / 2, (b + d) / 2, (d + a) / 2])
+        t = np.vstack([t[~big], np.column_stack([u[:, 0], x, z]), np.column_stack([x, u[:, 1], y]), np.column_stack([z, y, u[:, 2]]), np.column_stack([x, y, z])])
+    hit, middle, area, n, _keep = rays(p, t, vtk, np)
+    thin = np.zeros(len(t), dtype=bool)
+    for k in range(len(t)):
+        got = hit(middle[k] - 1e-4 * n[k], middle[k] - 0.5 * h * n[k])
+        thin[k] = bool(got) and n[got[1]] @ n[k] < -0.5
+    real = area > 1e-7 * h * h
+    if not (thin & real).any():
+        return True, "no place under half a cube"
+    far = cKDTree(middle[~thin & real]).query(middle[thin & real])[0]
+    k = int(np.argmax(far))
+    return far[k] <= h, "thin wedges on %.1f mm2, at most %.2f mm deep, at (%.1f, %.1f, %.1f)" % ((area[thin & real].sum(), far[k]) + tuple(middle[thin & real][k]))
+
+
+def meshed(solid, size, binary, np):
+    """(each tetrahedron's quality, words) with Gmsh, as the strength check meshes it."""
+    import math, shutil, tempfile
+    folder = tempfile.mkdtemp(prefix="fission180-judge-")
+    try:
+        solid.exportBrep(os.path.join(folder, "part.brep"))
+        with open(os.path.join(folder, "part.geo"), "w", encoding="ascii") as f:
+            f.write('Merge "part.brep";\nMesh.CharacteristicLengthMax=%r;\nMesh.Optimize=1;\nMesh.OptimizeNetgen=1;\nMesh.MshFileVersion=2.2;\nMesh 3;\nSave "part.msh";\n' % size)
+        run = subprocess.run([binary, "-", "part.geo"], cwd=folder, capture_output=True, text=True, timeout=600)
+        path = os.path.join(folder, "part.msh")
+        rows = open(path, encoding="ascii").read().split("\n") if os.path.exists(path) else []
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    if not rows:
+        return np.zeros(0), run.stdout[-200:]
+    k = rows.index("$Nodes")
+    points = {int(w[0]): tuple(map(float, w[1:4])) for w in (r.split() for r in rows[k + 2 : k + 2 + int(rows[k + 1])])}
+    k = rows.index("$Elements")
+    c = [r.split() for r in rows[k + 2 : k + 2 + int(rows[k + 1])]]
+    c = np.array([[points[int(i)] for i in r[3 + int(r[2]):]] for r in c if r[1] == "4"])
+    if not len(c):
+        return np.zeros(0), run.stdout[-200:]
+    six = np.abs(np.einsum("ij,ij->i", c[:, 1] - c[:, 0], np.cross(c[:, 2] - c[:, 0], c[:, 3] - c[:, 0])))
+    longest = np.max([np.linalg.norm(c[:, i] - c[:, j], axis=1) for i in range(4) for j in range(i)], axis=0)
+    return six * math.sqrt(2) / longest**3, ""
+
+
 def one(tree, out, name):
     module = os.path.join(tree, "src", "Mod", "Fission180")
     sys.path.insert(0, module)
     import FreeCAD, Part, numpy as np  # noqa: F401
     from fission180 import voxel_core, voxel_solid as vs
-    from Fission180Tests.headless.voxel_body_check import tetrahedra
+    import vtk
+    from fission180 import simulation
     folder, row = os.path.join(HERE, "bodies", name), {}
 
     def read(path):
@@ -107,16 +169,23 @@ def one(tree, out, name):
         row.update(seconds=round(time.time() - begun, 1), faces=len(s.Faces), tries=f["tries"], mended=f.get("mended"), dropped=f["dropped"])
         s.exportBrep(os.path.join(out, name + ".brep"))
         flaw, off = vs.flaw(s, h), 100 * (s.Volume / f["asked"] - 1)
-        worst = []
-        for size in (6.0, 3.0):
-            many, _volume, quality, said = tetrahedra(s, size)
-            worst.append(float(quality.min()) if many else -1.0)
+        worst, again = [], []
+        for size in (9.0, 6.0, 3.0):
+            quality = meshed(s, size, simulation._binary("gmsh"), np)[0]
+            if not len(quality) or quality.min() < 1e-3:
+                quality = meshed(s, 0.85 * size, simulation._binary("gmsh"), np)[0]
+                again.append("%g" % size)
+            worst.append(float(quality.min()) if len(quality) else -1.0)
         p, t = s.tessellate(0.02 * h)
+        made.work.halves = None  # (against the density itself, not against the body the solid was made from)
         ribs, webs = made.work.against_density(*vs.core._whole([tuple(q) for q in p], t)) if hasattr(made.work, "against_density") else ([], [])
+        flat, sheet = skins(s, h, vtk, np)
+        more = f["asked"] / float(np.maximum(np.where(known, z["density"], 0.0) * made.work.filled, made.work.held).sum() * h**3)
         ok, words = thinner(s, z["density"], known, z["origin"], h, shape, vs, np)
         row["is"] = {"valid": bool(s.isValid() and len(s.Solids) == 1 and s.isClosed()), "clean": not flaw, "gmsh": min(worst) >= 0,
-                     "quality": min(worst) >= 1e-3, "volume": abs(off) <= 1.0, "thin": bool(ok), "ribs": not ribs and not webs}
-        row["says"] = "quality %.4f %.4f, volume %+.2f %%, %s, ribs lost %d, webs %d %s" % (worst[0], worst[1], off, words, len(ribs), len(webs), flaw or "")
+                     "quality": min(worst) >= 1e-3, "volume": abs(off) <= 1.0, "thin": bool(ok and flat), "ribs": not ribs and (not webs or more > 1.1)}
+        row["says"] = "quality %.4f %.4f %.4f%s, volume %+.2f %% (%.2f of the density's), %s; %s; ribs lost %d, webs %d %s" % (
+            tuple(worst) + (" again at " + " ".join(again) if again else "", off, more, words, sheet, len(ribs), len(webs), flaw or ""))
     except Exception as exc:
         row.update(seconds=round(time.time() - begun, 1), says=repr(exc)[:400])
         row["is"] = {}
