@@ -162,6 +162,7 @@ Fission 180 works out a great many tiny moments one after the other. To keep tha
 - **A short event.** Twice the duration is about twice the work. Start with 0.001 s. If the result says that something is still pushed on when the event ends, double it; if the
   parts let go long before the end, make it shorter. Small, stiff parts let go soonest; a part that bends or is soft can touch for several milliseconds (an estimate, not measured here).
 - **Rubber takes longest.** It hardly gives in volume, which asks for very many small steps: a soft cube of 20 mm took 17 minutes for 0.001 s, and 0.01 s would take hours.
+  It is also rough: a tenth of the energy got lost in that drop. Take the force as a guide only.
 - **Leave out what does not matter**: SIMPLIFY takes away engraved text and small rounds; what is much stiffer than the rest can be a **Rigid Body**.
 
 ### What to read
