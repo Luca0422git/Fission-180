@@ -843,8 +843,8 @@ def _lightest(problem, options, tuning, progress):
     ratio = _strain(problem, options, full)
     ratio_full = ratio
 
-    def too_weak():
-        end = "use a stronger material, a smaller load or more room."
+    def too_weak(more=""):
+        end = more + "use a stronger material, a smaller load or more room."
         if options.safety * full.highest / problem.yield_ > 1:
             return VoxelError(
                 f"Even the whole part only reaches a safety factor of about {full.safety:.2g}, not {options.safety:.3g}: {end}"
@@ -918,7 +918,7 @@ def _lightest(problem, options, tuning, progress):
         if good is None:
             if share <= least * 1.001:
                 break
-            share = max(0.6 * share, least)
+            share = max(0.85 * share, least)
             continue
         bad = max((s for s, r in known if r > 1 and s < good), default=0.0)
         if good - bad < 0.01 * good:
@@ -933,11 +933,11 @@ def _lightest(problem, options, tuning, progress):
             share = near[0][1] * (0.975 / near[0][2]) ** (1 / power)
         else:
             share = (good + bad) / 2
-        if not bad < share < good:
+        if not bad < share < good or any(abs(math.log(share / s)) < 0.01 for s, _r in known):  # (not the same again)
             share = math.sqrt(good * max(bad, least / 2))
         share = min(max(share, least), 1.0)
     if best is full and ratio_full > 1:
-        raise too_weak()
+        raise too_weak("none of the lighter ones tried does better; ")
     best.history = [(n + 1, *h[1:]) for n, h in enumerate(history)]
     if fine and best is not full and not (options.thinnest or tuning.radius):
         best.notes.append(_two_cubes(problem.grid.step))
@@ -1096,9 +1096,10 @@ def _stiffest(problem, options, tuning, loads, progress):
             if options.thinnest and options.thinnest > 2.5 * step
             else "let more material stay, or use smaller cubes."
         )
-        best.notes.append(
+        best.notes.insert(
+            0,
             f"This shape is poor: {best.part * 100:.3g} % of the material carries only {best.full / best.compliance * 100:.2g} % of "
-            f"the load that the whole part does at the same movement. To do better, {advice}"
+            f"the load that the whole part does at the same movement. To do better, {advice}",
         )
     elif best.efficiency and best.efficiency < SOFT:
         best.notes.append(_soft_words(best))

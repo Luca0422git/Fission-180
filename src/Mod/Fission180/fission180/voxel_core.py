@@ -281,7 +281,8 @@ class Result:
     efficiency  how stiff the part is for its weight: (full / compliance) / part. 1 = as stiff for its weight as the whole
                 part; a bent part at a small share comes to 0.4..1.3, far less means a poor shape
     met         bool: everything asked for was reached (share, and for "light" safety and movement)
-    notes       [sentence, ...]: what the person should know (plain words)
+    notes       [sentence, ...]: what the person should know (plain words). What was missed comes first: without `met` there is
+                always such a sentence
     """
 
     def __init__(self, density, history=(), compliance=0.0, part=0.0, stress=None, **more):

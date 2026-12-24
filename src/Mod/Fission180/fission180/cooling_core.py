@@ -924,8 +924,10 @@ def short_headline(done):
 
 LIMITS = (
     "Steady airflow and heat: the state after a long time. Parts that touch pass heat freely (no paste, no gaps); a board "
-    "is one even plate; a fan blows straight, without its swirl. The Fast grid is only a first look: use Normal for numbers. "
-    "Parts beside narrow slots may really be warmer than shown, a part alone in a fan's air cooler. "
+    "is one even plate; a fan blows straight, without its swirl, and is taken as half open to heat radiation. The Fast grid is only a "
+    "first look: use Normal for numbers. Parts beside narrow slots may really be warmer than shown, a part alone in a fan's air "
+    "cooler, and fins in a fan's air with fewer than 4 cells between them can read 30 % too hot. When the air swings evenly, "
+    "parts are judged by their highest value: that does not promise that it is right. "
     "Results are a guide, not a guarantee: measure a real case before you rely on it."
 )
 

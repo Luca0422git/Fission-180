@@ -242,21 +242,23 @@ def _lost_on_the_grid(ag):
 
 @case
 def the_air_outside():
-    """Two cells or more in the warm layer round the case, or it is said that the numbers may be off."""
+    """Every grid has two cells or more in the warm layer round the case, also a small one; a grid without the thin first
+    cells there is told apart, and what is said of it then reaches the person."""
     doc, parts = new()
     made = cooling.plan(study_of(doc, parts))
     ag = cooling._grid()
-    for cells, wanted in ((12000, True), (cooling_core.cells_of("fast"), False), (cooling_core.cells_of("normal"), False)):
+    for cells in (12000, cooling_core.cells_of("fast"), cooling_core.cells_of("normal")):
         grid = ag.make_grid(made.case, ag.Options(cells=cells))
-        expect("%d cells" % cells, cooling._coarse_outside(made.case, grid) is wanted)
+        expect("%d cells" % cells, not cooling._coarse_outside(made.case, grid))
+    thick = ag.make_grid(made.case, ag.Options(cells=12000, wall=1e9, spots=False))
+    expect("thick cells outside", cooling._coarse_outside(made.case, thick))
     study = doc.getObject(sim.studies(doc)[0].Name)
     expect("not said on Fast", not any("thin layer of warm air" in t for _level, t in sim.precheck(study)))
-    kept = cooling_core.GRIDS
-    cooling_core.GRIDS = tuple((key, words, 12000) for key, words, _n in kept)
+    kept, ag.make_grid = ag.make_grid, lambda case, options: thick
     try:
         expect("said when coarse", any("thin layer of warm air" in t for level, t in sim.precheck(study) if level == "warning"))
     finally:
-        cooling_core.GRIDS = kept
+        ag.make_grid = kept
 
 
 @case
