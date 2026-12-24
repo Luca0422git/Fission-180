@@ -110,6 +110,34 @@ def _fill(**more):
 class Words(unittest.TestCase):
     """What the rest of the program says about a fill."""
 
+    def test_a_short_shot_has_no_clamp_force(self):
+        fill = _fill(verdict="short", filled=0.7, seen=4000.0)
+        self.assertIsNone(molding.machine_force(fill))
+        said, table = " ".join(molding.sentences(fill)), dict(molding.rows(fill))
+        self.assertIn("As it does not fill, no clamp force can be told", said)
+        self.assertNotIn("kN", said)
+        self.assertNotIn("Machine's Clamp Force", table)
+        self.assertEqual(table["Clamp Force"], "not known: the part does not fill")
+        # Solve Configurations leaves the place empty
+        from fission180 import simulation_configurations_core as sizes
+
+        found, _case, note = sizes.numbers("injection_molding", [("", {"molding": fill})])
+        self.assertEqual((found["clamp"], note), (None, "does not fill"))
+
+    def test_the_grade_is_named(self):
+        """Polypropylene follows a stiff grade (2 g/10 min), polystyrene an easy one (14): where the plastic is
+        chosen, and beside the results, it says so and what an ordinary one needs. By hand: (2 / 15.81)^0.26 =
+        0.584, (14 / 6.325)^0.372 = 1.344."""
+        for key, times, words in (
+            ("polypropylene", 0.584, "a stiff-flowing grade; an ordinary one needs roughly 0.6 times"),
+            ("polystyrene", 1.344, "an easy-flowing grade; an ordinary one needs roughly 1.3 times"),
+        ):
+            self.assertAlmostEqual(molding.grade_times(molding.PLASTICS[key]), times, 3)
+            self.assertIn(words, " ".join(molding.material_lines(key, key)))
+            self.assertIn(words, " ".join(molding.sentences(_fill(plastic=key))))
+        self.assertNotIn("ordinary", " ".join(molding.material_lines("abs", "ABS")))
+        self.assertNotIn("ordinary", " ".join(molding.sentences(_fill())))
+
     def test_a_slow_fill_is_a_lower_bound(self):
         fast = _fill(typed=0.9, automatic=0.8, pressure=60.0, highest=180.0)
         slow = _fill(typed=4.0, automatic=0.8, pressure=60.0, highest=180.0)

@@ -20,6 +20,11 @@ still greyed in the list until somebody else has tried to break it.
   review found the first comparison wrong and corrected it.)
 - **The clamp force is only what the melt presses while it fills.** The machine also has to hold the packing after that, which is
   much more, so the range molders count with stands next to it.
+- **The mesh plays a part.** The same tray, cut into small pieces in four different ways, gave 22, 23, 25 and 27 MPa, and smaller pieces
+  did not make it surer. So if one version of a part needs 23 MPa and another 26, that is no difference you can rely on.
+- **"Polypropylene" is not one plastic.** The numbers I found are for a stiff-flowing polypropylene and an easy-flowing polystyrene. The
+  ones usually molded need roughly 0.6 times (polypropylene) and 1.3 times (polystyrene) the pressure shown. The program says so where
+  you choose the plastic and next to the results.
 - **It was never compared with a real molded part.** A real pressure can easily be 30 % off. Ask the molder before paying for a mold.
 
 ## What it does not do

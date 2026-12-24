@@ -578,7 +578,7 @@ mesh of 10,000 nodes take about a minute and 10 MB in the file.
   Thickness; the time slider plays the melt through the part (grey: not there yet). In words: whether it fills, time, pressure, clamp force,
   weight, cooling, weld lines, where it fills last and what would make it easier. The clamp force is what the melt presses **while it fills**; the
   packing after that is not estimated and presses 2 to 10 times harder, so the range that molders count with stands beside it (2 to 5 US tons on a
-  square inch of the area seen along the opening). A hollow that is closed all round is told: no mold makes it. Mold Opens Along, Automatic: X, Y or Z
+  square inch of the area seen along the opening). A hollow that is closed all round is told: no mold makes it. A part that does not fill gets no clamp force. Mold Opens Along, Automatic: X, Y or Z
   where the part is seen largest; a component that is turned: square to its largest flat side.
 - **Plastics**: ABS, polypropylene and polystyrene, typical values of a kind of plastic, not of a grade; every other material is greyed in Study
   Materials because no sourced viscosity is here.
@@ -590,11 +590,18 @@ mesh of 10,000 nodes take about a minute and 10 MB in the file.
 | Polystyrene | Styron 615, University of Michigan | data sheet of Styrolution PS 158N |
 
   These numbers were read in search results, not in the papers themselves: check them there before relying on one. Limits of shear stress and
-  shear rate: Moldex3D's published table. Second look (the review, 2026-12-23): Styron 615 confirmed in a second paper, a very easy-flowing melt (its
-  constants give a melt flow rate of about 42 g/10 min at 200 °C and 5 kg; ordinary grades 5 to 8), so an ordinary polystyrene needs more pressure
-  than this says; the ABS constants give 20.0 cm³/10 min at 220 °C and 10 kg, the data sheet of Terluran GP-22 says 19; PP505P gives 3.1 g/10 min, its data
-  sheet 2.0: a stiff-flowing grade, so an ordinary molding grade needs less. The first cooling values of polypropylene (5.5 s for 2 mm, less than
-  ABS) were wrong: 8.2 s now.
+  shear rate: Moldex3D's published table.
+- **Which grade** (the review, 2026-12-23; melt flow rates of the constants worked out for the standard's die, without its entry loss): the ABS constants
+  give 20.0 cm³/10 min at 220 °C and 10 kg, the data sheet of Terluran GP-22 says 19: an ordinary molding grade. PP505P gives 3.1 g/10 min, its data sheet
+  2.0: stiff-flowing, ordinary molding grades have 10 to 25. Styron 615 is confirmed in a second paper; its constants give 42 g/10 min at 200 °C and
+  5 kg, the grade's entry on lookpolymers.com says 14: easy-flowing either way, ordinary grades have 4 to 10. So Study Materials, the results, the report
+  and an AI's answers say that an ordinary polypropylene needs roughly 0.6 times the pressure and an ordinary polystyrene roughly 1.3 times (the data
+  sheets' melt flow rates to the power of the melt's n). No ordinary grade could take their place: every published set found contradicts its own melt flow
+  rate or is no ordinary grade: Styron 678 (Fluids 2020, 84, and a thesis) 123 instead of 10 to 11; PS 143E (eXPRESS Polymer Letters 2012, 417) 24 instead of
+  10; the polypropylene of Wang's PVT chapter (InTech) 81 instead of 45. As a check of the rough factors, at the middle settings on four plates: PS 143E
+  needs 0.98 to 1.34 times the pressure of Styron 615, Wang's polypropylene (45 g/10 min) 0.35 to 0.48 times that of PP505P on the three long
+  ones (0.14 on a short thick one, where pressures are small); the rule gives 0.44.
+- The first cooling values of polypropylene (5.5 s for 2 mm, less than ABS) were wrong: 8.2 s now.
 - **AI**: `create_study` type injection_molding, `add_load` injection_location with point, `study_settings` molding, `study_results` (molding: every
   number, weld lines and air traps with where; time), `study_probe`, `study_report`.
 
@@ -643,6 +650,11 @@ So from 1.5 times Automatic the study itself says "at least" with its pressure, 
 hot walls, mostly at pressures under 10 MPa): in the
 headline, the sentences, Results Details, the report, Solve Configurations and an AI's answers. How far each plastic flows per millimetre of wall comes out inside
 the ranges molders use (ABS 200 to 250, PP 250 to 350, PS about 250).
+
+**How much the mesh changes**: a plate of 120 x 80 x 2 mm settles, 19.7, 19.7 and 18.5 MPa with elements of 8, 4 and 2 mm. An open tray (100 x 60 x 30 mm,
+2 mm walls, one rib) does not: 23.2, 27.3, 22.4 and 25.4 MPa with 8, 4, 2 and 1.4 mm (18,000 to 129,000 nodes), about 10 % to either side of the middle, up and down
+without getting closer. Its clamp force goes with it, 66 to 80 kN; its filling time (0.92 to 1.0 s) and cooling (11.5 to 11.7 s) hardly move. A finer mesh is
+therefore no surer than the automatic one, and two versions of a part that differ by less than 20 % in pressure cannot be told apart.
 
 **Weld lines** are told where melt that went round an opening of the part, or that came in at two places, meets again at 45° or more. None
 where there is nothing to go round: a huge plate, a short shot, a strip, a cube, a box with a rib and a boss give 0; a frame exactly 1, two gates 1,
