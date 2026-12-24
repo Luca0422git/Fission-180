@@ -51,10 +51,13 @@ def look():
         from Fission180Tests.headless import generative_real_check as c
         gen.core.DETAILS["draft"] = c.COARSE
     doc = App.openDocument(path); study = gen.studies(doc)[0]
-    for r in gen.rows(study):
+    rows = gen.rows(study)
+    if not rows and get("LOOK_BREP"):  # (a study that was never worked out, and a body on its own)
+        rows = [{"name": "", "title": "body", "mass": 0.0, "material": None, "safety": None, "number": 1}]
+    for r in rows:
         if get("LOOK_OUTCOME") and str(r.get("number")) != get("LOOK_OUTCOME"):
             continue
-        shape = gen.solid_of(doc.getObject(r["name"]))
+        shape = gen.solid_of(doc.getObject(r["name"])) if r["name"] else None
         if get("LOOK_FORM"):
             from fission180 import bodies, form
             made = [b for b in doc.Objects if b.TypeId == "PartDesign::Body" and any(form.is_form(x) for x in b.Group)
