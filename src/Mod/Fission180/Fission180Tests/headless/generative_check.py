@@ -150,6 +150,8 @@ class Check:
             "cases": [{"id": "1", "label": "Load Case 1", "safety": 2.0, "movement": 0.2, "stress": 100.0}],
             "notes": [],
         }
+        if STATE["doubt"]:  # (times that: the safety factor without the bound for a crease)
+            self.result.update(surely=STATE["doubt"] * self.result["safety"], open="the crease is steep")
         if STATE["rib"]:
             self.result.update(usual=3.0, element=self.size or 3.0)
         if STATE.get("at"):
@@ -162,7 +164,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None, thin_shapes=99, over=1.0, rib=None)  # over: a body comes out so many times heavier than asked
+STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None, thin_shapes=99, over=1.0, rib=None, doubt=None)  # over: a body comes out so many times heavier than asked
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -993,20 +995,23 @@ def shut_in():
 
 def flat_strip():
     """Beside a flat face that is held, new material keeps a cube away as far out as the face is. (It grew to the face's edge and stood
-    there in a sharp notch, where the hold ends: 3.59 of 2 became 1.37 in a part of 20 g, 2026-12-24.)"""
+    there in a sharp notch, where the hold ends: 3.59 of 2 became 1.37 in a part of 20 g; a print's 1.63 became 2.08 with the strip,
+    each on its second mesh, 2026-12-24.)"""
     doc, left, right, away = design("Strip")
     study = gen.create_study(doc, keep=[left, right], avoid=[away])
     end = next("Face%d" % (i + 1) for i, f in enumerate(bodies.global_shape(left).Faces) if isinstance(f.Surface, Part.Plane) and f.normalAt(0, 0).x < -0.9)
     sim.add_item(study, "constraint", "fixed", [(left, end)])
     sim.add_item(study, "load", "force", [hole(right)], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
-    gen.change_settings(study, {"detail": "draft", "margin": 12.0})
-    space, body_ = gen.Space(study), bodies.global_shape(left)
-    box, cube = body_.BoundBox, core.step_for(gen.Space(study).box, gen.settings(study))
-    print("[Fission 180] flat strip: a cube %.2f mm" % cube)
-    for name, at, out in (("under", V(box.XMin - 0.05, 0, box.ZMin), V(0, 0, -1)), ("over", V(box.XMin - 0.05, 0, box.ZMax), V(0, 0, 1)),
-                          ("beside", V(box.XMin - 0.05, box.YMax, 0.5 * (box.ZMin + box.ZMax)), V(0, 1, 0))):
-        free = [space.shape.isInside(at + out * (share * cube), 1e-6, False) for share in (0.1, 0.5, 0.95)]
-        check(not any(free), "a cube %s a held flat face stays free" % name, free)
+    gen.change_settings(study, {"detail": "draft", "margin": 12.0, "ways": {"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}})
+    box = bodies.global_shape(left).BoundBox
+    for making in core.makings(gen.settings(study)):
+        space = gen.Space(study, making)
+        cube = core.step_for(space.box, gen.settings(study))
+        print("[Fission 180] flat strip, %s: a cube %.2f mm" % (making["way"], cube))
+        for name, at, out in (("under", V(box.XMin - 0.05, 0, box.ZMin), V(0, 0, -1)), ("over", V(box.XMin - 0.05, 0, box.ZMax), V(0, 0, 1)),
+                              ("beside", V(box.XMin - 0.05, box.YMax, 0.5 * (box.ZMin + box.ZMax)), V(0, 1, 0))):
+            free = [space.shape.isInside(at + out * (share * cube), 1e-6, False) for share in (0.1, 0.5, 0.95)]
+            check(not any(free), "%s: a cube %s a held flat face stays free" % (making["way"], name), free)
     App.closeDocument(doc.Name)
 
 
