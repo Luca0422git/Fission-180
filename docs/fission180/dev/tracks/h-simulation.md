@@ -1,7 +1,7 @@
 # The remaining simulation studies
 
 Branch `next/simulation` (made from `track/all`). For Luca. Nothing of it is in `develop` or `Release`.
-State of 2026-12-24, 10:15 UTC.
+State of 2026-12-24, 11:20 UTC. The released beta.6.0 (`develop` at 70fb85b97) is joined into this branch, so it can go into `develop` without clashes.
 
 **All four studies are switched on.** Each was switched on only after its whole set of checks had passed on one version of the code.
 
@@ -49,14 +49,14 @@ Each row: what the textbook says against what the program shows, through the who
 
 Snap hooks, against the formula for a bending arm on a ramp. Forecasts and limits were written down before the solve:
 
-| Hook | Ramp, in | Under the catch, in | Ramp, out | Under the catch, out |
+| Hook (arm 20 x 2 x 1 mm unless said) | Ramp, in | Under the catch, in | Ramp, out | Under the catch, out |
 |---|---|---|---|---|
-| Nose 0.5 mm | -2.2 % | -2.2 % | +2.3 % | +0.3 % |
-| Nose 0.4 mm | -3.5 % | -2.2 % | +2.5 % | +0.3 % |
-| Nose 0.3 mm (*) | -4.5 % | -2.1 % | +2.8 % | +0.4 % |
-| Catch 0.75 mm (*) | -5.3 % | -2.4 % | +2.3 % | +0.3 % |
-| Catch 0.6 mm | -3.2 % | -2.0 % | +1.8 % | +0.2 % |
-| **Never seen before by whoever wrote it** | -2.0 % | -0.2 % | +2.6 % | +0.9 % |
+| Catch 0.667 mm deep, mesh on the nose 0.5 mm | -2.2 % | -2.2 % | +2.3 % | +0.3 % |
+| The same, mesh 0.4 mm | -3.5 % | -2.2 % | +2.5 % | +0.3 % |
+| The same, mesh 0.3 mm (*) | -4.5 % | -2.1 % | +2.8 % | +0.4 % |
+| Catch 0.75 mm deep (*) | -5.3 % | -2.4 % | +2.3 % | +0.3 % |
+| Catch 0.6 mm deep | -3.2 % | -2.0 % | +1.8 % | +0.2 % |
+| **Another hook in everything (30 x 1.6 x 1.5 mm, polypropylene), forecast before its first solve** | -2.0 % | -0.2 % | +2.6 % | +0.9 % |
 
 (*) These two last ran before the softer start was built in; the other four with it.
 
@@ -75,7 +75,11 @@ Snap hooks, against the formula for a bending arm on a ramp. Forecasts and limit
 | Block sliding to rest, friction 0.6: way, mm | 0.5311 | 0.5403 | +1.73 % |
 | Block thrown and turned: angle, rad | 1 | 0.99985 | -0.02 % |
 
-**What ran, all read line by line:** the whole Quasi-Static set with all nonlinear cases, contacts, windows and Claude's tools on commit 1cb4cc94e
+**What ran, all read line by line.** Last, on the joined version (5d3c22f6c0): every simulation check there is, new studies and older ones, 63 groups, with 57 windows
+and 259 benchmarks. One was red and right: a safeguard of mine had got lost in the join (a remembered shape is compared with the shape itself).
+Put back; on that commit (e51f6307c) a cross-section of 7 groups passed. The hooks above ran one by one, on the versions named in
+[calculix-contact.md](../research/calculix-contact.md).
+Before that: the whole Quasi-Static set with all nonlinear cases, contacts, windows and Claude's tools on commit 1cb4cc94e
 (21 groups); the whole Event set with both studies on (13 groups) on 779b64201. One check there was red and wrong: it asked for a warning about a false
 first spike of force that the new version no longer shows (23,230 N before, 20,881 N now, about 17,600 N by the formula). It now checks the
 warning both ways. The older studies (d33b82fcd): 256 benchmarks and 24 formulas without a fault, about 50 windows. One window was red: its
@@ -91,6 +95,9 @@ list of greyed studies was old. Corrected, passes.
 - Small forces, below about a tenth of the largest, can be off by a third at a single moment. When a force jumps, the result names the moment.
 - A taper, or a face that only looks round, is not recognised by the refusal.
 - A snap fit takes half an hour to two hours. The program says so before the solve.
+- A long shaft that turns takes hours: about 6 are told for one 2.4 times as long as it is thick (an estimate).
+- No word before the solve when a pushed part will miss the other one; the result says it.
+- With 100 results per step and 20 steps, 2000 moments are kept: a big mesh then fills many gigabytes. Not warned about.
 
 **Event**
 - **Rubber**: a 20 mm cube took 17 minutes for a thousandth of a second, 9.6 % of the energy got lost, and its force is only a guide. The program says so.
@@ -99,6 +106,8 @@ list of greyed studies was old. Corrected, passes.
 - With friction the solver counts only part of the heat, so the energy check cannot tell what the arithmetic lost. The result says so and names the way to find out.
 - Friction above 0.6 comes out up to 10 % off; said before and after the solve.
 - A fall followed from the top down takes far too long: Drop Test starts just above the floor, with the right speed.
+- While a thin sheet presses on the floor, the energies read up to 8 % short; the cause was not found. They are right again once it lets go.
+- A part that folds onto itself goes through itself.
 - A part that breaks, air, and materials that are stronger when hit fast are not there.
 
 ## Changed after seeing a result, with the reason
@@ -111,10 +120,10 @@ list of greyed studies was old. Corrected, passes.
 
 ## What is next
 
-1. `develop` has moved on with beta.6.0; five files clash. Being solved on this branch.
+1. Into `develop`, when Luca says so. All of FreeCAD's other tests have to run there; here only the simulation's, Claude's tools' and the look's ran.
 2. A shaft up to 2.4 times as long as it is thick is allowed in Quasi-Static; one of 1 time is solved to the end. Open: if the long one does not come through, the limit goes down.
 3. Round press fits: where the 5 % half way in come from, a third ring, contact written from one side only.
-4. The contact time of thin sheets; rubber in Event Simulation.
+4. Thin sheets (push and contact time) and rubber in Event Simulation; a check that what holds a part carries what pushes on it, moment by moment.
 5. Windows: all of this ran on Linux only. The solver and the code are the same, but nobody has tried it there.
 
 ## A fault in the Static Stress that is out already
