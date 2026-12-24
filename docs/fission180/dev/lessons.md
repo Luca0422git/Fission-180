@@ -987,6 +987,18 @@ test there only checks that the border is asked for.
   every grid of cubes gives the right number of holes.
 - **Fix the cause once, then judge the whole set.** Three changes that mended one body each broke another. Only the set showed it.
 
+**Steep inside corners of the skin** (2026-12-24; `Work._fillets`, `FILLET` cubes, 0 = off):
+
+- **Count only what stands in the body.** The first count said the simplification made them (31 mm before, 249 after). Nearly all of those
+  lay hidden inside volumes to keep. Counted properly the smooth surface has them already (free2: 335 mm over 40 degrees), and the
+  simplification takes some away.
+- **Filled up to a ball before the simplification**, against volumes to keep too; less deep where the filling would shut an opening. Skin
+  to skin on two finished solids: 233 to 78 mm and 20 to 5 mm. Skin to a volume to keep hardly changes with a ball of any size:
+  `coarse` pushes the skin half a cube into such a face, so its last facet drops in steeply. `INTO` = 0.15 helps there.
+- **The facets decide too.** Two facets a cube wide turn 46 degrees where the smooth surface turns 29.
+- **A flat element in the trial mesh is not always a needle.** On one body a single spot had it, where the skin crosses an edge of the
+  original, and mending needles elsewhere used up all the tries. Now another facet size has its turn (`_sizes`).
+
 **The set** (branch `next/gen-b-set`, test data, never merged) holds the inputs of 41 real optimizer results and four programs.
 FREECAD is the unpacked FreeCAD's folder with `AppRun`; `-j` the number at once; an interrupted run goes on where it stopped:
 
