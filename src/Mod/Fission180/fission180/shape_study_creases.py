@@ -25,6 +25,7 @@ MOST = 200000  # pieces of skin for one crease's mean: more, and it cannot be ju
 FINE = 0.2  # of the narrower facet's width: elements longer than the reach of the mean there do not see its stress
 JOINT = 30.0  # degrees: where the new skin meets a flat face that stays in a sharper corner than this, no node has a final value either
 SMALL = 10.0  # degrees: a crease that turns no more than this does not ask how thick the part is
+STEEP = 60.0  # degrees: such a corner gets small elements from the first mesh on
 FLAT = 1.0  # degrees: less is no crease
 NEAR = 1e-3  # mm: on a face
 MEANS = True  # the mean counts in the creases of the new skin (False: every node counts, and a peak there may never settle)
@@ -41,7 +42,6 @@ OPEN = {
     "round": "the new skin meets a round face there in an inside corner of %.0f degrees",
     "end": "an edge of the new skin runs into a round face there",
     "narrow": "a face of the new skin there is only %.2g mm wide",
-    "many": "the faces of the new skin are too different in size there",
 }
 
 
@@ -106,13 +106,17 @@ class Skin:
         self.original = [(f, f.BoundBox) for f in (original.Faces if original is not None else ())]
         self.limits = [(f, f.BoundBox) for f in (limits.Faces if limits is not None else ())]  # (of all the room there is)
         self.free, self.cuts = {}, {}  # {face number: True: of the free skin; True: a limit cut it off}
-        self._mesh(mesh)
-        self._creases()
-        self.tree = cKDTree(self.points[self.tri[:, :3]].mean(1))
-        self.long = np.linalg.norm(self.points[self.tri[:, 0]] - self.points[self.tri[:, 1]], axis=1)
         self.thick, self.sizes, self.lies = {}, {}, {}
         self.close = self.at_corner = self.lines = self.beside = None  # (made when they are asked for)
+        self._creases()
+        if mesh is None:  # (steep() needs none)
+            return
+        self._mesh(mesh)
+        self.tree = cKDTree(self.points[self.tri[:, :3]].mean(1))
+        self.long = np.linalg.norm(self.points[self.tri[:, 0]] - self.points[self.tri[:, 1]], axis=1)
         self.bent = [(n, face.BoundBox) for n, face in enumerate(self.faces) if self.normals[n] is None]
+
+        self.unjudged = []  # highest(): places that nobody can judge
 
     # -- once ---------------------------------------------------------------
 
@@ -144,9 +148,9 @@ class Skin:
                 normal = np.array(tuple(face.normalAt(u, v)))
             flat[n] = normal
             for edge in face.Edges:
-                if edge.Degenerated or len(edge.Vertexes) < 2:
+                if edge.Degenerated:
                     continue
-                if normal is not None:  # (a face lies to the left of its edges, seen from outside)
+                if normal is not None and len(edge.Vertexes) > 1:  # (a face lies to the left of its edges, seen from outside)
                     first, last = (edge.valueAt(q) for q in (edge.FirstParameter, edge.LastParameter))
                     along = np.array(tuple(last - first if edge.Orientation == "Forward" else first - last))
                     into.setdefault(n, []).append((edge, np.cross(normal, along)))
@@ -165,14 +169,14 @@ class Skin:
         self.creases, self.beyond = [], {}  # (beyond: {flat face: [(an edge's ends, the face on its other side)]})
         for kin in seen.values():
             for edge, at in kin:
-                if len(at) == 2:
+                if len(at) == 2 and len(edge.Vertexes) > 1:
                     ends = [np.array(tuple(v.Point)) for v in (edge.Vertexes[0], edge.Vertexes[-1])]
                     for one, other in (at, at[::-1]):
                         self.beyond.setdefault(one, []).append((*ends, other))
         for kin in seen.values():
             for edge, at in kin:
                 if len(at) != 2 or flat[at[0]] is None or flat[at[1]] is None:
-                    if len(at) == 2:
+                    if len(at) == 2 and at[0] != at[1]:  # (a round face meets itself where it closes)
                         line = np.array([tuple(p) for p in edge.discretize(9)], float)
                         self.round.append({"edge": edge, "faces": at, "line": line, "box": (line.min(0), line.max(0)), "corner": None})
                     continue
@@ -280,7 +284,7 @@ class Skin:
                 other = next(q for q in row["faces"] if q != n)
                 line = np.array([tuple(p) for p in edge.discretize(int(min(max(9, 9 * edge.Length / max(self._size(other), 1e-6)), 60)))], float)
                 away = self._corners(n)
-                width = float(Crease(line[0], line[-1], (), (), (), 0.0, line).far(away).max())
+                width = min(float(Crease(line[0], line[-1], (), (), (), 0.0, line).far(away).max()), self._size(other))
                 middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
                 normal = np.array(tuple(self.faces[other].normalAt(*self.faces[other].Surface.parameter(middle))))
                 crease = Crease(line[0], line[-1], (n, other), (self.normals[n], normal), (width, width), row["corner"], line)
@@ -429,7 +433,8 @@ class Skin:
         return best
 
     def mean(self, crease, stress):
-        """(the highest mean along a crease, where, how long the elements are there); where: None when it takes too many pieces."""
+        """(the highest mean along a crease, where, how long the elements are there); a mean of None: it takes too many pieces, nobody
+        can judge it."""
         import numpy as np
 
         r = [REACH * w for w in crease.widths]
@@ -441,7 +446,7 @@ class Skin:
             near.update(part)
         found = self._pieces(self.tri[sorted(near)], crease, stress, 0.15 * min(r), max(r))
         if found is None:
-            return 0.0, None, 0.0
+            return None, None, 0.0
         spots, area, value, side = found
         best, at = -math.inf, None
         ends = [(end, small) for end, small in ((end, REACH * self._size(n)) for end, n in self._ends(crease)) if small < max(r)]
@@ -476,8 +481,9 @@ class Skin:
             for part in self.tree.query_ball_point(some, wide + 1.5 * float(self.long[self.tree.query(some)[1]].max())):
                 near.update(part)
             found = self._pieces(self.tri[sorted(near)], crease, stress, max(0.15 * small, 0.02 * wide), max(r))
-            if found is not None:
-                look(some, *found)
+            if found is None:
+                return None, None, 0.0
+            look(some, *found)
         return best, at, float(self.long[self.tree.query(at)[1]]) if at is not None else 0.0
 
     def _pieces(self, tri, crease, stress, size, reach):
@@ -605,12 +611,14 @@ class Skin:
         number, but at a crease that is open its mean. A node that lies in the skin of a crease does not count besides, unless it lies on
         another face than the skin's: _besides().
 
+        What cannot be judged at all is not in the list but in self.unjudged: [place].
+
         In steps of a tenth of a second at most: with thousands of creases all of it takes long, and the window has to stay alive."""
         import numpy as np
 
         values = np.where(used, stress, -math.inf)
         only = np.where(used, stress, 0.0)
-        found, top, means = [], -math.inf, {}
+        found, top, means, self.unjudged = [], -math.inf, {}, []
 
         def least():
             return top / within if within <= CLOSE else min(max(top / within, floor), top / CLOSE)
@@ -628,10 +636,8 @@ class Skin:
                 continue  # (its own factor is lower than the highest there is)
             mean, at, edge = self.mean(c, only)
             yield
-            if at is None and mean == 0.0:  # (too many pieces: its highest node, and nobody knows)
-                mean, bound, why, at = peaks[k], 1.0, OPEN["many"], 0.5 * (c.a + c.b)
-                edge = float(self.long[self.tree.query(at)[1]])
-                found.append({"stress": mean, "low": 0.0, "at": [round(float(x), 4) for x in at], "node": None, "peak": mean, "edge": edge, "crease": c, "open": why})
+            if mean is None:  # (too many pieces: nobody knows, and the verdict says so)
+                self.unjudged.append([round(float(x), 4) for x in 0.5 * (c.a + c.b)])
                 continue
             if at is None:
                 continue
@@ -660,7 +666,7 @@ class Skin:
                 if id(c) in ended:
                     continue
                 ended.add(id(c))
-                mean = means[id(c)] if id(c) in means else self.mean(c, only)[0]
+                mean = (means[id(c)] if id(c) in means else self.mean(c, only)[0]) or 0.0
                 mean = value if mean <= 0.0 else mean
                 found.append({"stress": min(value, END * mean), "low": min(value, mean), "at": [round(float(x), 4) for x in p], "node": None,
                               "peak": value, "edge": float(self.long[self.tree.query(p)[1]]), "crease": c, "open": OPEN["end"]})
@@ -675,7 +681,7 @@ class Skin:
                     if (id(c), face) in ended:
                         continue
                     ended.add((id(c), face))
-                    mean = means[id(c)] if id(c) in means else self.mean(c, only)[0]
+                    mean = (means[id(c)] if id(c) in means else self.mean(c, only)[0]) or 0.0
                     mean = value if mean <= 0.0 else mean
                     found.append({"stress": min(value, END * mean), "low": min(value, mean), "at": [round(float(x), 4) for x in p], "node": None,
                                   "peak": value, "edge": float(self.long[self.tree.query(p)[1]]), "crease": c, "open": OPEN["end"]})
@@ -836,6 +842,15 @@ class Skin:
         steps = int(min(max(math.ceil(crease.length / narrow), 1), 8))
         edge = min(found["edge"], FINE / 0.4 * 0.9 * narrow)  # (a finer mesh asks for 0.4 of it: shape_study_check.FINER_TO)
         return [([round(float(x), 4) for x in at], edge) for at in crease.along(steps)]
+
+    def steep(self):
+        """[(place, element size)] for the first mesh: at every inside corner of the skin that turns STEEP degrees or more, elements half
+        as long as the narrower of its faces. Longer ones see a third too little there (measured on grown bodies, 2026-12-24)."""
+        spots = []
+        for crease in [c for c in self.creases if c.turn >= STEEP and (self._is_skin(c) or self._joint(c))] + [c for c in self._beside_round() if c.turn >= STEEP]:
+            narrow = min(crease.widths)
+            spots += [([round(float(x), 4) for x in at], 0.5 * narrow) for at in crease.along(int(min(max(math.ceil(crease.length / narrow), 1), 8)))]
+        return spots
 
     def rough(self, found):
         """True when the elements at a row of highest() are too long for the crease it is at, or that is right beside it."""

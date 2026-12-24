@@ -26,6 +26,7 @@ GONE = "%s: the face it was on is not in the new part, so it cannot be checked t
 PARTLY = "%s: only %d %% of its face is left in the new part; it carries the same total."
 OTHER_SIZES = (0.85, 2.0 / 3.0, 4.0 / 3.0)  # of the usual element size: tried when the mesher refuses a free-formed body
 INSIDE = 0.58  # of the way round an edge: more material than this (210 degrees) is a sharp inside corner; a smooth edge has half
+STEEP_FIRST = True  # small elements in the steep inside corners of the skin from the first mesh on
 UNEVEN = "The check could only be meshed without evening out its elements: its numbers are a little less exact."
 OTHER_SIZE = "The check could not be meshed with elements of %s mm; it was done with elements of %s mm."
 # The stress at the rim of what is held rigidly may be no real number: held on one side and free on the other all at once, it grows with
@@ -277,11 +278,16 @@ def near(rows, result, asked=None):
 def closer(study, like, also=()):
     """A mesh that is finer where it counts than the one of an earlier check of the body (its result: like), and at the places `also`. A smaller element size alone
     changes nothing where the held rims and the round faces set the mesh (2026-12-24, a bracket: 79,892 nodes both times)."""
-    mesh = _sim().settings(study)["mesh"]
     spots = [at + [2.0 * edge, max(FINER_TO * edge, RIM_LEAST)] for at, edge in deciding(like) + list(getattr(like, "close", ())) + list(also)]
+    finer_at(study, spots, 0.5)
+
+
+def finer_at(study, spots, turn=1.0):
+    """Elements as small as asked for at the spots [[x, y, z, radius, size]]; turn: how much less an element may turn round a hole."""
+    mesh = _sim().settings(study)["mesh"]
     least = min([s[4] for s in spots], default=mesh["size_mm"])
     percent = min(mesh["min_pct"], 50.0 * least / mesh["size_mm"]) if mesh["size_mm"] else mesh["min_pct"]
-    _sim().set_settings(study, {"mesh": {"max_turn": 0.5 * mesh["max_turn"], "min_pct": percent}})
+    _sim().set_settings(study, {"mesh": {"max_turn": turn * mesh["max_turn"], "min_pct": percent}})
     bodies.add_prop(study, "App::PropertyString", SPOTS_PROP, "Fission180")
     setattr(study, SPOTS_PROP, json.dumps(spots))
 
@@ -438,6 +444,7 @@ def measuring(study, held=(), skin_of=None, asked=None):
                 row_of = np.array([number.get(n, -1) for n in skin.ids.tolist()], int)
             free = (row_of >= 0) & (used & ~inside)[row_of]
             every = yield from skin.highest_steps(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, score.ROUGH, away["safety"] * away["stress"] / (score.ROUGH * asked) if asked else 0.0)
+            row["unjudged"] = skin.unjudged[0] if skin.unjudged else None
             low = max(every, key=lambda t: t["low"])
             tops = [t for t in every if t["stress"] * CLOSE >= low["low"]]
             top = tops[0]
@@ -597,6 +604,7 @@ def judged(rows, before=None, known=None, held=()):
         "open": next((c["open"] for c in sorted(cases, key=lambda c: c["safety"] or 0.0) if c["safety"] is not None), ""),
         "surely": min((c["surely"] for c in cases if c["surely"] is not None), default=None),
         "rough": any(c["rough"] for c in cases),
+        "unjudged": next((row["unjudged"] for row in rows if row.get("unjudged")), None),
         "cases": cases,
         "rims": told,
     }
@@ -670,6 +678,11 @@ class Check:
             refine(study, body, self.rims, part if self.like is not None or self.before is not None else 2.0 * part)
             if self.like is not None:
                 closer(study, self.like, self.also)
+            elif STEEP_FIRST:
+                spots = [at + [2.0 * size, size] for at, size in self._skin(None).steep()]
+                if spots:
+                    log("shape check: small elements at %d places in steep inside corners from the start" % len(spots))
+                    finer_at(study, spots)
             self.job = _sim().Job(study)
         finally:
             insert.restore_active_document(active)
@@ -756,7 +769,7 @@ class Check:
         for key in ("own", "cut"):
             self.result[key] = min((u for row in rows for u in row.get(key) or ()), key=lambda u: u["safety"], default=None)
         self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
-        self.result["notes"] = score.at_rims(self.result["rims"], self.result) + score.at_crease(self.result) + ([score.at_corner(self.result["sharp"]["at"])] if self.result["sharp"] else []) + score.at_cut(self.result) + self.notes + self._worth_saying()
+        self.result["notes"] = score.at_rims(self.result["rims"], self.result, self.setup.asked) + score.at_crease(self.result) + ([score.at_corner(self.result["sharp"]["at"])] if self.result["sharp"] else []) + score.at_cut(self.result) + self.notes + self._worth_saying()
         if self.refused:
             self.result["notes"].append(UNEVEN if self.plain else OTHER_SIZE % (score.fmt(self.usual, 2), score.fmt(self.element_size, 2)))
         self.result["element"] = self.element_size  # (0: the usual size)

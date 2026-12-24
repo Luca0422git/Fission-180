@@ -52,11 +52,27 @@ class Criteria(unittest.TestCase):
 
 
 class Verdict(unittest.TestCase):
+    def test_what_nobody_can_judge_is_never_green(self):
+        fine = {"safety": 9.0, "surely": 9.0, "movement": 0.1, "cases": [], "notes": []}
+        self.assertEqual(score.verdict(fine, 2.0)[0], score.GOOD)
+        state, text = score.verdict(score.together([fine, dict(fine, unjudged=[1.0, 2.0, 3.0])], 2.0), 2.0)
+        self.assertEqual(state, score.UNKNOWN)
+        self.assertIn("at 1, 2, 3 mm", text)
+        self.assertEqual(score.verdict(dict(fine, surely=1.5, safety=1.5, unjudged=[1.0, 2.0, 3.0]), 2.0)[0], score.WEAK)
+
+    def test_a_miss_never_reads_like_a_pass(self):
+        for value, wanted, text in ((1.996, 2.0, "1.99"), (1.0996, 1.1, "1.09"), (1.9999999, 2.0, "2"), (2.004, 2.0, "2"), (2.355, 2.0, "2.35"), (0.9996, 1.0, "0.999"),
+                                    (1.735, 2.0, "1.73"), (15.0, 2.0, "15"), (1.7, 2.0, "1.7"), (1.996, None, "2")):
+            self.assertEqual(score.shown(value, wanted), text, (value, wanted))
+        found = {"safety": 1.996, "surely": 2.318, "movement": 0.1, "open": "why"}
+        self.assertIn("somewhere between 1.99 and 2.32, wanted 2", score.verdict(found, 2.0)[1])
+        self.assertIn("1.99", score.together([dict(found), dict(found, safety=2.04)], 2.0)["notes"][0])
+
     def test_states(self):
         self.assertEqual(score.verdict({"safety": 2.5, "movement": 1}, 2)[0], "good")
         self.assertIn("Too weak", score.verdict({"safety": 0.8}, 2)[1])
         self.assertIn("Weaker than you asked", score.verdict({"safety": 1.8}, 2)[1])
-        for safety, said in ((1.97, "1.97"), (1.9996, "1.9996")):  # (never "safety factor 2, wanted 2")
+        for safety, said in ((1.97, "1.97"), (1.9996, "1.99")):  # (never "safety factor 2, wanted 2")
             self.assertIn("safety factor %s, wanted 2." % said, score.verdict({"safety": safety}, 2)[1])
         self.assertIn("moves too far", score.verdict({"safety": 3, "movement": 1.0}, 2, 0.5)[1])
         self.assertEqual(score.verdict(None, 2)[0], "unknown")
@@ -244,7 +260,7 @@ class Verdict(unittest.TestCase):
         def said(safety, surely, movement=0.0):
             return score.verdict({"safety": safety, "surely": surely, "open": "a doubt", "movement": 0.1}, 2.0, movement)
 
-        self.assertEqual(said(0.899, 1.735), ("weak", "Weaker than you asked for: the safety factor is between 0.899 and 1.74, wanted 2."))
+        self.assertEqual(said(0.899, 1.735), ("weak", "Weaker than you asked for: the safety factor is between 0.899 and 1.73, wanted 2."))
         self.assertEqual(said(0.4, 0.9)[1], "Too weak: it bends for good or breaks under these loads (safety factor 0.9).")
         self.assertEqual(said(1.5, 1.5), ("weak", "Weaker than you asked for: safety factor 1.5, wanted 2."))
         self.assertEqual(said(1.5, 2.2)[0], "unknown")

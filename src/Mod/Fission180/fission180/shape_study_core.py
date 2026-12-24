@@ -502,8 +502,21 @@ def not_met(text, notes):
     return (POOR_SHAPE if any(n.startswith(POOR_SHAPE[:18]) for n in notes) else NOT_MET) % text
 
 
+def shown(value, wanted):
+    """A safety factor as text beside the one that is wanted, everywhere: 3 digits, and one that is too low cut down, never rounded up
+    to what was asked for (1.996 of 2 is "1.99")."""
+    return _missed(value, wanted) if value is not None and wanted and value < wanted * (1.0 - 1e-6) else fmt(value, 3)
+
+
 def _missed(value, limit):
-    """The number as text, with as many digits as it takes to read differently from the limit it misses (never "2, wanted 2")."""
+    """The number as text, so that it never reads like the limit it misses. Below the limit: cut down. Above it (a movement): with as
+    many digits as it takes."""
+    if 0.0 < value < limit:
+        for digits in (3, 4, 5):
+            unit = 10.0 ** (math.floor(math.log10(value)) - digits + 1)
+            low = math.floor(value / unit + 1e-9) * unit
+            if low < float(fmt(limit, 3)) * (1.0 - 1e-9):
+                return fmt(low, digits)
     return next((fmt(value, n) for n in (3, 4, 5) if fmt(value, n) != fmt(limit, n)), fmt(value, 6))
 
 
@@ -526,31 +539,33 @@ def verdict(found, wanted, movement=0.0):
             "Its material has no strength to compare with, so nobody can say how strong the new body is. Choose another in Study "
             "Materials.")
     if only_by_a_bound(found, wanted, movement):
-        return UNKNOWN, DOUBT % (fmt(safety, 3), fmt(found["surely"], 3), fmt(wanted, 3), found["open"])
+        return UNKNOWN, DOUBT % (shown(safety, wanted), shown(found["surely"], wanted), fmt(wanted, 3), found["open"])
     surely = max(safety, found.get("surely") or 0.0)  # (what is certain: without the careful bound of a place nobody can judge)
     if surely < 1.0:
         return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % _missed(surely, 1.0)
     if surely < wanted * (1.0 - 1e-6):
         if surely > safety * 1.001:
-            return WEAK, "Weaker than you asked for: the safety factor is between %s and %s, wanted %s." % (fmt(safety, 3), _missed(surely, wanted), fmt(wanted, 3))
+            return WEAK, "Weaker than you asked for: the safety factor is between %s and %s, wanted %s." % (shown(safety, wanted), _missed(surely, wanted), fmt(wanted, 3))
         return WEAK, "Weaker than you asked for: safety factor %s, wanted %s." % (_missed(safety, wanted), fmt(wanted, 3))
     if movement and moved is not None and moved > movement * (1.0 + 1e-6):
         return WEAK, "It moves too far: %s mm, allowed %s mm." % (_missed(moved, movement), fmt(movement, 3))
+    if found.get("unjudged"):
+        return UNKNOWN, UNJUDGED % (shown(safety, wanted), fmt(wanted, 3), _place(found["unjudged"]))
     if found.get("once") is not None:  # (a narrow pass whose second check failed: why it failed)
-        return UNKNOWN, ONCE % (fmt(safety, 3), fmt(wanted, 3), ": " + found["once"] if found["once"] else ".")
+        return UNKNOWN, ONCE % (shown(safety, wanted), fmt(wanted, 3), ": " + found["once"] if found["once"] else ".")
     if found.get("coarse"):  # (mm, the thinnest rib of a part whose ribs came out thinner than usual: generative.py)
-        return UNKNOWN, COARSE % (fmt(safety, 3), fmt(wanted, 3), found["coarse"])
+        return UNKNOWN, COARSE % (shown(safety, wanted), fmt(wanted, 3), found["coarse"])
     if found.get("rising"):  # (it had not settled on the finest mesh: together())
-        return UNKNOWN, RISING % (fmt(safety, 3), fmt(wanted, 3), found["rising"])
+        return UNKNOWN, RISING % (shown(safety, wanted), fmt(wanted, 3), found["rising"])
     sharp = found.get("sharp")
     if sharp and sharp["safety"] < ROUGH * wanted:  # (two meshes that agree there prove nothing: both were too coarse, 2.91, 2.88, then 2.21, 0.90)
-        return UNKNOWN, SHARP % (fmt(sharp["safety"], 3), fmt(wanted, 3), _place(sharp["at"]), FILLET)
+        return UNKNOWN, SHARP % (shown(sharp["safety"], wanted), fmt(wanted, 3), _place(sharp["at"]), FILLET)
     own = found.get("own")
     if own and own["safety"] < ROUGH * wanted:  # (not the highest stress yet)
-        return UNKNOWN, OWN % (_place(own["at"]), fmt(own["safety"], 3), fmt(wanted, 3), FILLET)
+        return UNKNOWN, OWN % (_place(own["at"]), shown(own["safety"], wanted), fmt(wanted, 3), FILLET)
     cut = found.get("cut")
     if cut and cut["safety"] < ROUGH * wanted:
-        return UNKNOWN, CUT % (_place(cut["at"]), fmt(cut["safety"], 3), fmt(wanted, 3), CUT_FILLET)
+        return UNKNOWN, CUT % (_place(cut["at"]), shown(cut["safety"], wanted), fmt(wanted, 3), CUT_FILLET)
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
@@ -561,6 +576,7 @@ FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 RISING = "Close to the limit: safety factor %s, wanted %s, and it still got worse with every finer mesh (the last time by %s %%)."
 DOUBT = "Close to the limit: the safety factor is somewhere between %s and %s, wanted %s. The stress there has no settled value: %s."
+UNJUDGED = "Safety factor %s, wanted %s, but nobody can judge the stress in one inside corner of the new skin%s: its faces are too different in size there."
 COARSE = "Safety factor %s, wanted %s, but its thinnest rib, %s mm, has less than two elements of the finest mesh across, so nobody can rely on it."
 SHARP = "Close to the limit: safety factor %s, wanted %s, at a sharp inside corner of the part itself%s: %s"
 OWN = "Close to the limit: a sharp inside corner of the part itself%s may be the weakest place (safety factor %s there with this mesh, wanted %s): %s"
@@ -696,8 +712,9 @@ def together(answers, wanted, movement=0.0, failed=None):
     out["movement"] = max(a["movement"] for a in answers)
     for key in ("sharp", "own", "cut"):
         out[key] = min((a[key] for a in answers if a.get(key)), key=lambda s: s["safety"], default=None)
+    out["unjudged"] = answers[-1].get("unjudged")
     if len(answers) > 1:
-        numbers = [fmt(a["safety"], 3) for a in answers]
+        numbers = [shown(a["safety"], wanted) for a in answers]
         said = "This close to the limit the check was made twice: safety factor %s, and %s with a finer mesh. The lower one counts." % tuple(
             numbers) if len(answers) == 2 else "This close to the limit the check was made %d times, each time with a finer mesh: safety factor " \
             "%s and %s. The lowest one counts." % (len(answers), ", ".join(numbers[:-1]), numbers[-1])
@@ -812,7 +829,7 @@ def at_crease(result):
             "around that place counts, %s MPa. That is cautious: up to a quarter too high." % (where, fmt(top["peak"], 3), fmt(top["stress"], 3))]
 
 
-def at_rims(rims, result):
+def at_rims(rims, result, wanted=None):
     """[sentence] about the edges of what is held (shape_study_check.judged()["rims"]) where the safety factor there is lower than
     the one that counts, or could not be judged. result: the numbers that count."""
     lowest = result.get("safety")
@@ -830,7 +847,7 @@ def at_rims(rims, result):
     more = " (further away than usual: the held edges are too long for finer elements)" if worst["coarser"] > 1.01 else ""
     return ["%s the calculated safety factor is %s, but that number depends on the mesh: a real bolt or wall gives a little, the "
             "calculated one does not. So this edge is counted %s%s: %s. Check the bolt and what it presses on separately." % (
-                where, fmt(worst["safety"], 3), much, more, fmt(lowest, 3))]
+                where, shown(worst["safety"], wanted), much, more, shown(lowest, wanted))]
 
 
 def disagree(found, estimate, corner=False):
@@ -1180,7 +1197,7 @@ def short_headline(done):
     if safety is None:
         return _state(shape), words + ", not checked"
     said = {PASSED: "", POOR: ", but a poor shape", NOT_ASKED: ", but not all that was asked", TOO_WEAK: ": too weak", MOVES: ", but it moves too far", NOT_KNOWN: ": do not rely on it yet"}[outcome(shape)]
-    return _state(shape), "%s, safety factor %s%s" % (words, fmt(safety, 3), said)
+    return _state(shape), "%s, safety factor %s%s" % (words, shown(safety, shape.get("wanted")), said)
 
 
 # -- a weight as people read it --------------------------------------------------------------------------

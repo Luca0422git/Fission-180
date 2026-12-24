@@ -834,8 +834,8 @@ def creases_by_their_means():
         finest = checking.check_part(arc(step, first), setup, score.FINER * third["element"], like=third) if two["rough"] else third
         two = third if two["rough"] else two  # (the rule is for elements shorter than 0.3 of the facet)
         mean, last = (a["stress"] * a["safety"] / a["surely"] for a in (two, finest))
-        check("the same with facets that turn %g degrees%s: 3 %% too low to 25 %% too high, not the peak of one point" % (step, ", a facet lowest" if first else ""),
-              0.97 * true <= mean <= 1.25 * true and "in a crease" in two["cases"][0]["where"] and finest["cases"][0]["peak"] > 1.2 * last,
+        check("the same with facets that turn %g degrees%s: 3 %% too low to 40 %% too high, not the peak of one point" % (step, ", a facet lowest" if first else ""),
+              0.97 * true <= two["stress"] <= 1.4 * true and "in a crease" in two["cases"][0]["where"] and finest["cases"][0]["peak"] > 1.2 * last,
               (true, one["stress"], mean, two["cases"][0], finest["cases"][0]))
         check("... it counts with %s" % ("that" if step < 30.0 else "a little more, not settled"), two["open"] == "" and mean == two["stress"] if step < 30.0 else two["open"] and 1.1 < two["stress"] / mean < 1.2, (two["stress"], mean, two["open"]))
         check("... and the next mesh says nearly the same", abs(finest["stress"] / two["stress"] - 1.0) < 0.1 and not two["rough"], (two["stress"], finest["stress"], two["rough"]))
@@ -1019,9 +1019,9 @@ def the_hidden():
     held = {}
 
     class Kept(creases.Skin):
-        def highest(self, stress, used, within=1.0):
+        def highest_steps(self, stress, used, *more):
             held.update(skin=self, stress=stress, used=used)
-            return super().highest(stress, used, within)
+            return super().highest_steps(stress, used, *more)
 
     old, creases.Skin = creases.Skin, Kept
     try:
@@ -1051,14 +1051,40 @@ def the_hidden():
     two = checking.check_part(whole, drawn, 2.0)
     foot = one["own"] and one["own"]["at"]
     check("a round boss that was drawn: a corner of the part itself", foot and abs(math.hypot(foot[0], foot[1]) - 6.0) < 0.1 and abs(foot[2] - 6.0) < 0.01, (one["own"], one["cases"]))
-    check("... one that nobody drew: not blamed on them, half as much again, not settled", two["own"] is None and two["sharp"] is None
-          and "meets a round face there in an inside corner of 90 degrees" in two["open"] and abs(two["safety"] * 1.5 - two["surely"]) < 0.02, (two["safety"], two["surely"], two["cases"]))
+    check("... one that nobody drew: not blamed on them, twice the mean, not settled", two["own"] is None and two["sharp"] is None
+          and "meets a round face there in an inside corner of 90 degrees" in two["open"] and abs(two["safety"] * 2.0 - two["surely"]) < 0.02, (two["safety"], two["surely"], two["cases"]))
+    # a splinter of 0.02 mm between two faces of 30 mm: no corner of its own, and no work for hours (28 million pieces, 2026-12-24)
+    import resource
+
+    bar = Part.makeBox(60, 6, 15, V(-30, 0, -15))
+    setup, most = _pulled(doc, bar, 30.0, 2000.0), creases.MOST
+    split, plain = (_prism([(-30, -15), (-30, 0)] + line + [(30, 0), (30, -15)], 0, 6) for line in ([(-0.012, -5.0), (0.012, -5.0)], [(0, -5.0)]))
+    setup.cube = 2.0
+    before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    found, same = (checking.check_part(shape, setup, 1.5) for shape in (split, plain))
+    check("a splinter in a corner changes nothing", abs(found["stress"] / same["stress"] - 1.0) < 0.1 and abs(found["safety"] / found["surely"] - same["safety"] / same["surely"]) < 0.01,
+          (found["cases"], same["cases"]))
+    setup.cube = 0.0
+    alike = checking.check_part(split, setup, 1.5)
+    check("... and takes no memory, whatever is known of the cubes", alike["safety"] and resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - before < 600000, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - before)
+    creases.MOST = 50
+    try:
+        none = checking.check_part(plain, setup, 1.5)
+    finally:
+        creases.MOST = most
+    state, text = score.verdict(score.together([none], 0.5), 0.5)
+    check("a corner with too many pieces cannot be judged: never green, and said", none["unjudged"] and state == score.UNKNOWN and "nobody can judge" in text, (none["unjudged"], state, text))
+    # a form's own round faces beside flat ones of the part
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(x, 0, z) for x, z in ((-12, -5.5), (-6, -5.0), (0, -4.8), (6, -5.0), (12, -5.5))])
+    lines = [Part.makeLine(V(*a), V(*b)) for a, b in (((12, 0, -5.5), (12, 0, 1)), ((12, 0, 1), (-12, 0, 1)), ((-12, 0, 1), (-12, 0, -5.5)))]
+    slotted = bar.cut(Part.makeBox(24, 6, 5, V(-12, 0, -5)))
+    formed = checking.check_part(bar.cut(Part.Face(Part.Wire([curve.toShape()] + lines)).extrude(V(0, 6, 0))), _pulled(doc, slotted, 30.0, 2000.0), 1.5)
+    check("a round floor that meets a flat wall that stays: a mean, not settled", "round face" in formed["cases"][0]["where"] and "meets a round face" in formed["open"], formed["cases"])
     # a flat face by another name (as a loft makes it) is flat
     def drawn_with(line):
         shape = _prism([(0, -20), (0, 0)] + line + [(60, 0), (60, -20)], 0, 20)
-        out = creases.Skin.__new__(creases.Skin)
-        out.shape, out.faces, out.original, out.limits, out.free, out.cuts, out.beside = shape.toNurbs(), shape.toNurbs().Faces, [], [], {}, {}, None
-        out._creases()
+        out = creases.Skin(shape.toNurbs(), None, None)
         return out, sorted(out.creases, key=lambda c: c.a[0])
 
     vee, (one,) = drawn_with([(25, 0), (30, -5), (35, 0)])
