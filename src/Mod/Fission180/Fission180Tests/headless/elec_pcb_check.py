@@ -494,6 +494,61 @@ class Board(unittest.TestCase):
         self.assertIn((8 * MM, 3 * MM, 9 * MM, 4 * MM), [(t.x1, t.y1, t.x2, t.y2) for t in self.hold.now.board.tracks])
         self.canvas.key("Esc")
 
+    def pairs(self):
+        for name, x in (("R8", 8), ("R9", 32)):
+            board_ops.place_footprint(self.hold.now, parts.footprint("R_0805"), x * MM, 22 * MM, 90, reference=name, nets={"1": "A_P", "2": "A_N"})
+        self.page.read()
+
+    def test_a_differential_pair(self):
+        self.pairs()
+        tool = self.page.start_bundle() or self.canvas.tool
+        self.assertEqual(tool.name, "Route Differential Pair")
+        self.canvas.click(*self.pad("R1", "1"))
+        self.assertIn("not one of a pair", self.said[-1])
+        self.canvas.click(*self.pad("R8", "1"))
+        self.assertTrue(tool.busy)
+        self.canvas.move(20 * MM, 24 * MM)
+        tool.settle()
+        self.assertIn("skew", tool.hint)
+        self.assertEqual([row.label for row in tool.options()], ["Signals", "Layer", "Width", "Gap", "Length of A_P", "Length of A_N", "Skew"])
+        self.page.grab()
+        self.canvas.click(20 * MM, 24 * MM)
+        self.canvas.click(*self.pad("R9", "2"))
+        self.assertFalse(tool.busy)
+        self.assertEqual(self.hold.names, ["Route Differential Pair"])
+        self.assertEqual({one.net for one in self.hold.now.board.tracks}, {"A_P", "A_N"})
+        self.assertFalse([w for w in self.page.live.wires.airwires() if w[0].startswith("A_")])
+        self.assertEqual([n.text for n in drc.check(self.hold.now) if n.rule in ("clearance", "shorting_items", "tracks_crossing")], [])
+        self.canvas.key("Esc")
+        self.hold.undo(self.page)
+        self.assertFalse(self.hold.now.board.tracks)
+
+    def test_a_pair_that_ends_in_the_open(self):
+        self.pairs()
+        self.page.start_bundle()
+        self.canvas.click(*self.pad("R8", "1"))
+        self.canvas.click(20 * MM, 22 * MM)
+        self.canvas.key("Enter")
+        self.assertEqual(self.hold.names, ["Route Differential Pair"])
+        self.page.start_bundle()
+        self.canvas.click(*self.pad("R9", "1"))
+        self.canvas.move(20 * MM, 26 * MM)
+        self.canvas.key("Esc")  # nothing was clicked: nothing stays
+        self.assertEqual(self.hold.names, ["Route Differential Pair"])
+
+    def test_route_multiple(self):
+        self.pairs()
+        self.page.start_bundle(True)
+        tool = self.canvas.tool
+        for number in ("1", "2"):
+            self.canvas.click(*self.pad("R8", number))
+        self.assertEqual(len(tool.gathered), 2)
+        self.canvas.key("Enter")
+        self.assertTrue(tool.busy)
+        self.canvas.click(*self.pad("R9", "1"))
+        self.assertEqual(self.hold.names, ["Route Multiple"])
+        self.assertFalse([w for w in self.page.live.wires.airwires() if w[0].startswith("A_")])
+
     def test_push_and_shove(self):
         design = self.hold.now
         board_ops.add_track(design, [(14 * MM, 18 * MM), (14 * MM, 28 * MM)], "F.Cu", net="VCC")

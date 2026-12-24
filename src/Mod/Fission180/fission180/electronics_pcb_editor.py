@@ -47,6 +47,7 @@ class BoardEditor(EditorPage):
         self.setObjectName("Fission180PcbEditor")
         self.hold = hold
         self.look = picture_.Look()
+        self.bundles = {False: {"width": 0, "gap": 0}, True: {"width": 0, "gap": 0}}  # Route Differential Pair, Route Multiple
         self.routing = {"mode": "walk", "corner": "45", "loops": True, "width": 0, "via": 0, "drill": 0, "via_net": ""}
         self.filtered = set()  # kinds a click does not take
         self.live_on = True
@@ -670,6 +671,14 @@ class BoardEditor(EditorPage):
         self.canvas.setFocus()
         self.show_panel(self.inspector)
         return self.canvas.start(tools.RouteTool(self))
+
+    def start_bundle(self, multiple=False):
+        """Route Differential Pair, Route Multiple."""
+        from .electronics_pcb_bundle import BundleTool
+
+        self.canvas.setFocus()
+        self.show_panel(self.inspector)
+        return self.canvas.start(BundleTool(self, multiple))
 
     def start_via(self):
         self.show_panel(self.inspector)
