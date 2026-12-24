@@ -73,6 +73,7 @@ a test's size and not a study's.
 | The same with the boss of 3.5 mm on 197,000 cells, gaps of 0.06, 0.09, 0.11, 0.13 and 0.3 mm | chip 215.9 °C; 220.2; 222.3; 223.5; 229.2 | the same | 0.01 % |
 | A board with 3.4 mm holes on four 6 mm posts, 55,000 to 75,000 cells (Fast): empty holes, pins with 0.2 and 0.5 mm play, steel screws with 0.2 mm play | chip 119.0 °C; 119.0; 119.0; 118.2 | 119.0 °C without posts | 0.06 % |
 | A closed case with a heater whose way out is a gap of 0.09 mm, or one of 0.3 mm that lets the same through, and a battery that stands apart; 190,000 cells | battery 61.1 °C; 60.7 | the two must be alike | 0.04 % |
+| A loose metal sheet of 0.3 mm on a sink, 1 mm (0.6 mm) of air, a chip of 5 W, all leaning 35 (15) degrees, 190,000 cells | between chip and sheet 29.0 °C (29.7) | the grid makes the sheet thicker, so it touches the chip there: 0.8 °C (4.4) before that air was counted | 0.01 % |
 | A pin in a bore with a plastic sleeve of 0.06 mm, which the grid makes one cell thick; with 1 mm, which it has | chip 112.9 °C, "Not judged"; 80.7 °C | too warm, never too cool; must not be judged | |
 | The fan's slots with six cells each instead of one | chip 64.37 instead of 68.71 °C | the change must lie inside the doubt that is left: 6.6 °C for the grid alone | |
 | A sink that touches the chip, 0.08 mm over it, 0.12 mm over it; 5 W | chip 153.4 °C; 161.8; 163.9 | the gap in between must fit in | 0.003 % |
