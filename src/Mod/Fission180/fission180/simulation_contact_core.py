@@ -40,14 +40,15 @@ MANY_BENDS = (
 
 
 # How long a solve takes, measured on two hooks (10 012 and 12 743 nodes, one core): about 25 rounds for every
-# element of the rounded edges that a part goes along, 0.1 ms a node each. Some find no balance the first time:
-# up to three times that.
-ROUNDS, PER_NODE, AGAIN = 25.0, 1.0e-4, 3.0
+# element of the rounded edges that a part goes along, 0.1 to 0.17 ms a node each: 46 and 115 minutes. Others of
+# that size needed three tries, 69 and 78 minutes. That is all that is known, so no figure for other studies.
+ROUNDS, PER_NODE = 25.0, 1.0e-4
 BEND_NODES = 40.0  # for every element of size x size on a rounded edge: the mesh round it is small too
 LONG = 300.0  # seconds that are worth a word
+ALIKE = (1500.0, 7500.0)  # half of what comes out for the smaller hook, and one and a half of the larger
 TAKES_LONG = (
-    "Parts that run over small rounded edges take long to solve: this study roughly %s. Cancel keeps the moments "
-    "it has solved by then."
+    "Parts that run over small rounded edges take long to solve: this study %s. Cancel keeps the moments it has "
+    "solved by then."
 )
 
 
@@ -57,14 +58,7 @@ def lasts(way, size, nodes):
 
 
 def lasts_text(seconds):
-    """'10 to 30 minutes', '1 to 3 hours': from a solve that works at once to one that needs more tries,
-    rounded up."""
-    most = AGAIN * seconds
-    if most <= 3600.0:
-        low, high = (int(math.ceil(s / 300.0)) * 5 for s in (seconds, most))
-        return "%d to %d minutes" % (low, high)
-    low, high = (int(math.ceil(s / 3600.0)) for s in (seconds, most))
-    return "%d to %d hours" % (low, max(high, low + 1))
+    return "takes roughly 1 to 3 hours" if ALIKE[0] <= seconds <= ALIKE[1] else "can take hours"
 
 
 def coarse_bend(radius, size):
@@ -102,19 +96,45 @@ def steepest(points):
     return max([abs(m1 - m0) / (t1 - t0) for (t0, m0), (t1, m1) in pairs if t1 > t0] + [0.0])
 
 
+# -- at how many moments the forces are looked at (simulation_meeting_core.strays) ----------------------
+MOST_LOOKS = 240  # moments at which the forces are looked at; more would take too much room on the disk
+
+
+def looks(shown, most):
+    """The times at which the forces are written: those shown, and between them so many that no gap is longer
+    than `most`. None when that is too many: then nothing can be said."""
+    out, before = [], 0.0
+    for t in shown:
+        parts = max(int(math.ceil((t - before) / most - 1e-6)), 1) if t > before else 1
+        out += [before + (t - before) * k / parts for k in range(1, parts)] + [t]
+        before = t
+    return out if len(out) <= MOST_LOOKS else None
+
+
 # -- how stiff a contact is --------------------------------------------------------------------------
 # 5 E / h is right for blocks pressed together. A hook's arm is ten thousand times softer than that contact: at
 # a new touch the solver throws it aside. With a fifth of it the same hook goes over its catch.
 # The tries, one after the other until one gets through: (x the usual stiffness 5 E / h, whether with shorter
-# steps and more room for what is left over). A pin that bends a post needs the shorter steps, not a softer
-# contact: with that one the force was 1.06 % off in place of 0.82.
+# steps and more room for what is left over). An arm that gives way starts with the softer contact: on one mesh
+# its forces were the same within 0.3 % across the arm, and it needed half the rounds. (A post bent by a pin:
+# 1.06 % off with it, 0.82 with the stiff one and shorter steps.)
 TRIES = ((1.0, False), (1.0, True), (0.2, False), (0.04, False))
+SOFT_TRIES = ((0.2, False), (0.2, True), (0.04, False))
+# An arm of length L and thickness t bends 4 (L / t)^3 / E w under 1 N, a contact of 5 E / h on one element beside
+# it gives 1 / 5 E w: twenty times (L / t)^3 less.
+SLENDER = 10.0  # L / t, with t = 2 V / A: hooks have 28 and 39
 SANK_WAY = 0.01  # of the longest way: so far two parts may sink into each other without a word
 SANK_SIZE = 0.02  # or so much of their elements where they meet
 SANK = (
-    "The contact had to be made softer for the solver to get through, and the parts sank into each other by up to "
+    "The contact was made softer so that the solver gets through, and the parts sank into each other by up to "
     "%s mm. Forces and stresses where they touch are less certain by that."
 )
+
+
+def gives_way(far, volume, area):
+    """Whether a part bends much more than its contact gives. far: mm from what holds it to the farthest place
+    where it can touch another."""
+    return volume > 0 and area > 0 and far * area / (2.0 * volume) >= SLENDER
 
 
 def softer(text, share):

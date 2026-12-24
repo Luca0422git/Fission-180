@@ -208,11 +208,25 @@ class TestLasts(unittest.TestCase):
         """2734 s for the first one, on one core."""
         self.assertAlmostEqual(slow.lasts(12.0, 0.1, 10012) / 2734.0, 1.0, delta=0.15)
 
-    def test_in_words(self):
-        self.assertEqual(slow.lasts_text(3000.0), "1 to 3 hours")
-        self.assertEqual(slow.lasts_text(310.0), "10 to 20 minutes")
-        self.assertEqual(slow.lasts_text(1190.0), "20 to 60 minutes")
-        self.assertEqual(slow.lasts_text(1201.0), "1 to 2 hours")
+    def test_a_figure_only_for_what_was_measured(self):
+        for way, nodes in ((12.0, 10012), (14.8, 12743)):
+            self.assertIn("1 to 3 hours", slow.lasts_text(slow.lasts(way, 0.1, nodes)))
+        for seconds in (400.0, 20000.0):
+            self.assertEqual(slow.lasts_text(seconds), "can take hours")
+
+
+class TestLooks(unittest.TestCase):
+    def test_no_gap_is_longer(self):
+        self.assertEqual(slow.looks([0.5, 1.0], 0.25), [0.25, 0.5, 0.75, 1.0])
+        self.assertEqual(slow.looks([0.5, 1.0], 0.5), [0.5, 1.0])
+        self.assertIsNone(slow.looks([1.0], 0.001))
+
+
+class TestGivesWay(unittest.TestCase):
+    def test_an_arm_and_a_block(self):
+        self.assertTrue(slow.gives_way(20.0, 40.0, 124.0))  # 20 x 2 x 1, held at one end
+        self.assertFalse(slow.gives_way(10.0, 500.0, 400.0))  # 10 x 10 x 5
+        self.assertFalse(slow.gives_way(0.0, 0.0, 0.0))
 
 
 class TestLongest(unittest.TestCase):

@@ -104,5 +104,35 @@ class TestInside(unittest.TestCase):
         self.assertLess(self.deep((2.0, 0.9, 1.1)), 1e-9)
 
 
+class TestStrays(unittest.TestCase):
+    """A force that jumps and comes back. The numbers are the solver's."""
+
+    def _found(self, rows):
+        return [(t, label) for t, label, _s in meeting.strays([(t, {"Push": (f, 0, 0)}) for t, f in rows])]
+
+    def test_a_wrong_moment_of_a_hook_is_named(self):
+        """The first try of a hook with an undercut of 0.6 mm: 0.042 N is right at 1.3 mm. Its largest force: 0.45."""
+        along = [0, 0, 0.0065, 0.1172, 0.049, 0.1154, 0.1549, 0.2038, 0.2435, 0.2908, 0.3361, 0.2618, 0.2054]
+        across = [0, 0, 0.0061, 0.0444, 0.0698, 0.1067, 0.1428, 0.1809, 0.2192, 0.2596, 0.3009, 0.3265, 0.3406]
+        rows = [(1.0 + 0.1 * k, {"Push": (x, y, 0)}) for k, (x, y) in enumerate(zip(along, across))]
+        found = meeting.strays(rows)
+        self.assertEqual([(round(t, 6), label) for t, label, _share in found], [(1.3, "Push")])
+        self.assertAlmostEqual(found[0][2], 0.151, delta=0.005)
+
+    def test_the_ring_with_a_whole_element_in_one_increment(self):
+        rows = [(0, 0), (3, 21.9), (6, 33.0), (9, 67.2), (12, 55.2), (15, 64.8), (18, 71.3), (20, 74.0)]
+        self.assertEqual(self._found(rows), [(9, "Push")])
+
+    def test_a_peak_that_is_climbed_to_and_a_jump_that_stays_are_none(self):
+        """The same hook, right: over the crest, down, and the friction that turns round."""
+        rows = [(1.6, 0.1569), (1.7, 0.2007), (1.8, 0.2459), (1.9, 0.291), (2.0, 0.333), (2.1, 0.2616)]
+        rows += [(2.2, 0.2132), (2.3, 0.1285), (2.4, 0.1226), (2.5, 0.1235), (2.6, -0.12), (2.7, -0.121)]
+        self.assertEqual(self._found(rows), [])
+
+    def test_nothing_that_pushes(self):
+        self.assertEqual(self._found([(0, 0), (1, 0), (2, 0)]), [])
+        self.assertEqual(meeting.strays([]), [])
+
+
 if __name__ == "__main__":
     unittest.main()

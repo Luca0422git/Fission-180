@@ -105,7 +105,7 @@ break when the lid clicks on? How hard must I push? Does the pin stay in?
 7. **Settings**: Friction between the parts. Dry plastic on plastic is about 0.2 to 0.4, oiled steel 0.1. Number of Result Intervals is how many
    pictures you get of each step.
 8. **Solve**. Parts that are pressed together take minutes. A snap fit takes long: the first one Fission 180 was tried on, 20 mm long,
-   needed 46 minutes, and one that has to be tried again needs a few times that. The study says beforehand roughly how long.
+   needed 46 minutes, others up to two hours. The study says so beforehand.
    **Cancel** keeps the moments that are solved by then; press it a second time to drop them too.
 
 The parts find each other by themselves: nothing has to be set for contacts. In the Contact Manager you can give one pair a friction of its own, glue two
@@ -115,6 +115,10 @@ parts that already touch (Bonded), or let two parts pass through each other (No 
 
 - **The largest force it takes**: the force of the Prescribed Translation, at its largest. That is how hard you must push. When it is pulled out
   again, the largest force of step 2 is how well it holds.
+- **Small forces are rough.** A force under about a tenth of the largest one can be a third off at a single moment: look at how
+  it goes over several.
+- **"The force jumps and comes back"**: the solver settled on something wrong at that moment. Do not use it or the moments right
+  beside it. In the hook where this was seen the later ones were right again.
 - **Strain: Equivalent Plastic** after the snap: 0 means it can be used again and again. A few percent: it stays bent. Near the material's strain at
   break: it cracks. Fission 180 does not know cracks, so you judge this.
 - **Contact Pressure**: where the parts press on each other, and how hard, on both parts.

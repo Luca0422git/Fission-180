@@ -615,6 +615,9 @@ def sentences(kind, done, length=None, stress=None):
         out.append(
             stopped_sentence(kind, reached, end, bool(done.get("yields_at")), bool(done.get("contact")))
         )
+    for t, label in done.get("strayed") or ():
+        row = min(rows, key=lambda r: abs(r["seconds"] - t))
+        out.append(meets.STRAYS % (moment_label(kind, row).lower(), label))
     far = max(rows, key=lambda r: r["displacement"])
     out.append(
         "It moves up to %s (%s)." % (length(far["displacement"]), moment_label(kind, far).lower())

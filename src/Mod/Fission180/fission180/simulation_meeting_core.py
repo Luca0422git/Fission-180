@@ -158,3 +158,47 @@ def _distance(point, triangles):
         best = np.minimum(best, np.linalg.norm(point - start - t[:, None] * way, axis=1))
     flat = np.abs(np.einsum("ij,ij->i", point - a, normal)) / np.sqrt(size)
     return np.where(over, flat, best)
+
+
+# -- a force that jumps and comes back -----------------------------------------------------------
+# With the contact at 5 E / h the solver once settled on a state whose force along the arm was 0.117 N in place of
+# 0.042, and came back in the next moments: 15 % of the largest force. The ring's 67 kN stood out by 16 %. In five good
+# runs of two hooks no moment did by more than 4 %, in a good one of the ring by 5.
+STRAY = 0.08  # of the largest force
+STRAYS = "At %s the force of %s jumps and comes back: do not trust that moment, nor those right beside it."
+
+
+def _stands_out(times, row, k):
+    """How far value k lies outside of both its neighbours, and off every line through those round it."""
+    t, value, before, after = times[k], row[k], row[k - 1], row[k + 1]
+
+    def line(a, b):
+        return row[a] + (row[b] - row[a]) * (t - times[a]) / (times[b] - times[a])
+
+    off = [max(value - max(before, after), min(before, after) - value), abs(value - line(k - 1, k + 1))]
+    if k > 1:
+        off.append(abs(value - line(k - 2, k - 1)))
+    if k + 2 < len(row):
+        off.append(abs(value - line(k + 1, k + 2)))
+    return max(min(off), 0.0)
+
+
+def strays(moments):
+    """[(time, label, share of the largest force)] of the moments whose force leaves its neighbours and comes
+    back. moments: [(time, {label: (x, y, z)})], close enough to each other
+    (simulation_contact_core.looks). A peak that the force climbs to and comes down from is none: it lies on a
+    line through the moments beside it."""
+    times = [t for t, _forces in moments]
+    labels = sorted({label for _t, forces in moments for label in forces})
+    largest = max([math.hypot(*f) for _t, forces in moments for f in forces.values()] + [0.0])
+    if not largest:
+        return []
+    out = {}
+    for label in labels:
+        for axis in range(3):
+            row = [forces.get(label, (0.0, 0.0, 0.0))[axis] for _t, forces in moments]
+            for k in range(1, len(row) - 1):
+                share = _stands_out(times, row, k) / largest
+                if share > max(STRAY, out.get(times[k], ("", 0.0))[1]):
+                    out[times[k]] = (label, share)
+    return [(t,) + out[t] for t in sorted(out)]

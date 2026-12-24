@@ -172,6 +172,7 @@ class Steps(meeting.Meeting, studies.Side):
         self.fields = None
         self.crushed = False  # whether moments were left out: a mesh element lost its volume there
         self.reached = 0.0
+        self.strayed = []  # [(time, label)] of the moments shown whose force is not to be trusted
         self.stopped = False  # the person stopped it, and wants what it has solved
         self.pace = 1.0  # how long the solver's clock takes for 1 of the study's (simulation_slow.py)
         self._fresh_meeting()
@@ -999,6 +1000,7 @@ class Steps(meeting.Meeting, studies.Side):
             "crushed": self.crushed and not self.went_in,
             "went_in": list(self.went_in or ()),
             "stopped": self.stopped,
+            "strayed": [list(row) for row in self.strayed],
             "safety_basis": sim.study_basis(job.study),
         }
         self._whole(load)
