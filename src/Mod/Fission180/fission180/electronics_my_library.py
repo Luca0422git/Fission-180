@@ -635,7 +635,7 @@ def as_component(doc, thing, name):
     if shape is None:
         raise LibraryError("The 3D model of %s cannot be read on this computer." % name)
     with transactions.undo_step(doc, "Insert from My Library"):
-        comp = components.new_component(doc, name)
+        comp = components.new_component(doc, name, components.active_component(doc) if App.GuiUp else None)
         body, step = board3d._body(doc, name)
         board3d._put_shape(step, "my-library", shape, colours)
         board3d._show_shape(body, step)

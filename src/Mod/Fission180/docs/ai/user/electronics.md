@@ -178,7 +178,9 @@ library so you can untick parts of it. `Add File` and `Add Folder` take in a `.k
 team's, or a collection you downloaded. They stay where they are and are never changed. If a folder is not there, for example on
 an unplugged drive, the list says so and everything else goes on working.
 
-**In a design without electronics**, a part from My Library that has a 3D model can go in as a component, for example to build a case around a connector.
+My Library is one place for electronic and mechanical parts: **INSERT > My Library...** shows both ([more about it](my-library.md)). An
+electronic part goes from there onto your schematic. In a design without electronics it goes in as a component with its 3D model, for
+example to build a case around a connector.
 
 **The license** is shown with each part. "Not stated" means that its files say nothing: look where you got it before you pass it on.
 

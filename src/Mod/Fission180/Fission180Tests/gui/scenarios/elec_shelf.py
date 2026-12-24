@@ -7,7 +7,7 @@
   C  a part website's zip goes straight into My Library
   D  Copy to My Library, with what is known about the part
   E  another design places both; saved, closed and opened without the libraries: the same
-  F  a design without electronics: the part's 3D model as a component, on Move
+  F  INSERT > My Library in a design without electronics: a zip dropped on it, the search, the part's 3D model as a component, on Move
   G  Dark, Light, Neon Lights
 """
 
@@ -18,7 +18,7 @@ import zipfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
@@ -260,11 +260,65 @@ def e_place():
     mine().refresh()
 
 
-def f_plain():
-    doc = App.newDocument("Case")
+def common():
+    from fission180 import my_library_ui
+
+    return my_library_ui.MyLibraryWindow.last
+
+
+def f_open():
+    App.newDocument("Case")
     h.settle()
-    one = next(one for one in mine().PROVIDER.search("reg7") if one.origin == "mine")
-    mine().PROVIDER.insert(one, doc)
+    Gui.runCommand("Fission180_MyLibrary")
+
+
+def _shown():
+    window = common()
+    return window is not None and window.isVisible() and not window.busy()
+
+
+f_open.done = _shown
+f_open.done_what = "INSERT > My Library is open"
+
+
+def f_drop():
+    from Fission180Tests.headless.elec_my_library_check import made
+
+    path = os.path.join(state["folder"], "REG5.zip")
+    with zipfile.ZipFile(path, "w") as box:
+        for one, inside in zip(made(os.path.join(state["folder"], "make"), "REG5", 2), ("REG5.kicad_sym", "REG5.kicad_mod", "REG5.step")):
+            box.write(one, inside)
+    window = common()
+    mime = QtCore.QMimeData()
+    mime.setUrls([QtCore.QUrl.fromLocalFile(path)])
+    where = QtCore.QPointF(window.rect().center())
+    QtWidgets.QApplication.sendEvent(window, QtGui.QDragEnterEvent(where.toPoint(), QtCore.Qt.CopyAction, mime, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier))
+    QtWidgets.QApplication.sendEvent(window, QtGui.QDropEvent(where, QtCore.Qt.CopyAction, mime, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier))
+
+
+f_drop.done = lambda: _shown() and "REG5" in names()
+f_drop.done_what = "the dropped zip is in My Library"
+
+
+def f_search():
+    common().search.setText("reg")
+
+
+f_search.done = lambda: _shown() and "REG7" in _cards()
+f_search.done_what = "the search has the electronic parts"
+
+
+def _cards():
+    return [common().cards.item(n).text() for n in range(common().cards.count())]
+
+
+def f_plain():
+    window = common()
+    h.check("F1 the window finds them, My Library's first", set(_cards()[:3]) == {"REG5", "REG7", "REG8"}, _cards()[:6])
+    window.cards.setCurrentRow(_cards().index("REG7"))
+    h.settle()
+    h.shot("window")
+    press(window.insert)
 
 
 f_plain.done = lambda: Gui.Control.activeDialog()
@@ -276,14 +330,14 @@ def f_checks():
 
     doc = App.getDocument("Case")
     parts = [one for one in doc.Objects if one.TypeId == "App::Part"]
-    h.check("F1 one component with the part's 3D model", len(parts) == 1 and parts[0].Label == "REG7", [one.Label for one in parts])
+    h.check("F2 one component with the part's 3D model", len(parts) == 1 and parts[0].Label == "REG7", [one.Label for one in parts])
     commands.finish_open_dialog()
     h.settle()
     Gui.ActiveDocument.ActiveView.viewIsometric()
     Gui.SendMsgToActiveView("ViewFit")
     h.shot("component")
     doc.undo()
-    h.check("F2 Undo takes it out", not [one for one in doc.Objects if one.TypeId == "App::Part"], doc.UndoNames)
+    h.check("F3 Undo takes it out", not [one for one in doc.Objects if one.TypeId == "App::Part"], doc.UndoNames)
 
 
 def g_looks():
@@ -310,6 +364,6 @@ def g_looks():
 
 h.run(
     "elec_shelf",
-    [a_new, a_find, b_open, b_switch, b_tick, b_close, c_zip, d_copy, d_checks, e_other, e_place, f_plain, f_checks, g_looks],
+    [a_new, a_find, b_open, b_switch, b_tick, b_close, c_zip, d_copy, d_checks, e_other, e_place, f_open, f_drop, f_search, f_plain, f_checks, g_looks],
     paced_by="state",
 )

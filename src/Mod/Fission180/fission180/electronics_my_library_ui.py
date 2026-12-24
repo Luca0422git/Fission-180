@@ -4,6 +4,7 @@
 
 import os
 
+import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import electronics, electronics_ui, layout_items, my_library, warn
@@ -72,8 +73,11 @@ def _fit(painter, scene, rect, limit, palette):
 # ------------------------------------------------------------------------------------------------- into a design
 def insert(entry, doc):
     """With an electronics design: the part on the schematic's pointer. Without one: its 3D model as a component, then Move."""
-    from . import commands, exchange_ui, transactions
+    from . import commands, exchange_ui, transactions, versions_ui
 
+    doc = doc or App.ActiveDocument or App.newDocument("Design")
+    if versions_ui.version_of(doc):
+        raise LibraryError("This is an older version opened read-only: nothing can be inserted here.")
     thing = elec.thing_of(entry)
     if electronics.designs(doc):
         obj = electronics_ui.active_design(doc)
@@ -85,6 +89,7 @@ def insert(entry, doc):
         return None
     if not commands.finish_open_dialog():
         return None
+    App.setActiveDocument(doc.Name)
     comp = elec.as_component(doc, thing, entry.name)
     transactions.close(doc)
     exchange_ui.place_after(doc.Name, comp.Name)

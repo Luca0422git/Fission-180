@@ -38,6 +38,9 @@ not added twice.
 What Fission 180 does not know, it says: `Supplier: not stated`. It does not guess. **Edit...** is where you fill it in, give the part a
 better name or another category. A `/` makes a category inside another: `Fasteners/Metric`.
 
+**Electronic parts** (KiCad, EAGLE, or a zip with such files) are found by the same search and go in the same way. What is special about them:
+[Bring in a part](electronics.md#bring-in-a-part).
+
 ## Finding and inserting
 
 - Type words in any order, a size or a part number: `m5 screw`, `screw m5` and `91290a228` find the same screw.
