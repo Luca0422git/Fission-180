@@ -57,6 +57,7 @@ import FreeCAD as App
 from . import bodies, body_gap, log, shape_id, warn
 from . import simulation_balance
 from . import simulation_core as core
+from . import simulation_event_core as event_core
 from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
@@ -525,6 +526,10 @@ def set_settings(study, new):
     """Change a study's settings (a partial dict is merged into the current settings)."""
     new = dict(new or {})
     gravity = new.pop("gravity", None)
+    if "event_duration" in new:  # (refused, never changed to one that fits)
+        wrong = event_core.duration_problem(new["event_duration"])
+        if wrong:
+            raise SimulationError(wrong)
     data = study_data(study)
     merged = data["settings"]
     for key, value in new.items():

@@ -246,11 +246,13 @@ def crushed(doc):
 @case
 def on_a_beam(doc):
     """1 kg falls from 100 mm on the end of a beam that gives 100 N/mm: m g h + m g d = k d2 / 2 for a beam
-    without mass (4.53 mm). This one has some: 33/140 of it counts at the end of a cantilever and has to be
-    set moving, which takes that share of the energy (Roark's correction)."""
+    without mass (4.53 mm). This one has some: 33/140 of it counts at the end of a cantilever (Rayleigh), and
+    a weight that stays on it shares its speed with that much more: m / (m + 33/140 of the beam) of the energy
+    is left. Poisson's ratio 0: the formula's beam is free to get narrower where it is held, this wide one is
+    not, and would be stiffer than the formula says."""
     length, b, k, mass = 100.0, 20.0, 100.0, 1e-3
     h = (4 * k * length**3 / (210000.0 * b)) ** (1 / 3.0)
-    beam = block(doc, "Beam", (length + 1, b, h), (0, -b / 2, -h), stuff(210.0, 0.3, 7.85))
+    beam = block(doc, "Beam", (length + 1, b, h), (0, -b / 2, -h), stuff(210.0, 0.0, 7.85))
     # (narrow: one that is wide tips on its inner edge and presses nearer to the hold)
     weight = block(
         doc, "Weight", (2, b, 30), (length - 1, -b / 2, 0), stuff(210.0, 0.3, mass / (2 * b * 30) * 1e9)
@@ -272,23 +274,60 @@ def on_a_beam(doc):
 
 @case
 def slides(doc):
-    """A block sliding on a floor stops after v2 / (2 mu g) (gravity a thousand times stronger, so that
-    it is a matter of milliseconds)."""
-    g, speed, mu = 1000 * G, 5000.0, 0.3
+    """A block sliding on a floor stops after v2 / (2 mu g) (gravity four thousand times stronger, so
+    that it is a matter of half a millisecond)."""
+    if _slides(doc, 0.3, 3.0, 3.0).get("rough"):
+        bad("a friction of 0.3 is told to be too rough")
+
+
+@case
+def rough_slides(doc):
+    """The same with a friction of 0.6: up to about 3 % on the way and 4 % on the force, and it says so."""
+    done = _slides(doc, 0.6, 3.0, 4.0)
+    said = event.rough_sentence(done.get("rough"))
+    print("  (said: %s)" % said)
+    if done["way"] == event.EXPLICIT and "friction of 0.6" not in said:
+        bad("nothing is said of the friction: %s" % done.get("rough"))
+    study = next(o for o in doc.Objects if sim.is_study(o))
+    for mu, told in ((0.6, False), (0.8, True)):
+        sim.set_settings(study, {"friction": mu})
+        if any("friction can come out too weak" in t for _level, t in sim.precheck(study)) != told:
+            bad("before the solve, at a friction of %s: %s" % (mu, sim.precheck(study)))
+
+
+def _slides(doc, mu, way_within, drag_within):
+    g, speed = 4000 * G, 5000.0
     slider = block(doc, "Slider", (10, 10, 10), (0, 0, 0))
     floor = block(doc, "Floor", (30, 20, 4), (-5, -5, -4))
     end = speed / mu / g
-    study = study_of(doc, [slider, floor], 5.0, event_duration=1.2 * end, event_intervals=12, friction=mu)
+    study = study_of(doc, [slider, floor], 10.0, event_duration=1.2 * end, event_intervals=12, friction=mu)
     motion.set_rigid(study, [floor])
     stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     thrown(study, slider, (speed, 0, 0))
     sim.set_settings(study, {"gravity": {"on": True, "g": g}})
     done = solve(study)
-    check("Block sliding to rest: way, mm", speed**2 / (2 * mu * g), middle(study, 12, slider)[0], 3)
+    name = "Block sliding to rest, friction %s: " % mu
+    check(name + "way, mm", speed**2 / (2 * mu * g), middle(study, 12, slider)[0], way_within)
     force = [f for f in done["forces"][stop.Label] if f[0] < 0.9 * end]
     pushes = [sum((b[0] - a[0]) * abs(a[k] + b[k]) / 2 for a, b in zip(force, force[1:])) for k in (1, 3)]
-    check("Block sliding to rest: drag / weight", mu, pushes[0] / pushes[1], 3)
+    check(name + "drag / weight", mu, pushes[0] / pushes[1], drag_within)
     print("  (energy %.2f %%)" % (100 * done["energy"]["drift"]))
+    return done
+
+
+@case
+def flush(doc):
+    """Two equal blocks lying on each other, their edges flush, without friction: the upper one slides off
+    with the speed it was given. (Contact over the whole skin can catch at such an edge.)"""
+    low = block(doc, "Low", (10, 10, 5), (0, 0, -5))
+    high = block(doc, "High", (10, 10, 5), (0, 0, 0))
+    study = study_of(doc, [high, low], 12.0, event_duration=1e-4, event_intervals=10, friction=0.0)
+    hold(study, [flat(low, 2, -5.0)])
+    thrown(study, high, (10000.0, 0, 0))
+    done = solve(study)
+    check("Flush blocks: way of the upper one, mm", 1.0, middle(study, 10, high)[0], 2)
+    check("Flush blocks: way across, mm", 0.0, middle(study, 10, high)[1], 1, whole=1.0)
+    check("Flush blocks: energy lost, %", 0.0, 100 * done["energy"]["drift"], 3, whole=100)
 
 
 def _quarter_ball(r, turn):
@@ -318,13 +357,17 @@ def ball(doc):
     steps.set_choice(study, body, {"model": "elastic"})
     # (where they touch, on a circle of 1.3 mm at the most, the elements have to be much smaller than that)
     cap = one_face(body, lambda f: f.Surface.TypeId == "Part::GeomSphere" and f.BoundBox.ZMax < r / 2)
-    sim.add_item(study, "mesh", "local", [(body, cap)], {"size": 0.5})
+    fine = float(os.environ.get("EVENT_BALL_MM", 0.5))
+    sim.add_item(study, "mesh", "local", [(body, cap)], {"size": fine})
     motion.set_rigid(study, [floor])
     stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     hold(study, [flat(body, 0, 0.0)], x=True, y=False, z=False)
     hold(study, [flat(body, 1, 0.0)], x=False, y=True, z=False)
     thrown(study, body, (0, 0, -speed))
     done = solve(study)
+    print("  (elements across the spot: %s)" % done["spot"])
+    if (done["spot"] is None or done["spot"]["across"] < event.ACROSS) == (fine <= 0.5):
+        bad("Ball on a floor: %s across the spot" % done["spot"])
     check("Ball on a floor (Hertz): largest force, N", most, 4 * done["peak"]["force"], 3)
     if done["peak"]["label"] != stop.Label:
         bad("the largest force is not on the floor: %s" % done["peak"])
@@ -373,6 +416,7 @@ def used(doc):
     if not 0 < 30.0 - top < 0.1 * speed * 2e-5:
         bad("the floor is %s under the part" % (30.0 - top))
     done = solve(study)
+    print("  (energy %+.2f %%)" % (100 * done["energy"]["drift"]))
     if not done["energy"]["rows"] or abs(done["energy"]["drift"]) > 0.05:
         bad("the energies: %s" % done["energy"]["drift"])
     if not done["peak"] or not done["peak"]["force"] > 100.0:
@@ -409,6 +453,121 @@ def used(doc):
     if (sim.summary(study) or {}).get("peak") != done["peak"]:
         bad("opened again: the largest force is gone")
     shutil.rmtree(os.path.dirname(path))
+
+
+@case
+def misses(doc):
+    """Falls that hit nothing are refused before the solve, and one that was solved all the same says so
+    first (it read "Nothing yields" in blue)."""
+    part = block(doc, "Part", (20, 20, 20), (0, 0, 500))
+    table = block(doc, "Table", (100, 100, 10), (-40, -40, -10))
+    aside = block(doc, "Aside", (100, 100, 10), (200, 0, -10))
+
+    def study_with(floor, vector=None):
+        study = study_of(doc, [part, floor], 20.0, event_duration=2e-5, event_intervals=4)
+        motion.set_rigid(study, [floor])
+        hold(study, [(floor, "Face5")], "fixed")
+        if vector:
+            thrown(study, part, vector)
+        return study
+
+    def told(study, level, text):
+        rows = sim.precheck(study)
+        if not any(lv == level and text in t for lv, t in rows):
+            bad(ascii("%s was not told: %s" % (text, rows)))
+        print("  (said: %s)" % ascii([t for lv, t in rows if text in t]))
+
+    def refused(work, text):
+        count = len(doc.Objects)
+        try:
+            work()
+            bad("taken: %s" % text)
+        except sim.SimulationError as exc:
+            print("  (said: %s)" % ascii(str(exc)))
+            if text not in str(exc):
+                bad(ascii("%s does not say %s" % (exc, text)))
+        if len(doc.Objects) != count:
+            bad("%s left something behind" % text)
+
+    late = study_with(table, (0, 0, -4429))
+    told(late, "error", "only after 0.1")
+    told(study_with(table, (0, 0, 4429)), "error", "never comes to")
+    told(study_with(aside, (0, 0, -4429)), "error", "never comes to")
+    turning = study_with(aside, (0, 0, -4429))
+    sim.add_item(turning, "load", "angular_velocity", [(part, "")], {"axis": [0, 0, 1], "velocity": 10.0})
+    told(turning, "warning", "never comes to")
+    for floor, text in ((table, "only after"), (aside, "never comes to")):
+        study = study_of(doc, [part, floor], 20.0)
+        refused(lambda study=study, floor=floor: dropping.drop_test(study, 1000.0, floor), text)
+        if dropping.drop_of(study) or sim.items(study):
+            bad("a refused Drop Test left its items")
+    soon = study_of(doc, [part, table], 20.0, event_duration=0.2)
+    dropping.drop_test(soon, 1000.0, table)
+    if any("comes to" in t for _lv, t in sim.precheck(soon)):
+        bad(ascii("a fall that lands is refused: %s" % sim.precheck(soon)))
+    study = study_with(table, (0, 0, -4429))
+    refused(lambda: thrown(study, part, (0, 0, -2e6)), "2000 m/s")
+    for seconds in (0, -1, 1e-9, 11.0, 1e9, float("nan"), "x"):
+        refused(lambda seconds=seconds: sim.set_settings(study, {"event_duration": seconds}), "goes from 1")
+    if sim.settings(study)["event_duration"] != 2e-5:
+        bad("a refused duration changed the old one")
+    # (the check before the solve may not know every case: what the solve itself says)
+    look, dropping.no_hit = dropping.no_hit, lambda *_a: ("", "")
+    try:
+        solve(late)
+    finally:
+        dropping.no_hit = look
+    says_nothing_met(late, "Nothing was hit")
+
+
+@case
+def starts(doc):
+    """What the pre-check says of parts that are inside each other at the start (they were solved for minutes
+    and lost), of parts that only touch (never refused) and of rubber."""
+    table = block(doc, "Table", (60, 60, 10), (-20, -20, -10))
+    ball = make_body(doc, Part.makeSphere(10.0, V(0, 0, 10.0)), "Ball")
+    pin = make_body(doc, Part.makeCylinder(5.0, 20.0, V(100, 0, 0)), "Pin")
+    ring = make_body(doc, Part.makeCylinder(9.0, 20.0, V(100, 0, 0)).cut(Part.makeCylinder(5.0, 20.0, V(100, 0, 0))), "Ring")
+    thick = make_body(doc, Part.makeCylinder(5.04, 20.0, V(100, 0, 0)), "Thick")
+    for body in (ball, pin, ring, thick):
+        materials.assign(body, "steel")
+    rows = [("flush", block(doc, "Flush", (20, 20, 20), (0, 0, 0)), table, False)]
+    rows += [("a ball on the floor", ball, table, False), ("a pin in its hole", pin, ring, False)]
+    rows += [("a press fit of 0.04 mm", thick, ring, False)]
+    rows += [("2 mm in", block(doc, "Deep", (20, 20, 20), (0, 0, -2)), table, True)]
+    rows += [("0.3 mm in", block(doc, "Slight", (20, 20, 20), (0, 0, -0.3)), table, True)]
+    for name, one, other, wrong in rows:
+        study = study_of(doc, [one, other], 10.0)
+        thrown(study, one, (0, 0, -1000))
+        said = [lv for lv, t in sim.precheck(study) if "inside each other" in t]
+        if said != (["error"] if wrong else []):
+            bad(ascii("%s: %s" % (name, sim.precheck(study))))
+        if name == "flush" and any("hours" in t for _lv, t in sim.precheck(study)):
+            bad("steel is taken for rubber")
+    for key in ("rubber", "rubber_soft", "silicone"):
+        study = study_of(doc, [block(doc, key, (20, 20, 20), (0, 0, 0), key), table], 10.0)
+        thrown(study, sim.study_bodies(study)[0], (0, 0, -1000))
+        if not any(lv == "warning" and "can take hours" in t for lv, t in sim.precheck(study)):
+            bad(ascii("%s: %s" % (key, sim.precheck(study))))
+
+
+@case
+def misses_alone(doc):
+    """A body that flies with nothing to hit does not read as one that holds either."""
+    study = study_of(doc, [block(doc, "Part", (20, 20, 20), (0, 0, 0))], 20.0, event_duration=2e-5, event_intervals=4)
+    thrown(study, sim.study_bodies(study)[0], (0, 0, 1000))
+    solve(study)
+    says_nothing_met(study, "Nothing was hit")
+
+
+def says_nothing_met(study, text):
+    from fission180 import simulation_results as results
+
+    state, head, _more = results.verdict(study)
+    few = results.short_verdict(study, None, None)
+    print("  (said: %s | %s)" % (head, few))
+    if state != "meets" or text not in head or few[0] != "meets" or "yield" in few[1]:
+        bad("%s: %s, %s, %s" % (text, state, head, few))
 
 
 def main():

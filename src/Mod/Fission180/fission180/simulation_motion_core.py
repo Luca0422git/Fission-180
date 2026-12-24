@@ -11,6 +11,7 @@ Units: mm, N, MPa, tonnes, seconds. In a Quasi-Static study "time" counts steps:
 import math
 
 from . import simulation_core as core
+from . import simulation_event_core as event
 from . import simulation_nonlinear_core as nl
 
 QUASI, EVENT = nl.QUASI, nl.EVENT
@@ -125,8 +126,13 @@ def check(kind, opts, title):
         for key, name in (("angle", "an angle (degrees)"), ("velocity", "a velocity (rad/s)")):
             if opts.get("by") == key and not ok(opts.get(key)):
                 out.append("%s needs %s." % (title, name))
-    if kind == "linear_velocity" and not vector_ok(opts.get("vector")):
-        out.append("%s needs a speed in X, Y or Z." % title)
+    if kind == "linear_velocity":
+        if not vector_ok(opts.get("vector")):
+            out.append("%s needs a speed in X, Y or Z." % title)
+        else:
+            out.append(event.speed_problem(title, math.sqrt(sum(float(c) ** 2 for c in opts["vector"]))))
+    if kind == "prescribed_translation" and opts.get("by") == "velocity":
+        out += [event.speed_problem(title, opts[a]) for a in "xyz" if ok(opts.get(a))]
     if kind == "angular_velocity" and not (ok(opts.get("velocity")) and opts.get("velocity")):
         out.append("%s needs a velocity (rad/s) other than 0." % title)
     if kind in ("prescribed_rotation", "angular_velocity"):
@@ -135,7 +141,7 @@ def check(kind, opts, title):
         point = opts.get("point")
         if point and not (len(point) == 3 and all(map(ok, point))):
             out.append("%s: a point of the axis is three numbers (mm)." % title)
-    return out
+    return [text for text in out if text]
 
 
 def summary(kind, opts, title):
@@ -198,21 +204,27 @@ STIFF = {QUASI: 5.0, EVENT: 5.0}  # contact stiffness: so many times Young's mod
 # The solver's second number of a linear contact (MPa): how much two sides pull before they part. A hook's
 # first touch stopped 3 of 6 solves with 0.01 and none with a tenth of it, on three meshes.
 PULL = {QUASI: 0.001, EVENT: core.CONTACT_PULL}
-STICK = 0.1  # the stiffness along the faces before they slide, as a share of the one across
+# The stiffness along the faces before they slide, as a share of the one across (an event has its own for each
+# way of solving: simulation_event_core.sticking)
+STICK = 0.1
 
 
-def contact_cards(number, sides, youngs, sizes, friction, rigid, kind):
+def contact_cards(number, sides, youngs, sizes, friction, rigid, kind, targets=None):
     """CalculiX's lines for two sides that can meet. sides: ([(volume, face number)], ...); youngs: MPa
     of the bodies that bend; sizes: mm, of each side's elements; rigid: which side does not bend.
 
     One side's nodes ("slave") are kept out of the other's faces ("master"): the finer side of the two,
-    and never the rigid one; a second line looks at the same contact the other way round."""
+    and never the rigid one; a second line looks at the same contact the other way round. targets: the
+    faces of each side the other's nodes are kept out of, where that is not all of them."""
     slave = 0 if sizes[0] <= sizes[1] else 1
     if rigid[slave]:
         slave = 1 - slave
     stiff = STIFF[kind] * min(youngs) / sizes[slave]
     lines = ["** contact %d" % number]
-    for name, faces in (("SFM", sides[1 - slave]), ("SFS", sides[slave])):
+    surfaces = [("SFM", sides[1 - slave]), ("SFS", sides[slave])]
+    if targets:
+        surfaces += [("SFMT", targets[1 - slave]), ("SFST", targets[slave])]
+    for name, faces in surfaces:
         lines.append("*SURFACE,NAME=%s%d,TYPE=ELEMENT" % (name, number))
         lines += ["%d,S%d" % row for row in faces]
     lines += ["*SURFACE INTERACTION,NAME=SFMEET%d" % number]
@@ -221,9 +233,10 @@ def contact_cards(number, sides, youngs, sizes, friction, rigid, kind):
         lines += ["*FRICTION", "%.6g,%.6g" % (friction, STICK * stiff)]
     way = CONTACT_TYPE[kind]
     lines += ["*CONTACT PAIR,INTERACTION=SFMEET%d,TYPE=%s" % (number, way)]
-    lines += ["SFS%d,SFM%d" % (number, number)]
+    end = "T" if targets else ""
+    lines += ["SFS%d,SFM%s%d" % (number, end, number)]
     # (and the other way round: an edge of the coarser or rigid side does not sink in between the nodes)
-    lines += ["SFM%d,SFS%d" % (number, number)]
+    lines += ["SFM%d,SFS%s%d" % (number, end, number)]
     return lines
 
 

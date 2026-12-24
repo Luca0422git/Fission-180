@@ -92,6 +92,15 @@ class TestMeeting(unittest.TestCase):
         self.assertIn("*SURFACE,NAME=SFS1,TYPE=ELEMENT\n2,S2", text)
         self.assertIn("2500,%g" % motion.PULL[motion.QUASI], text)
 
+    def test_nodes_are_kept_out_of_what_is_named(self):
+        # (bodies that lie on each other: the nodes of all their faces, the rims are no target)
+        sides, targets = ([(1, 1), (1, 2)], [(2, 2), (2, 3)]), ([(1, 1)], [(2, 2)])
+        lines = motion.contact_cards(1, sides, [1e3, 1e3], [1.0, 2.0], 0.0, (False, False), motion.QUASI, targets)
+        text = "\n".join(lines)
+        self.assertIn("\nSFS1,SFMT1\n", text)
+        self.assertIn("\nSFM1,SFST1", text)
+        self.assertIn("*SURFACE,NAME=SFMT1,TYPE=ELEMENT\n2,S2\n*SURFACE,NAME=SFST1,TYPE=ELEMENT\n1,S1\n*SURFACE I", text)
+
     def test_what_comes_near(self):
         box = motion.swept((0, 0, 0, 1, 1, 1), [(0, 5), (0, 0), (0, 0)], 0.1)
         self.assertTrue(motion.boxes_meet(box, (5.5, 0, 0, 6.05, 1, 1)))

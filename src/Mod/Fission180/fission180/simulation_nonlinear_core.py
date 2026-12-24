@@ -635,6 +635,8 @@ def sentences(kind, done, length=None, stress=None):
         out.append(
             stopped_sentence(kind, reached, end, bool(done.get("yields_at")), bool(done.get("contact")))
         )
+    if done.get("missed"):
+        out.append(meets.missed_sentence(done["missed"], kind == EVENT))
     for t, label in done.get("strayed") or ():
         row = min(rows, key=lambda r: abs(r["seconds"] - t))
         out.append(meets.STRAYS % (moment_label(kind, row).lower(), label))
@@ -658,6 +660,8 @@ def sentences(kind, done, length=None, stress=None):
                     "The highest stress is %s: past the yield strength, in a body that was told to stay "
                     "elastic. A real one would stay bent." % stress(high)
                 )
+            elif done.get("missed"):
+                out.append("The highest stress is %s." % stress(high))
             else:
                 out.append("Nothing yields: the highest stress is %s." % stress(high))
     if last.get("off") and reached >= end * (1 - 1e-6):
@@ -682,6 +686,8 @@ def short(kind, done, length=None):
     if done.get("reached", 1.0) < done.get("end", 1.0) * (1 - 1e-6):
         share = done["reached"] / done["end"]
         return "below", "Followed only to %s" % share_text(share)
+    if done.get("missed"):  # (never "Nothing yields" in blue for a part that met nothing)
+        return "meets", meets.missed_short(done["missed"], kind == EVENT)
     plastic = max(r.get("plastic") or 0.0 for r in rows)
     if plastic > PERMANENT:
         return "meets", "Yields: %s permanent strain" % strain_text(plastic)

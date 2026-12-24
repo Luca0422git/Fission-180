@@ -346,11 +346,11 @@ def _numbers(study):
 
 def _stopped(kind, done):
     """Why a size a stepped study could not follow to the end is not called good enough ("" when it
-    came there)."""
+    came there and its parts met)."""
     if not nl.stepped(kind) or not done.get("stepped"):
         return ""
     if done["reached"] >= done["end"] * (1.0 - 1e-6):
-        return ""
+        return meets.missed_sentence(done["missed"], kind == nl.EVENT) if done.get("missed") else ""
     if done.get("crushed"):
         return nl.CRUSHED % nl.moment_label(kind, done["moments"][-1]).lower()
     if done.get("went_in"):

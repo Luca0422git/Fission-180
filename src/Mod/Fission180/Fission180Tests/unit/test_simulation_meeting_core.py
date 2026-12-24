@@ -8,6 +8,7 @@ import unittest
 
 from fission180 import simulation_io as sio
 from fission180 import simulation_meeting_core as meeting
+from fission180 import simulation_nonlinear_core as nl
 
 
 class Surfaces(unittest.TestCase):
@@ -194,6 +195,79 @@ class TestStrays(unittest.TestCase):
     def test_nothing_that_pushes(self):
         self.assertEqual(self._found([(0, 0), (1, 0), (2, 0)]), [])
         self.assertEqual(meeting.strays([]), [])
+
+
+class TestMissed(unittest.TestCase):
+    """Parts that were to meet and did not: said first, and never "Nothing yields" in blue."""
+
+    def done(self, missed, **more):
+        rows = [{"seconds": 0.0, "displacement": 0.0, "von_mises": 0.0, "plastic": 0.0, "safety": None}]
+        rows.append({"seconds": 1e-3, "displacement": 4.4, "von_mises": 1e-6, "plastic": 0.0, "safety": 15.0})
+        return dict({"moments": rows, "end": 1e-3, "reached": 1e-3, "can_yield": True, "missed": missed}, **more)
+
+    def test_which_parts_never_met(self):
+        two, pair = ["Part", "Floor"], [("Part", "Floor", "separation")]
+        self.assertEqual({"why": "never", "bodies": [["Part"], ["Floor"]]}, meeting.missed(two, pair, []))
+        self.assertIsNone(meeting.missed(two, pair, [("Part", "Floor")]))
+        self.assertIsNone(meeting.missed(["Part"], [], []))
+        self.assertIsNone(meeting.missed(two, [("Part", "Floor", "bonded")], []))
+        self.assertEqual("off", meeting.missed(two, [("Part", "Floor", "no_contact")], [])["why"])
+        self.assertEqual("rigid", meeting.missed(two, pair, [], {"Part", "Floor"})["why"])
+
+    def test_two_halves_that_rest_on_each_other_and_never_land(self):
+        names = ["Lid", "Box", "Floor"]
+        pairs = [("Lid", "Box", "separation"), ("Lid", "Floor", "separation"), ("Box", "Floor", "separation")]
+        found = meeting.missed(names, pairs, [("Lid", "Box")])
+        self.assertEqual({"why": "apart", "bodies": [["Lid", "Box"], ["Floor"]]}, found)
+        self.assertIn("Lid, Box and Floor never touched", meeting.missed_sentence(found, True))
+        # (what the person told not to touch is no miss)
+        pairs = [("Lid", "Box", "separation"), ("Lid", "Floor", "no_contact"), ("Box", "Floor", "no_contact")]
+        self.assertIsNone(meeting.missed(names, pairs, [("Lid", "Box")]))
+
+    def test_it_is_said_first_and_not_in_blue(self):
+        for why in ("never", "apart", "off", "rigid", "alone"):
+            done = self.done({"why": why, "bodies": [["Part"], ["Floor"]]})
+            for kind in ("event", "quasi_static"):
+                state, few = nl.short(kind, done)
+                self.assertEqual("meets", state)
+                self.assertNotIn("yield", few)
+                self.assertIn("Part and Floor", nl.sentences(kind, done)[0])
+                self.assertNotIn("Nothing yields", " ".join(nl.sentences(kind, done)))
+        self.assertIn("Nothing was hit", nl.sentences("event", self.done({"why": "never", "bodies": [["A"], ["B"]]}))[0])
+        self.assertEqual(("above", "Nothing yields"), nl.short("event", self.done(None)))
+
+    def test_a_solve_that_stopped_says_both(self):
+        done = self.done({"why": "never", "bodies": [["A"], ["B"]]}, reached=5e-4)
+        self.assertEqual("below", nl.short("event", done)[0])
+        self.assertIn("Nothing was hit", nl.sentences("event", done)[1])
+
+
+class TestWay(unittest.TestCase):
+    """When a part comes to the others, worked out before the solve."""
+
+    BOX, FLOOR = (0, 0, 500, 20, 20, 520), (-40, -40, -10, 60, 60, 0)
+
+    def time(self, speed, pull, longest=10.0, floor=FLOOR):
+        gap = lambda way: meeting.boxes_apart(self.BOX, floor, way)  # noqa: E731
+        return meeting.meeting_time(gap, speed, pull, longest, 0.01)
+
+    def test_a_fall(self):
+        self.assertAlmostEqual((2 * 500 / 9806.65) ** 0.5, self.time((0, 0, 0), (0, 0, -9806.65)), 4)
+        self.assertAlmostEqual(0.1, self.time((0, 0, -5000), (0, 0, 0)), 4)
+
+    def test_thrown_up_it_comes_back(self):
+        v, g = 4000.0, 9806.65
+        self.assertAlmostEqual((v + (v * v + 2 * g * 500) ** 0.5) / g, self.time((0, 0, v), (0, 0, -g)), 3)
+
+    def test_what_never_comes(self):
+        self.assertIsNone(self.time((0, 0, 4000), (0, 0, 0)))
+        self.assertIsNone(self.time((0, 0, 0), (0, 0, 0)))
+        self.assertIsNone(self.time((0, 0, 0), (0, 0, -9806.65), floor=(200, 0, -10, 300, 100, 0)))
+        self.assertIsNone(self.time((0, 0, -5000), (0, 0, 0), longest=0.05))
+
+    def test_what_cannot_be_told(self):
+        self.assertIs(False, meeting.meeting_time(lambda way: None, (1, 0, 0), (0, 0, 0), 1.0, 0.01))
+        self.assertIs(False, meeting.meeting_time(lambda way: 0.02, (1e3, 0, 0), (0, 0, 0), 10.0, 0.01))
 
 
 if __name__ == "__main__":

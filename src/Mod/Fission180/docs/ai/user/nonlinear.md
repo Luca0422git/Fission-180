@@ -167,21 +167,36 @@ Fission 180 works out a great many tiny moments one after the other. To keep tha
 - **A coarse mesh.** Half the element size is about eight times the work or more. First coarse to see what happens, then finer only where it matters (Local Mesh Control).
 - **A short event.** Twice the duration is about twice the work. Start with 0.001 s. If the result says that something is still pushed on when the event ends, double it; if the
   parts let go long before the end, make it shorter. Small, stiff parts let go soonest; a part that bends or is soft can touch for several milliseconds (an estimate, not measured here).
+- **Rubber takes longest.** It hardly gives in volume, which asks for very many small steps: a soft cube of 20 mm took 17 minutes for 0.001 s, and 0.01 s would take hours.
 - **Leave out what does not matter**: SIMPLIFY takes away engraved text and small rounds; what is much stiffer than the rest can be a **Rigid Body**.
 
 ### What to read
 
+- **"Nothing was hit"** (in amber): the parts never touched in the time that was followed, so there is no answer yet. The floor is not under the
+  part, the speed points away, or the event ends before the part lands. Leave Floor on "A new plate under the parts" in Drop Test. Most of these are refused before the
+  solve already.
 - **The highest force, and when.** Step Curve shows the force over the whole hit. When something hard lands flat, the very first peak reads
   up to a third too high: go by the force that follows it.
 - **Strain: Equivalent Plastic** at the last moment: the dent that stays.
 - **Stress: Von Mises** at the moment of the highest force: past the strength of the material it breaks.
 - **The energies**: movement turns into bending and back. When the result says that energy came from nowhere or got lost, do not trust it: use a finer mesh.
+- **Parts that rub**: the solver counts only a part of the heat of friction, so energy can look lost that is not. The result says when this is so.
+  To see what the arithmetic itself loses, solve once with friction 0.
 - Go by the force, not by the **Acceleration** of one point: that jumps about in a hit.
 
 ### Good to know
 
 - **It is no promise that a part survives.** Nothing tears or cracks in the study. Many plastics are more brittle when they are hit fast, and printed parts
   break between their layers. What comes near its strength here may break in real life: drop a real one too.
+- **Strong friction comes out a little too weak** when parts slide in a hit. Blocks that slide until they stop, against the formula:
+
+  | friction | the way until they stop | the force of friction |
+  |---|---|---|
+  | up to 0.3 | at most 1.3 % too long | at most 1.3 % too low |
+  | 0.6 | up to about 3 % too long | up to about 4 % too low |
+  | 1 (rubber) | 4 to 8 % too long | 4 to 10 % too low |
+
+  From 0.5 on the result says so, above 0.6 the check before the solve too.
 - Two rigid bodies pass through each other. The air is not worked out.
 - When you change the Total Event Duration of a drop, use Drop Test again: the gap to the floor goes by it.
 
