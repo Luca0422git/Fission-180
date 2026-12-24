@@ -1001,7 +1001,8 @@ test there only checks that the border is asked for.
   corner gains. It stays off; the table and the next step: `tracks/next-generative.md`, "Missing".
 - **Write down the rule for "in" before the numbers arrive.** The first number (3.5 times) alone would have put it in.
 - **A flat element in the trial mesh is not always a needle.** On one body a single spot had it, where the skin crosses an edge of the
-  original, and mending needles elsewhere used up all the tries. Now another facet size has its turn (`_sizes`).
+  original, and mending needles elsewhere used up all the tries. Now another facet size has its turn (`_sizes`). On that
+  very body the second size came out flat too: a second chance, no cure. The spot itself has to go.
 
 **The set** (branch `next/gen-b-set`, test data, never merged) holds the inputs of 41 real optimizer results and four programs.
 FREECAD is the unpacked FreeCAD's folder with `AppRun`; `-j` the number at once; an interrupted run goes on where it stopped:
