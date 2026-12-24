@@ -20,7 +20,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `pick` | object |  |  |  | the edge it stands on |
 | `pick.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `pick.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `pick.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) |
+| `pick.radius` | number or string |  |  | > 0 | of circles, arcs (model mm) |
 | `at` | array of 2 numbers | mm |  |  | [x, y] on the sheet (mm from its bottom left corner) (default: 12 mm out from the edge) |
 | `texture` | `basic` \| `removal` \| `no_removal` |  | `"removal"` |  | the symbol |
 | `value` | string |  |  |  | roughness, e.g. "Ra 3.2" |

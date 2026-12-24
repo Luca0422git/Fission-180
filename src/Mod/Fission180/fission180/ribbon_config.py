@@ -1951,6 +1951,10 @@ SIM_CONSTRAINTS = group(
         SEP,
         item("Bolt Connector", "Fission180_SimBoltConnector", "sim_bolt"),
         item("Rigid Body Connector", "Fission180_SimRigidConnector", "sim_rigid_connector"),
+        SEP,
+        item("Rigid Bodies", "Fission180_SimRigidBodies", "sim_rigid_bodies"),
+        item("Prescribed Translation", "Fission180_SimPrescribedTranslation", "sim_translation"),
+        item("Prescribed Rotation", "Fission180_SimPrescribedRotation", "sim_rotation"),
     ],
 )
 SIM_LOADS = group(
@@ -1960,6 +1964,7 @@ SIM_LOADS = group(
     [
         item("Structural Loads", "Fission180_SimLoads", "sim_loads"),  # owner: sim-ui
         item("Thermal Loads", "Fission180_SimThermalLoads", "sim_heat_flux"),
+        item("Injection Locations", "Fission180_SimInjectionLocations", "sim_injection"),
         item(
             "Toggle Gravity On/Off",
             "Fission180_SimGravity",
@@ -1972,6 +1977,10 @@ SIM_LOADS = group(
         SEP,
         item("Point Mass (Auto)", "Fission180_SimPointMassAuto", "sim_point_mass_auto"),
         item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
+        SEP,
+        item("Initial Linear Velocity", "Fission180_SimLinearVelocity", "sim_linear_velocity"),
+        item("Initial Angular Velocity", "Fission180_SimAngularVelocity", "sim_angular_velocity"),
+        item("Drop Test", "Fission180_SimDropTest", "sim_drop_test"),
     ],
 )
 SIM_CONTACTS = group(
@@ -2010,6 +2019,7 @@ SIM_MANAGE = group(
         item("Settings", "Fission180_SimSettings", "sim_settings"),  # owner: sim-ui
         item("Local Mesh Control", "Fission180_SimLocalMesh", "sim_local_mesh"),  # owner: sim-ui
         item("Load Case Attributes", "Fission180_SimAttributes", "sim_attributes"),  # sim-ui
+        item("Process Settings", "Fission180_SimProcessSettings", "sim_process"),
     ],
 )
 SIM_SOLVE = group(
@@ -2017,6 +2027,7 @@ SIM_SOLVE = group(
     "SOLVE",
     ["Pre-check", "Solve"],
     [
+        item("Setup Summary", "Fission180_SimSetupSummary", "sim_precheck"),
         item("Pre-check", "Fission180_SimPrecheck", "sim_precheck"),  # owner: sim-ui
         item("Solve", "Fission180_SimSolve", "sim_solve"),  # owner: sim-ui
         item("Solve Configurations", "Fission180_SimSolveConfigurations", "sim_solve_configurations"),
@@ -2234,6 +2245,12 @@ SIMR_INSPECT = group(
             "Fission180_SimResultsShakeCurve",
             "simr_shake_curve",
             note="Fission 180's own: how far points swing at every frequency",
+        ),
+        item(
+            "Step Curve",
+            "Fission180_SimResultsStepCurve",
+            "simr_step_curve",
+            note="a result or a reaction force over the steps of a nonlinear study",
         ),
         item(
             "Solver Data", "Fission180_SimResultsSolverData", "simr_solver_data"

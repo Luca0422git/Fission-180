@@ -21,7 +21,8 @@ class StudyRows(unittest.TestCase):
 
     def test_the_study_types_it_solves(self):
         available = [r[0] for r in s.study_rows() if r[2]]
-        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling"])
+        first = ["static_stress", "modal", "thermal", "thermal_stress", "buckling"]
+        self.assertEqual(available, first + ["nonlinear_static", "event", "quasi_static", "injection_molding"])
 
     def test_greyed_types_say_so(self):
         for key, _title, available, text in s.study_rows():

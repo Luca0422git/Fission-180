@@ -6,7 +6,7 @@ Fusion: SIMULATION > RESULTS (DEFORMATION, DISPLAY, Legend Min/Max, Slice Plane,
 
 ## What it does
 
-Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them. result: the legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at 5 % of the model); mesh, wireframe, undeformed_model (a ghost), loads, min_max: true / false; legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate true / false; compare: studies side by side on one scale; view: a standard view, fitted; finish true: Finish Results. Needs the window and refuses while the person has a dialog open; study_probe has the numbers without it. study: the study's id or name (create_study answers it; default the newest study).
+Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them. result: the legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at 5 % of the model); mesh, wireframe, undeformed_model (a ghost), loads, min_max: true / false; legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, flip, style clip | slice} or null; time: a moment of heat over time or of a nonlinear_static study; iso_surface: a value, true (half way) or null; animate true / false; compare: studies side by side on one scale; view: a standard view, fitted; finish true: Finish Results. Needs the window and refuses while the person has a dialog open; study_probe has the numbers without it.
 
 ## Arguments
 
@@ -14,8 +14,8 @@ Show a solved study's results in the window as the RESULTS tab does, so the pers
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `mode` | integer |  |  | >= 1 | modal / buckling: which mode (default: the first that matters) |
-| `time` | number |  |  | >= 0 | heat over time: the moment (s after the start) nearest to this (default: the one shown, at first the end) |
-| `result` | `safety` \| `von_mises` \| `principal_1` \| `principal_3` \| `sxx` \| `syy` \| `szz` \| `sxy` \| `syz` \| `szx` \| `displacement` \| `dx` \| `dy` \| `dz` \| `strain` \| `strain_1` \| `strain_3` \| `exx` \| `eyy` \| `ezz` \| `exy` \| `eyz` \| `ezx` \| `contact_pressure` \| `mode` \| `mode_x` \| `mode_y` \| `mode_z` \| `temperature` \| `heat_flux` \| `heat_flux_x` \| `heat_flux_y` \| `heat_flux_z` \| `gradient` |  |  |  | the result the legend shows |
+| `time` | number |  |  | >= 0 | heat over time: the moment (s after the start) nearest to this; nonlinear_static: how far through its steps, 0 to 1; quasi_static: in steps, 1.5 is half way through step 2; event: s; injection_molding: s after the start (default: the one shown, at first the end) |
+| `result` | `safety` \| `von_mises` \| `principal_1` \| `principal_3` \| `sxx` \| `syy` \| `szz` \| `sxy` \| `syz` \| `szx` \| `displacement` \| `dx` \| `dy` \| `dz` \| `strain` \| `strain_1` \| `strain_3` \| `exx` \| `eyy` \| `ezz` \| `exy` \| `eyz` \| `ezx` \| `contact_pressure` \| `mode` \| `mode_x` \| `mode_y` \| `mode_z` \| `temperature` \| `heat_flux` \| `heat_flux_x` \| `heat_flux_y` \| `heat_flux_z` \| `gradient` \| `plastic_strain` \| `velocity` \| `acceleration` \| `fill_time` \| `fill_confidence` \| `fill_pressure` \| `solidified` \| `eject_time` \| `weld_lines` \| `air_traps` \| `wall_thickness` |  |  |  | the result the legend shows |
 | `deformation` | `undeformed` \| `actual` \| `adjusted_half` \| `adjusted` \| `adjusted_2` \| `adjusted_5` |  |  |  | how much the bend is drawn |
 | `mesh` | boolean |  |  |  | the element edges drawn |
 | `wireframe` | boolean |  |  |  | the result as coloured lines, no faces |

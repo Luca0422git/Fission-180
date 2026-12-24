@@ -18,6 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, log, simulation, ui_icon_path, warn
+from . import simulation_nonlinear_core as nl
 from . import simulation_results as results_data
 from . import simulation_results_core as core
 from . import simulation_results_view as view_mod
@@ -492,7 +493,7 @@ class Session:
         self.kind = results_data.shown_kind(study)  # the study's type (or rules.SHAKE)
         self.result = core.default_result(self.kind)
         self.units = {}  # result kind -> unit chosen in the legend
-        self.deformation = core.DEFORMATION_DEFAULT
+        self.deformation = core.default_deformation([self.kind])
         self.mesh = False
         self.wire = False
         self.ghost = False
@@ -524,7 +525,8 @@ class Session:
         self.legend = None
         self.tags = None
         self.bar = None
-        self.time_bar = None  # heat over time: the slider (simulation_time_ui)
+        self.time_bar = None  # the slider over the moments (simulation_time_ui)
+        self.step_shown = ""  # what Step Curve draws: "" the result shown, else a constraint's name
         self.curve_asked = None  # the temperature (°C) Heat Curve was last asked for
         self.shake_asked = None  # the frequency (Hz) Shake Curve was last asked for
         self.hidden = {}
@@ -610,7 +612,7 @@ class Session:
 
             self.time_bar = simulation_time_ui.time_bar(self)
         except Exception as exc:
-            warn("heat over time: %s" % exc)
+            warn("results over time: %s" % exc)
         self._timer = QtCore.QTimer()
         self._timer.setInterval(70)
         self._timer.timeout.connect(self._tick)
@@ -951,7 +953,7 @@ class Session:
     def factor(self, key=None):
         data = self.data
         return core.deformation_factor(
-            key or self.deformation, data.max_displacement, data.diagonal
+            key or self.deformation, data.largest_movement(), data.diagonal
         )
 
     def apply(self):
@@ -984,11 +986,12 @@ class Session:
             targets=self.targets if bands else None,
             span=own or self.data.whole_range(self.result),
         )
-        if own is None:  # (heat over time's range is nobody's choice)
+        if own is None:  # (the range of every moment is nobody's choice)
             info["custom"], info["span_text"] = False, ""
         info["targets"] = self.targets
         info["grey"] = self._grey()
-        if self.result == "safety" or not rules.has_safety(self.kind):
+        judged = rules.has_safety(self.kind) and not nl.stepped(self.kind)
+        if self.result == "safety" or not judged:
             info["verdict"] = results_data.short_verdict(
                 self.study, *self.targets, case=self.data.case
             )
@@ -1031,7 +1034,7 @@ class Session:
         return study.Label if study is not None else ""
 
     def _deform_text(self):
-        if self.kind == "thermal":
+        if self.kind in ("thermal", rules.MOLDING):
             return ""
         name = core.deformation_name(self.deformation)
         if rules.has_modes(self.kind) and self.deformation != "undeformed":
@@ -1051,6 +1054,8 @@ class Session:
             stats = self.data.stats(self.result)
             lo, hi, reverse = self.scale()
             unit = self.unit()
+            whole = self.data.whole_range(self.result)  # (None when there is one moment only)
+            most = max(abs(v) for v in whole) if whole else None
             if self.minmax:
                 extremes = self._extremes(np, values, stats)
                 for kind in ("max", "min"):
@@ -1066,7 +1071,10 @@ class Session:
                             "text": "%s: %s"
                             % (
                                 "Max" if kind == "max" else "Min",
-                                core.with_unit(core.convert(value, unit), unit),
+                                core.with_unit(
+                                    core.convert(core.quiet(value, most), unit),
+                                    unit,
+                                ),
                             ),
                             "colour": core.map_colour(core.position(value, lo, hi, reverse)),
                         }
@@ -1230,6 +1238,8 @@ class Session:
             return
         before = self.out_of_date
         self.out_of_date = results_data.out_of_date(study)
+        if apply and before != self.out_of_date:
+            self.refresh_details()  # (its headline says it too)
         if apply and before != self.out_of_date and self.legend_info is not None:
             if self.legend is not None and view_mod._alive(self.legend):
                 self.legend.fill(
@@ -2010,7 +2020,7 @@ class CompareSession:
         self.keys = core.common_results(kinds)  # the results all of them have
         self.result = self.keys[0]
         self.units = {}
-        self.deformation = core.DEFORMATION_DEFAULT
+        self.deformation = core.default_deformation(kinds)
         self.mesh = False
         self.wire = False
         self.loads = False  # (the setup's glyphs stay off, as on the results)
@@ -2303,7 +2313,7 @@ class CompareSession:
     def factor(self, key=None):
         """The same scale for every study: Adjusted draws the largest movement of them all at
         5 % of the largest model."""
-        biggest = max(i["data"].max_displacement for i in self.items)
+        biggest = max(i["data"].largest_movement() for i in self.items)
         diagonal = max(i["data"].diagonal for i in self.items)
         return core.deformation_factor(key or self.deformation, biggest, diagonal)
 
@@ -2609,8 +2619,8 @@ def _deform_command(key, icon):
 class AnimateCommand(_ResultsCommand):
     menu = "Animate"
     tip = (
-        "Play the part bending from its unloaded shape to its loaded one, a mode swinging, or heat "
-        "over time (again to stop)"
+        "Play the part bending from its unloaded shape to its loaded one, a mode swinging, heat over "
+        "time or a load coming on step by step (again to stop)"
     )
     icon = "simr_animate"
 
@@ -2769,12 +2779,39 @@ class CurveCommand(_ResultsCommand):
     icon = "simr_heat_curve"
 
     def IsActive(self):
-        return super().IsActive() and getattr(current(), "time_bar", None) is not None
+        session = current()
+        return (
+            super().IsActive()
+            and getattr(session, "time_bar", None) is not None
+            and not nl.stepped(session.kind)
+        )
 
     def run(self, session):
         from . import simulation_time_ui
 
         simulation_time_ui.open_curve(session)
+
+
+class StepCurveCommand(_ResultsCommand):
+    menu = "Step Curve"
+    tip = (
+        "The result shown at points you click, or the force that holds a constraint, drawn over the "
+        "steps (a study solved step by step, such as Nonlinear Static Stress)"
+    )
+    icon = "simr_step_curve"
+
+    def IsActive(self):
+        session = current()
+        return (
+            super().IsActive()
+            and getattr(session, "time_bar", None) is not None
+            and nl.stepped(session.kind)
+        )
+
+    def run(self, session):
+        from . import simulation_steps_ui
+
+        simulation_steps_ui.open_curve(session)
 
 
 class ShakeCurveCommand(_ResultsCommand):
@@ -2903,6 +2940,7 @@ COMMANDS = {
     "Fission180_SimResultsIso": IsoCommand,
     "Fission180_SimResultsHeatCurve": CurveCommand,
     "Fission180_SimResultsShakeCurve": ShakeCurveCommand,
+    "Fission180_SimResultsStepCurve": StepCurveCommand,
     "Fission180_SimResultsSolverData": SolverDataCommand,
     "Fission180_SimResultsConvergence": ConvergenceCommand,
     "Fission180_SimResultsReactions": ReactionsCommand,

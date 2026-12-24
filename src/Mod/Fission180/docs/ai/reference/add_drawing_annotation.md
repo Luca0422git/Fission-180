@@ -22,11 +22,11 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `pick` | object |  |  |  | leader: the edge the arrow goes on; hole_note: the hole's circle |
 | `pick.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `pick.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `pick.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) |
+| `pick.radius` | number or string |  |  | > 0 | of circles, arcs (model mm) |
 | `origin` | object |  |  |  | hole_table: the corner X and Y count from |
 | `origin.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `origin.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `origin.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) |
+| `origin.radius` | number or string |  |  | > 0 | of circles, arcs (model mm) |
 | `revisions` | array of objects |  |  | at least 1 item(s), at most 40 item(s) | revision_table: the revisions to add, oldest first (letters A, B... follow) |
 | `component` | string |  |  |  | balloon: a parts-list part number (component name) or body id |
 | `bends` | array of integers |  |  |  | bend_note: bend numbers (B1 = 1) |

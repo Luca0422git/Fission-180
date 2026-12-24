@@ -19,6 +19,8 @@ test (test_ai_wire) says the list grew too big.
 Pure data: no FreeCAD, no Qt.
 """
 
+from .. import study_kinds
+
 _SF = "Sizes left out follow the design's plastic rule and keep following it."
 _ANIM = "The action ENDS at `at` seconds; at 0 sets how the storyboard starts."
 _SHEET_EDGE = (
@@ -410,30 +412,45 @@ BRIEF = {
     "sheet.",
     "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
-    "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal or "
-    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results. "
+    "create_study": "Make a study: "
+    + study_kinds.short_text()
+    + "; then add_constraint (where it is held), add_load, solve_study, study_results. "
     "A lattice counts as a softer solid: pick faces of the solid it came from.",
-    "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
-    "frictionless, displacement, remote. The part must not be free to move or spin.",
-    "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
-    "(N, round faces), remote_force (N at point), remote_moment, hydrostatic. Several picks "
-    "share a force unless per_entity. Heat: applied_temperature, heat_source (W), convection, "
-    "radiation, internal_heat.",
+    "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), frictionless, displacement, remote"
+    + ("; %s: prescribed_translation, prescribed_rotation" % ", ".join(study_kinds.moving()) if study_kinds.moving() else "")
+    + ". The part must not be free to move or spin"
+    + study_kinds.when("event", " (in an event it may fly)")
+    + ".",
+    "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing (N, round faces), "
+    "remote_force (N at point), remote_moment (N mm), hydrostatic (kg/m3). Several picks share a force "
+    "unless per_entity. Heat: applied_temperature, heat_source (W), convection, radiation, internal_heat (W)."
+    + study_kinds.when("event", " linear_velocity (vector in mm/s), angular_velocity: a {body}'s speed when an event starts.")
+    + study_kinds.when("injection_molding", " injection_location (point): where molten plastic comes in."),
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
-    "set_study_material": "Choose a body's material in one study only: steel, stainless, "
-    "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls).",
-    "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, "
-    "safety basis, adaptive refinement, number of modes.",
+    "set_study_material": "Choose a body's material in one study only: steel, stainless, aluminium_6061, abs, pla, petg... "
+    "or same_as_model; or as 3D-printed (infill, walls); how it yields"
+    + ("; rigid or not" if study_kinds.moving() else "")
+    + ".",
+    "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, safety "
+    "basis, refinement, modes, how the load comes on"
+    + (", friction" if study_kinds.moving() else "")
+    + study_kinds.when("event", ", how long an event is followed")
+    + ".",
+    "drop_test": "Drop a part onto a hard floor in an event study (a new one when there is none): bodies start just above the "
+    "floor with the speed of the fall; only the hit is followed. It lands as it stands: turn it first for a "
+    "corner, the worst case. Then set_study_material, mesh_size, solve_study.",
     "load_case": "Load cases of a study: list, new, clone, rename, delete, activate.",
     "precheck_study": "Check a study before solving: ready, caution or cannot solve, and what "
     "to fix.",
-    "solve_study": "Solve a study on this computer: seconds for a simple part, minutes for "
-    "thousands of faces (study_mesh tells the size first).",
-    "solve_configurations": "Solve a study for every configuration: mass, safety factor, "
-    "stress, movement (or frequency, load factor, temperature), the worst and the lightest "
+    "solve_study": "Solve a study on this computer: seconds for a simple part, minutes for thousands of faces "
+    + study_kinds.when("event", "or an event ")
+    + "(study_mesh tells the size first).",
+    "solve_configurations": "Solve a study for every configuration: mass and main numbers of each, the worst, and the lightest "
     "that is strong enough.",
-    "study_results": "A solved study's numbers: lowest safety factor, largest stress and "
-    "displacement with where, reactions; frequencies, load factors or temperatures; the verdict.",
+    "study_results": "A solved study's numbers: lowest safety factor, largest stress and displacement with where, reactions"
+    + study_kinds.when("quasi_static", ", the force it takes to push a part in")
+    + study_kinds.when("event", ", how hard and how long a hit is")
+    + "; frequencies, load factors or temperatures; the verdict.",
     "delete_study": "Delete a study with everything in it.",
     "study_probe": "Results at points, on picks or on a section plane of a solved study.",
     "study_report": "Write a solved study's report as an HTML file.",
@@ -721,7 +738,7 @@ ARGS = {
     "sketch_xyz": "[x, y, z], z off the sketch's plane",
     "study": "default: the newest",
     "storyboard": "default: the active one",
-    "playhead": "playhead, seconds (0: the scratch zone)",
+    "playhead": "seconds (0: the scratch zone)",
     "kept": "kept 3D curves, by name in get_sketch's kept_curves",
     "sketch_project.work": "include_3d: ids of construction points / axes",
     "sketch_project.linked": "false: a copy that does not follow the model",
@@ -771,29 +788,69 @@ ARGS = {
     "query_geometry.select": "a selector (default all; vertices: at / all / count only)",
     "docs_search.scope": "all, recipes, reference, user, examples or a document path",
     "docs_read.path": "handbook.md, recipes/bracket.md#anchor, golden/<id>",
-    "study_settings.by": "loads: its loads swing (default); holding: what holds it shakes",
-    "study_settings.g": "holding: largest acceleration (1 = 9.81 m/s2)",
-    "study_settings.shake": "modal: steady swinging at a frequency; true / false",
-    "study_settings.heat_over_time": "thermal: temperatures over time; true / false",
-    "study_settings.start_temperature": "°C of the whole model (20)",
+    "study_settings.by": "its loads swing (default) or what holds it",
+    "study_settings.g": "holding: at most (1 = 9.81 m/s2)",
+    "study_settings.shake": "modal: swinging at one frequency; false: off",
+    "study_settings.heat_over_time": "thermal; false: off",
+    "study_settings.start_temperature": "°C (20)",
     "study_settings.duration": "seconds (600)",
-    "study_settings.moments": "times the results are kept (20)",
-    "study_settings.frequency_range": "modal: only between these (Hz; 0: no limit)",
-    "study_settings.stress_free_temperature": "thermal_stress: °C without stress",
+    "study_settings.moments": "kept (20)",
+    "study_settings.frequency_range": "modal: Hz (0: no limit)",
+    "study_settings.stress_free_temperature": "thermal_stress: °C",
     "study_results.load_case": "its name (default: the active one)",
     "study_results.mode": "modal / buckling: which one",
-    "study_results.time": "heat over time: seconds after the start",
+    "study_results.time": "nonlinear: 0..1 of the way"
+    + study_kinds.when("quasi_static", "; quasi_static: in steps")
+    + "; else s after the start",
     "study_results.reaches": "heat over time: also when it reaches this (°C)",
     "study_results.at_hz": "solved with shake: the swing at these frequencies",
-    "study_probe.mode": "modal / buckling: which one",
-    "study_probe.time": "heat over time: seconds after the start",
-    "study_probe.reaches": "heat over time: also when it reaches this (°C)",
-    "study_probe.at_hz": "solved with shake: the swing at these frequencies",
-    "show_study_results.mode": "modal / buckling: which one",
-    "show_study_results.time": "heat over time: seconds after the start",
-    "show_study_results.wireframe": "coloured lines, no faces",
-    "show_study_results.undeformed_model": "the unloaded part as a ghost",
-    "show_study_results.view": "the part fitted",
+    "study_probe.mode": "as study_results",
+    "study_probe.time": "as study_results",
+    "study_probe.reaches": "as study_results",
+    "study_probe.at_hz": "as study_results",
+    "show_study_results.mode": "as study_results",
+    "show_study_results.time": "as study_results",
+    "study_settings.steps": "nonlinear: moments kept (10)",
+    "study_settings.load_curve": "nonlinear: ramp, unload or [[time 0..1, share], ...]",
+    "add_load.curve": "nonlinear: as study_settings load_curve; study: that one"
+    + study_kinds.when("quasi_static", "; quasi_static: time in steps")
+    + study_kinds.when("event", "; event: in s"),
+    "add_constraint.curve": "of a movement: as add_load",
+    "edit_study_item.curve": "as add_load; null: the study's",
+    "set_study_material.behaviour": "nonlinear: {model: auto | elastic | plastic | curve | neo_hooke | "
+    "mooney, yield, tangent, c10, c01, d1, table}"
+    + ("; %s also rigid" % ", ".join(study_kinds.moving()) if study_kinds.moving() else ""),
+    "add_constraint.y": "",
+    "add_constraint.z": "",
+    "study_report.title": "",
+    "study_report.target": "safety factor",
+    "study_report.upper": "above it: stronger than needed",
+    "study_report.path": "the file or its folder (a full path)",
+    "study_probe.on": "read the results over these",
+    "show_study_results.result": "",
+    "show_study_results.deformation": "",
+    "create_study.type": "",
+    "create_study.bodies": "default: every solid body",
+    "create_study.copy_of": "a study to copy (id or name)",
+    "add_constraint.kind": "",
+    "add_load.kind": "",
+    "study_report.author": "",
+    "study_report.approver": "",
+    "study_report.summary": "for the cover",
+    "edit_study_item.radial": "",
+    "edit_study_item.axial": "",
+    "edit_study_item.tangential": "",
+    "edit_study_item.per_entity": "",
+    "edit_study_item.flip": "",
+    "edit_study_item.label": "",
+    "edit_study_item.delete": "",
+    "edit_study_item.item": "its id or label",
+    "show_study_results.mesh": "",
+    "show_study_results.loads": "",
+    "show_study_results.min_max": "",
+    "show_study_results.wireframe": "coloured lines",
+    "show_study_results.undeformed_model": "as a ghost",
+    "show_study_results.view": "",
     "render_turntable.view": "",
     "render_turntable.kind": "",
     "render_turntable.quality": "",
@@ -817,20 +874,36 @@ ARGS = {
     "scene_settings.camera": "",
     "scene_settings.aspect": "view: as the 3D view",
     "study_settings.element_order": "",
-    "study_settings.simplify": "SIMPLIFY: what this study leaves out",
+    "study_settings.axis": "of the cylinder",
+    "study_settings.thin_walls": "",
+    "study_settings.penetration": "separation / rough",
+    "add_load.limit": "force: within this radius of point",
+    "add_load.per_entity": "each pick gets all of it",
+    "edit_study_item.magnitude": "",
+    "edit_study_item.suppressed": "left out of the solve",
+    "edit_study_item.direction": "",
+    "edit_study_item.vector": "[x, y, z]",
+    "edit_study_item.options": "as add_load",
+    "study_report.pictures": "of the results (needs the window)",
+    "show_study_results.legend_range": "[min, max], null: its own",
+    "study_settings.simplify": "left out: [{step: id}, {face: selector, of: body}]",
     "study_settings.remove_rigid_body_modes": "",
-    "study_settings.contact_type": "of touching bodies",
-    "study_settings.contacts": "for a pair of bodies",
-    "study_settings.friction": "separation only",
+    "study_settings.contact_type": "",
+    "study_settings.contacts": "",
+    "study_settings.bodies": "",
+    "study_settings.damping": "% (2)",
+    "study_settings.modes": "modal / buckling: how many",
+    "study_settings.safety_basis": "",
+    "study_settings.friction": "separation only"
+    + ("; %s: of all bodies (0.1)" % ", ".join(study_kinds.moving()) if study_kinds.moving() else ""),
     "study_settings.keep_results": "",
     "study_settings.mesh_size": "% of the model size",
     "study_settings.mesh_size_mm": "0: use mesh_size",
     "study_settings.curved_elements": "",
     "study_settings.gravity": "",
     "study_settings.gravity_direction": "[x, y, z]",
-    "study_settings.offset_search": "offset_bonded: glue across gaps up to this (mm)",
-    "study_settings.adaptive_refinement": "solve again on a finer mesh until the peak stress "
-    "settles",
+    "study_settings.offset_search": "offset_bonded: gaps up to this",
+    "study_settings.adaptive_refinement": "finer until the peak stress settles",
     "penetration": "separation / rough: which body is kept out of the other",
     "study_probe.section": '{"axis": "x"} or {"normal": [x, y, z]}, with "offset" (mm) or '
     '"point"',
@@ -903,7 +976,100 @@ ARGS = {
     "mesh_modify.keep_body": "separate / move: the original stays too",
     "analysis.direction": "draft, accessibility: X, Y, Z, [x, y, z], a plane, {face} or {edge}",
     "insert_svg.unit": "DXF: the unit its numbers count in",
-    "mesh_body": "the mesh body, id or name (default: the only one)",
+    "mesh_body": "id or name (default: the only one)",
     "mesh_faces": '{"groups": [n]} (from inspect_mesh) | {"points": [[x, y, z]]} | {"ray": {"from", '
     '"direction"}} | {"box": [x0, y0, z0, x1, y1, z1]} | {"all": true}; + "facing": {"normal", "within"}',
+    # (simulation)
+    "show_study_results.animate": "the bending, or the moments",
+    "edit_study_item.z": "",
+    "edit_study_item.y": "",
+    "study_results.results": "default: all",
+    "study_probe.results": "",
+    "study_settings.step_intervals": "quasi_static: results kept per step (10)",
+    "study_settings.molding": "injection_molding: {injection_time s, melt_temperature, mold_temperature °C (0: automatic), "
+    "max_pressure MPa (180), opening: auto | x | y | z}",
+    "study_settings.event_duration": "event: s it is followed (0.001): only the hit",
+    "study_settings.event_intervals": "event: results kept (20)",
+    "study_settings.event_damping": "event: Rayleigh [alpha 1/s, beta s]",
+    "drop_test.study": "default: the newest event study, or a new one",
+    "drop_test.height": "of the fall",
+    "drop_test.direction": "[x, y, z] of the fall (default: -Z)",
+    "drop_test.floor": "a body to fall on (default: a plate is made)",
+    "drop_test.event_duration": "s the hit is followed (0.001)",
+    "study_settings.hz": "(50)",
+    "study_settings.direction": "holding",
+    "study_settings.replace_with_primitives": "",
+    "study_settings.size": "mm: [x, y, z], [diameter, height] or [diameter]; 0: round the bodies",
+    "study_settings.contact_tolerance": "closer bodies touch",
+    "study_settings.preload": "modal: under its loads",
+    "add_constraint.on": "",
+    "add_constraint.x": "fixed: held (true); displacement: mm, null: free",
+    "add_constraint.radial": "pin: the hole keeps its size",
+    "add_constraint.axial": "pin: no sliding",
+    "add_constraint.tangential": "pin: no turning",
+    "add_constraint.label": "",
+    "add_constraint.options": "connectors"
+    + (", prescribed_rotation" if study_kinds.moving() else ""),
+    "add_load.magnitude": "",
+    "add_load.direction": "force, moment",
+    "add_load.vector": "[x, y, z]",
+    "add_load.point": "remote_force: it acts from here; hydrostatic: on the fluid's surface; with limit",
+    "add_load.options": "loads by mass, heat"
+    + study_kinds.when("event", ", angular_velocity {velocity rad/s, axis, point}"),
+    "add_load.flip": "",
+    "add_load.label": "",
+    "local_mesh_control.on": "",
+    "local_mesh_control.size": "",
+    "local_mesh_control.label": "",
+    "create_study.label": "",
+    "set_study_material.body": "",
+    "set_study_material.safety_basis": "",
+    "set_study_material.printed": "3D-printed; {}: the usual settings",
+    "set_study_material.walls": "",
+    "set_study_material.direction": "up on the printer [x, y, z]",
+    "load_case.action": "",
+    "load_case.name": "the new name",
+    "solve_study.timeout": "seconds"
+    + study_kinds.when("event", " (event: 7200)"),
+    "solve_configurations.target": "safety or load factor, Hz or °C asked of the part",
+    "solve_configurations.timeout": "seconds",
+    "solve_configurations.csv": "write a CSV file (full path)",
+    "solve_configurations.solve": "false: read the kept table",
+    "study_mesh.timeout": "seconds",
+    "study_mesh.show": "draw it on the model",
+    "study_setup.contact_tolerance": "try another",
+    "study_report.more_studies": "in the same report",
+    "edit_study_item.study": "",
+    "edit_study_item.on": "where it acts now",
+    "edit_study_item.point": "",
+    "edit_study_item.x": "x, y, z as add_constraint",
+    "edit_study_item.size": "of a mesh control",
+    "show_study_results.slice": "{axis | normal, offset | point, flip, style: clip | slice}, null: none",
+    "show_study_results.iso_surface": "at this value (true: half way, null: none)",
+    "show_study_results.compare": "studies side by side",
+    "show_study_results.finish": "back to SETUP",
 }
+
+# (what only one study type has: there once such a study can be made)
+for _kind, _names in (
+    ("quasi_static", ("study_settings.step_intervals",)),
+    ("injection_molding", ("study_settings.molding",)),
+    (
+        "event",
+        (
+            "drop_test",
+            "study_settings.event_duration",
+            "study_settings.event_intervals",
+            "study_settings.event_damping",
+            "drop_test.study",
+            "drop_test.height",
+            "drop_test.direction",
+            "drop_test.floor",
+            "drop_test.event_duration",
+        ),
+    ),
+):
+    if not study_kinds.available(_kind):
+        for _name in _names:
+            BRIEF.pop(_name, None)
+            ARGS.pop(_name, None)

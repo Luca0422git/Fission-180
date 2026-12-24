@@ -2,7 +2,7 @@
 """Fusion's Simulation workspace, limited to the Static Stress study (outline 7.18): the rules,
 without FreeCAD and without Qt, so they are unit tested on their own.
 
-What lives here: the study types Fusion lists (only Static Stress is available in Fission 180),
+What lives here: the study types Fusion lists and which Fission 180 can solve,
 the study settings and their defaults, the kinds of constraints and loads with their options
 (checked and described in plain sentences), the mesh size rule, the units, the safety factor,
 result statistics, the colour scale of the results and its legend, and the pre-check (what is
@@ -28,12 +28,16 @@ STUDY_TYPES = (
     ("thermal", "Thermal", True),
     ("thermal_stress", "Thermal Stress", True),
     ("buckling", "Structural Buckling", True),
-    ("nonlinear_static", "Nonlinear Static Stress", False),
-    ("event", "Event Simulation", False),
-    ("quasi_static", "Quasi-Static Event Simulation", False),
+    ("nonlinear_static", "Nonlinear Static Stress", True),
+    ("event", "Event Simulation", True),
+    ("quasi_static", "Quasi-Static Event Simulation", True),
     ("shape_optimization", "Shape Optimization", False),
     ("electronics_cooling", "Electronics Cooling", False),
-    ("injection_molding", "Injection Molding", False),
+    ("injection_molding", "Injection Molding", True),
+)
+MESH_NOT_TOLD = (
+    "The mesh does not say which elements are %s's: a study whose bodies behave differently needs the "
+    "mesher Gmsh."
 )
 NOT_AVAILABLE = "Fission 180 does not solve studies of this type yet."
 
@@ -116,6 +120,29 @@ DEFAULT_SETTINGS = {
     "start_temperature": 20.0,
     "duration": 600.0,
     "moments": 20,
+    # Injection Molding (simulation_molding_core.py): 0 = Automatic, or the plastic's own
+    "molding": {
+        "injection_time": 0.0,  # s; Automatic: the time with the least pressure (Fusion's rule)
+        "melt_temperature": 0.0,  # °C
+        "mold_temperature": 0.0,  # °C
+        "max_pressure": 180.0,  # MPa the machine can give (the usual machine of Fusion's help)
+        "opening": "auto",  # the way the mold opens, for the clamp force: auto | x | y | z
+    },
+    # Nonlinear Static Stress (simulation_nonlinear_core.py): Fusion's Number of Steps; how the loads
+    # come on over them ("ramp", "unload" or "table": [[time 0..1, share of the load], ...])
+    "steps": 10,
+    "load_curve": "ramp",
+    "load_table": [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+    # The event studies (simulation_motion_core.py): Quasi-Static's results per step; Event Simulation's
+    # length (s) and results in all; the friction of every pair of bodies that can meet; Rayleigh
+    # damping (alpha 1/s, beta s)
+    "step_intervals": 10,
+    "event_duration": 0.001,
+    "event_intervals": 20,
+    "friction": 0.1,
+    "rayleigh": False,
+    "rayleigh_alpha": 0.0,
+    "rayleigh_beta": 0.0,
 }
 ABSOLUTE_ZERO = -273.15  # °C
 STEFAN_BOLTZMANN = 5.670374419e-11  # mW/(mm2 K4): W/(m2 K4) x 1e-3
@@ -207,6 +234,21 @@ def settings(data=None):
         out["shake_direction"] = list(DEFAULT_SETTINGS["shake_direction"])
     out["duration"] = min(max(float(out["duration"]), 0.01), 1e9)
     out["moments"] = min(max(int(out["moments"]), 2), 100)
+    from . import simulation_molding_core  # (it imports this module)
+
+    out["molding"] = simulation_molding_core.clean(out["molding"])
+    out["steps"] = min(max(int(out["steps"]), 1), 1000)
+    out["step_intervals"] = min(max(int(out["step_intervals"]), 1), 100)
+    out["event_intervals"] = min(max(int(out["event_intervals"]), 1), 100)
+    out["event_duration"] = min(max(float(out["event_duration"]), 1e-6), 10.0)
+    out["friction"] = min(max(float(out["friction"]), 0.0), 10.0)
+    for key in ("rayleigh_alpha", "rayleigh_beta"):
+        out[key] = max(float(out[key]), 0.0)
+    if out["load_curve"] not in ("ramp", "unload", "table"):
+        out["load_curve"] = DEFAULT_SETTINGS["load_curve"]
+    rows = out["load_table"]
+    if not all(isinstance(r, (list, tuple)) and len(r) == 2 and all(map(_number_ok, r)) for r in rows):
+        out["load_table"] = [list(r) for r in DEFAULT_SETTINGS["load_table"]]
     return out
 
 
@@ -312,6 +354,30 @@ CONSTRAINTS = {
             "ry": True,
             "rz": True,
             "point": [0.0, 0.0, 0.0],
+        },
+        "built": True,
+    },
+    # Prescribed movements of the event studies (simulation_motion_core.py). None = free in that
+    # direction, 0 = held; by: displacement (mm) or velocity (mm/s, Event Simulation only). When: the
+    # item's own curve (simulation_nonlinear.item_curve)
+    "prescribed_translation": {
+        "title": "Prescribed Translation",
+        "family": "motion",
+        "targets": ("faces", "edges", "vertices", "bodies"),
+        "options": {"x": 0.0, "y": None, "z": None, "by": "displacement"},
+        "built": True,
+    },
+    # rigid bodies only; point: one of the axis (mm, design coordinates; [] = the body's middle)
+    "prescribed_rotation": {
+        "title": "Prescribed Rotation",
+        "family": "motion",
+        "targets": ("bodies",),
+        "options": {
+            "by": "angle",
+            "angle": 90.0,
+            "velocity": 10.0,
+            "axis": [0.0, 0.0, 1.0],
+            "point": [],
         },
         "built": True,
     },
@@ -495,6 +561,21 @@ LOADS = {
         "options": {"mass": 1.0, "point": [0.0, 0.0, 0.0]},  # kg, mm (design coordinates)
         "built": True,
     },
+    # The speed a body starts with in Event Simulation (simulation_motion_core.py): mm/s, rad/s
+    "linear_velocity": {
+        "title": "Initial Linear Velocity",
+        "family": "start",
+        "targets": ("bodies",),
+        "options": {"vector": [0.0, 0.0, -1000.0]},
+        "built": True,
+    },
+    "angular_velocity": {
+        "title": "Initial Angular Velocity",
+        "family": "start",
+        "targets": ("bodies",),
+        "options": {"velocity": 10.0, "axis": [0.0, 0.0, 1.0], "point": []},
+        "built": True,
+    },
     # Thermal Loads (Fusion's own dialog): for Thermal and Thermal Stress studies only
     # (simulation_studies_core.refused_item). Temperatures in °C, heat in W.
     "applied_temperature": {
@@ -537,6 +618,15 @@ LOADS = {
         # heat made inside the picked bodies (W, shared by their volume; per_entity: each body
         # makes it all), as in a chip or a wire
         "options": {"magnitude": 10.0, "per_entity": False},
+        "built": True,
+    },
+    "injection_location": {
+        "title": "Injection Location",
+        "family": "molding",
+        "targets": TARGETS_ANY,
+        # where on the face or edge the plastic comes in: shares of its range ([u, v] or [u], so
+        # that it moves along when the face grows), None: its middle
+        "options": {"at": None},
         "built": True,
     },
 }
@@ -704,6 +794,13 @@ def check(category, kind, opts, picks, roles=None):
     opts = options(category, kind, opts)
     if info.get("family") == "thermal":
         return problems + _check_thermal(title, kind, opts, picks)
+    if info.get("family") == "molding":
+        if len(picks) > 1:
+            problems.append("%s is one place: make one for each." % title)
+        at = opts.get("at")
+        if at is not None and not (isinstance(at, (list, tuple)) and all(map(_number_ok, at))):
+            problems.append("%s needs a place on what was picked." % title)
+        return problems
     if category == "load":
         magnitude = opts.get("magnitude")
         if "magnitude" not in info["options"]:
@@ -753,7 +850,8 @@ def check(category, kind, opts, picks, roles=None):
                 problems.append(LIMIT_NEEDS_DIRECTION)
             if opts.get("per_entity") or len(picks) > 1 or any(e != "faces" for e, _s in picks):
                 problems.append("Limit Target works on one face: make a force for each place.")
-        if "point" in opts and (kind != "force" or limit):
+        # (Initial Angular Velocity without one: the middle of the body)
+        if "point" in opts and kind != "angular_velocity" and (kind != "force" or limit):
             point = opts.get("point")
             if not (
                 isinstance(point, (list, tuple))
@@ -792,6 +890,10 @@ def check(category, kind, opts, picks, roles=None):
             problems.append("Prescribed Displacement needs a value in X, Y or Z.")
         elif any(v is not None and not _number_ok(v) for v in values):
             problems.append("Prescribed Displacement needs numbers (mm) or nothing (free).")
+    if info.get("family") in ("motion", "start"):
+        from . import simulation_motion_core as motion
+
+        problems += motion.check(kind, opts, title)
     if category == "constraint" and kind == "rigid_connector":
         if not any(opts.get(axis) for axis in ("x", "y", "z")):
             problems.append("%s joins nothing with X, Y and Z all off: switch one on." % title)
@@ -946,6 +1048,10 @@ def describe(category, kind, opts):
     info = kind_info(category, kind)
     opts = options(category, kind, opts)
     title = info["title"]
+    if info.get("family") in ("motion", "start"):
+        from . import simulation_motion_core as motion
+
+        return motion.summary(kind, opts, title)
     if category == "constraint":
         if kind == "fixed":
             axes = [a.upper() for a in ("x", "y", "z") if opts.get(a)]
@@ -981,7 +1087,7 @@ def describe(category, kind, opts):
         return "%s %s" % (title, " and ".join(parts))
     if kind == "point_mass":
         return "%s %s kg" % (title, fmt(opts["mass"]))
-    if kind == "point_mass_auto":
+    if kind in ("point_mass_auto", "injection_location"):
         return title
     if kind == "applied_temperature":
         return "%s %s °C" % (title, fmt(opts["temperature"]))
@@ -1121,6 +1227,21 @@ HEAT_RESULTS = (
     ("heat_flux_z", "Heat Flux: Z", "kW/m²"),
     ("gradient", "Thermal Gradient", "°C/mm"),
 )
+MOLD_RESULTS = (
+    ("fill_time", "Fill Time", "s"),
+    ("fill_confidence", "Fill Confidence", "%"),
+    ("fill_pressure", "Injection Pressure", "MPa"),
+    ("solidified", "Solidified Plastic", "%"),
+    ("eject_time", "Time to Ejection Temperature", "s"),
+    ("weld_lines", "Weld Lines", "°"),
+    ("air_traps", "Air Traps", ""),
+    ("wall_thickness", "Wall Thickness", "mm"),
+)
+# Of the studies that follow a model step by step: how far the material has stretched for good
+STEP_RESULTS = (("plastic_strain", "Strain: Equivalent Plastic", ""),)
+# Of an Event Simulation besides
+EVENT_RESULTS = (("velocity", "Velocity", "mm/s"), ("acceleration", "Acceleration", "mm/s²"))
+_ALL_RESULTS = RESULTS + MODE_RESULTS + HEAT_RESULTS + MOLD_RESULTS + STEP_RESULTS + EVENT_RESULTS
 SAFETY_CAP = 15.0  # Fusion shows the safety factor capped at 15 (research 5.4)
 
 # Fusion's deformation scale (research 5.6): (key, name, multiple of "Adjusted"); Adjusted draws
@@ -1151,14 +1272,14 @@ def deformation_factor(key, max_displacement, diagonal):
 
 
 def result_title(key):
-    for k, title, _unit in RESULTS + MODE_RESULTS + HEAT_RESULTS:
+    for k, title, _unit in _ALL_RESULTS:
         if k == key:
             return title
     return key
 
 
 def result_unit(key):
-    for k, _title, unit in RESULTS + MODE_RESULTS + HEAT_RESULTS:
+    for k, _title, unit in _ALL_RESULTS:
         if k == key:
             return unit
     return ""
@@ -1248,6 +1369,8 @@ def scale_for(key, lo, hi):
     (red low), anything else from its min to its max (red high)."""
     if key == "safety":
         return 0.0, SAFETY_CAP, True
+    if key == "fill_confidence":  # (red: it may not fill there)
+        return 0.0, 100.0, True
     return lo, hi, False
 
 
@@ -1708,9 +1831,9 @@ def _keyword(line):
     return parts[0].upper(), params
 
 
-def inp_loads_at(text, wanted):
+def inp_loads_at(text, wanted, amplitude=None):
     """{node: [fx, fy, fz]} of the loads of a CalculiX input (`text`) that act right at the
-    nodes `wanted`: *CLOAD lines, pressures on element faces (*DLOAD Pn) and gravity (*DLOAD
+    nodes `wanted` (`amplitude`: only of the cards that name this one): *CLOAD lines, pressures on element faces (*DLOAD Pn) and gravity (*DLOAD
     GRAV, each element with its section's *DENSITY), as consistent nodal loads of the C3D4 /
     C3D10 elements, the way CalculiX applies them."""
     wanted = set(wanted)
@@ -1734,6 +1857,9 @@ def inp_loads_at(text, wanted):
                 )
             continue
         fields = [f.strip() for f in line.split(",")]
+        if keyword in ("CLOAD", "DLOAD") and amplitude is not None:
+            if params.get("AMPLITUDE", "").upper() != amplitude.upper():
+                continue
         if keyword == "NODE":
             if len(fields) >= 4:
                 nodes[int(fields[0])] = (float(fields[1]), float(fields[2]), float(fields[3]))
@@ -2889,7 +3015,7 @@ def precheck(summary):
                 "%s wins." % (a, b, a),
             )
         )
-    if summary.get("order") == "linear" and bodies:
+    if summary.get("order") == "linear" and bodies and summary.get("type") != "injection_molding":
         # (measured: a cantilever bends 0.082 mm instead of 0.200 at the default size, 0.161
         # at 3 %; parabolic: 0.1995)
         out.append(

@@ -203,8 +203,69 @@ def sizes():
         App.closeDocument(doc.Name)
 
 
+def moving_studies():
+    """What an Event or Quasi-Static study tells before its solve: how short a hit is, how far apart two parts are,
+    where a held part turns, which rounded edges the other part runs over."""
+    from fission180 import simulation as sim
+    from fission180 import simulation_bends, simulation_event, simulation_motion
+
+    turn = App.Rotation(App.Vector(1, 2, 0.3), 37)
+    for kind in ("egg", "ball", "rounded"):
+        doc = App.newDocument("Meets")
+        if kind == "egg":  # (free-form: undrawn, FreeCAD's own box is that of its control points)
+            one = Part.makeSphere(10.0)
+            stretch = App.Matrix()
+            stretch.scale(1.0, 2.0, 1.4)
+            one = one.transformGeometry(stretch)
+        elif kind == "ball":
+            one = Part.makeSphere(10.0)
+        else:
+            box = Part.makeBox(20, 20, 20, App.Vector(-10, -10, -10))
+            one = box.makeFillet(3.0, box.Edges)
+        one.Placement = App.Placement(App.Vector(0, 0, 40), turn if kind != "rounded" else App.Rotation())
+        parts = []
+        for name, shape in (("One", one), ("Floor", Part.makeBox(60, 60, 5, App.Vector(-30, -30, -5)))):
+            body = doc.addObject("PartDesign::Body", name)
+            step = body.newObject("PartDesign::Feature", name + "Step")
+            step.Shape = shape
+            body.Tip = step
+            parts.append(body)
+        doc.recompute()
+        body, floor = parts
+        study = sim.create_study(doc, "event")
+        sim.add_item(study, "constraint", "fixed", [(floor, "Face1")])
+        simulation_motion.set_rigid(study, [body] if kind == "ball" else [])
+        held = sim.add_item(study, "constraint", "fixed", [(body, "Face1")])
+
+        def told():
+            gap = simulation_event._gap([(body, floor)], math.inf)
+            bends = [(b.Name, k, round(size, 6)) for b, _face, size, *_ in simulation_bends.plan(study) for k in (0,)]
+            return {
+                "the shortest hit": round(simulation_event._shortest_hit(study), 12),
+                "how far apart": [round(gap((0.0, 0.0, z)), 6) for z in (0.0, -5.0)],
+                "its middle": [
+                    [round(c, 6) for c in at]
+                    for b, at, _way in simulation_motion.held_whole(held, "fixed", {"x": True}, [(1, 0, 0), (0, 1, 0), (0, 0, 1)]) or []
+                    if at is not None
+                ],
+                "the rounded edges": sorted(bends),
+            }
+
+        first = told()
+        check(first["the shortest hit"] > 0, "%s: the shortest hit is known" % kind, first)
+        true = body.Shape.optimalBoundingBox(False, False).ZMin
+        check(first["how far apart"][0] <= true + 1e-6, "%s: never told further apart than it is" % kind, (first, true))
+        for detail in DETAILS:
+            for b in parts:
+                draw(b.Shape, *detail)
+            now = told()
+            for what in now:
+                check(now[what] == first[what], "%s, %s: drawn %s, no change" % (kind, what, detail), (now[what], first[what]))
+        App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (same_drawn, saved_before, toolpaths_before, sizes):
+    for part in (same_drawn, saved_before, toolpaths_before, sizes, moving_studies):
         try:
             part()
         except Exception:

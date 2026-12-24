@@ -88,6 +88,10 @@ right at the edge of a fixed face is higher than in reality and grows as the mes
 (Fusion's results do the same). Judge a design by the stress a little away from such edges,
 or hold the part the way it really is held.
 
+These numbers hold for small movements and a material that springs back. Below a safety factor of 1, or when a part
+moves more than about a tenth of its length (a thin plate: half its thickness), they say that it is too much, not what then
+happens: a `nonlinear_static` study, where create_study offers it, follows the part step by step and shows what stays bent.
+
 [study_mesh](fission180://docs/reference/study_mesh.md) makes the mesh first, without solving,
 so you know how big the solve will be (about a second per 10,000 nodes): a few thousand nodes
 here.

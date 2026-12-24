@@ -37,9 +37,14 @@ def reset_counts():
 
 
 class Measured:
-    """A shape in design coordinates with the boxes of its faces, worked out once."""
+    """A shape in design coordinates with the boxes of its faces, worked out once.
+
+    Of a copy that is not drawn: the box of a drawn face is that of its triangles, up to 0.03 mm short on a pin of
+    10 mm (it touched and nobody saw how), and toNurbs of a drawn free-form face that closes in a point (an egg)
+    crashes FreeCAD (2026-12-24)."""
 
     def __init__(self, shape):
+        shape = shape.copy(False, False)
         self.shape = shape
         self._faces = self._low = self._high = self._volume = None
         self.box = shape.BoundBox

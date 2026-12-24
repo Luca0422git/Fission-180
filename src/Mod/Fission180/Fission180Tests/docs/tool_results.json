@@ -18954,5 +18954,48 @@
     240
    ]
   }
+ },
+ "drop_test#1": {
+  "setup": "plate",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   }
+  ],
+  "args": {
+   "height": 1000
+  },
+  "note": "a fall of the plate from 1 m onto a hard floor, ready to solve",
+  "answer": {
+   "text": "Done: new event study 'Study 1 - Event Simulation' (id 'SimStudy'): Body1 hits Floor at 4.43 m/s after a fall of 1000 mm, and is followed for 1 ms. Floor (id 'Body001') is rigid and held, a new body of the design. It lands as it stands: turn the part first for a corner or an edge. Next: set_study_material, study_settings mesh_size (coarse first), solve_study: it can take many minutes; study_results then says when the hit was not over yet.",
+   "is_error": false
+  }
  }
 }

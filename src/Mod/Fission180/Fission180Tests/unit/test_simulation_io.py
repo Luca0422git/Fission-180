@@ -313,6 +313,28 @@ class ContactCards(unittest.TestCase):
         lines, _n = sio.contact_cards(self._split("sliding"), 1.0e6, {6: [("Fixed 1", (0, 0, 1))]})
         self.assertIn("1,3,-1,6,3,1", lines)
 
+    def test_sliding_where_parts_turn_far(self):
+        # a contact that pulls as it pushes, no equation: the pull it could take is far above any stress
+        used = set()
+        lines, nonlinear = sio.contact_cards(self._split("sliding"), 1.0e6, {}, used, bends=True)
+        self.assertTrue(nonlinear)
+        self.assertNotIn("*EQUATION", lines)
+        self.assertIn("2e+06,1e+10,0.05", lines)
+        self.assertEqual(used, set())
+
+    def test_smooth_faces_stop_at_an_edge(self):
+        mesh = sio.PlainMesh()
+        mesh.nodes = {1: (0, 0, 0), 2: (1, 0, 0), 3: (0, 1, 0), 4: (0, 0, -1), 5: (1, 1, 0.1), 6: (1, 1, -1)}
+        mesh.volumes = {1: (1, 2, 3, 4), 2: (2, 5, 3, 6)}
+        skin = [(1, 1), (2, 1), (1, 2), (2, 2)]
+        on, beyond = sio.smooth_faces(mesh, [(1, 1)], skin)
+        self.assertEqual(on, [(1, 1), (2, 1)])
+        self.assertEqual(beyond, [(1, 2), (2, 2)])  # (both go down from its rim)
+        # a wall that stands up from the edge 1-2: neither on it nor round its rim
+        mesh.nodes.update({7: (0.5, 0, 1), 8: (0.5, -1, 0)})
+        mesh.volumes[3] = (1, 2, 7, 8)
+        self.assertEqual(sio.smooth_faces(mesh, [(1, 1)], [(1, 1), (2, 1), (3, 1)]), ([(1, 1), (2, 1)], []))
+
     def test_no_contact(self):
         lines, nonlinear = sio.contact_cards(self._split("no_contact"), 1.0e6)
         self.assertEqual((lines, nonlinear), ([], False))

@@ -857,6 +857,45 @@ class ThermalLoadsCommand(_SetupCommand):
             simulation_panels.open_item(study, "load", kind="applied_temperature")
 
 
+class InjectionLocationsCommand(_SetupCommand):
+    TEXT = "Injection Locations"
+    TIP = "Click where the molten plastic comes into the mold (Injection Molding studies)"
+    ICON = "sim_injection"
+
+    def run(self):
+        from . import simulation_molding_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_molding_ui.open_locations(study)
+
+
+class ProcessSettingsCommand(_SetupCommand):
+    TEXT = "Process Settings"
+    TIP = "Injection time, temperatures and the machine's highest pressure (Injection Molding studies)"
+    ICON = "sim_process"
+
+    def run(self):
+        from . import simulation_molding_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_molding_ui.open_process(study)
+
+
+class SetupSummaryCommand(_SetupCommand):
+    TEXT = "Setup Summary"
+    TIP = "What an Injection Molding study will be solved with, and what is missing"
+    ICON = "sim_precheck"
+
+    def run(self):
+        from . import simulation_molding_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_molding_ui.open_summary(study)
+
+
 class SimplifyCommand(_SetupCommand):
     TEXT = "Simplify"
     TIP = "Leave small features, faces or bodies out of this study: the design keeps them"
@@ -936,6 +975,71 @@ class BoltConnectorCommand(_ExtraCommand):
     TIP = "Join parts with a bolt you did not model, tightened or not"
     ICON = "sim_bolt"
     WHAT = ("constraint", "bolt_connector")
+
+
+class RigidBodiesCommand(_SetupCommand):
+    TEXT = "Rigid Bodies"
+    TIP = "Bodies that move and turn but do not bend: a tool, a table (event studies)"
+    ICON = "sim_rigid_bodies"
+
+    def run(self):
+        from . import simulation_motion_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_motion_ui.open_rigid(study)
+
+
+class _MotionCommand(_ExtraCommand):
+    """A movement or a starting speed (simulation_motion_ui)."""
+
+    def run(self):
+        from . import simulation_motion_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_motion_ui.open_item(study, *self.WHAT)
+
+
+class PrescribedTranslationCommand(_MotionCommand):
+    TEXT = "Prescribed Translation"
+    TIP = "Move a part by a distance, or hold it, step by step (event studies)"
+    ICON = "sim_translation"
+    WHAT = ("constraint", "prescribed_translation")
+
+
+class PrescribedRotationCommand(_MotionCommand):
+    TEXT = "Prescribed Rotation"
+    TIP = "Turn a rigid body by an angle about an axis, step by step (event studies)"
+    ICON = "sim_rotation"
+    WHAT = ("constraint", "prescribed_rotation")
+
+
+class LinearVelocityCommand(_MotionCommand):
+    TEXT = "Initial Linear Velocity"
+    TIP = "The speed bodies have when an event starts (Event Simulation)"
+    ICON = "sim_linear_velocity"
+    WHAT = ("load", "linear_velocity")
+
+
+class AngularVelocityCommand(_MotionCommand):
+    TEXT = "Initial Angular Velocity"
+    TIP = "How fast bodies turn when an event starts (Event Simulation)"
+    ICON = "sim_angular_velocity"
+    WHAT = ("load", "angular_velocity")
+
+
+class DropTestCommand(_SetupCommand):
+    TEXT = "Drop Test"
+    TIP = "Set up a fall from a height: the speed, the gravity and the floor (Event Simulation)"
+    ICON = "sim_drop_test"
+
+    def run(self):
+        from . import simulation_event_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_event_ui.open_drop(study)
 
 
 def dof_on():
@@ -1164,6 +1268,9 @@ COMMANDS = {
     "Fission180_SimConstraints": ConstraintsCommand,
     "Fission180_SimLoads": LoadsCommand,
     "Fission180_SimThermalLoads": ThermalLoadsCommand,
+    "Fission180_SimInjectionLocations": InjectionLocationsCommand,
+    "Fission180_SimProcessSettings": ProcessSettingsCommand,
+    "Fission180_SimSetupSummary": SetupSummaryCommand,
     "Fission180_SimGravity": GravityCommand,
     "Fission180_SimSimplify": SimplifyCommand,
     "Fission180_SimReplacePrimitives": ReplacePrimitivesCommand,
@@ -1173,6 +1280,12 @@ COMMANDS = {
     "Fission180_SimPointMassManual": PointMassManualCommand,
     "Fission180_SimRigidConnector": RigidConnectorCommand,
     "Fission180_SimBoltConnector": BoltConnectorCommand,
+    "Fission180_SimRigidBodies": RigidBodiesCommand,
+    "Fission180_SimPrescribedTranslation": PrescribedTranslationCommand,
+    "Fission180_SimPrescribedRotation": PrescribedRotationCommand,
+    "Fission180_SimLinearVelocity": LinearVelocityCommand,
+    "Fission180_SimAngularVelocity": AngularVelocityCommand,
+    "Fission180_SimDropTest": DropTestCommand,
     "Fission180_SimAutoContacts": AutoContactsCommand,
     "Fission180_SimManualContacts": ManualContactsCommand,
     "Fission180_SimContactManager": ContactManagerCommand,

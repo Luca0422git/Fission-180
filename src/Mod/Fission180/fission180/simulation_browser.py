@@ -19,7 +19,11 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, log, ui_icon, warn
 from . import simulation_core as core
+from . import simulation_motion_core as motion
+from . import simulation_motion_ui_core as motion_text
+from . import simulation_nonlinear_core as nl
 from . import simulation_setup_core as score
+from . import simulation_steps_core as steps_core
 from . import simulation_studies_core as rules
 
 SimulationError = core.SimulationError
@@ -48,13 +52,14 @@ def _units(doc):
     return simulation_panels.doc_units(doc)
 
 
-def _item_row(item, lost, units=None):
+def _item_row(item, lost, units=None, kind="static_stress"):
     sim = _sim()
     data = sim.item_data(item)
     try:
         info = core.kind_info(data["category"], data["kind"])
         built = bool(info.get("built"))
         text = score.describe(data["category"], data["kind"], data["options"], units)
+        text += steps_core.curve_words(kind, data)
     except Exception:
         built, text = False, data.get("kind", "")
     return {
@@ -76,9 +81,21 @@ def _gravity_text(gravity, units):
     )
 
 
+def _rigid_labels(study, kind):
+    """The names of an event study's rigid bodies."""
+    if not motion.moving(kind):
+        return []
+    from . import simulation_motion
+    from .simulation_dialogs import body_title
+
+    found = [study.Document.getObject(n) for n in simulation_motion.rigid_names(study)]
+    return [body_title(b) for b in found if b is not None]
+
+
 def _study_row(study, units=None):
     sim = _sim()
     units = units or _units(study.Document)
+    kind = sim.study_data(study).get("type")
     lost = {i.Name for i in sim.lost_items(study)}
     constraints, loads, local = [], [], []
     active = sim.active_case(study)
@@ -97,7 +114,7 @@ def _study_row(study, units=None):
         )
     by_id = {c["id"]: c for c in cases}
     for item in sim.items(study):
-        row = _item_row(item, lost, units)
+        row = _item_row(item, lost, units, kind)
         if row["category"] in ("constraint", "load"):
             case = by_id.get(sim.case_of(item)) or cases[0]
             case["constraints" if row["category"] == "constraint" else "loads"].append(row)
@@ -132,8 +149,7 @@ def _study_row(study, units=None):
         results_text = "Lowest safety factor %s; double-click to show the results" % core.fmt(
             stats["safety"]["min"], 3
         )
-    kind = sim.study_data(study).get("type")
-    if solved and not rules.has_safety(kind):
+    if solved and (nl.stepped(kind) or not rules.has_safety(kind)):
         from . import simulation_results
 
         results_text = "%s; double-click to show the results" % (
@@ -163,7 +179,10 @@ def _study_row(study, units=None):
         "solved": solved,
         "out_of_date": solved and sim.out_of_date(study),
         "results_text": results_text,
-        "contacts_text": "Bodies closer than %s touch: %s (Contact Manager: a type per pair)"
+        "rigid": _rigid_labels(study, kind),
+        "contacts_text": motion_text.contacts_text(len(sim.study_bodies(study)), settings["friction"])
+        if motion.moving(kind)
+        else "Bodies closer than %s touch: %s (Contact Manager: a type per pair)"
         % (
             score.format_quantity(settings["contact_tolerance"], "length", 4, units["length"]),
             core.contact_title(settings.get("contacts", "bonded")),
@@ -552,7 +571,7 @@ def _later(fn, *args):
 def handlers(widget, node):
     """{menu entry: function} for a simulation row."""
     from . import simulation_contact_ui, simulation_dialogs, simulation_panels
-    from . import simulation_solve_dialog
+    from . import simulation_molding_ui, simulation_solve_dialog
 
     doc = widget._doc
     obj = _object(doc, node)
@@ -577,6 +596,11 @@ def handlers(widget, node):
         "Thermal Loads": lambda: _in_case(
             doc, study, node, simulation_panels.open_item, study, "load", None, "applied_temperature"
         ),
+        "Injection Locations": lambda: _in_case(
+            doc, study, node, simulation_molding_ui.open_locations, study
+        ),
+        "Process Settings": lambda: simulation_molding_ui.open_process(study),
+        "Setup Summary": lambda: simulation_molding_ui.open_summary(study),
         "Activate Load Case": lambda: load_case(doc, study, "activate", node.get("case")),
         "New Load Case": lambda: load_case(doc, study, "new"),
         "Clone Load Case": lambda: load_case(doc, study, "clone", node.get("case")),
@@ -672,8 +696,16 @@ def double_clicked(widget, node):
         _later(simulation_dialogs.open_materials, study)
     elif kind == "sim_gravity":
         _later(_in_case, doc, study, node, simulation_panels.open_gravity, study)
+    elif kind == "sim_process":
+        from . import simulation_molding_ui
+
+        _later(simulation_molding_ui.open_process, study)
     elif kind == "sim_contacts":
         _later(simulation_dialogs.open_contact_manager, study)
+    elif kind == "sim_rigid":
+        from . import simulation_motion_ui
+
+        _later(simulation_motion_ui.open_rigid, study)
     elif kind == "sim_mesh":
         _later(_settings_on, study, "Mesh")
     elif kind == "sim_results":

@@ -74,6 +74,14 @@ def _():
     )
 
 
+@neon_icon("simr_step_curve")
+def _():
+    # a chart: a value that rises, flattens and comes back beside itself, a dot at every step
+    out = nl("M6 4 V42 H44", NT, NW, cap="butt")
+    out += nl("M9 40 L19 18 C22 12 28 11 37 10 L28 40", NS, NW, cap="butt", glow=0.3)
+    return out + "".join(ndot(x, y, NP, 1.9) for x, y in ((14, 29), (19, 18), (37, 10), (32.5, 25)))
+
+
 @neon_icon("simr_shake_curve")
 def _():
     # a chart: one sharp peak over the frequency

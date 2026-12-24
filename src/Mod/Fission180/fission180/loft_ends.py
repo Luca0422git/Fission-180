@@ -504,7 +504,7 @@ def _bspline(face, rows):
     if surface.TypeId == "Part::GeomPlane":
         return _ruled_plane(face, rows)
     if surface.TypeId != "Part::GeomBSplineSurface":
-        surface = face.toNurbs().Faces[0].Surface
+        surface = face.copy(False, False).toNurbs().Faces[0].Surface  # (not drawn: see body_gap.Measured)
     else:
         surface = surface.copy()
     for periodic, unset in (

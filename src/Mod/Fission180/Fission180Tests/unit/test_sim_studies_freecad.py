@@ -3,8 +3,9 @@
 Fission180Tests/headless/sim_modes_check.py (vibration, buckling), sim_heat_check.py (heat and
 the stress it causes), sim_published_check.py (published benchmarks) and sim_mistakes_check.py (what
 people do wrong) without a window. Skipped when FreeCAD is not found (run_tests.sh gives
-its command in FISSION180_FC_CMD). The other half: test_sim_studies2_freecad.py and test_sim_studies3_freecad.py
-(in one file they took 22 minutes on GitHub, over 30 on a server with twelve files at a time)."""
+its command in FISSION180_FC_CMD). The rest: test_sim_studies2_freecad.py, test_sim_studies3_freecad.py and, for the
+step-by-step studies, test_sim_nonlinear_freecad.py, test_sim_quasi_freecad.py, test_sim_event_freecad.py and
+test_sim_event2_freecad.py (in one file they took 22 minutes on GitHub, over 30 on a server with twelve files at a time)."""
 
 import os
 import re
@@ -46,6 +47,9 @@ class Runs:
         self.assertIsNotNone(done, output[-3000:])
         self.assertEqual(re.findall(r"%s BAD (.*)" % word, output), [])
         self.assertGreaterEqual(int(done.group(1)), least, output[-2000:])
+
+    def _steps(self, module, word, *cases):
+        self._check(module, word, len(cases), **{word.upper() + "_ONLY": " ".join(cases)})
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")

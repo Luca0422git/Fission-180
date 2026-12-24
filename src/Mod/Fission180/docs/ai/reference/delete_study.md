@@ -6,7 +6,7 @@ Fusion: SIMULATION > browser > study > Delete. Category: Simulation. Changes the
 
 ## What it does
 
-Delete a study with its constraints, loads, mesh controls and results (one undo step). study: the study's id or name (create_study answers it; default the newest study).
+Delete a study with its constraints, loads, mesh controls and results (one undo step).
 
 ## Arguments
 

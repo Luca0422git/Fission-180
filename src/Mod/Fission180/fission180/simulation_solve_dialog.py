@@ -243,6 +243,10 @@ def repair_info(study):
                 continue  # (a point mass leaves its bodies out itself)
             if body is not None and bodies.alive(body) and body.Name not in names:
                 info["outside"].append((item.Label, body.Label))
+    if sim.study_data(study)["type"] == rules.MOLDING:
+        from . import simulation_molding
+
+        info.update(simulation_molding.missing(study))
     return info
 
 
@@ -268,6 +272,11 @@ def repair(study):
         elif what == "constraints":
             commands.tell("Repair: " + sentence)
             simulation_panels.open_item(study, "constraint")
+        elif what == "locations":
+            from . import simulation_molding_ui
+
+            commands.tell("Repair: " + sentence)
+            simulation_molding_ui.open_locations(study)
         elif what == "dof":
             if ui.STATE.get("dof"):
                 commands.tell("Repair: " + sentence)
@@ -603,8 +612,13 @@ def model_size(study):
 def loose_result(study):
     """A sentence when a solve "worked" but the model moved further than half its own size:
     it was not held enough (a part could still turn about a held edge or slide), CalculiX
-    found a mechanism instead of an error, and the numbers mean nothing. None otherwise."""
+    found a mechanism instead of an error, and the numbers mean nothing. None otherwise, and for
+    the studies that follow large movements."""
     try:
+        from . import simulation_nonlinear_core as nl
+
+        if nl.stepped(_sim().study_data(study).get("type")):
+            return None
         data = _sim().summary(study) or {}
         moved = (data.get("stats", {}).get("displacement", {}) or {}).get("max")
         size = model_size(study)
@@ -665,8 +679,11 @@ def cancel():
         RUN["queue"] = []
         job = RUN["job"]
         if job is not None:
-            job.cancel()
-            log("solve cancelled")
+            if job.stop_early():  # (a second Cancel stops the reading too)
+                log("solve stopped: the moments it has solved are kept")
+            else:
+                job.cancel()
+                log("solve cancelled")
         _update_status()
     except Exception as exc:
         warn("cancel: %s" % exc)

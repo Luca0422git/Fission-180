@@ -15,11 +15,11 @@ TIPS = {
     "Fission180_SimNewStudy": {
         "summary": "Start a new simulation study of the design: stress, vibration, buckling, heat.",
         "what": (
-            "A study holds one simulation: materials, what holds the part, loads, mesh, results. "
+            "A study holds one simulation. "
             "Static Stress shows how a part bends and where it is stressed; Modal Frequencies how "
-            "fast it vibrates; Structural Buckling how much load until it suddenly gives way; "
-            "Thermal how hot it gets; Thermal Stress what heat does to it. The other types are "
-            "shown greyed."
+            "fast it vibrates; Structural Buckling when it suddenly gives way; "
+            "Thermal how hot it gets; Thermal Stress what heat does to it; Nonlinear Static Stress "
+            "follows parts that bend far or yield; Quasi-Static snap fits; Event drops and blows. Greyed: not there yet."
         ),
         "steps": [
             "Click New Simulation Study.",
@@ -114,6 +114,59 @@ TIPS = {
             "Convection in still air is about 5 to 10 W/(m² K), with a fan 25 to 100.",
         ],
         "picture": "sim_thermal_loads.png",
+    },
+    "Fission180_SimInjectionLocations": {
+        "summary": "Click where the molten plastic comes into the mold.",
+        "what": (
+            "For Injection Molding studies. Every place you click is a gate: the melt starts there and "
+            "runs through the part. Where it is decides how far the plastic has to go, how hard the "
+            "machine must push, and where fronts meet."
+        ),
+        "steps": [
+            "Click Injection Locations.",
+            "Click on the part; click again elsewhere for a second place.",
+            "For an exact place, choose it in the list and type its X, Y and Z.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Start with one near the middle, on a thick wall and on a side nobody looks at.",
+            "Two locations need less pressure, but leave a weld line where they meet.",
+        ],
+        "picture": "sim_injection_locations.png",
+    },
+    "Fission180_SimProcessSettings": {
+        "summary": "How hot, how fast and how hard the plastic is injected.",
+        "what": (
+            "For Injection Molding studies. Left alone, the temperatures are the usual ones of the "
+            "plastic and the time is the one that needs the least pressure. Change them to try what "
+            "your molder's machine does."
+        ),
+        "steps": [
+            "Click Process Settings (under MANAGE).",
+            "Injection Time: Automatic, or Specified and a time.",
+            "Change a temperature or the machine's highest pressure if you know them. Click OK.",
+        ],
+        "tips": [
+            "Hotter melt flows more easily, but the part cools for longer.",
+            "Reset to Default brings the plastic's own values back.",
+        ],
+        "picture": "sim_process_settings.png",
+    },
+    "Fission180_SimSetupSummary": {
+        "summary": "Everything an Injection Molding study needs, in one list.",
+        "what": (
+            "Shows the part, its plastic, the injection locations and the settings, with a mark on what "
+            "is missing. It opens by itself for a new study."
+        ),
+        "steps": [
+            "Click Setup Summary (under SOLVE).",
+            "A red mark stops the study, a yellow one is a warning: read the line under it.",
+            "Edit takes you to the right dialog. Solve when nothing is red.",
+        ],
+        "tips": [
+            "The results are an estimate, not a full mold simulation.",
+        ],
+        "picture": "sim_setup_summary.png",
     },
     "Fission180_SimSimplify": {
         "summary": "Leave small features, faces or bodies out of a study.",
@@ -248,6 +301,99 @@ TIPS = {
             "The bolt's diameter is the hole's until you type one.",
         ],
         "picture": "sim_bolt_connector.png",
+    },
+    "Fission180_SimRigidBodies": {
+        "summary": "Choose the bodies that do not bend in an event study.",
+        "what": (
+            "A rigid body moves and turns but keeps its shape: a tool, a table, a part far stiffer than "
+            "the others. It still touches them. It has no stress of its own, and the study solves faster."
+        ),
+        "steps": [
+            "Click Rigid Bodies (under CONSTRAINTS).",
+            "Click the bodies, or tick them in the list. Click OK.",
+        ],
+        "tips": [
+            "A Fixed on any face of a rigid body holds the whole body.",
+            "Only rigid bodies can be turned with Prescribed Rotation.",
+        ],
+        "picture": "sim_rigid_bodies.png",
+    },
+    "Fission180_SimPrescribedTranslation": {
+        "summary": "Move a part by a distance, step by step.",
+        "what": (
+            "Drives faces, edges, corners or a whole body along X, Y and Z: how a snap fit is pushed in, "
+            "or a tool is pressed on a part. An axis with 0 is held, an axis that is off is free. The "
+            "results tell the force it takes at every step."
+        ),
+        "steps": [
+            "Click Prescribed Translation (under CONSTRAINTS).",
+            "Click what moves (a rigid body is taken whole).",
+            "Type how far it goes along each axis.",
+            "To push it in and pull it out, choose Own table for the Multiplier Curve: "
+            "0, 0; 1, 1; 2, 0. Click OK.",
+        ],
+        "tips": [
+            "The study has as many steps as its longest curve.",
+            "RESULTS > Step Curve > Force of Prescribed Translation 1 draws the push-in force.",
+        ],
+        "picture": "sim_prescribed_translation.png",
+    },
+    "Fission180_SimPrescribedRotation": {
+        "summary": "Turn a rigid body by an angle, step by step.",
+        "what": (
+            "Drives a rigid body about an axis: X, Y or Z through its middle, an edge, or the axis of a "
+            "round face. A value below 0 turns it the other way."
+        ),
+        "steps": [
+            "Make the body rigid first (Rigid Bodies).",
+            "Click Prescribed Rotation (under CONSTRAINTS) and click the body.",
+            "Type the Angle and choose the Axis. Click OK.",
+        ],
+        "tips": ["The Multiplier Curve turns it there and back."],
+        "picture": "sim_prescribed_rotation.png",
+    },
+    "Fission180_SimLinearVelocity": {
+        "summary": "Give bodies a speed at the start of an event.",
+        "what": (
+            "The bodies move at this speed when the event starts; nothing keeps it up afterwards. For "
+            "Event Simulation: in the other studies nothing has a speed."
+        ),
+        "steps": [
+            "Click Initial Linear Velocity (under LOADS).",
+            "Click the bodies and type the speed along X, Y and Z. Click OK.",
+        ],
+        "tips": ["Another unit can be typed with the number: 4.4 m/s."],
+        "picture": "sim_linear_velocity.png",
+    },
+    "Fission180_SimAngularVelocity": {
+        "summary": "Give bodies a turn at the start of an event.",
+        "what": (
+            "The bodies turn this fast when the event starts; nothing keeps it up afterwards. For Event "
+            "Simulation: in the other studies nothing has a speed."
+        ),
+        "steps": [
+            "Click Initial Angular Velocity (under LOADS).",
+            "Click the bodies, type how fast they turn and choose the Axis. Click OK.",
+        ],
+        "tips": ["Another unit can be typed with the number: 3000 rpm."],
+        "picture": "sim_angular_velocity.png",
+    },
+    "Fission180_SimDropTest": {
+        "summary": "See what a fall from a height does to a part.",
+        "what": (
+            "Works out how fast the parts hit the floor, puts a stiff floor under them and switches the "
+            "gravity on. Only the hit is followed, not the fall. For Event Simulation."
+        ),
+        "steps": [
+            "Click Drop Test (under LOADS).",
+            "Type the Height. Click a body to use it as the floor, or let a plate be made. Click OK.",
+            "Click Solve.",
+        ],
+        "tips": [
+            "A hit is short: 1 ms is often enough for a small part.",
+            "Click Drop Test again to change the height.",
+        ],
+        "picture": "sim_drop_test.png",
     },
     "Fission180_SimGravity": {
         "summary": "Switch the weight of the bodies on or off for this study.",
@@ -857,6 +1003,25 @@ TIPS = {
             "rest.",
         ],
         "picture": "simr_shake_curve.png",
+    },
+    "Fission180_SimResultsStepCurve": {
+        "summary": "Draw a result, or the force that holds the part, over the steps.",
+        "what": (
+            "For a study that is solved step by step, such as Nonlinear Static Stress: every point you "
+            "click gets a line from the first step to the last, for the result chosen in the legend. "
+            "The grey area goes from the part's lowest to its highest value. Or choose a constraint "
+            "to see how the force that holds it changes."
+        ),
+        "steps": [
+            "Click Step Curve.",
+            "Click on the part, as many points as you like.",
+            "Choose another result in the legend, or a constraint in the list at the top.",
+            "Move the mouse over the chart to read every line at one step. Close keeps the points.",
+        ],
+        "tips": [
+            "A line that goes flat while the load still grows often means that the part yields there.",
+        ],
+        "picture": "simr_step_curve.png",
     },
     "Fission180_SimResultsSolverData": {
         "summary": "See how the study was solved: time taken, mesh size and quality, messages.",

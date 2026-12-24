@@ -45,12 +45,24 @@ STUDY_TEXT = {
         "How many times its loads a slender or thin part carries before it suddenly gives way "
         "sideways, and how it does. Solved on this computer."
     ),
-    "nonlinear_static": "Large movements, contacts that open and close, materials that yield.",
-    "event": "Fast events over time: drops, impacts.",
-    "quasi_static": "Slow loading with large movements, solved like an event over time.",
+    "nonlinear_static": (
+        "Follows the parts step by step while the load comes on: large movements, material that yields "
+        "and stays bent, rubber, contacts that open and close. "
+        "Slower than Static Stress. Solved on this computer."
+    ),
+    "event": "Short events with speed and mass: a drop, a blow.",
+    "quasi_static": (
+        "Parts that move and meet, slowly: a snap fit pushed in and out, a pin pressed into a hole. How "
+        "they bend, where they touch and the force it takes at every step. It takes minutes. Solved on "
+        "this computer."
+    ),
     "shape_optimization": "Removes material where a part does not need it.",
     "electronics_cooling": "Board temperatures with air flowing over the parts.",
-    "injection_molding": "How molten plastic fills a mould.",
+    "injection_molding": (
+        "How molten plastic fills a part in its mold: whether it fills, the pressure and the force it "
+        "takes, weld lines, shut-in air and how long it cools. A quick estimate, not a full mold "
+        "simulation. Worked out on this computer."
+    ),
 }
 LIMITS = (
     "Static Stress here is linear: small movements, the material stays elastic and is the same "
@@ -183,9 +195,10 @@ def repair_step(info):
     needs no holding (a free part's modes, a thermal study), "loose": [body
     labels nothing holds], "materials": [body labels whose study material lacks what the solve
     needs], "outside": [(item label, body label) of items on bodies the study leaves out],
-    "suppressed": [labels of suppressed constraints]}.
+    "suppressed": [labels of suppressed constraints], "no_flow": (body label, sentence) and "no_location":
+    sentence of an Injection Molding study}.
     what: "edit" (the item's dialog), "constraints" (Structural Constraints), "dof" (DOF View
-    shows how the bodies move), "materials" (Study Materials) or "precheck" (the list). A
+    shows how the bodies move), "materials" (Study Materials), "locations" (Injection Locations) or "precheck" (the list). A
     study without a solid body ("bodies": 0) goes to the list: nothing in it can be picked."""
     if info.get("bodies") == 0:
         return (
@@ -200,6 +213,10 @@ def repair_step(info):
             lost[0],
             "%s lost what it was on (the design changed): pick it again and press OK." % lost[0],
         )
+    if info.get("no_flow"):  # (Injection Molding)
+        return "materials", info["no_flow"][0], info["no_flow"][1]
+    if info.get("no_location"):
+        return "locations", None, info["no_location"]
     if not info.get("held") and not info.get("remove_rigid") and not info.get("free"):
         off = info.get("suppressed") or []
         if off:
@@ -293,6 +310,10 @@ STUDY_ICONS = {
     "buckling": "sim_buckling",
     "thermal": "sim_thermal",
     "thermal_stress": "sim_thermal_stress",
+    "injection_molding": "sim_injection_molding",
+    "nonlinear_static": "sim_nonlinear",
+    "quasi_static": "sim_quasi_static",
+    "event": "sim_event",
 }
 ITEM_ICONS = {
     ("constraint", "fixed"): "sim_fixed",
@@ -300,6 +321,10 @@ ITEM_ICONS = {
     ("constraint", "frictionless"): "sim_frictionless",
     ("constraint", "displacement"): "sim_displacement",
     ("constraint", "remote"): "sim_fixed",
+    ("constraint", "prescribed_translation"): "sim_translation",
+    ("constraint", "prescribed_rotation"): "sim_rotation",
+    ("load", "linear_velocity"): "sim_linear_velocity",
+    ("load", "angular_velocity"): "sim_angular_velocity",
     ("load", "force"): "sim_force",
     ("load", "pressure"): "sim_pressure",
     ("load", "moment"): "sim_moment",
@@ -318,6 +343,7 @@ ITEM_ICONS = {
     ("load", "convection"): "sim_convection",
     ("load", "radiation"): "sim_radiation",
     ("load", "internal_heat"): "sim_internal_heat",
+    ("load", "injection_location"): "sim_injection",
 }
 
 
@@ -403,11 +429,13 @@ def _case_node(study, name, case, first, count):
             tip=(
                 "What heats and cools the model"
                 if study.get("type") == "thermal"
+                else "Where the plastic comes in"
+                if study.get("type") == rules.MOLDING
                 else "What pushes on the model"
             ),
         ),
     ]
-    if study.get("type") == "thermal" and not constraints:
+    if study.get("type") in ("thermal", rules.MOLDING) and not constraints:
         del children[0]  # (nothing moves in it: nothing to hold)
     node = bcore._node(
         "sim_loadcase:" + name + suffix,
@@ -437,6 +465,19 @@ def _case_node(study, name, case, first, count):
     node["only_case"] = count == 1
     node["study_type"] = study.get("type") or rules.STATIC
     return node
+
+
+def _rigid_nodes(study):
+    """The Rigid Bodies row of an event study with the bodies under it, [] without any."""
+    names = study.get("rigid") or []
+    if not names:
+        return []
+    row = lambda key, label, kids: bcore._node(  # noqa: E731
+        "sim_rigid:%s%s" % (study["name"], key), label, "sim_rigid_bodies", "sim_rigid", study["name"],
+        None, children=kids, study=study["name"],
+        tip="They move and turn but do not bend (double-click to change them)",
+    )  # fmt: skip
+    return [row("", "Rigid Bodies", [row(":%d" % k, label, []) for k, label in enumerate(names)])]
 
 
 def study_node(study, active):
@@ -478,7 +519,7 @@ def study_node(study, active):
             study=name,
             tip=study.get("materials_text", "The material of each body in this study"),
         ),
-    ] + [_item_node(name, i) for i in study.get("simplify", [])] + case_nodes + [
+    ] + _rigid_nodes(study) + [_item_node(name, i) for i in study.get("simplify", [])] + case_nodes + [
         bcore._node(
             "sim_contacts:" + name,
             "Contacts",
@@ -493,6 +534,17 @@ def study_node(study, active):
         ),
         mesh,
     ]
+    if study.get("type") == rules.MOLDING:  # (one part: no contacts)
+        children[-2] = bcore._node(
+            "sim_process:" + name,
+            "Process Settings",
+            "sim_process",
+            "sim_process",
+            name,
+            None,
+            study=name,
+            tip="Injection time, temperatures and the machine's highest pressure",
+        )
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,
@@ -611,6 +663,7 @@ MENUS = {
         "Structural Constraints",
         "Structural Loads",
         "Thermal Loads",
+        "Injection Locations",
         "-",
         "New Load Case",
         "Clone Load Case",
@@ -621,6 +674,7 @@ MENUS = {
     "sim_folder": [],
     "sim_item": ["Edit", "-", "Suppress", "-", "Rename", "Delete"],
     "sim_gravity": ["Edit Gravity", "-", "Toggle Gravity Off"],
+    "sim_process": ["Process Settings", "Setup Summary"],
     "sim_contacts": ["Automatic Contacts", "Manual Contacts", "Contact Manager"],
     "sim_mesh": ["Generate Mesh", "Mesh Settings", "Local Mesh Control"],
     "sim_results": ["Show Results", "-", "Solve"],
@@ -634,6 +688,7 @@ _COMMAND_OF = {
     "Structural Constraints": "Fission180_SimConstraints",
     "Structural Loads": "Fission180_SimLoads",
     "Thermal Loads": "Fission180_SimThermalLoads",
+    "Injection Locations": "Fission180_SimInjectionLocations",
 }
 
 
@@ -785,6 +840,12 @@ QUANTITIES = {
         {"kg/m3": 1.0, "g/cm3": 1000.0, "kg/l": 1000.0, "lb/ft3": 16.01846337, "lb/in3": 27679.90471},
     ),
     "angle": ("deg", {"deg": 1.0, "°": 1.0, "rad": 180.0 / math.pi}),
+    "speed": (
+        "mm/s",
+        {"mm/s": 1.0, "cm/s": 10.0, "m/s": 1000.0, "km/h": 1e6 / 3600.0, "in/s": 25.4, "ft/s": 304.8,
+         "mph": 447.04},
+    ),
+    "time": ("s", {"s": 1.0, "ms": 1e-3, "us": 1e-6, "min": 60.0}),
     "angular velocity": (
         "rad/s",
         {"rad/s": 1.0, "deg/s": math.pi / 180.0, "rpm": math.pi / 30.0, "rev/s": 2.0 * math.pi},
@@ -941,6 +1002,7 @@ UNIT_SETS = {
 }
 for _length, _set in UNIT_SETS.items():
     _imperial = _length in ("in", "ft")
+    _set["speed"] = _length + "/s"
     _set["temperature"] = "°F" if _imperial else "°C"
     _set["power"] = "BTU/h" if _imperial else "W"
     _set["heat flux"] = "BTU/(h ft²)" if _imperial else "W/m²"
@@ -1000,6 +1062,11 @@ def describe(category, kind, opts, units=None):
         title = core.kind_info(category, kind)["title"]
         if category == "load" and kind == "point_mass":
             return "%s %s" % (title, format_quantity(opts["mass"], "mass", 4, units.get("mass")))
+        from . import simulation_motion_ui_core
+
+        moves = simulation_motion_ui_core.describe(kind, opts, units)
+        if moves is not None:
+            return moves
         if kind in THERMAL_VALUES:
             area = opts.get("spread") == "area"
             shown = [

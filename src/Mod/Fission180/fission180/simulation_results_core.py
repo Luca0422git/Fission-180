@@ -16,6 +16,7 @@ import html
 import math
 
 from . import simulation_core as sim
+from . import simulation_nonlinear_core as nl
 from . import simulation_studies_core as rules
 
 # -- the result list -------------------------------------------------------------------------------
@@ -81,7 +82,16 @@ SHAKE_LEGEND = tuple(
     for key, name, parts in LEGEND
     if key == want
 )
-ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND
+MOLD_LEGEND = tuple((key, title, ((key, title),)) for key, title, _unit in sim.MOLD_RESULTS)
+# A study solved step by step keeps every moment: of the strain only its size, and what stays of it
+_STEP_STRAIN = ("strain", "Strain", (("strain", "Equivalent"), ("plastic_strain", "Equivalent Plastic")))
+STEP_LEGEND = tuple(_STEP_STRAIN if group[0] == "strain" else group for group in LEGEND)
+# An Event Simulation: how fast each place moves, and how fast that changes
+EVENT_ONLY = (
+    ("velocity", "Velocity", (("velocity", "Total"),)),
+    ("acceleration", "Acceleration", (("acceleration", "Total"),)),
+)
+ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + MOLD_LEGEND + (_STEP_STRAIN,) + EVENT_ONLY
 
 
 def legend_of(kind):
@@ -92,8 +102,14 @@ def legend_of(kind):
         return MODE_LEGEND
     if kind == "thermal":
         return HEAT_LEGEND
+    if kind == rules.MOLDING:
+        return MOLD_LEGEND
     if kind == "thermal_stress":
         return LEGEND + HEAT_LEGEND
+    if kind == nl.EVENT:
+        return STEP_LEGEND + EVENT_ONLY
+    if nl.stepped(kind):
+        return STEP_LEGEND
     return LEGEND
 
 
@@ -196,6 +212,14 @@ UNIT_CHOICES = {
     "temperature": ("°C", "K", "°F"),
     "heat_flux": ("kW/m²", "W/m²", "W/mm²", "BTU/(h ft²)"),
     "gradient": ("°C/mm", "K/m", "°F/in"),
+    "fill_time": ("s",),
+    "eject_time": ("s",),
+    "fill_confidence": ("%",),
+    "solidified": ("%",),
+    "weld_lines": ("°",),
+    "air_traps": ("",),
+    "velocity": ("mm/s", "m/s", "in/s", "ft/s"),
+    "acceleration": ("mm/s²", "m/s²", "g", "ft/s²"),
 }
 # how many of each unit make one of the base unit (MPa, mm)
 _PER_BASE = {
@@ -219,6 +243,17 @@ _PER_BASE = {
     "°C/mm": 1.0,
     "K/m": 1000.0,
     "°F/in": 45.72,
+    "s": 1.0,
+    "%": 1.0,
+    "°": 1.0,
+    "mm/s": 1.0,
+    "m/s": 0.001,
+    "in/s": 1.0 / 25.4,
+    "ft/s": 1.0 / 304.8,
+    "mm/s²": 1.0,
+    "m/s²": 0.001,
+    "g": 1.0 / 9806.65,
+    "ft/s²": 1.0 / 304.8,
 }
 _ZERO_AT = {"K": 273.15, "°F": 32.0}  # what 0 °C is in the other temperature units
 
@@ -229,6 +264,8 @@ def kind_of(result):
     group = group_of(result)
     if group == "contact":
         return "stress"  # (a pressure: the stress units)
+    if group in ("fill_pressure", "wall_thickness"):
+        return "stress" if group == "fill_pressure" else "displacement"
     return group if group in UNIT_CHOICES else "strain"
 
 
@@ -253,6 +290,8 @@ def to_base(value, unit):
 
 
 _IMPERIAL = {"temperature": "°F", "heat_flux": "BTU/(h ft²)", "gradient": "°F/in"}
+# (of an event: m/s and how many times its weight, not a million mm/s2)
+_EVENT_UNITS = {"velocity": ("m/s", "ft/s"), "acceleration": ("g", "g")}
 
 
 def design_unit(result, length):
@@ -270,6 +309,8 @@ def design_unit(result, length):
         return "psi" if imperial else "MPa"
     if imperial and kind in _IMPERIAL:
         return _IMPERIAL[kind]
+    if kind in _EVENT_UNITS:
+        return _EVENT_UNITS[kind][imperial]
     return base_unit(result)
 
 
@@ -337,6 +378,14 @@ def fmt_mm(value):
     text = "%.3f" % float(value)
     text = text.rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
+
+
+def quiet(value, most):
+    """`value`, or 0 when it is only the rounding left over beside `most`, the largest one of the
+    whole run (a part that is back shows 0 mm, not 1.3e-13 mm)."""
+    if value is None or not most or abs(value) >= 1e-9 * abs(most):
+        return value
+    return 0.0
 
 
 def with_unit(value, unit, digits=4):
@@ -439,6 +488,7 @@ def legend(result, stats, unit=None, count=9, banded=False, targets=None, span=N
     custom = span is not None and result != "safety"
     if custom:
         lo, hi = span_ok(span, lo, hi)
+    most = max(abs(lo or 0.0), abs(hi or 0.0)) if custom else None
     if result == "safety":
         count = 11  # 0, 1.5, 3 ... 15: round numbers on the capped scale
     ticks = []
@@ -447,7 +497,7 @@ def legend(result, stats, unit=None, count=9, banded=False, targets=None, span=N
         shown = convert(value, unit)
         ticks.append((shown, fmt(shown), pos))
     group = group_of(result)
-    component = next((c for r, c in components(group) if r == result), "")
+    component = next((c for _g, _n, parts in ALL_LEGENDS for r, c in parts if r == result), "")
     out = {
         "result": result,
         "title": result_name(result),
@@ -457,8 +507,8 @@ def legend(result, stats, unit=None, count=9, banded=False, targets=None, span=N
         "ticks": ticks,
         "min": convert(lo_v, unit),
         "max": convert(hi_v, unit),
-        "min_text": with_unit(convert(lo_v, unit), unit),
-        "max_text": with_unit(convert(hi_v, unit), unit),
+        "min_text": with_unit(convert(quiet(lo_v, most), unit), unit),
+        "max_text": with_unit(convert(quiet(hi_v, most), unit), unit),
         "lo": lo,
         "hi": hi,
         "reverse": reverse,
@@ -624,6 +674,17 @@ OUT_OF_DATE = (
     "These results are out of date: the design or the study changed after the solve. Solve "
     "again to see results for the design as it is now."
 )
+OLD = "Out of date, solve again. It said: %s"
+
+
+def dated(state, head, old):
+    """(state, headline) as they are shown: of results out of date the headline itself says so, and
+    never in the colour of a good one. A doubt keeps its own colour."""
+    if not old or not head:
+        return state, head
+    return ("doubt" if state == "doubt" else "old"), OLD % head
+
+
 NOTHING_IN_COMMON = (
     "These studies have no result in common to compare: choose studies of the same type (a "
     "Thermal Stress study also compares with a Static Stress or a Thermal one)."
@@ -659,6 +720,15 @@ def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
             lambda r: fmt(r["safety_min"]),
             lambda r: fmt(convert(r["displacement_max"], length)),
         ]
+    if kind == rules.MOLDING:
+        head += ["Full after (s)", "Thickest wall (%s)" % length]
+        columns += [
+            lambda r: fmt(r.get("fill_time_max")),
+            lambda r: fmt(convert(r.get("wall_thickness_max"), length)),
+        ]
+    if nl.stepped(kind):
+        head.append("Permanent strain (%)")
+        columns.append(lambda r: fmt(100.0 * (r.get("plastic_max") or 0.0), 3))
     if rules.has_heat(kind):
         head += [
             "Lowest temperature (%s)" % heat,
@@ -720,6 +790,12 @@ def combined_stats(stats_list):
 DEFORMATION_DEFAULT = "adjusted"  # Fusion draws Static Stress results Adjusted (research 5.6)
 
 
+def default_deformation(kinds):
+    """The deformation scale the results of these study types open with: true size where a study
+    follows large movements (an exaggerated one would show a shape that cannot be)."""
+    return "actual" if any(nl.stepped(k) for k in kinds) else DEFORMATION_DEFAULT
+
+
 def deformations():
     """[(key, name)] of Fusion's deformation scale choices, in its order."""
     return [(k, n) for k, n, _m in sim.DEFORMATIONS]
@@ -729,6 +805,8 @@ def no_deformation(kind, key=None):
     """Why a study type does not draw its results bent (by scale `key`), "" when it does."""
     if kind == "thermal":
         return "A Thermal study finds temperatures, not movements: make a Thermal Stress study."
+    if kind == rules.MOLDING:
+        return "An Injection Molding study finds how the melt fills the part, not how the part moves."
     if key == "actual" and rules.has_modes(kind):
         return "A mode is a shape without a size: it has no true size to draw."
     return ""
@@ -1479,7 +1557,7 @@ def solver_rows(summary, mesh=None):
     meshed = []
     if info.get("nodes") is not None:
         meshed.append(("Nodes", "{:,}".format(int(info["nodes"]))))
-        per_node = 1 if summary.get("type") == "thermal" else 3
+        per_node = 1 if summary.get("type") in ("thermal", rules.MOLDING) else 3
         meshed.append(("Degrees of freedom", "{:,}".format(per_node * int(info["nodes"]))))
     if info.get("elements") is not None:
         meshed.append(("Elements", "{:,}".format(int(info["elements"]))))
@@ -1776,6 +1854,8 @@ def _study_html(data):
     verdict_data = data.get("verdict")
     if verdict_data:
         state, head, advice = verdict_data
+        state, head = dated(state, head, data.get("out_of_date"))
+        state = "meets" if state == "old" else state  # (its amber)
         parts.append('<div class="verdict %s"><b>%s</b>' % (esc(state), esc(head)))
         if advice:
             parts.append("<ul>%s</ul>" % "".join("<li>%s</li>" % esc(a) for a in advice))
@@ -1855,6 +1935,9 @@ def _study_html(data):
             or body_table(rules.STATIC, [], *(data.get("body_units") or ()))[0]
         )
         parts.append(_table(columns, data["bodies"]))
+    if data.get("molding"):
+        parts.append("<h2>Fill Estimate</h2>")
+        parts.append(_table(data["molding"][0], data["molding"][1:]))
     if data.get("heat"):
         parts.append("<h3>Heat</h3>")
         parts.append(_table(data["heat"][0], data["heat"][1:]))
