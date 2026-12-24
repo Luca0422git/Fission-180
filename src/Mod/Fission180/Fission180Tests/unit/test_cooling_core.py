@@ -524,8 +524,8 @@ class Tools(unittest.TestCase):
     def test_heat_through_thin_air_and_wider_gaps(self):
         said = cool.across_words([("Chip", "Spreader", 0.15)])
         self.assertIn("between Chip and Spreader (0.15 mm)", said)
-        self.assertIn("makes Chip warmer", said)
-        self.assertIn("make Alone, Far warmer than shown: by up to about 6 %", cool.less_words({"Far": 0.02, "Alone": 0.06}))
+        self.assertIn("much warmer", said)
+        self.assertIn("make Alone, Far warmer than shown: by 6 °C at most", cool.less_words({"Far": 0.6, "Alone": 6.0}))
         said = cool.wider_words(1.25, 1.6, 2.4, "normal")
         self.assertIn("1.6 mm is 2.4 mm wide", said)
         self.assertIn("125 %", said)

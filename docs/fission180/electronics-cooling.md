@@ -39,8 +39,8 @@ the right size. Give each body its material first (MODIFY > Physical Material): 
   part so much warmer that it could pass its limit. The headline says how warm it may get.
 - **Not judged: a gap in the heat's way is lost on the grid**: two parts are drawn 0.1 mm apart or less, and heat passes there as if they
   touched. That counts for every part joined to them by touching: a chip under a spreader looks too cool when the gap is above the
-  spreader. It also counts for a part that only thin air joins to them, when that air carries enough heat; the results then name that
-  air ("between Chip and Spreader (0.15 mm)"). No finer grid helps. Draw them together if they really touch, or further apart.
+  spreader. It also counts for a part that air of 10 mm or less joins to them; the results then name that
+  air ("Chip and Spreader (0.15 mm)"). Only when the lost gap is so large that it cannot matter is the part judged after all. No finer grid helps. Draw them together if they really touch, or further apart.
 - **Not judged: a part in the heat's way is too thin for the grid**: a thin sleeve or curved layer between two parts is missing there,
   and heat passes as if it were not drawn. Draw it thicker; for layers over 0.25 mm the Fine grid may do.
 - **Not judged: it is a fan or a vent**: a body you clicked as a fan or a grille has no temperature of its own.
