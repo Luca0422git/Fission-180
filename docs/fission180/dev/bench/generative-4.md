@@ -1,6 +1,6 @@
 # Generative Design: real runs, round 4
 
-Commit: `a036cf94979a46be66912001c3ee774541291b75` (`next/gen-f`; body step 2aa8652dc39), FreeCAD 1.1.4 without a window, `generative_real_check.one(name)` and `generative_bracket.main()`.
+Commit: `a036cf94979a46be66912001c3ee774541291b75` (`next/gen-f`; body step 2aa8652dc39) for `cut` and `mill`; `1a299c96ead64c684aa14dcf5371b4d28214acbe` (new lightest search, third mesh for a narrow pass) for `cut2` (= cut once more), print, free, pair, gravity and bracket, FreeCAD 1.1.4 without a window, `generative_real_check.one(name)` and `generative_bracket.main()`.
 Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a time, two cores each. No code was changed; a small wrapper outside the repository writes down every weight tried and lets the search wait 55 minutes instead of the check's own 15.
 
 ## Every run
@@ -9,6 +9,7 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 |---|---|---|---|---|---|---|---|---|---|---|
 | cut | finished | 21 | 0 | Outcome 1 | 46.84 | 2.35 (asked 2) | 2.06 -> 1.72, 2.35 -> 2.36, 2.37 -> 2.35, 2.36 -> 2.35 | 5 | meets:  | 902.3 |
 | mill | running | 0 | 0 | | | | |  | |  |
+| cut2 | waiting | 0 | 0 | | | | |  | |  |
 | print | waiting | 0 | 0 | | | | |  | |  |
 | free | waiting | 0 | 0 | | | | |  | |  |
 | pair | waiting | 0 | 0 | | | | |  | |  |
@@ -242,6 +243,8 @@ KEPT inputs of make-2
 [Fission 180] Generative Study 1: outcome 1, next: 52.37 g, another shape
 [Fission 180] Generative Study 1: outcome 1, a search for 52.37 g
 KEPT inputs of make-3
+[Fission 180] simulation Study 1 - Static Stress solved: 25347 nodes, max von Mises 188.9 MPa, max displacement 0.2345 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 25347 nodes, max von Mises 35.43 MPa, max displacement 0.05393 mm
 ```
 
 ## Kept files of runs with a BAD line
