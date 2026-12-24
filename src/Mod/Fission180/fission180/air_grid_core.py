@@ -208,24 +208,26 @@ class SolidResult:
     valley: float = math.nan  # degrees C: the lowest it got
     swing: float = 0.0  # K: peak - valley, the full width
     drift: float = 0.0  # K: the average over the stretch's second half minus that over its first
-    steady: str = "settled"  # "settled", "swings" (a little: judge the peak) or "moving" (judge nothing)
+    steady: str = "settled"  # "settled", "swings" (judge the peak) or "moving" (judge nothing)
 
 
 STEADY = ("settled", "swings", "moving")  # from good to bad
 STILL = 0.5  # K: smaller moves mean nothing to a person ...
 STILL_PART = 0.01  # ... nor do moves smaller than this part of the rise above the room
-SWING_PART = 0.05  # of the rise: up to here an average and a highest value still tell something
+SWING_PART = 0.05  # of the rise: wider swings count only when their highest value comes back
 
 
-def steadiness(rise, swing, drift):
+def steadiness(rise, swing, drift, peaks=math.nan):
     """The one rule for one part. rise: its hottest place above the room, on average; swing: highest minus lowest
-    over the last stretch; drift: how far the averages of the stretch's two halves are apart (all K)."""
+    over the last stretch; drift: how far the averages of the stretch's two halves are apart; peaks: how far the highest
+    values of the two halves are apart (all K). A wide swing is believed when both its average and its highest value
+    were the same in both halves."""
     least = max(STILL, STILL_PART * abs(rise))
     if not abs(drift) < least:  # also when it is nan
         return "moving"
     if swing <= least:
         return "settled"
-    return "swings" if swing <= SWING_PART * abs(rise) else "moving"
+    return "swings" if swing <= SWING_PART * abs(rise) or abs(peaks) < least else "moving"
 
 
 @dataclass
@@ -717,7 +719,7 @@ def _spread(planes, sizes, limits, largest, growth):
     edges = [planes[:1]]
     slope = growth - 1.0
     at = np.minimum(sizes, largest)
-    # a narrow interval makes its neighbours start narrow
+    # a narrow interval makes its neighbours start narrow; the thin layer of rising air beside a case's wall needs it
     wide = np.diff(planes)
     room = np.minimum(np.minimum(limits, wide), largest)
     at[:-1] = np.minimum(at[:-1], room * 1.5)
@@ -974,6 +976,28 @@ def _hollows(solid):
     return [(pts, tris[piece == m]) for m in np.flatnonzero(volume * way < -1e-6 * abs(volume.sum()))]
 
 
+def _box_hollow(solid, grid):
+    """The cells whose centre lies in a closed hollow between the boxes of a body, and those beyond all its boxes."""
+    from scipy import ndimage
+
+    boxes = np.sort(np.array(solid.boxes, float), axis=1)
+    planes = [np.unique(boxes[:, :, n]) for n in range(3)]
+    planes = [np.concatenate([[e[0] - 1], e, [e[-1] + 1]]) for e in planes]  # air all around
+    middle = [0.5 * (e[1:] + e[:-1]) for e in planes]
+    full = np.zeros([len(m) for m in middle], bool)
+    for lo, hi in boxes:
+        full[np.ix_(*((m > lo[n]) & (m < hi[n]) for n, m in enumerate(middle)))] = True
+    places = ndimage.label(~full)[0]
+    closed = (places > 0) & (places != places[0, 0, 0])
+    at, beyond = [], np.zeros(grid.shape, bool)
+    for n, c in enumerate(grid.centers()):
+        at.append(np.clip(np.searchsorted(planes[n], c) - 1, 0, len(middle[n]) - 1))
+        shape = [1, 1, 1]
+        shape[n] = -1
+        beyond |= ((c < planes[n][1]) | (c > planes[n][-2])).reshape(shape)
+    return closed[np.ix_(*at)], beyond
+
+
 def _lost_walls(case, grid, label):
     """The names of the bodies whose closed hollow is not closed on the grid (before fans and vents are cut)."""
     from scipy import ndimage
@@ -982,21 +1006,23 @@ def _lost_walls(case, grid, label):
     cs = grid.centers()
     places = None
     for solid in case.solids:
-        for mesh in _hollows(solid):
-            inside = _inside_mesh(*mesh, cs, 2)[0]
+        checks = [(_inside_mesh(*mesh, cs, 2)[0], None) for mesh in _hollows(solid)]
+        if len(solid.boxes or ()) > 1:
+            checks.append(_box_hollow(solid, grid))
+        for inside, beyond in checks:
+            inside = inside & (label < 0)
             if not inside.any():
                 continue
             if places is None:
                 places = ndimage.label(label < 0)[0]
-            reach = np.unique(places[inside & (label < 0)])
-            # a cell or two of the wall's staircase may lie beside the hollow, the air outside may not touch it
-            if np.any(np.isin(places, reach[reach > 0]) & _outside(case, grid, solid)):
+            beyond = _outside(grid, solid) if beyond is None else beyond
+            if np.any(np.isin(places, np.unique(places[inside])) & beyond):
                 lost.append(solid.name)
                 break
     return lost
 
 
-def _outside(case, grid, solid):
+def _outside(grid, solid):
     """The cells beyond the box around a mesh body."""
     p = np.asarray(solid.mesh[0], float)[np.unique(np.asarray(solid.mesh[1], int))]
     out = np.zeros(grid.shape, bool)
