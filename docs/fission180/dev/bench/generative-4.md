@@ -13,11 +13,11 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | print | finished | 21 | 0 | Outcome 1 | 44.22 | 2.04 (asked 2) | 2.3 -> 2.28, 2.27, 2.05 -> 2.04 | 4 | meets:  | 1589.0 |
 | free | finished | 20 | 0 | Outcome 1 | 54.57 | 2.28 (asked 2) | 2.41 -> 2.4, 2.43 -> 2.37, 2.28 -> 2.29 | 3 | meets:  | 1505.9 |
 | free2 | finished | 20 | 0 | Outcome 1 | 47.15 | 2.34 (asked 2) | not run (not near the limit) | 5 | meets:  | 2946.0 |
-| mill2 | running | 0 | 0 | | | | |  | |  |
+| mill2 | finished | 21 | 0 | Outcome 1 | 46.2 | 2.34 (asked 2) | not run (not near the limit) | 6 | meets:  | 2487.6 |
 | pair | finished | 28 | 0 | Outcome 1 | 45.05 | 2.1 (asked 2) | 2.1 -> 2.1 | 2 | meets:  | 1553.5 |
 | pair | finished | 28 | 0 | Outcome 2 | 46.32 | 2.26 (asked 2) | 2.26 -> 2.29 | 1 | meets:  | same run |
 | gravity | running | 0 | 0 | | | | |  | |  |
-| bracket | waiting | 0 | 0 | | | | |  | |  |
+| bracket | running | 16 | 0 | | | | |  | |  |
 
 ## Where each weight tried has its highest stress
 
@@ -53,9 +53,13 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | mill2 | outcome 1, body 2 of shape 2 | 2.35 (2.57) | 61.61 | 117.5 MPa, is at 3.98, 0.398, 0 (0.00002 mm from the surface of Left) |
 | mill2 | outcome 1, body 3 of shape 3 | 2.29 (2.45) | 52.4 | 120.7 MPa, is at 3.93, 0.76, 0 (0.000017 mm from the surface of Left) |
 | mill2 | outcome 1, body 4 of shape 3 | 2.29 (2.45) | 49.88 | 120.6 MPa, is at 4, -0.0734, 10 (0.000026 mm from the surface of Left) |
+| mill2 | outcome 1, body 5 of shape 3 | 2.32 (2.45) | 47.34 | 118.8 MPa, is at 3.97, -0.51, 0 (0 mm from the surface of Left) |
+| mill2 | outcome 1, body 6 of shape 3 | 2.34 (2.45) | 46.2 | 118.1 MPa, is at 4, 0.191, 10 (0.000042 mm from the surface of Left) |
 | pair | outcome 1, body 1 of shape 1 | 1.69 (2.22) | 39.03 | 163.6 MPa, is at 4, 0.2, 10 (0.000017 mm from the surface of Left) |
 | pair | outcome 1, body 2 of shape 1 | 2.1 (2.22) | 45.05 | 131.7 MPa, is at 3.99, -0.226, 10 (0.000016 mm from the surface of Left) |
 | pair | outcome 2, body 1 of shape 1 | 2.26 (2.54) | 46.32 | 122 MPa, is at 4, -0.194, 10 (0 mm from the surface of Left) |
+| gravity | outcome 1, body 1 of shape 1 | 1.15 (2.22) | 38.24 | 240.8 MPa, is at 4, 0.193, 10 (0 mm from the surface of Left) |
+| gravity | outcome 1, body 2 of shape 2 | 2.37 (2.59) | 50.31 | 116.6 MPa, is at 4, -0.0822, 0 (0 mm from the surface of Left) |
 
 ## Every check of a body
 
@@ -127,6 +131,12 @@ make: which of the bodies made (`make-N` in the kept inputs). Stress is the one 
 | mill2 | 3 (finer mesh) | done | 52.4 | 2.29 | 120.7 | 3.93, 0.76, 0 | 0.24 | 1 | 67.3 (65.3) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 291.6, mean grew 1.237, share 0.00, counted 120.7 (outside 109.7 MPa) | Fixed 1, case 1: 291.6 MPa, times 1.24, share 0; Fixed 1, case 2: 35.63 MPa, times 1.01, share 1 |
 | mill2 | 4 | done | 49.88 | 2.31 | 119.7 | 4, -0.192, 10 | 0.26 | 2 | 55.1 (51.8) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 244.0, mean grew 1.207, share 0.00, counted 119.7 (outside 108.8 MPa) | Fixed 1, case 1: 244 MPa, times 1.21, share 0; Fixed 1, case 2: 35.59 MPa, times 1.01, share 1 |
 | mill2 | 4 (finer mesh) | done | 49.88 | 2.29 | 120.6 | 4, -0.0734, 10 | 0.24 | 1 | 69.8 (67.6) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 309.9, mean grew 1.207, share 0.00, counted 120.6 (outside 109.7 MPa) | Fixed 1, case 1: 309.9 MPa, times 1.21, share 0; Fixed 1, case 2: 36.09 MPa, times 1.01, share 1 |
+| mill2 | 6 | done | 47.34 | 2.33 | 118.4 | 3.98, -0.386, 0 | 0.25 | 2 | 59.1 (55.7) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 238.0, mean grew 1.216, share 0.00, counted 118.4 (outside 107.7 MPa) | Fixed 1, case 1: 238 MPa, times 1.22, share 0; Fixed 1, case 2: 35.53 MPa, times 1.01, share 1 |
+| mill2 | 6 (finer mesh) | done | 47.34 | 2.32 | 118.8 | 3.97, -0.51, 0 | 0.23 | 1 | 75.4 (73.1) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 321.1, mean grew 1.216, share 0.00, counted 118.8 (outside 108.0 MPa) | Fixed 1, case 1: 321.1 MPa, times 1.22, share 0; Fixed 1, case 2: 35.57 MPa, times 1.01, share 1 |
+| mill2 | 7 | done | 46.2 | 2.34 | 118.1 | 4, 0.191, 10 | 0.2 | 2 | 54.1 (51) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 229.7, mean grew 1.199, share 0.00, counted 118.1 (outside 107.3 MPa) | Fixed 1, case 1: 229.7 MPa, times 1.2, share 0; Fixed 1, case 2: 35.58 MPa, times 1.01, share 1 |
+| mill2 | 7 (finer mesh) | done | 46.2 | 2.35 | 117.6 | 3.98, 0.424, 10 | 0.29 | 1 | 72.7 (70.7) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 294.2, mean grew 1.199, share 0.00, counted 117.6 (outside 106.9 MPa) | Fixed 1, case 1: 294.2 MPa, times 1.2, share 0; Fixed 1, case 2: 35.49 MPa, times 1.01, share 1 |
+| mill2 | 7 | done | 46.17 | 2.36 | 117 | 3.96, 0.596, 0 | 0.25 | 2 | 64.2 (61.5) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 226.0, mean grew 1.206, share 0.00, counted 117.0 (outside 106.4 MPa) | Fixed 1, case 1: 226 MPa, times 1.21, share 0; Fixed 1, case 2: 35.62 MPa, times 1.02, share 1 |
+| mill2 | 7 (finer mesh) | done | 46.17 | 2.31 | 119.3 | 3.99, 0.241, 0 | 0.29 | 1 | 47.4 (45.2) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 297.0, mean grew 1.206, share 0.00, counted 119.3 (outside 108.5 MPa) | Fixed 1, case 1: 297 MPa, times 1.21, share 0; Fixed 1, case 2: 35.68 MPa, times 1.02, share 1 |
 | pair | 1 | done | 39.03 | 1.69 | 163.6 | 4, 0.2, 10 | 0.11 | 2 | 54.0 (50.3) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 258.3, mean grew 1.232, share 0.00, counted 163.6 (outside 148.8 MPa) | Fixed 1, case 1: 258.3 MPa, times 1.23, share 0; Fixed 1, case 2: 41.97 MPa, times 1.02, share 0.97 |
 | pair | 2 | done | 45.05 | 2.1 | 131.5 | 4, 0.199, 10 | 0.097 | 2 | 54.1 (50.5) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 247.7, mean grew 1.252, share 0.00, counted 131.5 (outside 119.6 MPa) | Fixed 1, case 1: 247.7 MPa, times 1.25, share 0; Fixed 1, case 2: 41.18 MPa, times 1.02, share 0.99 |
 | pair | 2 (finer mesh) | done | 45.05 | 2.1 | 131.7 | 3.99, -0.226, 10 | 0.21 | 1 | 57.9 (55.6) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 350.4, mean grew 1.252, share 0.00, counted 131.7 (outside 119.8 MPa) | Fixed 1, case 1: 350.4 MPa, times 1.25, share 0; Fixed 1, case 2: 41.26 MPa, times 1.02, share 0.99 |
@@ -134,6 +144,9 @@ make: which of the bodies made (`make-N` in the kept inputs). Stress is the one 
 | pair | 3 | done | 46.32 | 2.26 | 122 | 4, -0.194, 10 | 0.29 | 2 | 46.2 (42.3) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 238.8, mean grew 1.242, share 0.00, counted 122.0 (outside 110.9 MPa) | Fixed 1, case 1: 238.8 MPa, times 1.24, share 0; Fixed 1, case 2: 42.15 MPa, times 1.01, share 1 |
 | pair | 3 (finer mesh) | done | 46.32 | 2.29 | 120.3 | 4, -0.0753, 10 | 0.23 | 1 | 37.2 (34.9) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 326.9, mean grew 1.242, share 0.00, counted 120.3 (outside 109.3 MPa) | Fixed 1, case 1: 326.9 MPa, times 1.24, share 0; Fixed 1, case 2: 42.76 MPa, times 1.01, share 1 |
 | pair | 3 | done | 46.2 | 2.33 | 118.5 | 4, 0.195, 10 | 0.0056 | 2 | 111.5 (107) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 233.3, mean grew 1.264, share 0.00, counted 118.5 (outside 107.8 MPa) | Fixed 1, case 1: 233.3 MPa, times 1.26, share 0; Fixed 1, case 2: 26.94 MPa, times 1.01, share 1; Fixed 1, case 2: 42.24 MPa, times 1.02, share 0.95 |
+| gravity | 1 | done | 38.24 | 1.15 | 240.8 | 4, 0.193, 10 | 0.24 | 2 | 66.3 (62.5) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 256.8, mean grew 1.242, share 0.00, counted 240.8 (outside 218.9 MPa) | Fixed 1, case 1: 256.8 MPa, times 1.24, share 0; Fixed 1, case 3: 9.451 MPa, times 1.24, share 0; Fixed 1, case 2: 42.55 MPa, times 1.02, share 1 |
+| gravity | 2 | done | 50.31 | 2.41 | 114.6 | 4, -0.195, 0 | 0.19 | 2 | 66.5 (63.3) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 229.4, mean grew 1.173, share 0.00, counted 114.6 (outside 104.2 MPa) | Fixed 1, case 1: 229.4 MPa, times 1.17, share 0; Fixed 1, case 3: 11.22 MPa, times 1.18, share 0; Fixed 1, case 2: 35.46 MPa, times 1, share 1 |
+| gravity | 2 (finer mesh) | done | 50.31 | 2.37 | 116.6 | 4, -0.0822, 0 | 0.38 | 1 | 101.7 (99.4) | Load Case 1: RIM AT ITS CAP: Fixed 1, peak 292.6, mean grew 1.173, share 0.00, counted 116.6 (outside 106.0 MPa) | Fixed 1, case 1: 292.6 MPa, times 1.17, share 0; Fixed 1, case 3: 14.3 MPa, times 1.18, share 0; Fixed 1, case 2: 35.52 MPa, times 1, share 1 |
 
 ## Editable forms
 
@@ -143,6 +156,7 @@ make: which of the bodies made (`make-N` in the kept inputs). Stress is the one 
 - `generative form print, Outcome 1: As an editable form: safety factor 1.94, 44.15 g. That is below the 2 that was asked: make it a little thicker, or take the solid body.`
 - `generative form free, Outcome 1: As an editable form: safety factor 2.3, 54.42 g.`
 - `generative form free, Outcome 1: As an editable form: safety factor 2.34, 47.05 g.`
+- `generative form mill, Outcome 1: As an editable form: safety factor 2.31, 46.17 g.`
 - `generative form pair, Outcome 1: As an editable form: safety factor 2.08, 44.94 g.`
 - `generative form pair, Outcome 2: As an editable form: safety factor 2.33, 46.2 g.`
 
@@ -303,8 +317,12 @@ Rise: safety factor before / after - 1; room: the lower safety factor / what was
 - mill2 make-2, own finer check: safety 2.350 -> 2.353 (rise -0.2 %, room +17.5 %), stress there 117.3 MPa at 3.95, 0.626, 0 (Load Case 1), nodes 41301 -> 65334
 - mill2 make-3, own finer check: safety 2.311 -> 2.287 (rise +1.0 %, room +14.4 %), stress there 120.7 MPa at 3.93, 0.76, 0 (Load Case 1), nodes 42779 -> 65207
 - mill2 make-4, own finer check: safety 2.307 -> 2.288 (rise +0.8 %, room +14.4 %), stress there 120.6 MPa at 4, -0.0734, 10 (Load Case 1), nodes 45638 -> 67207
+- mill2 make-6, own finer check: safety 2.330 -> 2.324 (rise +0.3 %, room +16.2 %), stress there 118.8 MPa at 3.97, -0.51, 0 (Load Case 1), nodes 47015 -> 69576
+- mill2 make-7, own finer check: safety 2.337 -> 2.346 (rise -0.4 %, room +16.9 %), stress there 117.6 MPa at 3.98, 0.424, 10 (Load Case 1), nodes 45308 -> 66716
+- mill2 make-7, own finer check: safety 2.359 -> 2.313 (rise +2.0 %, room +15.7 %), stress there 119.3 MPa at 3.99, 0.241, 0 (Load Case 1), nodes 34335 -> 49005
 - pair make-2, own finer check: safety 2.099 -> 2.095 (rise +0.2 %, room +4.8 %), stress there 131.7 MPa at 3.99, -0.226, 10 (Load Case 1), nodes 44226 -> 59550
 - pair make-3, own finer check: safety 2.263 -> 2.295 (rise -1.4 %, room +13.2 %), stress there 120.3 MPa at 4, -0.0753, 10 (Load Case 1), nodes 39968 -> 49727
+- gravity make-2, own finer check: safety 2.407 -> 2.368 (rise +1.7 %, room +18.4 %), stress there 116.6 MPa at 4, -0.0822, 0 (Load Case 1), nodes 42875 -> 66590
 
 ## Notes of the outcomes
 
@@ -347,6 +365,13 @@ Rise: safety factor before / after - 1; room: the lower safety factor / what was
 - free2, Outcome 1: This close to the limit the check was made twice: safety factor 2.34, and 2.35 with a finer mesh. The lower one counts.
 - free2, Outcome 1: Right at the edge of what Fixed 1 holds (at 4, -0.196, 10 mm) the calculated safety factor is 1.18, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted with up to a tenth on top of the highest stress beside it: 2.34. Check the bolt and what it presses on separately.
 - free2, Outcome 1: Fission 180 made 31 curved mesh elements straight-sided: at tight curves they would have turned inside out.
+- mill2, Outcome 1: 6 weights were tried and this is the lightest of them that holds; a finer Detail may find a lighter one.
+- mill2, Outcome 1: It is stronger than asked, a safety factor of 2.34 for 2: this shape cannot be made with 44.9 g at this Detail and all 6 weights one part may try were used. Its strength hardly changes with its weight: Left, a body you keep, decides it. Thicker there helps.
+- mill2, Outcome 1: Its ribs were made evenly thinner after the search, until the Static Stress study was content: 12 % less weight in all.
+- mill2, Outcome 1: 6 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.
+- mill2, Outcome 1: This close to the limit the check was made twice: safety factor 2.34, and 2.35 with a finer mesh. The lower one counts.
+- mill2, Outcome 1: Right at the edge of what Fixed 1 holds (at 4, 0.191, 10 mm) the calculated safety factor is 1.2, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted with up to a tenth on top of the highest stress beside it: 2.34. Check the bolt and what it presses on separately.
+- mill2, Outcome 1: Fission 180 made 7 curved mesh elements straight-sided: at tight curves they would have turned inside out.
 - pair, Outcome 1: No target mass was given: 30 % of the space was too weak, so it was made 70 % heavier.
 - pair, Outcome 1: Its ribs were made evenly thicker after the search, until the Static Stress study was content: 15 % more weight in all.
 - pair, Outcome 1: 6 % of the shape is thinner than the 4.66 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.
@@ -373,6 +398,8 @@ Rise: safety factor before / after - 1; room: the lower safety factor / what was
 - free2: [Fission 180] Generative Study 1: outcome 1, shape 3 cannot be made 43.47 g heavy (47.15 g was checked)
 - free2: [Fission 180] Generative Study 1: outcome 1, shape 3 cannot be made 45.28 g heavy (47.15 g was checked)
 - free2: [Fission 180] Generative Study 1: outcome 1, shape 3 cannot be made 46.21 g heavy (47.15 g was checked)
+- mill2: [Fission 180] Generative Study 1: outcome 1, shape 3 cannot be made 44.89 g heavy (49.88 g was checked)
+- mill2: [Fission 180] Generative Study 1: outcome 1, out of reach or hanging: mesh 0 %, solid 0 %, the kept bodies' own 0.00228 %
 - pair: [Fission 180] Generative Study 1: outcome 2, out of reach or hanging: mesh 0.922 %, solid 0.689 %, the kept bodies' own 9.09 %
 
 ## BAD lines in full
@@ -1231,6 +1258,96 @@ KEPT inputs of make-4
 [Fission 180] Generative Study 1: outcome 1, its highest stress, 120.6 MPa, is at 4, -0.0734, 10 (0.000026 mm from the surface of Left)
 [Fission 180] Generative Study 1: outcome 1, next: 44.89 g, the same shape
 KEPT inputs of make-5
+[Fission 180] Generative Study 1: outcome 1, shape 3 cannot be made 44.89 g heavy (49.88 g was checked)
+[Fission 180] Generative Study 1: outcome 1, next: 47.32 g, the same shape
+KEPT inputs of make-6
+[Fission 180] simulation Study 1 - Static Stress solved: 30286 nodes, max von Mises 189.5 MPa, max displacement 0.2555 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 30286 nodes, max von Mises 35.28 MPa, max displacement 0.06574 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 47015 nodes, max von Mises 238 MPa, max displacement 0.256 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 47015 nodes, max von Mises 35.61 MPa, max displacement 0.06578 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.33, 118.4 MPa at 3.981, -0.3859, 0, at the edge of what Fixed 1 holds (there 238 MPa, grown 1.22 times); elements 0.298 mm there, evenness 0.33
+[Fission 180] shape check: Aside: safety factor 7.751, 35.61 MPa at 3.872, -1.004, 3.653, away from held edges; elements 1.29 mm there, evenness 0.25
+[Fission 180] shape check done: Done
+[Fission 180] simulation Study 1 - Static Stress solved: 69576 nodes, max von Mises 321.1 MPa, max displacement 0.2567 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 69576 nodes, max von Mises 35.68 MPa, max displacement 0.06588 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.324, 118.8 MPa at 3.967, -0.5098, 0, at the edge of what Fixed 1 holds (there 321.1 MPa, grown 1.22 times); elements 0.125 mm there, evenness 0.32
+[Fission 180] shape check: Aside: safety factor 7.734, 35.68 MPa at 4, 0, 5.881, away from held edges; elements 0.848 mm there, evenness 0.23
+[Fission 180] shape check: elements at 4.84, 0.2362, 9.41: 0.518 mm, before 0.707: finer
+[Fission 180] shape check: elements at 3.981, -0.3859, 0: 0.158 mm, before 0.298: finer
+[Fission 180] shape check: elements at 3.872, -1.004, 3.653: 0.75 mm, before 1.29: finer
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.33, 2.32
+[Fission 180] Generative Study 1: outcome 1, body 5 of shape 3: safety factor 2.32 (estimate 2.45), movement 0.2567 mm (estimate 0.236), 47.34 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.21, too thin 0.0613, met True: 6 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 118.8 MPa, is at 3.97, -0.51, 0 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 46.1 g, the same shape
+KEPT inputs of make-7
+[Fission 180] simulation Study 1 - Static Stress solved: 28769 nodes, max von Mises 183.2 MPa, max displacement 0.2631 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 28769 nodes, max von Mises 35.78 MPa, max displacement 0.06961 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 45308 nodes, max von Mises 229.7 MPa, max displacement 0.2638 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 45308 nodes, max von Mises 36.02 MPa, max displacement 0.06967 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.337, 118.1 MPa at 3.995, 0.1909, 10, at the edge of what Fixed 1 holds (there 229.7 MPa, grown 1.2 times); elements 0.342 mm there, evenness 0.33
+[Fission 180] shape check: Aside: safety factor 7.662, 36.02 MPa at 4, 0, 3.014, away from held edges; elements 1.33 mm there, evenness 0.2
+[Fission 180] shape check done: Done
+[Fission 180] simulation Study 1 - Static Stress solved: 66716 nodes, max von Mises 294.2 MPa, max displacement 0.2645 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 66716 nodes, max von Mises 36.05 MPa, max displacement 0.06979 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.346, 117.6 MPa at 3.978, 0.4239, 10, at the edge of what Fixed 1 holds (there 294.2 MPa, grown 1.2 times); elements 0.152 mm there, evenness 0.32
+[Fission 180] shape check: Aside: safety factor 7.656, 36.05 MPa at 4, 0, 3.317, away from held edges; elements 0.73 mm there, evenness 0.29
+[Fission 180] shape check: elements at 4.993, -0.1313, 9.734: 0.403 mm, before 0.606: finer
+[Fission 180] shape check: elements at 3.995, 0.1909, 10: 0.157 mm, before 0.342: finer
+[Fission 180] shape check: elements at 4, 0, 3.014: 0.712 mm, before 1.33: finer
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.34, 2.35
+[Fission 180] Generative Study 1: outcome 1, body 6 of shape 3: safety factor 2.34 (estimate 2.45), movement 0.2645 mm (estimate 0.236), 46.2 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.21, too thin 0.0613, met True: 6 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 118.1 MPa, is at 4, 0.191, 10 (0.000042 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, out of reach or hanging: mesh 0 %, solid 0 %, the kept bodies' own 0.00228 %
+[Fission 180] the form: form of 1104 faces: valid True, 1 solids, volume 0.05 % off, holes -2 of -2
+[Fission 180] simulation Study 1 - Static Stress solved: 18703 nodes, max von Mises 188.8 MPa, max displacement 0.2635 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 18703 nodes, max von Mises 35.93 MPa, max displacement 0.06958 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 34335 nodes, max von Mises 226 MPa, max displacement 0.2638 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 34335 nodes, max von Mises 35.94 MPa, max displacement 0.06964 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.359, 117 MPa at 3.955, 0.5962, 0, at the edge of what Fixed 1 holds (there 226 MPa, grown 1.21 times); elements 0.322 mm there, evenness 0.25
+[Fission 180] shape check: Aside: safety factor 7.68, 35.94 MPa at 4, 0, 6.488, away from held edges; elements 1.49 mm there, evenness 0.26
+[Fission 180] shape check done: Done
+[Fission 180] simulation Study 1 - Static Stress solved: 49005 nodes, max von Mises 297 MPa, max displacement 0.2651 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 49005 nodes, max von Mises 35.98 MPa, max displacement 0.06998 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.313, 119.3 MPa at 3.993, 0.2406, 0, at the edge of what Fixed 1 holds (there 297 MPa, grown 1.21 times); elements 0.134 mm there, evenness 0.44
+[Fission 180] shape check: Aside: safety factor 7.671, 35.98 MPa at 4, 0, 4.409, away from held edges; elements 0.773 mm there, evenness 0.29
+[Fission 180] shape check: elements at 4.947, -0.4942, 0.3602: 0.458 mm, before 0.702: finer
+[Fission 180] shape check: elements at 3.955, 0.5962, 0: 0.164 mm, before 0.322: finer
+[Fission 180] shape check: elements at 4, 0, 6.488: 0.749 mm, before 1.49: finer
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, the form checked with finer meshes: safety factors 2.36, 2.31
+[Fission 180] Generative Study 1: done in 2466 s
+generative real task Milling from +Z, -Z {'goal': 'light', 'safety': 2.0, 'movement': None} done Meets the limits 2467 s
+generative real ok every outcome is there 1 of 1
+generative real {'title': 'Outcome 1', 'mass': 0.04619864279469954, 'safety': 2.337332534600587, 'movement': 0.26446739035018046, 'stress': 118.08332614818288, 'state': 'meets', 'why': '', 'make': {'area': 0.0, 'kept': 0.0, 'level': 0, 'share': 0.0, 'words': 'The cutter reaches everything.'}}
+generative real ok Outcome 1: one valid closed solid 1353 faces
+generative real ok Outcome 1: no strip of a face in its space []
+generative real ok Outcome 1: the avoided body and the holes are free 0 mm3 inside
+generative real ok Outcome 1: the kept bodies are in it 0 mm3 missing
+generative real ok it holds what was asked meets:
+generative real ok it can be made so The cutter reaches everything.
+[Fission 180] Design from Outcome 1 made from Outcome 1
+generative real ok a solid of Outcome 1 in the design 0.1 s, 17111 mm3 (the outcome: 17111)
+generative real ok the kept and avoided bodies are as they were
+generative real ok in the solid too the holes are free and the kept bodies whole 0 0
+generative real ok it weighs what the outcome does
+generative real ok one Undo takes it away
+generative real ok Redo brings it back
+generative form mill, Outcome 1: As an editable form: safety factor 2.31, 46.17 g.
+generative real ok a form, or the reason and the solid
+[Fission 180] Design from Outcome 1 (3) made from Outcome 1
+generative real ok a form of Outcome 1 in the design 8.2 s, 17099 mm3 (the outcome: 17111)
+generative real ok the kept and avoided bodies are as they were
+generative real ok in the form too the holes are free and the kept bodies whole 0 0
+generative real ok it weighs what the outcome does
+generative real ok one Undo takes it away
+generative real ok Redo brings it back
+generative real ok saved and opened again 8.27 MB
+generative real done 21
+wrapper done 2486 s
 ```
 
 ## pair: what it printed
@@ -1354,6 +1471,84 @@ wrapper done 1551 s
 ```
 [Fission 180] Generative Study 1: 1 outcomes to work out
 [Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, 26.54 g is estimated to give a safety factor of 0.866 where 2 is asked: searching for 38.27 g
+KEPT inputs of make-1
+[Fission 180] simulation Study 1 - Static Stress solved: 27265 nodes, max von Mises 208.1 MPa, max displacement 0.3026 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 27265 nodes, max von Mises 70.95 MPa, max displacement 0.1133 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 27265 nodes, max von Mises 7.504 MPa, max displacement 0.009326 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 43504 nodes, max von Mises 256.8 MPa, max displacement 0.3032 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 43504 nodes, max von Mises 73.15 MPa, max displacement 0.1133 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 43504 nodes, max von Mises 9.451 MPa, max displacement 0.009346 mm
+[Fission 180] shape check: Load Case 1: safety factor 1.146, 240.8 MPa at 3.995, 0.1927, 10, at the edge of what Fixed 1 holds (there 256.8 MPa, grown 1.24 times); elements 0.306 mm there, evenness 0.34
+[Fission 180] shape check: Aside: safety factor 3.773, 73.15 MPa at 10.31, 9.353, 10, away from held edges; elements 0.693 mm there, evenness 0.24
+[Fission 180] shape check: Own weight: safety factor 15, 7.651 MPa at 3.995, 0.1927, 10, at the edge of what Fixed 1 holds (there 9.451 MPa, grown 1.24 times); elements 0.306 mm there, evenness 0.34
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 1.15 (estimate 2.22), movement 0.3032 mm (estimate 0.2886), 38.24 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.23, too thin 0.0429, met True: The ribs are only about two cubes (4.7 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.6 mm show them better.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 240.8 MPa, is at 4, 0.193, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, the solid of this body has a strip of a face
+[Fission 180] Generative Study 1: outcome 1, next: 50.24 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 50.24 g
+KEPT inputs of make-2
+[Fission 180] simulation Study 1 - Static Stress solved: 26111 nodes, max von Mises 188.7 MPa, max displacement 0.2414 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 26111 nodes, max von Mises 35.56 MPa, max displacement 0.05733 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 26111 nodes, max von Mises 9.247 MPa, max displacement 0.009826 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 42875 nodes, max von Mises 229.4 MPa, max displacement 0.2414 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 42875 nodes, max von Mises 35.92 MPa, max displacement 0.05734 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 42875 nodes, max von Mises 11.22 MPa, max displacement 0.009825 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.407, 114.6 MPa at 3.995, -0.1953, 0, at the edge of what Fixed 1 holds (there 229.4 MPa, grown 1.17 times); elements 0.338 mm there, evenness 0.36
+[Fission 180] shape check: Aside: safety factor 7.684, 35.92 MPa at 4, 0, 4.668, away from held edges; elements 1.5 mm there, evenness 0.19
+[Fission 180] shape check: Own weight: safety factor 15, 5.444 MPa at 3.995, -0.1953, 0, at the edge of what Fixed 1 holds (there 11.22 MPa, grown 1.18 times); elements 0.338 mm there, evenness 0.36
+[Fission 180] shape check done: Done
+[Fission 180] simulation Study 1 - Static Stress solved: 66590 nodes, max von Mises 292.6 MPa, max displacement 0.2428 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 66590 nodes, max von Mises 36.01 MPa, max displacement 0.05753 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 66590 nodes, max von Mises 14.3 MPa, max displacement 0.009864 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.368, 116.6 MPa at 3.999, -0.0822, 0, at the edge of what Fixed 1 holds (there 292.6 MPa, grown 1.17 times); elements 0.154 mm there, evenness 0.44
+[Fission 180] shape check: Aside: safety factor 7.664, 36.01 MPa at 4, 0, 4.154, away from held edges; elements 0.765 mm there, evenness 0.38
+[Fission 180] shape check: Own weight: safety factor 15, 5.518 MPa at 3.999, -0.0822, 0, at the edge of what Fixed 1 holds (there 14.3 MPa, grown 1.18 times); elements 0.154 mm there, evenness 0.44
+[Fission 180] shape check: elements at 4.91, -0.3291, 0.4379: 0.51 mm, before 0.727: finer
+[Fission 180] shape check: elements at 3.995, -0.1953, 0: 0.15 mm, before 0.338: finer
+[Fission 180] shape check: elements at 4, 0, 4.668: 0.834 mm, before 1.5: finer
+[Fission 180] shape check: elements at 4.91, -0.3291, 0.4379: 0.51 mm, before 0.727: finer
+[Fission 180] shape check: elements at 3.995, -0.1953, 0: 0.15 mm, before 0.338: finer
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, it checked with finer meshes: safety factors 2.41, 2.37
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 2.37 (estimate 2.59), movement 0.2428 mm (estimate 0.2438), 50.31 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.17, too thin 0.0889, met True: 9 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 116.6 MPa, is at 4, -0.0822, 0 (0 mm from the surface of Left)
+[Fission 180] the form: form of 682 faces: The form crosses itself at 22 of its faces, so it is no solid but a surface body. Edit the form and pull those faces apart: then it is a solid again.; form of 632 faces: valid True, 1 solids, volume 0.11 % off, holes -4 of -4
+[Fission 180] simulation Study 1 - Static Stress solved: 21938 nodes, max von Mises 178.6 MPa, max displacement 0.2423 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 21938 nodes, max von Mises 35.93 MPa, max displacement 0.0576 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 21938 nodes, max von Mises 8.703 MPa, max displacement 0.009837 mm
+```
+
+## bracket: what it printed
+
+```
+generative ok bracket: round faces
+generative ok bracket: a bolt hole's radius
+generative ok bracket: its area
+generative ok bracket: a bolt hole's radius
+generative ok bracket: its area
+generative ok bracket: a bolt hole's radius
+generative ok bracket: its area
+generative ok bracket: a bolt hole's radius
+generative ok bracket: its area
+generative ok bracket: the pin hole's radius
+generative ok bracket: its area
+generative ok bracket: the pin hole's radius
+generative ok bracket: its area
+generative ok bracket: between the two bolts in front
+generative ok bracket: between the two behind
+generative ok bracket: between the lugs' middles
+BENCH face of Bolt 1: radius 5.1625 mm, area 291.93 mm2
+BENCH face of Bolt 2: radius 5.1625 mm, area 291.93 mm2
+BENCH face of Bolt 3: radius 5.1625 mm, area 291.93 mm2
+BENCH face of Bolt 4: radius 5.1625 mm, area 291.93 mm2
+BENCH face of Lug 1: radius 9.5250 mm, area 718.17 mm2
+BENCH face of Lug 2: radius 9.5250 mm, area 718.17 mm2
+bracket materials [{'youngs_mpa': 114000.0, 'poisson': 0.33000001311302185, 'density': 4430.0, 'yield_mpa': 910.0, 'ultimate_mpa': 975.5, 'key': 'titanium', 'name': 'Titanium'}]
+bracket precheck []
 ```
 
 ## Kept files of runs with a BAD line
