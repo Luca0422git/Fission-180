@@ -53,6 +53,12 @@ def settings(study):
     return core.air_settings(simulation.study_data(study).get("cooling"))
 
 
+def shown_of(study):
+    """cooling_of for what a person or Claude reads: with whether it is out of date ("stale")."""
+    done = cooling_of(study)
+    return dict(done, stale=simulation.out_of_date(study)) if done else done
+
+
 def set_settings(study, new):
     """Change some of them ({"room": 35.0}); a value that cannot be raises SimulationError."""
     problems = core.air_problems(new)
@@ -1282,10 +1288,15 @@ class Job(simulation_own.OwnJob):
         for level, text, names in lost:
             kind = "wall" if level == "error" else "gap" if core.LOST_GAPS in text else "thin"
             why.update({name: kind for name in ([p.key for p in by_index.values()] if kind == "wall" else names)})
+        known = {name for name, kind in why.items() if kind == "gap"}
+        close = [row for row in getattr(r, "touching", None) or [] if not known.issuperset(row[:2])]
+        if close:  # (the solver finds narrower ones than _lost; no grid has them)
+            self.notes.append(core.lost_gap_words(close, False))
+            why.update({name: "gap" for row in close for name in row[:2]})
         for name in filter(None, map(core.lost_part, r.notes)):
             why.setdefault(name, "thin")
         said = [(note, core.grid_words(note, grid)) for note in r.notes
-                if not core.said_by_lost(note, missing) and not core.only_time(note)]
+                if not core.said_by_lost(note, missing) and not core.only_time(note) and not core.closed_gap(note)]
         # (coarse gaps let too much air through, turbulent air takes up heat within a band, fine holes brake it, the air
         # outside is known roughly: parts may be warmer)
         air_doubt = core.grid_doubt(r.notes) + core.turbulent_doubt(r.words) + self.plan.unsized_doubt

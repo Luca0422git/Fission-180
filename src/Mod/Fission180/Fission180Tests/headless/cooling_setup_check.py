@@ -587,6 +587,350 @@ def with_ai():
 
 
 @case
+def after_an_edit():
+    """An edit gives the picked face another number, or takes the hole away and makes it again: the fan stays on its hole,
+    and the person is told; a hole that is gone is said, never an error out of the program."""
+    doc, parts = new(vents=True, fan=True)
+    study = study_of(doc, parts, power=1.0)
+    shell = parts["case"]
+    picked = designs.round_hole(shell)
+    fan = sim.add_item(study, "load", "fan", [(shell, picked)], {"flow": 3.0})
+    sim.solve(study, timeout=300)
+    source = [o for o in doc.Objects if o.Label.startswith("CaseShape")][0]
+    source.Shape = Part.makeCylinder(1, 1)
+    shape = Part.makeBox(120, 80, 38).cut(Part.makeBox(116, 76, 40, V(2, 2, 2))).cut(Part.makeBox(6, 6, 12, V(-1, -1, -1)))
+    for x in (20, 110):
+        shape = shape.cut(Part.makeCylinder(2, 4, V(x, 10, -1)))
+    for k in range(3):
+        shape = shape.cut(Part.makeBox(4, 40, 4, V(117, 20, 12 + 8 * k)))
+    source.Shape = shape.cut(Part.makeCylinder(12, 4, V(-1, 40, 20), V(1, 0, 0)))
+    doc.recompute()
+    hole = designs.face_of(shell, lambda f: "Cylinder" in type(f.Surface).__name__ and f.Surface.Radius > 5)
+    expect("the edit gave the hole another number", hole != picked, hole)
+    said = [t for level, t in sim.precheck(study) if level == "warning"]
+    expect("the pre-check says it", any("Fan 1 is on was found again" in t for t in said), str(sim.precheck(study)))
+    made = cooling.plan(study).case.fans[0]
+    near("the fan is still in its hole", made.hi[2] - made.lo[2], 24.0, 1e-3)
+    sim.solve(study, timeout=300)
+    expect("and the study's pick is mended", [n for _o, n in sim._picks(fan.References)] == [hole], str(fan.References))
+    said = str(sim.summary(study)["notes"])
+    expect("the results say it", "found again" in said, said)
+    expect("up to date", not sim.out_of_date(study))
+    App.closeDocument(doc.Name)
+
+    doc, parts = new(vents=True, lid=False)
+    top = doc.addObject("PartDesign::Body", "Top")
+    plate = doc.addObject("PartDesign::AdditiveBox", "Plate")
+    top.addObject(plate)
+    plate.Length, plate.Width, plate.Height = 120, 80, 2
+    plate.Placement = App.Placement(V(0, 0, 38), App.Rotation())
+
+    def drill(name):
+        step = doc.addObject("PartDesign::SubtractiveCylinder", name)
+        top.addObject(step)
+        step.Radius, step.Height = 12, 10
+        step.Placement = App.Placement(V(60, 40, 36), App.Rotation())
+        doc.recompute()
+        return step
+
+    first = drill("First")
+    designs.set_material(top, "abs")
+    study = study_of(doc, parts, power=1.0)
+    sim.add_item(study, "load", "fan", [(top, designs.round_hole(top))], {"flow": 3.0, "flip": True})
+    doc.removeObject(first.Name)
+    doc.recompute()
+    expect("the hole is gone: said", any("Fan 1 lost what it was on" in t for t in errors(study)), str(sim.precheck(study)))
+    job = sim.Job(study)
+    job.wait(60)
+    expect("and not solved", job.state == "failed" and "Fan 1 lost" in job.message, "%s %s" % (job.state, job.message))
+    top.Tip = plate
+    drill("Second")
+    expect("made again: found again", not errors(study), str(sim.precheck(study)))
+    made = cooling.plan(study).case.fans[0]
+    near("in the new hole", made.hi[0] - made.lo[0], 24.0, 1e-3)
+    job = sim.Job(study)
+    job.wait(300)
+    expect("solved", job.state == "done", job.message)
+
+
+def judged(study):
+    done = cooling.cooling_of(study)
+    rows = {p["label"]: cooling_core.judged_words(done, p) for p in done["parts"]}
+    return simulation_results.verdict(study)[0], simulation_results.short_verdict(study, None, None)[1], rows, " ".join(
+        cooling_core.sentences(done))
+
+
+@case
+def no_green_past_a_doubt():
+    """Whatever the words say may be much warmer is no green: a gap the grid lost, a grille of unknown holes, an outside
+    too coarse. And no finer grid is asked for where it does not help."""
+    ag = cooling._grid()
+    doc, parts = new(vents=True)
+    sink = designs.make_body(doc, Part.makeBox(30, 30, 10, V(45, 25, 13.6 + 0.8 * ag.TOUCH)), "Sink")
+    designs.set_material(sink, "aluminium_6061")
+    doc.recompute()
+    study = study_of(doc, parts, power=1.0, limit=200.0)
+    sim.solve(study, timeout=300)
+    state, short, rows, said = judged(study)
+    expect("a lost gap: amber", state == "meets" and "cool enough" not in short + said, "%s %s %s" % (state, short, said))
+    expect("the chip is not judged", rows["Chip"].startswith("Not judged") and "gap" in rows["Chip"], str(rows))
+    expect("no finer grid is asked for", "finer Grid" not in said and "finer grid" not in short + rows["Chip"], short + said)
+    sim.update_item(sim.items(study, "load")[0], opts={"limit": 28.0})
+    sim.solve(study, timeout=300)
+    state, short, rows, said = judged(study)
+    expect("over its limit it stays red, and that is sure", state == "below" and rows["Chip"] == "Too hot", "%s %s" % (state, rows))
+    App.closeDocument(doc.Name)
+
+    doc, parts = new(vents=True)
+    study = study_of(doc, parts, power=1.0, limit=46.0)
+    sim.solve(study, timeout=300)
+    expect("nothing said, far under: green", judged(study)[0] == "above", str(judged(study)))
+    kept, cooling._coarse_outside = cooling._coarse_outside, lambda *_a: True
+    try:
+        sim.update_item(sim.items(study, "load")[0], opts={"power": 5.0, "limit": 80.0})  # (40 K warmer: 15 % is 6 K)
+        sim.solve(study, timeout=300)
+        chip = [p for p in cooling.cooling_of(study)["parts"] if p["label"] == "Chip"][0]
+        near("15 % of its rise", chip["warmer"], 0.15 * (chip["peak"] - 25.0), 1e-6)
+        # (four times the heat, a limit 12 % of the rise above it: more than 10 K)
+        sim.update_item(sim.items(study, "load")[0], opts={"power": 20.0, "limit": 25.0 + 4.0 * (chip["peak"] - 25.0) * 1.12})
+        sim.solve(study, timeout=300)
+        state, short, rows, said = judged(study)
+        expect("a coarse outside bridges it: amber", state == "meets" and rows["Chip"] == cooling_core.MAYBE, "%s %s" % (state, rows))
+        expect("and how warm it may be", "not surely" in said and "may really get up to" in said, said)
+    finally:
+        cooling._coarse_outside = kept
+    App.closeDocument(doc.Name)
+
+    doc, parts = new()
+    study = study_of(doc, parts, power=2.0, limit=52.0)
+    vent = sim.add_item(study, "load", "vent", [(parts["lid"], designs.face_of(parts["lid"], lambda f: f.CenterOfMass.z > 39.999))],
+                        {"free": 40.0})
+    sim.solve(study, timeout=300)
+    state, short, rows, said = judged(study)
+    expect("holes nobody measured: amber", state == "meets" and rows["Chip"] == cooling_core.MAYBE, "%s %s %s" % (state, rows, said))
+    sim.update_item(vent, opts={"hole": 4.0})
+    sim.solve(study, timeout=300)
+    expect("measured: green", judged(study)[0] == "above", str(judged(study)))
+
+
+@case
+def no_heat_gets_lost():
+    """Heat on a body that air goes through is refused, a limit on one is not judged, and a calculation that had less heat
+    than the study gives no verdict."""
+    doc, parts = new(vents=True)
+    grille = Part.makeBox(1.0, 44, 24, V(120, 18, 10))
+    for k in range(3):
+        grille = grille.cut(Part.makeBox(3, 40, 4, V(119, 20, 12 + 8 * k)))
+    grille = designs.make_body(doc, grille, "Grille")
+    blower = designs.make_body(doc, Part.makeCylinder(12, 6, V(3, 40, 20), V(1, 0, 0)), "Blower")
+    for body in (grille, blower):
+        designs.set_material(body, "abs")
+    doc.recompute()
+    study = study_of(doc, parts, power=1.0)
+    sim.add_item(study, "load", "vent", [(grille, "")])
+    sim.add_item(study, "load", "fan", [(blower, "")], {"flow": 3.0})
+    for body in (grille, blower):
+        heat = sim.add_item(study, "load", "part_heat", [(body, "")], {"power": 7.0})
+        expect("heat on %s is refused" % body.Label, any("its heat would be lost" in t for t in errors(study)), str(sim.precheck(study)))
+        sim.delete_item(heat)
+    for body in (grille, blower):
+        sim.add_item(study, "load", "temperature_limit", [(body, "")], {"limit": 26.0})
+    expect("said before", sum("cannot be held against its limit" in t for _l, t in sim.precheck(study)) == 2, str(sim.precheck(study)))
+    sim.solve(study, timeout=300)
+    state, short, rows, said = judged(study)
+    expect("no green", state == "meets" and "cool enough" not in short, "%s %s" % (state, short))
+    expect("both not judged", all(rows[n].startswith("Not judged") for n in ("Grille", "Blower")), str(rows))
+    from fission180.ai.actions import cooling_actions
+    from fission180.ai.actions import simulate_actions  # noqa: F401 (registers the tools)
+
+    told = {p["body"]: p for p in cooling_actions.results(study, sim.summary(study))["cooling"]["parts"]}
+    expect("Claude hears it", told["Grille"]["hottest_c"] is None and told["Grille"]["judged"].startswith("Not judged"), str(told))
+    cooling_core.table_rows(cooling.cooling_of(study))
+
+    def forgets(*args):
+        found = cooling_stub.solve(*args)
+        found.balance.made, found.balance.by_air, found.balance.by_radiation = 0.5, 0.4, 0.1
+        return found
+
+    cooling.solver = forgets
+    try:
+        sim.solve(study, timeout=300)
+    finally:
+        cooling.solver = cooling_stub.solve
+    state, short, rows, said = judged(study)
+    expect("heat that is not in the calculation: red", state == "below" and "only 500 mW" in said.replace("0.5 W", "500 mW"), said)
+    expect("and no part judged", set(rows.values()) <= {"", cooling_core.STATES["none"], cooling_core.STATES["unknown"]}, str(rows))
+
+
+@case
+def holes_as_drawn():
+    """A Vent on drawn holes is as open as they are, whoever makes it: from a face, a body, the dialog, Claude or a script."""
+    doc, parts = new(vents=True)
+    study = study_of(doc, parts)
+    end = designs.face_of(parts["case"], lambda f: abs(f.CenterOfMass.x) < 1e-6)
+    vent = sim.add_item(study, "load", "vent", [(parts["case"], end)])
+    made = cooling.plan(study)
+    near("a wall with slots", made.case.vents[0].free, 0.6, 1e-6)
+    near("their width", made.case.vents[0].hole, 4 * 160.0 / 88.0, 1e-6)
+    expect("nothing is asked", not made.unsized and not made.assumed, "%s %s" % (made.unsized, made.assumed))
+    expect("in the browser", "as drawn" in sim.core.describe("load", "vent", sim.item_data(vent)["options"]))
+    sim.update_item(vent, opts={"free": 30.0})
+    near("what is given counts", cooling.plan(study).case.vents[0].free, 0.3, 1e-6)
+    sim.delete_item(vent)
+    # a grille drawn as a body: slots in a plate; and a round one with round holes
+    bars = Part.makeBox(1.0, 40, 20, V(120, 20, 10))
+    for k in range(3):
+        bars = bars.cut(Part.makeBox(3, 36, 4, V(119, 22, 12 + 6 * k)))
+    disc = Part.makeCylinder(20, 2, V(60, 40, 40))
+    for x in (-10, 0, 10):
+        for y in (-10, 0, 10):
+            disc = disc.cut(Part.makeCylinder(3, 4, V(60 + x, 40 + y, 39)))
+    for shape, free, hole in ((bars, 3 * 36 * 4 / 800.0, 4 * 144.0 / 80.0), (disc, 9 * 9.0 / 400.0, 6.0 * 0.785)):
+        body = designs.make_body(doc, shape, "Grille")
+        designs.set_material(body, "abs")
+        doc.recompute()
+        vent = sim.add_item(study, "load", "vent", [(body, "")])
+        found = cooling.plan(study).case.vents[0]
+        near("the body's open share", found.free, free, 0.01)
+        near("its holes' width", found.hole, hole, 0.15)
+        near("the dialog's number", cooling.drawn_share([(body, "")]), 100.0 * free, 1.0)
+        sim.delete_item(vent)
+        doc.removeObject(body.Name)
+        doc.recompute()
+    # no holes drawn: half of it, and that is said
+    top = designs.face_of(parts["lid"], lambda f: f.CenterOfMass.z > 39.999)
+    vent = sim.add_item(study, "load", "vent", [(parts["lid"], top)])
+    near("not drawn", cooling.plan(study).case.vents[0].free, 0.5, 1e-6)
+    expect("and said", any("no holes are drawn" in t for _l, t in sim.precheck(study)), str(sim.precheck(study)))
+    sim.delete_item(vent)
+    # four screw holes are no grille
+    lid = parts["lid"].Shape
+    for x in (6, 114):
+        for y in (6, 74):
+            lid = lid.cut(Part.makeCylinder(1.6, 4, V(x, y, 37)))
+    doc.removeObject(parts["lid"].Name)
+    lid = designs.make_body(doc, lid.removeSplitter(), "Screwed")
+    designs.set_material(lid, "abs")
+    doc.recompute()
+    sim.add_item(study, "load", "vent", [(lid, designs.face_of(lid, lambda f: f.CenterOfMass.z > 39.9))])
+    found = cooling.plan(study).case.vents[0]
+    expect("nearly shut", found.free < 0.005 and found.loss > 1e5, "%s %s" % (found.free, found.loss))
+    expect("and said", any("% of it is open as drawn" in t for _l, t in sim.precheck(study)), str(sim.precheck(study)))
+
+
+@case
+def fans_way():
+    """The arrow points where the solver's fan blows, also from the very middle of the case and in a turned design."""
+    for turn in (None, App.Rotation(V(0, 0, 1), 30.0)):
+        for at in (59.0, 20.0, 100.0):
+            doc, parts = new(turn=turn)
+            wall = Part.makeBox(2, 76, 36, V(at, 2, 2)).cut(Part.makeCylinder(10, 4, V(at - 1, 40, 28), V(1, 0, 0)))
+            if turn is not None:
+                wall.transformShape(turn.toMatrix(), True)
+            wall = designs.make_body(doc, wall, "Partition")
+            designs.set_material(wall, "abs")
+            doc.recompute()
+            study = study_of(doc, parts)
+            sim.add_item(study, "load", "fan", [(wall, designs.round_hole(wall))], {"flow": 3.0})
+            for flip in (False, True):
+                sim.update_item(sim.items(study, "load")[-1], opts={"flip": flip})
+                made = cooling.plan(study)
+                fan, opening = made.case.fans[0], list(made.openings.values())[0][1]
+                blows = V(*made.turn[fan.axis]) * float(fan.way)
+                near("turn %s, at %g, flip %s" % (turn, at, flip), cooling.fan_way(study, opening, flip).dot(blows), 1.0, 1e-9)
+            App.closeDocument(doc.Name)
+
+
+@case
+def out_of_date():
+    """Results of another design are never green: not in the window, the legend, the panel or Claude's answer."""
+    from fission180.ai.actions import cooling_actions
+    from fission180.ai.actions import simulate_actions  # noqa: F401 (registers the tools)
+
+    doc, parts = new(vents=True)
+    study = study_of(doc, parts, power=1.0)
+    sim.solve(study, timeout=300)
+    expect("green first", simulation_results.verdict(study)[0] == "above", str(simulation_results.verdict(study)))
+    doc.openTransaction("warmer")
+    sim.update_item(sim.items(study, "load")[0], opts={"power": 4.0})
+    doc.commitTransaction()
+    state, head, words = simulation_results.verdict(study)
+    expect("then grey, and said first", state == "none" and head == cooling_core.OUT_OF_DATE, "%s %s" % (state, head))
+    expect("the old words after it", words and words[0].startswith("Before the change: Every part"), str(words[:2]))
+    expect("the legend", simulation_results.short_verdict(study, None, None) == ("none", cooling_core.STATES["stale"]))
+    done = cooling.shown_of(study)
+    expect("the window", cooling_core.sentences(done)[0] == head and {s for s, _c in cooling_core.table_rows(done)["parts"]} <= {"stale", "none"},
+           str(cooling_core.table_rows(done)))
+    told = {p["body"]: p for p in cooling_actions.results(study, sim.summary(study))["cooling"]["parts"]}
+    expect("Claude", told["Chip"]["judged"] == cooling_core.STATES["stale"], str(told["Chip"]))
+    doc.undo()
+    expect("undone: green again", simulation_results.verdict(study)[0] == "above", str(simulation_results.verdict(study)))
+
+
+@case
+def two_at_once():
+    """Two studies of one design and one of another solved side by side: each has its own numbers."""
+    doc, parts = new(vents=True)
+    studies = [study_of(doc, parts, power=1.0)]
+    other, more = new(vents=True, fan=True)
+    studies += [study_of(doc, parts, power=3.0), study_of(other, more, power=2.0)]
+    jobs = [sim.Job(s) for s in studies]
+    for _n in range(100000):
+        if not [j for j in jobs if j.poll() == "running"]:
+            break
+    expect("all done", [j.state for j in jobs] == ["done"] * 3, str([(j.state, j.message) for j in jobs]))
+    for study, power in zip(studies, (1.0, 3.0, 2.0)):
+        chip = [p for p in cooling.cooling_of(study)["parts"] if p["label"] == "Chip"][0]
+        near("its own heat", chip["power"], power)
+        sim.solve(study, timeout=300)
+        alone = [p for p in cooling.cooling_of(study)["parts"] if p["label"] == "Chip"][0]
+        near("the same as alone", chip["highest"], alone["highest"], 1e-9)
+        expect("up to date", not sim.out_of_date(study))
+    expect("one run each", len([o for o in doc.Objects if o.TypeId == "Fem::FemAnalysis"]) == 2,
+           str([o.Name for o in doc.Objects if o.TypeId == "Fem::FemAnalysis"]))
+
+
+@case
+def ai_options():
+    """What Claude leaves unsaid is understood or refused, never dropped: a data sheet's fan, a limit, yes and no."""
+    from Fission180Tests.headless.ai_cam_sim_check import call, data
+
+    designs.by_ai(call)
+    chip, hole = [{"body": "Chip"}], [{"face": {"type": "cylinder", "radius": 12, "count": 1}, "of": "Case"}]
+
+    def items():
+        return {i["label"]: i["options"] for i in data(call("study_setup"))["items"]}
+
+    before = set(items())
+
+    def add(kind, on, opts, **more):
+        text = call("add_load", dict({"kind": kind, "on": on, "options": opts}, **more))
+        expect("made", "Done" in text, text)
+        (label,) = set(items()) - before
+        found = items()[label]
+        call("edit_study_item", {"item": label, "delete": True})
+        return found
+
+    found = add("fan", hole, {"free_flow": 4, "stall": 10})
+    expect("a data sheet's fan", found["given"] == "curve" and found["free_flow"] == 4, str(found))
+    expect("a limit is a limit", add("part_heat", chip, {"power": 2, "limit": 60})["limited"] is True)
+    expect("flip in options", add("fan", hole, {"flow": 3, "flip": True})["flip"] is True)
+    expect("flip beside them", add("fan", hole, {"flow": 3}, flip=True)["flip"] is True)
+    expect("a vent as drawn", add("vent", [{"face": {"normal": [1, 0, 0], "count": 1, "at": {"axis": "x", "value": "max"}}, "of": "Case"}], {}).get("free") is None)
+    for kind, on, opts in (("fan", hole, {"free_flow": 4}), ("fan", hole, {"flow": 3, "free_flow": 4, "stall": 10}),
+                           ("fan", hole, {"given": "flow", "free_flow": 4, "stall": 10}), ("fan", hole, {"flow": 3, "flip": "false"}),
+                           ("fan", hole, {"flow": "3 CFM"}), ("part_heat", chip, {"power": 2, "limited": "no", "limit": 50}),
+                           ("part_heat", chip, {"power": 2, "limited": False, "limit": 50}), ("part_heat", chip, {"power": 2, "watts": 4})):
+        call("add_load", {"kind": kind, "on": on, "options": opts}, fails=True)
+    expect("nothing was made of those", set(items()) == before, str(items()))
+    call("edit_study_item", {"item": "Fan 1", "options": {"free_flow": 5, "stall": 12}})
+    expect("edited to a data sheet's", items()["Fan 1"]["given"] == "curve", str(items()["Fan 1"]))
+    call("edit_study_item", {"item": "Fan 1", "options": {"stall": 14}})
+    call("edit_study_item", {"item": "Fan 1", "options": {"flip": "no"}}, fails=True)
+    expect("one of its values", items()["Fan 1"]["stall"] == 14 and items()["Fan 1"]["free_flow"] == 5, str(items()["Fan 1"]))
+
+
+@case
 def inches():
     """An inch design reads and says inches, °F, BTU/h and CFM."""
     from fission180 import simulation_setup_core as setup

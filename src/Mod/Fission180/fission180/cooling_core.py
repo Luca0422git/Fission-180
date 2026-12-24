@@ -484,6 +484,11 @@ def lost_gap_words(near, finer=True):
             "than shown. %s (or none, if they really touch)." % (_named(said), LOST_GAPS, what))
 
 
+def closed_gap(note):
+    """The solver's note on two bodies drawn so close that it takes them as touching (its Result.touching has them)."""
+    return bool(re.match(r".* and .* are drawn \S+ mm apart\.", note))
+
+
 def said_by_lost(note, lost):
     """The solver's own note on a thin body, when the sentences of `lost` already name that body."""
     thin = _THIN.search(note)
@@ -1056,6 +1061,17 @@ def headline(done):
     if done.get("stale") and words and words[0] != OUT_OF_DATE:
         words = [OUT_OF_DATE, "Before the change: " + words[0]] + words[1:]
     return state_of(dict(done.get("cooling") or {}, stale=done.get("stale"))), (words[0] if words else ""), words[1:]
+
+
+def status_changed(session):
+    """The results shown went out of date, or fresh again (undo): the legend's words and the results' window follow."""
+    if session.kind != KIND:
+        return
+    from . import cooling_ui, simulation_results
+
+    if (session.legend_info or {}).get("verdict"):
+        session.legend_info["verdict"] = simulation_results.short_verdict(session.study, *session.targets, case=session.data.case)
+    cooling_ui.follow(session)
 
 
 def short_headline(done):
