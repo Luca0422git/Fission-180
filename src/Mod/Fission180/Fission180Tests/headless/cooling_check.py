@@ -75,6 +75,35 @@ def chip(done):
     return [p for p in done["parts"] if p["label"] == "Chip"][0]
 
 
+def still_air(warmer, area):
+    """W/(m2 K) that a warm block as a whole gives to still air of 25 °C when it is `warmer` K over it; area: m2 of the faces
+    the air reaches. M. M. Yovanovich's form for blocks of any shape, on the square root of the area:
+    Nu = 3.47 + 0.97 x 0.513 Ra^0.25. A formula, not read in the original (two people wrote it down from memory alike);
+    good for about 15 %. Flat walls added up give a third too much: the air warmed at the sides flows on over the top."""
+    from fission180 import air_grid_core as ag
+
+    a = ag.air_at(25.0 + warmer / 2.0)
+    length = math.sqrt(area)
+    ra = 9.80665 * a.expansion * warmer * length**3 / (a.viscosity / a.density * a.conductivity / a.density / a.heat)
+    return (3.47 + 0.97 * 0.513 * ra**0.25) * a.conductivity / length
+
+
+def outer_walls(result, size):
+    """((m2, K over the room) of the four outer sides, the same of the lid) of a case standing on Z = 0 at the origin."""
+    import numpy as np
+
+    grid, wide = result.grid, [np.diff(e) for e in result.grid.edges]
+    rows = []
+    for axis, end, at in ((0, -1, 0.0), (0, 1, size[0]), (1, -1, 0.0), (1, 1, size[1]), (2, 1, size[2])):
+        k = int(np.argmin(np.abs(grid.edges[axis] - at)))
+        body, room = (k, k - 1) if end < 0 else (k - 1, k)
+        on = (np.take(result.solid, body, axis=axis) >= 0) & (np.take(result.solid, room, axis=axis) < 0)
+        area = np.outer(*[wide[n] for n in range(3) if n != axis])[on] * 1e-6
+        rows.append((float(area.sum()), float((np.take(result.temperature, body, axis=axis)[on] * area).sum())))
+    parts = [tuple(sum(c) for c in zip(*some)) for some in (rows[:4], rows[4:])]
+    return [(area, warm / area - 25.0) for area, warm in parts]
+
+
 @case
 def closed():
     """No air gets in or out: all the heat goes through the walls, whose outside is as warm as the hand
@@ -89,11 +118,14 @@ def closed():
     # numbers count both sides, so only the sum with the chip and the board is the 2 W)
     inside = sum(walls[n]["to_air"] + walls[n]["radiated"] for n in ("Chip", "Board"))
     near("the walls pass on what the parts give", out + inside, 2.0, 0.1)
-    # by hand: 0.0256 m2 of wall in still air, natural convection about 5 and radiation 0.9 x 5.9 W/(m2 K)
-    wall = 0.5 * (walls["Case"]["mean"] + walls["Lid"]["mean"]) - 25.0
-    by_hand = 2.0 / (0.0256 * (5.0 + 0.9 * 5.9))
-    print("cooling    walls %.1f K over the room, by hand %.1f K" % (wall, by_hand), flush=True)
-    expect("the walls are as warm as by hand", 0.6 * by_hand < wall < 1.6 * by_hand, "%.1f, by hand %.1f" % (wall, by_hand))
+    # by hand: the four sides and the lid (the floor stands on a table) in still air, by the formula for a whole block
+    (sides, side), (top, over) = outer_walls(cooling.air_result(study), (120.0, 80.0, 40.0))
+    area = sides + top
+    warmer = (sides * side + top * over) / area
+    by_air, by_hand = done["balance"]["by_air"], area * warmer * still_air(warmer, area)
+    print("cooling    outside: sides %.1f K, lid %.1f K over the room; by air %.3f W, by the formula %.3f W"
+          % (side, over, by_air, by_hand), flush=True)
+    expect("the walls give the air what the formula says", abs(by_air / by_hand - 1.0) < 0.15, "%.3f, by hand %.3f" % (by_air, by_hand))
 
 
 @case
@@ -155,35 +187,6 @@ def fan():
     print("cooling    air leaves at %.2f, by hand %.2f (%.2f W of 2)" % (leaves, by_hand, carried), flush=True)
     expect("the air is warmed by P / (rho c Q)", abs(leaves - by_hand) < 0.35 * (by_hand - 25.0),
            "%.2f, by hand %.2f" % (leaves, by_hand))
-
-
-def still_air(warmer, area):
-    """W/(m2 K) that a warm block as a whole gives to still air of 25 °C when it is `warmer` K over it; area: m2 of the faces
-    the air reaches. M. M. Yovanovich's form for blocks of any shape, on the square root of the area:
-    Nu = 3.47 + 0.97 x 0.513 Ra^0.25. A formula, not read in the original (two people wrote it down from memory alike);
-    good for about 15 %. Flat walls added up give a third too much: the air warmed at the sides flows on over the top."""
-    from fission180 import air_grid_core as ag
-
-    a = ag.air_at(25.0 + warmer / 2.0)
-    length = math.sqrt(area)
-    ra = 9.80665 * a.expansion * warmer * length**3 / (a.viscosity / a.density * a.conductivity / a.density / a.heat)
-    return (3.47 + 0.97 * 0.513 * ra**0.25) * a.conductivity / length
-
-
-def outer_walls(result, size):
-    """((m2, K over the room) of the four outer sides, the same of the lid) of a case standing on Z = 0 at the origin."""
-    import numpy as np
-
-    grid, wide = result.grid, [np.diff(e) for e in result.grid.edges]
-    rows = []
-    for axis, end, at in ((0, -1, 0.0), (0, 1, size[0]), (1, -1, 0.0), (1, 1, size[1]), (2, 1, size[2])):
-        k = int(np.argmin(np.abs(grid.edges[axis] - at)))
-        body, room = (k, k - 1) if end < 0 else (k - 1, k)
-        on = (np.take(result.solid, body, axis=axis) >= 0) & (np.take(result.solid, room, axis=axis) < 0)
-        area = np.outer(*[wide[n] for n in range(3) if n != axis])[on] * 1e-6
-        rows.append((float(area.sum()), float((np.take(result.temperature, body, axis=axis)[on] * area).sum())))
-    parts = [tuple(sum(c) for c in zip(*some)) for some in (rows[:4], rows[4:])]
-    return [(area, warm / area - 25.0) for area, warm in parts]
 
 
 @case

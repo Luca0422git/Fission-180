@@ -427,6 +427,20 @@ def said_by_lost(note, lost):
     return bool(thin) and any(thin.group(1) in text for _level, text in lost)
 
 
+COARSE_OUTSIDE = (
+    "The grid is coarse for the thin layer of warm air around the case: the case and the parts in it may really be a little "
+    "cooler than shown."
+)
+
+
+def warm_layer(high, viscosity, spreading, room, warmer=10.0):
+    """mm of warm air along an upright wall `high` mm high and `warmer` K over the room: twice the conductivity over what the
+    wall gives off (Churchill and Chu 1975). viscosity, spreading: m2/s of the air and of heat in it."""
+    long = max(float(high), 1.0) * 1e-3
+    ra = 9.80665 / (room + warmer / 2.0 + 273.15) * warmer * long**3 / (viscosity * spreading)
+    return 2e3 * long / (0.68 + 0.670 * ra**0.25 / (1.0 + (0.492 * spreading / viscosity) ** (9.0 / 16.0)) ** (4.0 / 9.0))
+
+
 def grid_doubt(notes):
     """How much too much air (0 .. 1) the coarse gaps and openings in the solver's notes may let through."""
     found = [m for note in notes for m in (_GAPS.search(note), _NARROW.search(note)) if m]
