@@ -54,7 +54,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, body_gap, log, warn
+from . import bodies, body_gap, log, shape_id, warn
 from . import simulation_balance
 from . import simulation_core as core
 from . import simulation_extras as extras
@@ -1068,7 +1068,7 @@ def _local_shape(obj):
             tuple(round(x, 9) for x in own.Placement.toMatrix().A),
         )
         hit = _LOCAL_SHAPES.get(key)
-        if hit is not None:
+        if hit is not None and hit[0].isSame(own):
             return hit[1]
     except Exception:
         key = None
@@ -1549,9 +1549,8 @@ def _geometry_key(found, tol):
             rows.append(
                 (
                     b.Name,
-                    shape.hashCode(),
-                    # (cheap checks besides the hash, which a new shape at a freed one's
-                    # memory could repeat; counted, not listed: the lists made every face,
+                    shape_id.of(shape),
+                    # (cheap checks besides it; counted, not listed: the lists made every face,
                     # edge and vertex a Python object, 35 ms on a 366-face plate, sweep S12-07)
                     (
                         shape.countElement("Face"),
@@ -1604,6 +1603,13 @@ def _remember(pair, value):
     if len(_PAIRS) >= 20000:
         _PAIRS.clear()
     _PAIRS[pair] = value
+
+
+def _drop_old_pairs(used):
+    """Pairs of shapes that are gone (their keys keep them in memory) go when there are many."""
+    if len(_PAIRS) > 200 + 4 * len(used):
+        for pair in [p for p in _PAIRS if p not in used]:
+            del _PAIRS[pair]
 
 
 def _touch(one, other, tol):
@@ -1666,12 +1672,13 @@ def _contact_data(study):
     if hit is not None:
         return tuple([(by_name[a], by_name[b], v) for a, b, v in rows] for rows in hit)
     shapes = _measured(study, found, key)
-    touching, overlapping, slight = [], [], []
+    touching, overlapping, slight, used = [], [], [], set()
     for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, tol)):
         a, b = found[i], found[j]
         pair = None if full is None else ("touch", key[0][i], key[0][j], key[1], full[3])
         if pair is None or pair not in _PAIRS:
             _remember(pair, _touch(shapes[i], shapes[j], tol))
+        used.add(pair)
         touches, kind, volume = _PAIRS[pair]
         if touches:
             touching.append((a, b, "bonded"))
@@ -1680,6 +1687,7 @@ def _contact_data(study):
         if volume is not None:
             overlapping.append((a, b, volume))
     _PAIRS.pop(None, None)
+    _drop_old_pairs(used)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -1730,7 +1738,7 @@ def near_pairs(study):
         return [(by_name[a], by_name[b], gap) for a, b, gap in hit]
     shapes = _measured(study, found, key)
     touching = {(a.Name, b.Name) for a, b, _kind in _contact_data(study)[0]}
-    out = []
+    out, used = [], set()
     for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, search)):
         a, b = found[i], found[j]
         if (a.Name, b.Name) in touching:
@@ -1741,10 +1749,12 @@ def near_pairs(study):
                 _remember(pair, body_gap.gap(shapes[i], shapes[j], search + 1e-9))
             except Exception:
                 continue
+        used.add(pair)
         near = _PAIRS[pair]
         if near is not None and near[0] > tol + 1e-9:
             out.append((a, b, near[0]))
     _PAIRS.pop(None, None)
+    _drop_old_pairs(used)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -1990,7 +2000,7 @@ def _walls(shape, held):
     area = shape.Area
     if area <= 0 or shape.Volume <= 0:
         return []
-    key = (shape.hashCode(), round(area, 6), tuple(sorted(e.hashCode() for e in held)))
+    key = (shape_id.of(shape), round(area, 6), tuple(sorted(e.hashCode() for e in held)))
     if key in _WALLS:
         return _WALLS[key]
     wall = 2.0 * shape.Volume / area

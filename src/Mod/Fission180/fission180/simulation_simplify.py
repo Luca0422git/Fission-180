@@ -13,7 +13,7 @@ elements() finds the same face on the simplified body."""
 
 import FreeCAD as App
 
-from . import bodies, warn
+from . import bodies, shape_id, warn
 from . import simulation_core as core
 from . import simulation_primitives as primitives
 
@@ -241,7 +241,7 @@ def _local(body, names):
     at = (
         body.Document.Name,
         body.Name,
-        shape.hashCode(),
+        shape_id.of(shape),
         tuple(round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)),
         tuple(sorted(names)),
     )
