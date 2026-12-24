@@ -185,6 +185,7 @@ class Problem:
         self.density = float(density)
         self.yield_ = float(yield_) if yield_ else None
         self.cases = list(cases)
+        self.clear = None  # bool cells that stay free and that a cutter has to reach (shape_make_core.broken); None = not asked
 
     solid = property(lambda self: self.design | self.keep, doc="bool cells: where material may be at all")
     volume = property(lambda self: float(self.solid.sum()) * self.grid.cell_volume, doc="mm3 of design + keep")
@@ -301,6 +302,7 @@ class Result:
         soft = compliance * part
         self.efficiency = self.full / soft if self.full and soft > 0 else None
         self.met = more.pop("met", True)
+        self.only_thin = more.pop("only_thin", False)  # not `met` for nothing but ribs thinner than usual (no thickness has to be typed for that)
         self.notes = list(more.pop("notes", ()))
         if more:
             raise TypeError(f"Result does not know {sorted(more)}")

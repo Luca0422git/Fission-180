@@ -389,7 +389,7 @@ def a_floor():
     # no sound body at all
     row, tries = go(99, 1e-6, shut=lambda volume: len(STATE["bodies"]) > 1)
     said = " ".join(n for n in row["notes"] if n.startswith("It is stronger"))
-    check(len(tries) == 1 and len(STATE["bodies"]) <= core.TRIES and "lighter ones did not come out sound" in said and "gets no lighter" not in said, "no other body came out sound: that is said, not that it gets no lighter", (len(STATE["bodies"]), said))
+    check(len(tries) == 1 and len(STATE["bodies"]) <= core.TRIES + core.UNSOUND and "lighter ones did not come out sound" in said and "gets no lighter" not in said, "no other body came out sound: that is said, not that it gets no lighter", (len(STATE["bodies"]), said))
     row, tries = go(1)
     one = [t for t in tries if t["shape"] == 1]
     lightest = min(t["mass"] for t in one)
@@ -405,6 +405,45 @@ def a_floor():
         core.TRIES = tried
     said = " ".join(n for n in row["notes"] if n.startswith("It is stronger"))
     check("this shape gets no lighter at this Detail, another shape searched with less came out heavier and all 3 weights" in said, "no shape gets lighter: what was tried is said", said)
+    App.closeDocument(doc.Name)
+
+
+def thin_ribs():
+    """43.05 g held with 2.54 of 2 and was thrown away for 48.73 g, because its ribs were thinner than the search likes (2026-12-24)."""
+    doc, left, right, away, study = ready("Thin ribs", materials=["aluminium"])
+    tried, core.TRIES = core.TRIES, 1
+
+    def go(rib, met=True):
+        STATE.update(rib=rib, met=met)
+        Check.seen.clear()
+        try:
+            return made(study), [c.size for c in Check.seen]
+        finally:
+            STATE.update(rib=None, met=True)
+
+    try:
+        row, sizes = go(8.0)
+        check(row["state"] == core.MEETS and row["met"] and core.reasons([row])[0] is not None, "nobody typed a thickness: it is an outcome like the others", (row["state"], row["why"]))
+        check(any(n.startswith("26 % of the shape is thinner") for n in row["notes"]), "and the note says it", row["notes"])
+        check(not sizes[0] and not any(sizes[:1]), "two elements fit across its thinnest rib: one mesh", sizes)
+        row, sizes = go(3.0)
+        check(row["state"] == core.MEETS and abs(sizes[1] - 1.5) < 1e-6, "a rib of 3 mm on elements of 3 mm: checked with 1.5 mm", sizes)
+        row, sizes = go(1.0)
+        check(row["state"] == core.UNCHECKED and "thinnest rib, 1 mm, has less than two elements" in row["why"] and core.reasons([row])[0] is None, "no mesh gets that fine: not checked", (row["state"], row["why"], sizes))
+        Check.ratio, was = 0.8, Check.ratio
+        row, sizes = go(1.0)
+        Check.ratio = was
+        check(row["state"] == core.BELOW and len(sizes) == 1, "too weak is too weak, on any mesh", (row["state"], sizes))
+        row, sizes = go(8.0, met=False)
+        check(row["state"] == core.UNMADE and "12 cubes" in row["why"], "something else was missed: refused as ever", (row["state"], row["why"]))
+        gen.change_settings(study, {"thinnest": 4.0})
+        row, sizes = go(8.0)
+        check(row["state"] == core.UNMADE and "thinner than the" in row["why"], "a thickness was typed: it is a limit", (row["state"], row["why"]))
+        gen.change_settings(study, {"thinnest": None, "ways": {"free": {"on": False}, "cut": {"on": True, "along": "z"}}})
+        row, sizes = go(8.0)
+        check(row["state"] == core.UNMADE, "and so it is for a part that is cut", (row["state"], row["why"]))
+    finally:
+        core.TRIES = tried
     App.closeDocument(doc.Name)
 
 
@@ -553,7 +592,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

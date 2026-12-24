@@ -101,6 +101,8 @@ class Made:
             self.facts = STATE["facts"]
         if STATE["said"]:
             self.facts = {"notes": [STATE["said"]]}
+        if STATE["rib"]:  # (mm: the thinnest rib, halfway between the bosses)
+            self.facts = dict(getattr(self, "facts", None) or {}, volume=STATE["volume"], thinnest=STATE["rib"], thinnest_at=(30.0, 0.0, 5.0))
         self.triangles = np.array(t)
 
 
@@ -148,6 +150,8 @@ class Check:
             "cases": [{"id": "1", "label": "Load Case 1", "safety": 2.0, "movement": 0.2, "stress": 100.0}],
             "notes": [],
         }
+        if STATE["rib"]:
+            self.result.update(usual=3.0, element=self.size or 3.0)
         if STATE.get("at"):
             self.result["at"] = STATE["at"]
         return "done"
@@ -158,7 +162,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None, thin_shapes=99, over=1.0)  # over: a body comes out so many times heavier than asked
+STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None, thin_shapes=99, over=1.0, rib=None)  # over: a body comes out so many times heavier than asked
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -192,6 +196,8 @@ def stand_in():
             part, highest = 0.3, STATE["high"]
             notes = ["A note."] if STATE["met"] else ["12 cubes cannot be made the way asked for."]
             met = STATE["met"]
+            if STATE["rib"]:  # (the search says that of its ribs)
+                met, only_thin, notes = False, STATE["met"], notes[:0 if STATE["met"] else 1] + ["26 % of the shape is thinner than the 4.66 mm its ribs should have: let more."]
 
         return Result()
 
@@ -691,7 +697,7 @@ def corrected():
     run, row = go(1.6)
     held = [c.result["mass"] for c in Check.seen if c.result and not c.size]
     check(row["state"] == core.MEETS and row["mass"] < 0.99 * held[0] and len(STATE["bodies"]) > 3, "a lighter body that is refused does not end the search: one in between is found", (row["mass"], held, STATE["bodies"]))
-    check(len(STATE["bodies"]) <= core.TRIES, "each refused one counts as a try", STATE["bodies"])
+    check(len(STATE["bodies"]) <= core.TRIES + core.UNSOUND, "the first refused ones are extra, the others count as tries", STATE["bodies"])
     STATE.update(bodies=[], shut=lambda volume: len(STATE["bodies"]) > 1)
     run, row = go(1.6)
     check(row["state"] == core.MEETS and row["tries"] == 1, "all others refused: the first one stays", (row["state"], row["tries"]))
@@ -699,7 +705,7 @@ def corrected():
     STATE["unsound"] = 99
     run = gen.generate(study)
     run.wait(60)
-    check(run.tasks[0].state == "failed" and STATE["unsound"] == 99 - core.TRIES and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words))
+    check(run.tasks[0].state == "failed" and core.TRIES <= 99 - STATE["unsound"] <= core.TRIES + core.UNSOUND and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words, STATE["unsound"]))
     STATE.update(unsound=0, breaks=2)
     Check.seen.clear()
     run, row = go(1.6)
@@ -958,6 +964,33 @@ def bolts_get_in():
     App.closeDocument(doc.Name)
 
 
+def shut_in():
+    """A bolt that nobody gets in is said: here the slab the stand-in makes is put over and under the boss."""
+    doc, left, right, away = design("Shut")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    sim.add_item(study, "constraint", "fixed", [hole(left)])
+    sim.add_item(study, "load", "force", [hole(right)], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+    gen.change_settings(study, {"detail": "draft", "margin": 30.0, "materials": ["aluminium"]})
+    Check.ratio, real = 1.05, gen.ENGINE["solid"]
+    core.TRIES, tries = 1, core.TRIES
+
+    def covered(*args, **more):
+        made = real(*args, **more)
+        box = bodies.global_shape(left).BoundBox
+        lids = [Part.makeBox(box.XLength, box.YLength, 2, V(box.XMin, box.YMin, z)) for z in ((box.ZMax + 12, box.ZMin - 14) if STATE["lids"] else (box.ZMax + 12,))]
+        return Made(made.shape.fuse(lids))
+
+    gen.ENGINE["solid"] = covered
+    try:
+        for STATE["lids"], want in ((True, True), (False, False)):
+            gen.generate(study).wait(60)
+            said = [n for n in gen.rows(study)[0]["notes"] if "straight into a hole of Left" in n]
+            check(bool(said) == want, "a lid over %s" % ("both ends of the hole: said" if want else "one end: the bolt goes in from the other"), gen.rows(study)[0]["notes"])
+    finally:
+        gen.ENGINE["solid"], core.TRIES = real, tries
+    App.closeDocument(doc.Name)
+
+
 def flat_strip():
     """Beside a flat face that is held, new material keeps a cube away as far out as the face is. (It grew to the face's edge and stood
     there in a sharp notch, where the hold ends: 3.59 of 2 became 1.37 in a part of 20 g, 2026-12-24.)"""
@@ -1088,4 +1121,4 @@ def main():
     except TypeError as exc:
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
-    run((studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, bolts_get_in, flat_strip, thin_ones, others_stay, refusal))
+    run((studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, bolts_get_in, shut_in, flat_strip, thin_ones, others_stay, refusal))

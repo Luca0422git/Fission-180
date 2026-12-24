@@ -671,6 +671,24 @@ class TheChecker(unittest.TestCase):
         self.assertGreater(self.count(Mill(tool=5), box), 0)
         self.assertEqual(self.count(Mill(tool=5), box) % 32, 0)
 
+    def test_a_free_place_shut_in(self):
+        """A bolt's head room under a rib: only where the caller says which cells stay free, and never one that the kept area shuts in."""
+        design = np.ones((12, 12, 12), bool)
+        design[4:8, 4:8, 4:8] = False
+        part, both = np.where(design, 1.0, 0.0), Mill([(0, 0, -1), (0, 0, 1)])
+        problem = Problem(self.grid, design)
+        self.assertEqual(making.broken(both, problem, part)["cells"].sum(), 0)  # (as it always was)
+        problem.clear = ~design
+        found = making.broken(both, problem, part)
+        self.assertEqual((int(found["cells"].sum()), found["kept"]), (64, 0))
+        self.assertEqual(making.broken(Mill([(1, 0, 0), (0, 0, 1)]), problem, np.where(design & (np.arange(12)[:, None, None] >= 4), 1.0, 0.0))["cells"].sum(), 0)
+        keep = np.zeros_like(design)
+        keep[4:8, 4:8, 2:4] = keep[4:8, 4:8, 8:10] = True  # (the person's own hollow)
+        problem = Problem(self.grid, design, keep)
+        problem.clear = ~design & ~keep
+        self.assertEqual(making.broken(both, problem, part)["cells"].sum(), 0)
+        self.assertEqual(making.broken(Print(), problem, np.ones((12, 12, 12)))["cells"].sum(), 0)
+
     def test_the_smooth_rule_agrees(self):
         """What the rules let through is let through by the checker too."""
         random = np.random.default_rng(3)

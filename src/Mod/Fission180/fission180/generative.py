@@ -322,6 +322,10 @@ ROUND, SLOPE, STRAIGHT = "round", "slope", "straight"  # how the free room in fr
 OPENS = {core.FREE: SLOPE, core.PRINT: SLOPE, core.CUT: STRAIGHT}  # for these ways of making; milling: ROUND
 
 
+SHUT = ("No bolt or pin gets straight into a hole of %s: new material stands in front of it on every side it opens to. Draw a body where the "
+        "bolt goes in, and choose it as one to avoid.")
+
+
 class _Rooms:
     """How the rooms in front of faces are for one way of making. opens: ROUND, SLOPE, STRAIGHT; lean: degrees, a SLOPE's; foot: mm
     that a ROUND one goes on flat beside the face, level with it (a cutter's radius, or a cube: only the exact cut gives a clean edge
@@ -411,7 +415,7 @@ TIGHT = 0.4  # of its depth: the round at the foot of a room, and no wider. (Wid
 HEAD = 2.0  # a bolt's head and washer: so many times as wide as the hole
 
 
-def _holes(shapes, box, how=None, outs=None):
+def _holes(shapes, box, how=None, outs=None, bores=None):
     """([solid cylinders], [solids]): what fills the round holes of the kept bodies and stands out of them on both sides by
     a diameter, so that nothing grows into a bolt's or a pin's place; and the room at the holes' mouths (_mouth)."""
     import Part
@@ -452,10 +456,14 @@ def _holes(shapes, box, how=None, outs=None):
         out.append(
             Part.makeCylinder(radius, high - low + 4 * radius, centre + axis * (low - 2 * radius), axis)
         )
+        mouths = []
+        if bores is not None:
+            bores.append((centre + axis * (0.5 * (low + high)), radius, mouths))
         for end, way in ((low, -1.0), (high, 1.0)):
             mouth = centre + axis * end
             if any(s.isInside(mouth + axis * (way * 0.01 * radius), 1e-6, True) for s in shapes):
                 continue  # (the bottom of a hole that does not go through)
+            mouths.append((tuple(mouth), tuple(axis * way)))
             rooms = _mouth(shapes, mouth, axis * way, radius, how)
             heads += rooms
             if outs is not None:
@@ -463,10 +471,11 @@ def _holes(shapes, box, how=None, outs=None):
     return out, heads
 
 
-def _open_room(line, out, deep, wide, how):
+def _open_room(line, out, deep, wide, how, strip=False):
     """The room in front of a flat face with the outline `line` (Part.Wire), `deep` along `out` (unit vector). What grows beside
     it must not meet the face in a sharp notch, where a part breaks first: the room gets wider by `wide`, in a round that starts level with
-    the face, or by a slope that prints without supports. Cutting knows only straight sides (_Rooms)."""
+    the face, or by a slope that prints without supports. Cutting knows only straight sides (_Rooms). strip: a slope starts a cube beside
+    the face, level with it, where that prints too (on a face that looks sideways)."""
     import Part
 
     face, room, deep = Part.Face(line), None, how.deep_of(line.CenterOfMass, out, deep)
@@ -480,9 +489,11 @@ def _open_room(line, out, deep, wide, how):
                 room = block.makeFillet(turn, rim)
             else:
                 run = min(wide, deep / math.tan(math.radians(max(how.lean, 45.0))))
-                far = line.makeOffset2D(run, 2)
+                foot = how.foot_of(line, out, run, run) if strip and how.up is not None and abs(out.dot(how.up)) < 0.7 else 0.0
+                near = line.makeOffset2D(foot, 2) if foot else line
+                far = line.makeOffset2D(foot + run, 2)
                 far.translate(out * deep)
-                room = Part.makeLoft([line, far], True, True)
+                room = Part.makeLoft([near, far], True, True)
             if not (room.isValid() and room.Volume > deep * face.Area):
                 room = None
         except Exception as exc:
@@ -759,7 +770,8 @@ class Space:
         self.sheet, self.layer = "", None  # (axis, low, high) of the sheet a cut part comes from
         slab = self._one_sheet(how.along, middle) if how.along is not None else []
         self.outs = []  # which way each room in front of a face opens
-        self.holes, heads = _holes(self.keep, self.box, how, self.outs) if chosen["holes"] else ([], [])
+        self.bores = []  # (the middle of a kept body's hole, its radius, [(mouth, which way it opens)])
+        self.holes, heads = _holes(self.keep, self.box, how, self.outs, self.bores) if chosen["holes"] else ([], [])
         space = self.start
         if space is None:
             low = App.Vector(*self.box[:3])
@@ -1487,10 +1499,37 @@ class Run:
             if not again:
                 self._judge(task, found, check)
 
+    def _may_be_thin(self, task, result):
+        """Nobody asked for thick ribs: a part of any shape with thinner ones than the search likes is a part like the others, and the note
+        says it. (43.05 g held with 2.54 and was thrown away for 48.73 g, 2026-12-24.) A print's and a cutter's limits stay limits."""
+        return bool(getattr(result, "only_thin", False)) and task.wish["making"]["way"] == core.FREE and not self.chosen["thinnest"]
+
+    def _stood_there(self, at, thick):
+        """Whether the wall at a place is a kept body's own: the person drew it so thin."""
+        import Part
+
+        spot = Part.Vertex(*[float(v) for v in at])
+        return any(k.distToShape(spot)[0] < 0.6 * thick for k in self.space.keep)
+
+    def _fine_enough(self, task, answers):
+        """None when the last check had two elements across the thinnest rib, or nobody has to know; else (the size for that, mm or None
+        when no mesh here gets so fine, the rib in mm)."""
+        best = getattr(self, "_best", None) or {}
+        result, made = self._box.get("result") or best.get("density"), self._box.get("made") or best.get("made")
+        facts = getattr(made, "facts", None) or {}
+        rib, at = facts.get("thinnest"), facts.get("thinnest_at")
+        if rib and at is not None and self._stood_there(at, rib):
+            return None
+        size = answers[-1].get("element") or answers[-1].get("usual") or self.step
+        if not rib or not self._may_be_thin(task, result) or size <= 0.5 * rib * 1.02:
+            return None
+        least = shape_study_core.FINER**2 * (answers[0].get("usual") or answers[0].get("element") or self.step)
+        return (max(0.5 * rib, least) if size > 1.02 * least and len(answers) < shape_study_core.MESHES else None), rib
+
     def _enough(self, task, shape, answers, found, check, what="it"):
         """After a check of `shape`: (True, None, "") when a finer one was begun, else (False, the answer of all of them, why the last one
         gave none or ""). answers: the ones before; a narrow pass is none until finer meshes say so too."""
-        asked, failed = core.asked_of(task.wish["goal"]), None
+        asked, failed, coarse = core.asked_of(task.wish["goal"]), None, None
         if found and (not answers or found.get("safety") is not None):
             answers.append(found)
             if shape_study_core.once_more(answers, *asked):
@@ -1498,12 +1537,19 @@ class Run:
                 size = shape_study_core.FINER * (found.get("element") or found.get("usual") or self.step)
                 self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], size, like=found)
                 return True, None, ""
+            coarse = self._fine_enough(task, answers)
+            if coarse is not None and coarse[0] and shape_study_core.verdict(found, *asked)[0] == shape_study_core.GOOD:
+                task.words = "Its ribs are thin: checking %s with a finer mesh" % what
+                self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], coarse[0], like=found)
+                return True, None, ""
         else:
             failed = getattr(check, "message", "") or ""
         if len(answers) > 1 or answers and failed is not None:
             log("%s: outcome %d, %s checked with finer meshes: safety factors %s%s" % (
                 self.label, task.number, what, ", ".join(core.fmt(a["safety"], 3) for a in answers), "" if failed is None else ", then no answer: %s" % failed))
             found = shape_study_core.together(answers, *asked, failed)
+        if coarse is not None and failed is None:
+            found = dict(found, coarse=core.fmt(coarse[1], 2))
         return False, found, failed or ""
 
     def _start(self, task, new=None):
@@ -1547,6 +1593,8 @@ class Run:
             )
             # (on the kept bodies alone: a face held can lie inside the space, with room for material on both sides)
             problem_.cases = ENGINE["cases"](setup, grid, keep)
+            if self.space.start is None:  # (all that is no space is a place that stays free; round a starting shape it is just air)
+                problem_.clear = ~(self.place["ground"][1] | keep)
             off = (self.kept_volume - float(keep.sum()) * grid.cell_volume) * problem_.density
             options = _options(voxel_core, task.wish, self.chosen, self.space.planes, off, mass and min(mass, 0.9999e3 * (problem_.mass + off)))
             number = len(task.tries) + len(task.refused) + 1
@@ -1725,8 +1773,9 @@ class Run:
         if found:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
-            row["unsure"] = found.get("once") is not None or bool(found.get("rising"))  # (no pass, though its number is above the limit)
-            row["met"] = getattr(box["result"], "met", None) is not False  # (the way of making and the ribs' thickness, on its cubes)
+            row["unsure"] = found.get("once") is not None or bool(found.get("rising") or found.get("coarse"))  # (no pass, though its number is above the limit)
+            row["met"] = getattr(box["result"], "met", None) is not False or self._may_be_thin(task, box["result"])  # (the way of making, on its cubes)
+            row["missed"] = "" if row["met"] else str((list(getattr(box["result"], "notes", None) or []) or [""])[0]).partition(":")[0].rstrip(".")
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
             row["decides"] = self._decides(found)
             row["apart"] = _apart(found, box["result"])
@@ -1793,6 +1842,7 @@ class Run:
             box["text"] = core.pack(made.points, made.triangles)
             box["volume"] = core.volume(made.points, made.triangles)
             box["near"] = self._too_near(made.shape)
+            box["shut"] = core.shut_holes(made.points, made.triangles, self.meshes["keep"], self._bores())
             box["form"], box["no_form"] = self._laid(task, best)
             if box["form"]:
                 laid = _from_text(box["form"]["shape"])
@@ -1802,6 +1852,16 @@ class Run:
         except BaseException as exc:
             box["error"] = exc
         box["measured"] = True
+
+    def _bores(self):
+        """core.shut_holes' bores, each with the name of the kept body it is in."""
+        import Part
+
+        def body_at(middle, radius, mouths):
+            spot = Part.Vertex(*(middle if not mouths else mouths[0][0]))
+            return min(zip(self.space.keep, self.space.kept_names), key=lambda k: k[0].distToShape(spot)[0])[1]
+
+        return [(body_at(*bore), bore[1], bore[2]) for bore in self.space.bores]
 
     def _too_near(self, shape):
         """Where only the cubes kept the clearance: why the finished part is no pass, "" when it stays as far away as was asked."""
@@ -1829,7 +1889,8 @@ class Run:
     def _finish(self, task):
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
-        state = core.UNCHECKED if not found or found.get("safety") is None or found.get("once") is not None or found.get("rising") else (
+        state = core.UNCHECKED if not found or found.get("safety") is None or found.get("once") is not None or found.get("rising") or (
+            found.get("coarse") and shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[0] == shape_study_core.UNKNOWN) else (
             core.MEETS if best["good"] else core.BELOW)
         unmade = ""  # why it is not to be recommended though it holds
         if box["make"]["level"] == 2:
@@ -1847,6 +1908,8 @@ class Run:
         grew = [] if weights and wish["goal"]["goal"] == core.STIFF else _thickened(best)
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
         notes = ([self.space.sheet] if self.space.sheet else []) + weights + self._no_lighter(task, best) + _left_out(task) + grew + ([hollow] if hollow else []) + grown + notes
+        if box.get("shut"):
+            notes = [SHUT % _listed(box["shut"])] + notes
         why = ""
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
@@ -1859,6 +1922,7 @@ class Run:
             "unmade": unmade,
             "answers": best.get("answers") or [],  # (of each mesh it was checked on: other limits judge it by them, core.judged)
             "broke": found.get("once") or "",
+            "coarse": found.get("coarse") or "",
             "key": wish["key"],
             "number": task.number,
             "making": wish["making"],
@@ -1888,7 +1952,7 @@ class Run:
         row["no_form"] = box.get("no_form", "")
         if form:
             had = form.get("found") or {}
-            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make"), "broke": form.get("broke", ""), "near": form.get("near") or "",
+            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make"), "broke": form.get("broke", ""), "coarse": had.get("coarse") or "", "near": form.get("near") or "",
                            "answers": [{"safety": a.get("safety"), "movement": a.get("movement")} for a in form.get("answers") or []]}
         self._ready = (task, row, box["text"], best["made"].shape, form["cage"] if form else "")
         self._write()

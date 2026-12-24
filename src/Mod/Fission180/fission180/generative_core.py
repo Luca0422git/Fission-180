@@ -56,6 +56,7 @@ DEFAULTS = {
 }
 MARGIN = 0.2
 MOST_SAFE = 10.0  # the Static Stress study shows no safety factor above 15, and a part has to be shown to be a little better than asked
+UNSOUND = 3  # bodies that do not come out sound, beside those
 TRIES = 6  # bodies the real study may judge for one outcome at most
 SEARCHES = 3  # of them, found by the optimizer; the others are one of those with its ribs evenly thicker or thinner
 ANGLES = (20.0, 70.0)  # degrees: the overhang angles a print can have (flatter ones no printer bridges, steeper ones leave no shape)
@@ -243,6 +244,8 @@ def _verdict(row, goal):
     answers = row.get("answers") or [{"safety": row["safety"], "movement": row.get("movement") or 0.0}]
     more = shape_study_core.once_more(answers, *asked)
     found = shape_study_core.together(answers, *asked, (row.get("broke") or ONE_MESH.strip()) if more else None)
+    if row.get("coarse"):
+        found["coarse"] = row["coarse"]
     state, why = shape_study_core.verdict(found, *asked)
     if state == shape_study_core.GOOD:
         return MEETS, ""
@@ -506,11 +509,18 @@ def form_text(row, length=None, mass=None):
     return out
 
 
+def used(tries, refused=()):
+    """How many of an outcome's TRIES are gone. A body that did not come out sound cost no study, so the first UNSOUND ones are extra
+    (two of six were lost like that, 2026-12-24)."""
+    unsound = sum(r.get("made") is None for r in refused)
+    return len(tries) + len(refused) - min(unsound, UNSOUND)
+
+
 def after_refusal(goal, tries, refused, least=0.0, most=float("inf")):
     """next_try's row after a body that did not come out sound or that no study could be made of, or None. refused: [{"shape", "mass"
     (kg, asked for), "searched" (what its search gave), "density" (None: no shape was found at all)}], the newest last. It is a try that
     failed: the shape gets another chance with thicker ribs, where narrow places close, and then another weight is searched."""
-    if len(tries) + len(refused) >= TRIES:
+    if used(tries, refused) >= TRIES:
         return None
     last = refused[-1]
     best = min((t["mass"] for t in tries if t["good"] and t["mass"]), default=None)
@@ -537,7 +547,7 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=(), thinner=True
     gets steadily stronger with its weight: that is how the limit is met, with the shape that gets there lightest. Where none
     does (shape None) a new search is made for the mass. A body that holds is not the end while tries are left: another search with less
     material may hold too (its strength is another one's), and when the searches are made, the lightest shape with thinner ribs."""
-    if not tries or len(tries) + len(refused) >= TRIES:
+    if not tries or used(tries, refused) >= TRIES:
         return None
     if goal["goal"] != LIGHT and (goal.get("mass") or any(t["good"] for t in tries)):
         return None  # (the stiffest part: a mass that was asked for stays; without one it gets heavier until it holds)
@@ -637,7 +647,7 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True)
         next_ = max((t for t in lighter if (t.get("shape") == best.get("shape")) == own), key=lambda t: t["mass"], default=None)
         if next_ is not None:
             why.append("%s with %s %s" % ("this shape" if own else "another shape", say(next_["mass"]),
-                                          "is too close to the limit to rely on" if next_.get("unsure") else "did not hold"))
+                                          "is too close to the limit to rely on" if next_.get("unsure") and (next_.get("found") or 0) >= goal["safety"] else "did not hold"))
         elif own:
             floor = any(t.get("floor") for t in mine)
             if floor:
@@ -645,11 +655,14 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True)
         elif floor:  # (what is true of other shapes, once this one is at its end)
             others = [t for t in tries if t.get("shape") != best.get("shape") and (t.get("searched") or t["mass"]) < best["mass"]]
             why.append("another shape searched with less came out heavier" if others else "no other shape was searched with less")
+    held = min((t for t in tries if t["good"] and not t.get("met", True) and t["mass"] and t["mass"] < WORTH * best["mass"]), key=lambda t: t["mass"], default=None)
+    if held is not None:
+        why.append("one with %s held but is not what was asked%s" % (say(held["mass"]), " (%s)" % held["missed"] if held.get("missed") else ""))
     if not thinner:
         why.append("thinner ribs would go under the thinnest wall you asked for")
     if any(t["mass"] < best["mass"] for t in refused):
         why.append("lighter ones did not come out sound")
-    if len(tries) + len(refused) >= TRIES:
+    if used(tries, refused) >= TRIES:
         why.append("all %d weights one part may try were used" % TRIES)
     if not why:
         why.append("almost all of it is what you keep" if best["mass"] < 1.1 * least else "no lighter one was found")
@@ -664,7 +677,7 @@ def no_stronger(goal, tries, refused=(), most=float("inf")):
     checked, failed, heavy = len(tries), len(refused), max(t["mass"] or 0.0 for t in tries)
     count = "%d %s checked%s" % (checked, "body was" if checked == 1 else "bodies were",
                                 ", %d more did not come out sound" % failed if failed else "")
-    if checked + failed >= TRIES:
+    if used(tries, refused) >= TRIES:
         return "All %d tries are used up: %s." % (TRIES, count)
     if heavy * THICKER_BY > most:
         return "The space has no room for much more than that (%s)." % count
@@ -700,6 +713,44 @@ def _sides(points, triangles):
 def volume(points, triangles):
     p = np.asarray(points, float)[np.asarray(triangles, np.int64)]
     return float(np.einsum("ij,ij->i", p[:, 0], np.cross(p[:, 1], p[:, 2])).sum() / 6.0)
+
+
+def _in_the_way(points, triangles, mouth, out, radius):
+    """Whether a rod of that radius, pushed out of a hole's mouth, runs into the surface somewhere."""
+    out = np.asarray(out, float) / np.linalg.norm(out)
+    side = np.cross(out, (1.0, 0.0, 0.0) if abs(out[0]) < 0.9 else (0.0, 1.0, 0.0))
+    side /= np.linalg.norm(side)
+    turn = np.stack([side, np.cross(out, side)], axis=1)
+    p = np.asarray(points, float) - np.asarray(mouth, float)
+    flat, high = p @ turn, p @ out
+    t = np.asarray(triangles, np.int64)
+    t = t[high[t].max(axis=1) > 0.05 * radius]
+    a, b, c = (flat[t[:, i]] for i in range(3))
+
+    def cross(u, v):
+        return u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]
+
+    whole = cross(b - a, c - a)
+    some = np.abs(whole) > 1e-12
+    a, b, c, whole, h = a[some], b[some], c[some], whole[some], high[t[some]]
+    for spot in [np.zeros(2)] + [0.9 * radius * np.array([math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)]) for k in range(8)]:
+        u, v = cross(spot - a, c - a) / whole, cross(b - a, spot - a) / whole
+        inside = (u >= 0) & (v >= 0) & (u + v <= 1)
+        if (inside & (h[:, 0] + u * (h[:, 1] - h[:, 0]) + v * (h[:, 2] - h[:, 0]) > 0.05 * radius)).any():
+            return True
+    return False
+
+
+def shut_holes(points, triangles, kept, bores):
+    """The names of the kept bodies with a hole that nothing gets into straight any more: new material stands before each of its mouths.
+    kept: [(points, triangles)]; bores: [(the body's name, radius, [(mouth, which way it opens)])]. What the kept bodies shut
+    themselves the person drew."""
+    out = []
+    for label, radius, mouths in bores:
+        free = [(at, way) for at, way in mouths if not any(_in_the_way(p, t, at, way, radius) for p, t in kept)]
+        if free and all(_in_the_way(points, triangles, at, way, radius) for at, way in free) and label not in out:
+            out.append(label)
+    return out
 
 
 def _kept(points, triangles, bad, kept):

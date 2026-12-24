@@ -266,7 +266,8 @@ def broken(make, problem, density):
     them are kept areas or cells next to one (the person asked for those)}.
 
     Print: material with nothing under it (in the layer below, within the overhang angle). Mill: places without material that
-    no tool reaches: from every way there is something above them. Cut: cells that differ from others in their column."""
+    no tool reaches: from every way there is something above them; with `problem.clear` (bool cells that stay free) those too, where
+    it is not the kept areas alone that shut them in. Cut: cells that differ from others in their column."""
     full = np.asarray(density) >= 0.5
     solid = problem.solid
     if isinstance(make, Print):
@@ -284,23 +285,8 @@ def broken(make, problem, density):
                 bad[layer] |= v[layer] & ~carried
         bad = _back(bad, axis, sign)
     elif isinstance(make, Mill):
-        bad = solid & ~full
-        for axis, sign in (axis_of(w, "tool direction") for w in make.ways):
-            covered = np.logical_or.accumulate(_turned(full, axis, sign), axis=0)
-            if make.tool > 1.5 * problem.grid.step:
-                radius = make.tool / 2 / problem.grid.step
-                n = int(math.floor(radius))
-                line = np.arange(-n, n + 1)
-                disc = (line[:, None] ** 2 + line[None, :] ** 2 <= radius**2)[None]
-                big = np.pad(covered, ((0, 0), (2 * n, 2 * n), (2 * n, 2 * n)))
-                centre = ~scipy.ndimage.binary_dilation(big, disc)
-                covered = ~scipy.ndimage.binary_dilation(centre, disc)[:, 2 * n : -2 * n, 2 * n : -2 * n]
-            covered = _back(covered, axis, sign).copy()
-            if make.depth:
-                turned = _turned(solid, axis, sign)
-                first = int(np.flatnonzero(turned.any(axis=(1, 2)))[0])
-                _turned(covered, axis, sign)[first + int(math.floor(make.depth / problem.grid.step + 1e-6)) :] = True
-            bad &= covered
+        behind = _behind_all(make, problem, full)
+        bad = solid & ~full & behind
     elif isinstance(make, Cut):
         axis, _sign = axis_of(make.way, "cutting direction")
         some = (full & solid).any(axis=axis, keepdims=True)
@@ -310,6 +296,29 @@ def broken(make, problem, density):
     near = problem.keep
     if near.any() and scipy is not None:
         near = scipy.ndimage.binary_dilation(near)
-    return {
-        "cells": bad, "share": float(bad.sum()) / max(int(full.sum()), 1), "kept": int((bad & near).sum()),
-    }
+    kept, clear = int((bad & near).sum()), getattr(problem, "clear", None)
+    if clear is not None and isinstance(make, Mill):  # (a place that stays free, shut in by new material: a bolt's head under a rib)
+        bad = bad | clear & ~full & behind & ~_behind_all(make, problem, problem.keep)
+    return {"cells": bad, "share": float(bad.sum()) / max(int(full.sum()), 1), "kept": kept}
+
+
+def _behind_all(make, problem, full):
+    """bool cells no tool reaches: behind a cell of `full`, or too tight beside one, from every way."""
+    out = np.ones(full.shape, bool)
+    for axis, sign in (axis_of(w, "tool direction") for w in make.ways):
+        covered = np.logical_or.accumulate(_turned(full, axis, sign), axis=0)
+        if make.tool > 1.5 * problem.grid.step:
+            radius = make.tool / 2 / problem.grid.step
+            n = int(math.floor(radius))
+            line = np.arange(-n, n + 1)
+            disc = (line[:, None] ** 2 + line[None, :] ** 2 <= radius**2)[None]
+            big = np.pad(covered, ((0, 0), (2 * n, 2 * n), (2 * n, 2 * n)))
+            centre = ~scipy.ndimage.binary_dilation(big, disc)
+            covered = ~scipy.ndimage.binary_dilation(centre, disc)[:, 2 * n : -2 * n, 2 * n : -2 * n]
+        covered = _back(covered, axis, sign).copy()
+        if make.depth:
+            turned = _turned(problem.solid, axis, sign)
+            first = int(np.flatnonzero(turned.any(axis=(1, 2)))[0])
+            _turned(covered, axis, sign)[first + int(math.floor(make.depth / problem.grid.step + 1e-6)) :] = True
+        out &= covered
+    return out
