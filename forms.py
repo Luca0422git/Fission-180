@@ -20,7 +20,10 @@ NAMES, LONGEST = ("valid", "mesh", "volume", "holes", "near"), 1200
 def one(tree, out, name):
     sys.path.insert(0, os.path.join(tree, "src", "Mod", "Fission180"))
     import FreeCAD, Part, numpy as np  # noqa: F401
-    from fission180 import mesh_distance_core, simulation, voxel_core, voxel_solid as vs
+    from fission180 import mesh_boolean_core, mesh_distance_core, simulation, voxel_core, voxel_solid as vs
+    if not hasattr(mesh_boolean_core, "_grid_pairs"):  # (a checkout from before the faster search: else the step's two minutes run out)
+        import new_search
+        mesh_boolean_core._box_pairs = new_search._box_pairs
     folder, row = os.path.join(HERE, "bodies", name), {"is": {}}
 
     def read(path):
