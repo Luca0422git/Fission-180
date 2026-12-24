@@ -498,6 +498,20 @@ def lost_gap_words(near, finer=True):
             "than shown. %s (or none, if they really touch)." % (_named(said), LOST_GAPS, what))
 
 
+def across_words(across):
+    """across: [(part, the part whose heat's way is lost, mm)] joined only by air that the grid does have."""
+    said = ["%s and %s (%.2g mm)" % row for row in across]
+    return ("The heat also goes through the thin air between %s: what is lost on the far side makes %s warmer too."
+            % (_named(said), _named([row[0] for row in across])))
+
+
+def less_words(less):
+    """less: {part: share of its rise over the room} for parts that a lost gap reaches only a little."""
+    names = sorted(less, key=less.get, reverse=True)
+    return ("What is lost in the heat's way may also make %s warmer than shown: by up to about %d %% of the rise over the room."
+            % (_named(names), max(1, round(100.0 * less[names[0]]))))
+
+
 def gaps_first(notes):
     """The sentences with a lost gap in front: there the drawing must change, so nobody should try a finer grid first."""
     return sorted(notes, key=lambda note: LOST_GAPS not in note)
@@ -550,6 +564,15 @@ def split_words(share, grid):
     finer = {"fast": " Airflow Settings: choose Normal or Fine for a surer result.", "normal": " Airflow Settings: choose Fine for a surer result."}
     return ("How the fan's air divides between the slots is known to about %d %%, so parts may really be warmer than shown.%s"
             % (max(1, round(100.0 * share)), finer.get(grid, "")))
+
+
+WIDER_TOLD = 1.1  # a gap that is so many times wider on the grid than drawn is said
+
+
+def wider_words(doubt, drawn, there, grid):
+    finer = {"fast": " Airflow Settings: choose Normal or Fine for a surer result.", "normal": " Airflow Settings: choose Fine for a surer result."}
+    return ("A gap of %.2g mm is %.2g mm wide on this grid: up to %d %% too much air can go through it, so parts may really be "
+            "warmer than shown.%s" % (drawn, there, max(1, round(100.0 * doubt)), finer.get(grid, "")))
 
 
 def grid_doubt(notes):

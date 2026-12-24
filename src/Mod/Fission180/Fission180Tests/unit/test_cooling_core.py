@@ -521,6 +521,17 @@ class Tools(unittest.TestCase):
         self.assertIn("choose Fine", cool.split_words(0.182, "normal"))
         self.assertNotIn("Settings", cool.split_words(0.182, "fine"))
 
+    def test_heat_through_thin_air_and_wider_gaps(self):
+        said = cool.across_words([("Chip", "Spreader", 0.15)])
+        self.assertIn("between Chip and Spreader (0.15 mm)", said)
+        self.assertIn("makes Chip warmer", said)
+        self.assertIn("make Alone, Far warmer than shown: by up to about 6 %", cool.less_words({"Far": 0.02, "Alone": 0.06}))
+        said = cool.wider_words(1.25, 1.6, 2.4, "normal")
+        self.assertIn("1.6 mm is 2.4 mm wide", said)
+        self.assertIn("125 %", said)
+        self.assertIn("choose Fine", said)
+        self.assertNotIn("Settings", cool.wider_words(1.25, 1.6, 2.4, "fine"))
+
     def test_a_layer_the_grid_does_not_have(self):
         one = cool.lost_layer_words(["Sleeve"], False)
         self.assertIn("Sleeve is too thin for the grid: heat passes there as if it were not drawn", one)

@@ -64,10 +64,12 @@ a test's size and not a study's.
 | Closed case with one end and the lid as grilles that are not drawn, 40 % open | chip 91.2 °C; 6.47 x 10⁻⁵ m³/s in and out; leaves at 38.5 °C | as much out as in | 0.01 % |
 | The same on the Normal grid, 198,000 cells, 150 s | chip 88.5 °C, may be off by 3.4 °C for the grid | | 0.001 % |
 | Fan, 3 m³/h | chip 68.7 °C; the air leaves at 26.59 °C | 26.70 °C by P / (rho c Q) | 0.01 % |
-| The same fan on the Normal grid, 198,000 cells, 278 s | chip 64.7 °C, may be off by 4.0 °C for the grid; against 85 °C "Stays cool enough", with all doubts up to 84 °C; the air leaves at 26.51 °C | 26.67 °C by P / (rho c Q) | 0.02 % |
+| The same fan on the Normal grid, 198,000 cells, 278 s | chip 64.7 °C, may be off by 4.0 °C for the grid; against 85 °C "Stays cool enough", with all doubts up to 80 °C; the air leaves at 26.51 °C | 26.67 °C by P / (rho c Q) | 0.02 % |
 | A fan with a data sheet (4 m³/h free, 10 Pa at most), without and with a guard on its hole, 25 % open | 2.95 m³/h at 2.63 Pa, chip 68.9 °C; 1.02 m³/h at 7.45 Pa, chip 76.4 °C | the fan's own line: 2.95 and 1.02 m³/h at those pressures | 0.06 % |
 | The fan with a fixed flow, without and with that guard | chip 68.7 °C both times; the fan must make 2.75 and 64.4 Pa | the flow is given, so only the pressure may change; few small fans make 64 Pa | 0.01 % |
 | Chip, spreader, 0.09 mm of air, sink; the same with 0.11 mm; 5 W, limit 180 °C | chip 138.7 °C, "Not judged"; 266.7 °C, "Too hot" | the gap must count for the chip too, though the spreader is between; a part that touches none keeps its verdict | |
+| Chip, 0.15 mm of air, spreader with a boss of 7 x 7 mm, 0.09 mm of air, sink; the same with 0.11 mm; 5 W, limit 205 °C | chip 148.7 °C, "Not judged"; 222.7 °C, "Too hot" | the lost gap must count through the air too | |
+| How much warmer the chip there really gets, by the guess with one temperature per part; 0.15, 1.5 and 5 mm of air to the spreader | rise x 1.50, 1.13, 1.02 | solved with the gap: x 1.61, 1.16, 1.02 | the study counts twice the guess |
 | A pin in a bore with a plastic sleeve of 0.06 mm that the grid does not have | chip 112.5 °C | must say "Not judged" | |
 | The fan's slots with six cells each instead of one | chip 64.37 instead of 68.71 °C | the change must lie inside the doubt that is left: 6.6 °C for the grid alone | |
 | A sink drawn 0.08 mm over the chip | chip 84.2 °C, sink 84.1 °C | both must say "Not judged", with the gap named before any finer grid | 0.003 % |
@@ -122,14 +124,19 @@ grid is coarse for the warm air around the case, and for a grille whose hole siz
 of 1 mm would brake slow air (warm air that rises by itself; up to 100 %). The first of these is not charged to slots and holes through
 which a fan's fixed flow must go: the fan sets how much air passes there, not the grid. That holds only when every fan has a fixed
 flow, closing those slots would shut the inside off from the room, each is cut into one body that makes no heat and is no deeper than 3 times its
-width, and in the result the air goes one way through them and adds up to the fan's flow. Then only how the air divides between them stays
-in doubt. Gaps between parts, cooling fins, fans with a data sheet and slots without a fan are charged in full. Checked by giving every slot
+width (of a fan's own hole only what the wall goes round, not what lies behind it), and in the result the air goes one way through them and adds up to the fan's flow. Then only how the air divides between them stays
+in doubt: each slot is taken to get size x (1 + 2/n²) of it on the grid and its drawn size in reality, and the slot that gets the most too much
+sets the doubt. By hand, slots of 9 and 1.6 mm with 5 and 2 cells: 60 % too much in the small one. Gaps between parts, cooling fins, fans with a data sheet and slots without a fan are charged in full. A straight gap that is over 1.1 times wider on the grid than drawn (a slot of 1.6 mm
+can become 2.4, where the grid has one line for two close faces) is said, and its extra width counts as air too much. Checked by giving every slot
 six cells (`fans_slots`): the chip changed by -4.4 °C on a small grid with 1 cell in the slots (stated for the grid alone: 6.6) and by -0.6 °C on the Normal one with 2
 (stated: 4.0). All of it stands in the way of a green ("Under its limit,
 but not surely"); none of it takes a red back.
 
 Not judged at all: a part beside a gap the grid lost (drawn 0.1 mm wide or less: no grid has it), a part too thin or too small for the
-grid, every part joined to one of these by touching, over any number of parts (the heat goes on through them), and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
+grid, every part joined to one of these by touching, over any number of parts (the heat goes on through them), every part that thin
+air joins to these so well that the lost gap may make it warmer by more than a quarter of its rise (twice what a guess with one temperature per part
+gives: heat goes over where parts touch, through still air of 0.026 W/(m K) between them plus radiation, and off into the room; once with the lost gap, once without;
+less than a quarter is one more doubt, and is said), and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
 than the study gives its parts, nothing is judged (red); heat on a body that stands for a fan or a grille is refused before the solve.
 Results of a design that has changed since show no green: "Out of date: solve again", in the window, the legend, the panel and
 the AI tools' answer.
@@ -283,8 +290,10 @@ Later changes (the doubt, two things in one hole, closed gaps) left all 59 quick
   has both thick parts and such a sheet it can run too well (cool side). The study names the body.
 - **Flat faces up to 0.1 mm apart** touch on almost every grid, though such a gap keeps much heat back: in one case a chip showed
   96 °C under a sink drawn 0.08 mm above it and 160 °C at 0.12 mm (cool side). The study names the two bodies and does not judge them.
-  Between curved or slanted faces the study notices such a gap from 0.05 mm on: 40 of 40 tried (a pin in a bore, a ball in a cup,
-  faces tilted by 3, 8 and 30 degrees; 0.05 to 0.1 mm; 60,000 and 200,000 cells). At 0.03 mm it missed 3 of 10.
+  A place where two parts touch on the grid and have air between them as drawn is said when it is more than 5 % of what the two really have
+  in common, however large the parts are (`every_false_touch`). From 0.05 to 0.1 mm every one tried was noticed, on 60,000 and 200,000 cells: a pin in a
+  bore, a ball in a cup, faces tilted by 3, 8 and 30 degrees (40 of 40); pins in blocks of 50, 80 and 120 mm (24 of 24; an earlier version missed 12 of these);
+  square, leaning and threaded pins, four small feet, a foil between two gaps. At 0.03 mm it missed 3 of 10.
 - **Two things in one hole**: a guard or a filter on the hole of a fan brakes the air and stops radiation as if it lay
   behind it. Two fans in one hole are refused.
 - **Long eddies behind steps and tall parts** end 7 to 14 % too early on few cells, 1 to 3 % on many. One that still grows very
