@@ -41,7 +41,8 @@ tools: {name: {"title", "category", "ribbon", "input_schema"}} of the tools that
 
 import re
 
-from . import everyday
+from .. import simulation_nonlinear_core as nl
+from . import everyday, study_kinds
 
 # -- workspaces -------------------------------------------------------------------------------
 # (key, as the window names it, what is in it). Every tool works from any workspace: an AI never
@@ -53,6 +54,7 @@ WORKSPACES = (
     ("animation", "ANIMATION", "storyboards, explode, transforms, callouts, video"),
     ("render", "RENDER", "photo-like pictures: light, background, camera"),
     ("generative", "GENERATIVE DESIGN", "parts grown between what must be there: bodies to keep and avoid, outcomes"),
+    ("electronics", "ELECTRONICS", "circuits and boards: schematic, 2D PCB, 3D PCB, parts library, files for the maker"),
     ("drawing", "DRAWING", "drawings of the design: views, dimensions, tables, PDF / DXF"),
     ("view", "VIEW", "nothing but the visible bodies, full screen on black (see-through XR glasses)"),
 )
@@ -88,6 +90,7 @@ CATEGORY_WORKSPACE = {
     "manufacture": "manufacture",
     "animation": "animation",
     "render": "render",
+    "electronics": "electronics",
 }
 # The design workspace's ribbon tabs (show_workspace's tab), as ribbon_config.TABS names them.
 DESIGN_TABS = ("solid", "surface", "mesh", "sheet_metal", "plastic", "utilities")
@@ -267,8 +270,10 @@ GOALS = (
     ("plastic part, injection moulding, bosses, snap fits, lip, design advice",
      ("plastic_rule", "boss", "snap_fit", "lip", "design_advice")),
     ("will it break, strength, stress, load, force, safety factor, simulation, FEA, natural "
-     "frequency, vibration, resonance, buckling, temperature, heat, cooling",
+     "frequency, vibration, resonance, buckling, temperature, heat, cooling, large bending, yielding, "
+     "rubber, nonlinear",
      ("create_study", "add_constraint", "add_load", "solve_study", "study_results")),
+    ("drop test, dropped, fall, impact, hit, crash, collision", ("drop_test", "create_study")),
     ("which size is strong enough, compare variants by strength and weight, lightest configuration",
      ("edit_configurations", "create_study", "solve_configurations")),
     ("CNC, milling, machining, toolpaths, G-code, post process",
@@ -338,6 +343,18 @@ GOALS = (
      ("show_workspace",)),
     ("construction plane, offset plane, axis, point", ("construct_plane", "construct_axis",
                                                        "construct_point")),
+    ("electronics, circuit, circuit board, pcb, schematic, kicad, start an electronics design",
+     ("electronics_design", "electronics_schematic", "electronics_board", "electronics_info")),
+    ("draw a schematic, wire parts, connect pins, net label, resistor value",
+     ("electronics_schematic", "electronics_library")),
+    ("lay out a board, board outline, place parts, route tracks, traces, via, copper pour, ground plane, net class, layers",
+     ("electronics_board", "electronics_picture")),
+    ("find a resistor, capacitor, LED, connector, chip, footprint, make an electronic part",
+     ("electronics_library",)),
+    ("check a circuit, ERC, DRC, clearance errors, unrouted connections", ("electronics_check", "electronics_info")),
+    ("simulate a circuit, SPICE, voltage and current, how fast does it blink, oscillator, filter, frequency response",
+     ("electronics_simulate",)),
+    ("order a board, gerber, drill files, parts list BOM, pick and place", ("electronics_export",)),
     ("plan the job, what tools to use, how to start", ("plan_approach",)),
     ("ask the person questions", ("ask_person",)),
     ("documentation, how does a tool work, examples, recipes",
@@ -560,6 +577,14 @@ QUESTIONS = {
         None,
     ),
     "safety": ("What safety factor is enough?", "2"),
+    "movement": (
+        "Which part moves, in which direction and how far?",
+        "the smaller part, until it sits where the design has it",
+    ),
+    "fall": (
+        "How far does it fall, onto what, and on which side, edge or corner (or what hits it, and how fast)?",
+        "1 m onto a hard floor: as it stands, then on a corner",
+    ),
     "heat": (
         "What heats it (how many watts, or which face is how hot), and what cools it (still air, "
         "a fan, water, and how warm that is)?",
@@ -674,6 +699,10 @@ def _answered(qid, text, facts):
         )
     if qid == "chip_heat":
         return bool(re.search(r"(?<![a-z0-9])\d+(?:\.\d+)? ?(?:w|watts?)(?![a-z])", text))
+    if qid == "movement":
+        return bool(re.search(r"(?<![a-z0-9])(?:mov|push|press|slid)\w* [^.]{0,40}\d ?(?:mm|cm|in)(?![a-z])", text))
+    if qid == "fall":
+        return bool(_fall_height(text)) or bool(re.search(_NUMBER + r" ?(?:m/s|mm/s|km/h|mph)", text))
     if qid == "fixed_where":
         return has(text, "fixed", "bolted", "clamped", "held at", "mounted", "attached")
     if qid == "machine":
@@ -1497,6 +1526,14 @@ def study_type(text):
         and (asked or _HEAT_ASKED.search(text) or has(text, "enough", "cool"))
     )):
         return "electronics_cooling"
+    if has(text, "mou?ld ?flow", "mou?ld(?:ing)? fill\\w*", "fill (?:the|a|its) mou?ld", "weld lines?", "air traps?", "short shot",
+           "injection (?:pressure|locations?|time)") or (
+        asked and has(text, "injection mou?ld\\w*") and has(text, "simulat*", "stud(?:y|ies)", "fill*", "analys*", "analyz*")
+    ):  # fmt: skip
+        from .. import simulation_core
+
+        if simulation_core.study_type_available("injection_molding"):
+            return "injection_molding"
     heat = has(text, "thermal (?:study|analysis|simulation|behaviou?r|stress)", "heat transfer") or (
         asked and has(text, "thermal*", "temperatures?")
     )
@@ -1512,7 +1549,73 @@ def study_type(text):
         asked or has(text, "buckling", "load*", "force*", "not buckle", "never buckle*", "kg", "kilos?", "newtons?")
     ):
         return "buckling"
+    for kind, asks in ((nl.EVENT, _falls), (nl.QUASI, _snaps), (nl.NONLINEAR, _bends_far)):
+        if study_kinds.available(kind) and asks(text):
+            return kind
     return ""
+
+
+def _falls(text):
+    """A drop or an impact."""
+    return has(
+        text, "drop tests?", "impact (?:tests?|stud(?:y|ies)|analysis|simulations?|loads?|forces?)", "event simulations?"
+    ) or bool(_DROPPED.search(text))
+
+
+_HEIGHTS = (("mm|millimet(?:re|er)s?", 1.0), ("cm|centimet(?:re|er)s?", 10.0), ("m|met(?:re|er)s?", 1000.0),
+            ("ft|feet|foot", 304.8), ("in|inch(?:es)?", 25.4))  # fmt: skip
+
+
+def _drops(text):
+    """A fall onto something (not something that flies in)."""
+    return has(text, "drop tests?", "drop*", "falls?", "falling")
+
+
+def _fall_height(text):
+    """How far it falls (mm), 0.0 when the request does not say it."""
+    if not _drops(text):
+        return 0.0
+    for unit, size in _HEIGHTS:
+        found = re.search(r"(?<![a-z0-9.])(\d+(?:\.\d+)?) ?(?:%s)(?![a-z/])" % unit, text)
+        if found and (has(text, "from", "drop tests?") or re.search(r"\bhigh\b", text)):
+            return float(found.group(1)) * size
+    return 0.0
+
+
+def _snaps(text):
+    """A slow movement with parts that snap or press together."""
+    if has(text, "quasi.?static", "(?:push|snap|press|insertion|assembly|pull|retention)\\w*(?: in| out| on| off)? forces?"):
+        return True
+    joint = has(
+        text, "snaps?.?(?:fits?|hooks?|ins?|into|on|onto|over|together|tabs?|joints?)", "clips? (?:in|on|over|together)", "(?:press|interference|shrink).?fit*",
+        "(?:push|press)(?:es|ed|ing)?(?: \\w+){0,4} (?:in|into|onto|through)", "latch*", "cantilever hooks?",
+    )  # fmt: skip
+    asked = has(
+        text, "forces?", "stress*", "strains?", "break*", "snaps? off", "crack*", "simulat*", "analys*", "analyz*",
+        "how hard", "how much force", "survive*", "yield*", "strong enough", "too (?:stiff|tight)", "hold*",
+    )  # fmt: skip
+    return joint and asked
+
+
+def _bends_far(text):
+    """More than Static Stress can say: large movements, a material past its yield point, rubber."""
+    if has(text, "nonlinear", "non linear", "large (?:deformations?|deflections?|displacements?|movements?)"):
+        return True
+    if has(text, "bends? for good", "permanent(?:ly)? (?:bend\\w*|bent|deform\\w*|set|strain)", "plastic(?:ally)? "
+           "(?:deform\\w*|strain|hinge)", "past (?:its |the )?yield*", "stays? bent", "elasto.?plastic"):  # fmt: skip
+        return True
+    rubber = has(text, "rubber", "silicone", "hyperelastic*", "tpu", "elastomer*", "gasket", "o ring")
+    asked = has(text, "simulat*", "analys*", "analyz*", "calculate", "stud(?:y|ies)", "how far", "how much")
+    return rubber and asked and has(
+        text, "squash*", "squeez*", "compress*", "stretch*", "force*", "stress*", "deform*", "load*"
+    )
+
+
+_DROPPED = re.compile(
+    r"(?<![a-z])(?:surviv\w*|withstand|break\w*|crack\w*|happens|damag\w*|simulat\w*|test)(?![a-z]).{0,40}(?<![a-z])"
+    r"(?:drops?|dropped|falls?|falling|hits?)(?![a-z])"
+    r"|(?<![a-z])(?:drops?|dropped|falls?)(?![a-z]).{0,40}(?<![a-z])(?:surviv\w*|break\w*|crack\w*|metre|meter|m high)(?![a-z])"
+)
 
 
 _STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
@@ -1547,7 +1650,97 @@ _STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
         "the temperatures, and the stress and movement they cause",
         ["material", "heat", "fixed_where", "safety"],
     ),
+    "injection_molding": (
+        "estimate how molten plastic fills it (Injection Molding)",
+        "whether it fills, the pressure, clamp force, weld lines and air traps: an estimate, say so",
+        ["material"],
+    ),
+    nl.NONLINEAR: (
+        "find out how it bends far, yields or stretches (Nonlinear Static Stress)",
+        "every moment: how far it moves, its stress, the strain that stays, how far it could be followed",
+        ["material", "fixed_where", "load"],
+    ),
+    nl.QUASI: (
+        "find out what a slow movement does to it (Quasi-Static Event Simulation)",
+        "forces: the force it takes to push it in and pull it out, with its largest; every moment: its stress, "
+        "the strain that stays, where it touches",
+        ["material", "fixed_where", "movement"],
+    ),
+    nl.EVENT: (
+        "find out what a fall or an impact does to it (Event Simulation)",
+        "forces: how hard the hit is and when; contact: how long it lasts; every moment: its stress, speed and "
+        "the strain that stays",
+        ["material", "fall"],
+    ),
 }
+# what a study cannot answer, and what to do about it (the types that cannot be solved are not promised)
+_SMALL_ONLY = (
+    "Static Stress takes small movements and a material that springs back. Past about a tenth of the "
+    "part's length or half the thickness of a thin plate, or past the yield strength, "
+)
+
+
+_EVENT_NOTES = (  # (the ramp's rule: docs/fission180/dev/research/fusion-event.md, R9)
+    "Follow only the hit, never the fall: drop_test starts the part just above the floor with its speed. A run "
+    "takes minutes to hours. Keep it short: a coarse mesh first (half the element size is about eight times the "
+    "work or more), event_duration 0.001 s, small details left out (study_settings simplify), what is far "
+    "stiffer made rigid. study_results says when the parts still touch at the end: only then double "
+    "event_duration (a soft or bending part touches for milliseconds).",
+    "Static Stress is enough, in seconds, for a part that is stopped softly (foam, a damped mount) over a known "
+    "way: add_load linear_global with the deceleration g x height / way. It holds when the force takes three or "
+    "more periods of the part's lowest frequency (a modal study) to come on; one that is there at once counts "
+    "double, and a hit on a hard floor needs the event study.",
+    "It is a guide, never a promise that a part is safe to drop: nothing tears or cracks in it, and many "
+    "plastics are more brittle when they are hit fast. Look at a corner and an edge too: they are stressed far "
+    "more than a flat face.",
+)
+
+
+def _study_notes(kind):
+    """What to know about a study before it is made, by its type and by the types there are."""
+    if kind == nl.EVENT:
+        return list(_EVENT_NOTES)
+    if nl.stepped(kind):
+        notes = [
+            "It is solved step by step: tens of seconds to minutes, so start coarse (study_settings "
+            "mesh_size, steps 10) and read followed_to: less than 1 means the solver could not follow the "
+            "part further, often because it gave way there."
+        ]
+        if kind == nl.NONLINEAR:
+            notes.append(
+                "To see what stays bent, let the load off again (study_settings load_curve unload). Set how "
+                "the material behaves with set_study_material behaviour when its data is known."
+            )
+        if kind == nl.QUASI:
+            notes.append(
+                "Put the parts where they start, just before they touch: they meet by themselves, no contact "
+                "has to be set. Move one part by a distance (prescribed_translation), not by a force: past the "
+                "tightest point a force would throw it. Every body needs a constraint; a stiff part made rigid "
+                "saves time. A mesh of one element in a thin hook is too coarse: local_mesh_control on it."
+            )
+        return notes
+    notes = []
+    follow = study_kinds.available(nl.NONLINEAR)
+    if kind == "static_stress":
+        notes.append(
+            _SMALL_ONLY
+            + (
+                "and for rubber or parts that open or slide a lot, make a nonlinear_static study instead%s."
+                % (
+                    study_kinds.when(nl.QUASI, " (a snap fit, a clip or a press fit: a quasi_static one)")
+                    + study_kinds.when(nl.EVENT, "; for a fall or a blow an event one")
+                )
+                if follow
+                else "its numbers are only a warning, and Fission 180 cannot follow the part further yet."
+            )
+        )
+    else:
+        notes.append(
+            "Fission 180's study of this type is for small movements and a material that stays elastic."
+        )
+    if kind in ("thermal", "thermal_stress"):
+        notes.append("Temperatures are those that have settled (over time: study_settings heat_over_time).")
+    return notes
 
 
 def _route_strength(text, facts, target):
@@ -1556,12 +1749,14 @@ def _route_strength(text, facts, target):
     kind = study_type(text) or "static_stress"
     goal, found, questions = _STUDY_GOALS[kind]
     steps = []
-    notes = [
-        "Fission 180's studies are linear and steady: small movements, a material that stays "
-        "elastic, temperatures that have settled. No drop tests or fatigue."
-        if kind != "electronics_cooling"
-        else "Electronics Cooling is for air and heat in and around a case, steady: a good guide, not a measurement."
-    ]
+    notes = _study_notes(kind)
+    if kind == "injection_molding":
+        notes = [
+            "The fill is an estimate: a pressure is easily off by 30 %, and the runner, packing and "
+            "warping are left out. Say that with every number."
+        ]
+    if kind == "electronics_cooling":
+        notes = ["Electronics Cooling is for air and heat in and around a case, steady: a good guide, not a measurement."]
     if studies:
         notes.append(
             "The design has %d stud%s already (%s): check it with precheck_study before making "
@@ -1572,7 +1767,7 @@ def _route_strength(text, facts, target):
                 ", ".join(s.get("label") or s.get("id") or "?" for s in studies[:3]),
             )
         )
-    else:
+    elif kind != nl.EVENT or not _drops(text):  # (drop_test makes its own)
         name = goal[goal.rindex("(") + 1 : -1]
         args = None if kind == "static_stress" else {"type": kind}
         steps.append(_step("create_study", "a %s study of the design" % name, args))
@@ -1600,22 +1795,79 @@ def _route_strength(text, facts, target):
         "modal": [held],
         "thermal": [heated],
         "thermal_stress": [heated, held],
-    }[kind]
+        "injection_molding": [
+            _step(
+                "add_load",
+                "where the melt comes in: near the middle, on a thick wall, on a side nobody sees",
+                {"kind": "injection_location"},
+            )
+        ],
+    }.get(kind, [held, pushed])
+    if kind == nl.QUASI:
+        set_up = [
+            _step("add_constraint", "fixed where the still part is held", {"kind": "fixed"}),
+            _step(
+                "add_constraint",
+                "on the moving part: how far it goes in x, y and z (mm; 0 where it is guided). curve [[0, 0], "
+                "[1, 1], [2, 0]] pushes it in and pulls it out again",
+                {"kind": "prescribed_translation"},
+            ),
+            _step("study_settings", "friction between the parts", {"friction": 0.2}),
+        ]
+    elif kind == nl.EVENT:
+        height = _fall_height(text)
+        set_up = [
+            _step(
+                "drop_test",
+                "the fall (mm) onto a hard floor: it makes the study, the speeds and the floor. direction: "
+                "which way it falls, for a corner or an edge",
+                {"height": height or 1000.0},
+            )
+        ]
+        if not _drops(text):
+            set_up = [
+                _step(
+                    "add_load",
+                    "the speed (mm/s) of what flies in; place it just before it hits",
+                    {"kind": "linear_velocity"},
+                ),
+                held,
+            ]
+        set_up.append(
+            _step("study_settings", "a coarse mesh first; finer when that works", {"mesh_size": 15})
+        )
+    elif nl.stepped(kind):
+        set_up = set_up + [
+            _step(
+                "study_settings",
+                "how the load comes on; unload lets go again, to see what stays bent",
+                {"load_curve": "unload"},
+                when="when the person wants to know what stays bent",
+            )
+        ]
+    if kind == nl.EVENT and set_up[0]["tool"] == "drop_test":
+        steps.append(set_up.pop(0))  # (the study is there from then on)
     steps += [
         _step(
             "set_study_material",
             "the material the part is made of (its stiffness and "
             "yield strength set the safety factor)"
             if kind == "static_stress"
-            else "the material the part is made of",
+            else (
+                "abs, polypropylene or polystyrene: only their flow is known"
+                if kind == "injection_molding"
+                else "the material the part is made of"
+            ),
         ),
         *set_up,
         _step("precheck_study", "everything the solve needs, before the long part"),
         _step(
             "solve_study",
-            "mesh and solve (CalculiX); the window waits meanwhile"
-            if kind != "electronics_cooling"
-            else "work out the air and the heat: some minutes",
+            "mesh and estimate; the window waits meanwhile"
+            if kind == "injection_molding"
+            else "work out the air and the heat: some minutes"
+            if kind == "electronics_cooling"
+            else "mesh and solve (CalculiX); the window waits meanwhile",
         ),
         _step("study_results", found),
         _step(
@@ -1626,7 +1878,7 @@ def _route_strength(text, facts, target):
     ]
     if facts and facts.get("gui"):  # (right after the study exists: SIMULATION needs one)
         steps.insert(
-            0 if studies else 1,
+            1 if steps[0]["tool"] in ("create_study", "drop_test") else 0,
             _step(
                 "show_workspace",
                 "the person sees the study as you build it",
@@ -2448,20 +2700,37 @@ def _route_inspect(text, facts, target):
 
 
 UNAVAILABLE = (
-    (("drop test", "impact", "fatigue", "nonlinear", "wind tunnel", "aerodynamic*", "water flow", "fluid*"),
-     "Fission 180's SIMULATION has no drop, impact, fatigue, nonlinear or general flow studies (it has "
-     "Static Stress, Modal Frequencies, Structural Buckling, Thermal, Thermal Stress and Electronics "
-     "Cooling, the air in and around a warm case)."),
     (("lathe", "turning", "turned on a lathe"), "MANUFACTURE mills only (no turning): a round "
      "part can still be milled or its drawing made for a lathe."),
-    (("electronics (?:workspace|design)", "schematic", "(?:pcb|circuit board)s? (?:layouts?|design|traces?|routing)",
-      "(?:design|lay out|route|make|create|draw)(?: me)?(?: an?| the| my)?(?: \\w+)? (?:pcb|circuit board)"
-      "(?! (?:cover|case|box|holder|mount|housing|enclosure|bracket|stand|tray))"),
-     "Fission 180 has no electronics "
-     "workspace: model the board's outline as a part."),
     ((".f3d", "f3d file", "fusion file"), "Fusion's .f3d files cannot be opened (a closed "
      "format): export STEP from Fusion and import_file it."),
 )  # fmt: skip
+# studies asked for: (their words, how a sentence calls them, the type that answers them)
+_STUDIES_ASKED = (
+    (("drop tests?", "drop simulations?"), "drop", nl.EVENT),
+    (("impacts?",), "impact", nl.EVENT),
+    (("fatigue",), "fatigue", None),
+    (("nonlinear", "non linear"), "nonlinear", nl.NONLINEAR),
+    (("cfd", "airflow", "fluid*"), "flow", None),
+)
+
+
+def _no_such_study(text):
+    """The sentence about a study asked for that Fission 180 cannot solve, "" when there is none."""
+    missing = [name for _w, name, kind in _STUDIES_ASKED if kind is None or not study_kinds.available(kind)]
+    asked = [name for words, name, _k in _STUDIES_ASKED if name in missing and has(text, *words)]
+    if "drop" in missing and _falls(text):
+        asked.append("drop")
+    if not asked:
+        return ""
+    rest = "%s or %s" % (", ".join(missing[:-1]), missing[-1])
+    said = "Fission 180's SIMULATION has no %s studies (it has %s)." % (rest, study_kinds.names())
+    if {"drop", "impact"} & set(asked):
+        said += (
+            " A static load worked out by hand (the weight times how hard it is stopped) is only a rough "
+            "idea of a fall: say so, and do not call the part safe to drop."
+        )
+    return said
 
 
 # (goal id, the words that mean it, the route). Order: the order a job's parts are done in.
@@ -2559,11 +2828,24 @@ def _checked_once(route):
         if row is not None:
             out.append(dict(row, step=len(out) + 1))
     return out
+
+
 _SAID_BY_A_WISH = ("fix", "edit", "new_part", "plastic", "assembly", "strength", "print")
+
+
+# a circuit to draw or a board to make; not a case, holder or cut-out for a board that somebody has
+_ELECTRONIC = re.compile(
+    r"(?<![a-z])(?:schematics?|kicad|gerbers?|net ?list|solder mask|electronics (?:workspace|design)|"
+    r"(?:pcb|circuit(?: board)?)s? (?:layouts?|design|traces?|routing|tracks)|"
+    r"(?:design|lay out|route|make|create|draw|build|need|want)(?: me)?(?: an?| the| my)?(?: \w+){0,3}? (?:pcbs?|circuits?(?: boards?)?)"
+    r"(?! (?:cover|case|box|holder|mount|housing|enclosure|bracket|stand|tray|standoff|clip|rack)s?))(?![a-z])"
+)
 
 
 def _detect(text, facts, target):
     """The goals the request names, in working order: [(goal id, why)]."""
+    if _ELECTRONIC.search(text):
+        return [("electronics", "a circuit or a circuit board")]
     if _from_a_source(text) and not _is_mesh_words(text):
         return [("new_part", "a part to model from a drawing or a picture")]
     kind = (target or {}).get("kind")
@@ -3035,6 +3317,39 @@ def _route_picture(text, facts, target):
     }
 
 
+def _route_electronics(text, facts, target):
+    """A circuit: drawn, laid out, checked, written for the maker, put into the 3D design."""
+    order = has(text, "gerber*", "order", "manufactur*", "jlc*", "pcbway", "make it", "made", "production")
+    in_3d = has(text, "enclosure", "case", "housing", "3d", "fits?", "box")
+    steps = [_step("docs_read", "a whole small board, call by call", {"path": "recipes/first-circuit-board.md"})]
+    if has(text, "kicad"):
+        steps.append(_step("electronics_design", "the KiCad project comes in", {"action": "open"}))
+    else:
+        steps.append(_step("electronics_design", "an empty schematic and board", {"action": "new"}))
+    steps += [
+        _step("electronics_library", "the names of the parts (and their pins); make what is not there from its data sheet"),
+        _step("electronics_schematic", "every part with its nets in one call: places and wires come by themselves"),
+        _step("electronics_picture", "look at it", {"view": "schematic"}),
+        _step("electronics_check", "the circuit's rules first", {"which": "erc"}),
+        _step("electronics_board", "outline, arrange, a ground pour, tracks: one call; then place what should stand elsewhere"),
+        _step("electronics_picture", "look at the board", {"view": "board"}),
+        _step("electronics_check", "nothing open, no error"),
+    ]
+    if in_3d:
+        steps.append(_step("electronics_to_design", "the board in the 3D design, for its case"))
+    steps.append(_step("electronics_export", "the files for the board maker", when=None if order else "when it is to be ordered"))
+    return {
+        "goal": "a circuit and its board (ELECTRONICS workspace)",
+        "workspace": "electronics",
+        "steps": steps,
+        "questions": [],
+        "asks": [("supply", "What feeds it, and how many volts?", "5 V on a 2-pin connector")]
+        if not re.search(r"\d ?v(?:olts?)?\b|usb|batter|lipo", text) and not has(text, "kicad") else [],
+        "avoid": ["Values and pins from memory: a chip's pins and its footprint come from its data sheet."],
+        "size": {},
+    }
+
+
 def _handed_over(found, text, facts):
     """The goals of a request for papers and files: no goal that would build something."""
     if not _hands_over(text, facts):
@@ -3077,6 +3392,7 @@ _ROUTES = {
     "variants": _route_variants,
     "lattice": _route_lattice,
     "picture": _route_picture,
+    "electronics": _route_electronics,
 }
 ORDER = tuple(_ROUTES)
 GOAL_IDS = ORDER + ("single",)
@@ -3182,6 +3498,7 @@ def plan(request, facts=None, target=None, tools=None):
     not_here = [sentence for words, sentence in UNAVAILABLE if has(text, *words)]
     if not _generative_ready() and has(text, *_GENERATIVE):
         not_here.append("GENERATIVE DESIGN is not switched on yet: make the part with the ordinary tools and check it with a Static Stress study.")
+    not_here += [_no_such_study(text)] if _no_such_study(text) else []
     notes += not_here
     # the route: every part's steps in order, a tool repeated only where a part needs it again
     route, seen = [], set()

@@ -22,6 +22,9 @@ from . import (
     design_insert,
     design_paste,
     design_sync,
+    electronics_board3d,
+    electronics_carry,
+    joints_carry,
     joints_copy,
     log,
     ui_icon_path,
@@ -51,25 +54,30 @@ def why_not(component):
     return design_insert.busy_reason(component)
 
 
-def copy_to_design(component):
-    """(a new hidden design holding a copy of what is in `component`, labels of the parts of the
+class Left(list):
+    """The labels of the joints that were left out; `words`: other sentences for the person."""
+
+    words = ()
+
+
+def copy_to_design(component, sources=None):
+    """(a new hidden design holding a copy of what is in `component` (or only of `sources`: bodies of it), labels of the parts of the
     old design that had to come along hidden, labels of the joints that were left out).
     ValueError with the reason when there is nothing to save. The caller saves and closes it."""
-    why = why_not(component)
+    why = why_not(component) if sources is None else ""
     if why:
         raise ValueError(why)
-    sources = _inner(component)
+    # (a circuit board stays a component of the new design, so that it follows the circuit that goes along)
+    board = sources is None and electronics_board3d.owner_of(component) is not None
+    sources = [component] if board else sources or _inner(component)
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     new = App.newDocument(TEMP, component.Label, True)
     try:
-        everything = App.getDependentObjects(sources, 3)
         # (from a design that has another one inserted anywhere, FreeCAD copies only into a
         # design that has a file: a name for one, never written, is enough)
         folder = os.path.dirname(component.Document.FileName) or tempfile.gettempdir()
         new.FileName = os.path.join(folder, TEMP + ".FCStd")
-        made = new.copyObject(sources, True, True)
-        names = {o.Name: c.Name for o, c in zip(everything, made)}
-        copies = [new.getObject(names[source.Name]) for source in sources]
+        copies, names = design_sync.copy_all(new, sources)
         for comp in design_insert.linked_components(component.Document):
             if comp.Name in names:
                 there = new.getObject(names[comp.Name])
@@ -81,12 +89,23 @@ def copy_to_design(component):
             if components.is_component(copied):
                 components.mark(copied)
             design_paste._same_labels(source, copied)
+        if board:
+            copies[0].Placement = App.Placement()
         hidden = _leave_outside(new, copies)
+        with electronics_carry.together() as words:
+            electronics_carry.carry(zip(sources, copies), None, ())
         new.recompute()
         inside = _names_in(component)
-        left = joints_copy.along(
-            component, new, {n: c for n, c in names.items() if n in inside and new.getObject(c)}
-        )
+        if board:
+            left = Left(joints_copy.split(component, inside)[1])
+            joints_carry.carry_inside(component, copies[0])
+        else:
+            left = Left(
+                joints_copy.along(
+                    component, new, {n: c for n, c in names.items() if n in inside and new.getObject(c)}
+                )
+            )
+        left.words = words
         return new, hidden, left
     except Exception:
         drop(new)
@@ -160,6 +179,8 @@ def notes(hidden, left):
         text += " It uses %s: that came along, hidden." % ", ".join(hidden)
     if left:
         text += " Left out, as they go to something outside it: %s." % ", ".join(left)
+    for words in getattr(left, "words", ()):
+        text += " " + words
     return text
 
 

@@ -295,6 +295,7 @@ def undo_problems(tool, before, after, answer):
 class Session:
     def __init__(self, gui=False):
         self.folder = tempfile.mkdtemp(prefix="fission180-docs-")
+        os.environ["FISSION180_MY_LIBRARY"] = os.path.join(self.folder, "My Library")  # (never the person's)
         self.gui = gui
         self.host = self._host()
         self.undo_problems = []

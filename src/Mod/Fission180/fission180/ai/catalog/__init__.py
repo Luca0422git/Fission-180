@@ -64,6 +64,8 @@ from . import mesh_tools  # noqa: F401,E402
 from . import form_tools  # noqa: F401,E402  (the FORM workspace: create_form, edit_form, get_form)
 # gap G-66: the CONFIGURE panel (list / edit / export_configurations)
 from . import configuration_tools  # noqa: F401,E402
+from . import electronics_tools  # noqa: F401,E402  (the ELECTRONICS workspace)
+from . import library_tools  # noqa: F401,E402  (INSERT > My Library)
 from . import lattice_tools  # noqa: F401,E402  (SOLID > MODIFY > Volumetric Lattice)
 from . import generative_tools  # noqa: F401,E402  (the GENERATIVE DESIGN workspace)
 from . import code_tools  # noqa: F401,E402  (SOLID > CREATE > Code)
@@ -520,10 +522,11 @@ CHEAPEST_HELP = (
 WORKSPACES_HELP = (
     "Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and "
     "UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, "
-    "add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, "
-    "cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode), "
+    "add_constraint, add_load, solve_study), MANUFACTURE (milling: cam_setup, "
+    "cam_operation, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video), "
+    "ELECTRONICS (electronics_design), "
     + ("GENERATIVE DESIGN (generative_study) and " if generative_tools.READY else "and ") +
-    "DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every "
+    "DRAWING (create_drawing, add_drawing_view, export_drawing). Every "
     "tool works from any workspace: never switch first. show_workspace shows one to the "
     "person; inspect_design says which is shown. To find a tool: "
     'list_tools with goal in plain words ("round the edges", "make it hollow", "turn a mesh '

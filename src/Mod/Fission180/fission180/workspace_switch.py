@@ -23,7 +23,7 @@ import functools
 from . import warn
 
 # (and Fission 180's own VIEW workspace, view_ui: nothing but the visible bodies on black)
-WORKSPACES = ("animation", "simulation", "manufacture", "view", "render", "generative")
+WORKSPACES = ("animation", "simulation", "manufacture", "view", "render", "generative", "electronics")
 
 # Keys that change the design (Fusion's design shortcuts do nothing in another workspace):
 # Press Pull, Extrude, Fillet, Hole, Move, Joint, Toggle Visibility, Appearance, copy / paste, Compute All,
@@ -64,7 +64,7 @@ def module(name):
 
 def current(doc=None):
     """The workspace the design (default: the one in front) is in: "animation", "simulation",
-    "manufacture", "view", "render", or "design"."""
+    "manufacture", "view", "render", "electronics", or "design"."""
     for name in WORKSPACES:
         try:
             if module(name).in_workspace(doc):
@@ -202,7 +202,7 @@ def _in_front(doc):
 
 
 _ENTERED = {}  # document name -> (workspace, the undo steps there were when it was entered)
-_MADE = {"New Drawing"}  # names of the undo steps made in a workspace in this session
+_MADE = {"New Drawing", "Push to 2D PCB"}  # names of the undo steps made in a workspace in this session
 
 
 def _follow_steps(workspace, on):
@@ -275,6 +275,8 @@ def undo_is_the_designs():
         doc = App.ActiveDocument
         where = _in_front(doc) if doc is not None else "design"
         if where in ("design", "animation") or doc.Name not in _ENTERED:
+            return False
+        if where == "electronics" and module(where).three_d():  # (the 3D PCB is the design's own view)
             return False
         steps = list(doc.UndoNames)
         if not steps or steps[0] in _MADE or own_steps(_ENTERED[doc.Name][1], steps) != 0:

@@ -13,9 +13,12 @@ import os
 import time
 
 from . import bodies, log, warn
+from . import simulation_contact_core as contact_core
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
+from . import simulation_motion_core as motion
+from . import simulation_nonlinear_core as nl
 from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
 from . import simulation_studies_core as rules
@@ -49,11 +52,33 @@ def side_of(job):
         from . import simulation_time
 
         made = simulation_time.HeatOverTime
+    if kind_of(job.study) == rules.MOLDING:
+        from . import simulation_molding
+
+        made = simulation_molding.Molding
+    if kind_of(job.study) == nl.NONLINEAR:
+        from . import simulation_nonlinear
+
+        made = simulation_nonlinear.Steps
+    if motion.moving(kind_of(job.study)):
+        from . import simulation_motion
+
+        made = simulation_motion.Moving
+        if kind_of(job.study) == motion.EVENT:
+            from . import simulation_event
+
+            made = simulation_event.Event
+        else:
+            from . import simulation_quasi
+
+            made = simulation_quasi.Quasi
     return made(job) if made is not None and not job.mesh_only else None
 
 
 class Side:
     """What a study type does at the places where it parts from Static Stress."""
+
+    bends = False  # whether it follows movements so large that directions change
 
     def __init__(self, job):
         self.job = job
@@ -76,6 +101,11 @@ class Side:
     def watch(self):
         """(caller's thread) asked while the solver runs: the message can say how far it is."""
 
+    def stop_early(self):
+        """(caller's thread) the person cancels while the solver runs: True when what it has found so far is
+        worth reading (solved() is asked next), False when the job just stops."""
+        return False
+
     def goes_on(self):
         """(caller's thread) a background read is done and the side goes on to another solve."""
         return False
@@ -89,6 +119,44 @@ class Side:
 
     def cards(self, cards):
         """(caller's thread) the constraints' and loads' cards of the load case, to change."""
+
+    def takes(self, item):
+        """(caller's thread) whether the type writes this constraint its own way (stiffen)."""
+        return False
+
+    def rounds(self, item, model, faces):
+        """(caller's thread) the faces of a constraint the type writes its own way (hold_rounds), the rest
+        being written as every type does."""
+        return ()
+
+    def hold_rounds(self, model, mesh):
+        """(caller's thread) writes those faces."""
+
+    def finer(self):
+        """(caller's thread) {model face index: element size mm} that the type wants smaller."""
+        return {}
+
+    straightened = None  # the mesh that straighten was asked for
+
+    def round_faces(self, pairs):
+        """(caller's thread) the round faces where the bodies of these contacts touch: what `fitted` gets."""
+        return []
+
+    def fitted(self, plain, faces):
+        """(in the background) the mesh just read, before the bodies are cut apart: may move middle nodes.
+        Returns how many times smaller the elements Fission 180 chose there are to be (1.0: they are good)."""
+        return 1.0
+
+    def reaching(self, contacts, cards):
+        """(caller's thread) the contacts with the faces that can come to touch (only when it bends)."""
+        return contacts
+
+    def stiffen(self, model, mesh, subs, held):
+        """(caller's thread) the constraints it takes, once the nodes the others hold are known."""
+
+    def forces(self, item, model, mesh, subs):
+        """(caller's thread) {node: force} of a load written its own way, None: as every type."""
+        return None
 
     def write(self, path, plain, materials, faces, gravity, extra):
         """(background) the solver's input."""
@@ -206,8 +274,9 @@ class Side:
         """(background) the mesh's curved elements that turned inside out made straight: in the
         mesh itself, since every solve of the study and what is added up after it use it."""
         job = self.job
-        if job._plain.curves is not None:
+        if job._plain is self.straightened:
             return
+        self.straightened = job._plain
         try:
             job._curved = sio.straighten_mesh(job._plain) + (None,)
         except Exception as exc:
@@ -1554,6 +1623,10 @@ def checks(study, case, touching, summary):
     out = []
     pushed = [r for r in summary["loads"] if not r[2]] or summary.get("moved")
     on_mass = bool(summary["gravity"])
+    if kind == rules.MOLDING:
+        from . import simulation_molding
+
+        return simulation_molding.checks(study, case)
     if shake_core.shakes(kind, opts):
         out += _shake_checks(study, case, opts, pushed)
     elif kind == "modal":
@@ -1572,6 +1645,22 @@ def checks(study, case, touching, summary):
         out += _heat_checks(study, kind, touching, case)
     if kind == "buckling" or opts["preload"]:
         out += [("warning", rules.ROUND_PRESSURE % label) for label in _on_round(study, case)]
+    if nl.stepped(kind):
+        from . import simulation_nonlinear
+
+        out += simulation_nonlinear.checks(study, case)
+    if motion.moving(kind):
+        from . import simulation_motion
+
+        out += simulation_motion.checks(study, case, touching)
+    if kind == motion.QUASI:
+        from . import simulation_bends
+
+        out += simulation_bends.checks(study)
+    if kind == motion.EVENT:
+        from . import simulation_event
+
+        out += simulation_event.checks(study, case)
     if kind in rules.MODE_STUDIES:
         out += [("warning", text) for text in _half_model(study, kind, case)]
         title = core.study_type_title(kind)

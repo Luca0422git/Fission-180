@@ -119,6 +119,10 @@ _ONE_OF_THEM = re.compile(
 )
 
 
+# Texts that say no more than the argument's name and its list of values.
+_EMPTY = {"what to do", "what to look at", "what to write", "the operation", "the operations, in order", "the files", "the outputs"}
+
+
 def argument_text(tool_name, name, node, seen):
     """An argument's description for the list ("" when its name and type say it). seen: what
     this tool's list has shown already ("face", "edge", "pick"..., and its longer texts: the
@@ -127,6 +131,8 @@ def argument_text(tool_name, name, node, seen):
     words = set(re.findall(r"[a-z]+", text.lower()))
     if words and words - _SMALL <= set(name.replace("[]", "").split("_")):
         return ""  # ("the view" of the argument view says nothing)
+    if text in _EMPTY:
+        return ""
     if len(text) <= AGAIN:
         return text
     if ("text", text) in seen:
@@ -146,7 +152,9 @@ def _argument_text(tool_name, name, node, seen):
             return brief.ARGS[key]
     found = _NAME.match(full)
     if found:
-        return "name for %s" % found.group(1).split(":")[0].split(" (")[0]
+        what = found.group(1).split(":")[0].split(" (")[0]
+        # (the instructions ask for a descriptive name of every new body and sketch)
+        return "" if what in ("the new body", "the new sketch") else "name for %s" % what
 
     def once(key, first, later):
         if key in seen:

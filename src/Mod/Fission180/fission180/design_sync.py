@@ -50,8 +50,8 @@ COMPUTED = {
 SKETCH = ("ExternalGeometry", "ExternalTypes", "ExternalGeo", "Geometry", "Constraints")
 # what Fission 180 notes as text names objects under these keys
 NAME_KEYS = set(
-    "body copy_of created_body curves feature helpers joint obj object of part path profiles "
-    "ref refs screw source step target".split()
+    "bodies body copy_of created_body curves extent_object extent_object2 feature helpers joint obj "
+    "object of part path profiles ref refs screw source start_object step target".split()
 )
 LINKED_FILE = "Fission180LinkedFile"  # design_insert.LINKED_FILE
 NAME_PROPS = {components.OWNER}  # the whole text is an object's name
@@ -80,6 +80,33 @@ def rename_text(prop, text, names):
         return text
     new = _in_json(data, names)
     return text if new == data else json.dumps(new, sort_keys=True)
+
+
+def copy_all(doc, sources):
+    """doc.copyObject(sources) with what they use -> (their copies, {name there: name here})."""
+    everything = App.getDependentObjects(list(sources), 3)
+    made = doc.copyObject(list(sources), True, True)
+    if [one.TypeId for one in everything] != [one.TypeId for one in made]:
+        raise RuntimeError("its steps could not all be copied")
+    names = {one.Name: copied.Name for one, copied in zip(everything, made)}
+    aim_notes(made, names)
+    return [doc.getObject(names[one.Name]) for one in sources], names
+
+
+def aim_notes(made, names):
+    """What copied steps note as text (an extrude: its bodies, its profiles) names the copies: it
+    named the originals, so an edit of a copied extrude took the first one's sketch and cut the
+    first one's bodies."""
+    for copied in made:
+        if copied.TypeId in ORIGIN_TYPES:
+            continue
+        for prop in copied.PropertiesList:
+            if copied.getTypeIdOfProperty(prop) != "App::PropertyString" or prop in NAME_PROPS or prop == "Label":
+                continue
+            text = getattr(copied, prop)
+            new = rename_text(prop, text, names) if text else text
+            if new != text:
+                setattr(copied, prop, new)
 
 
 def rename_sub(sub, names):

@@ -94,6 +94,8 @@ class Types(unittest.TestCase):
         self.assertTrue(rules.needs_holding("buckling", {}))
         self.assertFalse(rules.needs_holding("thermal", {}))
         self.assertTrue(rules.needs_holding("thermal_stress", {}))
+        self.assertTrue(rules.needs_holding("quasi_static", {}))
+        self.assertFalse(rules.needs_holding("event", {}))
 
     def test_a_material_without_the_value(self):
         metal = {
@@ -138,7 +140,8 @@ class Types(unittest.TestCase):
         for kind, title, available in core.STUDY_TYPES:
             if available and kind != rules.STATIC:
                 self.assertIn(kind, rules.LIMITS_OF, title)
-                self.assertEqual(bool(rules.no_adaptive(kind)), kind == "buckling" or rules.own_solver(kind), title)
+                once = kind in ("buckling", "nonlinear_static", "quasi_static", "event", "injection_molding")  # (solved on one mesh)
+                self.assertEqual(bool(rules.no_adaptive(kind)), once or rules.own_solver(kind), title)
                 self.assertTrue(rules.next_step(kind, False, False, False), title)
 
 

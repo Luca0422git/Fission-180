@@ -20,7 +20,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `origin` | object |  |  |  | ordinate: the point the values count from |
 | `origin.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `origin.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `origin.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) |
+| `origin.radius` | number or string |  |  | > 0 | of circles, arcs (model mm) |
 | `axis` | `x` \| `y` \| `both` |  | `"both"` |  | ordinate: which values |
 | `from` | string |  |  |  | baseline / chain: the dimension to go on from |
 | `at` | array of 2 numbers | mm |  |  | the number's middle (its line runs 3.5 mm below it, right of an upright one; ASME: through it; ordinate: the values' lines) [x, y] on the sheet (mm from its bottom left corner) |

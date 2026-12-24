@@ -94,7 +94,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
         now, unit = sizes.target_shown(self.study, sizes.target(self.study))
         self.box.setSuffix(" " + unit if unit else "")
         self.asks.setChecked(now is not None)
-        start = {"modal": 100.0, "thermal": 80.0}.get(self.kind, 3.0)
+        start = {"modal": 100.0, "thermal": 80.0, "injection_molding": 90.0}.get(self.kind, 3.0)
         if now is None:
             now = sizes.target_shown(self.study, start)[0]
         self.box.setValue(now)

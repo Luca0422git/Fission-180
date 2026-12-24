@@ -1775,8 +1775,29 @@ TIPS = {
             "Download the part's STEP model on the website.",
             "Check the Downloaded file and click OK.",
         ],
-        "tips": [],
+        "tips": [
+            "Keep in My Library keeps the part for your other designs, with its supplier and part "
+            "number.",
+        ],
         "picture": "solid_catalogue_part.png",
+    },
+    "Fission180_MyLibrary": {
+        "summary": "Your own parts, kept for every design: find one by name, size or part number and "
+        "insert a copy.",
+        "what": "Keep the STEP files you download and the components you make in one folder, sorted "
+        "by category, with the supplier and the part number. A design keeps its own copy, so it also "
+        "opens on a computer without the library.",
+        "steps": [
+            "Click My Library.",
+            "Type a name, a size or a part number in Search, or choose a category.",
+            "Double-click a part, or choose it and click Insert.",
+            "Place it with the arrows and click OK.",
+        ],
+        "tips": [
+            "Drop STEP files on the window to keep them, or click Add File.",
+            "To keep a component of a design, right-click it in the browser: Add to My Library.",
+        ],
+        "picture": "solid_my_library.png",
     },
     # ------------------------------------------------------------------ SELECT
     "Fission180_Select": {
@@ -2052,5 +2073,34 @@ TIPS = {
         ],
         "tips": [],
         "picture": "solid_component_drag.png",
+    },
+    "Fission180_ElecAssociativePCB": {
+        "summary": "Make a circuit board whose outline follows a sketch.",
+        "what": "For a board that has to fit a case: draw its outline as a sketch, or click a flat face. "
+        "Change the sketch and the board changes with it, in 2D and in 3D. Closed curves inside the "
+        "outline become cut-outs.",
+        "steps": [
+            "Draw the board's outline as a sketch.",
+            "Click Create Associative PCB and choose the sketch or a flat face.",
+            "Type the thickness and click OK.",
+        ],
+        "tips": [
+            "Break Link in Link to 2D PCB (3D PCB tab) lets the board go its own way.",
+        ],
+        "picture": "elec_pcb_associative.png",
+    },
+    "Fission180_ElecIndependentPCB": {
+        "summary": "Make a circuit board with a copy of a sketch's outline.",
+        "what": "The board gets the shape the sketch or flat face has now. Later changes of the sketch do "
+        "not reach it: its outline is then changed on the 2D board.",
+        "steps": [
+            "Draw the board's outline as a sketch, or have a body with a flat face of that shape.",
+            "Click Create Independent PCB and choose the sketch or the face.",
+            "Type the thickness and click OK.",
+        ],
+        "tips": [
+            "Use Create Associative PCB when the board has to follow the case.",
+        ],
+        "picture": "elec_pcb_independent.png",
     },
 }

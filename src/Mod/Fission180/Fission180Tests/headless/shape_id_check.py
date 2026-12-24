@@ -199,6 +199,13 @@ class _SameNumber:
         return self.shape.tessellate(tolerance)
 
 
+class _Reborn(_SameNumber):
+    """The same, with all else a shape has."""
+
+    def __getattr__(self, name):
+        return getattr(self.shape, name)
+
+
 def _pattern():
     """The faces a pattern's dialog lights up for a picked body, and its light preview's."""
     from fission180 import pattern_light, pattern_ui
@@ -242,6 +249,47 @@ def _undo_off():
         App.closeDocument(doc.Name)
 
 
+def _simulation():
+    """What Simulation remembers of the bodies: contacts, walls, stand-ins, local shapes. Both shapes have the
+    same number, the same outer size and what else the key compares: only the shape tells them apart."""
+    from fission180 import simulation as sim
+    from fission180 import simulation_primitives as stand_ins
+
+    def holes(off):
+        out = Part.makeBox(100, 100, 10)
+        for side in (-off, off):
+            out = out.cut(Part.makeCylinder(5, 10, V(50 + side, 50, 0)))
+        return out
+
+    def corners():  # (no corner is left at the box's; the volume of `hollow`)
+        out = small()
+        for x in (0, 8):
+            for y in (0, 8):
+                for z in (0, 8):
+                    out = out.cut(Part.makeBox(2, 2, 2, V(x, y, z)))
+        return out
+
+    def hollow():
+        return small().cut(Part.makeBox(4, 4, 4, V(3, 3, 3)))
+
+    def body(shape):
+        return types.SimpleNamespace(
+            Name="X", Document=types.SimpleNamespace(Name="D"), Shape=shape, getParentGeoFeatureGroup=lambda: None
+        )
+
+    for what, one, other, ask in (
+        ("a study's contacts", lambda: holes(10), lambda: holes(38), lambda s: sim._geometry_key([body(s)], 0.0)),
+        ("a body's walls", lambda: Part.makeBox(20, 10, 1), lambda: Part.makeBox(20, 380 / 44.0, 2),
+         lambda s: [round(row[0], 3) for row in sim._walls(s, [])]),
+        ("a stand-in's size", corners, hollow, lambda s: round(stand_ins.fit([s], "sphere")["size"][0], 6)),
+        ("a pick's local shape", lambda: holes(10), lambda: holes(38),
+         lambda s: tuple(round(e.CenterOfMass.x, 3) for e in sim._local_shape(body(s)).Edges)),
+    ):
+        first, second = _Reborn(one()), _Reborn(other())
+        got = [ask(first), ask(second), ask(first)]
+        _print(got[0] != got[1] and got[0] == got[2], what, repr(got)[:300])
+
+
 def _held():
     """ShapeId itself: the same shape is equal (and finds a dict entry), a copy or a moved
     one is not, nothing else is, and a shape that cannot be asked gives None."""
@@ -259,7 +307,7 @@ def _held():
 
 
 def main():
-    for case in (_numbers, _readout, _keys, _shell, _drawing, _pattern, _undo_off, _held):
+    for case in (_numbers, _readout, _keys, _shell, _drawing, _pattern, _undo_off, _simulation, _held):
         try:
             case()
         except Exception as exc:

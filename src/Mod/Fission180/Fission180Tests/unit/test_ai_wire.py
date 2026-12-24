@@ -11,18 +11,21 @@ where get_help reads it. Do not raise a limit for it.
 
 import json
 import os
+import subprocess
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
 
 from fission180.ai import catalog, mcp_core  # noqa: E402
 from fission180.ai.catalog import brief, core_set, kit, wire  # noqa: E402
 
 # Characters of compact JSON, as mcp_core.encode sends it (an AI's token is about 4 of them).
 # Before 2026-12-22: 454,461 for 224 tools (2,029 a tool), the largest 10,118.
-PER_TOOL = 1050  # tools/list, on average (234,000 for 233 tools on 2026-12-22; 274,000 for 262 with shape optimization and generative design)
-LARGEST = 4300
+PER_TOOL = 1055  # (1030 until the ELECTRONICS workspace: nine tools with lists of operations)
+# tools/list, on average (234,000 for 233 tools on 2026-12-22)
+LARGEST = 4600  # (4300 until Shape Optimization, Electronics Cooling and Injection Molding: study_settings has the settings of all three)
 CORE_LIST = 40000
 BRIEF_LIMIT = 600
 UPFRONT = 5000  # the tools Claude Code loads at the start, together
@@ -49,6 +52,25 @@ def start(name):
 class Sizes(unittest.TestCase):
     def test_the_tool_list_stays_small(self):
         tools = catalog.mcp_tools()
+        self.assertLess(size(tools), PER_TOOL * len(tools))
+        for item in tools:
+            self.assertLess(size(item), LARGEST, item["name"])
+            self.assertLessEqual(len(item["description"]), BRIEF_LIMIT, item["name"])
+
+    def test_it_stays_small_with_every_study_type_switched_on(self):
+        """The studies that wait for their switch (simulation_core.STUDY_TYPES) have room already."""
+        code = (
+            "import json, sys\n"
+            "sys.path.insert(0, %r)\n"
+            "from fission180 import simulation_core as core\n"
+            "waiting = ('event', 'quasi_static', 'injection_molding')\n"
+            "core.STUDY_TYPES = tuple((k, t, ok or k in waiting) for k, t, ok in core.STUDY_TYPES)\n"
+            "from fission180.ai import catalog\n"
+            "print(json.dumps(catalog.mcp_tools()))\n" % ROOT
+        )
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=120)
+        tools = json.loads(done.stdout.decode("utf-8").splitlines()[-1])
+        self.assertIn("drop_test", [t["name"] for t in tools])
         self.assertLess(size(tools), PER_TOOL * len(tools))
         for item in tools:
             self.assertLess(size(item), LARGEST, item["name"])

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Files dragged from the file manager onto the window: each opens as File > Open opens it (a
-design, a STEP / IGES / SAT or a mesh file: a tab each); what cannot be opened is said in one
+design, a STEP / IGES / SAT or a mesh file, a KiCad project or its folder: a tab each); what cannot be opened is said in one
 message. FreeCAD's own drop asked for a "CodePage" and a "Module", and put a STEP file's parts
 loose into the design in front. (What Fusion does with a file dropped on its canvas is not in
 its public help: not confirmed.)"""
@@ -9,6 +9,7 @@ import os
 
 from . import data_panel_core, log, warn
 from .compat import QtCore, QtWidgets
+from .ecad import files as electronics_files
 
 IMAGES = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp")
 # files that go into a design, not open as one: where
@@ -28,7 +29,7 @@ def paths_of(mime):
 def why_not(path):
     """Why this file cannot be opened, before trying, or ""."""
     name = os.path.basename(path.rstrip("/\\"))
-    if os.path.isdir(path):
+    if os.path.isdir(path) and not path.rstrip("/\\").lower().endswith(".pretty"):
         return "%s is a folder: drop the files in it." % name
     ext = os.path.splitext(path)[1].lower()
     if ext in INTO:
@@ -49,7 +50,7 @@ def open_all(paths):
     refused = []
     try:
         wanted = []
-        for path in paths:
+        for path in electronics_files.one_each([electronics_files.project_in(p) or p for p in paths]):
             why = why_not(path)
             refused.append(why) if why else wanted.append(path)
         if wanted and not commands.finish_open_dialog():

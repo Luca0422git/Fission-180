@@ -29,6 +29,7 @@ The logic that needs no Qt or FreeCAD (stores, recovery files, summaries) is ver
 
 import os
 import shutil
+import sys
 import tempfile
 import time
 
@@ -2600,7 +2601,7 @@ class MoveCopyDialog(QtWidgets.QDialog):
 def _has_views(doc):
     """False for a design FreeCAD read only for another design's links (no tab of its own)."""
     try:
-        return bool(gui_doc(doc).mdiViewsOfType("Gui::MDIView"))
+        return bool(gui_doc(doc).mdiViewsOfType("Gui::MDIView") or _electronics_tabs(doc))
     except Exception:
         return True
 
@@ -3767,6 +3768,10 @@ class CloseDialog(QtWidgets.QDialog):
 def _doc_of_view(widget):
     """The document whose 3D view `widget` (an MDI view) is, or None (another kind of
     view: FreeCAD handles its close)."""
+    if widget.property("fission180Electronics"):  # a schematic's or board's tab
+        from . import electronics_tabs
+
+        return electronics_tabs.document_of(widget)
     for name in App.listDocuments():
         try:
             # A design closed from code (App.closeDocument) has lost its Gui document by
@@ -3788,9 +3793,16 @@ def _doc_of_view(widget):
 def _last_view(doc):
     """True when closing one view closes the design (FreeCAD asks only then)."""
     try:
-        return len(gui_doc(doc).mdiViewsOfType("Gui::MDIView")) <= 1
+        return len(gui_doc(doc).mdiViewsOfType("Gui::MDIView")) + _electronics_tabs(doc) <= 1
     except Exception:
         return True
+
+
+def _electronics_tabs(doc):
+    """How many schematic and board tabs of the design are open (FreeCAD's list of views by type does not have the
+    views made in Python)."""
+    tabs = sys.modules.get(__package__ + ".electronics_tabs")
+    return tabs.count(doc) if tabs is not None else 0
 
 
 def close_without_asking(doc):
@@ -3999,7 +4011,7 @@ def _watch_closes(*_args):
             widget = sub.widget()
             if widget is None or widget.property("fission180CloseWatch"):
                 continue
-            if widget.inherits("Gui::View3DInventor"):
+            if widget.inherits("Gui::View3DInventor") or widget.property("fission180Electronics"):
                 widget.installEventFilter(watch)
                 widget.setProperty("fission180CloseWatch", True)
     except Exception as exc:

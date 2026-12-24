@@ -117,6 +117,19 @@ def shot(label):
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", "%s-%s" % (state["name"], label)).strip("_")
     path = os.path.join(OUT_DIR, safe + ".png")
     QtWidgets.QApplication.primaryScreen().grabWindow(0).save(path)
+    if state["name"].startswith("elec"):  # (the ELECTRONICS windows: nothing may be printed over something else)
+        _no_overlaps(label)
+
+
+def _no_overlaps(label):
+    from . import overlaps
+
+    over = []
+    for window in QtWidgets.QApplication.topLevelWidgets():
+        if window.isVisible():
+            over += overlaps.found(window)
+    if over:
+        check("picture %s: nothing lies over something else" % label, False, over)
 
 
 # -- errors -----------------------------------------------------------------------

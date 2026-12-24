@@ -319,6 +319,71 @@ def thermal_loads():
         leave()
 
 
+def lid(kind="injection_molding", places=((60, 40, 2),)):
+    """A plastic lid with an opening, and an Injection Molding study of it."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_core as core
+    from fission180 import simulation_molding as engine
+
+    # (the picture shows the study type also while it is still switched off)
+    core.STUDY_TYPES = tuple((k, t, ok or k == kind) for k, t, ok in core.STUDY_TYPES)
+    tp.new_design("Lid")
+    shape = Part.makeBox(120, 80, 2).cut(Part.makeBox(30, 40, 2, App.Vector(75, 20, 0)))
+    body = body_of_shape(shape, "Lid")
+    study = sim.create_study(tp.doc(), kind)
+    for place in places:
+        ref, at = engine.nearest(body, App.Vector(*place))
+        sim.add_item(study, "load", "injection_location", [ref], {"at": at})
+    tp.recompute()
+    return body, study
+
+
+@tp.picture("sim_injection_locations.png")
+def injection_locations():
+    body, study = lid(places=((30, 40, 2), (112, 40, 2)))
+    enter()
+    try:
+        ws.look((-1, 1, -1.2))
+        return tp.finish(tp.render())
+    finally:
+        leave()
+
+
+@tp.picture("sim_process_settings.png")
+def process_settings():
+    from fission180 import simulation_molding_ui
+
+    body, study = lid()
+    enter()
+    try:
+        simulation_molding_ui.open_process(study)
+        panel = tp.wait_for_panel()
+        tp.settle()
+        return tp.dialog_picture(ws.trim_panel(tp.grab(panel)))
+    finally:
+        leave()
+
+
+@tp.picture("sim_setup_summary.png")
+def setup_summary():
+    from fission180 import simulation_molding_ui
+
+    body, study = lid()
+    enter()
+    try:
+        simulation_molding_ui.open_summary(study)
+        tp.settle()
+        dialog = simulation_molding_ui.summary_dialog()
+        image = tp.grab(dialog)
+        dialog.close()
+        return tp.dialog_picture(image)
+    finally:
+        leave()
+
+
 @tp.picture("sim_gravity.png")
 def gravity():
     body, study = bracket()
@@ -441,6 +506,84 @@ def _rims(body):
 def bolt_connector():
     refs = lambda b: [(b, n) for n in _rims(b)]  # noqa: E731
     return _extra_picture(_add("constraint", "bolt_connector", refs, {}, ["head", "nut"]))
+
+
+# -- SETUP: EVENT STUDIES ----------------------------------------------------------------------
+def _event(add, kind="quasi_static", window=None):
+    """The bracket with a rigid pin over its plate and what `add`(study, pin) makes; window(study):
+    opens the dialog shown beside it."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation_core as sim_core
+    from fission180 import simulation_motion
+
+    sim_core.STUDY_TYPES = tuple((k, t, ok or k == kind) for k, t, ok in sim_core.STUDY_TYPES)
+    made = {}
+
+    def pin(study, body):
+        shape = Part.makeCylinder(6, 26, App.Vector(35, 23, 24), App.Vector(0, -1, 0))
+        made["pin"] = body_of_shape(shape, "Pin")
+        simulation_motion.set_rigid(study, [made["pin"]])
+        if add is not None:
+            add(study, made["pin"])
+
+    body, study = bracket(constraint=False, load=False, extra=pin, kind=kind)
+    enter()
+    try:
+        ws.look(CAMERA)
+        shot = tp.render(highlight={made["pin"]: faces(made["pin"], lambda f: True)})
+        if window is None:
+            return tp.finish(shot)
+        window(study)
+        panel = tp.wait_for_panel()
+        tp.settle()
+        return tp.with_dialog(shot, ws.trim_panel(tp.grab(panel)), width=150)
+    finally:
+        leave()
+
+
+def _on_pin(category, kind, opts):
+    def add(study, pin):
+        from fission180 import simulation as sim
+
+        sim.add_item(study, category, kind, [(pin, "")], opts)
+
+    return add
+
+
+@tp.picture("sim_rigid_bodies.png")
+def rigid_bodies():
+    from fission180 import simulation_motion_ui
+
+    return _event(None, window=simulation_motion_ui.open_rigid)
+
+
+@tp.picture("sim_prescribed_translation.png")
+def prescribed_translation():
+    return _event(_on_pin("constraint", "prescribed_translation", {"x": 0.0, "y": 0.0, "z": -10.0}))
+
+
+@tp.picture("sim_prescribed_rotation.png")
+def prescribed_rotation():
+    return _event(_on_pin("constraint", "prescribed_rotation", {"angle": 90.0, "axis": [0, 1, 0]}))
+
+
+@tp.picture("sim_linear_velocity.png")
+def linear_velocity():
+    return _event(_on_pin("load", "linear_velocity", {"vector": [-500.0, 0.0, -1000.0]}), "event")
+
+
+@tp.picture("sim_angular_velocity.png")
+def angular_velocity():
+    return _event(_on_pin("load", "angular_velocity", {"velocity": 50.0, "axis": [0, 1, 0]}), "event")
+
+
+@tp.picture("sim_drop_test.png")
+def drop_test():
+    from fission180 import simulation_event_ui
+
+    return _event(None, "event", simulation_event_ui.open_drop)
 
 
 # -- SETUP: CONTACTS ---------------------------------------------------------------------------
@@ -1063,6 +1206,37 @@ def shake_curve():
     body, study, session = solved(kind="modal", extra=swing)
     try:
         panel = simulation_shake_ui.open_curve(session)
+        widget = tp.wait_for_panel()
+        session.add_point(App.Vector(75, 10, 3))
+        panel.refresh()
+        tp.settle()
+        shot = tp.render()
+        return tp.with_dialog(shot, ws.trim_panel(tp.grab(widget)), width=150)
+    finally:
+        leave()
+
+
+@tp.picture("simr_step_curve.png")
+def step_curve():
+    """The bracket's plate pushed until it stays bent: how far its end moves over the steps."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_core as sim_core
+    from fission180 import simulation_steps_ui
+
+    kind = "nonlinear_static"
+    sim_core.STUDY_TYPES = tuple((k, t, ok or k == kind) for k, t, ok in sim_core.STUDY_TYPES)
+
+    def bend(study, body):
+        sim.add_item(study, "constraint", "fixed", [(body, n) for n in wall_face(body)])
+        push = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 700.0}
+        sim.add_item(study, "load", "force", [(body, n) for n in end_face(body)], push)
+        sim.set_settings(study, {"steps": 8, "load_curve": "unload"})
+
+    body, study, session = solved(kind=kind, extra=bend)
+    try:
+        panel = simulation_steps_ui.open_curve(session)
         widget = tp.wait_for_panel()
         session.add_point(App.Vector(75, 10, 3))
         panel.refresh()

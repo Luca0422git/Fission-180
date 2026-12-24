@@ -27,6 +27,8 @@ from . import configurations as conf
 from . import configurations_core
 from . import simulation as sim
 from . import simulation_configurations_core as core
+from . import simulation_meeting_core as meets
+from . import simulation_nonlinear_core as nl
 
 PROP = "Fission180SimConfigurations"  # on the study, JSON (saved in designs: keep the name)
 _FRESH = {}  # (design, study) -> (doc_epoch's counter, {row id: whether its results are true})
@@ -326,7 +328,7 @@ def _numbers(study):
     found, case, note = core.numbers(kind, summaries)
     doubt = ""
     for each in list(cases) or [None]:
-        doubt = doubt or results.doubt(study, each)
+        doubt = doubt or results.doubt(study, each) or _stopped(kind, sim.summary(study, each))
     if kind == "modal":
         doubt = ""  # (shapes without a size: how far it "moves" means nothing)
     return {
@@ -340,6 +342,24 @@ def _numbers(study):
         "case": case,
         "nodes": (done.get("mesh") or {}).get("nodes"),
     }
+
+
+def _stopped(kind, done):
+    """Why a size a stepped study could not follow to the end is not called good enough ("" when it
+    came there and its parts met)."""
+    if not nl.stepped(kind) or not done.get("stepped"):
+        return ""
+    if done["reached"] >= done["end"] * (1.0 - 1e-6):
+        return meets.missed_sentence(done["missed"], kind == nl.EVENT) if done.get("missed") else ""
+    if done.get("crushed"):
+        return nl.CRUSHED % nl.moment_label(kind, done["moments"][-1]).lower()
+    if done.get("went_in"):
+        return meets.WENT_IN % (nl.moment_label(kind, done["moments"][-1]).lower(), *done["went_in"])
+    if done.get("stopped"):
+        return nl.STOPPED_BY_HAND % nl.share_text(done["reached"] / done["end"])
+    return nl.stopped_sentence(
+        kind, done["reached"], done["end"], bool(done.get("yields_at")), bool(done.get("contact"))
+    )
 
 
 def mass(study):
@@ -399,10 +419,10 @@ def unit_words(doc):
 
 
 def _asked_unit(study):
-    """(family, unit) of what is asked of the study's type: only a temperature has one that
-    differs between designs."""
+    """(family, unit) of what is asked of the study's type: only a temperature and a pressure
+    have one that differs between designs."""
     family = core.COLUMNS[core.wish(kind_of(study))[0]][1]
-    if family == "temperature":
+    if family in ("temperature", "pressure"):
         return family, unit_words(study.Document).get(family)
     return None, "Hz" if family == "frequency" else ""
 

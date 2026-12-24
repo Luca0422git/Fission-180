@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > Load Case Attributes / Contact Manager / Automatic 
 
 ## What it does
 
-Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and DOF View): every constraint, load and mesh control (id, kind, values, what it is on, status ok / suppressed / lost its faces), each body's study material, gravity, the bonded contacts (bodies closer than the contact tolerance are glued), bodies that overlap or touch only along an edge or at a corner, how each piece could still move (free_motions: empty when everything is held), and the last mesh. contact_tolerance (mm): the contacts as Automatic Contacts' Generate would find them with that tolerance, with their gaps (study_settings contact_tolerance keeps it). Changes nothing. study: the study's id or name (create_study answers it; default the newest study).
+Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and DOF View): every constraint, load and mesh control (id, kind, values, what it is on, status ok / suppressed / lost its faces), each body's study material, gravity, the bonded contacts (bodies closer than the contact tolerance are glued; quasi_static, event: every two bodies and how they meet, with the friction), bodies that overlap or touch only along an edge or at a corner, how each piece could still move (free_motions: empty when everything is held), and the last mesh. contact_tolerance (mm): the contacts as Automatic Contacts' Generate would find them with that tolerance, with their gaps (study_settings contact_tolerance keeps it). Changes nothing.
 
 ## Arguments
 

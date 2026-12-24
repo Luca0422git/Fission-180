@@ -58,16 +58,20 @@ from . import bodies, body_gap, log, warn
 from . import shape_box, shape_id, shape_print
 from . import simulation_balance
 from . import simulation_core as core
+from . import simulation_event_core as event_core
 from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_lattice as lattices
+from . import simulation_meeting_core as meets
+from . import simulation_nonlinear_core as nl_core
 from . import simulation_own as own_solver
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
 from . import simulation_simplify as simplify
 from . import simulation_studies as studies_side
+from . import simulation_motion_core as motion_core
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
 
@@ -82,6 +86,11 @@ RESULT_PROP = "Fission180SimResult"  # JSON: the summary of the last solve
 MESH_PROP = "Fission180SimMesh"  # JSON: the statistics of the last mesh (Generate Mesh or solve)
 CASE_PROP = "Fission180SimCase"  # a result object's load case id
 CONTACT_PRESSURE_PROP = "Fission180ContactPressure"  # per node (MPa), with such contacts
+EVENT_PROPS = {  # per node (mm/s, mm/s2), of an Event Simulation
+    "velocity": "Fission180Velocity",
+    "acceleration": "Fission180Acceleration",
+}
+STRAIN_PROP = "Fission180Strain"  # per node: the equivalent strain, of results without its components
 HEAT_PROPS = {  # per node, of the studies that find temperatures (°C, kW/m2, °C/mm)
     "temperature": "Fission180Temperature",
     "heat_flux_x": "Fission180HeatFluxX",
@@ -89,6 +98,9 @@ HEAT_PROPS = {  # per node, of the studies that find temperatures (°C, kW/m2, �
     "heat_flux_z": "Fission180HeatFluxZ",
     "gradient": "Fission180ThermalGradient",
 }
+HEAT_PROPS.update(  # (and what an Injection Molding study finds: "Fission180FillTime"...)
+    (key, "Fission180" + key.title().replace("_", "")) for key, _t, _u in core.MOLD_RESULTS
+)
 TYPE_PROP = "Fission180Type"
 GEOMETRY_TOL = 1e-3  # mm: a model face lies on a picked face when its points are this close
 
@@ -482,6 +494,10 @@ def create_study(doc, kind="static_stress", label=None, study_bodies=None):
     _save(obj, STUDY_PROP, {"type": kind, "settings": core.settings(), "materials": {}})
     if study_bodies:
         obj.SimBodies = list(study_bodies)
+    if kind == rules.MOLDING:
+        from . import simulation_molding
+
+        simulation_molding.begin(obj)
     _clean(obj)
     return obj
 
@@ -514,6 +530,10 @@ def set_settings(study, new):
     """Change a study's settings (a partial dict is merged into the current settings)."""
     new = dict(new or {})
     gravity = new.pop("gravity", None)
+    if "event_duration" in new:  # (refused, never changed to one that fits)
+        wrong = event_core.duration_problem(new["event_duration"])
+        if wrong:
+            raise SimulationError(wrong)
     data = study_data(study)
     merged = data["settings"]
     for key, value in new.items():
@@ -879,7 +899,7 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
     info = core.kind_info(category, kind)
     if not info.get("built"):
         raise SimulationError("%s is not in Fission 180 yet." % info["title"])
-    refused = rules.refused_item(study_data(study)["type"], category, info.get("family"))
+    refused = rules.refused_item(study_data(study)["type"], category, info.get("family"), kind)
     if refused:
         raise SimulationError(refused)
     given = opts
@@ -1058,7 +1078,7 @@ def _local_shape(obj):
             tuple(round(x, 9) for x in own.Placement.toMatrix().A),
         )
         hit = _LOCAL_SHAPES.get(key)
-        if hit is not None:
+        if hit is not None and hit[0].isSame(own):
             return hit[1]
     except Exception:
         key = None
@@ -1356,7 +1376,8 @@ def card(mat, heat=False):
     """(name, {youngs_mpa, poisson, density (kg/m3), yield_mpa, ultimate_mpa}) of a FreeCAD
     material, with simulation_core.FALLBACK filling what the card lacks. heat: with
     "conductivity" (W/(m K)) and "expansion" (um/(m K)), None where it has none; "over_time":
-    with "specific_heat" (J/(kg K)) too."""
+    with "specific_heat" (J/(kg K)) too; "strain": with "ultimate_strain" alone, how far it stretches
+    before it breaks (0.4: by 40 %), for the studies that follow it past its yield point."""
     name = getattr(mat, "Name", "") or "Material"
     props = {
         "youngs_mpa": _number(mat, "YoungsModulus", "MPa"),
@@ -1370,7 +1391,10 @@ def card(mat, heat=False):
         if current is None or current != current:  # missing or NaN
             props[key] = value
             props.setdefault("filled", []).append(key)
-    if heat:
+    if heat == "strain":
+        percent = _number(mat, "UltimateStrain", None)
+        props["ultimate_strain"] = percent / 100.0 if percent and percent > 0 else None
+    elif heat:
         from . import material
 
         props.update(material.thermal_values(mat))
@@ -1450,6 +1474,8 @@ def study_material(study, body):
     heat = rules.has_heat(data["type"])  # (its thermal values too)
     if time_core.over_time(data["type"], data["settings"]):
         heat = "over_time"
+    if nl_core.stepped(data["type"]):
+        heat = "strain"
     key = data["materials"].get(body.Name)
     if key:
         row = material.entry(key)
@@ -1591,6 +1617,13 @@ def _remember(pair, value):
     _PAIRS[pair] = value
 
 
+def _drop_old_pairs(used):
+    """Pairs of shapes that are gone (their keys keep them in memory) go when there are many."""
+    if len(_PAIRS) > 200 + 4 * len(used):
+        for pair in [p for p in _PAIRS if p not in used]:
+            del _PAIRS[pair]
+
+
 def _touch(one, other, tol):
     """(whether two bodies touch, "edge" / "corner" when only so, the volume mm3 they share or None).
     one, other: body_gap.Measured."""
@@ -1651,12 +1684,13 @@ def _contact_data(study):
     if hit is not None:
         return tuple([(by_name[a], by_name[b], v) for a, b, v in rows] for rows in hit)
     shapes = _measured(study, found, key)
-    touching, overlapping, slight = [], [], []
+    touching, overlapping, slight, used = [], [], [], set()
     for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, tol)):
         a, b = found[i], found[j]
         pair = None if full is None else ("touch", key[0][i], key[0][j], key[1], full[3])
         if pair is None or pair not in _PAIRS:
             _remember(pair, _touch(shapes[i], shapes[j], tol))
+        used.add(pair)
         touches, kind, volume = _PAIRS[pair]
         if touches:
             touching.append((a, b, "bonded"))
@@ -1665,6 +1699,7 @@ def _contact_data(study):
         if volume is not None:
             overlapping.append((a, b, volume))
     _PAIRS.pop(None, None)
+    _drop_old_pairs(used)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -1680,6 +1715,10 @@ def contacts(study):
     (the study's automatic type, "bonded" by default, or the pair's own: contact_options),
     then the pairs glued across a gap (Offset Bonded: farther apart than the tolerance, within
     the search distance)."""
+    if motion_core.moving(study_data(study)["type"]):
+        from . import simulation_motion
+
+        return [(a, b, opts["type"]) for a, b, opts in simulation_motion.pairs(study)]
     out = [(a, b, contact_options(study, a, b)["type"]) for a, b, _k in _contact_data(study)[0]]
     return out + _glued_across(study)
 
@@ -1711,7 +1750,7 @@ def near_pairs(study):
         return [(by_name[a], by_name[b], gap) for a, b, gap in hit]
     shapes = _measured(study, found, key)
     touching = {(a.Name, b.Name) for a, b, _kind in _contact_data(study)[0]}
-    out = []
+    out, used = [], set()
     for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, search)):
         a, b = found[i], found[j]
         if (a.Name, b.Name) in touching:
@@ -1722,10 +1761,12 @@ def near_pairs(study):
                 _remember(pair, body_gap.gap(shapes[i], shapes[j], search + 1e-9))
             except Exception:
                 continue
+        used.add(pair)
         near = _PAIRS[pair]
         if near is not None and near[0] > tol + 1e-9:
             out.append((a, b, near[0]))
     _PAIRS.pop(None, None)
+    _drop_old_pairs(used)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -2009,8 +2050,8 @@ def _walls(shape, held, who=None):
 
 def _coarse_walls(study, found, kind, case):
     """The pre-check's sentences for bodies whose elements are too long for their walls."""
-    if kind == "thermal" or not found:
-        return []  # (heat goes through a wall right whatever its elements)
+    if kind in ("thermal", rules.MOLDING) or not found:
+        return []  # (heat and melt go through a wall right whatever its elements)
     opts = settings(study)["mesh"]
     shapes = {body.Name: simplify.shape_of(study, body) for body in found}
     whole = shape_box.exact_of(shapes.values())
@@ -2110,6 +2151,12 @@ def _held_rows(item):
     kind = data["kind"]
     opts = core.options("constraint", kind, data["options"])
     axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    if motion_core.moving(study_data(study_of(item))["type"]):
+        from . import simulation_motion
+
+        whole = simulation_motion.held_whole(item, kind, opts, axes)
+        if whole is not None:
+            return whole
     if kind == "remote":  # (its point, not its faces, is what does not move)
         at = tuple(float(c) for c in opts["point"])
         # (faces of two bodies are held as one patch, which keeps neither of them alone: only
@@ -2150,7 +2197,7 @@ def _held_rows(item):
                 point = (p.x, p.y, p.z)
                 if kind == "fixed":
                     dirs = [axes[i] for i, a in enumerate("xyz") if opts.get(a)]
-                elif kind == "displacement":
+                elif kind in ("displacement", "prescribed_translation"):
                     dirs = [axes[i] for i, a in enumerate("xyz") if opts.get(a) is not None]
                 elif kind == "pin" and frame is not None:
                     centre, axis, _sign = frame
@@ -2414,14 +2461,16 @@ def precheck(study, case="active"):
         except SimulationError:
             summary.setdefault("unbuilt", []).append(item.Label)
             continue
-        if d["category"] in ("constraint", "load") and info.get("family") is None:
-            # (connectors hold nothing; global loads and point masses act on mass: "gravity")
+        if d["category"] in ("constraint", "load") and info.get("family") in (None, motion_core.MOTION):
+            # (a Prescribed Translation holds as a Fixed does; connectors hold nothing; global loads and
+            # point masses act on mass: "gravity")
             row = (d["kind"], len(_picks(item.References)), bool(item.Suppressed))
             summary["constraints" if d["category"] == "constraint" else "loads"].append(row)
-            if d["kind"] == "displacement" and not item.Suppressed:
+            if d["kind"] in motion_core.MOVES and not item.Suppressed:
                 # (a face pushed 2 mm loads the model as a force does)
                 moves = [d["options"].get(axis) for axis in ("x", "y", "z")]
-                summary["moved"] = summary.get("moved") or any(moves)
+                turned = d["kind"] == "prescribed_rotation"
+                summary["moved"] = summary.get("moved") or turned or any(moves)
         if not item.Suppressed and not info.get("built"):
             summary.setdefault("unbuilt", []).append(item.Label)
     slight = []
@@ -2431,8 +2480,12 @@ def precheck(study, case="active"):
             touching, overlapping, slight_found = _contact_data(study)
             touching = [(a, b, contact_options(study, a, b)["type"]) for a, b, _k in touching]
             touching += _glued_across(study)
+            if motion_core.moving(study_data(study)["type"]):
+                touching = contacts(study)  # (every two bodies can meet there)
             summary["overlaps"] = [(a.Label, b.Label, v) for a, b, v in overlapping]
             slight = slight_found
+            if motion_core.moving(study_data(study)["type"]):
+                summary["overlaps"] = []  # (simulation_motion.checks: they push each other apart)
         except Exception as exc:
             warn("simulation pre-check: %s" % exc)
             touching = []
@@ -2502,9 +2555,14 @@ def precheck(study, case="active"):
                 )
             )
     freely = summary["free"] or summary["remove_rigid"]
+    if motion_core.moving(data["type"]):
+        # (parts that meet hold each other: simulation_motion.checks says what is held too little)
+        freely, slight = freely or data["type"] == motion_core.EVENT, []
     try:
         held_badly = (
-            [] if summary["free"] else not_held(study, touching if len(found) > 1 else [], case)
+            []
+            if summary["free"] or motion_core.moving(data["type"])
+            else not_held(study, touching if len(found) > 1 else [], case)
         )
         for piece, free in held_badly:
             checks.append(
@@ -2559,8 +2617,8 @@ def precheck(study, case="active"):
             )
         )
     for a, b, kind in touching:
-        if data["type"] == "thermal":
-            break  # (nothing moves)
+        if data["type"] in ("thermal", motion_core.EVENT):
+            break  # (nothing moves; in an event a body may be free)
         if kind in ("separation", "sliding", "rough"):
             checks.append(
                 (
@@ -2630,6 +2688,7 @@ class Owners(list):
     def __init__(self, owners=()):
         super().__init__(owners)
         self.inside = {}
+        self.apart = False  # the bodies keep faces of their own where they touch (event studies)
 
 
 def _study_solids(study):
@@ -2663,6 +2722,10 @@ def build_model(study):
     pieces = _study_solids(study)
     if not pieces:
         raise SimulationError("The study has no solid body to simulate.")
+    if motion_core.moving(study_data(study)["type"]):
+        from . import simulation_motion
+
+        return simulation_motion.build_model(study, pieces)
     if len(pieces) == 1:
         return Part.makeCompound([pieces[0][1]]), Owners([pieces[0][0]])
     tol = float(settings(study)["contact_tolerance"])
@@ -2799,6 +2862,10 @@ def map_picks(item, model, owners=None, index=None):
     picked = []
     for obj, found, _moved in resolve_picks(item):
         picked += [(obj, n) for n in found]
+    if getattr(owners, "apart", False):
+        from . import simulation_motion
+
+        return simulation_motion.map_picks(picked, model, owners, index, study_of(item))
     return _map_onto(picked, model, owners, index, study_of(item))
 
 
@@ -3361,10 +3428,11 @@ def _contact_plan(study, model, owners):
     """([{"label", "type", "friction", "a", "b"}], {model face index: [model solid indexes]})
     of the study's contacts other than Bonded (simulation_io.split_contacts cuts the mesh
     apart there): ([], {}) when every contact is Bonded."""
-    if len(set(b.Name for b in owners)) < 2:
+    if len(set(b.Name for b in owners)) < 2 or getattr(owners, "apart", False):
         return [], {}
     pairs = []
     touching = contacts(study)
+    kinds = {frozenset((a.Name, b.Name)): kind for a, b, kind in touching}
     glued = {}
     for a, b, kind in touching:
         if kind in ("bonded", "offset_bonded"):
@@ -3395,8 +3463,20 @@ def _contact_plan(study, model, owners):
         a_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_a]
         b_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_b]
         if a_solids and b_solids:
+            # a body on one side can have a contact of its own with one on the other side (a plate two
+            # blocks stand on, glued to both): that one is not this one's to cut
+            own, stay = [], []
+            for i in a_solids:
+                for j in b_solids:
+                    names = frozenset((owners[i - 1].Name, owners[j - 1].Name))
+                    if names == {a.Name, b.Name} or names not in kinds:
+                        own.append((i, j))
+                    elif kinds[names] in ("bonded", "offset_bonded"):
+                        stay.append((i, j))
             pairs.append(
                 {
+                    "own": own,
+                    "stay": stay,
                     "label": "%s and %s" % (a.Label, b.Label),
                     "type": opts["type"],
                     "friction": opts["friction"],
@@ -3715,12 +3795,12 @@ def _constraint_rows(item, model, mesh, subs):
     opts = core.options("constraint", kind, data["options"])
     source = item.Label
     rows = []
-    if kind in ("fixed", "displacement"):
+    if kind in ("fixed", "displacement", "prescribed_translation"):
         values = {}
         for dof, axis in enumerate(("x", "y", "z")):
             if kind == "fixed" and opts.get(axis):
                 values[dof] = 0.0
-            elif kind == "displacement" and opts.get(axis) is not None:
+            elif kind != "fixed" and opts.get(axis) is not None:
                 values[dof] = float(opts[axis])
         nodes = set()
         for sub in subs:
@@ -4016,20 +4096,33 @@ def _middle_of(model, subs):
     return None
 
 
-def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=None, owners=None):
+def _solver_cards(
+    study, model, femmesh, subs, groups=None, plain=None, case=None, owners=None, side=None
+):
     """The constraints, loads and reaction outputs Fission 180 writes into CalculiX's input:
     {"model": lines before *STEP, "spc": {node: {dof: value}}, "loads": {node: [fx, fy, fz]},
     "print": the outputs, "connectors": simulation_extras' cards or None, "reactions": {set
-    name: item label}, "notes": [sentences]}."""
+    name: item label}, "notes": [sentences]}. side: the study type's (simulation_studies.Side), which
+    may write a constraint or a load its own way; it gets "loads_by" {load label: its forces} and
+    "moved" {(node, direction 0..2): the constraint that moves it}."""
     mesh = _MeshData(femmesh, groups, plain)
     rows, reactions, notes = [], {}, []
     held = set()
     directions = {}  # node -> [(constraint label, direction it holds there)]
     model_lines, print_lines, remotes, tied = [], [], [], set()
+    taken = set()  # the nodes of the constraints the study's type writes
     constraint_items = [i for i in extras.holding(study, case) if not i.Suppressed]
     for index, item in enumerate(constraint_items, 1):
-        item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
-        if not nodes:
+        if side is not None and side.takes(item):
+            for sub in subs[item.Name]:
+                taken.update(mesh.nodes_of(model, sub))
+            continue
+        own = side.rounds(item, model, subs[item.Name]) if side is not None else ()
+        rest = [s for s in subs[item.Name] if s not in own]
+        item_rows, nodes = _constraint_rows(item, model, mesh, rest)
+        for sub in own:
+            taken.update(mesh.nodes_of(model, sub))
+        if not nodes and not own:
             raise SimulationError(
                 "%s found no mesh nodes on what it holds: make the mesh finer there." % item.Label
             )
@@ -4056,7 +4149,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
             model_lines.append(",".join(str(n) for n in ordered[i : i + 16]))
     if removes_rigid(study):
         rows += _rigid_rows(
-            study, model, mesh, held, extras.joined_solids(study, case, owners or [])
+            study, model, mesh, held | taken, extras.joined_solids(study, case, owners or [])
         )
     merged = core.node_constraints(rows)
     if merged["conflicts"]:
@@ -4089,7 +4182,14 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         model_lines += connectors.model_lines()
         print_lines += connectors.print_lines()
         notes += connectors.notes
-    loads = {}
+    moved = {}
+    for node, source, kind, data in rows:
+        if kind == "spc" and data[1]:
+            moved.setdefault((node, data[0]), source)
+    if side is not None:
+        side.hold_rounds(model, mesh)
+        side.stiffen(model, mesh, subs, set(directions) | {n for n, _dof in tied})
+    loads, loads_by = {}, {}
     for item in items(study, "load", case):
         kind = item_data(item)["kind"]
         if item.Suppressed or kind == "pressure":
@@ -4100,7 +4200,10 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         if family == "point_mass":
             forces = extras.mass_forces(study, item, case, mesh, model, subs[item.Name])
         else:
-            forces = _load_forces(item, model, mesh, subs[item.Name])
+            forces = side.forces(item, model, mesh, subs[item.Name]) if side is not None else None
+            if forces is None:
+                forces = _load_forces(item, model, mesh, subs[item.Name])
+        loads_by[item.Label] = forces
         for node, f in forces.items():
             acc = loads.setdefault(node, [0.0, 0.0, 0.0])
             for i in range(3):
@@ -4123,6 +4226,8 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "model": model_lines,
         "spc": merged["spc"],
         "loads": loads,
+        "loads_by": loads_by,
+        "moved": moved,
         "print": print_lines,
         "connectors": connectors,
         "reactions": reactions,
@@ -4282,20 +4387,27 @@ def _straighten_input(path):
 
 
 # -- the mesh: Gmsh's size fields, Netgen when Gmsh fails, statistics ------------------------------
-def _size_fields(study, model, owners, subs, global_size, view=None):
+def _size_fields(study, model, owners, subs, global_size, view=None, finer=None):
     """Gmsh .geo lines for the local mesh controls and Scale Mesh Size Per Part: a size
     field per control (the picked faces / edges / bodies get the control's size, which grows
-    back to the global size at the study's adjacent size ratio), combined with Min."""
+    back to the global size at the study's adjacent size ratio), combined with Min. finer: {model
+    face index: size} the study type adds."""
     opts = settings(study)["mesh"]
     ratio = float(opts["adjacent_ratio"])
     lines, finals = [], []
     n = 100  # (FreeCAD's .geo uses no fields itself without boundary layers)
-    for item in items(study, "mesh"):
-        if item.Suppressed or item.Name not in subs:
-            continue
-        size = float(core.options("mesh", "local", item_data(item)["options"])["size"])
-        reach = float(getattr(item, "SimReach", 0.0))  # mm that keep the size before it grows (shape_study_check)
-        picked = subs[item.Name]
+    controls = [  # (size, picks, mm that keep the size before it grows: SimReach, shape_study_check)
+        (
+            float(core.options("mesh", "local", item_data(item)["options"])["size"]),
+            subs[item.Name],
+            float(getattr(item, "SimReach", 0.0)),
+        )
+        for item in items(study, "mesh")
+        if not item.Suppressed and item.Name in subs
+    ]
+    for size in sorted(set((finer or {}).values())):
+        controls.append((size, ["Face%d" % f for f, s in sorted(finer.items()) if s == size], 0.0))
+    for size, picked, reach in controls:
         faces = [s[4:] for s in picked if s.startswith("Face")]
         edges = [s[4:] for s in picked if s.startswith("Edge")]
         solids = [s[5:] for s in picked if s.startswith("Solid")]
@@ -4670,6 +4782,9 @@ class Job:
         self._curved_text = None  # its note
         self._fingerprints = None  # (signature, mesh signature) when the solve started
         self._mesh_scale = 1.0  # smaller elements (0.5, 0.25) after Gmsh's mesh crossed itself
+        self.round_scale = 1.0  # smaller elements on round Sliding faces that came out too coarse
+        self.round_notes = []  # the notes on them (simulation_meeting)
+        self._round_smaller, self._round_tries = 1.0, 0
         self._quality_text = None  # the note on stretched mesh elements
         self._thin_text = None  # the note on walls much thinner than the elements
         self._checked = False  # the pre-check passed (the model is built on the next turn)
@@ -4826,6 +4941,21 @@ class Job:
             return "failed", self._gone_text
         return "cancelled", "Cancelled."
 
+    def stop_early(self):
+        """Stop the solver but keep the moments it has solved. False when there is nothing to keep: then
+        cancel() is what stops the job."""
+        process = self._process
+        if self._cancel or self.state != "running" or self.stage != "solve" or process is None:
+            return False
+        if self._side is None or len(self._cases) > 1 or not self._side.stop_early():
+            return False
+        self.message = "Reading what it solved so far"
+        try:
+            process.kill()
+        except Exception:
+            pass  # (it ended by itself just now)
+        return True
+
     def cancel(self):
         self._cancel = True
         process = self._process
@@ -4929,6 +5059,11 @@ class Job:
             if "MeshSizeFromCurvature" in self._mesh.PropertiesList:
                 turn = max(float(settings(self.study)["mesh"]["max_turn"]), 5.0)
                 self._mesh.MeshSizeFromCurvature = int(round(360.0 / turn / self._mesh_scale))
+        finer = self._side.finer() if self._side is not None else {}
+        if finer:
+            smallest = _mesh_sizes(self.study, self._model_shape, self._owners)[1]
+            smallest = min([smallest] + [size / 2.0 for size in finer.values()])
+            self._mesh.CharacteristicLengthMin = "%r mm" % (smallest * self._mesh_scale)
         tools = GmshTools(self._mesh)
         # GmshTools.prepare() without get_gmsh_command(): that one only looks on the PATH and
         # reports an error when Gmsh is elsewhere (next to Fission 180 on Windows)
@@ -4942,7 +5077,9 @@ class Job:
         size = _global_size(self.study, self._model_shape) * self._mesh_scale
         _write_fields(
             tools.temp_file_geo,
-            _size_fields(self.study, self._model_shape, self._owners, self._subs, size, self._pos),
+            _size_fields(
+                self.study, self._model_shape, self._owners, self._subs, size, self._pos, finer
+            ),
         )
         self._mesh_tools = tools
         self._background([tools.gmsh_bin, "-", tools.temp_file_geo], "mesh")
@@ -5106,6 +5243,13 @@ class Job:
     def _after_mesh(self):
         if self._plain is None:
             return self._read_mesh()
+        if self._round_smaller < 1.0 and self.mesher == "gmsh" and self._round_tries < meets.TRIES:
+            self._round_tries += 1
+            self.round_scale *= self._round_smaller
+            self._round_smaller = 1.0
+            self.message = "Meshing again with smaller elements on a round face"
+            self._start_mesh()
+            return
         self._slices = self._mesh_slices()
 
     def _read_mesh(self):
@@ -5144,6 +5288,7 @@ class Job:
         )
         if self._side is not None:
             pairs = self._side.contact_pairs(pairs)
+        rounds = self._side.round_faces(pairs) if self._side is not None else []
         self._offset = (
             [] if self.mesh_only else _offset_plan(self.study, self._model_shape, self._owners)
         )
@@ -5154,6 +5299,7 @@ class Job:
             t = time.time()
             plain = sio.read_unv(path, self._cancelled_check)
             self.timings["mesh_read"] = time.time() - t
+            self._round_smaller = self._side.fitted(plain, rounds) if rounds else 1.0
             self._contact_info = []
             if pairs:
                 if plain.groups.get("Solid"):
@@ -5288,6 +5434,7 @@ class Job:
             plain=plain,
             case=case,
             owners=self._owners,
+            side=self._side,
         )
         connectors = self._connectors = cards["connectors"]
         if self._side is not None:
@@ -5322,6 +5469,9 @@ class Job:
         self._equation_nodes |= {n for n, _dof in cards["tied"]}
         taken = set(connectors.used) if connectors is not None else set()
         taken |= cards["tied"]
+        # (nodes of a face that moves as one stiff piece: no other equation may work one out)
+        stiff = {n: [("", (1.0, 1.0, 1.0))] for n in cards.get("stiff") or ()}
+        tied_down = {**cards.get("held", {}), **stiff}
         if self._contact_info is None and self._case_index == 0:
             self.notes.append(
                 "Netgen made the mesh, so Fission 180 could not tell the bodies' elements apart: "
@@ -5330,8 +5480,12 @@ class Job:
         elif self._contact_info:
             youngs = max(m[1] for m in materials)
             penalty = core.contact_penalty(youngs, self.mesh_info.get("size") or 1.0)
+            follows = self._side is not None and self._side.bends
+            found = self._contact_info
+            if follows:
+                found = self._side.reaching(found, cards)
             lines, nonlinear = sio.contact_cards(
-                self._contact_info, penalty, cards.get("held", {}), self._equation_nodes, taken
+                found, penalty, tied_down, self._equation_nodes, taken, bends=follows
             )
             extra["model"] += "\n".join(lines) + "\n"
             extra["nonlinear"] = nonlinear
@@ -5351,7 +5505,7 @@ class Job:
             else:
                 glued_to = set()
                 lines, counts = sio.tie_cards(
-                    plain, self._offset, cards.get("held", {}), self._equation_nodes, glued_to
+                    plain, self._offset, tied_down, self._equation_nodes, glued_to
                 )
                 self._equation_nodes |= glued_to
                 self._glue_at_supports = bool(glued_to & set(cards.get("held", {})))
@@ -6285,13 +6439,27 @@ class Results:
         if key == "safety":
             return list(r.UserDefined)
         if key == "strain":
+            if STRAIN_PROP in r.PropertiesList:
+                return list(getattr(r, STRAIN_PROP))
             return _equivalent_strain(r)
         if key == "contact_pressure":
             if CONTACT_PRESSURE_PROP not in r.PropertiesList:
                 raise SimulationError("These results have no contact pressure.")
             return list(getattr(r, CONTACT_PRESSURE_PROP))
+        if key == "plastic_strain":
+            return list(r.Peeq)
+        if key in EVENT_PROPS:
+            if EVENT_PROPS[key] not in r.PropertiesList:
+                raise SimulationError("These results have no %s." % core.result_title(key))
+            return list(getattr(r, EVENT_PROPS[key]))
         if key in HEAT_PROPS:
             if HEAT_PROPS[key] not in r.PropertiesList:
+                if HEAT_PROPS["fill_time"] in r.PropertiesList:
+                    from . import simulation_molding
+
+                    found = simulation_molding.values(r, key)
+                    if found is not None:
+                        return found
                 raise SimulationError("These results have no %s." % core.result_title(key))
             return list(getattr(r, HEAT_PROPS[key]))
         if key == "heat_flux":

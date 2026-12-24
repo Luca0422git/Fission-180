@@ -19,7 +19,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
-from fission180.ai import catalog, installers, mcp_core, tools_core  # noqa: E402
+from fission180.ai import catalog, installers, mcp_core, study_kinds, tools_core  # noqa: E402
 from fission180.ai.catalog import kit, registry  # noqa: E402
 from Fission180Tests.golden import schema as golden  # noqa: E402
 
@@ -229,7 +229,9 @@ class Reach(unittest.TestCase):
     def test_every_action_has_its_handler(self):
         handlers = _action_names()
         actions = {t["name"] for t in catalog.TOOLS if t["kind"] == "action"}
-        waiting = set(catalog.shape_tools.WAITING)  # (Shape Optimization's, while its study is greyed out)
+        # (the tool of a study type that is not switched on yet waits: ai/study_kinds.py)
+        waiting = set() if study_kinds.available("event") else {"drop_test"}
+        waiting |= set(catalog.shape_tools.WAITING)  # (Shape Optimization's, while its study is greyed out)
         self.assertEqual(set(handlers) - set(catalog.TOOL_NAMES), waiting, "a handler of no tool")
         self.assertEqual(actions - set(handlers), set(), "an action tool without a handler")
         steps = {t["name"] for t in catalog.TOOLS if t["kind"] == "steps"}

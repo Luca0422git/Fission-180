@@ -6,7 +6,7 @@ Fusion: SIMULATION > RESULTS > RESULT TOOLS > Report. Category: Simulation. Writ
 
 ## What it does
 
-Write a solved study's report as one HTML file (Fusion's Report): the design, the study's materials, constraints, loads, contacts and mesh, every result's minimum and maximum with where, per body, the reaction forces and the verdict against the safety factor target (target, default 3; upper, default 6: above it the part is stronger than needed). path: a full path (.html added; a folder: named after the design and the study). title, author and the cover's summary / project / approver / revision; more_studies: more solved studies in the same report. pictures true (needs the window): the results are shown in the SIMULATION workspace and pictured, as a person's Report does. A file that exists is not replaced unless the person agrees. study: the study's id or name (create_study answers it; default the newest study).
+Write a solved study's report as one HTML file (Fusion's Report): the design, the study's materials, constraints, loads, contacts and mesh, every result's minimum and maximum with where, per body, the reaction forces and the verdict against the safety factor target (target, default 3; upper, default 6: above it the part is stronger than needed). path: a full path (.html added; a folder: named after the design and the study). title, author and the cover's summary / project / approver / revision; more_studies: more solved studies in the same report. pictures true (needs the window): the results are shown in the SIMULATION workspace and pictured, as a person's Report does. A file that exists is not replaced unless the person agrees.
 
 ## Arguments
 

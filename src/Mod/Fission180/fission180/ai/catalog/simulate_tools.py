@@ -1,19 +1,25 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """AI tools for simulation (beta 3, builder sim-core): set up a study, solve it, read its results.
-Fusion's SIMULATION workspace (Static Stress, Modal Frequencies, Structural Buckling, Thermal and
-Thermal Stress studies, outline 7.18):
+Fusion's SIMULATION workspace (outline 7.18; the study types: study_kinds.py):
 create_study, add_constraint, add_load, local_mesh_control, set_study_material,
 study_settings, precheck_study, solve_study, study_results, delete_study. The work is in
 fission180/ai/actions/simulate_actions.py, on the same engine as the workspace
 (fission180/simulation.py). Pure Python."""
 
+from ... import simulation_event_core as event
+from ... import simulation_nonlinear_core as nl
+from .. import study_kinds
 from . import kit, shape_tools
 from .kit import array, boolean, enum, free_object, number, positive, schema, step_ids, string
 from .registry import define, example
 from . import cooling_tools  # (Electronics Cooling: its study type, loads and settings)
 
 CONNECTORS = ("rigid_connector", "bolt_connector")
-CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement", "remote") + CONNECTORS
+# (the movements of the event studies: offered once such a study can be made)
+MOTION_KINDS = ("prescribed_translation", "prescribed_rotation") if study_kinds.moving() else ()
+CONSTRAINT_KINDS = (
+    ("fixed", "pin", "frictionless", "displacement", "remote") + MOTION_KINDS + CONNECTORS
+)
 MASS_LOADS = ("linear_global", "angular_global", "point_mass", "point_mass_auto")
 LOAD_KINDS = (
     "force",
@@ -25,8 +31,12 @@ LOAD_KINDS = (
     "hydrostatic",
 ) + MASS_LOADS
 THERMAL_LOADS = ("applied_temperature", "heat_source", "convection", "radiation", "internal_heat")
-STUDY_KINDS = ("static_stress", "modal", "buckling", "thermal", "thermal_stress")
-STUDY_KINDS += shape_tools.STUDY_KINDS + cooling_tools.STUDY_KINDS
+# (the speeds bodies start with: Event Simulation's)
+START_LOADS = ("linear_velocity", "angular_velocity") if study_kinds.available(nl.EVENT) else ()
+MOLDING = "injection_molding"
+# (what only a fill estimate has: offered once such a study can be made)
+MOLD_LOADS = ("injection_location",) if study_kinds.available(MOLDING) else ()
+STUDY_KINDS = study_kinds.kinds()  # (the types that can be solved: simulation_core.STUDY_TYPES)
 RESULT_KEYS = (
     "safety",
     "von_mises",
@@ -57,13 +67,29 @@ TYPE_KEYS = (  # (the results of the other study types)
     "heat_flux_z",
     "gradient",
 )
+MOLD_KEYS = (
+    (
+        "fill_time",
+        "fill_confidence",
+        "fill_pressure",
+        "solidified",
+        "eject_time",
+        "weld_lines",
+        "air_traps",
+        "wall_thickness",
+    )
+    if study_kinds.available(MOLDING)
+    else ()
+)
+STEP_KEYS = ("plastic_strain",)  # (of the studies followed step by step)
+EVENT_KEYS = ("velocity", "acceleration") if study_kinds.available(nl.EVENT) else ()
+MOVING_NAMES = " or ".join(study_kinds.moving())  # (for the texts: "quasi_static or event")
 
 PICKS_HELP = (
     'on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or '
     '{"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the '
     "active body). Every face / edge / corner a selector picks is used (give count)."
 )
-STUDY_HELP = "study: the study's id or name (create_study answers it; default the newest study)."
 
 
 def _study():
@@ -84,10 +110,56 @@ def _mode():
 
 def _time():
     return number(
-        "heat over time: the moment (s after the start) nearest to this (default: the one shown, "
-        "at first the end)",
+        "heat over time: the moment (s after the start) nearest to this; nonlinear_static: how far "
+        "through its steps, 0 to 1"
+        + study_kinds.when(nl.QUASI, "; quasi_static: in steps, 1.5 is half way through step 2")
+        + study_kinds.when(nl.EVENT, "; event: s")
+        + study_kinds.when(MOLDING, "; injection_molding: s after the start")
+        + " (default: the one shown, at first the end)",
         minimum=0,
     )
+
+
+CURVE_HELP = (
+    "curve (nonlinear_static): how much of it is on along the steps, [[0, 0], [0.5, 1], [1, 0]]: rows "
+    "of time 0 to 1 and share of its size; ramp, unload (on, and off again) or study (follows the "
+    "study's own load_curve: the default)"
+) + study_kinds.when(
+    nl.QUASI,
+    "; quasi_static: the time counts steps (1 = the end of step 1), [[0, 0], [1, 1], [2, 0]] pushes in step 1 "
+    "and goes back in step 2 (unload); without one it comes on in step 1 and stays",
+) + study_kinds.when(
+    nl.EVENT,
+    "; event: the time is in s; without one a movement goes evenly to the end of the event, a load or a "
+    "velocity is whole from the start on",
+)
+
+
+def _curve(description):
+    return {
+        "type": ["string", "array"],
+        "items": {"type": "array", "items": {"type": "number"}},
+        "description": description,
+    }
+
+
+def _event_duration():
+    return number("event: how long it is followed (s)", minimum=event.SHORTEST, maximum=event.LONGEST)
+
+
+def _check_curve(value, name, problems, words=("ramp", "unload", "study")):
+    """A load curve as a word or a table."""
+    if value is None:
+        return
+    if isinstance(value, str):
+        if value not in words:
+            problems.append(
+                "%s is %s or a table [[time, share], ...]" % (name, ", ".join(words))
+            )
+        return
+    wrong = nl.curve_problem(value, float("inf"))
+    if wrong:
+        problems.append("%s: %s" % (name, wrong))
 
 
 def _reaches():
@@ -104,7 +176,7 @@ def _at_hz():
 
 
 def _picks(description):
-    return array(free_object("a pick on a body (see the tool's description)"), description, 1)
+    return array(free_object("a pick"), description, 1)
 
 
 def _extra_family(args, problems, category, needed=()):
@@ -146,13 +218,27 @@ def _extra_picks(args, problems, bodies_too=False):
 
 
 def _extra_constraint(args, problems):
-    _extra_picks(args, problems)
     kind = args.get("kind")
+    _extra_picks(args, problems, bodies_too=kind in MOTION_KINDS)
+    if "curve" in args and kind not in ("displacement",) + MOTION_KINDS:
+        problems.append("curve is for a prescribed movement: what a constraint only holds has none")
     if kind in CONNECTORS:
         return _extra_family(args, problems, "constraint")
     if not args.get("on"):
         problems.append("on is missing: what the constraint holds")
-    if kind == "remote":
+    if kind in MOTION_KINDS:
+        _check_curve(args.get("curve"), "curve", problems)
+        given = args.get("options") or {}
+        if kind == "prescribed_rotation" and "angle" not in given and "velocity" not in given:
+            problems.append(
+                "a prescribed rotation needs options {angle, axis, point}"
+                + study_kinds.when(nl.EVENT, ", in an event study also velocity (rad/s) in place of angle")
+            )
+        if kind == "prescribed_translation" and not any(
+            kit.is_type(args.get(axis), "number") for axis in ("x", "y", "z")
+        ):
+            problems.append("a prescribed translation needs x, y or z (mm; 0 holds it there)")
+    if kind == "remote" or kind in MOTION_KINDS:
         return _extra_family(args, problems, "constraint")
     for axis in ("x", "y", "z"):
         if axis not in args:
@@ -169,17 +255,64 @@ def _extra_constraint(args, problems):
     for key in ("radial", "axial", "tangential"):
         if key in args and kind != "pin":
             problems.append("%s only applies to a pin" % key)
+    _check_curve(args.get("curve"), "curve", problems)
     if kind == "displacement" and not any(
         kit.is_type(args.get(axis), "number") for axis in ("x", "y", "z")
     ):
         problems.append("a prescribed displacement needs x, y or z (mm)")
 
 
+# study_settings molding: what may be given, and the most of it (0: automatic, the plastic's own)
+_MOLDING = {
+    "injection_time": 600,
+    "melt_temperature": 500,
+    "mold_temperature": 500,
+    "max_pressure": 500,
+}
+
+
+def _check_molding(opts, problems):
+    if not isinstance(opts, dict):
+        return
+    for key, value in opts.items():
+        if key == "opening":
+            if value not in ("auto", "x", "y", "z"):
+                problems.append("molding.opening is auto, x, y or z")
+        elif key not in _MOLDING:
+            problems.append(
+                "molding has no %s: it takes %s, opening" % (key, ", ".join(_MOLDING))
+            )
+        elif not kit.is_type(value, "number") or not 0 <= value <= _MOLDING[key]:
+            problems.append("molding.%s is a number from 0 to %d" % (key, _MOLDING[key]))
+        elif key == "max_pressure" and value < 1:
+            problems.append("molding.max_pressure is at least 1 MPa")
+
+
+def _extra_settings(args, problems):
+    _check_curve(args.get("load_curve"), "load_curve", problems, ("ramp", "unload"))
+    _check_molding(args.get("molding"), problems)
+    shape_tools.check_shape(args, problems)
+
+
+def _extra_location(args, problems):
+    """An injection location: a point of the part, or the middle of what is picked."""
+    _extra_picks(args, problems)
+    if "point" not in args and not args.get("on"):
+        problems.append("an injection location needs point [x, y, z] (mm) or on (a pick)")
+    for key in ("magnitude", "vector", "direction", "limit", "flip", "per_entity", "options"):
+        if key in args:
+            problems.append("%s does not apply to an injection location" % key)
+
+
 def _extra_load(args, problems):
     kind = args.get("kind")
+    if kind in MOLD_LOADS:
+        return _extra_location(args, problems)
     thermal = kind in THERMAL_LOADS
     cooling = kind in cooling_tools.LOADS
-    _extra_picks(args, problems, bodies_too=thermal or cooling or kind == "point_mass_auto")
+    whole = thermal or cooling or kind == "point_mass_auto" or kind in START_LOADS
+    _extra_picks(args, problems, bodies_too=whole)
+    _check_curve(args.get("curve"), "curve", problems)
     if cooling:
         cooling_tools.problems(args, problems)
         return _extra_family(args, problems, "load")
@@ -189,6 +322,8 @@ def _extra_load(args, problems):
                 problems.append("%s does not apply to a thermal load" % key)
         if kind in ("applied_temperature", "convection", "radiation") and "magnitude" in args:
             problems.append("a %s takes options, not magnitude" % kind.replace("_", " "))
+    if kind in START_LOADS:
+        return _extra_start(args, problems)
     if thermal or kind in MASS_LOADS:
         return _extra_family(args, problems, "load")
     for key in ("on", "magnitude"):  # (0 is a magnitude)
@@ -219,6 +354,24 @@ def _extra_load(args, problems):
         problems.append("per_entity only applies to a force or a moment")
 
 
+def _extra_start(args, problems):
+    """The speed a body starts with."""
+    kind, given = args["kind"], args.get("options") or {}
+    if "curve" in args:
+        problems.append("%s has no curve: it is the speed at the start" % kind)
+    for key in ("direction", "limit", "per_entity"):
+        if key in args:
+            problems.append("%s does not apply to %s" % (key, kind))
+    if kind == "linear_velocity":
+        if "vector" not in args and "vector" not in given:
+            problems.append("linear_velocity needs vector: the speed [x, y, z] in mm/s")
+        if "point" in args:
+            problems.append("point does not apply to linear_velocity: the whole body has that speed")
+    elif "velocity" not in given and "magnitude" not in args:
+        problems.append("angular_velocity needs options {velocity (rad/s), axis [x, y, z], point}")
+    _extra_family(args, problems, "load")
+
+
 def _extra_mesh(args, problems):
     _extra_picks(args, problems, bodies_too=True)
 
@@ -228,24 +381,22 @@ define(
     "New simulation study",
     "simulate",
     "SIMULATION > SETUP > STUDY > New Simulation Study",
-    "Make a simulation study. type: static_stress (default: how a part bends and where it is "
-    "stressed), modal (the frequencies it vibrates at; needs no load, may be free), buckling "
-    "(how many times its loads make it suddenly give way), thermal (how hot it gets, steady "
-    "state) or thermal_stress (that, and the stress of it growing, with constraints and loads). "
-    + shape_tools.CREATE
-    + cooling_tools.CREATE
-    + "Then where a part is held "
+    "Make a simulation study. type: " + study_kinds.long_text() + ". "
+    "Then where a part is held "
     "(add_constraint), what pushes on it or heats it (add_load, or gravity in study_settings), "
     "solve_study and study_results. The study uses each body's physical material (change it "
     "for the study only with set_study_material) and the bodies as they are now; bodies "
-    "that touch (or are closer than 0.1 mm) are glued. bodies: the bodies it simulates "
+    "that touch (or are closer than 0.1 mm) are glued"
+    + (" (not in a study of type %s: there they meet, slide and part)" % MOVING_NAMES if MOTION_KINDS else "")
+    + ". bodies: the bodies it simulates "
     "(default: every solid body of the design, shown or hidden; not the tools a Combine "
     "used up). A body with a lattice is solved as a softer solid (static_stress; even solidity, "
     "equal cells): pick the faces of the solid it was made in. How far it moves is right to about "
     "15 %; its walls' stress is NOT worked out: never call it strong enough. "
     "copy_of: a study to copy (the browser's Clone Study: its bodies, settings, materials, constraints, loads and mesh controls, no results; its type too), to try another "
-    "material or load side by side. Answers the study's id. Linear static only: small deflections, "
-    "materials that stay elastic and isotropic (set_study_material printed estimates a 3D "
+    "material or load side by side. Answers the study's id. "
+    + study_kinds.beyond_static()
+    + " Materials are the same in every direction (set_study_material printed estimates a 3D "
     "print); results are a guide.",
     schema(
         {
@@ -269,6 +420,11 @@ define(
         example({}, "a study of every body"),
         example({"label": "Bracket load", "bodies": ["Body"]}, "a study of one body"),
         example({"type": "modal"}, "at which frequencies it vibrates"),
+        *(
+            [example({"type": MOLDING, "bodies": ["Body"]}, "how a mold for it would fill")]
+            if MOLD_KEYS
+            else []
+        ),
         example({"copy_of": "Study 1 - Static Stress", "label": "In steel"}, "a copy to change"),
     ],
 )
@@ -286,13 +442,25 @@ define(
     "smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free), remote (faces as "
     "one, held from options.point [x, y, z]; options x..rz false: free). "
     + PICKS_HELP
-    + " "
-    + STUDY_HELP
     + " A model must be held so it cannot move or spin freely (six directions in all), or "
     "the solve fails with that reason. rigid_connector (as: anchor | to; options subtype "
     "rigid | interpolation) and bolt_connector (as: head = the hole's edge, nut; options "
     "subtype nut | threaded, diameter, preload none | axial | torque with force N or torque "
-    "N mm) join parts and hold nothing.",
+    "N mm) join parts and hold nothing (not in a nonlinear_static study). "
+    + (
+        "%s: prescribed_translation (on: faces, or a whole {body}; x / y / z in mm, left out = free, "
+        "0 = held there) and prescribed_rotation (on: a rigid {body}; options angle in degrees, axis "
+        "[x, y, z], point of the axis) move the parts. " % MOVING_NAMES
+        if MOTION_KINDS
+        else ""
+    )
+    + study_kinds.when(nl.QUASI, "In a quasi_static study every body needs a constraint. ")
+    + study_kinds.when(
+        nl.EVENT,
+        "In an event study a body may fly free, and a movement can be a speed: options {by: velocity} makes "
+        "x / y / z mm/s, options velocity (rad/s) in place of angle turns. ",
+    )
+    + "curve: how a prescribed movement comes on, as add_load says.",
     schema(
         {
             "study": _study(),
@@ -314,7 +482,8 @@ define(
             "radial": boolean("pin: the hole keeps its size and place", default=True),
             "axial": boolean("pin: no sliding along the pin", default=True),
             "tangential": boolean("pin: no turning about the pin", default=False),
-            "options": free_object("connectors: their options"),
+            "options": free_object("connectors, prescribed_rotation: their options"),
+            "curve": _curve("prescribed movements: how they come on"),
             "label": string("its name (default: Fixed 1)"),
         },
         required=("kind",),
@@ -348,7 +517,24 @@ define(
             },
             "the end face pushed 0.5 mm down",
         ),
-    ],
+    ]
+    + (
+        [
+            example(
+                {
+                    "kind": "prescribed_translation",
+                    "on": [{"body": "Body"}],
+                    "x": 0,
+                    "y": 0,
+                    "z": -6,
+                    "curve": [[0, 0], [1, 1], [2, 0]],
+                },
+                "quasi_static: a body pushed 6 mm down, then pulled out",
+            )
+        ]
+        if MOTION_KINDS
+        else []
+    ),
 )
 
 define(
@@ -370,24 +556,36 @@ define(
     "is nothing above the surface). limit (mm): a force along vector only on the circle of that "
     "radius about point on one face (Fusion's Limit Target: a foot, a washer). flip reverses it. "
     + PICKS_HELP
-    + " "
-    + STUDY_HELP
     + " Gravity is in study_settings. By mass, needing densities: linear_global (magnitude "
     "mm/s2 along vector, on every body), angular_global (options velocity rad/s, acceleration "
     "rad/s2; axis through point along vector, or on = a round face), point_mass (options mass "
     "kg, at point, carried by on), point_mass_auto (on: the {body} it replaces and the faces "
-    "that carry it). Thermal and Thermal Stress studies: applied_temperature (options "
+    "that carry it). "
+    + study_kinds.when(
+        nl.EVENT,
+        "The speed whole bodies have when an event starts (on: {body}): linear_velocity (vector is the speed in "
+        "mm/s, [0, 0, -4429] after a fall of 1 m; drop_test does that), angular_velocity (options velocity "
+        "rad/s, axis, point; without a point about the body's middle). ",
+    )
+    + "Thermal and Thermal Stress studies: applied_temperature (options "
     "temperature °C; faces, edges, corners or a {body}), heat_source (magnitude W, below 0 takes "
     "heat away; or options spread area with flux W/m2), convection (options film W/(m2 K): still "
     "air 5 to 25, a fan 25 to 250, water 100 to 10000; ambient °C; faces, or a {body}: its whole outside but for the "
     "faces with a heat load of their own, also when it gets more faces later), radiation (options "
     "emissivity 0 to 1, ambient °C; faces or a {body}), internal_heat (magnitude W made inside a {body}). "
-    "Thermal takes only these. " + cooling_tools.LOAD,
+    "Thermal takes only these. "
+    + study_kinds.when(
+        MOLDING,
+        "injection_location (injection_molding studies only): where the plastic comes in, the part's "
+        "nearest place to point (or on: the middle of a face or edge, a corner). ",
+    )
+    + cooling_tools.LOAD
+    + CURVE_HELP[0].upper() + CURVE_HELP[1:] + "; not for loads by mass.",
     schema(
         {
             "study": _study(),
             "load_case": _load_case(),
-            "kind": enum(LOAD_KINDS + THERMAL_LOADS + cooling_tools.LOADS, "the kind of load"),
+            "kind": enum(LOAD_KINDS + START_LOADS + THERMAL_LOADS + MOLD_LOADS + cooling_tools.LOADS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
                 "N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment), "
@@ -407,8 +605,13 @@ define(
             ),
             "limit": kit.positive("force: only within this radius of point (mm)"),
             "per_entity": boolean("force / moment: every pick gets the whole value", default=False),
-            "options": free_object("mass, thermal and cooling loads: their options"),
+            "options": free_object(
+                "mass, thermal and cooling loads%s: their options" % study_kinds.when(nl.EVENT, ", speeds")
+            ),
             "flip": boolean("reverse the direction", default=False),
+            "curve": _curve(
+                "nonlinear_static: how it comes on: [[time 0..1, share], ...], ramp, unload or study"
+            ),
             "label": string("its name (default: Force 1)"),
         },
         required=("kind",),
@@ -488,6 +691,38 @@ define(
     ],
 )
 
+if START_LOADS:
+    define(
+        "drop_test",
+        "Drop test",
+        "simulate",
+        "SIMULATION > SETUP > LOADS > Drop Test",
+        "Set an event study up as a fall from height (mm) onto a floor, one undo step; a new study of every body "
+        "when there is none and none is named. Only the hit is followed, never the fall: every body starts just "
+        "above the floor with the speed sqrt(2 g height) along direction (default: the study's gravity, down "
+        "-Z), gravity on. floor: a body that is the floor (default: a plate made under the lowest point); it is "
+        "rigid and held. The part lands as it stands in the design: turn it first, or give another direction, "
+        "for a corner or an edge, which is stressed far more than a flat face. Called again it replaces what it "
+        "made. event_duration: how long the hit is followed (s; a new study's is 0.001). Then set_study_material, "
+        "study_settings mesh_size, solve_study (it can take many minutes); study_results says how hard and how "
+        "long it hits, and when event_duration was too short. A part that breaks is not followed: what is "
+        "stressed past its strength counts as broken.",
+        schema(
+            {
+                "study": string("an event study's id or name (default: the newest one, or a new one)"),
+                "height": positive("how far it falls (mm)", maximum=event.HIGHEST_DROP),
+                "direction": dict(kit.vector3("which way it falls [x, y, z] (default: down, -Z)")),
+                "floor": string("a body to fall on (default: a plate is made)"),
+                "event_duration": _event_duration(),
+            },
+            required=("height",),
+        ),
+        needs=("study_body",),
+        id_base="DropTest",
+        title_fn=lambda a: "AI: Drop Test",
+        examples=[example({"height": 1000}, "a fall of 1 m onto a hard floor")],
+    )
+
 define(
     "local_mesh_control",
     "Local mesh control",
@@ -497,8 +732,7 @@ define(
     "bodies of a study, blending back into the study's element size: where the stress "
     "matters (a hole, a fillet in a corner). "
     + PICKS_HELP
-    + ' A whole body: {"body": id}. '
-    + STUDY_HELP,
+    + ' A whole body: {"body": id}.',
     schema(
         {
             "study": _study(),
@@ -519,6 +753,32 @@ define(
     ],
 )
 
+
+def _extra_material(args, problems):
+    asked = args.get("behaviour")
+    if not isinstance(asked, dict):
+        return
+    models = [key for key, _title in nl.MODELS] + (["rigid"] if study_kinds.moving() else [])
+    model = asked.get("model")
+    if model not in models:
+        problems.append("behaviour.model is one of %s" % ", ".join(models))
+        return
+    fits = [key for key, _title, _unit in nl.NUMBERS.get(model, ())]
+    if model == "curve":
+        fits.append("table")
+        if not asked.get("table"):
+            problems.append("behaviour of model curve needs table: [[true stress MPa, plastic strain], ...]")
+    wrong = sorted(set(asked) - set(fits) - {"model"})
+    if wrong:
+        problems.append(
+            "behaviour of model %s takes %s; not %s"
+            % (model, ", ".join(fits) or "no numbers", ", ".join(wrong))
+        )
+    for key in fits:
+        if key != "table" and key in asked and not kit.is_type(asked[key], "number"):
+            problems.append("behaviour.%s must be a number" % key)
+
+
 define(
     "set_study_material",
     "Study material",
@@ -535,9 +795,22 @@ define(
     "mm, layers (solid ones on top and as many below), layer_height mm, direction (what was up on the "
     "printer; a print is weakest pulled along it); what is left out stays as it was, or 20 %, 3 of "
     "0.45 mm, 5 of 0.2 mm, Z; {on: false}: solid again. Its stiffness, strength and weight are then an "
-    "ESTIMATE from published tests: say so. Answers the values the study uses (E, "
+    "ESTIMATE from published tests: say so. behaviour, in a nonlinear_static study: what the material "
+    "does past small movements. {model: auto} (default) goes by its data: a metal or plastic with a "
+    "yield strength yields, a rubber stretches, the rest springs back; elastic never yields; plastic "
+    "{yield MPa, tangent MPa: the slope past it, 0 = level}, what is left out from the material; curve "
+    "{table: [[true stress MPa, plastic strain], ...], the first at strain 0}; neo_hooke {c10 MPa, d1 "
+    "1/MPa} and mooney {c10, c01, d1}, rubbers (d1 = 2 / bulk modulus: small hardly changes volume)"
+    + (
+        "; in a study of type %s also rigid: the body moves but does not bend (faster: a stiff tool, a steel "
+        "pin in plastic), any other model lets it bend again" % MOVING_NAMES
+        if MOTION_KINDS
+        else ""
+    )
+    + ". "
+    "Answers the values the study uses (E, "
     "Poisson's ratio, density, yield and ultimate strength; for a thermal study conductivity "
-    "and expansion). " + STUDY_HELP,
+    "and expansion).",
     schema(
         {
             "study": _study(),
@@ -556,14 +829,24 @@ define(
                 },
                 description="3D-printed, with these settings ({}: the usual ones)",
             ),
+            "behaviour": free_object(
+                "nonlinear_static: {model: auto | elastic | plastic | curve | neo_hooke | mooney, and its "
+                "numbers yield, tangent, c10, c01, d1, table}"
+                + ("; %s: also rigid" % MOVING_NAMES if MOTION_KINDS else "")
+            ),
         },
         required=("body",),
     ),
+    extra=_extra_material,
     id_base="StudyMaterial",
     title_fn=lambda a: "AI: Study material",
     examples=[
         example({"body": "Body", "material": "aluminium_6061"}, "this study in aluminium 6061"),
         example({"body": "Body", "material": "same_as_model"}, "back to the body's material"),
+        example(
+            {"body": "Body", "behaviour": {"model": "plastic", "yield": 250, "tangent": 1000}},
+            "nonlinear_static: it yields at 250 MPa",
+        ),
         example(
             {"body": "Body", "material": "petg", "printed": {"infill": 30, "walls": 4}},
             "printed in PETG, 30 % infill, 4 walls",
@@ -582,7 +865,7 @@ define(
     "accurate) or linear; curved_elements; gravity on / off (off by default) and "
     "gravity_direction; remove_rigid_body_modes: for a model held by nothing whose loads "
     "balance (off by default); contact_tolerance: bodies closer than this (mm, default 0.1) "
-    "touch; contact_type: the contact touching bodies get (Fusion's automatic contacts: "
+    "touch; contact_type: the contact touching bodies get (not in event studies; Fusion's automatic contacts: "
     "bonded = glued, the default; separation = may open and slide; sliding = slides, never "
     "opens; rough = may open, never slides; no_contact = no force between them; "
     "offset_bonded = glued, and bodies with a gap up to offset_search glued across it); "
@@ -603,7 +886,29 @@ define(
     "thermal study finds how the temperatures change from the start on instead of where they end up (it "
     "then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also "
     "answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / "
-    "60). " + shape_tools.SETTINGS + cooling_tools.SETTINGS + STUDY_HELP,
+    "60); "
+    + shape_tools.SETTINGS + cooling_tools.SETTINGS
+    + study_kinds.when(MOLDING, "molding: an injection_molding study's Process Settings; ")
+    + "steps: a nonlinear_static study keeps its results at this many even moments (10; each is a part of "
+    "the load, the solver takes smaller steps where it needs them); load_curve: how its loads come on over them: "
+    "ramp (default), unload (on by half way, then off: what stays bent?) or a table [[time 0 to 1, share], ...] "
+    "(below 0 pushes the other way); gravity follows it too. "
+    + (
+        "In a study of type %s every two bodies can meet, slide and part, touching or not at the start: "
+        "nothing has to be set. friction (0.1) is for all of them; contacts changes one pair: separation with "
+        "a friction of its own, bonded (only bodies that touch at the start) or no_contact (they pass "
+        "through each other). " % MOVING_NAMES
+        if MOTION_KINDS
+        else ""
+    )
+    + study_kinds.when(nl.QUASI, "step_intervals: results a quasi_static study keeps per step (10). ")
+    + study_kinds.when(
+        nl.EVENT,
+        "event_duration: how long an event is followed, in s (0.001): the time to solve grows with it, so only "
+        "the hit, never the fall before it; study_results says when parts still touch at its end (then double "
+        "it). event_intervals: results kept in it (20). event_damping [alpha 1/s, beta s], Rayleigh damping "
+        "([0, 0]: none, the default). ",
+    ),
     schema(
         {
             "study": _study(),
@@ -725,6 +1030,41 @@ define(
                 "description": "modal: only modes between these (Hz; 0: no limit)",
             },
             "stress_free_temperature": number("thermal_stress: °C at which it has no stress"),
+            "steps": kit.integer(
+                "nonlinear_static: at how many even moments the results are kept",
+                minimum=nl.LEAST_RESULTS,
+                maximum=nl.MOST_RESULTS,
+            ),
+            "load_curve": _curve("nonlinear_static: ramp, unload or [[time 0..1, share of the load], ...]"),
+            **(
+                {"friction": number("event studies: of all bodies that meet", minimum=0, maximum=10)}
+                if MOTION_KINDS
+                else {}
+            ),
+            **(
+                {
+                    "step_intervals": kit.integer(
+                        "quasi_static: results kept in every step", minimum=1, maximum=100
+                    )
+                }
+                if study_kinds.available(nl.QUASI)
+                else {}
+            ),
+            **(
+                {
+                    "event_duration": _event_duration(),
+                    "event_intervals": kit.integer("event: results kept in it", minimum=1, maximum=100),
+                    "event_damping": {
+                        "type": "array",
+                        "items": {"type": "number", "minimum": 0},
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "event: Rayleigh damping [alpha 1/s, beta s]; [0, 0]: none",
+                    },
+                }
+                if study_kinds.available(nl.EVENT)
+                else {}
+            ),
             "shake": {
                 "type": ["object", "boolean"],
                 "description": "modal: the steady swinging at a frequency, with what is given of "
@@ -752,6 +1092,16 @@ define(
                 },
             },
             **shape_tools.SETTING,
+            **(
+                {
+                    "molding": free_object(
+                        "injection_molding: injection_time s, melt_temperature and mold_temperature °C (0: "
+                        "automatic), max_pressure MPa of the machine (180), opening auto | x | y | z"
+                    )
+                }
+                if MOLD_LOADS
+                else {}
+            ),
             "heat_over_time": {
                 "type": ["object", "boolean"],
                 "description": "thermal: the temperatures over time, with what is given of these; "
@@ -776,7 +1126,7 @@ define(
             },
         }
     ),
-    extra=shape_tools.check_shape,
+    extra=_extra_settings,
     id_base="StudySettings",
     title_fn=lambda a: "AI: Study settings",
     examples=[
@@ -786,6 +1136,7 @@ define(
             {"contacts": [{"bodies": ["Lid", "Box"], "type": "separation"}]},
             "the lid may lift off the box",
         ),
+        example({"steps": 20, "load_curve": "unload"}, "nonlinear_static: loaded, then let go"),
     ],
 )
 
@@ -801,7 +1152,7 @@ define(
     "and add_load then go into it), clone (a copy of load_case with its constraints and "
     "loads), rename (load_case to name), delete (load_case with its items; a study keeps "
     "one), activate (load_case becomes the active one: the window's setup and results show "
-    "it). " + STUDY_HELP,
+    "it).",
     schema(
         {
             "study": _study(),
@@ -827,7 +1178,7 @@ define(
     "caution (yellow: it solves, but read the warnings) or cannot solve (red: what to fix), "
     "with every message as a sentence: missing constraints or loads, materials without the "
     "values a stress study needs, constraints or loads whose faces are gone, bodies that "
-    "would fly away, bodies that overlap. " + STUDY_HELP,
+    "would fly away, bodies that overlap.",
     schema({"study": _study()}),
     changes=False,
     examples=[example({}, "is the newest study ready to solve?")],
@@ -842,15 +1193,23 @@ define(
     "Autodesk's cloud): 2 to 20 s for a simple part at the default mesh, minutes for a fine "
     "mesh, adaptive refinement or a part of thousands of faces (study_mesh first tells the "
     "node count: about 1 s per 10,000 nodes); Fission 180 waits until it is done (timeout, "
-    "seconds: then it gives up) and says how long it took. Answers the main numbers: the "
+    "seconds: then it gives up) and says how long it took."
+    + study_kinds.when(
+        nl.EVENT, " An event study can take many minutes: a coarse mesh and a short event_duration first."
+    )
+    + " Answers the main numbers: the "
     "lowest safety factor and where, the largest von Mises stress and displacement, the mesh "
-    "size; for the other types the frequencies, load factors or temperatures; study_results has "
+    "size; for a nonlinear_static study what happened on the way; for the other types the frequencies, load factors or temperatures; study_results has "
     "everything. A solve is not an undo step; the last results stay "
-    "when it fails. " + shape_tools.SOLVE + STUDY_HELP,
+    "when it fails. " + shape_tools.SOLVE,
     schema(
         {
             "study": _study(),
-            "timeout": positive("give up after this many seconds", default=600, maximum=7200),
+            "timeout": positive(
+                "give up after this many seconds" + study_kinds.when(nl.EVENT, " (an event study: 7200)"),
+                default=600,
+                maximum=7200,
+            ),
         }
     ),
     title_fn=lambda a: "AI: Solve study",
@@ -866,13 +1225,13 @@ define(
     "them. One table: each configuration's (or only those named) mass (kg) and the "
     "study's main numbers (static and thermal stress: lowest safety factor, largest von Mises "
     "stress MPa, largest displacement mm; modal: lowest frequency Hz; buckling: load factor; "
-    "thermal: hottest and coldest \u00b0C), which one is the worst, which reach the target and the "
+    "nonlinear_static: the worst over all its moments; thermal: hottest and coldest \u00b0C), which one is the worst, which reach the target and the "
     "lightest of those (a design with a lattice never does: its walls' stress is not known). A configuration that cannot be built or solved keeps its row with the "
     "reason. The design is not changed: the active configuration stays the active one, and it "
     "is not an undo step. The table is kept with the study; solve false reads it again without "
     "solving and says which rows are out of date. csv: also write it as a CSV file. Needs a design "
     "with configurations (edit_configurations) and a study that is set up; it takes as long as "
-    "solve_study for each of them. " + STUDY_HELP,
+    "solve_study for each of them.",
     schema(
         {
             "study": _study(),
@@ -919,9 +1278,31 @@ define(
     "the first place and all of it get to a temperature. "
     "Solved with shake, a modal study answers the swinging (shake, displacement and von_mises: the "
     "largest of a swing); mode shows one of its modes, at_hz other frequencies. "
-    "study_probe reads values at points, on faces and on a section. "
+    + study_kinds.when(
+        MOLDING,
+        "An injection_molding study answers molding, an estimate (say so; a pressure is easily off by 30 %): "
+        "whether it fills, time, pressure, clamp force, weight, cooling, weld lines and air traps with where. ",
+    )
+    + "A nonlinear_static study answers every moment it kept (moments: how much of the load is on, the "
+    "largest movement and stress, the permanent strain, the lowest safety factor, what the supports "
+    "carry), followed_to (1: to the end; less: the solver could not follow it further, often because the "
+    "part gave way there), yields_at, and the results at the moment at time (0 to 1 of the way; default "
+    "the last). Its strain is the equivalent one; plastic_strain is what stays. "
+    + study_kinds.when(
+        nl.QUASI,
+        "A quasi_static study the same, its time counted in steps (1.5: half way through step 2), and "
+        "forces: per constraint its force over the moments and the largest, with when: what it takes to push "
+        "a snap fit in. ",
+    )
+    + study_kinds.when(
+        nl.EVENT,
+        "An event study the same with its time in s, velocity and acceleration (mm/s, mm/s2), forces over the "
+        "time with the highest and when, contact (when a rigid, fixed body such as a floor is touched and for "
+        "how long), energy in mJ and whether it adds up. Go by the force: the acceleration of one place jumps "
+        "about. ",
+    )
     + cooling_tools.RESULTS
-    + STUDY_HELP,
+    + "study_probe reads values at points, on faces and on a section.",
     schema(
         {
             "study": _study(),
@@ -931,7 +1312,7 @@ define(
             "reaches": _reaches(),
             "at_hz": _at_hz(),
             "target": positive("the safety factor the part should reach", default=2.0),
-            "results": array(enum(RESULT_KEYS + TYPE_KEYS), "only these results (default: all)", 1),
+            "results": array(enum(RESULT_KEYS + TYPE_KEYS + STEP_KEYS + EVENT_KEYS), "only these results (default: all)", 1),
         }
     ),
     changes=False,
@@ -939,6 +1320,7 @@ define(
         example({}, "every number of the newest study's results"),
         example({"results": ["safety", "von_mises"], "target": 1.5}, "two results, target 1.5"),
         example({"reaches": 60}, "heat over time: when does it get to 60 °C?"),
+        example({"time": 0.5}, "nonlinear_static: the results half way through"),
     ],
 )
 
@@ -947,8 +1329,7 @@ define(
     "Delete study",
     "simulate",
     "SIMULATION > browser > study > Delete",
-    "Delete a study with its constraints, loads, mesh controls and results (one undo step). "
-    + STUDY_HELP,
+    "Delete a study with its constraints, loads, mesh controls and results (one undo step).",
     schema({"study": string("the study's id or name")}, required=("study",)),
     destructive=True,
     id_base="DeleteStudy",
@@ -971,6 +1352,9 @@ PROBE_KEYS = (
     + EXTRA_RESULT_KEYS
     + ("contact_pressure",)
     + TYPE_KEYS
+    + STEP_KEYS
+    + EVENT_KEYS
+    + MOLD_KEYS
 )
 DEFORMATIONS = ("undeformed", "actual", "adjusted_half", "adjusted", "adjusted_2", "adjusted_5")
 
@@ -1009,9 +1393,9 @@ define(
     "displacement; also principal_1 / 3, the stress components, dx / dy / dz, strain and "
     "its components; mode for a modal or buckling study, temperature, heat_flux and gradient for "
     "a thermal one). Over time, each point answers its temperature at every moment too (over_time), and "
-    "with reaches when it gets to a temperature. Use it to check a spot the extremes of study_results do not name "
-    "(the stress away from a held edge). "
-    "Changes nothing. " + cooling_tools.PROBE + STUDY_HELP,
+    "with reaches when it gets to a temperature; nonlinear_static: its results at every moment (of the "
+    "strains only the equivalent ones). Use it for a spot study_results does not name "
+    "(the deflection at a tip). Changes nothing. " + cooling_tools.PROBE,
     schema(
         {
             "study": _study(),
@@ -1053,7 +1437,7 @@ define(
     "study). title, author and the cover's summary / project / approver / revision; "
     "more_studies: more solved studies in the same report. pictures true (needs the window): "
     "the results are shown in the SIMULATION workspace and pictured, as a person's Report "
-    "does. A file that exists is not replaced unless the person agrees. " + STUDY_HELP,
+    "does. A file that exists is not replaced unless the person agrees.",
     schema(
         {
             "study": _study(),
@@ -1091,7 +1475,7 @@ define(
     "solve takes about 1 s per 10,000 nodes) and after study_settings / local_mesh_control "
     "to check the mesh got finer where it matters. show true: the mesh is drawn on the model "
     "in the window (Show Mesh). Seconds; tens of seconds for thousands of faces. Not an undo "
-    "step. " + STUDY_HELP,
+    "step.",
     schema(
         {
             "study": _study(),
@@ -1111,11 +1495,13 @@ define(
     "Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and DOF "
     "View): every constraint, load and mesh control (id, kind, values, what it is on, status "
     "ok / suppressed / lost its faces), each body's study material, gravity, the bonded "
-    "contacts (bodies closer than the contact tolerance are glued), bodies that overlap or "
+    "contacts (bodies closer than the contact tolerance are glued"
+    + study_kinds.when(nl.QUASI, "; quasi_static, event: every two bodies and how they meet, with the friction")
+    + "), bodies that overlap or "
     "touch only along an edge or at a corner, how each piece could still move (free_motions: "
     "empty when everything is held), and the last mesh. contact_tolerance (mm): the contacts "
     "as Automatic Contacts' Generate would find them with that tolerance, with their gaps "
-    "(study_settings contact_tolerance keeps it). Changes nothing. " + STUDY_HELP,
+    "(study_settings contact_tolerance keeps it). Changes nothing.",
     schema(
         {
             "study": _study(),
@@ -1134,6 +1520,7 @@ define(
 
 def _extra_edit_item(args, problems):
     _extra_picks(args, problems, bodies_too=True)
+    _check_curve(args.get("curve"), "curve", problems)
     if args.get("delete") and len(set(args) - {"study", "item", "delete"}):
         problems.append("delete takes nothing else (it deletes the item)")
 
@@ -1147,7 +1534,7 @@ define(
     "Edit, Suppress and Delete do), one undo step. item: its id or label (study_setup lists "
     "them). on: picks again (they replace the old ones); magnitude, direction, vector, "
     "point, flip, per_entity (loads), options (thermal loads), x / y / z, radial / axial / tangential (constraints), "
-    "size (mesh controls): only what changes, with add_constraint's and add_load's meanings "
+    "size (mesh controls), curve (null: the study's own): only what changes, with add_constraint's and add_load's meanings "
     "and units; suppressed true leaves it out of the solve (false brings it back); label; "
     "delete true removes it. A study solved before shows out of date: solve it again. "
     + PICKS_HELP,
@@ -1179,6 +1566,10 @@ define(
             "axial": boolean("pin: no sliding along it"),
             "tangential": boolean("pin: no turning about it"),
             "size": positive("a local mesh control's element size (mm)"),
+            "curve": dict(
+                _curve("nonlinear_static: how it comes on (add_load); null: as the study"),
+                type=["string", "array", "null"],
+            ),
             "suppressed": boolean("leave it out of the solve (true) or bring it back"),
             "label": string("its new name"),
             "delete": boolean("delete it", default=False),
@@ -1226,10 +1617,11 @@ define(
     "legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at "
     "5 % of the model); mesh, wireframe, undeformed_model (a ghost), loads, min_max: true / false; "
     "legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, "
-    "flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate "
+    "flip, style clip | slice} or null; time: a moment of heat over time or of a nonlinear_static study; "
+    "iso_surface: a value, true (half way) or null; animate "
     "true / false; compare: studies side by side on one scale; view: a standard view, fitted; "
     "finish true: Finish Results. Needs the window and refuses while the person has a dialog "
-    "open; study_probe has the numbers without it. " + cooling_tools.SHOW + STUDY_HELP,
+    "open; study_probe has the numbers without it. " + cooling_tools.SHOW,
     schema(
         {
             "study": _study(),

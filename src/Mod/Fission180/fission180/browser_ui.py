@@ -171,6 +171,21 @@ def _simulation_call(name, *args):
         return None
 
 
+def _electronics_call(name, *args):
+    """electronics_browser.<name>(*args) for the rows of electronics designs ("elec_..."), never raising."""
+    try:
+        from . import electronics_browser
+
+        return getattr(electronics_browser, name)(*args)
+    except Exception as exc:
+        warn("electronics browser: %s" % exc)
+        return None
+
+
+def _is_electronics(node):
+    return str(node["kind"]).startswith("elec_")
+
+
 def _rename_mesh_body(doc, obj, text):
     """A mesh body's name is carried by every step of its history (mesh.py): one undo step."""
     from . import mesh
@@ -748,6 +763,8 @@ def _never_a_row(obj, origins=None):
             return True
     if tid == "Part::FeaturePython":
         return getattr(obj, "Fission180Type", "") == "InstanceCopy"
+    if tid == "App::FeaturePython" and getattr(obj, "Fission180Type", "") == "ElecDesign":
+        return True  # (electronics_browser makes its rows)
     if tid in ORIGIN_FEATURE_TYPES:
         known = origins.get(obj.Name) if origins else None
         if known is not None:
@@ -1081,6 +1098,12 @@ def _save_copy_as(component):
     from . import save_copy_ui
 
     save_copy_ui.start(component)
+
+
+def _add_to_my_library(part):
+    from . import my_library_ui
+
+    my_library_ui.add_component(part)
 
 
 def _redefine_sketch_plane(sketch):
@@ -1822,6 +1845,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._expanded.discard(key)
         self._collapsed.add(key)
 
+    def _of_a_board(self, key):
+        """The 3D board of the ELECTRONICS workspace and its parts (hundreds of them) come folded."""
+        try:
+            part = self._doc.getObject(key.partition(":")[2])
+            return bool(getattr(part, "ElecPart", "") or getattr(part, "ElecOwner", ""))
+        except Exception:
+            return False
+
     def _starts_open(self, key):
         if key in self._expanded:
             return True
@@ -1829,6 +1860,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return False
         if key.startswith("sim_"):  # SIMULATION workspace (simulation_browser)
             return _simulation_call("starts_open", key) is True
+        if key.startswith("elec:"):
+            return _electronics_call("starts_open", key) is True
+        if key.startswith("component:") and self._of_a_board(key):
+            return False
         return key.startswith(("component:", "bodies:", "sketches:", "decals:"))
 
     def tree(self):
@@ -1843,7 +1878,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         component = components.active_component(doc)
         from . import form_browser_ui
 
-        return form_browser_ui.with_form(doc, core.build(
+        tree = form_browser_ui.with_form(doc, core.build(
             doc.Label,
             _objects(doc),
             units(doc),
@@ -1852,6 +1887,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             active_component=component.Name if component is not None else None,
             settings_extra=_settings_rows(doc) + _plastic_rows(doc),
         ))
+        return _electronics_call("with_electronics", doc, tree) or tree
 
     def _poll(self):
         """The timer's tick: reads the design only when something may have changed since
@@ -2233,7 +2269,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 form_browser_ui.pick(clay)
             for item in self.selectedItems():
                 node = item.data(1, ROLE_NODE)
-                if node["kind"] == "form_body":
+                if node["kind"] == "form_body" or _is_electronics(node):
                     continue
                 if str(node["kind"]).startswith("sim_"):  # SIMULATION workspace
                     for obj, subs in _simulation_call("selection", self._doc, node) or []:
@@ -2268,6 +2304,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         """Hover: light the object up in the 3D view, like Fusion; a hidden body, component
         or mesh body shows as a faint ghost (hover_ghost)."""
         try:
+            if _is_electronics(item.data(1, ROLE_NODE)):
+                return  # (nothing of it to light up in the 3D view)
             obj = self._object(item.data(1, ROLE_NODE))
             if obj is self._hover:
                 return
@@ -2534,6 +2572,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             if str(node["kind"]).startswith("sim_"):  # SIMULATION workspace (simulation_browser)
                 _simulation_call("double_clicked", self, node)
                 return
+            if _is_electronics(node):
+                _electronics_call("double_clicked", self, node)
+                return
             obj = self._object(node)
             if node["kind"] == "body" and obj is not None:
                 # (wave 7) a double-click on a body's NAME renames it in place: the book
@@ -2662,6 +2703,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "flat_pattern",
         "selection_set",
         "form_body",
+        "elec_design",
     )
     OBJECT_KINDS = (
         "direct_feature",
@@ -2712,6 +2754,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         try:
             if str(node["kind"]).startswith("sim_"):  # SIMULATION workspace
                 _simulation_call("rename", self, node, text)
+            elif _is_electronics(node):
+                _electronics_call("rename", self, node, text)
             elif node["kind"] == "document" and self._doc is not None:
                 self._doc.Label = text
             elif node["kind"] == "form_body":
@@ -2755,6 +2799,13 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             _simulation_call("delete", self, sim)
             self.refresh(force=True)
             return
+        circuits = [n for n in nodes if _is_electronics(n)]
+        if circuits:
+            _electronics_call("delete", self, circuits)
+            nodes = [n for n in nodes if n not in circuits]
+            if not nodes:
+                self.refresh(force=True)
+                return
         if doc is None or not commands.finish_open_dialog():
             return
         self._features(nodes, direct_features_ui.delete)
@@ -2950,6 +3001,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         node = item.data(1, ROLE_NODE)
         if str(node["kind"]).startswith("sim_"):  # SIMULATION workspace (simulation_browser)
             return _simulation_call("build_menu", self, item, node)
+        if _is_electronics(node):
+            return _electronics_call("build_menu", self, item, node)
         obj = self._object(node)
         menu = QtWidgets.QMenu(self)
         menu.setObjectName("Fission180BrowserMenu")
@@ -3052,6 +3105,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Paste New": lambda: _clipboard_action("paste_new", node, obj, selected_nodes, self),
             "Save As DXF": lambda: _exchange_action("save_as_dxf", (obj, "")),
             "Save Copy As": lambda: _save_copy_as(obj),
+            "Add to My Library": lambda: _add_to_my_library(obj),
             "Save As Mesh": lambda: _exchange_action("save_as_mesh", obj),
             "Break Link": lambda: _exchange_action("break_link", obj),
             "Get Latest": lambda: _exchange_action("get_latest", obj),

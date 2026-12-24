@@ -129,6 +129,13 @@ SOLID_CREATE = group(
             note="Direct edits kept as one base feature per body, not as single steps.",
         ),
         item("Finish Base Feature", "Fission180_FinishBaseFeature", "finish_sketch"),
+        sub(
+            "Create PCB",
+            [
+                item("Create Associative PCB", "Fission180_ElecAssociativePCB", "elec_outline_link"),
+                item("Create Independent PCB", "Fission180_ElecIndependentPCB", "elec_board_shape"),
+            ],
+        ),
         item("Joint Origin", "Fission180_JointOrigin", "joint_origin"),
     ],
 )
@@ -336,6 +343,12 @@ INSERT = group(
             "Fission180_InsertCataloguePart",
             "catalogue_part",
             note="A supplier's website in your browser; the STEP you download comes in.",
+        ),
+        item(
+            "My Library...",
+            "Fission180_MyLibrary",
+            "my_library",
+            note="Your own parts, for every design: found by name, size or part number.",
         ),
     ],
 )
@@ -1951,6 +1964,10 @@ SIM_CONSTRAINTS = group(
         SEP,
         item("Bolt Connector", "Fission180_SimBoltConnector", "sim_bolt"),
         item("Rigid Body Connector", "Fission180_SimRigidConnector", "sim_rigid_connector"),
+        SEP,
+        item("Rigid Bodies", "Fission180_SimRigidBodies", "sim_rigid_bodies"),
+        item("Prescribed Translation", "Fission180_SimPrescribedTranslation", "sim_translation"),
+        item("Prescribed Rotation", "Fission180_SimPrescribedRotation", "sim_rotation"),
     ],
 )
 SIM_LOADS = group(
@@ -1960,6 +1977,7 @@ SIM_LOADS = group(
     [
         item("Structural Loads", "Fission180_SimLoads", "sim_loads"),  # owner: sim-ui
         item("Thermal Loads", "Fission180_SimThermalLoads", "sim_heat_flux"),
+        item("Injection Locations", "Fission180_SimInjectionLocations", "sim_injection"),
         item(
             "Toggle Gravity On/Off",
             "Fission180_SimGravity",
@@ -1972,6 +1990,10 @@ SIM_LOADS = group(
         SEP,
         item("Point Mass (Auto)", "Fission180_SimPointMassAuto", "sim_point_mass_auto"),
         item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
+        SEP,
+        item("Initial Linear Velocity", "Fission180_SimLinearVelocity", "sim_linear_velocity"),
+        item("Initial Angular Velocity", "Fission180_SimAngularVelocity", "sim_angular_velocity"),
+        item("Drop Test", "Fission180_SimDropTest", "sim_drop_test"),
     ],
 )
 SIM_COOLING = group(
@@ -2035,6 +2057,7 @@ SIM_MANAGE = group(
         item("Settings", "Fission180_SimSettings", "sim_settings"),  # owner: sim-ui
         item("Local Mesh Control", "Fission180_SimLocalMesh", "sim_local_mesh"),  # owner: sim-ui
         item("Load Case Attributes", "Fission180_SimAttributes", "sim_attributes"),  # sim-ui
+        item("Process Settings", "Fission180_SimProcessSettings", "sim_process"),
     ],
 )
 SIM_SOLVE = group(
@@ -2042,6 +2065,7 @@ SIM_SOLVE = group(
     "SOLVE",
     ["Pre-check", "Solve"],
     [
+        item("Setup Summary", "Fission180_SimSetupSummary", "sim_precheck"),
         item("Pre-check", "Fission180_SimPrecheck", "sim_precheck"),  # owner: sim-ui
         item("Solve", "Fission180_SimSolve", "sim_solve"),  # owner: sim-ui
         item("Solve Configurations", "Fission180_SimSolveConfigurations", "sim_solve_configurations"),
@@ -2283,6 +2307,12 @@ SIMR_INSPECT = group(
             "Fission180_SimResultsShakeCurve",
             "simr_shake_curve",
             note="Fission 180's own: how far points swing at every frequency",
+        ),
+        item(
+            "Step Curve",
+            "Fission180_SimResultsStepCurve",
+            "simr_step_curve",
+            note="a result or a reaction force over the steps of a nonlinear study",
         ),
         item(
             "Solver Data", "Fission180_SimResultsSolverData", "simr_solver_data"
@@ -2876,7 +2906,459 @@ GEN_MARKING_LIST = [
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
 ]
-
+# -- ELECTRONICS workspace (docs/fission180/parity/electronics.md, section 2; electronics_ui.py) ---------------
+# One tab for each editor; the ribbon shows the one of the window in front. To add a command: write its class
+# into the COMMANDS of an electronics_*_ui.py, then put its name here in place of None (a command that is None is shown
+# greyed: "not available yet"). `key`: works while that editor is in front, by itself (electronics_ui.EditorTab runs
+# the entry with that key), also for a letter that means something else in Design. One entry on one line, so that
+# branches join. "big" lists the labels shown as large icons.
+ELEC_SCH_SWITCH = group(
+    "elec_sch_switch",
+    "SWITCH",
+    ["Switch to PCB Document", "3D PCB"],
+    [
+        item("Switch to PCB Document", "Fission180_ElecSwitchPCB", "elec_pcb", "Ctrl+2"),
+        item("3D PCB", "Fission180_Elec3DPCB", "elec_pcb3d", note="The board with its parts, in the design's 3D view"),
+        SEP,
+        item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Import Electronics", "Fission180_ElecImport", "elec_import"),
+        item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
+        item("Reference a Schematic", None, note="A design holds its schematic itself. Import Electronics brings one in from a file."),
+    ],
+)
+ELEC_SCH_PLACE = group(
+    "elec_sch_place",
+    "PLACE",
+    ["Place Component", "Move"],
+    [
+        item("Place Component", "Fission180_ElecSchPlace", "elec_place", "A"),
+        item("Move", "Fission180_ElecSchMove", "move", "M"),
+        item("Insert Electronic Design", None, note="One electronics design cannot stand inside another yet. Copy and Paste takes parts and wires over."),
+    ],
+)
+ELEC_SCH_CONNECT = group(
+    "elec_sch_connect",
+    "CONNECT",
+    ["Net", "Name", "Label", "Junction"],
+    [
+        item("Net", "Fission180_ElecSchNet", "elec_net", "R"),
+        item("Name", "Fission180_ElecSchName", "elec_name", "N"),
+        item("Label", "Fission180_ElecSchLabel", "elec_label"),
+        item("Junction", "Fission180_ElecSchJunction", "elec_junction"),
+        item("No Connect", "Fission180_ElecSchNoConnect", "elec_no_connect"),
+        item("Net Breakout", "Fission180_ElecSchNetBreakout", "elec_net_breakout"),
+        SEP,
+        item("Bus", "Fission180_ElecSchBus", "elec_bus"),
+        item("Bus Breakout", "Fission180_ElecSchBusBreakout", "elec_bus_breakout"),
+        item("Module", "Fission180_ElecSchModule", "elec_module"),
+        item("Port", "Fission180_ElecSchPort", "elec_port"),
+    ],
+)
+ELEC_SCH_MODIFY = group(
+    "elec_sch_modify",
+    "MODIFY",
+    ["Rotate", "Mirror", "Value"],
+    [
+        item("Rotate", "Fission180_ElecSchRotate", "elec_rotate"),
+        item("Mirror", "Fission180_ElecSchMirror", "mirror"),
+        item("Align", "Fission180_ElecSchAlign", "elec_align"),
+        SEP,
+        item("Value", "Fission180_ElecSchValue", "elec_value", "V"),
+        item("Attribute", "Fission180_ElecSchAttribute", "elec_attribute"),
+        item("Replace", "Fission180_ElecSchReplace", "elec_replace"),
+        item("Pin Swap", "Fission180_ElecSchPinSwap", "elec_pin_swap"),
+        item("Gate Swap", "Fission180_ElecSchGateSwap", "elec_gate_swap"),
+        SEP,
+        item("Miter", "Fission180_ElecSchMiter", "elec_miter"),
+        item("Split", "Fission180_ElecSchSplit", "elec_split"),
+        item("Optimize", "Fission180_ElecSchOptimize", "elec_optimize"),
+        item("Renumber Designators", "Fission180_ElecSchRenumber", "elec_renumber"),
+        item("Delete", "Fission180_ElecSchDelete", "delete", "Del"),
+    ],
+)
+ELEC_SCH_DOCUMENT = group(
+    "elec_sch_document",
+    "DOCUMENT",
+    ["Line", "Text"],
+    [
+        item("Line", "Fission180_ElecSchLine", "sk_line"),
+        item("Text", "Fission180_ElecSchText", "sk_text", "T"),
+        item("Arc", "Fission180_ElecSchArc", "sk_arc"),
+        item("Circle", "Fission180_ElecSchCircle", "sk_circle"),
+        item("Rectangle", "Fission180_ElecSchRectangle", "sk_rectangle"),
+        item("Polygon Shape", "Fission180_ElecSchPolygon", "sk_polygon"),
+    ],
+)
+ELEC_SCH_VALIDATE = group(
+    "elec_sch_validate",
+    "VALIDATE",
+    ["ERC", "Errors"],
+    [
+        item("ERC", "Fission180_ElecSchERC", "elec_erc", "Ctrl+E"),
+        item("Errors", "Fission180_ElecSchErrors", "elec_errors"),
+        item("Class", "Fission180_ElecSchClass", "elec_classes"),
+    ],
+)
+ELEC_SCH_SIMULATE = group(
+    "elec_sch_simulate",
+    "SIMULATE",
+    ["Simulate", "Voltage Probe"],
+    [
+        item("Add Model", "Fission180_ElecSimModel", "elec_model"),
+        item("Voltage Probe", "Fission180_ElecSimVoltage", "elec_probe_v"),
+        item("Phase Probe", "Fission180_ElecSimPhase", "elec_probe_phase"),
+        item("Source Setup", "Fission180_ElecSimSource", "elec_source"),
+        item("Simulate", "Fission180_ElecSimulate", "elec_simulate"),
+    ],
+)
+ELEC_SCH_AUTOMATE = group(
+    "elec_sch_automate",
+    "AUTOMATE",
+    ["Run Script"],
+    [
+        item("Run ULP", None, note="ULP is EAGLE's own script language. Run Script runs Python here."),
+        item("Run Script", "Fission180_ElecSchScript", "elec_script"),
+    ],
+)
+ELEC_SCH_LIBRARY = group(
+    "elec_sch_library",
+    "LIBRARY",
+    ["Open Library Manager"],
+    [
+        item("Open Library Manager", "Fission180_ElecLibrary", "elec_library"),
+        item("Update Design from All Libraries", "Fission180_ElecLibUpdateAll", "elec_update"),
+    ],
+)
+ELEC_SCH_SELECT = group(
+    "elec_sch_select",
+    "SELECT",
+    [],
+    [
+        item("Select", "Fission180_ElecSchSelect", "select"),
+        item("Info", "Fission180_ElecSchInfo", "elec_info"),
+        item("Show", "Fission180_ElecSchFind", "elec_find"),
+        item("Grid Settings", "Fission180_ElecSchGrid", "elec_grid"),
+        item("Display Layers", "Fission180_ElecSchLayers", "elec_layers"),
+    ],
+)
+TABS.append(
+    {
+        "id": "elec_schematic",
+        "title": "SCHEMATIC",
+        "contextual": True,
+        "groups": [
+            ELEC_SCH_SWITCH,
+            ELEC_SCH_PLACE,
+            ELEC_SCH_CONNECT,
+            ELEC_SCH_MODIFY,
+            ELEC_SCH_DOCUMENT,
+            ELEC_SCH_VALIDATE,
+            ELEC_SCH_SIMULATE,
+            ELEC_SCH_AUTOMATE,
+            ELEC_SCH_LIBRARY,
+            ELEC_SCH_SELECT,
+        ],
+    }
+)
+ELEC_PCB_SWITCH = group(
+    "elec_pcb_switch",
+    "SWITCH",
+    ["Switch to Schematic Document", "Push to 3D PCB", "Update from Schematic"],
+    [
+        item("Switch to Schematic Document", "Fission180_ElecSwitchSchematic", "elec_schematic", "Ctrl+1"),
+        item("Push to 3D PCB", "Fission180_Elec3DPCB", "elec_pcb3d", note="The 3D board follows by itself: this shows it"),
+        item("Push to 3D PCB with Options", "Fission180_ElecPush3DOptions", "elec_settings"),
+        SEP,
+        item("Update from Schematic", "Fission180_ElecPcbUpdate", "elec_update"),
+        item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Import Electronics", "Fission180_ElecImport", "elec_import"),
+        item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
+        item("Reference a PCB", None, note="A design holds its board itself. Import Electronics brings one in from a file."),
+    ],
+)
+ELEC_PCB_PLACE = group(
+    "elec_pcb_place",
+    "PLACE",
+    ["Board Shape", "Move"],
+    [
+        item("Board Shape", "Fission180_ElecPcbShape", "elec_board_shape"),
+        item("Move", "Fission180_ElecPcbMove", "move", "M"),
+        item("Hole", "Fission180_ElecPcbHole", "elec_hole", "H"),
+        item("Lock", "Fission180_ElecPcbLock", "elec_lock"),
+        item("Lock All", "Fission180_ElecPcbLockAll", "elec_lock_all"),
+    ],
+)
+ELEC_PCB_ROUTE = group(
+    "elec_pcb_route",
+    "ROUTE",
+    ["Route Manual", "Via", "Ratsnest"],
+    [
+        item("Route Manual", "Fission180_ElecPcbRoute", "elec_route", "R"),
+        item("Route Differential Pair", "Fission180_ElecPcbPair", "elec_pair", "Ctrl+R"),
+        item("Route Multiple", "Fission180_ElecPcbMultiple", "elec_multiple", "Shift+R"),
+        item("Via", "Fission180_ElecPcbVia", "elec_via", "Alt+V"),
+        item("Via Stitching", "Fission180_ElecPcbStitch", "elec_stitch"),
+        SEP,
+        item("Fanout Device", "Fission180_ElecPcbFanout", "elec_fanout"),
+        item("Fanout Signal", "Fission180_ElecPcbFanoutNet", "elec_fanout_net"),
+        item("Meander", None, note="Traces are not lengthened by themselves yet. Route Differential Pair shows the lengths; draw the bends with Route Manual."),
+        item("Ratsnest", "Fission180_ElecPcbRatsnest", "elec_ratsnest"),
+    ],
+)
+ELEC_PCB_QUICK = group(
+    "elec_pcb_quick",
+    "QUICK ROUTE",
+    ["Autorouter"],
+    [
+        item("QuickRoute Airwire", "Fission180_ElecPcbQuickWire", "elec_quick_wire"),
+        item("QuickRoute Signal", "Fission180_ElecPcbQuickNet", "elec_quick_net"),
+        item("QuickRoute Multiple", "Fission180_ElecPcbQuickMany", "elec_quick_many"),
+        item("QuickRoute Guided", None, note="The router cannot follow a sketched path yet. Route Manual goes where you click and round what is in its way."),
+        item("QuickRoute Smooth", None, note="Finished traces are not laid anew yet. Ripup Connected and then QuickRoute Signal finds a fresh way."),
+        SEP,
+        item("Autorouter", "Fission180_ElecPcbAuto", "elec_autorouter"),
+    ],
+)
+ELEC_PCB_UNROUTE = group(
+    "elec_pcb_unroute",
+    "UNROUTE",
+    ["Ripup"],
+    [
+        item("Ripup", "Fission180_ElecPcbRipup", "elec_ripup", "U"),
+        item("Ripup Connected", "Fission180_ElecPcbRipupNet", "elec_ripup_net"),
+        item("Ripup Part to Part", "Fission180_ElecPcbRipupPath", "elec_ripup_path"),
+        item("Ripup All", "Fission180_ElecPcbRipupAll", "elec_ripup_all"),
+    ],
+)
+ELEC_PCB_POUR = group(
+    "elec_pcb_pour",
+    "COPPER POUR",
+    ["Copper Pour"],
+    [
+        item("Copper Pour", "Fission180_ElecPcbPour", "elec_pour"),
+        item("Copper Pour from Outline", "Fission180_ElecPcbPourOutline", "elec_pour_outline"),
+        item("Copper Pour Cutout", "Fission180_ElecPcbKeepout", "elec_keepout"),
+    ],
+)
+ELEC_PCB_MODIFY = group(
+    "elec_pcb_modify",
+    "MODIFY",
+    ["Rotate", "Flip"],
+    [
+        item("Rotate", "Fission180_ElecPcbRotate", "elec_rotate"),
+        item("Flip", "Fission180_ElecPcbFlip", "elec_flip"),
+        item("Align Left", "Fission180_ElecPcbAlignLeft", "elec_align_left"),
+        item("Align Right", "Fission180_ElecPcbAlignRight", "elec_align_right"),
+        item("Align Top", "Fission180_ElecPcbAlignTop", "elec_align_top"),
+        item("Align Bottom", "Fission180_ElecPcbAlignBottom", "elec_align_bottom"),
+        item("Align in a Column", "Fission180_ElecPcbAlignColumn", "elec_align_column"),
+        item("Align in a Row", "Fission180_ElecPcbAlignRow", "elec_align_row"),
+        item("Distribute Across", "Fission180_ElecPcbSpreadX", "elec_spread_x"),
+        item("Distribute Down", "Fission180_ElecPcbSpreadY", "elec_spread_y"),
+        item("Array", "Fission180_ElecPcbArray", "elec_array"),
+        SEP,
+        item("Name", "Fission180_ElecPcbName", "elec_name", "N"),
+        item("Value", "Fission180_ElecPcbValue", "elec_value", "V"),
+        item("Replace", "Fission180_ElecPcbReplace", "elec_replace"),
+        SEP,
+        item("Miter", "Fission180_ElecPcbMiter", "elec_miter"),
+        item("Split", "Fission180_ElecPcbSplit", "elec_split"),
+        item("Optimize", "Fission180_ElecPcbOptimize", "elec_optimize"),
+        item("Slice", "Fission180_ElecPcbSlice", "elec_slice"),
+        item("Delete", "Fission180_ElecPcbDelete", "delete", "Del"),
+    ],
+)
+ELEC_PCB_DOCUMENT = group(
+    "elec_pcb_document",
+    "DOCUMENT",
+    ["Line", "Text"],
+    [
+        item("Line", "Fission180_ElecPcbLine", "sk_line"),
+        item("Text", "Fission180_ElecPcbText", "sk_text", "T"),
+        item("Arc", "Fission180_ElecPcbArc", "sk_arc"),
+        item("Circle", "Fission180_ElecPcbCircle", "sk_circle"),
+        item("Rectangle", "Fission180_ElecPcbRectangle", "sk_rectangle"),
+        item("Polygon Shape", "Fission180_ElecPcbPolygon", "elec_polygon"),
+        item("Dimension", "Fission180_ElecPcbDimension", "elec_dimension"),
+    ],
+)
+ELEC_PCB_RULES = group(
+    "elec_pcb_rules",
+    "RULES",
+    ["Design Rules", "DRC", "Layer Stack Manager"],
+    [
+        item("Design Rules", "Fission180_ElecPcbRules", "elec_rules"),
+        item("DRC", "Fission180_ElecPcbDrc", "elec_erc", "Ctrl+D"),
+        item("Errors", "Fission180_ElecPcbErrors", "elec_errors"),
+        item("Net Classes", "Fission180_ElecPcbClasses", "elec_classes"),
+        item("Layer Stack Manager", "Fission180_ElecPcbStack", "elec_stack"),
+        item("Design Preferences", None, note="There is no window of that name: see Grid Settings, Display Layers and Design Rules."),
+    ],
+)
+ELEC_PCB_MANUFACTURING = group(
+    "elec_pcb_manufacturing",
+    "MANUFACTURING",
+    ["Export Gerber, NC Drill, Assembly and Drawing Outputs"],
+    [
+        item("CAM Preview", "Fission180_ElecCamPreview", "elec_cam_preview"),
+        item("CAM Processor", "Fission180_ElecFabrication", "elec_gerber", note="The window with all files for the board maker"),
+        item("Export Gerber, NC Drill, Assembly and Drawing Outputs", "Fission180_ElecFabrication", "elec_gerber"),
+        item("Export ODB++", None, note="This format is not written yet. Board makers take the Gerber and drill files as well."),
+        SEP,
+        item("Bill of Materials", "Fission180_ElecBom", "elec_bom"),
+        item("Pick-and-Place List", "Fission180_ElecPositions", "elec_positions"),
+    ],
+)
+ELEC_PCB_LIBRARY = group(
+    "elec_pcb_library",
+    "LIBRARY",
+    ["Open Library Manager"],
+    [
+        item("Open Library Manager", "Fission180_ElecLibrary", "elec_library"),
+        item("Update Design from All Libraries", "Fission180_ElecLibUpdateAll", "elec_update"),
+    ],
+)
+ELEC_PCB_SELECT = group(
+    "elec_pcb_select",
+    "SELECT",
+    ["Select", "View from Below"],
+    [
+        item("Select", "Fission180_ElecPcbSelect", "select"),
+        item("Info", "Fission180_ElecPcbInfo", "elec_info"),
+        item("Show", "Fission180_ElecPcbShow", "elec_show"),
+        item("Measure", "Fission180_ElecPcbMeasure", "elec_measure"),
+        item("Grid Settings", "Fission180_ElecPcbGrid", "elec_grid"),
+        item("Display Layers", "Fission180_ElecPcbLayers", "elec_layers"),
+        item("View from Below", "Fission180_ElecPcbBelow", "elec_below", "F"),
+    ],
+)
+TABS.append(
+    {
+        "id": "elec_pcb",
+        "title": "2D PCB",
+        "contextual": True,
+        "groups": [
+            ELEC_PCB_SWITCH,
+            ELEC_PCB_PLACE,
+            ELEC_PCB_ROUTE,
+            ELEC_PCB_QUICK,
+            ELEC_PCB_UNROUTE,
+            ELEC_PCB_POUR,
+            ELEC_PCB_MODIFY,
+            ELEC_PCB_DOCUMENT,
+            ELEC_PCB_RULES,
+            ELEC_PCB_MANUFACTURING,
+            ELEC_PCB_LIBRARY,
+            ELEC_PCB_SELECT,
+        ],
+    }
+)
+ELEC_3D_PCB = group(
+    "elec_3d_pcb",
+    "PCB",
+    ["New Electronics Design", "Schematic", "2D PCB"],
+    [
+        item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Import Electronics", "Fission180_ElecImport", "elec_import"),
+        item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
+        item("Schematic", "Fission180_ElecSwitchSchematic", "elec_schematic", "Ctrl+1"),
+        item("2D PCB", "Fission180_ElecSwitchPCB", "elec_pcb", "Ctrl+2"),
+        SEP,
+        item("Push to 2D PCB", "Fission180_ElecPush2D", "elec_push2d", note="The 2D board has followed already: this shows it"),
+        item("Link to 2D PCB", "Fission180_ElecLinkOutline", "elec_outline_link"),
+        item("3D PCB Settings", "Fission180_Elec3DSettings", "elec_settings"),
+        item("Re-associate Derived Outline", "Fission180_ElecLinkAgain", "elec_outline_link"),
+    ],
+)
+ELEC_3D_CREATE = group(
+    "elec_3d_create",
+    "CREATE",
+    ["Create Sketch", "PCB Hole", "Create Enclosure from Board"],
+    [
+        _same(SOLID_CREATE, "Create Sketch"),
+        item("PCB Hole", "Fission180_ElecHole3D", "elec_hole"),
+        item("Create Enclosure from Board", "Fission180_ElecEnclosure", "elec_enclosure", note="A box and a lid whose cut-outs follow the board (Fission 180's own)"),
+    ],
+)
+ELEC_3D_MODIFY = group(
+    "elec_3d_modify",
+    "MODIFY",
+    ["Move Component", "Flip Component"],
+    [
+        item("Move Component", "Fission180_ElecMovePart", "elec_part_move"),
+        item("Flip Component", "Fission180_ElecFlipPart", "elec_part_flip"),
+    ],
+)
+TABS.append(
+    {
+        "id": "elec_pcb3d",
+        "title": "3D PCB",
+        "contextual": True,
+        "groups": [ELEC_3D_PCB, ELEC_3D_CREATE, ELEC_3D_MODIFY, ELEC_PCB_MANUFACTURING, INSPECT, SELECT],
+    }
+)
+ELEC_LIB_CREATE = group(
+    "elec_lib_create",
+    "CREATE",
+    ["Create New Component", "Create New Symbol", "Create New Footprint"],
+    [
+        item("Create New Component", "Fission180_ElecLibComponent", "elec_place"),
+        item("Create New Symbol", "Fission180_ElecLibSymbol", "elec_symbol"),
+        item("Create New Footprint", "Fission180_ElecLibFootprint", "elec_footprint"),
+        item("Create New Package", "Fission180_ElecLibPackage", "elec_package"),
+        item("Package Generator", "Fission180_ElecLibGenerator", "elec_package"),
+    ],
+)
+ELEC_LIB_SYMBOL = group(
+    "elec_lib_symbol",
+    "SYMBOL",
+    ["Pin"],
+    [
+        item("Pin", "Fission180_ElecLibPin", "elec_pin"),
+        item("Pin Array", "Fission180_ElecLibPinArray", "elec_array"),
+    ],
+)
+ELEC_LIB_FOOTPRINT = group(
+    "elec_lib_footprint",
+    "FOOTPRINT",
+    ["SMD Pad", "PTH Pad"],
+    [
+        item("SMD Pad", "Fission180_ElecLibPadSMD", "elec_pad_smd", "P"),
+        item("SMD Pad Array", "Fission180_ElecLibPadSMDArray", "elec_array", "Shift+P"),
+        item("PTH Pad", "Fission180_ElecLibPadPTH", "elec_pad_pth"),
+        item("PTH Pad Array", "Fission180_ElecLibPadPTHArray", "elec_array"),
+        item("Hole", "Fission180_ElecLibHole", "elec_hole"),
+    ],
+)
+ELEC_LIB_PACKAGE = group(
+    "elec_lib_package",
+    "PACKAGE",
+    ["Align Package"],
+    [
+        item("Align Package", "Fission180_ElecLibAlign", "elec_package"),
+        item("Finish", None, note="Every step is in the design at once: there is nothing to finish."),
+    ],
+)
+ELEC_LIB_CONNECT = group(
+    "elec_lib_connect",
+    "CONNECT",
+    ["Connect"],
+    [
+        item("Add Part", None, note="A part has one symbol here. One with several units can be taken in from a KiCad library."),
+        item("Connect", "Fission180_ElecLibConnect", "elec_connect"),
+        item("New Variant", "Fission180_ElecLibVariant", "elec_replace"),
+        item("Prefix", "Fission180_ElecLibPrefix", "elec_name"),
+        item("Attribute", "Fission180_ElecLibAttribute", "elec_attribute"),
+    ],
+)
+TABS.append(
+    {
+        "id": "elec_library",
+        "title": "LIBRARY",
+        "contextual": True,
+        "groups": [ELEC_LIB_CREATE, ELEC_LIB_SYMBOL, ELEC_LIB_FOOTPRINT, ELEC_LIB_PACKAGE, ELEC_LIB_CONNECT],
+    }
+)
 # Fusion's File menu (the application menu), in its order; cloud-only entries (upload,
 # share, recover documents) are left out. Shown first by the quick-access Menu button,
 # above FreeCAD's own menus (ribbon_ui).
@@ -2885,6 +3367,12 @@ FILE_MENU = [
     item("Home", "Fission180_Home", "qa_home", note="Recent designs, New design, Open"),
     SEP,
     item("New Design", "Fission180_NewDesign", "qa_new", "Ctrl+N"),
+    item(
+        "New Electronics Design",
+        "Fission180_NewElectronicsDesign",
+        "elec_new",
+        note="A schematic and a circuit board, linked, in this design",
+    ),
     item(
         "New Drawing",
         "Fission180_NewDrawing",
@@ -2925,6 +3413,7 @@ FILE_MENU = [
     item("Export", ("Fission180_Export", "Std_Export"), "export"),
     item("3D Print", "Fission180_3DPrint", "print_3d"),
     item("Export Everything", "Fission180_ExportEverything", "export_all"),
+    item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad", note="The electronics design for KiCad 9 or 10"),
     item("Print", "Fission180_DrawingPrint", "dw_print", "Ctrl+P", note="A drawing's sheets"),
     item("Capture Image", ("Fission180_CaptureImage", "Std_ViewScreenShot"), "canvas"),
     SEP,
@@ -2934,6 +3423,7 @@ FILE_MENU = [
     item("Insert DXF", "Fission180_InsertDXF", "insert_dxf"),
     item("Canvas", "Fission180_InsertCanvas", "canvas"),
     item("Insert Design", "Fission180_InsertDesign", "insert_component"),
+    item("Import Electronics", "Fission180_ElecImport", "elec_import", note="A KiCad or EAGLE design or library into this design"),
     SEP,
     item("Project and Recovery Settings", "Fission180_FilesSettings", "folder"),
     item(

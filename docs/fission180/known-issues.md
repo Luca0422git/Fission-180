@@ -44,13 +44,38 @@ time you start it, but treat that as a safety net, not a plan.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
-- **Simulation has Fusion's linear studies only**: Static Stress, Modal Frequencies, Structural
-  Buckling, Thermal and Thermal Stress. Structural Buckling has no adaptive mesh refinement. A
+- **Electronics** ([electronics.md](electronics.md)): the circuit simulator does not run programs, so microcontrollers, memories, sensors,
+  crystals, relays and shift registers are left out of it (the panel names them; *workaround:* a SPICE model from the part's maker). The
+  autorouter is simple and leaves some connections of a dense board open (it lists them). Traces show in the window, in Render and in
+  USDZ, not in STEP, STL, 3MF, OBJ or FBX. On a board with hundreds of parts the full rule check can take minutes. Export ODB++, Meander,
+  Run ULP and a few more are grey and say what to use instead.
+- **Simulation has nine of Fusion's study types**: Static Stress, Modal Frequencies, Structural
+  Buckling, Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static
+  Event Simulation, Event Simulation and Injection Molding (an estimate). Structural Buckling has no adaptive mesh refinement. A
   Thermal study finds the temperatures after a long time, or over time (Study Settings > Heat over Time)
   under loads that stay the same; the stress over time is not worked out. Parts that touch pass it freely, and
   faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
   of a perfectly straight part: real ones give way earlier, so 3 or more is a usual margin. Many modes
   (50 and more) of a small part take minutes.
+- **Nonlinear Static Stress** ([nonlinear.md](nonlinear.md)) follows a part that bends far, yields or is made of rubber.
+  Nothing tears or cracks in it: it says how far the material is stretched, you judge whether it holds. When the
+  solver finds no balance any more it keeps what it reached and says how far that is; a thin strip rolled up by a moment
+  is followed to about 70 degrees. A face with a Moment, a Remote Force, a Remote constraint or a Pin on it moves as one stiff piece. How much stronger
+  a metal gets past its yield point comes from the material library, where it has the data. Lattices, 3D-printed bodies,
+  Rigid Body Connectors and Bolt Connectors cannot be in it.
+- **Quasi-Static Event Simulation** ([Snap fits and pressing parts together](nonlinear.md#snap-fits-and-pressing-parts-together))
+  is for parts that are pushed together slowly: drops and blows are for the next one. It takes minutes, a snap fit from half an hour
+  to a few hours. Nothing cracks or wears. A round part pressed into a round hole that is too small for it is refused on the way in: draw it in its
+  place and move it by 0 mm. Tapered fits are not recognised. Two rigid bodies pass
+  through each other. A hook that catches on a sharp edge can stop the solve early: it keeps what it reached and says how far
+  that is. Remote constraints and loads, Point Masses and connectors cannot be in it.
+- **Event Simulation** ([Drops and impacts](nonlinear.md#drops-and-impacts)) follows a drop or a blow over a few thousandths of a second. It
+  can take many minutes: Fusion solves it in Autodesk's cloud, Fission 180 on this computer. Nothing tears or cracks in it, a
+  material is not stronger or more brittle when it is hit fast, and the air is left out: it does not promise that a part survives a fall. Rubber is slow (hours)
+  and rough, and parts that are squashed flat at high speed stop the solve early.
+  The acceleration of a single point jumps about; go by the force, and when something hard lands flat not by its very first peak, which reads up to a third too high. Long events (a heavy part on a soft one, many milliseconds) take
+  far longer: a test with 1 kg on a beam was not done after 15 minutes. Some of its checks against formulas are still open
+  ([parity/simulation.md](parity/simulation.md)).
 - **Shape Optimization is careful, so its card is often yellow** ([shape-optimization.md](shape-optimization.md)): a part that comes out just
   as strong as you asked mostly has one steep corner, where the new skin runs into a flat face or into a body it has to go round. The
   stress there has no exact number, so the card says "close to the limit" or "somewhere between" two numbers, and does not promise anything.
@@ -161,13 +186,13 @@ time you start it, but treat that as a safety net, not a plan.
 - **Not all of Fusion's features.** Fission 180 covers the Design workspace: sketches, solid and
   surface modeling, patterns, components and joints, mesh, drawings, 3D printing, and more;
   the Form workspace (sculpting: [sculpting.md](sculpting.md));
-  the Simulation workspace's linear studies (Static Stress, Modal Frequencies, Structural Buckling,
-  Thermal, Thermal Stress); Render ([render.md](render.md): its renderer comes with the next full build);
-  Shape Optimization ([shape-optimization.md](shape-optimization.md)); Generative Design
-  ([generative-design.md](generative-design.md)); Electronics Cooling
-  ([electronics-cooling.md](electronics-cooling.md)); Animation; and Manufacture's milling. It does **not** have
-  the other simulation studies (nonlinear, event), turning, multi-axis or additive CAM, electronics or
-  cloud collaboration. Some options inside the tools that do exist are shown greyed
+  the Simulation workspace's Static Stress, Modal Frequencies, Structural Buckling,
+  Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static Event Simulation, Event Simulation,
+  Shape Optimization ([shape-optimization.md](shape-optimization.md)), Electronics Cooling
+  ([electronics-cooling.md](electronics-cooling.md)) and Injection Molding (an estimate) studies; Generative Design
+  ([generative-design.md](generative-design.md)); Render ([render.md](render.md): its renderer comes with the next full build);
+  Animation; Manufacture's milling; and Electronics ([electronics.md](electronics.md)). It does **not** have
+  turning, multi-axis or additive CAM, or cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)
   continuity, and the Chamfer corner types Miter and Blend, need work
   that OpenCASCADE (FreeCAD's geometry engine) does not do yet.

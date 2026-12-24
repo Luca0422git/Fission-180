@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > SOLVE > Pre-check. Category: Simulation. Read-only.
 
 ## What it does
 
-Check a study before solving it, like Fusion's Pre-check traffic light: ready (green), caution (yellow: it solves, but read the warnings) or cannot solve (red: what to fix), with every message as a sentence: missing constraints or loads, materials without the values a stress study needs, constraints or loads whose faces are gone, bodies that would fly away, bodies that overlap. study: the study's id or name (create_study answers it; default the newest study).
+Check a study before solving it, like Fusion's Pre-check traffic light: ready (green), caution (yellow: it solves, but read the warnings) or cannot solve (red: what to fix), with every message as a sentence: missing constraints or loads, materials without the values a stress study needs, constraints or loads whose faces are gone, bodies that would fly away, bodies that overlap.
 
 ## Arguments
 

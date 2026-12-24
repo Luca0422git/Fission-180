@@ -509,11 +509,12 @@ def text_parameters(doc):
     ]
 
 
-def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
+def add_user(doc, name, unit="mm", text="1", comment="", favorite=True, taken=None):
     """A new user parameter. `unit`: mm, cm, m, in, ft, deg, rad or "" (no unit): what it is
-    shown in, and what a number typed for it without a unit means."""
+    shown in, and what a number typed for it without a unit means. `taken`: dimension_entries(doc),
+    for who adds several (a design of 300 parts: 0.4 s each time)."""
     core.check_name(name, existing=set(user_names(doc)))
-    _not_a_model_name(doc, name)
+    _not_a_model_name(doc, name, taken)
     if not str("" if text is None else text).strip():
         raise core.ParameterError("Type a value or a formula for '%s'." % name)
     texts = unit == parameters_text.UNIT
@@ -535,7 +536,7 @@ def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
     return obj
 
 
-def _not_a_model_name(doc, name):
+def _not_a_model_name(doc, name, entries=None):
     """Raise ParameterError when a model parameter has the name `name` (d7, or the name one
     was given): a formula could not tell them apart. A name like d7 is looked for only."""
     if name in parameters_text.names(doc):
@@ -543,7 +544,7 @@ def _not_a_model_name(doc, name):
     try:
         if not name or name in user_names(doc):
             return
-        entries = dimension_entries(doc)
+        entries = dimension_entries(doc) if entries is None else entries
     except Exception:
         return
     for entry in entries:

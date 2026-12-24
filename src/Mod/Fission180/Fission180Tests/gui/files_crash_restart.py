@@ -4,7 +4,7 @@ killed the first Fission 180, files_crash_child.py, with SIGKILL, then starts th
 the same profile). Only real input. Its result (files_crash_restart-result.json) is read by
 files_crash_recover.
 
-  - "Recover unsaved work?" comes up by itself, listing the three designs, all ticked;
+  - "Recover unsaved work?" comes up by itself, listing the four designs, all ticked;
     Home shows its banner about unsaved work.
   - Open (Recover) opens both: Lost Work exactly as it was (its objects, volume, faces), never
     saved; Bracket under its own file, shown as changed, with the change made after its save
@@ -27,12 +27,15 @@ s = {}
 
 
 def facts(doc):
+    from fission180 import electronics
+
     bodies = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"]
     return {
         "label": doc.Label,
         "volume": sum(b.Shape.Volume for b in bodies),
         "faces": sum(len(b.Shape.Faces) for b in bodies),
         "objects": sorted(o.Label for o in doc.Objects),
+        "circuits": [electronics.texts_of(one) for one in electronics.designs(doc)],
         "lines": sum(o.GeometryCount for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"),
     }
 
@@ -57,7 +60,7 @@ def offered():
     d = vi.recover_dialog()
     h.check("'Recover unsaved work?' comes up by itself", d is not None)
     entries = vi.recover_entries()
-    for label in ("Lost Work", "Bracket", "Half Sketch"):
+    for label in ("Lost Work", "Bracket", "Half Sketch", "Lamp"):
         h.check("it lists %s" % label, any(e.startswith(label) for e in entries), entries)
     lst = vi.child(d, "Fission180RecoverList") if d is not None else None
     from PySide import QtCore
@@ -78,12 +81,12 @@ def offered():
 def recovered():
     want = s["facts"]
     lost, bracket = by_label("Lost Work"), by_label("Bracket")
-    half = by_label("Half Sketch")
+    half, lamp = by_label("Half Sketch"), by_label("Lamp")
     h.check("Half Sketch is open again", half is not None, list(App.listDocuments()))
     h.check("its sketch was open when it was killed", want["sketch_open"])
     h.check("Lost Work is open again", lost is not None, list(App.listDocuments()))
     h.check("Bracket is open again", bracket is not None, list(App.listDocuments()))
-    for doc, key in ((lost, "lost"), (bracket, "bracket"), (half, "half")):
+    for doc, key in ((lost, "lost"), (bracket, "bracket"), (half, "half"), (lamp, "lamp")):
         if doc is None:
             continue
         got, exp = facts(doc), want[key]
@@ -94,6 +97,7 @@ def recovered():
             (got["volume"], exp["volume"]),
         )
         h.check("%s: the same faces" % exp["label"], got["faces"] == exp["faces"], got["faces"])
+        h.check("%s: the electronics" % exp["label"], got["circuits"] == exp["circuits"], len(got["circuits"]))
         h.check("%s: the sketch lines" % exp["label"], got["lines"] == exp["lines"], got["lines"])
         h.check("%s: shown as changed (to be saved)" % exp["label"], Gui.getDocument(doc.Name).Modified)
     if lost is not None:
@@ -110,6 +114,14 @@ def recovered():
         # (read as bytes: versions_ui.volume_of_file reads the open design for its path)
         same = versions.file_sha1(want["bracket"]["file"]) == os.environ.get("FISSION180_CRASH_FILE_SHA")
         h.check("the file on disk is as it was saved (recovering does not write it)", same)
+    h.check("Lamp is open again", lamp is not None, list(App.listDocuments()))
+    if lamp is not None:
+        from fission180 import electronics, electronics_board3d
+
+        obj = electronics.designs(lamp)[0]
+        h.check("Lamp: the last change on its board", "Unsaved" in str(electronics.texts_of(obj)))
+        board = electronics_board3d.component(obj)
+        h.check("Lamp: its 3D board is its own", board is not None and len(electronics_board3d.parts_in(board)) == 2)
     h.shot("recovered")
     if half is not None:
         h.check("Half Sketch: the three lines", facts(half)["lines"] == 3, facts(half)["lines"])

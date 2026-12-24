@@ -2,10 +2,11 @@
 """The Fission 180 that crashes, for the scenario files_crash_recover (which starts it with its
 own profile, then kills it with SIGKILL: a real crash, nothing gets to clean up).
 
-It makes three designs with unsaved work: "Lost Work", never saved (a 10 x 20 x 30 box), and
+It makes four designs with unsaved work: "Lost Work", never saved (a 10 x 20 x 30 box), and
 "Bracket", saved at 40 x 10 x 5 to FISSION180_CRASH_FILE and then made 50 long without
 saving, and "Half Sketch", never saved: a 20 x 20 x 5 box and a sketch still open, with three
-lines drawn since it was opened. Fission 180's own recovery timer (FISSION180's AutosaveTestSeconds, 2 s, set by the
+lines drawn since it was opened, and "Lamp", an electronics design with its 3D board, never saved, changed on the board while
+its tab was in front. Fission 180's own recovery timer (FISSION180's AutosaveTestSeconds, 2 s, set by the
 scenario before this starts) writes their recovery copies. Then it writes what the designs
 are (files_crash_child-facts.json in FISSION180_SMOKE_OUT) and keeps running until killed.
 Never run on its own (it is no scenario: it never ends)."""
@@ -49,6 +50,29 @@ def _open_sketch(doc):
         sketch.addGeometry(Part.LineSegment(start, end))
 
 
+def _lamp(doc):
+    """A circuit with its 3D board; the last change is on the board, whose tab is in front."""
+    from fission180 import electronics, electronics_board3d, electronics_pcb_ui
+    from fission180.ecad import script_board, script_sch
+
+    obj = electronics.create(doc, "Lamp")
+    with electronics.edit(obj, "Draw") as design:
+        script_sch.run(design, [{"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "A", "2": "B"}},
+                                {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "A", "K": "B"}}])
+    with electronics.edit(obj, "Arrange") as design:
+        script_board.run(design, [{"do": "arrange"}])
+    electronics_board3d.update(obj)
+    electronics_pcb_ui.open_editor(obj)
+    with electronics.edit(obj, "Text") as design:
+        script_board.run(design, [{"do": "text", "text": "Unsaved", "at": [2, 2]}])
+
+
+def circuits(doc):
+    from fission180 import electronics
+
+    return [electronics.texts_of(one) for one in electronics.designs(doc)]
+
+
 def facts(doc):
     bodies = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"]
     return {
@@ -57,6 +81,7 @@ def facts(doc):
         "volume": sum(b.Shape.Volume for b in bodies),
         "faces": sum(len(b.Shape.Faces) for b in bodies),
         "objects": sorted(o.Label for o in doc.Objects),
+        "circuits": circuits(doc),
         "lines": sum(o.GeometryCount for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"),
     }
 
@@ -83,11 +108,13 @@ def tick():
             half.Label = "Half Sketch"
             _box(half, 20, 20, 5)
             _open_sketch(half)
-            state["docs"] = {"lost": lost.Name, "bracket": bracket.Name, "half": half.Name}
+            lamp = App.newDocument("Lamp")
+            _lamp(lamp)
+            state["docs"] = {"lost": lost.Name, "bracket": bracket.Name, "half": half.Name, "lamp": lamp.Name}
             state["written"] = rec.written
-            _log("three designs with unsaved work; waiting for their recovery copies")
+            _log("four designs with unsaved work; waiting for their recovery copies")
             return
-        if state["stage"] == 1 and rec.written >= state["written"] + 3:
+        if state["stage"] == 1 and rec.written >= state["written"] + 4:
             state["stage"] = 2
             found = {key: facts(App.getDocument(name)) for key, name in state["docs"].items()}
             edited = Gui.getDocument(state["docs"]["half"]).getInEdit()

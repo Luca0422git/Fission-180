@@ -871,6 +871,8 @@ COVERAGE = {
             "Thicken": "surface (thicken)",
             "Boundary Fill": "surface (boundary_fill)",
             "Create Form": "create_form, edit_form, get_form",
+            "Create Associative PCB": "electronics_design (a circuit and its board in this design)",
+            "Create Independent PCB": "electronics_design (a circuit and its board in this design)",
             "Create Base Feature": "base_feature (start)",
             "Finish Base Feature": "base_feature (finish)",
             "Joint Origin": "joint_origin",
@@ -944,7 +946,8 @@ COVERAGE = {
         "Insert STEP": "import_file (.step / .iges)",
         "Hardware...": "insert_hardware",
         "Insert Catalogue Part...": "no tool: it opens a supplier's website in the person's "
-        "browser; the STEP file they download comes in with import_file",
+        "browser; the STEP file they download comes in with import_file, or my_library (add) keeps it",
+        "My Library...": "my_library",
     },
     "configure": {
         "Create Configured Design": "edit_configurations (create)",

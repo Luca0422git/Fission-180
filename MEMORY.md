@@ -4,6 +4,15 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-24: Beta 7 is being put together on `develop` (session_01FXUmC6zUCXDSzGwDJ7Bsy2, "Beta 7 merge").** That session alone merges into
+`develop`; the others hand over their branch and its commit. Luca: "Merge those two now" (simulation, electronics), and Beta 7 waits for Partdown.
+- [x] `next/simulation` bf11eccf8d, then `next/electronics` ef395353e9. Found while merging: Electronics took `shape.BoundBox` for the key and
+  the place of a 3D model, so a model that had been on the screen was kept twice, a hair off (now `shape_box`; test `drawn_or_not` in
+  `elec_my_library_check`); the AI tool `drop_test` had no headless call; three help texts still said drops do not exist.
+- [ ] `track/partdown` (its session sends the commit; one squashed commit) and [ ] `next/generative` (many conflicts with simulation: keep both sides).
+- [ ] Then: the version number, `docs/fission180/dev/next-release-notes.md` into `CHANGELOG.md`, `core_id.sh` says whether a full build is needed.
+- Never run on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy (in `package/rattler-build/recipe.yaml`).
+
 **0.1.0-beta.6.0.2 is out (2026-12-24 16:41 UTC, tag and `Release` on 19053ef496): `develop` is open.** Branches that started from
 `track/all` join `develop` now (`git merge origin/develop` first). Before a push that starts the tests, run all quick unit tests (under
 four minutes: `docs/fission180/dev/lessons.md`).
@@ -38,6 +47,22 @@ merge" (session_01FXUmC6zUCXDSzGwDJ7Bsy2) merges the three feature sessions when
   minutes, hardly any of it in the solver; the two older corner rules ask only the middle of an edge (code on a local branch, idea in the
   parity page); searches take 20 minutes to hours; Fine is not timed; no real part or box was measured.
 - Branches `next/bench*` are measuring records: take single files, never merge them. `next/gen-b-set`, `next/gen-*-trial`: never merge.
+**2026-12-23/24: the Electronics workspace, on its own branch `next/electronics`, NOT in 6.0 (session_01FXUmC7YT4NhFbE7QxCZdvz).** Luca's
+goal: Fusion's Electronics workspace (Schematic, 2D PCB, 3D PCB, Library, linked), native code only, for the release after 6.0; no hard stop
+("continue working until everything is done and tested"). Luca's report: `docs/fission180/dev/tracks/electronics.md`; words for the changelog:
+`electronics-changelog.md` beside it; guide: `docs/fission180/electronics.md`; against KiCad: `dev/tracks/electronics-vs-kicad.md`; lessons: `dev/lessons.md` ("Electronics").
+- [x] Thin path, then all seven points of Luca's list: KiCad files, schematic with checks, board with live check and pours, library editor, 3D link and
+  enclosure, files for the maker, push-and-shove, autorouter, a simulator of our own, EAGLE import. Added on Luca's word: a verdict in words
+  ("D1 blinks") and one **My Library** for electronic and mechanical parts.
+- [x] Reviewed by helpers who had not written it (lost work, made boards), all findings repaired; the AI can do every command that is not grey.
+- [x] Joined to `develop` 2026-12-24, after next/simulation, for Beta 7 (session_01FXUmC6zUCXDSzGwDJ7Bsy2). Python and data only, no core patch.
+- Where it lives: `fission180/ecad/` (plain Python, tests `test_ecad_*` without FreeCAD), `fission180/electronics*.py`, `my_library*.py`;
+  tools `tools/fission180/ecad/` (KiCad as a separate program for checks, the comparison, `deliver.sh`).
+- Decided: built-in parts are our own drawings, free to use; no code or library of KiCad, LibrePCB or Freerouting. What a file holds that we do not
+  understand is kept and told. Texts have our own letter shapes.
+- Found on the way, older than Electronics: an Undo in another workspace, in a drawing or with the timeline hidden left steps "touched"; saved so, the
+  design counted as changed when opened. The timeline now always watches (`TimelineWidget.away`; scenario `undo_in_workspaces`).
+- Only Luca can try: a real McMaster-Carr file and a zip from a part website, uploading the Gerbers to a board maker, Windows.
 **2026-12-23/24: beyond Fusion, everything into one release, 0.1.0-beta.6.0 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca's goal
 (23 Dec): "take Fission 180 beyond Fusion parity into the most universal modeling program", seven tracks, hard stop Thu 24 Dec 5 PM
 Pacific. Then: "Just put the form release with everything else. Nothing needs my approval. Once it's done, release it"; and "lets aim

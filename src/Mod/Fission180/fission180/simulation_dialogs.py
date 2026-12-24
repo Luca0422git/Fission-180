@@ -16,13 +16,15 @@ import FreeCADGui as Gui
 from . import bodies, body_gap, contact_progress, log, theme, ui_icon, warn
 from . import transactions
 from . import simulation_core as core
+from . import simulation_motion_core as motion
+from . import simulation_nonlinear_core as nl
 from . import simulation_print, simulation_print_ui
 from . import simulation_print_core as print_core
 from . import simulation_setup_core as score
 from . import simulation_studies_core as rules
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
-from .taskui import Panel
+from .taskui import Panel, dialog_button
 from .number_box import NumberBox
 
 OPEN = {"new_study": None, "dialogs": []}  # the open windows (tests, and to keep them alive)
@@ -168,8 +170,16 @@ def tick_style(table):
         log("simulation: tick boxes: %s" % exc)
 
 
-def _note(text, style=NOTE_STYLE):
-    label = QtWidgets.QLabel(text)
+def ok_when(problem):
+    """The open task dialog's OK can be pressed only when nothing is wrong."""
+    button = dialog_button("accept", enabled_only=False)
+    if button is not None:
+        button.setEnabled(not problem)
+
+
+def _note(text, style=NOTE_STYLE, tall=False):
+    """A wrapped text; tall: it keeps the height it needs when the rows above it come and go."""
+    label = simulation_print_ui.TallLabel(text) if tall else QtWidgets.QLabel(text)
     label.setWordWrap(True)
     label.setStyleSheet(style)
     return label
@@ -389,6 +399,11 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
             log("new study: %s" % self.study.Label)
             self.accept()
             _ui().set_active_study(self.study)
+            if kind == rules.MOLDING:
+                from . import simulation_molding_ui
+
+                simulation_molding_ui.open_summary(self.study)
+                return
             from . import simulation_panels
 
             simulation_panels.say_next(self.study)
@@ -497,6 +512,8 @@ def _adaptive_built():
 class SettingsForm(QtWidgets.QTabWidget):
     """Fusion's Study Settings tabs (research 2.3): General, Mesh, Adaptive Mesh Refinement,
     Contacts. What Fission 180's mesher or solver cannot do is shown greyed with the reason."""
+
+    judged = QtCore.Signal(str)  # what is wrong with what was typed ("": nothing)
 
     def __init__(self, settings, parent=None, length_unit="mm", kind="static_stress"):
         super().__init__(parent)
@@ -735,6 +752,10 @@ class SettingsForm(QtWidgets.QTabWidget):
             "can be glued across their gap"
         )
         form.addRow("Offset Bonded Search Distance", self.search)
+        if motion.moving(self.kind):
+            from . import simulation_motion_ui
+
+            simulation_motion_ui.grey_contacts(self)
         self.addTab(page, "Contacts")
         if rules.own_solver(self.kind):  # (no mesh and no contacts of this kind to set)
             for n in (1, 2, 3):
@@ -744,7 +765,16 @@ class SettingsForm(QtWidgets.QTabWidget):
     def _own_rows(self, form):
         """The settings only this type of study has, at the top of General."""
         self.modes = self.low = self.high = self.preload = self.free = self.shake = None
+        self.steps = None
         kind = self.kind
+        if motion.moving(kind):
+            from . import simulation_motion_ui
+
+            self.steps = simulation_motion_ui.MotionRows(form, kind, self.base, self.judged.emit)
+        elif nl.stepped(kind):
+            from . import simulation_steps_settings
+
+            self.steps = simulation_steps_settings.StepRows(form, self.base, self.judged.emit)
         if rules.has_modes(kind):
             self.modes = _spin(
                 "Fission180SimModes",
@@ -813,6 +843,10 @@ class SettingsForm(QtWidgets.QTabWidget):
             )
             self._free_shown = self.free.value()
             form.addRow("Stress-free Temperature", self.free)
+        if kind == rules.MOLDING:
+            from .simulation_molding_core import SETTINGS_ELSEWHERE
+
+            form.addRow(_note(SETTINGS_ELSEWHERE))
         self.time = None
         if kind == "thermal":
             from . import simulation_time_settings
@@ -833,9 +867,13 @@ class SettingsForm(QtWidgets.QTabWidget):
             from . import simulation_results_core as rcore
 
             out["stress_free"] = rcore.to_base(self.free.value(), self.heat_unit)
-        for rows in (self.time, self.shake):
+        for rows in (self.time, self.shake, self.steps):
             if rows is not None:
                 out.update(rows.values())
+
+    def problem(self):
+        """What is wrong with what was typed ("": nothing): OK waits for it."""
+        return self.steps.problem() if self.steps is not None else ""
 
     def _fit_narrow(self):
         """Fit the task panel's width (the four tab names and the long Mesh labels pushed it
@@ -933,6 +971,9 @@ class SettingsDialog(FocusBack, QtWidgets.QDialog):
         box.accepted.connect(self.accept)
         box.rejected.connect(self.reject)
         layout.addWidget(box)
+        ok = box.button(QtWidgets.QDialogButtonBox.Ok)
+        ok.setEnabled(not self.form.problem())
+        self.form.judged.connect(lambda wrong: ok.setEnabled(not wrong))
 
     def values(self):
         return self.form.values()
@@ -953,6 +994,7 @@ class SettingsPanel(_SimPanel):
             length_unit=design_units(doc)["length"],
             kind=_sim().study_data(study)["type"],
         )
+        self.tabs.judged.connect(ok_when)
         self.layout.addRow(QtWidgets.QLabel(study.Label))
         self.layout.addRow(self.tabs)
         self.finish_layout()
@@ -960,6 +1002,8 @@ class SettingsPanel(_SimPanel):
     def apply(self):
         if not bodies.alive(self.study):
             return "The study is gone (undone or deleted)."
+        if self.tabs.problem():
+            return self.tabs.problem()
         _sim().set_settings(self.study, self.tabs.values())
         log("study settings of %s changed" % self.study.Label)
         return None
@@ -1190,17 +1234,34 @@ class MaterialsPanel(_SimPanel):
         self.prints = simulation_print_ui.PrintRows(
             self.layout, study, self.bodies, lambda: self._show_props(self._row())
         )
+        if self.kind == rules.MOLDING:
+            from . import simulation_molding_ui
+
+            simulation_molding_ui.only_known_plastics(self)
+        self.behaviour = None
+        if nl.stepped(self.kind):
+            from . import simulation_steps_settings
+
+            simulation_steps_settings.no_prints(self.prints, self.layout)
+            self.behaviour = simulation_steps_settings.BehaviourRows(
+                self.layout,
+                study,
+                self.bodies,
+                design_units(doc)["pressure"],
+                lambda b: self._material(self.bodies.index(b)),
+                self._behaviour_changed,
+            )
         self.props = simulation_print_ui.TallLabel()
         self.props.setObjectName("Fission180SimMaterialProps")
         self.props.setWordWrap(True)
         self.props.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.layout.addRow(self.props)
-        self.layout.addRow(
-            _note(
-                "A study material is for this study only: the body's own material in the "
-                "design does not change. " + score.limits(self.kind)
-            )
+        note = _note(
+            "A study material is for this study only: the body's own material in the "
+            "design does not change. " + score.limits(self.kind),
+            tall=nl.stepped(self.kind),
         )
+        self.layout.addRow(note)
         self.finish_layout()
         if self.bodies:
             self.table.selectRow(0)
@@ -1247,22 +1308,17 @@ class MaterialsPanel(_SimPanel):
             if row is None or row < 0 or row >= len(self.bodies):
                 return
             body = self.bodies[row]
-            key = self._key(row)
             sim = _sim()
+            if self.kind == rules.MOLDING:
+                from . import simulation_molding
+
+                self.props.setText(simulation_molding.material_text(self.doc, body, self._key(row)))
+                return
             if self.prints.name != body.Name:
                 self.prints.show(body)
-            if key:
-                from . import material
-
-                name, props = sim.card(
-                    material.material_of(material.entry(key)), rules.has_heat(self.kind)
-                )
-            else:
-                name, props = sim.model_material(body, rules.has_heat(self.kind))
-            opts = self.prints.opts(body)
-            if opts:
-                share = simulation_print.rough_share(body, opts)
-                name, props = print_core.effective(name, props, opts, share)
+            name, props = self._material(row)
+            if self.behaviour is not None:
+                self.behaviour.show(body)
             self._show_layers()
             text = _props_text(
                 sim.material_label(name),
@@ -1274,9 +1330,37 @@ class MaterialsPanel(_SimPanel):
             if not self.ticks[row].isChecked():
                 text = "%s is left out of this study.\n" % body_title(body) + text
             self.props.setText(text)
+            self._behaviour_changed()
         except Exception as exc:
             self.props.setText("")
             warn("study materials: %s" % exc)
+
+    def _material(self, row):
+        """(name, props) of a body's study material as the dialog has it now."""
+        body, key, sim = self.bodies[row], self._key(row), _sim()
+        heat = "strain" if nl.stepped(self.kind) else rules.has_heat(self.kind)
+        if key:
+            from . import material
+
+            name, props = sim.card(material.material_of(material.entry(key)), heat)
+        else:
+            name, props = sim.model_material(body, heat)
+        opts = self.prints.opts(body)
+        if opts:
+            share = simulation_print.rough_share(body, opts)
+            name, props = print_core.effective(name, props, opts, share)
+        return name, props
+
+    def _behaviour_problem(self):
+        """What is wrong with the Advanced Properties of the bodies in the study."""
+        if self.behaviour is None:
+            return ""
+        rows = [b for b, tick in zip(self.bodies, self.ticks) if tick.isChecked()]
+        return next((p for p in (self.behaviour.problem(b.Name) for b in rows) if p), "")
+
+    def _behaviour_changed(self):
+        if self.behaviour is not None:
+            ok_when(self._behaviour_problem())
 
     def cleanup(self):
         try:
@@ -1300,11 +1384,15 @@ class MaterialsPanel(_SimPanel):
         ticked = [b for b, t in zip(self.bodies, self.ticks) if t.isChecked()]
         if self.bodies and not ticked:
             return "Keep at least one body in the study."
+        if self._behaviour_problem():
+            return self._behaviour_problem()
         sim = _sim()
         for body, combo in zip(self.bodies, self.combos):
             sim.set_study_material(self.study, body, combo.currentData())
             if self.prints.opts(body) != simulation_print.options(self.study, body):
                 simulation_print.set_options(self.study, body, self.prints.opts(body))
+        if self.behaviour is not None:
+            self.behaviour.keep(self.study, ticked)
         every = {b.Name for b in sim.design_bodies(self.doc)}
         names = {b.Name for b in ticked}
         current = list(getattr(self.study, "SimBodies", None) or [])
@@ -1483,6 +1571,10 @@ def _contact_combo(name, current, with_automatic=False):
 def open_contacts(study):
     from . import commands
 
+    if motion.moving(_sim().study_data(study)["type"]):
+        from . import simulation_motion_ui
+
+        return simulation_motion_ui.open_contacts(study)
     if not commands.finish_open_dialog() or _busy(study):
         return None
     return _show_panel(ContactsPanel(study.Document, study))
@@ -1706,8 +1798,13 @@ def _refresh(study):
 def open_contact_manager(study):
     """Fusion's Contact Manager (research 3.6): the pairs by bodies, a type per pair."""
     try:
+        kind = ContactManager
+        if motion.moving(_sim().study_data(study)["type"]):
+            from . import simulation_motion_ui
+
+            kind = simulation_motion_ui.PairManager
         with contact_progress.window():
-            dialog = ContactManager(study)
+            dialog = kind(study)
     except body_gap.Stopped:
         return None
     dialog.show()

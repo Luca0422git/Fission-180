@@ -47,6 +47,7 @@ call). [Before you build](fission180://docs/handbook.md#before-you-build) has th
 | [A free-form object from one sentence](fission180://docs/recipes/form-objects.md) | the way from a request to a checked solid with create_form: a knife handle for a tang, a hollow mouse in two halves, a bicycle saddle |
 | [Free shapes with a form](fission180://docs/recipes/form-shapes.md) | create_form, edit_form, get_form: a mouse, a knob with grips, a bottle with a bridged handle, a chair shell; picking by place, symmetry, exact sizes with reach, a fillet that follows a later edit |
 | [A mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md) | inspect_mesh first, the questions to ask, convert_mesh for a solid now, repair and reduce first, the main shapes by hand when describe_reference reads no plan (domes), what each costs on 1,000 to 94,000 triangles |
+| [A circuit board: from the parts to the maker's files](fission180://docs/recipes/first-circuit-board.md) | a circuit given as nets, drawn and checked, a board with parts, a ground pour and tracks, Gerber and drill files; the board in 3D; a blinker with a regulator; a microcontroller on four layers |
 
 Looking for something else? `examples_search` finds recipes and the golden models (about
 450 small designs with measured results) by words, tool or op, and

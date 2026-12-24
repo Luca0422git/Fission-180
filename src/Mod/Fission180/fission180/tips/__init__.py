@@ -55,6 +55,7 @@ MODULES = (
     "animation",
     "render",
     "generative",
+    "electronics",
 )
 # ribbon tab id (ribbon_config.TABS) -> the data module its commands' tooltips live in
 TAB_MODULES = {
@@ -75,6 +76,10 @@ TAB_MODULES = {
     "anim_animation": "animation",
     "rnd_render": "render",
     "gen_design": "generative",
+    "elec_schematic": "electronics",
+    "elec_pcb": "electronics",
+    "elec_pcb3d": "electronics",
+    "elec_library": "electronics",
 }
 
 KEYS = ("summary", "what", "steps", "tips", "picture")

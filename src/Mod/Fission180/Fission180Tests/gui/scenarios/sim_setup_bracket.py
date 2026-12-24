@@ -68,8 +68,12 @@ def a_check():
         "Thermal",
         "Thermal Stress",
         "Structural Buckling",
+        "Nonlinear Static Stress",
+        "Event Simulation",
+        "Quasi-Static Event Simulation",
         "Shape Optimization",
         "Electronics Cooling",
+        "Injection Molding",
     ]
     h.check("the types it solves are available", enabled == solved, enabled)
     greyed = [i for i in range(types.count()) if types.item(i).text() not in solved]

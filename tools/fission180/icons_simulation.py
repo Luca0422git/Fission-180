@@ -533,6 +533,87 @@ def _():
     )
 
 
+@icon("sim_nonlinear")
+def _():
+    # a strip held at the left that bends far, through three steps of its way
+    out = rect(5, 6, 5, 22, GREY[2], 1)
+    out += path("M 10 12 C 22 12, 32 13, 43 17", GREY[2], 2.2, "none", 'stroke-dasharray="3 2.4"')
+    out += path("M 10 12 C 22 12, 32 17, 39 28", BLUE[2], 3.2)
+    return out + path("M 10 12 C 22 12, 28 21, 28 38", BLUE[1], 5.0) + arrow(37, 32, 32, 42, PUSH, 2.6, 6)
+
+
+def _ghost_and_block():
+    """Where a body was (dashed) and where it goes."""
+    dashes = 'stroke="%s" stroke-width="1.6" stroke-dasharray="3 2"' % GREY[2]
+    return rect(5, 16, 15, 15, "none", 2, dashes) + rect(26, 16, 15, 15, TEAL, 2)
+
+
+@icon("sim_quasi_static")
+def _():
+    # a snap hook pushed into its catch: the arm, its tooth, the wall it goes behind
+    out = rect(33, 8, 9, 12, GREY[2], 1) + rect(33, 30, 9, 12, GREY[2], 1)
+    out += poly([(6, 22), (30, 22), (38, 27), (30, 27), (6, 27)], BLUE[1])
+    out += poly([(26, 22), (31, 15), (38, 22)], BLUE[2])
+    return out + arrow(6, 37, 25, 37, PUSH, 2.8, 6)
+
+
+@icon("sim_event")
+def _():
+    # a ball that hits the floor
+    out = _hatch(5, 38, 43) + circle(24, 27, 10, BLUE[1])
+    out += line(24, 4, 24, 13, PUSH, 2.4) + line(16, 6, 16, 14, PUSH, 2.0) + line(32, 6, 32, 14, PUSH, 2.0)
+    return out + line(9, 35, 5, 29, BAD_RED, 2.2) + line(39, 35, 43, 29, BAD_RED, 2.2)
+
+
+@icon("sim_rigid_bodies")
+def _():
+    # an anvil: it does not bend, whatever hits it
+    return (
+        poly([(16, 12), (42, 12), (42, 20), (33, 23), (30, 23), (30, 31), (18, 31), (18, 23), (15, 22)], TEAL)
+        + poly([(16, 12), (15, 22), (4, 14)], TEAL_D)
+        + poly([(18, 31), (30, 31), (37, 40), (11, 40)], TEAL_D)
+    )
+
+
+@icon("sim_translation")
+def _():
+    return _ghost_and_block() + arrow(12, 39, 38, 39, PUSH, 2.8, 6)
+
+
+@icon("sim_rotation")
+def _():
+    out = rect(8, 26, 24, 9, TEAL, 2)
+    dashes = 'stroke="%s" stroke-width="1.6" stroke-dasharray="3 2"' % GREY[2]
+    out += rect(8, 8, 9, 24, "none", 2, dashes) + circle(12.5, 30.5, 2.4, DARK)
+    return out + path("M 22 10 A 20 20 0 0 1 36 20", PUSH, 3.0) + poly([(32, 21), (41, 19), (38, 28)], PUSH)
+
+
+@icon("sim_linear_velocity")
+def _():
+    out = circle(32, 24, 9, TEAL)
+    for y, x in ((16, 12), (24, 5), (32, 12)):
+        out += line(x, y, 20, y, PUSH, 2.8)
+    return out
+
+
+@icon("sim_angular_velocity")
+def _():
+    return (
+        circle(24, 24, 8, TEAL)
+        + path("M 8 24 A 16 16 0 0 1 32 10", PUSH, 2.8)
+        + poly([(29, 4), (39, 13), (28, 16)], PUSH)
+        + path("M 40 24 A 16 16 0 0 1 16 38", PUSH, 2.8)
+        + poly([(19, 44), (9, 35), (20, 32)], PUSH)
+    )
+
+
+@icon("sim_drop_test")
+def _():
+    out = arrow(24, 3, 24, 14, PUSH, 2.8, 6) + rect(15, 17, 18, 15, TEAL, 2)
+    out += line(11, 37, 6, 33, PUSH, 2.4) + line(37, 37, 42, 33, PUSH, 2.4)
+    return out + rect(5, 39, 38, 5, GREY[2], 1)
+
+
 @icon("sim_thermal")
 def _():
     return (
@@ -613,3 +694,39 @@ def _():
         + circle(24, 27, 6.5, HOT)
         + circle(24, 27, 3.2, WARM)
     )
+
+
+# -- Injection Molding (a fill estimate) --------------------------------------------------------
+def _part_filling(x, y, w, h):
+    """A flat part half full of plastic, the front a curve."""
+    return rect(x, y, w, h, GREY[1], 2) + poly(
+        [(x, y), (x + w * 0.52, y), (x + w * 0.64, y + h / 2.0), (x + w * 0.52, y + h), (x, y + h)], PUSH
+    )
+
+
+@icon("sim_injection_molding")
+def _():
+    return (
+        rect(5, 6, 38, 10, GREY[2], 1)
+        + rect(5, 32, 38, 10, GREY[2], 1)
+        + _part_filling(9, 19, 30, 10)
+        + poly([(20, 6), (28, 6), (25.5, 19), (22.5, 19)], PUSH)
+    )
+
+
+@icon("sim_injection")
+def _():
+    return (
+        rect(6, 30, 36, 12, GREY[1], 2)
+        + circle(24, 36, 5.0, PUSH)
+        + poly([(18, 5), (30, 5), (30, 16), (24, 25), (18, 16)], BLUE[1])
+        + line(18, 9, 30, 9, BLUE[2], 1.6)
+    )
+
+
+@icon("sim_process")
+def _():
+    out = ""
+    for y, x in ((12, 32), (24, 16), (36, 26)):
+        out += line(6, y, 42, y, GREY[2], 3.0) + circle(x, y, 5.0, PUSH)
+    return out

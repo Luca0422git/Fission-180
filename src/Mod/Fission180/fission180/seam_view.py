@@ -16,7 +16,7 @@ The sensors run before the view is drawn (Coin's delay queue, before the redraw)
 never shows for a frame. Never lets an exception out.
 """
 
-from . import log, seam_edges, warn
+from . import doc_epoch, log, seam_edges, warn
 
 EDGE_SET = "SoBrepEdgeSet"
 BIG = 300  # edges: a part with more gets its seams found a moment after its last change
@@ -380,6 +380,8 @@ def schedule(doc):
 
 
 def _run():
+    if doc_epoch.held(_run):
+        return
     _STATE["armed"] = False
     names, _STATE["pending"] = _STATE["pending"], set()
     if not _STATE["on"]:

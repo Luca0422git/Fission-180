@@ -64,3 +64,6 @@ GENERATIVE DESIGN > DESIGN CONDITIONS > Load Case = New Load Case
 Objectives = Objective
 Manufacturing = Ways of Making
 Previewer = Preview Space
+# Electronics: one New Electronics Design makes the schematic and the board, linked
+ELECTRONICS DESIGN > CREATE > New Schematic = New Electronics Design
+ELECTRONICS DESIGN > CREATE > New PCB = New Electronics Design

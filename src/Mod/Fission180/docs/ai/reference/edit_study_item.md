@@ -6,7 +6,7 @@ Fusion: SIMULATION > browser > constraint / load / mesh control > Edit / Suppres
 
 ## What it does
 
-Change a constraint, load or local mesh control of a study (what its browser row's Edit, Suppress and Delete do), one undo step. item: its id or label (study_setup lists them). on: picks again (they replace the old ones); magnitude, direction, vector, point, flip, per_entity (loads), options (thermal loads), x / y / z, radial / axial / tangential (constraints), size (mesh controls): only what changes, with add_constraint's and add_load's meanings and units; suppressed true leaves it out of the solve (false brings it back); label; delete true removes it. A study solved before shows out of date: solve it again. on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count).
+Change a constraint, load or local mesh control of a study (what its browser row's Edit, Suppress and Delete do), one undo step. item: its id or label (study_setup lists them). on: picks again (they replace the old ones); magnitude, direction, vector, point, flip, per_entity (loads), options (thermal loads), x / y / z, radial / axial / tangential (constraints), size (mesh controls), curve (null: the study's own): only what changes, with add_constraint's and add_load's meanings and units; suppressed true leaves it out of the solve (false brings it back); label; delete true removes it. A study solved before shows out of date: solve it again. on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count).
 
 ## Arguments
 
@@ -31,6 +31,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `axial` | boolean |  |  |  | pin: no sliding along it |
 | `tangential` | boolean |  |  |  | pin: no turning about it |
 | `size` | number or string |  |  | > 0 | a local mesh control's element size (mm) |
+| `curve` | string or array or null |  |  |  | nonlinear_static: how it comes on (add_load); null: as the study |
 | `suppressed` | boolean |  |  |  | leave it out of the solve (true) or bring it back |
 | `label` | string |  |  |  | its new name |
 | `delete` | boolean |  | `false` |  | delete it |

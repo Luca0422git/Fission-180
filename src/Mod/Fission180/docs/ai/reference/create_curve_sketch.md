@@ -20,7 +20,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `face` | object |  |  |  | Instead of plane: the flat face to sketch on (one face). With plane and offset too: on that face, in the plane's axes (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `on` | string |  |  |  | Instead of plane: the id of a construction plane to sketch on |
 | `curves` (required) | array of objects |  |  | at least 1 item(s) | the curves and points |
-| `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  | how outlines are dimensioned: sizes = lengths of their sides; origin = every corner from the sketch's axes (a profile to revolve: radii and heights); none = only joined, still loose (rect, circle and slot always have theirs) |
+| `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  | of outlines: sizes = lengths of their sides; origin = every corner from the sketch's axes (a profile to revolve: radii and heights); none = only joined, still loose (rect, circle and slot always have theirs) |
 | `name` | string |  |  |  | a descriptive name for the new sketch: an unnamed body or sketch must be renamed before the next change |
 
 ## Answer

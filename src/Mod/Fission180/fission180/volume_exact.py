@@ -177,7 +177,7 @@ def _share(face, origin):
     if kind in ROUND:
         return _summed(face, _Round(face, origin))
     if kind in OTHERS:
-        same = face.toNurbs().Faces
+        same = face.copy(False, False).toNurbs().Faces  # (not drawn: see body_gap.Measured)
         if len(same) != 1 or type(same[0].Surface).__name__ != "BSplineSurface":
             return None
         return _share(same[0], origin)

@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 262 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 276 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -26,7 +26,7 @@ Fission 180 offers 262 tools to AI apps (through MCP, the built-in chat panel an
 | [`export`](fission180://docs/reference/export.md) | Export | Import and export | File > Export | writes files | an open design |
 | [`plan_approach`](fission180://docs/reference/plan_approach.md) | Plan the approach | Help | (Fission 180's advice for AI models: the route, the questions, the cost) | read-only | nothing |
 | [`ask_person`](fission180://docs/reference/ask_person.md) | Ask the person | Help | (the AI app's question form: MCP elicitation) | read-only | nothing |
-| [`show_workspace`](fission180://docs/reference/show_workspace.md) | Show workspace | View | WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, GENERATIVE DESIGN, DRAWING, VIEW) and the ribbon's tabs | read-only | an open design, the Fission 180 window |
+| [`show_workspace`](fission180://docs/reference/show_workspace.md) | Show workspace | View | WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, GENERATIVE DESIGN, ELECTRONICS, DRAWING, VIEW) and the ribbon's tabs | read-only | an open design, the Fission 180 window |
 | [`create_curve_sketch`](fission180://docs/reference/create_curve_sketch.md) | Create sketch of curves | Sketch | SOLID > CREATE > Create Sketch (lines, arcs, points) | changes the design (one undo step) | nothing |
 | [`add_to_sketch`](fission180://docs/reference/add_to_sketch.md) | Add to sketch | Sketch | SKETCH > CREATE (Line, Rectangle, Circle, Arc, Polygon, Slot, Spline, Point) | changes the design (one undo step) | an open design |
 | [`get_sketch`](fission180://docs/reference/get_sketch.md) | Get sketch | Sketch | BROWSER > Sketches (and the Sketch Palette) | read-only | an open design |
@@ -156,6 +156,7 @@ Fission 180 offers 262 tools to AI apps (through MCP, the built-in chat panel an
 | [`create_study`](fission180://docs/reference/create_study.md) | New simulation study | Simulation | SIMULATION > SETUP > STUDY > New Simulation Study | changes the design (one undo step) | a solid body (one with a lattice in it will do) |
 | [`add_constraint`](fission180://docs/reference/add_constraint.md) | Structural constraint | Simulation | SIMULATION > SETUP > CONSTRAINTS > Structural Constraints | changes the design (one undo step) | an open design |
 | [`add_load`](fission180://docs/reference/add_load.md) | Structural load | Simulation | SIMULATION > SETUP > LOADS > Structural Loads / Thermal Loads | changes the design (one undo step) | an open design |
+| [`drop_test`](fission180://docs/reference/drop_test.md) | Drop test | Simulation | SIMULATION > SETUP > LOADS > Drop Test | changes the design (one undo step) | a solid body (one with a lattice in it will do) |
 | [`local_mesh_control`](fission180://docs/reference/local_mesh_control.md) | Local mesh control | Simulation | SIMULATION > SETUP > MANAGE > Local Mesh Control | changes the design (one undo step) | an open design |
 | [`set_study_material`](fission180://docs/reference/set_study_material.md) | Study material | Simulation | SIMULATION > SETUP > MATERIALS > Study Materials | changes the design (one undo step) | an open design |
 | [`study_settings`](fission180://docs/reference/study_settings.md) | Study settings | Simulation | SIMULATION > SETUP > MANAGE > Settings | changes the design (one undo step) | an open design |
@@ -263,6 +264,19 @@ Fission 180 offers 262 tools to AI apps (through MCP, the built-in chat panel an
 | [`add_configuration_series`](fission180://docs/reference/add_configuration_series.md) | Add a series of configurations | Parameters | SOLID > CONFIGURE > Configuration Table > Add Series | changes the design (one undo step) | an open design |
 | [`check_configurations`](fission180://docs/reference/check_configurations.md) | Check configurations | Parameters | SOLID > CONFIGURE > Configuration Table > Check All | read-only | an open design |
 | [`repair_configuration_table`](fission180://docs/reference/repair_configuration_table.md) | Repair the configuration table | Parameters | SOLID > CONFIGURE > Configuration Table (of a design whose table is damaged) | changes the design (one undo step) | an open design |
+| [`electronics_design`](fission180://docs/reference/electronics_design.md) | Electronics Design | Electronics | ELECTRONICS > New Electronics Design | changes the design (one undo step) | nothing |
+| [`electronics_info`](fission180://docs/reference/electronics_info.md) | Electronics Info | Electronics | ELECTRONICS > Design Manager | read-only | an open design |
+| [`electronics_library`](fission180://docs/reference/electronics_library.md) | Electronics Library | Electronics | ELECTRONICS > LIBRARY > Library | changes the design (one undo step) | nothing |
+| [`electronics_part`](fission180://docs/reference/electronics_part.md) | Edit Own Part | Electronics | ELECTRONICS > LIBRARY > Create, Symbol, Footprint, Package, Connect | changes the design (one undo step) | an open design |
+| [`electronics_library_files`](fission180://docs/reference/electronics_library_files.md) | Import, Export and Keep Parts | Electronics | ELECTRONICS > LIBRARY > More > Import, Export, Copy to My Library, Libraries on This Computer | changes the design (one undo step), writes files | nothing |
+| [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md) | Schematic | Electronics | ELECTRONICS > SCHEMATIC | changes the design (one undo step) | an open design |
+| [`electronics_board`](fission180://docs/reference/electronics_board.md) | 2D PCB | Electronics | ELECTRONICS > 2D PCB | changes the design (one undo step) | an open design |
+| [`electronics_check`](fission180://docs/reference/electronics_check.md) | ERC and DRC | Electronics | ELECTRONICS > VALIDATE > ERC, RULES > DRC | read-only | an open design |
+| [`electronics_simulate`](fission180://docs/reference/electronics_simulate.md) | Simulate Circuit | Electronics | ELECTRONICS > SIMULATE > Simulate | read-only | an open design |
+| [`electronics_picture`](fission180://docs/reference/electronics_picture.md) | Look at Schematic or Board | Electronics | ELECTRONICS > SCHEMATIC / 2D PCB | writes files | an open design |
+| [`electronics_to_design`](fission180://docs/reference/electronics_to_design.md) | 3D PCB | Electronics | ELECTRONICS > 3D PCB | changes the design (one undo step) | an open design |
+| [`electronics_export`](fission180://docs/reference/electronics_export.md) | Manufacturing Files | Electronics | ELECTRONICS > MANUFACTURING > Export | writes files | an open design |
+| [`my_library`](fission180://docs/reference/my_library.md) | My Library | Import and export | INSERT > My Library, and Add to My Library in the browser | changes the design (one undo step) | nothing |
 | [`lattice`](fission180://docs/reference/lattice.md) | Volumetric Lattice | Modify | SOLID > MODIFY > Volumetric Lattice | changes the design (one undo step) | an open design |
 | [`generative_study`](fission180://docs/reference/generative_study.md) | Generative Study | Simulation | GENERATIVE DESIGN > STUDY > New Study | changes the design (one undo step) | an open design |
 | [`generate_outcomes`](fission180://docs/reference/generate_outcomes.md) | Generate | Simulation | GENERATIVE DESIGN > GENERATE > Generate | changes the design (one undo step) | an open design, a solid body |
@@ -503,6 +517,7 @@ Fission 180 offers 262 tools to AI apps (through MCP, the built-in chat panel an
 - [`insert_svg`](fission180://docs/reference/insert_svg.md): Bring the curves of an SVG (or DXF) file into a sketch (Fusion's Insert SVG / Insert DXF), ready to extrude, emboss or cut: logos, outlines from a drawing program.
 - [`derive`](fission180://docs/reference/derive.md): Fusion's Derive: copies of another design's bodies, sketches, construction planes, parameters or components that stay linked and update when that design is saved again (a part made from a master design).
 - [`export_configurations`](fission180://docs/reference/export_configurations.md): Write configurations of the design to a file each, named <design>-<configuration>: all of them, or those named.
+- [`my_library`](fission180://docs/reference/my_library.md): The person's own parts, kept for every design (a folder of theirs).
 
 ## Drawings
 
@@ -524,7 +539,7 @@ Fission 180 offers 262 tools to AI apps (through MCP, the built-in chat panel an
 ## View
 
 - [`screenshot`](fission180://docs/reference/screenshot.md): Take a picture (PNG) of the design as Fission 180 shows it, to see what you built.
-- [`show_workspace`](fission180://docs/reference/show_workspace.md): Show a workspace in the Fission 180 window so the person sees what you do: design (tab solid, surface, mesh, sheet_metal, plastic or utilities), simulation (tab setup or results; a study must exist: create_study), manufacture, animation, render, drawing (the newest drawing, or drawing), view (only the visible bodies, full screen on black, for see-through XR glasses; it hides everything else, this chat too: only when the person asks) or flat_pattern (the open sheet metal body's flat pattern: flat_pattern makes one).
+- [`show_workspace`](fission180://docs/reference/show_workspace.md): Show a workspace in the Fission 180 window so the person sees what you do: design (tab solid, surface, mesh, sheet_metal, plastic or utilities), simulation (tab setup or results; a study must exist: create_study), manufacture, animation, render, electronics (tab schematic, pcb, library or board_3d; a circuit must exist: electronics_design), drawing (the newest drawing, or drawing), view (only the visible bodies, full screen on black, for see-through XR glasses; it hides everything else, this chat too: only when the person asks) or flat_pattern (the open sheet metal body's flat pattern: flat_pattern makes one).
 - [`set_view`](fission180://docs/reference/set_view.md): Turn the 3D view: orientation iso | home | front | back | top | bottom | left | right, fit (zoom so everything shows, default true), projection perspective | orthographic, or camera (a camera string get_view returned), or look_at: a face selector (the view looks straight at that face, Fusion's Look At).
 - [`display_settings`](fission180://docs/reference/display_settings.md): How the 3D views look, remembered.
 - [`get_view`](fission180://docs/reference/get_view.md): The 3D view's camera now (a string set_view takes back), its projection, and the saved named views of the design.
@@ -539,6 +554,7 @@ Fission 180 offers 262 tools to AI apps (through MCP, the built-in chat panel an
 - [`create_study`](fission180://docs/reference/create_study.md): Make a simulation study.
 - [`add_constraint`](fission180://docs/reference/add_constraint.md): Hold part of the model in a study (Fusion's structural constraints).
 - [`add_load`](fission180://docs/reference/add_load.md): Push on part of the model in a study (Fusion's structural loads).
+- [`drop_test`](fission180://docs/reference/drop_test.md): Set an event study up as a fall from height (mm) onto a floor, one undo step; a new study of every body when there is none and none is named.
 - [`local_mesh_control`](fission180://docs/reference/local_mesh_control.md): Make the mesh finer (smaller elements, size in mm) on picked faces, edges or whole bodies of a study, blending back into the study's element size: where the stress matters (a hole, a fillet in a corner).
 - [`set_study_material`](fission180://docs/reference/set_study_material.md): Choose the material a body is made of in one study only (Fusion's Study Materials; the design keeps its own): material is a key of the material library (steel, stainless, iron, aluminium, aluminium_6061, copper, titanium, abs, pla, pet, nylon, polycarbonate, acetal, acrylic, polypropylene, ptfe, peek, wood, glass) or same_as_model to go back to the body's physical material.
 - [`study_settings`](fission180://docs/reference/study_settings.md): Read or change a study's settings; with none given it answers them all.
@@ -551,7 +567,7 @@ Fission 180 offers 262 tools to AI apps (through MCP, the built-in chat panel an
 - [`study_probe`](fission180://docs/reference/study_probe.md): Read a solved study's results where you choose, as numbers (what Surface and Point Probes and a Slice Plane show a person): points [[x, y, z], ...] mm on or inside the part (each point's values, interpolated in its element, and how far it moves); on: picks (faces, edges, corners, whole bodies, like add_constraint's) with each one's minimum, maximum (with where) and mean; section: a plane through the part with the minimum and maximum on the cut.
 - [`study_report`](fission180://docs/reference/study_report.md): Write a solved study's report as one HTML file (Fusion's Report): the design, the study's materials, constraints, loads, contacts and mesh, every result's minimum and maximum with where, per body, the reaction forces and the verdict against the safety factor target (target, default 3; upper, default 6: above it the part is stronger than needed).
 - [`study_mesh`](fission180://docs/reference/study_mesh.md): Make a study's mesh now, without solving (Fusion's Generate Mesh): its nodes, elements, smallest and largest element edge (mm), worst aspect ratio and how long it took; no constraint or load needed.
-- [`study_setup`](fission180://docs/reference/study_setup.md): Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and DOF View): every constraint, load and mesh control (id, kind, values, what it is on, status ok / suppressed / lost its faces), each body's study material, gravity, the bonded contacts (bodies closer than the contact tolerance are glued), bodies that overlap or touch only along an edge or at a corner, how each piece could still move (free_motions: empty when everything is held), and the last mesh.
+- [`study_setup`](fission180://docs/reference/study_setup.md): Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and DOF View): every constraint, load and mesh control (id, kind, values, what it is on, status ok / suppressed / lost its faces), each body's study material, gravity, the bonded contacts (bodies closer than the contact tolerance are glued; quasi_static, event: every two bodies and how they meet, with the friction), bodies that overlap or touch only along an edge or at a corner, how each piece could still move (free_motions: empty when everything is held), and the last mesh.
 - [`edit_study_item`](fission180://docs/reference/edit_study_item.md): Change a constraint, load or local mesh control of a study (what its browser row's Edit, Suppress and Delete do), one undo step.
 - [`show_study_results`](fission180://docs/reference/show_study_results.md): Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them.
 - [`generative_study`](fission180://docs/reference/generative_study.md): Make a generative study, or change one (study): parts found between the bodies to keep, drawn first as separate bodies (a boss round each bolt).
@@ -595,6 +611,21 @@ Fission 180 offers 262 tools to AI apps (through MCP, the built-in chat panel an
 - [`canvas_render`](fission180://docs/reference/canvas_render.md): The photo-like picture in the window's 3D view itself, finer from second to second, as the person sees it: for trying light, colors and views together.
 - [`render_turntable`](fission180://docs/reference/render_turntable.md): The design turning once round, as photo-like pictures: kind pictures (count of them, default 36, frame_00001.png.
 
+## Electronics
+
+- [`electronics_design`](fission180://docs/reference/electronics_design.md): Start an electronics design (a schematic and its board, always linked) in the open design, or open a KiCad project or an EAGLE design as one.
+- [`electronics_info`](fission180://docs/reference/electronics_info.md): Read an electronics design: its parts, nets, sheets, the board's size and layers, what is not connected or routed yet.
+- [`electronics_library`](fission180://docs/reference/electronics_library.md): Find and make electronic parts.
+- [`electronics_part`](fission180://docs/reference/electronics_part.md): Change the electronic parts of a design's own, by a list of operations: one undo step, all or none.
+- [`electronics_library_files`](fission180://docs/reference/electronics_library_files.md): Library files of KiCad and EAGLE.
+- [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md): Draw or change the schematic: ops is a list, done in order as one undo step; when one cannot be done nothing is changed.
+- [`electronics_board`](fission180://docs/reference/electronics_board.md): Make or change the board: ops is a list, done in order as one undo step; when one cannot be done nothing is changed.
+- [`electronics_check`](fission180://docs/reference/electronics_check.md): Check an electronics design: erc (the schematic: open pins, inputs nothing drives, outputs on each other, supplies nobody feeds), drc (the board: clearances, widths, holes, edges, silkscreen, parts on each other, what is not routed).
+- [`electronics_simulate`](fission180://docs/reference/electronics_simulate.md): Calculate what the drawn circuit does (SPICE), before a board is made: voltages of all nets against GND and the parts' currents.
+- [`electronics_picture`](fission180://docs/reference/electronics_picture.md): A picture of the schematic or the board, to see your own work: after every arrange and before every export.
+- [`electronics_to_design`](fission180://docs/reference/electronics_to_design.md): Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any component.
+- [`electronics_export`](fission180://docs/reference/electronics_export.md): Write an electronics design's files into a folder: gerber (the copper, mask, silkscreen and outline layers with the drill files: what a board maker needs; zip true packs them into the one file most makers take), bom (the parts list, CSV), positions (where a machine puts the parts, CSV), drawing (both sides in real size, PDF, to print and lay the parts on), kicad (the whole project as KiCad files).
+
 ## Rebuild with a timeline
 
 - [`start_rebuild`](fission180://docs/reference/start_rebuild.md): Start rebuilding a part that has no timeline as real, editable timeline steps (Auto Timeline): an imported STEP body, any solid body, or a mesh body (made into a solid first; an open or broken mesh, or one of more than 10,000 triangles whose faces cannot be fitted, is refused; for a mesh ask the person first: a solid without a timeline is one convert_mesh call).
@@ -620,7 +651,7 @@ Before you build (any job bigger than one step): 1. Call plan_approach with the 
 
 ### workspaces
 
-Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode), GENERATIVE DESIGN (generative_study) and DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every tool works from any workspace: never switch first. show_workspace shows one to the person; inspect_design says which is shown. To find a tool: list_tools with goal in plain words ("round the edges", "make it hollow", "turn a mesh into a solid") or with workspace; get_help topic tools lists them all.
+Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, add_constraint, add_load, solve_study), MANUFACTURE (milling: cam_setup, cam_operation, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video), ELECTRONICS (electronics_design), GENERATIVE DESIGN (generative_study) and DRAWING (create_drawing, add_drawing_view, export_drawing). Every tool works from any workspace: never switch first. show_workspace shows one to the person; inspect_design says which is shown. To find a tool: list_tools with goal in plain words ("round the edges", "make it hollow", "turn a mesh into a solid") or with workspace; get_help topic tools lists them all.
 
 <a id="help-selectors"></a>
 

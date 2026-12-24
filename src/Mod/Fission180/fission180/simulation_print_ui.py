@@ -29,6 +29,7 @@ class PrintRows:
         far = core_setup.unit_factor("length", unit) or 1.0  # mm per unit
         text = lambda mm: "%s %s" % (core.fmt(mm / far, 3), unit)  # noqa: E731
 
+        first = form.rowCount()
         self.all = {b.Name: printing.options(study, b) for b in all_bodies}
         self._last = {}  # what a body had before 3D-printed was unticked
         self.name, self._changed, self._filling = None, changed, False
@@ -67,6 +68,7 @@ class PrintRows:
             "layers: pulled apart across them, a print breaks first"
         )
         form.addRow("Up on the Printer", self.along)
+        self._rows = (form, range(first, form.rowCount()))
         self.fields = (self.infill, self.walls, self.width, self.layers, self.height)
         self.on.toggled.connect(self._edited)
         self.along.currentIndexChanged.connect(self._edited)
@@ -82,6 +84,12 @@ class PrintRows:
         holder = QtWidgets.QWidget()
         holder.setLayout(row)
         form.addRow(label, holder)
+
+    def hide(self):
+        """No rows for a study whose bodies are never printed."""
+        form, rows = self._rows
+        for k in rows:
+            form.setRowVisible(k, False)
 
     def show(self, body):
         """The settings of this body in the rows."""

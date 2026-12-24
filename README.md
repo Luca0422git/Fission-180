@@ -176,9 +176,9 @@ components and joints, surfaces, sheet metal (flanges, bends, hems, flat pattern
 plastic parts (bosses, snap fits, lips, rests, design advice), mesh tools, 2D drawings, 3D printing
 (3MF / STL / send to your slicer), a hardware library (screws, nuts, washers), measuring and
 analysis, parameters, version history for each design, STEP / DXF / SVG / mesh import and export,
-**stress simulation** (Fusion's Simulation workspace with the Static Stress study: supports,
-loads, mesh, solved on your own computer; safety factor, stresses and displacements, probes,
-compare and a report), robotics assemblies (snaps at the centre of square holes for VEX parts,
+**stress simulation** (Fusion's Simulation workspace: static stress, vibration, buckling, heat, and
+parts that [bend far, yield, are rubber or snap together](docs/fission180/nonlinear.md); solved on your own computer; safety factor,
+stresses and displacements, probes, compare and a report), robotics assemblies (snaps at the centre of square holes for VEX parts,
 many STEP files at once), and **AI connectors** (a chat panel that uses your own key from Claude,
 ChatGPT, Gemini or a local model; and a connector so AI apps like Claude Desktop can build in
 Fission 180, off until you switch it on). With an AI connected, **Auto Timeline** rebuilds a part
@@ -192,9 +192,15 @@ X11 desktop (not Wayland). How to try it: [docs/fission180/vr-view.md](docs/fiss
 **Sculpting:** SOLID > CREATE > Create Form: push and pull a shape like clay, then Finish Form makes an ordinary
 solid of it. First steps: [docs/fission180/sculpting.md](docs/fission180/sculpting.md).
 
-**Does not (yet):** simulation other than Static Stress (no thermal, vibration
-modes, buckling, nonlinear, event or shape optimization studies), rendering and animation, CAM,
-electronics, cloud collaboration, macOS, other languages than English, Fusion's `.f3d` files
+**Electronics:** draw a schematic, turn it into a circuit board of 2 or 4 layers, route it, see it in 3D inside your
+design, and write the files a board maker needs. First board, step by step:
+[docs/fission180/electronics.md](docs/fission180/electronics.md).
+
+**My Library:** the parts you use again and again, a downloaded screw or your own bracket, found by name, size or part number
+in every design: [docs/fission180/my-library.md](docs/fission180/my-library.md).
+
+**Does not (yet):** turning and additive CAM,
+cloud collaboration, macOS, other languages than English, Fusion's `.f3d` files
 (export STEP from Fusion instead), and some options inside tools that exist (shown greyed out,
 with the reason). Press Pull is still rough on complex curved shapes. The full, honest list with
 workarounds is in **[Known issues](docs/fission180/known-issues.md)**.

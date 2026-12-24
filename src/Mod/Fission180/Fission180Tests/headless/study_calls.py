@@ -335,6 +335,18 @@ SESSION = [
         "expect": "error",
         "contains": ["Say what to change"],
     },
+    # -- Event Simulation: a fall set up, not solved (minutes: sim_event_check.py); last, since it adds a floor
+    {
+        "tool": "drop_test",
+        "args": {"study": "Warm", "height": 1000},
+        "expect": "error",
+        "contains": ["needs an event study"],
+    },
+    {
+        "tool": "drop_test",
+        "args": {"height": 1000},
+        "contains": ["new event study", "4.43 m/s", "a new body of the design"],
+    },
 ]
 
 

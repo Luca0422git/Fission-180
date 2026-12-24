@@ -6,14 +6,14 @@ Fusion: SIMULATION > SETUP > SOLVE > Solve. Category: Simulation. Changes the de
 
 ## What it does
 
-Solve a study on this computer (Gmsh meshes it, CalculiX solves it; Fusion solves in Autodesk's cloud): 2 to 20 s for a simple part at the default mesh, minutes for a fine mesh, adaptive refinement or a part of thousands of faces (study_mesh first tells the node count: about 1 s per 10,000 nodes); Fission 180 waits until it is done (timeout, seconds: then it gives up) and says how long it took. Answers the main numbers: the lowest safety factor and where, the largest von Mises stress and displacement, the mesh size; for the other types the frequencies, load factors or temperatures; study_results has everything. A solve is not an undo step; the last results stay when it fails. A shape_optimization study takes 1 to 20 minutes (give timeout): the new shape is always checked with a Static Stress solve, and the answer says how strong it is by that check. study: the study's id or name (create_study answers it; default the newest study).
+Solve a study on this computer (Gmsh meshes it, CalculiX solves it; Fusion solves in Autodesk's cloud): 2 to 20 s for a simple part at the default mesh, minutes for a fine mesh, adaptive refinement or a part of thousands of faces (study_mesh first tells the node count: about 1 s per 10,000 nodes); Fission 180 waits until it is done (timeout, seconds: then it gives up) and says how long it took. An event study can take many minutes: a coarse mesh and a short event_duration first. Answers the main numbers: the lowest safety factor and where, the largest von Mises stress and displacement, the mesh size; for a nonlinear_static study what happened on the way; for the other types the frequencies, load factors or temperatures; study_results has everything. A solve is not an undo step; the last results stay when it fails. A shape_optimization study takes 1 to 20 minutes (give timeout): the new shape is always checked with a Static Stress solve, and the answer says how strong it is by that check.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
-| `timeout` | number |  | `600` | > 0, <= 7200 | give up after this many seconds |
+| `timeout` | number |  | `600` | > 0, <= 7200 | give up after this many seconds (an event study: 7200) |
 
 ## Answer
 

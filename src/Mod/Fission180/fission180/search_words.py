@@ -90,6 +90,7 @@ WORDS = {
     "InsertDesign": "import, add a part, insert a file, link",
     "Hardware": "screw, bolt, nut, washer, bearing, fastener, mcmaster",
     "InsertCataloguePart": "screw, bolt, nut, washer, bearing, fastener",
+    "MyLibrary": "own parts, favourites, collection, mcmaster, supplier, step, reuse, component library",
     "SelectWindow": "box selection, rectangle selection",
     "SelectFreeform": "lasso",
     "Patch": "fill a hole, cap, close a surface",
@@ -190,6 +191,9 @@ WORDS = {
     "SimNewStudy": "stress, strength, load, force, fea, fem, will it break, analysis, vibration, "
     "frequency, resonance, buckling, heat, temperature",
     "SimLoads": "force, pressure, weight, push",
+    "SimInjectionLocations": "gate, sprue, plastic, melt, mold, mould, injection molding",
+    "SimProcessSettings": "melt temperature, mold temperature, injection time, pressure, machine",
+    "SimSetupSummary": "injection molding, checklist, missing",
     "SimThermalLoads": "heat, temperature, hot, cold, cooling, convection, radiation, watt",
     "SimCooling": "electronics, chip, fan, vent, grille, airflow, heat sink, overheating, pcb, circuit board, enclosure",
     "SimAirflow": "room temperature, natural convection, gravity, altitude, radiation",
