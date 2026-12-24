@@ -246,11 +246,13 @@ def crushed(doc):
 @case
 def on_a_beam(doc):
     """1 kg falls from 100 mm on the end of a beam that gives 100 N/mm: m g h + m g d = k d2 / 2 for a beam
-    without mass (4.53 mm). This one has some: 33/140 of it counts at the end of a cantilever and has to be
-    set moving, which takes that share of the energy (Roark's correction)."""
+    without mass (4.53 mm). This one has some: 33/140 of it counts at the end of a cantilever (Rayleigh), and
+    a weight that stays on it shares its speed with that much more: m / (m + 33/140 of the beam) of the energy
+    is left. Poisson's ratio 0: the formula's beam is free to get narrower where it is held, this wide one is
+    not, and would be stiffer than the formula says."""
     length, b, k, mass = 100.0, 20.0, 100.0, 1e-3
     h = (4 * k * length**3 / (210000.0 * b)) ** (1 / 3.0)
-    beam = block(doc, "Beam", (length + 1, b, h), (0, -b / 2, -h), stuff(210.0, 0.3, 7.85))
+    beam = block(doc, "Beam", (length + 1, b, h), (0, -b / 2, -h), stuff(210.0, 0.0, 7.85))
     # (narrow: one that is wide tips on its inner edge and presses nearer to the hold)
     weight = block(
         doc, "Weight", (2, b, 30), (length - 1, -b / 2, 0), stuff(210.0, 0.3, mass / (2 * b * 30) * 1e9)
@@ -289,6 +291,21 @@ def slides(doc):
     pushes = [sum((b[0] - a[0]) * abs(a[k] + b[k]) / 2 for a, b in zip(force, force[1:])) for k in (1, 3)]
     check("Block sliding to rest: drag / weight", mu, pushes[0] / pushes[1], 3)
     print("  (energy %.2f %%)" % (100 * done["energy"]["drift"]))
+
+
+@case
+def flush(doc):
+    """Two equal blocks lying on each other, their edges flush, without friction: the upper one slides off
+    with the speed it was given. (Contact over the whole skin can catch at such an edge.)"""
+    low = block(doc, "Low", (10, 10, 5), (0, 0, -5))
+    high = block(doc, "High", (10, 10, 5), (0, 0, 0))
+    study = study_of(doc, [high, low], 5.0, event_duration=1e-3, event_intervals=10, friction=0.0)
+    hold(study, [flat(low, 2, -5.0)])
+    thrown(study, high, (1000.0, 0, 0))
+    done = solve(study)
+    check("Flush blocks: way of the upper one, mm", 1.0, middle(study, 10, high)[0], 2)
+    check("Flush blocks: way across, mm", 0.0, middle(study, 10, high)[1], 1, whole=1.0)
+    check("Flush blocks: energy lost, %", 0.0, 100 * done["energy"]["drift"], 3, whole=100)
 
 
 def _quarter_ball(r, turn):
