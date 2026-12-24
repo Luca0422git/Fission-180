@@ -18,7 +18,7 @@ CHECKS = {  # what it calls itself: (module, how many checks)
     "files": ("elec_files_check", 16),
     "kept": ("elec_kept_check", 55),
     "library": ("elec_library_check", 25),
-    "my_library": ("elec_my_library_check", 33),
+    "my_library": ("elec_my_library_check", 34),
     "outline": ("elec_outline_check", 39),
     "enclosure": ("elec_enclosure_check", 76),
     "thin_path": ("elec_thin_path", 10),

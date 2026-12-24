@@ -225,8 +225,15 @@ def a_new_shape(c, folder):
     docs[0].undo()
     c.ok(near(height(first, "U1"), 25) and docs[0].UndoCount == steps - 1, "one Undo")
     with electronics.edit(third, "A 3D model of its own") as design:
+        kept = []
+        for away in (3, 4):  # (two holes moved apart: the same box, area and number of faces)
+            plate = Part.makeBox(20, 10, 1)
+            for x in (10 - away, 10 + away):
+                plate = plate.cut(Part.makeCylinder(1, 1, App.Vector(x, 5, 0)))
+            kept.append(electronics_library.keep_shape(third, plate, [], "plate", "file"))
         path = electronics_library.keep_shape(third, Part.makeBox(2, 2, 3), [], "mine", "file")
         design.library.footprints[0].models[0].path = path
+    c.ok(kept[0] != kept[1], "a 3D model whose two holes moved apart is another one")
     said, design = update(third), electronics.read(third)
     c.ok("Changed in this design" in said and lib_ops.models_of(design, design.library.parts[0]) == [path], "a 3D model of its own stays: %s" % said)
     into(9, "Better")
