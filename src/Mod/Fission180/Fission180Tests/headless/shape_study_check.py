@@ -323,12 +323,17 @@ def the_gravity():
         print("-- %s" % name, flush=True)
         done = solve(study)
         if done:
-            apart = done["new"]["movement"] / done["estimate"]["movement"]
+            guess = done["estimate"]["movement"]
+            apart = done["new"]["movement"] / guess if guess else 0.0  # (0: the engine did not say)
             check("%s: movement, the check and the estimate" % name, 1 / 1.5 < apart < 1.5, (done["new"]["movement"], done["estimate"]))
         return done
 
     # by hand: q L^4 / 8 E I + F L^3 / 3 E I + shear
-    body, study, _ends = bar()
+    body, study, ends = bar()
+    alone = [t for _level, t in shape_study.precheck(study)]
+    shape_study.add_region(study, [(body, ends[1])])  # (or nothing would need the far end)
+    check("its own weight alone: what goes away is said before", shape_study.ONLY_WEIGHT in alone
+          and shape_study.ONLY_WEIGHT not in [t for _level, t in shape_study.precheck(study)], alone)
     card = shape_setup.setup_of(study).material
     e, area, inertia = card["youngs_mpa"], size[1] * size[2], size[1] * size[2] ** 3 / 12.0
     q = float(card["density"]) * 1e-12 * g * area
@@ -468,6 +473,16 @@ def the_study():
         check("Clone Study takes the criteria and regions", shape_study.criteria(two) == shape_study.criteria(study)
               and len(shape_study.regions(two)) == 1 and not sim.summary(two))
         check("a solve is no undo step", doc.UndoCount == 0, doc.UndoNames)
+    # the check moves farther than the estimate said: tried again with a tighter limit, until it keeps to the real one
+    limit = 1.4 * done["original"]["movement"]
+    shape_study.set_criteria(study, {"goal": "light", "safety": 1.0, "movement": limit})
+    with StandIns(widths=(6.0, 0.5)) as fake:
+        sim.solve(study)
+    done = shape_study.found(study)
+    check("the lightest within a movement: tried again, stiffer", done["tries"] == 2 and done["state"] == "good"
+          and fake.asked[1].movement < fake.asked[0].movement == limit and fake.asked[1].safety == 1.0,
+          (done["tries"], done["text"], [a.movement for a in fake.asked], done["original"]["movement"], done["new"]["movement"]))
+    shape_study.set_criteria(study, {"movement": 0.0})
     # a narrow pass (1.82 of 1.5) whose second check, on a finer mesh, gives no answer: no green
     from fission180 import shape_study_check
 
