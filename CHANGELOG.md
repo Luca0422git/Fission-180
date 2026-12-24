@@ -79,6 +79,11 @@ installer (on Linux, the new AppImage), not the small update.
 - **A timeline you can trust.** After a big change of an early step, some later steps moved to another face or edge without a word:
   rounds and bevels, sketch sizes to a projected edge, joints, milling paths, selection sets, and what stood on imported bodies.
   They stay where you put them now. When a face or edge is really gone, the step says so.
+- **Revolve of a side of the part round its own edge** (Join or Cut) sometimes gave the part back as it was, or with a piece missing, and
+  said nothing. Every Revolve is checked now, a wrong one is done again another way, and if none is right the step says so.
+- **A Fillet or Chamfer whose edge is gone** goes on with its other edges, Variable and Asymmetric rounds too: each keeps its radius,
+  the step says what is missing, and the edge gets its round back when it is there again.
+- **A line drawn between two projected corners** stays on them when the corners get a round and lose it again.
 - **Unsuppress in another order, Undo, Redefine Sketch Plane, and Extrude or Shell turned to the other side** keep what stands on the
   part in its place.
 - **A new study in a design with many parts** held the window for minutes. It takes seconds now, and can be cancelled.
