@@ -8,8 +8,8 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | Run | State | ok | BAD | Outcome | Weight (g) | Safety factor | Finer mesh (before -> finer) | Weights tried | Verdict | Seconds (whole run) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | bracket | running | 16 | 0 | | | | |  | |  |
-| mill | running | 0 | 0 | | | | |  | |  |
-| cut | waiting | 0 | 0 | | | | |  | |  |
+| mill | finished | 15 | 0 | Outcome 1 | 52.4 | 2.54 (asked 2) | not run (not near the limit) | 3 | meets:  | 592.7 |
+| cut | running | 0 | 0 | | | | |  | |  |
 | print | waiting | 0 | 0 | | | | |  | |  |
 | pair | waiting | 0 | 0 | | | | |  | |  |
 | gravity | waiting | 0 | 0 | | | | |  | |  |
@@ -19,6 +19,9 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 
 | Run | Body | Safety factor (estimate) | Weight (g) | Highest stress, place and distance to a kept body |
 |---|---|---|---|---|
+| mill | outcome 1, body 1 of shape 1 | 2.63 (2.67) | 72.41 | 105.1 MPa, is at 5.13, 0.898, 10 (0 mm from the surface of Left) |
+| mill | outcome 1, body 2 of shape 2 | 2.62 (2.57) | 61.61 | 105.5 MPa, is at 4.76, 0.566, 9.36 (0.64 mm from the surface of Left) |
+| mill | outcome 1, body 3 of shape 3 | 2.54 (2.45) | 52.4 | 108.5 MPa, is at 4.72, 1.2, 0.494 (0.49 mm from the surface of Left) |
 
 ## Every check of a body
 
@@ -26,14 +29,18 @@ make: which of the bodies made (`make-N` in the kept inputs). Stress is the one 
 
 | Run | make | State | Weight (g) | Safety factor | Stress (MPa) | At | Evenness of its element | Solves | Seconds (solving) | Held rims |
 |---|---|---|---|---|---|---|---|---|---|---|
+| mill | 1 | done | 72.41 | 2.63 | 105.1 | 5.13, 0.898, 10 | 0.082 | 2 | 34.0 (32.2) | Fixed 1, case 1: 200.7 MPa, times 1.25, share 0; Fixed 1, case 2: 36.4 MPa, times 1, share 1 |
+| mill | 2 | done | 61.61 | 2.62 | 105.5 | 4.76, 0.566, 9.36 | 0.17 | 2 | 37.1 (34.5) | Fixed 1, case 1: 204.3 MPa, times 1.23, share 0; Fixed 1, case 2: 36.37 MPa, times 1.01, share 1 |
+| mill | 3 | done | 52.4 | 2.54 | 108.5 | 4.72, 1.2, 0.494 | 0.17 | 2 | 37.0 (34.3) | Fixed 1, case 1: 210 MPa, times 1.28, share 0; Fixed 1, case 2: 35.47 MPa, times 1.01, share 1 |
 
 ## Editable forms
 
-None yet.
+- `generative form mill, Outcome 1: No editable form came out of this part: it has thin or crowded places. Make a solid body of it.`
 
 ## Bodies left out, refused, or repeated, and what the search did then
 
-None yet.
+- mill: [Fission 180] Generative Study 1: outcome 1, out of reach or hanging: mesh 0 %, solid 0 %, the kept bodies' own 0 %
+- cut: [Fission 180] Generative Study 1: outcome 1, the search for the lightest part gave up, trying half of the space: Even the whole part only reaches a safety factor of about 1.8, not 2.6: use a stronger material, a smaller load or more room.
 
 ## BAD lines in full
 
@@ -68,6 +75,7 @@ bracket materials [{'youngs_mpa': 114000.0, 'poisson': 0.33000001311302185, 'den
 bracket precheck []
 [Fission 180] Generative Study 1: 2 outcomes to work out
 [Fission 180] Generative Study 1: outcome 1, a search for the objective
+KEPT inputs of make-1
 ```
 
 ## mill: what it printed
@@ -76,6 +84,72 @@ bracket precheck []
 [Fission 180] Generative Study 1: 1 outcomes to work out
 [Fission 180] Generative Study 1: outcome 1, a search for the objective
 KEPT inputs of make-1
+[Fission 180] simulation Study 1 - Static Stress solved: 21649 nodes, max von Mises 160 MPa, max displacement 0.2092 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 21649 nodes, max von Mises 36.23 MPa, max displacement 0.04384 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 30024 nodes, max von Mises 200.7 MPa, max displacement 0.2092 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 30024 nodes, max von Mises 36.4 MPa, max displacement 0.04385 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 2.63 (estimate 2.67), movement 0.2092 mm (estimate 0.189), 72.41 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.1, too thin 0.134, met True: 13 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The least material is an estimate on cubes. A study of the finished body mostly finds more stress (up to 1.5 times as much in the parts compared), so check it before you rely on it.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 105.1 MPa, is at 5.13, 0.898, 10 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, the solid of this body has a strip of a face
+[Fission 180] Generative Study 1: outcome 1, next: 61.55 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 61.55 g
+KEPT inputs of make-2
+[Fission 180] simulation Study 1 - Static Stress solved: 23627 nodes, max von Mises 166.5 MPa, max displacement 0.2069 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 23627 nodes, max von Mises 36.19 MPa, max displacement 0.0441 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 31715 nodes, max von Mises 204.3 MPa, max displacement 0.2067 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 31715 nodes, max von Mises 36.37 MPa, max displacement 0.04408 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 2: safety factor 2.62 (estimate 2.57), movement 0.2067 mm (estimate 0.2035), 61.61 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.22, too thin 0.0754, met True: 8 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 105.5 MPa, is at 4.76, 0.566, 9.36 (0.64 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, next: 52.37 g, another shape
+[Fission 180] Generative Study 1: outcome 1, a search for 52.37 g
+KEPT inputs of make-3
+[Fission 180] simulation Study 1 - Static Stress solved: 24053 nodes, max von Mises 164.3 MPa, max displacement 0.2342 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 24053 nodes, max von Mises 35.49 MPa, max displacement 0.05389 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 32550 nodes, max von Mises 210 MPa, max displacement 0.2345 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 32550 nodes, max von Mises 35.64 MPa, max displacement 0.05392 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 3 of shape 3: safety factor 2.54 (estimate 2.45), movement 0.2345 mm (estimate 0.236), 52.4 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.21, too thin 0.0613, met True: 6 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 108.5 MPa, is at 4.72, 1.2, 0.494 (0.49 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, the solid of this body has a strip of a face
+[Fission 180] Generative Study 1: outcome 1, out of reach or hanging: mesh 0 %, solid 0 %, the kept bodies' own 0 %
+[Fission 180] Generative Study 1: outcome 1, no form: TypeError: _run() takes 3 positional arguments but 4 were given
+[Fission 180] Generative Study 1: outcome 1, no form: _run() takes 3 positional arguments but 4 were given
+[Fission 180] Generative Study 1: done in 586 s
+generative real task Milling from +Z, -Z {'goal': 'light', 'safety': 2.0, 'movement': None} done Meets the limits 586 s
+generative real ok every outcome is there 1 of 1
+generative real {'title': 'Outcome 1', 'mass': 0.05239564280213578, 'safety': 2.544155003393537, 'movement': 0.23448838099492755, 'stress': 108.48395621801961, 'state': 'meets', 'why': '', 'make': {'area': 0.0, 'kept': 0.0, 'level': 0, 'share': 0.0, 'words': 'The cutter reaches everything.'}}
+generative real ok Outcome 1: one valid closed solid 1391 faces
+generative real ok Outcome 1: no strip of a face in its space []
+generative real ok Outcome 1: the avoided body and the holes are free 0 mm3 inside
+generative real ok Outcome 1: the kept bodies are in it 0 mm3 missing
+generative real ok it holds what was asked meets:
+generative real ok it can be made so The cutter reaches everything.
+[Fission 180] Design from Outcome 1 made from Outcome 1
+generative real ok a solid of Outcome 1 in the design 0.1 s, 19406 mm3 (the outcome: 19406)
+generative real ok the kept and avoided bodies are as they were
+generative real ok in the solid too the holes are free and the kept bodies whole 0 0
+generative real ok it weighs what the outcome does
+generative real ok one Undo takes it away
+generative real ok Redo brings it back
+generative form mill, Outcome 1: No editable form came out of this part: it has thin or crowded places. Make a solid body of it.
+generative real ok a form, or the reason and the solid No editable form came out of this part: it has thin or crowded places. Make a solid body of it.
+generative real ok saved and opened again 2.33 MB
+generative real done 15
+wrapper done 592 s
+```
+
+## cut: what it printed
+
+```
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] Generative Study 1: outcome 1, the search for the lightest part gave up, trying half of the space: Even the whole part only reaches a safety factor of about 1.8, not 2.6: use a stronger material, a smaller load or more room.
+[Fission 180] Generative Study 1: outcome 1, a search for 40 g
 ```
 
 ## Kept files of runs with a BAD line
