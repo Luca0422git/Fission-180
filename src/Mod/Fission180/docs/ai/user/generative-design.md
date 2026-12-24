@@ -68,8 +68,11 @@ checked at most, and the lightest that holds stays.
   not checked. Before a part is in the list, Cancel throws it away.
 - A part that only just passes is checked again, up to three more times, each time with a finer mesh. The lowest number counts, and you can
   read them all.
-- **"Not checked"** means that the check could not settle whether the part holds. It is never recommended, but it is not a fail
-  either. What you can do depends on the reason in the part's text:
+- **"Close to the limit"** means that the check has an answer, but not a settled one: "between 1.95 and 2.34" where you asked for 2, for
+  example. The part may hold or not, so it is never recommended. A little more weight (a higher safety factor or target mass) helps, or
+  another Detail.
+- **"Not checked"** means that the check has no answer you can use: it was cancelled, or something was too small to measure. Such a part is
+  never recommended either, but it is not a fail. What you can do depends on the reason in the part's text:
 
 | The text says | Try |
 |---|---|
@@ -90,8 +93,8 @@ checked at most, and the lightest that holds stays.
 - The line at the top recommends one and says why. An unrestricted part has no printer or cutter to suit. When it still
   comes out heavier than a printed or milled one, the line says so: the search had less luck there, and the lighter part is the better one.
 - An outcome has up to two bodies, a **solid** and an **editable form**, and each is checked by itself. Sometimes the study cannot settle
-  a corner between two small flat faces of the solid, and the smooth form has no such corner. Then the list says both ("not checked",
-  "form holds"), the line at the top says which of the two to take, and that button has a blue edge.
+  a corner between two small flat faces of the solid, and the smooth form has no such corner. Then the list says both ("close to
+  the limit", "form holds"), the line at the top says which of the two to take, and that button has a blue edge.
 - **Only what meets the limits** hides the others. When none is left, the line says how many are hidden.
 - Click a part to see it in the 3D view. Ctrl+click up to four to see them side by side.
 - A part that did not reach what you asked stays in the list and says so. It is never recommended.
@@ -101,7 +104,7 @@ checked at most, and the lightest that holds stays.
   1 %) says how much is left, and is not recommended. What only the bodies you keep are to blame for is named apart. Round holes in
   them are taken as drilled.
 - **Every part is judged by today's limits.** Raise the safety factor from 2 to 4, and the parts made for 2 say "Below the limits" at
-  once, without a new run; put it back, and they hold again. A part that comes close to a limit it was not made for says "Not checked"
+  once, without a new run; put it back, and they hold again. A part that comes near a limit it was not made for says "Close to the limit"
   until you generate again, because it was not checked finely enough for that limit. After you raise the safety factor that goes for
   every part with less than 1.5 times the new one: raise it from 2 to 2.5, and a part needs 3.75 to count without a new run.
 - "Out of date" means that another part would come out today, so generate again. That is after a change of the space, the loads, the

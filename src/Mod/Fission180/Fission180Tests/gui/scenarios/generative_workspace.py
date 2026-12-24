@@ -286,6 +286,22 @@ def bodies_to_take(window):
     return marked, words
 
 
+def score_core():
+    from fission180 import shape_study_core
+
+    return shape_study_core
+
+
+def filled(window):
+    """The lists once more, for the rows as they are now; what was chosen stays."""
+    window.busy = True
+    try:
+        window._fill_pictures()
+        window._fill_table()
+    finally:
+        window.busy = False
+
+
 def which_first():
     """The body to take stands out and comes first in the menu: the solid when both hold, the form beside a solid nobody can judge."""
     window, real = explore().window("explore"), gen().row_of
@@ -297,10 +313,17 @@ def which_first():
     gen().row_of = lambda obj: row if obj.Name == row["name"] else real(obj)
     try:
         # (the stand-in's form is weaker than the 3 asked for: here it gets the numbers of the solid that holds)
-        row.update(state="unchecked", form=dict(row["form"], **{k: row[k] for k in ("safety", "movement", "answers", "broke", "coarse")}))
+        row.update(state="unchecked", why=score_core().DOUBT % ("1.95", "2.34", "2", "the faces are wide there"), form=dict(row["form"], **{k: row[k] for k in ("safety", "movement", "answers", "broke", "coarse")}))
         window._show_chosen()
         found = bodies_to_take(window)
         h.check("nobody can judge the solid, its form holds: the form stands out and is first", found == (["form"], [form, solid]), found)
+        filled(window)
+        words = " | ".join([window.pictures.item(i).text() for i in range(window.pictures.count())] + [window.table.item(i, 7).text() for i in range(window.table.rowCount())])
+        h.check("a check that is not settled is called so, with its numbers", words.lower().count("close to the limit: between 1.95 and 2.34") == 2, words)
+        for tab, name in enumerate(("pictures", "table", "chart")):
+            window.tabs.setCurrentIndex(tab)
+            window.tabs.grab().save(os.path.join(h.OUT_DIR, "generative_workspace-close-%s.png" % name))
+        window.tabs.setCurrentIndex(0)
         row.update(form=None)
         window._show_chosen()
         found = bodies_to_take(window)
@@ -309,6 +332,7 @@ def which_first():
         gen().row_of = real
         row.clear()
         row.update(before)
+        filled(window)
         window._show_chosen()
 
 

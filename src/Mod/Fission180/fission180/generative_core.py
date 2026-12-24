@@ -315,7 +315,6 @@ def form_state(row):
 
 
 SOLID, FORM = "solid", "form"
-CANCELLED = "it was cancelled"  # why the last check of a form gave no answer (its "broke")
 
 
 def taken(row):
@@ -341,7 +340,7 @@ def form_line(row, short=False):
     state = form_state(row) if not row.get("stale") else None
     if state is None or state[0] == row["state"]:
         return ""
-    words = state_text(dict(row, state=state[0], make=row["form"].get("make") or row["make"])).lower()
+    words = _aside(dict(row, state=state[0], why=state[1], make=row["form"].get("make") or row["make"]))
     if short:
         return "form holds, SF %s" % safety_text(dict(row["form"], goal=row["goal"])) if state[0] == MEETS else "form: %s" % words
     return "editable form: %s%s" % (words, ", safety factor %s" % safety_text(dict(row["form"], goal=row["goal"])) if state[0] == MEETS else "")
@@ -602,7 +601,8 @@ def neither(row):
     state = form_state(row)
     if state is None or state[0] == MEETS or row["state"] == MEETS and row["make"]["level"] < 2:
         return ""
-    solid = {UNCHECKED: "The solid body is not proven either, its check could not settle whether it holds",
+    solid = {UNCHECKED: "The solid body is not proven either, it is %s" % _aside(row) if close_words(row.get("why")) else
+             "The solid body is not proven either, its check could not settle whether it holds",
              BELOW: "The solid body does not hold either"}.get(row["state"], "The solid body holds, but it is not as you asked")
     more = "a larger target mass" if row["goal"]["goal"] == STIFF and row["goal"].get("mass") else "a higher safety factor makes it heavier"
     return "%s: take another outcome that holds, or ask for a bit more weight (%s) and generate again." % (solid, more)
@@ -1088,6 +1088,7 @@ def makeability(points, triangles, making, kept=()):
 
 
 # -- an outcome's state, and which one to take -----------------------------------------------------
+# (UNCHECKED: the check left it open, state_text says how; CANCELLED is also a form's "broke")
 MEETS, UNMADE, BELOW, UNCHECKED, FAILED, CANCELLED = "meets", "unmade", "below", "unchecked", "failed", "cancelled"
 STATES = {
     MEETS: "Meets the limits",
@@ -1117,7 +1118,26 @@ def state_text(row):
     """An outcome's state for the person."""
     if row["state"] == UNMADE and row["make"]["level"] == 2:
         return _NOT_SO.get(row["making"]["way"], STATES[UNMADE])
-    return STATES[row["state"]]
+    return row["state"] == UNCHECKED and close_words(row.get("why")) or STATES[row["state"]]
+
+
+CLOSE_TO = "Close to the limit"
+
+
+def close_words(why):
+    """What a body is called whose check has an answer that is not settled, "Close to the limit: between 1.95 and 2.34", or "": the check has
+    none (cancelled, no memory, a rib or a corner too small for its mesh: "Not checked"). why: the shared check's sentence, which says it."""
+    why = why or ""
+    if not why.startswith(CLOSE_TO) or shape_study_core.ONCE.partition(", and ")[2].partition("%s")[0] in why:
+        return ""
+    between = re.search(r"somewhere (between \S+ and \S+), wanted", why)
+    return CLOSE_TO + (": " + between.group(1) if between else "")
+
+
+def _aside(row):
+    """state_text for the middle of a sentence."""
+    words = state_text(row).lower()
+    return words.replace(": ", ", ", 1) if row["state"] == UNCHECKED else words
 
 
 def fmt(value, digits=4):
@@ -1217,7 +1237,9 @@ def reasons(rows, say_mass=None, say_length=None):
                 "A stronger material, more room or a lower safety factor helps."
             )
         if any(r.get("safety") is not None for r in rows):
-            return None, ("None is recommended: the check could not settle whether these outcomes hold. "
+            return None, ("None is recommended: %s. " % (
+                "too close to the limit for the check to settle whether they hold" if any(state_text(r).startswith(CLOSE_TO) for r in rows) else
+                "the check could not settle whether these outcomes hold") +
                           "A bit more weight helps (a higher safety factor or a larger target mass), or another Detail.")
         return None, "None is recommended: no outcome could be checked."
     row = best[0]
@@ -1244,13 +1266,13 @@ def reasons(rows, say_mass=None, say_length=None):
             words += " (%s asked)" % fmt(row["goal"]["safety"], 3)
     words += ". " + row["make"]["words"]
     if row["whole"].get("form"):
-        other = form_state(row["whole"])[0] if row["take"] == SOLID else row["whole"]["state"]
+        other, open_ = form_state(row["whole"]) if row["take"] == SOLID else (row["whole"]["state"], "")
         if row["take"] == FORM:
-            words += " Take the editable form, not the solid body: that one is %s." % state_text(row["whole"]).lower()
+            words += " Take the editable form, not the solid body: that one is %s." % _aside(row["whole"])
         elif other == MEETS:
             words += " Take the solid body; its editable form holds too, with a safety factor of %s." % safety_text(dict(row["form"], goal=row["goal"]))
         else:
-            words += " Take the solid body: its editable form is %s." % state_text(dict(row, state=other, make=row["form"].get("make") or row["make"])).lower()
+            words += " Take the solid body: its editable form is %s." % _aside(dict(row, state=other, why=open_, make=row["form"].get("make") or row["make"]))
     lighter = [r for r in rows if r is not row["whole"] and not r.get("stale") and r["state"] in (MEETS, UNMADE) and r["mass"] and light
                and r["mass"] < row["mass"] and r["make"]["level"] > row["make"]["level"]]
     if lighter:
