@@ -21,6 +21,7 @@ from .parts import limits
 LASTS = 0.02  # s
 MARGIN = 1.01  # (the last digits of a calculation are no reason to complain)
 _GIVEN = {*limits.SIZES.values(), *limits.MELF.values(), *limits.LEADS.values()}  # (0.125 W is said as it stands, not 0.12)
+_POLAR = re.compile(r"(C_?Polari[sz]ed|CP)(_|$)", re.I)
 DARK = 1e-4  # A: below, an LED counts as dark
 E12 = (1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2)
 _CHIP_OUT = ("output", "tri_state", "open_collector", "open_emitter", "bidirectional")
@@ -248,6 +249,8 @@ class _Judge:
         across = curves.volt(a, b)
         names = {number: name for number, name, _kind in placed.info.pins}
         plus = next((number for number in (a, b) if names.get(number) == "+"), None)
+        if plus is None and "1" in (a, b) and _POLAR.match(placed.info.symbol.rpartition(":")[2]):
+            plus = "1"  # (KiCad's own: its pins have no names)
         if plus:
             wrong = max(-one if plus == a else one for one in across)
             if wrong > 0.5:

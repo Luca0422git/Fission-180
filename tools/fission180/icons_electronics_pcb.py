@@ -166,6 +166,16 @@ def _():
     return _e_board() + _e_trace([(12, 15), (12, 32), (27, 32)], 3) + _e_trace([(12, 15), (35, 15)], 3) + _e_pad(12, 15, 3.6) + _e_pad(12, 32, 3.6) + _e_pad(27, 32, 3.6) + _e_pad(35, 15, 3.6) + _p_flash(35, 29)
 
 
+@icon("elec_quick_many")
+def _():
+    return _e_board() + "".join(_e_trace([(11, y), (17, y), (22, y + 4), (36, y + 4)], 2.6, c) + _e_pad(11, y, 3) + _e_pad(36, y + 4, 3) for y, c in ((13, E_CU), (21, BLUE[1]), (29, E_CU))) + _p_flash(30, 32, 0.8)
+
+
+@icon("elec_slice")
+def _():
+    return "".join(_e_trace([(5, y), (20, y)], 4) + _e_trace([(28, y), (43, y)], 4) for y in (15, 24, 33)) + path("M28 5 L20 43", WHITE, 2.4) + circle(28, 5, 2.6, BLUE[1]) + circle(20, 43, 2.6, BLUE[1])
+
+
 @icon("elec_miter")
 def _():
     return _e_trace([(6, 12), (36, 12), (36, 42)], 3, GREY[2]) + _e_trace([(6, 12), (22, 12), (36, 26), (36, 42)], 4.4) + circle(22, 12, 3.6, BLUE[1], WHITE, 1.4) + circle(36, 26, 3.6, BLUE[1], WHITE, 1.4)

@@ -243,13 +243,109 @@ cancelled.done = lambda: closed() and len(lib("electronics_enclosure").enclosure
 cancelled.done_what = "Cancel takes the second one away"
 
 
-def end():
+def progress():
+    from PySide import QtWidgets
+
+    return next((one for one in QtWidgets.QApplication.topLevelWidgets() if one.objectName() == "Fission180Progress" and one.isVisible()), None)
+
+
+def endless(module, name, calls):
+    """The work never ends in the `calls`-th call of module.name: only Cancel in its window ends it."""
+    from PySide import QtWidgets
+
+    b3d = lib("electronics_board3d")
+    keep["real"], keep["left"], b3d.AFTER_MS = (module, name, getattr(module, name)), calls, 0
+    keep["was"] = [one.Volume for one in ec.halves(keep["case"])], list(App.ActiveDocument.UndoNames), len(App.ActiveDocument.Objects)
+
+    def slow(*args, **options):
+        keep["left"] -= 1
+        while keep["left"] <= 0:
+            b3d._tick(0.5, 1)
+        return keep["real"][2](*args, **options)
+
+    def stop():
+        h.shot("progress_%s" % name.strip("_"))
+        next(one for one in progress().findChildren(QtWidgets.QPushButton) if one.text() == "Cancel").click()
+
+    setattr(module, name, slow)
+    h.when(lambda: keep["left"] <= 0 and progress() is not None, stop, "the window with Cancel")
+
+
+def as_before(what):
+    module, name, real = keep["real"]
+    setattr(module, name, real)
+    lib("electronics_board3d").AFTER_MS = 2000
+    now = [one.Volume for one in ec.halves(keep["case"])], list(App.ActiveDocument.UndoNames), len(App.ActiveDocument.Objects)
+    same = all(abs(a - b) < 1e-3 for a, b in zip(now[0], keep["was"][0]))
+    h.check("%s stopped: nothing left behind" % what, same and now[1:] == keep["was"][1:], (now, keep["was"]))
+    h.expect_no_errors("%s stopped" % what)
+
+
+def stop_new():
     h.expect_no_errors("Cancel")
+    endless(lib("extrude"), "make", 5)
+    ws.run_command("Create Enclosure from Board")
+
+
+def stopped():
+    return keep["left"] <= 0 and progress() is None and closed() and not lib("electronics_board3d")._PROGRESS
+
+
+stop_new.done = stopped
+stop_new.done_what = "Create Enclosure stopped half way"
+
+
+def stop_follow():
+    as_before("a new enclosure")
+    electronics, board_ops = lib("electronics"), lib("ecad.board_ops")
+    endless(lib("electronics_enclosure"), "_save", 1)
+    try:
+        with electronics.edit(keep["obj"], "Move J1") as d:
+            fp = board_ops.footprint(d, "J1")
+            keep["y"] = fp.y
+            board_ops.move_to(d, fp.uid, fp.x, 16 * MM)
+        h.check("a stopped follow stops the board's change", False)
+    except electronics.ElectronicsError as exc:
+        h.check("a stopped follow stops the board's change", "Nothing was changed" in str(exc), exc)
+
+
+stop_follow.done = stopped
+stop_follow.done_what = "the box that follows a moved connector stopped"
+
+
+def edit_box():
+    import FreeCADGui as Gui
+
+    as_before("a moved connector")
+    y = lib("ecad.board_ops").footprint(lib("electronics").read(keep["obj"]), "J1").y
+    h.check("the connector is where it was", y == keep["y"], (y, keep["y"]))
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(keep["case"])
+    ws.run_command("Create Enclosure from Board")
+
+
+edit_box.done = lambda: dialog() is not None and getattr(dialog(), "part", None) is keep["case"]
+edit_box.done_what = "the dialog of the box that is there"
+
+
+def stop_edit():
+    endless(lib("electronics_enclosure"), "_save", 1)
+    keep["was"] = keep["was"][0], list(App.ActiveDocument.UndoNames), len(App.ActiveDocument.Objects)
+    sm.type_value(dialog().fields["Wall"].widget, "5")
+
+
+stop_edit.done = stopped
+stop_edit.done_what = "a thicker wall stopped: the dialog closes"
+
+
+def end():
+    as_before("a thicker wall")
+    h.check("the wall is what it was", ec.value(keep["case"], "Wall") == 3, ec.value(keep["case"], "Wall"))
 
 
 end.done = lambda: True
 end.done_what = "the end"
 
-steps = [sketched, make, linked, broken, face, face_ok, face_seen, hole, hole_at, hole_ok, box, box_wall, box_ok, box_seen, cancel, cancelled, end]
+steps = [sketched, make, linked, broken, face, face_ok, face_seen, hole, hole_at, hole_ok, box, box_wall, box_ok, box_seen, cancel, cancelled, stop_new, stop_follow, edit_box, stop_edit, end]
 
 h.run("electronics_enclosure", steps, paced_by="state")

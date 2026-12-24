@@ -2897,13 +2897,13 @@ ELEC_PCB_SWITCH = group(
     [
         item("Switch to Schematic Document", "Fission180_ElecSwitchSchematic", "elec_schematic", "Ctrl+1"),
         item("Push to 3D PCB", "Fission180_Elec3DPCB", "elec_pcb3d", note="The 3D board follows by itself: this shows it"),
-        item("Push to 3D PCB with Options", None),
+        item("Push to 3D PCB with Options", "Fission180_ElecPush3DOptions", "elec_settings"),
         SEP,
         item("Update from Schematic", "Fission180_ElecPcbUpdate", "elec_update"),
         item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
         item("Import Electronics", "Fission180_ElecImport", "elec_import"),
         item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
-        item("Reference a PCB", None),
+        item("Reference a PCB", None, note="A design holds its board itself. Import Electronics brings one in from a file."),
     ],
 )
 ELEC_PCB_PLACE = group(
@@ -2931,7 +2931,7 @@ ELEC_PCB_ROUTE = group(
         SEP,
         item("Fanout Device", "Fission180_ElecPcbFanout", "elec_fanout"),
         item("Fanout Signal", "Fission180_ElecPcbFanoutNet", "elec_fanout_net"),
-        item("Meander", None),
+        item("Meander", None, note="Traces are not lengthened by themselves yet. Route Differential Pair shows the lengths; draw the bends with Route Manual."),
         item("Ratsnest", "Fission180_ElecPcbRatsnest", "elec_ratsnest"),
     ],
 )
@@ -2942,9 +2942,9 @@ ELEC_PCB_QUICK = group(
     [
         item("QuickRoute Airwire", "Fission180_ElecPcbQuickWire", "elec_quick_wire"),
         item("QuickRoute Signal", "Fission180_ElecPcbQuickNet", "elec_quick_net"),
-        item("QuickRoute Multiple", None),
-        item("QuickRoute Guided", None),
-        item("QuickRoute Smooth", None),
+        item("QuickRoute Multiple", "Fission180_ElecPcbQuickMany", "elec_quick_many"),
+        item("QuickRoute Guided", None, note="The router cannot follow a sketched path yet. Route Manual goes where you click and round what is in its way."),
+        item("QuickRoute Smooth", None, note="Finished traces are not laid anew yet. Ripup Connected and then QuickRoute Signal finds a fresh way."),
         SEP,
         item("Autorouter", "Fission180_ElecPcbAuto", "elec_autorouter"),
     ],
@@ -2994,7 +2994,7 @@ ELEC_PCB_MODIFY = group(
         item("Miter", "Fission180_ElecPcbMiter", "elec_miter"),
         item("Split", "Fission180_ElecPcbSplit", "elec_split"),
         item("Optimize", "Fission180_ElecPcbOptimize", "elec_optimize"),
-        item("Slice", None),
+        item("Slice", "Fission180_ElecPcbSlice", "elec_slice"),
         item("Delete", "Fission180_ElecPcbDelete", "delete", "Del"),
     ],
 )
@@ -3022,7 +3022,7 @@ ELEC_PCB_RULES = group(
         item("Errors", "Fission180_ElecPcbErrors", "elec_errors"),
         item("Net Classes", "Fission180_ElecPcbClasses", "elec_classes"),
         item("Layer Stack Manager", "Fission180_ElecPcbStack", "elec_stack"),
-        item("Design Preferences", None),
+        item("Design Preferences", None, note="There is no window of that name: see Grid Settings, Display Layers and Design Rules."),
     ],
 )
 ELEC_PCB_MANUFACTURING = group(
@@ -3031,9 +3031,9 @@ ELEC_PCB_MANUFACTURING = group(
     ["Export Gerber, NC Drill, Assembly and Drawing Outputs"],
     [
         item("CAM Preview", "Fission180_ElecCamPreview", "elec_cam_preview"),
-        item("CAM Processor", None),
+        item("CAM Processor", "Fission180_ElecFabrication", "elec_gerber", note="The window with all files for the board maker"),
         item("Export Gerber, NC Drill, Assembly and Drawing Outputs", "Fission180_ElecFabrication", "elec_gerber"),
-        item("Export ODB++", None),
+        item("Export ODB++", None, note="This format is not written yet. Board makers take the Gerber and drill files as well."),
         SEP,
         item("Bill of Materials", "Fission180_ElecBom", "elec_bom"),
         item("Pick-and-Place List", "Fission180_ElecPositions", "elec_positions"),

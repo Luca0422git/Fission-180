@@ -80,6 +80,19 @@ def test_an_electrolytic_capacitor_the_wrong_way_round():
     assert "C1: its + side is 5 V below its other side." in texts(said, "over")[0]
 
 
+def test_kicads_electrolytic_capacitor_the_wrong_way_round():
+    """Its pins have no names: 1 is the + side."""
+    design = made([part("Electrolytic capacitor 5 mm", "C1", {"-": "+5V", "+": "GND"}, value="10u/16V")])
+    one = named(design, "C1")
+    symbol = design.schematic.symbols[one.symbol].copy()
+    symbol.name, symbol.library = "C_Polarized", "Device"
+    for pin in symbol.pins:
+        pin.name = "~"
+    one.symbol = "Device:C_Polarized"
+    design.schematic.symbols[one.symbol] = symbol
+    assert "C1: its + side is 5 V below its other side." in texts(judge(design)[0], "over")[0]
+
+
 def test_an_led_that_stays_dark():
     said, _deck, _result = judge(lamp(turned=True))
     assert "D1 stays dark: 0 mA. It is the wrong way round: its cathode is 5 V above its anode." in texts(said, "look")[0]

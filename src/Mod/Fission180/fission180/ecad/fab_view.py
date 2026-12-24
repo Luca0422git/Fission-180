@@ -263,6 +263,7 @@ class Order:
         """({name: content}, fab.Report) of these kinds, in the order of KINDS; what the checks said is in the report."""
         report = fab.Report(problems=list(self.problems), notes=list(self.notes), summary=self.summary)
         report.open_connections, report.rule_errors = self._base.open_connections, self._base.rule_errors
+        report.schematic_errors, report.differences = self._base.schematic_errors, self._base.differences
         report.check_stopped = self.check_stopped
         out = {}
         for kind in self.KINDS:

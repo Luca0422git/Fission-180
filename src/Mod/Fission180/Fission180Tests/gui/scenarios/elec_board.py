@@ -556,6 +556,42 @@ def k_lock():
     run("Fission180_ElecPcbRipupAll")
 
 
+def k_many():
+    """QuickRoute Multiple: an airwire of each of two signals, then Enter."""
+    page().canvas.choose([])
+    run("Fission180_ElecPcbQuickMany")
+
+
+k_many.done = lambda: canvas().tool.name == "QuickRoute Multiple"
+k_many.done_what = "airwires can be gathered"
+
+
+def k_gather():
+    nets = sorted({one[0] for one in page().live.wires.airwires()})[:2]
+    keep["nets"] = [_on_a_wire(net) for net in nets]
+    h.check("K7 two signals gathered", len(set(keep["nets"])) == 2 and canvas().tool.nets == keep["nets"], canvas().tool.nets)
+    canvas().tool.key("Enter")
+
+
+k_gather.done = lambda: set(keep["nets"]) <= {one.net for one in board().tracks} and window("Fission180ElecAutorouter") is None
+k_gather.done_what = "both signals have been routed"
+
+
+def k_slice():
+    one = max(board().tracks, key=lambda t: abs(t.x2 - t.x1) + abs(t.y2 - t.y1))
+    x, y, count = (one.x1 + one.x2) / 2, (one.y1 + one.y2) / 2, len(board().tracks)
+    long = ((one.x2 - one.x1) ** 2 + (one.y2 - one.y1) ** 2) ** 0.5
+    dx, dy = -(one.y2 - one.y1) / long * MM / 5, (one.x2 - one.x1) / long * MM / 5
+    canvas().tool.key("Esc")
+    page().start_slice()
+    canvas().tool.press(x + dx, y + dy)
+    canvas().tool.press(x - dx, y - dy)
+    h.check("K8 the trace is two", len(board().tracks) > count, (count, len(board().tracks)))
+    h.expect_no_errors("Slice")
+    page().select()
+    run("Fission180_ElecPcbRipupAll")
+
+
 # ------------------------------------------------------------------------------------------------- L
 def l_sketch():
     import Part
@@ -713,7 +749,7 @@ h.run(
     "elec_board",
     [a_open, a_checks, a_undo, b_update, b_take, c_shape, d_place, e_route, e_undo, e_redo, f_ripup, f_back, f_delete, g_pour, g_take, g_check,
      g_checked, h_below, h_rules, h_classes, h_stack, h_stacked, i_schematic, i_probe, j_save, j_open, j_same,
-     k_unroute, k_route, k_routed, k_wire, k_net, k_lock, l_sketch, l_take, l_grow, l_looks, m_fan, m_take, m_corner,
+     k_unroute, k_route, k_routed, k_wire, k_net, k_lock, k_many, k_gather, k_slice, l_sketch, l_take, l_grow, l_looks, m_fan, m_take, m_corner,
      n_dimension, n_replace, n_take, n_pair],
     paced_by="state",
 )

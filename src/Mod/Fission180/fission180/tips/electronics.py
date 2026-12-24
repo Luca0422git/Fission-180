@@ -343,6 +343,13 @@ SCHEMATIC = {
 }
 BOARD = {
     # ------------------------------------------------------------------ SWITCH
+    "Fission180_ElecPush3DOptions": _tip(
+        "Show the 3D board and choose what is on it.",
+        "The 3D board follows the 2D PCB by itself. Here you say how much of it shows: traces and print as a picture, copper as bodies, parts "
+        "from your own 3D models.",
+        ["Click Push to 3D PCB with Options: the 3D view comes to the front.", "Tick what the board shows, then click OK."],
+        "push3d_options", "Copper as bodies takes longer to build: use it for what is exported or simulated.",
+    ),
     "Fission180_ElecPcbUpdate": _tip(
         "Bring what is new in the schematic to the board, after a look at the list.",
         "A window lists new parts, parts that are gone, other packages, values and nets. What you placed and routed stays where it is. "
@@ -462,6 +469,12 @@ BOARD = {
         "All open connections of that signal are routed one after the other. What is routed already stays as it is.",
         ["Click QuickRoute Signal.", "Click any airwire of the net."], "quick_net", "Do supplies first, by hand or with a pour.",
     ),
+    "Fission180_ElecPcbQuickMany": _tip(
+        "Route several signals in one go.",
+        "The router finds ways for the signals you pick and leaves the others open. What is routed already stays as it is.",
+        ["Click QuickRoute Multiple.", "Click an airwire of each signal; a second click takes it out again.", "Press Enter."],
+        "quick_many", "Choose parts first, and all their signals are routed at once.",
+    ),
     "Fission180_ElecPcbAuto": _tip(
         "Let Fission 180 look for traces for everything that is open.",
         "It works on the whole board, or on the nets of what is chosen. Traces that are there stay. Good for simple boards; on a crowded one it says "
@@ -567,6 +580,13 @@ BOARD = {
     "Fission180_ElecPcbSplit": _tip(
         "Give a trace a corner.", "The piece becomes two that meet where you click. Drag either one to make the trace go another way.",
         ["Click Split.", "Click on the trace where it gets a corner.", "Press Esc, then drag a piece."], "split",
+    ),
+    "Fission180_ElecPcbSlice": _tip(
+        "Draw a line across traces: each one it crosses is cut in two.",
+        "Without a gap the halves stay joined and can go their own ways, for example over to another width. With a gap the traces are cut open, and "
+        "airwires show what is to be routed again.",
+        ["Click Slice.", "Type a gap in the Inspector, or leave 0.", "Click on one side of the traces, then on the other."],
+        "pcb_slice", "Only traces on layers that show are cut.", "Optimize joins halves without a gap again.",
     ),
     "Fission180_ElecPcbReplace": _tip(
         "Give parts another footprint: a smaller resistor, another package.",

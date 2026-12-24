@@ -430,6 +430,107 @@ def copper():
     App.closeDocument(doc.Name)
 
 
+def seen_at(pieces, point, up):
+    """(red, green, blue, how solid) of the pictures of a render's part at a point, seen against `up`."""
+    import numpy as np
+    from PySide import QtGui
+
+    for points, triangles, normals, look, uvs in pieces:
+        if "decal" not in look or normals[0] @ np.array(up) < 0.9:
+            continue
+        for n, (a, b, c) in enumerate(points[triangles]):
+            flat = np.array([b - a, c - a, np.array(up)]).T
+            if abs(np.linalg.det(flat)) < 1e-9:
+                continue
+            s, t, _off = np.linalg.solve(flat, np.array(point) - a)
+            if min(s, t, 1 - s - t) < -1e-9:
+                continue
+            u, v = uvs[3 * n] * (1 - s - t) + uvs[3 * n + 1] * s + uvs[3 * n + 2] * t
+            image = QtGui.QImage(look["decal"])
+            color = image.pixelColor(min(image.width() - 1, int(u * image.width())), min(image.height() - 1, int((1 - v) * image.height())))
+            return color.red(), color.green(), color.blue(), color.alpha()
+    return None
+
+
+def gold(color):
+    return color is not None and color[3] > 240 and color[0] > 180 and color[2] < 130
+
+
+def printed():
+    """What a render and a USDZ file get of the print: pictures that lie where the copper is."""
+    from fission180 import decal, export, export_report, export_usd, render, render_images, render_live
+
+    # a common decal, read in the same way (that these come out right is measured by render_check, with the renderer)
+    import numpy as np
+
+    folder = tempfile.mkdtemp()
+    four = np.zeros((64, 64, 4), dtype=np.uint8)
+    four[:32, :32], four[:32, 32:], four[32:, :32] = (220, 25, 25, 255), (25, 180, 40, 255), (25, 50, 220, 255)
+    path = os.path.join(folder, "four.png")
+    with open(path, "wb") as handle:
+        handle.write(render_images.png_bytes(four))
+    doc = new_doc("Decal")
+    plate = bodies.new_body(doc, "Plate")
+    solid = plate.newObject("PartDesign::AdditiveBox", "Box")
+    solid.Length = solid.Width = 40
+    solid.Height = 5
+    doc.recompute()
+    top = next("Face%d" % n for n, f in enumerate(plate.Shape.Faces, 1) if f.CenterOfMass.z > 4.99)
+    flat = decal.make(plate, top, App.Vector(20, 20, 5), path, (64, 64))
+    doc.recompute()
+    middle, x, y, _z = decal.centre(flat)
+    pieces, reach = render.Decal_(flat, 0.1).pieces, flat.BaseWidth / 4
+    got = [seen_at(pieces, tuple(middle + x * (a * reach) + y * (b * reach)), (0, 0, 1)) for a, b in ((-1, 1), (1, 1), (-1, -1), (1, -1))]
+    say([c and c[:3] for c in got[:3]] == [(220, 25, 25), (25, 180, 40), (25, 50, 220)] and got[3][3] == 0, "a decal read as the renderer reads it", got)
+    App.closeDocument(doc.Name)
+
+    doc = new_doc("Printed")
+    design = model.new_design("Printed")
+    board_ops.set_outline(design, board_ops.rectangle(0, 0, 30 * MM, 20 * MM))
+    design.board.tracks.append(model.Track(5 * MM, 5 * MM, 15 * MM, 5 * MM, 1 * MM, "B.Cu", uid="t"))
+    board_ops.add_mounting_hole(design, 20 * MM, 12 * MM, 2 * MM, 4 * MM)
+    obj = electronics.create(doc, "Printed", design=design)
+    b3d.update(obj)
+    b3d.component(obj).Placement = App.Placement(App.Vector(100, 0, 7), App.Rotation(App.Vector(0, 0, 1), 90))
+    doc.recompute()
+    body = board_body(obj)
+
+    def spot(x, y, z):  # (y down on the board, up in the design)
+        return tuple(body.getGlobalPlacement().multVec(App.Vector(x, 20 - y, z)))
+
+    pieces = render.Part_(body, 0.1).smoothed()
+    up, down = (0, 0, 1), (0, 0, -1)
+    say(sum("decal" in one[3] for one in pieces) == 2, "a picture on each side", len(pieces))
+    ring = [seen_at(pieces, spot(21.5, 12, 1.6), up), seen_at(pieces, spot(21.5, 12, 0), down)]
+    say(gold(ring[0]) and gold(ring[1]), "a pad is bare copper on both sides, on a board that was moved and turned", ring)
+    other = [seen_at(pieces, spot(x, y, 1.6), up) for x, y in ((21.5, 8), (8.5, 12), (20, 12), (10, 5))]
+    say(all(one is not None and one[3] == 0 for one in other), "nothing where nothing is: beside it, in its hole, over a trace of the other side", other)
+    trace = seen_at(pieces, spot(10, 5, 0), down)
+    say(trace is not None and trace[3] == 255 and trace[1] > trace[0] and not gold(trace), "the trace on the back is under the mask", trace)
+    high = [one[0][:, 2] for one in pieces if "decal" in one[3]]
+    say(any(close(z.min(), 7 + 1.62) for z in high) and any(close(z.max(), 7 - 0.02) for z in high), "just over each side", high)
+
+    path = os.path.join(folder, "board.usdz")
+    export._export_scene(doc, [body], path, "Medium", None, None, False, None)
+    back = export_usd.read_usdz(path)
+    say(back["files"] == ["design.usda", "textures/picture_1.png", "textures/picture_2.png"] and back["aligned"] and back["stored"], "USDZ takes the pictures along", back["files"])
+    text = back["layer"]
+    say(text.count("primvars:st = ") == 2 and text.count("@textures/picture_") == 2 and "print, underside" in text, "its layer lays them on the board")
+    said = {fmt: [one["text"] for one in export_report.losses(doc, [body], fmt) if one["key"] == "print"] for fmt in ("STEP", "3MF", "USDZ")}
+    say(len(said["STEP"]) == len(said["3MF"]) == 1 and "USDZ" in said["STEP"][0] and not said["USDZ"], "the others say that they do not", said)
+
+    was = render_live.fingerprint(body)
+    with electronics.edit(obj, "Wider") as design:
+        design.board.tracks[0].width = 3 * MM
+    pieces = render.Part_(body, 0.1).smoothed()
+    wide = seen_at(pieces, spot(10, 6.2, 0), down)
+    say(render_live.fingerprint(body) != was and wide is not None and wide[3] == 255, "the live render sees a changed trace", wide)
+    with electronics.edit(obj, "3D PCB Settings") as design:
+        design.link.options["plain"] = True
+    say(not any("decal" in one[3] for one in render.Part_(body, 0.1).pieces), "print switched off: not in the render")
+    App.closeDocument(doc.Name)
+
+
 def many():
     doc = new_doc("Many")
     design = model.new_design("Many")
@@ -465,7 +566,7 @@ def many():
 
 
 def main():
-    for part_ in (first, turned, assembly, back, models, trimmed, own_shapes, odd, copper, many):
+    for part_ in (first, turned, assembly, back, models, trimmed, own_shapes, odd, copper, printed, many):
         try:
             part_()
         except Exception as exc:

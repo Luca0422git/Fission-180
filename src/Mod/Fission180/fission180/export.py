@@ -785,6 +785,24 @@ def usd_parts(body, surface=None, normal=None, level=DEFAULT_REFINEMENT, inverse
     return [part]
 
 
+def print_parts(body, inverse=None):
+    """What is printed on a circuit board (traces, pads, names) as parts of a scene: a picture just above each side."""
+    import FreeCAD as App
+
+    from . import electronics_board3d_look as look3d
+
+    parts = []
+    try:
+        place = body.getGlobalPlacement()
+        for one, side in zip(look3d.pictures_of(body), ("top", "underside")):
+            points = [place.multVec(App.Vector(*p)) for p in one["points"]]
+            points = [tuple(inverse.multVec(p) if inverse is not None else p) for p in points]
+            parts.append(dict(name="%s print, %s" % (body.Label, side), points=points, triangles=one["triangles"], picture=one["file"], uvs=one["uvs"]))
+    except Exception as exc:
+        warn("export: the print on %s is left out (%s)" % (body.Label, exc))
+    return parts
+
+
 def _export_scene(
     doc, body_list, path, level, surface, normal, per_body, inverse, kind="usdz", unit="Millimeter"
 ):
@@ -802,7 +820,10 @@ def _export_scene(
     name = os.path.splitext(os.path.basename(path))[0]
     per = []
     for body in body_list:
-        per.append((body.Label, usd_parts(body, surface, normal, level, inverse)))
+        parts = usd_parts(body, surface, normal, level, inverse)
+        if kind == "usdz":  # (the others hold no pictures: export_report says so)
+            parts += print_parts(body, inverse)
+        per.append((body.Label, parts))
     written = []
     try:
         if per_body and len(per) > 1:

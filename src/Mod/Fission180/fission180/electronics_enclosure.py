@@ -268,7 +268,52 @@ def _heights(place, box):
     return min(ends), max(ends)
 
 
-def _at_edge(face, place, box):
+class _Edge:
+    """The board's outline to measure parts against. What was found is kept: a board of 700 parts takes 14 s, and one moved
+    part asks for all of them again."""
+
+    def __init__(self, wire):
+        self.face, self.known = _face(wire), {}
+        self.sides = []
+        for edge in wire.Edges:
+            spots = [v.Point for v in edge.Vertexes] if edge.Curve.TypeId == "Part::GeomLine" else edge.discretize(Deflection=0.05)
+            self.sides += [(a.x, a.y, b.x - a.x, b.y - a.y) for a, b in zip(spots, spots[1:])]
+
+    def nearly(self, x, y):
+        """How far (x, y) is from the outline, within about 0.1 mm."""
+        best = math.inf
+        for ax, ay, dx, dy in self.sides:
+            long = dx * dx + dy * dy
+            t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / long)) if long else 0.0
+            best = min(best, math.hypot(ax + t * dx - x, ay + t * dy - y))
+        return best
+
+
+_EDGES = {}  # the outline's points -> _Edge, the last few
+
+
+def _edge(wire):
+    key = tuple(round(c, 6) for e in wire.OrderedEdges for t in (0.0, 0.5) for p in [e.valueAt(e.FirstParameter + t * (e.LastParameter - e.FirstParameter))] for c in (p.x, p.y))
+    found = _EDGES.pop(key, None) or _Edge(wire)
+    _EDGES[key] = found
+    while len(_EDGES) > 4:
+        del _EDGES[next(iter(_EDGES))]
+    return found
+
+
+def _at_edge(edge, place, box):
+    """_measured, once for each place."""
+    key = tuple(round(v, 6) for v in (*place.Base, *place.Rotation.Q, box.XMin, box.XMax, box.YMin, box.YMax))
+    if key not in edge.known:
+        if len(edge.known) > 20000:
+            edge.known.clear()
+        middle = place.multVec(App.Vector(box.Center.x, box.Center.y, 0))
+        far = edge.nearly(middle.x, middle.y) > math.hypot(box.XLength, box.YLength) / 2 + NEAR + 0.2
+        edge.known[key] = None if far else _measured(edge.face, place, box)
+    return edge.known[key]
+
+
+def _measured(face, place, box):
     """(how far the part's side is from the board's edge, the way out, half its depth that way, half its width) for the side
     that is nearest to the edge; the distance is negative when it stands over. None for a part that is far from the edge."""
     import Part
@@ -294,7 +339,7 @@ def _at_edge(face, place, box):
 def openings(obj, design=None):
     """[(uid, name, whether it reaches the edge as a connector)] of the parts that could have a cut-out: near the edge."""
     design = design or electronics.read(obj)
-    face, out = _face(_edge_wire(design)), []
+    face, out = _edge(_edge_wire(design)), []
     for fp, place, box in _boxes(obj, design):
         near = _at_edge(face, place, box)
         if near is not None and near[0] <= NEAR:
@@ -337,11 +382,13 @@ def _plan(obj, design, value, chosen):
     plan.middle = _grown(plan.inner, wall / 2, not square)
     plan.lip = _grown(plan.inner, max(0.05, wall / 2 - value["Gap"]), not square)
     plan.mounts = mounts(design)
-    face, outside = _face(edge), _face(plan.outer)
+    face, outside = _edge(edge), _face(plan.outer)
     gap, top, tall = value["Opening"], board3d.top_of(design), []
     under = []
     there = {}
-    for fp, place, box in _boxes(obj, design, there):
+    boxes = _boxes(obj, design, there)
+    for n, (fp, place, box) in enumerate(boxes):
+        board3d._tick(0.05 * n / len(boxes), 1)
         low, high = _heights(place, box)
         if high > top + value["Above"] + 1e-6 or low < -value["Below"] - 1e-6:
             tall.append(fp.reference or fp.name)
@@ -375,8 +422,11 @@ def _plan(obj, design, value, chosen):
 def _started(obj, design):
     """The values that depend on the board, for a new box."""
     top = board3d.top_of(design)
-    face = _face(_edge_wire(design))
-    boxes = [(fp, *_heights(place, box), _wants(fp, _at_edge(face, place, box))) for fp, place, box in _boxes(obj, design)]
+    face = _edge(_edge_wire(design))
+    boxes, found = [], _boxes(obj, design)
+    for n, (fp, place, box) in enumerate(found):
+        board3d._tick(0.05 * n / len(found), 1)
+        boxes.append((fp, *_heights(place, box), _wants(fp, _at_edge(face, place, box))))
     high = max([one[2] for one in boxes if one[0].side != "back"], default=top) - top
     low = -min([one[1] for one in boxes], default=0.0)
     above = math.ceil(2 * (max(high, 3.0) + 1)) / 2
@@ -490,8 +540,20 @@ def _save(part, data):
         board3d._text(part, CASE, text)
 
 
+def progress():
+    """The window that says how far a big box is; its Cancel raises board3d.Stopped (the caller's open step has to go then)."""
+    return board3d.progress("Making the enclosure...", "The enclosure was stopped. Nothing was changed.")
+
+
 def make(obj, values=None, chosen=None, label=None):
     """`values`: {"Wall": 2.5, ...} (VALUES), the others are worked out; `chosen`: {footprint uid: True/False}."""
+    if App.getActiveTransaction() is not None:
+        return _make(obj, values, chosen, label)
+    with progress():
+        return _make(obj, values, chosen, label)
+
+
+def _make(obj, values, chosen, label):
     doc = obj.Document
     if board3d.component(obj) is None:
         board3d.update(obj)
@@ -504,8 +566,9 @@ def make(obj, values=None, chosen=None, label=None):
         start.update(values or {})
         taken = {name.lower() for name in parameters.user_names(doc)}
         prefix = next(p for p in ["Case"] + ["Case%d" % n for n in range(2, 999)] if not any(one.lower() in taken for one in _names(p).values()))
+        known = parameters.dimension_entries(doc)
         for name, words, _value in VALUES:
-            parameters.add_user(doc, _names(prefix)[name], "mm", "%.6g mm" % start[name], words, favorite=name in ("Wall", "Clearance", "Radius", "Above", "Split"))
+            parameters.add_user(doc, _names(prefix)[name], "mm", "%.6g mm" % start[name], words, favorite=name in ("Wall", "Clearance", "Radius", "Above", "Split"), taken=known)
         board = board3d.component_in(obj, design)
         part = components.new_component(doc, label or "%s Enclosure" % design.name, components.container_of(board))
         part.Placement = board.Placement
@@ -530,6 +593,11 @@ def _key(plan, value):
 
 def _update(obj, design, part):
     """Inside an undo step. -> sentences for the person."""
+    with board3d.progress("The enclosure follows...", "Stopped. Nothing was changed.", cancel=electronics.undoes(obj)):
+        return _work_out(obj, design, part)
+
+
+def _work_out(obj, design, part):
     doc, data = obj.Document, _load(part)
     prefix = data["prefix"]
     value = _read_values(doc, prefix)
@@ -543,10 +611,12 @@ def _update(obj, design, part):
         return plan.words
     base, lid = _ours(doc, data, data["base"]), _ours(doc, data, data["lid"])
     halves = {"base": base, "lid": lid}
-    made, touched = data["steps"], []
+    made, touched, seen = data["steps"], [], []
 
     def step(name, body, sketch_label, step_name, operation, curves, start, distance, targets=None):
         held = made.get(name)
+        board3d._tick(0.05 + 0.25 * len(seen) / (len(STEPS) + 1 + len(plan.openings)), 1)
+        seen.append(name)
         if held is None:
             sketch = _sketch(body, sketch_label)
             _draw(sketch, curves)
@@ -580,6 +650,10 @@ def _update(obj, design, part):
         if one is not None:
             ids.setdefault(name, one.ID)
     _save(part, data)
+    steps = [one for body in (base, lid) if body is not None for one in body.Group if one.isDerivedFrom("PartDesign::Feature")]
+    for n, one in enumerate(steps):
+        board3d._tick(0.3 + 0.7 * n / len(steps), 1)
+        doc.recompute([one])
     doc.recompute()
     broken = [one.Label for pair in made.values() for one in [_ours(doc, data, pair[1])] if one is not None and not one.isValid()]
     if broken:
@@ -669,6 +743,8 @@ def _follow_case(obj, design, part):
     _BUSY.append(obj)
     try:
         words = _update(obj, design, part)
+    except board3d.Stopped:
+        raise  # (the board's change goes with it: electronics.undoes)
     except (EnclosureError, extrude.ExtrudeError) as exc:
         words = ["The enclosure stays as it was: %s" % exc]
     except Exception as exc:

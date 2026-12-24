@@ -701,9 +701,26 @@ class Part_(Cut_):
             self._mesh(body)
         else:
             self._brep(body, tolerance)
+            self._print(body)
         for number, one in enumerate(self.cuts):
             self._cap(body, number, one, tolerance)
         self.triangles = sum(len(p[1]) for p in self.pieces) + sum(len(c[1]) for c in self.caps)
+
+    def _print(self, body):
+        """What is printed on a circuit board (its copper, pads and names): a picture on each side."""
+        import numpy as np
+
+        from . import electronics_board3d_look as look3d
+
+        try:
+            matrix = np.array(body.getGlobalPlacement().toMatrix().A).reshape(4, 4)
+            for one in look3d.pictures_of(body):
+                points = np.array(one["points"], dtype=np.float64) @ matrix[:3, :3].T + matrix[:3, 3]
+                normals = np.tile(np.array(one["normal"], dtype=np.float64) @ matrix[:3, :3].T, (len(points), 1))
+                triangles, uvs = np.array(one["triangles"], dtype=np.int64), np.array(one["uvs"], dtype=np.float64)
+                self.pieces.append((points, triangles, normals, {"decal": one["file"], "opacity": self.opacity}, uvs))
+        except Exception as exc:
+            warn("render: the print on %s is left out (%s)" % (body.Label, exc))
 
     def _cap(self, body, number, one, tolerance):
         """The faces where a Section Analysis goes through the body, in the body's color."""

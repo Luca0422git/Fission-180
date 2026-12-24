@@ -15,7 +15,7 @@ Check an electronics design: erc (the schematic: open pins, inputs nothing drive
 | `which` | `all` \| `erc` \| `drc` |  | `"all"` |  | what to check |
 | `rules` | array of strings |  |  | at least 1 item(s), at most 100 item(s) | only these, ["clearance", "unconnected_items"] |
 | `limit` | integer |  | `40` | >= 1, <= 1000 | findings answered at most |
-| `design` | string |  |  |  | the design's name; only with several |
+| `design` | string |  |  |  | with several: its name |
 
 ## Answer
 

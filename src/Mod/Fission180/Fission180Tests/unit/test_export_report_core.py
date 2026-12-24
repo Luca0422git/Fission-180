@@ -146,6 +146,13 @@ class Step(unittest.TestCase):
         self.assertIn("joints", keys(core.items("STEP", {"joints": 2, "scope": "design"})))
         self.assertNotIn("joints", keys(core.items("STEP", {"joints": 2, "scope": "bodies"})))
 
+    def test_the_print_of_a_circuit_board(self):
+        for fmt in ("STEP", "3MF"):
+            said = [one["text"] for one in core.items(fmt, {"print": 1}) if one["key"] == "print"]
+            self.assertEqual(len(said), 1, fmt)
+            self.assertIn("1 circuit board (traces, pads, names)", said[0])
+        self.assertFalse(core.items("STEP", {"print": 0}))
+
 
 class Iges(unittest.TestCase):
     def test_iges(self):

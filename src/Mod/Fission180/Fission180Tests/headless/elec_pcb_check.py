@@ -571,6 +571,47 @@ class Board(unittest.TestCase):
         self.assertEqual(self.hold.names, ["Dimension", "Move"])
         self.assertEqual(self.canvas.pick(24 * MM, 2 * MM), [one.uid])
 
+    def test_slice(self):
+        design = self.hold.now
+        for y in (20, 22):
+            board_ops.add_track(design, [(5 * MM, y * MM), (15 * MM, y * MM)], "F.Cu", net="VCC")
+        self.page.read()
+        tool = self.page.start_slice() or self.canvas.tool
+        self.canvas.click(10 * MM, 19 * MM)
+        self.canvas.click(10 * MM, 19.5 * MM)  # it crosses nothing: the first place stays
+        self.assertEqual(self.hold.names, [])
+        self.canvas.move(10 * MM, 23 * MM)
+        self.page.grab()
+        self.canvas.click(10 * MM, 23 * MM)
+        self.assertEqual((self.hold.names, len(self.hold.now.board.tracks)), (["Slice"], 4))
+        self.assertEqual([row.label for row in tool.options()], ["Gap"])
+        tool.options()[0].apply(2 * MM)
+        self.canvas.click(7 * MM, 21 * MM)
+        self.canvas.click(7 * MM, 23 * MM)
+        self.assertEqual(sorted((t.x1 // MM, t.x2 // MM) for t in self.hold.now.board.tracks if t.y1 == 22 * MM), [(5, 6), (8, 10), (10, 15)])
+        for one in self.hold.now.board.tracks:  # the picture and the design agree
+            self.assertAlmostEqual(self.page.picture.scene.box([one.uid])[2], one.x2 + one.width / 2, delta=1)
+        self.hold.undo(self.page)
+        self.assertEqual(len(self.hold.now.board.tracks), 4)
+        self.canvas.key("Esc")
+        self.assertIs(self.canvas.tool, self.canvas.idle)
+
+    def test_airwires_are_gathered(self):
+        got = []
+        tool = tools.GatherTool(self.page, "Many", "Click airwires", got.append)
+        self.canvas.start(tool)
+        wires = {w[0]: ((w[1][0] + w[2][0]) / 2, (w[1][1] + w[2][1]) / 2) for w in self.page.live.wires.airwires()}
+        for net in ("VCC", "LED", "GND", "LED"):  # (a second click takes it out)
+            self.canvas.click(*wires[net])
+        self.assertEqual(tool.nets, ["VCC", "GND"])
+        self.page.grab()
+        self.canvas.click(1 * MM, 29 * MM)
+        self.assertIn("Click on an airwire", self.said[-1])
+        self.canvas.key("Enter")
+        self.assertEqual((got, tool.nets), ([["VCC", "GND"]], []))
+        self.canvas.key("Enter")
+        self.assertEqual(len(got), 1)
+
     def test_replace(self):
         from fission180.electronics_pcb_replace import ReplaceWindow
 

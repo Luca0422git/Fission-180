@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Small work on what is routed: corners cut or rounded, needless joints taken out, a via beside every pad.
+"""Small work on what is routed: corners cut or rounded, needless joints taken out, traces cut through, a via beside every pad.
 
     miter(design, x, y, size, rounded=False)  the corner of two traces nearest to (x, y) -> the uids of the traces there
     optimize(design, uids=None)              pieces that go straight on become one -> how many pieces are gone
+    cut(design, a, b, gap=0, layers=None)    every trace that the line a - b crosses in two, `gap` apart -> the uids concerned
     fanout(design, pads)                     a short trace and a via for each pad -> Fanned
 
 Each gives a BoardError with a sentence where it cannot. Lengths in nm, y down."""
@@ -169,6 +170,84 @@ class Fanned:
         if self.left:
             out.append("No room for %s: %s." % (many(len(self.left)), board_ops._and(self.left)))
         return " ".join(out)
+
+
+def _crossings(track, a, b):
+    """How far along the trace the line a - b crosses its middle, in nm from its start."""
+    (x1, y1), (x2, y2) = _ends(track)
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    turned = board_ops.arc_sweep((x1, y1), track.mid, (x2, y2)) if track.mid else None
+    if turned is None:
+        ex, ey = x2 - x1, y2 - y1
+        across = ex * dy - ey * dx
+        if not across:
+            return []
+        t = ((a[0] - x1) * dy - (a[1] - y1) * dx) / across
+        u = ((a[0] - x1) * ey - (a[1] - y1) * ex) / across
+        return [t * math.hypot(ex, ey)] if 0 <= t <= 1 and 0 <= u <= 1 else []
+    cx, cy, r, start, sweep = turned
+    fx, fy, long = a[0] - cx, a[1] - cy, dx * dx + dy * dy
+    half, rest = (fx * dx + fy * dy) / long, (fx * fx + fy * fy - r * r) / long
+    root = half * half - rest
+    if root < 0:
+        return []
+    out = set()
+    for u in (-half - math.sqrt(root), -half + math.sqrt(root)):
+        if 0 <= u <= 1:
+            part = (math.atan2(fy + u * dy, fx + u * dx) - start) % math.tau
+            part = part if sweep > 0 else math.tau - part
+            if part <= abs(sweep):
+                out.add(part * r)
+    return sorted(out)
+
+
+def _along(track, far):
+    """The place on the trace's middle `far` nm from its start."""
+    a, b = _ends(track)
+    turned = board_ops.arc_sweep(a, track.mid, b) if track.mid else None
+    if turned is None:
+        t = far / (math.dist(a, b) or 1)
+        return round(a[0] + (b[0] - a[0]) * t), round(a[1] + (b[1] - a[1]) * t)
+    cx, cy, r, start, sweep = turned
+    angle = start + math.copysign(far / r, sweep)
+    return round(cx + r * math.cos(angle)), round(cy + r * math.sin(angle))
+
+
+def cut(design, a, b, gap=0, layers=None):
+    """A trace cut without a gap stays joined: it is two pieces that can go their own ways. With a gap an airwire shows what is
+    open. Pieces under a micrometre are not made. `layers`: only traces on these."""
+    if gap < 0:
+        raise BoardError("The gap is 0 or more.")
+    if tuple(a) == tuple(b):
+        raise BoardError("Draw the line across a trace.")
+    small, found = 1_000, []
+    for one in design.board.tracks:
+        if layers is None or one.layer in layers:
+            long = board_ops.track_length(one)
+            places = [far for far in _crossings(one, a, b) if gap or small < far < long - small]
+            if places:
+                found.append((one, long, places))
+    if not found:
+        raise BoardError("The line crosses no trace.")
+    board_ops._unlocked([("track", one) for one, _long, _places in found], "cut")
+    uids, instead = [], {}
+    for one, long, places in found:
+        ends = [0] + [end for far in places for end in (max(0, far - gap / 2), min(long, far + gap / 2))] + [long]
+        kept = []
+        for begin, end in zip(ends[::2], ends[1::2]):
+            if end - begin <= small:
+                continue
+            piece = one.copy(fresh=bool(kept))
+            p = _ends(one)[0] if begin == 0 else _along(one, begin)
+            q = _ends(one)[1] if end == long else _along(one, end)
+            piece.x1, piece.y1, piece.x2, piece.y2 = *p, *q
+            piece.mid = list(_along(one, (begin + end) / 2)) if one.mid else None
+            kept.append(piece)
+        instead[id(one)] = kept
+        uids += [one.uid] + [piece.uid for piece in kept[1:]]
+    design.board.tracks[:] = [piece for one in design.board.tracks for piece in instead.get(id(one), [one])]
+    board_ops.stale(design)
+    return uids
 
 
 def pads_of(design, uids=None, net=None):

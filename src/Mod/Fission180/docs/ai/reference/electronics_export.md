@@ -16,7 +16,7 @@ Write an electronics design's files into a folder: gerber (the copper, mask, sil
 | `what` | array of strings |  |  | at least 1 item(s), at most 5 item(s) | the files |
 | `maker` | `any` \| `jlcpcb` \| `pcbway` \| `seeed` |  | `"any"` |  | whose columns the two lists get |
 | `zip` | boolean |  | `false` |  | also one .zip for the board maker |
-| `design` | string |  |  |  | the design's name; only with several |
+| `design` | string |  |  |  | with several: its name |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer

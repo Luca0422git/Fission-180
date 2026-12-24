@@ -13,7 +13,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 82
+CHECKS = 88
 ALONE = True  # the window may not stand still for 4 s: beside eleven other files it did, 4.1 s (2026-12-23)
 
 

@@ -351,6 +351,14 @@ class PcbPage(BoardEditor):
         return self.canvas.start(tools.SpotTool(self, "QuickRoute Signal" if whole else "QuickRoute Airwire",
                                                 "Click an airwire: its whole net is routed" if whole else "Click an airwire: it is routed", put, exact=True))
 
+    def quick_route_many(self):
+        """QuickRoute Multiple: the signals of what is chosen, or of the airwires clicked until Enter."""
+        nets = [] if not self.open_count else self._nets_chosen()
+        if nets or not self.open_count:
+            return self.autorouter(nets, at_once=True)
+        return self.canvas.start(tools.GatherTool(self, "QuickRoute Multiple", "Click airwires one after the other, then press Enter: their signals are routed",
+                                                  lambda nets: self.autorouter(nets, at_once=True)))
+
     def outline_from_sketch(self):
         """The board's outline follows a sketch of the design, or is made from it once (electronics_sketch)."""
         module = electronics_ui._module("electronics_sketch", "link")
@@ -504,6 +512,7 @@ COMMANDS = {
     "Fission180_ElecPcbAuto": _auto("Autorouter", "Find traces for what is open: all of it, or the nets of what is chosen", "elec_autorouter", "autorouter"),
     "Fission180_ElecPcbQuickWire": _auto("QuickRoute Airwire", "Click an airwire: it is routed", "elec_quick_wire", "quick_route"),
     "Fission180_ElecPcbQuickNet": _auto("QuickRoute Signal", "Click an airwire: its whole net is routed", "elec_quick_net", "quick_route", True),
+    "Fission180_ElecPcbQuickMany": _auto("QuickRoute Multiple", "Route several signals in one go: click their airwires, then Enter", "elec_quick_many", "quick_route_many"),
     "Fission180_ElecPcbUpdate": _command("Update from Schematic", "Bring the schematic's new parts, values and nets to the board", "elec_update", "update_from_schematic"),
     "Fission180_ElecPcbShape": _command("Board Shape", "Draw the board's outline or a cutout, or take it from a sketch", "elec_board_shape", "start_outline"),
     "Fission180_ElecPcbMove": _command("Move", "Move parts; a right click turns them, the middle button turns them over, their airwires follow", "move", "start_move"),
@@ -537,6 +546,7 @@ COMMANDS = {
     "Fission180_ElecPcbName": _command("Name", "The name of a part, or the net of a trace", "elec_name", "name_chosen"),
     "Fission180_ElecPcbValue": _command("Value", "The value of a part", "elec_value", "name_chosen", True),
     "Fission180_ElecPcbSplit": _command("Split", "Give a trace a corner", "elec_split", "start_split"),
+    "Fission180_ElecPcbSlice": _command("Slice", "Draw a line across traces: each is cut in two", "elec_slice", "start_slice"),
     "Fission180_ElecPcbMiter": _command("Miter", "Cut or round the corner of a trace", "elec_miter", "start_miter"),
     "Fission180_ElecPcbOptimize": _command("Optimize", "Take pieces of a trace that go straight on together", "elec_optimize", "optimize"),
     "Fission180_ElecPcbFanout": _command("Fanout Device", "A short trace and a via for every surface pad of the chosen parts", "elec_fanout", "fanout"),
