@@ -448,7 +448,8 @@ class Steps(meeting.Meeting, studies.Side):
         for index, body in enumerate(job._owners, 1):
             name, props, _source = sim.study_material(job.study, body)
             made = self.behaviours[body.Name] = behaviour_of(job.study, body)
-            self.note(made["said"])
+            if body.Name not in getattr(self, "rigid", ()):  # (a rigid floor does not yield)
+                self.note(made["said"])
             key = (name, props.get("density"), made["cards"])
             found.setdefault(key, (props, []))[1].append(index)
         for (name, density, text), (props, solids) in found.items():

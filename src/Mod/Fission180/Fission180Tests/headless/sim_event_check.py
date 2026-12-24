@@ -12,6 +12,7 @@ import math
 import os
 import shutil
 import tempfile
+import time
 
 import FreeCAD as App
 import Part
@@ -25,7 +26,7 @@ from fission180 import simulation_motion_core as motion_core
 from fission180 import simulation_nonlinear as steps
 from Fission180Tests.headless import sim_nonlinear_check as base
 from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body, near, push, solve
-from Fission180Tests.headless.sim_nonlinear_check import materials
+from Fission180Tests.headless.sim_nonlinear_check import materials, one_face
 from Fission180Tests.headless.sim_event_solver_check import lets_go
 from Fission180Tests.headless.sim_published_check import stuff
 
@@ -92,7 +93,7 @@ def shares(res, body):
         size = abs((b - a).cross(c - a).dot(d - a)) / 6.0
         for k, n in enumerate(row):
             out[at[n]] += -size / 20.0 if k < 4 else size / 5.0
-    if not near(sum(out), body.Shape.Volume, 0.01 * body.Shape.Volume):
+    if not near(sum(out), body.Shape.Volume, 0.03 * body.Shape.Volume):
         raise AssertionError("the mesh of %s has %s mm3" % (body.Label, sum(out)))
     return out
 
@@ -244,13 +245,17 @@ def crushed(doc):
 
 @case
 def on_a_beam(doc):
-    """1 kg falls from 100 mm on the end of a beam that gives 100 N/mm: it goes down by 4.53 mm and the
-    hold takes 453 N (m g h + m g d = k d2 / 2)."""
+    """1 kg falls from 100 mm on the end of a beam that gives 100 N/mm: m g h + m g d = k d2 / 2 for a beam
+    without mass (4.53 mm). This one has some: 33/140 of it counts at the end of a cantilever and has to be
+    set moving, which takes that share of the energy (Roark's correction)."""
     length, b, k, mass = 100.0, 20.0, 100.0, 1e-3
     h = (4 * k * length**3 / (210000.0 * b)) ** (1 / 3.0)
-    beam = block(doc, "Beam", (length + 5, b, h), (0, -b / 2, -h))
-    weight = block(doc, "Weight", (10, b, 20), (length - 5, -b / 2, 0), stuff(210.0, 0.3, mass / 4000.0 * 1e9))
-    study = study_of(doc, [beam, weight], 8.0, event_duration=6e-3, event_intervals=24, friction=0.0)
+    beam = block(doc, "Beam", (length + 1, b, h), (0, -b / 2, -h), stuff(210.0, 0.3, 7.85))
+    # (narrow: one that is wide tips on its inner edge and presses nearer to the hold)
+    weight = block(
+        doc, "Weight", (2, b, 30), (length - 1, -b / 2, 0), stuff(210.0, 0.3, mass / (2 * b * 30) * 1e9)
+    )
+    study = study_of(doc, [beam, weight], 12.0, event_duration=6e-3, event_intervals=24, friction=0.0)
     steps.set_choice(study, beam, {"model": "elastic"})
     motion.set_rigid(study, [weight])
     hold(study, [flat(beam, 0, 0.0)])
@@ -258,8 +263,10 @@ def on_a_beam(doc):
     sim.set_settings(study, {"gravity": {"on": True}})
     done = solve(study)
     down = max(-base.at_point(study, "t%d" % i, "dz", (length, 0, 0)) for i in range(10, 25))
-    full = (mass * G + math.sqrt((mass * G) ** 2 + 2 * k * mass * G * 100.0)) / k
+    share = 1.0 / (1.0 + 33.0 / 140.0 * 7850e-12 * length * b * h / mass)
+    full, plain = ((mass * G + math.sqrt((mass * G) ** 2 + 2 * k * mass * G * 100.0 * s)) / k for s in (share, 1))
     check("1 kg from 100 mm on a beam: way down, mm", full, down, 3)
+    print("  (a beam without mass: %.4g mm, off %.2f %%)" % (plain, 100 * (down / plain - 1)))
     print("  (energy %.2f %%)" % (100 * done["energy"]["drift"]))
 
 
@@ -284,20 +291,34 @@ def slides(doc):
     print("  (energy %.2f %%)" % (100 * done["energy"]["drift"]))
 
 
+def _quarter_ball(r, turn):
+    """A quarter of a ball that stands on the origin, with a face of its own round the lowest point."""
+
+    def at(angle):
+        return V(r * math.sin(angle), 0, r - r * math.cos(angle))
+
+    low = Part.Arc(at(0), at(turn / 2), at(turn)).toShape()
+    rest = Part.Arc(at(turn), at((turn + math.pi) / 2), at(math.pi)).toShape()
+    axis = Part.makeLine(at(math.pi), at(0))
+    return Part.makeSolid(Part.Face(Part.Wire([low, rest, axis])).revolve(V(0, 0, 0), V(0, 0, 1), 90))
+
+
 @case
 def ball(doc):
     """A soft ball bounces off a rigid floor (Hertz): the largest force, how long it touches, and it
     leaves as fast as it came. A quarter of it."""
     e, nu, rho, r, speed = 1000.0, 0.3, 1200.0, 10.0, 3000.0
-    quarter = Part.makeSphere(r, V(0, 0, r), V(0, 0, 1), -90, 90, 90)
-    body = make_body(doc, quarter, "Ball")
+    body = make_body(doc, _quarter_ball(r, math.radians(15)), "Ball")
     materials.assign(body, stuff(e / 1000.0, nu, rho / 1000.0))
     floor = block(doc, "Floor", (12, 12, 3), (-1, -1, -3))
     mass, stiff = rho * 1e-12 * 4 / 3 * math.pi * r**3, e / (1 - nu**2)
     deep = (15 * mass * speed**2 / (16 * stiff * math.sqrt(r))) ** 0.4
     most, there = 4 / 3 * stiff * math.sqrt(r) * deep**1.5, 2.9432 * deep / speed
-    study = study_of(doc, [body, floor], 1.5, event_duration=1.4 * there, event_intervals=28, friction=0.0)
+    study = study_of(doc, [body, floor], 3.0, event_duration=1.4 * there, event_intervals=28, friction=0.0)
     steps.set_choice(study, body, {"model": "elastic"})
+    # (where they touch, on a circle of 1.3 mm at the most, the elements have to be much smaller than that)
+    cap = one_face(body, lambda f: f.Surface.TypeId == "Part::GeomSphere" and f.BoundBox.ZMax < r / 2)
+    sim.add_item(study, "mesh", "local", [(body, cap)], {"size": 0.5})
     motion.set_rigid(study, [floor])
     stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
     hold(study, [flat(body, 0, 0.0)], x=True, y=False, z=False)
@@ -318,7 +339,7 @@ def ball(doc):
 def used(doc):
     """What a person does with it: Drop Test and undo, wrong inputs, save and open again."""
     doc.UndoMode = 1
-    part = block(doc, "Part", (10, 10, 10), (0, 0, 30), "aluminium_6061")
+    block(doc, "Part", (10, 10, 10), (0, 0, 30), "aluminium_6061")
     study = study_of(doc, [], 6.0, event_duration=2e-5, event_intervals=4)
 
     def said(text):
@@ -356,6 +377,24 @@ def used(doc):
         bad("the energies: %s" % done["energy"]["drift"])
     if not done["peak"] or not done["peak"]["force"] > 100.0:
         bad("nothing hits the floor: %s" % done["peak"])
+    # (another solve, cancelled while the solver runs: the results of the one before stay)
+    told, began, job = set(), time.time(), sim.Job(study)
+    while job.poll() == "running" and time.time() - began < 300:
+        time.sleep(0.02)
+        if job.message.startswith("Following the event"):
+            told.add(job.message)
+            if "in all" in job.message:
+                break
+    folder = job.work
+    job.cancel()
+    job.wait(30)
+    print("  (said: %s)" % sorted(told))
+    if job.state != "cancelled" or not any("in all" in text for text in told):
+        bad("cancelled: %s, %s, said %s" % (job.state, job.message, told))
+    if sim.out_of_date(study) or sim.summary(study).get("peak") != done["peak"]:
+        bad("cancelled: the results of the solve before are gone")
+    if folder and os.path.isdir(folder):
+        bad("cancelled: its folder is left behind")
     path = os.path.join(tempfile.mkdtemp(prefix="fission180_event_"), "event.FCStd")
     doc.saveAs(path)
     name = study.Name

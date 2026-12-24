@@ -2592,8 +2592,8 @@ def precheck(study, case="active"):
             )
         )
     for a, b, kind in touching:
-        if data["type"] == "thermal":
-            break  # (nothing moves)
+        if data["type"] in ("thermal", motion_core.EVENT):
+            break  # (nothing moves; in an event a body may be free)
         if kind in ("separation", "sliding", "rough"):
             checks.append(
                 (
