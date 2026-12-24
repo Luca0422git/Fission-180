@@ -26,7 +26,7 @@ import zipfile
 
 import FreeCAD as App
 
-from . import bodies, components, log, shape_print
+from . import bodies, components, log, shape_box, shape_print
 
 ORIGIN_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
 CONTEXT = "InPlaceContext"  # timeline_ops.ROLE of the fixed copy of something outside
@@ -135,7 +135,7 @@ def _kept(obj, prop):
     return prop not in COMPUTED and "Transient" not in obj.getTypeOfProperty(prop)
 
 
-def _shape_says(shape):
+def _shape_says(shape, look=shape_box.plain, obj=None):
     if shape.isNull():
         return "none"
     return "%d %d %.6g %.6g %.6g" % (
@@ -143,7 +143,7 @@ def _shape_says(shape):
         len(shape.Edges),
         shape.Volume,
         shape.Area,
-        shape.BoundBox.DiagonalLength,
+        look(shape, obj).DiagonalLength,  # (never shape.BoundBox: that changes with how the part is drawn)
     )
 
 
@@ -232,10 +232,26 @@ def read(obj, names, labels):
             if _kept(obj, prop):
                 found[prop] = _digest(_says(obj, prop, names, labels))
                 if prop == "Shape":  # (two holes moved apart: the same size, 2026-12-24)
-                    found[prop] = shape_print.joined(found[prop], _digest(repr(shape_print.marks(obj.Shape))))
+                    marks = _digest(repr(shape_print.marks(obj.Shape)))
+                    found[prop] = shape_print.joined(shape_print.joined(found[prop], marks), shape_box.NOW)
         except Exception:
             continue
     return found
+
+
+def _is_as(then, obj, prop, now):
+    """Is `then`, the kept digest of a property, today's (`now`), or what an older version wrote for the same?"""
+    if shape_print.same(then, now):
+        return True
+    if prop != "Shape" or not now:
+        return False
+
+    def older(look):
+        shape = obj.Shape
+        kept = shape_print.joined(_digest(_shape_says(shape, look, obj)), _digest(repr(shape_print.marks(shape))))
+        return shape_print.same(then, kept)
+
+    return shape_box.was_right((obj.Document.Name, obj.Name), then, now, older)
 
 
 # -- bringing a design in --------------------------------------------------------------------------
@@ -409,7 +425,7 @@ def changed(component, names, base):
     for name, source in names.items():
         here = doc.getObject(name)
         now = read(here, names, base.get("", {}))
-        if any(not shape_print.same(_then(base, source, p, 0), d) for p, d in now.items()):
+        if any(not _is_as(_then(base, source, p, 0), here, p, d) for p, d in now.items()):
             return True
     return False
 
@@ -607,8 +623,8 @@ class _Writer:
             return [p for p in found if p != "Visibility"], []
         source, wanted = there.Name, []
         for prop in found:
-            here_too = not shape_print.same(_then(self.base, source, prop, 0), now[prop])
-            there_too = not shape_print.same(_then(self.base, source, prop, 1), have.get(prop, ""))
+            here_too = not _is_as(_then(self.base, source, prop, 0), here, prop, now[prop])
+            there_too = not _is_as(_then(self.base, source, prop, 1), there, prop, have.get(prop, ""))
             if there_too and not self.ours:
                 self.theirs = True
                 if here_too:
@@ -697,11 +713,11 @@ def same_shape(a, b):
     """Two bodies' shapes are the same (size, place and number of faces)."""
     if a.isNull() or b.isNull():
         return a.isNull() == b.isNull()
+    one, other = shape_box.plain(a), shape_box.plain(b)
     return (
         abs(a.Volume - b.Volume) <= 1e-6 * max(1.0, abs(b.Volume))
         and abs(a.Area - b.Area) <= 1e-6 * max(1.0, b.Area)
-        and (a.BoundBox.Center - b.BoundBox.Center).Length
-        <= 1e-5 * max(1.0, b.BoundBox.DiagonalLength)
+        and (one.Center - other.Center).Length <= 1e-5 * max(1.0, other.DiagonalLength)
         and len(a.Faces) == len(b.Faces)
         and shape_print.alike(a, b)
     )

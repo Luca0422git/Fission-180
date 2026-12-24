@@ -1153,6 +1153,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Volume, area, box and middle do not tell a shape** (2026-12-24): two holes moved apart, or a ring of holes turned, keep all four,
   and a study went on showing 2.45 where 1.62 was right; toolpaths, linked parts and drawings had the same hole. Anything kept
   for later that depends on a shape asks `shape_print.marks(shape)`. Test it with a change that keeps the part's size.
+- **`shape.BoundBox` is the box of the triangles a shape is drawn with** (2026-12-24): a ring 18 mm across is 17.95 x 17.98 on the
+  screen, another size with another detail; a free-form part not drawn yet has the box of its control points, up to half as large
+  again. Whatever is kept or compared takes `shape_box.plain(shape)`, a size the user or a mesher gets `shape_box.exact(shape)`. To
+  test it: work the value out, draw the shape (`MeshPart.meshFromShape`), work it out again (`shape_box_check.py`).
+- **When the way a kept value is made changes, what users saved must stay right**: mark the new value, and accept an unmarked one if one of
+  the old ways gives it now (`shape_box.was_right`). Test it with files that the released versions themselves saved.
 - **`run_tests.sh` runs the unit tests side by side in ONE profile**: what a test puts there (a material, a setting) is seen by the others
   and by what runs after. Give it a name of its own (process id) and take it away at the end.
 - **Look whether a file's name is free before writing a new one**: `cat > new_test.py` wrote over an old test of the same name;
@@ -1172,3 +1178,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **TechDraw's sheet holds the point under the pointer when its view changes its size** (`AnchorUnderMouse`): what is seen after an
   opening then depends on where the pointer was, and a test whose menu is one row longer turns red. `drawing_ui._keep_middle`
   (2026-12-24). A test that fails on one branch only can still be showing a fault that every user has.
+- **How long a patch takes now** (6.0.1, 2026-12-24): full tests 1 h to 1 h 25, then the release run 1 h 15 to 1 h 55: its Linux part tests
+  the finished program again, and GitHub's machines differ by almost a factor of two (that part may take 150 minutes at most). A
+  background watch here ends after two hours; the run on GitHub goes on without it.

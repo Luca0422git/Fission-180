@@ -79,12 +79,6 @@ def same(kept, now):
     return isinstance(kept, str) and isinstance(now, str) and "." not in kept and kept != "" and kept == without(now)
 
 
-def catch_up(kept, now):
-    """The value to keep from now on for one of an older version that is right at this moment (when a design is
-    opened), None: leave it. (Else it went on being right after the next change that only the marks tell.)"""
-    return now if kept != now and same(kept, now) else None
-
-
 # -- when a design is opened -----------------------------------------------------------------------
 KEPT_IN = (("Fission180SimResult", "simulation"), ("Fission180SimMesh", "simulation"), ("Fission180CamResult", "manufacture"))
 

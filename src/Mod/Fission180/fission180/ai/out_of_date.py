@@ -7,7 +7,7 @@ place: the executor puts line() before the answers of LOOKS_AT_SHAPES."""
 import math
 import time
 
-from .. import shape_id, warn
+from .. import shape_box, shape_id, warn
 
 LOOKS_AT_SHAPES = frozenset((
     "inspect_design", "check_design", "query_geometry", "measure", "physical_properties",
@@ -46,10 +46,11 @@ def _shown_without(doc, ident):
         at = steps.index(step)
         base = getattr(step, "BaseFeature", None) or (steps[at - 1] if at else None)
         one, other = step.Shape, base.Shape
+        box, before = shape_box.plain(one), shape_box.plain(other)  # (not as they are drawn)
         return (
             abs(one.Volume - other.Volume) <= 1e-6 * max(1.0, abs(other.Volume))
-            and one.BoundBox.getPoint(0).isEqual(other.BoundBox.getPoint(0), 1e-6)
-            and one.BoundBox.getPoint(6).isEqual(other.BoundBox.getPoint(6), 1e-6)
+            and box.getPoint(0).isEqual(before.getPoint(0), 1e-6)
+            and box.getPoint(6).isEqual(before.getPoint(6), 1e-6)
         )
     except Exception:
         return False

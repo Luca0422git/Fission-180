@@ -196,8 +196,8 @@ def patch_note(version, base_version):
         first = "**Built on %s's program.**" % base_version
     return (
         "%s Only Fission 180's own files changed since %s, so if you have %s "
-        "or a later patch, **Help > Check for Updates > Update now** installs %s in a minute "
-        "(a few MB, Fission 180 restarts by itself). The downloads below are %s's program with "
+        "or a later patch, **Help > Check for Updates > Update now** installs %s: on "
+        "Windows a small download, on Linux the new AppImage. Fission 180 restarts by itself. The downloads below are %s's program with "
         "%s's Fission 180 files in it."
         % (first, base_version, base_version, version, base_version, version)
     )
