@@ -1,5 +1,7 @@
 # Shape optimization engine: benchmark record, second run
 
+**OUT OF DATE: see shape-3.md.**
+
 **Engine before its last fix:** the engine changes once more after this commit (it made one real part 25 to 30 % softer, says the coordinator); kept for comparison with shape-3.md.
 
 Commit benchmarked: `437216f1248ea82eb70a9df2c191a38a3baef757` (tip of `next/gen-a`; `shape_opt_benchmarks.py --fine`, one job per `--only` case).
