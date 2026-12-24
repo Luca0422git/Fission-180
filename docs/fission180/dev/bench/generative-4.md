@@ -7,7 +7,7 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 
 | Run | State | ok | BAD | Outcome | Weight (g) | Safety factor | Finer mesh (before -> finer) | Weights tried | Verdict | Seconds (whole run) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| cut | running | 14 | 0 | Outcome 1 | 46.84 | 2.35 (asked 2) | 2.06 -> 1.72, 2.35 -> 2.36, 2.37 -> 2.35, 2.36 -> 2.35 | 5 | meets:  |  |
+| cut | finished | 21 | 0 | Outcome 1 | 46.84 | 2.35 (asked 2) | 2.06 -> 1.72, 2.35 -> 2.36, 2.37 -> 2.35, 2.36 -> 2.35 | 5 | meets:  | 902.3 |
 | mill | running | 0 | 0 | | | | |  | |  |
 | print | waiting | 0 | 0 | | | | |  | |  |
 | free | waiting | 0 | 0 | | | | |  | |  |
@@ -192,6 +192,15 @@ generative real ok one Undo takes it away
 generative real ok Redo brings it back
 generative form cut, Outcome 1: As an editable form: safety factor 2.37, 46.74 g.
 generative real ok a form, or the reason and the solid
+[Fission 180] Design from Outcome 1 (3) made from Outcome 1
+generative real ok a form of Outcome 1 in the design 3.1 s, 17313 mm3 (the outcome: 17349)
+generative real ok the kept and avoided bodies are as they were
+generative real ok in the form too the holes are free and the kept bodies whole 0 0
+generative real ok it weighs what the outcome does
+generative real ok one Undo takes it away
+generative real ok Redo brings it back
+generative real ok saved and opened again 1.65 MB
+generative real done 21
 ```
 
 ## mill: what it printed
