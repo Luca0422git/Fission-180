@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > MANAGE > Settings. Category: Simulation. Changes th
 
 ## What it does
 
-Read or change a study's settings; with none given it answers them all. mesh_size: average element size in % of the model's size (default 10, Fusion's; smaller is finer and slower), or mesh_size_mm as a length; element_order parabolic (default, more accurate) or linear; curved_elements; gravity on / off (off by default) and gravity_direction; remove_rigid_body_modes: for a model held by nothing whose loads balance (off by default); contact_tolerance: bodies closer than this (mm, default 0.1) touch; contact_type: the contact touching bodies get (Fusion's automatic contacts: bonded = glued, the default; separation = may open and slide; sliding = slides, never opens; rough = may open, never slides; no_contact = no force between them; offset_bonded = glued, and bodies with a gap up to offset_search glued across it); offset_search: Offset Bonded's search distance (mm, default 1); contacts: a type for one pair ([{bodies: [a, b], type, friction}], Fusion's Contact Manager; automatic = back to contact_type; friction for separation only; offset_bonded also for two bodies with a gap within offset_search); thin_walls: elements at most twice a thin wall's thickness (on); safety_basis yield / ultimate for every body (set_study_material sets one body's; per_body = they differ); keep_results: keep the mesh and results in the design file (on; off keeps only the numbers, the file stays small); adaptive_refinement (Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress changes the most, solve again until the peak von Mises stress changes by less than 10 / 5 / 2 % (low / medium / high; a modal study watches its lowest frequency, a thermal one its range of temperatures; not for buckling or heat over time). modes: how many modes a modal (8) or buckling (3) study finds; preload: a modal study pulled or pressed by its loads vibrates faster or slower (off); frequency_range [lowest, highest] Hz of a modal study (0: no limit); stress_free_temperature (°C, 25): where a thermal_stress study has no stress; heat_over_time: a thermal study finds how the temperatures change from the start on instead of where they end up (it then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / 60). airflow: an electronics_cooling study's room and grid (it has no mesh, gravity or contacts of its own). study: the study's id or name (create_study answers it; default the newest study).
+Read or change a study's settings; with none given it answers them all. mesh_size: average element size in % of the model's size (default 10, Fusion's; smaller is finer and slower), or mesh_size_mm as a length; element_order parabolic (default, more accurate) or linear; curved_elements; gravity on / off (off by default) and gravity_direction; remove_rigid_body_modes: for a model held by nothing whose loads balance (off by default); contact_tolerance: bodies closer than this (mm, default 0.1) touch; contact_type: the contact touching bodies get (Fusion's automatic contacts: bonded = glued, the default; separation = may open and slide; sliding = slides, never opens; rough = may open, never slides; no_contact = no force between them; offset_bonded = glued, and bodies with a gap up to offset_search glued across it); offset_search: Offset Bonded's search distance (mm, default 1); contacts: a type for one pair ([{bodies: [a, b], type, friction}], Fusion's Contact Manager; automatic = back to contact_type; friction for separation only; offset_bonded also for two bodies with a gap within offset_search); thin_walls: elements at most twice a thin wall's thickness (on); safety_basis yield / ultimate for every body (set_study_material sets one body's; per_body = they differ); keep_results: keep the mesh and results in the design file (on; off keeps only the numbers, the file stays small); adaptive_refinement (Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress changes the most, solve again until the peak von Mises stress changes by less than 10 / 5 / 2 % (low / medium / high; a modal study watches its lowest frequency, a thermal one its range of temperatures; not for buckling or heat over time). modes: how many modes a modal (8) or buckling (3) study finds; preload: a modal study pulled or pressed by its loads vibrates faster or slower (off); frequency_range [lowest, highest] Hz of a modal study (0: no limit); stress_free_temperature (°C, 25): where a thermal_stress study has no stress; heat_over_time: a thermal study finds how the temperatures change from the start on instead of where they end up (it then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / 60). shape: a shape_optimization study's criteria (it has no mesh or contacts of its own). airflow: an electronics_cooling study's room and grid (it has no mesh, gravity or contacts of its own). study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
@@ -38,11 +38,12 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `frequency_range` | array of 2 numbers |  |  |  | modal: only modes between these (Hz; 0: no limit) |
 | `stress_free_temperature` | number |  |  |  | thermal_stress: °C at which it has no stress |
 | `shake` | object or boolean |  |  |  | modal: the steady swinging at a frequency, with what is given of these; true / false: on / off |
+| `shape` | object |  |  |  | shape_optimization, any of: goal stiff (default) or light (the lightest that passes); percent that stays (30) or mass_g; what the check must show: safety (2, 15 at most), movement mm; thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube mm; make any, print (up +z, overhang 45), mill (ways [+z, -z], tool mm), cut (along z); keep_loaded (true), depth mm |
 | `heat_over_time` | object or boolean |  |  |  | thermal: the temperatures over time, with what is given of these; true / false: on / off |
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `mesh_size`, `mesh_size_mm`, `element_order`, `curved_elements`, `gravity`, `gravity_direction`, `remove_rigid_body_modes`, `contact_tolerance`, `contact_type`, `offset_search`, `contacts`, `thin_walls`, `safety_basis`, `keep_results`, `adaptive_refinement`, `local_mesh_controls`, `simplify`, `type`, `airflow`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `mesh_size`, `mesh_size_mm`, `element_order`, `curved_elements`, `gravity`, `gravity_direction`, `remove_rigid_body_modes`, `contact_tolerance`, `contact_type`, `offset_search`, `contacts`, `thin_walls`, `safety_basis`, `keep_results`, `adaptive_refinement`, `local_mesh_controls`, `simplify`, `type`, `shape`, `airflow`. The example below shows a real one.
 
 ## Errors
 
@@ -95,7 +96,40 @@ Done: Study 1 - Static Stress's settings changed.
 "type":"static_stress"}
 ```
 
-## Example 2: an Electronics Cooling study: a warm room, air under the board too, a first look
+## Example 2: a Shape Optimization study: 35 % of the weight, both sides the same, safety factor 3
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40], "name": "base"}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10}},
+  {"tool": "create_study", "args": {"type": "shape_optimization"}},
+  {"tool": "add_constraint", "args": {"kind": "fixed", "on": [{"face": {"normal": [-1, 0, 0], "count": 1}}]}},
+  {"tool": "add_load", "args": {"kind": "force", "on": [{"face": {"normal": [1, 0, 0], "count": 1}}], "magnitude": 500, "direction": "vector", "vector": [0, 0, -1]}},
+  {"tool": "study_settings", "args": {"shape": {"percent": 60, "cube": 2.5}}}
+]
+```
+
+The call:
+
+```json
+{"tool": "study_settings", "args": {"shape": {"percent": 35, "mirror": ["y"], "safety": 3}}}
+```
+
+The answer:
+
+```text
+Study 1 - Shape Optimization: Stiffest at 35 % of the weight, same on both sides in Y.
+{"study":"Study 1 - Shape Optimization",
+"id":"SimStudy",
+"type":"shape_optimization",
+"shape":{"goal":"stiff","percent":35,"safety":3,"movement":0,"thinnest":0,"detail":"medium","cube":2.5,"keep_loaded":true,"depth":0,"mirror":["y"],"make":"any"},
+"gravity":false}
+```
+
+## Example 3: an Electronics Cooling study: a warm room, air under the board too, a first look
 
 Starting from this design (made by these calls):
 
