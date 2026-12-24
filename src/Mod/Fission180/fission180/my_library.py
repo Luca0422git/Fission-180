@@ -14,6 +14,7 @@ my_library_ui.py). No Qt when it is imported.
     LibraryError is said to the person as it is."""
 
 import os
+import tempfile
 
 import FreeCAD as App
 
@@ -493,12 +494,52 @@ class Mechanical:
         return home_core.load_thumbnail(entry.path, versions.path_key(entry.path), os.path.join(cache_folder(), "pictures"))[2]
 
     def can_take(self, path):
-        return path.lower().endswith(core.CAD_SUFFIXES + (".fcstd",)) and os.path.isfile(path)
+        """A CAD file or a design; a zip with STEP files and nothing electronic (that one is the electronic half's)."""
+        if not os.path.isfile(path):
+            return False
+        if path.lower().endswith(".zip"):
+            from .ecad import zipped
+
+            try:
+                found = zipped.look(path)
+            except ValueError:
+                return False
+            return bool(found.steps) and not found.electronic
+        return path.lower().endswith(core.CAD_SUFFIXES + (".fcstd",))
+
+    @staticmethod
+    def _add_zip(path, category, facts):
+        """The STEP files of a zip, each a part; (entries, sentences)."""
+        import shutil
+
+        from .ecad import zipped
+
+        os.makedirs(cache_folder(), exist_ok=True)
+        folder = tempfile.mkdtemp(prefix="zip-", dir=cache_folder())
+        try:
+            try:
+                files, notes = zipped.unpack(path, folder)
+            except ValueError as exc:
+                raise LibraryError(str(exc))
+            entries = []
+            for one in files:
+                if str(one).lower().endswith(zipped.STEPS):
+                    entry, more = add_step(str(one), category=category, **dict(facts, source=facts.get("source") or os.path.basename(path)))
+                    entries.append(entry)
+                    notes += more
+            return entries, notes
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
 
     def add_files(self, paths, category=core.OTHER, **facts):
         report = core.Report()
         for path in paths:
             try:
+                if path.lower().endswith(".zip"):
+                    entries, notes = self._add_zip(path, category, facts)
+                    report.added += entries
+                    report.notes += notes
+                    continue
                 add = add_design if path.lower().endswith(".fcstd") else add_step
                 entry, notes = add(path, category=category, **facts)
                 report.added.append(entry)
@@ -519,4 +560,52 @@ class Mechanical:
         return remove(entry)
 
 
+class Hardware:
+    """Fission 180's own standard parts (INSERT > Hardware...), found by the same search. Inserting one opens that dialog with the
+    part chosen, since it also makes the hole."""
+
+    kind = "mechanical"
+    CATEGORY = "Standard Hardware"
+
+    def __init__(self):
+        self._found = {}  # key -> hardware_core.search's row
+
+    def owns(self, entry):
+        return entry.origin == core.FISSION
+
+    def _entry(self, row, name, noun):
+        key = "hardware:" + "|".join(str(row[k]) for k in ("standard", "size", "length", "thread", "variant") if k in row)
+        self._found[key] = row
+        return core.Entry(key, name, self.CATEGORY, words=noun, origin=core.FISSION, source="Fission 180, from the public standards")
+
+    def search(self, words, category="", limit=200):
+        from . import hardware_core
+
+        if category and core.clean_category(category) != self.CATEGORY:
+            return []
+        if words.strip():
+            return [self._entry(row, row["label"], words) for row in hardware_core.search(words, min(limit, 40))]
+        if not category:
+            return []  # (thousands of sizes: they show when searched for, or in their category)
+        found = []
+        for kind, label in hardware_core.KINDS:
+            standard = hardware_core.standards(kind)[0][0]
+            found.append(self._entry({"standard": standard, "size": hardware_core.default_size(standard)}, label, label))
+        return found[:limit]
+
+    def categories(self):
+        from . import hardware_core
+
+        return {self.CATEGORY: len(hardware_core.KINDS)}
+
+    def insert(self, entry, doc):
+        from . import my_library_ui
+
+        row = self._found.get(entry.key)
+        if row is None:
+            raise LibraryError("Search for %s again." % entry.name)
+        return my_library_ui.open_hardware(row)
+
+
 PROVIDER = Mechanical()
+MORE_PROVIDERS = (Hardware(),)
