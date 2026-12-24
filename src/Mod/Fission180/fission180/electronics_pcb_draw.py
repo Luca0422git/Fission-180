@@ -14,7 +14,7 @@ import math
 
 from . import electronics_draw as draw
 from .compat import QtCore, QtGui
-from .ecad import board_ops, items, place
+from .ecad import board_ops, dimension, items, place
 
 MM = 1_000_000
 SHOWN = ("F.SilkS", "B.SilkS", "Edge.Cuts", "Dwgs.User", "Cmts.User", "Eco1.User", "Eco2.User", "Margin")
@@ -91,6 +91,16 @@ def _padlock(zone):
     return [("line", [(bow[0][0], y)] + bow + [(bow[-1][0], y)], 0.45 * k, "hole"), ("line", [(bow[0][0], y)] + bow + [(bow[-1][0], y)], 0.25 * k, "probe"),
             ("area", [[(px + (0.1 * k if px > x else -0.1 * k), py + (0.1 * k if py > y else -0.1 * k)) for px, py in body]], "hole"),
             ("area", [body], "probe")]
+
+
+def dimension_prims(one):
+    """A dimension or an alignment mark as primitives, [] for what is not drawn (a table, a barcode)."""
+    drawn = dimension.prims(one)
+    if drawn is None:
+        return []
+    out = [("line", points, width, None) for width, points in drawn.lines]
+    out += [("ring", x, y, r, width, None) for width, x, y, r in drawn.circles]
+    return out + [draw.text_of(text, x, y, style, None, angle) for text, style, x, y, angle in drawn.texts]
 
 
 def _shape_prims(shape, colour=None):
@@ -274,6 +284,9 @@ class Picture:
         item = draw.Item
         if one.hidden:
             return []
+        if one.kind == "other":
+            prims = dimension_prims(one)
+            return [item(one.uid, one.layer, prims, 1)] if prims else []
         if one.kind in ("text", "textbox") and one.points:
             text = items.shown_text(one.text, self.board)
             if one.kind == "text":

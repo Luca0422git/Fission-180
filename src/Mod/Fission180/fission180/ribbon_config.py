@@ -2983,7 +2983,7 @@ ELEC_PCB_MODIFY = group(
         SEP,
         item("Name", "Fission180_ElecPcbName", "elec_name", "N"),
         item("Value", "Fission180_ElecPcbValue", "elec_value", "V"),
-        item("Replace", None),
+        item("Replace", "Fission180_ElecPcbReplace", "elec_replace"),
         SEP,
         item("Miter", "Fission180_ElecPcbMiter", "elec_miter"),
         item("Split", "Fission180_ElecPcbSplit", "elec_split"),
@@ -3003,7 +3003,7 @@ ELEC_PCB_DOCUMENT = group(
         item("Circle", "Fission180_ElecPcbCircle", "sk_circle"),
         item("Rectangle", "Fission180_ElecPcbRectangle", "sk_rectangle"),
         item("Polygon Shape", "Fission180_ElecPcbPolygon", "elec_polygon"),
-        item("Dimension", None),
+        item("Dimension", "Fission180_ElecPcbDimension", "elec_dimension"),
     ],
 )
 ELEC_PCB_RULES = group(
