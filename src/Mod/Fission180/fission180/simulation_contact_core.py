@@ -73,8 +73,9 @@ def pressed_in(pin, hole, way):
 
 
 # How long a solve takes, measured on two hooks (10 012 and 12 743 nodes, one core): about 25 rounds for every
-# element of the rounded edges that a part goes along, 0.1 to 0.17 ms a node each: 46 and 115 minutes. Others of
-# that size needed three tries, 69 and 78 minutes. That is all that is known, so no figure for other studies.
+# element of the rounded edges that a part goes along, 0.1 to 0.17 ms a node each: 46 and 115 minutes. With the
+# softer start (SOFT_TRIES) the same two took 29 and 60, others of that size 28 and 29, on a busy machine. That is
+# all that is known, so no figure for other studies.
 ROUNDS, PER_NODE = 25.0, 1.0e-4
 BEND_NODES = 40.0  # for every element of size x size on a rounded edge: the mesh round it is small too
 LONG = 300.0  # seconds that are worth a word
@@ -91,7 +92,7 @@ def lasts(way, size, nodes):
 
 
 def lasts_text(seconds):
-    return "takes roughly 1 to 3 hours" if ALIKE[0] <= seconds <= ALIKE[1] else "can take hours"
+    return "takes roughly half an hour to 2 hours" if ALIKE[0] <= seconds <= ALIKE[1] else "can take hours"
 
 
 def coarse_bend(radius, size):

@@ -49,7 +49,7 @@ class TestLasts(unittest.TestCase):
 
     def test_a_figure_only_for_what_was_measured(self):
         for way, nodes in ((12.0, 10012), (14.8, 12743)):
-            self.assertIn("1 to 3 hours", contact.lasts_text(contact.lasts(way, 0.1, nodes)))
+            self.assertIn("half an hour to 2 hours", contact.lasts_text(contact.lasts(way, 0.1, nodes)))
         for seconds in (400.0, 20000.0):
             self.assertEqual(contact.lasts_text(seconds), "can take hours")
 
