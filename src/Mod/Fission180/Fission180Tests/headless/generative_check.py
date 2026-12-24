@@ -137,6 +137,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
+STATE["unlaid"] = False
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
@@ -189,12 +190,22 @@ def stand_in():
             read[-1].importBrepFromString(text)
         return Made(read[0].common(slab).fuse(read[1:]))
 
+    def lay(made, shape, keep, step, tell):
+        from fission180 import form_cage
+
+        if STATE["unlaid"]:
+            from fission180.voxel_core import VoxelError
+
+            raise VoxelError("This body could not be made into a form.")
+        return form_cage.box(74.0, 14.0, 6.0, (8, 3, 2), (30.0, 0.0, 5.0)).to_text()
+
     gen.ENGINE.update(
         optimize=optimize,
         solid=solid,
         setup=lambda study, keep, row, step: Setup(row),
         cases=lambda setup, grid, solid_: ["case"],
         check=Check,
+        form=lay,
     )
     gen._PROBLEM["text"] = None
 
@@ -261,12 +272,12 @@ def the_space():
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
     # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
-    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 and a cube and 8 mm more all
-    # round, but for a round of 7.2 mm at its foot
+    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 and a cube and 3.2 mm more all
+    # round, but for a round of 2.88 mm at its foot
     import numpy as np
 
     high = (np.arange(20000) + 0.5) / 20000 * 5
-    wide = core.step_for(space.box, gen.settings(study)) + 8 - 7.2 + np.sqrt(7.2**2 - (7.2 - high) ** 2)
+    wide = core.step_for(space.box, gen.settings(study)) + 3.2 - 2.88 + np.sqrt(2.88**2 - np.maximum(2.88 - high, 0) ** 2)
     in_box = np.minimum(wide, 5)  # (the box ends 5 mm beside the bosses, on three sides)
     corner = lambda x, y: np.array([np.minimum(np.sqrt(np.maximum(w * w - ((np.arange(400) + 0.5) / 400 * min(x, w)) ** 2, 0)), y).mean() * min(x, w) for w in wide[100::200]])
     area = 400 + 20 * (3 * in_box + wide)
@@ -309,6 +320,7 @@ def sheets():
     space = gen.Space(study, cut)
     near(space.box[2], 0.0, "level with the bodies' lower faces")
     near(space.box[5], 10.0, "and with their upper ones")
+    check("one sheet 10 mm thick" in space.sheet and not gen.Space(study).sheet, "which the outcome says", space.sheet)
     near(space.shape.Volume, (space.box[3] - space.box[0]) * (space.box[4] - space.box[1]) * 10 - 2 * math.pi * 160, "all of the sheet but the holes")
     left.Tip.Shape = left.Tip.Shape.fuse(Part.makeBox(4, 4, 6, V(-10, -10, 10)))
     doc.recompute()
@@ -339,9 +351,9 @@ def mouths():
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print"))), cone(9, 17, 8), "a round boss: all of its end face")
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("print", 60.0))), cone(9, 9 + 8 / math.sqrt(3), 8), "as steep as the printer needs")
     near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, how("cut"))), math.pi * 81 * 8, "straight for cutting")
-    # (17 mm wide, a round of 7.2 mm taken off its foot: Pappus)
-    off = 2 * math.pi * (17 - 7.2 * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * (1 - math.pi / 4) * 7.2**2
-    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), math.pi * 17**2 * 8 - off, "a round that starts flush with the end face")
+    # (12.2 mm wide, a round of 2.88 mm taken off its foot: Pappus)
+    off = 2 * math.pi * (12.2 - 2.88 * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * (1 - math.pi / 4) * 2.88**2
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), math.pi * 12.2**2 * 8 - off, "a round that starts flush with the end face")
     plate = Part.makeBox(80, 60, 10, V(-20, -30, 0)).cut(hole)
     near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), cone(8, 16, 8), "a hole in a plate: a ring round it")
     wall = Part.makeBox(4, 60, 20, V(10, -30, 10))
@@ -637,6 +649,67 @@ def the_real_study():
     App.closeDocument(doc.Name)
 
 
+def a_form():
+    """An outcome as a form: one undo step, the kept bodies exact and the rest of the study's rooms free, however it is pulled."""
+    from fission180 import form_cage
+
+    doc, left, right, away = design("Form")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    gen.change_settings(study, {"detail": "draft"})
+    STATE.update(follow=False, asked=[], first=None)
+    Check.ratio, STATE["safety"] = 1.5, 2.0
+    gen.generate(study).wait(60)
+    obj = gen.outcomes(study)[0]
+    check(not gen.no_form(obj), "a part that holds can become a form", gen.no_form(obj))
+    space = gen.Space(study)
+    solids = [gen.bodies.global_shape(b) for b in (left, right)]
+
+    def sound(body, what):
+        shape = gen.bodies.global_shape(body)
+        check(shape.isValid() and len(shape.Solids) == 1, "%s: one sound solid" % what)
+        check(sum(k.cut(shape).Volume for k in solids) < 1e-3, "%s: the kept bodies are whole in it" % what)
+        check(sum(t.common(shape).Volume for t in space.taken) < 1e-3, "%s: what stays free is free" % what)
+        return shape.Volume
+
+    before = doc.UndoCount
+    body = gen.create(obj, "form")
+    check(doc.UndoCount == before + 1, "one undo step", doc.UndoNames)
+    was = sound(body, "the form")
+    lead = next(o for o in body.Group if getattr(o, "Proxy", None) is not None and any(isinstance(getattr(o, p), str) and '"points"' in getattr(o, p) for p in o.PropertiesList))
+    prop = next(p for p in lead.PropertiesList if isinstance(getattr(lead, p), str) and '"points"' in getattr(lead, p))
+    cage = form_cage.Cage.from_text(getattr(lead, prop))
+    setattr(lead, prop, cage.copy([(x, y * 1.5, z * 1.6 - 3) for x, y, z in cage.points]).to_text())
+    doc.recompute()
+    check(sound(body, "pulled wider") > 1.1 * was, "and pulled it is another part")
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180_generative_"), "form.FCStd")
+    name, wide, label = body.Name, body.Shape.Volume, obj.Name
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    near(doc.getObject(name).Shape.Volume, wide, "saved and opened again")
+    doc.recompute()
+    near(doc.getObject(name).Shape.Volume, wide, "and recomputed")
+    check(not gen.no_form(doc.getObject(label)), "the outcome can still become a form")
+    App.closeDocument(doc.Name)
+    os.remove(path)
+    os.rmdir(os.path.dirname(path))
+    doc, left, right, away = design("No Form")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    STATE["unlaid"] = True
+    gen.generate(study).wait(60)
+    STATE["unlaid"] = False
+    obj, count = gen.outcomes(study)[0], len(doc.Objects)
+    try:
+        gen.create(obj, "form")
+        check(False, "no form was laid: it is refused")
+    except gen.GenerativeError as exc:
+        check("solid body" in str(exc) and len(doc.Objects) == count, "no form was laid: refused in words, nothing is left behind", str(exc))
+    check(gen.create(obj, "solid") is not None, "the solid is there all the same")
+    App.closeDocument(doc.Name)
+
+
 def renumbered():
     """A change of the design that gives the faces other numbers: the loads and the room in front of them follow."""
     doc, left, right, away = design("Renumbered")
@@ -764,7 +837,7 @@ def main():
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, sheets, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, renumbered, turned, thin_ones, others_stay, refusal):
+    for one in (studies_apart, checks_before, the_space, sheets, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
         start = time.time()
         try:
             one()

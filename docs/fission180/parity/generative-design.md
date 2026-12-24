@@ -14,7 +14,7 @@ of making, and lets a person compare them. Fission 180 does it on the person's o
 | Obstacle offset | Clearance in Study Settings | there |
 | Symmetry planes | Symmetry: up to three planes, in the middle or at a typed place | there |
 | Structural constraints and loads, load cases, gravity | The Simulation's own dialogs, on the kept bodies | there |
-| Objectives: minimise mass with a safety factor; maximise stiffness with a mass target; displacement limit | The same, and both at once | there |
+| Objectives: minimise mass with a safety factor; maximise stiffness with a mass target; displacement limit | The same, and both at once, with one safety factor for both. Without a target mass the stiffest part gets heavier until it holds | there |
 | Unrestricted, additive (orientation, overhang angle, thickness) | Unrestricted, 3D print (build directions, angle; the thinnest wall in Study Settings) | there |
 | Milling 3 axis (tool directions, diameter, shoulder length) | Milling (sides, diameter, how deep the cutter reaches) | there |
 | 2 axis cutting | Cutting (along X, Y or Z) | there |
