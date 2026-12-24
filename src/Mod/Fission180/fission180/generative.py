@@ -548,7 +548,7 @@ def _in_front(study, keep, how=None, outs=None):
                 if type(face.Surface).__name__ != "Plane":
                     continue
                 deep = math.sqrt(face.Area)
-                room = _open_room(face.OuterWire, face.normalAt(0, 0), deep, 0.25 * deep, how.front())
+                room = _open_room(face.OuterWire, face.normalAt(0, 0), deep, 0.25 * deep, how.front(), strip=True)
                 rooms = [s for s in room.cut(keep).Solids if s.Volume > 0]
                 out += rooms
                 if outs is not None:
@@ -1773,6 +1773,7 @@ class Run:
         if found:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
+            row["doubt"] = shape_study_core.only_by_a_bound(found, *core.asked_of(goal))  # (a crease nobody can judge: it is not said that it failed)
             row["unsure"] = found.get("once") is not None or bool(found.get("rising") or found.get("coarse"))  # (no pass, though its number is above the limit)
             row["met"] = getattr(box["result"], "met", None) is not False or self._may_be_thin(task, box["result"])  # (the way of making, on its cubes)
             row["missed"] = "" if row["met"] else str((list(getattr(box["result"], "notes", None) or []) or [""])[0]).partition(":")[0].rstrip(".")
@@ -1798,7 +1799,7 @@ class Run:
             flaw = (getattr(box["made"], "facts", None) or {}).get("needles")
             if flaw:  # (the study may find more stress there than there is)
                 log("%s: outcome %d, the solid of this body has %s" % (self.label, task.number, flaw))
-            row["answers"] = [{"safety": a.get("safety"), "movement": a.get("movement")} for a in box.get("answers") or [found]]
+            row["answers"] = [core.answer_kept(a) for a in box.get("answers") or [found]]
             task.tries.append(row)
             again = self._next(task) if found.get("safety") is not None else None  # (no strength to compare with: no weight changes that)
             if again is not None:
@@ -1890,7 +1891,7 @@ class Run:
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
         state = core.UNCHECKED if not found or found.get("safety") is None or found.get("once") is not None or found.get("rising") or (
-            found.get("coarse") and shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[0] == shape_study_core.UNKNOWN) else (
+            shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[0] == shape_study_core.UNKNOWN) else (
             core.MEETS if best["good"] else core.BELOW)
         unmade = ""  # why it is not to be recommended though it holds
         if box["make"]["level"] == 2:
@@ -1953,7 +1954,7 @@ class Run:
         if form:
             had = form.get("found") or {}
             row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make"), "broke": form.get("broke", ""), "coarse": had.get("coarse") or "", "near": form.get("near") or "",
-                           "answers": [{"safety": a.get("safety"), "movement": a.get("movement")} for a in form.get("answers") or []]}
+                           "answers": [core.answer_kept(a) for a in form.get("answers") or []]}
         self._ready = (task, row, box["text"], best["made"].shape, form["cage"] if form else "")
         self._write()
 

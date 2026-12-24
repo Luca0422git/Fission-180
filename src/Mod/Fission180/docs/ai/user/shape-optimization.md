@@ -45,6 +45,10 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
   more material stay.
 - **Amber, "Close to the limit ... it still got worse with every finer mesh"**: some spot works harder the closer one looks, and what
   is left to your limit is less than what the last look took away. Let a bit more material stay.
+- **"The highest stress is in a crease between two flat faces of the new skin"**: your part is rounder there than its flat faces, so the
+  mean around that place counts, not one point. That is cautious: the real stress is up to a quarter lower.
+- **Amber, "the safety factor is somewhere between ... and ..."**: the number comes from a spot nobody can judge exactly, for example a
+  very sharp crease. Put a fillet there, or let a bit more material stay.
 - **Just enough** is checked two or three times, each time with a finer mesh, and the lowest number counts. So a part that seems to
   pass may still turn out red.
 - **Too strong after too weak**: once both are known, the card offers the weight between them.

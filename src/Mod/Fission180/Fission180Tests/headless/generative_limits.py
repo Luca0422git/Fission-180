@@ -447,6 +447,31 @@ def thin_ribs():
     App.closeDocument(doc.Name)
 
 
+def a_crease_nobody_can_judge():
+    """1.77 of 2 with the careful bound for a steep crease, 2.1 without: not checked, not weak; other limits judge it by both numbers."""
+    doc, left, right, away, study = ready("Crease", materials=["aluminium"])
+    tried, core.TRIES = core.TRIES, 1
+    Check.ratio, STATE["doubt"] = 0.9, 1.5
+    try:
+        row = made(study)
+        check(row["state"] == core.UNCHECKED and "somewhere between 1.8 and 2.7" in row["why"] and core.reasons([row])[0] is None, "amber: not checked, never recommended", (row["state"], row["why"]))
+        gen.change_settings(study, {"light": {"safety": 1.2}})
+        row = gen.rows(study)[0]
+        check(row["state"] == core.MEETS, "a lower limit that even the careful number keeps: it holds", (row["state"], row["why"]))
+        gen.change_settings(study, {"light": {"safety": 2.5}})
+        row = gen.rows(study)[0]
+        check(row["state"] == core.UNCHECKED and "wanted 2.5" in row["why"], "one between the two: still nobody knows", (row["state"], row["why"]))
+        gen.change_settings(study, {"light": {"safety": 3.0}})
+        check(gen.rows(study)[0]["state"] == core.BELOW, "above both: it does not hold", gen.rows(study)[0]["why"])
+        gen.change_settings(study, {"light": {"safety": 2.0}})
+        core.TRIES = 2
+        row = made(study)
+        check(row["tries"] == 2, "the search goes on as after any body that is not sure to hold", row["tries"])
+    finally:
+        core.TRIES, STATE["doubt"] = tried, None
+    App.closeDocument(doc.Name)
+
+
 def nothing_left_behind():
     """9: folders of megabytes in the computer's temporary place."""
     from fission180 import shape_study_make
@@ -592,7 +617,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_crease_nobody_can_judge, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

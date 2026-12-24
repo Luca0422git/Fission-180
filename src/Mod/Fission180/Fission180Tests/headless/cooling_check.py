@@ -179,9 +179,9 @@ def fan():
     for other in ("closed", "vents"):
         if other in DONE:
             expect("a fan is better than %s" % other, chip(done)["highest"] < chip(DONE[other])["highest"] - 2.0)
-    # On the Normal grid the chip shows 64.7 degrees and is green against 85, with "84" in the documents. That 84 is the bound, not
+    # On the Normal grid the chip shows 64.7 degrees and is green against 85, with "80" in the documents. That 80 is the bound, not
     # the estimate: the highest value of the swing, plus the grid's doubt (4.0), plus 20 % of the rise for turbulent air and
-    # 18 % for how the fan's air divides between the slots, all added up though they hardly come together. A green means that
+    # 9 % for how the fan's air divides between the slots, all added up though they hardly come together. A green means that
     # even the bound is under the limit. What the study puts no number on (a real case was never measured) is not in it.
     part = chip(done)
     top = max(part["highest"], part["peak"]) + max(cooling_core.MARGIN, part["unsure"] + part["warmer"])
@@ -283,6 +283,27 @@ def through_a_part():
 
 
 @case
+def across_the_air():
+    """A gap lost behind 0.15 mm of air that the grid has, and a gap round a pin that is small beside the parts it joins: the chip
+    is not judged. Drawn so that the grid has the gap, the first chip is far warmer."""
+    from Fission180Tests.headless import cooling_setup_check as setup
+
+    warm = {}
+    for gap in (0.09, 0.11):
+        study, _parts = setup.pile(setup.bossed(gap), power=5.0, limit=205.0)
+        done = solve(study, 12000)
+        part = chip(done)
+        warm[gap] = part["highest"]
+        print("cooling    behind thin air, gap %g mm: chip %.1f, %s" % (gap, part["highest"], cooling_core.judged_words(done, part)), flush=True)
+        if gap < 0.1:
+            expect("the chip behind thin air is not judged", cooling_core.judged_words(done, part).startswith("Not judged: a gap"))
+            expect("it says through which air", "between Chip and Spreader (0.15 mm)" in " ".join(cooling.said(study)), str(cooling.said(study)))
+        else:
+            expect("no gap is lost", part["why"] is None, str(part["why"]))
+    expect("the lost gap hid much", warm[0.11] > warm[0.09] + 30.0, str(warm))
+
+
+@case
 def fans_slots():
     """The three slots a fan with a fixed flow blows out by have one cell across on this grid, two on a study's. That is no
     longer charged as air too much, and what is left of the doubt is wider than what six cells change. Without a fan, or with
@@ -298,7 +319,7 @@ def fans_slots():
         (cells, _vents, split), _runs = cooling._given_flow(case, result.grid, result.solid, openings, result.velocity)
         middle = result.grid.centers()[0]
         in_wall = cells[(middle > 118) & (middle < 120)].any()
-        left, _split = cooling._gap_notes(result, case, openings)
+        left, _split, _wide = cooling._gap_notes(result, case, openings)
         print("cooling    slots given %s, split %.3f, gap doubt %.3f of %.3f, chip %.2f, unsure %.2f, warmer %.2f" % (
             in_wall, split, cooling_core.grid_doubt(left), cooling_core.grid_doubt(result.notes), chip(done)["highest"],
             chip(done)["unsure"], chip(done)["warmer"]), flush=True)

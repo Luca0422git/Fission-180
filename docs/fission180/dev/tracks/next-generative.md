@@ -53,7 +53,8 @@ part says how many that were.
 - **"Any shape" may now fill the 45 degree slopes beside a hole's mouth, as a print may.** It had a round there, which left it less room:
   one reason it came out heavier. Same part, 45 g asked for: 0.197 mm and a safety factor of 2.46 with slopes (47.1 g), 0.247 mm and
   2.14 with rounds (45.1 g). In front of a FLAT face that is held or loaded it keeps a strip one cube wide: without it new material
-  stood on the face's edge in a sharp notch, and a 20 g part fell from 3.59 to 1.37.
+  stood on the face's edge in a sharp notch, and a 20 g part fell from 3.59 to 1.37. A print keeps that strip beside a face that
+  looks sideways: on the second mesh 2.08 instead of 1.63, for a part that moves 15 % more. One part each.
 - **Thin ribs are a note, not a fault, for "any shape"** when you typed no thinnest wall. The strength check then has to have two
   elements across the thinnest rib; where no mesh here gets that fine, the part is "Not checked". A thickness you type stays a limit, and so do a
   print's and a cutter's own. (43 g held with 2.54 and was left out for 48.7 g.)

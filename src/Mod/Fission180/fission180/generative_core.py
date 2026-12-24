@@ -238,6 +238,11 @@ def judged(row, chosen):
     return row
 
 
+def answer_kept(answer):
+    """What of one mesh's answer stays with the outcome: all that other limits need to judge it by."""
+    return {k: answer[k] for k in ("safety", "movement", "surely", "open", "rough") if answer.get(k) is not None}
+
+
 def _verdict(row, goal):
     """(state, why) of a body with the "answers" of all its checks (and "broke": why the last one gave none) by the limits of `goal`."""
     asked = asked_of(goal)
@@ -647,7 +652,7 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True)
         next_ = max((t for t in lighter if (t.get("shape") == best.get("shape")) == own), key=lambda t: t["mass"], default=None)
         if next_ is not None:
             why.append("%s with %s %s" % ("this shape" if own else "another shape", say(next_["mass"]),
-                                          "is too close to the limit to rely on" if next_.get("unsure") and (next_.get("found") or 0) >= goal["safety"] else "did not hold"))
+                                          "is too close to the limit to rely on" if next_.get("doubt") or next_.get("unsure") and (next_.get("found") or 0) >= goal["safety"] else "did not hold"))
         elif own:
             floor = any(t.get("floor") for t in mine)
             if floor:
