@@ -189,6 +189,50 @@ def fan():
            "%.2f, by hand %.2f" % (leaves, by_hand))
 
 
+@case
+def two_at_once():
+    """Two studies solved side by side, each in a program of its own, get the numbers they get alone, to the last digit."""
+    cells = int(os.environ.get("COOLING_CELLS", 15000))
+    kept = cooling_core.GRIDS
+    cooling_core.GRIDS = tuple((key, words, cells) for key, words, _n in kept)
+    try:
+        studies = [boxed(True, False)[0], boxed(True, True, flow=3.0)[0]]
+        jobs = [sim.Job(study) for study in studies]
+        end, together = time.time() + 1200, False
+        while "running" in [job.poll() for job in jobs] and time.time() < end:
+            together = together or all(job.stage == "air" and job.share > 0.0 for job in jobs)
+            time.sleep(0.02)
+        expect("both done", [job.state for job in jobs] == ["done", "done"], str([(job.state, job.message) for job in jobs]))
+        expect("both were at it at the same time", together)
+        side = [cooling.cooling_of(study) for study in studies]
+        for study, done in zip(studies, side):
+            alone = sim.solve(study, timeout=1200)["cooling"]
+            print("cooling    side by side %.4f, alone %.4f" % (chip(done)["highest"], chip(alone)["highest"]), flush=True)
+            expect("the same alone", [p["highest"] for p in done["parts"]] == [p["highest"] for p in alone["parts"]],
+                   "%s %s" % (done["parts"], alone["parts"]))
+    finally:
+        cooling_core.GRIDS = kept
+
+
+@case
+def screw_holes():
+    """A Vent on a lid whose only holes are four for screws cools as little as those holes do without it."""
+    study, parts = boxed(False, False)
+    doc, lid = study.Document, parts["lid"].Shape
+    for x in (6, 114):
+        for y in (6, 74):
+            lid = lid.cut(Part.makeCylinder(1.6, 4, V(x, y, 37)))
+    doc.removeObject(parts["lid"].Name)
+    lid = make_body(doc, lid.removeSplitter(), "Lid")
+    designs.set_material(lid, "abs")
+    doc.recompute()
+    without = chip(solve(study, 40000))["highest"]
+    sim.add_item(study, "load", "vent", [(lid, designs.face_of(lid, lambda f: f.CenterOfMass.z > 39.9))])
+    warm = chip(solve(study, 40000))["highest"]
+    print("cooling    screw holes: chip %.1f without the Vent, %.1f with it" % (without, warm), flush=True)
+    expect("no cooler than those holes make it", warm > without - 0.03 * (without - 25.0), "%.1f, %.1f" % (without, warm))
+
+
 def shine_by_hand(faces, emissivity=None):
     """W that bare steel faces [(m2, K over the room)] radiate to the room at 25 °C."""
     if emissivity is None:

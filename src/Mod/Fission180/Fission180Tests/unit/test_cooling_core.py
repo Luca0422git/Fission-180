@@ -118,6 +118,69 @@ class Doubt(unittest.TestCase):
         done["parts"][0]["unsure"] = 5.0
         self.assertNotIn("Do not rely", " ".join(cool.sentences(done)))
 
+    def _part(self, highest=60.0, **more):
+        done = dict(result(60.0 if highest is None else highest, 85.0), room=25.0, steady="settled")
+        done["parts"][0].update(more, highest=highest)
+        return done, done["parts"][0]
+
+    def test_a_part_that_is_not_on_the_grid_as_drawn(self):
+        for why, highest in (("gap", 40.0), ("thin", 40.0), ("wall", 40.0), ("small", None), ("opening", None)):
+            done, part = self._part(highest, why=why, state="rough" if highest is None else "ok", unsure=1.0 if highest else None)
+            self.assertEqual(cool.judged(done, part), "rough", why)
+            self.assertEqual(cool.judged_words(done, part), cool.WHY[why][0])
+            self.assertEqual(cool.short_headline({"cooling": done}), ("meets", "U1 is not judged"))
+            said = " ".join(cool.sentences(done))
+            self.assertIn("U1 is not judged against its limit of 85 °C: it ", said)
+            self.assertNotIn("cool enough", said)
+            self.assertNotIn("iner grid", said.lower())
+            self.assertEqual(cool.table_rows(done)["parts"][0][1][1], "40 °C" if highest else "-")
+            cool.sure_words(done), cool.middle_words(done)
+        # a lost gap makes it look cooler than it is: a red is sure
+        done, part = self._part(95.0, why="gap", state="over")
+        self.assertEqual(cool.judged_words(done, part), "Too hot")
+        done, part = self._part(95.0, why="thin", state="over")
+        self.assertEqual(cool.judged_words(done, part), "Too hot" + cool.TO_BE_SURE)
+
+    def test_under_only_if_the_notes_do_not_count(self):
+        done, part = self._part(60.0, warmer=30.0, state=cool.part_state(60.0, 85.0, 32.0))
+        self.assertEqual((cool.judged(done, part), cool.judged_words(done, part)), ("close", cool.MAYBE))
+        self.assertEqual(cool.short_headline({"cooling": done}), ("meets", "U1 may be over its limit"))
+        self.assertEqual(cool.sentences(done)[0],
+                         "U1 is under its limit of 85 °C, but not surely: it gets to 60 °C and may really get up to 92 °C.")
+        done, part = self._part(80.0, warmer=1.0, state="close")
+        self.assertEqual(cool.judged_words(done, part), "Close to its limit")
+
+    def test_no_finer_grid_is_asked_for_on_the_finest(self):
+        for highest, unsure in ((60.0, 26.0), (95.0, 11.0), (60.0, None)):
+            done, part = self._part(highest, unsure=unsure, state=cool.part_state(highest, 85.0, unsure))
+            for grid, asked in (("normal", True), ("fine", False)):
+                done["grid"] = grid
+                said = " ".join([cool.judged_words(done, part), cool.short_headline({"cooling": done})[1], cool.sentences(done)[0]])
+                self.assertEqual("a finer grid" in said.lower(), asked, said)
+        for text in (cool.lost_gap_words([("A", "B", 0.08)], False), cool.lost_wall_words(["A"], True, True)):
+            self.assertNotIn("hoose a finer Grid", text)
+
+    def test_a_calculation_with_less_heat_than_given(self):
+        done, part = self._part(60.0)
+        done["balance"]["given"] = 5.0
+        self.assertTrue(cool.trusted(done))
+        done["balance"]["given"] = 7.0
+        self.assertFalse(cool.trusted(done))
+        self.assertEqual(cool.judged(done, part), "unknown")
+        self.assertIn("are given 7 W of heat, but the calculation had only 5 W", cool.sentences(done)[0])
+        self.assertEqual(cool.short_headline({"cooling": done})[0], "below")
+
+    def test_out_of_date_is_said_first_and_never_green(self):
+        done, part = self._part(60.0)
+        self.assertEqual(cool.state_of(done), "above")
+        done["stale"] = True
+        self.assertEqual(cool.judged(done, part), "stale")
+        self.assertEqual(cool.sentences(done)[0], cool.OUT_OF_DATE)
+        self.assertEqual(cool.short_headline({"cooling": done}), ("none", "Out of date: solve again"))
+        done["stale"] = False
+        said = cool.headline({"cooling": done, "words": cool.sentences(done), "stale": True})
+        self.assertEqual(said[:2], ("none", cool.OUT_OF_DATE))
+
     def test_the_solvers_sentence_about_it_is_said_in_our_words(self):
         said = cool.solver_words("Settled. Finer cells could change it by 9 degrees. That is too much to judge Chip: use a finer grid.")
         self.assertEqual(said, "Settled.")
@@ -370,6 +433,28 @@ class Window(unittest.TestCase):
         self.assertIn("2 mm holes", cool.describe("vent", {"free": 40.0, "filter": 0.0, "hole": 2.0}))
         self.assertNotIn("holes", cool.describe("vent", {"free": 40.0, "filter": 0.0, "hole": 0.0}))
 
+    def test_holes_nobody_measured_are_a_doubt(self):
+        self.assertAlmostEqual(cool.hole_doubt(4.0, 4.0), 0.0)
+        self.assertAlmostEqual(cool.hole_doubt(1.0, 1.728), 0.2)
+        self.assertEqual(cool.hole_doubt(1.0, 100.0), 1.0)
+
+    def test_an_open_area_as_drawn(self):
+        self.assertEqual(cool.problems("vent", {"free": None, "filter": 0.0, "hole": 0.0}), [])
+        self.assertTrue(cool.problems("vent", {"free": 0.0, "filter": 0.0, "hole": 0.0}))
+        self.assertEqual(cool.describe("vent", {"free": None, "filter": 0.0, "hole": 0.0}), "Vent open as drawn")
+
+    def test_what_is_left_unsaid(self):
+        self.assertEqual(cool.filled("fan", {"free_flow": 40, "stall": 30})["given"], "curve")
+        self.assertEqual(cool.filled("fan", {"flow": 4})["given"], "flow")
+        self.assertEqual(cool.filled("fan", {"stall": 30}, {"given": "curve"})["given"], "curve")
+        self.assertIs(cool.filled("part_heat", {"power": 2, "limit": 60})["limited"], True)
+        self.assertEqual(cool.filled("vent", {}), {})
+        for kind, given in (("fan", {"stall": 30}), ("fan", {"flow": 4, "stall": 30}), ("fan", {"given": "flow", "stall": 30}),
+                            ("fan", {"given": "curve", "flow": 3}), ("fan", {"flip": "no"}), ("fan", {"flip": 1}),
+                            ("part_heat", {"limited": "no"}), ("part_heat", {"limited": False, "limit": 60})):
+            self.assertRaises(ValueError, cool.filled, kind, given)
+        self.assertTrue(cool.problems("part_heat", {"power": 2.0, "limited": "no", "limit": 60.0}))
+
     def test_green_needs_room_for_the_known_error(self):
         self.assertEqual(cool.part_state(70.0, 85.0), "ok")
         self.assertEqual(cool.part_state(70.0, 85.0, 16.0), "close")
@@ -418,6 +503,18 @@ class Tools(unittest.TestCase):
         out = []
         tools.problems({"kind": "fan", "magnitude": 3}, out)
         self.assertIn("free_flow", out[0])
+        for options, wrong in (({"flow": 3, "flip": True}, 0), ({"flow": "3"}, 1), ({"flip": "no"}, 1), ({"given": "data"}, 1),
+                               ({"watts": 3}, 1), ({"flow": True}, 1)):
+            out = []
+            tools.problems({"kind": "fan", "options": options}, out)
+            self.assertEqual(len(out), wrong, (options, out))
+        out = []
+        tools.problems({"kind": "vent", "options": {"free": None}}, out)
+        self.assertEqual(out, [])
+
+    def test_a_holes_width_in_the_designs_units(self):
+        self.assertEqual(core.width_words(3.64), "3.6 mm")
+        self.assertEqual(core.width_words(4.0, {"length": "in"}), "0.16 in")
 
 
 if __name__ == "__main__":

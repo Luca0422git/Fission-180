@@ -37,6 +37,15 @@ the right size. Give each body its material first (MODIFY > Physical Material): 
   of the part's rise over the room, or more than its way to the limit. Do not read it as fine. Choose Normal or Fine in Airflow
   Settings and solve again.
 - **Too hot (use a finer grid to be sure)**: over its limit, with as much doubt. Take it as too hot until a finer grid says otherwise.
+- **Under its limit, but not surely**: something the results name (narrow gaps, fast air, grille holes of unknown size) may make the
+  part so much warmer that it could pass its limit. The headline says how warm it may get.
+- **Not judged: a gap beside it is lost on the grid**: two parts are drawn 0.1 mm apart or less, and heat passes there as if they
+  touched. No finer grid helps. Draw them together if they really touch, or further apart.
+- **Not judged: it is a fan or a vent**: a body you clicked as a fan or a grille has no temperature of its own.
+- **Out of date: solve again**: the design or the study changed after the solve. Nothing is green then.
+
+When an edit moves or renumbers the face a Fan or Vent sits on, Fission 180 finds it again by its shape and says so. Look whether it is
+the right place. When the hole is gone, the study asks you to pick again and does not solve.
 
 The other RESULTS tools work as in every study: probes, slice, min / max, report.
 
@@ -46,13 +55,15 @@ The other RESULTS tools work as in every study: probes, slice, min / max, report
 |---|---|---|
 | Heat Source | chips, coils, batteries | the watts each one makes; the highest temperature it may have |
 | Fan | the hole, the flat face it sits on, or a fan drawn as a body | its airflow, or from its data sheet the free airflow and the highest pressure |
-| Vent | the holes of a grille, the flat face it is in, or a filter drawn as a body | how much of it is open; the **Hole Size**; what a filter takes |
+| Vent | the holes of a grille, the flat face it is in, or a filter drawn as a body | nothing where the holes are drawn: Fission 180 measures them. Else how much of it is open and the **Hole Size**; what a filter takes |
 | Circuit Board | the board | copper layers, their thickness, how much is copper |
 | Temperature Limit | a battery, a plastic clip | the highest temperature it may have |
 | Surface | a part whose surface you know | how much it radiates: paint and plastic 0.9, bare metal 0.1 |
 
 A Vent or Fan on a flat wall that has no hole drawn takes the whole wall between its side walls. For a smaller grille, draw the
 hole first, or a thin plate where the grille is, and click that.
+
+A body that is a fan or a grille cannot make heat in the study: put the heat on another body.
 
 **Airflow Settings** has the room temperature, which way is down, whether the case stands on a table or hangs free, heat
 radiation, the height above the sea, and the grid. Fast is a first look; Fine takes longer.
@@ -73,7 +84,7 @@ through). A real case is in between. Choose **Data sheet** in the Fan's dialog a
 - Parts that touch pass heat perfectly. Real chips sit on solder, paste or a thin gap, which makes them a little hotter.
 - The board is one even plate: no single traces.
 - A fan blows straight. Real ones swirl.
-- A part that stands alone in a fan's air may really be cooler than shown: a measured bar warmed up to about 45 % less.
+- A part that stands alone in a fan's air may really be cooler than shown: a measured bar warmed up to about 47 % less.
 - Fins in a fan's air need 4 cells or more between them (Normal or Fine grid): with fewer they can read 30 % too hot.
 - A fan is taken as half open to heat radiation, a Vent as open as you say. Its bars get as warm as the case.
 - Fine holes (a few mm) hold slow air back much more than their open share says. Without a fan, give a Vent its **Hole Size**, or
@@ -82,7 +93,7 @@ through). A real case is in between. Choose **Data sheet** in the Fan's dialog a
   judges a part by the higher one. When it does not come back to the same numbers, the study says it did not settle and calls no part cool enough or too hot.
   Even swings are a good sign, not a promise that the numbers are right.
 - Narrow slots and fins need a fine grid. With a coarse one too much air goes through and parts look cooler than they are. The
-  results say so, and a part near its limit is amber then, not green.
+  results say so, and a part is amber then, not green, when it could pass its limit.
 - The air is worked out in small boxes. Should a wall be too thin for them, Fission 180 does not solve and names the part:
   choose a finer Grid (Airflow Settings), or draw the wall thicker. Thin walls that stand slanted are worked out in steps,
   and how much heat they spread is a rough guess. Parts less than 0.1 mm apart count as touching.

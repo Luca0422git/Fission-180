@@ -53,15 +53,24 @@ def settings(study):
     return core.air_settings(simulation.study_data(study).get("cooling"))
 
 
+def shown_of(study):
+    """cooling_of for what a person or Claude reads: with whether it is out of date ("stale")."""
+    done = cooling_of(study)
+    return dict(done, stale=simulation.out_of_date(study)) if done else done
+
+
 def set_settings(study, new):
     """Change some of them ({"room": 35.0}); a value that cannot be raises SimulationError."""
     problems = core.air_problems(new)
     if problems:
         raise SimulationError(" ".join(problems))
     data = simulation.study_data(study)
-    data["cooling"] = core.air_settings(dict(core.air_settings(data.get("cooling")), **new))
+    now = core.air_settings(dict(core.air_settings(data.get("cooling")), **new))
+    data["cooling"] = {key: value for key, value in now.items() if value != core.AIR[key]}
+    if not data["cooling"]:  # (the same study as one whose settings nobody opened: its results stay in date)
+        del data["cooling"]
     simulation._save(study, simulation.STUDY_PROP, data)
-    return data["cooling"]
+    return now
 
 
 # -- openings from picks -----------------------------------------------------------------------------
@@ -69,7 +78,9 @@ class Opening:
     """Where air goes through for a Fan or Vent item: a flat box in the design's coordinates.
     middle, along (unit vector through it), across: two unit vectors in it, half: its half sizes
     along those two, depth: (from, to) along `along` measured from middle. body: a fan or grille
-    drawn as a body (its pick)."""
+    drawn as a body (its pick), which goes from the calculation; whole: the body picked, also when its rim stays."""
+
+    whole = None
 
     def __init__(self, middle, along, across, half, depth, round_, body=None):
         self.middle, self.along, self.across = middle, along, across
@@ -231,10 +242,10 @@ class _Rays:
         return deep[np.append(True, np.diff(deep) > 1e-4)] if len(deep) else deep  # (an edge of two triangles: once)
 
 
-def _wall_only(opening, obj, shape):
+def _wall_only(opening, obj, shape, plate=None):
     """A flat face without a hole stands for a grille or fan that is not drawn: air goes through the wall behind the
     face, but not down the side walls behind its edges, nor where another body lies against the wall. The opening is
-    made as small as that, and as deep as the wall."""
+    made as small as that, and as deep as the wall. plate: the body is a plate of this thickness, whatever holes it has."""
     np = _np()
     point, along, across = opening.middle, opening.along, opening.across
     mine, size = _Rays(shape, point, along, across), max(opening.half)
@@ -249,7 +260,7 @@ def _wall_only(opening, obj, shape):
 
     def thick(u, v):
         """The wall's thickness there, None where it is not the clicked face or another body is right behind."""
-        deep = mine.depths(u, v)
+        deep = np.array([0.0, plate]) if plate else mine.depths(u, v)
         if not len(deep) or np.abs(deep).min() > 1e-3 * size:
             return None
         behind = deep[deep > 1e-3 * size]
@@ -299,8 +310,8 @@ def _wall_only(opening, obj, shape):
 
 
 def drawn_share(picks):
-    """How much of the picked faces is drawn as holes (%), None when they are not faces with holes."""
-    found = openings_at(picks, "Vent")
+    """How much of the picked faces or bodies is drawn as holes (%), None when they have none."""
+    found = openings_at(picks, "Vent", kind="vent")
     if not found or not all(getattr(o, "holes", 0.0) for o in found):
         return None
     return min(100.0, 100.0 * sum(o.holes for o in found) / sum(o.area for o in found))
@@ -337,26 +348,65 @@ def _body_opening(shape, turn, vent=False):
                    (-size[n] / 2.0, size[n] / 2.0), square)
 
 
+def _measure_holes(opening, shape):
+    """What is open of a grille drawn as a body, seen along its thinnest side: opening.holes (mm²) and opening.hole (how
+    wide they are: four times their area over the length of their rims), as _face_opening has them of a face. Nothing for a
+    plain plate, nor for one nobody can see through (slanted slats)."""
+    np = _np()
+    turn = [tuple(v) for v in opening.across] + [tuple(opening.along)]
+    middle = np.asarray(turn, float) @ np.array(tuple(opening.middle))
+    count = 400  # (a hole of 1 % of the width still has four lines through it)
+    at = [middle[n] + opening.half[n] * ((np.arange(count) + 0.5) / count * 2.0 - 1.0) for n in (0, 1)] + [middle[2:]]
+    solid = np.zeros(count * count, bool)
+    solid[_through(_mesh_of(shape, turn, max(opening.half)), at, 2)[0]] = True
+    open_ = ~solid.reshape(count, count)
+    if opening.round:
+        u, v = np.meshgrid(*[(a - middle[n]) / opening.half[n] for n, a in enumerate(at[:2])], indexing="ij")
+        open_ &= u**2 + v**2 < 0.98  # (what is outside the circle is no hole)
+    cell = [2.0 * opening.half[n] / count for n in (0, 1)]
+    area = float(open_.sum()) * cell[0] * cell[1]
+    if area < 1e-3 * opening.area:
+        return
+    framed = np.pad(open_, 1)
+    rims = (framed[1:] != framed[:-1]).sum() * cell[1] + (framed[:, 1:] != framed[:, :-1]).sum() * cell[0]
+    opening.holes, opening.hole = area, 4.0 * area / float(rims)
+
+
 def _over_a_hole(one, obj, shape):
-    """A plain filter plate that lies over the edge of its hole: only what is over the hole lets air through, the rim
+    """A filter, a grille or a lid that lies over the edge of its hole: only what is over the hole lets air through, the rim
     stays (cut away, air would slip in under it). None when it does not lie on anything."""
     depth = one.depth[1] - one.depth[0]
-    if shape.Volume < 0.98 * one.area * depth:
-        return None  # (a grille drawn with its holes)
     best = None
     for side in (1.0, -1.0):
         along = one.along * side
         flat = Opening(one.middle + along * (depth / 2.0), along, one.across, one.half, (0.0, 0.0), one.round)
-        small = _wall_only(flat, obj, shape)
+        small = _wall_only(flat, obj, shape, depth)
         if small.area < 0.98 * (best or one).area:
             best = small
     return best
 
 
+LOST = "%s lost what it was on: edit it and pick again."
+FOUND_AGAIN = "The design changed: what %s %s on was found again by its shape. Look whether it is the right place."
+
+
+def picks_of(item):
+    """[(object, element name)] an item is on as the design is now: a face that got another number in an edit is found again
+    by its shape (simulation.resolve_picks)."""
+    resolved = simulation.resolve_picks(item)
+    if not resolved or any(not names for _obj, names, _moved in resolved):
+        raise SimulationError(LOST % item.Label)
+    return [(obj, name) for obj, names, _moved in resolved for name in names]
+
+
+def _found_again(labels):
+    return FOUND_AGAIN % (", ".join(labels), "is" if len(labels) == 1 else "are")
+
+
 def openings_of(item, turn=None):
     """[Opening] of a Fan or Vent item, one for each hole, face or body it is on (two faces of
     one hole are one opening)."""
-    return openings_at(simulation._picks(item.References), item.Label, turn, simulation.item_data(item)["kind"])
+    return openings_at(picks_of(item), item.Label, turn, simulation.item_data(item)["kind"])
 
 
 def openings_at(picks, label="Fan", turn=None, kind="fan"):
@@ -370,6 +420,9 @@ def openings_at(picks, label="Fan", turn=None, kind="fan"):
                 one = small
             else:
                 one.body = bodies.body_of(obj) or obj
+            one.whole = bodies.body_of(obj) or obj
+            if kind == "vent":
+                _measure_holes(one, shape)
         else:
             face = shape.getElement(sub.split(".")[-1])
             one = _face_opening(shape, face)
@@ -486,6 +539,10 @@ class Plan:
         self.openings, self.notes, self.box = {}, [], None
         self.cells = 0
         self.leads_out = set()  # the vents inside the space where +axis leads out of the case
+        self.airy = {}  # body name -> the Fan or Vent it was picked for as a whole: no place for heat
+        self.stand_in = {}  # body name -> the Fan or Vent it stands for: no part of the calculation, or cut open
+        self.assumed = []  # what is taken for a Vent nobody described, as sentences
+        self.unsized_doubt = 0.0  # by which part of their rise parts may be warmer because of `unsized`
         self.unsized = []  # grilles whose hole size nobody gave, where only warm air's lift moves the air
 
     def to_frame(self, points):
@@ -521,7 +578,7 @@ def _parts(study):
     for item, kind, opts in _items(study):
         if kind in ("fan", "vent"):
             continue
-        for obj, _sub in simulation._picks(item.References):
+        for obj, _sub in picks_of(item):
             body = bodies.body_of(obj) or obj
             part = parts.get(body.Name)
             if part is None:
@@ -559,6 +616,22 @@ TURNED_AWAY = (
 )
 
 
+HEAT_IN_AN_OPENING = (
+    "%s is on %s, which stands for %s: air goes through there, and its heat would be lost. Put the heat on another body."
+)
+NEARLY_SHUT = 5.0  # %: a Vent on a wall with a few small holes
+
+
+def _hole_doubt(ag, free):
+    """How much warmer (0 .. 1 of the rise) fine holes nobody measured may make it."""
+    return core.hole_doubt(ag.grille_loss(free), float(ag.grille_loss(free, 1.0, 1e-9)))
+
+
+def _very_shut(ag, free):
+    """The solver takes every grille as 1 % open or more (grille_loss): the loss of one with less."""
+    return {"loss": float(ag.grille_loss(0.01)) * (0.01 / free) ** 2} if free < 0.01 else {}
+
+
 def plan(study, meshes=True):
     """The Plan of a study. Raises SimulationError with a sentence for what cannot be solved."""
     ag = _grid()
@@ -584,24 +657,39 @@ def plan(study, meshes=True):
             _holds_nothing(opening, out.parts, boxes, name)
             box_lo, box_hi, axis, way = _opening_box(opening, turn, (lo, hi), name)
             out.openings[name] = (item, opening)
+            if opening.whole is not None:
+                out.airy[opening.whole.Name] = item.Label
             if kind == "vent":
                 if way < 0:
                     out.leads_out.add(name)
                 if opening.body is not None:
                     grilles.add(opening.body.Name)
+                    out.stand_in[opening.body.Name] = item.Label
+                drawn = min(100.0, 100.0 * getattr(opening, "holes", 0.0) / opening.area)
+                free = opts["free"] or drawn or core.FREE_UNDRAWN
+                if opts["free"] is None and drawn < NEARLY_SHUT:
+                    out.assumed.append(core.nearly_shut_words(name, drawn) if drawn else core.undrawn_words(name))
                 hole = opts["hole"] or getattr(opening, "hole", 0.0)  # (given, or as wide as they are drawn)
-                if core.asks_hole(dict(opts, hole=hole)):
+                if core.asks_hole(dict(opts, free=free, hole=hole)):
                     out.unsized.append(name)
-                vents.append(ag.Vent(name, box_lo, box_hi, axis=axis, free=opts["free"] / 100.0, hole=hole or None,
-                                     resistance=float(opts["filter"]), round=opening.round))
+                    out.unsized_doubt = max(out.unsized_doubt, _hole_doubt(ag, free / 100.0))
+                vents.append(ag.Vent(name, box_lo, box_hi, axis=axis, free=free / 100.0, hole=hole or None,
+                                     resistance=float(opts["filter"]), round=opening.round, **_very_shut(ag, free / 100.0)))
                 continue
+            if opening.body is not None:
+                out.stand_in[opening.body.Name] = item.Label
             given = {"flow": opts["flow"] * core.FLOW_SI}
             if opts["given"] == "curve":
                 given = {"curve": [(0.0, opts["stall"]), (opts["free_flow"] * core.FLOW_SI, 0.0)]}
             fans.append(ag.Fan(name, box_lo, box_hi, way=-way if opts["flip"] else way, axis=axis,
                                round=opening.round, **given))
     if fans or not air["natural"]:
-        out.unsized = []  # (a fan's air is fast enough for the handbook's number)
+        out.unsized, out.unsized_doubt = [], 0.0  # (a fan's air is fast enough for the handbook's number)
+    for item, kind, _opts in _items(study):  # (its heat would be nowhere in the calculation)
+        for obj, _sub in picks_of(item) if kind == "part_heat" else ():
+            body = bodies.body_of(obj) or obj
+            if body.Name in out.airy:
+                raise SimulationError(HEAT_IN_AN_OPENING % (item.Label, body.Label, out.airy[body.Name]))
     order = sorted(range(len(out.parts)), key=lambda k: -out.parts[k].shape.Volume)  # (small ones win)
     solids = []
     for k in order:
@@ -675,22 +763,26 @@ def _opening_box(opening, turn, box, name):
     else:
         corners = [_turned(turn, c) for c in opening.corners()]
         lo, hi = [min(c) for c in zip(*corners)], [max(c) for c in zip(*corners)]
-    centre = 0.5 * (box[0][axis] + box[1][axis])
-    way = 1 if 0.5 * (lo[axis] + hi[axis]) <= centre + 1e-6 else -1
+    way = _inwards(lo[axis], hi[axis], box, axis)
     lo[axis] -= HAIR
     hi[axis] += HAIR
     return tuple(lo), tuple(hi), axis, way
 
 
+def _inwards(low, high, box, axis):
+    """+1 when an opening from low to high on `axis` leads into the case along +axis, else -1; in the very middle +1."""
+    return 1 if 0.5 * (low + high) <= 0.5 * (box[0][axis] + box[1][axis]) + 1e-6 else -1
+
+
 def fan_way(study, opening, flip=False):
-    """The direction (design coordinates) a fan on this opening blows in."""
-    found = [bodies.global_shape(b, copy=False) for b in simulation.study_bodies(study)]
-    box = App.BoundBox()
-    for shape in found:
-        box.add(shape.BoundBox)
-    middle = opening.middle + opening.along * (sum(opening.depth) / 2.0)
-    inwards = opening.along if (box.Center - middle).dot(opening.along) >= -1e-6 else opening.along * -1.0
-    return inwards * -1.0 if flip else inwards
+    """The direction (design coordinates) a fan on this opening blows in: the solver's (_opening_box)."""
+    shapes = [bodies.global_shape(b, copy=False) for b in simulation.study_bodies(study)]
+    turn = frame_of(shapes)
+    boxes = [_box_in(shape, turn) for shape in shapes]
+    box = [min(b[0][k] for b in boxes) for k in range(3)], [max(b[1][k] for b in boxes) for k in range(3)]
+    middle = _turned(turn, opening.middle + opening.along * (sum(opening.depth) / 2.0))
+    axis, sign = _axis_of(_turned(turn, opening.along), 0.0)
+    return opening.along * float(sign * _inwards(middle[axis], middle[axis], box, axis) * (-1 if flip else 1))
 
 
 # -- the pre-check -----------------------------------------------------------------------------------
@@ -704,9 +796,12 @@ def precheck(study, case="active"):
         out.append(("error", "An Electronics Cooling study solves one setup: delete the other load cases and use Clone Study "
                     "for another setup."))
     for item in simulation.lost_items(study):
-        out.append(("error", "%s lost what it was on: edit it and pick again." % item.Label))
+        out.append(("error", LOST % item.Label))
     if out:
         return out
+    moved = [item.Label for item, _kind, _opts in _items(study) if any(m for _o, _n, m in simulation.resolve_picks(item))]
+    if moved:
+        out.append(("warning", _found_again(moved)))
     parts, outside = _parts(study)
     for label, body in outside:
         out.append(("error", "%s is on %s, which is not in the study: tick it In Study (Study Materials), or change %s."
@@ -720,7 +815,10 @@ def precheck(study, case="active"):
         return list(dict.fromkeys(out))
     try:
         made = plan(study)
-        out += [("warning", note) for note in made.notes + [core.hole_words(name) for name in made.unsized]]
+        out += [("warning", note) for note in made.notes + made.assumed + [core.hole_words(name) for name in made.unsized]]
+        out += [("warning", "%s stands for %s and gets no temperature of its own: it cannot be held against its limit."
+                 % (part.key, made.stand_in[part.body.Name])) for part in made.parts
+                if part.limit is not None and part.body.Name in made.stand_in]
         out += _air_checks(made, settings(study))
     except (SimulationError, _grid().BadCase) as exc:
         out.append(("error", core.grid_words(str(exc), settings(study)["grid"])))
@@ -738,9 +836,9 @@ def _air_checks(made, air):
     case, out = made.case, []
     grid = ag.make_grid(case, ag.Options(cells=made.cells))
     label, openings, notes = ag.rasterize(case, grid)
-    lost = _lost(case, grid, openings, label)
-    out += lost
-    said = [n for n in list(grid.notes) + list(notes) if not core.said_by_lost(n, lost)]
+    lost = _lost(case, grid, openings, label, air["grid"] == "fine")
+    out += [row[:2] for row in lost]
+    said = [n for n in list(grid.notes) + list(notes) if not core.said_by_lost(n, [row[:2] for row in lost])]
     shut = [[case.side(ag.SIDES[2 * n + end]).kind == "wall" for end in (0, 1)] for n in range(3)]
     said += ["A gap of %.2g mm has only %d cells across it" % (wide, cells) for cells, wide, _n in ag.narrow_gaps(grid, label, shut)[:1]]
     warned = [core.grid_words(n, air["grid"]) for n in said]
@@ -852,8 +950,8 @@ def _coarse_outside(case, grid):
     return False
 
 
-def _lost(case, grid, openings, label):
-    """[(level, sentence)] of what is drawn but not there on the grid, whatever the grid's maker says of it: walls the air
+def _lost(case, grid, openings, label, finest=False):
+    """[(level, sentence, names of the bodies)] of what is drawn but not there on the grid, whatever the grid's maker says of it: walls the air
     would blow through, closed cases that are open, gaps across which parts would touch."""
     ag, np = _grid(), _np()
     drawn = ag.rasterize(case, grid, openings=False)[0]  # (before the vents and fans are cut)
@@ -921,13 +1019,14 @@ def _lost(case, grid, openings, label):
         much = [max(leaks, key=leaks.get)]
     said = []
     if much:
-        said.append(("error", core.lost_wall_words([name[n] for n in much], opened)))
+        said.append(("error", core.lost_wall_words([name[n] for n in much], opened, finest), [name[n] for n in much]))
     few = [name[n] for n, row in walls.items() if row[1] > 0.05 and n not in much]
     if few:
-        said.append(("warning", core.lost_part_words(few)))
+        said.append(("warning", core.lost_part_words(few), few))
     near = [(name[a], name[b], row[1]) for (a, b), row in gaps.items() if row[0] > 0.02 * min(held[a], held[b])]
     if near:
-        said.append(("warning", core.lost_gap_words(near)))
+        helps = not finest and any(wide > ag.TOUCH for _a, _b, wide in near)
+        said.append(("warning", core.lost_gap_words(near, helps), sorted({n for row in near for n in row[:2]})))
     return said
 
 
@@ -1020,6 +1119,10 @@ class Job(simulation_own.OwnJob):
         errors = [text for level, text in checks if level == "error"]
         if errors:
             raise SimulationError(" ".join(errors))
+        repaired = simulation.repair_picks(self.study)
+        if repaired:
+            self.notes.append(_found_again(repaired))
+        simulation.refresh_signatures(self.study)
         self.signature = simulation.signature(self.study)
         yield
         self.plan = plan(self.study)
@@ -1185,15 +1288,31 @@ class Job(simulation_own.OwnJob):
         r = self.result
         by_index = {p.index: p for p in self.plan.parts if p.index is not None}
         grid, room = settings(self.study)["grid"], self.plan.case.ambient
-        missing = _lost(self.plan.case, r.grid, *_grid().rasterize(self.plan.case, r.grid)[1::-1])
-        self.notes += [text for _level, text in missing]
+        lost = _lost(self.plan.case, r.grid, *_grid().rasterize(self.plan.case, r.grid)[1::-1], finest=grid == "fine")
+        missing = [row[:2] for row in lost]
+        self.notes += self.plan.assumed + [text for _level, text in missing]
+        why = {}  # the parts whose number says nothing of the real part (core.WHY)
+        for level, text, names in lost:
+            kind = "wall" if level == "error" else "gap" if core.LOST_GAPS in text else "thin"
+            why.update({name: kind for name in ([p.key for p in by_index.values()] if kind == "wall" else names)})
+        known = {name for name, kind in why.items() if kind == "gap"}
+        close = [row for row in getattr(r, "touching", None) or [] if not known.issuperset(row[:2])]
+        if close:  # (the solver finds narrower ones than _lost; no grid has them)
+            self.notes.append(core.lost_gap_words(close, False))
+            why.update({name: "gap" for row in close for name in row[:2]})
+        for name in filter(None, map(core.lost_part, r.notes)):
+            why.setdefault(name, "thin")
+        said = [(note, core.grid_words(note, grid)) for note in r.notes
+                if not core.said_by_lost(note, missing) and not core.only_time(note) and not core.closed_gap(note)]
+        # (coarse gaps let too much air through, turbulent air takes up heat within a band, fine holes brake it, the air
+        # outside is known roughly: parts may be warmer)
+        air_doubt = core.grid_doubt(r.notes) + core.turbulent_doubt(r.words) + self.plan.unsized_doubt
         if _coarse_outside(self.plan.case, r.grid):
             self.notes.append(core.COARSE_OUTSIDE)
-        said = [(note, core.grid_words(note, grid)) for note in r.notes
-                if not core.said_by_lost(note, missing) and not core.only_time(note)]
-        # (coarse gaps let too much air through, turbulent air takes up heat within a band: parts may be warmer)
-        air_doubt = min(1.0, core.grid_doubt(r.notes) + core.turbulent_doubt(r.words))
+            air_doubt += core.COARSE_OUTSIDE_DOUBT
+        air_doubt = min(1.0, air_doubt)
         parts, rows = [], {}
+        without = [(p, "opening") for p in self.plan.parts if p.index is None and p.limit is not None]  # no temperature
         for n, solved in enumerate(r.solids):
             part = by_index[n]
             highest = solved.highest if solved.highest == solved.highest else None
@@ -1207,9 +1326,13 @@ class Job(simulation_own.OwnJob):
                 "conductivity": part.conductivity,
             }
             if highest is None:
-                self.notes.append("%s is too small for the grid: it has no temperature of its own." % part.key)
+                if part.body.Name not in self.plan.stand_in:
+                    self.notes.append("%s is too small for the grid: it has no temperature of its own." % part.key)
                 rows[part.key].update(temperature_min=None, temperature_max=None)
+                if part.limit is not None:
+                    without.append((part, "opening" if part.body.Name in self.plan.stand_in else "small"))
                 continue
+            warmer = air_doubt * max(0.0, peak - room)
             parts.append(
                 {
                     "label": part.key,
@@ -1224,11 +1347,15 @@ class Job(simulation_own.OwnJob):
                     "vague": bool(getattr(solved, "vague", False)),  # the solver's own "too much to judge"
                     "swing": solved.swing,
                     "peak": peak,
-                    "state": core.part_state(
-                        peak, part.limit, (unsure or 0.0) + air_doubt * max(0.0, peak - room)
-                    ),
+                    "warmer": warmer,  # by what the notes say it may be more than shown ("unsure" is the grid alone)
+                    "why": why.get(part.key),
+                    "state": core.part_state(peak, part.limit, (unsure or 0.0) + warmer),
                 }
             )
+        for part, reason in without:  # (a limit that cannot be judged is never left out)
+            row = dict.fromkeys(("highest", "mean", "to_air", "radiated", "unsure", "swing", "peak"))
+            parts.append(dict(row, label=part.key, name=part.body.Name, power=part.power, limit=part.limit, vague=True,
+                              warmer=0.0, why=reason, state="rough"))
         lowest, hottest = int(np.argmin(temperatures)), int(np.argmax(temperatures))
         air = r.solid < 0
         speed = np.sqrt((r.velocity**2).sum(-1))
@@ -1260,7 +1387,8 @@ class Job(simulation_own.OwnJob):
                 "words": core.solver_words(r.words),
                 "rough": list(dict.fromkeys([words for _note, words in said if words] + self.notes
                                             + [core.hole_words(name) for name in self.plan.unsized])),
-                "parts": sorted(parts, key=lambda p: -p["highest"]),
+                "grid": grid,
+                "parts": sorted(parts, key=lambda p: -(p["highest"] if p["highest"] is not None else -1e9)),
                 "fans": [
                     {"label": f.name, "flow": number(f.flow), "pressure": number(f.pressure), "speed": number(f.speed),
                      "temperature": number(f.temperature)}
@@ -1271,8 +1399,9 @@ class Job(simulation_own.OwnJob):
                          label=v.name, pressure=number(v.pressure), heat=number(v.heat))
                     for v in r.vents
                 ],
-                "balance": {k: number(getattr(r.balance, k))
-                            for k in ("made", "by_air", "by_sides", "by_radiation", "missing", "air_missing")},
+                "balance": dict({k: number(getattr(r.balance, k))
+                                 for k in ("made", "by_air", "by_sides", "by_radiation", "missing", "air_missing")},
+                                given=float(sum(p.power for p in self.plan.parts))),
                 "room": self.plan.case.ambient,
                 "fastest": float(speed.max()),
                 "air_hottest": float(r.temperature[air].max()) if air.any() else None,

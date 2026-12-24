@@ -61,3 +61,9 @@ def start_silent(where):
 
     own_process.COMMAND[0] = sys.executable
     own_process.run(silent, where)
+
+
+def open_files(progress=None):
+    """The files this program holds open (Linux)."""
+    folder = "/proc/self/fd"
+    return [os.readlink(os.path.join(folder, n)) for n in os.listdir(folder) if os.path.exists(os.path.join(folder, n))]

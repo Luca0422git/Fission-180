@@ -8,15 +8,21 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 
 | What | Proof |
 |---|---|
-| New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, 42 checks; its pictures looked at |
-| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (14 cases) |
-| The numbers | 10 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
+| New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, @@ checks; its pictures looked at |
+| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (22 cases) |
+| The numbers | 12 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
 | The heat that goes in comes out | within 0.03 % |
 | The window stays quick while it solves: the airflow is worked out by a second, invisible Fission 180 (`own_process.py`) | `sim_cooling`: the airflow takes 22 s in the window and 21 s alone, the window never waited longer than 0.04 s; Cancel, a crash and closing Fission leave nothing behind (`test_own_process`, on Linux) |
 | Numbers that do not add up are never judged | when more than 5 % of the heat is missing, no part is called fine or too hot, whatever the solver says of itself |
 | A wall that is too thin for the calculation is never quietly left out | the study does not solve then and names the part; checked on grids made by hand (`lost_on_the_grid`) and on closed cases of 12 to 120 cm with 1, 2 and 3 mm walls |
 | A grille clicked on a plain wall or lid opens only that wall, not the side walls, the floor or a rib behind it | `cooling_setup_check`, case `grille_not_drawn` |
 | A grid that is too coarse is not trusted | when another grid changes a part a lot, the study does not call it cool enough but says "Not judged: use a finer grid" (over its limit: "Too hot (use a finer grid to be sure)"), in the table, on the model, in the report and in Claude's answer (`few_cells`) |
+| What the words say may be much warmer is never green | a gap lost on the grid, grille holes of unknown size, fast air, a grid too coarse outside: amber, with how warm it may get (`no_green_past_a_doubt`) |
+| No heat gets lost | the heat in the calculation is compared with the heat typed in; if some is missing, nothing is judged. Heat on a body that is a fan or a grille is refused (`no_heat_gets_lost`) |
+| An edit does not move the fan | a face that gets another number is found again by its shape, and the study says so; a hole that is gone is asked for (`after_an_edit`) |
+| Holes that are drawn are measured | nobody has to type how open a drawn grille is, neither in the dialog nor Claude (`holes_as_drawn`) |
+| Old results are never green | "Out of date: solve again" is the headline then (`out_of_date`) |
+| Two studies can solve at the same time | each gets the same numbers as alone, to the last digit (`two_at_once`, with the real solver) |
 | Undo, save and reopen, out of date, clone, Cancel, inches (°F, BTU/h, CFM) | `cooling_setup_check` |
 | Claude sets it up, solves it and reads it alone | `cooling_check`, case `by_ai`, and a recipe in the AI docs |
 
@@ -26,7 +32,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
   that is fine: the study gives both numbers and judges by the higher one. When it does not come back to the same numbers it shows red,
   and no part is judged. In the test case the air came to rest on the small grid and kept swinging evenly on the
   Normal one.
-- **Parts that stand alone in a fan's air come out too hot.** A measured heated bar warmed up to about 45 % less than calculated.
+- **Parts that stand alone in a fan's air come out too hot.** A measured heated bar warmed up to about 47 % less than calculated.
   The cause is not found. It errs on the safe side, and the results of every case with a fan say it.
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results
   say so, and such a part is not called fine when it is near its limit.
@@ -38,11 +44,15 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 - **The checks ran on small grids** because the computer was shared. Two cases also ran on Normal: with a fan (198,000 cells,
   5 and a half minutes) the chip came out at 64.7 °C there and 68.7 °C on the small grid; with two grilles (2 and a half minutes) at 88.5
   and 91.2 °C. So use Normal for numbers.
+- **Short upright fins without a fan** (5 mm) come out up to 22 % too warm against the published numbers. Not explained.
+- **Black paint in a closed cabinet** helps in reality by 22 °C, in the study by 16.
 - **Fins in a fan's air need 4 cells between them**, or they read up to 30 % too hot.
-- **Parts less than 0.1 mm apart count as touching**, and thin walls that stand slanted are worked out in steps: how much heat they
-  spread is a rough guess. The results say so.
+- **Parts drawn less than 0.1 mm apart count as touching.** The results say so and do not judge them. Between curved or
+  slanted faces such a gap is not noticed. Thin walls that stand slanted
+  are worked out in steps: how much heat they spread is a rough guess. The results say so too.
 - **Fast, whirling air** takes up heat within about 20 % of what is calculated. Such a part is only green with that much to spare.
-- **Fine holes in a grille**: give the Vent its Hole Size, or parts may get warmer than shown. The study asks for it.
+- **Fine holes in a grille that is not drawn**: give the Vent its Hole Size, or parts may get warmer than shown. The study asks for it,
+  and without it most parts are amber.
 - Not there: heat that comes and goes over time, paste and gaps between a chip and its cooler, a fan's swirl, water, sunshine.
 - The program was only run on Linux, not on Windows.
 

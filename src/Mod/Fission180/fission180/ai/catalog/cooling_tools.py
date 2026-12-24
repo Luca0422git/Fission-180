@@ -32,10 +32,10 @@ _CREATE = (
 )
 _LOAD = (
     "electronics_cooling takes only these, all values in options: part_heat (on {body}: power W in it, "
-    "limited true with limit °C: the most it may have), fan (on a hole's round wall, a flat face or a fan "
+    "limit °C: the most it may have, limited false: none), fan (on a hole's round wall, a flat face or a fan "
     "{body}: given flow with flow m³/h, or given curve with free_flow m³/h and stall Pa from its data "
-    "sheet; it blows into the case, flip: out), vent (on a grille's face or holes: free % open, hole mm: one hole's width, filter Pa "
-    "at 1 m/s; a plain hole needs none), circuit_board (on {body}: layers, copper µm, coverage %), "
+    "sheet; it blows into the case, flip: out), vent (on a grille's face or holes: free % open and hole mm, one hole's width: "
+    "leave both out where the holes are drawn, they are measured; filter Pa at 1 m/s; a plain hole needs none), circuit_board (on {body}: layers, copper µm, coverage %), "
     "temperature_limit (limit °C), surface_finish (emissivity). "
 )
 _PROBE = "A point in an electronics_cooling study's air answers its speed and temperature. "
@@ -103,3 +103,15 @@ def problems(args, out):
         if key in args:
             out.append("%s: a %s takes its values in options (%s)"
                        % (key, kind, ", ".join(OPTIONS[kind])))
+    given = args.get("options")
+    for key, value in given.items() if isinstance(given, dict) else ():
+        if key not in OPTIONS[kind]:
+            out.append("a %s has no %s: its options are %s" % (kind, key, ", ".join(OPTIONS[kind])))
+        elif key in ("limited", "flip"):
+            if not isinstance(value, bool):
+                out.append("options.%s is true or false" % key)
+        elif key == "given":
+            if value not in ("flow", "curve"):
+                out.append("options.given is flow or curve")
+        elif (isinstance(value, bool) or not isinstance(value, (int, float))) and not (key == "free" and value is None):
+            out.append("options.%s is a number" % key)

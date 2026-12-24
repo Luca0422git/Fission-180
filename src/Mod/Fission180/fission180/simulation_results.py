@@ -354,7 +354,7 @@ def verdict(study, lower=None, upper=None, case=None, rows=None):
             lattice_words(study, case),
         )
         return state, head, advice + said(study, case)
-    done = dict(simulation.summary(study, case), words=said(study, case))
+    done = dict(simulation.summary(study, case), words=said(study, case), stale=_told_stale(study, kind))
     if done.get("shake"):
         return (shake_core.state(done["shake"]), done["words"][0], done["words"][1:])
     return rules.headline(kind, done)
@@ -389,7 +389,12 @@ def _short_verdict(study, lower, upper, case=None):
         return shake_core.state(done["shake"]), shake_core.short(done["shake"], *units)
     if done.get("moments"):
         return "none", time_core.short(done, heat_unit(study.Document))
-    return rules.short_headline(kind, dict(done, words=said(study, case)))
+    return rules.short_headline(kind, dict(done, words=said(study, case), stale=_told_stale(study, kind)))
+
+
+def _told_stale(study, kind):
+    """Whether the headline itself says that the results are out of date (a cooling study's: no green then)."""
+    return kind == "electronics_cooling" and out_of_date(study)
 
 
 def said(study, case=None):
