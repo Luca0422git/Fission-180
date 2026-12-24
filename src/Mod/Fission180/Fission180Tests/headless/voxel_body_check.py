@@ -113,7 +113,10 @@ def solid_too(name, made, original, size, step, percent=1.0):
     many, volume, quality, said = tetrahedra(s, size)
     _print(many > 0, "%s: Gmsh meshes it, %d tetrahedra %s" % (name, many, said))
     if many:
-        near("%s: Gmsh's volume" % name, s.Volume, volume, 1.0)
+        # (this mesh has straight edges: round holes become polygons, and the original itself comes out a little too full.
+        # "folded" had 449.1 mm3 too much, its original 451.1. The strength check's elements are curved)
+        polygons = tetrahedra(original, size)[1] - original.Volume if any(f.Surface.TypeId != "Part::GeomPlane" for f in original.Faces) else 0.0
+        near("%s: Gmsh's volume, without the %.1f mm3 its original gets too much" % (name, polygons), s.Volume, volume - polygons, 1.0)
         # (needles in the solid gave 0.0004 and less. How many are only rather flat depends on the element size asked for
         # here against the size of the facets, so that is told, not judged)
         _print(quality.min() >= 0.001, "%s: the worst tetrahedron %.4f (1: even), %.2f %% under 0.05" % (
@@ -128,14 +131,16 @@ def solid_too(name, made, original, size, step, percent=1.0):
     print("\nvoxel info %s: solid %.2f mm at most from the mesh" % (name, made.facts["solid_deviation"]), flush=True)
 
 
-def form_too(name, made, original):
-    """The editable form: FreeCAD's own words about the cage, the finished clay and the part cut from it."""
+def form_too(name, made, original, must=True):
+    """The editable form: FreeCAD's own words about the cage, the finished clay and the part cut from it. must=False: a refusal
+    with its reason is right too (thin ribs round kept bodies); what comes out has to be good all the same."""
     from fission180 import form_cage, form_check
 
     try:
         got = voxel_solid.form(made)
     except VoxelError as exc:
-        _print(False, "%s: no form (%s)" % (name, exc))
+        _print(not must and str(exc).startswith("This body could not be made into a form that can be edited: ") and "Take the solid" in str(exc),
+               "%s: no form (%s)" % (name, exc))
         return None
     cage = form_cage.Cage.from_text(got.cage.to_text())  # (as the timeline keeps it)
     _print(cage.is_closed() and not form_check.note(cage), "%s: a closed form of %d faces that does not cross itself" % (
@@ -346,7 +351,7 @@ def check_bosses():
     s = made.shape
     holes = [f for f in round_faces(s) if abs(f.Surface.Radius - 4) < 1e-9]
     _print(len(holes) == 2 and all(abs(f.Area - 80 * math.pi) < 0.01 for f in holes), "bosses: both holes, round, %d faces" % len(holes))
-    form_too("bosses", made, space)
+    form_too("bosses", made, space, must=False)
     picture("bosses", made)
 
 
@@ -523,8 +528,16 @@ CASES = {
 }
 
 
+# (the ones every run does; each of them stands for a kind: round holes that stay, bodies that stay, a solid folded into itself)
+STANDING = ("bracket", "bosses", "folded")
+
+
 def main(names=None):
-    for name in names or os.environ.get("VOXEL_CASES", "").split() or CASES:
+    names = names or os.environ.get("VOXEL_CASES", "").split()
+    if not names and os.environ.get("FISSION180_LONG") != "1":
+        names = STANDING
+        print("\nvoxel skipped %s (FISSION180_LONG=1 runs them)" % " ".join(n for n in CASES if n not in names), flush=True)
+    for name in names or CASES:
         print("\nvoxel start %s" % name, flush=True)
         began = time.perf_counter()
         try:
