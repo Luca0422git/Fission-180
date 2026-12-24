@@ -240,6 +240,15 @@ class OverTime(unittest.TestCase):
         self.assertEqual(nl.moment_label(nl.EVENT, {"seconds": 5e-4}), "500 µs")
         self.assertEqual(event.speed_text(1401.0), "1.4 m/s")
 
+    def test_what_is_said_while_it_runs(self):
+        made = {"seconds": 400.0}
+        self.assertIn("a few steps first", event.progress_text(made, True, 0.0, 0))
+        said = event.progress_text(made, False, 0.255, 0)
+        self.assertEqual(
+            said, "Following the event: 25 % of it done, about 7 minutes in all on a free processor"
+        )
+        self.assertTrue(event.progress_text(made, False, 0.0, 1).endswith("(try 2, with shorter steps)"))
+
     def test_sentences(self):
         done = {"peak": {"label": "Fixed 1", "force": 20300.0, "seconds": 2e-5}, "energy": {}, "coarse": True}
         said = event.sentences(done)

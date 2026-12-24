@@ -493,6 +493,17 @@ def sentences(done, length=None):
     return out
 
 
+def progress_text(made, probing, share, tries):
+    """What is said while the solver runs: how far it is and about how long the whole takes. made: plan()'s."""
+    if probing:
+        return "Following the event: a few steps first, to see how long it takes"
+    text = "Following the event: %d %% of it done, %s in all on a free processor" % (
+        int(100 * min(max(share, 0.0), 1.0)),
+        minutes(made["seconds"]),
+    )
+    return text + (" (try %d, with shorter steps)" % (tries + 1) if tries else "")
+
+
 def minutes(seconds):
     """A guess in words: "about 5 minutes"."""
     if seconds < 90:

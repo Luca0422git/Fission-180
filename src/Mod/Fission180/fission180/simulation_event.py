@@ -225,10 +225,9 @@ class Event(moving.Moving):
 
     def watch(self):
         super().watch()
-        if self.plan and not self.job.message.startswith("Step by step"):
-            self.job.message = "Following the event: %s on one processor" % event.minutes(
-                self.plan["seconds"]
-            )
+        if self.plan:
+            reached, _count = self._sta()
+            self.job.message = event.progress_text(self.plan, self.probing, reached / self.end, len(self.tries))
 
     # -- the results
     def _probed(self):
