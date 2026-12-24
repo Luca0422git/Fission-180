@@ -18,7 +18,7 @@ class SimEvent(first.Runs, unittest.TestCase):
         self._steps("sim_event_check", "event", "crushed", "thin", "ball")
 
     def test_a_drop_test(self):
-        self._steps("sim_event_check", "event", "dropped", "used", "rubs")
+        self._steps("sim_event_check", "event", "dropped", "lands_flat", "used", "rubs")
         self._steps("sim_event_check", "event", "misses", "misses_alone", "starts")
 
     def test_an_ai_drops_a_part(self):

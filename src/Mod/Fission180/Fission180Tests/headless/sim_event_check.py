@@ -186,6 +186,29 @@ def dropped(doc):
 
 
 @case
+def lands_flat(doc):
+    """A round bar dropped upright lands on its flat end: the force of a square bar, and no word about too few
+    elements across a round spot (its rim is on the round face too)."""
+    e, rho, length, radius, height = 210000.0, 7850.0, 50.0, 6.0, 1000.0
+    bar = make_body(doc, Part.makeCylinder(radius, length), "Round bar")
+    materials.assign(bar, stuff(e / 1000.0, 0.0, rho / 1000.0))
+    c, speed = math.sqrt(e / (rho * 1e-12)), math.sqrt(2 * G * height)
+    there = 2 * length / c
+    study = study_of(doc, [], 3.0, event_duration=1.5 * there, event_intervals=20, friction=0.0)
+    steps.set_choice(study, bar, {"model": "elastic"})
+    dropping.drop_test(study, height)
+    done = solve(study)
+    whole = 2 * rho * 1e-12 * math.pi * radius**2 * length * speed
+    force = done["forces"][done["peak"]["label"]]
+    got = sum((b[0] - a[0]) * abs(a[3] + b[3]) / 2 for a, b in zip([[0] * 4] + force, force))
+    check("Round bar lands flat: push, N s", whole, got, 5)
+    if done["spot"] is not None:
+        bad("a flat end is taken for a round one: %s" % done["spot"])
+    if any("across" in text and "round" in text for text in event.sentences(done)):
+        bad("said of a flat end: %s" % event.sentences(done))
+
+
+@case
 def spun(doc):
     """A block thrown while it turns, once soft and once rigid: it turns by speed x time about its
     middle, which flies straight on."""
