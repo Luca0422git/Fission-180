@@ -4298,6 +4298,7 @@ def _size_fields(study, model, owners, subs, global_size, view=None):
         if item.Suppressed or item.Name not in subs:
             continue
         size = float(core.options("mesh", "local", item_data(item)["options"])["size"])
+        reach = float(getattr(item, "SimReach", 0.0))  # mm that keep the size before it grows (shape_study_check)
         picked = subs[item.Name]
         faces = [s[4:] for s in picked if s.startswith("Face")]
         edges = [s[4:] for s in picked if s.startswith("Edge")]
@@ -4328,8 +4329,8 @@ def _size_fields(study, model, owners, subs, global_size, view=None):
                 "Field[%d].InField = %d;" % (n, dist),
                 "Field[%d].SizeMin = %r;" % (n, size),
                 "Field[%d].SizeMax = %r;" % (n, max(global_size, size)),
-                "Field[%d].DistMin = 0;" % n,
-                "Field[%d].DistMax = %r;" % (n, max(spread, size)),
+                "Field[%d].DistMin = %r;" % (n, reach),
+                "Field[%d].DistMax = %r;" % (n, reach + max(spread, size)),
             ]
             finals.append(n)
     if opts["scale_per_part"]:
@@ -4364,6 +4365,10 @@ def _size_fields(study, model, owners, subs, global_size, view=None):
             "Field[%d].ViewIndex = 0;" % n,
         ]
         finals.append(n)
+    if getattr(study, "SimSpots", ""):  # (the finer check of an optimized body)
+        from . import shape_study_check
+
+        n = shape_study_check.spot_fields(study, lines, finals, n, global_size)
     if not finals:
         return []
     n += 1

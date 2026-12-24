@@ -10,6 +10,8 @@ faces are never compared.
 - `check_part(shape, setup)`: the same, waiting.
 - `make_study(doc, body, setup)`: the visible study on a body of the design."""
 
+import json
+
 import FreeCAD as App
 
 from . import bodies, log, warn
@@ -22,22 +24,31 @@ PARTLY = "%s: only %d %% of its face is left in the new part; it carries the sam
 OTHER_SIZES = (0.85, 2.0 / 3.0, 4.0 / 3.0)  # of the usual element size: tried when the mesher refuses a free-formed body
 INSIDE = 0.58  # of the way round an edge: more material than this (210 degrees) is a sharp inside corner; a smooth edge has half
 OTHER_SIZE = "The check could not be meshed with elements of %s mm; it was done with elements of %s mm."
-# The stress at the rim of what is held rigidly may be no real number (see Check.judged). Measured with holes of 2, 4 and 10 mm radius
-# and with a flat held end, each on five meshes (docs/fission180/dev/bench/generative-3.md, next/bench), elements at the rim halved:
-# it settled within 1.5 % where the load lies in the plate's plane, and grew by 23 % and more, each time, where it goes across. Loads
-# between the two are between them, so it goes over gradually: with one limit a plate loaded at 30 degrees got a better number
-# than at 20. Not measured: moments, twist, two holes that share a load, plates that are not 10 mm thick.
-RIM_PART = 0.1  # the elements at a rim: this part of the hole's radius, or of the flat held face's smaller side
+# The stress at the rim of what is held rigidly may be no real number: held on one side and free on the other all at once, it grows with
+# every finer mesh (theory, Poisson's ratio 0.3: 1.22 times with elements half as big). Measured with holes of 2, 4 and 10 mm radius
+# loaded in nine directions, held flat ends of three sections and two free-formed bodies, on three to five meshes each
+# (docs/fission180/dev/bench/held-rim-nodes.md on next/bench): one node's highest stress grows by chance (1.11, 1.22, 1.14 on one
+# body), the mean along the rim does not: 1.004 to 1.03 where it settles, 1.17 to 1.26 where it does not. What is settled is there
+# in the bore too, outside the band: at least nine tenths of it. So the rim counts with at most RIM_CAP times what is beside it, and
+# in full only where the mean settles.
+RIM_PART = 0.1  # the elements at a rim: this part of the hole's radius or length (the smaller), or of the flat held face's smaller side
 RIM_LEAST = 0.05  # mm: no smaller than this
-RIM_BAND, RIM_BAND_FLAT = 2.5, 2.0  # of these elements: what is nearer to a rim that does not settle does not count
-RIM_SETTLED, RIM_GROWS = 1.10, 1.20  # times higher with elements half as big: up to the first it counts, from the second on it does not
+RIM_BAND, RIM_BAND_FLAT = 2.5, 2.0  # of these elements: what is nearer to a rim is the rim's
+RIM_CAP = 1.10  # times the highest stress outside the bands: what a rim counts with at most, unless it settles
+RIM_SETTLED, RIM_GROWS = 1.02, 1.10  # times higher the mean along the rim with elements half as big: up to the first the rim counts in full,
+# from the second on not beyond RIM_CAP; evenly between
 RIM_AWAY = 1.5  # times lower than elsewhere, with the big elements: no finer mesh makes it the highest (it grew by 1.35 at most)
 RIM_NEXT = 2.0  # the elements get this much bigger one after the other away from the rim (a study's usual 1.5 took 112,000 nodes for 8 rims)
+RIM_REACH = 1.0  # so many bands from the rim they keep their size
+REACH_PROP = "SimReach"  # on a Local Mesh Control: that length (simulation.py reads it)
 RIM_NODES = 70  # about so many nodes come with each element along a rim (measured: 61 to 67)
 RIM_MOST = 40000  # nodes the rims may add; above it their elements, and with them the band, are bigger
 # Free-formed bodies get a few elements without any height from the mesher (measured: 0.00008 of an even one). A second pass of
 # Gmsh lifts the worst to about 0.003; a peak that still sits on one that is flatter than FLAT is no answer.
 SMOOTH_PROP = "SimMeshSmooth"  # on the check's study: that pass (simulation.py reads it)
+SPOTS_PROP = "SimSpots"  # on a finer check's study, JSON: [[x, y, z, radius, element size]] mm (spot_fields)
+FINER_BY = 0.75  # times as long at most: only then the finer check says something new
+NOT_FINER = "The mesh did not get finer where the stress is highest."
 FLAT = 0.001  # of the volume of an even element with the same longest side
 FLAT_AGAIN = 0.85  # of the element size, once more
 FLAT_NOTE = (
@@ -114,17 +125,19 @@ def make_study(doc, body, setup, label=None, kind="static_stress", element_size=
 
 
 def _rim_size(face):
-    """(mm: the elements at the rim of a held face, how many of them wide its band is)."""
+    """(mm: the elements at the rim of a held face, how many of them wide its band is, mm along the rim its stress is averaged over)."""
     if face.Surface.TypeId == "Part::GeomCylinder":
-        return RIM_PART * face.Surface.Radius, RIM_BAND
+        _u0, _u1, low, high = face.ParameterRange
+        return RIM_PART * min(face.Surface.Radius, high - low), RIM_BAND, face.Surface.Radius
     half = 0.5 * sum(e.Length for e in face.Edges if not e.Degenerated)
     # (the smaller side of the rectangle with this area and this way round: right for a ring and an L as well)
-    return RIM_PART * 0.5 * (half - max(half * half - 4.0 * face.Area, 0.0) ** 0.5), RIM_BAND_FLAT
+    side = 0.5 * (half - max(half * half - 4.0 * face.Area, 0.0) ** 0.5)
+    return RIM_PART * side, RIM_BAND_FLAT, 0.5 * side
 
 
 def rims(shape, setup, usual=0.0):
     """Where the rigid holds of the setup stop on `shape`: [{"label", "face" (whose rim it is), "name" and "element" (an edge or a
-    corner), "size" (mm: of the elements it needs), "band" (mm)}]. usual: the study's element size.
+    corner), "size" (mm: of the elements it needs), "band" (mm), "arc" (mm)}]. usual: the study's element size.
 
     The rim only, not the whole held face: a section that is too weak right at the hold counts whatever the rim does."""
     from . import seam_edges
@@ -142,17 +155,17 @@ def rims(shape, setup, usual=0.0):
                 part = shape.getElement(name)  # (held along a line or at a point)
                 size = 0.5 * RIM_PART * part.Length if name.startswith("Edge") else 0.0
                 size = max(min(size or usual or 1.0, 0.25 * (usual or 4.0)), RIM_LEAST)
-                seen[name] = {"label": item["label"], "face": name, "element": part, "size": size, "wide": RIM_BAND, "times": 1}
+                seen[name] = {"label": item["label"], "face": name, "element": part, "size": size, "wide": RIM_BAND, "arc": 10 * size, "times": 1}
     for number, edge in enumerate(shape.Edges, 1):
         known.setdefault(edge.hashCode(), []).append(("Edge%d" % number, edge))
     for held, label in faces.items():
         face = shape.getElement(held)
-        size, wide = _rim_size(face)
+        size, wide, arc = _rim_size(face)
         for edge in face.Edges:
             if edge.Degenerated or seam_edges.is_seam(edge, face):
                 continue
             name = next(n for n, e in known[edge.hashCode()] if e.isSame(edge))
-            row = seen.setdefault(name, {"label": label, "face": held, "element": edge, "size": max(size, RIM_LEAST), "wide": wide, "times": 0})
+            row = seen.setdefault(name, {"label": label, "face": held, "element": edge, "size": max(size, RIM_LEAST), "wide": wide, "arc": arc, "times": 0})
             row["times"] += 1  # (twice: an edge between two held faces is inside what is held)
     out = [dict(row, name=name) for name, row in seen.items() if row["times"] == 1]
     nodes = RIM_NODES * sum(r["element"].Length / r["size"] for r in out if r["element"].ShapeType == "Edge")
@@ -166,14 +179,41 @@ def rims(shape, setup, usual=0.0):
 
 def refine(study, body, found, part=1.0):
     """Local Mesh Controls on the rims() of a check's study. part: elements that much smaller (or bigger) than theirs."""
-    sizes = {}
+    sizes, reach = {}, {}
     for row in found:
         if row["name"].startswith("Edge"):
-            sizes.setdefault(round(row["size"] * part, 4), []).append((body, row["name"]))
+            size = round(row["size"] * part, 4)
+            sizes.setdefault(size, []).append((body, row["name"]))
+            reach[size] = max(reach.get(size, 0.0), row["band"])
     if sizes:
         _sim().set_settings(study, {"mesh": {"adjacent_ratio": RIM_NEXT}})
     for size, picks in sizes.items():
-        _sim().add_item(study, "mesh", "local", picks, {"size": size})
+        item = _sim().add_item(study, "mesh", "local", picks, {"size": size})
+        bodies.add_prop(item, "App::PropertyFloat", REACH_PROP, "Fission180")
+        setattr(item, REACH_PROP, reach[size] * RIM_REACH)
+
+
+def spot_fields(study, lines, finals, n, usual):
+    """Adds Gmsh's size fields for the places in SPOTS_PROP to `lines` and `finals`; the last field's number (simulation._size_fields)."""
+    for x, y, z, radius, size in json.loads(getattr(study, SPOTS_PROP, "") or "[]"):
+        n += 1
+        values = {"XCenter": x, "YCenter": y, "ZCenter": z, "Radius": radius, "Thickness": max(usual - size, size) / (RIM_NEXT - 1.0),
+                  "VIn": size, "VOut": usual}
+        lines += ["Field[%d] = Ball;" % n] + ["Field[%d].%s = %r;" % (n, key, float(v)) for key, v in values.items()]
+        finals.append(n)
+    return n
+
+
+def closer(study, like):
+    """A mesh that is finer where it counts than the one of an earlier check of the body (its result: like). A smaller element size alone
+    changes nothing where the held rims and the round faces set the mesh (2026-12-24, a bracket: 79,892 nodes both times)."""
+    mesh = _sim().settings(study)["mesh"]
+    spots = [c["at"] + [2.0 * c["edge"], max(0.5 * c["edge"], RIM_LEAST)] for c in like.get("cases") or () if c.get("edge") and c.get("at")]
+    least = min([s[4] for s in spots], default=mesh["size_mm"])
+    percent = min(mesh["min_pct"], 50.0 * least / mesh["size_mm"]) if mesh["size_mm"] else mesh["min_pct"]
+    _sim().set_settings(study, {"mesh": {"max_turn": 0.5 * mesh["max_turn"], "min_pct": percent}})
+    bodies.add_prop(study, "App::PropertyString", SPOTS_PROP, "Fission180")
+    setattr(study, SPOTS_PROP, json.dumps(spots))
 
 
 def inside_corner(shape, point, near=0.5):
@@ -220,34 +260,53 @@ def inside_corner(shape, point, near=0.5):
 
 
 def near_rims(points, found):
-    """bool for each of the `points` ((n, 3) mm): inside the band of one of the rims() found. Measured in mm, so that a finer mesh
-    does not make the band narrower. With it, the number of the rim that is nearest."""
+    """bool for each of the `points` ((n, 3) mm): inside the band of one of the rims() found (in mm, so that a finer mesh does not make
+    the band narrower); the number of the rim that is nearest; bool: right on it."""
     import numpy as np
     from scipy.spatial import cKDTree
 
     points = np.asarray(points, float)
-    inside, of, best = np.zeros(len(points), bool), np.zeros(len(points), int), np.full(len(points), np.inf)
+    inside, on, of = np.zeros(len(points), bool), np.zeros(len(points), bool), np.zeros(len(points), int)
+    best = np.full(len(points), np.inf)
     for number, row in enumerate(found):
         element, width = row["element"], row["band"]
-        if element.ShapeType == "Vertex":
-            rows = [element.Point]
-        else:
-            rows = element.discretize(min(max(int(element.Length / (0.2 * width)) + 2, 12), 20000))
-        far, _i = cKDTree(np.array([(p.x, p.y, p.z) for p in rows])).query(points, distance_upper_bound=width * 1.01)
+        rows = [element.Point] if element.ShapeType == "Vertex" else element.discretize(min(max(int(element.Length / (0.1 * width)) + 2, 24), 20000))
+        line = np.array([(p.x, p.y, p.z) for p in rows])
+        far, at = cKDTree(line).query(points, distance_upper_bound=width * 1.1)
+        close = np.flatnonzero(np.isfinite(far))
+        if len(line) > 1:  # (the distance to the pieces between the points)
+            exact = np.full(len(close), np.inf)
+            for first in (at[close] - 1, at[close]):
+                a = np.clip(first, 0, len(line) - 2)
+                way = line[a + 1] - line[a]
+                share = np.clip(((points[close] - line[a]) * way).sum(1) / np.maximum((way * way).sum(1), 1e-30), 0.0, 1.0)
+                exact = np.minimum(exact, np.linalg.norm(points[close] - line[a] - share[:, None] * way, axis=1))
+            far[close] = exact
         nearer = (far <= width) & (far < best)
         inside |= nearer
         of[nearer], best[nearer] = number, far[nearer]
-    return inside, of
+        on |= far <= 0.01 * row["size"]
+    return inside, of, on
+
+
+def along(points, stress, arc):
+    """The highest mean of `stress` over the points within a stretch `arc` (mm) long, all of them on one rim."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    if not len(points):
+        return 0.0
+    return max(float(np.mean(stress[near])) for near in cKDTree(points).query_ball_point(points, 0.5 * arc + 1e-6))
 
 
 def measured(study, held=()):
     """What a solved Static Stress study says, load case by load case: [{"id", "label", "movement" mm, "away": the lowest safety
-    factor and the highest stress away from the rims() `held`, "rims": {held face: the same inside its band}}], each {"safety",
-    "stress" MPa, "at"}."""
+    factor and the highest stress away from the rims() `held`, "rims": {held face: the same inside its band, and "mean": along()}}],
+    each {"safety", "stress" MPa, "at", "even": 0..1, how flat the element is it comes from, "edge": how long its edges are, mm}."""
     import numpy as np
 
     sim = _sim()
-    rows, inside, nearest, mesh, places = [], None, None, None, []
+    rows, inside, nearest, edge, mesh, places = [], None, None, None, None, []
     for case in sim.load_cases(study):
         stats = (sim.summary(study, case["id"]) or {}).get("stats") or {}
         row = {
@@ -269,8 +328,8 @@ def measured(study, held=()):
         safety, stress = (np.array([np.nan if v is None else v for v in found.values(k)], float) for k in ("safety", "von_mises"))
         used = np.isfinite(points).all(1) & np.isfinite(safety) & np.isfinite(stress)
         if inside is None or len(inside) != len(points):  # (every load case has the same mesh)
-            inside, nearest = np.zeros(len(points), bool), np.zeros(len(points), int)
-            inside[used], nearest[used] = near_rims(points[used], held) if held else (False, 0)
+            inside, nearest, edge = np.zeros(len(points), bool), np.zeros(len(points), int), np.zeros(len(points), bool)
+            inside[used], nearest[used], edge[used] = near_rims(points[used], held) if held else (False, 0, False)
 
         def worst_of(which):
             there = np.flatnonzero(used & which)
@@ -286,19 +345,23 @@ def measured(study, held=()):
             continue  # (nothing but rims: all of it counts)
         row["away"] = away
         for face in dict.fromkeys(r["face"] for r in held):
-            there = worst_of(inside & np.isin(nearest, [n for n, r in enumerate(held) if r["face"] == face]))
+            own = np.isin(nearest, [n for n, r in enumerate(held) if r["face"] == face])
+            there = worst_of(inside & own)
             if there is not None:
+                ring = np.flatnonzero(used & inside & own & edge)
+                there["mean"] = along(points[ring], stress[ring], next(r["arc"] for r in held if r["face"] == face))
                 row["rims"][face] = there
         mesh = found.mesh or mesh
     if mesh is not None:
-        even = flatness(mesh, [p["node"] for p in places])
+        known = elements_at(mesh, [p["node"] for p in places])
         for place in places:
-            place["even"] = round(even.get(place.pop("node"), 1.0), 6)
+            place["even"], place["edge"] = known.get(place.pop("node"), (1.0, 0.0))
     return rows
 
 
-def flatness(mesh, nodes):
-    """{node: the flattest element at it, 0..1} of a FemMesh: an element's volume against an even one's with the same longest side."""
+def elements_at(mesh, nodes):
+    """{node: (how flat the flattest element at it is, 0..1, how long the edges of its elements are, mm)} of a FemMesh. Flat: an element's
+    volume against an even one's with the same longest side."""
     import numpy as np
 
     wanted, found = set(nodes), {}
@@ -308,26 +371,40 @@ def flatness(mesh, nodes):
         if not touched:
             continue
         p = np.array([tuple(mesh.getNodeById(n)) for n in corners[:4]])
-        longest = max(np.linalg.norm(p[i] - p[j]) for i in range(4) for j in range(i))
-        even = abs(np.dot(p[1] - p[0], np.cross(p[2] - p[0], p[3] - p[0]))) * 2.0**0.5 / longest**3
+        sides = [np.linalg.norm(p[i] - p[j]) for i in range(4) for j in range(i)]
+        even = abs(np.dot(p[1] - p[0], np.cross(p[2] - p[0], p[3] - p[0]))) * 2.0**0.5 / max(sides) ** 3
         for node in touched:
-            found[node] = min(found.get(node, 1.0), float(even))
-    return found
+            found.setdefault(node, []).append((float(even), float(np.mean(sides))))
+    return {n: (round(min(e for e, _s in rows), 6), sum(s for _e, s in rows) / len(rows)) for n, rows in found.items()}
+
+
+def edges_at(study, places):
+    """How long the edges of the elements at these places ([x, y, z]) are in a solved study, mm."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    found = _sim().results(study, _sim().load_cases(study)[0]["id"])
+    kept = [n for n, p in enumerate(found.points) if p is not None]
+    _far, near = cKDTree(np.array([tuple(found.points[n]) for n in kept], float)).query(np.asarray(places, float))
+    nodes = [found.node_ids[kept[n]] for n in near]
+    known = elements_at(found.mesh, nodes)
+    return [known.get(n, (1.0, 0.0))[1] for n in nodes]
 
 
 def _times(before, now):
-    """How many times worse a place is on the finer mesh (0: it cannot be told)."""
-    if not before or not now or not before["stress"] or not now["safety"]:
-        return 0.0
-    return max(now["stress"] / before["stress"], before["safety"] / now["safety"])
+    """How many times higher the mean along a rim is on the finer mesh (0: it cannot be told)."""
+    return now["mean"] / before["mean"] if before and before.get("mean") and now.get("mean") else 0.0
 
 
-def _between(away, rim, share):
-    """The numbers `share` of the way from the highest stress elsewhere to a rim's (which counts only where it is higher)."""
-    stress = away["stress"] + share * max(rim["stress"] - away["stress"], 0.0)
-    if not away["safety"] or not rim["safety"]:
-        return dict(rim, stress=stress)
-    return dict(rim, stress=stress, safety=1.0 / (1.0 / away["safety"] + share * max(1.0 / rim["safety"] - 1.0 / away["safety"], 0.0)))
+def _counted(away, rim, share):
+    """What a rim counts with: at most RIM_CAP times the highest stress elsewhere (`away`), and `share` (0..1) of all it is above that."""
+    def part(low, high):
+        return max(low + share * (high - low), min(high, RIM_CAP * low)) if high > low else high
+
+    out = dict(rim, stress=part(away["stress"], rim["stress"]))
+    if away["safety"] and rim["safety"]:
+        out["safety"] = 1.0 / part(1.0 / away["safety"], 1.0 / rim["safety"])
+    return out
 
 
 def may_matter(rows):
@@ -342,9 +419,9 @@ def judged(rows, before=None, known=None, held=()):
 
     A held rim is held on one side and free on the other all at once. Some loads make a stress there that has no highest
     value: every finer mesh finds a higher one, and a verdict from it would be chance. Others do not, and then the part
-    does break there. So each held face is looked at in each load case: by how much its stress grew on the finer mesh says how
-    much of it counts ("share": 1 up to RIM_SETTLED, 0 from RIM_GROWS on, evenly between): that much of what it is above
-    the highest stress elsewhere. What was not or could not be compared counts."""
+    does break there. So each held face is looked at in each load case: it counts with at most RIM_CAP times the highest stress
+    elsewhere, and in full where the mean along it settles ("share": 1 up to RIM_SETTLED, 0 from RIM_GROWS on, evenly between). What
+    was not or could not be compared counts in full."""
     labels = {r["face"]: r for r in held}
     earlier = {row["id"]: row for row in before or ()}
     kept = {(r["case"], r["face"]): r for r in known or ()}
@@ -358,15 +435,15 @@ def judged(rows, before=None, known=None, held=()):
             else:
                 times = _times((earlier.get(row["id"]) or {"rims": {}})["rims"].get(face), now)
             share = min(max((RIM_GROWS - times) / (RIM_GROWS - RIM_SETTLED), 0.0), 1.0)
-            if share > 0:
-                counts.append(now if share == 1.0 else _between(away, now, share))
+            counts.append(_counted(away, now, share))
             of = labels.get(face) or {}
             told.append(dict(now, case=row["id"], face=face, label=of.get("label", face), band=of.get("band", 0.0),
-                             coarser=of.get("coarser", 1.0), times=times, share=share))
+                             coarser=of.get("coarser", 1.0), times=times, share=share, counted=counts[-1]["stress"]))
         safety = [c["safety"] for c in counts if c["safety"] is not None]
         top = max(counts, key=lambda c: c["stress"] or 0.0)
         cases.append({"id": row["id"], "label": row["label"], "safety": min(safety) if safety else None, "movement": row["movement"],
-                      "stress": top["stress"], "at": top["at"], "even": top.get("even", 1.0)})
+                      "stress": top["stress"], "at": top["at"], "even": top.get("even", 1.0),
+                      "edge": top.get("edge", 0.0)})
     worst = max(cases, key=lambda c: c["stress"] or 0.0)
     known_ = [c["safety"] for c in cases if c["safety"] is not None]
     return {
@@ -443,6 +520,8 @@ class Check:
             self.rims = rims(bodies.global_shape(body, copy=False), self.setup, self.usual)
             part = self.part * (min(self.element_size / self.usual, 1.0) if self.element_size and self.like is not None else 1.0)
             refine(study, body, self.rims, part if self.like is not None or self.before is not None else 2.0 * part)
+            if self.like is not None:
+                closer(study, self.like)
             self.job = _sim().Job(study)
         finally:
             insert.restore_active_document(active)
@@ -476,6 +555,9 @@ class Check:
                 return self.state
             if state == "done":
                 rows = measured(self.job.study, self.rims)
+                if self.like is not None and not self._finer():
+                    self._end("failed", NOT_FINER)
+                    return self.state
                 if self.like is None and self.before is None and may_matter(rows):
                     self.before, self.first = rows, self.job
                     self._close()
@@ -505,6 +587,14 @@ class Check:
         self.result["seconds"] = round(self.elapsed, 1)
         mesh = (self.job.summary or {}).get("mesh") or {}
         self.result["nodes"] = mesh.get("nodes")
+
+    def _finer(self):
+        """True when the elements are at most FINER_BY as long as in the earlier check (`like`) at every place its numbers came from."""
+        spots = [(c["at"], c["edge"]) for c in self.like.get("cases") or () if c.get("edge") and c.get("at")]
+        now = edges_at(self.job.study, [at for at, _edge in spots]) if spots else []
+        log("shape check: elements at the deciding places, mm: %s, before %s" % (
+            ", ".join(score.fmt(e, 3) for e in now), ", ".join(score.fmt(e, 3) for _at, e in spots)))
+        return all(new <= FINER_BY * old for new, (_at, old) in zip(now, spots))
 
     def _flat(self):
         """True when the number comes from a flat element and the body is meshed again. After that the new number counts, unless it

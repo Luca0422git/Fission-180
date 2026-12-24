@@ -56,6 +56,8 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.verdict({"safety": 2.5, "movement": 1}, 2)[0], "good")
         self.assertIn("Too weak", score.verdict({"safety": 0.8}, 2)[1])
         self.assertIn("Weaker than you asked", score.verdict({"safety": 1.8}, 2)[1])
+        for safety, said in ((1.97, "1.97"), (1.9996, "1.9996")):  # (never "safety factor 2, wanted 2")
+            self.assertIn("safety factor %s, wanted 2." % said, score.verdict({"safety": safety}, 2)[1])
         self.assertIn("moves too far", score.verdict({"safety": 3, "movement": 1.0}, 2, 0.5)[1])
         self.assertEqual(score.verdict(None, 2)[0], "unknown")
         self.assertEqual(score.verdict({"safety": None}, 2)[0], "unknown")
@@ -124,8 +126,9 @@ class Verdict(unittest.TestCase):
         self.assertIn("2 closed hollows inside", score.hollow(2))
         state, text = score.verdict(dict(first, once="No mesh."), 2.0)  # (the second check failed: no green)
         self.assertEqual(state, score.UNKNOWN)
-        self.assertIn("safety factor 2, wanted 2, is too close to rely on one mesh", text)
-        self.assertTrue(text.endswith("gave no answer: No mesh."))
+        self.assertEqual(text, "Close to the limit: safety factor 2, wanted 2, and it could not be checked on a finer mesh: No mesh.")
+        self.assertEqual(score.tone({"state": state, "text": text}), "amber")
+        self.assertEqual(score.tone({"state": state, "text": "The check does not agree"}), "red")
         self.assertEqual(score.verdict(dict(first, safety=1.5, once=""), 2.0)[0], score.WEAK)
 
     def test_advice(self):
