@@ -66,7 +66,8 @@ time you start it, but treat that as a safety net, not a plan.
 - **Event Simulation** ([Drops and impacts](nonlinear.md#drops-and-impacts)) follows a drop or a blow over a few thousandths of a second. It
   can take many minutes: Fusion solves it in Autodesk's cloud, Fission 180 on this computer. Nothing tears or cracks in it, a
   material is not stronger or more brittle when it is hit fast, and the air is left out: it does not promise that a part survives a fall.
-  The acceleration of a single point jumps about; go by the force, and when something hard lands flat not by its very first peak, which reads up to a third too high. Some of its checks against formulas are still open
+  The acceleration of a single point jumps about; go by the force, and when something hard lands flat not by its very first peak, which reads up to a third too high. Long events (a heavy part on a soft one, many milliseconds) take
+  far longer: a test with 1 kg on a beam was not done after 15 minutes. Some of its checks against formulas are still open
   ([parity/simulation.md](parity/simulation.md)).
 - **A part with a lattice in a study is a softer solid**: Static Stress says how far it bends (right to
   about 15 %), and the stress in its skin and in the solid parts round it. It does **not** say whether the
