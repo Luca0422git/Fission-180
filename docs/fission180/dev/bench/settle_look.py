@@ -21,13 +21,14 @@ def look():
     box = {"math": math}
     exec(re.search(r"(?ms)^def what_is_there.*?(?=^def )", open(tools, encoding="utf-8").read())[0], box)
     there_ = box["what_is_there"]
-    away, judged0, out = {}, ssc.judged, []
+    away, measured0, out = {}, ssc.measured, []
 
-    def judged(rows, *a, **k):  # (only listens)
+    def measured(*a, **k):  # (only listens)
+        rows = measured0(*a, **k)
         away.clear()
         away.update({str(r["id"]): (r["away"]["stress"], [float(x) for x in r["away"]["at"]], r["away"].get("edge")) for r in rows})
-        return judged0(rows, *a, **k)
-    ssc.judged = judged
+        return rows
+    ssc.measured = measured
     if get("LOOK_COARSE"):
         from Fission180Tests.headless import generative_real_check as c
         gen.core.DETAILS["draft"] = c.COARSE
@@ -43,10 +44,19 @@ def look():
             n, r["title"], 1e3 * r["mass"], r["safety"] or 0, len(shape.Faces), step, ", EVERYTHING AT HALF SIZE" if half else ""), flush=True)
         for k in range(2 if half else more + 1):
             begun = time.time()
+            away.clear()
             try:
                 res = ssc.check_part(shape, setup, size, timeout=2400, like=None if half else res, part=part)
             except Exception as exc:
-                print("LOOK   mesh %d: no answer after %.0f s: %s" % (k + 1, time.time() - begun, exc), flush=True); break
+                print("LOOK   mesh %d: no answer after %.0f s: %s" % (k + 1, time.time() - begun, exc), flush=True)
+                for c in (res or {}).get("cases") or ():  # (solved, but turned down: what it had measured all the same)
+                    if str(c["id"]) in away:
+                        s, at, edge = away[str(c["id"])]
+                        print("LOOK   mesh %d, %s, turned down, but measured: OUTSIDE the rims %.5g MPa%s at %s, elements %.3g mm" % (
+                            k + 1, c["label"], s, " (%+.1f %%)" % (100 * (s / before[str(c["id"])] - 1)) if (before or {}).get(str(c["id"])) else "",
+                            [round(x, 4) for x in at], edge or 0), flush=True)
+                        print("LOOK      %s: %s" % ([round(x, 4) for x in at], there_(shape, at)[:6]), flush=True)
+                break
             size, part = ((0.5 * res["usual"], 0.5) if half else (score.FINER * (res["element"] or res["usual"]), 1.0))
             for c in res["cases"]:
                 s, at, edge = away[str(c["id"])]; old = (before or {}).get(str(c["id"]))
