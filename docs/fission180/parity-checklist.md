@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 821 / 857 (95.8%)**
+**Fusion commands present: 824 / 857 (96.1%)**
 
-In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **820 / 841 (97.5%)**.
+In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **823 / 841 (97.9%)**.
 
 What the number means:
 
@@ -168,11 +168,11 @@ What the number means:
 | | VIEW | 1 | 1 | 100.0% |
 | | PUBLISH | 1 | 1 | 100.0% |
 | **ELECTRONICS DESIGN** | all | **4** | **2** | **50.0%** |
-| **ELECTRONICS SCHEMATIC** | all | **49** | **44** | **89.8%** |
+| **ELECTRONICS SCHEMATIC** | all | **49** | **47** | **95.9%** |
 | | SWITCH | 1 | 1 | 100.0% |
 | | PLACE | 3 | 2 | 66.7% |
 | | CONNECT | 9 | 9 | 100.0% |
-| | MODIFY | 13 | 10 | 76.9% |
+| | MODIFY | 13 | 13 | 100.0% |
 | | DOCUMENT | 6 | 6 | 100.0% |
 | | VALIDATE | 3 | 3 | 100.0% |
 | | SIMULATE | 5 | 5 | 100.0% |
@@ -215,12 +215,9 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Reference a Schematic (greyed)
 - CREATE > Reference a PCB (greyed)
 
-### ELECTRONICS SCHEMATIC (5)
+### ELECTRONICS SCHEMATIC (2)
 
 - PLACE > Insert Electronic Design (greyed, not sure)
-- MODIFY > Pin Swap (greyed)
-- MODIFY > Miter (greyed)
-- MODIFY > Split (greyed)
 - AUTOMATE > Run ULP (greyed)
 
 ### ELECTRONICS 2D PCB (11)
@@ -286,16 +283,16 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 Fission 180's own additions (beyond Fusion), entries Fusion has in a place the list does
 not cover, or a name the alias file should map. Greyed entries are left out.
 
-- `tab:solid`: Gear, Code, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:surface`: Merge, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:solid`: Gear, Code, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., My Library...
+- `tab:surface`: Merge, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., My Library...
 - `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
-- `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:plastic`: Assign Plastic Rule, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Design Advice, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., My Library...
+- `tab:plastic`: Assign Plastic Rule, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Design Advice, Insert Component, Insert STEP, Insert Catalogue Part..., My Library...
 - `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Find Design, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
-- `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
+- `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., My Library..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table, Print
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
-- `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
+- `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., My Library..., Cancel Form
 - `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
 - `tab:sim_setup`: Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints, Heat Curve, Shake Curve
@@ -318,8 +315,8 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:view`: Go to View
 - `browser:direct_feature`: Edit Feature, Rename, Dissolve, Delete
 - `browser:origin`: Create Sketch
-- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Finish Edit In Place, Find Design, Get Latest, Switch Configuration, Configure, Move to Component
-- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Pin, Paste, Remove Appearance Override, Configure, Move to Component
+- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Add to My Library, Finish Edit In Place, Find Design, Get Latest, Switch Configuration, Configure, Move to Component
+- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Pin, Paste, Remove Appearance Override, Add to My Library, Configure, Move to Component
 - `browser:joint`: Animate Joint Relationships, Rename
 - `browser:rigid_group`: Rename
 - `browser:tangent`: Edit Tangent Relationship, Suppress, Find in Timeline, Rename, Delete

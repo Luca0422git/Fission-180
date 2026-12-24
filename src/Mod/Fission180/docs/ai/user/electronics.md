@@ -100,9 +100,22 @@ The two lists also have a place of their own in the same menu, as tables to look
   them all. A net called `OUT` on one sheet is the same net as `OUT` on another.
 - **A pin that stays open on purpose** gets a cross: **CONNECT > No Connect**, or click its line in the ERC list, then **Mark as Unused**.
 - **Try the circuit before you build it:** see [Does my circuit work?](#does-my-circuit-work)
+- **Tidy the drawing:** **MODIFY > Split** gives a wire a bend: click it and lay the bend where you want it. **Miter** cuts off a corner,
+  and a click on the slanted piece makes it square again. **Pin Swap** lets two pins of a part change places (click one, then the other):
+  the board follows, and the pins' names and numbers stay with them, so it is for pins that do the same job.
 - **Wider traces for one net:** right-click the net in the schematic, **Class**. The board takes it over.
 - **Title block:** click an empty place on the sheet; title, date and revision are in the Inspector. `${NAME}` stands for a variable of the
   project, as in KiCad.
+- **When a trace is in the way:** while Route Manual runs, the Inspector's **Obstacles** says what happens. *Walkaround* goes round it,
+  *Push* moves the other traces and vias aside.
+- **USB and other pairs** (two nets called alike but for `+` and `-`, or `_P` and `_N`): **ROUTE > Route Differential Pair** (`Ctrl+R`),
+  click a pad of one of them, then the pads at the other end. Both traces run side by side; the line under the board says how long each is and
+  by how much they differ (the skew). They stay on one layer. Width and gap come from the net class.
+- **Several traces beside each other:** **ROUTE > Route Multiple** (`Shift+R`), click their pads one after the other, press **Enter**,
+  then click where they go.
+- **A part in another size:** choose it on the board, **MODIFY > Replace**. The list shows what has the same pins; the schematic is told.
+- **Distances on the drawing:** **DOCUMENT > Dimension**, click two places and then where the line goes. It is for people to read,
+  and is not made in copper.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.

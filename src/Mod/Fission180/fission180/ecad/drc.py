@@ -588,7 +588,7 @@ class Checker:
         gap = max(gap, 0)
         self.add(
             "hole_clearance",
-            "The hole of %s is %s from %s; %s is needed." % (self.called(hole), self.size(gap), self.called(one), self.size(want)),
+            "The hole of %s is %s from %s; %s is needed." % (self.called(hole).removeprefix("hole of "), self.size(gap), self.called(one), self.size(want)),
             [hole.uid, one.uid], geom.nearest(hole.shape, one.shape), layer, gap, want, level)
 
     def hole_and_hole(self, a, b, most):

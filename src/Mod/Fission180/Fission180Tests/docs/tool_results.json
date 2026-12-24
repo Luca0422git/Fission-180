@@ -6526,6 +6526,241 @@
    "is_error": false
   }
  },
+ "my_library#1": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   }
+  ],
+  "args": {
+   "action": "add",
+   "component": "Body1",
+   "name": "Mounting plate",
+   "category": "Brackets"
+  },
+  "note": "keep a part of this design for the others",
+  "answer": {
+   "text": "Mounting plate is in My Library (key mech:Brackets/Mounting plate.FCStd). The design is not changed.\n{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"}",
+   "is_error": false
+  }
+ },
+ "my_library#2": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   },
+   {
+    "tool": "my_library",
+    "args": {
+     "action": "add",
+     "component": "Body1",
+     "name": "Mounting plate",
+     "category": "Brackets"
+    }
+   }
+  ],
+  "args": {
+   "action": "search",
+   "search": "plate"
+  },
+  "note": "is there one already?",
+  "answer": {
+   "text": "1 found, 1 of them the person's own.\n{\"parts\":[{\"key\":\"mech:Brackets/Mounting plate.FCStd\",\"name\":\"Mounting plate\",\"category\":\"Brackets\",\"kind\":\"mechanical\",\"source\":\"Example\"}]}",
+   "is_error": false
+  }
+ },
+ "my_library#3": {
+  "setup": "plate_hole",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   },
+   {
+    "tool": "my_library",
+    "args": {
+     "action": "add",
+     "component": "Body1",
+     "name": "Mounting plate",
+     "category": "Brackets"
+    }
+   },
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Robot"
+    }
+   }
+  ],
+  "args": {
+   "action": "insert",
+   "part": "Mounting plate",
+   "at": [
+    0,
+    0,
+    50
+   ]
+  },
+  "note": "a copy of it in another design, one undo step",
+  "answer": {
+   "text": "Inserted Mounting plate from My Library as component 'Mounting plate' (id 'Component'), in the design from [0, 0, 50] to [60, 40, 60].",
+   "is_error": false
+  }
+ },
  "create_drawing#1": {
   "setup": "plate_hole",
   "setup_calls": [
@@ -19065,7 +19300,7 @@
   },
   "note": "a copy of one of Fission 180's own parts, with a maker's number; then electronics_schematic places it by this name",
   "answer": {
-   "text": "Lamp: its library is changed (one undo step).\n{\"parts\":[{\"part\":\"Status LED\",\"pins\":2,\"pads\":2,\"model\":true,\"license\":\"LGPL-2.1-or-later\",\"source\":\"copy of Fission 180's own LED 0805\",\"can_be_placed\":true}]}",
+   "text": "Lamp: its library is changed (one undo step).\n{\"parts\":[{\"part\":\"Status LED\",\"pins\":2,\"pads\":2,\"model\":true,\"license\":\"LGPL-2.1-or-later, free to use in your own designs\",\"source\":\"copy of Fission 180's own LED 0805\",\"can_be_placed\":true}]}",
    "is_error": false
   }
  },
@@ -20154,7 +20389,7 @@
   },
   "note": "everything a board maker asks for",
   "answer": {
-   "text": "The files are written.\n{\"folder\":\"/home/me/fission180/lamp\",\n\"files\":[\"Lamp-F_Cu.gtl\",\"Lamp-B_Cu.gbl\",\"Lamp-F_Paste.gtp\",\"Lamp-B_Paste.gbp\",\"Lamp-F_Silkscreen.gto\",\"Lamp-B_Silkscreen.gbo\",\"Lamp-F_Mask.gts\",\"Lamp-B_Mask.gbs\",\"Lamp-Edge_Cuts.gm1\",\"Lamp-job.gbrjob\",\"Lamp-PTH.drl\",\"Lamp-NPTH.drl\",\"Lamp-bom.csv\",\"Lamp-all-pos.csv\",\"Lamp-gerbers.zip\"],\n\"order_form\":{\"Size\":\"30 mm x 20 mm\",\n\"Copper layers\":\"2\",\n\"Thickness\":\"1.6 mm\",\n\"Copper\":\"35 um\",\n\"Narrowest track\":\"0.25 mm\",\n\"Smallest gap\":\"0.501 mm\",\n\"Smallest drill\":\"0.3 mm\",\n\"Narrowest ring of a via\":\"0.15 mm\",\n\"Holes\":\"3 (3 plated, 0 not plated)\",\n\"Parts to place\":\"3 on the front, 0 on the back\"}}",
+   "text": "The files are written.\n{\"folder\":\"/home/me/fission180/lamp\",\n\"files\":[\"Lamp-F_Cu.gtl\",\"Lamp-B_Cu.gbl\",\"Lamp-F_Paste.gtp\",\"Lamp-B_Paste.gbp\",\"Lamp-F_Silkscreen.gto\",\"Lamp-B_Silkscreen.gbo\",\"Lamp-F_Mask.gts\",\"Lamp-B_Mask.gbs\",\"Lamp-Edge_Cuts.gm1\",\"Lamp-job.gbrjob\",\"Lamp-PTH.drl\",\"Lamp-NPTH.drl\",\"Lamp-bom.csv\",\"Lamp-all-pos.csv\",\"Lamp-drawing.pdf\",\"Lamp-gerbers.zip\"],\n\"order_form\":{\"Size\":\"30 mm x 20 mm\",\n\"Copper layers\":\"2\",\n\"Thickness\":\"1.6 mm\",\n\"Copper\":\"35 um\",\n\"Narrowest track\":\"0.25 mm\",\n\"Smallest gap\":\"0.5 mm\",\n\"Smallest drill\":\"0.3 mm\",\n\"Narrowest ring of a via\":\"0.15 mm\",\n\"Holes\":\"3 (3 plated, 0 not plated)\",\n\"Parts to place\":\"3 on the front, 0 on the back\"}}",
    "is_error": false
   }
  }

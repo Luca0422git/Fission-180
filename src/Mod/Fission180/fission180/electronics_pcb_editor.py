@@ -1332,7 +1332,7 @@ class BoardEditor(EditorPage):
                 Row("X", "length", x, put("Move", lambda d, v: board_ops.move(d, uids, self.real_place(x=v)[0] - one.points[0][0], 0))),
                 Row("Y", "length", y, put("Move", lambda d, v: board_ops.move(d, uids, 0, self.real_place(y=v)[1] - one.points[0][1]))),
             ]
-        elif all(one.kind not in ("text", "textbox") for one in things):
+        elif all(one.kind not in ("text", "textbox", "other") for one in things):
             def width(design, value):
                 if value <= 0:
                     raise board_ops.BoardError("A line's width is more than 0.")

@@ -198,6 +198,65 @@ def test_units_and_their_references():
     assert list(netlist.build(design.schematic).parts) == ["U7"]
 
 
+def test_pins_change_places():
+    design, lib = m.new_design(), [library()]
+    a = ops.place_part(design, "1k", 10 * G, 10 * G, libraries=lib).thing
+    b = ops.place_part(design, "1k", 30 * G, 10 * G, libraries=lib).thing
+    ops.connect(design, ("R1", "1"), ("R2", "1"))
+    same = json.dumps(design.to_dict(), sort_keys=True)
+    did = ops.swap_pins(design, a.uid, "1", "2")
+    nets = [sorted(pins) for pins in netlist.build(design.schematic).nets.values() if len(pins) > 1]
+    assert len(nets) == 1 and "R1" in str(nets) and str(nets).count("'2'") == 1, nets
+    assert a.drawn_as and not b.drawn_as and "data sheet" in did.notes[0]
+    ops.swap_pins(design, a.uid, "2", "1")
+    assert json.dumps(design.to_dict(), sort_keys=True) == same
+    gate = ops.place_part(design, "Gate", 60 * G, 10 * G, libraries=lib).thing
+    for one, two, why in (("1", "2", "kinds"), ("1", "3", "no pin 3"), ("1", "1", "different")):
+        with pytest.raises(ops.NotPossible, match=why):
+            ops.swap_pins(design, gate.uid, one, two)
+
+
+def test_a_wire_is_split():
+    design = m.new_design()
+    line = ops.wire(design, [(0, 0), (20 * G, 0)]).thing
+    ops.label(design, "A", 15 * G, 0)
+    ops.wire(design, [(0, 5 * G), (0, 9 * G)])
+    here = design.schematic.top
+    ops.split(design, line.uid, 10 * G, 4 * G)
+    assert sorted(w.points for w in here.wires)[0] == [(0, 0), (10 * G, 0)] and len(here.wires) == 5
+    assert (here.labels[0].x, here.labels[0].y) == (15 * G, 4 * G)
+    nets = netlist.build(design.schematic)
+    assert len([g for g in nets.groups if len(g.wires) == 4 and g.labels]) == 1
+    before = design.to_dict()
+    first = next(w for w in here.wires if w.points == [(0, 0), (10 * G, 0)])
+    with pytest.raises(ops.NotPossible, match="joined to another net"):
+        ops.split(design, first.uid, 5 * G, 7 * G, side="a")
+    with pytest.raises(ops.NotPossible, match="beside"):
+        ops.split(design, first.uid, 5 * G, 0)
+    assert design.to_dict() == before
+    ops.split(design, first.uid, 5 * G, -2 * G, free=True)
+    assert [(0, 0), (5 * G, -2 * G)] in [w.points for w in here.wires]
+
+
+def test_a_corner_is_cut_off_and_comes_back():
+    design = m.new_design()
+    ops.wire(design, [(0, 0), (10 * G, 0), (10 * G, 8 * G)])
+    here, before = design.schematic.top, design.to_dict()["schematic"]
+    did = ops.miter(design, 10 * G, 0, 3 * G)
+    assert sorted(did.added[0].points) == [(7 * G, 0), (10 * G, 3 * G)] and len(here.wires) == 3
+    ops.sharpen(design, did.added[0].uid)
+    assert sorted(sorted(w["points"]) for w in design.to_dict()["schematic"]["sheets"][design.schematic.root]["wires"]) == sorted(
+        sorted(w["points"]) for w in before["sheets"][design.schematic.root]["wires"])
+    with pytest.raises(ops.NotPossible, match="corner"):
+        ops.miter(design, 0, 0)
+    ops.miter(design, 10 * G, 0, 100 * G)  # (no longer than the shorter wire)
+    assert len(here.wires) == 2
+    ops.wire(design, [(30 * G, 0), (40 * G, 0), (40 * G, 8 * G)])
+    ops.label(design, "X", 40 * G, 0)
+    with pytest.raises(ops.NotPossible, match="joined at this corner"):
+        ops.miter(design, 40 * G, 0)
+
+
 def test_numbering():
     design, lib = m.new_design(), [library()]
     for index, name in enumerate(["R9", "R9", "R3"]):

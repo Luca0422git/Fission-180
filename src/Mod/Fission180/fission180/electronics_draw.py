@@ -329,13 +329,14 @@ def _crosses(prim, box):
 # ------------------------------------------------------------------------------------------------- the scene
 class Layer:
     """Painted in the scene's order. `opacity` is the whole layer's (what lies on itself does not get darker). `lit`: what is
-    chosen or under the pointer is lit on it (False: the filling behind a symbol)."""
+    chosen or under the pointer is lit on it (False: the filling behind a symbol). `ground`: it lies under the grid (a
+    board's body: the grid is needed most there)."""
 
-    __slots__ = ("name", "colour", "opacity", "visible", "pickable", "lit")
+    __slots__ = ("name", "colour", "opacity", "visible", "pickable", "lit", "ground")
 
-    def __init__(self, name, colour=None, opacity=1.0, visible=True, pickable=True, lit=True):
+    def __init__(self, name, colour=None, opacity=1.0, visible=True, pickable=True, lit=True, ground=False):
         self.name, self.colour, self.opacity = name, colour or name, opacity
-        self.visible, self.pickable, self.lit = visible, pickable, lit
+        self.visible, self.pickable, self.lit, self.ground = visible, pickable, lit, ground
 
 
 class Item:
@@ -664,8 +665,8 @@ def paint_items(painter, items, palette, scale, colour=None, grow=0.0, alpha=Non
     _Batch(items, own).paint(painter, palette, scale, colour, grow, alpha)
 
 
-def paint_scene(painter, scene, view, width, height, palette, without=()):
-    """The scene's layers, all but the items of the keys `without`. The painter is in pixels."""
+def paint_scene(painter, scene, view, width, height, palette, without=(), grid=None):
+    """The scene's layers, all but the items of the keys `without`, and the grid over those that are ground. The painter is in pixels."""
     seen = view.box(width, height)
     whole = scene.bounds()
     part = 1.0
@@ -673,6 +674,8 @@ def paint_scene(painter, scene, view, width, height, palette, without=()):
         big = max((whole[2] - whole[0]) * (whole[3] - whole[1]), 1.0)
         part = max(0.0, min(whole[2], seen[2]) - max(whole[0], seen[0])) * max(0.0, min(whole[3], seen[3]) - max(whole[1], seen[1])) / big
     if whole is None or not _touch(whole, seen):
+        if grid is not None:
+            grid.paint(painter, view, width, height, palette)
         return
     if without or part < 0.4:  # few of them are seen: only those
         chosen, by_layer = scene.near(seen), {}
@@ -689,6 +692,9 @@ def paint_scene(painter, scene, view, width, height, palette, without=()):
             for one in scene.layers:
                 batches[one.name] = _Batch(by_layer.get(one.name, ()), one.colour)
     for one in scene.layers:
+        if grid is not None and not one.ground:
+            grid.paint(painter, view, width, height, palette)
+            grid = None
         if not one.visible or one.opacity <= 0:
             continue
         batch = batches[one.name]
@@ -710,6 +716,8 @@ def paint_scene(painter, scene, view, width, height, palette, without=()):
         painter.setOpacity(one.opacity)
         painter.drawImage(0, 0, sheet)
         painter.setOpacity(1.0)
+    if grid is not None:  # (nothing but ground)
+        grid.paint(painter, view, width, height, palette)
 
 
 class Grid:
@@ -779,9 +787,7 @@ def render(scene, width=1600, height=1000, box=None, look=None, grid=None, chose
     painter = QtGui.QPainter(image)
     try:
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        if grid is not None:
-            grid.paint(painter, view, width, height, palette)
-        paint_scene(painter, scene, view, width, height, palette)
+        paint_scene(painter, scene, view, width, height, palette, grid=grid)
         if chosen:
             painter.setTransform(view.transform(), True)
             for key in chosen:

@@ -1193,6 +1193,31 @@ EXAMPLES = [
             call("new_design", name="Assembly"),
         ],
     },
+    {
+        "tool": "my_library",
+        "setup": "plate_hole",
+        "args": {"action": "add", "component": "Body1", "name": "Mounting plate", "category": "Brackets"},
+        "note": "keep a part of this design for the others",
+    },
+    {
+        "tool": "my_library",
+        "setup": "plate_hole",
+        "args": {"action": "search", "search": "plate"},
+        "note": "is there one already?",
+        "setup_extra": [
+            call("my_library", action="add", component="Body1", name="Mounting plate", category="Brackets"),
+        ],
+    },
+    {
+        "tool": "my_library",
+        "setup": "plate_hole",
+        "args": {"action": "insert", "part": "Mounting plate", "at": [0, 0, 50]},
+        "note": "a copy of it in another design, one undo step",
+        "setup_extra": [
+            call("my_library", action="add", component="Body1", name="Mounting plate", category="Brackets"),
+            call("new_design", name="Robot"),
+        ],
+    },
     # -- drawings -------------------------------------------------------------------------------
     {
         "tool": "create_drawing",

@@ -36,6 +36,8 @@ BOARD = {
     "place": (("refs", "at|by|angle|side"), ()),
     "lock": (("refs",), ("on",)),
     "route": (("net|from|points",), ("to", "layer", "width")),
+    "route_pair": (("from", "to"), ("layer",)),
+    "fanout": (("refs",), ()),
     "autoroute": ((), ("nets",)),
     "via": (("at",), ("net", "diameter", "drill")),
     "pour": (("net",), ("layers", "points", "clearance", "connect", "rank")),
@@ -45,6 +47,8 @@ BOARD = {
     "net_class": (("name",), ("nets", "clearance", "width", "via", "drill")),
     "text": (("text", "at"), ("layer", "height", "angle")),
     "delete": (("refs|at",), ()),
+    "replace": (("refs", "footprint"), ()),
+    "dimension": (("points", "at"), ("way", "layer")),
 }
 
 PART = {
@@ -112,9 +116,11 @@ def _extra_board(args, problems):
             problems.append("%s: give one of size, points and diameter" % where)
         if what == "place" and len(one.get("refs") or ()) > 1 and "at" in one:
             problems.append("%s: at is for one part: one entry in refs (by moves several)" % where)
-        if what == "route":
+        if what == "dimension" and len(one.get("points") or ()) not in (0, 2):
+            problems.append("%s: dimension measures between two points" % where)
+        if what in ("route", "route_pair"):
             _pins([one[k] for k in ("from", "to") if k in one], where, problems)
-            if "points" not in one and ("from" in one) != ("to" in one):
+            if what == "route" and "points" not in one and ("from" in one) != ("to" in one):
                 problems.append("%s: route goes from a pad to a pad, or along points" % where)
         for point in one.get("points") or ():
             if what == "route":
@@ -547,12 +553,14 @@ def define_board(autoroute=True):
         "ring. layers: count (2, 4...), thickness. arrange: places all parts (or refs) for you, and draws an outline that fits "
         "when there is none. place: refs to at or by, angle, side front or back; the tracks on it follow. lock: on false "
         "unlocks. route: from a pad to a pad, or along points: [x, y], or [x, y, layer] for a via there; without points "
-        "it finds the way itself; net alone routes all of that net. "
+        "it finds the way itself; net alone routes all of that net. route_pair: a differential pair (D+ and D-, CLK_P and "
+        "CLK_N), from a pad of one to the pad of the same signal, on one layer. fanout: a via at each surface pad of refs. "
         + ("autoroute: every net (or nets) that is still open. " if autoroute else "")
         + "via. pour: copper of a net on layers (default: the back), the whole board or inside points. keepout: no tracks, vias "
         "or pour inside points. unroute: takes tracks and vias away. rules: the maker's smallest clearance, width, edge "
         "distance, ring, via and drill. net_class: width, clearance and via for nets. text: on the silkscreen. delete: a hole "
-        "(refs), or what lies at a point.\n"
+        "(refs), or what lies at a point. replace: another footprint with the same pins. dimension: the distance between two points, "
+        "its line through at; way: parallel, horizontal or vertical.\n"
         "Coordinates: mm, x to the right, y up. Layers: F.Cu (top), In1.Cu..., B.Cu (bottom), F.SilkS. The answer says what is "
         "still not routed.",
         schema(
@@ -590,6 +598,8 @@ def define_board(autoroute=True):
                             "count": integer("copper layers", minimum=2, maximum=32),
                             "thickness": positive("the board's (mm)"),
                             "name": string("net_class: its name"),
+                            "footprint": string('replace: its name, "R_0603"'),
+                            "way": enum(("parallel", "horizontal", "vertical"), "dimension: what it measures", default="parallel"),
                             "text": string("what to write"),
                             "height": positive("a letter's (mm)"),
                             "on": boolean("false: unlock"),

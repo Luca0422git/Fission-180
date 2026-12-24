@@ -35,7 +35,7 @@ class MyLibrary(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"my library check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 45, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 56, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"my library check BAD (.*)", self.output), [])
