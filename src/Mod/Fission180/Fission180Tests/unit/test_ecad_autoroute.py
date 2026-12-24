@@ -94,6 +94,46 @@ def test_no_trace_in_a_keep_out():
         assert one.layer == "B.Cu" or max(one.x1, one.x2) <= 18 * MM or min(one.x1, one.x2) >= 22 * MM
 
 
+def test_no_trace_that_lies_in_a_keep_out_as_a_whole():
+    """(it touches no line of it)"""
+    design = crossed(2)
+    for pad in design.board.footprints[0].pads:
+        pad.net = "N1"
+    design.board.footprints[1].pads[1].net = ""
+    wall(design, 1)
+    zone = design.board.zones[0]
+    zone.layers, zone.outline = ["F.Cu", "B.Cu"], [[[(2 * MM, 8 * MM), (10 * MM, 8 * MM), (10 * MM, 22 * MM), (2 * MM, 22 * MM)]]]
+    zone.keepout["vias"] = False
+    done = autoroute.route(design)
+    assert not errors(design) and not design.board.tracks and len(done.left) == 1
+    zone.layers = ["F.Cu"]
+    assert not autoroute.route(design).left and {one.layer for one in design.board.tracks} == {"B.Cu"} and not errors(design)
+
+
+def test_two_vias_of_one_way_keep_their_distance():
+    design = crossed(2)
+    design.rules.hole_to_hole = MM // 2
+    made = autoroute._Board(design, ["N1"], None, lambda net: 250_000)
+
+    def way(apart):
+        first, second = (20 * MM, 5 * MM), (20 * MM + apart, 5 * MM)
+        return autoroute.Run("N1", [("B.Cu", [first, second])], [first, second], 250_000)
+
+    drill = made.kind_of["N1"].drill
+    assert autoroute._keeps_the_rules(made, way(drill + MM // 2)) and not autoroute._keeps_the_rules(made, way(drill + MM // 2 - 1000))
+
+
+def test_the_assistant_hears_of_thinner_traces():
+    from fission180.ecad import script_board
+
+    design = crossed(3)
+    board_ops.set_class(design, "Power", track=3 * MM)
+    board_ops.assign_class(design, ["N2"], "Power")
+    done = script_board.run(design, [{"do": "autoroute"}])
+    assert min(one.width for one in design.board.tracks if one.net == "N2") < 3 * MM
+    assert any("Thinner than their net class" in one and "N2" in one for one in done.notes), done.notes
+
+
 def test_only_from_one_pad_to_another():
     design = bare_lamp()
     pads = {(fp.reference, pad.number): (fp, pad) for fp in design.board.footprints for pad in fp.pads}

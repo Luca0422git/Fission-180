@@ -269,10 +269,15 @@ class _Board:
                                 self._area(kind.owner[index], grown(one, kind.half), HARD)
                     if keepout.get("vias"):
                         self._area(kind.via, grown(one, ring), HARD)
-            if keepout.get("vias"):
+            if keepout.get("vias") or keepout.get("tracks"):
                 for zone_ring in self._rings_of(lines):
                     for spot in self.inside(zone_ring):
-                        kind.via[spot] = HARD
+                        if keepout.get("vias"):
+                            kind.via[spot] = HARD
+                        if keepout.get("tracks"):  # (a pad or a via may lie in there: no way begins at it)
+                            for index, layer in enumerate(self.layers):
+                                if layer in there:
+                                    kind.owner[index][spot] = HARD
 
     @staticmethod
     def _rings_of(lines):
@@ -694,6 +699,12 @@ def _keeps_the_rules(board, run):
     kind = board.kind_of[run.net]
     if any(board.world.via_blocks(x, y, kind.size, kind.drill, run.net) for x, y in run.vias):
         return False
+    least = kind.drill + board.design.rules.hole_to_hole
+    if any(0 < math.dist(one, two) < least for n, one in enumerate(run.vias) for two in run.vias[:n]):
+        return False  # (the others are in the world by now, those of this way are not)
+    for keepout, there, _lines, area in board.world.fences:
+        if keepout.get("tracks") and any(layer in there and geom.touches(Shape(tuple(chain), (run.width or kind.width) // 2 - 1), area) for layer, chain in run.pieces):
+            return False  # (one that lies in there as a whole touches no line of it)
     return not any(_new_field(board, run.net, layer).exact(chain) for layer, chain in run.pieces)
 
 
