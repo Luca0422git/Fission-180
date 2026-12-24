@@ -6,6 +6,7 @@ Run by unit/test_cooling_freecad.py. Prints "setup BAD <what>" for what is wrong
 
 import math
 import os
+import sys
 import tempfile
 import time
 import traceback
@@ -29,7 +30,11 @@ def case(function):
     return function
 
 
+BAD = []
+
+
 def bad(text):
+    BAD.append(text)
     print("\nsetup BAD %s" % text, flush=True)
 
 
@@ -1509,12 +1514,16 @@ def main():
     for function in CASES:
         if only and function.__name__ not in only:
             continue
+        before = len(BAD)
         try:
             function()
-            done += 1
-            print("setup ok %s" % function.__name__, flush=True)
+            if len(BAD) == before:
+                done += 1
+                print("setup ok %s" % function.__name__, flush=True)
         except Exception:
             bad("%s: %s" % (function.__name__, traceback.format_exc()))
         for name in list(App.listDocuments()):
             App.closeDocument(name)
     print("\nsetup done %d" % done, flush=True)
+    if BAD:
+        sys.exit(1)
