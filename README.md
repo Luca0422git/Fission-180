@@ -196,6 +196,9 @@ solid of it. First steps: [docs/fission180/sculpting.md](docs/fission180/sculpti
 design, and write the files a board maker needs. First board, step by step:
 [docs/fission180/electronics.md](docs/fission180/electronics.md).
 
+**My Library:** the parts you use again and again, a downloaded screw or your own bracket, found by name, size or part number
+in every design: [docs/fission180/my-library.md](docs/fission180/my-library.md).
+
 **Does not (yet):** simulation other than Static Stress (no thermal, vibration
 modes, buckling, nonlinear, event or shape optimization studies), rendering and animation, CAM,
 cloud collaboration, macOS, other languages than English, Fusion's `.f3d` files

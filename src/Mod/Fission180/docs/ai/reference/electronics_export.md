@@ -16,7 +16,7 @@ Write an electronics design's files into a folder: gerber (the copper, mask, sil
 | `what` | array of strings |  |  | at least 1 item(s), at most 5 item(s) | the files |
 | `maker` | `any` \| `jlcpcb` \| `pcbway` \| `seeed` |  | `"any"` |  | whose columns the two lists get |
 | `zip` | boolean |  | `false` |  | also one .zip for the board maker |
-| `design` | string |  |  |  | which electronics design (its name); only needed with several |
+| `design` | string |  |  |  | the design's name; only with several |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer
@@ -54,13 +54,13 @@ The answer:
 ```text
 The files are written.
 {"folder":"/home/me/fission180/lamp",
-"files":["Lamp-F_Cu.gtl","Lamp-B_Cu.gbl","Lamp-F_Paste.gtp","Lamp-B_Paste.gbp","Lamp-F_Silkscreen.gto","Lamp-B_Silkscreen.gbo","Lamp-F_Mask.gts","Lamp-B_Mask.gbs","Lamp-Edge_Cuts.gm1","Lamp-job.gbrjob","Lamp-PTH.drl","Lamp-NPTH.drl","Lamp-bom.csv","Lamp-all-pos.csv","Lamp-gerbers.zip"],
+"files":["Lamp-F_Cu.gtl","Lamp-B_Cu.gbl","Lamp-F_Paste.gtp","Lamp-B_Paste.gbp","Lamp-F_Silkscreen.gto","Lamp-B_Silkscreen.gbo","Lamp-F_Mask.gts","Lamp-B_Mask.gbs","Lamp-Edge_Cuts.gm1","Lamp-job.gbrjob","Lamp-PTH.drl","Lamp-NPTH.drl","Lamp-bom.csv","Lamp-all-pos.csv","Lamp-drawing.pdf","Lamp-gerbers.zip"],
 "order_form":{"Size":"30 mm x 20 mm",
 "Copper layers":"2",
 "Thickness":"1.6 mm",
 "Copper":"35 um",
 "Narrowest track":"0.25 mm",
-"Smallest gap":"0.501 mm",
+"Smallest gap":"0.5 mm",
 "Smallest drill":"0.3 mm",
 "Narrowest ring of a via":"0.15 mm",
 "Holes":"3 (3 plated, 0 not plated)",

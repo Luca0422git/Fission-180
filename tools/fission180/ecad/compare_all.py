@@ -29,6 +29,7 @@ import concurrent.futures
 import fcntl
 import functools
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -39,6 +40,7 @@ import tempfile
 import time
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -69,9 +71,35 @@ def finding(kind, text, place=None, **more):
 def _schematic(design):
     if design.schematic is None:
         raise NotCompared("the design has no schematic")
-    if design.schematic.suffix == ".sch":
-        raise NotCompared("a schematic of KiCad 5: kicad-cli does not read those (see compare_old.py)")
+    if design.schematic.suffix == ".sch":  # kicad-cli does not read those of KiCad 5: it gets what we made of it
+        return _converted(design)
     return design.schematic
+
+
+def _converted(design):
+    """KiCad 5's schematic as Fission 180 saves it, in a folder of its own."""
+    from fission180.ecad import model
+    from fission180.ecad.kicad import pro, project, sch
+
+    # (the ids that KiCad 5 did not give are the same ones each time, so that KiCad's kept answers fit)
+    count, random = itertools.count(1), model.new_uid
+    model.new_uid = lambda: "f1551080-0000-4000-8000-%012x" % next(count)
+    try:
+        made, _report = project.open_project(design.schematic)
+    finally:
+        model.new_uid = random
+    folder = KEPT / "kicad5-sch" / design.id
+    for name, text in sch.write(made.schematic).items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    root = folder / made.schematic.root
+    root.with_suffix(".kicad_pro").write_text(pro.write(made.rules, root.stem), encoding="utf-8")
+    return root
+
+
+def _notes(design):
+    return ["KiCad 5's schematic as Fission 180 saves it"] if design.schematic.suffix == ".sch" else []
 
 
 def netlist(design):
@@ -92,7 +120,7 @@ def netlist(design):
         )
         out.append(finding(next(name for start, name in words if re.search(start, text)), text))
     bad = len({one["text"].split(":")[0] for one in out if one["text"].startswith("net ")})
-    return {"what": "nets", "same": max(0, nets - bad), "found": out}
+    return {"what": "nets", "same": max(0, nets - bad), "found": out, "notes": _notes(design)}
 
 
 def erc(design):
@@ -100,7 +128,7 @@ def erc(design):
     import compare_erc
 
     path = _schematic(design)
-    known = baseline.load(design).erc
+    known = kicad_run.erc(path, VERSION) if path != design.schematic else baseline.load(design).erc
     if known is None:
         raise NotCompared("KiCad gave no ERC report")
     compare_erc.files.kept = lambda folder, path, kind, ask: known
@@ -141,7 +169,7 @@ def erc(design):
             moved += 1
             text = "%s (%s) on %s" % (text, level, sheet)
             out.append(finding("%s: KiCad names another place" % rule, text, [x, y]))
-    return {"what": "findings", "same": max(0, same - moved), "found": out, "aside": aside}
+    return {"what": "findings", "same": max(0, same - moved), "found": out, "aside": aside, "notes": _notes(design)}
 
 
 @functools.cache
@@ -248,6 +276,29 @@ def _kind_of(layer):
     return ends.get(layer.split(".")[-1], "other layers")
 
 
+class _Pieces:
+    """A Gerber layer cut into its pieces, so that a small part of it is drawn without the rest."""
+
+    def __init__(self, layer):
+        self.layer, self.made = layer, None
+
+    def near(self, box):
+        """Those that reach into the box (nm), as a layer that raster.draw takes."""
+        if self.made is None:
+            self.made = []
+            for item in self.layer.items:
+                areas = item.polygons()
+                spots = [spot for rings in areas for ring in rings for spot in ring]
+                if spots:
+                    xs, ys = zip(*spots)
+                    bounds = min(xs), min(ys), max(xs), max(ys)
+                    self.made.append((bounds, SimpleNamespace(dark=item.dark, polygons=lambda areas=areas: areas)))
+        left, low, right, high = box
+        return SimpleNamespace(
+            items=[one for b, one in self.made if b[0] <= right and b[2] >= left and b[1] <= high and b[3] >= low]
+        )
+
+
 def _letters(place, boxes, sides):
     """Is all that differs at a place of compare_gerbers within texts (boxes in nm, y down) and a little room around them?
     "": no; else what kind of letters."""
@@ -257,10 +308,12 @@ def _letters(place, boxes, sides):
     step = 10_000
     wide, high = (round(place[side] * 5e5) + 2 * step for side in ("wide", "high"))
     x, y = round(place["x"] * 1e6), round(place["y"] * 1e6)
-    frame = raster.Frame([x - wide, y - high, x + wide, y + high], step)
+    area = [x - wide, y - high, x + wide, y + high]
+    frame = raster.Frame(area, step)
     zone, fonts = frame.empty(), False
     for left, top, right, bottom, size, face in boxes:
-        more = round((1.5 if face else 0.35) * size)
+        # (another font may make a text twice as wide)
+        more = round(max(1.5 * size, right - left, bottom - top) if face else 0.35 * size)
         columns = [int(numpy.clip((v - frame.x) // frame.step, 0, frame.columns)) for v in (left - more, right + more)]
         rows = [int(numpy.clip((v - frame.y) // frame.step, 0, frame.rows)) for v in (-bottom - more, -top + more)]
         if columns[0] < columns[1] and rows[0] < rows[1]:
@@ -269,7 +322,7 @@ def _letters(place, boxes, sides):
     if not zone.any():
         return ""
     if not zone.all():
-        one, two = (raster.draw(side, frame) for side in sides)
+        one, two = (raster.draw(side.near(area), frame) for side in sides)
         off = one & ~raster.grown(two, 2) if place["in"] == "A" else two & ~raster.grown(one, 2)
         if (off & ~zone).any():
             return ""
@@ -392,11 +445,12 @@ def gerbers(design):
                         text = "%s: %.4f mm2 beside a text" % (layer, place["area"])
                         spot = [place["x"], -place["y"]]
                         out.append(finding("%s: only ours" % _kind_of(layer), text, spot, area=place["area"]))
+            pieces = [_Pieces(one) for one in sides]
             for place in answer.places:
                 side = "only ours" if place["in"] == "A" else "only KiCad"
                 text = "%s: %.4f mm2 in %.3f x %.3f mm" % (layer, place["area"], place["wide"], place["high"])
                 more = {"area": place["area"], "layer": layer}
-                side = _letters(place, boxes, sides) or side
+                side = _letters(place, boxes, pieces) or side
                 out.append(finding("%s: %s" % (_kind_of(layer), side), text, [place["x"], -place["y"]], **more))
     return {"what": "layers", "same": same, "found": out, "facts": facts, "of": len(theirs), "notes": notes}
 
@@ -431,10 +485,7 @@ def positions(design):
 def bom(design):
     import fab_vs_kicad
 
-    _schematic(design)
-    if design.schematic != design.board.with_suffix(".kicad_sch"):
-        raise NotCompared("the schematic has another name than the board")
-    said, found = fab_vs_kicad.compare_bom(design.board, VERSION)
+    said, found = fab_vs_kicad.compare_bom(_schematic(design).with_suffix(".kicad_pcb"), VERSION)
     number = re.match(r"\d+", said)
     if not number:
         raise NotCompared(said)
@@ -481,9 +532,25 @@ def schematic_through(design):
     """The schematic read and written by us: nothing is missing, KiCad finds the same netlist and ERC."""
     import kicad_files
 
+    if design.schematic and design.schematic.suffix == ".sch":
+        # KiCad 5's: is each pad on the net that the project's own board says (KiCad 5 took them from this schematic)?
+        import compare_old
+
+        answer = compare_old.compare(design.schematic, str(design.new_board))
+        out = [
+            finding("another net than on the board", "%s on the board is here %s" % (net, ours))
+            for net, ours in answer["differ"]
+        ]
+        notes = ["KiCad 5's schematic: %d of %d nets are as on the board" % (answer["same"], answer["nets"])]
+        return {"what": "schematics", "same": int(not out), "found": out, "notes": notes + answer["notes"]}
     answer = kicad_files.check_schematic(_schematic(design))
     out = [finding("a piece of the file " + one.split(": ")[1], one) for one in answer["lost"]]
-    out += [finding("KiCad's " + name, answer[name]) for name in ("netlist", "erc") if answer[name]]
+    if answer["netlist"]:
+        out.append(finding("KiCad's netlist", answer["netlist"]))
+    lines = answer["erc"].split("\n")
+    for line in lines if len(lines) == 1 else [lines[0].split(": ", 1)[1]] + lines[1:]:
+        if line:  # ("+ rule severity sheet [things]", or without a sign where one took another's place)
+            out.append(finding("KiCad's ERC: " + line.strip().lstrip("+- ").split(" ")[0], line.strip()))
     if not answer["same"]:
         out.append(finding("read again it is not the same", design.schematic.name))
     return {"what": "schematics", "same": int(not out), "found": out, "notes": answer["notes"]}
@@ -509,7 +576,7 @@ USES = {  # the comparing scripts each step is made of (their imports are follow
     "positions": ["fab_vs_kicad"],
     "bom": ["fab_vs_kicad"],
     "board": ["board_through"],
-    "schematic": ["kicad_files"],
+    "schematic": ["kicad_files", "compare_old"],
 }
 BOARD = [MODULE / "fission180/ecad/kicad" / name for name in ("pcb.py", "pro.py")]
 MORE = {"gerbers": [MODULE / "fission180/ecad/gerber.py"] + BOARD, "drc": BOARD, "drill": BOARD, "positions": BOARD}
@@ -556,13 +623,15 @@ def _code(step):
     # of this file only the step itself (and what it calls here) counts
     text = Path(__file__).read_text(encoding="utf-8")
     for node in ast.parse(text).body:
-        if isinstance(node, ast.FunctionDef) and node.name in (
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in (
             STEPS[step][0].__name__,
             "_rows",
             "finding",
             "_schematic",
+            "_converted",
             "_texts",
             "_letters",
+            "_Pieces",
             "_design",
             "_any_board",
             "_plain_board",

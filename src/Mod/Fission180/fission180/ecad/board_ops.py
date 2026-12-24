@@ -1570,6 +1570,10 @@ def paste(design, held, dx=0, dy=0):
                 model.set_field(one, "Reference", free_reference(design, one.reference.rstrip("0123456789")))
         if kind == "zone":
             one.filled = {}
+        if kind == "graphic" and one.kind == "other":
+            from . import dimension
+
+            dimension.renamed(one)
         _apply(kind, one, (1, 0, 0, 1, int(dx), int(dy)), 0)
         into[kind].append(one)
     stale(design)

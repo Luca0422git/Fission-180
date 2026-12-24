@@ -139,7 +139,7 @@ PINS = 'pins, "R1.1" or "U1.VCC"'
 
 
 def _which():
-    return string("which electronics design (its name); only needed with several")
+    return string("the design's name; only with several")
 
 
 def _names(description, most=500):
@@ -804,19 +804,40 @@ def define_3d():
         "follows every change of the board by itself; calling it again brings everything up to date. outline: a sketch of the design "
         "whose closed curves become the board's edge (inner ones: cut-outs), and stay it: a change of the sketch changes the "
         "board (follow false: taken once). own: the link ends, the outline stays. Then place the parts inside with electronics_board. "
-        "The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates.",
+        "The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates. "
+        "enclosure: makes a box and a lid round the board in the same call ({} takes the usual sizes; called again it changes that "
+        "box): standoffs under the mounting holes, cut-outs for the connectors at the edge, and it follows the board. It is made of "
+        "sketches and extrudes with user parameters (Case_Wall ...): add your own steps with the ordinary tools.",
         schema(
             {
-                "outline": string('a sketch (its id or name) that gives the outline, or "own"'),
-                "follow": boolean("outline: the board follows the sketch from now on", default=True),
+                "outline": string('a sketch (id or name), or "own"'),
+                "follow": boolean("the sketch from now on", default=True),
+                "enclosure": obj(
+                    {
+                        "wall": positive("mm; 2"),
+                        "clearance": number("board to wall; 1"),
+                        "radius": number("outer corners; 3"),
+                        "floor": positive(),
+                        "lid": positive(),
+                        "below": positive("room under the board"),
+                        "above": positive("... over it"),
+                        "standoff": positive("diameter"),
+                        "screw": positive("its hole"),
+                        "gap": number("round a connector; 0.5"),
+                        "openings": {"type": "object", "additionalProperties": {"type": "boolean"},
+                                     "description": '{"J1": false}: no cut-out there'},
+                    },
+                    description="a box and a lid round it (mm; the rest is worked out)",
+                ),
                 "design": _which(),
             }
         ),
         own_id=False,
-        title_fn=lambda a: "AI: 3D PCB",
+        title_fn=lambda a: "AI: Enclosure" if a.get("enclosure") is not None else "AI: 3D PCB",
         examples=[
             example({}, "the board as a component"),
             example({"outline": "Board outline"}, "its edge from a sketch, and following it"),
+            example({"enclosure": {"wall": 2.5, "openings": {"J1": True}}}, "a box and a lid round it"),
         ],
     )
 

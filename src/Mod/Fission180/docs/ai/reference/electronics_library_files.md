@@ -19,7 +19,7 @@ Library files of KiCad and EAGLE. look: what a .kicad_sym, .kicad_mod or .lbr, a
 | `source` | string |  |  |  | import: who made it, where it is from |
 | `replace` | boolean |  | `false` |  | import: instead of ones of the same name |
 | `name` | string |  |  |  | export: the library's name (default: the design's) |
-| `design` | string |  |  |  | which electronics design (its name); only needed with several |
+| `design` | string |  |  |  | the design's name; only with several |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer

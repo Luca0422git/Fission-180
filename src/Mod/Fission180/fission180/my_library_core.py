@@ -183,9 +183,14 @@ def clean_fact(name, value):
 
 
 def name_of_file(path):
-    """The name a part gets from a supplier's file: "91290A115_Socket Head Screw.STEP" -> "91290A115 Socket Head Screw"."""
-    base = os.path.splitext(os.path.basename(path))[0]
-    return clean_name(re.sub(r"\s+", " ", base.replace("_", " "))) or "Part"
+    """The name a part gets from a supplier's file: the file's, as Insert STEP names a component."""
+    return clean_name(os.path.splitext(os.path.basename(path))[0]) or "Part"
+
+
+def looks_like_a_number(text):
+    """What was typed in a supplier's search is a part number ("91290A115", "HBN5-40"), not words ("m3 nut", "bearing")."""
+    text = str(text or "").strip()
+    return len(text) >= 3 and " " not in text and any(c.isdigit() for c in text)
 
 
 def digest(path):
@@ -511,7 +516,7 @@ class Index:
 # -- searching --------------------------------------------------------------------------------------------------
 def words_of(text):
     """The words of a search or a text: "M5 x 16", "M5x16" and "m5×16" are the same, and 1/4-20 is the 1-4-20 of a file."""
-    text = str(text or "").lower().replace("×", "x").replace("/", "-")
+    text = str(text or "").lower().replace("×", "x").replace("/", "-").replace("_", " ")
     text = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "x", text)
     return [w for w in re.split(r"[^\w.\"%-]+", text) if w]
 
@@ -592,7 +597,10 @@ def providers(kind=None):
 
         for name in PROVIDER_MODULES:
             try:
-                register(importlib.import_module("." + name, __package__).PROVIDER)
+                module = importlib.import_module("." + name, __package__)
+                for provider in getattr(module, "MORE_PROVIDERS", ()):
+                    register(provider)
+                register(module.PROVIDER)
             except ModuleNotFoundError as exc:
                 if name not in str(exc):  # (the module itself missing: this copy has no such half)
                     _warn("My Library: %s: %s" % (name, exc))

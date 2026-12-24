@@ -13,7 +13,7 @@ Change the electronic parts of a design's own, by a list of operations: one undo
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `ops` (required) | array of objects |  |  | at least 1 item(s), at most 200 item(s) | the operations, in order |
-| `design` | string |  |  |  | which electronics design (its name); only needed with several |
+| `design` | string |  |  |  | the design's name; only with several |
 
 ## Answer
 
@@ -47,7 +47,7 @@ The answer:
 
 ```text
 Lamp: its library is changed (one undo step).
-{"parts":[{"part":"Status LED","pins":2,"pads":2,"model":true,"license":"LGPL-2.1-or-later","source":"copy of Fission 180's own LED 0805","can_be_placed":true}]}
+{"parts":[{"part":"Status LED","pins":2,"pads":2,"model":true,"license":"LGPL-2.1-or-later, free to use in your own designs","source":"copy of Fission 180's own LED 0805","can_be_placed":true}]}
 ```
 
 ## More argument examples

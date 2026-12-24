@@ -371,7 +371,7 @@ export. Fusion has no such command (its nearest is File > Export, one format at 
 
 | Fusion behaviour | Why not (yet) |
 |---|---|
-| Insert McMaster-Carr | needs McMaster's online catalogue in the program (Fission 180 is offline): a downloaded STEP goes in with Insert STEP; standard hardware: INSERT > Hardware... (parity/hardware.md). Derive, Decal, Insert Component: their own docs (parity/misc.md, Part 2) |
+| Insert McMaster-Carr | needs McMaster's online catalogue in the program (Fission 180 is offline): a downloaded STEP goes in with Insert Catalogue Part or Insert STEP and can be kept in My Library ([my-library.md](../my-library.md)); standard hardware: INSERT > Hardware... (parity/hardware.md). Derive, Decal, Insert Component: their own docs (parity/misc.md, Part 2) |
 | Convert Mesh "Organic" as one T-spline body | FreeCAD has no T-splines: Organic makes B-spline patches (Fission 180's own fitting), one per smooth area that faces one way |
 | Export: SMT, F3D, SAT with curved faces; DWG without a converter | closed formats; DWG needs the ODA File Converter, LibreDWG or QCAD installed (untested here with the real ones) |
 | 3D Print: Maximum Edge Length, Aspect Ratio, Preview Mesh overlay, Manufacturing preparation | FreeCAD's mesher has no edge length / aspect settings; no CAM |

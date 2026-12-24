@@ -570,7 +570,8 @@ def _switch(doc, names, on):
     if feature is not None and "Suppressed" in feature.PropertiesList and bool(feature.Suppressed) == on:
         from . import timeline_ops
 
-        (timeline_ops.unsuppress if on else timeline_ops.suppress)(doc, [feature.Name])
+        with timeline_ops.inside(doc):  # (else it is an undo step of its own, and one undo takes back half)
+            (timeline_ops.unsuppress if on else timeline_ops.suppress)(doc, [feature.Name])
 
 
 def _standoffs(plan, value, base, step, made, doc):
@@ -607,6 +608,13 @@ def update(part):
         return ["The enclosure's circuit board is no longer in the design."]
     with electronics.edit(obj, "Update Enclosure", []) as design:
         return _update(obj, design, part)
+
+
+def words(part):
+    """What there is to say about a box as it is: parts it is too low for, a standoff in a part's way."""
+    data = _load(part)
+    obj = part.Document.getObject(data["of"])
+    return _plan(obj, electronics.read(obj), _read_values(part.Document, data["prefix"]), data.get("chosen") or {}).words
 
 
 def choose(part, chosen):

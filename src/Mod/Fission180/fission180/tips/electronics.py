@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Tooltips of the ELECTRONICS workspace. SCHEMATIC below is the tab of the schematic (electronics_sch_ui.py, electronics_sim_ui.py and
-the commands of electronics_ui.py that stand on it); each other tab adds a dict of its own to TIPS.
+the commands of electronics_ui.py that stand on it); BOARD is the 2D PCB's
+(electronics_pcb_ui.py, the files' and the maker's windows), BOARD_3D the 3D PCB's, LIBRARY the library editor's.
 
 One entry per ribbon command id: "summary" (the small tooltip), "what", "steps", "tips" and "picture" (a file in
 fission180/icons/tips/, made by tools/fission180/tip_pictures_electronics.py). The texts describe what Fission 180's own
@@ -57,7 +58,7 @@ SCHEMATIC = {
         "picture shows the result while you move.",
         ["Click a part, or drag a window round several.", "Click Move (M), then click where to take hold.", "Click the new place."],
         "move", "Dragging a part does the same without the command.", "While moving, a right click turns it.",
-        "The arrow keys move what is chosen by one step of the grid.",
+        "The arrow keys move what hangs on the pointer by one step of the grid.",
     ),
     # ------------------------------------------------------------------ CONNECT
     "Fission180_ElecSchNet": _tip(
@@ -185,6 +186,26 @@ SCHEMATIC = {
         ["Click Renumber Designators.", "Check the new names; Ctrl+Z brings the old ones back."],
         "renumber", "Do it before you order: the numbers are printed on the board.",
     ),
+    "Fission180_ElecSchPinSwap": _tip(
+        "Let two pins of a part change places, and their nets with them.",
+        "Many parts have pins that do the same: the inputs of a gate, the ends of a resistor, the free pins of a controller. Where two nets cross on the "
+        "board, swapping such pins can uncross them.",
+        ["Look in the data sheet whether the part allows it.", "Click Pin Swap.", "Click the end of one pin, then the end of the other."],
+        "pin_swap", "Only pins of the same kind can be swapped.", "For whole gates of a chip there is Gate Swap.", "Update Design from All Libraries draws the part as its library has it: it tells which pins moved back.",
+    ),
+    "Fission180_ElecSchSplit": _tip(
+        "Put a corner into a wire and lead it another way.",
+        "One end of the wire stays as it is, the other part moves over with right angles. What the wire is joined to stays the same: a place where it "
+        "would touch another net is refused.",
+        ["Click Split.", "Click the wire where the corner should be.", "Click where it should go."],
+        "sch_split", "A right click takes the other end along instead.", "Hold Shift for a slanted wire straight to the pointer.",
+    ),
+    "Fission180_ElecSchMiter": _tip(
+        "Cut the corner of a wire off, or make it a corner again.",
+        "The corner becomes a short slanted piece. It is only the drawing: the net stays the same.",
+        ["Click Miter.", "Click the corner of a wire.", "Click the slanted piece to get the corner back."],
+        "sch_miter",
+    ),
     "Fission180_ElecSchOptimize": _tip(
         "Put this sheet's wires in order; no connection changes.",
         "Needless corners go, pieces in one line become one wire, and dots stand where three wires meet. If anything would be connected "
@@ -247,8 +268,8 @@ SCHEMATIC = {
         "Computes voltages and currents before you build anything. At rest the voltages stand beside the nets; over time or frequency "
         "they are curves under the sheet.",
         ["Give the circuit a GND and a supply.", "Click Simulate: the panel opens.", "Choose what to work out, then click Simulate in the panel.",
-         "Click nets with Voltage Probe to see their curves."],
-        "simulate", "Parts whose behaviour is not known are listed and left out: Add Model gives them one.",
+         "Read the verdict: which part gets more than it stands. A click on a line shows the part."],
+        "simulate", "Microcontrollers and other parts without a model are left out: the verdict says so, with what the ERC finds about them.",
     ),
     "Fission180_ElecSimVoltage": _tip(
         "Click nets to see their voltage, or parts to see their current.",
@@ -271,7 +292,7 @@ SCHEMATIC = {
     ),
     "Fission180_ElecSimModel": _tip(
         "Say what a part does in the simulation.",
-        "Resistors, capacitors, inductors, diodes, transistors and op-amps have a model. Give another part a kind with its values, or the "
+        "The usual parts have a model, also regulators, the NE555 and simple logic gates. Give another part a kind with its values, or the "
         "SPICE text its maker offers.",
         ["Click Add Model, then a part.", "Choose its kind, or paste the maker's text.", "Say which pin of the part is which end of the model."],
         "model", "The model stays with the part and is saved with the design.",
@@ -320,8 +341,456 @@ SCHEMATIC = {
         ["Click Display Layers.", "Click a kind to hide or show it."], "layers", "Show All brings everything back.",
     ),
 }
+BOARD = {
+    # ------------------------------------------------------------------ SWITCH
+    "Fission180_ElecPcbUpdate": _tip(
+        "Bring what is new in the schematic to the board, after a look at the list.",
+        "A window lists new parts, parts that are gone, other packages, values and nets. What you placed and routed stays where it is. "
+        "The board follows most changes by itself; this shows what is still open.",
+        ["Click Update from Schematic.", "Read the list.", "Click Update."],
+        "update", "Ctrl+Z takes the whole update back.",
+    ),
+    "Fission180_ElecImport": _tip(
+        "Bring a KiCad or EAGLE design, or a library, into this design.",
+        "Schematic, board, rules and libraries come in together and can be edited here. The files on your disk are not changed. What "
+        "Fission 180 does not know in a KiCad file it keeps, and it tells you so.",
+        ["Click Import Electronics.", "Choose the project or schematic file.", "Read the notes, then work on as usual."],
+        "import", "A .kicad_sym, .kicad_mod or .lbr file adds parts to the design's library.",
+    ),
+    "Fission180_ElecExportKiCad": _tip(
+        "Write the electronics design as a KiCad project.",
+        "The folder gets the schematic, the board, the rules and the libraries as KiCad's own files. Someone with KiCad can go on "
+        "with it, or you check the board there.",
+        ["Click Export KiCad Project.", "Choose a folder.", "Open the .kicad_pro file in KiCad."],
+        "export_kicad", "Files that are there already are only replaced after you agree.",
+    ),
+    # ------------------------------------------------------------------ PLACE
+    "Fission180_ElecPcbShape": _tip(
+        "Draw the board's outline or a cutout, or take it from a sketch.",
+        "The outline is where the board is cut. A rectangle, a circle or any polygon can be drawn. Taken from a sketch, the outline follows it: change the "
+        "sketch and the board changes.",
+        ["Click Board Shape.", "Choose the shape and the corner radius in the Inspector.", "Click a corner, then the opposite one, or type 40 x 30."],
+        "board_shape", "Makes: A cutout gives a hole inside the board.", "From a Sketch... takes a closed sketch of the design.",
+    ),
+    "Fission180_ElecPcbMove": _tip(
+        "Move parts on the board; their airwires and traces follow.",
+        "A click picks a part up, the next click puts it down on the grid. The airwires show while you move which way is short. "
+        "What comes too close to something else is marked at once.",
+        ["Press M, or drag a part directly.", "Right-click turns it by 90 degrees.", "Click where it goes."],
+        "pcb_move", "The middle mouse button turns the part over to the other side.", "While it hangs on the pointer the arrow keys move it by a step of the grid.",
+    ),
+    "Fission180_ElecPcbHole": _tip(
+        "Make a hole for a screw, bare or with a ring of copper.",
+        "Each click makes a hole. It goes through the board in the 3D view too, and into the drill file.",
+        ["Click Hole.", "Type the size in the Inspector: 3.2 mm for M3.", "Click where the hole goes."],
+        "pcb_hole", "With a copper ring the hole can carry a signal, often GND.",
+    ),
+    "Fission180_ElecPcbLock": _tip(
+        "Keep what is chosen where it is.",
+        "A locked part, trace or via cannot be moved by accident. A second click on Lock frees it again.",
+        ["Click the part, or drag a window over several.", "Click Lock.", "Click it again to unlock."],
+        "pcb_lock", "Lock connectors that have to meet the case.", "The filter in the Layers panel can keep locked things out of a click.",
+    ),
+    "Fission180_ElecPcbLockAll": _tip(
+        "Keep every part where it is, or free them all.",
+        "Good when the parts stand right and only traces are drawn. When all parts are locked already, the same button unlocks them.",
+        ["Place all parts.", "Click Lock All.", "Click it again to move parts."], "pcb_lock_all",
+    ),
+    # ------------------------------------------------------------------ ROUTE
+    "Fission180_ElecPcbRoute": _tip(
+        "Draw a trace by hand, from pad to pad.",
+        "The trace starts at a pad and goes round what is in its way, always at the distance the rules ask for. The airwire shows where it has to "
+        "go. On the last pad it ends by itself.",
+        ["Press R and click a pad.", "Click the corners.", "Space changes the layer with a via.", "Click the pad it goes to."],
+        "route", "Backspace takes the last corner back; type a number for another width.", "Push in the Inspector moves other traces aside.",
+        "/ or a right click lets the corner go the other way.",
+    ),
+    "Fission180_ElecPcbPair": _tip(
+        "Draw the two traces of a pair of signals side by side.",
+        "Fast signals such as USB travel on two traces that keep the same gap and should be equally long. The Inspector shows both lengths and the "
+        "difference while you draw.",
+        ["Name the two nets alike but for the end: D+ and D-, or CLK_P and CLK_N.", "Click the pad of one of them.", "Click the corners.",
+         "Click a pad at the other end."],
+        "pcb_pair", "Width and gap come from the net class; type others in the Inspector.", "It ends in the open too: press Enter.",
+    ),
+    "Fission180_ElecPcbMultiple": _tip(
+        "Draw several traces beside each other in one go.",
+        "For a bus or a ribbon of signals: the traces run in parallel at the distance the rules ask for and turn their corners together.",
+        ["Click Route Multiple.", "Click the pads the traces begin at, then press Enter.", "Click the corners.", "Click a pad at the other end."],
+        "pcb_multiple", "Backspace takes the last corner back.",
+    ),
+    "Fission180_ElecPcbVia": _tip(
+        "Put a via: a small plated hole that joins the layers.",
+        "It takes the net of what it lands on. When the place is a little too near to other copper it moves aside, and when there is no "
+        "room it says what is in the way.",
+        ["Click Via (Alt+V).", "Click on a trace, a pad or a pour."],
+        "via", "Size and signal are in the Inspector.", "While you route, Space puts the via by itself.",
+    ),
+    "Fission180_ElecPcbStitch": _tip(
+        "Join the pours of a net on both sides with a grid of vias.",
+        "Usual for GND: current and heat find short ways between top and bottom. Vias go only where there is room by the rules.",
+        ["Make a pour of the same net on both layers.", "Click Via Stitching.", "Choose the signal and the distance, then OK."],
+        "stitch", "2 to 5 mm is a usual distance.",
+    ),
+    "Fission180_ElecPcbFanout": _tip(
+        "Give every surface pad of a part a short trace and a via.",
+        "For chips whose pads are to reach an inner layer or the back: each pad with a net gets its way through the board. What would come too close to "
+        "something else is left out and told.",
+        ["Click the part, or several.", "Click Fanout Device.", "Say how far from its pad a via may be, then click OK."],
+        "fanout", "Pads that are connected already can stay as they are.",
+    ),
+    "Fission180_ElecPcbFanoutNet": _tip(
+        "Give every surface pad of one signal a short trace and a via.",
+        "Useful for a supply that has a layer of its own: all its pads go down to the pour in one step.",
+        ["Click Fanout Signal.", "Choose the signal, for example GND.", "Click OK."],
+        "fanout_net", "Make the pour first: the vias join it when it is filled.",
+    ),
+    "Fission180_ElecPcbRatsnest": _tip(
+        "Fill the pours again and count what is still to be routed.",
+        "An airwire is a thin line between two pads that belong together and have no copper between them yet. The number left to route also "
+        "stands at the lower right.",
+        ["Click Ratsnest.", "Read how many connections are open.", "Follow the thin lines to find them."], "ratsnest",
+    ),
+    # ------------------------------------------------------------------ QUICK ROUTE
+    "Fission180_ElecPcbQuickWire": _tip(
+        "Click one airwire and it is routed for you.",
+        "The way is looked for on all copper layers and keeps to the rules. When there is none it says so and changes nothing.",
+        ["Click QuickRoute Airwire.", "Click a thin line."], "quick_wire", "Ctrl+Z takes it back.",
+    ),
+    "Fission180_ElecPcbQuickNet": _tip(
+        "Click one airwire and its whole net is routed.",
+        "All open connections of that signal are routed one after the other. What is routed already stays as it is.",
+        ["Click QuickRoute Signal.", "Click any airwire of the net."], "quick_net", "Do supplies first, by hand or with a pour.",
+    ),
+    "Fission180_ElecPcbAuto": _tip(
+        "Let Fission 180 look for traces for everything that is open.",
+        "It works on the whole board, or on the nets of what is chosen. Traces that are there stay. Good for simple boards; on a crowded one it says "
+        "what it could not route.",
+        ["Place the parts and route what matters by hand.", "Click Autorouter.", "Choose the layers and click Route.", "Run DRC afterwards."],
+        "autorouter", "Stop keeps what is found so far, Cancel keeps nothing.", "Better places for the parts help more than anything else.",
+    ),
+    # ------------------------------------------------------------------ UNROUTE
+    "Fission180_ElecPcbRipup": _tip(
+        "Take a piece of a trace or a via back.",
+        "The connection becomes an airwire again and can be routed anew.",
+        ["Press U.", "Click the trace or the via."], "ripup", "Shift+click takes all of it from pad to pad, Ctrl+click the whole net.",
+        "With traces chosen first, those go at once.",
+    ),
+    "Fission180_ElecPcbRipupNet": _tip(
+        "Take all traces and vias of one net back.", "Every piece of that signal goes and its airwires come back. Pours stay.",
+        ["Click Ripup Connected.", "Click any trace of the net."], "ripup_net",
+    ),
+    "Fission180_ElecPcbRipupPath": _tip(
+        "Take one connection back, from pad to pad.", "All pieces and vias between two pads go together; the rest of the net stays.",
+        ["Click Ripup Part to Part.", "Click a trace of the connection."], "ripup_path",
+    ),
+    "Fission180_ElecPcbRipupAll": _tip(
+        "Take all traces and vias off the board.", "Parts, outline and pours stay where they are. Good for a fresh start after the parts were placed anew.",
+        ["Click Ripup All.", "Route again, by hand or with the Autorouter."], "ripup_all", "Ctrl+Z brings everything back.",
+    ),
+    # ------------------------------------------------------------------ COPPER POUR
+    "Fission180_ElecPcbPour": _tip(
+        "Fill an area with the copper of a net.",
+        "The copper flows round other pads and traces with the distance the rules ask for, and joins the pads of its own net. Usual for GND, so that it "
+        "needs hardly any traces.",
+        ["Click Copper Pour.", "Choose the signal and the layers, then OK.", "Click the corners; Enter closes the area."],
+        "pour", "Thermals join a pad with thin spokes: easier to solder.", "With a pour chosen, the same button opens its settings.",
+    ),
+    "Fission180_ElecPcbPourOutline": _tip(
+        "Fill the whole board with the copper of a net.",
+        "The pour is as large as the board's outline and stays away from its edge as the rules ask.",
+        ["Click Copper Pour from Outline.", "Choose the signal, often GND, and the layers.", "Click OK."],
+        "pour_outline", "GND on both sides with Via Stitching is a good habit.",
+    ),
+    "Fission180_ElecPcbKeepout": _tip(
+        "Mark an area where no copper, vias or parts may go.",
+        "You choose what is not allowed there and on which layers. Pours leave the area free, the check reports the rest.",
+        ["Click Copper Pour Cutout.", "Tick what is not allowed, then OK.", "Click the corners; Enter closes the area."],
+        "keepout", "The space round an antenna is the usual reason.",
+    ),
+    # ------------------------------------------------------------------ MODIFY
+    "Fission180_ElecPcbRotate": _tip(
+        "Turn what is chosen by 90 degrees.", "Several parts turn together about their common middle. While a part is on the pointer it turns there.",
+        ["Click the part, or drag a window over several.", "Click Rotate."], "pcb_rotate", "The Inspector takes any angle: type 45.",
+    ),
+    "Fission180_ElecPcbFlip": _tip(
+        "Put what is chosen on the other side of the board.",
+        "A part from the top goes to the bottom, mirrored as it is in reality, with its texts. Traces go to the layer on the other side.",
+        ["Click the part.", "Click Flip."], "pcb_flip", "Parts on both sides cost more to have assembled.",
+    ),
+    "Fission180_ElecPcbAlignLeft": _tip(
+        "Line things up at their left edges.", "They all move to the leftmost one, only sideways.",
+        ["Drag a window over the parts.", "Click Align Left."], "align_left",
+    ),
+    "Fission180_ElecPcbAlignRight": _tip(
+        "Line things up at their right edges.", "They all move to the rightmost one, only sideways.",
+        ["Drag a window over the parts.", "Click Align Right."], "align_right",
+    ),
+    "Fission180_ElecPcbAlignTop": _tip(
+        "Line things up at their top edges.", "They all move to the highest one, only up and down.",
+        ["Drag a window over the parts.", "Click Align Top."], "align_top",
+    ),
+    "Fission180_ElecPcbAlignBottom": _tip(
+        "Line things up at their bottom edges.", "They all move to the lowest one, only up and down.",
+        ["Drag a window over the parts.", "Click Align Bottom."], "align_bottom",
+    ),
+    "Fission180_ElecPcbAlignColumn": _tip(
+        "Put the middles of things one below the other.", "They move sideways until all their middles stand in one column.",
+        ["Drag a window over the parts.", "Click Align in a Column."], "align_column",
+    ),
+    "Fission180_ElecPcbAlignRow": _tip(
+        "Put the middles of things side by side.", "They move up and down until all their middles stand in one row.",
+        ["Drag a window over the parts.", "Click Align in a Row."], "align_row",
+    ),
+    "Fission180_ElecPcbSpreadX": _tip(
+        "Spread three or more things evenly from left to right.", "The outer two stay, those between get the same distance.",
+        ["Drag a window over the parts.", "Click Distribute Across."], "spread_x",
+    ),
+    "Fission180_ElecPcbSpreadY": _tip(
+        "Spread three or more things evenly from top to bottom.", "The outer two stay, those between get the same distance.",
+        ["Drag a window over the parts.", "Click Distribute Down."], "spread_y",
+    ),
+    "Fission180_ElecPcbArray": _tip(
+        "Repeat holes, vias or drawings in rows, or round a middle.",
+        "Rows and columns with a distance, or a number of copies round a point. Parts of the schematic cannot be repeated here: add them there.",
+        ["Choose what is repeated.", "Click Array.", "Type how many and how far apart, then OK."], "array",
+    ),
+    "Fission180_ElecPcbName": _tip(
+        "Name what is chosen, or see its net.",
+        "Parts of the schematic are named there and the board follows. A trace shows its net in the Inspector, where another one can be chosen.",
+        ["Click one part or one trace.", "Press N."], "pcb_name",
+    ),
+    "Fission180_ElecPcbValue": _tip(
+        "Type another value for a part.", "The text on the board is typed over where it stands.",
+        ["Click the part.", "Press V and type, for example 330."], "pcb_value",
+    ),
+    "Fission180_ElecPcbSplit": _tip(
+        "Give a trace a corner.", "The piece becomes two that meet where you click. Drag either one to make the trace go another way.",
+        ["Click Split.", "Click on the trace where it gets a corner.", "Press Esc, then drag a piece."], "split",
+    ),
+    "Fission180_ElecPcbReplace": _tip(
+        "Give parts another footprint: a smaller resistor, another package.",
+        "Place, turn, name and value stay, and so do the nets. Traces stay where they are: where they no longer reach a pad an airwire shows it.",
+        ["Choose one part, or several alike.", "Click Replace.", "Type a few letters, such as 0603, and choose the footprint.", "Click Replace in the window."],
+        "pcb_replace", "The schematic's part gets the new footprint too.", "Only footprints with the same pins are listed.",
+    ),
+    "Fission180_ElecPcbMiter": _tip(
+        "Cut off or round the corner of a trace.",
+        "The corner becomes a slanted piece or an arc of the size you type. The trace stays connected.",
+        ["Click Miter.", "Choose Straight or Rounded and the size in the Inspector.", "Click the corners, one after the other."],
+        "pcb_miter",
+    ),
+    "Fission180_ElecPcbOptimize": _tip(
+        "Take pieces of a trace that go straight on together.",
+        "After much changing a straight trace can be made of many pieces. They become one, so that a click takes all of it. The copper stays the same.",
+        ["Choose traces, or nothing for the whole board.", "Click Optimize."],
+        "pcb_optimize",
+    ),
+    "Fission180_ElecPcbDelete": _tip(
+        "Delete what is chosen.",
+        "Traces and vias go back to airwires, drawings, pours and holes go. A part of the schematic is deleted there, and the board follows.",
+        ["Choose it.", "Press Del."], "pcb_delete", "Del on a part's name or value hides that text.",
+    ),
+    # ------------------------------------------------------------------ DOCUMENT
+    "Fission180_ElecPcbLine": _tip(
+        "Draw lines on the silkscreen or another layer.", "The silkscreen is the print on the board. Layer and line width are in the Inspector.",
+        ["Click Line.", "Click the points.", "Press Enter to end."], "pcb_line", "Type a number for the length of a piece.",
+    ),
+    "Fission180_ElecPcbText": _tip(
+        "Write on the silkscreen or another layer.", "Good for a name, a version or what a pin is for. Text on the bottom is mirrored, so that it reads right from "
+        "below.",
+        ["Press T.", "Choose layer and height in the Inspector.", "Click the place and type."], "pcb_text", "Text under 1 mm is hard to print and to read.",
+    ),
+    "Fission180_ElecPcbArc": _tip(
+        "Draw an arc through three points.", "Start, a point on the arc, end. Layer and line width are in the Inspector.",
+        ["Click Arc.", "Click the start.", "Click a point on the arc, then its end."], "pcb_arc",
+    ),
+    "Fission180_ElecPcbCircle": _tip(
+        "Draw a circle on the silkscreen or another layer.", "It is a drawing, not a hole: for that take Hole.",
+        ["Click Circle.", "Click the middle.", "Click a point on it, or type the diameter."], "pcb_circle", "Filled makes a dot of it.",
+    ),
+    "Fission180_ElecPcbRectangle": _tip(
+        "Draw a rectangle on the silkscreen or another layer.", "It can be empty or filled. Layer and line width are in the Inspector.",
+        ["Click Rectangle.", "Click two opposite corners, or type 20 x 10 after the first."], "pcb_rectangle",
+    ),
+    "Fission180_ElecPcbPolygon": _tip(
+        "Draw a closed shape with any corners.", "It can be empty or filled. For copper that belongs to a net take Copper Pour.",
+        ["Click Polygon Shape.", "Click the corners.", "Press Enter, or click the first corner again."], "pcb_polygon",
+    ),
+    # ------------------------------------------------------------------ RULES
+    "Fission180_ElecPcbDimension": _tip(
+        "Draw a dimension: a line with arrows and the distance.",
+        "For the drawing of the board and for the person who makes the case. It measures between two places; ends of traces, pads and corners are caught.",
+        ["Click Dimension.", "Click the first place, then the second.", "Click where the line goes."],
+        "pcb_dimension", "Straight, Horizontal or Vertical and the layer are in the Inspector.", "On the layer Drawings it is not printed on the board.",
+    ),
+    "Fission180_ElecPcbRules": _tip(
+        "Say what your board maker can make.",
+        "Least distances, trace widths and holes. Routing, pours and the check all keep to these numbers. The makers list them on their websites.",
+        ["Click Design Rules.", "Type the maker's numbers.", "Click OK, then run DRC."], "rules", "Findings sets what is an error, a warning or nothing.",
+    ),
+    "Fission180_ElecPcbDrc": _tip(
+        "Check the whole board against the rules.",
+        "It finds copper that is too close, open connections, holes too near to the edge and more. Each finding is marked on the board and "
+        "listed in the Errors panel.",
+        ["Click DRC (Ctrl+D).", "Click a finding to go there.", "Repair it and check again."], "drc", "Always check before you order.",
+    ),
+    "Fission180_ElecPcbErrors": _tip(
+        "Show the list of the last check.", "A click on a line goes to the place on the board. A finding that is all right can be accepted.",
+        ["Click Errors.", "Click a finding."], "pcb_errors",
+    ),
+    "Fission180_ElecPcbClasses": _tip(
+        "Give groups of nets their own widths and distances.",
+        "A class holds trace width, clearance and via size. Each net is in one class, and all others are in the first. New traces take the width of "
+        "their class.",
+        ["Click Net Classes.", "Click New Class and type its values.", "Choose the class beside each net.", "Click OK."], "classes",
+        "0.5 mm for supplies is a good habit.",
+    ),
+    "Fission180_ElecPcbStack": _tip(
+        "Choose two or more copper layers and how thick the board is.",
+        "Four layers give room for a GND and a supply plane inside; they cost more. The 3D board takes the thickness over.",
+        ["Click Layer Stack Manager.", "Choose the number of layers.", "Type the thickness, usually 1.6 mm, then OK."], "stack",
+    ),
+    # ------------------------------------------------------------------ MANUFACTURING
+    "Fission180_ElecCamPreview": _tip(
+        "Look at the files for the board maker before they are written.",
+        "Every layer shows as the maker will read it. This is the best way to see a missing hole or a text in the wrong place.",
+        ["Click CAM Preview.", "Click a layer; Ctrl+click shows several over each other.", "Read the notes on the left."], "cam_preview",
+    ),
+    "Fission180_ElecFabrication": _tip(
+        "Write the files a board maker needs: Gerber, drill, parts list, places and a drawing.",
+        "The window shows every file and what the checks say. The zip is what you upload at the maker.",
+        ["Run DRC first.", "Click the command and choose your maker.", "Choose the folder and click Save Files."], "fabrication",
+        "Parts list and places are only needed when the maker also solders.",
+    ),
+    "Fission180_ElecBom": _tip(
+        "List all parts to buy.", "Equal parts share a line with their quantity. The columns can be those your assembler asks for.",
+        ["Click Bill of Materials.", "Choose the columns.", "Click Save... or Copy."], "bom", "Fill in MPN in the schematic and it shows here.",
+    ),
+    "Fission180_ElecPositions": _tip(
+        "List where each part sits, for the machine that places them.", "Each line has the part's name, its place, its angle and its side.",
+        ["Click Pick-and-Place List.", "Choose the columns of your assembler.", "Click Save..."], "positions",
+        "Only needed when the maker also solders the parts.",
+    ),
+    # ------------------------------------------------------------------ SELECT
+    "Fission180_ElecPcbSelect": _tip(
+        "Back to choosing with the pointer.", "Click a part, a trace or a via, or drag a window over several. Shift adds to what is chosen.",
+        ["Click Select, or press Esc.", "Click what you want to change."], "pcb_select", "A double click on a trace takes all of it.",
+    ),
+    "Fission180_ElecPcbInfo": _tip(
+        "Show everything about what is chosen, to read or to change.", "Place, angle and side of a part, net and width of a trace. With nothing chosen it tells about the "
+        "board.",
+        ["Click a part or a trace.", "Click Info.", "Type a new value in a line."], "pcb_info",
+    ),
+    "Fission180_ElecPcbShow": _tip(
+        "Find a part or a net by its name.", "The board moves to the part. A net lights up with all its pads and traces.",
+        ["Click Show.", "Type R1 or GND and press Enter."], "pcb_show", "Esc puts the net out again.",
+    ),
+    "Fission180_ElecPcbMeasure": _tip(
+        "Measure between two places on the board.", "The middles of pads and vias, ends of traces and corners of the outline are taken exactly.",
+        ["Click Measure.", "Click the first place, then the second."], "measure",
+    ),
+    "Fission180_ElecPcbGrid": _tip(
+        "Choose the grid that parts, traces and drawings snap to.",
+        "A coarse grid keeps parts in line, a fine one is for narrow places. Pads are caught wherever they are.",
+        ["Click Grid Settings.", "Choose a step."],
+        "pcb_grid", "Hold Alt for the finer grid while you move.",
+    ),
+    "Fission180_ElecPcbLayers": _tip(
+        "Choose which layers show, and in which colour.", "Click a layer's name to work on it: new traces go there. The panel also sets what a click takes.",
+        ["Click Display Layers.", "Tick what you want to see."], "pcb_layers",
+    ),
+    "Fission180_ElecPcbBelow": _tip(
+        "See the board from the other side.", "As if you turned it over on the table: the bottom's texts read right. Nothing on the board changes.",
+        ["Press F.", "Press F again for the top."], "below",
+    ),
+}
+LIBRARY = {
+    "Fission180_ElecLibComponent": _tip(
+        "Make a part of your own: symbol, footprint, 3D model and data.",
+        "The symbol is what you see in the schematic, the footprint the pads on the board. The part belongs to this design; Export takes it to others.",
+        ["Click Create New Component.", "Type its name and prefix, then click Make It.", "Fill in the pins, then choose a footprint."], "lib_component",
+        "The data sheet has everything you need: pin table and pad sizes.",
+    ),
+    "Fission180_ElecLibSymbol": _tip(
+        "Make a new part, starting with its symbol.", "Type the pins in the table and the box draws itself round them.",
+        ["Click Create New Symbol.", "Type the part's name.", "Type number, name, kind and side of each pin."], "lib_symbol",
+        "The kind matters: the ERC uses it.",
+    ),
+    "Fission180_ElecLibFootprint": _tip(
+        "Give the part its pads.", "The Package Generator makes them from the sizes in the data sheet. You can also take a footprint of the library, or put "
+        "pad by pad.",
+        ["Choose your part.", "Click Create New Footprint.", "Choose one of the three ways."], "lib_footprint",
+    ),
+    "Fission180_ElecLibPackage": _tip(
+        "Give the part its 3D model.", "A STEP file, a body of this design, or the shape the Package Generator made.",
+        ["Choose your part.", "Click Create New Package.", "Choose where the model comes from."], "lib_package",
+        "Many makers offer STEP files of their parts.",
+    ),
+    "Fission180_ElecLibGenerator": _tip(
+        "Make footprint and 3D shape from the package's sizes.", "Choose the family, such as SOIC or QFN, and a ready-made size, or type the numbers of the data sheet. The picture "
+        "follows as you type.",
+        ["Click Package Generator.", "Choose the family and size.", "Compare with the data sheet.", "Click Make Footprint."], "lib_generator",
+    ),
+    "Fission180_ElecLibUpdateAll": _tip(
+        "Bring the placed parts up to date with their library.",
+        "Every part on the sheet and on the board gets the symbol, the package and the data its library has now. Place, name, value and traces stay as they are.",
+        ["Change your part in the library.", "Click Update Design from All Libraries.", "Read what it says: pins at a new place need their wire drawn anew.",
+         "Run the ERC and the DRC."],
+        "lib_update_all", "Fission 180's own parts are brought to their present version too.",
+    ),
+    "Fission180_ElecLibPin": _tip(
+        "Put a pin on the symbol by hand.", "Each click makes the next one, numbered on. In the table on the right the box draws itself instead.",
+        ["Click Pin.", "Press R to turn it.", "Click where a wire will end."], "lib_pin",
+    ),
+    "Fission180_ElecLibPinArray": _tip(
+        "Make several pins at once, numbered on.", "Count, first number, kind and side are asked. The names are typed in the table afterwards.",
+        ["Click Pin Array.", "Type the count and choose the side.", "Click OK."], "lib_pin_array",
+    ),
+    "Fission180_ElecLibPadSMD": _tip(
+        "Put pads for a part that sits on the surface.", "Each click makes the next one, numbered on. Its size is in the panel on the right.",
+        ["Press P.", "Type width and height from the data sheet.", "Click where the pads go."], "lib_pad_smd", "R turns the pad.",
+    ),
+    "Fission180_ElecLibPadSMDArray": _tip(
+        "Make one or two rows of pads at once.", "Pitch is the distance from the middle of one pad to the next. Two rows are numbered as on a chip: down one side, up the other.",
+        ["Press Shift+P.", "Type pads, pitch and sizes.", "Click OK."], "lib_pad_smd_array",
+    ),
+    "Fission180_ElecLibPadPTH": _tip(
+        "Put pads with a plated hole, for parts with legs.", "The hole should be 0.2 to 0.3 mm wider than the leg. Each click makes the next pad.",
+        ["Click PTH Pad.", "Type pad size and hole in the panel.", "Click where the pads go."], "lib_pad_pth",
+    ),
+    "Fission180_ElecLibPadPTHArray": _tip(
+        "Make one or two rows of pads with holes.", "2.54 mm is the pitch of pin headers and breadboards.",
+        ["Click PTH Pad Array.", "Type pads, pitch and hole.", "Click OK."], "lib_pad_pth_array",
+    ),
+    "Fission180_ElecLibHole": _tip(
+        "Make a hole without copper, for a peg or a screw.", "It has no number and joins no pin.",
+        ["Click Hole.", "Type its size in the panel.", "Click where it goes."], "lib_hole",
+    ),
+    "Fission180_ElecLibAlign": _tip(
+        "Bring the 3D model onto the pads.", "The model shows from above, from the front and from the side, over the footprint.",
+        ["Click Align Package.", "Drag the model in a view, or type its place and angle.", "Check that the legs stand on the pads."], "lib_align",
+    ),
+    "Fission180_ElecLibConnect": _tip(
+        "Say which pin of the symbol goes to which pad.", "Pins and pads with the same number are joined already. A wrong pair here is a wrong board, so compare "
+        "with the data sheet.",
+        ["Click Connect.", "Click the pad of the pin that is marked.", "Go on until no pin is open."], "lib_connect",
+        "Shift+click adds a further pad to the same pin.",
+    ),
+    "Fission180_ElecLibVariant": _tip(
+        "Make the same part in another package.", "The new part has the same symbol and data. You choose its footprint.",
+        ["Choose your part.", "Click New Variant and type its name.", "Choose the other footprint."], "lib_variant",
+    ),
+    "Fission180_ElecLibPrefix": _tip(
+        "Set the letters before the part's number.", "R for resistors, C for capacitors, U for chips, J for connectors. The schematic numbers new parts with it.",
+        ["Click Prefix.", "Type the letters."], "lib_prefix",
+    ),
+    "Fission180_ElecLibAttribute": _tip(
+        "Add manufacturer, part number and fields of your own.", "They go along to the schematic and into the parts list.",
+        ["Click Attribute.", "Type the manufacturer and the part number (MPN)."], "lib_attribute",
+    ),
+}
 
-TIPS = dict(SCHEMATIC)
 
 BOARD3D = {  # the 3D PCB tab (electronics_board3d_ui.py, electronics_enclosure_ui.py)
     "Fission180_ElecPush2D": _tip(
@@ -337,6 +806,13 @@ BOARD3D = {  # the 3D PCB tab (electronics_board3d_ui.py, electronics_enclosure_
         "become cut-outs. The same dialog breaks the link; the board then keeps its shape.",
         ["Click Link to 2D PCB.", "Click a sketch or a flat face in the 3D view.", "Click OK. To undo the link, open it again and click Break Link."],
         "link_outline", "Dragging an edge on the 2D board changes the linked sketch too, where the sketch's constraints allow it.",
+    ),
+    "Fission180_ElecLinkAgain": _tip(
+        "Restore a broken link between the board's outline and its sketch.",
+        "After Break Link the board keeps its shape while the sketch goes its own way. This links them again: the board takes the shape the "
+        "sketch has now.",
+        ["Click Re-associate Derived Outline.", "Look at the board: its edge is the sketch's again. Undo takes it back."],
+        "link_outline", "Only for a link that was broken and whose sketch is still there. For another sketch use Link to 2D PCB.",
     ),
     "Fission180_Elec3DSettings": _tip(
         "Choose what the 3D board shows and where 3D models are found.",
@@ -376,4 +852,4 @@ BOARD3D = {  # the 3D PCB tab (electronics_board3d_ui.py, electronics_enclosure_
         ["Click a part of the board.", "Click Flip Component."], "part_flip", "Its traces stay on their layer: route them again, or add a via.",
     ),
 }
-TIPS.update(BOARD3D)
+TIPS = {**SCHEMATIC, **BOARD, **BOARD3D, **LIBRARY}
