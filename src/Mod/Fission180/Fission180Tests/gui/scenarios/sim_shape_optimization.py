@@ -86,6 +86,14 @@ def a_change():
     h.check("print settings for a print", field("overhang").isVisible())
     h.shot("criteria-print")
     ui.choose(field("make"), field("make").itemText(0))
+    h.check("the movement limit shows for the stiffest", field("movement").isVisible() and field("goal").currentData() == "stiff")
+    ui.choose(field("goal"), field("goal").itemText(1))
+    h.check("and for the lightest", field("movement").isVisible() and field("goal").currentData() == "light")
+    ui.choose(field("goal"), field("goal").itemText(0))
+    ui.type_into(field("safety"), "20")
+    said = s.task_panel().apply()
+    h.check("a safety factor no check can show is refused, with the reason", "15 at most" in (said or "") and criteria()["safety"] != 20.0, said)
+    ui.type_into(field("safety"), "2")
 
 
 def a_done():
