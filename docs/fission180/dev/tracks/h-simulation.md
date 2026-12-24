@@ -41,7 +41,7 @@ them, the contact checks (27), the AI's checks and the windows passed together o
 
 With three parts that touch each other and contacts of different types, Static Stress could cut the wrong two parts loose. In one case it
 **showed 0 N on a block that carries 13,333 N, and said nothing.** All parts Bonded, or only two parts, were always right.
-Repaired as one commit that stands alone, **9e16838c9** on `next/simulation-review`: it can be taken into a release before the rest.
+Repaired here (commit 9e16838c9). Luca, 2026-12-23: it goes out with this update, beta.6.0 is not held for it.
 
 ## Decided without asking
 
