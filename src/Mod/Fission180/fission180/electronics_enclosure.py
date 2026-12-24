@@ -206,8 +206,9 @@ def _over(face, middle, way):
     return max(((v.Point - middle).dot(way) for v in line.common(face).Vertexes), default=None)
 
 
-def _boxes(obj, design):
-    """[(footprint, Placement on the board, its shape's box in its own frame)] of the parts with a body."""
+def _boxes(obj, design, solids=None):
+    """[(footprint, Placement on the board, its shape's box in its own frame)] of the parts with a body. `solids`: {uid: the
+    pieces it is made of}, filled."""
     board = board3d.component_in(obj, design)
     if board is None:
         return []
@@ -217,6 +218,30 @@ def _boxes(obj, design):
         step = board3d._shape_step(part) if part is not None else None
         if step is not None and not step.Shape.isNull():
             out.append((fp, board3d.placement_of(design, fp), step.Shape.BoundBox))
+            if solids is not None:
+                solids[fp.uid] = step.Shape
+    return out
+
+
+def _few(names):
+    return ", ".join(names[:3]) + (" and %d more" % (len(names) - 3) if len(names) > 3 else "")
+
+
+def _touches(place, box, x, y, radius):
+    """Whether a round standoff at (x, y) meets a part's box."""
+    at = place.inverse().multVec(App.Vector(x, y, place.Base.z))
+    return math.hypot(max(box.XMin - at.x, 0, at.x - box.XMax), max(box.YMin - at.y, 0, at.y - box.YMax)) < radius - 1e-6
+
+
+def _past(solids, place, middle, way, edge):
+    """[(low, high)] of the pieces of a part that stand out past the board's edge, `edge` from its middle: a socket's shell
+    may hang lower there than the board's top."""
+    out = []
+    for one in solids.Solids:
+        box = one.BoundBox
+        spots = [place.multVec(App.Vector(x, y, z)) for x in (box.XMin, box.XMax) for y in (box.YMin, box.YMax) for z in (box.ZMin, box.ZMax)]
+        if max((p - middle).dot(way) for p in spots) > edge + 0.01:
+            out.append((min(p.z for p in spots), max(p.z for p in spots)))
     return out
 
 
@@ -296,24 +321,33 @@ def _plan(obj, design, value, chosen):
     plan.mounts = mounts(design)
     face, outside = _face(edge), _face(plan.outer)
     gap, top, tall = value["Opening"], board3d.top_of(design), []
-    for fp, place, box in _boxes(obj, design):
+    under = []
+    there = {}
+    for fp, place, box in _boxes(obj, design, there):
         low, high = _heights(place, box)
         if high > top + value["Above"] + 1e-6 or low < -value["Below"] - 1e-6:
             tall.append(fp.reference or fp.name)
+        if fp.side == "back" and any(_touches(place, box, x, y, value["Standoff"] / 2) for x, y, _d in plan.mounts):
+            under.append(fp.reference or fp.name)
         near = _at_edge(face, place, box)
         if near is None or not chosen.get(fp.uid, _wants(fp, near)):
             continue
         off, way, deep, wide, middle = near
-        low, high = (top, high) if fp.side != "back" else (low, 0.0)  # (its pins go through the board, not through the wall)
+        past = _past(there[fp.uid], place, middle, way, off + deep)  # (its pins go through the board, not through the wall)
+        if fp.side != "back":
+            low = min([top] + [one[0] for one in past])
+        else:
+            high = max([0.0] + [one[1] for one in past])
         side = App.Vector(-way.y, way.x, 0)
         half = wide + gap
-        start = min(deep, off + deep)
+        start = min(deep, off + deep) - value["Radius"]  # (a rounded corner of the walls reaches in that far)
         far = max([_exit(outside, middle + side * s, way) for s in (-half, 0.0, half)] + [deep]) + 1.0
         corners = [middle + way * a + side * b for a, b in ((start, -half), (far, -half), (far, half), (start, half))]
         plan.openings.append(Opening(fp.uid, fp.reference or fp.name, [(round(p.x, 6), round(p.y, 6)) for p in corners], round(low - gap, 6), round(high + gap, 6)))
+    if under:
+        plan.words.append("A standoff touches %s: make the standoffs thinner, or move the part." % _few(under))
     if tall:
-        more = " and %d more" % (len(tall) - 3) if len(tall) > 3 else ""
-        plan.words.append("The box is too low for %s%s: raise the room above or below the board." % (", ".join(tall[:3]), more))
+        plan.words.append("The box is too low for %s: raise the room above or below the board." % _few(tall))
     if not plan.mounts:
         plan.words.append("The board has no mounting holes, so the base has no standoffs.")
     return plan
