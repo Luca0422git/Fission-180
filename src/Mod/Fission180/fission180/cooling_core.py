@@ -428,8 +428,8 @@ def said_by_lost(note, lost):
 
 
 COARSE_OUTSIDE = (
-    "The grid is coarse for the thin layer of warm air around the case: the case and the parts in it may really be a little "
-    "cooler than shown."
+    "The grid is coarse for the thin layer of warm air around the case: how warm the case gets over the room, and the parts in "
+    "it with it, may be off by about 15 %, up or down."
 )
 
 

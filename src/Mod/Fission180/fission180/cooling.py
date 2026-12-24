@@ -833,8 +833,8 @@ GAP_DRAWN = 0.05  # mm: parts closer than this are taken as touching (round part
 
 
 def _coarse_outside(case, grid):
-    """True when fewer than two cells lie in the warm air that creeps up the outside of the case: a block held warm gave
-    off 13 % too little heat then (a third too little at its sides), and what is in the case comes out too warm."""
+    """True when fewer than two cells lie in the warm air that creeps up the outside of the case. A block held warm then gave
+    the air 5 % less (cells of 9 mm) to 12 % more (5 mm) than with cells of 1 mm at its walls."""
     ag, np = _grid(), _np()
     pull = np.abs(np.asarray(case.gravity, float))
     if not pull.max() > 0 or any(s.mesh is None or not len(s.mesh[0]) for s in case.solids):
