@@ -4352,19 +4352,23 @@ def _straighten_input(path):
 
 
 # -- the mesh: Gmsh's size fields, Netgen when Gmsh fails, statistics ------------------------------
-def _size_fields(study, model, owners, subs, global_size, view=None):
+def _size_fields(study, model, owners, subs, global_size, view=None, finer=None):
     """Gmsh .geo lines for the local mesh controls and Scale Mesh Size Per Part: a size
     field per control (the picked faces / edges / bodies get the control's size, which grows
-    back to the global size at the study's adjacent size ratio), combined with Min."""
+    back to the global size at the study's adjacent size ratio), combined with Min. finer: {model
+    face index: size} the study type adds."""
     opts = settings(study)["mesh"]
     ratio = float(opts["adjacent_ratio"])
     lines, finals = [], []
     n = 100  # (FreeCAD's .geo uses no fields itself without boundary layers)
-    for item in items(study, "mesh"):
-        if item.Suppressed or item.Name not in subs:
-            continue
-        size = float(core.options("mesh", "local", item_data(item)["options"])["size"])
-        picked = subs[item.Name]
+    controls = [
+        (float(core.options("mesh", "local", item_data(item)["options"])["size"]), subs[item.Name])
+        for item in items(study, "mesh")
+        if not item.Suppressed and item.Name in subs
+    ]
+    for size in sorted(set((finer or {}).values())):
+        controls.append((size, ["Face%d" % f for f, s in sorted(finer.items()) if s == size]))
+    for size, picked in controls:
         faces = [s[4:] for s in picked if s.startswith("Face")]
         edges = [s[4:] for s in picked if s.startswith("Edge")]
         solids = [s[5:] for s in picked if s.startswith("Solid")]
@@ -4985,6 +4989,11 @@ class Job:
             if "MeshSizeFromCurvature" in self._mesh.PropertiesList:
                 turn = max(float(settings(self.study)["mesh"]["max_turn"]), 5.0)
                 self._mesh.MeshSizeFromCurvature = int(round(360.0 / turn / self._mesh_scale))
+        finer = self._side.finer() if self._side is not None else {}
+        if finer:
+            smallest = _mesh_sizes(self.study, self._model_shape, self._owners)[1]
+            smallest = min([smallest] + [size / 2.0 for size in finer.values()])
+            self._mesh.CharacteristicLengthMin = "%r mm" % (smallest * self._mesh_scale)
         tools = GmshTools(self._mesh)
         # GmshTools.prepare() without get_gmsh_command(): that one only looks on the PATH and
         # reports an error when Gmsh is elsewhere (next to Fission 180 on Windows)
@@ -4998,7 +5007,9 @@ class Job:
         size = _global_size(self.study, self._model_shape) * self._mesh_scale
         _write_fields(
             tools.temp_file_geo,
-            _size_fields(self.study, self._model_shape, self._owners, self._subs, size, self._pos),
+            _size_fields(
+                self.study, self._model_shape, self._owners, self._subs, size, self._pos, finer
+            ),
         )
         self._mesh_tools = tools
         self._background([tools.gmsh_bin, "-", tools.temp_file_geo], "mesh")

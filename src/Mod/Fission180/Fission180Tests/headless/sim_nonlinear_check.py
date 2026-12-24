@@ -503,6 +503,64 @@ def leaves_slide(doc):
     check("Leaves that slide, bent a little, mm", small["static_stress"], small[KIND], 0.2)
 
 
+def _journal(doc, kind=KIND):
+    """(study, shaft, the edge at the end of its arm): a shaft with an arm in a ring, a Sliding contact."""
+    ring = make_body(doc, Part.makeCylinder(8, 2).cut(Part.makeCylinder(5, 2)), "Ring")
+    arm = Part.makeBox(12, 4, 2, V(0, -2, 2))
+    shaft = make_body(doc, Part.makeCylinder(5, 2).fuse(arm).removeSplitter(), "Shaft")
+    for body in (ring, shaft):
+        materials.assign(body, "steel")
+    study = sim.create_study(doc, kind, study_bodies=[ring, shaft])
+    sim.set_settings(study, {"mesh": {"size_mm": 4.0}})
+    if kind == KIND:
+        sim.set_settings(study, {"steps": 2})
+        for body in (ring, shaft):
+            steps.set_choice(study, body, {"model": "elastic"})
+    sim.set_contact(study, ring, shaft, "sliding")
+    hold(study, [(ring, one_face(ring, lambda f: near(getattr(f.Surface, "Radius", 0), 8)))])
+    hold(study, [flat(shaft, 2, 0.0)], "frictionless")
+    edges = enumerate(shaft.Shape.Edges, 1)
+    end = next(i for i, e in edges if near((e.CenterOfMass - V(12, -2, 3)).Length, 0, 1e-4))
+    return study, shaft, "Edge%d" % end
+
+
+@case
+def shaft_in_a_ring(doc):
+    """A shaft turned by 30 degrees in a ring it slides in feels nothing. The elements follow a round face
+    only roughly: small ones are made there, what stays is said, and with large ones there is no result."""
+    study, shaft, end = _journal(doc)
+    held = hold(study, [(shaft, end)], "displacement", x=None, y=6.0, z=None)
+    done = solve(study)
+    high = done["stats"]["von_mises"]["max"]
+    print("| Shaft turned in a ring: stress that is not real, MPa | 0 | %.3g | |" % high, flush=True)
+    if high > 10.0 or done["reactions"][held.Label]["total"] > 0.1:
+        bad("the shaft turns freely but shows %.3g MPa, %s" % (high, done["reactions"]))
+    if not any("is not real" in n for n in done["notes"]):
+        bad("nothing says that a part of the stress is not real: %s" % done["notes"])
+    round_face = (shaft, one_face(shaft, lambda f: f.Surface.TypeId == "Part::GeomCylinder"))
+    sim.add_item(study, "mesh", "local", [round_face], {"size": 4.0})
+    try:
+        done = sim.solve(study, timeout=600)
+        bad("a shaft with large elements turned and showed %s MPa" % done["stats"]["von_mises"]["max"])
+    except sim.SimulationError as exc:
+        if "no result" not in str(exc) or "1 mm or less" not in str(exc):
+            bad("a shaft with large elements turned: %s" % exc)
+
+
+@case
+def pin_in_a_ring(doc):
+    """A pin pulled against the ring it slides in moves as in Static Stress."""
+    found = {}
+    for kind in (KIND, "static_stress"):
+        study, shaft, end = _journal(doc, kind)
+        round_face = (shaft, one_face(shaft, lambda f: f.Surface.TypeId == "Part::GeomCylinder"))
+        sim.add_item(study, "mesh", "local", [round_face], {"size": 1.0})
+        hold(study, [(shaft, end)], "displacement", x=None, y=0.0, z=None)
+        push(study, "force", [flat(shaft, 0, 12.0)], magnitude=1000.0, direction="vector", vector=[1, 0, 0])
+        found[kind] = sim.solve(study, timeout=600)["stats"]["displacement"]["max"]
+    check("Pin pulled in a ring, mm", found["static_stress"], found[KIND], 2.0)
+
+
 def _apart(res, height):
     """The farthest that a node of the upper leaf is from the lower leaf's face, both at `height` at the
     start and seen from the side; those past its end are left out."""

@@ -91,6 +91,9 @@ class SimStudies(unittest.TestCase):
             "sim_nonlinear_check", "nonlinear", "shaft_turns", "leaves_slide", "slides_far", "stays_on_its_curve"
         )
 
+    def test_a_shaft_in_a_ring(self):
+        self._steps("sim_nonlinear_check", "nonlinear", "shaft_in_a_ring", "pin_in_a_ring")
+
     def test_loads_on_what_is_held(self):
         self._steps("sim_nonlinear_check", "nonlinear", "pushed_where_held", "swings_unheld")
 
