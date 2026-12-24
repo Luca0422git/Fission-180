@@ -525,6 +525,8 @@ class ShapeJob(own.OwnJob):
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
         thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
         notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
+        hollow = score.hollow(int(facts.get("hollows") or 0))
+        notes += [hollow] if hollow else []
         notes, text, doubt = [self.say(n) for n in notes], self.say(text), self.say(doubt)
         if advice:
             advice = dict(advice, text=self.say(advice["text"]))

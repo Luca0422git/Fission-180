@@ -30,6 +30,9 @@ dialogs and commands `shape_study_ui.py`; the 3D view and the card `shape_study_
 
 ## How the numbers are proven
 
+A pass by less than 1.25 times the wanted safety factor is checked again on a finer mesh, and the lower number counts. The 1.25 rests on
+the parts measured so far (brackets and bars; the largest gap between the usual and a much finer mesh was 1.19), not on a theory.
+
 The forces and moments the cubes get against statics for every kind of load, straight and askew, within 2e-3; the check against a study
 made by hand (the same numbers) and against beam formulas; the whole chain on a bar of 100 x 20 x 40 mm: see
 `headless/shape_study_check.py` (`FISSION180_SHAPE_ONLY=whole`). The engine's published benchmarks are in its own tests.
