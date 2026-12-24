@@ -461,7 +461,10 @@ def keep_and_insert(path, doc_name, category, facts):
         if made:
             commands.tell("Inserted, but not kept in My Library: %s" % exc)
         return made
-    return my_library_ui.insert(entry)
+    made = my_library_ui.insert(entry)
+    if made is not None and notes:  # (what did not come in, or that it was there already)
+        commands.tell("Inserted %s. %s" % (entry.name, " ".join(notes)))
+    return made
 
 
 def insert_file(path, doc_name=None):
