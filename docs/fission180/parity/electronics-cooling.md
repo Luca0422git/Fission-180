@@ -64,10 +64,12 @@ a test's size and not a study's.
 | Closed case with one end and the lid as grilles that are not drawn, 40 % open | chip 91.2 °C; 6.47 x 10⁻⁵ m³/s in and out; leaves at 38.5 °C | as much out as in | 0.01 % |
 | The same on the Normal grid, 198,000 cells, 150 s | chip 88.5 °C, may be off by 3.4 °C for the grid | | 0.001 % |
 | Fan, 3 m³/h | chip 68.7 °C; the air leaves at 26.59 °C | 26.70 °C by P / (rho c Q) | 0.01 % |
-| The same fan on the Normal grid, 198,000 cells, 278 s | chip 64.7 °C, may be off by 4.0 °C for the grid; against 85 °C "Stays cool enough", with all doubts up to 84 °C; the air leaves at 26.51 °C | 26.67 °C by P / (rho c Q) | 0.02 % |
+| The same fan on the Normal grid, 198,000 cells, 278 s | chip 64.7 °C, may be off by 4.0 °C for the grid; against 85 °C "Stays cool enough", with all doubts up to 80 °C; the air leaves at 26.51 °C | 26.67 °C by P / (rho c Q) | 0.02 % |
 | A fan with a data sheet (4 m³/h free, 10 Pa at most), without and with a guard on its hole, 25 % open | 2.95 m³/h at 2.63 Pa, chip 68.9 °C; 1.02 m³/h at 7.45 Pa, chip 76.4 °C | the fan's own line: 2.95 and 1.02 m³/h at those pressures | 0.06 % |
 | The fan with a fixed flow, without and with that guard | chip 68.7 °C both times; the fan must make 2.75 and 64.4 Pa | the flow is given, so only the pressure may change; few small fans make 64 Pa | 0.01 % |
 | Chip, spreader, 0.09 mm of air, sink; the same with 0.11 mm; 5 W, limit 180 °C | chip 138.7 °C, "Not judged"; 266.7 °C, "Too hot" | the gap must count for the chip too, though the spreader is between; a part that touches none keeps its verdict | |
+| Chip, 0.15 mm of air, spreader with a boss of 7 x 7 mm, 0.09 mm of air, sink; the same with 0.11 mm; 5 W, limit 205 °C | chip 148.7 °C, "Not judged"; 222.7 °C, "Too hot" | the lost gap must count through the air too | |
+| How much warmer the chip there really gets, by the guess with one temperature per part; 0.15, 1.5 and 5 mm of air to the spreader | rise x 1.50, 1.13, 1.02 | solved with the gap: x 1.61, 1.16, 1.02 | the study counts twice the guess |
 | A pin in a bore with a plastic sleeve of 0.06 mm that the grid does not have | chip 112.5 °C | must say "Not judged" | |
 | The fan's slots with six cells each instead of one | chip 64.37 instead of 68.71 °C | the change must lie inside the doubt that is left: 6.6 °C for the grid alone | |
 | A sink drawn 0.08 mm over the chip | chip 84.2 °C, sink 84.1 °C | both must say "Not judged", with the gap named before any finer grid | 0.003 % |

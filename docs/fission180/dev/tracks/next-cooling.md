@@ -19,6 +19,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 | A grid that is too coarse is not trusted | when another grid changes a part a lot, the study does not call it cool enough but says "Not judged: use a finer grid" (over its limit: "Too hot (use a finer grid to be sure)"), in the table, on the model, in the report and in Claude's answer (`few_cells`) |
 | What the words say may be much warmer is never green | a gap lost on the grid, grille holes of unknown size, fast air, a grid too coarse outside: amber, with how warm it may get (`no_green_past_a_doubt`) |
 | A lost gap counts for every part that touches | a chip under a spreader, 0.09 mm of air, a sink: the study shows 139 °C and does not judge it; with 0.11 mm it shows 267 °C, too hot. A part that touches none of them keeps its verdict (`through_a_part`) |
+| It also counts through thin air | the same with 0.15 mm of air between chip and spreader: 149 °C, not judged; the real one gets to 223 °C (`across_the_air`) |
 | No heat gets lost | the heat in the calculation is compared with the heat typed in; if some is missing, nothing is judged. Heat on a body that is a fan or a grille is refused (`no_heat_gets_lost`) |
 | An edit does not move the fan | a face that gets another number is found again by its shape, and the study says so; a hole that is gone is asked for (`after_an_edit`) |
 | Holes that are drawn are measured | nobody has to type how open a drawn grille is, neither in the dialog nor Claude (`holes_as_drawn`) |
@@ -48,7 +49,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
   5 and a half minutes) the chip came out at 64.7 °C there and 68.7 °C on the small grid; with two grilles (2 minutes) at 88.5
   and 91.2 °C. So use Normal for numbers.
 - **Green needs a lot of room.** Everything that may make a part warmer counts against a green, and the doubts are added up. In the test case
-  with a fixed-flow fan on Normal the chip shows 64.7 °C and is green against 85 °C, but only just: with all doubts it could reach 84. On the
+  with a fixed-flow fan on Normal the chip shows 64.7 °C and is green against 85 °C, with all doubts it could reach 80. On the
   small grid, or with a fan from its data sheet, the same chip is amber: "Under its limit, but not surely". That is on purpose.
 - **A fan with a fixed flow always moves that much air**, whatever is in its way. Look at its pressure in the results: a small fan
   makes some tens of Pa at most. With the numbers from its data sheet the study finds the real flow.
