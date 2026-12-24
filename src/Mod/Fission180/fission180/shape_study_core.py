@@ -502,6 +502,11 @@ def not_met(text, notes):
     return (POOR_SHAPE if any(n.startswith(POOR_SHAPE[:18]) for n in notes) else NOT_MET) % text
 
 
+def _missed(value, limit):
+    """The number as text, with as many digits as it takes to read differently from the limit it misses (never "2, wanted 2")."""
+    return next((fmt(value, n) for n in (3, 4, 5) if fmt(value, n) != fmt(limit, n)), fmt(value, 6))
+
+
 def verdict(found, wanted, movement=0.0):
     """(state, sentence) of the check of the new body. found: {"safety", "movement"} of the Static Stress study (or
     None: it could not be solved)."""
@@ -513,11 +518,11 @@ def verdict(found, wanted, movement=0.0):
             "Its material has no strength to compare with, so nobody can say how strong the new body is. Choose another in Study "
             "Materials.")
     if safety < 1.0:
-        return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % fmt(safety, 2)
+        return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % _missed(safety, 1.0)
     if safety < wanted * (1.0 - 1e-6):
-        return WEAK, "Weaker than you asked for: safety factor %s, wanted %s." % (fmt(safety, 2), fmt(wanted, 3))
+        return WEAK, "Weaker than you asked for: safety factor %s, wanted %s." % (_missed(safety, wanted), fmt(wanted, 3))
     if movement and moved is not None and moved > movement * (1.0 + 1e-6):
-        return WEAK, "It moves too far: %s mm, allowed %s mm." % (fmt(moved, 3), fmt(movement, 3))
+        return WEAK, "It moves too far: %s mm, allowed %s mm." % (_missed(moved, movement), fmt(movement, 3))
     if found.get("once") is not None:  # (a narrow pass whose second check failed: why it failed)
         return UNKNOWN, ONCE % (fmt(safety, 3), fmt(wanted, 3), ": " + found["once"] if found["once"] else ".")
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
