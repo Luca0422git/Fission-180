@@ -505,6 +505,13 @@ def across_words(across):
             % (_named(said), _named([row[0] for row in across])))
 
 
+def less_words(less):
+    """less: {part: share of its rise over the room} for parts that a lost gap reaches only a little."""
+    names = sorted(less, key=less.get, reverse=True)
+    return ("What is lost in the heat's way may also make %s warmer than shown: by up to about %d %% of the rise over the room."
+            % (_named(names), max(1, round(100.0 * less[names[0]]))))
+
+
 def gaps_first(notes):
     """The sentences with a lost gap in front: there the drawing must change, so nobody should try a finer grid first."""
     return sorted(notes, key=lambda note: LOST_GAPS not in note)

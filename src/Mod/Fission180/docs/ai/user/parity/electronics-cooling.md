@@ -134,8 +134,9 @@ but not surely"); none of it takes a red back.
 
 Not judged at all: a part beside a gap the grid lost (drawn 0.1 mm wide or less: no grid has it), a part too thin or too small for the
 grid, every part joined to one of these by touching, over any number of parts (the heat goes on through them), every part that thin
-air joins to these so well that the lost gap would make it warmer by more than 5 % of its rise (a guess with one temperature per part: heat goes over
-where parts touch, through still air of 0.026 W/(m K) between them plus radiation, and off into the room; once with the lost gap, once without), and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
+air joins to these so well that the lost gap may make it warmer by more than a quarter of its rise (twice what a guess with one temperature per part
+gives: heat goes over where parts touch, through still air of 0.026 W/(m K) between them plus radiation, and off into the room; once with the lost gap, once without;
+less than a quarter is one more doubt, and is said), and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
 than the study gives its parts, nothing is judged (red); heat on a body that stands for a fan or a grille is refused before the solve.
 Results of a design that has changed since show no green: "Out of date: solve again", in the window, the legend, the panel and
 the AI tools' answer.

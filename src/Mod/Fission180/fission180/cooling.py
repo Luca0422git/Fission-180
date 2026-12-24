@@ -938,7 +938,7 @@ FALSE_TOUCH = 0.05  # two parts touch on the grid by this much more than they ar
 AIR_CARRIES = 0.026  # W/(m K), still air
 STILL_AIR, SHINE = 5.0, 6.0  # W/(m2 K) that a warm face gives to still air, and shines off when it is black: for _joined's guess only
 OPEN_AIR = 10.0  # mm: thinner air between two parts carries off that much less
-WARMER_COUNTS = 0.05  # of a part's rise over the room: so much warmer without the lost gap, by _joined's guess, and it is not judged
+GUESS = 2.0  # so many times what _joined works out is taken as what may be: one temperature for each part is a rough guess
 LAYER_FINE = 0.25  # mm: a sleeve of 0.3 mm is there on the Fine grid, one of 0.15 mm on none
 
 
@@ -1102,10 +1102,11 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
 
 def _joined(why, label, solids, ways, close=()):
     """(why {part: reason} with every part whose heat goes on through one of them, [(part, marked part, mm of air)] of those
-    it reaches through air). What is lost beside one part says nothing of the others: neither of those that touch it, over any
-    number of parts, nor of those that a thin layer of air joins to it so well that the lost gap would make them WARMER by
-    more than a twentieth. That is worked out with one temperature for each part: heat goes over where they touch, through the
-    air between them, and off into the room; once with what the grid lost, once without."""
+    it reaches through air, {part: share of its rise over the room} by which others may be warmer). What is lost beside one part
+    says nothing of the others: neither of those that touch it, over any number of parts, nor of those that a thin layer of air
+    joins to it so well that the lost gap would make them much warmer. That is worked out with one temperature for each part: heat
+    goes over where they touch, through the air between them, and off into the room; once with what the grid lost, once without.
+    More than core.DOUBT_MOST and a part is not judged, less is one more doubt."""
     np = _np()
     names = [s.name for s in solids]
     count, index = len(names), {name: n for n, name in enumerate(names)}
@@ -1153,7 +1154,7 @@ def _joined(why, label, solids, ways, close=()):
     follow("gap", "gap")
     follow("thin", "near thin")
     if not out or not any(s.power for s in solids):
-        return out, []
+        return out, [], {}
     alone = {index[name] for name, reason in why.items() if reason == "thin" and name in index}  # (not known what gets through)
     rise = []
     for real in (True, False):
@@ -1167,9 +1168,14 @@ def _joined(why, label, solids, ways, close=()):
                 net[[a, b], [a, b]] += through
                 net[[a, b], [b, a]] -= through
         rise.append(np.linalg.solve(net, np.array([float(s.power or 0.0) for s in solids])))
-    across = []
+    across, less = [], {}
     for n in np.argsort(rise[1])[::-1].tolist():
-        if names[n] in out or rise[0][n] - rise[1][n] <= WARMER_COUNTS * rise[1][n]:
+        if names[n] in out or not rise[1][n] > 0:
+            continue
+        share = GUESS * float(rise[0][n] / rise[1][n] - 1.0)
+        if share <= core.DOUBT_MOST:
+            if share > 0.01:
+                less[names[n]] = share
             continue
         through = [(row[0], a + b - n, row[1]) for (a, b), row in ways["near"].items() if n in (a, b) and names[a + b - n] in out]
         if through:
@@ -1177,7 +1183,7 @@ def _joined(why, label, solids, ways, close=()):
             across.append((names[n], names[other], 1e3 * AIR_CARRIES * mm2 * 1e-6 / most))
         out[names[n]] = "gap" if "gap" in out.values() else "near thin"
         follow(out[names[n]], out[names[n]])
-    return out, across
+    return out, across, {name: share for name, share in less.items() if name not in out}
 
 
 SLOT_DEEP = 3.0  # times as deep as wide: a slot in a wall is no more, the way between cooling fins is
@@ -1627,9 +1633,11 @@ class Job(simulation_own.OwnJob):
             why.update({name: "gap" for row in close for name in row[:2]})
         for name in filter(None, map(core.lost_part, notes)):
             why.setdefault(name, "thin")
-        why, across = _joined(why, r.solid, self.plan.case.solids, ways, close)
+        why, across, less = _joined(why, r.solid, self.plan.case.solids, ways, close)
         if across:
             self.notes.append(core.across_words(across))
+        if less:
+            self.notes.append(core.less_words(less))
         said = [(note, core.grid_words(note, grid)) for note in notes
                 if not core.said_by_lost(note, missing) and not core.only_time(note) and not core.closed_gap(note)]
         # (coarse gaps let too much air through, turbulent air takes up heat within a band, fine holes brake it, the air
@@ -1664,7 +1672,7 @@ class Job(simulation_own.OwnJob):
                 if part.limit is not None:
                     without.append((part, "opening" if part.body.Name in self.plan.stand_in else "small"))
                 continue
-            warmer = air_doubt * max(0.0, peak - room)
+            warmer = min(1.0, air_doubt + less.get(part.key, 0.0)) * max(0.0, peak - room)
             parts.append(
                 {
                     "label": part.key,

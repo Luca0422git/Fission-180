@@ -846,12 +846,15 @@ def across_the_air():
     part is not judged either. It is by how much heat that air can carry, not by its width."""
     for what, rows, wanted in (("0.15 mm", bossed(0.09), True), ("0.5 mm", bossed(0.09, 0.5), True), ("1.5 mm", bossed(0.09, 1.5), True),
                                ("nothing lost", bossed(0.0), False)):
-        study, parts = pile(rows)
-        sim.add_item(study, "load", "part_heat", [(parts["Alone"], "")], {"power": 0.2, "limited": True, "limit": 180.0})
+        study, parts = pile(rows + [("Beside", box(70, 5, 0, 10, 10, 10), ALU)])  # (30 mm from the pile: a little warmer, by the guess)
+        for name in ("Alone", "Beside"):
+            sim.add_item(study, "load", "part_heat", [(parts[name], "")], {"power": 0.2, "limited": True, "limit": 180.0})
         sim.solve(study, timeout=300)
         _state, short, found, said = judged(study)
         expect("%s: the chip" % what, found["Chip"].startswith("Not judged: a gap") == wanted, "%s %s" % (short, found))
         expect("%s: the part alone" % what, found["Alone"] == "Stays cool enough", str(found))
+        expect("%s: the part beside" % what, found["Beside"] == "Stays cool enough", str(found))
+        expect("%s: what may reach it counts" % what, not wanted or "make Beside" in said, said)
         expect("%s: which air" % what, ("between Chip and Spreader (%s)" % what in said) == wanted, str(said))
         App.closeDocument(study.Document.Name)
 
