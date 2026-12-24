@@ -41,7 +41,7 @@ def look():
                     ok = ok[~ssc.near_rims(p[ok], held)[0]]
                 if len(ok):
                     top = ok[np.argmax(v[ok])]; at = [float(x) for x in p[top]]
-                    beside[str(r["id"])] = (float(v[top]), at, ssc.edges_at(study_, [at])[0], len(ok))
+                    beside[str(r["id"])] = (float(v[top]), at, (ssc.edges_at(study_, [at]) if hasattr(ssc, "edges_at") else ssc.SizesOf(got.mesh).at([at]))[0], len(ok))
         away.update({str(r["id"]): (r["away"]["stress"], [float(x) for x in r["away"]["at"]], r["away"].get("edge")) for r in rows})
         return rows
     ssc.measured = measured
