@@ -389,6 +389,13 @@ class Tries(unittest.TestCase):
         self.assertIn("another shape with 39.1 g did not hold", said)
         rows[3].update(found=2.05)
         self.assertIn("39.1 g is too close to the limit to rely on", core.no_lighter(self.goal, rows, rows[1], least=18.9, say=lambda kg: "%.1f g" % kg))
+        # (free4: 45.2 g stopped only by the bound of a crease nobody can judge, 1.74, and 2.48 without it)
+        found = {"safety": 1.74, "surely": 2.48, "open": "a corner", "movement": 0.2}
+        rows = self.tries((1, 52.86, 2.92), (2, 48.73, 2.52), (3, 45.2, 1.74))
+        rows[2].update(good=core.good(self.goal, found), doubt=shape_study_core.only_by_a_bound(found, *core.asked_of(self.goal)), unsure=True)
+        said = core.no_lighter(self.goal, rows, rows[1], least=18.9, say=lambda kg: "%.1f g" % kg)
+        self.assertIn("another shape with 45.2 g is too close to the limit to rely on", said)
+        self.assertNotIn("did not hold", said)
 
     def test_a_hole_nothing_gets_into(self):
         """A plate over the one end of a hole is no fault while the other is open; over both it is; what a kept body shuts is the person's."""

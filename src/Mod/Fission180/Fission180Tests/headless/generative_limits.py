@@ -472,6 +472,32 @@ def a_crease_nobody_can_judge():
     App.closeDocument(doc.Name)
 
 
+def stopped_by_a_bound():
+    """The first holds, every lighter one is stopped only by a crease's bound (1.74 of 2, 2.48 without): the closing words do not say
+    that it did not hold."""
+    class Bound(Check):
+        def poll(self):
+            state = Check.poll(self)
+            if state == "done":
+                first = self is Check.seen[0]
+                self.result.update({"safety": 2.52} if first else {"safety": 1.74, "surely": 2.48, "open": "the crease is steep"})
+            return state
+
+    doc, left, right, away, study = ready("Bound", materials=["aluminium"])
+    was, gen.ENGINE["check"] = gen.ENGINE["check"], Bound
+    Check.seen.clear()
+    STATE.update(follow=True, volume=20000.0, more=1.0)
+    try:
+        row = made(study)
+        said = " ".join(row["notes"])
+        check(row["state"] == core.MEETS and row["tries"] > 1, "the one that holds is kept", (row["state"], row["tries"], row["why"]))
+        check("too close to the limit to rely on" in said and "did not hold" not in said, "the lighter ones could not be judged", row["notes"])
+    finally:
+        gen.ENGINE["check"] = was
+        STATE.update(follow=False)
+    App.closeDocument(doc.Name)
+
+
 def a_sharp_corner():
     """3.4 of 2, and 2.6 at a sharp inside corner where every finer mesh finds more: not checked; a lower limit that is far below holds."""
     doc, left, right, away, study = ready("Corner", materials=["aluminium"])
@@ -670,7 +696,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_crease_nobody_can_judge, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():
