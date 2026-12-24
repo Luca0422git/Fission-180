@@ -4,10 +4,13 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
-**0.1.0-beta.6.0.1 is out (2026-12-24 11:35 UTC, tag and `Release` on 70fb85b973): `develop` is open.** Branches that started from
+**0.1.0-beta.6.0.2 is out (2026-12-24 16:41 UTC, tag and `Release` on 19053ef496): `develop` is open.** Branches that started from
 `track/all` join `develop` now (`git merge origin/develop` first). Before a push that starts the tests, run all quick unit tests (under
 four minutes: `docs/fission180/dev/lessons.md`).
-- **0.1.0-beta.6.0.2 waits for Luca's word**: results, toolpaths and linked parts depended on how finely a part was drawn, since FreeCAD's
+- **On `develop`, not released, no version number yet** (Luca asked "who said to make .3?": a fix found along the way goes into the next
+  release Luca wants, it does not start one): a good design was called damaged during its first save to a network drive
+  (`versions_ui._check_health`, test `save_looked_over`). Its line for the change log: `docs/fission180/dev/next-release-notes.md`.
+- In 6.0.2 (6.0.1 was out the same day, 11:35 UTC): results, toolpaths and linked parts depended on how finely a part was drawn, since FreeCAD's
   `shape.BoundBox` is the box of the display triangles (reported by the session on `next/generative`). `fission180/shape_box.py`: `plain`
   to compare, `exact` for a size; what older versions kept stays in date.
 - In 6.0.1, on top of 0.1.0-beta.6.0 (out the same day, 06:26 UTC): a drawing opens with its whole sheet in sight
