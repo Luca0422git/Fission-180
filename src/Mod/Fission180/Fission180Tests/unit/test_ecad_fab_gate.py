@@ -204,3 +204,11 @@ def test_a_chip_whose_supply_pins_are_not_drawn():
     design = m.new_design("T")
     script_sch.run(design, [part("LM358 SOIC-8", "U1", {"3": "A", "1": "B", "2": "B"})])
     assert "Unit C of U1 has power pins and is not on a sheet" in said(design)[0]
+
+
+def test_a_short_does_not_hide_behind_other_errors(lamp):
+    one = on_board(lamp, "J1")
+    on_board(lamp, "D1").x, on_board(lamp, "D1").y = one.x, one.y  # (their courtyards overlap, and more)
+    short(lamp)
+    line = next(text for text in said(lamp)[2].problems if text.startswith("The rule check"))
+    assert "the worst one: A short:" in line and "courtyards overlap" in line and " shorting items" in line

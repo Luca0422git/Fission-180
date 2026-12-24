@@ -14,6 +14,7 @@ import os
 import re
 import time
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
 
 from . import bom, connect, drc, drill, erc, geom, gerber, items, makeable, netlist, positions, pour, sync
@@ -139,10 +140,7 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
         )
     if found:
         report.rule_errors = len(found)
-        report.problems.append(
-            "The rule check finds %s: %s"
-            % ("an error" if len(found) == 1 else "%d errors, the first one" % len(found), found[0].text)
-        )
+        report.problems.append("The rule check finds %s" % _errors(found))
     _against_schematic(design, report)
     _not_counted(design, report, checked, found)
     if any(via.kind != "through" for via in design.board.vias):
@@ -152,6 +150,27 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
 
 _TOLD = {"unconnected_items", "invalid_outline"}  # said in words of their own
 _SHORTS = {"shorting_items", "tracks_crossing"}
+_WORST = (  # what kills a board before what is only untidy: one of them must not hide behind twenty texts that overlap
+    "shorting_items", "tracks_crossing", "clearance", "hole_clearance", "copper_edge_clearance", "padstack_invalid", "padstack",
+    "drill_out_of_range", "annular_width", "track_width", "holes_co_located", "hole_to_hole", "solder_mask_bridge", "starved_thermal", "connection_width", "zones_intersect",
+    "different_unit_net", "duplicate_reference", "different_unit_footprint", "unannotated", "hier_label_mismatch", "bus_to_net_conflict", "pin_to_pin",
+    "wire_dangling", "label_dangling", "pin_not_connected", "pin_not_driven",
+)  # fmt: skip
+
+
+def _worst_first(found):
+    order = {rule: number for number, rule in enumerate(_WORST)}
+    return sorted(found, key=lambda one: (order.get(one.rule, len(order) + ("silk" in one.rule or "text" in one.rule)),))
+
+
+def _errors(found):
+    """"an error: ..." / "7 errors, the worst one: ... (3 clearance, 4 courtyards overlap)"."""
+    found = _worst_first(found)
+    if len(found) == 1:
+        return "an error: %s" % found[0].text
+    kinds = Counter(one.rule.replace("_", " ") for one in found).most_common()
+    many = " Of these: %s%s." % (", ".join("%d %s" % (count, kind) for kind, count in kinds[:5]), "..." if len(kinds) > 5 else "") if len(kinds) > 1 else ""
+    return "%d errors, the worst one: %s%s" % (len(found), found[0].text, many)
 
 
 def _against_schematic(design, report):
@@ -180,10 +199,7 @@ def _against_schematic(design, report):
         report.notes.append("A net's name may be mistyped: %s%s" % (names[0].text, " And %d more like it." % (len(names) - 1) if len(names) > 1 else ""))
     report.schematic_errors = len(wrong) + len(unfed)
     if wrong:
-        report.notes.append(
-            "The check of the schematic (ERC) finds %s: %s"
-            % ("an error" if len(wrong) == 1 else "%d errors, the first one" % len(wrong), wrong[0].text)
-        )
+        report.notes.append("The check of the schematic (ERC) finds %s" % _errors(wrong))
 
 
 def _unfed(nets):
@@ -212,7 +228,7 @@ def _not_counted(design, report, checked, found):
         )
     rest = [one for one in checked if one.rule not in _TOLD and one.rule not in drc.PARITY_RULES and one not in found]
     if rest:
-        kinds = sorted({one.rule for one in rest})
+        kinds = list(dict.fromkeys(one.rule for one in _worst_first(rest)))
         report.notes.append(
             "The rule check also has %d warning%s (%s%s): RULES > DRC in the 2D PCB shows them."
             % (len(rest), "" if len(rest) == 1 else "s", words(kinds[:4]), "..." if len(kinds) > 4 else "")
