@@ -256,6 +256,41 @@ def weak_ones_say_so():
     App.closeDocument(doc.Name)
 
 
+def its_form():
+    """A form of 1.94 where 2 was asked, checked on one mesh, was offered beside its solid as if nothing were wrong."""
+    from fission180.ai.actions import generative_actions as ai
+
+    doc, left, right, away, study = ready("Form", materials=["aluminium"])
+    Check.ratio, STATE["finer"] = 1.12, [0.97, 0.965]
+    row = made(study)
+    check(row["state"] == core.MEETS and len(row["form"]["answers"]) > 1, "a form near the limit is checked on finer meshes too", row["form"])
+    near(row["form"]["safety"], min(a["safety"] for a in row["form"]["answers"]), "and the lowest number counts")
+    check(core.form_state(row) == (core.MEETS, ""), "it holds", core.form_state(row))
+    STATE["finer"] = 1.0
+    obj = gen.outcomes(study)[0]
+    saved = bodies.load_meta(obj, gen.OUT_PROP)
+
+    def form(*numbers):
+        bodies.save_meta(obj, gen.OUT_PROP, dict(saved, form=dict(saved["form"], safety=min(numbers), answers=[{"safety": n, "movement": 0.2} for n in numbers])))
+        return gen.row_of(obj)
+
+    for numbers, state, mark, words in (((1.94,), core.BELOW, "(below its limits)", "1.94 was found where 2 was asked"), ((1.996,), core.BELOW, "(below its limits)", "1.996"),
+                                        ((2.1,), core.UNCHECKED, "(not checked)", "not checked on a finer mesh")):  # fmt: skip
+        row = form(*numbers)
+        check(row["state"] == core.MEETS and core.form_state(row)[0] == state, "a form of %s: no pass, its solid holds" % numbers, core.form_state(row))
+        check(gen._body_name(obj, "form").endswith(mark) and gen._body_name(obj) == "Design from Outcome 1", "its body's name says so, the solid's does not", gen._body_name(obj, "form"))
+        check("The form does not meet what was asked" in gen.warning(row, kind="form") and words in gen.warning(row, kind="form") and gen.warning(row) == "", "so does the message", gen.warning(row, kind="form"))
+        said = ai._form(row)
+        check(said["result"] == core.state_text({"state": state, "make": row["make"]}) and said["safety_factor"] == numbers[0], "and the answer to the AI", said)
+    check("Take the solid body" in core.form_text(form(1.94)) or "take the solid body" in core.form_text(form(1.94)), "and the outcome's text", core.form_text(form(1.94)))
+    row = form(2.5)
+    check(core.form_state(row)[0] == core.MEETS, "well above it: it holds")
+    gen.change_settings(study, {"light": {"safety": 4.0}})
+    row = gen.row_of(obj)
+    check(core.form_state(row)[0] == core.BELOW and gen._body_name(obj, "form").endswith("(below its limits)"), "today's limits judge it too", core.form_state(row))
+    App.closeDocument(doc.Name)
+
+
 def nothing_left_behind():
     """9: folders of megabytes in the computer's temporary place."""
     from fission180 import shape_study_make
@@ -388,7 +423,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

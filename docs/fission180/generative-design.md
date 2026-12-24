@@ -93,7 +93,9 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 - **Make an Editable Form of It** (grey for now: it is still being tried on real parts) puts a form into the design that you push and pull (Edit Form). A second step in the timeline, "Cut
   to the Original", keeps the avoided bodies and the bolts' rooms free and the kept bodies exact, however you pull it. The form is a
   little off the body that was checked, so it gets a Static Stress study of its own; the outcome's text says what it found ("As an
-  editable form: safety factor ..."). After pulling it, run a study again. The button is grey, with the reason, where no form came out
+  editable form: safety factor ..."). A form near the limit is checked on finer meshes as well, and one that is too weak says so in
+  the outcome's text, in the message and in the body's name, even where the solid holds: take the solid then. After pulling it, run a
+  study again. The button is grey, with the reason, where no form came out
   (thin or crowded places) or where the part does not hold.
 
 Your own bodies are hidden, not changed. One Undo takes it all back.

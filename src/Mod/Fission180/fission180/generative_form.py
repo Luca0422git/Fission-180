@@ -182,6 +182,6 @@ def make(doc, obj, text, original, kept, like=None):
     design's axes; like: a body whose component it goes into."""
     from . import generative, insert, shape_study_body, voxel_form
 
-    label = insert._unique_label(doc, generative._body_name(obj), set())
+    label = insert._unique_label(doc, generative._body_name(obj, "form"), set())
     row = {"cage": text, "original": original, "kept": kept}
     return voxel_form.make(doc, label, row, shape_study_body._container(like))

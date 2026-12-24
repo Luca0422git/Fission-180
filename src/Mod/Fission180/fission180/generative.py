@@ -1433,33 +1433,44 @@ class Run:
                 return
             found = dict(getattr(check, "result", None) or {}) if state == "done" else {}
             if "part" in self._box:
-                self._box["form"]["found"] = found
+                form = self._box["form"]
+                again, found, form["broke"] = self._enough(task, self._box["part"], form.setdefault("answers", []), found, check, "the form")
+                if again:
+                    return
+                form["found"] = found
                 if lost_faces(self._box["part"], self.setups[task.wish["material"]["key"]]):
                     self._box["form"], self._box["no_form"] = None, "The form lost part of a face that is held or loaded. Make a solid body of it."
                 self._finish(task)
                 return
-            answers, asked = self._box.setdefault("answers", []), core.asked_of(task.wish["goal"])
+            answers = self._box.setdefault("answers", [])
             gone = lost_faces(self._box["made"].shape, self.setups[task.wish["material"]["key"]]) if found and not answers else []
             if gone:  # (no try that failed for its strength: no study of what was asked)
                 found, check = {}, None
                 self._judge(task, found, "Only %d %% of the %s that %s is on is left in this part, so its strength is not known for what was asked." % (
                     round(100 * gone[0][1]), gone[0][2], gone[0][0]))
                 return
-            if found and (not answers or found.get("safety") is not None):
-                answers.append(found)
-                if shape_study_core.once_more(answers, *asked):  # (a narrow pass is none until finer meshes say so too)
-                    task.words = "Close to the limit: checking it %s with a finer mesh" % ("once more" if len(answers) == 1 else "a third time")
-                    size = shape_study_core.FINER * (found.get("element") or found.get("usual") or self.step)
-                    self._check = ENGINE["check"](self._box["made"].shape, self.setups[task.wish["material"]["key"]], size, like=found)
-                    return
-                failed = None
-            else:
-                failed = getattr(check, "message", "") or ""
-            if len(answers) > 1 or answers and failed is not None:
-                log("%s: outcome %d, checked with finer meshes: safety factors %s%s" % (
-                    self.label, task.number, ", ".join(core.fmt(a["safety"], 3) for a in answers), "" if failed is None else ", then no answer: %s" % failed))
-                found = shape_study_core.together(answers, *asked, failed)
-            self._judge(task, found, check)
+            again, found, _broke = self._enough(task, self._box["made"].shape, answers, found, check)
+            if not again:
+                self._judge(task, found, check)
+
+    def _enough(self, task, shape, answers, found, check, what="it"):
+        """After a check of `shape`: (True, None, "") when a finer one was begun, else (False, the answer of all of them, why the last one
+        gave none or ""). answers: the ones before; a narrow pass is none until finer meshes say so too."""
+        asked, failed = core.asked_of(task.wish["goal"]), None
+        if found and (not answers or found.get("safety") is not None):
+            answers.append(found)
+            if shape_study_core.once_more(answers, *asked):
+                task.words = "Close to the limit: checking %s %s with a finer mesh" % (what, "once more" if len(answers) == 1 else "a third time")
+                size = shape_study_core.FINER * (found.get("element") or found.get("usual") or self.step)
+                self._check = ENGINE["check"](shape, self.setups[task.wish["material"]["key"]], size, like=found)
+                return True, None, ""
+        else:
+            failed = getattr(check, "message", "") or ""
+        if len(answers) > 1 or answers and failed is not None:
+            log("%s: outcome %d, %s checked with finer meshes: safety factors %s%s" % (
+                self.label, task.number, what, ", ".join(core.fmt(a["safety"], 3) for a in answers), "" if failed is None else ", then no answer: %s" % failed))
+            found = shape_study_core.together(answers, *asked, failed)
+        return False, found, failed or ""
 
     def _start(self, task, new=None):
         """The long work of one try in a thread of its own. new: None = the first; else core.next_try's row."""
@@ -1838,7 +1849,8 @@ class Run:
         row["no_form"] = box.get("no_form", "")
         if form:
             had = form.get("found") or {}
-            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make")}
+            row["form"] = {"safety": had.get("safety"), "movement": had.get("movement"), "mass": had.get("mass"), "make": form.get("make"), "broke": form.get("broke", ""),
+                           "answers": [{"safety": a.get("safety"), "movement": a.get("movement")} for a in form.get("answers") or []]}
         self._ready = (task, row, box["text"], best["made"].shape, form["cage"] if form else "")
         self._write()
 
@@ -2118,20 +2130,26 @@ def _its_material(row, here):
 MARKS = {core.BELOW: "below its limits", core.UNMADE: "not as asked", core.UNCHECKED: "not checked"}
 
 
-def _body_name(obj):
+def _state(row, kind):
+    """(state, why) of what is made of an outcome: the solid's own, or the form's where only that misses something."""
+    form = core.form_state(row) if kind == "form" and row["state"] == core.MEETS else None
+    return form or (row["state"], row.get("why") or "")
+
+
+def _body_name(obj, kind="solid"):
     """The new body's name, with what is wrong with it: the body is still there when the outcome is long gone."""
     row = row_of(obj) if getattr(obj, STUDY_LINK, None) is not None else None
-    wrong = [MARKS[row["state"]]] if row and row["state"] in MARKS else []
+    wrong = [MARKS[_state(row, kind)[0]]] if row and _state(row, kind)[0] in MARKS else []
     if row and row["stale"]:
         wrong.append("out of date")
     return "Design from %s%s" % (obj.Label, " (%s)" % ", ".join(wrong) if wrong else "")
 
 
-def warning(row, spoken=lambda text: text):
+def warning(row, spoken=lambda text: text, kind="solid"):
     """What a person has to know who makes a body of this outcome, "" when nothing is wrong with it."""
-    out = []
-    if row["state"] != core.MEETS:
-        out.append("It does not meet what was asked: %s" % spoken(row.get("why") or core.state_text(row)))
+    out, (state, why) = [], _state(row, kind)
+    if state != core.MEETS:
+        out.append("%s does not meet what was asked: %s" % ("It" if row["state"] != core.MEETS else "The form", spoken(why or core.state_text(dict(row, state=state)))))
     if row["stale"]:
         out.append("It is out of date: %s" % spoken(row.get("stale_why") or core.CHANGED))
     return " ".join(out)

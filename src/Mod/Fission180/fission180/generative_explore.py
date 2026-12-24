@@ -724,7 +724,7 @@ class ExplorePanel(QtWidgets.QWidget):
         self.make_body.setEnabled(one)
         lacks = gen.no_form(self.study.Document.getObject(found[0]["name"])) if one else ""
         self.make_form.setEnabled(one and not lacks)
-        self.make_form.setToolTip(lacks or FORM_TIP)
+        self.make_form.setToolTip(lacks or "\n".join(x for x in (FORM_TIP, core.form_text(found[0], self.say.length, self.say.mass) if one else "") if x))
         self.drop.setEnabled(bool(found))
         if _ui().active():
             before = len(generative_view.shown())
@@ -909,7 +909,7 @@ def make(obj, kind="solid"):
         commands.tell(str(exc))
         return None
     generative_view.show_outcomes(obj.Document, [])
-    commands.tell(" ".join(x for x in ("%s is in the design now." % body.Label, gen.warning(row, Say(obj.Document).text) if row else "") if x))
+    commands.tell(" ".join(x for x in ("%s is in the design now." % body.Label, gen.warning(row, Say(obj.Document).text, kind) if row else "") if x))
     log("%s made from %s" % (body.Label, obj.Label))
     _ui().refresh()
     return body

@@ -635,7 +635,7 @@ def corrected():
     Check.seen.clear()
     STATE["finer"] = 0.95
     run, row = go(1.2, searches=1)
-    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 3 and not Check.seen[2].size and Check.seen[1].like == Check.seen[0].result and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, the form once", (row, len(Check.seen)))
+    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 4 and not Check.seen[2].size and Check.seen[3].size > 0 and Check.seen[1].like == Check.seen[0].result and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements, and so is its form", (row, len(Check.seen)))
     near(row["safety"], 2.4 * 0.95, "and the lower number counts")
     check(any("made twice" in n and "2.4" in n and "2.28" in n for n in row["notes"]), "both can be read", row["notes"])
     run, row = go(1.05, searches=1)
@@ -652,7 +652,7 @@ def corrected():
     run, row = go(1.12)  # (three searches, near enough to the limit by the number, and always decided at a kept body)
     STATE["at"] = None
     check(row["tries"] == core.TRIES and row["mass"] == min(c.result["mass"] for c in Check.seen if c.result), "a kept body decides: every weight is used", (row["tries"], row["mass"]))
-    check(all(c.like is not None for c in Check.seen[1::2]) and len(Check.seen) == 2 * core.TRIES, "and each one is checked on a finer mesh too", len(Check.seen))
+    check(all(c.like is not None for c in Check.seen[1::2]) and len(Check.seen) == 2 * (core.TRIES + 1), "and each one is checked on a finer mesh too, the form of the chosen one as well", len(Check.seen))
     check(any("%s, a body you keep, decides it" % label in n for n in row["notes"]), "and it is said", row["notes"])
     STATE["thin"] = 0.93
     Check.seen.clear()

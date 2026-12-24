@@ -21,7 +21,8 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 |---|---|---|---|---|---|---|
 | Cutting | 2.35 | 45.3 g | 6 | 15 min | 2.37, 45.2 g | proven: the stress stays the same on four finer and finer meshes |
 | Milling from above and below, 6 mm cutter | 2.28 | 52.4 g | 3 | 24 min | 2.31, 52.4 g | holds, subject to the look on four meshes |
-| 3D print, any shape, own weight, two in one go | | | | | | running |
+| 3D print, upwards | 2.04 | 44.2 g | 4 | 26 min | 1.94, 44.2 g: **too weak** | the solid holds, barely: 2.27, 2.05 and 2.04 on three finer and finer meshes |
+| Any shape, own weight, two in one go | | | | | | running |
 | The jet engine bracket (GE, 2013) | | | | | | after those: in the first run it was held at the wrong faces, which says nothing |
 
 The stress right at the rim of a hole that is held Fixed grows with every finer mesh (such a rim is a sharp edge, held perfectly stiff).
@@ -64,10 +65,13 @@ part says how many that were.
 - No known strength, no pass. A kept body that stands out of the sheet, and a clearance that is not kept on the finished part: no pass.
 - Outcomes of a study that was undone stay as long as Redo may bring it back; they are taken out when the design is next opened
 
+- **The form follows the solid's rule**: finer meshes near the limit, today's limits, its own numbers in the answers. (The first printed
+  part held with 2.04; its form had 1.94, was checked on one mesh, and only a sentence said so.)
+
 ## Missing
 
 - **The editable form** works and is still grey. An outcome becomes a form you push and pull; a second step keeps the avoided bodies free
-  and the kept ones exact, and the form gets a Static Stress check of its own. On real bodies 2 of 3 became one so far. The button
-  opens when the rate on all the parts above is known.
+  and the kept ones exact, and the form gets a Static Stress check of its own. In round four 3 of 3 became one so far, and
+  2 of the 3 keep the limits. The button opens when the rate on all the parts above is known.
 - Each part takes 3 to 4 MB in the design file.
 - Costs, casting, slanted tool or print directions, vibration limits.

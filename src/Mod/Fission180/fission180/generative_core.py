@@ -220,26 +220,48 @@ def judged(row, chosen):
     if today == goal:
         return row
     row.update(goal=today, made_for=goal)
-    asked, words = asked_of(today), "It was made for other limits: %s. Today's are %s." % (_limits(goal), _limits(today))
+    words = "It was made for other limits: %s. Today's are %s." % (_limits(goal), _limits(today))
     row["notes"] = [words] + list(row.get("notes") or [])
     if target and target != goal.get("mass") and weight < 0.99 * target:
         row.update(stale=True, stale_why="The target mass is %s g now; this part has %s g. Generate again." % (fmt(1e3 * target, 4), fmt(1e3 * weight, 4)))
     if row.get("safety") is None:
         return row  # (no study could judge it: still so)
-    answers = row.get("answers") or [{"safety": row["safety"], "movement": row.get("movement") or 0.0}]
-    more = shape_study_core.once_more(answers, *asked)
-    found = shape_study_core.together(answers, *asked, (row.get("broke") or ONE_MESH.strip()) if more else None)
-    state, why = shape_study_core.verdict(found, *asked)
-    if more and not row.get("broke"):  # (the sentence about a check that failed is not true here)
-        why = "Close to the limit: safety factor %s, wanted %s, and it was not checked on a finer mesh%s" % (fmt(found["safety"], 3), fmt(asked[0], 3), ONE_MESH)
-    row.update(state={shape_study_core.GOOD: MEETS, shape_study_core.WEAK: BELOW}.get(state, UNCHECKED), why="" if state == shape_study_core.GOOD else why)
-    if row["state"] == BELOW:
-        row["why"] = below(today, found)
-    elif row["state"] == MEETS and target and target != goal.get("mass") and weight > 1.01 * target:
+    row["state"], row["why"] = _verdict(row, today)
+    if row["state"] == MEETS and target and target != goal.get("mass") and weight > 1.01 * target:
         row.update(state=BELOW, why="It weighs %s g, and the target mass is %s g now. Generate again." % (fmt(1e3 * weight, 4), fmt(1e3 * target, 4)))
     elif row["state"] == MEETS and row.get("unmade"):
         row.update(state=UNMADE, why=row["unmade"])
     return row
+
+
+def _verdict(row, goal):
+    """(state, why) of a body with the "answers" of all its checks (and "broke": why the last one gave none) by the limits of `goal`."""
+    asked = asked_of(goal)
+    answers = row.get("answers") or [{"safety": row["safety"], "movement": row.get("movement") or 0.0}]
+    more = shape_study_core.once_more(answers, *asked)
+    found = shape_study_core.together(answers, *asked, (row.get("broke") or ONE_MESH.strip()) if more else None)
+    state, why = shape_study_core.verdict(found, *asked)
+    if state == shape_study_core.GOOD:
+        return MEETS, ""
+    if state == shape_study_core.WEAK:
+        return BELOW, below(goal, found)
+    if more and not row.get("broke"):  # (the sentence about a check that failed is not true here)
+        why = "Close to the limit: safety factor %s, wanted %s, and it was not checked on a finer mesh%s" % (fmt(found["safety"], 3), fmt(asked[0], 3), ONE_MESH)
+    return UNCHECKED, why
+
+
+def form_state(row):
+    """(state, why) of the outcome's editable form, by the rule its solid goes by; None without a form. (One of 1.94 where 2 was asked,
+    checked on one mesh, was offered beside its solid of 2.04 as if nothing were wrong, 2026-12-24.)"""
+    form = row.get("form")
+    if not form:
+        return None
+    if form.get("safety") is None:
+        return UNCHECKED, "Its Static Stress study could not be done. Check it before you rely on it."
+    state, why = _verdict(form, row["goal"])
+    if state == MEETS and form.get("make") and form["make"]["level"] == 2:
+        return UNMADE, form["make"]["words"]
+    return state, why
 
 
 def _limits(goal):
@@ -442,11 +464,14 @@ def form_text(row, length=None, mass=None):
     if form.get("safety") is None:
         return "As an editable form: its Static Stress study could not be done. Check it before you rely on it."
     asked, most = asked_of(goal)
-    out = "As an editable form: safety factor %s, %s." % (fmt(form["safety"], 3), (mass or (lambda kg: "%s g" % fmt(1e3 * kg, 4)))(form["mass"] or 0.0))
+    out = "As an editable form: safety factor %s, %s." % (safety_text(dict(form, goal=goal)), (mass or (lambda kg: "%s g" % fmt(1e3 * kg, 4)))(form["mass"] or 0.0))
+    state, why = form_state(row)
     if asked and form["safety"] < asked:
-        out += " That is below the %s that was asked: make it a little thicker, or take the solid body." % fmt(asked, 3)
+        out += " That is below the %s that was asked: take the solid body, or make the form a little thicker and check it again." % fmt(asked, 3)
     if most and (form.get("movement") or 0.0) > most:
         out += " It moves %s, more than was asked." % (length or (lambda mm: "%s mm" % fmt(mm, 3)))(form["movement"])
+    if state == UNCHECKED:
+        out += " It is not good enough yet: %s" % why
     if form.get("make") and form["make"]["level"] > row["make"]["level"]:
         out += " It is harder to make than the solid body: %s" % form["make"]["words"]
     return out
