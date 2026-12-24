@@ -134,4 +134,5 @@ wrapper done 247 s
 
 ## Kept files of runs with a BAD line
 
+- cut, the mesher's inputs of every body made (`make-N`: in.npz, in.json, shape.brep, keep*.brep, rule.pkl, and make.log, out.json or failed.txt where there was one): `generative-3-cut-inputs.tar.xz` (0.01 MB)
 - cut: `generative-3-cut.FCStd` (0.08 MB)
