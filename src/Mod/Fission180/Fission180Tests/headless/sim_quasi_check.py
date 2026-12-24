@@ -30,7 +30,7 @@ from Fission180Tests.headless.sim_nonlinear_check import materials
 
 KIND = "quasi_static"
 CASES = []
-OPEN = []  # what does not pass yet: runs only when QUASI_ONLY names it
+OPEN = []  # what passes but takes an hour or more: runs only when QUASI_ONLY names it
 
 
 def case(function):
@@ -47,7 +47,7 @@ def solve(study, **how):
     return done
 
 
-def still_open(function):
+def on_demand(function):
     OPEN.append(function)
     return function
 
@@ -349,7 +349,7 @@ def ring_half(doc):
     return push
 
 
-@still_open
+@on_demand
 def ring(doc):
     """A shaft with a chamfer pushed into a ring too small for it by 0.1 mm (Lame). A quarter of both: the
     push ends at mu p pi d L; the ring's inside is pulled round by p (D2 + d2) / (D2 - d2)."""
@@ -506,13 +506,15 @@ class Snap:
 
 
 def snaps(doc, snap, key):
-    """A hook pushed under its catch and past it, and pulled out again, statically: four forces."""
+    """A hook pushed under its catch and past it, and pulled out again, statically: four forces.
+    QUASI_HOOK_HALF=1: only half of it, cut along its middle, the cut held by Frictionless."""
     size = float(os.environ.get("QUASI_HOOK_MM", "0.5"))
+    parts = 2.0 if os.environ.get("QUASI_HOOK_HALF") else 1.0  # so many of these make the hook
     low, mid = snap.thick, snap.length
     outline = [(0, 0), (snap.foot + 0.3, 0), (snap.foot + 0.3, low), (snap.foot, low)]
     outline += [(mid + snap.half, snap.top), (mid - snap.half, snap.top), (snap.heel, low), (0, low)]
     face = Part.Face(Part.makePolygon([V(x, 0, z) for x, z in outline + outline[:1]]))
-    solid = face.extrude(V(0, snap.wide, 0))
+    solid = face.extrude(V(0, snap.wide / parts, 0))
 
     def edges(shape, z):
         return [e for e in shape.Edges if near_edge(e, z) and abs(e.tangentAt(0).y) > 0.9]
@@ -527,6 +529,8 @@ def snaps(doc, snap, key):
     steps.set_choice(study, arm, {"model": "elastic"})
     motion.set_rigid(study, [catch])
     held = hold(study, [flat(catch, 2, under + 1.0)])
+    if parts > 1.0:
+        hold(study, [flat(arm, 1, 0.0)], "frictionless")
     nose = [
         (arm, "Face%d" % k)
         for k, f in enumerate(arm.Shape.Faces, 1)
@@ -544,7 +548,7 @@ def snaps(doc, snap, key):
     rows = []
     for row in done["moments"][1:]:
         t, force = row["seconds"], row["reactions"].get(held.Label) or [0.0] * 3
-        rows.append((snap.travel * min(t, 2.0 - t), t > 1.0 + 1e-9, abs(force[0]), abs(force[2])))
+        rows.append((snap.travel * min(t, 2.0 - t), t > 1.0 + 1e-9, parts * abs(force[0]), parts * abs(force[2])))
         print("  (%.3f mm %s: along %.4f, across %.4f N)" % (rows[-1][0], "in out".split()[t > 1.0], *rows[-1][2:]))
     first, last = snap.under()
     for out, word in ((False, "in"), (True, "out")):
@@ -581,13 +585,13 @@ def predicted(snap, young):
 HOOK_TWO = Snap(30.0, 1.6, 1.5, 0.9, 25.0, 50.0, 0.15, 33.1, 2.5, 7.4)
 
 
-@still_open
+@on_demand
 def hook(doc):
     over = float(os.environ.get("QUASI_HOOK_OVER", "0.667"))
     snaps(doc, Snap(20.0, 2.0, 1.0, over, 30.0, 45.0, 0.3, 22.3, 2.0, 6.0), "abs")
 
 
-@still_open
+@on_demand
 def hook_two(doc):
     snaps(doc, HOOK_TWO, "polypropylene")
 
