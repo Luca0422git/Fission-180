@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Files for a factory: what would make a dead board is said before they are saved (fab.look_over)."""
+
+import pytest
+
+from fission180.ecad import drc, fab, fab_view, model as m, script_board, script_sch, sync
+
+MM = 1_000_000
+
+
+def part(name, ref, nets, **more):
+    return dict({"do": "place", "part": name, "ref": ref, "nets": nets}, **more)
+
+
+LED = [
+    part("Pin header 1x02", "J1", {"1": "+5V", "2": "GND"}),
+    part("Resistor 0805", "R1", {"1": "+5V", "2": "LED_A"}, value="330"),
+    part("LED 0805", "D1", {"A": "LED_A", "K": "GND"}),
+]
+
+
+@pytest.fixture(scope="module")
+def routed():
+    design = m.new_design("Lamp")
+    script_sch.run(design, LED)
+    script_board.run(design, [{"do": "outline", "size": [30, 20]}, {"do": "arrange"}, {"do": "autoroute"}])
+    return design
+
+
+@pytest.fixture
+def lamp(routed):
+    return routed.copy()
+
+
+def on_board(design, reference):
+    return next(one for one in design.board.footprints if one.reference == reference)
+
+
+def symbol(design, reference):
+    return next(one for one in design.schematic.top.symbols if m.field_value(one, "Reference") == reference)
+
+
+def second(design, reference, called, footprint=None):
+    """One more part like `reference`, on the sheet only."""
+    one = symbol(design, reference).copy(fresh=True)
+    one.x += 50 * MM
+    m.set_field(one, "Reference", called)
+    one.instances = {key: [called, 1] for key in one.instances}
+    if footprint is not None:
+        m.set_field(one, "Footprint", footprint)
+    design.schematic.top.symbols.append(one)
+
+
+def said(design):
+    report = fab.make_all(design)[1]
+    return " ".join(report.problems), " ".join(report.notes), report
+
+
+def test_a_board_as_its_schematic_has_no_problems(lamp):
+    assert said(lamp)[0] == "" and sync.differences(lamp) == []
+
+
+def test_a_diode_the_other_way_round_than_in_the_schematic(lamp):
+    one, two = on_board(lamp, "D1").pads[:2]
+    one.number, two.number = two.number, one.number
+    problems, _notes, report = said(lamp)
+    assert "of D1 is on" in problems and report.differences == 2
+
+
+def test_a_part_that_never_came_to_the_board(lamp):
+    second(lamp, "R1", "R2", footprint="")
+    sync.follow(lamp)
+    assert "R2 (330) is in the schematic, but not on the board" in said(lamp)[0]
+
+
+def test_two_parts_of_one_name(lamp):
+    second(lamp, "R1", "R1")
+    sync.follow(lamp)
+    assert "Two parts of the schematic are called R1" in said(lamp)[0]
+
+
+def test_another_package_than_the_parts_list_buys(lamp):
+    m.set_field(symbol(lamp, "R1"), "Footprint", "Resistor_SMD:R_0402_1005Metric")
+    assert "R1 is a" in said(lamp)[0] and "asks for R_0402_1005Metric" in said(lamp)[0]
+
+
+def test_another_value_is_a_note(lamp):
+    m.set_field(on_board(lamp, "R1"), "Value", "33")
+    problems, notes, _report = said(lamp)
+    assert problems == "" and "R1: the value is 33 and the schematic says 330" in notes
+
+
+def test_a_supply_that_nothing_feeds():
+    design = m.new_design("Blink")
+    script_sch.run(design, [
+        part("Pin header 1x02", "J1", {"1": "+5V", "2": "GND"}),
+        part("NE555 SOIC-8", "U1", {"8": "VCC", "4": "VCC", "1": "GND"}), part("Capacitor 0603", "C1", {"1": "VCC", "2": "GND"})])
+    assert "Nothing feeds VCC: " in said(design)[0]
+
+
+def short(design):
+    """The first track of a net, twenty times as wide."""
+    design.board.tracks[0].width = 6 * MM
+
+
+def test_a_short_counts_whatever_the_project_calls_it(lamp):
+    short(lamp)
+    lamp.rules.severities = {rule: "warning" for rule in drc.SEVERITIES}
+    assert "The rule check finds" in said(lamp)[0]
+
+
+def test_rules_that_are_off_are_named(lamp):
+    lamp.rules.severities["clearance"] = "ignore"
+    assert "not looked for: clearance" in said(lamp)[1]
+
+
+def test_accepted_errors_are_told_of(lamp):
+    short(lamp)
+    lamp.rules.exclusions = [one.key() for one in drc.check(lamp)]
+    problems, notes, report = said(lamp)
+    assert "The rule check finds" not in problems and report.rule_errors == 0 and "somebody accepted" in notes
+
+
+def test_the_window_and_the_assistant_get_the_same(lamp):
+    second(lamp, "R1", "R2", footprint="")
+    order = fab_view.Order(lamp, "Lamp")
+    order.look_over()
+    report = order.files()[1]
+    assert report.differences == 1 and "R2 (330)" in " ".join(report.problems)
