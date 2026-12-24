@@ -142,10 +142,10 @@ steps on a round or slanted gap do not count twice. Checked by hand (`every_fals
 few cells half of what it should be (the warm side). Gaps under 0.03 mm between round or slanted faces count as touching.
 
 Not judged at all: a part too thin or too small for the grid (a sheet made one cell thick holds back more than it really does; its own temperature is a rough guess),
-every part joined to one of these by touching, over any number of parts, and a body that stands for a fan or a grille. A part that touches none of them is judged. Fins
-inside a case that get their heat only through such a sheet could warm the parts beside them too little. Tried on one design (14 W, a sleeve of 0.06 mm between a
-heater and its fins, a battery beside them): the battery gets to 62.9 °C; 62.8 with a sleeve of 1 mm that holds back the same, 63.0 with one that holds back nothing.
-Which sheets are made thicker: only round or slanted ones. Flat walls and lids down to 0.5 mm, a bent steel tray, pads, foils, labels and fins of 0.4 mm
+every part joined to one of these by touching, over any number of parts, and a body that stands for a fan or a grille. A part that touches none of them is judged. Parts behind or
+beside a sheet that the grid makes thicker, that lies between two others and through which heat must go, get a doubt of their own: 100 % of their rise. Measured: a battery beside fins on
+a plastic pad of 0.3 mm that leans 35 degrees came to 48.3 °C instead of 58.6 (44 % of its rise); beside a sleeve of 0.06 mm round a pin to 62.9, with 62.8 for a
+sleeve of 1 mm that holds back the same and 63.0 for none. A touching pad that leans 2 to 8 degrees can conduct up to 1.39 times too well (3 °C at a chip, inside the 18 stated). Which sheets are made thicker: only round or slanted ones. Flat walls and lids down to 0.5 mm, a bent steel tray, pads, foils, labels and fins of 0.4 mm
 were all judged on Fast, Normal and Fine, and so were a chip in a round can of 1 mm and in cases with round corners (20 designs, with a stand-in for the airflow). No finer grid is advised where none would help. When the calculation had less heat
 than the study gives its parts, nothing is judged (red); heat on a body that stands for a fan or a grille is refused before the solve.
 Results of a design that has changed since show no green: "Out of date: solve again", in the window, the legend, the panel and
