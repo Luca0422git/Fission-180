@@ -1001,6 +1001,8 @@ def advice(part, found, original, wanted, goal="stiff", detail=None, movement=0.
 # -- "Lightest": shapes until the check says one is strong enough
 TRIES, SURE_TRIES = 5, 3  # so many at most; after SURE_TRIES only while little is missing (LITTLE)
 EXTRA = (1.05, 1.1, 1.2, 1.2)  # times more than what was missing, for the second try, the third ...: every new shape has other facets,
+HEAVY, GAP, GAP_TRIES = 1.5, 0.05, 2  # one that holds with more to spare, and that much of the whole heavier than one that does not, is no end:
+# so many more tries between the two (2026-12-24: 27.9 % just missed, 39.4 % had 2.3 times what was asked, and that was it)
 LITTLE = 0.8  # so its number jumps by more than 5 % (2026-12-24: 1.88 of 2 on the third)
 
 
@@ -1028,23 +1030,42 @@ def _spare(found, opts):
 
 
 def next_try(rows, original, opts):
-    """(times stronger, times stiffer) to ask the engine for than the last time, or None: no other try. rows: [{"part", "found"}], the
-    tries so far with their checks."""
+    """(times stronger, times stiffer) to ask the engine for than the last time, or None: no other try. rows: [{"part", "found", "asked",
+    "allowed"}], the tries so far with their checks and what the engine was asked for."""
     found = rows[-1]["found"]
+    if any(strong(r["found"], opts) for r in rows):
+        return _between(rows, opts)
     weak, far = missed(found, original, opts)
     if len(rows) >= TRIES or not (weak or far):
         return None
     if len(rows) >= SURE_TRIES and max(_spare(r["found"], opts) for r in rows) < LITTLE and not only_by_a_bound(found, opts["safety"], opts["movement"]):
         return None
-    extra = EXTRA[len(rows) - 1]
+    extra = EXTRA[0 if only_by_a_bound(found, opts["safety"], opts["movement"]) else len(rows) - 1]  # (it only misses its careful margin)
     return weak * extra if weak else 1.0, far * extra if far else 1.0
+
+
+def strong(found, opts):
+    return verdict(found, opts["safety"], opts["movement"])[0] == GOOD
+
+
+def _between(rows, opts):
+    """next_try() once a try holds: between it and the heaviest lighter one that does not, nearer to the one that is nearer to the limit."""
+    good = [strong(r["found"], opts) for r in rows]
+    best = rows[best_try(rows, opts)]
+    weak = max((r for r, well in zip(rows, good) if not well and r["part"] < best["part"]), key=lambda r: r["part"], default=None)
+    if weak is None or len(rows) - good.index(True) > GAP_TRIES or _spare(best["found"], opts) <= HEAVY or best["part"] - weak["part"] <= GAP:
+        return None
+    low, high = max(_spare(weak["found"], opts), 0.1), _spare(best["found"], opts)
+    way = min(max(math.log(EXTRA[0] / low) / math.log(high / low), 0.25), 0.6) if low < EXTRA[0] else 0.25
+    asked, allowed = (weak[key] * (best[key] / weak[key]) ** way if weak[key] else 0.0 for key in ("asked", "allowed"))  # (allowed: 0 = no limit)
+    return asked / rows[-1]["asked"], rows[-1]["allowed"] / allowed if allowed else 1.0
 
 
 def best_try(rows, opts):
     """The number of the try to keep: the lightest that is strong enough, otherwise the one that is nearest to it."""
     def rank(k):
         found = rows[k]["found"]
-        good = verdict(found, opts["safety"], opts["movement"])[0] == GOOD
+        good = strong(found, opts)
         return good, -rows[k]["part"] if good else _spare(found, opts)
 
     return max(range(len(rows)), key=rank)

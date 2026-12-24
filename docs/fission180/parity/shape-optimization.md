@@ -141,7 +141,9 @@ the mean of a crease with too long elements, or one under 1.9 times is still lef
 steep corner from the first mesh on would cost 2.5 to 2.9 times the nodes, and were left out.) If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
 2.19 of 2 asked: 11 % lost, 9.5 % left), a third mesh is made; each load case is looked at by itself. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
 with every finer mesh". "Lightest" then tries a stronger part: up to five, each asked for a little
-more than what was missing (5, 10, 20 %), and the best of all is kept, never just the last. At a sharp inside corner of the
+more than what was missing (5, 10, 20 %; 5 % when only the careful margin of a crease was missed), and the best of all is kept, never just
+the last. When the one that holds has more than 1.5 times the safety factor asked and weighs over 5 % of the whole more than the heaviest
+that did not, up to two more are made between them (a cantilever: 27.9 % just missed, 39.4 % had 4.5 of 2 asked). At a sharp inside corner of the
 part itself that is always so, and two coarse meshes may even agree (2.91, 2.88, then 2.21, 0.90): under 1.5 times the wanted
 safety factor it is amber at once. A fillet cures it. The mesh often reads the corner lower than its surroundings (an L block with elements
 of 5 mm: 3.19 beside the corner, 4.14 on its edge; with 3 mm 2.46). So the highest stress counts as the corner's from one element away,
