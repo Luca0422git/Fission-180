@@ -66,17 +66,23 @@ def ways(study):
 
 
 def _own(study):
-    """{(body name, element name, "" for the whole body)} with a Local Mesh Control: that one counts."""
-    sim, out = studies._sim(), set()
+    """{(body name, element name, "" for the whole body): (size mm, label)} of the Local Mesh Controls: they
+    count, and where two are on one face the smaller."""
+    sim, out = studies._sim(), {}
     for item in sim.items(study, "mesh"):
-        if not item.Suppressed:
-            out.update((body.Name, sub) for body, subs, _moved in sim.resolve_picks(item) for sub in subs)
+        if item.Suppressed:
+            continue
+        size = float(core.options("mesh", "local", sim.item_data(item)["options"])["size"])
+        for body, subs, _moved in sim.resolve_picks(item):
+            for sub in subs:
+                out[body.Name, sub] = min((size, item.Label), out.get((body.Name, sub), (math.inf, "")))
     return out
 
 
-def plan(study):
+def plan(study, controlled=None):
     """The rounded edges that another body can run over: [(body, face, element size mm, whether all of them
-    together take too many elements)]."""
+    together take too many elements)]. controlled: a list that gets (label, size, radius) of those with a Local
+    Mesh Control, which are left alone."""
     import Part
 
     from . import simulation_motion
@@ -102,13 +108,19 @@ def plan(study):
                 ]
                 grown = motion.swept(whole, seen, rules.NEAR * box.DiagonalLength)
             for index, face in enumerate(shapes[mine.Name].Faces, 1):
-                if (mine.Name, index) in found or {(mine.Name, ""), (mine.Name, "Face%d" % index)} & own:
+                if (mine.Name, index) in found:
                     continue
                 here = face.BoundBox
                 here = (here.XMin, here.YMin, here.ZMin, here.XMax, here.YMax, here.ZMax)
                 if grown is not None and not motion.boxes_meet(here, grown):
                     continue
                 radius = rounded(face)
+                keys = (mine.Name, ""), (mine.Name, "Face%d" % index)
+                chosen = min((own[key] for key in keys if key in own), default=None)
+                if chosen:
+                    if radius and controlled is not None:
+                        controlled.append((chosen[1], chosen[0], radius))
+                    continue
                 size = rules.bend_size(radius, usual) if radius else None
                 if size:
                     found[mine.Name, index] = (mine, face, size)
@@ -144,8 +156,14 @@ def _same(one, other):
 
 def checks(study):
     """[(level, sentence)] for the pre-check."""
-    out, said = [], set()
-    for body, _face, size, many in plan(study):
+    out, said, controlled = [], set(), []
+    rows = plan(study, controlled)
+    for label, size, radius in controlled:
+        if rules.coarse_bend(radius, size) and label not in said:
+            said.add(label)
+            sizes = core.fmt(size, 3), core.fmt(radius / rules.BEND_PARTS, 2)
+            out.append(("warning", rules.COARSE_BENDS % ((label,) + sizes)))
+    for body, _face, size, many in rows:
         if many and body.Name not in said:
             said.add(body.Name)
             out.append(("warning", rules.MANY_BENDS % (body.Label, core.fmt(size, 3))))

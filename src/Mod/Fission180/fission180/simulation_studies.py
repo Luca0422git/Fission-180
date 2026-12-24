@@ -72,6 +72,10 @@ def side_of(job):
             from . import simulation_slow
 
             made = simulation_slow.Quasi
+        else:
+            from . import simulation_quasi
+
+            made = simulation_quasi.Quasi
     return made(job) if made is not None and not job.mesh_only else None
 
 

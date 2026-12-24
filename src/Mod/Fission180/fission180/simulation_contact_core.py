@@ -28,6 +28,10 @@ BENDS = (
     "The rounded edges that the parts run over have elements of %s mm, a third of their radius, so that the contact "
     "goes smoothly over them. A Local Mesh Control on such a face sets another size."
 )
+COARSE_BENDS = (
+    "%s: the Local Mesh Control gives a rounded edge that another part can run over elements of %s mm. Above about "
+    "%s mm (a third of its radius) the solve can stop there. Leave that face out of the control, or make it smaller."
+)
 MANY_BENDS = (
     "%s has rounded edges that another part can run over. Their elements should be about %s mm, and that is too "
     "many for one study. If the solve stops where the parts first touch, put a Local Mesh Control of that size on "
@@ -35,10 +39,51 @@ MANY_BENDS = (
 )
 
 
+def coarse_bend(radius, size):
+    """Whether elements a person chose are too large for a rounded edge. (Half a millimetre on a radius of 0.3
+    was; half the radius got through as well.)"""
+    return size > 0.5 * float(radius)
+
+
 def bend_size(radius, usual):
     """The element size (mm) of a rounded edge, None when the usual one is small enough."""
     size = float(radius) / BEND_PARTS
     return size if 0 < size < 0.999 * usual else None
+
+
+# -- how stiff a contact is --------------------------------------------------------------------------
+# 5 E / h is right for blocks pressed together. A hook's arm is ten thousand times softer than that contact: at
+# a new touch the solver throws it aside. With a fifth of it the same hook goes over its catch.
+# The tries, one after the other until one gets through: (x the usual stiffness 5 E / h, whether with shorter
+# steps and more room for what is left over). A pin that bends a post needs the shorter steps, not a softer
+# contact: with that one the force was 1.06 % off in place of 0.82.
+TRIES = ((1.0, False), (1.0, True), (0.2, False), (0.04, False))
+SANK_WAY = 0.01  # of the longest way: so far two parts may sink into each other without a word
+SANK_SIZE = 0.02  # or so much of their elements where they meet
+SANK = (
+    "The contact had to be made softer for the solver to get through, and the parts sank into each other by up to "
+    "%s mm. Forces and stresses where they touch are less certain by that."
+)
+
+
+def softer(text, share):
+    """A solver input with every contact `share` as stiff, across the faces and along them."""
+    out, scaled = [], None
+    for line in text.split("\n"):
+        if scaled is not None and not line.startswith("*"):
+            numbers = line.split(",")
+            numbers[scaled] = "%.6g" % (share * float(numbers[scaled]))
+            line = ",".join(numbers)
+        head = line.upper().replace(" ", "")
+        scaled = 0 if head.startswith("*SURFACEBEHAVIOR") else 1 if head.startswith("*FRICTION") else None
+        out.append(line)
+    return "\n".join(out)
+
+
+def sank(deep, way, size):
+    """Whether parts that overlap by `deep` mm are too far in each other. way: how far a part moves; size: of
+    the smallest elements that touch."""
+    return deep > SANK_WAY * way and deep > SANK_SIZE * size
 
 
 # -- how slowly ------------------------------------------------------------------------------------

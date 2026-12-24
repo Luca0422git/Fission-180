@@ -173,6 +173,34 @@ class TestBends(unittest.TestCase):
         self.assertIsNone(slow.bend_size(1.5, 0.5))  # (the usual elements follow it well enough)
         self.assertIsNone(slow.bend_size(3.0, 0.5))
         self.assertIsNone(slow.bend_size(0.0, 0.5))
+        self.assertTrue(slow.coarse_bend(0.3, 0.5))
+        self.assertFalse(slow.coarse_bend(0.3, 0.1))
+
+
+class TestSofter(unittest.TestCase):
+    def test_every_contact_gets_softer_and_nothing_else(self):
+        text = "\n".join(
+            [
+                "*ELASTIC",
+                "2300,0.35",
+                "*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR",
+                "19055.4,0.001",
+                "*FRICTION",
+                "0.3,1905.54",
+                "*CONTACT PAIR,INTERACTION=A,TYPE=NODE TO SURFACE",
+                "",
+            ]
+        )
+        lines = slow.softer(text, 0.2).split("\n")
+        self.assertEqual(lines[3], "3811.08,0.001")
+        self.assertEqual(lines[5], "0.3,381.108")
+        self.assertEqual([k for k, line in enumerate(lines) if line != text.split("\n")[k]], [3, 5])
+        self.assertEqual(slow.softer(text, 1.0), text)
+
+    def test_what_is_too_far_in_each_other(self):
+        self.assertFalse(slow.sank(0.002, 6.0, 0.1))  # (little for the way)
+        self.assertFalse(slow.sank(0.002, 0.02, 0.5))  # (little for the elements)
+        self.assertTrue(slow.sank(0.02, 1.0, 0.5))
 
 
 class TestWhy(unittest.TestCase):
