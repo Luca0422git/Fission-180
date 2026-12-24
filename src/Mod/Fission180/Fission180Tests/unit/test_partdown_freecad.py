@@ -57,7 +57,7 @@ class PartdownInFreeCAD(unittest.TestCase):
                 )
                 run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=900)
                 out = (run.stdout + run.stderr).replace("\r", "\n")
-                done = re.search(r"partdown \w+ done (\d+)", out)
+                done = re.search(r"partdown [\w ]+ done (\d+)", out)
                 self.assertIsNotNone(done, out[-2000:])
                 self.assertEqual(re.findall(r"partdown BAD (.*)", out), [], out[-3000:])
                 self.assertGreaterEqual(int(done.group(1)), least)
