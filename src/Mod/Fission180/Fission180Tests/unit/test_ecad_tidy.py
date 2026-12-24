@@ -94,24 +94,72 @@ def test_only_the_chosen_and_the_doubled():
 
 
 def test_a_via_beside_each_pad():
-    d = board((0, 0, "A"), (1.5, 0, "B"), (3, 0, "A"), (4.5, 0, "C"))
+    d = board((0, 0, "A"), (1.5, 0, "B"), (3, 0, "A"), (4.5, 0, "C"), (0, 20, "B"), (4, 20, "C"))
     ops.add_via(d, 4.5 * MM, 3 * MM, net="C")
     ops.add_track(d, [(4.5 * MM, 0), (4.5 * MM, 3 * MM)], "F.Cu", net="C")
-    made = tidy.fanout(d, tidy.pads_of(d))
+    made = tidy.fanout(d, tidy.pads_of(d)[:4])
     assert len(made.done) == 3 and len(made.joined) == 1 and not made.left
     assert len(d.board.vias) == 4 and len(made.uids) == 6
     assert gaps_kept(d) == []
     pads = [place.pad_position(fp, pad) for fp in d.board.footprints for pad in fp.pads]
     for via in d.board.vias:  # beside the pads, not in them
         assert all(math.dist((via.x, via.y), p) > via.size / 2 for p in pads)
-    again = tidy.fanout(d, tidy.pads_of(d))
+    again = tidy.fanout(d, tidy.pads_of(d)[:4])
     assert not again.uids and len(again.joined) == 4
     assert "had one already" in again.words()
 
 
 def test_a_pad_with_no_room_is_told():
-    d = board((0, 0, "A"))
+    d = board((0, 0, "A"), (20, 0, "A"))
     ops.add_keepout(d, [(-9 * MM, -9 * MM), (9 * MM, -9 * MM), (9 * MM, 9 * MM), (-9 * MM, 9 * MM)], ["F.Cu", "B.Cu"])
-    made = tidy.fanout(d, tidy.pads_of(d))
+    made = tidy.fanout(d, tidy.pads_of(d)[:1])
     assert made.left and not made.uids and "No room for 1 pad" in made.words()
     assert not route.track_blocks(d, d.board.tracks)
+
+
+def fanned(*more):
+    """Pads of A at (0, 0) and (10, 0), and the via that a fanout gave the first."""
+    d = board((0, 0, "A"), (10, 0, "A"), *more)
+    made = tidy.fanout(d, tidy.pads_of(d)[:1])
+    assert len(made.done) == 1
+    return d, d.board.vias[0], d.board.tracks[0]
+
+
+def test_a_via_of_a_fanout_that_nothing_uses_goes():
+    d, _via, _stub = fanned()
+    ops.add_track(d, [(0, 0), (0, 4 * MM), (10 * MM, 4 * MM), (10 * MM, 0)], "F.Cu", net="A")
+    spare = tidy.spare_fanouts(d, ["A"])
+    assert len(spare.vias) == 1 and list(spare.tracks.values()) == [None]
+    assert not d.board.vias and len(d.board.tracks) == 3 and connect.Connections(d.board).open_count == 0
+
+
+def test_a_via_of_a_fanout_stays_while_it_is_of_use():
+    d, _via, _stub = fanned()
+    assert not tidy.spare_fanouts(d, ["A"]).vias  # (the pad is open: from there it can go on)
+    d, via, _stub = fanned()
+    ops.add_track(d, [(0, 0), (0, 4 * MM), (10 * MM, 4 * MM), (10 * MM, 0)], "F.Cu", net="A")
+    ops.add_track(d, [(via.x, via.y), (via.x, 6 * MM)], "B.Cu", net="A")
+    assert not tidy.spare_fanouts(d, ["A"]).vias and d.board.vias
+    d, via, stub = fanned()
+    ops.add_track(d, [(0, 0), (0, 4 * MM), (10 * MM, 4 * MM), (10 * MM, 0)], "F.Cu", net="A")
+    via.locked = True
+    assert not tidy.spare_fanouts(d, ["A"]).vias
+
+
+def test_the_trace_of_a_fanout_stays_as_far_as_it_is_used():
+    d, via, stub = fanned()
+    ops.add_track(d, [(via.x, via.y), (via.x, 4 * MM), (10 * MM, 4 * MM), (10 * MM, 0)], "F.Cu", net="A")
+    assert len(tidy.spare_fanouts(d, ["A"]).vias) == 1
+    assert not d.board.vias and len(d.board.tracks) == 4 and connect.Connections(d.board).open_count == 0
+    d, via, stub = fanned()
+    x, y = via.x * 3 // 4, via.y * 3 // 4
+    ops.add_track(d, [(x, y), (x, 4 * MM), (10 * MM, 4 * MM), (10 * MM, 0)], "F.Cu", net="A")
+    assert list(tidy.spare_fanouts(d, ["A"]).tracks.values()) == [(0, 0, x, y)]
+    assert not d.board.vias and connect.Connections(d.board).open_count == 0
+
+
+def test_no_via_for_a_pad_that_is_alone():
+    d = board((0, 0, "A"), (10, 0, "A"), (0, 6, "NC"))
+    made = tidy.fanout(d, tidy.pads_of(d))
+    assert len(made.done) == 2 and len(made.alone) == 1
+    assert "1 pad is joined to nothing else" in made.words()

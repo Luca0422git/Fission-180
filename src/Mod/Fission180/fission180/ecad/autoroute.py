@@ -23,6 +23,7 @@ from array import array
 from dataclasses import dataclass, field
 
 from . import board_ops, geom, items, model, place, pour
+from . import tidy as small
 from .connect import Connections
 from .geom import Shape
 from .route import World
@@ -62,6 +63,7 @@ class Made:
     seconds: float = 0.0
     stopped: bool = False
     grid: int = 0  # nm
+    spare: small.Spare = field(default_factory=small.Spare)  # vias of a fanout that these ways do not need
 
     @property
     def joined(self):
@@ -77,6 +79,7 @@ class Made:
 
     def apply(self, design):
         uids = []
+        self.spare.apply(design)
         for run in self.runs:
             for layer, points in run.pieces:
                 uids += board_ops.add_track(design, points, layer, run.width or None, run.net)
@@ -91,6 +94,9 @@ class Made:
             text += " Still open: %s%s." % (", ".join(nets[:8]), " and %d more nets" % (len(nets) - 8) if len(nets) > 8 else "")
         if self.narrower:
             text += " Thinner than their net class, to fit between the pads: %s." % ", ".join(self.narrower[:8])
+        if self.spare.vias:
+            count = len(self.spare.vias)
+            text += " %s of a fanout led nowhere now and went away." % ("1 via" if count == 1 else "%d vias" % count)
         if self.stopped:
             text += " Stopped after %.0f seconds." % self.seconds
         return text
@@ -849,6 +855,9 @@ def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, se
         out.runs += runs
         out.narrower += [run.net for run in runs if width is None and run.width < rules.width(run.net)]
         _fill(now, stopped)
+        there, wires = open_ones()
+    if out.runs:
+        out.spare = small.spare_fanouts(now, {run.net for run in out.runs})
         there, wires = open_ones()
     out.narrower = list(dict.fromkeys(out.narrower))
     out.stopped = out.stopped or bool(wires) and time.monotonic() > begun + seconds

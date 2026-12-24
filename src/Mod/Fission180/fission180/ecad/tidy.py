@@ -4,10 +4,12 @@
     miter(design, x, y, size, rounded=False)  the corner of two traces nearest to (x, y) -> the uids of the traces there
     optimize(design, uids=None)              pieces that go straight on become one -> how many pieces are gone
     fanout(design, pads)                     a short trace and a via for each pad -> Fanned
+    spare_fanouts(design, nets)              vias of a fanout that lead nowhere go away again -> Spare
 
 Each gives a BoardError with a sentence where it cannot. Lengths in nm, y down."""
 
 import math
+from collections import Counter
 from dataclasses import dataclass, field
 
 from . import board_ops, connect, geom, place
@@ -158,6 +160,7 @@ class Fanned:
     done: list = field(default_factory=list)  # "U1.3"
     left: list = field(default_factory=list)  # pads with no room for a via
     joined: list = field(default_factory=list)  # pads that have a via already
+    alone: list = field(default_factory=list)  # pads whose net has no other pad: a via would lead nowhere
 
     def words(self):
         def many(n):
@@ -166,6 +169,8 @@ class Fanned:
         out = ["%s got a via." % many(len(self.done)).capitalize() if self.done else "No pad got a via."]
         if self.joined:
             out.append("%s had one already." % many(len(self.joined)).capitalize())
+        if self.alone:
+            out.append("%s joined to nothing else on the schematic: no via." % ("1 pad is" if len(self.alone) == 1 else "%d pads are" % len(self.alone)))
         if self.left:
             out.append("No room for %s: %s." % (many(len(self.left)), board_ops._and(self.left)))
         return " ".join(out)
@@ -192,6 +197,7 @@ def fanout(design, pads, far=2_500_000, progress=None):
         raise BoardError("There is no surface pad with a net there.")
     world, out = World(design), Fanned()
     wires = connect.Connections(design.board, world.items)
+    count = Counter(pad.net for fp in design.board.footprints for pad in fp.pads)
     joined = set()
     for net in {pad.net for _fp, pad in pads}:
         for keys in wires.groups(net):
@@ -204,6 +210,9 @@ def fanout(design, pads, far=2_500_000, progress=None):
         name = "%s.%s" % (fp.reference or fp.name, pad.number)
         if id(pad) in joined:
             out.joined.append(name)
+            continue
+        if count[pad.net] < 2:
+            out.alone.append(name)
             continue
         made = _one(world, fp, pad, far)
         if made is None:
@@ -250,3 +259,86 @@ def _one(world, fp, pad, far):
         world.items.update(design.board.vias[-1])
         return made
     return None
+
+
+@dataclass
+class Spare:
+    """What of a fanout nothing uses: `vias`: their uids; `tracks`: {uid: None: the trace goes too, or (x1, y1, x2, y2): so far
+    it stays}."""
+
+    vias: list = field(default_factory=list)
+    tracks: dict = field(default_factory=dict)
+
+    def apply(self, design):
+        """Takes it away. What is not there any more is passed over."""
+        board, vias = design.board, set(self.vias)
+        board.vias[:] = [via for via in board.vias if via.uid not in vias]
+        for track in board.tracks:
+            if self.tracks.get(track.uid):
+                track.x1, track.y1, track.x2, track.y2 = self.tracks[track.uid]
+        board.tracks[:] = [track for track in board.tracks if self.tracks.get(track.uid, True)]
+        board_ops.stale(design)
+
+
+def spare_fanouts(design, nets):
+    """After other traces have joined the pads of a fanout: its vias of these nets with copper on one layer only, and as much
+    of their traces as nothing else uses, go away. What looks otherwise than a fanout's own (one straight trace from the
+    middle of a surface pad to the via), or holds something together, stays; so does the via of a pad that is still alone."""
+    board, out = design.board, Spare()
+    nets = {net for net in nets if net}
+    wires = connect.Connections(board)
+    pieces = {id(piece.thing): piece for piece in wires.pieces.values()}
+    clusters = {id(wires.pieces[key].thing): keys for net in nets for keys in wires.groups(net) for key in keys}
+    pads, ends = {}, {}
+    for fp in board.footprints:
+        for pad in fp.pads:
+            layers = board_ops.pad_layers(pad, board.copper)
+            if pad.net in nets and len(layers) == 1:
+                pads[(*map(round, place.pad_position(fp, pad)), layers[0], pad.net)] = pad
+    for track in board.tracks:
+        for p in _ends(track):
+            ends.setdefault((*p, track.layer, track.net), []).append(track)
+    found = {}
+    for via in board.vias:
+        if via.net in nets and not via.locked and id(via) in pieces and id(via) in clusters:
+            tracks = _spare(wires, pieces[id(via)], pads, ends, clusters[id(via)])
+            if tracks is not None:
+                part = found.setdefault(via.net, Spare())
+                part.vias.append(via.uid)
+                part.tracks.update(tracks)
+    for net, part in found.items():
+        trial = design.copy()
+        part.apply(trial)
+        if len(connect.Connections(trial.board).airwires(net)) <= len(wires.airwires(net)):  # (else one of them does hold something: they stay)
+            out.vias += part.vias
+            out.tracks.update(part.tracks)
+    if out.vias:
+        out.apply(design)
+    return out
+
+
+def _spare(wires, piece, pads, ends, cluster):
+    """What becomes of the fanout's trace ({}: it stays) when its via goes; None: the via stays."""
+    via = piece.thing
+    layers = {item.layer for key in wires.touching[piece.key] for item in wires.pieces[key].items for mine in piece.items
+              if mine.layer == item.layer and connect.meets(mine.shape, item.shape)}  # fmt: skip
+    if len(layers) != 1:
+        return None
+    layer, at = layers.pop(), (via.x, via.y)
+    here = ends.get((*at, layer, via.net), ())
+    stubs = [(track, begin) for track in here for begin in _ends(track) if not track.mid and not track.locked and begin != at and (*begin, layer, via.net) in pads]
+    if len(stubs) != 1:
+        return None
+    stub, begin = stubs[0]
+    own = {id(pads[(*begin, layer, via.net)]), id(stub), id(via)}
+    if all(id(wires.pieces[key].thing) in own for key in cluster):
+        return None  # (the pad is still open: its via is a place to go on from)
+    if len(here) > 1:
+        return {}  # (another trace goes on from there)
+    best, long = None, math.dist(begin, at)
+    for spot in ends:
+        if spot[2:] == (layer, via.net) and spot[:2] != at and spot[:2] != begin:
+            far = math.dist(begin, spot[:2])
+            if abs(far + math.dist(spot[:2], at) - long) <= 2 and (best is None or far > best[0]):
+                best = far, spot[:2]
+    return {stub.uid: (*begin, *best[1]) if best else None}
