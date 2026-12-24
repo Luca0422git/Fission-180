@@ -150,3 +150,33 @@ def test_a_mistyped_name():
     design = m.new_design("Bus")
     script_sch.run(design, [part("Resistor 0805", ref, {"1": net, "2": "GND"}) for ref, net in (("R1", "SDA"), ("R2", "SDL"))])
     assert "goes to one pin only" in said(design)[1]
+
+
+def away(lamp):
+    on_board(lamp, "R1").x += 100 * MM
+
+
+def in_a_cut_out(lamp):
+    one = on_board(lamp, "R1")
+    lamp.board.graphics.append(m.Graphic("rect", [(one.x - 3 * MM, one.y - 3 * MM), (one.x + 3 * MM, one.y + 3 * MM)], 100_000, layer="Edge.Cuts"))
+
+
+def no_width(lamp):
+    lamp.board.tracks[0].width = 0
+
+
+def no_size(lamp):
+    on_board(lamp, "R1").pads[0].width = 0
+
+
+def covered(lamp):
+    pad = on_board(lamp, "R1").pads[0]
+    pad.layers = [one for one in pad.layers if not one.endswith(".Mask")]
+
+
+@pytest.mark.parametrize("change, words", [
+    (away, "R1: pads lie beside the board"), (in_a_cut_out, "R1: pads lie beside the board or in a cut-out"),
+    (no_width, "1 track has no width"), (no_size, "size is 0: pad 1 of R1"), (covered, "Under the solder mask, so nothing can be soldered to it: pad 1 of R1")])
+def test_what_a_factory_would_make_without_a_word(lamp, change, words):
+    change(lamp)
+    assert words in said(lamp)[0]

@@ -16,7 +16,7 @@ import time
 import zipfile
 from dataclasses import dataclass, field
 
-from . import bom, connect, drc, drill, erc, geom, gerber, items, netlist, positions, pour, sync
+from . import bom, connect, drc, drill, erc, geom, gerber, items, makeable, netlist, positions, pour, sync
 from .model import field_value
 
 
@@ -117,7 +117,9 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
     if not size[0] or not size[1]:
         report.problems.append("The board has no outline: draw it with PLACE > Board Shape, or take it from a sketch.")
     else:
-        report.problems += ["The outline: %s" % one.text for one in items.outline(board)[1]]
+        polygons, wrong = items.outline(board)
+        report.problems += ["The outline: %s" % one.text for one in wrong]
+        report.problems += makeable.problems(design, polygons if not wrong else [])
     if not board.footprints and not board.tracks:
         report.notes.append("There are no parts and no tracks on the board.")
     wires = connect.Connections(board, state)
