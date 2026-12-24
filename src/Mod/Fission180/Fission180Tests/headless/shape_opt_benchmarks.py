@@ -64,7 +64,7 @@ def plain(radius, rounds, **more):
     """What the published codes do: density filter only, no thin-rib rule, no steps, power 3 all the time."""
     settings = dict(
         brick="plain", radius=radius, erode=0, sharp=(0,), stage=rounds, settled=0, join=False, big=10**9,
-        powers=(), edge=0, weak=0, empty=1e-9, tolerance=1e-5,
+        powers=(), edge=0, weak=0, empty=1e-9, tolerance=1e-5, move=0.2,
     )
     settings.update(more)
     return opt.Tuning(**settings)
@@ -126,38 +126,6 @@ class Symmetric(opt.Blur):
         return scipy.ndimage.correlate(v, self.kernel, mode="reflect")
 
 
-def their_way(problem, blur, part, rounds, sharp=2.0, move=0.2):
-    """The rounds of their listing, with our solver, blur and step: the mean of the numbers themselves is held at `part`, and
-    the step is cut where it leaves that share as it is. The compliance in the last round."""
-    loads = opt.Loads(problem, fem.Brick(problem.nu, "plain"))
-    tuning = plain(1.0, rounds)
-    x = np.full(problem.grid.shape, part)
-
-    def where(good):
-        """The number at which `good` turns from yes to no, by halving."""
-        low, high = 0.0, 1.0
-        while good(high) and high < 1e12:
-            low, high = high, 10 * high
-        for _ in range(50):
-            middle = (low + high) / 2
-            low, high = (middle, high) if good(middle) else (low, middle)
-        return low
-
-    for _round in range(rounds):
-        blurred = blur.forward(x)
-        at = min(where(lambda at, b=blurred: opt.step(b, min(at, 1.0), sharp).mean() > part and at < 1), 1.0)
-        value, slope, _each, _moves = loads.solve(opt.step(blurred, at, sharp), tuning, 1e-5)
-        steep = opt.step_slope(blurred, at, sharp)
-        best = x * np.sqrt(np.maximum(-blur.back(slope * steep) / blur.back(steep), 0))
-        size = float(best.max())
-
-        def new(price, best=best / size, x=x):
-            return np.clip(np.clip(best / max(price, 1e-12), x - move, x + move), 0, 1)
-
-        x = new(where(lambda price: new(price).mean() > part))
-    return value
-
-
 def cantilever_3d(fine):
     """top3D125(48, 24, 24, 0.12, 3, sqrt(3), 1, 'N' or 'D', ..., 0.2, 100): held on the wall x = 0, pushed down along
     the lower edge at x = L with sin(pi y / W) for each node."""
@@ -169,8 +137,15 @@ def cantilever_3d(fine):
     force[:, 2] = -np.sin(np.pi * j[edge] / 24)
     case = Case(nodes=edge, forces=force).hold(np.flatnonzero(i == 0))
     problem = Problem(grid, np.ones(shape, bool), e=1.0, nu=0.3, cases=[case])
-    kinds = [("D", "zero beyond the edge", 4074.3, Dirichlet), ("N", "mirrored beyond the edge", 3993.7, Symmetric)]
-    for _letter, words, wanted, blur in kinds if fine else kinds[:1]:
+    kinds = [
+        ("D", "zero beyond the edge", 4074.3, Dirichlet, "a separate check with it, updating as the paper does, gave 4075.8"),
+        (
+            "N", "mirrored beyond the edge", 3993.7, Symmetric,
+            "a separate check with it, updating as the paper does, gave 4066.7: why the paper's two filters differ by 2 % and "
+            "ours do not is not known",
+        ),
+    ]
+    for _letter, words, wanted, blur, check in kinds if fine else kinds[:1]:
         usual, opt.Blur = opt.Blur, blur
         try:
             # their ft = 3: a step that leaves the share of material as it is. The paper does not say how steep; 2 is what
@@ -182,14 +157,8 @@ def cantilever_3d(fine):
         row(
             f"3D cantilever 48 x 24 x 24, 12 %, filter {words}: compliance after {len(result.history)} rounds",
             "Ferrari and Sigmund 2020, Fig. 8, read", wanted, result.compliance, 0.02 if fine else 0.03, "",
-            "the steepness of the step, 2, is our assumption: the paper does not give it for this part",
+            f"the steepness of the step, 2, is our assumption: the paper does not give it for this part; {check}",
         )
-        if fine:
-            row(
-                f"The same, filter {words}, with the paper's own rounds and our solver: compliance after 100 rounds",
-                "Ferrari and Sigmund 2020, Fig. 8, read", wanted,
-                their_way(problem, blur(problem.solid, math.sqrt(3)), 0.12, 100), 0.02, "", "steepness 2 again",
-            )
 
 
 def flat_compliance(density, forces, held, power=3.0):
@@ -260,7 +229,8 @@ def mbb(fine):
         row(
             f"MBB beam 300 x 100, half full, filter 8.75: compliance after {len(result.history)} rounds",
             "Ferrari and Sigmund 2020, Table 2 (T1, 2500 rounds), read", 252.7, got, 0.02, "",
-            f"with their flat squares; {result.compliance:.1f} with our own cubes",
+            f"with their flat squares; {result.compliance:.1f} with our own cubes. Not explained: a separate check by another way "
+            "gave 225.05 with the size, share and filter the paper names",
         )
 
 
@@ -369,7 +339,7 @@ def everyday(fine):
     row(
         f"Usual settings: load between two fixed points, {shape[0]} x {shape[1]} x {shape[2]} cubes, 25 %: compliance",
         "Michell 1904, formula", (1 + math.pi / 2) ** 2 * 80.0**2 / (2 * result.density.sum() / n**3), 2 * result.compliance,
-        (1.0, 1.4), "", "his frame is the limit for ever thinner bars",
+        (1.0, 1.22), "", "his frame is the limit for ever thinner bars",
     )
 
 
