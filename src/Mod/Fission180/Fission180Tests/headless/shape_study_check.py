@@ -211,8 +211,8 @@ def the_check():
         sim.solve(study)
         solved.append(shape_study_check.measured(study, rims))
     by_hand = shape_study_check.judged(solved[1], solved[0], None, rims)
-    near("the check is the study made by hand", found["stress"], by_hand["stress"], 1e-6)
-    near("... and its safety factor", found["safety"], by_hand["safety"], 1e-6)
+    near("the check is the study made by hand (but for the mesher's second pass)", found["stress"], by_hand["stress"], 0.005)
+    near("... and its safety factor", found["safety"], by_hand["safety"], 0.005)
     # a hole in the middle: faces are other names, the same loads
     import Part
 
@@ -250,15 +250,43 @@ def the_check():
         check("refused once: done with smaller elements, and said", asked == [0.0] and other["nodes"] > found["nodes"]
               and any("could not be meshed with elements of" in n for n in other["notes"]), (asked, other["notes"], other["nodes"]))
         near("... with the same answer", other["movement"], found["movement"], 0.01)
-        sim.Job = refusing(3)
+        sim.Job = refusing(4)
         try:
             shape_study_check.check_part(setup.shape, setup)
-            check("refused three times: no number", False)
+            check("refused four times: no number", False)
         except sim.SimulationError as exc:
-            check("refused three times: no number, three sizes named", len(asked) == 3 and asked[1] < asked[2]
+            check("refused four times: no number, four sizes named", len(asked) == 4 and asked[2] < asked[1] < asked[3]
                   and "bad spot" in str(exc) and "Gmsh" not in str(exc), (asked, exc))
     finally:
         sim.Job = real
+    # a peak on an element without height: meshed again; still flat: the higher stress of the two, and it is said
+    real, passes = shape_study_check.measured, []
+
+    def flattened(times):
+        def measured(study, held=()):
+            mesh = next(o for o in study.Document.Objects if "OptimizeNetgen" in o.PropertiesList)
+            passes.append((round(sim.settings(study)["mesh"]["size_mm"], 2), mesh.OptimizeNetgen))
+            rows = real(study, held)
+            for row in rows if passes[-1][0] == 0 or times > 1 else ():
+                for place in [row["away"], *row["rims"].values()]:
+                    place["even"] = 1e-5
+            return rows
+
+        del passes[:]
+        return measured
+
+    try:
+        for times in (1, 2):
+            shape_study_check.measured = flattened(times)
+            again = shape_study_check.check_part(setup.shape, setup)
+            said = [n for n in again["notes"] if "next to no height" in n]
+            check("a peak on a flat element, %s: meshed again with smaller elements, both sizes solved twice, with the second pass" %
+                  ("then on a good one" if times == 1 else "again"), [p[0] for p in passes] == [0.0, 0.0, 8.71, 8.71] and all(p[1] for p in passes), passes)
+            check("... %s" % ("the new number counts, nothing is said" if times == 1 else "the higher stress counts, and it is said"),
+                  len(said) == times - 1 and (times == 1 or again["stress"] >= found["stress"] * 0.999), (again["stress"], found["stress"], again["notes"]))
+    finally:
+        shape_study_check.measured = real
+    check("an ordinary study is meshed as ever", not any(o.OptimizeNetgen for o in doc.Objects if "OptimizeNetgen" in o.PropertiesList))
     check("nothing is left behind by the tries", len(App.listDocuments()) == 1, App.listDocuments().keys())
 
     # sharp inside corners
@@ -817,8 +845,8 @@ def the_hold():
     plate = Part.makeBox(120, 60, 10).cut(Part.makeCylinder(4, 10, App.Vector(30, 30, 0)))
     found = held_part(doc, plate, lambda b: hole_of(b, 4.0), end(120.0), (0, 1100, 0), "Aside")
     rim = max(found["rims"], key=lambda r: r["stress"])
-    check("pulled in its plane: the rim is real, it counts, the plate is too weak", rim["share"] == 1.0 and found["stress"] == rim["stress"]
-          and found["safety"] < 2.0 and not found["notes"], (found["safety"], rim["times"], found["notes"]))
+    check("pulled in its plane: the rim is real, it counts, the plate is too weak", rim["share"] == 1.0 and rim["stress"] <= found["stress"] < 1.02 * rim["stress"]
+          and found["safety"] < 2.0 and not found["notes"], (found["safety"], found["stress"], rim["stress"], rim["times"], found["notes"]))
     # (the same on five meshes elsewhere, aluminium, 500 N: 80.8 MPa; generative-3.md)
     near("... the stress another program run found, in proportion to the load", found["stress"], 80.77 * 1100 / 500, 0.03)
     found = held_part(doc, plate, lambda b: hole_of(b, 4.0), end(120.0), (0, 0, -500), "Across")

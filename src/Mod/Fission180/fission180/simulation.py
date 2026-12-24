@@ -3051,6 +3051,8 @@ def _make_run(study, model_shape, owners, mesh_only=False, straight=False):
             mesh.CoherenceMesh = False
         if straight and "SecondOrderLinear" in mesh.PropertiesList:
             mesh.SecondOrderLinear = True
+        if getattr(study, "SimMeshSmooth", False) and "OptimizeNetgen" in mesh.PropertiesList:
+            mesh.OptimizeNetgen = True  # (only the check of an optimized body asks for it: shape_study_check)
         # (curved elements that turn inside out at a tight curve are made straight-sided
         # before the solve, _straighten_input: Gmsh's HighOrderOptimize took minutes on a big
         # part)

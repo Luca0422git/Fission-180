@@ -88,6 +88,10 @@ These rules cost some stiffness. The part gets a little heavier or bends a littl
 - Solve Configurations does not take this study: switch to one configuration at a time and solve.
 - With nothing but its own weight on it, a part loses whatever carries only itself, whole ends too. Keep what must stay with
   Preserve Region, or add the load it is there for.
+- With nothing but its own weight on it, a part whose ribs are only two cubes thick can come out much softer than a simple V of two
+  ribs. The study often says so ("This shape is poor"). Smaller cubes help; a thicker minimum rib does not.
+- A load on a bare edge, without an area to keep there and with ribs of two cubes, may be called poor although it is decent. Put a
+  Preserve Region where the load is, or use smaller cubes.
 - It only knows the loads you typed. A part that is dropped, or pushed from another side, may break: add a load case for it.
 - Check important parts yourself, and with a real test. The numbers are a guide, not a promise.
 
