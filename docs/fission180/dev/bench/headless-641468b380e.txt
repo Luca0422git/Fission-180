@@ -1,0 +1,169 @@
+=== c3-rest
+ok   bar: how far its end moves 0.099712, by hand 0.1 (0.288 %)
+ok   bar: its weight 0.158, by hand 0.158 (1.76e-14 %)
+ok   nothing is left behind dict_keys(['ShapeStudy'])
+ok   the check is the study made by hand (but for the mesher's second pass) 30.9812, by hand 30.9903 (0.0294 %)
+ok   ... and its safety factor 6.68147, by hand 6.67951 (0.0294 %)
+ok   a safety factor above the study's 15 is known ({'safety': 7347.455546647511, 'stress': 0.02817301835796063, 'at': [2.3308, 1.1504, 0.0], 'even': 0.185652, 'edge': 1.7097851165803042}, {'safety': 7.3474555466475095, 'stress': 28.173018357960636, 'at': [2.3308, 1.1504, 0.0], 'even': 0.185652, 'ed
+ok   ... and shown as 15 
+ok   a part with a hole moves a bit more 1.027766138079777
+ok   a part without its held face is refused Fixed 1: the face it was on is not in the new part, so it cannot be checked there.
+ok   cancelled: nothing left Cancelled.
+ok   cancelled while it looks for the weakest place: nothing left ('Looking for the weakest place', 'cancelled', 'Cancelled.')
+ok   a mesher that never ends is stopped after ten minutes, and the body meshed another way ('done', 'Done', ['2', '6', '6'], [True], [[0.0, 600.0]])
+ok   ... with the same answer 0.0997071, by hand 0.099712 (0.00501 %)
+ok   ... and the next mesh of this body goes that way at once 
+ok   where the mesh before took long, it gets twenty times that [[600.0, 2000.0]]
+ok   stuck twice: no number, a sentence, nothing left ('failed', 'The check could not be meshed: the mesher got stuck on this body, twice. Nobody can say how strong it is. Try again with another Detail or a slightly different weight.', ['2', '6'])
+ok   the finer mesh stuck twice: no second answer ('failed', 'The check could not be meshed: the mesher got stuck on this body, twice. Nobody can say how strong it is. Try again with another Detail or a slightly different weight.')
+ok   a mesher that ends is left alone ('done', ['2', '2'])
+ok   there is room: every crease gets shorter ones ('cancelled', 'Cancelled.', 34, 29)
+ok   ... and the mesh has about as many nodes as it was planned for (62289, 62837.30900451334)
+ok   room for less and less: the elements everywhere else, then the creases, the weakest last, never the place that decides [(True, [20.0, 35.0, 50.0, 65.0, 80.0], 34, True, True), (False, [20.0, 35.0, 50.0, 65.0, 80.0], 34, True, True), (False, [20.0, 35.0, 50.0, 65.0], 33, True, True), (False, [20
+ok   the mesh comes out too big: once more with less, and that one is solved ('cancelled', 'Cancelled.', 57904.58024765905, 33)
+ok   still too big: it is not solved, and why ('failed', 'a mesh with small enough elements would be bigger than this check makes (200,000 nodes at most).')
+ok   ... without a single weak crease too ('cancelled', 'Cancelled.', 8877, 51981)
+ok   the first mesh of a body has the same end ('failed', 'a mesh with small enough elements would be bigger than this check makes (200,000 nodes at most).')
+ok   not enough free memory: no finer mesh, and how much it needs this computer hasn't enough free memory for a finer look (it needs about 2.1 GB, 0.5 GB are free). Close other programs and solve again.
+ok   ... amber, and it says so ('unknown', "Close to the limit: safety factor 2.2, wanted 2, and it could not be checked on a finer mesh: this computer hasn't enough free memory for a finer look (it needs about 2.1 GB, 0.5 GB are free). Close other programs and solve again.")
+ok   nobody knows how much is free: it is tried 
+ok   the solver dies for want of memory (killed): not again, and the reason ("this computer hasn't enough free memory to solve it (it ran out with a mesh of 62289 nodes). Close other programs and solve again.", [1])
+ok   the solver dies for want of memory (said): not again, and the reason ("this computer hasn't enough free memory to solve it (it ran out with a mesh of 62289 nodes). Close other programs and solve again.", [1, 2])
+ok   the computer's free memory is known here 12.40838144
+ok   creases at 1.88, 1.95 and 2.1 times: the next mesh sees them, one at 2.3 is let be; only the first decides ([], [[([20.0, 10.0, 10.0], 3.0)], [([35.0, 10.0, 10.0], 3.0)], [([50.0, 10.0, 10.0], 3.0)]], 1)
+ok   the mesh after the last planned one: the same elements everywhere, shorter ones at those creases, and the earlier places kept ('Cancelled.', 0.0, [[80.0, 10.0, 5.0, 3.0, 1.2], [20.0, 10.0, 10.0, 6.0, 1.2000000000000002], [35.0, 10.0, 10.0, 6.0, 1.2000000000000002], [50.0, 10.0, 10.0, 6.0, 1.200
+ok   no room for the crease that decides: no such mesh, and why ('failed', 'a mesh with small enough elements would be bigger than this check makes (200,000 nodes at most).')
+ok   refused once: done with smaller elements, and said ([0.0], ['Right at the edge of what Fixed 1 holds (at 0, 0, 0 mm) the calculated safety factor is 5.35, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge is counted with up to a t
+ok   ... with the same answer 0.0997144, by hand 0.099712 (0.00233 %)
+ok   refused four times: done without evening out the elements, and said ([0.0, 8.70990815106566, 6.831300510639733, 13.662601021279466], ['Right at the edge of what Fixed 1 holds (at 0, 0, 10 mm) the calculated safety factor is 5.3, but that number depends on the mesh: a real bolt or wall gives a l
+ok   refused five times: no number, four sizes named ([0.0, 8.70990815106566, 6.831300510639733, 13.662601021279466, 10.2469507659596], SimulationError('The check could not be meshed (tried elements of 10, 8.7, 6.8, 14 mm): the surface of the body has a bad spot. Try again with another Detail or a s
+ok   a peak on a flat element, then on a good one: meshed again with smaller elements, both sizes solved twice, with the second pass [(0.0, True), (0.0, True), (8.71, True), (8.71, True)]
+ok   ... the new number counts, nothing is said (30.921599385035965, 30.981210215080402, ['Right at the edge of what Fixed 1 holds (at 0, 0, 0 mm) the calculated safety factor is 5.35, but that number depends on the mesh: a real bolt or wall gives a little, the calculated one does not. So this edge 
+ok   a peak on a flat element, again: meshed again with smaller elements, both sizes solved twice, with the second pass [(0.0, True), (0.0, True), (8.71, True), (8.71, True)]
+ok   ... the higher stress counts, and it is said (30.981210215080402, 30.981210215080402, ['The highest stress (at 0, 20, 10 mm) sits on an element of the mesh that has next to no height, in two meshes: the number is rough. The higher stress of the two counts.', 'Right at the edge of what Fixed 1 h
+ok   a finer check has elements half as long at the deciding place (51981, 6408)
+ok   ... and the same answer 30.912, by hand 30.9812 (0.223 %)
+ok   a mesh that a smaller element size does not change is no second check The mesh did not get finer where the stress is highest.
+ok   an ordinary study is meshed as ever 
+ok   nothing is left behind by the tries dict_keys(['ShapeStudy'])
+ok   the L's inside edge is one, its ends too 
+ok   a flat face is not [40, 20, 20]
+ok   an outside edge is not [80, 20, 20]
+ok   a bolt hole's rim is not [20, 10, 31.5]
+ok   a fillet is not [28, 20, 20]
+ok   nowhere is not None
+-- check: 182.7 s
+ok   a held end of 20 x 40: its four edges, elements of 2 mm, a band of 4 [{'label': 'Fixed 1', 'face': 'Face1', 'element': <Edge object at 0x55fec55dff70>, 'size': 1.9999999999999993, 'arc': 9.999999999999996, 'name': 'Edge1', 'coarser': 1.0, 'band': 3.9999999999999987}, {'label': 'Fixed 1', 'face'
+ok   in the band: by distance [True, False, True, False, False, True]
+ok   on the rim itself [True, False, False, False, False, False]
+ok   two held faces: the edge between them is no rim 6
+ok   a held hole of 4 mm radius: its two circles, elements of 0.4 mm, a band of 1; Frictionless has none [{'label': 'Fixed 3', 'face': 'Face7', 'element': <Edge object at 0x55fec57e4540>, 'size': 0.4, 'arc': 4.0, 'name': 'Edge10', 'coarser': 1.0, 'band': 1.0}, {'label': 'Fixed 3', 'face': 'Face7', '
+ok   a round rim: points between the ones it is measured with are on it too 
+ok   a hole in a thin sheet: the band goes by its 2 mm length, half of the bore stays outside [{'label': 'Fixed 4', 'face': 'Face7', 'element': <Edge object at 0x55fec6c909f0>, 'size': 0.2, 'arc': 4.0, 'name': 'Edge10', 'coarser': 1.0, 'band': 0.5}, {'label': 'Fixed 4', 'face': 'Face7', 'element': <
+ok   too many nodes: bigger elements, and the band with them [{'label': 'Fixed 3', 'face': 'Face7', 'element': <Edge object at 0x55fec87d9d00>, 'size': 0.8796459430051421, 'arc': 4.0, 'name': 'Edge10', 'coarser': 2.199114857512855, 'band': 2.199114857512855}, {'label': 'Fixed 3', 'face': 'Face7', 'e
+ok   held along an edge: that edge [{'label': 'Fixed 5', 'face': 'Edge1', 'element': <Edge object at 0x55fec6b31ef0>, 'size': 2.0, 'arc': 20.0, 'name': 'Edge1', 'coarser': 1.0, 'band': 5.0}]
+ok   finer where it decides; another load case far from it, at the smallest element there is, does not matter 
+ok   ... near it, at the smallest element there is: as fine as it gets 
+ok   ... near it and simply not finer: no second answer 
+ok   the deciding place at the smallest element there is: could not be checked finer 
+ok   a case that turned into the deciding one has to be finer too 
+ok   ... compared with the elements that were at the same place before 
+ok   an edge at its cap: the place beside it is the deciding one [{'id': '1', 'label': 'Case 1', 'safety': 1.8181818181818181, 'surely': 1.8181818181818181, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.052, 'places': [[[9, 0, 0], 0.53]], 'where': 'at the edg
+ok   ... and the finer check passes when that got finer 
+ok   ... an edge that counts in full decides itself [{'id': '1', 'label': 'Case 1', 'safety': 0.8, 'surely': 0.8, 'movement': 0.1, 'stress': 250.0, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.4, 'places': [[[1, 0, 0], 0.4]], 'where': 'at the edge of what Fixed 1 holds (there 250 MPa, grown 1 times)', 'o
+ok   grown in both: a tenth more than beside it counts, and it is said ({'safety': 1.8181818181818181, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.8181818181818181, 'rough': False, 'unjudged': None, 'cases': [{'id': '1', 'label': 'Case 1', 'sa
+ok   grown in one case, settled in the other: that one counts there in full {'safety': 1.6, 'movement': 0.1, 'stress': 125.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.6, 'rough': False, 'unjudged': None, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 1.8181818181818181, 'surely': 1.
+ok   settled: it counts, nothing to say 150.0
+ok   half way: half of it counts, in the stress and in the safety factor ({'safety': 1.6, 'movement': 0.1, 'stress': 125.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.6, 'rough': False, 'unjudged': None, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 1.6, 'surely': 1.6, 'movement': 0.
+ok   a rim less than a tenth above the rest counts as it is, whatever it grew by 107
+ok   it goes over evenly, without a jump 0.625000000000071
+ok   the mean along the rim says how much it grew, not one point {'safety': 1.25, 'movement': 0.1, 'stress': 160.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.25, 'rough': False, 'unjudged': None, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 1.25, 'surely': 1.25, 'movement': 0.1, 's
+ok   no second mesh: the rim counts {'safety': 1.25, 'movement': 0.1, 'stress': 160.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.25, 'rough': False, 'unjudged': None, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 1.25, 'surely': 1.25, 'movement': 0.1, 'stress': 160.0, 'at': [1, 0, 0
+ok   a finer check keeps what the first found out 1.8001800180018
+ok   a true safety factor of 16 beside a rim: 14.55 {'safety': 14.545454545454545, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 14.545454545454545, 'rough': False, 'unjudged': None, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 14.5454545454
+ok   a true safety factor of 16.6 beside a rim: 15 {'safety': 15.0, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 15.0, 'rough': False, 'unjudged': None, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 15.0, 'surely': 15.0, 'movement': 0.1, 'st
+ok   a true safety factor of 400 beside a rim: 15 {'safety': 15.0, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 15.0, 'rough': False, 'unjudged': None, 'cases': [{'id': '1', 'label': 'Case 1', 'safety': 15.0, 'surely': 15.0, 'movement': 0.1, 'str
+ok   a rim far below the rest needs no second mesh 
+-- rims: 0.5 s
+ok   a sharp inside corner of the part itself is found ({'safety': 2.4597096319817413, 'at': [15.0, 3.8951, 16.0649], 'edge': 2.8571500000000003, 'own': True}, ['The highest stress is at a sharp inside corner of the part itself (at 15, 3.9, 16.1 mm): the stress there has no final value, every finer 
+ok   ... with a fillet there is nothing to say (None, [], [{'id': '1', 'label': 'Load Case 1', 'safety': 2.8884249965129105, 'surely': 2.8884249965129105, 'movement': 0.12146597014693941, 'stress': 71.66535404239455, 'at': [15.0765, 6.3813, 20.0449], 'even': 0.331294, 'edge': 2.777706251392356, 'pla
+ok   ... under 1.5 times what is asked for it is amber Close to the limit: safety factor 2.46, wanted 1.76, at a sharp inside corner of the part itself (at 15, 3.9, 16.1 mm): the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a 
+ok   ... on a coarse mesh too, and what its own edge says ({'safety': 3.1892704147015807, 'at': [15.0, 11.6451, 17.1269], 'edge': 4.917405342820542, 'own': True}, {'safety': 4.142537209345152, 'at': [15.0, 6.6667, 15.0]}, [{'id': '1', 'label': 'Load Case 1', 'safety': 2.899336740637801, 'surely': 2.
+ok   ... and amber under 1.5 times of its own number ('unknown', 'Close to the limit: a sharp inside corner of the part itself (at 15, 6.67, 15 mm) may be the weakest place (safety factor 4.14 there with this mesh, wanted 2.86): the stress there has no final value, every finer mesh finds a higher on
+ok   ... green from there on; nothing of it with a fillet None
+ok   a corner that a body to be kept free cut into the part: its own number (None, {'safety': 4.142537209345152, 'at': [15.0, 6.6667, 15.0]}, [{'id': '1', 'label': 'Load Case 1', 'safety': 2.5770081367213575, 'surely': 3.611217007120229, 'movement': 0.1281813859686038, 'stress': 80.32570679553976, '
+ok   ... its mean counts as before, like that of any crease [{'id': '1', 'label': 'Load Case 1', 'safety': 2.5770081367213575, 'surely': 3.611217007120229, 'movement': 0.1281813859686038, 'stress': 80.32570679553976, 'at': [15.0, 12.0, 15.0], 'even': 1.0, 'edge': 6.66663, 'places': [[[15.0, 12.0, 15
+ok   ... and the words say whose corner it is, once (['The highest stress is in a sharp inside corner (at 15, 12, 15 mm) that a body to be kept free, or the edge of the space, cut into the part: the stress there has no final value, every finer mesh finds a higher one. The part cannot fill that corne
+ok   ... amber under 1.5 times, and the cure that fits Close to the limit: a sharp inside corner (at 15, 6.67, 15 mm), cut into the part by a body to be kept free or by the edge of the space, may be the weakest place (safety factor 4.14 there with this mesh, wanted 2.86): the stress there has no fin
+ok   ... green from there on, with a note 
+ok   ... without a limit there it is a crease of the skin 
+ok   ... from 1.5 times on green, with the sentence 
+ok   ... the round one is green in both 
+-- corner: 28.1 s
+ok   a hole's edge where a shallow crease runs into it counts itself (1.5337218356273643, 1.5435163823976565, 1.5337218356273643, [{'id': '1', 'label': 'Load Case 1', 'safety': 1.5337218356273643, 'surely': 1.5435163823976565, 'movement': 0.010884823666173504, 'stress': 134.96580357110668, 'at': [0.
+ok   ... so it is not green (('good', 'Strong enough: safety factor 1.53, wanted 1.47.'), 1.5337218356273643)
+ok   a steep crease counts with its bound, also where its nodes are not the highest [{'stress': 161.66666666666666, 'low': 100.0, 'at': [25.0, 16.0, 7.8682], 'node': None, 'peak': 100.0, 'edge': 7.535162268989301, 'crease': <fission180.shape_study_creases.Crease object at 0x7f61ae9146d0>, 'open': 't
+ok   a sharp corner of the part itself has its own number, wherever the highest stress is ({'safety': 1.7283221155365522, 'at': [21.0, 4.0, 8.0]}, 1.328581559470707, [{'id': '1', 'label': 'Load Case 1', 'safety': 1.328581559470707, 'surely': 1.328581559470707, 'movement': 0.06808936464735867, 'stres
+ok   a round boss that was drawn: a corner of the part itself ({'safety': 2.5221338014464427, 'at': [-6.0, -0.0, 6.0]}, [{'id': '1', 'label': 'Load Case 1', 'safety': 1.9996279873096168, 'surely': 1.9996279873096168, 'movement': 0.029821523508246524, 'stress': 103.51925523832385, 'at': [-40.0, -12.0
+ok   ... its own number is that of a point [{'id': '1', 'label': 'Load Case 1', 'safety': 1.9996279873096168, 'surely': 1.9996279873096168, 'movement': 0.029821523508246524, 'stress': 103.51925523832385, 'at': [-40.0, -12.0, 6.0], 'even': 0.365056, 'edge': 0.5392927008557706, 'places': [[[-6.4965, 2
+ok   ... one that nobody drew: not blamed on them, more than any point there, not settled (1.5229528073702208, 2.0891813321547756, [{'id': '1', 'label': 'Load Case 1', 'safety': 1.5229528073702208, 'surely': 2.0891813321547756, 'movement': 0.029821523508246524, 'stress': 135.92016705851842, 'at': [5
+ok   a person's faces are theirs, the skin's are its own: a ring [True, True, True, True, True, True, True]
+ok   a person's faces are theirs, the skin's are its own: a ring round a boss [True, True, True, True, True, True, True, True]
+ok   a person's faces are theirs, the skin's are its own: an L [True, True, True, True, True, True, True, True]
+ok   a splinter in a corner changes nothing ([{'id': '1', 'label': 'Load Case 1', 'safety': 2.1265573588930846, 'surely': 2.1265573588930846, 'movement': 0.03666038836344415, 'stress': 97.3404263629868, 'at': [-0.012, 6.0, -5.0], 'even': 1.0, 'edge': 0.024, 'places': [[[-0.012, 6.0, -5.0], 0.024]], 
+ok   ... and takes no memory, whatever is known of the cubes 0
+ok   a corner with too many pieces cannot be judged: not green where it could decide, and said ({'at': [0.0, 3.0, -5.0], 'safety': 0.9265652780603859}, 'unknown', 'Safety factor 2.95, wanted 0.936, but nobody can judge the stress in one inside corner of the new skin (at 0, 3, -5 mm): its faces are t
+ok   ... and no word where twice its highest point would do (('good', 'Strong enough: safety factor 2.95, wanted 0.917.'), 2.9485522852775663)
+ok   a round floor that meets a flat wall that stays: a mean, not settled [{'id': '1', 'label': 'Load Case 1', 'safety': 0.9348421270733533, 'surely': 1.5602951401016132, 'movement': 0.05662402617451968, 'stress': 221.42776197735208, 'at': [-12.0, 4.6154, -5.5], 'even': 1.0, 'edge': 1.13512490325954
+ok   flat faces that are no planes by name have creases too (90.00000000000003, 0)
+ok   ... alone, or one of a row [False, False, False]
+ok   ... two notches: in doubt a row when they are near each other ()
+ok   how thick a part is behind a crease is asked along all of it 5.0
+-- hidden: 118.4 s
+ok   pulled in its plane: the rim is real, it counts, the plate is too weak (1.1623238781889618, 178.09149745983927, 177.40803683086813, 1.0042446926916266, [])
+ok   ... the stress another program run found, in proportion to the load 178.091, by hand 177.694 (0.224 %)
+ok   a hole of 2 mm radius, pulled in its plane: far too weak 0.871477, by hand 0.87 (0.17 %)
+ok   pushed across: the rim grows, it counts with a tenth more than beside it, and it is said (129.76004843004407, 258.969681137662, 1.2220038863274718)
+ok   ... a tenth more than the finest mesh's stress away from it 129.76, by hand 131.78 (1.53 %)
+ok   a strip pulled over its second hole: at least Peterson's hole counts, at most the rim or a tenth more ({'safety': 2.7500900479625745, 'stress': 75.27026256953206, 'at': [34.3608, 21.1104, 0.0], 'mean': 71.22403189601098, 'even': 0.254815, 'edge': 0.39820488010449584, 'case': '1', 'face': 'Face7
+ok   Bar, 20 high, held by its end: a tenth more than the finest mesh beside the edge 31.2995, by hand 31.009 (0.937 %)
+ok   Bar, 20 high: the beam formula where the band ends 28.4541, by hand 29.4 (3.22 %)
+ok   Bar, 10 high, held by its end: a tenth more than the finest mesh beside the edge 61.9624, by hand 61.666 (0.481 %)
+ok   Bar, 10 high: the beam formula where the band ends 56.3295, by hand 58.8 (4.2 %)
+ok   a rib that is too weak right at the hold is still too weak (1.1412326866366211, 181.38281739025467, 172.8)
+ok   a section too weak in the middle of a hold is found: the band goes round the edges only (1.31093736379424, 157.9022810066843, 151.5151515151515, [5.5094, 1.5028, 16.5])
+-- hold: 241.7 s
+SHAPE STUDY: 129 checks, 0 failed
+=== c3-creases
+ok   a narrow face beside a wide one is judged (1.17 beside 10 mm, 9.8 mm long) ((10.0, 1.1656999999999993), False, 168.64650953753755, 7.000000000000004, [63491, 63491])
+ok   a crease of 7.18 mm with something tiny at one end is judged, and that costs little (False, 304.1815999435163, 304.1815999435163, [14560, 13804, 4189, 5170, 5277, 5111])
+ok   no triangle near a crease is missed, however long it is (298.4008781377907, 298.4008781377907, array([10.        ,  6.12411765, 10.        ]), array([10.        ,  6.12411765, 10.        ]))
+ok   every node counts: the number is a node's, and climbs (114.54208973944355, 150.28907479781003, 196.02992704049555)
+ok   elements longer than 0.3 of a facet at the highest stress: rough; then finer ones: not rough (True, True, False, [{'id': '1', 'label': 'Load Case 1', 'safety': 1.8071959440488343, 'surely': 1.8071959440488343, 'movement': 0.019548741853698606, 'stress': 114.54208973944355, 'at': [30.0, 3.0, 10.
+ok   rough: a pass by 1.4 times is looked at again 
+ok   the round notch: about one and a half times the 83 MPa of its neck, which is pulled and bent 120.66695409035046
+ok   the same with facets that turn 25 degrees: 3 % too low to 40 % too high, not the peak of one point (120.66695409035046, 112.80662733695732, 138.86773222702465, {'id': '1', 'label': 'Load Case 1', 'safety': 1.4906270641878916, 'surely': 1.4906270641878916, 'movement': 0.019708588949771212, 'stre
+ok   ... it counts with that (138.86773222702465, 138.86773222702465, '')
+ok   ... and the next mesh says nearly the same (138.86773222702465, 140.7674517129812, False)
+ok   the same with facets that turn 40 degrees: 3 % too low to 40 % too high, not the peak of one point (120.66695409035046, 120.42019621599086, 138.37964967496205, {'id': '1', 'label': 'Load Case 1', 'safety': 1.3198982599865403, 'surely': 1.4958846946514122, 'movement': 0.01881207280982348, 'stres
+ok   ... it counts with a little more, not settled (156.83026963162365, 138.37964967496205, 'two faces of the new skin meet there in an inside corner of 140 degrees')
+ok   ... and the next mesh says nearly the same (156.83026963162365, 161.52886025227298, False)
+ok   the same with facets that turn 40 degrees, a facet lowest: 3 % too low to 40 % too high, not the peak of one point (120.66695409035046, 103.97081570756805, 121.74650780561953, {'id': '1', 'label': 'Load Case 1', 'safety': 1.500224212715355, 'surely': 1.7002541077440694, 'movement': 0.0188364813
+ok   ... it counts with a little more, not settled (137.97937551303548, 121.74650780561953, 'two faces of the new skin meet there in an inside corner of 140 degrees')
+ok   ... and the next mesh says nearly the same (137.97937551303548, 137.97937551303548, False)
+ok   a V of 60 degrees counts with more than its neck with the bending in it (83.33333333333334, {'id': '1', 'label': 'Load Case 1', 'safety': 1.3110914064284682, 'surely': 2.294409961249819, 'movement': 0.015131798995919852, 'stress': 157.88372876601088, 'at': [30.0, 1.6364, 10.0], 'even': 1.0, 'ed
+ok   ... a part whose neck alone is too weak fails (1.3110914064284682, 2.294409961249819, 2.4839999999999995)
+ok   ... and with a fifth more in its ground it never passes (1.3110914064284682, 2.294409961249819)
+ok   ... its number is not settled, and says so two faces of the new skin meet there in an inside corner of 60 degrees
+ok   ... it is no pass and no failure either Close to the limit: the safety factor is somewhere between 1.31 and 2.29, wanted 1.44. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 60 degrees.
+ok   a V of 130 degrees counts with more than its neck with the bending in it (83.33333333333334, {'id': '1', 'label': 'Load Case 1', 'safety': 1.4262664353322683, 'surely': 2.139399652998402, 'movement': 0.018791186231989082, 'stress': 145.13417330176216, 'at': [30.0, 3.0, 10.0], 'even': 1.0, 'edge
+ok   ... a part whose neck alone is too weak fails (1.4262664353322683, 2.139399652998402, 2.4839999999999995)
+ok   ... and with a fifth more in its ground it never passes (1.4262664353322683, 2.139399652998402)
+ok   the original's own corners are real ones {'id': '1', 'label': 'Load Case 1', 'safety': 1.8071959440488343, 'surely': 1.8071959440488343, 'movement': 0.019548741853698606, 'stress': 114.54208973944355, 'at': [30.0, 3.0, 10.0], 'even': 0.106214, 'edge': 4.0896519134843095, 'places': [[[30.0, 3.0,
+ok   the new skin meets a face that stays: not settled, and says so {'id': '1', 'label': 'Load Case 1', 'safety': 0.9861985501583203, 'surely': 1.4792978252374804, 'movement': 0.02140376787313021, 'stress': 209.8968812788957, 'at': [30.0, 3.4, 10.0], 'even': 1.0, 'edge': 0.11790000000000012, 'places
+ok   ... the same number on a finer mesh, while its node climbs (144.38760208660443, 212.58684616119874, 209.8968812788957, 226.55660505450166, 355.83050979037154)
+ok   a round groove round a bar: its neck carries 102 MPa, its ground up to a half more 133.004903173574
+ok   the same with flat faces, where creases of both kinds meet: 3 % too low to 25 % too high (133.004903173574, 139.81209551535673, 160.69029027835515, 160.9954645124141)
+ok   ... settled, while single points climb (160.69029027835515, {'id': '1', 'label': 'Load Case 1', 'safety': 1.2857505062450911, 'surely': 1.2857505062450911, 'movement': 0.011530530623611292, 'stress': 160.9954645124141, 'at': [30.0, 2.2749, -4.4139], 'even': 1.0, 'edge': 0.0946409853076348, 'pla
+-- creases: 757.0 s
+SHAPE STUDY: 30 checks, 0 failed
