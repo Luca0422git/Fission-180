@@ -512,6 +512,27 @@ class Tools(unittest.TestCase):
         tools.problems({"kind": "vent", "options": {"free": None}}, out)
         self.assertEqual(out, [])
 
+    def test_which_notes_are_about_gaps(self):
+        self.assertTrue(cool.on_a_gap("A gap of 4 mm has only 2 cells across it (6 are wanted): up to 50 % too much."))
+        self.assertFalse(cool.on_a_gap("Vent 1 is only 3 cells wide: the air through it is a rough guess."))
+        self.assertEqual(cool.narrow_opening("Vent 1 is only 3 cells wide: the air through it is a rough guess."), "Vent 1")
+        self.assertIsNone(cool.narrow_opening("Lid is thin."))
+        self.assertIn("about 18 %", cool.split_words(0.182, "normal"))
+        self.assertIn("choose Fine", cool.split_words(0.182, "normal"))
+        self.assertNotIn("Settings", cool.split_words(0.182, "fine"))
+
+    def test_a_layer_the_grid_does_not_have(self):
+        one = cool.lost_layer_words(["Sleeve"], False)
+        self.assertIn("Sleeve is too thin for the grid: heat passes there as if it were not drawn", one)
+        self.assertIn("No finer grid helps", one)
+        self.assertIn("A, B are too thin", cool.lost_layer_words(["A", "B"]))
+        self.assertIn("choose a finer Grid", cool.lost_layer_words(["A"]))
+
+    def test_every_reason_has_a_line_and_a_sentence(self):
+        for short, long_ in cool.WHY.values():
+            self.assertTrue(short.startswith("Not judged: "), short)
+            self.assertLessEqual(long_.count("%s"), 1)
+
     def test_a_holes_width_in_the_designs_units(self):
         self.assertEqual(cool.width_words(3.64), "3.6 mm")
         self.assertEqual(cool.width_words(4.0, {"length": "in"}), "0.16 in")

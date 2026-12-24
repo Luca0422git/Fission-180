@@ -739,6 +739,141 @@ def no_green_past_a_doubt():
     expect("measured: green", judged(study)[0] == "above", str(judged(study)))
 
 
+def stacked(gap=0.0, spreader=True, sleeve=0.0, power=1.0, limit=180.0):
+    """In open air: a board, a chip on it, a spreader on that, `gap` mm of air, a sink; or (sleeve) a round chip in the bore of
+    a sink with a plastic sleeve of that thickness between them. And a second chip that stands alone and touches nothing of
+    it. Both chips have a limit."""
+    doc = App.newDocument("Stack")
+    doc.UndoMode = 1
+    parts, middle = {}, V(20, 20, 0)
+    if sleeve:
+        round_ = lambda radius: Part.makeCylinder(radius, 20, middle)  # noqa: E731
+        shapes = {"Chip": round_(3), "Sleeve": round_(3 + sleeve).cut(round_(3)),
+                  "Sink": Part.makeBox(30, 30, 20, V(5, 5, 0)).cut(round_(3 + sleeve))}
+    else:
+        shapes, top = {}, 0.0
+        for name, size, high in (("Board", 40, 1.6), ("Chip", 10, 2.0), ("Spreader", 10, 2.0), ("Sink", 40, 15.0)):
+            if name != "Spreader" or spreader:
+                top += gap if name == "Sink" else 0.0
+                shapes[name] = Part.makeBox(size, size, high, V(20 - size / 2.0, 20 - size / 2.0, top))
+                top += high
+    for name, shape in shapes.items():
+        parts[name] = designs.make_body(doc, shape, name)
+        designs.set_material(parts[name], "abs" if name in ("Board", "Sleeve") else "aluminium_6061")
+    parts["Alone"] = designs.make_body(doc, Part.makeBox(10, 10, 10, V(70, 15, 0)), "Alone")
+    designs.set_material(parts["Alone"], "aluminium_6061")
+    doc.recompute()
+    study = study_of(doc, {"chip": parts["Chip"]}, power=power, limit=limit)
+    sim.add_item(study, "load", "part_heat", [(parts["Alone"], "")], {"power": 0.2, "limited": True, "limit": 180.0})
+    return study, parts
+
+
+@case
+def through_a_part():
+    """What a lost gap does goes on through every part that touches: none of them is judged. A part that touches none is."""
+    gone = "a gap in the heat's way"
+    for what, kind, words in (("a gap past the spreader", {"gap": 0.09}, gone), ("a gap at the chip", {"gap": 0.09, "spreader": False}, gone),
+                              ("a sleeve the grid does not have", {"sleeve": 0.06}, "too thin for the grid")):
+        study, _parts = stacked(**kind)
+        sim.solve(study, timeout=300)
+        state, short, rows, said = judged(study)
+        expect("%s: no green" % what, state == "meets" and "cool enough" not in short, "%s %s %s" % (state, short, rows))
+        expect("%s: the chip is not judged" % what, rows["Chip"].startswith("Not judged") and words in rows["Chip"], str(rows))
+        expect("%s: the part that stands alone is" % what, rows["Alone"] == "Stays cool enough", str(rows))
+        sim.update_item(sim.items(study, "load")[0], opts={"limit": 28.0})
+        sim.solve(study, timeout=300)
+        expect("%s: over its limit stays red" % what, judged(study)[0] == "below" and judged(study)[2]["Chip"] == "Too hot", str(judged(study)))
+        App.closeDocument(study.Document.Name)
+    for kind in ({}, {"sleeve": 1.0}):  # (all parts touch, nothing is lost)
+        study, _parts = stacked(**kind)
+        sim.solve(study, timeout=300)
+        expect("nothing lost: green", judged(study)[0] == "above", "%s %s" % (kind, judged(study)))
+        App.closeDocument(study.Document.Name)
+
+
+@case
+def hairlines_of_any_shape():
+    """A gap of 0.06 mm is noticed between round faces and tilted ones too."""
+    ag = cooling._grid()
+    tilt = App.Placement(V(0, 0, 30), App.Rotation(V(0, 1, 0), 8)).toMatrix()
+    chip, sink = Part.makeBox(15, 15, 2, V(-7.5, -7.5, -2)), Part.makeBox(30, 30, 8, V(-15, -15, 0.06))
+    for shape in (chip, sink):
+        shape.transformShape(tilt, True)
+    for what, one, other in (("tilted", chip, sink), ("a pin in a bore", Part.makeCylinder(3, 12), Part.makeBox(30, 30, 12, V(-15, -15, 0)).cut(
+            Part.makeCylinder(3.06, 12)))):
+        doc = App.newDocument("Hair")
+        parts = [designs.make_body(doc, shape, name) for shape, name in (
+            (one, "Chip"), (other, "Sink"), (Part.makeBox(60, 60, 2, V(-30, -30, -20)), "Floor"))]
+        for body in parts:
+            designs.set_material(body, "aluminium_6061")
+        doc.recompute()
+        made = cooling.plan(study_of(doc, {"chip": parts[0]}))
+        grid = ag.make_grid(made.case, ag.Options(cells=60000))
+        label, openings, _notes = ag.rasterize(made.case, grid)
+        found = [names for _level, text, names in cooling._lost(made.case, grid, openings, label) if cooling_core.LOST_GAPS in text]
+        expect(what, found == [["Chip", "Sink"]], str(found))
+        App.closeDocument(doc.Name)
+
+
+@case
+def slots_with_a_given_flow():
+    """Few cells across a slot let no more air through when a fan's fixed flow must go there: such slots cost no doubt. As
+    soon as the air could go another way, or is not given, they do."""
+    np, ag = cooling._np(), cooling._grid()
+
+    def given(change=None, options=None, back=0.0, more=1.0):
+        """What _given_flow says of a case with a fan and three slots, with the air a solver would find there."""
+        doc, parts = new(vents=True, fan=True)
+        if change:
+            change(doc, parts)
+        doc.recompute()
+        study = study_of(doc, parts)
+        sim.add_item(study, "load", "fan", [(parts["case"], designs.round_hole(parts["case"]))], options or {"flow": 3.0})
+        case = cooling.plan(study).case
+        grid = ag.make_grid(case, ag.Options(cells=30000))
+        label, openings, _notes = ag.rasterize(case, grid)
+        x, y, z = np.meshgrid(*grid.centers(), indexing="ij")
+        slots = (x > 118) & (x < 120) & (y > 20) & (y < 60) & (label < 0) & (z > 12) & (z < 32)
+        first = grid.centers()[0][grid.centers()[0] > 118][0]
+        area = (np.multiply.outer(np.diff(grid.y), np.diff(grid.z)) * slots[x[:, 0, 0] == first][0]).sum() * 1e-6
+        speed = more * 3.0 / 3600.0 / area
+        velocity = np.zeros(label.shape + (3,))
+        velocity[slots, 0] = speed
+        velocity[slots & (z < 16), 0] *= 1.0 - 2.0 * back
+        (cells, vents, split), runs = cooling._given_flow(case, grid, label, openings, velocity)
+        App.closeDocument(doc.Name)
+        return cells, vents, split, runs, slots
+
+    cells, _vents, split, runs, slots = given()
+    expect("the slots are found", (cells & slots).sum() == slots.sum() > 0, "%d of %d" % ((cells & slots).sum(), slots.sum()))
+    left = {run[3] for run in runs if not cells.ravel()[run[4]].all()}
+    expect("a gap between two parts stays", left == {-1}, str(left))
+    expect("how the air divides stays a doubt", 0.0 <= split < 0.5, str(split))
+    expect("air that also comes back: nothing", not given(back=1.0)[0].any())
+    expect("not the fan's air: nothing", not given(more=1.5)[0].any())
+    expect("a fan with a data sheet: nothing", not given(options={"given": "curve", "free_flow": 4.0, "stall": 10.0})[0].any())
+
+    def hole(doc, parts):
+        lid = designs.make_body(doc, parts["lid"].Shape.cut(Part.makeBox(90, 60, 9, V(15, 10, 35))), "Open lid")
+        designs.set_material(lid, "abs")
+        doc.removeObject(parts["lid"].Name)
+
+    cells, _vents, _split, _runs, slots = given(hole)
+    expect("another way out: the slots stay in doubt", not (cells & slots).any(), str((cells & slots).sum()))
+
+    def fins(doc, parts):
+        block = Part.makeBox(30, 40, 20, V(90, 20, 12))
+        for k in range(3):
+            block = block.cut(Part.makeBox(40, 40, 4, V(85, 20, 12 + 8 * k)))
+        whole = parts["case"].Shape.cut(Part.makeBox(4, 40, 20, V(117, 20, 12))).fuse(block).removeSplitter()
+        doc.removeObject(parts["case"].Name)
+        parts["case"] = designs.make_body(doc, whole, "Case")
+        designs.set_material(parts["case"], "abs")
+
+    cells, _vents, _split, _runs, slots = given(fins)
+    expect("deep ways as between fins stay in doubt", not (cells & slots).any(), str((cells & slots).sum()))
+
+
 @case
 def two_in_one_hole():
     """Two fans in one hole are refused before Solve; a guard on a fan's hole is fine."""
