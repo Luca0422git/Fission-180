@@ -1,0 +1,682 @@
+== mill checks ok 21 BAD 0
+   Milling from +Z, -Z {'goal': 'light', 'safety': 2.0, 'movement': None} done Meets the limits 3198 s
+   took 3198 s: over the test's own 900 s
+   took 3228 s
+  RESULT {'title': "'Outcome 1'", 'mass': '0.047501151180225076', 'safety': '2.167449135777523', 'state': "'meets'", 'why': "''"}
+  body 1 shape 1: 2.38, 69.98 g
+      mesh: 2.384 Load Case 1, 115.8 MPa at 3.955, -0.5962, 10, at the edge of what Fixed 1 holds (there 219.1 MPa, grown 1.24 times)
+      mesh: 2.413 Load Case 1, 114.4 MPa at 3.914, -0.8269, 0, at the edge of what Fixed 1 holds (there 272.4 MPa, grown 1.24 times)
+  body 2 shape 2: 2.33, 59.51 g
+      mesh: 2.344 Load Case 1, 117.8 MPa at 3.955, -0.5962, 0, at the edge of what Fixed 1 holds (there 229 MPa, grown 1.21 times)
+      mesh: 2.328 Load Case 1, 118.6 MPa at 3.998, 0.1263, 10, at the edge of what Fixed 1 holds (there 272 MPa, grown 1.21 times)
+  body 3 shape 3: 2.17, 50.79 g
+      mesh: 2.173 Load Case 1, 127 MPa at 3.995, 0.1952, 0, at the edge of what Fixed 1 holds (there 247.8 MPa, grown 1.21 times)
+  body 4 shape 3: 2.18, 48.37 g
+      mesh: 2.194 Load Case 1, 125.8 MPa at 3.995, -0.1994, 10, at the edge of what Fixed 1 holds (there 253.8 MPa, grown 1.2 times)
+      mesh: 2.177 Load Case 1, 126.8 MPa at 3.998, 0.1327, 10, at the edge of what Fixed 1 holds (there 292.6 MPa, grown 1.2 times)
+  body 5 shape 3: 2.17, 47.5 g
+      mesh: 2.178 Load Case 1, 126.7 MPa at 3.995, -0.1952, 10, at the edge of what Fixed 1 holds (there 240 MPa, grown 1.26 times)
+      mesh: 2.167 Load Case 1, 127.3 MPa at 3.993, 0.2426, 10, at the edge of what Fixed 1 holds (there 303.1 MPa, grown 1.26 times)
+  body 6 shape 4: 2.03, 41.4 g
+      mesh: 2.032 Load Case 1, 135.8 MPa at 3.955, -0.5962, 10, at the edge of what Fixed 1 holds (there 254.2 MPa, grown 1.2 times)
+      mesh: 2.034 Load Case 1, 135.7 MPa at 3.994, 0.2214, 10, at the edge of what Fixed 1 holds (there 300.1 MPa, grown 1.2 times)
+      mesh: 2.031 Load Case 1, 135.9 MPa at 3.997, -0.1558, 0, at the edge of what Fixed 1 holds (there 286.5 MPa, grown 1.2 times)
+  .. it checked with finer meshes: safety factors 2.38, 2.41
+  .. next: 59.49 g, another shape
+  .. it checked with finer meshes: safety factors 2.34, 2.33
+  .. next: 50.58 g, another shape
+  .. it checked with finer meshes: safety factors 2.17, 2.18
+  .. next: 48.25 g, the same shape
+  .. it checked with finer meshes: safety factors 2.19, 2.18
+  .. next: 43.53 g, the same shape
+  .. it checked with finer meshes: safety factors 2.18, 2.17
+  .. next: 40.38 g, the same shape
+  .. next: 40.38 g, another shape
+  .. it checked with finer meshes: safety factors 2.03, 2.03, 2.03, then no answer: a mesh with small enough elements would be bigger than this check makes (200,000 
+  .. the form checked with finer meshes: safety factors 2.17, 2.17
+  FORM Checking the form with a Static Stress study
+  FORM generative form mill, Outcome 1: As an editable form: safety factor 2.17, 47.39 g.
+  FORM generative real ok a form of Outcome 1 in the design 13.7 s, 17553 mm3 (the outcome: 17593)
+== memory, every 5 s
+0 s FreeCAD ? MB solver 0 MB |  | bodies 0
+5 s FreeCAD 173 MB solver 0 MB |     3.8 s  Try 1, 90.0 % of the material, round 12 | bodies 0
+10 s FreeCAD 173 MB solver 0 MB |     6.6 s  Finding the volume | bodies 0
+15 s FreeCAD 173 MB solver 0 MB |    11.6 s  Cutting it to the original body | bodies 0
+20 s FreeCAD 173 MB solver 0 MB |    16.7 s  Cutting it to the original body | bodies 0
+25 s FreeCAD 173 MB solver 0 MB |    24.0 s  Measuring it | bodies 0
+30 s FreeCAD 173 MB solver 0 MB |    27.9 s  Making the solid | bodies 0
+35 s FreeCAD 173 MB solver 0 MB |    27.9 s  Making the solid | bodies 0
+40 s FreeCAD 173 MB solver 0 MB |    27.9 s  Making the solid | bodies 0
+45 s FreeCAD 173 MB solver 0 MB |    27.9 s  Making the solid | bodies 0
+50 s FreeCAD 173 MB solver 0 MB |    27.9 s  Making the solid | bodies 0
+55 s FreeCAD 173 MB solver 0 MB |    27.9 s  Making the solid | bodies 0
+60 s FreeCAD 174 MB solver 0 MB |    27.9 s  Making the solid | bodies 0
+65 s FreeCAD 174 MB solver 0 MB |    27.9 s  Making the solid | bodies 0
+70 s FreeCAD 174 MB solver 0 MB |    27.9 s  Making the solid | bodies 0
+75 s FreeCAD 397 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+81 s FreeCAD 467 MB solver 107 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+86 s FreeCAD 489 MB solver 209 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+91 s FreeCAD 552 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+96 s FreeCAD 565 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+101 s FreeCAD 565 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+106 s FreeCAD 592 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+111 s FreeCAD 625 MB solver 163 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+116 s FreeCAD 651 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+121 s FreeCAD 670 MB solver 340 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+126 s FreeCAD 689 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+131 s FreeCAD 688 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+136 s FreeCAD 688 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+141 s FreeCAD 688 MB solver 0 MB |    70.3 s  Checking it with a Static Stress study | bodies 0
+146 s FreeCAD 695 MB solver 0 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+151 s FreeCAD 695 MB solver 0 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+156 s FreeCAD 730 MB solver 188 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+161 s FreeCAD 730 MB solver 409 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+166 s FreeCAD 730 MB solver 682 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+171 s FreeCAD 730 MB solver 970 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+176 s FreeCAD 730 MB solver 1064 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+181 s FreeCAD 799 MB solver 17 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+186 s FreeCAD 799 MB solver 370 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+191 s FreeCAD 799 MB solver 627 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+196 s FreeCAD 799 MB solver 897 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+201 s FreeCAD 799 MB solver 1059 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+206 s FreeCAD 826 MB solver 0 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+211 s FreeCAD 870 MB solver 0 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+216 s FreeCAD 870 MB solver 0 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+221 s FreeCAD 870 MB solver 0 MB |   142.0 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+226 s FreeCAD 870 MB solver 0 MB |   225.2 s  Try 2: round 25: 74.6 % of the material | bodies 0
+231 s FreeCAD 870 MB solver 0 MB |   230.2 s  Try 2: reading the cubes | bodies 0
+236 s FreeCAD 870 MB solver 0 MB |   234.1 s  Try 2: cutting it to the original body | bodies 0
+241 s FreeCAD 870 MB solver 0 MB |   234.1 s  Try 2: cutting it to the original body | bodies 0
+246 s FreeCAD 870 MB solver 0 MB |   242.3 s  Try 2: cutting it to the original body | bodies 0
+252 s FreeCAD 870 MB solver 0 MB |   248.8 s  Try 2: measuring it | bodies 0
+257 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+262 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+267 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+272 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+277 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+282 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+287 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+292 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+297 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+302 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+307 s FreeCAD 870 MB solver 0 MB |   252.4 s  Try 2: making the solid | bodies 0
+312 s FreeCAD 870 MB solver 0 MB |   309.7 s  Try 2: finding the volume | bodies 0
+317 s FreeCAD 870 MB solver 0 MB |   312.8 s  Try 2: cutting it to the original body | bodies 0
+322 s FreeCAD 870 MB solver 0 MB |   319.9 s  Try 2: making the surface | bodies 0
+327 s FreeCAD 870 MB solver 0 MB |   321.3 s  Try 2: cutting it to the original body | bodies 0
+332 s FreeCAD 870 MB solver 0 MB |   328.0 s  Try 2: measuring it | bodies 0
+337 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+342 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+347 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+352 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+357 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+362 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+367 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+372 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+377 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+382 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+387 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+392 s FreeCAD 870 MB solver 0 MB |   332.4 s  Try 2: making the solid | bodies 0
+397 s FreeCAD 870 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+402 s FreeCAD 917 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+407 s FreeCAD 917 MB solver 10 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+412 s FreeCAD 917 MB solver 382 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+417 s FreeCAD 917 MB solver 226 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+423 s FreeCAD 995 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+428 s FreeCAD 1053 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+433 s FreeCAD 1058 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+438 s FreeCAD 1057 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+443 s FreeCAD 1081 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+448 s FreeCAD 1081 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+453 s FreeCAD 1081 MB solver 246 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+458 s FreeCAD 1081 MB solver 408 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+463 s FreeCAD 1081 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+468 s FreeCAD 1117 MB solver 246 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+473 s FreeCAD 1117 MB solver 478 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+478 s FreeCAD 1141 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+483 s FreeCAD 1143 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+488 s FreeCAD 1171 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+493 s FreeCAD 1171 MB solver 0 MB |   394.5 s  Checking it with a Static Stress study | bodies 0
+498 s FreeCAD 1171 MB solver 0 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+503 s FreeCAD 1171 MB solver 0 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+508 s FreeCAD 1171 MB solver 0 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+513 s FreeCAD 1214 MB solver 248 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+518 s FreeCAD 1214 MB solver 426 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+523 s FreeCAD 1214 MB solver 629 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+528 s FreeCAD 1214 MB solver 919 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+533 s FreeCAD 1214 MB solver 1026 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+538 s FreeCAD 1214 MB solver 1258 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+543 s FreeCAD 1216 MB solver 0 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+548 s FreeCAD 1216 MB solver 426 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+553 s FreeCAD 1216 MB solver 499 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+558 s FreeCAD 1216 MB solver 757 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+563 s FreeCAD 1216 MB solver 946 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+568 s FreeCAD 1216 MB solver 1164 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+573 s FreeCAD 1216 MB solver 1164 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+578 s FreeCAD 1271 MB solver 0 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+583 s FreeCAD 1286 MB solver 0 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+588 s FreeCAD 1291 MB solver 0 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+593 s FreeCAD 1291 MB solver 0 MB |   493.8 s  Close to the limit: checking it once more with a finer mesh | bodies 0
+599 s FreeCAD 1291 MB solver 0 MB |   597.4 s  Try 3: round 35: 63.2 % of the material | bodies 1
+604 s FreeCAD 1291 MB solver 0 MB |   602.3 s  Try 3: round 65: 64.8 % of the material | bodies 1
+609 s FreeCAD 1291 MB solver 0 MB |   606.6 s  Try 3: making the surface | bodies 1
+614 s FreeCAD 1291 MB solver 0 MB |   608.1 s  Try 3: cutting it to the original body | bodies 1
+619 s FreeCAD 1291 MB solver 0 MB |   616.4 s  Try 3: making the surface | bodies 1
+624 s FreeCAD 1291 MB solver 0 MB |   617.8 s  Try 3: cutting it to the original body | bodies 1
+629 s FreeCAD 1291 MB solver 0 MB |   625.1 s  Try 3: measuring it | bodies 1
+634 s FreeCAD 1291 MB solver 0 MB |   631.5 s  Try 3: cutting it to the original body | bodies 1
+639 s FreeCAD 1291 MB solver 0 MB |   631.5 s  Try 3: cutting it to the original body | bodies 1
+644 s FreeCAD 1291 MB solver 0 MB |   641.8 s  Try 3: cutting it to the original body | bodies 1
+649 s FreeCAD 1291 MB solver 0 MB |   641.8 s  Try 3: cutting it to the original body | bodies 1
+654 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+659 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+664 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+669 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+674 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+679 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+684 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+689 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+694 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+699 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+704 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+709 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+714 s FreeCAD 1291 MB solver 0 MB |   651.9 s  Try 3: making the solid | bodies 1
+719 s FreeCAD 1291 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+724 s FreeCAD 1239 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+729 s FreeCAD 1239 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+734 s FreeCAD 1239 MB solver 346 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+739 s FreeCAD 1239 MB solver 229 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+744 s FreeCAD 1315 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+749 s FreeCAD 1353 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+754 s FreeCAD 1375 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+759 s FreeCAD 1375 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+764 s FreeCAD 1394 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+770 s FreeCAD 1400 MB solver 7 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+775 s FreeCAD 1400 MB solver 351 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+780 s FreeCAD 1400 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+785 s FreeCAD 1400 MB solver 328 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+790 s FreeCAD 1403 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+795 s FreeCAD 1403 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+800 s FreeCAD 1416 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+805 s FreeCAD 1423 MB solver 0 MB |   717.0 s  Checking it with a Static Stress study | bodies 1
+810 s FreeCAD 1423 MB solver 0 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+815 s FreeCAD 1423 MB solver 0 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+820 s FreeCAD 1423 MB solver 0 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+825 s FreeCAD 1422 MB solver 0 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+830 s FreeCAD 1422 MB solver 366 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+835 s FreeCAD 1422 MB solver 627 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+840 s FreeCAD 1422 MB solver 749 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+845 s FreeCAD 1422 MB solver 958 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+850 s FreeCAD 1422 MB solver 1058 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+855 s FreeCAD 1422 MB solver 1323 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+860 s FreeCAD 1422 MB solver 1446 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+865 s FreeCAD 1422 MB solver 1676 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+870 s FreeCAD 1422 MB solver 1965 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+875 s FreeCAD 1422 MB solver 2012 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+880 s FreeCAD 1422 MB solver 2084 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+885 s FreeCAD 1488 MB solver 0 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+890 s FreeCAD 1527 MB solver 433 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+895 s FreeCAD 1527 MB solver 627 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+900 s FreeCAD 1527 MB solver 707 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+905 s FreeCAD 1527 MB solver 933 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+910 s FreeCAD 1527 MB solver 1024 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+915 s FreeCAD 1527 MB solver 1313 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+920 s FreeCAD 1527 MB solver 1419 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+925 s FreeCAD 1527 MB solver 1662 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+930 s FreeCAD 1527 MB solver 1952 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+935 s FreeCAD 1527 MB solver 2008 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+941 s FreeCAD 1527 MB solver 2023 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+946 s FreeCAD 1597 MB solver 0 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+951 s FreeCAD 1660 MB solver 0 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+956 s FreeCAD 1660 MB solver 0 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+961 s FreeCAD 1660 MB solver 0 MB |   805.5 s  Close to the limit: checking it once more with a finer mesh | bodies 1
+966 s FreeCAD 1589 MB solver 0 MB |   961.7 s  Try 4: finding the volume | bodies 2
+971 s FreeCAD 1589 MB solver 0 MB |   966.5 s  Try 4: cutting it to the original body | bodies 2
+976 s FreeCAD 1589 MB solver 0 MB |   974.4 s  Try 4: finding the volume | bodies 2
+981 s FreeCAD 1589 MB solver 0 MB |   977.6 s  Try 4: cutting it to the original body | bodies 2
+986 s FreeCAD 1589 MB solver 0 MB |   977.6 s  Try 4: cutting it to the original body | bodies 2
+991 s FreeCAD 1589 MB solver 0 MB |   988.3 s  Try 4: cutting it to the original body | bodies 2
+996 s FreeCAD 1589 MB solver 0 MB |   988.3 s  Try 4: cutting it to the original body | bodies 2
+1001 s FreeCAD 1589 MB solver 0 MB |   996.5 s  Try 4: measuring it | bodies 2
+1006 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1011 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1016 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1021 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1026 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1031 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1036 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1041 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1046 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1051 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1056 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1061 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1066 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1071 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1076 s FreeCAD 1589 MB solver 0 MB |   999.9 s  Try 4: making the solid | bodies 2
+1081 s FreeCAD 1538 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1086 s FreeCAD 1545 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1091 s FreeCAD 1545 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1096 s FreeCAD 1545 MB solver 356 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1101 s FreeCAD 1545 MB solver 235 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1107 s FreeCAD 1624 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1112 s FreeCAD 1646 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1117 s FreeCAD 1682 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1122 s FreeCAD 1682 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1127 s FreeCAD 1696 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1132 s FreeCAD 1696 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1137 s FreeCAD 1696 MB solver 235 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1142 s FreeCAD 1696 MB solver 546 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1147 s FreeCAD 1696 MB solver 150 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1152 s FreeCAD 1696 MB solver 457 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1157 s FreeCAD 1696 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1162 s FreeCAD 1700 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1167 s FreeCAD 1708 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1172 s FreeCAD 1708 MB solver 0 MB |   1077.9 s  Checking it with a Static Stress study | bodies 2
+1177 s FreeCAD 1706 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1182 s FreeCAD 1706 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1187 s FreeCAD 1706 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1192 s FreeCAD 1706 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1197 s FreeCAD 1706 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1202 s FreeCAD 1706 MB solver 298 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1207 s FreeCAD 1706 MB solver 773 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1212 s FreeCAD 1706 MB solver 773 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1217 s FreeCAD 1706 MB solver 895 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1222 s FreeCAD 1706 MB solver 1092 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1227 s FreeCAD 1706 MB solver 1233 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1232 s FreeCAD 1706 MB solver 1410 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1237 s FreeCAD 1706 MB solver 1465 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1242 s FreeCAD 1706 MB solver 1561 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1247 s FreeCAD 1706 MB solver 1767 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1253 s FreeCAD 1706 MB solver 1849 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1258 s FreeCAD 1706 MB solver 1892 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1263 s FreeCAD 1706 MB solver 1917 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1268 s FreeCAD 1706 MB solver 2065 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1273 s FreeCAD 1706 MB solver 2238 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1278 s FreeCAD 1706 MB solver 2413 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1283 s FreeCAD 1706 MB solver 2635 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1288 s FreeCAD 1706 MB solver 2686 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1293 s FreeCAD 1706 MB solver 2694 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1298 s FreeCAD 1706 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1303 s FreeCAD 1852 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1308 s FreeCAD 1852 MB solver 456 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1313 s FreeCAD 1852 MB solver 773 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1318 s FreeCAD 1852 MB solver 773 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1323 s FreeCAD 1852 MB solver 773 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1328 s FreeCAD 1852 MB solver 908 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1333 s FreeCAD 1852 MB solver 1092 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1338 s FreeCAD 1852 MB solver 1224 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1343 s FreeCAD 1852 MB solver 1428 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1348 s FreeCAD 1852 MB solver 1490 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1353 s FreeCAD 1852 MB solver 1721 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1358 s FreeCAD 1852 MB solver 1855 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1363 s FreeCAD 1852 MB solver 1898 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1368 s FreeCAD 1852 MB solver 1928 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1373 s FreeCAD 1852 MB solver 2148 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1378 s FreeCAD 1852 MB solver 2319 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1383 s FreeCAD 1852 MB solver 2500 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1388 s FreeCAD 1852 MB solver 2681 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1393 s FreeCAD 1852 MB solver 2694 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1398 s FreeCAD 1852 MB solver 2415 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1404 s FreeCAD 1918 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 2
+1409 s FreeCAD 2000 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1414 s FreeCAD 2000 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1419 s FreeCAD 2000 MB solver 0 MB |   1172.1 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1424 s FreeCAD 1896 MB solver 0 MB |   1421.7 s  Try 5: finding the volume | bodies 3
+1429 s FreeCAD 1896 MB solver 0 MB |   1427.4 s  Try 5: cutting it to the original body | bodies 3
+1434 s FreeCAD 1896 MB solver 0 MB |   1427.4 s  Try 5: cutting it to the original body | bodies 3
+1439 s FreeCAD 1896 MB solver 0 MB |   1436.7 s  Try 5: making the surface | bodies 3
+1444 s FreeCAD 1896 MB solver 0 MB |   1438.3 s  Try 5: cutting it to the original body | bodies 3
+1449 s FreeCAD 1896 MB solver 0 MB |   1447.7 s  Try 5: making the surface | bodies 3
+1454 s FreeCAD 1896 MB solver 0 MB |   1449.4 s  Try 5: cutting it to the original body | bodies 3
+1459 s FreeCAD 1896 MB solver 0 MB |   1449.4 s  Try 5: cutting it to the original body | bodies 3
+1464 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1469 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1474 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1479 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1484 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1489 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1494 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1499 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1504 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1509 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1514 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1519 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1524 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1529 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1534 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1539 s FreeCAD 1896 MB solver 0 MB |   1462.1 s  Try 5: making the solid | bodies 3
+1544 s FreeCAD 1896 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1549 s FreeCAD 1821 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1554 s FreeCAD 1821 MB solver 79 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1560 s FreeCAD 1821 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1565 s FreeCAD 1821 MB solver 299 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1570 s FreeCAD 1887 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1575 s FreeCAD 1890 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1580 s FreeCAD 1923 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1585 s FreeCAD 1925 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1590 s FreeCAD 1938 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1595 s FreeCAD 1938 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1600 s FreeCAD 1938 MB solver 273 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1605 s FreeCAD 1938 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1610 s FreeCAD 1938 MB solver 219 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1615 s FreeCAD 1938 MB solver 410 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1620 s FreeCAD 1938 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1625 s FreeCAD 1938 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1630 s FreeCAD 1950 MB solver 0 MB |   1540.2 s  Checking it with a Static Stress study | bodies 3
+1635 s FreeCAD 1950 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1640 s FreeCAD 1950 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1645 s FreeCAD 1950 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1650 s FreeCAD 1950 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1655 s FreeCAD 1950 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1660 s FreeCAD 1964 MB solver 26 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1665 s FreeCAD 1964 MB solver 474 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1670 s FreeCAD 1964 MB solver 782 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1675 s FreeCAD 1964 MB solver 782 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1680 s FreeCAD 1964 MB solver 942 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1685 s FreeCAD 1964 MB solver 1246 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1690 s FreeCAD 1964 MB solver 1478 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1695 s FreeCAD 1964 MB solver 1752 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1700 s FreeCAD 1964 MB solver 1829 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1705 s FreeCAD 1964 MB solver 2071 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1710 s FreeCAD 1964 MB solver 2162 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1716 s FreeCAD 1964 MB solver 2434 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1721 s FreeCAD 1964 MB solver 2476 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1726 s FreeCAD 1964 MB solver 2512 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1731 s FreeCAD 1964 MB solver 2524 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1736 s FreeCAD 1964 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1741 s FreeCAD 2104 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1746 s FreeCAD 2104 MB solver 458 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1751 s FreeCAD 2104 MB solver 781 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1756 s FreeCAD 2104 MB solver 782 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1761 s FreeCAD 2104 MB solver 873 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1766 s FreeCAD 2104 MB solver 1010 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1771 s FreeCAD 2104 MB solver 1299 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1776 s FreeCAD 2104 MB solver 1524 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1781 s FreeCAD 2104 MB solver 1767 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1786 s FreeCAD 2104 MB solver 1835 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1791 s FreeCAD 2104 MB solver 2108 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1796 s FreeCAD 2104 MB solver 2214 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1801 s FreeCAD 2104 MB solver 2445 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1806 s FreeCAD 2104 MB solver 2492 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1811 s FreeCAD 2104 MB solver 2524 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1816 s FreeCAD 2104 MB solver 2353 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1821 s FreeCAD 2168 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 3
+1826 s FreeCAD 2250 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 4
+1831 s FreeCAD 2250 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 4
+1836 s FreeCAD 2250 MB solver 0 MB |   1633.8 s  Close to the limit: checking it once more with a finer mesh | bodies 4
+1841 s FreeCAD 2162 MB solver 0 MB |   1839.9 s  Try 6: finding the volume | bodies 4
+1846 s FreeCAD 2162 MB solver 0 MB |   1845.0 s  Try 6: cutting it to the original body | bodies 4
+1851 s FreeCAD 2162 MB solver 0 MB |   1845.0 s  Try 6: cutting it to the original body | bodies 4
+1856 s FreeCAD 2162 MB solver 0 MB |   1855.1 s  Try 6: cutting it to the original body | bodies 4
+1861 s FreeCAD 2162 MB solver 0 MB |   1855.1 s  Try 6: cutting it to the original body | bodies 4
+1866 s FreeCAD 2162 MB solver 0 MB |   1865.1 s  Try 6: cutting it to the original body | bodies 4
+1871 s FreeCAD 2162 MB solver 0 MB |   1865.1 s  Try 6: cutting it to the original body | bodies 4
+1877 s FreeCAD 2162 MB solver 0 MB |   1873.1 s  Try 6: measuring it | bodies 4
+1882 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1887 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1892 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1897 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1902 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1907 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1912 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1917 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1922 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1927 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1932 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1937 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1942 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1947 s FreeCAD 2162 MB solver 0 MB |   1876.3 s  Try 6: making the solid | bodies 4
+1952 s FreeCAD 2162 MB solver 0 MB |   1950.7 s  Try 6: round 1: 50.1 % of the material | bodies 4
+1957 s FreeCAD 2162 MB solver 0 MB |   1955.8 s  Try 6: round 32: 50.1 % of the material | bodies 4
+1962 s FreeCAD 2162 MB solver 0 MB |   1960.8 s  Try 6: round 45: 50.1 % of the material | bodies 4
+1967 s FreeCAD 2162 MB solver 0 MB |   1965.2 s  Try 6: round 52: 49.9 % of the material | bodies 4
+1972 s FreeCAD 2162 MB solver 0 MB |   1970.9 s  Try 6: round 6: 50.1 % of the material | bodies 4
+1977 s FreeCAD 2162 MB solver 0 MB |   1976.0 s  Try 6: round 40: 50.1 % of the material | bodies 4
+1982 s FreeCAD 2162 MB solver 0 MB |   1981.0 s  Try 6: round 65: 52.3 % of the material | bodies 4
+1987 s FreeCAD 2162 MB solver 0 MB |   1983.3 s  Try 6: finding the volume | bodies 4
+1992 s FreeCAD 2162 MB solver 0 MB |   1988.2 s  Try 6: cutting it to the original body | bodies 4
+1997 s FreeCAD 2162 MB solver 0 MB |   1988.2 s  Try 6: cutting it to the original body | bodies 4
+2002 s FreeCAD 2162 MB solver 0 MB |   1999.9 s  Try 6: making the surface | bodies 4
+2007 s FreeCAD 2162 MB solver 0 MB |   2002.0 s  Try 6: cutting it to the original body | bodies 4
+2012 s FreeCAD 2162 MB solver 0 MB |   2002.0 s  Try 6: cutting it to the original body | bodies 4
+2017 s FreeCAD 2162 MB solver 0 MB |   2015.3 s  Try 6: cutting it to the original body | bodies 4
+2022 s FreeCAD 2162 MB solver 0 MB |   2015.3 s  Try 6: cutting it to the original body | bodies 4
+2027 s FreeCAD 2162 MB solver 0 MB |   2015.3 s  Try 6: cutting it to the original body | bodies 4
+2032 s FreeCAD 2162 MB solver 0 MB |   2029.1 s  Try 6: making the solid | bodies 4
+2038 s FreeCAD 2162 MB solver 0 MB |   2029.1 s  Try 6: making the solid | bodies 4
+2043 s FreeCAD 2162 MB solver 0 MB |   2029.1 s  Try 6: making the solid | bodies 4
+2048 s FreeCAD 2162 MB solver 0 MB |   2029.1 s  Try 6: making the solid | bodies 4
+2053 s FreeCAD 2162 MB solver 0 MB |   2029.1 s  Try 6: making the solid | bodies 4
+2058 s FreeCAD 2162 MB solver 0 MB |   2029.1 s  Try 6: making the solid | bodies 4
+2063 s FreeCAD 2162 MB solver 0 MB |   2029.1 s  Try 6: making the solid | bodies 4
+2068 s FreeCAD 2162 MB solver 0 MB |   2029.1 s  Try 6: making the solid | bodies 4
+2073 s FreeCAD 2162 MB solver 0 MB |   2071.6 s  Try 6: done | bodies 4
+2078 s FreeCAD 2162 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2083 s FreeCAD 2162 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2088 s FreeCAD 2173 MB solver 273 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2093 s FreeCAD 2093 MB solver 156 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2098 s FreeCAD 2148 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2103 s FreeCAD 2166 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2108 s FreeCAD 2203 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2113 s FreeCAD 2207 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2118 s FreeCAD 2207 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2123 s FreeCAD 2207 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2128 s FreeCAD 2207 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2133 s FreeCAD 2207 MB solver 224 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2138 s FreeCAD 2207 MB solver 480 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2143 s FreeCAD 2207 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2148 s FreeCAD 2207 MB solver 239 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2153 s FreeCAD 2207 MB solver 488 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2158 s FreeCAD 2208 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2163 s FreeCAD 2220 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2168 s FreeCAD 2237 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2173 s FreeCAD 2238 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2178 s FreeCAD 2238 MB solver 0 MB |   2071.9 s  Checking it with a Static Stress study | bodies 4
+2183 s FreeCAD 2238 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2189 s FreeCAD 2238 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2194 s FreeCAD 2238 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2199 s FreeCAD 2238 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2204 s FreeCAD 2238 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2209 s FreeCAD 2238 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2214 s FreeCAD 2274 MB solver 24 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2219 s FreeCAD 2274 MB solver 647 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2224 s FreeCAD 2274 MB solver 883 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2229 s FreeCAD 2274 MB solver 883 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2234 s FreeCAD 2274 MB solver 883 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2239 s FreeCAD 2274 MB solver 1028 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2244 s FreeCAD 2274 MB solver 1138 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2249 s FreeCAD 2274 MB solver 1320 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2254 s FreeCAD 2274 MB solver 1447 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2259 s FreeCAD 2274 MB solver 1650 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2264 s FreeCAD 2274 MB solver 1792 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2269 s FreeCAD 2274 MB solver 1834 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2274 s FreeCAD 2274 MB solver 1862 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2279 s FreeCAD 2274 MB solver 2044 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2284 s FreeCAD 2274 MB solver 2266 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2289 s FreeCAD 2274 MB solver 2426 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2294 s FreeCAD 2274 MB solver 2586 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2299 s FreeCAD 2274 MB solver 2626 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2304 s FreeCAD 2274 MB solver 2789 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2309 s FreeCAD 2274 MB solver 2826 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2314 s FreeCAD 2274 MB solver 2879 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2319 s FreeCAD 2274 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2324 s FreeCAD 2340 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2330 s FreeCAD 2475 MB solver 32 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2335 s FreeCAD 2475 MB solver 426 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2340 s FreeCAD 2475 MB solver 883 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2345 s FreeCAD 2475 MB solver 883 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2350 s FreeCAD 2475 MB solver 1025 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2355 s FreeCAD 2475 MB solver 1175 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2360 s FreeCAD 2475 MB solver 1332 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2365 s FreeCAD 2475 MB solver 1424 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2370 s FreeCAD 2475 MB solver 1607 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2375 s FreeCAD 2475 MB solver 1762 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2380 s FreeCAD 2475 MB solver 1804 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2385 s FreeCAD 2475 MB solver 1829 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2390 s FreeCAD 2475 MB solver 1852 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2395 s FreeCAD 2475 MB solver 1997 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2400 s FreeCAD 2475 MB solver 2205 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2405 s FreeCAD 2475 MB solver 2370 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2410 s FreeCAD 2475 MB solver 2493 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2415 s FreeCAD 2475 MB solver 2605 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2420 s FreeCAD 2475 MB solver 2675 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2425 s FreeCAD 2475 MB solver 2820 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2430 s FreeCAD 2475 MB solver 2829 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2435 s FreeCAD 2475 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2440 s FreeCAD 2536 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2445 s FreeCAD 2629 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2450 s FreeCAD 2629 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2455 s FreeCAD 2629 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2460 s FreeCAD 2629 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2465 s FreeCAD 2629 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2470 s FreeCAD 2529 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2476 s FreeCAD 2529 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2481 s FreeCAD 2529 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2486 s FreeCAD 2529 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2491 s FreeCAD 2529 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2496 s FreeCAD 2529 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2501 s FreeCAD 2529 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2506 s FreeCAD 2567 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2511 s FreeCAD 2589 MB solver 42 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2516 s FreeCAD 2589 MB solver 767 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2521 s FreeCAD 2589 MB solver 1057 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2526 s FreeCAD 2589 MB solver 1057 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2531 s FreeCAD 2589 MB solver 1057 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2536 s FreeCAD 2589 MB solver 1057 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2541 s FreeCAD 2589 MB solver 1244 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2546 s FreeCAD 2589 MB solver 1407 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2551 s FreeCAD 2589 MB solver 1512 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2556 s FreeCAD 2589 MB solver 1707 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2561 s FreeCAD 2589 MB solver 1796 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2566 s FreeCAD 2589 MB solver 1943 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2571 s FreeCAD 2589 MB solver 2052 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2576 s FreeCAD 2589 MB solver 2102 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2581 s FreeCAD 2589 MB solver 2255 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2586 s FreeCAD 2589 MB solver 2418 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2591 s FreeCAD 2589 MB solver 2537 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2596 s FreeCAD 2589 MB solver 2744 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2601 s FreeCAD 2589 MB solver 2853 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2606 s FreeCAD 2589 MB solver 2955 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2611 s FreeCAD 2589 MB solver 3100 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2617 s FreeCAD 2589 MB solver 3229 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2622 s FreeCAD 2589 MB solver 3380 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2627 s FreeCAD 2589 MB solver 3435 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2632 s FreeCAD 2589 MB solver 3469 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2637 s FreeCAD 2589 MB solver 3497 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2642 s FreeCAD 2589 MB solver 3520 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2647 s FreeCAD 2589 MB solver 3523 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2652 s FreeCAD 2589 MB solver 3298 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2657 s FreeCAD 2589 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2662 s FreeCAD 2620 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2667 s FreeCAD 2643 MB solver 42 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2672 s FreeCAD 2643 MB solver 828 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2677 s FreeCAD 2643 MB solver 1057 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2682 s FreeCAD 2643 MB solver 1057 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2687 s FreeCAD 2643 MB solver 1057 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2692 s FreeCAD 2643 MB solver 1057 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2697 s FreeCAD 2643 MB solver 1232 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2702 s FreeCAD 2643 MB solver 1320 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2707 s FreeCAD 2643 MB solver 1492 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2712 s FreeCAD 2643 MB solver 1639 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2717 s FreeCAD 2643 MB solver 1790 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2722 s FreeCAD 2643 MB solver 1946 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2727 s FreeCAD 2643 MB solver 2092 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2732 s FreeCAD 2643 MB solver 2249 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2737 s FreeCAD 2643 MB solver 2392 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2742 s FreeCAD 2643 MB solver 2532 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2747 s FreeCAD 2643 MB solver 2729 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2752 s FreeCAD 2643 MB solver 2875 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2758 s FreeCAD 2643 MB solver 3085 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2763 s FreeCAD 2643 MB solver 3261 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2768 s FreeCAD 2643 MB solver 3394 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2773 s FreeCAD 2643 MB solver 3434 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2778 s FreeCAD 2643 MB solver 3470 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2783 s FreeCAD 2643 MB solver 3494 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2788 s FreeCAD 2643 MB solver 3515 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2793 s FreeCAD 2643 MB solver 3523 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2798 s FreeCAD 2643 MB solver 3298 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2803 s FreeCAD 2643 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2808 s FreeCAD 2736 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2813 s FreeCAD 2861 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2818 s FreeCAD 2872 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2823 s FreeCAD 2873 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2828 s FreeCAD 2873 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2833 s FreeCAD 2873 MB solver 0 MB |   2179.7 s  Close to the limit: checking it once more with a finer mesh | bodies 5
+2838 s FreeCAD 2732 MB solver 0 MB |   2836.0 s  Making the editable form | bodies 6
+2843 s FreeCAD 2732 MB solver 0 MB |   2836.0 s  Making the editable form | bodies 6
+2848 s FreeCAD 2732 MB solver 0 MB |   2836.0 s  Making the editable form | bodies 6
+2853 s FreeCAD 2733 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2858 s FreeCAD 2733 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2863 s FreeCAD 2733 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2868 s FreeCAD 2733 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2873 s FreeCAD 2733 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2878 s FreeCAD 2733 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2883 s FreeCAD 2733 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2888 s FreeCAD 2733 MB solver 133 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2893 s FreeCAD 2613 MB solver 105 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2898 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2903 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2908 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2914 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2919 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2924 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2929 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2934 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2939 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2944 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2949 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2954 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2959 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2964 s FreeCAD 2613 MB solver 197 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2969 s FreeCAD 2613 MB solver 388 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2974 s FreeCAD 2613 MB solver 197 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2979 s FreeCAD 2613 MB solver 365 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2984 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2989 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2994 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+2999 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+3004 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+3009 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+3014 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+3019 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+3024 s FreeCAD 2613 MB solver 0 MB |   2851.7 s  Checking the form with a Static Stress study | bodies 6
+3029 s FreeCAD 2613 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3034 s FreeCAD 2613 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3039 s FreeCAD 2613 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3044 s FreeCAD 2613 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3049 s FreeCAD 2613 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3054 s FreeCAD 2613 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3059 s FreeCAD 2613 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3065 s FreeCAD 2613 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3070 s FreeCAD 2613 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3075 s FreeCAD 2613 MB solver 270 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3080 s FreeCAD 2613 MB solver 506 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3085 s FreeCAD 2613 MB solver 654 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3090 s FreeCAD 2613 MB solver 849 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3095 s FreeCAD 2613 MB solver 1098 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3100 s FreeCAD 2613 MB solver 1245 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3105 s FreeCAD 2613 MB solver 1503 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3110 s FreeCAD 2610 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3115 s FreeCAD 2607 MB solver 229 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3120 s FreeCAD 2607 MB solver 506 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3125 s FreeCAD 2607 MB solver 561 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3130 s FreeCAD 2607 MB solver 809 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3135 s FreeCAD 2607 MB solver 1003 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3140 s FreeCAD 2607 MB solver 1222 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3145 s FreeCAD 2607 MB solver 1388 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3150 s FreeCAD 2607 MB solver 1394 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3155 s FreeCAD 2607 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3160 s FreeCAD 2607 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3165 s FreeCAD 2607 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3170 s FreeCAD 2607 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3175 s FreeCAD 2607 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3180 s FreeCAD 2607 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3185 s FreeCAD 2607 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3190 s FreeCAD 2607 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3195 s FreeCAD 2607 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3200 s FreeCAD 2608 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3205 s FreeCAD 2608 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3210 s FreeCAD 2665 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3215 s FreeCAD 2666 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3221 s FreeCAD 2666 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
+3226 s FreeCAD 2666 MB solver 0 MB |   3025.1 s  Close to the limit: checking the form once more with a finer mesh | bodies 6
