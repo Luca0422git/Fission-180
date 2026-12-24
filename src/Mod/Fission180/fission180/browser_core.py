@@ -783,6 +783,7 @@ MENUS = {
         "Texture Map Controls",  # (on its first body with a pattern)
         "Save As Mesh",
         "Save Copy As",  # (the component as a design of its own: save_copy_ui)
+        "Add to My Library",  # (a copy for other designs: my_library_ui)
         "Edit In Place",
         "Finish Edit In Place",
         "Open",
@@ -825,6 +826,7 @@ MENUS = {
         "Remove Appearance Override",  # (its Appearance and face looks: the material's shows)
         "Texture Map Controls",  # (how its pattern lies on it)
         "Save As Mesh",
+        "Add to My Library",
         "Properties",  # (wave 7, looks: Fission180_Properties on this body)
         "-",
         "Configure",  # (a configured design: configurations_ui)

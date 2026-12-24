@@ -10,7 +10,9 @@ for Fusion's Insert McMaster-Carr Component; the rules are in hardware_catalog.p
 3. "Downloaded file" lists the STEP / IGES files of your Downloads folder, the newest
    first (it looks again every two seconds while the dialog is open, so the file you just
    saved is picked by itself); Browse takes a file from anywhere.
-4. OK (or "Insert the file I downloaded"): the file comes in as a component named after it,
+4. "Keep in My Library" (on until it is switched off) keeps the part for other designs, with the
+   supplier and the part number asked for (my_library.py).
+5. OK (or "Insert the file I downloaded"): the file comes in as a component named after it,
    at the origin, and the Move dialog opens on it: the way Fusion's command ends, and the
    way the Data Panel's "Insert into Current Design" works.
 
@@ -25,6 +27,7 @@ import FreeCADGui as Gui
 
 from . import commands, log, preview, ui_icon_path, warn
 from . import hardware_catalog as core
+from . import my_library_core as library_core
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import Panel
 
@@ -92,6 +95,7 @@ class CataloguePanel(Panel):
         self.rows = suppliers()
         self.files = []
         self.browsed = ""
+        self.opened = False  # the supplier's page was opened from here: the part is theirs
         self._quiet = False
         self._build_form()
         self._show_suppliers(0)
@@ -163,6 +167,18 @@ class CataloguePanel(Panel):
         self.folder.setWordWrap(True)
         self.folder.setStyleSheet("color: #9aa4b2;")
         form.addRow("", self.folder)
+        self.keep = QtWidgets.QCheckBox("Keep in My Library")
+        self.keep.setObjectName("Fission180Catalogue_keep")
+        self.keep.setToolTip("The part is there for your other designs too: INSERT > My Library")
+        self.keep.setChecked(_prefs().GetBool("KeepInMyLibrary", True))
+        form.addRow("", self.keep)
+        self.category = QtWidgets.QComboBox()
+        self.category.setObjectName("Fission180Catalogue_category")
+        self.category.setEditable(True)
+        self.category.setToolTip("Where in My Library: choose one or type a new one")
+        self.category_label = QtWidgets.QLabel("Category")
+        self._fill_categories()
+        form.addRow(self.category_label, self.category)
         self.insert_button = QtWidgets.QPushButton("Insert the file I downloaded")
         self.insert_button.setObjectName("Fission180Catalogue_insert")
         form.addRow("", self.insert_button)
@@ -176,6 +192,34 @@ class CataloguePanel(Panel):
         self.open_button.clicked.connect(self._open_clicked)
         self.browse_button.clicked.connect(self._browse_clicked)
         self.insert_button.clicked.connect(self._insert_clicked)
+        self.keep.toggled.connect(self._keep_toggled)
+        self._keep_toggled(self.keep.isChecked())
+
+    # -- My Library -----------------------------------------------------------------------------
+    def _fill_categories(self):
+        from . import my_library_ui
+
+        self.category.addItems(my_library_ui.category_names())
+        self.category.setCurrentText(_prefs().GetString("LibraryCategory", "") or "Other")
+
+    @_safe
+    def _keep_toggled(self, on):
+        _prefs().SetBool("KeepInMyLibrary", bool(on))
+        self.category.setVisible(bool(on))
+        self.category_label.setVisible(bool(on))
+
+    def facts(self):
+        """What is known about the part: the supplier whose page was opened from here, and what was typed there."""
+        words = self.words.text().strip()
+        if not self.opened and not words:
+            return {}  # (a file from anywhere: nothing is guessed)
+        number = words if library_core.looks_like_a_number(words) else ""
+        return {
+            "supplier": self.supplier.currentText(),
+            "number": number,
+            "words": "" if number else words,
+            "link": self.address_now() if number else "",
+        }
 
     # -- suppliers ------------------------------------------------------------------------------
     def _show_suppliers(self, index):
@@ -273,6 +317,7 @@ class CataloguePanel(Panel):
             self.message.setText("⚠ %s" % exc)
             return
         if open_address(address):
+            self.opened = True
             self.message.setText("")
             self.folder.setText(
                 "Opened %s in your web browser. Download the part as STEP; it shows up here."
@@ -359,11 +404,22 @@ class CataloguePanel(Panel):
                 "model as STEP, then pick it here (or Browse)."
             )
             return False
+        keep = self.keep.isChecked()
+        category, facts = self.category.currentText().strip(), {}
+        if keep:
+            _prefs().SetString("LibraryCategory", category)
+            try:
+                facts = self.facts()
+            except core.CatalogueError:
+                facts = {}  # (an address that is none: the part comes in all the same)
         self.cleanup()
         preview.end_transaction(self.doc, abort=True)  # nothing was changed so far
         self._close()
         doc_name = self.doc.Name
-        QtCore.QTimer.singleShot(0, lambda: insert_file(path, doc_name))
+        if keep:
+            QtCore.QTimer.singleShot(0, lambda: keep_and_insert(path, doc_name, category, facts))
+        else:
+            QtCore.QTimer.singleShot(0, lambda: insert_file(path, doc_name))
         return True
 
     def reject(self):
@@ -384,6 +440,28 @@ class CataloguePanel(Panel):
         except Exception:
             pass
         super().cleanup()
+
+
+def keep_and_insert(path, doc_name, category, facts):
+    """The downloaded file into My Library, and that part into the design. A library that cannot be
+    written to does not hold the part back: it is inserted as before, and the person is told."""
+    from . import my_library, my_library_ui
+
+    try:
+        if doc_name in App.listDocuments():
+            App.setActiveDocument(doc_name)
+        entry, notes = my_library_ui._waiting(
+            lambda: my_library.add_step(path, category=category or library_core.OTHER, **facts)
+        )
+        for note in notes:
+            log("My Library: %s" % note)
+    except Exception as exc:
+        warn("My Library: %s was not kept: %s" % (os.path.basename(path), exc))
+        made = insert_file(path, doc_name)
+        if made:
+            commands.tell("Inserted, but not kept in My Library: %s" % exc)
+        return made
+    return my_library_ui.insert(entry)
 
 
 def insert_file(path, doc_name=None):

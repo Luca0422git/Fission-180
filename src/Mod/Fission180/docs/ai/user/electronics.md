@@ -136,6 +136,10 @@ look at the wires and traces, for they stay where they were. The message names e
 Not possible yet: a part with several symbols, such as a chip with four amplifiers drawn one by one. You can bring one in
 from a KiCad library, but not make one here.
 
+**May I sell what I make with them?** Yes. The parts that come with Fission 180 are free to use in your own designs, also in things
+you sell, and you need not name Fission 180. The exact words: [parts-license.md](parts-license.md). Parts you bring in from other
+libraries keep the terms their authors gave them.
+
 ## Files of KiCad and EAGLE
 
 **Open one.** `File > Open`, or drag the file (or the project's folder) onto the window. You get a new design with the schematic

@@ -946,7 +946,8 @@ COVERAGE = {
         "Insert STEP": "import_file (.step / .iges)",
         "Hardware...": "insert_hardware",
         "Insert Catalogue Part...": "no tool: it opens a supplier's website in the person's "
-        "browser; the STEP file they download comes in with import_file",
+        "browser; the STEP file they download comes in with import_file, or my_library (add) keeps it",
+        "My Library...": "my_library",
     },
     "configure": {
         "Create Configured Design": "edit_configurations (create)",
