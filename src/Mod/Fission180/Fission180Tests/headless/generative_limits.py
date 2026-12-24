@@ -60,8 +60,8 @@ def todays_limits():
     row = gen.rows(study)[0]
     check(row["state"] == core.UNCHECKED and "Generate again" in row["why"] and advised(study)[0] is None, "a raised limit, and less than 1.5 times that: not checked for it", (row["state"], row["why"]))
     obj, saved = gen.outcomes(study)[0], bodies.load_meta(gen.outcomes(study)[0], gen.OUT_PROP)
-    bodies.save_meta(obj, gen.OUT_PROP, dict(saved, safety=3.2, answers=[{"safety": 3.2, "movement": 0.2}]))
-    check(gen.rows(study)[0]["state"] == core.MEETS, "well above another limit: it holds", gen.rows(study)[0]["why"])
+    bodies.save_meta(obj, gen.OUT_PROP, dict(saved, safety=4.3, answers=[{"safety": 4.3, "movement": 0.2}]))
+    check(gen.rows(study)[0]["state"] == core.MEETS, "twice another limit: it holds on one mesh", gen.rows(study)[0]["why"])
     bodies.save_meta(obj, gen.OUT_PROP, saved)
     gen.change_settings(study, {"light": {"safety": 2.0}})
     row = gen.rows(study)[0]
@@ -304,7 +304,8 @@ def its_form():
         said = ai._form(row)
         check(said["result"] == ("Below the limits" if state == core.BELOW else "Close to the limit") and said["safety_factor"] == int(100 * numbers[0] + 1e-6) / 100, "and the answer to the AI", said)
     check("Take the solid body" in core.form_text(form(1.94)) or "take the solid body" in core.form_text(form(1.94)), "and the outcome's text", core.form_text(form(1.94)))
-    row = form(2.5)
+    check(core.form_state(form(2.5))[0] == core.UNCHECKED, "well above it on one mesh: not known", core.form_state(form(2.5)))
+    row = form(2.5, 2.5)
     check(core.form_state(row)[0] == core.MEETS and core.heading(row) == "Outcome 1: Meets the limits", "well above it: it holds", core.heading(row))
     gen.change_settings(study, {"light": {"safety": 4.0}})
     row = gen.row_of(obj)

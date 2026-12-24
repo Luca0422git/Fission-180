@@ -476,7 +476,7 @@ def near_aim(goal, row, over=None):
     return max(near, UNSURE) if row.get("unsure") else near
 
 
-# where the next try should come: a little above the band in which a pass is in doubt until a finer mesh says so too
+# where the next try should come: so far above that a finer mesh seldom turns the pass (under shape_study_core.ONE_PASS times there always is one)
 OVER = 1.04 * shape_study_core.NEAR  # times the safety factor asked
 CLOSE = 1.1  # the same for the lightest part once a real study has spoken: the finer mesh then decides about a narrow pass. (Every try
 # aimed at OVER: a milled part ended at 2.54 where 2 was asked, and three tries were never used, 2026-12-24)

@@ -32,8 +32,10 @@ dialogs and commands `shape_study_ui.py`; the 3D view and the card `shape_study_
 
 ## How the numbers are proven
 
-A pass by less than 1.25 times the wanted safety factor is checked again on a finer mesh, and the lower number counts. The 1.25 rests on
-the parts measured so far (brackets and bars; the largest gap between the usual and a much finer mesh was 1.19), not on a theory.
+A pass by less than twice the wanted safety factor is checked again on a finer mesh, and the lower number counts: one mesh alone cannot say how far
+it is off. It was 1.25 times, until a bar with a slot passed with 3.76 where 3 was asked: its rounded corners, 1.6 mm, were hardly seen by elements
+of 2 to 6 mm, and finer meshes gave 3.05 and 2.93. On Windows the first mesh came out a little different, and the same bar was red. The twice rests
+on the bodies measured so far, not on a theory: from the first mesh to the last, the safety factor fell by up to 1.58 times.
 
 **The edge of what is held.** A face held rigidly stops being held at its edge all at once. Some loads make a calculated stress there
 that has no highest value: every finer mesh finds a higher one (theory for steel: 1.22 times with elements half as big). Others make
@@ -135,7 +137,7 @@ least a quarter shorter, it is meshed once more with that place too; still not, 
 be checked on a finer mesh", in amber. A place far from deciding, or one that has the smallest elements there are, does not stop it. Long
 elements beside an inside crease between two flat faces of the new skin read the stress there far too low (one body: 85 MPa, then 108,
 156 and 246). So when the elements at the highest stress are longer than 0.2 of the narrower face there, which is as far as the mean reaches, a pass by less than 1.5 times is
-checked again, not 1.25. A crease that is not the highest place yet can be too (a body of 40.5 g: 2.32 at one corner, then 1.58, 1.54 and 1.54 at another, whose elements
+checked a third time too. A crease that is not the highest place yet can be too (a body of 40.5 g: 2.32 at one corner, then 1.58, 1.54 and 1.54 at another, whose elements
 had been too long). How much such elements hide was measured on 128 creases of four grown bodies, on an earlier mesh against the last one: up to 0.3 of
 the face the mean read 0.85 of the later one or more, with longer ones as little as 0.54, whatever the turn. So there is no green while a crease with elements longer than
 0.3 of its narrower face shows less than 1.9 times the wanted safety factor. A second look is also made for "somewhere between 1.80 and 2.53": from such elements neither number can be trusted. That goes for each load case by itself, and the next mesh gets shorter elements at every such crease and at those under 2.2 times (the 40 weakest, within the size below) and keeps those of the mesh before. (2.2: a crease that shows 1.89, 1.905 and 1.90 times on three meshes would turn the verdict each time.) A third mesh is made only when the number itself is still

@@ -283,11 +283,13 @@ class Tries(unittest.TestCase):
 
         self.assertTrue(again(self.goal, 2.0015))
         self.assertFalse(again(self.goal, 1.9))  # (it fails anyway)
-        self.assertFalse(again(self.goal, 2.0 * core.OVER))  # (where the first try aims)
+        self.assertTrue(again(self.goal, 2.0 * core.OVER))  # (where the first try aims: one mesh cannot say how far it is off)
+        self.assertFalse(again(self.goal, 2.0 * core.OVER, 2.0 * core.OVER))
+        self.assertFalse(again(self.goal, 4.1))
         self.assertTrue(again(self.goal, 2.45, 2.2))  # (another step like that, and it fails)
         self.assertFalse(again(self.goal, 2.45, 2.4))
         self.assertTrue(again({"goal": "stiff"}, 1.1))
-        self.assertFalse(again({"goal": "stiff"}, 1.83))
+        self.assertFalse(again({"goal": "stiff"}, 1.83, 1.8))
         self.assertFalse(core.good({"goal": "stiff"}, {"safety": None}))  # (no factor, no pass)
         self.assertFalse(core.good(self.goal, {"safety": 1.99}))
 
@@ -449,7 +451,7 @@ class Tries(unittest.TestCase):
         "ONCE": ([{"safety": 2.1}], "no answer", ""),
         "STILL_ROUGH": ([{"safety": s, "rough": True, "long": True, "cases": [{"safety": s, "rough": True, "long": True}]} for s in (2.8, 2.7, 2.65)], None, ""),
         "UNSEEN": ([{"safety": 2.6, "cases": [{"safety": 2.6, "least": 3.7}]}] * 4, None, ""),
-        "COARSE": ([{"safety": 3.4}], None, "1.2"),
+        "COARSE": ([{"safety": 4.1}], None, "1.2"),
         "RISING": ([{"safety": s} for s in (2.3, 2.2, 2.05)], None, ""),
         "SHARP": ([{"safety": 2.6, "sharp": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
         "OWN": ([{"safety": 3.4, "own": {"safety": 2.6, "at": (0.0, 0.0, 0.0)}}], None, ""),
@@ -492,19 +494,22 @@ class Tries(unittest.TestCase):
 
     def test_a_raised_limit_needs_a_new_check(self):
         """The checks look closer only at what could come under 1.5 times what they were made for: 3 times on three meshes that agree is no
-        pass by 2.5 where 2 was asked; 3.8 is. The solid and the form."""
+        pass by 2.5 where 2 was asked; 3.8 is. The solid and the form. One mesh alone is no pass under twice what is asked today."""
         chosen = copy.deepcopy(core.DEFAULTS)
         chosen["light"].update(on=True, safety=2.0, movement=0.0)
         goal, making = core.objectives(chosen)[0], core.makings(chosen)[0]
         for safety, today, state in ((3.0, 2.0, core.MEETS), (3.0, 1.5, core.MEETS), (3.0, 2.5, core.UNCHECKED), (3.8, 2.5, core.MEETS), (3.0, 3.5, core.BELOW)):
             for meshes in (1, 2, 3):
+                if meshes == 1 and today == 2.0:  # (no body is kept as a pass like that any more, and the same limits are not judged again)
+                    continue
                 with self.subTest(safety=safety, today=today, meshes=meshes):
                     body = {"safety": safety, "movement": 0.1, "mass": 0.05, "answers": [{"safety": safety, "movement": 0.1}] * meshes}
                     row = dict(body, goal=goal, making=making, state=core.MEETS, why="", notes=[], make={"level": 0, "words": ""}, form=dict(body, make=None))
                     chosen["light"]["safety"] = today
                     now = core.judged(row, chosen)
-                    self.assertEqual((now["state"], core.form_state(now)[0]), (state, state), now["why"])
-                    self.assertEqual("Generate again" in now["why"], state == core.UNCHECKED, now["why"])
+                    due = core.UNCHECKED if state == core.MEETS and meshes == 1 and safety < shape_study_core.ONE_PASS * today else state
+                    self.assertEqual((now["state"], core.form_state(now)[0]), (due, due), now["why"])
+                    self.assertEqual("Generate again" in now["why"], due == core.UNCHECKED, now["why"])
 
     def test_none_left_to_show(self):
         """"There is no outcome yet" was said of six that were hidden."""
@@ -565,7 +570,7 @@ class Tries(unittest.TestCase):
         row = {"title": "Outcome 1", "state": core.UNMADE, "stale": False, "goal": self.goal, "make": {"level": 2, "words": "No."}, "making": {"way": "mill"},
                "form": {"safety": 0.9, "movement": 0.1, "mass": 0.05, "answers": [{"safety": 0.9, "movement": 0.1}], "make": {"level": 0, "words": "x"}}}
         self.assertTrue(core.heading(row).endswith("Its editable form: below the limits"), core.heading(row))
-        well = dict(row, state=core.MEETS, make={"level": 0, "words": "Yes."}, form=dict(row["form"], safety=2.6, answers=[{"safety": 2.6, "movement": 0.1}]))
+        well = dict(row, state=core.MEETS, make={"level": 0, "words": "Yes."}, form=dict(row["form"], safety=2.6, answers=[{"safety": 2.6, "movement": 0.1}] * 2))
         self.assertEqual(core.form_state(well), (core.MEETS, ""))
         near = dict(well, form=dict(well["form"], near="It comes within 0.3 mm of Tool, and 2 mm were to stay free."))
         self.assertEqual(core.form_state(near), (core.UNMADE, near["form"]["near"]))

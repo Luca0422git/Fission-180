@@ -578,6 +578,9 @@ def verdict(found, wanted, movement=0.0):
 
 NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again with elements FINER times as big (2026-12-23, a
 ROUGH = 1.5  # the same when the elements at the highest stress are too long for the crease it is at (2026-12-24, a body: 2.43, then 1.72)
+ONE_PASS = 2.0  # times the wanted safety factor: only from there on a pass on one mesh counts, it cannot say how far it is off. (It was NEAR: a bar
+# with a slot, its corners of 1.6 mm hardly seen by the first mesh, had 3.76, then 3.05, then 2.93 of 3: green on Linux, whose first mesh came
+# out just over 3.75, red on Windows. The most a last mesh took off in the bodies of the records: 1.58 times, 2026-12-24)
 SEEN = 1.9  # with elements longer than 0.3 of its narrower face a crease can show as little as 0.54 of its stress (128 pairs of meshes, 2026-12-24)
 WATCH = 2.2  # ... and under it the next mesh gets shorter ones there: a crease beside SEEN is measured before it decides, not after (3.78, 3.81, 3.80 of 3.8)
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
@@ -661,10 +664,10 @@ def _unseen(found, wanted):
 
 
 def near_limit(found, wanted, movement=0.0):
-    """True when the body passes so narrowly that the size of the mesh could decide it."""
+    """True when the size of the mesh could decide it: a pass with less than ONE_PASS times what is wanted."""
     if verdict(found, wanted, movement)[0] != GOOD:
         return False
-    return found["safety"] < NEAR * wanted or _too_long(found, "rough", wanted) or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
+    return found["safety"] < ONE_PASS * wanted or _too_long(found, "rough", wanted) or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
 
 
 MESHES = 3  # a narrow pass is checked on so many meshes at most, and on one more when nothing but _only_unseen() is left
@@ -774,8 +777,8 @@ def together(answers, wanted, movement=0.0, failed=None):
     out["unjudged"] = answers[-1].get("unjudged")
     if len(answers) > 1:
         numbers = [shown(a["safety"], wanted) for a in answers]
-        said = "This close to the limit the check was made twice: safety factor %s, and %s with a finer mesh. The lower one counts." % tuple(
-            numbers) if len(answers) == 2 else "This close to the limit the check was made %d times, each time with a finer mesh: safety factor " \
+        said = "The check was made twice: safety factor %s, and %s with a finer mesh. The lower one counts." % tuple(
+            numbers) if len(answers) == 2 else "The check was made %d times, each time with a finer mesh: safety factor " \
             "%s and %s. The lowest one counts." % (len(answers), ", ".join(numbers[:-1]), numbers[-1])
         out["notes"] = [said] + list(out.get("notes") or [])
     if len(answers) > 1 and _only_unseen(answers, wanted, movement):

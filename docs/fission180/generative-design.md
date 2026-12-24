@@ -54,7 +54,7 @@ checked at most, and the lightest that holds stays.
 
 - The part says how many weights were tried. It is the lightest **of those**: a finer Detail may find a lighter one. When it is still
   much stronger than you asked, it says why it got no lighter.
-- One weight of a small part takes about three minutes when it holds with room to spare. Close to the limit the finer meshes add several
+- One weight of a small part takes about three minutes when it holds with twice what you asked for. Under that the finer meshes add several
   minutes each, and a finer Detail takes longer. The window says before you start how long all of it may
   take.
 - **The solids come first, the editable forms after them.** As soon as a part is in the list you can look at it in Explore and make a
@@ -62,7 +62,7 @@ checked at most, and the lightest that holds stays.
   computer, a minute and a half to make the form and eight and a half to check it once. Close to the limit it is checked up to four times.
 - **Cancel** while the forms are being made ends only the forms. Every part stays, and its text says when its form was not made or
   not checked. Before a part is in the list, Cancel throws it away.
-- A part that only just passes is checked again, up to three more times, each time with a finer mesh. The lowest number counts, and you can
+- A part that passes with less than twice the safety factor you asked for is checked again, up to three more times, each time with a finer mesh. The lowest number counts, and you can
   read them all.
 - **"Close to the limit"** means that the check has an answer, but not a settled one: "between 1.95 and 2.34" where you asked for 2, for
   example. The part may hold or not, so it is never recommended. A little more weight (a higher safety factor or target mass) helps, or
