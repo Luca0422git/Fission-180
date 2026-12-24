@@ -13,7 +13,7 @@ done, what was learned, what is next. Newest session goes at the top of the log.
   had been changed without a window (`compat.running_qt`), and the circuit tests had never run on Windows (now: all but two passed at once).
 - [ ] `track/partdown` (its session sends the commit; one squashed commit) and [ ] `next/generative` (many conflicts with simulation: keep both sides).
 - [ ] Then: the version number, `docs/fission180/dev/next-release-notes.md` into `CHANGELOG.md`, `core_id.sh` says whether a full build is needed.
-- Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy (in `package/rattler-build/recipe.yaml`).
+- Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy: it is in the finished Windows program (6.0.2 looked at).
 
 **0.1.0-beta.6.0.2 is out (2026-12-24 16:41 UTC, tag and `Release` on 19053ef496): `develop` is open.** Branches that started from
 `track/all` join `develop` now (`git merge origin/develop` first). Before a push that starts the tests, run all quick unit tests (under
