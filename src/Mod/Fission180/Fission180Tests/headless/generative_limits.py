@@ -651,6 +651,20 @@ def the_form_holds_and_the_solid_is_open():
         check(said["take"] == "the editable form" and said["result"] == "Not checked" and said["editable_form"]["result"] == "Meets the limits", "the AI reads which to take", said)
         check(gen._body_name(obj, "form") == "Design from Outcome 1" and gen.warning(row, kind="form") == "", "the form's body has no flaw", gen.warning(row, kind="form"))
         check(gen._body_name(obj).endswith("(not checked)") and gen.warning(row).endswith("Its editable form does: make that one instead."), "the solid's has, and points to the form", gen.warning(row))
+
+        class Ctx:  # (what the assistant's tools get)
+            need_doc = staticmethod(lambda: doc)
+            change = staticmethod(lambda work: work())
+
+        asked, real_make = [], gen.create_now
+        gen.create_now = lambda obj, kind, hide: asked.append(kind) or real_make(obj, kind, hide)
+        ai_study, ai.study_of = ai.study_of, lambda ctx, name: study
+        try:
+            for args in ({}, {"as": "solid"}):
+                ai.make_outcome(Ctx, args)
+        finally:
+            gen.create_now, ai.study_of = real_make, ai_study
+        check(asked == ["form", "solid"], "the assistant makes the form unless it is told the solid", asked)
         gen.change_settings(study, {"light": {"safety": 2.5}})
         row = gen.rows(study)[0]
         check(core.taken(row) is None and advised(study)[0] is None, "a limit it was not checked for: no form to take either", core.form_state(row))
