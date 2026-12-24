@@ -19,7 +19,7 @@ and say nothing: you print the part and find out then. This track attacked exact
 | ... another shape than the part built fresh | 8 | 0 |
 | All 27 parts, 349 edits: silently wrong | not run | 0 |
 | ... lost, and says so | not run | 1 edit |
-| Sizes to projected edges, 51 checks: wrong | 36 | 0 |
+| Sizes to projected edges, 51 checks: wrong (63 checks now) | 36 | 0 |
 | Things beside the timeline (milling, sections, component patterns...): wrong | 12 of 234 | 0 of 396 |
 | Mechanisms, linkages, gears, limits: wrong | 16 of 150 | 0 of 174 |
 
@@ -31,7 +31,9 @@ the new sizes. The fresh part never went through the repair code, so it is a fai
 - **Not run**: on the old code one of the 27 parts hangs FreeCAD, and there was no time for the others one by one.
 - **When**: the 349 edits ran in the afternoon of 23 December, part by part, and what they found was repaired and tried again.
   After the branches were joined, 72 of them (some of every part) ran at 17:39, and the plate and the base with all theirs
-  at 20:00: nothing lost, nothing wrong. The whole search has not run again on the joined version.
+  at 20:00: nothing lost, nothing wrong. After the last repairs of the night, 73 of them and 28 of other kinds (steps
+  switched off and on, deleted, put in between, the first sketch on another plane) ran again on the joined version: nothing lost, nothing wrong. The whole
+  search of 349 has not run again on it.
 - One more edit has no answer to compare with: a 2 mm wall of the machined part cannot be made fresh either.
 - **Speed**: Suppress and Unsuppress compute 5 to 20 % longer than before the branches were joined (a part of 21 steps, each
   switched off and on: 40 s instead of 38; one of 20 steps: 18 s instead of 16). The whole test designs were quicker than
@@ -105,6 +107,12 @@ The silent ones, worst first (each was a wrong part without a word):
     were loose afterwards. They follow their own corners now, there and back. A size from a projected edge that
     goes with its edge comes back with it too, with its formula (until you close the design: after opening
     it again you give the size anew, and the sketch says so).
+26. **The other sizes of a sketch when one size loses its edge.** A circle 12 mm from a window in a plate and 9 mm from the
+    plate's front edge; delete the window: the circle was 9 mm *outside* the front edge. The sketch said that a size was
+    gone, but not that the other one had changed sides. And when the window came back somewhere else, the 12 mm could be
+    on the wrong side of it, without a word: in a linked design a post stood 30 mm off. That last part was my own mistake of
+    this evening (sizes come back with their edge since then), found by the check of mechanisms. A size brings its side along
+    now, and one of which the side is not known stays away, and the sketch goes on saying so. Twelve checks watch it.
 
 And the loud ones (a step was red or switched off although its face was there):
 
@@ -181,9 +189,12 @@ All of these say so in words; none is silent.
 - **FreeCAD crashed once** in a long check of configurations (two parameters changed, a chamfer switched off). The same check
   ran three times more without it. I did not find the cause.
 - **One check failed once and passed in all of about 70 runs after it** (`picks_renumbered_check`: a design from before steps
-  remembered their faces, where a body on another body's top stayed 2 mm too low). Not explained either.
-- **Not run on the joined version**: the golden models and the whole check of Code steps (of that one only the parts about
-  picked faces, 84 checks, at 16:30). Both should run on GitHub before this goes further.
+  remembered their faces, where a body on another body's top stayed 2 mm too low). A likely cause was found and repaired
+  since: FreeCAD tells the copies of a pattern apart by a *random* number, and that number was read as part of a face's
+  name. I did not see the failure again, so I cannot prove that it was this.
+- **Not run by me on the joined version**: the golden models as a whole set (only the two checks that switch their last step
+  off and on and compare their answers, both green) and the whole set of window tests (only those that touch this work).
+  The check of Code steps is green on it.
 - FreeCAD's own naming of faces, in its compiled code, still has the faults it had. Everything here works
   around them in Python, so a step made by plain FreeCAD commands outside Fission 180 gets less help.
 
