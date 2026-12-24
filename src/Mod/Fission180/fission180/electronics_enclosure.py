@@ -245,10 +245,19 @@ def _few(names):
     return ", ".join(names[:3]) + (" and %d more" % (len(names) - 3) if len(names) > 3 else "")
 
 
-def _touches(place, box, x, y, radius):
-    """Whether a round standoff at (x, y) meets a part's box."""
+def _touches(shape, place, box, x, y, radius):
+    """Whether a round standoff at (x, y) meets a part under the board: its box first, then the part itself (a round one leaves
+    the corners of its box free)."""
+    import Part
+
     at = place.inverse().multVec(App.Vector(x, y, place.Base.z))
-    return math.hypot(max(box.XMin - at.x, 0, at.x - box.XMax), max(box.YMin - at.y, 0, at.y - box.YMax)) < radius - 1e-6
+    if math.hypot(max(box.XMin - at.x, 0, at.x - box.XMax), max(box.YMin - at.y, 0, at.y - box.YMax)) > radius - 1e-6:
+        return False
+    low, high = _heights(place, box)
+    post = Part.makeCylinder(radius, max(0.0, -low) + 1, App.Vector(x, y, low - 1))
+    moved = shape.copy()
+    moved.Placement = place.multiply(moved.Placement)
+    return low < 0 and post.common(moved).Volume > 1e-3
 
 
 def _past(solids, place, middle, way, edge):
@@ -392,7 +401,7 @@ def _plan(obj, design, value, chosen):
         low, high = _heights(place, box)
         if high > top + value["Above"] + 1e-6 or low < -value["Below"] - 1e-6:
             tall.append(fp.reference or fp.name)
-        if fp.side == "back" and any(_touches(place, box, x, y, value["Standoff"] / 2) for x, y, _d in plan.mounts):
+        if fp.side == "back" and any(_touches(there[fp.uid], place, box, x, y, value["Standoff"] / 2) for x, y, _d in plan.mounts):
             under.append(fp.reference or fp.name)
         near = _at_edge(face, place, box)
         if near is None or not chosen.get(fp.uid, _wants(fp, near)):
