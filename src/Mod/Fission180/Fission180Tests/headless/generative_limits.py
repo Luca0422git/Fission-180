@@ -251,13 +251,18 @@ def weak_ones_say_so():
     check(row["state"] == core.BELOW and "breaks" in gen.warning(row), "the warning says that it breaks", gen.warning(row))
     body = gen.create(obj)
     check(body.Label == "Design from Outcome 1 (below its limits)", "and so does the body's name", body.Label)
-    together, core_ = gen.shape_study_core.together, gen.shape_study_core
+    enough = gen.Run._enough
     for name, value in (("once", "no finer mesh"), ("rising", 14)):  # (1.73 of 2 stood there as "Not checked", with "Weaker than you asked for" as the reason, 2026-12-24)
-        core_.together = lambda *args, **kinds: dict(together(*args, **kinds), **{name: value})
+
+        def ended_so(self, *args, **kinds):
+            again, found, broke = enough(self, *args, **kinds)
+            return again, dict(found, **{name: value}) if found else found, broke
+
+        gen.Run._enough = ended_so
         try:
             gen.generate(study).wait(60)
         finally:
-            core_.together = together
+            gen.Run._enough = enough
         saved = bodies.load_meta(gen.outcomes(study)[-1], gen.OUT_PROP)
         check(saved["state"] == core.BELOW and "was found where 2 was asked" in saved["why"], "too weak is too weak, however its check ended (%s)" % name, (saved["state"], saved["why"]))
     gen.change_settings(study, {"margin": 21.0})
