@@ -1,5 +1,3 @@
-<!-- A copy of docs/fission180/parity/electronics-cooling.md for AI models, made by tools/fission180/make_ai_docs.py: edit the original, then run the script. -->
-
 # Parity spec: Electronics Cooling (outline 7.18)
 
 Fusion's Electronics Cooling study: how hot the parts of an enclosure get with heat sources, fans and the air around them.

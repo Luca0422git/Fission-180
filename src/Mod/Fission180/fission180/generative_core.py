@@ -38,7 +38,7 @@ DEFAULTS = {
     "version": FORMAT,
     # objectives: both may be on; each gives outcomes of its own
     "light": {"on": True, "safety": 2.0, "movement": None},
-    "stiff": {"on": False, "mass": None},  # kg; None = 30 % of the space
+    "stiff": {"on": False, "mass": None},  # kg; None = 30 % of the space, more where that is too weak for light's safety factor
     "ways": {
         FREE: {"on": True},
         PRINT: {"on": False, "up": ["+z"], "angle": 45.0},
@@ -181,7 +181,7 @@ def objectives(chosen):
     if chosen["light"]["on"]:
         rows.append({"goal": LIGHT, "safety": chosen["light"]["safety"], "movement": chosen["light"]["movement"]})
     if chosen["stiff"]["on"]:
-        rows.append({"goal": STIFF, "mass": chosen["stiff"]["mass"]})
+        rows.append({"goal": STIFF, "mass": chosen["stiff"]["mass"], "safety": chosen["light"]["safety"]})
     return rows
 
 
@@ -235,6 +235,13 @@ def step_for(box, chosen):
     return max(step, max(sides) / 400.0)
 
 
+def through(design, keep, axis):
+    """The cubes a part cut along `axis` may use: where anything is in the way within the sheet, all of that column stays free."""
+    others = tuple(a for a in range(3) if a != axis)
+    layers = design.any(axis=others).reshape([-1 if a == axis else 1 for a in range(3)])
+    return design & ~(layers & ~design & ~keep).any(axis=axis, keepdims=True)
+
+
 # -- the optimizer's target against the real study's answer ----------------------------------------
 def near_aim(goal, row):
     """How near the real study found a try to where it should come: 1 = there, more = too weak or too soft, though it may
@@ -273,6 +280,18 @@ def _mass_at(rows, goal):
     return mass * float(min(max(near ** (1.0 / steep), 0.6), 1.7))
 
 
+def mass_for(goal, tries, least=0.0, most=float("inf")):
+    """kg: the mass at which these bodies would come where they should, from what is known of them ("found"), or None when
+    they are there already, nothing is known, or no such mass fits."""
+    if not tries or any(not t["mass"] or near_aim(goal, t) is None for t in tries):
+        return None
+    if near_aim(goal, tries[-1]) <= 1.0:
+        return None
+    grown = max(tries[-1]["mass"] - least, 0.0)  # (what was kept gets no thicker: all of it has to come from what grew)
+    mass = max(_mass_at(tries, goal), least + 1.05 * grown)
+    return float(mass) if tries[-1]["mass"] < mass <= most else None
+
+
 def next_try(goal, tries, least=0.0, most=float("inf")):
     """{"mass": kg, "shape": number or None} of the next try, or None when no other one is worth it.
     tries: [{"shape": which search it came from, "found" (the real study's safety factor), "moved", "mass", "wanted" (the mass
@@ -283,8 +302,10 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
     gets steadily stronger with its weight: that is how the limit is met, with the shape that gets there lightest. Where none
     does (shape None) a new search is made for the mass. A body that holds is not the end while tries are left: a thinner one, and
     then another search with less material, may hold too."""
-    if goal["goal"] != LIGHT or not tries or len(tries) >= TRIES:
+    if not tries or len(tries) >= TRIES:
         return None
+    if goal["goal"] != LIGHT and (goal.get("mass") or any(t["good"] for t in tries)):
+        return None  # (the stiffest part: a mass that was asked for stays; without one it gets heavier until it holds)
     if any(not t["mass"] or near_aim(goal, t) is None for t in tries):
         return None
     lines = []  # (mass where it should come, shape, the mass to try, whether it may get there, its tries)
@@ -298,21 +319,25 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
     def tried(mass, mine):  # (or it came out at another weight than it was asked for)
         return any(abs(mass / m - 1.0) < 0.004 for t in mine for m in (t["mass"], t.get("wanted")) if m)
 
+    def stuck(mass, mine):  # (thicker, or thinner, this shape came out as the same body again)
+        return any((mass > t["mass"]) == (other > t["mass"]) for t in mine for other in t.get("stuck") or ())
+
     lines.sort(key=lambda line: line[0])
     best = min((t for t in tries if t["good"] and t.get("met", True)), key=lambda t: t["mass"], default=None)
     for _wish, shape, mass, there, mine in lines:
         # (with one that holds, only what would be worth it: some lighter)
-        if there and not tried(mass, mine) and (best is None or mass < WORTH * best["mass"]):
+        if there and not tried(mass, mine) and not stuck(mass, mine) and (best is None or mass < WORTH * best["mass"]):
             return {"mass": float(mass), "shape": shape}
     mass, shape, edge, _there, mine = lines[0]
     if best is not None:  # (a shape with less in it may hold as well: its strength is another one's)
         mass = max(min(mass, LOWER * best["mass"]), least + (1 - THICKER) * (best["mass"] - least))
         if mass >= WORTH * best["mass"]:
             return None
-    new = mass > 1.02 * least and all(abs(mass / t["mass"] - 1.0) > 0.02 for t in tries)
+    # (nor what a search was made for before, whose body came out sound only with thicker ribs)
+    new = mass > 1.02 * least and all(abs(mass / m - 1.0) > 0.02 for t in tries for m in (t["mass"], t.get("searched")) if m)
     if new and len(lines) < SEARCHES:
         return {"mass": float(min(mass, most)), "shape": None}
-    if best is not None or tried(edge, mine) or not least < edge <= most:
+    if best is not None or tried(edge, mine) or stuck(edge, mine) or not least < edge <= most:
         return None
     return {"mass": float(edge), "shape": shape}
 
@@ -332,8 +357,8 @@ def good(goal, found):
 
 
 def asked_of(goal):
-    """(safety factor, movement in mm or 0) the finished body has to keep: the stiffest part must at least not bend for good."""
-    return (goal["safety"], goal.get("movement") or 0.0) if goal["goal"] == LIGHT else (1.0, 0.0)
+    """(safety factor, movement in mm or 0) the finished body has to keep."""
+    return goal.get("safety", 1.0), goal.get("movement") or 0.0
 
 
 def doubtful(goal, found):
@@ -525,14 +550,29 @@ def makeability(points, triangles, making, kept=()):
 
 
 # -- an outcome's state, and which one to take -----------------------------------------------------
-MEETS, BELOW, UNCHECKED, FAILED, CANCELLED = "meets", "below", "unchecked", "failed", "cancelled"
+MEETS, UNMADE, BELOW, UNCHECKED, FAILED, CANCELLED = "meets", "unmade", "below", "unchecked", "failed", "cancelled"
 STATES = {
     MEETS: "Meets the limits",
+    UNMADE: "Strong enough, but not as asked",  # (the way of making, or the thinnest wall: state_text says which)
     BELOW: "Below the limits",
     UNCHECKED: "Not checked",
     FAILED: "Failed",
     CANCELLED: "Cancelled",
 }
+
+
+_NOT_SO = {
+    PRINT: "Strong enough, but printed like this it needs many supports",
+    MILL: "Strong enough, but cannot be milled like this",
+    CUT: "Strong enough, but cannot be cut like this",
+}
+
+
+def state_text(row):
+    """An outcome's state for the person."""
+    if row["state"] == UNMADE and row["make"]["level"] == 2:
+        return _NOT_SO.get(row["making"]["way"], STATES[UNMADE])
+    return STATES[row["state"]]
 
 
 def fmt(value, digits=4):
@@ -592,11 +632,12 @@ def reasons(rows, say_mass=None, say_length=None):
             return None, "There is no outcome yet: Generate makes them."
         if any(r.get("stale") for r in rows):
             return None, "The study was changed since these outcomes were made: Generate again."
-        if any(r["state"] == MEETS and r["make"]["level"] < 2 for r in rows):
-            able = [r for r in rows if r["state"] == MEETS and r["make"]["level"] < 2]
-            return None, "None is recommended. " + " ".join("%s: %s" % (r["title"], r.get("why") or "it did not keep everything that was asked.") for r in able[:3])
-        if any(r["state"] == MEETS for r in rows):
-            return None, "What is strong enough here cannot be made well the way that was asked: allow supports, more tool directions or another way."
+        unmade = [r for r in rows if r["state"] == UNMADE]
+        if unmade:
+            words = "None is recommended. " + " ".join("%s: %s" % (r["title"], r["why"]) for r in unmade[:3])
+            if any(r["make"]["level"] == 2 for r in unmade):
+                words += " More tool directions, another build direction or another way of making may do it."
+            return None, words
         if checked:
             return None, (
                 "None is recommended: no outcome kept the limits when it was checked with a Static Stress study. "
@@ -624,7 +665,7 @@ def reasons(rows, say_mass=None, say_length=None):
         if light:
             words += " (%s asked)" % fmt(row["goal"]["safety"], 3)
     words += ". " + row["make"]["words"]
-    lighter = [r for r in rows if r is not row and r["state"] == MEETS and r["mass"] and light and r["mass"] < row["mass"]]
+    lighter = [r for r in rows if r is not row and r["state"] in (MEETS, UNMADE) and r["mass"] and light and r["mass"] < row["mass"]]
     if lighter:
         words += " %s is lighter but harder to make." % lighter[0]["title"]
     return row, words

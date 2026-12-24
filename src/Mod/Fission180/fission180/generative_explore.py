@@ -72,7 +72,7 @@ def label_text(row, say):
     if row.get("stale"):
         lines.append("out of date")
     elif row["state"] != core.MEETS:
-        lines.append(core.STATES[row["state"]].lower())
+        lines.append(core.state_text(row).lower())
     return "\n".join(lines)
 
 
@@ -417,7 +417,7 @@ class Chart(QtWidgets.QWidget):
 def facts(row, say):
     """All there is to say about one outcome."""
     lines = [
-        "%s: %s" % (row["title"], "Out of date" if row["stale"] else core.STATES[row["state"]]),
+        "%s: %s" % (row["title"], "Out of date" if row["stale"] else core.state_text(row)),
         "%s, %s" % (core.way_text(row["making"]), row["material"]),
         "Mass %s" % say.mass(row["mass"]),
     ]
@@ -616,7 +616,7 @@ class ExplorePanel(QtWidgets.QWidget):
             words = "%s%s\n%s, %s%s" % (
                 "★ " if r["name"] == self.best else "", r["title"], self.say.mass(r["mass"]),
                 "SF %s" % core.fmt(r["safety"], 3) if r.get("safety") else "not checked",
-                "\nout of date" if r["stale"] else "" if r["state"] == core.MEETS else "\n" + core.STATES[r["state"]].lower(),
+                "\nout of date" if r["stale"] else "" if r["state"] == core.MEETS else "\n" + core.state_text(r).lower(),
             )  # fmt: skip
             item = QtWidgets.QListWidgetItem(words)
             item.setData(QtCore.Qt.UserRole, r["name"])
@@ -647,7 +647,7 @@ class ExplorePanel(QtWidgets.QWidget):
                 _Number(core.fmt(r.get("safety"), 3), r.get("safety")),
                 _Number(self.say.length(r.get("movement")), r.get("movement")),
                 _Number({0: "yes", 1: "with some help", 2: "hard"}[r["make"]["level"]], r["make"]["share"]),
-                QtWidgets.QTableWidgetItem("Out of date" if r["stale"] else core.STATES[r["state"]]),
+                QtWidgets.QTableWidgetItem("Out of date" if r["stale"] else core.state_text(r)),
             ]
             for column, cell in enumerate(cells):
                 cell.setToolTip(facts(r, self.say))

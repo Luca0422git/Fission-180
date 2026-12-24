@@ -410,6 +410,14 @@ class Loads:
         total = sum(down[a : a + nx, b : b + ny, c : c + nz] for a, b, c in fem.CORNERS)
         return total * (self.problem.density * self.problem.grid.cell_volume / 8)
 
+    def heavy(self, moves, value):
+        """0..1: how much of the goal of the whole part, `value`, its own weight makes."""
+        if value <= 0 or not any(p is not None for p in self.pulls):
+            return 0.0
+        solid = self.problem.solid
+        own = sum(w * float(self._weigh(u, p)[solid].sum()) for w, u, p in zip(self.weights, moves, self.pulls) if p is not None)
+        return min(max(own / value, 0.0), 1.0)
+
     @staticmethod
     def _sprung(solver, u):
         if solver.springs is None:
@@ -506,6 +514,9 @@ def _patches(grid, nodes):
     return [np.flatnonzero(which == n) for n in range(1, count + 1)]
 
 
+SMALL = 0.01  # of the forces of the biggest load case: so small a load is worth nothing to the goal, and a rib is enough
+
+
 def _carrying(problem, density):
     """(bool cells: the pieces that carry something: they touch a load and a constraint; one bool: the loads hang together
     with a constraint, but for a small part of them; bool cells: around the loads that do not)."""
@@ -515,6 +526,7 @@ def _carrying(problem, density):
         return lost.copy(), False, lost
     carry = np.zeros(count + 1, bool)
     joined = True
+    most = max(float(np.sqrt((case.forces**2).sum(axis=1)).sum()) for case in problem.cases)
     for case in problem.cases:
         held = np.concatenate([case.held[case.axes.any(axis=1)], case.guided])
         at_held = np.zeros(count + 1, bool)
@@ -536,7 +548,7 @@ def _carrying(problem, density):
                         cell = at - corner[:, None]
                         cell = cell[:, ((cell >= 0) & (cell < np.array(density.shape)[:, None])).all(axis=0)]
                         lost[tuple(cell)] = True
-            joined &= bool(alone <= size.sum() / 3)
+            joined &= bool(alone <= max(size.sum() / 3, SMALL * most))
         else:
             sizes = np.bincount(labels.reshape(-1), minlength=count + 1) * at_held
             carry[np.argmax(sizes)] = True
@@ -891,7 +903,7 @@ def _lightest(problem, options, tuning, progress):
         try:
             run = _rounds(problem, ask, inside, loads, tell)
             result = _finish(problem, ask, inside, loads, run, exact=False)
-            poor = _softness(result, run.least, tuning, kept_share) > 1
+            poor = _softness(result, run.least, tuning, kept_share, run.heavy) > 1
             if poor and carried_on:
                 start = None  # the same share again, from the beginning
                 continue
@@ -1026,6 +1038,7 @@ def _stiffest(problem, options, tuning, loads, progress):
     asked = options.thinnest or tuning.radius
     kept_share = _idle(problem)
     best, bad, failed, finer = None, 0.0, None, False
+    heavy = 0.0
     at = 0.0  # (the bar of progress goes on where it stood)
 
     def tell(fraction, words, density):
@@ -1034,14 +1047,15 @@ def _stiffest(problem, options, tuning, loads, progress):
         return progress is None or progress(at, words, density)
 
     def run(ask, more):
-        nonlocal best, bad, failed
+        nonlocal best, bad, failed, heavy
         try:
             out = _rounds(problem, ask, more, loads, tell)
             result = _finish(problem, ask, more, loads, out)
         except TooLittle as error:
             failed = failed or error
             return None
-        soft = _softness(result, out.least, tuning, kept_share)
+        heavy = out.heavy
+        soft = _softness(result, out.least, tuning, kept_share, out.heavy)
         if best is None or result.compliance < best.compliance:
             best, bad = result, soft
         return result
@@ -1098,7 +1112,10 @@ def _stiffest(problem, options, tuning, loads, progress):
         )
         best.notes.insert(
             0,
-            f"This shape is poor: {best.part * 100:.3g} % of the material carries only {best.full / best.compliance * 100:.2g} % of "
+            f"This shape is poor: under its own weight it gives far more than {best.part * 100:.3g} % of the material has to. To do "
+            f"better, {advice}"
+            if heavy > 0.5
+            else f"This shape is poor: {best.part * 100:.3g} % of the material carries only {best.full / best.compliance * 100:.2g} % of "
             f"the load that the whole part does at the same movement. To do better, {advice}",
         )
     elif best.efficiency and best.efficiency < SOFT:
@@ -1138,15 +1155,22 @@ def _worth(result, kept):
     return result.efficiency * result.part / max(result.part - kept, 0.1 * result.part) if result.efficiency else None
 
 
-def _softness(result, least, tuning, kept=0.0):
+def _softness(result, least, tuning, kept=0.0, heavy=0.0):
     """How bad a shape is; over 1 is poor. Three signs: far softer than usual for its weight, far softer than its own first,
-    soft stage, and a judged part that has come apart."""
+    soft stage, and a judged part that has come apart.
+
+    heavy: how much of the whole part's goal its own weight makes (Loads.heavy). Under a load a part of the share s cut
+    from the whole one in its width alone has the goal full / s, and that is the efficiency 1. Under its own weight it
+    carries less too, and the goal is full * s: the efficiency would read 1 / s^2 for the same plain bar, so that is taken
+    off again. The first stage is no yardstick there: material half full weighs less and is hardly softer."""
     if not tuning.weak or not result.compliance > 0:
         return 0.0
     worth = _worth(result, kept)
+    if worth:
+        worth *= (1 - heavy * (1 - result.part)) ** 2
     signs = [tuning.poor / worth if worth else 0.0]
     if least > 0:
-        signs.append(result.compliance / least / tuning.weak)
+        signs.append(result.compliance / least / tuning.weak * (1 - heavy))
     if result.history and tuning.erode:
         signs.append(result.history[-1][1] / result.compliance / tuning.lost)
     return min(max(signs), 1.0) if worth and worth >= 1 else max(signs)  # (stiffer than usual is never poor)
@@ -1186,7 +1210,8 @@ def _rounds(problem, options, tuning, loads, progress):
     chain = Chain(design, keep, mirrors, blur, _made(options, problem))
     notes = []
 
-    full = loads.solve(np.where(problem.solid, 1.0, 0.0), tuning)[0]
+    full, _slope, _each, moves = loads.solve(np.where(problem.solid, 1.0, 0.0), tuning)
+    heavy = loads.heavy(moves, full)
     if loads.left > 0.1:
         raise VoxelError("The calculation of the whole part does not settle: something in it is hardly held.")
     even = float(np.clip((target - kept) / max(design.sum(), 1), 0.0, 1.0))
@@ -1268,7 +1293,7 @@ def _rounds(problem, options, tuning, loads, progress):
         elif tuning.hopeless and least > 0 and stage == 3 and history[-1][1] > tuning.hopeless * least:
             raise TooLittle("Ribs this thick cannot carry the load with so little material.")
     out.chain, out.x, out.sharp, out.radius, out.target = chain, x, sharp, radius, target
-    out.full, out.history, out.notes, out.least = full, history, notes, least
+    out.full, out.heavy, out.history, out.notes, out.least = full, heavy, history, notes, least
     return out
 
 

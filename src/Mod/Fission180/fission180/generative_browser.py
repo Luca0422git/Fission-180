@@ -94,14 +94,14 @@ def _visible(body):
 def objective_text(chosen, units):
     out = []
     if chosen["light"]["on"]:
-        words = "light, safety factor %s" % core.fmt(chosen["light"]["safety"], 3)
+        words = "light"
         if chosen["light"]["movement"]:
             words += ", at most %s" % score.format_quantity(chosen["light"]["movement"], "length", 3, units["length"])
         out.append(words)
     if chosen["stiff"]["on"]:
         mass = chosen["stiff"]["mass"]
         out.append("stiffest" + (" of %s" % score.format_quantity(mass, "mass", 3, units["mass"]) if mass else ""))
-    return "; ".join(out) or "none"
+    return "; ".join(out) + ", safety factor %s" % core.fmt(chosen["light"]["safety"], 3) if out else "none"
 
 
 def _study(study, active):
@@ -149,7 +149,7 @@ def _outcomes(study):
             "%s: %s, %s" % (r["title"], core.way_text(r["making"]), score.format_quantity(r["mass"], "mass", 3, units["mass"])),
             "gen_outcome", OUTCOME, r["name"], None, study=study.Name, object_label=r["title"],
         )  # fmt: skip
-        tips = [r["material"], core.STATES[r["state"]]]
+        tips = [r["material"], core.state_text(r)]
         if best is not None and best["name"] == r["name"]:
             node["active"] = True
             tips.insert(0, "Recommended")

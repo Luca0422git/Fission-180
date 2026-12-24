@@ -22,7 +22,7 @@ def _one(answer, run):
     (row,) = data["outcomes"]
     study = gen.studies(run.doc())[-1]
     solid = gen.solid_of(gen.outcomes(study)[0])
-    space = gen.Space(study)
+    space = gen.Space(study, gen.rows(study)[0]["making"])
     if not solid.isValid() or len(solid.Solids) != 1:
         return "not one valid solid"
     if sum(s.common(solid).Volume for s in space.taken) > 1e-3:

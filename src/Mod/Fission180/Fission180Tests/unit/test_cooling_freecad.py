@@ -6,7 +6,7 @@ FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 import re
 import unittest
 
-from .test_sim_studies_freecad import _command, _run
+from Fission180Tests.unit.test_sim_studies_freecad import _command, _run
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")

@@ -23,6 +23,7 @@ SIDES = {"+x": (0, 1), "-x": (0, -1), "+y": (1, 1), "-y": (1, -1), "+z": (2, 1),
 ROUND = 1.0 - 1.0 / math.sqrt(2.0)  # of the radius: so much wider, a square corner is cut clear
 CELLS = 12.0  # of the finer grid in the cutter's radius
 FAR = 1e3
+COLLAR, FULL, REACH = 0.6, 1.5, 2.5  # cubes: how thick what lies round a kept body is where something grew on it, how far that goes on, and in what length it then runs out
 ROUNDED = 3.0  # cubes: the radius (it comes out nearer 2.5) in the corner between a kept body and what grew on it
 SPARE = 0.2  # cubes: the rule is kept for a cutter with so much more radius; making facets of the surface takes about that
 
@@ -61,10 +62,15 @@ def _mean(layer, k):
 
 
 def blended(depth, held):
+    """joined's field alone."""
+    return joined(depth, held)[0]
+
+
+def joined(depth, held):
     """The depth field with the corner between a kept body and what grew on it rounded out, by ROUNDED cubes: a sharp inner
-    corner is where a part breaks first, and where the check finds a stress that has no end."""
+    corner is where a part breaks first, and where the check finds a stress that has no end. Returns (field, the cubes round the seam where the surface runs out on the kept body's faces, or None)."""
     if held is None or not (np.asarray(held) > 0.5).any():
-        return depth
+        return depth, None
     from scipy import ndimage
 
     k = 2 if depth.size < 400000 else 1
@@ -79,12 +85,28 @@ def blended(depth, held):
         return [f.reshape(size).mean(axis=(1, 3, 5)) / k for f in both]
 
     inside, own = np.asarray(held) > 0.5, _held_depth(held)
+    collar, zone = _collar(depth, inside, own)
+    depth = np.where(zone, np.where(inside, collar, np.maximum(depth, collar)), depth)
     out, before = closed(np.where(inside, own, np.maximum(depth, own)))
     alone, bodies = closed(own)
     near = ndimage.distance_transform_edt(~inside) <= ROUNDED + 1.0
     # (a corner or a gap that the kept bodies have themselves stays)
     some = near & ~inside & (out > before + 0.1) & (alone <= bodies + 0.1)
-    return _carried_in(np.where(some, np.maximum(depth, out), depth), inside)
+    return _carried_in(np.where(some, np.maximum(depth, out), depth), inside), zone
+
+
+def _collar(depth, inside, own):
+    """The kept body a little thicker where something grew on it, COLLAR cubes, running out to nothing a few cubes further along its
+    faces. Without it a rib as wide as the body ended a hair beside the body's own edge and left a groove along that edge: the highest
+    stress of the whole part lay there, up to four times what the rib had (2026-12-24). Returns (the body with it as a field, the cubes where that
+    counts: until its surface lies a little inside the body)."""
+    from scipy import ndimage
+
+    grew = (depth > 0.0) & ~inside & (ndimage.distance_transform_edt(~inside) <= 1.5)
+    if not grew.any():
+        return depth, np.zeros(depth.shape, bool)
+    more = COLLAR * (1.0 - np.maximum(ndimage.distance_transform_edt(~grew) - FULL, 0.0) / REACH)
+    return _grow(own, 0.0) + more, more > np.where(inside, -0.3, -0.7)
 
 
 def _carried_in(depth, inside):
@@ -112,10 +134,10 @@ def _held_depth(held):
     return np.where(deep, 1.0, np.where(held > 0.02, held - 0.5, -FAR))
 
 
-def bare(depth, held):
+def bare(depth, held, zone=None):
     """The depth field with the surface a little inside a kept body wherever nothing grows on it. Smoothing and moving the
     surface for the volume else lay a skin on the body's own faces, half a cube thick at most, with shadows of its own; the
-    body itself is put in exactly in the end."""
+    body itself is put in exactly in the end. zone: the cubes that stay as they are."""
     if held is None:
         return depth
     inside = np.asarray(held) > 0.5
@@ -124,15 +146,36 @@ def bare(depth, held):
         for way in (1, -1):
             beside = np.roll(np.where(inside, FAR, np.abs(np.minimum(depth, 0.0)) + np.where(depth > 0, FAR, 0.0)), way, axis=axis)
             least = np.minimum(least, beside)
-    return np.where(inside & (least < 0.5 * FAR), np.minimum(depth, 0.25 * least), depth)
+    some = inside & (least < 0.5 * FAR)
+    return np.where(some if zone is None else some & ~zone, np.minimum(depth, 0.25 * least), depth)
 
 
 class Outline:
     """Cutting: every layer across `along` ("x", "y", "z") has the same outline. The mean of the layers' depth is taken for all of
-    them, without the places inside kept bodies, where the depth is only guessed."""
+    them, without the places inside kept bodies, where the depth is only guessed.
+    avoid: [(points, triangles)] closed bodies that stay free: what one takes anywhere in the sheet stays free all through."""
 
-    def __init__(self, along):
+    def __init__(self, along, avoid=()):
         self.axis = "xyz".index(along)
+        self.avoid = [(np.asarray(p, float), np.asarray(t, np.int64)) for p, t in avoid]
+        self._free = None
+
+    def __getstate__(self):
+        return dict(self.__dict__, _free=None)
+
+    def free(self, grid, pad):
+        """How deep each column lies in what stays free (cubes), or None."""
+        from . import voxelize_core
+
+        if not self.avoid:
+            return None
+        key = (tuple(grid.shape), float(grid.step), pad)
+        if self._free is None or self._free[0] != key:
+            share = np.zeros(grid.shape)
+            for points, triangles in self.avoid:
+                share = np.maximum(share, voxelize_core.fill(grid, points, triangles))
+            self._free = (key, np.pad(share, pad))
+        return self._free[1]
 
     def apply(self, depth, grid, pad, held=None):
         layers = np.moveaxis(np.clip(blended(np.asarray(depth, float), held), -3.0, 3.0), self.axis, 0)
@@ -141,6 +184,12 @@ class Outline:
             count = np.where(np.moveaxis(np.asarray(held), self.axis, 0) > 0.5, 1e-6, 1.0)  # (kept all through: any will do)
         inner = slice(pad, layers.shape[0] - pad)
         one = (layers[inner] * count[inner]).sum(axis=0) / count[inner].sum(axis=0)
+        free = self.free(grid, pad)
+        if free is not None:
+            free = np.where(np.asarray(held) > 0.5, 0.0, free) if held is not None else free
+            flat = np.moveaxis(free, self.axis, 0).max(axis=0)
+            if (flat > 0.02).any():
+                one = np.minimum(one, -_grow(np.where(flat > 0.02, flat - 0.5, -FAR), 0.2))
         return np.moveaxis(np.broadcast_to(one, layers.shape), 0, self.axis).copy()
 
     def exact(self, made):
@@ -388,7 +437,10 @@ class Rule:
     def apply(self, depth, grid, pad, held=None):
         """The depth field with the rule kept. held: 0..1, the kept bodies' part of each cube (same shape): material too, but
         there already and not to be changed."""
-        depth = bare(blended(np.asarray(depth, float), held), held)
+        depth = np.asarray(depth, float)
+        if held is not None:
+            depth, zone = joined(depth, held)
+            depth = bare(depth, held, zone)
         free = self.free(grid, pad)
         if free is not None:
             depth = np.minimum(depth, -free)

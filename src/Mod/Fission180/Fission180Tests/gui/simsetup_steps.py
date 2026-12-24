@@ -394,9 +394,31 @@ def items(category=None):
     return sim().items(study, category) if study is not None else []
 
 
+def light_caught_up():
+    """Has the Pre-check light had its look at the latest change? It follows the design on a clock of its own, every
+    half second, and the browser on another one: "the app has settled" says nothing about the light. (A slow light
+    follows an Undo or Redo at once, everything else once the design rests: that is not waited for here.)"""
+    from fission180 import contact_progress, doc_epoch, simulation_ui
+
+    now = simulation_ui.STATE
+    timer = now["timer"]
+    if not now["on"] or timer is None or not timer.isActive():
+        return True
+    if now.get("light_slow") and doc_epoch.undos() == now.get("light_undos"):
+        return True
+    if doc_epoch.busy() or contact_progress.busy():
+        return True
+    doc = App.ActiveDocument
+    study = simulation_ui.active_study(doc) if doc is not None else None
+    return now["light_key"] == (doc_epoch.key(), study.Name if study is not None else None, now["on"])
+
+
 def light():
+    """The Pre-check light as a person sees it a moment later: "green" / "yellow" / "red" / None. (Without the wait an
+    Undo was looked at before the light's turn: sim_setup_browser, 2026-12-24.)"""
     from fission180 import simulation_ui
 
+    h.wait_for(light_caught_up, "the Pre-check light follows the latest change")
     return simulation_ui.light()
 
 
