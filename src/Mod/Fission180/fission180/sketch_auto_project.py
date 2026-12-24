@@ -883,6 +883,9 @@ def put_in_place(sketch, old, obj, name, defining, crossing, recompute=False):
     was projected."""
     import Sketcher
 
+    from . import projected_curves, sketch_sides
+
+    sides = sketch_sides.noted(sketch) or sketch_sides.sides_of(sketch)
     geos = list(sketch.ExternalGeo)
     links = {}  # reference -> its numbers
     for number in old:
@@ -901,11 +904,12 @@ def put_in_place(sketch, old, obj, name, defining, crossing, recompute=False):
         remap = {old[0]: (next(iter(new)), _other_way(geos[-old[0] - 1], made[0]))}
     else:
         remap = _pairs({n: geos[-n - 1] for n in old}, new)
-    kept, dropped = [], 0
-    for constraint in sketch.Constraints:
+    kept, dropped, gone = [], 0, set()
+    for i, constraint in enumerate(sketch.Constraints):
         refs = [getattr(constraint, a) for a in ("First", "Second", "Third")]
         if any(r in idents and r not in remap for r in refs):
             dropped += constraint.Type != "InternalAlignment"
+            gone.add(i)
             continue
         for attr, pos in (("First", "FirstPos"), ("Second", "SecondPos"), ("Third", "ThirdPos")):
             value = getattr(constraint, attr)
@@ -916,6 +920,10 @@ def put_in_place(sketch, old, obj, name, defining, crossing, recompute=False):
                 if swap and at in (1, 2):
                     setattr(constraint, pos, 3 - at)
         kept.append(constraint)
+    projected_curves.went(sketch, sketch.Constraints, gone, sides=sides)
+    if gone:
+        left = [sides.get(i) for i in range(len(kept) + len(gone)) if i not in gone]
+        sketch_sides.renumbered(sketch, {i: side for i, side in enumerate(left) if side})
     sketch.Constraints = kept
     new_ids = [Sketcher.ExternalGeometryFacade(g).Id for g in made]
     ids = auto_ids(sketch)

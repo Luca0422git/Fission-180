@@ -53,8 +53,10 @@ All there, all 269 stored settings the same. No setting, file name or AI tool of
 - A real update on Windows, on a real Linux computer and on the headset: beta.6.0 is not built yet. Only its decision is proved.
 - Keys kept by Windows itself (DPAPI) and by a Linux keyring: here the key was in a file. That code did not change.
 - Designs saved by a person with a mouse in beta.5.0; these were made by its commands without a window.
-- Same in both versions: in 4 of the 724 designs a size put back does not give the first part again (`hole_references_follow_edge`,
-  `sketch_trim_union`, `sm_flat_rip_points`, `sm_flat_rip_tube`). Not looked into: it is no difference between the two.
+- In 4 of the 724 designs a size put back did not give the first part again, in both versions (`hole_references_follow_edge`,
+  `sketch_trim_union`, `sm_flat_rip_points`, `sm_flat_rip_tube`). Looked into on 2026-12-23 with everything joined: three come back exactly
+  now, with every size they have. In `sketch_trim_union` a corner that has no dimension moves by a few hundredths of a millimetre, as
+  points without dimensions do.
 - In beta.5.0 a base changed under a form or code part leaves that step's old shape standing. beta.6.0 puts it right.
 
 Tests: `headless/older_version_check.py`, `unit/test_update_to_a_full_release.py`. Complete unit suite with FreeCAD: 681 of 690 files pass; the 9 others fail the same way without this work (on `5e35a73b`): `test_configurations_freecad` (the judge asks for 60 checks and has 51), `test_exact_volume_freecad`, `test_form_ai_freecad`, `test_form_entries`, `test_form_shell_freecad`, `test_lattice_freecad`, `test_same_answers_quicker`, `test_screens`, `test_sim_studies_freecad`. They were not repaired here.

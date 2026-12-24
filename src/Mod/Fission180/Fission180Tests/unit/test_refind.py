@@ -285,6 +285,29 @@ class MadePool(FakePool):
         return 0
 
 
+class OnItsSide(unittest.TestCase):
+    """The rim between a duct's slope and its top: is the edge there still that one (Pool._on_its_side)?"""
+
+    TOP = [PLANE, [0.0, 0.0, 1.0]]
+    SLOPE = [PLANE, [0.0, -0.968, 0.252]]
+    SPLINE = ["Part::GeomBSplineSurface", None]
+
+    def stays(self, was, now):
+        pool = FakePool([0, 0, 0, 40, 40, 50], [dict(circle(0, 0), n=now)])
+        pool._end_turned = lambda *_args: False
+        return refind.Pool._on_its_side(pool, "Edge", 1, {"k": "Edge", "n": was})
+
+    def test_a_slope_that_is_a_spline_at_another_width(self):
+        # (a slope faces up a little, as the top does: it is not the top)
+        self.assertTrue(self.stays([self.SPLINE, self.TOP], [self.SLOPE, self.TOP]))
+        self.assertTrue(self.stays([self.SLOPE, self.TOP], [self.TOP, self.SPLINE]))
+
+    def test_a_wall_that_faces_the_other_way_is_another(self):
+        out, back = [PLANE, [0.0, -1.0, 0.0]], [PLANE, [0.0, 1.0, 0.0]]
+        self.assertTrue(self.stays([out, self.TOP], [self.TOP, out]))
+        self.assertFalse(self.stays([out, self.TOP], [back, self.TOP]))
+
+
 class AnotherLine(unittest.TestCase):
     """A bracket's shelf (made by line 3 of its sketch) whose line is deleted: the only flat face like it now is
     the slope that line 2 makes, the end of the foot before."""

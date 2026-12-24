@@ -14,6 +14,8 @@ import math
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
+
 V = App.Vector
 Z = V(0, 0, 1)
 _count = [0]
@@ -438,7 +440,6 @@ def outline_of_a_loft():
     """A lofted board's outline as Intersect draws it (replay_03_surfboard): two splines of 1000
     poles, their ends a millionth apart. Its loose ends took 9 s to look at, at every click."""
     import os
-    import time
 
     import Part
     from fission180 import sketch_regions
@@ -446,9 +447,9 @@ def outline_of_a_loft():
     shape = Part.Shape()
     here = os.path.dirname(os.path.abspath(__file__))
     shape.importBrep(os.path.join(os.path.dirname(here), "fixtures", "board_outline.brep"))
-    started = time.monotonic()
+    started = work_clock.start()
     made = sketch_regions.bridges(shape.Edges)
-    took = time.monotonic() - started
+    took = work_clock.since(started)
     _print(len(made) == 1 and took < 4.0,
            "a lofted board's outline: its gap is closed, and quickly (%d, %.1f s)" % (len(made), took))
     # the lighter copy Extrude's start test cuts the parts with (one cut took 13 s)

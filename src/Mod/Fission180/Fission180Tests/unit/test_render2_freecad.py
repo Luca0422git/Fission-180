@@ -11,6 +11,7 @@ import unittest
 
 from Fission180Tests.unit import test_render_freecad as first
 
+ALONE = True  # the time said before a turntable is compared with the time it took: 46 s and 125 s beside others
 CHECKS = {"live": 16, "relief": 8, "lamps": 10, "around": 12, "focus": 10, "turntable": 14, "cut": 7, "rough_use": 5}
 
 

@@ -433,10 +433,19 @@ def p7_edge3():
     h.click_edge(V(30, 0, 0))  # its bottom edge
 
 
+def joined_whole(path, p, before):
+    """A Join holds all of the part and all of what is turned (OpenCASCADE gave the part back alone, or
+    less than it: fission180/revolve_guard.py; to the last digit: headless/revolve_guard_check.py)."""
+    if p is not None and p.target is not None:
+        least = max(before, p.target.AddSubShape.Volume)
+        h.check("%s the join holds all that is turned" % path, vol() > least * 0.9999, (vol(), least))
+
+
 def p7_ctrl_z():
     p = panel()
     h.check("P7 a preview to cancel", p is not None and p.target is not None, msg())
     h.check("P7 the preview changed the part", not near(vol(), s["v7"]), vol())
+    joined_whole("P7", p, s["v7"])
     ti.ctrl("z")
 
 
@@ -513,6 +522,7 @@ def p8_editing():
 def p8_preview():
     p = panel()
     h.check("P8 the preview changed", p is not None and not near(vol(), s["v8"]), vol())
+    joined_whole("P8", p, 0.0)
     h.check("P8 no warning", "⚠" not in msg(), msg())
     s["v8e"] = vol()
     h.task_button("OK")

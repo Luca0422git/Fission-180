@@ -1,11 +1,18 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """When the work after opening a design runs (fission180/doc_opened.py): FreeCAD 1.1.4 calls
 no Python slotFinishRestoreDocument, so it is worked out from the signals it does send.
-Plain Python."""
+Plain Python; what it leaves of the undo list runs in FreeCAD (headless/doc_opened_check.py)."""
 
+import os
+import re
+import shlex
+import subprocess
 import unittest
 
 from fission180.doc_opened import Episode
+
+MODULE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+COMMAND = shlex.split(os.environ.get("FISSION180_FC_CMD", ""))
 
 
 class Opening(unittest.TestCase):
@@ -73,6 +80,21 @@ class Opening(unittest.TestCase):
         doc_opened._run_untracked(used)
         doc_opened._run_untracked(empty)
         self.assertEqual((used.seen, empty.seen[:1]), ([], [0]))
+
+
+@unittest.skipUnless(COMMAND, "FreeCAD not given (FISSION180_FC_CMD)")
+class UndoListInFreeCAD(unittest.TestCase):
+    def test_every_step_stays_in_the_undo_list(self):
+        code = (
+            "import sys; sys.path.insert(0, %r); "
+            "from Fission180Tests.headless import doc_opened_check as c; c.main()" % MODULE
+        )
+        run = subprocess.run(COMMAND + ["-c", code], capture_output=True, text=True, timeout=300)
+        output = (run.stdout + run.stderr).replace("\r", "\n")
+        done = re.search(r"opened done (\d+)", output)
+        self.assertIsNotNone(done, output[-2000:])
+        self.assertEqual(re.findall(r"opened BAD (.*)", output), [])
+        self.assertGreaterEqual(int(done.group(1)), 9, output[-2000:])
 
 
 if __name__ == "__main__":

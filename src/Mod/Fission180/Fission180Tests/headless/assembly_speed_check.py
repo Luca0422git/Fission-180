@@ -18,6 +18,7 @@ import traceback
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from Fission180Tests.headless.mechanism_check import Drag, round_the
 
 V = App.Vector
@@ -107,12 +108,12 @@ def measure(kind, count, profile=False):
     profiler = cProfile.Profile()
 
     def timed(what, limit, run):
-        start = time.time()
+        start = work_clock.start()
         if profile:
             profiler.enable()
         out = run()
         profiler.disable()
-        took = 1000 * (time.time() - start)
+        took = 1000 * work_clock.since(start)
         print("assembly speed %s %s %.1f ms" % (name, what, took), flush=True)
         check("%s: %s within %d ms" % (name, what, limit), took < limit, "%.0f ms" % took)
         return out

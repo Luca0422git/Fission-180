@@ -45,10 +45,14 @@ def main():
         case_an_early_step_added_and_taken_away_again,
         case_a_taper_under_later_steps,
         case_undo_of_an_edit_that_moved_later_picks,
+        case_undo_of_an_edit_that_settled_after_its_undo_step,
         case_a_thicker_plate_keeps_the_bevel_at_the_holes_mouth,
         case_steps_switched_off_and_on_under_a_bevel,
         case_a_hole_before_a_shell_deleted,
+        case_a_keyway_moved_before_the_hub,
     ]
+    only = os.environ.get("FISSION180_CASES")  # (names, with commas)
+    cases = [case for case in cases if not only or case.__name__ in only.split(",")]
     for case in cases:
         try:
             case()
@@ -195,11 +199,15 @@ def case_shell_keeps_its_face_when_a_move_is_undone():
     pin = {"kind": "cylinder", "plane": "XY", "x": 11, "y": 6, "diameter": 6, "height": 30}
     text, error = call("primitive", pin | {"operation": "join"})
     _print(not error, "a pin joined before the Shell: %s" % text[:120])
-    _print(_open_face(shell) == (10, 1), "... the Shell is on the top face: %s" % (_open_face(shell),))
+    _print(
+        _open_face(shell) == (10, 1), "... the Shell is on the top face: %s" % (_open_face(shell),)
+    )
     name = [i.name for i in ops.timeline(doc).items if i.name.startswith("Primitive")][-1]
     was = (shell.Base[0].Name, list(shell.Base[1]), round(shell.Shape.Volume, 3))
     ops.move(doc, name, 2)
-    _print(_open_face(shell)[1] == 1, "the pin moved up: still the top face: %s" % (_open_face(shell),))
+    _print(
+        _open_face(shell)[1] == 1, "the pin moved up: still the top face: %s" % (_open_face(shell),)
+    )
     call("undo")
     now = (shell.Base[0].Name, list(shell.Base[1]), round(shell.Shape.Volume, 3))
     _print(now == was, "... and back with Undo, exactly as it was: %s, was %s" % (now, was))
@@ -212,8 +220,11 @@ def case_delete_body_pattern_is_one_undo():
     from fission180 import timeline_ops as ops
 
     call("new_design", {"name": "Twins"})
-    call("primitive", {"kind": "box", "plane": "XY", "x": 20, "y": 0} | dict.fromkeys(
-        ("length", "width", "height"), 10))
+    call(
+        "primitive",
+        {"kind": "box", "plane": "XY", "x": 20, "y": 0}
+        | dict.fromkeys(("length", "width", "height"), 10),
+    )
     text, error = call("mirror", {"bodies": ["Primitive1"], "plane": "YZ"})
     doc = App.ActiveDocument
     count = len(ops.bodies(doc))
@@ -394,10 +405,106 @@ def case_undo_of_an_edit_that_moved_later_picks():
     call("sketch_delete", gone)
     call("add_to_sketch", {"sketch": "Sketch1", "geometry": [{"circle": [40, 25, 30]}]})
     states = {n: s[0] for n, s in _summary(doc).items()}
-    _print(states.get("Fillet1") == "error", "the plate made round: its corner rounds fail: %s" % states)
+    _print(
+        states.get("Fillet1") == "error",
+        "the plate made round: its corner rounds fail: %s" % states,
+    )
     while len(doc.UndoNames) > count:
         call("undo")
     _print(_summary(doc) == plain, "Undo: as it was: %s" % _summary(doc))
+
+
+def _ties(sketch):
+    ties = [(c.Type, c.First, c.Second, round(c.Value, 6)) for c in sketch.Constraints]
+    return ties, sorted(sketch.ExpressionEngine)
+
+
+def case_undo_of_an_edit_that_settled_after_its_undo_step():
+    """What the window does: the edit's undo step is closed, and then everything after it is computed
+    and settles. A rounded plate; on its top a boss with a size from the plate's left edge, a hole with a
+    bevel at its mouth, a pocket pulled deeper. The plate drawn round, Undo, Redo, Undo: every time what
+    it was, without a warning (the sketch looked for the top of the round plate, and stayed off)."""
+    import Part
+    import Sketcher
+
+    from fission180 import timeline_ops
+
+    call("new_design", {"name": "Settled"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 80, 50]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 12})
+    call("fillet", {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4}, "radius": 4})
+    call("create_sketch", {"face": TOP, "geometry": [{"circle": [40, 25, 3]}]})
+    doc = App.ActiveDocument
+    boss = doc.Sketch2
+    top, name = boss.AttachmentSupport[0][0], boss.AttachmentSupport[0][1][0]
+    boss.addExternal(top.Name, name, False, False)  # (the face's edges, not part of the profile)
+    left = [
+        -i - 1
+        for i, g in enumerate(boss.ExternalGeo)
+        if i > 1
+        and g.TypeId.endswith("LineSegment")
+        and abs(g.StartPoint.x) + abs(g.EndPoint.x) < 1e-6
+    ]
+    for i in reversed(range(len(boss.Constraints))):
+        if boss.Constraints[i].Type in ("Distance", "DistanceX"):
+            boss.delConstraint(i)
+    size = boss.addConstraint(Sketcher.Constraint("Distance", 0, 3, left[0], 40.0))
+    boss.setExpression("Constraints[%d]" % size, "Extrude1.Length + 28 mm")
+    up = [i for i, c in enumerate(boss.Constraints) if c.Type == "DistanceY"]
+    for i in reversed(up):  # (another one after it: its number changes when the size goes)
+        boss.delConstraint(i)
+    up = boss.addConstraint(Sketcher.Constraint("DistanceY", -1, 1, 0, 3, 25.0))
+    boss.setExpression("Constraints[%d]" % up, "2 * Extrude1.Length + 1 mm")
+    doc.recompute()
+    call("extrude", {"profile": "Sketch2", "distance": 15, "operation": "join"})
+    face = {"normal": [0, 0, 1], "at": {"axis": "z", "value": 12}, "count": 1}
+    call("hole", {"face": face, "at": [60, 25, 12], "diameter": 7, "depth": 6})
+    mouth = {"type": "circle", "radius": 3.5, "at": {"axis": "z", "value": 12}, "count": 1}
+    call("chamfer", {"edges": mouth, "distance": 0.5})
+    call("create_sketch", {"face": face, "geometry": [{"circle": [25, 25, 4]}]})
+    call("extrude", {"profile": "Sketch3", "distance": -3, "operation": "cut"})
+    floor = {"normal": [0, 0, 1], "at": {"axis": "z", "value": 9}, "count": 1}
+    text, error = call("press_pull", {"face": floor, "distance": -2})
+    _print(not error, "a pocket pulled deeper: %s" % text[:100])
+
+    def state():
+        doc.recompute()
+        timeline_ops.settle(doc)
+        said = {o.Name: timeline_ops.problem(o) for o in doc.Objects}
+        said = {n: s for n, s in said.items() if s[0]}
+        return _summary(doc), _ties(boss), _ties(doc.Sketch3), said
+
+    plain = state()
+    _print(not plain[3] and len(left) == 1, "nothing to say about it: %s" % (plain[3],))
+    drawn = doc.Sketch1
+
+    def draw_round():
+        drawn.delGeometries(list(range(len(drawn.Geometry))))
+        drawn.addGeometry(Part.Circle(App.Vector(40, 25, 0), App.Vector(0, 0, 1), 30))
+
+    doc.openTransaction("Circle")
+    draw_round()
+    doc.commitTransaction()
+    round_one = state()
+    _print("Fillet1" in round_one[3], "drawn round, its corner rounds fail: %s" % (round_one[3],))
+    for what, turn, was in (
+        ("Undo", doc.undo, plain),
+        ("Redo", doc.redo, round_one),
+        ("Undo again", doc.undo, plain),
+    ):
+        turn()
+        now = state()
+        off = [(a, b) for a, b in zip(now, was) if a != b]
+        _print(not off, "%s after it settled: as it was: %s" % (what, off))
+    draw_round()
+    state()
+    drawn.delGeometries([0])
+    at = [App.Vector(*p) for p in ((0, 0), (80, 0), (80, 50), (0, 50))]
+    for a, b in zip(at, at[1:] + at[:1]):
+        drawn.addGeometry(Part.LineSegment(a, b))
+    now = state()
+    off = [(a, b) for a, b in zip(now, plain) if a != b]
+    _print(not off, "The rectangle drawn again by hand, no Undo: as it was: %s" % off)
 
 
 def case_a_thicker_plate_keeps_the_bevel_at_the_holes_mouth():
@@ -474,6 +581,69 @@ def case_steps_switched_off_and_on_under_a_bevel():
         _print(_summary(doc) == plain, "%s on: the tray as before: %s" % (name, bevelled()))
 
 
+def case_a_keyway_moved_before_the_hub():
+    """A gear with a hub and a coil on it, two pins on its side, a keyway through it, the pins' rims
+    bevelled. The keyway dragged before the hub: the pins' sketch stood on the keyway's side for a
+    moment (a coil keeps no names of faces), so the bevel did not find the rims and the move was refused.
+    The part is the one that is built in that order, and one Undo puts the keyway back."""
+    from Fission180Tests.golden.builder import Builder
+    from Fission180Tests.headless import hard_parts as h
+    from fission180.ai import ops  # noqa: F401  (every step kind registered)
+
+    side, top = h.face(h.UP, z=8), h.face(h.UP, z=22)
+    gear = {"op": "sf_gear", "id": "g1", "plane": "XY", "type": "spur", "module": 2, "teeth": 12}
+    coil = {
+        "op": "sf_coil",
+        "id": "co",
+        "plane": {"face": top},
+        "diameter": 8,
+        "type": "rev_height",
+    }
+    hub = [h.disc("hub", 0, 0, 5), h.disc("bore", 0, 0, 2.5)]
+    pins = [h.disc("right", 7.5, 0, 1), h.disc("left", -7.5, 0, 1)]
+    first = [gear | {"pressure_angle": 20, "fillet": 0.5, "thickness": 8, "hole": 5}]
+    keyway = [
+        h.sketch("s3", "XY", [h.rect("key", 2, -0.5, 3.5, 0.5)], 0, h.face(h.DOWN, z=0)),
+        h.extrude("e3", "s3", 60, "cut"),
+    ]
+    between = [
+        h.sketch("s1", "XY", hub, 8, side),
+        h.extrude("e1", "s1", 14),
+        h.fillet("f1", h.circle(5, z=8), 0.5),
+        coil | {"revolutions": 1, "height": 3, "section_size": 1, "operation": "join"},
+        h.sketch("s2", "XY", pins, 8, side),
+        h.extrude("e2", "s2", 3),
+    ]
+    last = [h.chamfer("c1", h.circle(1, 2, z=11), 0.2)]
+
+    def built(name, steps):
+        builder = Builder(App.newDocument(name))
+        for step in steps:
+            builder.run(dict(step))
+        builder.doc.recompute()
+        return builder
+
+    def size(builder):
+        shape = builder.objects["c1"].Shape
+        return round(shape.Volume, 4), round(shape.Area, 4)
+
+    fresh = built("Fresh", first + keyway + between + last)
+    moved = built("Moved", first + between + keyway + last)
+    before, said = size(moved), ""
+    try:
+        moved.run({"op": "move", "target": "s3", "before": "s1"})
+        moved.run({"op": "move", "target": "e3", "after": "s3"})
+    except Exception as exc:
+        said = str(exc)
+    _print(
+        not said and size(moved) == size(fresh),
+        "a keyway moved before the hub: %s, built so %s %s" % (size(moved), size(fresh), said),
+    )
+    moved.doc.undo()
+    moved.doc.recompute()
+    _print(size(moved) == before, "...and back with one Undo: %s, was %s" % (size(moved), before))
+
+
 def case_a_hole_before_a_shell_deleted():
     """A drafted box shelled open at the top; a hole cut before the Shell, deleted again. The
     watch that switches a broken shell to Fission 180's own (shell_rescue, on in the window)
@@ -496,4 +666,7 @@ def case_a_hole_before_a_shell_deleted():
     call("primitive", hole | {"operation": "cut"})
     call("roll_timeline", {"to": "end"})
     ops.delete(doc, ["Primitive1"])
-    _print(_summary(doc) == plain, "a hole cut before the Shell, deleted: as before it: %s" % _summary(doc))
+    _print(
+        _summary(doc) == plain,
+        "a hole cut before the Shell, deleted: as before it: %s" % _summary(doc),
+    )

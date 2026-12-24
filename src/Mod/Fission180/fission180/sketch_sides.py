@@ -19,7 +19,9 @@ import FreeCAD as App
 from . import log
 
 CHANGES = ("ExternalGeo", "Constraints")  # what a recompute changes before it solves
-_NOTED = {}  # (document, sketch) -> (its geometry, {constraint number: _Side}) before this recompute
+_NOTED = (
+    {}
+)  # (document, sketch) -> (its geometry, {constraint number: _Side}) before this recompute
 _SETTLING = set()  # sketches being put right now
 NEAR = 1e-7
 
@@ -39,6 +41,38 @@ class _Side:
         if ends[1] == self.ends[1]:
             return self.sign
         return 1 if normal.dot(self.way) > 0 else -1
+
+    def on_another(self):
+        """This side for a size whose line may have any number and run either way by now."""
+        return _Side(self.kind, (self.ends[0], None), self.sign, self.way * self.sign)
+
+
+def noted(sketch):
+    """{number of a constraint: _Side} as noted before this recompute, None when nothing was."""
+    kept = _NOTED.get((sketch.Document.Name, sketch.Name))
+    return None if kept is None else dict(kept[1])
+
+
+def renumbered(sketch, sides):
+    """Sizes of `sketch` went with their edges or came back (projected_curves.py): `sides` are the sides by
+    the numbers the constraints have now. (With the old numbers the 9 mm from the front edge was held
+    to the side of the 12 mm from the right one that had gone: 2026-12-24.)"""
+    from . import picks
+
+    key = (sketch.Document.Name, sketch.Name)
+    if key not in _NOTED and not (
+        picks.computing(sketch.Document) or picks.operating(sketch.Document)
+    ):
+        return
+    geometry = _NOTED.get(key, (None, {}))[0] or list(sketch.Geometry)
+    _NOTED[key] = (geometry, sides) if sides else (None, {})
+
+
+def has_two(sketch, constraint):
+    """Could this size be answered on either side of its line?"""
+    if constraint.Type not in ("Distance", "Tangent"):
+        return False
+    return constraint.Driving and constraint.IsActive and bool(_Drawn(sketch).ends(constraint))
 
 
 def note(sketch, prop):
@@ -228,9 +262,7 @@ def _moved_along(sketch, before, sides, turned):
         if constraint.Type == "Distance" and constraint.FirstPos == constraint.SecondPos == 0:
             size += float(now.own[curve].Radius)  # (from the circle's rim)
         was = (_point_of(before[curve], which) - now.curve(line).StartPoint).dot(normal)
-        wanted.setdefault(groups[curve], []).append(
-            (normal, side.now(ends, normal) * size - was)
-        )
+        wanted.setdefault(groups[curve], []).append((normal, side.now(ends, normal) * size - was))
     drawn = []
     for n, geo in enumerate(now.own):
         if groups[n] in again:
