@@ -1,0 +1,99 @@
+mill2 ended after 269 s, 2 meshes: @@ VERDICT mill2 (2 asked): green good | Strong enough: safety factor 2.34, wanted 2. 
+gravity ended after 387 s, 2 meshes: @@ VERDICT gravity (2 asked): green good | Strong enough: safety factor 2.41, wanted 2. 
+print3 ended after 402 s, 2 meshes: @@ VERDICT print3 (2 asked): green good | Strong enough: safety factor 2.59, wanted 2. 
+free2 ended after 860 s, 3 meshes: @@ VERDICT free2 (2 asked): green good | Strong enough: safety factor 2.34, wanted 2. 
+form ended after 697 s, 2 meshes: @@ VERDICT form (2 asked): green good | Strong enough: safety factor 2.59, wanted 2. 
+mill2 ended after 305 s, 2 meshes: @@ VERDICT mill2 (2 asked): green good | Strong enough: safety factor 2.34, wanted 2. 
+gravity ended after 408 s, 2 meshes: @@ VERDICT gravity (2 asked): green good | Strong enough: safety factor 2.41, wanted 2. 
+print3 ended after 433 s, 2 meshes: @@ VERDICT print3 (2 asked): green good | Strong enough: safety factor 2.59, wanted 2. 
+== mill2
+@@ mill2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@    creases 824, judged only in part 0, unjudged []
+@@ mill2 mesh 1: 45308 nodes 113 s, most memory so far 1.0 GB solver 1.0 GB FreeCAD, counted 2.337 surely 2.337 at [3.9954, 0.1909, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.337 / 2.337, 118.1 MPa at [3.9954, 0.1909, 10.0], at the edge of what Fixed 1 holds (there 229.7 MPa, grown 1.2 times), elements 0.342, open '' rough False long False least 4.318012462082111
+@@    Aside SF 7.662 / 7.662, 36.02 MPa at [4.0, -0.0, 3.0136], away from held edges, elements 1.33, open '' rough False long False least 8.825111160278368
+[Fission 180] shape check: the weakest 2 of 2 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 90000 nodes, the last one had 45308
+@@    creases 824, judged only in part 0, unjudged []
+@@ mill2 mesh 2: 89557 nodes 191 s, most memory so far 1.6 GB solver 1.4 GB FreeCAD, counted 2.343 surely 2.343 at [3.9556, 0.5946, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.343 / 2.343, 117.8 MPa at [3.9556, 0.5946, 10.0], at the edge of what Fixed 1 holds (there 284.2 MPa, grown 1.2 times), elements 0.2, open '' rough False long False least 4.347942320104625
+@@    Aside SF 7.657 / 7.657, 36.05 MPa at [4.0, -0.0, 4.6723], away from held edges, elements 0.577, open '' rough True long False least 8.179392766823485
+@@ VERDICT mill2 (2 asked): green good | Strong enough: safety factor 2.34, wanted 2.
+@@ done
+== gravity
+@@ gravity goal {'goal': 'stiff', 'mass': None, 'safety': 2.0}
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity mesh 1: 42875 nodes 131 s, most memory so far 1.0 GB solver 1.1 GB FreeCAD, counted 2.407 surely 2.407 at [3.9952, -0.1953, 0.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.407 / 2.407, 114.6 MPa at [3.9952, -0.1953, 0.0], at the edge of what Fixed 1 holds (there 229.4 MPa, grown 1.17 times), elements 0.338, open '' rough False long False least 4.156444896528711
+@@    Aside SF 7.684 / 7.684, 35.92 MPa at [4.0, -0.0, 4.6677], away from held edges, elements 1.5, open '' rough False long False least 10.30137722215076
+@@    Own weight SF 15 / 15, 5.444 MPa at [3.9952, -0.1953, 0.0], at the edge of what Fixed 1 holds (there 11.22 MPa, grown 1.18 times), elements 0.338, open '' rough False long False least 103.81738954980038
+[Fission 180] shape check: the weakest 1 of 1 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 88000 nodes, the last one had 42875
+@@    creases 1091, judged only in part 0, unjudged []
+@@ gravity mesh 2: 90288 nodes 276 s, most memory so far 1.7 GB solver 1.5 GB FreeCAD, counted 2.408 surely 2.408 at [3.9985, 0.1088, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.408 / 2.408, 114.6 MPa at [3.9985, 0.1088, 10.0], at the edge of what Fixed 1 holds (there 281.7 MPa, grown 1.17 times), elements 0.165, open '' rough False long False least 4.401058661381653
+@@    Aside SF 7.652 / 7.652, 36.07 MPa at [4.0, -0.0, 5.8144], away from held edges, elements 0.669, open '' rough False long False least 11.89501727335946
+@@    Own weight SF 15 / 15, 5.428 MPa at [3.9985, 0.1088, 10.0], at the edge of what Fixed 1 holds (there 13.75 MPa, grown 1.18 times), elements 0.165, open '' rough False long False least 105.54270987115788
+@@ VERDICT gravity (2 asked): green good | Strong enough: safety factor 2.41, wanted 2.
+@@ done
+== print3
+@@ print3 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@    creases 1195, judged only in part 0, unjudged []
+@@ print3 mesh 1: 40379 nodes 114 s, most memory so far 1.1 GB solver 1.1 GB FreeCAD, counted 2.587 surely 2.587 at [3.995, 0.1994, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.587 / 2.587, 106.7 MPa at [3.995, 0.1994, 10.0], at the edge of what Fixed 1 holds (there 216.3 MPa, grown 1.29 times), elements 0.311, open '' rough True long False least 4.1677050497515715
+@@    Aside SF 7.821 / 7.821, 35.29 MPa at [4.0, -0.0, 2.3518], away from held edges, elements 1.03, open '' rough False long False least 9.169679930099495
+[Fission 180] shape check: the weakest 4 of 4 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 117000 nodes, the last one had 40379
+@@    creases 1195, judged only in part 0, unjudged []
+@@ print3 mesh 2: 118380 nodes 318 s, most memory so far 2.5 GB solver 1.7 GB FreeCAD, counted 2.614 surely 2.614 at [3.9979, -0.1308, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.614 / 2.614, 105.6 MPa at [3.9979, -0.1308, 10.0], at the edge of what Fixed 1 holds (there 260.8 MPa, grown 1.29 times), elements 0.194, open '' rough False long False least 4.360903106416649
+@@    Aside SF 7.819 / 7.819, 35.3 MPa at [0.6594, 3.9453, 0.0], at the edge of what Fixed 1 holds (there 35.3 MPa, grown 1.01 times), elements 0.326, open '' rough False long False least 9.122416905355372
+@@ VERDICT print3 (2 asked): green good | Strong enough: safety factor 2.59, wanted 2.
+@@ done
+== form
+@@ form goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.35 MPa x 2.3 = 23.82 MPa at [25.0, -5.0, 5.09], elements 1.11, in part False
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.19 MPa x 2.3 = 23.43 MPa at [25.0, -5.0, 4.77], elements 3.11, in part False
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.34 MPa x 2.3 = 23.78 MPa at [25.0, -5.0, 5.09], elements 1.95, in part False
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.17 MPa x 2.3 = 23.4 MPa at [25.0, -5.0, 4.77], elements 3.11, in part False
+[Fission 180] shape check: 1 inside crease has elements too long to see the stress there and could still decide
+@@ form mesh 1: 41681 nodes 349 s, most memory so far 0.7 GB solver 0.8 GB FreeCAD, counted 2.59 surely 2.59 at [3.9578, -0.5798, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.59 / 2.59, 106.6 MPa at [3.9578, -0.5798, 10.0], at the edge of what Fixed 1 holds (there 210.1 MPa, grown 1.18 times), elements 0.365, open '' rough False long False least 3.780736691787802
+@@    Aside SF 5.725 / 5.725, 48.21 MPa at [18.214, -13.9135, -2.0075], away from held edges, elements 0.315, open '' rough False long False least 10.00903709951196
+[Fission 180] shape check: the weakest 5 of 5 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 98000 nodes, the last one had 41681
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.6 MPa x 2.3 = 24.39 MPa at [25.0, -5.0, 5.09], elements 2.24, in part False
+@@    creases 16, judged only in part 0, unjudged []
+@@    the corner at 25, -5: turn 90.0, mean 10.05 MPa x 2.3 = 23.11 MPa at [25.0, -5.0, 4.77], elements 2.24, in part False
+@@ form mesh 2: 118452 nodes 346 s, most memory so far 2.2 GB solver 1.2 GB FreeCAD, counted 2.601 surely 2.601 at [3.9312, -0.7387, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.601 / 2.601, 106.1 MPa at [3.9312, -0.7387, 10.0], at the edge of what Fixed 1 holds (there 252.9 MPa, grown 1.18 times), elements 0.231, open '' rough False long False least 4.2817535959780875
+@@    Aside SF 5.21 / 5.21, 52.98 MPa at [17.8089, 13.1398, -1.7161], away from held edges, elements 0.593, open '' rough False long False least None
+@@ VERDICT form (2 asked): green good | Strong enough: safety factor 2.59, wanted 2.
+@@ done
+== free2
+@@ free2 goal {'goal': 'light', 'movement': None, 'safety': 2.0}
+@@    creases 1303, judged only in part 0, unjudged []
+[Fission 180] shape check: 1 inside crease has elements too long to see the stress there and could still decide
+@@ free2 mesh 1: 48604 nodes 122 s, most memory so far 1.2 GB solver 1.2 GB FreeCAD, counted 2.34 surely 2.34 at [3.9952, -0.1959, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.34 / 2.34, 117.9 MPa at [3.9952, -0.1959, 10.0], at the edge of what Fixed 1 holds (there 233.3 MPa, grown 1.21 times), elements 0.314, open '' rough False long False least 3.773720666177022
+@@    Aside SF 4.552 / 5.248, 60.64 MPa at [46.2598, 4.952, -0.1624], in a crease, an inside corner of 170 degrees between two faces of its skin (at one point there 51.57 MPa), elements 0.403, open 'the faces of the new skin are wide there against the thickness of the part' rough True long True least 4.677885020857733
+[Fission 180] shape check: the weakest 3 of 3 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 105000 nodes, the last one had 48604
+@@    creases 1303, judged only in part 0, unjudged []
+[Fission 180] shape check: 1 inside crease has elements too long to see the stress there and could still decide
+@@ free2 mesh 2: 102410 nodes 186 s, most memory so far 1.8 GB solver 1.7 GB FreeCAD, counted 2.37 surely 2.37 at [3.9918, 0.2565, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.37 / 2.37, 116.5 MPa at [3.9918, 0.2565, 10.0], at the edge of what Fixed 1 holds (there 293.9 MPa, grown 1.21 times), elements 0.192, open '' rough False long False least 3.78985400210676
+@@    Aside SF 4.174 / 5.225, 66.13 MPa at [46.2598, 4.952, -0.1624], in a crease, an inside corner of 170 degrees between two faces of its skin (at one point there 66.13 MPa), elements 0.148, open 'an edge of the new skin runs into a round face there' rough True long False least 4.619283485711067
+[Fission 180] shape check: the weakest 3 of 3 creases get shorter elements
+[Fission 180] shape check: a finer mesh of about 193000 nodes, the last one had 102410; the elements stay as they are everywhere else
+@@    creases 1303, judged only in part 0, unjudged []
+@@ free2 mesh 3: 180913 nodes 552 s, most memory so far 4.4 GB solver 2.4 GB FreeCAD, counted 2.363 surely 2.363 at [3.9918, 0.2565, 10.0], sharp None own None cut None round None
+@@    Load Case 1 SF 2.363 / 2.363, 116.8 MPa at [3.9918, 0.2565, 10.0], at the edge of what Fixed 1 holds (there 291 MPa, grown 1.21 times), elements 0.205, open '' rough False long False least 4.696798344271277
+@@    Aside SF 3.623 / 5.226, 76.17 MPa at [46.2598, 4.952, -0.1624], in a crease, an inside corner of 170 degrees between two faces of its skin (at one point there 76.17 MPa), elements 0.0558, open 'an edge of the new skin runs into a round face there' rough True long False least 4.6165591053999915
+@@ VERDICT free2 (2 asked): green good | Strong enough: safety factor 2.34, wanted 2.
+@@ done
