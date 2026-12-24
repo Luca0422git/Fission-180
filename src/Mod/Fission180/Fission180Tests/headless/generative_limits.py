@@ -472,6 +472,35 @@ def a_crease_nobody_can_judge():
     App.closeDocument(doc.Name)
 
 
+def a_sharp_corner():
+    """3.4 of 2, and 2.6 at a sharp inside corner where every finer mesh finds more: not checked; a lower limit that is far below holds."""
+    doc, left, right, away, study = ready("Corner", materials=["aluminium"])
+    tried, core.TRIES = core.TRIES, 1
+    Check.ratio, STATE["sharp"] = 1.7, 0.76
+    try:
+        row = made(study)
+        check(row["state"] == core.UNCHECKED and "sharp inside corner" in row["why"] and core.reasons([row])[0] is None, "a sharp corner: not checked, never recommended", (row["state"], row["why"]))
+        gen.change_settings(study, {"light": {"safety": 1.6}})
+        check(gen.rows(study)[0]["state"] == core.MEETS, "1.6 asked: far enough", gen.rows(study)[0]["why"])
+        gen.change_settings(study, {"light": {"safety": 1.9}})
+        check(gen.rows(study)[0]["state"] == core.UNCHECKED, "1.9 asked: not", gen.rows(study)[0]["why"])
+    finally:
+        core.TRIES, STATE["sharp"] = tried, None
+    App.closeDocument(doc.Name)
+
+
+def a_weight_missed():
+    """"1.68e+04 mm3 of 1.663e+04 mm3" stood in an outcome: grams, and only when it matters."""
+    class Body:
+        facts = {}
+
+    Body.facts = {"volume": 16800.0, "asked": 16630.0}
+    check(gen._off({"made": Body, "mass": 0.04539}) == [], "1 % off is not worth a note")
+    Body.facts = {"volume": 16800.0, "asked": 14000.0}
+    said = gen._off({"made": Body, "mass": 0.048})
+    check(said == ["It was to weigh 40 g and came out with 48 g: this shape gets no closer to it."], "a fifth is, in grams", said)
+
+
 def nothing_left_behind():
     """9: folders of megabytes in the computer's temporary place."""
     from fission180 import shape_study_make
@@ -617,7 +646,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_crease_nobody_can_judge, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_crease_nobody_can_judge, a_sharp_corner, a_weight_missed, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

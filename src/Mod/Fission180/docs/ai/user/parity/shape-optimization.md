@@ -26,7 +26,7 @@ dialogs and commands `shape_study_ui.py`; the 3D view and the card `shape_study_
 | S10 | Load Path Criticality, 0 to 1, with a slider that takes elements away; the mass ratio | **No slider**: nearly every cube ends as material or none, there is no honest scale between. Another weight is another solve. The colours are the stress estimated on the cubes, said so | |
 | S11 | Promote: a rough mesh to draw a new part over | A closed smooth solid with the original's own flat and round faces, as one step of the timeline; or the fine surface as a mesh body | |
 | S12 | The help says the result carries no stresses and needs a stress study of its own | That study is run by the solve itself (Gmsh, CalculiX, the same loads found on the new body by where they are, never by face name) and given to the person with Create Body | |
-| S12b | - | A mesher that refuses the new body gets three other element sizes, then one try without evening out the elements; then "not checked", without a number. A highest stress at a sharp inside corner of the original is named as one, with the advice to round it. A body made from a result that is not good carries that in its name | |
+| S12b | - | A mesher that refuses the new body gets three other element sizes, then one try without evening out the elements; then "not checked", without a number. A highest stress at a sharp inside corner of the part itself is named as one, with the advice to round it; under 1.5 times the wanted safety factor it is amber, also when two meshes agree. A body made from a result that is not good carries that in its name | |
 | S13 | Results out of date after a change | Same; Create Body then asks for a new solve; a body made before stays | |
 | S14 | (Generative Design: how it is made) | Made: any way, 3D printed without supports, milled, cut through | |
 
@@ -89,9 +89,12 @@ least a quarter shorter, it is meshed once more with that place too; still not, 
 be checked on a finer mesh", in amber. A place far from deciding, or one that has the smallest elements there are, does not stop it. Long
 elements beside an inside crease between two flat faces of the new skin read the stress there far too low (one body: 85 MPa, then 108,
 156 and 246). So when the elements at the highest stress are longer than 0.3 of the narrower face there, a pass by less than 1.5 times is
-checked again, not 1.25. If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
+checked again, not 1.25. That goes for each load case by itself, and a third mesh is made for it only when the number itself is
+the mean of such a crease; a held edge that has settled is no reason. If the body lost more from the first to the second mesh than what is left to the limit (2.43, then
 2.19 of 2 asked: 11 % lost, 9.5 % left), a third mesh is made. When that is still so there, or it cannot be made, it is no pass: amber, "it still got worse
-with every finer mesh". "Lightest" then tries a stronger part. At a sharp inside corner that is always so: a fillet cures it.
+with every finer mesh". "Lightest" then tries a stronger part. At a sharp inside corner of the
+part itself that is always so, and two coarse meshes may even agree (2.91, 2.88, then 2.21, 0.90): under 1.5 times the wanted
+safety factor it is amber at once. A fillet cures it.
 
 **Flat elements.** Free-formed bodies get a few elements from the mesher that have next to no height. The check asks Gmsh for a second
 pass over the mesh (its Netgen optimizer; no other study does), and looks at the elements its numbers come from: is one flatter than a

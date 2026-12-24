@@ -152,6 +152,8 @@ class Check:
         }
         if STATE["doubt"]:  # (times that: the safety factor without the bound for a crease)
             self.result.update(surely=STATE["doubt"] * self.result["safety"], open="the crease is steep")
+        if STATE["sharp"]:  # (times that: the safety factor at a sharp inside corner)
+            self.result.update(sharp={"safety": STATE["sharp"] * self.result["safety"], "at": (1.0, 2.0, 3.0)})
         if STATE["rib"]:
             self.result.update(usual=3.0, element=self.size or 3.0)
         if STATE.get("at"):
@@ -164,7 +166,7 @@ class Check:
 
 
 STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True, "breaks": 0}
-STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None, thin_shapes=99, over=1.0, rib=None, doubt=None)  # over: a body comes out so many times heavier than asked
+STATE.update(flat=False, thin=None, said="", shut=None, unlaid=False, full=None, formed=None, thin_shapes=99, over=1.0, rib=None, doubt=None, sharp=None)  # over: a body comes out so many times heavier than asked
 STATE["high"] = None  # MPa: the search's own estimate
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 

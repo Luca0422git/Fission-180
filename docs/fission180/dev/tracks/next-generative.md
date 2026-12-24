@@ -20,7 +20,7 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Way | Found | Weight | Weights tried | Time | As a form | Result |
 |---|---|---|---|---|---|---|
 | Cutting | 2.35 | 45.3 g | 6 | 15 min | 2.37, 45.2 g | proven: the stress stays the same on four finer and finer meshes |
-| Milling from above and below, 6 mm cutter | 2.34 | 46.2 g | | | 2.31 | holds; 12 % lighter than in the first go |
+| Milling from above and below, 6 mm cutter | 2.33 | 45.4 g | | 28 min | 2.31 | holds. A shape of 39.0 g was left out: where the new skin meets a face that stays, in a corner of 72 degrees, nobody can say the stress. Counted carefully it has 1.23, else 2.02 |
 | 3D print, upwards | 2.04 | 44.2 g | 4 | 26 min | 1.94, 44.2 g: **too weak** | the solid holds, barely: 2.27, 2.05 and 2.04 on three finer and finer meshes |
 | Any shape | 2.34 | 47.2 g | 5 | 49 min | 2.34, 47.1 g | holds. Still 7 % heavier than the printed one: its shape could not get lighter, and no other was searched. That is changed, and it runs again |
 | Stiffest, any shape (two in one go) | 2.10 | 45.1 g | 2 | | 2.08 | holds |
