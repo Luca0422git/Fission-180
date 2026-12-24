@@ -738,6 +738,22 @@ def no_green_past_a_doubt():
 
 
 @case
+def two_in_one_hole():
+    """Two fans in one hole are refused before Solve; a guard on a fan's hole is fine."""
+    doc, parts = new(vents=True, fan=True)
+    study = study_of(doc, parts)
+    hole = (parts["case"], designs.round_hole(parts["case"]))
+    sim.add_item(study, "load", "fan", [hole], {"flow": 3.0})
+    guard = sim.add_item(study, "load", "vent", [hole], {"free": 60.0, "hole": 3.0})
+    expect("a guard is fine", not errors(study), str(errors(study)))
+    sim.delete_item(guard)
+    second = sim.add_item(study, "load", "fan", [hole], {"flow": 2.0, "flip": True})
+    expect("two fans are not", [t for t in errors(study) if "Fan 1 and Fan 2 blow through the same hole" in t], str(errors(study)))
+    sim.delete_item(second)
+    expect("one again", not errors(study), str(errors(study)))
+
+
+@case
 def no_heat_gets_lost():
     """Heat on a body that air goes through is refused, a limit on one is not judged, and a calculation that had less heat
     than the study gives no verdict."""

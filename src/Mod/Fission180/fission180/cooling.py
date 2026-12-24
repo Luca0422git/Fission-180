@@ -834,6 +834,10 @@ def _air_checks(made, air):
     nowhere, gaps too narrow for it."""
     ag, np = _grid(), _np()
     case, out = made.case, []
+    for n, one in enumerate(case.fans):  # (the solver refuses it too, but only after Solve)
+        for other in case.fans[n + 1:]:
+            if ag.same_hole(one, other):
+                raise ag.BadCase(ag.one_hole(one.name, other.name))
     grid = ag.make_grid(case, ag.Options(cells=made.cells))
     label, openings, notes = ag.rasterize(case, grid)
     lost = _lost(case, grid, openings, label, air["grid"] == "fine")
