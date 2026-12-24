@@ -1499,7 +1499,7 @@ RUNS = {}  # document name -> its newest Run
 def run_of(study):
     """The run that works for this study now, or None."""
     run = RUNS.get(study.Document.Name)
-    return run if run is not None and run.study_name == study.Name and run.state == WORKING else None
+    return run if run is not None and run.study_name == study.Name and run.state == WORKING and run._alive() else None
 
 
 def busy():

@@ -810,22 +810,30 @@ def _check_health(doc):
             return
         if core.inside(recovery_folder(), path):
             return
-        from . import locations_ui
-
+        if design_save.STATE["saving"] == name:
+            return  # (its first save: it has its file's name by now, and the file is still on its way there)
         check = _health[name] = {"path": path}
-        full = not locations_ui.is_remote(path)  # (60 MB are not read twice over a network)
         check["here"] = [obj.Name for obj in doc.Objects]
-
-        def look():
-            check["left"] = unread.missing(unread.in_file(path), check["here"])
-            check["what"] = design_save.damage(path, full)
-
-        import threading
-
-        threading.Thread(target=look, name="Fission180Health", daemon=True).start()
-        QtCore.QTimer.singleShot(50, lambda: _health_known(name, check))
+        _look_over(name, check)
     except Exception as exc:
         warn("looking over %s: %s" % (getattr(doc, "Label", "?"), exc))
+
+
+def _look_over(name, check):
+    import threading
+
+    from . import locations_ui
+
+    path = check["path"]
+    full = not locations_ui.is_remote(path)  # (60 MB are not read twice over a network)
+    check["saves"] = design_save.STATE["begun"]
+
+    def look():
+        check["left"] = unread.missing(unread.in_file(path), check["here"])
+        check["what"] = design_save.damage(path, full)
+
+    threading.Thread(target=look, name="Fission180Health", daemon=True).start()
+    QtCore.QTimer.singleShot(50, lambda: _health_known(name, check))
 
 
 def _health_known(name, check):
@@ -833,9 +841,14 @@ def _health_known(name, check):
         doc = _document(name)
         if doc is None or _health.get(name) is not check:
             return
-        if "what" not in check:
+        if "what" not in check or (check["what"] and design_save.saving()):
             QtCore.QTimer.singleShot(200, lambda: _health_known(name, check))
             return
+        if check["what"] and check["saves"] != design_save.STATE["begun"]:
+            del check["what"]  # (a save wrote the file while it was looked at: half of it was seen, or none)
+            _look_over(name, check)
+            return
+        check["taken"] = True
         if check["what"] and core.same_path(doc.FileName, check["path"]):
             _damaged[name] = check["what"]
             if _has_views(doc):

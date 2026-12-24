@@ -1279,6 +1279,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   test it: work the value out, draw the shape (`MeshPart.meshFromShape`), work it out again (`shape_box_check.py`).
 - **When the way a kept value is made changes, what users saved must stay right**: mark the new value, and accept an unmarked one if one of
   the old ways gives it now (`shape_box.was_right`). Test it with files that the released versions themselves saved.
+- **A design has its file's name before the file is there** (`design_save._name_it`, then the copying, with the window's events running):
+  what looks at `doc.FileName` from a timer or a thread asks `design_save.STATE` first, and looks again if a save began meanwhile.
+  "It is flaky" was a window that a person with a NAS would have seen (`save_looked_over`, 2026-12-24).
 - **`run_tests.sh` runs the unit tests side by side in ONE profile**: what a test puts there (a material, a setting) is seen by the others
   and by what runs after. Give it a name of its own (process id) and take it away at the end.
 - **Look whether a file's name is free before writing a new one**: `cat > new_test.py` wrote over an old test of the same name;

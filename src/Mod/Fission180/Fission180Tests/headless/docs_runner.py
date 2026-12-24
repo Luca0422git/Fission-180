@@ -461,6 +461,14 @@ def _gone(ex):
     return None
 
 
+def _cubes(count, was={}):
+    """"cubes" of an example of Generative Design: as many for Draft, so that its real search takes two minutes instead of six. None: as always."""
+    from fission180 import generative_core
+
+    was.setdefault("draft", generative_core.DETAILS["draft"])
+    generative_core.DETAILS["draft"] = count or was["draft"]
+
+
 def run_examples(record=False, text_filter="", gui=False, path=RESULTS):
     """The tool examples (only those that need the window when gui, only the others
     otherwise). Returns the report rows; with record, rewrites the recorded answers."""
@@ -477,6 +485,7 @@ def run_examples(record=False, text_filter="", gui=False, path=RESULTS):
         start = time.time()
         reset()
         session = Session(gui=gui)
+        _cubes(ex.get("cubes"))
         # (wave 8, ai-design) "files": {name in {tmp}: a file of Fission180Tests/fixtures}, for
         # the tools that read a file no tool writes (a picture for decal / canvas)
         for name, fixture in ex.get("files", {}).items():
