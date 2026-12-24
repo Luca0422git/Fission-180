@@ -215,28 +215,63 @@ def pressed(doc):
         bad("a node between the two shows only %.1f of %.1f MPa" % (min(felt), stress))
 
 
-@still_open
-def ring(doc):
-    """A shaft with a chamfer pushed into a ring too small for it by 0.1 mm (Lame). A quarter of both: the
-    push grows evenly to mu p pi d L; the ring's inside is pulled round by p (D2 + d2) / (D2 - d2)."""
-    d, outer, length, over, mu = 20.0, 40.0, 20.0, 0.1, 0.15
+RING = {"d": 20.0, "outer": 40.0, "length": 20.0, "over": 0.1, "mu": 0.15}
+
+
+def ring_and_shaft(doc, ahead, friction, **settings):
+    """(study, hub, shaft): a quarter of a ring and of a shaft too thick for it by 0.1 mm. ahead: how far the
+    shaft stands in from its place 1 mm in front of the ring."""
+    d, outer, length, over = (RING[k] for k in ("d", "outer", "length", "over"))
     size = float(os.environ.get("QUASI_RING_MM", "3.0"))
     r, r2 = d / 2.0, d / 2.0 + over / 2.0
     hub = Part.makeCylinder(outer / 2.0, length, V(0, 0, 0), V(0, 0, 1), 90)
     hub = hub.cut(Part.makeCylinder(r, length, V(0, 0, 0), V(0, 0, 1), 90)).Solids[0]
     hub = make_body(doc, hub, "Hub")
     # (from below; its tip, 0.15 mm thinner than the hole, starts 1 mm in front of it)
-    outline = [V(0, 0, -31), V(r2, 0, -31), V(r2, 0, -3), V(r2 - 0.2, 0, -1), V(0, 0, -1), V(0, 0, -31)]
+    outline = [(0, -31), (r2, -31), (r2, -3), (r2 - 0.2, -1), (0, -1), (0, -31)]
+    outline = [V(x, 0, z + ahead) for x, z in outline]
     shaft = Part.Face(Part.makePolygon(outline)).revolve(V(0, 0, 0), V(0, 0, 1), 90)
     shaft = make_body(doc, shaft.Solids[0] if shaft.Solids else shaft, "Shaft")
-    study = study_of(doc, [hub, shaft], size, friction=mu, step_intervals=32)
+    study = study_of(doc, [hub, shaft], size, friction=friction, **settings)
     for body in (hub, shaft):
         materials.assign(body, "steel")
         steps.set_choice(study, body, {"model": "elastic"})
+    return study, hub, shaft
+
+
+@still_open
+def ring_half(doc):
+    """The shaft half-way in the ring, there from the start and without friction: what presses them together
+    there (N, all round). Lame's pressure on that length alone is less: ring and shaft beyond it help."""
+    study, hub, shaft = ring_and_shaft(doc, 13.0, 0.0, step_intervals=1)
+    side = hold(study, [flat(hub, 0, 0.0)], "frictionless")
+    hold(study, [flat(hub, 1, 0.0)], "frictionless")
+    hold(study, [flat(shaft, 0, 0.0)], "frictionless")
+    hold(study, [flat(shaft, 1, 0.0)], "frictionless")
+    hold(study, [flat(hub, 2, RING["length"])], x=False, y=False, z=True)
+    ways = {"x": None, "y": None, "z": 0.001}
+    sim.add_item(study, "constraint", "prescribed_translation", [flat(shaft, 2, -18.0)], ways)
+    last = solve(study)["moments"][-1]
+    # (a quarter's push along X on its cut face is p r L; all round it is 2 pi of that)
+    pressed = 2.0 * math.pi * abs(last["reactions"][side.Label][0])
+    young = base.material(study, hub)["youngs_mpa"]
+    lame = RING["over"] / RING["d"] * young * (RING["outer"] ** 2 - RING["d"] ** 2) / (2.0 * RING["outer"] ** 2)
+    alone = lame * math.pi * RING["d"] * 10.0
+    print("  (half in, at rest: %.0f N all round, so a push of %.0f N; Lame on 10 mm alone: %.0f and %.0f)"
+          % (pressed, RING["mu"] * pressed, alone, RING["mu"] * alone), flush=True)  # fmt: skip
+
+
+@still_open
+def ring(doc):
+    """A shaft with a chamfer pushed into a ring too small for it by 0.1 mm (Lame). A quarter of both: the
+    push ends at mu p pi d L; the ring's inside is pulled round by p (D2 + d2) / (D2 - d2)."""
+    d, outer, length, over, mu = (RING[k] for k in ("d", "outer", "length", "over", "mu"))
+    r, travel = d / 2.0, 24.0
+    study, hub, shaft = ring_and_shaft(doc, 0.0, mu, step_intervals=32)
+    for body in (hub, shaft):
         hold(study, [flat(body, 0, 0.0)], "frictionless")
         hold(study, [flat(body, 1, 0.0)], "frictionless")
     hold(study, [flat(hub, 2, length)], x=False, y=False, z=True)
-    travel = 24.0
     push = sim.add_item(
         study, "constraint", "prescribed_translation", [flat(shaft, 2, -31.0)], {"x": None, "y": None, "z": travel}
     )
