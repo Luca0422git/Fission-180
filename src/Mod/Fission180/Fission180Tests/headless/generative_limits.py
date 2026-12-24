@@ -592,6 +592,34 @@ def no_corner_in_a_room():
     App.closeDocument(doc.Name)
 
 
+def each_space_once():
+    """Generate made every space twice, and each round room of it anew (0.2 s each): 8.6 s before the first outcome (2026-12-24)."""
+    doc, left, right, away, study = ready("Once", ways={"free": {"on": True}, "print": {"on": True}, "mill": {"on": True}})
+    made, rooms, make, room = [], [], gen.Space._make, gen._make_room
+    gen.Space._make = lambda self, *args: made.append(1) or make(self, *args)
+    gen._make_room = lambda *args: rooms.append(1) or room(*args)
+    gen._ROOMS.clear()
+    try:
+        run = gen.generate(study)
+        run.cancel()
+        run.wait(20)
+        ways = len({gen._Rooms(t.wish["making"]).key for t in run.tasks})
+        check(len(made) == ways and len(run.places) == ways, "each way's space is made once", (len(made), ways))
+        check(0 < len(rooms) <= 2 * ways, "the four ends of two equal bosses are few rooms", (len(rooms), ways))
+        first = [p["space"].shape.Volume for p in run.places.values()]
+        gen._ROOMS.clear()
+        fresh = [gen.Space(study, t.wish["making"]).shape.Volume for t in run.tasks[:1]]
+        gen._swept, kept = gen._make_room, gen._swept
+        try:
+            bare = gen.Space(study, run.tasks[0].wish["making"]).shape.Volume
+        finally:
+            gen._swept = kept
+        check(abs(bare - fresh[0]) < 1e-3 and any(abs(bare - v) < 1e-3 for v in first), "a copied room is the same room", (bare, fresh, first))
+    finally:
+        gen.Space._make, gen._make_room = make, room
+    App.closeDocument(doc.Name)
+
+
 def the_form_holds_and_the_solid_is_open():
     """A solid nobody can judge (43.35 g, 1.91 to 2.54 of 2) with a form that holds on every mesh (43.29 g, 2.59): only the yellow was
     seen. Both are said, the form is the one to take, and the solid stays yellow."""
@@ -889,7 +917,7 @@ def an_edge():
     App.closeDocument(doc.Name)
 
 
-ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, the_form_holds_and_the_solid_is_open, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
+ALL = (todays_limits, other_settings, its_own_material, one_sheet, clearance_kept, no_strength, weak_ones_say_so, its_form, form_too_near, bare_material, no_target, a_floor, thin_ribs, a_thin_rib_for_real, no_corner_in_a_room, each_space_once, the_form_holds_and_the_solid_is_open, a_crease_nobody_can_judge, stopped_by_a_bound, a_sharp_corner, a_weight_missed, looking_changes_nothing, nothing_left_behind, cancelled_while_waiting, undone_study, an_edge)
 
 
 def main():

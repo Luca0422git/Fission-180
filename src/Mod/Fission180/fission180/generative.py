@@ -562,7 +562,43 @@ def _rounded(points, turns):
     return edges
 
 
+_ROOMS = {}  # _placed's key, the profile -> (the room, where it stands): both ends of each boss, and every way of making, have the same few
+MANY = 60
+
+
+def _placed(rows, out):
+    """(a key of the outline `rows` (_outline) wherever it stands, the matrix from its own axes to the design's)."""
+    found = []
+    for i, first in enumerate(rows):
+        x = first[2] - first[1] if first[0] == "line" else first[3] - first[1]
+        if x.Length < 1e-7:
+            continue
+        at, x = first[1], x.normalize()
+        y, key = out.cross(x), []
+        for row in rows[i:] + rows[:i]:
+            key.append(row[0])
+            for value in row[1:]:
+                key += [round((value - at).dot(way), 7) + 0.0 for way in (x, y, out)] if isinstance(value, App.Vector) else [round(value, 9) + 0.0]
+        found.append((tuple(key), App.Matrix(x.x, y.x, out.x, at.x, x.y, y.y, out.y, at.y, x.z, y.z, out.z, at.z, 0, 0, 0, 1)))
+    return min(found, key=lambda f: repr(f[0]))
+
+
 def _swept(line, out, points, turns, turn=0.0):
+    """_make_room, or a copy of the room that was made for the same outline and profile elsewhere (one takes 0.2 s, and a study with three ways
+    of making has twelve and more)."""
+    outline, stands = _placed(_outline(line, out, turn), out)
+    key = outline, tuple((round(x, 9), round(z, 9)) for x, z in points), tuple(round(t, 9) for t in turns)
+    if key not in _ROOMS:
+        while len(_ROOMS) >= MANY:
+            _ROOMS.pop(next(iter(_ROOMS)))
+        _ROOMS[key] = _make_room(line, out, points, turns, turn), stands
+    room, there = _ROOMS[key]
+    room = room.copy()
+    room.transformShape(stands.multiply(there.inverse()), True)
+    return room
+
+
+def _make_room(line, out, points, turns, turn=0.0):
     """The room over the outline `line` that is as wide beside it as its profile says (_rounded), all the way round. Its sides are
     planes, cylinders, cones and tori that go over into each other: a corner in a room is a notch in the part. (Two slopes met in an edge
     of 60 degrees under a boss, and the stress there had no end: 2.53, 1.73, 1.37, 1.14 on ever finer meshes, 2026-12-24.)"""
@@ -1039,8 +1075,8 @@ def _tessellated(shape, step):
 
 
 # -- before it runs --------------------------------------------------------------------------------
-def precheck(study):
-    """[("error" | "warning", sentence)]: an error stops Generate."""
+def precheck(study, spaces=None):
+    """[("error" | "warning", sentence)]: an error stops Generate. spaces: a dict that gets the spaces it made, by their rooms' key."""
     from . import shape_setup, simulation_core
 
     out, sim = [], _sim()
@@ -1094,11 +1130,11 @@ def precheck(study):
     if chosen["materials"] and len(rows) < len(chosen["materials"]):
         out.append(("warning", "A material this study uses is no longer in the list."))
     if keep and not any(level == "error" for level, _t in out):
-        out += _space_checks(study, chosen, keep)
+        out += _space_checks(study, chosen, keep, spaces)
     return out
 
 
-def _space_checks(study, chosen, keep):
+def _space_checks(study, chosen, keep, made=None):
     out = []
     try:
         shapes = [(b.Label, bodies.global_shape(b, copy=False)) for b in keep]
@@ -1117,6 +1153,8 @@ def _space_checks(study, chosen, keep):
                     out.append(("error", "The starting shape does not touch %s: it has to reach every kept body." % label))
         ways = {_Rooms(making).key: making for making in reversed(core.makings(chosen))}  # (each has free room of its own shape)
         spaces = [Space(study, making) for making in ways.values()] or [Space(study)]
+        if made is not None:
+            made.update(zip(ways, spaces))
         space = spaces[-1]
         out += [("warning", text) for text in dict.fromkeys(text for one in spaces for text in one.notes)]
         step = core.step_for(space.box, chosen)
@@ -1476,12 +1514,13 @@ def generate(study, only=None):
     other = busy()
     if other is not None:
         raise GenerativeError("%s is still being worked out: wait for it, or cancel it." % other.label)
-    bad = [text for level, text in precheck(study) if level == "error"]
+    spaces = {}
+    bad = [text for level, text in precheck(study, spaces) if level == "error"]
     if bad:
         raise GenerativeError(" ".join(bad))
     _sweep()
     _sim().repair_picks(study)  # (as a simulation does before it solves)
-    run = Run(study, only)
+    run = Run(study, only, spaces)
     RUNS[study.Document.Name] = run
     return run
 
@@ -1489,7 +1528,9 @@ def generate(study, only=None):
 class Run:
     """The outcomes of one Generate. poll() from a timer (or wait()); .state "working" / "done" / "cancelled"; .tasks."""
 
-    def __init__(self, study, only=None):
+    def __init__(self, study, only=None, spaces=None):
+        """spaces: the ones that were just made for the pre-check (precheck), not to make them all again."""
+        spaces = spaces or {}
         self.study = study
         self.study_name = study.Name
         self.doc = study.Document
@@ -1498,7 +1539,7 @@ class Run:
         self.state = WORKING
         self.started = time.time()
         self.chosen = settings(study)
-        self.space = Space(study)
+        self.space = spaces.get(_Rooms().key) or Space(study)
         self.signature = fingerprint(study)
         found = materials(study)
         wishes = core.plan(self.chosen, found)
@@ -1532,7 +1573,7 @@ class Run:
             key = _Rooms(making).key
             if key in self.places:
                 continue
-            space = Space(study, making) if key != _Rooms().key else self.space
+            space = spaces.get(key) or (Space(study, making) if key != _Rooms().key else self.space)
             self.places[key] = {
                 "space": space,
                 "meshes": {

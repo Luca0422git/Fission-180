@@ -151,6 +151,8 @@ class Check:
             "cases": [{"id": "1", "label": "Load Case 1", "safety": 2.0, "movement": 0.2, "stress": 100.0}],
             "notes": [],
         }
+        # (its one load case says what the whole does: with 2.0 there, whatever the body had, no body held a limit above 2)
+        self.result["cases"][0]["safety"] = self.result["safety"]
         if STATE["doubt"]:  # (times that: the safety factor without the bound for a crease)
             self.result.update(surely=STATE["doubt"] * self.result["safety"], open="the crease is steep")
         if STATE["sharp"]:  # (times that: the safety factor at a sharp inside corner)
