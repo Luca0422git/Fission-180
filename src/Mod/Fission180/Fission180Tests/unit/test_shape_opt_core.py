@@ -394,6 +394,18 @@ class TheOptimizer(unittest.TestCase):
                 self.assertTrue(result.met or "thinner than" in result.notes[0], result.notes)  # (missed: said first)
                 self.assertEqual(scipy.ndimage.label(result.density >= 0.5)[1], 1)
 
+    def test_the_blur_is_the_cone(self):
+        """Every cell the mean of the cells nearer than the radius, each worth radius - distance."""
+        cells = np.ones((7, 6, 5), bool)
+        cells[2:4, :3, 1] = False
+        values = np.random.default_rng(1).random(cells.shape) * cells
+        where = np.argwhere(cells)
+        far = np.sqrt(((where[:, None] - where[None]) ** 2).sum(axis=2))
+        for radius in (1.5, 2.6, 3.0):
+            cone = np.maximum(radius - far, 0)
+            found = opt.Blur(cells, radius).forward(values)[cells]
+            np.testing.assert_allclose(found, cone @ values[cells] / cone.sum(axis=1), atol=1e-9)
+
     def test_idle_areas(self):
         """Kept areas that carry nothing are not held against a part; the walls of its loaded holes are not idle."""
         problem = bracket()
@@ -459,7 +471,6 @@ class TheOptimizer(unittest.TestCase):
             ("falls", gap, Case(pull=(0, 0, -9810.0)).hold(wall), {}),
             ("mirror plane at X = 500 mm lies outside", whole, Case().push(tip, (0, 0, -1)).hold(wall),
              {"mirror": (True, False, False), "planes": (500.0, 0, 0)}),
-            ("moves about", whole, Case(pull=(0, 0, -9810.0)).hold(wall), {"goal": "light", "movement": 1e-12}),
             ("weighs less", whole, Case().push(tip, (0, 0, -1)).hold(wall), {"mass": 1.0}),
             ("safety factor of about", whole, Case().push(tip, (0, 0, -1e6)).hold(wall), {"goal": "light"}),
         ):
@@ -467,6 +478,10 @@ class TheOptimizer(unittest.TestCase):
                 problem = Problem(base.grid, design, base.keep, yield_=250.0, cases=[case] if case else [])
                 with self.assertRaisesRegex(VoxelError, words):
                     opt.optimize(problem, Options(**options))
+        small = cantilever((12, 4, 6))  # (lighter ones are tried here, one after the other)
+        small.cases = [Case(pull=(0, 0, -9810.0)).hold(small.cases[0].held)]
+        with self.assertRaisesRegex(VoxelError, "moves about"):
+            opt.optimize(small, Options(goal="light", movement=1e-12))
         problem = Problem(base.grid, ~whole, None, yield_=250.0, cases=base.cases)
         with self.assertRaisesRegex(VoxelError, "no material to work on"):
             opt.optimize(problem, Options())
@@ -517,6 +532,47 @@ class TheOptimizer(unittest.TestCase):
         self.assertEqual(opt._touching(grid, labels, small).max(), 1)
         self.assertLess(result.movement, 0.1)
         self.assertTrue(any("small load" in n for n in result.notes))
+
+    def test_a_tiny_load_in_a_case_of_its_own(self):
+        """The same 0.3 N beside 1000 N, each in its own load case."""
+        grid = Grid((0, 0, 0), 2.0, (30, 8, 16))
+        i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+        wall = np.flatnonzero(i == 0)
+        small = np.flatnonzero((i == 30) & (j == 4) & (k == 8))
+        big = Case("big").push(np.flatnonzero((i >= 6) & (i <= 10) & (k == 16)), (0, 0, -1000.0)).hold(wall)
+        cases = [big, Case("small").push(small, (0, 0, -0.3)).hold(wall)]
+        problem = Problem(grid, np.ones(grid.shape, bool), None, 70000.0, yield_=250.0, cases=cases)
+        result = opt.optimize(problem, Options(part=0.2))
+        labels, count = scipy.ndimage.label(result.density >= 0.5)
+        self.assertEqual(count, 1)
+        self.assertEqual(opt._touching(grid, labels, small).max(), 1)
+        self.assertLess(result.movement, 0.1)
+        self.assertTrue(result.met)
+
+    def test_a_poor_shape_under_its_own_weight(self):
+        """Own weight makes the efficiency read too high: a bar four times as soft as one drawn by hand is not good."""
+        shape = (40, 6, 10)
+        grid = Grid((0, 0, 0), 10.0, shape)
+        end = np.zeros(shape, bool)
+        end[-2:] = True
+        wall = np.flatnonzero(np.indices(grid.node_shape)[0].reshape(-1) == 0)
+        case = Case(pull=(0, 0, -9810.0)).hold(wall)
+        problem = Problem(grid, ~end, end, 210000.0, 0.3, 7.85e-9, 250.0, [case])
+        loads = opt.Loads(problem, fem.Brick(0.3))
+
+        def goal(density):
+            return loads.solve(density, opt.Tuning(), 1e-6)
+
+        full, _slope, _each, moves = goal(np.ones(shape))
+        self.assertAlmostEqual(loads.heavy(moves, full), 1.0, delta=1e-3)
+        by_hand = end.astype(float)
+        by_hand[:20, 2:4, 1:8] = by_hand[20:, 2:4, 3:6] = 1
+        good = goal(by_hand)[0]
+        kept = opt._idle(problem)
+        for softer, poor in ((0.9, False), (4.2, True)):
+            shape = opt.Result(by_hand, [], softer * good, 0.2, full=full)
+            self.assertGreater(shape.efficiency, 1)
+            self.assertEqual(opt._softness(shape, good / 2, opt.Tuning(), kept, 1.0) > 1, poor)
 
     def test_what_a_lightest_part_breaks_is_said(self):
         """A bridge between two walls cannot be printed as it is, and there is hardly a gram to spare."""
