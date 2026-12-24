@@ -230,7 +230,7 @@ def _row(row):
         "safety_factor": _rounded(row.get("safety"), 3),
         "movement_mm": _rounded(row.get("movement"), 3),
         "stress_mpa": _rounded(row.get("stress"), 3),
-        "result": core.STATES[row["state"]],
+        "result": core.state_text(row),
         "makeable": row["make"]["words"],
     }
     if len(row.get("cases") or []) > 1:
@@ -321,10 +321,8 @@ def make_outcome(ctx, args):
     volume = body.Shape.Volume
     facts["volume_mm3"] = _rounded(volume, 6)
     warn = ""
-    if row["state"] != _core().MEETS or not row.get("met", True):
+    if row["state"] != _core().MEETS:
         warn = " It does not meet what was asked: %s" % (row.get("why") or "")
-    if row["make"]["level"] == 2:
-        warn += " It cannot be made well the way that was asked: %s" % row["make"]["words"]
     if row["stale"]:
         warn += " It is out of date: the study or a body was changed since it was made."
     return json_result(facts, "Done: %s (id '%s') is in the design, made of %s.%s" % (body.Label, body.Name, obj.Label, warn))

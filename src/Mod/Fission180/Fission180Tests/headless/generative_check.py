@@ -259,16 +259,24 @@ def the_space():
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
     # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
-    # less the room in front of each boss's two end faces: 20 x 20, 5 mm on, at the box's end, 30 x 30
-    heads = 4 * 5 * ((400 + 600 + 900) / 3 - math.pi * 4 * 4)
-    near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume")
+    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 and 8 mm more all round, but for a
+    # round of 7.2 mm at its foot
+    import numpy as np
+
+    high = (np.arange(20000) + 0.5) / 20000 * 5
+    wide = 8 - 7.2 + np.sqrt(7.2**2 - (7.2 - high) ** 2)
+    in_box = np.minimum(wide, 5)  # (the box ends 5 mm beside the bosses, on three sides)
+    corner = lambda x, y: np.array([np.minimum(np.sqrt(np.maximum(w * w - ((np.arange(400) + 0.5) / 400 * min(x, w)) ** 2, 0)), y).mean() * min(x, w) for w in wide[100::200]])
+    area = 400 + 20 * (3 * in_box + wide)
+    heads = 4 * (area.mean() + 2 * corner(5, 5).mean() + 2 * corner(99, 5).mean() - math.pi * 16) * 5
+    near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume", 1e-5)
     gen.change_settings(study, {"holes": False})
     filled = 90 * 30 * 20 - 10 * 10 * 20  # (the holes are free to grow into)
     near(gen.Space(study).shape.Volume, filled, "with the holes given up")
     gen.change_settings(study, {"holes": True, "clearance": 2.0})
     # (14 x 14, its corners rounded by the 2 mm)
     round_ = (14 * 14 - (4 - math.pi) * 4) * 20
-    near(gen.Space(study).shape.Volume, 90 * 30 * 20 - round_ - 2 * math.pi * 16 * 20 - heads, "with a clearance of 2 mm")
+    near(gen.Space(study).shape.Volume, 90 * 30 * 20 - round_ - 2 * math.pi * 16 * 20 - heads, "with a clearance of 2 mm", 1e-5)
     gen.change_settings(study, {"clearance": 0.0, "detail": "draft"})
     # an end face round a hole that carries the load itself: the bolt head's room takes nothing of a kept body
     top = right, face(right, lambda f: f.CenterOfMass.z > 9.99)
@@ -282,7 +290,7 @@ def the_space():
     loaded(study, left, right)
     run = gen.generate(study)
     run.wait(60)
-    grid, room, keep = run.ground
+    grid, room, keep = run.place["ground"]
     near(keep.sum() * grid.cell_volume, 2 * (4000 - math.pi * 160), "the kept cubes", 0.13)
     near((room | keep).sum() * grid.cell_volume, space.shape.Volume, "all cubes", 0.12)  # (whole cubes: up to one more each way)
     centres = grid.centers()[room]
@@ -300,7 +308,12 @@ def mouths():
     up, top = V(0, 0, 1), V(0, 0, 10)
     hole = Part.makeCylinder(4, 10)
     boss = Part.makeCylinder(9, 10).cut(hole)
-    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), cone(9, 17, 8), "a round boss: all of its end face")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, gen.SLOPE)), cone(9, 17, 8), "a round boss: all of its end face")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, gen.SLOPE, 60.0)), cone(9, 9 + 8 / math.sqrt(3), 8), "as steep as the printer needs")
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0, gen.STRAIGHT)), math.pi * 81 * 8, "straight for cutting")
+    # (17 mm wide, a round of 7.2 mm taken off its foot: Pappus)
+    off = 2 * math.pi * (17 - 7.2 * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * (1 - math.pi / 4) * 7.2**2
+    near(sum(s.Volume for s in gen._mouth([boss], top, up, 4.0)), math.pi * 17**2 * 8 - off, "a round that starts flush with the end face")
     plate = Part.makeBox(80, 60, 10, V(-20, -30, 0)).cut(hole)
     near(sum(s.Volume for s in gen._mouth([plate], top, up, 4.0)), cone(8, 16, 8), "a hole in a plate: a ring round it")
     wall = Part.makeBox(4, 60, 20, V(10, -30, 10))
@@ -454,7 +467,7 @@ def corrected():
     check(row["state"] == core.UNCHECKED and row["why"].startswith("Not checked well enough: safety factor 2.1, wanted 2,") and "no answer" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
     STATE.update(finer=1.0, met=False)
     run, row = go(1.3)
-    check(row["state"] == core.MEETS and not row["met"] and core.reasons([row])[0] is None, "a search that did not keep what was asked is never recommended", (row["state"], row["met"]))
+    check(row["state"] == core.UNMADE and not row["met"] and core.reasons([row])[0] is None, "a search that did not keep what was asked is never recommended", (row["state"], row["met"]))
     check("12 cubes" in core.reasons([row])[1], "the advice says what was missed", core.reasons([row])[1])
     check(any("12 cubes" in n for n in row["notes"]) and "not recommended" in row["why"] and "12 cubes" in row["why"], "and what it was is said", (row["notes"], row["why"]))
     STATE.update(met=True, blind=True)
@@ -641,6 +654,30 @@ def thin_ones():
     App.closeDocument(doc.Name)
 
 
+def turned():
+    """A ring of four holes turned by 20 degrees: the same volume, middle and second moments, another body all the same."""
+    doc, left, right, away = design("Turned")
+
+    def flange(turn):
+        out = Part.makeCylinder(20, 10)
+        holes = [Part.makeCylinder(2.5, 10, V(13, 0, 0)) for _ in range(4)]
+        for i, one in enumerate(holes):
+            one.rotate(V(0, 0, 0), V(0, 0, 1), turn + 90 * i)
+        return out.cut(holes)
+
+    left.Tip.Shape = flange(0)
+    doc.recompute()
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    before = gen.fingerprint(study)
+    left.Tip.Shape = flange(20)
+    doc.recompute()
+    check(gen.fingerprint(study) != before, "a ring of holes turned by 20 degrees makes the outcomes out of date")
+    left.Tip.Shape = flange(0)
+    doc.recompute()
+    check(gen.fingerprint(study) == before, "turned back they hold again")
+    App.closeDocument(doc.Name)
+
+
 def others_stay():
     """A Static Stress study of the whole design does not take the new body in."""
     doc, left, right, away = design("Others")
@@ -681,7 +718,7 @@ def main():
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
 
-    for one in (studies_apart, checks_before, the_space, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, renumbered, thin_ones, others_stay, refusal):
+    for one in (studies_apart, checks_before, the_space, mouths, outcomes_made, corrected, cancelled, the_real_study, undone, renumbered, turned, thin_ones, others_stay, refusal):
         start = time.time()
         try:
             one()

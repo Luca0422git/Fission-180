@@ -210,15 +210,25 @@ class Recommendation(unittest.TestCase):
         self.assertIn("2.1", why)
 
     def test_what_cannot_be_made_is_not_recommended(self):
-        best, why = core.reasons([outcome("A", 0.5), outcome("B", 0.3, way="mill", level=2)])
+        best, why = core.reasons([outcome("A", 0.5), outcome("B", 0.3, "unmade", way="mill", level=2)])
         self.assertEqual(best["title"], "A")
         self.assertIn("B is lighter but harder to make", why)
         self.assertIsNone(core.reasons([outcome("B", 0.3, level=2)])[0])
         best, why = core.reasons([outcome("A", 0.5), outcome("B", 0.3, met=False)])
         self.assertEqual(best["title"], "A")  # (the search did not keep what was asked of B)
-        best, why = core.reasons([outcome("B", 0.3, met=False)])
+        best, why = core.reasons([outcome("B", 0.3, "unmade", met=False, why="Its ribs are thinner than asked.")])
         self.assertIsNone(best)
-        self.assertIn("did not keep everything", why)
+        self.assertIn("B: Its ribs are thinner than asked.", why)
+        best, why = core.reasons([outcome("B", 0.3, "unmade", way="cut", level=2, why="8 % does not follow the cut.")])
+        self.assertIsNone(best)
+        self.assertIn("another way of making", why)
+
+    def test_the_state_says_what_is_wrong(self):
+        self.assertEqual(core.state_text(outcome("A", 0.5)), "Meets the limits")
+        self.assertEqual(core.state_text(outcome("A", 0.5, "unmade", way="cut", level=2)), "Strong enough, but cannot be cut like this")
+        self.assertEqual(core.state_text(outcome("A", 0.5, "unmade", way="mill", level=2)), "Strong enough, but cannot be milled like this")
+        self.assertEqual(core.state_text(outcome("A", 0.5, "unmade", way="mill")), "Strong enough, but not as asked")
+        self.assertEqual(core.filtered([outcome("A", 0.5, "unmade")], meets=True), [])
 
     def test_never_one_that_failed_or_is_out_of_date(self):
         for state in ("below", "unchecked", "failed", "cancelled"):
@@ -299,6 +309,14 @@ class Tries(unittest.TestCase):
         rows[-1].update(found=1.0, good=False)  # (does not, and would weigh more than the first one)
         self.assertIsNotNone(core.next_try(self.goal, rows, 18.9))
         self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 0.98 * 49.93)
+
+    def test_the_same_search_is_not_made_twice(self):
+        """2026-12-24: 44.96 g gave no sound solid, 48.51 g of the same shape was too weak, and 44.96 g was searched again."""
+        rows = self.tries((1, 52.9, 2.54), (2, 48.51, 1.33))
+        self.assertAlmostEqual(core.next_try(self.goal, rows, 18.9)["mass"], 0.85 * 52.9)
+        rows[1]["searched"] = 44.96
+        again = core.next_try(self.goal, rows, 18.9)
+        self.assertTrue(again is None or abs(again["mass"] / 44.96 - 1) > 0.02, again)
 
     def test_a_heavier_and_weaker_body_is_no_trend(self):
         """The two bosses with 6,000 cubes (2026-12-23): 1.84 at 35.31 g, 1.48 at 39.65 g; the next one was asked for 67.4 g."""

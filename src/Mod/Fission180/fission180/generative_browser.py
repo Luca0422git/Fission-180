@@ -149,7 +149,7 @@ def _outcomes(study):
             "%s: %s, %s" % (r["title"], core.way_text(r["making"]), score.format_quantity(r["mass"], "mass", 3, units["mass"])),
             "gen_outcome", OUTCOME, r["name"], None, study=study.Name, object_label=r["title"],
         )  # fmt: skip
-        tips = [r["material"], core.STATES[r["state"]]]
+        tips = [r["material"], core.state_text(r)]
         if best is not None and best["name"] == r["name"]:
             node["active"] = True
             tips.insert(0, "Recommended")

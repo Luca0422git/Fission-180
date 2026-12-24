@@ -289,11 +289,13 @@ def _box_of(shapes):
     return [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
 
 
+ROUND, SLOPE, STRAIGHT = "round", "slope", "straight"  # how the free room in front of a face opens outwards
+OPENS = {core.PRINT: SLOPE, core.CUT: STRAIGHT}  # for these ways of making; the others: ROUND
 WASHER = 4.0  # an end face that reaches no farther from its hole than so many times the hole's radius is all contact face
 HEAD = 2.0  # a bolt's head and washer: so many times as wide as the hole
 
 
-def _holes(shapes, box):
+def _holes(shapes, box, opens=ROUND, lean=45.0):
     """([solid cylinders], [solids]): what fills the round holes of the kept bodies and stands out of them on both sides by
     a diameter, so that nothing grows into a bolt's or a pin's place; and the room at the holes' mouths (_mouth)."""
     import Part
@@ -338,14 +340,40 @@ def _holes(shapes, box):
             mouth = centre + axis * end
             if any(s.isInside(mouth + axis * (way * 0.01 * radius), 1e-6, True) for s in shapes):
                 continue  # (the bottom of a hole that does not go through)
-            heads += _mouth(shapes, mouth, axis * way, radius)
+            heads += _mouth(shapes, mouth, axis * way, radius, opens, lean)
     return out, heads
 
 
-def _mouth(shapes, mouth, out, radius):
+def _open_room(line, out, deep, wide, opens, lean=45.0):
+    """The room in front of a flat face with the outline `line` (Part.Wire), `deep` along `out` (unit vector). What grows beside
+    it must not meet the face in a sharp notch, where a part breaks first: the room gets wider by `wide`, in a round that starts flush with
+    the face (ROUND), or by a slope of `lean` degrees that prints without supports (SLOPE). Cutting knows only STRAIGHT."""
+    import Part
+
+    face, room = Part.Face(line), None
+    if opens != STRAIGHT and wide > 0:
+        try:
+            if opens == ROUND:
+                block = Part.Face(line.makeOffset2D(wide, 0)).extrude(out * deep)
+                base = line.CenterOfMass.dot(out)
+                rim = [e for e in block.Edges if all(abs(p.dot(out) - base) < 1e-6 * deep for p in e.discretize(3))]
+                room = block.makeFillet(0.9 * min(wide, deep), rim)
+            else:
+                run = min(wide, deep / math.tan(math.radians(max(lean, 45.0))))
+                far = line.makeOffset2D(run, 2)
+                far.translate(out * deep)
+                room = Part.makeLoft([line, far], True, True)
+            if not (room.isValid() and room.Volume > deep * face.Area):
+                room = None
+        except Exception as exc:
+            log("the room in front of a face has straight sides: %s" % exc)
+            room = None
+    return room if room is not None else face.extrude(out * deep)
+
+
+def _mouth(shapes, mouth, out, radius, opens=ROUND, lean=45.0):
     """What stays free in front of a hole's end, as deep as the hole is wide: a bolt's head or a washer sits there, or the part
-    beside it. On a boss that is all of its end face, on a larger face a ring round the hole. It gets wider outwards by 45
-    degrees: what grows beside it leans away and meets the body without a sharp notch. (What grew on an end face came down
+    beside it. On a boss that is all of its end face, on a larger face a ring round the hole. (What grew on an end face came down
     to the hole or to the head's room in slivers, and there the check found the highest stress of the whole part,
     2026-12-23.)"""
     import Part
@@ -357,19 +385,13 @@ def _mouth(shapes, mouth, out, radius):
         if not isinstance(face.Surface, Part.Plane) or face.normalAt(0, 0).dot(out) < 0.9999 or face.distToShape(rim)[0] > 1e-3 * radius:
             continue
         line = face.OuterWire
-        if max((p - mouth).Length for p in line.discretize(Number=60) + [v.Point for v in line.Vertexes]) > WASHER * radius:
-            continue
-        try:
-            wide = line.makeOffset2D(deep, 2)
-            wide.translate(out * deep)
-            made = Part.makeLoft([line, wide], True, True)
-            if made.isValid() and made.Volume > deep * Part.Face(line).Area:
-                room = made
-        except Exception as exc:
-            log("the room in front of an end face is a ring instead: %s" % exc)
+        if max((p - mouth).Length for p in line.discretize(Number=60) + [v.Point for v in line.Vertexes]) <= WASHER * radius:
+            room = _open_room(line, out, deep, deep, opens, lean)
         break
-    if room is None:
-        room = Part.makeCone(HEAD * radius, (HEAD + 2) * radius, deep, mouth, out)
+    if room is None and opens == STRAIGHT:
+        room = Part.makeCylinder(HEAD * radius, deep, mouth, out)
+    if room is None:  # (a round that starts flush with the larger face would end what grows on it in an edge like a knife's)
+        room = Part.makeCone(HEAD * radius, HEAD * radius + deep / math.tan(math.radians(max(lean, 45.0))), deep, mouth, out)
     return [s for s in room.cut(shapes).Solids if s.Volume > 0]
 
 
@@ -378,7 +400,7 @@ def _on(item):
     return [(bodies.body_of(obj) or obj, name) for obj, names, _moved in _sim().resolve_picks(item) for name in names]
 
 
-def _in_front(study, keep):
+def _in_front(study, keep, opens=STRAIGHT, lean=45.0):
     """The room in front of every flat face that is held or loaded, as deep as the face is wide: another part sits there, so
     nothing grows over it (and the Static Stress check finds the face again)."""
     sim, out, done = _sim(), [], set()
@@ -393,7 +415,8 @@ def _in_front(study, keep):
                 face = bodies.global_shape(body, copy=False).getElement(sub)
                 if type(face.Surface).__name__ != "Plane":
                     continue
-                room = face.extrude(face.normalAt(0, 0) * math.sqrt(face.Area))
+                deep = math.sqrt(face.Area)
+                room = _open_room(face.OuterWire, face.normalAt(0, 0), deep, 0.25 * deep, opens, lean)
                 room = room.cut(keep)
                 out += [s for s in room.Solids if s.Volume > 0]
             except Exception as exc:
@@ -416,9 +439,9 @@ def _held_rims(study):
 
 class Space:
     """Where the part may be: .keep, .avoid (Part solids), .start, .box, .shape (everything material may be in, kept
-    bodies included), .notes. Made on the caller's thread."""
+    bodies included), .notes. opens: how the room in front of faces does (OPENS). Made on the caller's thread."""
 
-    def __init__(self, study):
+    def __init__(self, study, opens=ROUND):
         import Part
 
         chosen = settings(study)
@@ -448,12 +471,12 @@ class Space:
                 )
             half = max(place - self.box[axis], self.box[axis + 3] - place)
             self.box[axis], self.box[axis + 3] = place - half, place + half
-        self.holes, heads = _holes(self.keep, self.box) if chosen["holes"] else ([], [])
+        self.holes, heads = _holes(self.keep, self.box, opens, chosen["ways"][core.PRINT]["angle"]) if chosen["holes"] else ([], [])
         space = self.start
         if space is None:
             low = App.Vector(*self.box[:3])
             space = Part.makeBox(*[self.box[i + 3] - self.box[i] for i in range(3)], low)
-        taken, own = list(self.holes) + heads + _in_front(study, self.keep) + self.avoid, [b.Label for b in avoided(study)]
+        taken, own = list(self.holes) + heads + _in_front(study, self.keep, opens, chosen["ways"][core.PRINT]["angle"]) + self.avoid, [b.Label for b in avoided(study)]
         clear = chosen["clearance"]
         if clear > 0:
             for shape in self.avoid:
@@ -844,24 +867,37 @@ class Run:
             refused = list(getattr(setup, "refused", None) or [])
             if refused:
                 raise GenerativeError(" ".join(refused))
-        self.meshes = {
-            "keep": [_tessellated(s, step) for s in self.space.keep],
-            "avoid": [_tessellated(s, step) for s in self.space.taken],
-            "start": _tessellated(self.space.start, step) if self.space.start is not None else None,
-        }
         self.step = step
         self.kept_volume = sum(s.Volume for s in self.space.keep)
         self.rims = _held_rims(study)
-        self.whole_volume = max(self.space.shape.Volume, self.kept_volume)
-        self.texts = (self.space.shape.exportBrepToString(), [s.exportBrepToString() for s in self.space.keep])
-        self.ground = None  # (grid, design, keep) once made: the same for every outcome ...
-        self.milled = {}  # ... but for milling, where the avoided bodies need a round cutter's room: making's key -> design
+        self.places = {}  # how the free rooms open -> the space with them and what is made of it
+        for opens in dict.fromkeys(OPENS.get(t.wish["making"]["way"], ROUND) for t in self.tasks):
+            space = Space(study, opens) if opens != ROUND else self.space
+            self.places[opens] = {
+                "space": space,
+                "meshes": {
+                    "keep": [_tessellated(s, step) for s in space.keep],
+                    "avoid": [_tessellated(s, step) for s in space.taken],
+                    "start": _tessellated(space.start, step) if space.start is not None else None,
+                },
+                "whole_volume": max(space.shape.Volume, self.kept_volume),
+                "texts": (space.shape.exportBrepToString(), [s.exportBrepToString() for s in space.keep]),
+                "ground": None,  # (grid, design, keep) once made: the same for every outcome made this way ...
+            }
+        self._take_place(self.tasks[0])
+        self.milled = {}  # and for milling, where the avoided bodies need a round cutter's room: making's key -> design
         self.now = None  # the task being worked on
         self._thread = None
         self._box = {}
         self._check = None
         self._ready = None  # (task, row, mesh, solid) waiting for a moment without an open undo step
         log("%s: %d outcomes to work out" % (self.label, len(self.tasks)))
+
+    def _take_place(self, task):
+        """The space as this outcome's way of making needs it: .space, .meshes, .whole_volume, .texts (one outcome at a time)."""
+        self.place = self.places[OPENS.get(task.wish["making"]["way"], ROUND)]
+        for name in ("space", "meshes", "whole_volume", "texts"):
+            setattr(self, name, self.place[name])
 
     # -- what the person does
     def cancel(self, task=None):
@@ -947,6 +983,7 @@ class Run:
                 log("%s: %s in %.0f s" % (self.label, ", ".join(t.state for t in self.tasks), time.time() - self.started))
                 return
             self.now, task.state, task.started = task, WORKING, time.time()
+            self._take_place(task)
             self._start(task)
             return
         if self._thread is not None:
@@ -1029,10 +1066,10 @@ class Run:
 
             from . import voxel_core
 
-            if self.ground is None:
+            if self.place["ground"] is None:
                 task.words = "Filling the space with cubes"
-                self.ground = self._cubes()
-            grid, design, keep = self.ground
+                self.place["ground"] = self._cubes()
+            grid, design, keep = self.place["ground"]
             rule = self._rule(task.wish["making"])
             if task.wish["making"]["way"] == core.MILL:
                 key = (tuple(rule.ways), rule.tool)
@@ -1155,6 +1192,8 @@ class Run:
             log("%s: outcome %d, its search: efficiency %s, too thin %s, met %s%s" % (
                 self.label, task.number, core.fmt(getattr(shape, "efficiency", None), 3), core.fmt(getattr(shape, "thin", None), 3),
                 getattr(shape, "met", None), "".join(": " + str(n) for n in getattr(shape, "notes", None) or ())))
+            log("%s: outcome %d, its highest stress, %s MPa, is at %s%s" % (
+                self.label, task.number, core.fmt(found.get("stress"), 4), ", ".join(core.fmt(c, 3) for c in found.get("at") or ()), self._beside(found.get("at"))))
             flaw = (getattr(box["made"], "facts", None) or {}).get("needles")
             if flaw:  # (the study may find more stress there than there is)
                 log("%s: outcome %d, the solid of this body has %s" % (self.label, task.number, flaw))
@@ -1209,6 +1248,8 @@ class Run:
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
         state = core.UNCHECKED if not found or found.get("once") is not None else core.MEETS if best["good"] else core.BELOW
+        if state == core.MEETS and (box["make"]["level"] == 2 or not best.get("met", True)):
+            state = core.UNMADE
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         hollow = shape_study_core.hollow(int((getattr(best["made"], "facts", None) or {}).get("hollows") or 0))
         notes = _weights(task, state) + _thickened(best) + ([hollow] if hollow else []) + notes
@@ -1217,7 +1258,9 @@ class Run:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
         elif state == core.BELOW:
             why = " ".join(x for x in (_below(wish["goal"], found), self._weakest(found)) if x)
-        elif not best.get("met", True):
+        elif state == core.UNMADE and box["make"]["level"] == 2:
+            why = "%s: %s" % (core.state_text({"state": state, "make": box["make"], "making": wish["making"]}), box["make"]["words"])
+        elif state == core.UNMADE:
             missed = list(getattr(best["density"], "notes", None) or [])[:1]  # (what was missed comes first)
             why = " ".join(["Strong enough, but the search could not keep everything that was asked, so it is not recommended."] + [str(n) for n in missed])
         row = {
@@ -1248,6 +1291,16 @@ class Run:
         }
         self._ready = (task, row, box["text"], best["made"].shape)
         self._write()
+
+    def _beside(self, at):
+        """" (0.05 mm from Left)": how far a place is from the nearest kept body's surface, for the log."""
+        import Part
+
+        if not at:
+            return ""
+        place = Part.Vertex(App.Vector(*at))
+        far, label = min((min(f.distToShape(place)[0] for f in shape.Faces), label) for label, shape in zip(self.space.kept_names, self.space.keep))
+        return " (%s mm from the surface of %s)" % (core.fmt(far, 2), label)
 
     def _weakest(self, found):
         """Where the stress is highest, when that is at a body the search may not change."""
@@ -1289,7 +1342,7 @@ class Run:
         bodies.save_meta(obj, OUT_PROP, row)
         _sim()._clean(obj)
         task.outcome, task.state, task.share = obj, DONE, 1.0
-        task.words = core.STATES[row["state"]]
+        task.words = core.state_text(row)
         self._leave(task)
 
     def _leave(self, task):
@@ -1356,7 +1409,7 @@ def _apart(found, result):
 
 def _weights(task, state):
     """[] or a sentence: a light part is the lightest of the weights tried, and no lighter than that is claimed."""
-    if task.wish["goal"]["goal"] != core.LIGHT or state != core.MEETS:
+    if task.wish["goal"]["goal"] != core.LIGHT or state not in (core.MEETS, core.UNMADE):
         return []
     count = len(task.tries)
     return ["%s; a finer Detail may find a lighter one." % (

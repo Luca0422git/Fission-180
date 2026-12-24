@@ -309,7 +309,8 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
         mass = max(min(mass, LOWER * best["mass"]), least + (1 - THICKER) * (best["mass"] - least))
         if mass >= WORTH * best["mass"]:
             return None
-    new = mass > 1.02 * least and all(abs(mass / t["mass"] - 1.0) > 0.02 for t in tries)
+    # (nor what a search was made for before, whose body came out sound only with thicker ribs)
+    new = mass > 1.02 * least and all(abs(mass / m - 1.0) > 0.02 for t in tries for m in (t["mass"], t.get("searched")) if m)
     if new and len(lines) < SEARCHES:
         return {"mass": float(min(mass, most)), "shape": None}
     if best is not None or tried(edge, mine) or not least < edge <= most:
@@ -525,14 +526,29 @@ def makeability(points, triangles, making, kept=()):
 
 
 # -- an outcome's state, and which one to take -----------------------------------------------------
-MEETS, BELOW, UNCHECKED, FAILED, CANCELLED = "meets", "below", "unchecked", "failed", "cancelled"
+MEETS, UNMADE, BELOW, UNCHECKED, FAILED, CANCELLED = "meets", "unmade", "below", "unchecked", "failed", "cancelled"
 STATES = {
     MEETS: "Meets the limits",
+    UNMADE: "Strong enough, but not as asked",  # (the way of making, or the thinnest wall: state_text says which)
     BELOW: "Below the limits",
     UNCHECKED: "Not checked",
     FAILED: "Failed",
     CANCELLED: "Cancelled",
 }
+
+
+_NOT_SO = {
+    PRINT: "Strong enough, but printed like this it needs many supports",
+    MILL: "Strong enough, but cannot be milled like this",
+    CUT: "Strong enough, but cannot be cut like this",
+}
+
+
+def state_text(row):
+    """An outcome's state for the person."""
+    if row["state"] == UNMADE and row["make"]["level"] == 2:
+        return _NOT_SO.get(row["making"]["way"], STATES[UNMADE])
+    return STATES[row["state"]]
 
 
 def fmt(value, digits=4):
@@ -592,11 +608,12 @@ def reasons(rows, say_mass=None, say_length=None):
             return None, "There is no outcome yet: Generate makes them."
         if any(r.get("stale") for r in rows):
             return None, "The study was changed since these outcomes were made: Generate again."
-        if any(r["state"] == MEETS and r["make"]["level"] < 2 for r in rows):
-            able = [r for r in rows if r["state"] == MEETS and r["make"]["level"] < 2]
-            return None, "None is recommended. " + " ".join("%s: %s" % (r["title"], r.get("why") or "it did not keep everything that was asked.") for r in able[:3])
-        if any(r["state"] == MEETS for r in rows):
-            return None, "What is strong enough here cannot be made well the way that was asked: allow supports, more tool directions or another way."
+        unmade = [r for r in rows if r["state"] == UNMADE]
+        if unmade:
+            words = "None is recommended. " + " ".join("%s: %s" % (r["title"], r["why"]) for r in unmade[:3])
+            if any(r["make"]["level"] == 2 for r in unmade):
+                words += " More tool directions, another build direction or another way of making may do it."
+            return None, words
         if checked:
             return None, (
                 "None is recommended: no outcome kept the limits when it was checked with a Static Stress study. "
@@ -624,7 +641,7 @@ def reasons(rows, say_mass=None, say_length=None):
         if light:
             words += " (%s asked)" % fmt(row["goal"]["safety"], 3)
     words += ". " + row["make"]["words"]
-    lighter = [r for r in rows if r is not row and r["state"] == MEETS and r["mass"] and light and r["mass"] < row["mass"]]
+    lighter = [r for r in rows if r is not row and r["state"] in (MEETS, UNMADE) and r["mass"] and light and r["mass"] < row["mass"]]
     if lighter:
         words += " %s is lighter but harder to make." % lighter[0]["title"]
     return row, words

@@ -18,7 +18,7 @@ AVOID = (0.88, 0.22, 0.18)
 START = (0.93, 0.76, 0.18)
 SPACE = (0.45, 0.68, 0.95)
 PART = (0.70, 0.74, 0.79)
-WEAK = (0.86, 0.60, 0.30)  # an outcome below the limits
+WEAK = (0.86, 0.60, 0.30)  # an outcome below the limits, or one that cannot be made as asked
 STALE = (0.42, 0.42, 0.45)  # one that is out of date: what it says holds no longer
 MOST = 4  # side by side
 
