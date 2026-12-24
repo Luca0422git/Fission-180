@@ -424,14 +424,23 @@ def test_round_things_get_their_whole_clearance():
 
 
 def test_a_pad_that_the_pour_cannot_reach_is_told():
-    walls = [track(3.6, 3, 6.4, 3), track(3.6, 7, 6.4, 7), track(3.6, 3, 3.6, 7), track(6.4, 3, 6.4, 7)]
+    walls = [track(3.6, 3.6, 6.4, 3.6), track(3.6, 6.4, 6.4, 6.4), track(3.6, 3.6, 3.6, 6.4), track(6.4, 3.6, 6.4, 6.4)]
     design = board(zone(), pad(5, 5, w=1.4), pad(1.5, 1.5, w=1), *walls)
     for footprint, name in zip(design.board.footprints, ("R4", "R5")):
         model.set_field(footprint, "Reference", name)
     (note,) = pour.fill(design).notes
-    assert "R4 pad 1" in note and "R5" not in note and "GND" in note
+    assert "R4 pad 1" in note and "R5" not in note and "GND" in note and "no room for a spoke" in note
     design = board(zone(), pad(5, 5, w=1.4), pad(1.5, 1.5, w=1), track(5, 5, 1.5, 1.5, "GND"), *walls)
     assert not pour.fill(design).notes  # (joined another way)
+
+
+def test_pads_on_a_piece_that_is_cut_off_are_told_as_that():
+    """(They do have their spokes: what is missing is a connection between the two pieces.)"""
+    design = board(zone(), pad(1.5, 5, w=1), pad(8, 5, w=1), pad(8, 2, w=1), track(4, -1, 4, 11))
+    for footprint, name in zip(design.board.footprints, ("R4", "R5", "R6")):
+        model.set_field(footprint, "Reference", name)
+    (note,) = pour.fill(design).notes
+    assert "R4 pad 1" in note and "R5" not in note and "cut into pieces" in note and "spoke" not in note
 
 
 def test_a_spoke_must_meet_the_next_pads_spoke_not_only_the_pad():

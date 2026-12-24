@@ -735,9 +735,9 @@ class _Job:
         return {key: root(key) for key in list(joined)}, pads
 
     def left_open(self, net):
-        """[(Item of a pad, layer)]: pads with spokes that their pour does not reach: no room for a spoke, or only one to
-        a small piece of the pour that hangs on nothing else."""
-        groups, out = None, {}
+        """(pads that their pour does not reach: no room for a spoke, pads on a piece of it that is cut off from the
+        biggest one), both as [Item]; what is joined in another way, by a track or through another layer, is in neither."""
+        groups, bare, apart = None, {}, {}
         for (uid, layer), pads in self.spoked.items():
             if not pads or pads[0].net != net:
                 continue
@@ -746,10 +746,12 @@ class _Job:
                 continue
             groups = groups or self.groups(net)[0]
             most = max(range(len(pieces)), key=lambda n: poly.area([pieces[n]]))
+            reached = {groups[uid, layer, n] for n in range(len(pieces))}
             for one in pads:
-                if groups.get(one.uid) != groups[uid, layer, most]:
-                    out.setdefault(one.uid, (one, layer))
-        return list(out.values())
+                group = groups.get(one.uid)
+                if group != groups[uid, layer, most]:
+                    (apart if group in reached else bare).setdefault(one.uid, one)
+        return list(bare.values()), [one for key, one in apart.items() if key not in bare]
 
 
 def hatch_of(zone):
@@ -784,6 +786,12 @@ def connection(zone, item):
     if how == "thru_thermal":
         how = "thermal" if pad.drill > 0 else "solid"
     return how
+
+
+def _pads(pads):
+    """Their names for a sentence, the first eight."""
+    names = [("%s pad %s" % (one.owner.reference, one.thing.number)).strip() for one in pads]
+    return ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "")
 
 
 def _leaves(ring, x, y, ux, uy, half):
@@ -889,11 +897,13 @@ def fill(design, zones=None, progress=None, cancel=None):
     for zone, layer in steps:
         done.setdefault(zone.uid, (zone, {}))[1][layer] = job.filled.get((zone.uid, layer), [])
     for net in sorted({zone.net for zone, _ in done.values() if zone.net}):
-        apart = ["%s pad %s" % (one.owner.reference, one.thing.number) for one, _ in job.left_open(net)]
+        bare, apart = job.left_open(net)
+        if bare:
+            job.notes.append("The pour of %s does not reach %s: there is no room for a spoke. Draw a track to it, or let "
+                             "the pad join the pour solidly." % (net, _pads(bare)))
         if apart:
-            job.notes.append("The pour of %s does not reach %s%s: there is no room for a spoke that joins it to the rest. "
-                             "Draw a track to it, or let the pad join the pour solidly." % (
-                                 net, ", ".join(apart[:8]), " and %d more" % (len(apart) - 8) if len(apart) > 8 else ""))
+            job.notes.append("The pour of %s is cut into pieces. Not joined to the biggest one: %s. Draw a track or set "
+                             "a via there." % (net, _pads(apart)))
     held = {net: job.held(net) for net in {zone.net for zone, _ in done.values() if zone.net and zone.islands != "remove"}}
     for zone, layers in done.values():
         zone.filled = {layer: job.placed(zone, polygons, True) for layer, polygons in layers.items()}
