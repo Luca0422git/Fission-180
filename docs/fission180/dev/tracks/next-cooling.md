@@ -31,7 +31,9 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
   say so, and such a part is not called fine when it is near its limit.
 - **The numbers are new.** On the last day a finer board and thinner first cells of air moved the chip in one test from 96.9 to
   88.5 °C, although the study had said "may be off by 1.9 °C". The main cause is known and mended: the board was
-  only one cell thick on both grids, so comparing them could not show it. Still, that doubt is not a promise. Keep room below a limit.
+  only one cell thick on both grids, so comparing them could not show it. Tested since on four small cases against a very fine
+  grid: right in 9 of 12, and in the other 3 the chip was shown up to 5 °C too hot, never too cool. That only tests the grid, not
+  the distance to a real box. Keep room below a limit.
 - **The checks ran on small grids** because the computer was shared. Two cases also ran on Normal: with a fan (198,000 cells,
   5 and a half minutes) the chip came out at 64.7 °C there and 68.7 °C on the small grid; with two grilles (2 and a half minutes) at 88.5
   and 91.2 °C. So use Normal for numbers.
@@ -63,9 +65,9 @@ It needs a build of this branch (there is none yet).
 4. COOLING > Cooling. Type is Heat Source. Click the chip, type `1 W`, tick the limit, type `85`, OK.
 5. COOLING > Cooling again, Type **Circuit Board**, click the board, OK.
 6. COOLING > Airflow Settings, Grid **Fast**, OK.
-7. SOLVE > Solve. The chip should stay under its limit; the results say how sure that is.
+7. SOLVE > Solve. It took 16 seconds here. The chip should get to about 61 °C, 24 °C under its limit, in green.
 8. In the results window choose On a Cut > **Air Speed** and tick **Airflow lines**: the warm air rises off the board.
-9. Change the chip to `3 W` (double-click Heat Source 1 in the browser) and solve again.
+9. Change the chip to `3 W` (double-click Heat Source 1 in the browser) and solve again: now about 121 °C, too hot, in red.
 
 ## Next
 

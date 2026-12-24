@@ -88,6 +88,13 @@ first cells; now it is 88.5 °C. The main cause is known: both grids that were c
 comparing them could not show it (the closed case went from 106 to 108 °C down to 98 °C with three). It is mended; but the doubt
 counts only what another grid changes, not what both get wrong.
 
+**Is the stated doubt wide enough?** Measured since: the closed case, the slots, the grilles and the fan, each on three grids of
+23,000 to 198,000 cells against one of about 500,000 ([dev/bench/cooling-doubt.md](../dev/bench/cooling-doubt.md)). No chip came
+out cooler than on the finest grid. In 9 of 12 the distance was inside the stated doubt. 3 were outside, all shown too hot: the fan
+case by 5.1 and 5.2 °C (stated 4.4) on 32,000 and 58,000 cells, the grilles by 2.8 °C (stated 1.6) on 23,000. On the Normal grid all
+four were inside. What this does not measure: only the grid's part of the error, in four small cases with the same box and
+chip, against a grid that has a doubt of its own (1.5 to 3.9 °C). It says nothing about the distance to a real case.
+
 The solver itself against published measurements and formulas, every row with its source and its misses:
 [dev/bench/air-5.md](../dev/bench/air-5.md).
 
