@@ -13,6 +13,7 @@ movements). What is new here:
 The rules are simulation_event_core.py's; spec: docs/fission180/dev/briefs/track-h.md (H3); what CalculiX
 does with each card: docs/fission180/dev/research/calculix-dynamics.md."""
 
+import io
 import os
 import re
 import time
@@ -46,10 +47,15 @@ class Event(moving.Moving):
         self.touching_spot = None  # _spot()'s
         self.begun, self.step_cost = 0.0, 0.0  # when the solver's input was written; s a step took in the probe
         self.paced, self.since = None, 0.0  # the input that is solved, and since when
+        self.other = 0.0  # s the next way would take, should the first one stop
         self.forced = None  # the way that is left after the other one stopped
         self.plan = None  # how it is followed (simulation_event_core.plan)
         self.speeds = {}  # node -> (vx, vy, vz) at the start
         self.spin = 0.0  # the fastest turning, rad/s
+        self.hit = 0.0  # s: how long the shortest hit of these parts lasts
+        self.first = None  # s: when the first one comes, if that is known
+        self.dense = False  # the moments are written often while it lasts
+        self.loaded = False  # something pushes on a body or moves it (besides a speed at the start)
         self.watched = {}  # node set whose force is written -> label
 
     # -- the input
@@ -62,6 +68,9 @@ class Event(moving.Moving):
     def cards(self, cards):
         super().cards(cards)
         self._start_speeds(cards)
+        if self.touching:
+            self.hit = _shortest_hit(self.job.study)
+            self.first = first_touch(self.job.study, self.job._cases[self.job._case_index])
         self.watched = {name: label for name, label in (cards.get("reactions") or {}).items()}
         for name in self.watched:
             cards["print"] += ["*NODE PRINT,NSET=%s,%s,TOTALS=ONLY" % (name, nl.OUTPUT), "RF"]
@@ -69,6 +78,7 @@ class Event(moving.Moving):
         cards["print"] += ["*EL PRINT,ELSET=Eall,%s,TOTALS=ONLY" % nl.OUTPUT, "ELSE,ELKE"]
         # (a starting speed has a group too, without a force)
         forces = any(table for _name, _points, table in self.groups)
+        self.loaded = forces or bool(self.moved)
         self.pushed = forces or bool(cards.get("spc")) or bool(self.inside)
 
     def _start_speeds(self, cards):
@@ -172,9 +182,14 @@ class Event(moving.Moving):
         )
 
     def write(self, path, plain, materials, faces, gravity, extra):
+        self.loaded = self.loaded or any(rows for _label, _value, rows in faces)
         self.pushed = self.pushed or any(rows for _label, _value, rows in faces)
         self.plan = self._made()
         self.probing = self.plan["way"] == event.EXPLICIT
+        self.other = 0.0
+        if self.touching and not self.probing:
+            other = self._made(event.EXPLICIT)
+            self.other = other["seconds"] if event.worth_it(other, self.plan) else 4 * self.plan["seconds"]
         self._damp()
         self.shown = self.times(self.count)
         self.kept = self._finer(self.shown)
@@ -213,6 +228,19 @@ class Event(moving.Moving):
     def step(self, inner, plastic, contact):
         output = nl.OUTPUT
         self.plan = event.rounded(self.plan, len(self.kept) - 1)
+        self.dense = False
+        if self.plan["way"] == event.EXPLICIT and not self.probing:
+            rows = event.windows(
+                self.end, len(self.kept) - 1, self.count, self.plan["step"], self.hit, self.first
+            )
+            if len(rows) > 1 or rows[0][1] < self.plan["steps"] // (len(self.kept) - 1):
+                self.dense = True
+                out = []
+                for length, every in rows:
+                    output = "FREQUENCY=%d" % every
+                    own = inner.replace(nl.OUTPUT, output)
+                    out.append(event.dynamic_step(self.plan, length, own, output, plastic, contact))
+                return "".join(out)
         if self._counted():
             # (the explicit way does not keep to *TIME POINTS, even steps may not have them)
             every = max(1, self.plan["steps"] // (len(self.kept) - 1))
@@ -220,6 +248,12 @@ class Event(moving.Moving):
             inner = inner.replace(nl.OUTPUT, output)
         most = {"most": event.PROBE} if self.probing else {}
         return event.dynamic_step(self.plan, self.end, inner, output, plastic, contact, **most)
+
+    def _steps(self, f, *args):
+        """(the curves go by the time of the event, however many of the solver's steps it has)"""
+        text = io.StringIO()
+        super()._steps(text, *args)
+        f.write(re.sub(r"(?m)^(\*AMPLITUDE,NAME=[^,\n]+)$", r"\1,TIME=TOTAL TIME", text.getvalue()))
 
     def _counted(self):
         """The results are written every so many steps, not at given times."""
@@ -248,8 +282,9 @@ class Event(moving.Moving):
             self.paced, self.since = self.job._input, now
         reached, _count = self._sta()
         self.job.message = event.progress_text(
-            self.plan, self.probing, reached / self.end, len(self.tries), now - self.since, self.step_cost
-        )
+            self.plan, self.probing, reached / self.end, len(self.tries), now - self.since, self.step_cost,
+            0.0 if self.tries else self.other,
+        )  # fmt: skip
 
     # -- the results
     def _probed(self):
@@ -311,7 +346,12 @@ class Event(moving.Moving):
         """Only the moments kept, and the speeds right before and after each."""
         stamps = sio.frd_times(path)
         if self._counted():
-            self._chosen = event.nearest(stamps, self.shown, self.end, self.reached)
+            shown = self.shown
+            if self.dense:  # (so that the stress of the hit is among the results)
+                forces = nl.reactions_over(self.text())
+                own = max(forces.values(), key=lambda f: event.peak(f)[0], default=[])
+                shown = sorted(set(shown) | set(event.in_hit(own)))
+            self._chosen = event.nearest(stamps, shown, self.end, self.reached)
         else:
             self._chosen = [(k, t) for k, t in super()._moments(stamps)]
         whole = {stamps[k] for k, _t in self._chosen}
@@ -422,12 +462,13 @@ class Event(moving.Moving):
 
         job, plain, least = self.job, self.job._plain, None
         index = {n: i for i, n in enumerate(self.node_ids)}
-        round_, groups = set(), plain.groups.get("Face") or {}
+        round_, flat, groups = set(), set(), plain.groups.get("Face") or {}
         for k, face in enumerate(job._model_shape.Faces, 1):
-            if k in groups and face.Surface.TypeId != "Part::GeomPlane":
+            if k in groups:
                 elements, nodes = groups[k][:2]
-                round_.update(nodes or [n for e in elements or () for n in plain.element_nodes(e)])
-        for (label, _a, _b), sides in zip(self.contacts, self.meet):
+                kind = flat if face.Surface.TypeId == "Part::GeomPlane" else round_
+                kind.update(nodes or [n for e in elements or () for n in plain.element_nodes(e)])
+        for (label, a, b), sides in zip(self.contacts, self.meet):
             faces = [[plain.volumes[v][c] for c in sio.CCX_TET_FACES[f - 1][:3]] for s in sides for v, f in s]
             own = {n for face in faces for n in face}
             best, top = [], 0.0
@@ -439,6 +480,10 @@ class Event(moving.Moving):
                     top, most = sum(press.values()), max(press.values())
                     best = [n for n, p in press.items() if p > 0.01 * most]
             if not best or not round_ & set(best):
+                continue
+            # (a cylinder that lands on its end presses with the rim too, but not on its round face)
+            mine = [set(best) & set(self.nodes_by_body.get(name) or ()) for name in (a, b)]
+            if not any(len(own & round_ - flat) >= max(1, len(own & flat - round_)) for own in mine):
                 continue
             there = [face for face in faces if set(face) & set(best) & round_]
             points = np.array([[plain.nodes[n] for n in face] for face in there], float)
@@ -453,6 +498,8 @@ class Event(moving.Moving):
         rows = [r for r in event.energies(self.told) if event.balanced(r["seconds"], self.reached)] if out else []
         if max([abs(r["contact"]) for r in rows] or [0.0]) > meets.SPENT:
             return None  # (a touch between two of the moments kept: something was pressed there)
+        if out and out["why"] == meets.NEVER and not self.loaded and event.bent(rows):
+            out = dict(out, why=meets.BETWEEN)
         if not out and self.calm and len({b.Name for b in self.job._owners}) == 1:
             return {"why": meets.ALONE, "bodies": [[self.job._owners[0].Label]]}
         return out
@@ -489,6 +536,11 @@ class Event(moving.Moving):
             if best is None or size > best["force"]:
                 best = {"label": label, "force": size, "seconds": when}
         load["peak"] = best
+        load["hardly"] = None
+        if best and best["label"] in floors and self.touching:
+            own = [f for f in self.pin_forces.values() if f and event.peak(f)[0] == best["force"]]
+            if own and event.caught(own[0]) < event.HARDLY:
+                load["hardly"] = best["label"]
         load["spot"] = self.touching_spot
         load["coarse"] = self.plan["coarse"]
         load["way"] = self.plan["way"]
@@ -643,19 +695,18 @@ def _forget(study, body):
 
 # -- whether anything is hit at all ------------------------------------------------------------------
 NEAR = 0.01  # mm: that close is a touch
+TOUCH = 1e-5  # mm: closer than that is a touch when the time of it counts
 MOST_FACES = 4000  # faces of one side x faces of the other: more takes too long before a solve
 MOST_TIME = 2.0  # s for looking
 _WAYS = {}  # (document, study) -> (what it was worked out for, no_hit()'s answer)
 
 
-def no_hit(study, case):
-    """("error" or "warning", sentence) when the bodies cannot come together in this event, ("", "") when they
-    can or when it cannot be told: something pushes or drives a body that is free, the shapes are too many.
-    """
+def _meetings(study, case):
+    """[(way, way, [(body, body)])]: which of _ways() can meet; None when a body's way is not known."""
     ways = _ways(study, case)
     if ways is None:
-        return "", ""
-    rigid, end = set(moving.rigid_names(study)), moving.end_of(study)
+        return None
+    rigid = set(moving.rigid_names(study))
     apart = {(a.Name, b.Name) for a, b, opts in moving.pairs(study) if opts["type"] != "separation"}
     rows = []
     for k, one in enumerate(ways):
@@ -669,8 +720,18 @@ def no_hit(study, case):
             ]
             if met:
                 rows.append((one, other, met))
+    return rows
+
+
+def no_hit(study, case):
+    """("error" or "warning", sentence) when the bodies cannot come together in this event, ("", "") when they
+    can or when it cannot be told: something pushes or drives a body that is free, the shapes are too many.
+    """
+    rows = _meetings(study, case)
     if not rows:
         return "", ""
+    rigid, end = set(moving.rigid_names(study)), moving.end_of(study)
+    ways = [w for one, other, _met in rows for w in (one, other)]
     key = (
         end,
         tuple(sorted(rigid)),
@@ -691,6 +752,46 @@ def no_hit(study, case):
         return _WAYS[at][1]
     _WAYS[at] = (key, _no_hit(rows, end, time.monotonic() + MOST_TIME))
     return _WAYS[at][1]
+
+
+def _shortest_hit(study):
+    """event.shortest_hit() of the parts that bend, 0.0 when it is not known."""
+    rigid, least = set(moving.rigid_names(study)), 0.0
+    for body in studies._sim().study_bodies(study):
+        if body.Name in rigid:
+            continue
+        shape = bodies.global_shape(body, copy=False)
+        box = shape.BoundBox
+        try:
+            _name, props, _source = studies._sim().study_material(study, body)
+            speed = event.wave_speed(props["youngs_mpa"], props["density"])
+            size = min(box.XLength, box.YLength, box.ZLength)
+            hit = event.shortest_hit(shape.Volume, shape.Area, size, speed)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            continue
+        least = min(least or hit, hit)
+    return least
+
+
+def first_touch(study, case):
+    """When the first of the bodies meet (s), None when it cannot be told."""
+    rows = _meetings(study, case)
+    until, first = time.monotonic() + MOST_TIME, None
+    for one, other, met in rows or ():
+        found = meets.meeting_time(_gap(met, until), *_against(one, other), event.LONGEST, TOUCH)
+        if found is False or one["turns"] or other["turns"]:
+            return None
+        if found is not None and (first is None or found < first):
+            first = found
+    return first
+
+
+def _against(one, other):
+    """How `one` moves as `other` sees it: its speed at the start and what pulls it."""
+    return (
+        [a - b for a, b in zip(one["speed"], other["speed"])],
+        [a - b for a, b in zip(one["pull"], other["pull"])],
+    )
 
 
 def _drop_misses(study, height, floor, falling, before):
@@ -729,11 +830,12 @@ def _drop_misses(study, height, floor, falling, before):
 def _no_hit(rows, end, until):
     late = None
     for one, other, met in rows:
-        speed = [a - b for a, b in zip(one["speed"], other["speed"])]
-        pull = [a - b for a, b in zip(one["pull"], other["pull"])]
+        speed, pull = _against(one, other)
         found = meets.meeting_time(_gap(met, until), speed, pull, event.LONGEST, NEAR)
-        if found is False or (found is not None and found <= end):
+        if found is False:
             return "", ""
+        if found is not None and found <= end:
+            return _flies_long(one, other, found, end, [v + g * found for v, g in zip(speed, pull)])
         if found is not None and (late is None or found < late[0]):
             late = (found, one, other)
     turns = any(w["turns"] for row in rows for w in row[:2])
@@ -746,6 +848,18 @@ def _no_hit(rows, end, until):
     else:
         text = event.NEVER_THERE % tuple(names)
     return ("warning", text + event.PERHAPS) if turns else ("error", text)
+
+
+def _flies_long(one, other, found, end, speed):
+    """("warning", sentence) when bodies that meet after `found` s, `speed` fast, fly too long before it."""
+    if one["held"]:
+        one, other = other, one
+    boxes = [bodies.global_shape(b, copy=False).BoundBox for b in one["bodies"]]
+    size = min(min(b.XLength, b.YLength, b.ZLength) for b in boxes)
+    if not event.flies_long(found, end, sum(c * c for c in speed) ** 0.5, size):
+        return "", ""
+    names = [", ".join(b.Label for b in w["bodies"]) for w in (one, other)]
+    return "warning", event.FLIES_LONG % (names[0], event.time_text(found), names[1])
 
 
 def _gap(met, until):
@@ -902,4 +1016,8 @@ def checks(study, case):
     level, text = no_hit(study, case)
     if level:
         out.append((level, text))
+    elif _meetings(study, case) and first_touch(study, case) is None:
+        many = event.FINER * sim.settings(study)["event_intervals"]
+        text = event.may_miss(_shortest_hit(study), moving.end_of(study), many)
+        out += [("warning", text)] if text else []
     return out

@@ -142,8 +142,9 @@ def wall(doc):
     # (it touches the wall from the start)
     off = lets_go([(f[0], abs(f[3])) for f in force], 0.5 * full * area)
     check("Bar at a wall: contact time 2 L / c, us", there * 1e6, off * 1e6, 4)
-    ways = [middle(study, k, bar)[2] for k in (28, 30)]
-    times = [done["moments"][k]["seconds"] for k in (28, 30)]
+    late = (len(done["moments"]) - 3, len(done["moments"]) - 1)
+    ways = [middle(study, k, bar)[2] for k in late]
+    times = [done["moments"][k]["seconds"] for k in late]
     check("Bar at a wall: rebound, mm/s", speed, (ways[1] - ways[0]) / (times[1] - times[0]), 3)
     check("Bar at a wall: energy lost, %", 0.0, 100 * done["energy"]["drift"], 3, whole=100)
 
@@ -216,6 +217,32 @@ def sudden(doc):
 
 
 @case
+def thin(doc):
+    """A sheet of 20 x 20 x 1 mm dropped flat from 100 mm. Sound is through it and back in 0.4 us: rho c v
+    on its whole face for that long, and the push of all of the hit is twice its mass x speed."""
+    e, rho, thick, height = 210000.0, 7850.0, 1.0, 100.0
+    sheet = block(doc, "Sheet", (20, 20, thick), (0, 0, 0), stuff(e / 1000.0, 0.0, rho / 1000.0))
+    c, speed = math.sqrt(e / (rho * 1e-12)), math.sqrt(2 * G * height)
+    there = 2 * thick / c
+    # (the event is 50 times as long as the hit: moments written evenly would miss it)
+    study = study_of(doc, [], 2.0, event_duration=50 * there, event_intervals=10, friction=0.0)
+    steps.set_choice(study, sheet, {"model": "elastic"})
+    dropping.drop_test(study, height)
+    done = solve(study)
+    force = done["forces"][done["peak"]["label"]]
+    full = rho * 1e-12 * c * speed * 400.0
+    print("  (force rho c v A %.6g N, highest %.6g N, touching %s)" % (full, done["peak"]["force"], done["hits"]))
+    push = sum((b[0] - a[0]) * abs(a[3] + b[3]) / 2 for a, b in zip([[0] * 4] + force, force))
+    # (2 m v is of a sheet that does not ring after the hit. This one keeps a tenth of its energy in it, more
+    # than a bar on the same contact spring would (2 %): the few nodes under one element of thickness press
+    # unevenly. With elements of 0.5 mm the push is 4.5 % short instead of 8.5 %.)
+    check("Sheet dropped flat: push, N s", 2 * rho * 1e-12 * 400.0 * thick * speed, push, 10)
+    check("Sheet dropped flat: energy lost, %", 0.0, 100 * done["energy"]["drift"], 3, whole=100)
+    if done["hardly"] or not max(m["von_mises"] for m in done["moments"]) > 0.8 * full / 400.0:
+        bad("the hit is not among the moments: %s, %s" % (done["hardly"], [m["label"] for m in done["moments"]]))
+
+
+@case
 def crushed(doc):
     """The bar at the wall again, 1.5 times as fast as it can take without yielding. The wave stops at the
     yield strength; the bar leaves with 2 v_y - v, v_y = yield / (rho c), and the rest of its energy stays
@@ -234,12 +261,13 @@ def crushed(doc):
     done = solve(study)
     level = [abs(f[3]) / 100.0 for f in done["forces"][stop.Label] if 0.2 * there < f[0] < 0.8 * there]
     check("Bar that yields: pressure on the wall, MPa", strength, sum(level) / len(level), 3)
-    ways = [middle(study, k, bar)[2] for k in (28, 30)]
-    times = [done["moments"][k]["seconds"] for k in (28, 30)]
+    late = (len(done["moments"]) - 3, len(done["moments"]) - 1)
+    ways = [middle(study, k, bar)[2] for k in late]
+    times = [done["moments"][k]["seconds"] for k in late]
     left = (ways[1] - ways[0]) / (times[1] - times[0])
     check("Bar that yields: rebound, mm/s", 2 * limit - speed, left, 5, whole=speed)
     check("Bar that yields: energy lost, %", 0.0, 100 * done["energy"]["drift"], 3, whole=100)
-    if not max(at_moment(study, 30).values("plastic_strain")) > 1e-4:
+    if not max(at_moment(study, late[1]).values("plastic_strain")) > 1e-4:
         bad("the bar did not yield")
 
 
@@ -264,7 +292,7 @@ def on_a_beam(doc):
     thrown(study, weight, (0, 0, -motion_core.drop(100.0)))
     sim.set_settings(study, {"gravity": {"on": True}})
     done = solve(study)
-    down = max(-base.at_point(study, "t%d" % i, "dz", (length, 0, 0)) for i in range(10, 25))
+    down = max(-base.at_point(study, "t%d" % i, "dz", (length, 0, 0)) for i in range(10, len(done["moments"])))
     share = 1.0 / (1.0 + 33.0 / 140.0 * 7850e-12 * length * b * h / mass)
     full, plain = ((mass * G + math.sqrt((mass * G) ** 2 + 2 * k * mass * G * 100.0 * s)) / k for s in (share, 1))
     check("1 kg from 100 mm on a beam: way down, mm", full, down, 3)
@@ -351,8 +379,9 @@ def ball(doc):
         bad("the largest force is not on the floor: %s" % done["peak"])
     on = [f[0] for f in done["forces"][stop.Label] if abs(f[3]) > 0.01 * most / 4]
     check("Ball on a floor (Hertz): time it touches, us", there * 1e6, (on[-1] - on[0]) * 1e6, 5)
-    ways = [middle(study, k, body)[2] for k in (26, 28)]
-    times = [done["moments"][k]["seconds"] for k in (26, 28)]
+    late = (len(done["moments"]) - 3, len(done["moments"]) - 1)
+    ways = [middle(study, k, body)[2] for k in late]
+    times = [done["moments"][k]["seconds"] for k in late]
     check("Ball on a floor: it leaves with, mm/s", speed, (ways[1] - ways[0]) / (times[1] - times[0]), 2)
 
 
@@ -483,6 +512,21 @@ def misses(doc):
     dropping.drop_test(soon, 1000.0, table)
     if any("comes to" in t for _lv, t in sim.precheck(soon)):
         bad(ascii("a fall that lands is refused: %s" % sim.precheck(soon)))
+    long_ = study_of(doc, [part, table], 20.0, event_duration=1.0)
+    hold(long_, [(table, "Face5")], "fixed")
+    thrown(long_, part, (0, 0, -0.001))
+    sim.set_settings(long_, {"gravity": {"on": True, "direction": [0, 0, -1]}})
+    told(long_, "warning", "is on its way for 0.319 s before it hits Table")
+    for floor in (None, table):
+        near = study_of(doc, [part] + ([floor] if floor else []), 20.0)
+        if floor:
+            part.Placement.Base.z -= 499.99
+            doc.recompute()
+        dropping.drop_test(near, 1000.0, floor)
+        if any("on its way" in t for _lv, t in sim.precheck(near)):
+            bad("a Drop Test is told that it flies too long")
+    part.Placement.Base.z += 499.99
+    doc.recompute()
     study = study_with(table, (0, 0, -4429))
     refused(lambda: thrown(study, part, (0, 0, -2e6)), "2000 m/s")
     spun_ = study_with(table, (0, 0, -4429))
@@ -556,6 +600,9 @@ def says_nothing_met(study, text):
     done, rows = sim.summary(study), results.body_rows(study)
     if results.min_safety(study) is not None or any(r["safety_min"] is not None for r in rows):
         bad("%s, and a safety factor all the same: %s" % (text, rows))
+    told_ = str(results.report_data(study))
+    if "Bonded" in told_ or "Separation, unless" not in told_:
+        bad("%s: the report calls the contacts bonded" % text)
     if any(r.get("safety") is not None for r in done["moments"]):
         bad("%s, and a safety factor at a moment" % text)
 

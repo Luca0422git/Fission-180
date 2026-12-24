@@ -343,6 +343,80 @@ class TestRefused(unittest.TestCase):
         said = event.progress_text(plan, False, 0.0, 1, 1.0, event.step_cost(4.2, 1300))
         self.assertIn("about 2 hours in all", said)
 
+    def test_a_long_flight_before_the_hit_is_told(self):
+        self.assertTrue(event.flies_long(0.4515, 1.0, 4429.0, 20.0))  # (stopped at the hit: 15 mm per step)
+        self.assertFalse(event.flies_long(1e-5, 0.001, 4429.0, 20.0))  # (a Drop Test)
+        self.assertFalse(event.flies_long(1e-5, 1.0, 4429.0, 20.0))  # (long, but it hits at once)
+
+    def test_the_first_time_told_names_the_other_way(self):
+        plan = {"way": event.IMPLICIT, "seconds": 1200.0, "steps": 300}
+        said = event.progress_text(plan, False, 0.0, 0, other=7200.0)
+        self.assertIn("about 20 minutes in all on a free processor, or about 2 hours if this first way", said)
+        self.assertNotIn("first way", event.progress_text(plan, False, 0.0, 0, other=1500.0))
+
+    def test_the_moments_are_written_often_while_a_thin_part_hits(self):
+        hit = event.shortest_hit(400.0, 880.0, 1.0, 5.0e6)  # (20 x 20 x 1 mm)
+        self.assertAlmostEqual(0.3636e-6, hit, delta=1e-10)
+        rows = event.windows(1e-3, 100, 20, 1e-8, hit, 20e-6)
+        self.assertAlmostEqual(1e-3, sum(length for length, _n in rows))
+        self.assertEqual(3, len(rows))
+        self.assertLess(rows[0][0], 20e-6)
+        self.assertGreater(rows[0][0] + rows[1][0], 20e-6 + 2 * hit)
+        self.assertLessEqual(rows[1][1] * 1e-8, hit / 10)
+        written = sum(length / 1e-8 / every for length, every in rows)
+        self.assertLess(written, 120)
+        # (not known when it comes, or often enough as it is: evenly)
+        self.assertEqual([(1e-3, 1000)], event.windows(1e-3, 100, 20, 1e-8, hit, None))
+        self.assertEqual([(1e-3, 1000)], event.windows(1e-3, 100, 20, 1e-8, 2e-4, 0.0))
+        # (an event no longer than the hit)
+        self.assertEqual(1, len(event.windows(1e-6, 20, 20, 1e-8, hit, 0.0)))
+        # (a Drop Test starts just above the floor: 2 % of the event before the hit)
+        rows = event.windows(2e-5, 50, 10, 1.1e-8, 3.2e-7, 4e-7)
+        self.assertGreater(sum(length for length, _n in rows[:-1]), 4e-7 + 2.9 * 3.2e-7)
+
+    def test_energies_over_several_steps_of_the_solver(self):
+        keys = ("seconds", "start", "work", "damping", "internal", "kinetic", "contact", "friction")
+        raw = [
+            (1e-6, 10.0, 0.5, 0.0, 3.0, 7.0, 0.0, 0.4),
+            (2e-6, 13.0, 0.1, 0.0, 6.5, 6.2, 0.0, 0.1),
+            (3e-6, 13.0, 0.2, 0.0, 7.0, 5.6, 0.0, 0.2),
+            (4e-6, 17.0, 0.1, 0.0, 11.0, 5.3, 0.0, 0.1),
+        ]
+        rows = event._joined([dict(zip(keys, r)) for r in raw])
+        self.assertEqual([10.0] * 4, [r["start"] for r in rows])
+        for key, wanted in (("internal", (3.0, 3.5, 4.0, 4.0)), ("work", (0.5, 0.6, 0.7, 0.8)),
+                            ("friction", (0.4, 0.5, 0.6, 0.7)), ("kinetic", (7.0, 6.2, 5.6, 5.3))):  # fmt: skip
+            for r, w in zip(rows, wanted):
+                self.assertAlmostEqual(w, r[key], msg=key)
+
+    def test_what_comes_back_after_the_hit_is_no_loss(self):
+        def row(at, kinetic, internal, contact):
+            return dict(seconds=at, start=10.0, work=0.0, friction=0.0, kinetic=kinetic, internal=internal, contact=contact)
+
+        rows = [row(1, 10.0, 0.0, 0.0), row(2, 2.0, 6.2, 1.0), row(3, 8.9, 1.05, 0.0)]
+        self.assertAlmostEqual(-0.005, event.losing(rows)[0])
+        self.assertAlmostEqual(-0.08, event.losing(rows[:2])[0])  # (they never let go)
+        rows.append(row(4, 1.0, 7.0, 1.0))
+        self.assertAlmostEqual(-0.1, event.losing(rows)[0])
+
+    def test_a_solve_cut_short_does_not_ask_for_a_longer_event(self):
+        done = {"hits": {"Wall": {"ended": False, "from": 1e-6}}, "end": 8e-5, "reached": 8e-5}
+        self.assertIn("still pushed on", " ".join(event.sentences(done)))
+        for cut in ({"reached": 1.2e-5}, {"crushed": True}, {"went_in": ["A", "B"]}):
+            self.assertNotIn("still pushed on", " ".join(event.sentences(dict(done, **cut))))
+
+    def test_a_hit_seen_at_few_moments_and_when_it_is_shown(self):
+        forces = [(k * 1e-6, (0.0, 0.0, f)) for k, f in enumerate((0, 0, 40, 100, 80, 60, 2, 0, 0))]
+        self.assertEqual(3, event.caught(forces))
+        self.assertEqual([2e-6, 3e-6, 4e-6, 5e-6], [round(t, 9) for t in event.in_hit(forces)])
+        self.assertEqual([], event.in_hit([(0.0, (0.0, 0.0, 0.0))]))
+        self.assertIn("0.4", event.may_miss(4e-7, 1e-4, 100))
+        self.assertEqual("", event.may_miss(4e-7, 5e-6, 100))
+        self.assertTrue(event.bent([{"internal": 0.3, "kinetic": 1.4}]))
+        self.assertFalse(event.bent([{"internal": 1e-9, "kinetic": 1.4}]))
+        said = " ".join(event.sentences({"hardly": "Floor", "peak": None}))
+        self.assertIn("the highest stress", said)
+
     def test_how_far_a_part_reaches_from_the_axis_it_turns_about(self):
         points = [(0, 0, 0), (3, 4, 50), (-1, 0, 9)]
         self.assertAlmostEqual(5.0, event.reach(points, (0, 0, 7), (0, 0, 1)))

@@ -295,6 +295,7 @@ def _distance(point, triangles):
 # Without a contact force the stresses say nothing about a hit or a push: "Nothing yields" would read as "it
 # holds". So the first thing a solve says is that nothing touched, and why.
 NEVER, APART, OFF, RIGID, ALONE = "never", "apart", "off", "rigid", "alone"
+BETWEEN = "between"  # (a hit that was over between two of the moments the solver wrote)
 FORCE = 1e-9  # N: less on what is held is no touch
 PRESSURE = 1e-7  # MPa: less is rounding (a rubber cube of 10 mm rests with 1e-4)
 SPENT = 1e-9  # mJ in the contacts: less is rounding
@@ -304,6 +305,8 @@ MISSED = {
         NEVER: "Nothing was hit in this event: %s never touched. So these results do not say whether a part "
         "survives a hit.",
         APART: "%s never touched in this event: what is shown does not say what that hit would do.",
+        BETWEEN: "%s hit each other between two of the moments this event keeps: the hit was over too quickly "
+        "for them, and how hard it was is not known.",
         ALONE: "Nothing was hit in this event: %s meets nothing and nothing pushes on it. So these results do "
         "not say whether it survives a hit.",
     },
@@ -320,7 +323,7 @@ MISSED_ANY = {
     "what happens when they meet. Let one of them bend.",
 }
 MISSED_SHORT = {
-    True: {NEVER: "Nothing was hit", APART: "Some parts never touched", ALONE: "Nothing was hit"},
+    True: {BETWEEN: "The hit was not caught", NEVER: "Nothing was hit", APART: "Some parts never touched", ALONE: "Nothing was hit"},
     False: {NEVER: "Nothing touched", APART: "Some parts never touched"},
 }
 MISSED_SHORT_ANY = {OFF: "The contacts are off", RIGID: "Rigid parts do not touch"}

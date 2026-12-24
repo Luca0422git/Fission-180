@@ -326,6 +326,22 @@ NEVER_THERE = (
 TOO_LATE = (
     "%s comes to %s only after %s, and the event ends at %s: nothing would be hit. " + EMPTY_FLOOR
 )
+# A long flight before the hit: the solver's steps are a share of the whole event then, and a part that goes
+# millimetres in each of them is deep in the floor in the first one that meets it (a fall of 1 m over 1 s:
+# 15 mm per step; the solver stopped right there).
+FLIES_LONG = (
+    "%s is on its way for %s before it hits %s. That makes the solver's time steps so long that it can get lost "
+    "right at the hit. " + EMPTY_FLOOR
+)
+DEEP_STEP = 0.1  # of the part's smallest size: more than that in one step
+
+
+def flies_long(before, end, speed, size):
+    """Whether a flight of `before` s before the hit spoils an event of `end` s. speed: mm/s at the hit;
+    size: the smallest of the part's three sizes, mm."""
+    return speed * end / LONG_STEPS > DEEP_STEP * size and speed * before > size
+
+
 PERHAPS = " (It turns on the way, so this is not certain.)"
 GAP_SHARE = 0.02  # of the event is the last bit of the fall
 ROUND_ABOUT = 0.25  # of what falls: how far the floor reaches past it on each side
@@ -390,7 +406,23 @@ def energies(output):
                 rows.pop()
             rows.append(row)
             row = None
-    return rows
+    return _joined(rows)
+
+
+def _joined(rows):
+    """energies() over the solver's steps (windows()) as over one. In each it counts the work, the damping and
+    the friction from nothing again, and adds what the parts held at its start to the internal energy twice
+    (measured with 2.23: a step that began in the middle of a hit)."""
+    out, last = [], None
+    shift = dict.fromkeys(("work", "damping", "friction", "internal"), 0.0)
+    for row in rows:
+        if last is not None and row["start"] != last["start"]:
+            for key in ("work", "damping", "friction"):
+                shift[key] += last[key]
+            shift["internal"] = -last["internal"]
+        last = row
+        out.append(dict(row, start=rows[0]["start"], **{k: row[k] + v for k, v in shift.items()}))
+    return out
 
 
 def _number(text):
@@ -466,11 +498,17 @@ def lumped(rows, kinetic, start, near):
 
 
 def losing(rows):
-    """(share that came or went, time it was worst) over a whole event."""
+    """(share that came or went, time it was worst) over a whole event. While parts press on each other the
+    explicit way counts too little energy in the contact, and has all of it again when they let go (a sheet
+    dropped flat: 8.3 % short in the middle of the hit, 0.4 % after it). What comes back is no loss, so a
+    moment at which they press counts only when they do not let go after it."""
     shares = drift(rows)
     if not shares:
         return 0.0, 0.0
-    k = max(range(len(shares)), key=lambda i: abs(shares[i]))
+    most = max(max(abs(r["start"]), r["kinetic"]) for r in rows)
+    free = [k for k, r in enumerate(rows) if abs(r["contact"]) <= 1e-6 * most]
+    own = [k for k in range(len(rows)) if not free or k in free or k > free[-1]]
+    k = max(own, key=lambda i: abs(shares[i]))
     return shares[k], rows[k]["seconds"]
 
 
@@ -492,6 +530,84 @@ def finer(count, nodes):
     looked for in all of them. A big mesh gets fewer (its file grows with each)."""
     room = MOST_BYTES / (SET_BYTES * max(nodes, 1) * max(count, 1))
     return max(1, min(FINER, int(room)))
+
+
+# The solver writes forces and results together, every so many steps, and a flat hit is over when sound has
+# been through the part and back: 0.4 us for a sheet of 1 mm, of which one moment in every us sees nothing.
+# So the explicit way writes often while the first hit lasts, and as many moments less in the rest.
+IN_HIT = 10  # moments in the shortest hit
+LASTS = 3  # shortest hits: written often for so long (what the parts give where they touch makes it longer)
+HARDLY = 4  # moments at more than half of the highest force: with fewer it may have been higher in between
+
+
+def shortest_hit(volume, area, least, speed):
+    """How long the shortest hit of a part can last (s): sound through its thickness and back. volume, area:
+    of its shape (2 V / A is the thickness of a sheet or a wall); least: the smallest of its three sizes."""
+    return crossing(min(2.0 * volume / area, least), speed)
+
+
+def windows(end, many, least, step, hit, first):
+    """[(length s, every so many steps)] of the solver's steps over an event of `end` s, when `many` moments
+    are written. least: so many results are shown; step: the solver's; hit: how long the shortest hit
+    lasts; first: when it comes (None: not known, then evenly)."""
+    even = [(end, max(1, int(round(end / step / many))))]
+    each = hit / IN_HIT
+    if not hit or first is None or end / many <= each:
+        return even
+    often = max(1, int(each / step))
+    start = max(first * 0.98 - 2 * each, 0.0)
+    if start < 10 * step:
+        start = 0.0
+    dense = max(many // 2, int(math.ceil((first + LASTS * hit - start) / (often * step))))
+    stop = min(start + dense * often * step, end)
+    if end - stop < 10 * step:
+        stop = end
+    if start >= end or stop - start > 0.9 * end:
+        return [(end, often)] if start < end else even
+    rest = max(many - dense, 2 * least)
+    seldom = max(1, int((end - stop + start) / rest / step))
+    out = [(start, seldom)] if start else []
+    out.append((stop - start, often))
+    return out + ([(end - stop, seldom)] if stop < end else [])
+
+
+def caught(rows):
+    """At how many moments the force was more than half of the highest. rows: [(time, (fx, fy, fz))]."""
+    sizes = [math.sqrt(sum(float(c) ** 2 for c in f)) for _t, f in rows]
+    top = max(sizes or [0.0])
+    return sum(1 for f in sizes if f > 0.5 * top) if top else 0
+
+
+def in_hit(rows, count=6):
+    """Up to `count` times (s) during the first hit, the one with the highest force among them."""
+    sizes = [(t, math.sqrt(sum(float(c) ** 2 for c in f))) for t, f in rows]
+    top = max([f for _t, f in sizes] or [0.0])
+    if not top:
+        return []
+    since = next(k for k, (_t, f) in enumerate(sizes) if f > 0.05 * top)
+    till = next((k for k in range(since, len(sizes)) if sizes[k][1] <= 0.05 * top), len(sizes))
+    own = [t for t, _f in sizes[since:till]]
+    picked = {own[int(round(k * (len(own) - 1) / max(count - 2, 1)))] for k in range(count - 1)}
+    return sorted(picked | {max(sizes, key=lambda p: p[1])[0]})
+
+
+HARDLY_CAUGHT = (
+    "The hit on %s was over too quickly for the moments this event keeps: the highest force and the highest "
+    "stress can be far higher than the ones found. A shorter Total Event Duration shows them."
+)
+MAY_MISS = (
+    "The hardest hit of these parts can be over in %s, and this event keeps a moment every %s: its force can be "
+    "missed. A Total Event Duration of about %s shows it."
+)
+
+
+def may_miss(hit, end, many):
+    """The sentence before the solve when a hit that comes at a time that is not known can fall between two
+    moments ("" when not)."""
+    if not hit or end / many <= hit / HARDLY:
+        return ""
+    fits = float("%.1g" % (many * hit / HARDLY))
+    return MAY_MISS % (time_text(hit), time_text(end / many), time_text(max(fits, SHORTEST)))
 
 
 def balanced(stamp, reached):
@@ -566,6 +682,16 @@ def hit(rows):
         "times": len(spans),
         "ended": since is None,
     }
+
+
+BENT = 1e-3  # of the energy of the movement: a part in free flight never holds that much
+
+
+def bent(rows):
+    """Whether parts nothing pushes on were bent on the way: then they hit something. rows: energies()."""
+    if not rows:
+        return False
+    return max(r["internal"] for r in rows) > BENT * max(r["kinetic"] for r in rows)
 
 
 # -- the sentences ---------------------------------------------------------------------------------
@@ -704,9 +830,13 @@ def sentences(done, length=None):
             "The highest force on %s is %s N, at %s."
             % (top["label"], fmt(top["force"], 4), time_text(top["seconds"]))
         )
+    short = done.get("reached", 1.0) < done.get("end", 1.0) * (1 - 1e-6)
+    short = short or done.get("crushed") or done.get("went_in")
     for label, found in (done.get("hits") or {}).items():
-        if not found["ended"]:
+        if not found["ended"] and not short:  # (cut short: a longer event would not get further)
             out.append(STILL_TOUCHES % (label, time_text(found["from"])))
+    if done.get("hardly") and not done.get("coarse"):
+        out.append(HARDLY_CAUGHT % done["hardly"])
     energy = done.get("energy") or {}
     said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0), energy.get("rubs"))
     if said:
@@ -731,14 +861,16 @@ def step_cost(spent, rubber=0):
     return max((spent - 0.5) / PROBE, RUBBER_STEP * STEP_SECONDS * rubber, 0.0)
 
 
-def progress_text(made, probing, share, tries, spent=0.0, cost=0.0):
+def progress_text(made, probing, share, tries, spent=0.0, cost=0.0, other=0.0):
     """What is said while the solver runs: how far it is and about how long the whole takes. made: plan()'s;
-    spent: s it has run; cost: step_cost(). (A rubber cube guessed at 71 minutes had come 3 % of the way after 15.)"""
+    spent: s it has run; cost: step_cost(); other: s the next way would take if this one stops. (A rubber cube guessed at 71 minutes had come 3 % of the way after 15.)"""
     if probing:
         return "Following the event: a few steps first, to see how long it takes"
     share = min(max(share, 0.0), 1.0)
     guess = max(made["seconds"], cost * made["steps"] if made.get("way") == EXPLICIT else 0.0)
     how = "%s in all on a free processor" % minutes(guess)
+    if other > 2 * guess and minutes(other) != minutes(guess):
+        how += ", or %s if this first way does not get through" % minutes(other)
     if share >= PACE_SHARE and spent >= PACE_SECONDS:
         how = "%s in all at this pace" % minutes(spent / share)
     text = "Following the event: %d %% of it done, %s" % (int(100 * share), how)

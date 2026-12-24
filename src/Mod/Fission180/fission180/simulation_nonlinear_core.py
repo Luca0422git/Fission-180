@@ -632,6 +632,8 @@ def sentences(kind, done, length=None, stress=None):
         )
     if done.get("missed"):
         out.append(meets.missed_sentence(done["missed"], kind == EVENT))
+        if kind == EVENT and reached < end * (1 - 1e-6) and done["missed"]["why"] == meets.NEVER:
+            out.append(event.EMPTY_FLOOR)
     far = max(rows, key=lambda r: r["displacement"])
     out.append(
         "It moves up to %s (%s)." % (length(far["displacement"]), moment_label(kind, far).lower())
