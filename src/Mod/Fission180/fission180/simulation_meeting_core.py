@@ -23,16 +23,28 @@ FALSE_UNLIKE = 2.6  # that much more in the stiffer body of two unlike ones
 FALSE_PUSHING = 0.7  # of Separation and Rough, with the stiffer body's Young's modulus
 FALSE_COARSE = 3.0  # in place of FALSE_SLIDING above COARSE: it grows faster than the elements are off
 COARSE = 4e-5  # off / edge length: above it a Sliding contact that slid gives no result (radius / 5: 2.5e-5 to 2.8e-5)
+NEARLY = 0.85  # of COARSE: elements Fission 180 chose itself are made again smaller from there on
+AIM, TRIES = 0.7, 2  # to come to this share of COARSE; at most so often
+OWN_COARSE = 4.5  # a size of the person's own over the radius / this is said to be too large before the solve
 SLID = math.radians(5.0)  # of the radius: how far one slides before it matters
 
 FINER = (
-    "%s and %s slide on a round face: Fission 180 made the elements there %s mm (a fifth of its radius of %s mm), so "
-    "that the parts can turn. A Local Mesh Control on that face sets another size."
+    "%s and %s slide on a round face: Fission 180 made the elements there %s mm (its radius is %s mm), so that the "
+    "parts can turn. A Local Mesh Control on that face sets another size."
 )
 MANY = (
     "%s and %s slide on a round face. To let them turn there, its elements should be %s mm, and that is too many "
     "elements for one study. If they turn by more than about 5 degrees there will be no result: use a "
     "Separation contact, or Frictionless on one of the two without the other."
+)
+OWN = (
+    "%s and %s slide on a round face, and its Local Mesh Control asks for elements of %s mm: too large to follow the "
+    "curve. If they turn by more than about 5 degrees there will be no result: make it %s mm or less, or suppress it "
+    "(Fission 180 then chooses the size)."
+)
+STRAIGHT = (
+    "%s and %s slide on a round face, and the study's mesh has Linear elements, which cannot follow the curve. If they "
+    "turn by more than about 5 degrees there will be no result: set Element Order to Parabolic (Settings > Mesh)."
 )
 NOT_REAL = (
     "%s: a round face slid %s mm along the other. The elements follow its curve only roughly, so up to about %s MPa "
@@ -62,6 +74,47 @@ def face_error(points, nearest):
         point = tuple(sum(w * p[k] for w, p in zip(shares, corners + mids)) for k in range(3))
         off = max(off, math.dist(point, nearest(point)))
     return off, longest
+
+
+def on_round(point, face):
+    """The point of a cylinder or ball next to `point`. face: {"centre", "axis" (None: a ball), "radius"}."""
+    out = [p - c for p, c in zip(point, face["centre"])]
+    along = [0.0, 0.0, 0.0]
+    if face["axis"] is not None:
+        share = sum(a * o for a, o in zip(face["axis"], out))
+        along = [share * a for a in face["axis"]]
+        out = [o - a for o, a in zip(out, along)]
+    length = math.sqrt(sum(o * o for o in out)) or 1.0
+    return tuple(c + a + o * face["radius"] / length for c, a, o in zip(face["centre"], along, out))
+
+
+def fit(mesh, face):
+    """Puts the middle nodes of a round face's elements over the middle of their edges, on the surface, and
+    returns how far the worst element is off it / its longest edge (None: no elements). At the edge of a hole
+    or a keyway Gmsh's middle nodes follow the hole: all six nodes lie on the cylinder, but what is between
+    them is far off it (a shaft of radius 5 with a hole of 2.5 across showed 1200 MPa that is not real).
+
+    mesh: simulation_io's, before the bodies are cut apart. face: on_round's, with "elements"."""
+    worst = None
+    for element in face["elements"]:
+        row = mesh.faces.get(element)
+        if row is None:
+            continue
+        for k, (i, j) in enumerate(((0, 1), (1, 2), (2, 0)), 3):
+            if len(row) == 6:
+                ends = mesh.nodes[row[i]], mesh.nodes[row[j]]
+                mesh.nodes[row[k]] = on_round([(a + b) / 2.0 for a, b in zip(*ends)], face)
+        off, longest = face_error([mesh.nodes[n] for n in row], lambda p: on_round(p, face))
+        if longest > 0:
+            worst = max(worst or 0.0, off / longest)
+    return worst
+
+
+def smaller(worst):
+    """How many times smaller (1.0: not) the elements of a round face are to be made that are `worst` off
+    it / their edge length: that goes by their size cubed, and every tenth smaller costs a third more nodes."""
+    share = (worst or 0.0) / COARSE
+    return min(0.95, max(0.6, (AIM / share) ** (1.0 / 3.0))) if share > NEARLY else 1.0
 
 
 def softer(youngs):

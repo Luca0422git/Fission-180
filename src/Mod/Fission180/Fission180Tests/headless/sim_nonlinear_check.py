@@ -20,6 +20,8 @@ import Part
 from fission180 import material as materials
 from fission180 import simulation as sim
 from fission180 import simulation_core as core
+from fission180 import simulation_meeting as meeting
+from fission180 import simulation_meeting_core as meets
 from fission180 import simulation_nonlinear as steps
 from Fission180Tests.headless.sim_benchmarks import make_body, material, near, one_face
 
@@ -559,6 +561,45 @@ def pin_in_a_ring(doc):
         push(study, "force", [flat(shaft, 0, 12.0)], magnitude=1000.0, direction="vector", vector=[1, 0, 0])
         found[kind] = sim.solve(study, timeout=600)["stats"]["displacement"]["max"]
     check("Pin pulled in a ring, mm", found["static_stress"], found[KIND], 2.0)
+
+
+@case
+def round_faces_fit(doc):
+    """Meshed only: where nobody set a size, the elements of a round Sliding face follow it well enough for a
+    result, on a long thin shaft, beside a keyway and round a hole across the shaft too."""
+    real = meeting.Meeting._curved_contact
+
+    def look(side, contact):
+        real(side, contact)
+        found.extend(row["off"] / meets.COARSE for row in side.curved)
+        raise sim.SimulationError("far enough")
+
+    for name, radius, height in (("long", 1.5, 6.0), ("keyway", 15.0, 45.0), ("hole", 10.0, 20.0)):
+        found = []
+        ring = Part.makeCylinder(1.6 * radius, height).cut(Part.makeCylinder(radius, height))
+        shaft = Part.makeCylinder(radius, height)
+        if name == "keyway":
+            shaft = shaft.cut(Part.makeBox(radius, radius / 2, height, V(0.7 * radius, -radius / 4, 0)))
+        elif name == "hole":
+            across = V(-2 * radius, 0, height / 2)
+            shaft = shaft.cut(Part.makeCylinder(radius / 4, 4 * radius, across, V(1, 0, 0)))
+        parts = [make_body(doc, ring, "Ring"), make_body(doc, shaft, "Shaft")]
+        for part in parts:
+            materials.assign(part, "steel")
+        study = sim.create_study(doc, KIND, study_bodies=parts)
+        sim.set_contact(study, parts[0], parts[1], "sliding")
+        hold(study, [flat(part, 2, 0.0) for part in parts])
+        meeting.Meeting._curved_contact = look
+        try:
+            sim.solve(study, timeout=300)
+        except sim.SimulationError as exc:
+            if "far enough" not in str(exc):
+                bad("%s: %s" % (name, exc))
+        finally:
+            meeting.Meeting._curved_contact = real
+        print("| Round face, %s: off it, of what is allowed | 1 | %.2f | |" % (name, max(found or [9.0])), flush=True)
+        if not found or max(found) > 0.9:
+            bad("%s: its elements do not follow the round face: %s" % (name, found))
 
 
 def _apart(res, height):

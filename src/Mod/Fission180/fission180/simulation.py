@@ -61,6 +61,7 @@ from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_lattice as lattices
+from . import simulation_meeting_core as meets
 from . import simulation_nonlinear_core as nl_core
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
@@ -4730,6 +4731,9 @@ class Job:
         self._curved_text = None  # its note
         self._fingerprints = None  # (signature, mesh signature) when the solve started
         self._mesh_scale = 1.0  # smaller elements (0.5, 0.25) after Gmsh's mesh crossed itself
+        self.round_scale = 1.0  # smaller elements on round Sliding faces that came out too coarse
+        self.round_notes = []  # the notes on them (simulation_meeting)
+        self._round_smaller, self._round_tries = 1.0, 0
         self._quality_text = None  # the note on stretched mesh elements
         self._thin_text = None  # the note on walls much thinner than the elements
         self._checked = False  # the pre-check passed (the model is built on the next turn)
@@ -5173,6 +5177,13 @@ class Job:
     def _after_mesh(self):
         if self._plain is None:
             return self._read_mesh()
+        if self._round_smaller < 1.0 and self.mesher == "gmsh" and self._round_tries < meets.TRIES:
+            self._round_tries += 1
+            self.round_scale *= self._round_smaller
+            self._round_smaller = 1.0
+            self.message = "Meshing again with smaller elements on a round face"
+            self._start_mesh()
+            return
         self._slices = self._mesh_slices()
 
     def _read_mesh(self):
@@ -5211,6 +5222,7 @@ class Job:
         )
         if self._side is not None:
             pairs = self._side.contact_pairs(pairs)
+        rounds = self._side.round_faces(pairs) if self._side is not None else []
         self._offset = (
             [] if self.mesh_only else _offset_plan(self.study, self._model_shape, self._owners)
         )
@@ -5221,6 +5233,7 @@ class Job:
             t = time.time()
             plain = sio.read_unv(path, self._cancelled_check)
             self.timings["mesh_read"] = time.time() - t
+            self._round_smaller = self._side.fitted(plain, rounds) if rounds else 1.0
             self._contact_info = []
             if pairs:
                 if plain.groups.get("Solid"):
