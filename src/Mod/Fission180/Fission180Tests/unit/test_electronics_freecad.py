@@ -12,13 +12,13 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 CHECKS = {  # what it calls itself: (module, how many checks)
-    "ai": ("elec_ai_check", 84),
+    "ai": ("elec_ai_check", 194),
     "document": ("elec_document_check", 51),
     "board3d": ("elec_board3d_check", 87),
     "files": ("elec_files_check", 16),
     "kept": ("elec_kept_check", 55),
     "library": ("elec_library_check", 25),
-    "my_library": ("elec_my_library_check", 33),
+    "my_library": ("elec_my_library_check", 34),
     "outline": ("elec_outline_check", 39),
     "enclosure": ("elec_enclosure_check", 137),
     "thin_path": ("elec_thin_path", 10),

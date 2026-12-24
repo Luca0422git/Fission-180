@@ -28,6 +28,7 @@ from Fission180Tests.headless.sim_published_check import (
     push,
     slide,
     study_of,
+    tidy,
 )
 
 V = App.Vector
@@ -607,5 +608,6 @@ def main():
     for row in materials.user_entries():  # (none stays behind in this profile's own materials)
         if row["label"] == "Brittle of my own":
             materials.delete_user_material(row["key"])
+    tidy()
     print("\nsecond done %d" % done, flush=True)
     os._exit(0)

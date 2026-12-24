@@ -98,6 +98,10 @@ installer (on Linux, the new AppImage), not the small update.
 - **Extrude up to a sculpted or many-sided body** could run right through it. A hollow sculpted part could become faulty by saving.
 - **Configurations:** a row that cannot be built was exported, inserted and drawn anyway, without its rounds and without a
   word. Now it is refused, with the step and the reason. Parts on joints follow the row in files, inserts and drawings.
+- **Old results that still counted as current.** Move two holes apart, or turn a ring of holes, so that the part stays as big and
+  as heavy: a study went on showing its old safety factor, and a toolpath went on drilling the old places. Both say now that they
+  are out of date, also in designs you saved with an older version. Linked parts, and drawings of another configuration, follow
+  such a change too.
 - **Static Stress:** very small pressures and accelerations counted a million times too much, and the force in a bolt was wrong
   when the parts it holds are moved. A Remote constraint on a fine mesh takes seconds, not minutes.
 - **F6 (Fit)** fits the part, not the grid. **Small windows:** when OK is refused, the reason scrolls into view. **Greyed

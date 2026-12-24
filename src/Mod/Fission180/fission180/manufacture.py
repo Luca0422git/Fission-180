@@ -35,7 +35,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, design_units, edge_faces, log, os_files, warn
+from . import bodies, design_units, edge_faces, log, os_files, shape_print, warn
 from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
@@ -589,7 +589,8 @@ def rest_key(setup):
     parts = [setup.Name, setup_signature(setup)]
     for op in postable(setup):
         res = result(op)
-        parts.append([op.Name, res.get("fingerprint"), res.get("generated"), state(op, setup)])
+        kept = shape_print.without(res.get("fingerprint"))
+        parts.append([op.Name, kept, res.get("generated"), state(op, setup)])
     return core.digest(parts)
 
 
@@ -2134,8 +2135,58 @@ def _curves_signature(obj):
     return sig
 
 
+_MARKS = {}  # (design, setup) -> (design epoch, its shape_mark)
+
+
+def shape_mark(setup):
+    """Where the corners of the setup's bodies and stock are, in a few letters. setup_signature did not see a
+    change that is the same on both sides of the middle: two holes moved apart, a bolt circle turned, and the
+    toolpath went on drilling the old places (2026-12-24)."""
+    from . import doc_epoch
+
+    if setup is None:
+        return "none"
+    key = (setup.Document.Name, setup.Name)
+    epoch = doc_epoch.value() if doc_epoch.installed() else None
+    found = _MARKS.get(key)
+    if found is not None and epoch is not None and found[0] == epoch:
+        return found[1]
+    said = []
+    try:
+        solid = getattr(setup, "CamStockSolid", None)
+        for body in list(models(setup)) + ([solid] if solid is not None and bodies.alive(solid) else []):
+            said.append([body.Name] + shape_print.marks(bodies.global_shape(body, copy=False)))
+        if bodies.load_meta(setup, SETUP_PROP).get("stock", {}).get("mode") == "preceding":
+            before = preceding(setup)
+            said.append(shape_mark(before) if before is not None else "none")
+    except Exception as exc:
+        said.append("error: %s" % exc)
+    mark = core.digest(said)
+    if epoch is not None:
+        _MARKS[key] = (doc_epoch.value(), mark)
+    return mark
+
+
 def fingerprint(op, setup=None):
+    """What an operation's toolpath depends on: "<all of it but the marks>.<the marks>" (shape_print.same compares:
+    a toolpath an older version saved has no marks)."""
     setup = setup or setup_of(op)
+    return shape_print.joined(_fingerprint(op, setup), shape_mark(setup))
+
+
+def catch_up(doc):
+    """A design was opened: toolpaths of an older version that are up to date now are kept with the marks too."""
+    for setup in setups(doc):
+        for op in operations(setup):
+            res = result(op)
+            if not res.get("fingerprint") or "." in res["fingerprint"]:
+                continue
+            now = shape_print.catch_up(res["fingerprint"], fingerprint(op, setup))
+            if now is not None:
+                bodies.save_meta(op, RESULT_PROP, dict(res, fingerprint=now))
+
+
+def _fingerprint(op, setup):
     data = bodies.load_meta(op, OP_PROP)
     try:  # (the presets its tool has beside the one in use change no toolpath)
         tool = data["options"]["tool"]
@@ -2195,7 +2246,7 @@ def _before(op, setup):
 
 def _before_key(op, setup):
     return [
-        [o.Name, result(o).get("fingerprint"), result(o).get("generated"), state(o, setup)]
+        [o.Name, shape_print.without(result(o).get("fingerprint")), result(o).get("generated"), state(o, setup)]
         for o in _before(op, setup)
     ]
 
@@ -2263,7 +2314,7 @@ def state(op, setup=None):
     res = result(op)
     if not res:
         return "empty"
-    if res.get("fingerprint") != fingerprint(op, setup):
+    if not shape_print.same(res.get("fingerprint"), fingerprint(op, setup)):
         return "stale"
     if res.get("error"):
         return "error"

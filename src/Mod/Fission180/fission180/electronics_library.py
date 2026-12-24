@@ -72,6 +72,7 @@ def info_of(obj, path):
 
 def keep_shape(obj, shape, colours, name, origin):
     """Puts a shape (mm, z up) into the design; returns its Model3D.path. Call it inside electronics.edit()."""
+    from . import shape_print
     from .electronics_board3d import _runs
 
     if shape is None or shape.isNull() or not shape.Faces:
@@ -82,6 +83,7 @@ def keep_shape(obj, shape, colours, name, origin):
     text = json.dumps(info, sort_keys=True)
     box = shape.BoundBox
     mark = "%s|%d|%d|%.9g|%.9g|%.9g|%.9g|%.9g" % (text, len(shape.Faces), len(shape.Vertexes), box.XMin, box.YMin, box.ZMin, box.DiagonalLength, shape.Area)
+    mark += "|%s" % shape_print.marks(shape)  # (two holes moved apart: the same area and box)
     key = hashlib.sha1(mark.encode()).hexdigest()[:12]
     if not hasattr(obj, SHAPE + key):
         _put_kept(obj, key, shape, text)

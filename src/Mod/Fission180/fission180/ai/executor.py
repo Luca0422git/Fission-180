@@ -1896,6 +1896,7 @@ def shape_signature(doc):
                     round(v, 6)
                     for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
                 ),
+                geometry_facts.marks(shape),  # (a hole moved: all the others stay, 2026-12-24)
             )
         except Exception:
             return None

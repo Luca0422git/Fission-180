@@ -26,7 +26,7 @@ import zipfile
 
 import FreeCAD as App
 
-from . import bodies, components, log
+from . import bodies, components, log, shape_print
 
 ORIGIN_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
 CONTEXT = "InPlaceContext"  # timeline_ops.ROLE of the fixed copy of something outside
@@ -258,6 +258,8 @@ def read(obj, names, labels):
         try:
             if _kept(obj, prop):
                 found[prop] = _digest(_says(obj, prop, names, labels))
+                if prop == "Shape":  # (two holes moved apart: the same size, 2026-12-24)
+                    found[prop] = shape_print.joined(found[prop], _digest(repr(shape_print.marks(obj.Shape))))
         except Exception:
             continue
     return found
@@ -434,7 +436,7 @@ def changed(component, names, base):
     for name, source in names.items():
         here = doc.getObject(name)
         now = read(here, names, base.get("", {}))
-        if any(d != _then(base, source, p, 0) for p, d in now.items()):
+        if any(not shape_print.same(_then(base, source, p, 0), d) for p, d in now.items()):
             return True
     return False
 
@@ -632,8 +634,8 @@ class _Writer:
             return [p for p in found if p != "Visibility"], []
         source, wanted = there.Name, []
         for prop in found:
-            here_too = now[prop] != _then(self.base, source, prop, 0)
-            there_too = have.get(prop, "") != _then(self.base, source, prop, 1)
+            here_too = not shape_print.same(_then(self.base, source, prop, 0), now[prop])
+            there_too = not shape_print.same(_then(self.base, source, prop, 1), have.get(prop, ""))
             if there_too and not self.ours:
                 self.theirs = True
                 if here_too:
@@ -728,6 +730,7 @@ def same_shape(a, b):
         and (a.BoundBox.Center - b.BoundBox.Center).Length
         <= 1e-5 * max(1.0, b.BoundBox.DiagonalLength)
         and len(a.Faces) == len(b.Faces)
+        and shape_print.alike(a, b)
     )
 
 

@@ -16,7 +16,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, lattice_stiffness, log, warn
+from . import bodies, lattice_stiffness, log, shape_print, warn
 from .simulation_core import SimulationError
 
 INSTEAD = " Or suppress it in the timeline and solve the solid part: that is heavier and stiffer."
@@ -202,7 +202,8 @@ def _key(body, shape, skin):
     where = [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax, shape.Volume, shape.Area]
     for solid in shape.Solids:
         where += list(solid.CenterOfMass)
-    return (body.Document.Name, body.Name, round(skin, 9), len(shape.Faces)) + tuple(round(v, 6) for v in where)
+    marks = tuple(shape_print.marks(shape))  # (two holes moved apart: all the rest is the same)
+    return (body.Document.Name, body.Name, round(skin, 9), len(shape.Faces)) + tuple(round(v, 6) for v in where) + marks
 
 
 def room(study, body, step):

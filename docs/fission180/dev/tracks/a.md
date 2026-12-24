@@ -29,11 +29,10 @@ the new sizes. The fresh part never went through the repair code, so it is a fai
 - **Lost**: a step says it lost its face or edge, although the face is there. Costs you a click.
 - **Silently wrong**: a step quietly sits on another face, or the part has another shape. Costs you a part.
 - **Not run**: on the old code one of the 27 parts hangs FreeCAD, and there was no time for the others one by one.
-- **When**: the 349 edits ran in the afternoon of 23 December, part by part, and what they found was repaired and tried again.
-  After the branches were joined, 72 of them (some of every part) ran at 17:39, and the plate and the base with all theirs
-  at 20:00: nothing lost, nothing wrong. After the last repairs of the night, 73 of them and 28 of other kinds (steps
-  switched off and on, deleted, put in between, the first sketch on another plane) ran again on the joined version: nothing lost, nothing wrong. The whole
-  search of 349 has not run again on it.
+- **When**: the 349 edits ran in the afternoon of 23 December, and all of them once more in the night on the joined version, at
+  the last change of the program (24 December, 01:10 UTC): none silently wrong, one lost that says so. The run before it
+  found two faults (27 below, and the dragged hole), which are repaired. The short check on GitHub makes 76 of these
+  edits and 28 of other kinds (steps switched off and on, deleted, put in between, the first sketch on another plane).
 - One more edit has no answer to compare with: a 2 mm wall of the machined part cannot be made fresh either.
 - **Speed**: Suppress and Unsuppress compute 5 to 20 % longer than before the branches were joined (a part of 21 steps, each
   switched off and on: 40 s instead of 38; one of 20 steps: 18 s instead of 16). The whole test designs were quicker than

@@ -636,5 +636,7 @@
  "icon:elec_miter.svg": "e3b8d582549206adb1dffd13510158a7387bf31eefcf0cd8ef7d86c2b1aeb260",
  "icon:elec_multiple.svg": "51b84a825900d6b3050fa26c6efb0955c31b8da28120f8457143d3963db85e0c",
  "icon:elec_pair.svg": "075a9ad3703d7fbe5db85f35d7ffa3a23be5784b54882140fd954b1b95ee94d8",
- "icon:elec_pin_swap.svg": "4d4bc2ae79b1ef5eb84f46cf46c9d109660ef6768f56d4502150e4547e0a4e19"
+ "icon:elec_pin_swap.svg": "4d4bc2ae79b1ef5eb84f46cf46c9d109660ef6768f56d4502150e4547e0a4e19",
+ "icon:elec_quick_many.svg": "b0de45cd71c5aa515991ce110c06694d35612268466106397466fc3e5fe73f94",
+ "icon:elec_slice.svg": "989b24152ba53ddd5792a9d608af099e3f44c95baed57233fc1cf81becc95c7a"
 }
