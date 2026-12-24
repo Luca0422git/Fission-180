@@ -276,7 +276,27 @@ def on_a_beam(doc):
 def slides(doc):
     """A block sliding on a floor stops after v2 / (2 mu g) (gravity four thousand times stronger, so
     that it is a matter of half a millisecond)."""
-    g, speed, mu = 4000 * G, 5000.0, 0.3
+    if _slides(doc, 0.3, 3.0, 3.0).get("rough"):
+        bad("a friction of 0.3 is told to be too rough")
+
+
+@case
+def rough_slides(doc):
+    """The same with a friction of 0.6: up to about 3 % on the way and 4 % on the force, and it says so."""
+    done = _slides(doc, 0.6, 3.0, 4.0)
+    said = event.rough_sentence(done.get("rough"))
+    print("  (said: %s)" % said)
+    if done["way"] == event.EXPLICIT and "friction of 0.6" not in said:
+        bad("nothing is said of the friction: %s" % done.get("rough"))
+    study = next(o for o in doc.Objects if sim.is_study(o))
+    for mu, told in ((0.6, False), (0.8, True)):
+        sim.set_settings(study, {"friction": mu})
+        if any("friction can come out too weak" in t for _level, t in sim.precheck(study)) != told:
+            bad("before the solve, at a friction of %s: %s" % (mu, sim.precheck(study)))
+
+
+def _slides(doc, mu, way_within, drag_within):
+    g, speed = 4000 * G, 5000.0
     slider = block(doc, "Slider", (10, 10, 10), (0, 0, 0))
     floor = block(doc, "Floor", (30, 20, 4), (-5, -5, -4))
     end = speed / mu / g
@@ -286,11 +306,13 @@ def slides(doc):
     thrown(study, slider, (speed, 0, 0))
     sim.set_settings(study, {"gravity": {"on": True, "g": g}})
     done = solve(study)
-    check("Block sliding to rest: way, mm", speed**2 / (2 * mu * g), middle(study, 12, slider)[0], 3)
+    name = "Block sliding to rest, friction %s: " % mu
+    check(name + "way, mm", speed**2 / (2 * mu * g), middle(study, 12, slider)[0], way_within)
     force = [f for f in done["forces"][stop.Label] if f[0] < 0.9 * end]
     pushes = [sum((b[0] - a[0]) * abs(a[k] + b[k]) / 2 for a, b in zip(force, force[1:])) for k in (1, 3)]
-    check("Block sliding to rest: drag / weight", mu, pushes[0] / pushes[1], 3)
+    check(name + "drag / weight", mu, pushes[0] / pushes[1], drag_within)
     print("  (energy %.2f %%)" % (100 * done["energy"]["drift"]))
+    return done
 
 
 @case

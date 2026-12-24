@@ -293,6 +293,20 @@ class OverTime(unittest.TestCase):
         self.assertEqual([(r["seconds"], r["kinetic"]) for r in found], [(2e-6, 9.0)])
         self.assertAlmostEqual(event.losing(found)[0], 0.0)
 
+    def test_rough_parts_that_slid(self):
+        sticks, slides = [(10.0, 1.0, 0.0)], [(10.0, 4.0, 4.0), (2.0, 1.2, 0.0)]
+        self.assertFalse(event.slid([sticks, []], 0.6))
+        self.assertTrue(event.slid([sticks, slides], 0.6))
+        said = event.sentences({"rough": {"bodies": "A and B", "friction": 0.6}})
+        self.assertEqual(len(said), 1)
+        self.assertIn("A and B slid on each other with a friction of 0.6", said[0])
+        self.assertIn("at 0.6 its force came out up to about 4 % too low", said[0])
+        rubber = event.rough_sentence({"bodies": "A and B", "friction": 1.0})
+        self.assertIn("at 1 its force came out up to about 10 % too low", rubber)
+        self.assertIn("friction of 0.8", event.TOO_ROUGH_SAID % ("A and B", "0.8"))
+        self.assertEqual(event.rough_sentence({"bodies": "A and B", "friction": 0.3}), "")
+        self.assertEqual(event.rough_sentence(None), "")
+
     def test_a_small_spot(self):
         ring = [(1.3 * math.cos(a), 1.3 * math.sin(a), 0.0) for a in np.linspace(0, 6, 13)]
         width, across = event.spot(ring, 0.5)
