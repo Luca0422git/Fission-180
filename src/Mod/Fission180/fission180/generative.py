@@ -941,6 +941,90 @@ def _grown(solid, clear):
     return None
 
 
+CORNER = 0.3, 1.5  # of a sheet's thickness, and cubes: the radius that a cut part's inside corners round an avoided body get, whichever is more
+
+
+def _cut_round(solid, axis, low, high, clear, radius):
+    """What stays free round an avoided body in a part that is cut from the sheet low..high across `axis`: the same outline all the way
+    through, `clear` mm away from the body everywhere, with no outside corner sharper than `radius`: that is an inside corner of the part.
+    (The body's own corner, 90 degrees all through the sheet, broke first at every weight: 58 g 1.46 of 2, 2026-12-24.) As a cutter leaves
+    it: a little wider beside the faces (generative_mill.ROUND), so the corner itself is all but touched. None: it is round enough as it is
+    and nothing more is to stay free, or it is not in the sheet. Raises ValueError where no such outline can be made."""
+    import Part
+
+    from .generative_mill import ROUND as JUST
+
+    share = JUST + 0.02  # (a corner that lay exactly on the round cut it in two)
+    out = App.Vector(*[1.0 if i == axis else 0.0 for i in range(3)])
+    size, at = [2.0 * solid.BoundBox.DiagonalLength + 1.0] * 3, solid.BoundBox.Center
+    at = [at[i] - 0.5 * size[i] for i in range(3)]
+    size[axis], at[axis] = high - low, low
+    part = solid.common(Part.makeBox(*size, App.Vector(*at)))
+    if not part.Solids or part.Volume <= 1e-9 * solid.Volume:
+        return None
+
+    def prism(faces):
+        return [f.extrude(out * (high - low)) for f in faces]
+
+    def lacks(faces):
+        """mm3 of the body in the sheet that the outline does not have."""
+        return part.cut(prism(faces)).Volume if faces else part.Volume
+
+    def aside(faces, by, join=0):
+        """The outline wider by `by` (below 0: narrower); what is too narrow for that is gone."""
+        found = []
+        for f in faces:
+            try:
+                found += [g for g in f.makeOffset2D(by, join).Faces if g.Area > 0]
+            except Exception:
+                if by > 0:
+                    raise ValueError("no offset")
+        if len(found) < 2:
+            return found
+        return merge_faces.refined(found[0].fuse(found[1:])).Faces
+
+    line = None
+    for height in (0.5, 0.25, 0.75):
+        wires = part.slice(out, low + height * (high - low))
+        try:
+            line = Part.makeFace(wires, "Part::FaceMakerBullseye").Faces if wires else []
+        except Exception:
+            line = []
+        for f in line:
+            f.translate(out * (low - f.CenterOfMass.dot(out)))
+        if line and lacks(line) <= 1e-6 * part.Volume:
+            break
+    else:  # (its outline is not the same at every height: what it covers seen along the cut)
+        import TechDraw
+
+        line = []
+        for one in part.Solids:
+            f = Part.Face(TechDraw.findShapeOutline(one, 1, out))
+            f.translate(out * (low - f.CenterOfMass.dot(out)))
+            line.append(f)
+        line = aside(line, 1e-3)  # (it is seen in facets)
+        if lacks(line) > 1e-6 * part.Volume:
+            raise ValueError("no outline")
+    before = sum(f.Area for f in line)
+    if clear > 0:
+        line = aside(line, clear)
+    lone = all(len(f.Edges) == 1 for f in line)  # (a round pin leaves no corner, however thin it is)
+    if not lone:
+        again = aside(aside(line, -radius), radius)
+        if sum(f.Area for f in again) < (1.0 - 1e-4) * sum(f.Area for f in line):
+            wider = [aside(aside(line, (share - 1.0) * radius), radius), aside(line, radius)]  # (the second: narrower than such a round)
+            line = next((w for w in wider if w and lacks(w) <= 1e-6 * part.Volume), None)
+            if line is None:
+                raise ValueError("no round outline")
+    if clear <= 0 and abs(sum(f.Area for f in line) - before) < 1e-6 * before:
+        return None
+    room = Part.Compound(prism(line))
+    if not room.isValid() or lacks(line) > 1e-6 * part.Volume:
+        raise ValueError("no sound room")
+    return room
+
+
+SHARP = "%s has a shape that a cut part cannot be led round in a curve here: a sharp corner of it stays sharp in the part, and may be where the part breaks first."
 WIDER = (0.0, 0.2, 0.45, 0.8)  # cubes
 
 
@@ -1026,6 +1110,8 @@ class Space:
         drawn = [f for s in taken[first + len(slab):] + ([self.start] if self.start is not None else []) for f in s.Faces]
         self.drawn = Part.Compound(drawn) if drawn else None
         self.avoided = {len(taken) - len(own) + i: label for i, label in enumerate(own)} if clear <= 0 else {}
+        if self.layer is not None:  # (after `drawn`: these corners are made here)
+            taken += self._cut_rooms(own, clear, core.step_for(self.box, chosen), more)
         self.shape = _without(space, taken).fuse(self.keep)
         if self.shape.isNull() or not self.shape.Volume > 0:
             raise GenerativeError("The space is empty: the avoided bodies take all of it.")
@@ -1035,6 +1121,18 @@ class Space:
             if 0 < len(whole) < len(solids):
                 self.shape = whole[0] if len(whole) == 1 else Part.Compound(whole)
         return core.step_for(self.box, chosen)
+
+    def _cut_rooms(self, labels, clear, cube, more):
+        """The rooms round the avoided bodies that give a cut part round inside corners there (_cut_round)."""
+        axis, low, high = self.layer
+        out, radius = [], max(CORNER[0] * (high - low), (CORNER[1] + more) * cube)
+        for shape, label in zip(self.avoid, labels):
+            try:
+                out += [room for room in (_cut_round(one, axis, low, high, clear, radius) for one in shape.Solids) if room is not None]
+            except Exception as exc:
+                log("no round corners in the sheet round %s: %s" % (label, exc))
+                self.notes.append(SHARP % label)
+        return out
 
     def _one_sheet(self, axis, middle):
         """A part that is cut comes from one sheet: as thick as what the kept bodies share along the cut, level with their faces.
@@ -2239,9 +2337,10 @@ class Run:
 
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
-        state = core.UNCHECKED if not found or found.get("safety") is None or found.get("once") is not None or found.get("rising") or (
-            shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[0] == shape_study_core.UNKNOWN) else (
-            core.MEETS if best["good"] else core.BELOW)
+        judged = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[0] if found and found.get("safety") is not None else shape_study_core.UNKNOWN
+        # (what is too weak is that, however its check ended: "Not checked" stood over "Weaker than you asked for", 2026-12-24)
+        state = core.BELOW if judged == shape_study_core.WEAK else core.UNCHECKED if judged == shape_study_core.UNKNOWN or (
+            found.get("once") is not None or found.get("rising")) else (core.MEETS if best["good"] else core.BELOW)
         unmade = ""  # why it is not to be recommended though it holds
         if box["make"]["level"] == 2:
             unmade = "%s: %s" % (core.state_text({"state": core.UNMADE, "make": box["make"], "making": wish["making"]}), box["make"]["words"])

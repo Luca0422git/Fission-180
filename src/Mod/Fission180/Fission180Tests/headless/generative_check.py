@@ -16,7 +16,7 @@ import time
 import FreeCAD as App
 import Part
 
-from fission180 import bodies, generative as gen, generative_core as core
+from fission180 import bodies, generative as gen, generative_core as core, generative_mill
 from fission180 import simulation as sim
 from Fission180Tests.headless.sim_benchmarks import material as give_material
 
@@ -382,6 +382,44 @@ def sheets():
     said = [text for _level, text in gen.precheck(study)]
     check(any("share no thickness along Z" in text for text in said), "no sheet that joins them: the pre-check says so", said)
     App.closeDocument(doc.Name)
+
+
+def round_corners_in_a_cut():
+    """A cut part had the avoided body's own corner, 90 degrees all through the sheet, and broke there first at every weight."""
+    doc, left, right, away = design("Curves")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    cut = {"way": core.CUT, "along": "z"}
+    space = gen.Space(study, cut)
+    radius = max(3.0, 1.5 * core.step_for(space.box, gen.settings(study)))
+    share = generative_mill.ROUND + 0.02
+    wide = 10 + 2 * share * radius
+    near(space.taken[-1].Volume, 10 * (wide**2 - (4 - math.pi) * radius**2), "round the avoided body a little more stays free, with round corners")
+    tool = bodies.global_shape(away)
+    check(tool.common(space.shape).Volume < 1e-6 and tool.common(Part.makeBox(100, 100, 10, V(-20, -50, 0))).cut(space.taken[-1]).Volume < 1e-6, "and the body itself is as free as it was")
+    square = [e for e in space.shape.Edges if e.Length > 9.9 and isinstance(e.Curve, Part.Line) and abs(e.CenterOfMass.x - 30) < 8 and abs(e.CenterOfMass.y) < 8]
+    turns = [f for f in space.shape.Faces if isinstance(f.Surface, Part.Cylinder) and abs(f.Surface.Radius - radius) < 1e-6]
+    check(len(turns) == 4 and len(square) == 8, "four rounds, and only where they run out into the faces is there an edge", (len(turns), len(square)))
+    check(not gen.Space(study).shape.isInside(V(25.1, 0, 5), 1e-6, True) and gen.Space(study).shape.isInside(V(24.9, 0, 5), 1e-6, True), "any other way of making has the body as it is")
+    gen.change_settings(study, {"clearance": 5.0})
+    near(gen.Space(study, cut).taken[-1].Volume, 10 * (20**2 - (4 - math.pi) * 25), "a clearance is round enough by itself")
+    App.closeDocument(doc.Name)
+    rows = (
+        ("a pipe stays as it is", Part.makeCylinder(5, 60, V(0, 0, -30)), 0, None),
+        ("a thin pin too", Part.makeCylinder(1, 60, V(0, 0, -30)), 0, None),
+        ("a blade, narrower than the rounds", Part.makeBox(1, 20, 60, V(0, 0, -30)), 0, 10 * (20 + 2 * 21 * 3 + math.pi * 9)),
+        ("one that ends inside the sheet", Part.makeBox(10, 10, 5), 0, 10 * ((10 + 6 * share) ** 2 - (4 - math.pi) * 9)),
+        ("one beside the sheet", Part.makeBox(10, 10, 5, V(0, 0, 20)), 0, None),
+    )
+    for name, solid, clear, want in rows:
+        room = gen._cut_round(solid, 2, 0.0, 10.0, clear, 3.0)
+        if want is None:
+            check(room is None, name, room)
+        else:
+            near(room.Volume, want, name)
+    slanted = Part.makeBox(10, 10, 60, V(25, -5, -30))
+    slanted.rotate(V(30, 0, 5), V(1, 1, 0), 30)
+    room = gen._cut_round(slanted, 2, 0.0, 10.0, 0, 3.0)
+    check(room.isValid() and slanted.common(Part.makeBox(200, 200, 10, V(-100, -100, 0))).cut(room).Volume < 1e-3, "a slanted body stays free too")
 
 
 def mouths():
@@ -1162,4 +1200,4 @@ def main():
     except TypeError as exc:
         check(False, "the real optimizer takes what a try gives it", exc)
     stand_in()
-    run((studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, bolts_get_in, shut_in, flat_strip, thin_ones, others_stay, refusal))
+    run((studies_apart, checks_before, the_space, sheets, round_corners_in_a_cut, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, bolts_get_in, shut_in, flat_strip, thin_ones, others_stay, refusal))

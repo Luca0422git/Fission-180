@@ -26,6 +26,7 @@ def _long(case):
 
 class _Outcome(_Check):
     module, words, least, name = "generative_real_check", "generative real", 12, ""
+    seconds = 2400  # (one took 1130 s on a machine with nothing else to do)
 
     @classmethod
     def setUpClass(cls):

@@ -29,7 +29,7 @@ class _Check:
             "import sys; sys.path.insert(0, %r); "
             "from Fission180Tests.headless import %s as c; c.main()" % (MODULE, cls.module)
         )
-        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=900)
+        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=getattr(cls, "seconds", 900))
         cls.output = (run.stdout + run.stderr).replace("\r", "\n")
 
     def test_every_case_ran(self):
