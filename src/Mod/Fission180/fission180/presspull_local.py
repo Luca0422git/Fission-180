@@ -15,6 +15,8 @@ the faces are not in separate small places, None is returned and the whole part 
 before. What does not depend on the distance (the pieces, the rest) is kept for the drag.
 """
 
+from . import shape_id
+
 TOL = 1e-6
 MIN_FACES = 4  # fewer faces: the whole part is as quick
 _KEPT = {}
@@ -285,7 +287,7 @@ def _bucket(distance):
 def _prepared(base, faces, distance):
     bucket = _bucket(distance)
     try:
-        key = (base.hashCode(), tuple(f.hashCode() for f in faces), bucket)
+        key = (shape_id.of(base), tuple(shape_id.of(f) for f in faces), bucket)
     except Exception:
         key = None
     kept = _KEPT.get("last")
@@ -529,7 +531,7 @@ def _sewn(base, faces, distance, new_pieces):
     import Part
 
     try:
-        key = (base.hashCode(), tuple(f.hashCode() for f in faces), "outside")
+        key = (shape_id.of(base), tuple(shape_id.of(f) for f in faces), "outside")
         kept = _KEPT.get("outside")
         boxes = [box for _p, box in new_pieces]
         where = tuple(
