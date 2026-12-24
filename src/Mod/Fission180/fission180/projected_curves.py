@@ -315,14 +315,19 @@ def _nearest(lay, geos, numbers):
     return -gaps[0][1]
 
 
+def _drawn_anew(known, made):
+    """Were these curves made in another file than what is remembered (`made`)?"""
+    from . import lineage
+
+    here = lineage.designs({one for k in known.values() for one in k if one})
+    return bool(made and "" not in made and here and here != lineage.designs(made))
+
+
 def find(geos, known, made, lay, count, was):
     """The curve among those of `known` ({number: what made it}, projected from one element) that is
     the one remembered: its number, None when its edge is gone, or 0 when that cannot be told."""
-    from . import lineage
-
     numbers = list(known)
-    here = lineage.designs({one for k in known.values() for one in k if one})
-    if made and "" not in made and here and here != lineage.designs(made):
+    if _drawn_anew(known, made):
         made, known = [], dict.fromkeys(numbers, [])  # (drawn anew in another file: by place)
         count = 0
     if made and "" not in made:
@@ -358,9 +363,9 @@ def _told(sketch, constraints):
     return [sketch.GeometryCount] + [_what(c) for c in constraints]
 
 
-def went(sketch, constraints, gone, formulas=None):
-    """The constraints with the numbers `gone` go, their edges are gone: kept, with what they were on,
-    for when those are there again (_come_back). What FreeCAD computes after an undo step was closed is
+def went(sketch, constraints, gone, formulas=None, sides=None):
+    """The constraints with the numbers `gone` go, their edges are gone: kept, with what they were on
+    and on which side of it, for when those are there again (_come_back). What FreeCAD computes after an undo step was closed is
     not in that step: Undo brought the edge back and not the size."""
     from . import sketch_auto_project
 
@@ -370,14 +375,19 @@ def went(sketch, constraints, gone, formulas=None):
     left = _told(sketch, [c for i, c in enumerate(constraints) if i not in gone])
     said = getattr(sketch, sketch_auto_project.LOST_SIZES, "")
     formulas = formulas or _formulas(sketch)
-    rows = [(i, constraints[i], noted[i], formulas[i]) for i in sorted(gone)]
+    sides = sides or {}
+    rows = [(i, constraints[i], noted[i], formulas[i], sides.get(i)) for i in sorted(gone)]
     _GONE.setdefault((sketch.Document.Name, sketch.Name), []).insert(0, (left, rows, said))
 
 
-def _come_back(sketch, constraints, formulas, made_by):
+def _come_back(sketch, constraints, formulas, sides, made_by):
     """`constraints` with the ones that went put back in their places, when all the edges they were on
-    are there again and nobody has given or taken a size since. (constraints, their formulas, how
-    many came, what was said of the sketch before)"""
+    are there again and nobody has given or taken a size since. `sides`: the side of each. One of which
+    it is not known on which side of its edge it was stays away, and the sketch goes on saying so (a post
+    12 mm inside a linked part's edge came back 12 mm outside it, without a word: 2026-12-24).
+    (constraints, their formulas, sides, how many came, what was said of the sketch before)"""
+    from . import sketch_sides
+
     key = (sketch.Document.Name, sketch.Name)
     kept, count, said = _GONE.get(key) or [], 0, None
     groups, geos = _groups(sketch), sketch.ExternalGeo
@@ -386,30 +396,39 @@ def _come_back(sketch, constraints, formulas, made_by):
         if _told(sketch, constraints) != left:
             del _GONE[key]  # (somebody edited the sketch: what is in it now counts)
             break
-        whole, with_these = list(constraints), list(formulas)
-        for i, constraint, ons, formula in rows:
+        whole, with_these, on_sides = list(constraints), list(formulas), list(sides)
+        for i, constraint, ons, formula, side in rows:
             for attr, end, made, lay, many, was, *face in ons:
                 numbers = _numbers_of(groups, None, was, *face)
                 if not numbers or _facade(geos[-numbers[0] - 1]).testFlag("Missing"):
-                    return constraints, formulas, count, said
+                    return constraints, formulas, sides, count, said
                 now = find(geos, made_by(numbers), made, lay, many, was)
                 if not now:
-                    return constraints, formulas, count, said
+                    return constraints, formulas, sides, count, said
                 if end in (1, 2) and _same_way(lay, geos[-now - 1]) < 0:
                     end = 3 - end
                 setattr(constraint, attr, now)
                 setattr(constraint, dict(ENDS)[attr], end)
+            if side is None and sketch_sides.has_two(sketch, constraint):
+                return constraints, formulas, sides, count, said
             whole.insert(i, constraint)
             with_these.insert(i, formula)
-        constraints, formulas, count, said = whole, with_these, count + len(rows), before
+            on_sides.insert(i, side and side.on_another())
+        constraints, formulas, sides, count, said = (
+            whole,
+            with_these,
+            on_sides,
+            count + len(rows),
+            before,
+        )
         kept.pop(0)
-    return constraints, formulas, count, said
+    return constraints, formulas, sides, count, said
 
 
 def check(sketch, drop=False):
     """Each constraint on a projected face's curve is on the curve of its own edge. `drop`: one whose
     edge is gone goes; one that went comes back with its edge. True when one changed."""
-    from . import sketch_auto_project
+    from . import sketch_auto_project, sketch_sides
 
     key = (sketch.Document.Name, sketch.Name)
     if key in _CHECKING or not (getattr(sketch, SIZED, "") or _GONE.get(key)):
@@ -423,14 +442,21 @@ def check(sketch, drop=False):
         return known[numbers[0]]
 
     constraints, formulas, lost = _as_before(sketch, key)
-    changed, gone = _on_their_own(sketch, constraints, lost, made_by)
+    sides, anew = sketch_sides.noted(sketch) or {}, set()
+    changed, gone = _on_their_own(sketch, constraints, lost, made_by, anew)
     gone = (gone if drop else set()) | {i for i, _attr in lost}
-    went(sketch, constraints, gone, formulas)
+    went(sketch, constraints, gone, formulas, sides)
+    sides.update({i: sides[i].on_another() for i in anew if i in sides})
+    sides = [sides.get(i) for i in range(len(constraints)) if i not in gone]
     constraints = [c for i, c in enumerate(constraints) if i not in gone]
     formulas = [f for i, f in enumerate(formulas) if i not in gone]
     back, said = 0, None
     if not gone:
-        constraints, formulas, back, said = _come_back(sketch, constraints, formulas, made_by)
+        constraints, formulas, sides, back, said = _come_back(
+            sketch, constraints, formulas, sides, made_by
+        )
+    if gone or back or anew:
+        sketch_sides.renumbered(sketch, {i: side for i, side in enumerate(sides) if side})
     if not (changed or gone or back or len(constraints) != len(sketch.Constraints)):
         return False
     _CHECKING.add(key)
@@ -449,9 +475,10 @@ def check(sketch, drop=False):
     return True
 
 
-def _on_their_own(sketch, constraints, lost, made_by):
+def _on_their_own(sketch, constraints, lost, made_by, anew):
     """The curves of `constraints` changed to those of their own edges: (one was, the numbers of
-    the constraints whose edge is gone). One that is found is taken out of `lost`."""
+    the constraints whose edge is gone). One that is found is taken out of `lost`; one whose edge was
+    drawn anew in another file is put in `anew`."""
     groups = _groups(sketch)
     geos = sketch.ExternalGeo
     changed, gone = False, set()
@@ -462,6 +489,8 @@ def _on_their_own(sketch, constraints, lost, made_by):
             if not numbers or _facade(geos[-numbers[0] - 1]).testFlag("Missing"):
                 continue
             now = find(geos, made_by(numbers), made, lay, count, was)
+            if _drawn_anew(made_by(numbers), made):
+                anew.add(i)
             if now is None or (now == 0 and not _lies_there(lay, geos, number)):
                 gone.add(i)  # (0: which one it is cannot be told, and FreeCAD only counted)
             if not now:

@@ -883,8 +883,9 @@ def put_in_place(sketch, old, obj, name, defining, crossing, recompute=False):
     was projected."""
     import Sketcher
 
-    from . import projected_curves
+    from . import projected_curves, sketch_sides
 
+    sides = sketch_sides.noted(sketch) or sketch_sides.sides_of(sketch)
     geos = list(sketch.ExternalGeo)
     links = {}  # reference -> its numbers
     for number in old:
@@ -919,7 +920,10 @@ def put_in_place(sketch, old, obj, name, defining, crossing, recompute=False):
                 if swap and at in (1, 2):
                     setattr(constraint, pos, 3 - at)
         kept.append(constraint)
-    projected_curves.went(sketch, sketch.Constraints, gone)
+    projected_curves.went(sketch, sketch.Constraints, gone, sides=sides)
+    if gone:
+        left = [sides.get(i) for i in range(len(kept) + len(gone)) if i not in gone]
+        sketch_sides.renumbered(sketch, {i: side for i, side in enumerate(left) if side})
     sketch.Constraints = kept
     new_ids = [Sketcher.ExternalGeometryFacade(g).Id for g in made]
     ids = auto_ids(sketch)
