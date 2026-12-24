@@ -107,7 +107,7 @@ break when the lid clicks on? How hard must I push? Does the pin stay in?
 7. **Settings**: Friction between the parts. Dry plastic on plastic is about 0.2 to 0.4, oiled steel 0.1. Number of Result Intervals is how many
    pictures you get of each step.
 8. **Solve**. Parts that are pressed together take minutes. A snap fit takes long: the first one Fission 180 was tried on, 20 mm long,
-   needed 46 minutes, others up to two hours. The study says so beforehand.
+   needed half an hour, a larger one an hour, and it can be more. The study says so beforehand.
    **Cancel** keeps the moments that are solved by then; press it a second time to drop them too.
 
 The parts find each other by themselves: nothing has to be set for contacts. In the Contact Manager you can give one pair a friction of its own, glue two
@@ -128,7 +128,7 @@ parts that already touch (Bonded), or let two parts pass through each other (No 
 **When it stops early**, look at the last step. Often the hook is caught on an edge: give both parts a slope or a small radius where they meet, or a
 finer mesh (Local Mesh Control) on the hook and on the edge it slides over.
 
-**Sharp edges that slide under pressure** can catch on the other part for a moment, and the force jumps. A small rounding on both ends of the way helps. Such a
+**Sharp edges that slide under pressure** can catch on the other part for a moment, and the force jumps. A small rounding on such edges helps against that. Such a
 jump is named when it is large (8 % of the largest force).
 
 **A round shaft pressed into a hole too small for it** (a press fit): Fission 180 refuses to push it in, because the push came out wrong at some

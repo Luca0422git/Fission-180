@@ -31,7 +31,7 @@ from Fission180Tests.headless.sim_nonlinear_check import materials
 
 KIND = "quasi_static"
 CASES = []
-OPEN = []  # what passes but takes an hour or more: runs only when QUASI_ONLY names it
+OPEN = []  # runs only when QUASI_ONLY names it: hooks (half an hour or more) and the rings, which do not all pass
 
 
 def case(function):
@@ -303,12 +303,15 @@ def pressed(doc):
         bad("a node between the two shows only %.1f of %.1f MPa" % (min(felt), stress))
 
 
-# mm; over: so much too thick is the shaft; round: of the bore's entrance; size: of the elements
+# mm; over: so much too thick is the shaft; round: of the bore's two ends; size: of the elements
 RING = {"d": 20.0, "outer": 40.0, "length": 20.0, "over": 0.1, "mu": 0.15, "round": 1.0, "size": 3.0}
 # Another in everything, with a thin wall. Written down and pushed before it was solved for the first time (E
 # 200 000 MPa; Lame): pressure 138.9 MPa, the ring's inside pulled round by 361 MPa, a push of 8.38 kN at the end
 # (a little more, for the shaft is longer than the ring).
 RING_TWO = {"d": 16.0, "outer": 24.0, "length": 12.0, "over": 0.04, "mu": 0.1, "round": 0.8, "size": 2.0}
+# The third, never solved so far (the first misses two limits, calculix-contact.md). It decides, for the other two
+# were changed after they had failed. Lame's numbers: pressure 111.1 MPa, pull round 288.9 MPa, a push of 31.4 kN at the end or a little more.
+RING_THREE = {"d": 30.0, "outer": 45.0, "length": 25.0, "over": 0.06, "mu": 0.12, "round": 1.2, "size": 3.0}
 
 
 def lame(shape, young):
@@ -328,7 +331,8 @@ def ring_and_shaft(doc, shape, ahead, friction, **settings):
     hub = hub.cut(Part.makeCylinder(r, length, V(0, 0, 0), V(0, 0, 1), 90)).Solids[0]
     rounded = float(os.environ.get("QUASI_RING_ROUND", shape["round"]))
     if rounded:  # (as real rings have it; a sharp one catches the shaft's nodes: calculix-contact.md)
-        inner = [e for e in hub.Edges if near_edge(e, 0.0) and abs(e.Length - math.pi * r / 2.0) < 1e-6]
+        ends = [e for e in hub.Edges if near_edge(e, 0.0) or near_edge(e, length)]
+        inner = [e for e in ends if abs(e.Length - math.pi * r / 2.0) < 1e-6]
         hub = hub.makeFillet(rounded, inner).Solids[0]
     hub = make_body(doc, hub, "Hub")
     # (from below; its tip, thinner than the hole, starts 1 mm in front of it)
@@ -374,6 +378,11 @@ def ring(doc):
 @on_demand
 def ring_two(doc):
     pressed_in(doc, RING_TWO)
+
+
+@on_demand
+def ring_three(doc):
+    pressed_in(doc, RING_THREE)
 
 
 def pressed_in(doc, shape):

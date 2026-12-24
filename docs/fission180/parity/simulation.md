@@ -802,7 +802,7 @@ Proof, `Fission180Tests/headless/sim_quasi_check.py`:
 | Two halves glued, bent by 1 mm: the force | 62.5 N | 63.23 N | +1.16 % |
 | Snap hook (20 mm, nose edges 0.5 mm) in and out: four forces | the beam as it stands bent, `calculix-contact.md` | | -2.2, -2.2, +2.3, +0.3 % |
 | ... nose edges 0.4 mm; 0.3; undercut 0.6; 0.75 | | | at most 3.5; 4.5; 3.2; 5.3 % |
-| Another hook (30 mm), forecast written down first | | | -0.8, -0.1, +2.6, +1.0 % |
+| Another hook (30 mm), forecast written down first | | | -2.0, -0.2, +2.6, +0.9 % |
 | Shaft in its place in a ring 0.1 mm too small: pressure | Lame, 375 MPa | 359.2 MPa | -4.2 % |
 | ... the ring's inside pulled round | 625 MPa | 634.5 MPa | +1.5 % |
 | Ring pressed on a shaft: the push on the way in | Lame, friction | **not reliable, refused** | |
