@@ -540,6 +540,23 @@ class Tries(unittest.TestCase):
         self.assertIn("Take the solid body: its editable form is below the limits.", core.reasons([row("B", core.MEETS, 0.05, 1.9)])[1])
         self.assertNotIn("Take", core.reasons([row("B", core.MEETS, 0.05)])[1])
         stiff = dict(self.goal, goal=core.STIFF, mass=0.05)
+        # a solid that its check left open and a form that is far too weak: nobody is sent to the solid, and it is never the lightest
+        open_ = row("Open", core.UNCHECKED, 0.0428, 0.958, 0.0423)
+        self.assertNotIn("take the solid", core.form_text(open_))
+        self.assertIn("The solid body is not proven either", core.form_text(open_))
+        self.assertIn("a higher safety factor", core.form_text(open_))
+        self.assertIn("a larger target mass", core.form_text(dict(open_, goal=stiff)))
+        self.assertIn("does not hold either", core.form_text(dict(open_, state=core.BELOW)))
+        self.assertIn("take the solid body, or", core.form_text(row("B", core.MEETS, 0.05, 1.9)))
+        self.assertEqual(core.neither(row("A", core.UNCHECKED, 0.05, 2.6)), "")
+        best, why = core.reasons([open_, heavy, row("Heavier", core.MEETS, 0.052)])
+        self.assertIs(best, heavy)
+        self.assertIn("Heavy: the lightest of these at 48 g", why)
+        self.assertNotIn("Open", why)
+        self.assertEqual(core.filtered([open_, heavy], None, None, True), [heavy])
+        best, why = core.reasons([open_])
+        self.assertIsNone(best)
+        self.assertIn("could not settle whether these outcomes hold", why)
         self.assertEqual(take(row("A", core.UNCHECKED, 0.05, 2.6, 0.0504, goal=stiff)), core.FORM)
         self.assertIsNone(take(row("A", core.UNCHECKED, 0.05, 2.6, 0.053, goal=stiff)), "heavier than the target mass")
 
@@ -628,6 +645,11 @@ class Tries(unittest.TestCase):
         new = core.next_try(self.goal, self.tries((1, 43.2, 1.95), (2, 49.8, 1.7)), 18.9)
         self.assertEqual(new["shape"], 1)
         self.assertLess(new["mass"], 49.0)
+
+    def test_a_number_below_what_was_asked_never_reads_like_it(self):
+        goal = {"goal": "light", "safety": 2.0, "movement": None}
+        self.assertIn("between 1.99 and", core.below(goal, {"safety": 1.9996, "surely": 2.5, "movement": 0.1}))
+        self.assertNotIn("of 2 was found", core.below(goal, {"safety": 1.9996, "movement": 0.1}))
 
     def test_how_long_it_may_take(self):
         light, typed = {"goal": self.goal}, {"goal": {"goal": "stiff", "mass": 0.1, "safety": 2.0}}

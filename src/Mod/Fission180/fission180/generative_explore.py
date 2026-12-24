@@ -443,7 +443,7 @@ def facts(row, say):
         lines.append("Safety factor %s, largest movement %s, highest stress %s (Static Stress study)" % (
             core.safety_text(row), say.length(row["movement"]), say.stress(row["stress"])))
     if len(row.get("cases") or []) > 1:
-        lines += ["  %s: safety factor %s, movement %s" % (c["label"], core.fmt(c["safety"], 3), say.length(c["movement"])) for c in row["cases"]]
+        lines += ["  %s: safety factor %s, movement %s" % (c["label"], core.safety_text(dict(row, safety=c["safety"])), say.length(c["movement"])) for c in row["cases"]]
     if row.get("why"):
         lines.append(say.text(row["why"]))
     lines.append(say.text(row["make"]["words"]))

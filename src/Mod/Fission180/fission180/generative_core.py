@@ -292,7 +292,7 @@ def _verdict(row, goal, made_for=None):
     if state == shape_study_core.WEAK:
         return BELOW, below(goal, found)
     if more and not row.get("broke"):  # (the sentence about a check that failed is not true here)
-        why = "Close to the limit: safety factor %s, wanted %s, and it was not checked on a finer mesh%s" % (fmt(found["safety"], 3), fmt(asked[0], 3), ONE_MESH)
+        why = "Close to the limit: safety factor %s, wanted %s, and it was not checked on a finer mesh%s" % (shape_study_core.shown(found["safety"], asked[0]), fmt(asked[0], 3), ONE_MESH)
     return UNCHECKED, why
 
 
@@ -361,7 +361,7 @@ def below(goal, found):
     out, missed = [], shape_study_core._missed
     if found.get("safety") is not None and found["safety"] < goal.get("safety", 1.0):
         surely = max(found["safety"], found.get("surely") or 0.0)  # (without the careful bound of a place nobody can judge)
-        said = "between %s and %s" % (fmt(found["safety"], 3), missed(surely, goal["safety"])) if surely > found["safety"] * 1.001 else (
+        said = "between %s and %s" % (shape_study_core.shown(found["safety"], goal["safety"]), missed(surely, goal["safety"])) if surely > found["safety"] * 1.001 else (
             "of %s" % missed(found["safety"], goal["safety"]))
         out.append("a safety factor %s was found where %s was asked" % (said, fmt(goal["safety"], 3)))
         if surely < 1:
@@ -582,16 +582,30 @@ def form_text(row, length=None, mass=None):
     out = "As an editable form: safety factor %s, %s." % (safety_text(dict(form, goal=goal)), (mass or (lambda kg: "%s g" % fmt(1e3 * kg, 4)))(form["mass"] or 0.0))
     state, why = form_state(row)
     if asked and form["safety"] < asked:
-        out += " That is below the %s that was asked: take the solid body, or make the form a little thicker and check it again." % fmt(asked, 3)
+        out += " That is below the %s that was asked%s" % (fmt(asked, 3), ". " + neither(row) if neither(row) else (
+            ": take the solid body, or make the form a little thicker and check it again."))
     if most and (form.get("movement") or 0.0) > most:
         out += " It moves %s, more than was asked." % (length or (lambda mm: "%s mm" % fmt(mm, 3)))(form["movement"])
     if state == UNCHECKED:
         out += " It is not good enough yet: %s" % why
+        out += " " + neither(row) if neither(row) else ""
     if form.get("near"):
         out += " " + form["near"]
     if form.get("make") and form["make"]["level"] > row["make"]["level"]:
         out += " It is harder to make than the solid body: %s" % form["make"]["words"]
     return out
+
+
+def neither(row):
+    """What to do with an outcome whose form does not hold and whose solid is no way out either, or "". (Of a solid that its check left open,
+    1.98 to 2.58 of 2, and a form of 0.958, the text said "take the solid body", 2026-12-24.)"""
+    state = form_state(row)
+    if state is None or state[0] == MEETS or row["state"] == MEETS and row["make"]["level"] < 2:
+        return ""
+    solid = {UNCHECKED: "The solid body is not proven either, its check could not settle whether it holds",
+             BELOW: "The solid body does not hold either"}.get(row["state"], "The solid body holds, but it is not as you asked")
+    more = "a larger target mass" if row["goal"]["goal"] == STIFF and row["goal"].get("mass") else "a higher safety factor makes it heavier"
+    return "%s: take another outcome that holds, or ask for a bit more weight (%s) and generate again." % (solid, more)
 
 
 def used(tries, refused=()):
@@ -739,7 +753,7 @@ def unsure(found, goal):
     for kind, words in UNSURE_WORDS.items():  # (its own sentence tells: no second list of what comes first)
         pattern = ".*?".join(re.escape(part) for part in getattr(shape_study_core, kind).replace("%%", "%").split("%s"))
         if re.fullmatch(pattern, text, re.S):
-            return words % {"COARSE": (found.get("coarse"),), "DOUBT": (fmt(found["safety"], 3), fmt(found.get("surely"), 3))}.get(kind, ())
+            return words % {"COARSE": (found.get("coarse"),), "DOUBT": (shape_study_core.shown(found["safety"], asked_of(goal)[0]), fmt(found.get("surely"), 3))}.get(kind, ())
     return CLOSE_CALL
 
 
@@ -1202,6 +1216,9 @@ def reasons(rows, say_mass=None, say_length=None):
                 "None is recommended: no outcome kept the limits when it was checked with a Static Stress study. "
                 "A stronger material, more room or a lower safety factor helps."
             )
+        if any(r.get("safety") is not None for r in rows):
+            return None, ("None is recommended: the check could not settle whether these outcomes hold. "
+                          "A bit more weight helps (a higher safety factor or a larger target mass), or another Detail.")
         return None, "None is recommended: no outcome could be checked."
     row = best[0]
     light = row["goal"]["goal"] == LIGHT

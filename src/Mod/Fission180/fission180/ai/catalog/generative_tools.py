@@ -131,8 +131,9 @@ _offer(
     "GENERATIVE DESIGN > GENERATE > Generate",
     "Work out the outcomes of a generative study on this computer: one for each way of making, objective and material. Each is "
     "checked at the end with an ordinary Static Stress study of the finished body, and made again a little stronger or lighter "
-    "when that check says so. Takes minutes; it goes on after timeout (list_outcomes says how far). check true only says what is "
-    "missing and which outcomes there would be. cancel true stops it. An outcome that was there for the same choices is "
+    "when that check says so. Takes minutes; it goes on after timeout (list_outcomes says how far). It answers when every "
+    "outcome's solid is there and can be used; the editable forms follow by themselves (list_outcomes with wait waits for them). check true only says what is "
+    "missing and which outcomes there would be. cancel true stops it (during the forms: only them). An outcome that was there for the same choices is "
     "replaced. Not an undo step until an outcome is there.",
     schema(
         {
@@ -162,6 +163,7 @@ _offer(
             "way": enum(("unrestricted", "print", "mill", "cut"), "only this way of making"),
             "material": string("only this material"),
             "meets": boolean("only those that meet what was asked", default=False),
+            "wait": number("seconds to wait first for what is still being made, such as the editable forms", default=0, minimum=0),
             "show": array(string(), "up to four outcomes (names) to show side by side; [] the design again", max_items=4),
         }
     ),

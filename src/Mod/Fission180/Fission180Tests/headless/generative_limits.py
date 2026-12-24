@@ -686,6 +686,8 @@ def the_form_holds_and_the_solid_is_open():
 def the_solids_come_first():
     """A form takes ten minutes and more: every outcome's solid is in the design and can be used before the first form is made, and Cancel
     during the forms ends only them. (It threw away a solid that had passed.)"""
+    from fission180.ai.actions import generative_actions as ai
+
     doc, left, right, away, study = ready("Later", materials=["aluminium", "steel"])
     tried, core.TRIES, real = core.TRIES, 1, gen.ENGINE["form"]
     laid = []
@@ -728,7 +730,22 @@ def the_solids_come_first():
         check(laid == [2] and all(gen.no_form(o) == gen.NOT_MADE for o in gen.outcomes(study)), "no form is made, and the outcome says that it was cancelled", [gen.no_form(o) for o in gen.outcomes(study)])
         check(body.Document is doc and [r["safety"] for r in after] == [r["safety"] for r in rows], "with the numbers they had")
 
-        hold.clear()
+        # the assistant gets its answer with the solids; waiting for the forms never begins a new search
+        real_study, ai.study_of = ai.study_of, lambda ctx, name: study
+        try:
+            del laid[:]
+            said = ai.generate_outcomes(None, {"timeout": 60})
+            run = gen.run_of(study)
+            check(run is not None and run.only_forms() and "its solid can be used" in str(said), "the assistant's answer does not wait for the forms", str(said)[:300])
+            said = ai.list_outcomes(None, {"wait": 0.2})
+            check(run.only_forms() and gen.run_of(study) is run and "Making the editable form" in str(said), "it can wait a while, and the forms go on", str(said)[:300])
+            hold.clear()
+            run.cancel()
+            said = ai.list_outcomes(None, {"wait": 60})
+            check(run.state == gen.DONE and gen.run_of(study) is None and "2 outcomes" in str(said), "or until they are done", str(said)[:300])
+        finally:
+            ai.study_of = real_study
+
         run = gen.generate(study)
         until(run, lambda: run.now is not None and run.now.words.startswith("Checking the form"))
         first = run.now

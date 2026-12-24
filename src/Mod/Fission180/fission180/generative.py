@@ -1519,6 +1519,9 @@ def generate(study, only=None):
     if reason:
         raise GenerativeError(reason)
     other = busy()
+    if other is not None and not other._alive():  # (its design was closed: it ends at its next safe place)
+        other.wait(30)
+        other = busy()
     if other is not None:
         raise GenerativeError("%s is still being worked out: wait for it, or cancel it." % other.label)
     spaces = {}
@@ -2117,7 +2120,7 @@ class Run:
             task.tries.append(row)
             again = self._next(task) if found.get("safety") is not None else None  # (no strength to compare with: no weight changes that)
             if again is not None:
-                task.words = ("It holds, trying a lighter one: a safety factor of %s was found" if row["good"] else "Trying again: the check found a safety factor of %s") % core.fmt(found.get("safety"), 3)
+                task.words = ("It holds, trying a lighter one: a safety factor of %s was found" if row["good"] else "Trying again: the check found a safety factor of %s") % shape_study_core.shown(found.get("safety"), core.asked_of(goal)[0])
                 self._start(task, again)
                 return
             best = None
