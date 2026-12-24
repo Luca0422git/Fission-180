@@ -26,7 +26,7 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Stiffest, any shape (two in one go) | 2.10 | 45.1 g | 2 | | 2.08 | **not settled**: with the newer rule for sharp creases a careful count gives 1.74, so it would be "Not checked" now |
 | Stiffest, 3D print (two in one go) | 2.26 | 46.3 g | | | 2.33 | holds, recommended: it gives way less, 0.220 mm against 0.253 mm |
 | Own weight | | | | | | running |
-| The jet engine bracket (GE, 2013) | | | | | | running. So far: any shape holds with about 470 g; a print straight up needs 790 to 840 g, because most of the extra only holds up what would hang in the air. The print says so |
+| The jet engine bracket (GE, 2013) | | | | | | running. So far: any shape holds with about 470 g; a print straight up needs 790 to 840 g, because most of the extra only holds up what would hang in the air |
 
 The stress right at the rim of a hole that is held Fixed grows with every finer mesh (such a rim is a sharp edge, held perfectly stiff).
 The check leaves those rims out and says so; the numbers above are from everywhere else.

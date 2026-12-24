@@ -243,15 +243,15 @@ HEAVY_PRINT = 1.25  # times the weight of "any shape": from there on a print say
 
 def say_heavy_prints(rows):
     """Adds the reason to the notes of each print that holds and is much heavier than the lightest unrestricted part of the same
-    material and limits. The rest of it carries nothing: it stands under what would hang over."""
+    material and limits. The rest often carries nothing and stands under what would hang over (it is not measured here)."""
     def held(way):
         return [r for r in rows if r["making"]["way"] == way and r["state"] in (MEETS, UNMADE) and not r.get("stale") and r.get("mass")]
 
     for row in held(PRINT):
         same = [r["mass"] for r in held(FREE) if r["material_key"] == row["material_key"] and r["goal"] == row["goal"]]
         if same and row["mass"] > HEAVY_PRINT * min(same):
-            row["notes"] = ["It weighs %s g, and the unrestricted part %s g. Most of the extra weight holds up what would otherwise hang in "
-                            "the air while it is printed. Another build direction may save some of it: tick one more in Ways of Making." % (
+            row["notes"] = ["It weighs %s g, and the unrestricted part %s g. Often most of the extra weight only holds up what would otherwise "
+                            "hang in the air while it is printed. Another build direction may save some of it: tick one more in Ways of Making." % (
                                 fmt(1e3 * row["mass"], 3), fmt(1e3 * min(same), 3))] + list(row.get("notes") or [])
 
 
