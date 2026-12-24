@@ -9,6 +9,7 @@ LOOK_TOOLS: a shape_study_check.py that has what_is_there(), when the commit's o
 LOOK_COARSE=1: the design was made by generative_real_check (its coarser cubes for Draft).
 LOOK_OUTCOME=1: only the outcome (or its form) of that number.
 LOOK_FORM=1: the editable forms that were put into the design, not the outcomes' solids (their own outcome's setup).
+LOOK_BREP=<file>.brep or .brep.gz: this body in place of the outcome's solid (a form saved on its own), held and loaded the same.
 LOOK_NEAR=x,y,z,r: also the highest stress outside the rims within r mm of that place; the mesh gets finer there as well.
 LOOK_HALF=1: instead, one check of its own with every element half as long, the rims' too, beside the usual one."""
 import json, math, os, re, time, traceback
@@ -62,6 +63,11 @@ def look():
             print("LOOK %s: the form in the design: %s" % (n, "%d bodies with a form" % len(made) if shape is None else "%s, valid %s, %d solids, %d faces, %.2f mm3" % (
                 made[0].Label, shape.isValid(), len(shape.Solids), len(shape.Faces), shape.Volume)), flush=True)
             shape = shape.Solids[0] if shape is not None and len(shape.Solids) == 1 else shape
+        if get("LOOK_BREP"):
+            import gzip, Part
+            with (gzip.open if get("LOOK_BREP").endswith(".gz") else open)(get("LOOK_BREP"), "rt") as f:
+                shape = Part.Shape(); shape.importBrepFromString(f.read())
+            shape = shape.Solids[0]
         if shape is None:
             print("LOOK %s %s: no body" % (n, r["title"]), flush=True); continue
         found = gen.materials(study); mat = next((x for x in found if x["name"] == r["material"]), found[0])
