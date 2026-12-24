@@ -1113,6 +1113,37 @@ def quick_wire():
     return quick(False)
 
 
+@tp.picture("elec_quick_many.png")
+def quick_many():
+    """Two airwires clicked, then Enter: both signals are routed."""
+    from fission180.ecad import parts
+
+    b = Board2D(routed=False, placed=False, outline=False)
+    spots = {"R5": (100, 4), "R6": (110, 7), "R7": (100, 12), "R8": (110, 15)}
+
+    def put(design):
+        got = []
+        for name, (x, y) in spots.items():
+            got += b.ops.place_footprint(design, parts.footprint("R_1206"), x * MM, y * MM, 0, reference=name) or []
+            b.part(name, design).pads[1 if x == 100 else 0].net = "ONE" if name in ("R5", "R6") else "TWO"
+        b.ops.set_outline(design, b.ops.rectangle(90 * MM, -9 * MM, 120 * MM, 31 * MM, 0))
+        return got
+
+    b.do(put)
+    b.canvas.choose([])
+
+    def change():
+        b.page.quick_route_many()
+        for a, c in (("R5", "R6"), ("R7", "R8")):
+            (x1, y1), (x2, y2) = b.pad(a, 2), b.pad(c, 1)
+            b.click((x1 + x2) / 2, (y1 + y2) / 2)
+        b.canvas.key("Enter")
+        tp.wait_for(lambda: {"ONE", "TWO"} <= {one.net for one in b.design.board.tracks}, "the traces")
+        b.page.select()
+
+    return halves(b, (97, 0, 113, 19), change)
+
+
 @tp.picture("elec_quick_net.png")
 def quick_net():
     """One click on one airwire of a signal with three parts: all of it is routed."""
@@ -1352,6 +1383,22 @@ def pcb_dimension():
     b.page.select()
     b.canvas.choose([])
     return b.look((-4, -1.5, 34, 26))
+
+
+@tp.picture("elec_pcb_slice.png")
+def pcb_slice():
+    b = Board2D(routed=False, placed=False)
+    for y, net in ((5, "A"), (8, "B"), (11, "C")):
+        b.tracks([(4, y), (16, y)], net)
+
+    def change():
+        b.page.start_slice()
+        b.canvas.tool.options()[0].apply(2 * MM)
+        b.click(11, 3)
+        b.click(9, 13)
+        b.page.select()
+
+    return halves(b, (3, 1.5, 17, 14.5), change)
 
 
 @tp.picture("elec_pcb_miter.png")
@@ -2060,6 +2107,15 @@ def settings3d():
     shot = b.shot()
     electronics_board3d_ui._dialog(lambda: electronics_board3d_ui.SettingsPanel(tp.doc(), b.obj))
     return tp.with_dialog(shot, tp.grab(tp.wait_for_panel()))
+
+
+@tp.picture("elec_push3d_options.png")
+def push3d_options():
+    b = Board()
+    flat = b.sheet((-2, -3, 52, 33))
+    tp.camera()
+    shot = b.shot()
+    return pair(flat, tp._frame(shot, shot.box, tuple(tp.px(n) for n in HALF)), ("2D PCB", "3D PCB"))
 
 
 @tp.picture("elec_hole3d.png")

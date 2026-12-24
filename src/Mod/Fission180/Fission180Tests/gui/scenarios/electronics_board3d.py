@@ -151,11 +151,11 @@ def moved_seen():
     look = __import__("fission180.electronics_board3d_look", fromlist=["refresh"])
     h.check("the print on the board is up to date", look.hung(keep["obj"]) and not look.refresh(keep["obj"]))
     h.shot("moved")
-    ws.run_command("3D PCB Settings")
+    ws.run_command("Push to 3D PCB with Options")
 
 
 moved_seen.done = lambda: dialog() is not None
-moved_seen.done_what = "3D PCB Settings opens"
+moved_seen.done_what = "Push to 3D PCB with Options shows the board and opens its settings"
 
 
 def settings():

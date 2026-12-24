@@ -28,6 +28,22 @@ FISSION180_COMMANDS = {
 } | {"Fission180_Construct_" + key for key in construct.PRESETS}
 
 
+def _text(node):
+    """A menu entry's words: a string, or one put together with %."""
+    import ast
+
+    return isinstance(getattr(node, "left", node), ast.Constant) and isinstance(getattr(node, "left", node).value, str)
+
+
+def _plain_no(node):
+    """An expression that can only be True or False: a comparison, not, bool(...), False."""
+    import ast
+
+    return (isinstance(node, (ast.Compare,)) or isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not)
+            or isinstance(node, ast.Constant) and node.value is False
+            or isinstance(node, ast.Call) and getattr(node.func, "id", "") == "bool")
+
+
 def _module_commands():
     """Names in the COMMANDS = {...} table of every fission180/*_ui.py (auto-registered)."""
     import ast
@@ -129,6 +145,40 @@ class RibbonConfigTests(unittest.TestCase):
         self.assertIs(
             cfg.SKETCH_MODIFY["items"][-1], cfg.find(cfg.SOLID_MODIFY, "Change Parameters")
         )
+
+    def test_a_grey_electronics_entry_says_why(self):
+        """What does not work is grey with its reason: one or two plain sentences, and what to use instead."""
+        bad, seen = [], 0
+        for tab in cfg.TABS:
+            for part in tab["groups"]:
+                for entry in cfg.iter_items(part["items"]):
+                    names = entry.get("command")
+                    names = [names] if isinstance(names, str) else list(names or ())
+                    if not (tab["id"].startswith("elec_") or any("_Elec" in name for name in names)):
+                        continue
+                    seen += 1
+                    note = entry.get("note") or ""
+                    if not names and not (20 <= len(note) <= 160 and note.endswith(".") and note[0].isupper()):
+                        bad.append("%s > %s > %s: %r" % (tab["id"], part["title"], entry["label"], note))
+        self.assertGreater(seen, 100)
+        self.assertEqual(bad, [], "grey for good without a reason")
+
+    def test_electronics_menus_say_why_an_entry_is_grey(self):
+        """The editors' own menus (electronics_canvas.fill_menu): the third value is True or a reason, never a plain False."""
+        import ast
+        import glob
+
+        bad = []
+        for path in glob.glob(os.path.join(ROOT, "fission180", "electronics_*.py")):
+            with open(path, encoding="utf-8") as handle:
+                tree = ast.parse(handle.read())
+            for node in ast.walk(tree):
+                if not (isinstance(node, ast.Tuple) and len(node.elts) in (3, 4) and _text(node.elts[0])):
+                    continue
+                run, may = node.elts[1], node.elts[2]
+                if isinstance(run, (ast.Lambda, ast.Attribute)) and _plain_no(may):
+                    bad.append("%s:%d" % (os.path.basename(path), node.lineno))
+        self.assertEqual(bad, [], "a grey menu entry without a reason")
 
     def test_press_pull_is_listed_with_q(self):
         modify = cfg.SOLID_MODIFY

@@ -1168,6 +1168,55 @@ class SpotTool(BoardTool):
         return self.rows() if self.rows else []
 
 
+class GatherTool(BoardTool):
+    """Airwires clicked one after the other (again: not this one); Enter: done([net, ...])."""
+
+    def __init__(self, editor, name, hint, done):
+        super().__init__(editor)
+        self.name, self.hint, self.first, self.done, self.nets = name, hint, hint, done, []
+        self.keys = ("Enter", "Backspace")
+
+    def press(self, x, y, mods=frozenset()):
+        wire = self.editor.airwire_at(x, y, self.reach * 1.6)
+        if wire is None:
+            return self.editor.say("Click on an airwire.")
+        if wire[0] in self.nets:
+            self.nets.remove(wire[0])
+        else:
+            self.nets.append(wire[0])
+        self._told()
+
+    def _told(self):
+        self.say("%s. Enter routes %s" % (", ".join(self.nets), "it" if len(self.nets) == 1 else "them") if self.nets else self.first)
+        self.update()
+
+    def key(self, name, mods=frozenset()):
+        if name == "Enter":
+            if self.nets:
+                nets, self.nets = self.nets, []
+                self.done(nets)
+                self._told()
+            else:
+                self.editor.say("Click on an airwire first.")
+            return True
+        if name == "Backspace" and self.nets:
+            self.nets.pop()
+            self._told()
+            return True
+        return False
+
+    def cancel(self):
+        if not self.nets:
+            return False
+        self.nets = []
+        self._told()
+        return True
+
+    def paint(self, painter, view, palette):
+        painter.setPen(QtGui.QPen(palette.colour("select"), 2.4 / view.scale))
+        painter.drawLines([QtCore.QLineF(*a, *b) for net, a, b, *_ in self.editor.live.wires.airwires() if net in self.nets])
+
+
 class MeasureTool(BoardTool):
     """The distance between two places; it takes pads, vias, ends of traces and corners of the outline exactly."""
 
