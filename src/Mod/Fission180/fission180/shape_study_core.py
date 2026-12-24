@@ -542,6 +542,9 @@ def verdict(found, wanted, movement=0.0):
     sharp = found.get("sharp")
     if sharp and sharp["safety"] < ROUGH * wanted:  # (two meshes that agree there prove nothing: both were too coarse, 2.91, 2.88, then 2.21, 0.90)
         return UNKNOWN, SHARP % (fmt(sharp["safety"], 3), fmt(wanted, 3), _place(sharp["at"]), FILLET)
+    unseen = found.get("unseen")
+    if unseen and unseen["safety"] < ROUGH * wanted:  # (not the highest stress yet, but the elements there are too long to see it)
+        return UNKNOWN, UNSEEN % (_place(unseen["at"]), fmt(unseen["safety"], 3), fmt(wanted, 3), FILLET)
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
@@ -554,6 +557,7 @@ RISING = "Close to the limit: safety factor %s, wanted %s, and it still got wors
 DOUBT = "Close to the limit: the safety factor is somewhere between %s and %s, wanted %s. The stress there has no settled value: %s."
 COARSE = "Safety factor %s, wanted %s, but its thinnest rib, %s mm, has less than two elements of the finest mesh across, so nobody can rely on it."
 SHARP = "Close to the limit: safety factor %s, wanted %s, at a sharp inside corner of the part itself%s: %s"
+UNSEEN = "Close to the limit: a sharp inside corner of the part itself%s may be the weakest place (safety factor %s there with a coarse mesh, wanted %s): %s"
 ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
 
 
@@ -637,6 +641,7 @@ def together(answers, wanted, movement=0.0, failed=None):
     finest mesh by more than what is left, it is no pass: verdict() says so."""
     out = dict(min(answers, key=lambda a: a["safety"]))
     out["movement"] = max(a["movement"] for a in answers)
+    out["unseen"] = answers[-1].get("unseen")
     out["sharp"] = min((a["sharp"] for a in answers if a.get("sharp")), key=lambda s: s["safety"], default=None)
     if len(answers) > 1:
         numbers = [fmt(a["safety"], 3) for a in answers]

@@ -913,6 +913,17 @@ def the_sharp_corner():
     wanted = one["safety"] / 1.4
     state, text = score.verdict(score.together([one, one], wanted), wanted)  # (two meshes that agree)
     check("... under 1.5 times what is asked for it is amber", state == score.UNKNOWN and "sharp inside corner" in text and score.tone({"state": state, "text": text}) == "amber", text)
+    # the usual, long elements: found too, and the stress on the corner's own nodes is kept beside it (another place could read higher)
+    setups = {}
+    for study in sim.studies(doc):
+        setups[study.Name] = shape_setup.setup_of(study)
+    coarse, smooth = (checking.check_part(setup.shape, setup) for setup in setups.values())
+    check("... on a coarse mesh too, and what its own edge says", coarse["sharp"] and coarse["unseen"]
+          and abs(coarse["unseen"]["at"][0] - 15) + abs(coarse["unseen"]["at"][2] - 15) < 0.01, (coarse["sharp"], coarse["unseen"], coarse["cases"]))
+    coarse["sharp"], wanted = None, coarse["unseen"]["safety"] / 1.45
+    state, text = score.verdict(coarse, wanted)
+    check("... and amber under 1.5 times of its own number", state == score.UNKNOWN and "may be the weakest place" in text, (state, text, coarse["safety"], wanted))
+    check("... green from there on; nothing of it with a fillet", score.verdict(coarse, coarse["unseen"]["safety"] / 1.55)[0] == score.GOOD and smooth["unseen"] is None, smooth["unseen"])
     check("... from 1.5 times on green, with the sentence", score.verdict(one, one["safety"] / 1.55)[0] == score.GOOD)
     check("... the round one is green in both", all(score.verdict(two, two["safety"] / f)[0] == score.GOOD for f in (1.4, 1.55)))
     App.closeDocument(doc.Name)
