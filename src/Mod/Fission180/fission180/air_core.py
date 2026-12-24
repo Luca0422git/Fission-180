@@ -455,13 +455,21 @@ class Flow:
         self.mg, self.mg_age = None, 0
 
     def _openings(self):
-        """Fans, vents and open sides: on which faces, and what they do to the pressure."""
+        """Fans, vents and open sides: on which faces, and what they do to the pressure. A vent may lie on the faces of
+        a fan or of another vent (a guard, a filter mat): the same air goes through both, so its loss comes on top."""
         sp_ = self.space
         taken = [np.zeros(sp_.size, bool) for _ in range(3)]
+        open_ = [m.copy() for m in self.unknown]  # before a fan with a given flow takes its faces out
         self.places = []  # (opening, faces, sizes m2, way) in the order of Case.fans + Case.vents
         for o in sp_.openings:
             at = sp_.opening_faces(o)
-            at = at[self.unknown[o.axis][at] & ~taken[o.axis][at]]
+            at = at[open_[o.axis][at]]
+            again = taken[o.axis][at]
+            if o.fan and len(at) and again.all():
+                first = next(p[0].what.name for p in self.places if p[0].axis == o.axis and np.isin(at, p[1]).any())
+                raise ag.BadCase(ag.one_hole(first, o.what.name))
+            if o.fan:
+                at, again = at[~again], again[~again]
             taken[o.axis][at] = True
             size = sp_.area[o.axis][at]
             self.places.append((o, at, size))
@@ -485,7 +493,10 @@ class Flow:
                 number = float(v.loss if v.loss is not None else ag.grille_loss(v.free)) * stretch**2
                 drag = float(v.resistance) * stretch / self.density
                 fine = (v.free, v.hole, stretch) if v.loss is None and v.hole else None
-                self.loss[o.axis].append((at, size, number, drag, o.outside, fine))
+                # air from outside is sped up once, by whatever lies there first
+                for some, outside in ((~again, o.outside), (again, 0)):
+                    if some.any():
+                        self.loss[o.axis].append((at[some], size[some], number, drag, outside, fine))
         for a in range(3):
             for end in (0, 1):
                 if sp_.case.side(ag.SIDES[2 * a + end]).kind != "open":
@@ -497,6 +508,16 @@ class Flow:
                 at = np.flatnonzero(at.ravel() & self.unknown[a] & ~taken[a])
                 if len(at):
                     self.loss[a].append((at, sp_.area[a][at], 0.0, 0.0, -1 if end == 0 else 1, None))
+
+    def vent_drop(self, axis, at):
+        """m2/s2: what the vents on these faces take from the pressure (over density), against the +axis direction."""
+        out = np.zeros(self.space.size)
+        for where, _size, number, drag, _outside, fine in self.loss[axis]:
+            v = self.u[axis][where]
+            if fine:
+                number = ag.grille_loss(fine[0], fine[1], v * fine[2], self.nu) * fine[2] ** 2
+            out[where] += (0.5 * number * np.abs(v) + drag) * v
+        return out[at]
 
     def fan_flow(self, fan):
         """m3/s through a fan, in its direction."""

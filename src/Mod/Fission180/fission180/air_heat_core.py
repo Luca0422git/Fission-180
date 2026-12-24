@@ -392,11 +392,16 @@ class Rays:
             else:
                 continue  # in the open: the bars are as warm as the surroundings, so it is as if they were not there
             closed, bodies = found.setdefault(o.axis, (np.zeros(sp_.size), np.full(sp_.size, -1)))
-            closed[at], bodies[at] = shut, whose
-            if whose[0] >= 0:
+            whose = np.where(closed[at] > 0, bodies[at], whose)
+            shut = (1.0 - closed[at]) * shut  # behind the bars of another vent or fan it only stops what those let through
+            closed[at] += shut
+            bodies[at] = whose
+            own = whose >= 0
+            at, whose, area = at[own], whose[own], (shut * sp_.area[o.axis][at])[own]
+            if len(at):
                 for way in (1, -1):
                     for one, v in zip(lists, (at if way > 0 else at + sp_.s[o.axis], np.full(len(at), o.axis),
-                                              np.full(len(at), way), shut * sp_.area[o.axis][at], whose)):
+                                              np.full(len(at), way), area, whose)):
                         one.append(v)
         return (found, *lists)
 
@@ -671,6 +676,17 @@ def check_case(case, options):
             ag.fan_pressure(f.curve, 0.0)
         elif f.flow < 0:
             raise ag.BadCase(f"The flow of {f.name} must not be below zero; turn the fan round instead.")
+    for n, one in enumerate(case.fans):
+        for other in case.fans[n + 1 :]:
+            if ag.same_hole(one, other):
+                raise ag.BadCase(ag.one_hole(one.name, other.name))
+    if not (
+        case.fans
+        or any(s.power or s.held is not None for s in case.solids)
+        or any(s.flux or any(s.velocity) or s.held not in (None, case.ambient) for s in case.sides.values())
+        or any(v.temperature not in (None, case.ambient) for v in case.vents)
+    ):
+        raise ag.BadCase("Nothing here makes heat, moves the air or has a temperature of its own, so there is nothing to work out.")
     for v in case.vents:
         if v.hole is not None and not v.hole > 0:
             raise ag.BadCase(f"The holes of {v.name} must be wider than 0.")
@@ -683,9 +699,18 @@ def check_case(case, options):
         raise ag.BadCase(f"Unknown turbulence model {options.turbulence!r}.")
 
 
-# With a fan two grids can agree by chance: a chip was the same on 8,000 and 60,000 cells and 10 % less warm on 200,000,
-# and the measured heat sink (air_benchmarks.heat_sink_blown) comes out between 14 % too warm and 8 % too cool.
-BLOWN_DOUBT = 0.1  # of the rise, at least
+# The least doubt about a part, as a share of its rise above the room. These are floors taken from measurements, not
+# derived from anything: two grids can agree with each other and both be wrong. Four cases (a chip on a board in a closed
+# case, one with two grilles, one with vents, one with a fan) on 23,000 to 500,000 cells
+# (docs/fission180/dev/bench/cooling-doubt.md): below 100,000 cells the chip with the fan came out 12 % of its rise too hot
+# on two grids that agreed to 0.2 degrees, the one behind the grilles 4 %; from 198,000 cells on every case was within the
+# doubt worked out here. With a fan 10 % always stay: the measured heat sink (air_benchmarks.heat_sink_blown) comes out
+# between 14 % too warm and 7 % too cool.
+FEW_CELLS = 100000
+LEAST_DOUBT = {(True, True): 0.15, (True, False): 0.06, (False, True): 0.10, (False, False): 0.0}  # (few cells?, a fan?)
+# A part that swings is judged by its highest value, and a short stretch of rounds can miss that by up to 2 % of the rise:
+# measured on one case only, the cabinet of air_benchmarks.closed_cabinet, bare and black, over 2,000 rounds each.
+PEAK_DOUBT = 0.02
 LAYER_CELLS = 12  # that many cells in front of a wall are looked at for the air's own temperature
 ROUGH = 0.65  # of the cells at most for the first, rough grid
 
@@ -745,6 +770,12 @@ def solve(case, options=None, progress=None):
     out.wall_cells = _thick_walls(run)
     if len(results) > 1:
         out.coarse = results[0]
+    out.touching = ag.closed_gaps(case, run.grid, run.label)
+    for one, other, wide in out.touching[:3]:
+        out.notes.append(
+            f"{one} and {other} are drawn {wide:.2g} mm apart. Gaps up to {ag.TOUCH:g} mm are closed here, so heat goes from one to "
+            "the other too easily: move them together, or further apart than that."
+        )
     _judge(out, options, float(case.ambient), bool(case.fans), {s.name for s in case.solids if s.held is not None})
     out.seconds = time.time() - began
     tell(1.0, "Done", {}, force=True)
@@ -1059,7 +1090,8 @@ def _result(run, settled):
                     before = p1 if way > 0 else p2
                     after = p2 if way > 0 else p1
                     sucks = not (o.outside and way == -o.outside)
-                    dp = rho * float(((after - before - (u2 if sucks else 0.0)) * size).sum() / size.sum())
+                    behind = way * flow.vent_drop(o.axis, at)  # a guard or filter on the same hole
+                    dp = rho * float(((after - before - (u2 if sucks else 0.0) + behind) * size).sum() / size.sum())
                 else:
                     dp = 0.0
                 area = o.area * 1e-6
@@ -1203,14 +1235,19 @@ def _judge(out, options, room, blown=False, held=()):
     room: its temperature; blown: a fan moves the air; held: the names of bodies kept at a temperature."""
     rough = out.coarse
     unsure = 0.0
+    closed = {name for one, other, _wide in out.touching for name in (one, other)}
     for i, s in enumerate(out.solids):
         if rough is not None and s.cells:
             rise = abs(s.highest - room)
             s.unsure = 0.7 * abs(s.highest - rough.solids[i].highest)
             if s.name not in held:
-                s.unsure = max(s.unsure + out.wall_cells * rise, BLOWN_DOUBT * rise if blown else 0.0)
+                s.unsure = max(s.unsure + out.wall_cells * rise, LEAST_DOUBT[out.grid.cells < FEW_CELLS, bool(blown)] * rise)
+                if s.steady == "swings":
+                    s.unsure += PEAK_DOUBT * rise
             s.vague = s.unsure > max(ag.VAGUE, ag.VAGUE_PART * rise)
             unsure = max(unsure, s.unsure)
+    for s in out.solids:
+        s.vague = s.vague or (s.name in closed and s.name not in held)  # no finer grid helps: the drawing must change
     b = out.balance
     wide = max((s for s in out.solids if s.steady == out.steady), key=lambda s: s.swing, default=None)
     if not (b.missing <= SURE and b.air_missing <= SURE):
@@ -1236,11 +1273,11 @@ def _judge(out, options, room, blown=False, held=()):
         # air_benchmarks.block_in_channel, slow air and fast; the cause is not known, so it is said
         words += (
             " Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured "
-            "heated bar warmed up to about 45 % less."
+            "heated bar warmed up to about 47 % less."
         )
     if rough is not None and out.solids:
         words += f" Finer cells could still change the highest temperatures by about {unsure:.1f} degrees."
-        vague = [s.name for s in out.solids if s.vague]
+        vague = [s.name for s in out.solids if s.vague and s.name not in closed]
         if vague:
             words += f" That is too much to judge {', '.join(vague[:3])}{' and others' if len(vague) > 3 else ''}: use a finer grid."
     out.words = words
