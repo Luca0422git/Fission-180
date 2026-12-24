@@ -7,11 +7,11 @@ The script's own `main()` was started through a small wrapper outside the reposi
 
 ## Misses
 
-None so far.
+- fine, MBB beam 300 x 100, half full, filter 8.75: compliance after 600 rounds: ours 224.84, published 252.7 (-11.02 %, tolerance +-2 %)
 
 ## Fine rows that moved by more than 2 % against shape-2.md (commit 437216f1248)
 
-Measured on our own number (new / old). 11 rows moved by 2 % or less. shape-2.md has no quick set to compare with.
+Measured on our own number (new / old). 12 rows moved by 2 % or less. shape-2.md has no quick set to compare with.
 
 - Usual settings: a pull along 80 x 40 x 40 cubes, 12 %: compliance: new row, not in shape-2.md, 0.86857 (published 0.83334)
 - Usual settings: load between two fixed points, 160 x 140 x 12 cubes, 25 %: compliance: new row, not in shape-2.md, 2.669 (published 2.5177)
@@ -26,7 +26,7 @@ Measured on our own number (new / old). 11 rows moved by 2 % or less. shape-2.md
 | Job | State | Started | Ended | Seconds | Load at start (1, 5, 15 min) | Load at end |
 |---|---|---|---|---|---|---|
 | quick | finished | 2026-12-24T02:29:45Z | 2026-12-24T02:31:17Z | 91.2 | 0.07 0.86 1.39 | 7.24 3.21 2.18 |
-| fine-mbb | running | 2026-12-24T02:29:45Z |  |  | 0.07 0.86 1.39 |  |
+| fine-mbb | finished | 2026-12-24T02:29:45Z | 2026-12-24T02:37:40Z | 474.6 | 0.07 0.86 1.39 | 2.94 3.61 2.82 |
 | fine-everyday | finished | 2026-12-24T02:29:45Z | 2026-12-24T02:31:06Z | 80.2 | 0.07 0.86 1.39 | 7.46 3.04 2.12 |
 | fine-cantilever | finished | 2026-12-24T02:29:45Z | 2026-12-24T02:31:48Z | 122.9 | 0.07 0.86 1.39 | 7.44 3.64 2.36 |
 | fine-michell | finished | 2026-12-24T02:31:06Z | 2026-12-24T02:33:20Z | 134.0 | 7.46 3.04 2.12 | 6.35 4.25 2.70 |
@@ -57,12 +57,13 @@ Measured on our own number (new / old). 11 rows moved by 2 % or less. shape-2.md
 
 ## Fine set
 
-18 rows so far, 0 marked MISS.
+19 rows so far, 1 marked MISS.
 
 | | Case | What | Ours | Published | Difference | Tolerance | Source | Note | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|---|
 | ok | mbb | MBB beam 150 x 50, half full, filter 6: compliance after 300 rounds | 235.82  | 235.73  | +0.04 % | +-0.5 % | He, Wei and Tian 2025 (SOPTX), Fig. 10, read | with their flat squares; 235.7 with our own cubes | not reported | 47.9 |
 | ok | mbb | The same, filter 4.5, black and white by a step: compliance after 280 rounds | 195.24  | 191.49  | +1.96 % | +-2.5 % | He, Wei and Tian 2025 (SOPTX), Fig. 10, read | with their flat squares; 195.0 with our own cubes | not reported | 87.0 |
+| **MISS** | mbb | MBB beam 300 x 100, half full, filter 8.75: compliance after 600 rounds | 224.84  | 252.7  | -11.02 % | +-2 % | Ferrari and Sigmund 2020, Table 2 (T1, 2500 rounds), read | with their flat squares; 224.7 with our own cubes. Not explained: a separate check by another way gave 225.05 with the size, share and filter the paper names | not reported | 339.2 |
 | ok | everyday | Usual settings: a pull along 80 x 40 x 40 cubes, 12 %: compliance | 0.86857  | 0.83334  | +4.23 % | +0 % to +12 % | a straight tie, formula |  | not reported | 23.1 |
 | ok | everyday | Usual settings: load between two fixed points, 160 x 140 x 12 cubes, 25 %: compliance | 2.669  | 2.5177  | +6.01 % | +0 % to +22 % | Michell 1904, formula | his frame is the limit for ever thinner bars | not reported | 56.6 |
 | ok | cantilever | 3D cantilever 48 x 24 x 24, 12 %, filter zero beyond the edge: compliance after 100 rounds | 4055.5  | 4074.3  | -0.46 % | +-2 % | Ferrari and Sigmund 2020, Fig. 8, read | the steepness of the step, 2, is our assumption: the paper does not give it for this part; a separate check with it, updating as the paper does, gave 4075.8 | not reported | 62.4 |
