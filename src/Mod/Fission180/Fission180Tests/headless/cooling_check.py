@@ -18,7 +18,7 @@ import Part
 from fission180 import cooling, cooling_core, simulation_results
 from fission180 import simulation as sim
 from Fission180Tests.headless import cooling_designs as designs
-from Fission180Tests.headless.cooling_setup_check import bad, expect, near
+from Fission180Tests.headless.cooling_setup_check import bad, expect, near, stacked
 from Fission180Tests.headless.sim_benchmarks import make_body
 
 CASES = []
@@ -44,7 +44,7 @@ def solve(study, cells, timeout=1500, always=False):
     done = summary["cooling"]
     print("cooling %s: %.0f s, %d cells, settled %s; %s" % (
         study.Label, time.time() - start, done["cells"], done["converged"],
-        ", ".join("%s %.1f" % (p["label"], p["highest"]) for p in done["parts"])), flush=True)
+        ", ".join("%s %.1f" % (p["label"], p["highest"]) for p in done["parts"] if p["highest"] is not None)), flush=True)
     for name in ("fans", "vents", "balance"):
         print("cooling    %s %s" % (name, done[name]), flush=True)
     print("cooling    %s" % " ".join(str(w) for w in cooling.said(study)), flush=True)
@@ -244,6 +244,32 @@ def hairline():
     expect("the gap, once", said.count("too narrow for the grid") == 1 and "are closed here" not in said, said)
     finer = [said.find(x) for x in ("finer Grid", "finer grid", "choose Fine", "choose Normal") if x in said]
     expect("and before any finer grid", not finer or said.find("too narrow for the grid") < min(finer), said)
+
+
+@case
+def through_a_part():
+    """Chip, spreader, 0.09 mm of air, sink: on the grid the heat passes as if they touched, so the chip looks far too cool
+    although the gap is not beside it. With 0.11 mm the grid has the gap: the chip shows what it really gets to."""
+    hot = {}
+    for gap in (0.09, 0.11):
+        study, _parts = stacked(gap=gap, power=5.0, limit=180.0)
+        done = solve(study, 40000)
+        state, short, rows, said = judged(study)
+        hot[gap] = chip(done)["highest"]
+        print("cooling    gap %.2f mm: chip %.1f, %s; %s" % (gap, hot[gap], short, rows), flush=True)
+        expect("the part that stands alone keeps its verdict", rows["Alone"] == "Stays cool enough", str(rows))
+        if gap < 0.1:
+            expect("the chip is not judged", rows["Chip"].startswith("Not judged") and "gap" in rows["Chip"], str(rows))
+            expect("no green", state == "meets" and "cool enough" not in short, "%s %s" % (state, short))
+        else:
+            expect("the real one is too hot", rows["Chip"].startswith("Too hot"), str(rows))
+    expect("the gap matters", hot[0.11] > hot[0.09] + 50.0, str(hot))
+    # a sleeve of plastic so thin that the grid does not have it
+    study, _parts = stacked(sleeve=0.06, power=5.0, limit=180.0)
+    done = solve(study, 40000)
+    state, short, rows, said = judged(study)
+    print("cooling    a lost sleeve: chip %.1f, %s; %s" % (chip(done)["highest"], short, rows), flush=True)
+    expect("a lost sleeve: not judged", state == "meets" and rows["Chip"].startswith("Not judged"), "%s %s" % (state, rows))
 
 
 @case

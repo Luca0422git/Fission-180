@@ -739,6 +739,82 @@ def no_green_past_a_doubt():
     expect("measured: green", judged(study)[0] == "above", str(judged(study)))
 
 
+def stacked(gap=0.0, spreader=True, sleeve=0.0, power=1.0, limit=180.0):
+    """In open air: a board, a chip on it, a spreader on that, `gap` mm of air, a sink; or (sleeve) a round chip in the bore of
+    a sink with a plastic sleeve of that thickness between them. And a second chip that stands alone and touches nothing of
+    it. Both chips have a limit."""
+    doc = App.newDocument("Stack")
+    doc.UndoMode = 1
+    parts, middle = {}, V(20, 20, 0)
+    if sleeve:
+        round_ = lambda radius: Part.makeCylinder(radius, 20, middle)  # noqa: E731
+        shapes = {"Chip": round_(3), "Sleeve": round_(3 + sleeve).cut(round_(3)),
+                  "Sink": Part.makeBox(30, 30, 20, V(5, 5, 0)).cut(round_(3 + sleeve))}
+    else:
+        shapes, top = {}, 0.0
+        for name, size, high in (("Board", 40, 1.6), ("Chip", 10, 2.0), ("Spreader", 10, 2.0), ("Sink", 40, 15.0)):
+            if name != "Spreader" or spreader:
+                top += gap if name == "Sink" else 0.0
+                shapes[name] = Part.makeBox(size, size, high, V(20 - size / 2.0, 20 - size / 2.0, top))
+                top += high
+    for name, shape in shapes.items():
+        parts[name] = designs.make_body(doc, shape, name)
+        designs.set_material(parts[name], "abs" if name in ("Board", "Sleeve") else "aluminium_6061")
+    parts["Alone"] = designs.make_body(doc, Part.makeBox(10, 10, 10, V(70, 15, 0)), "Alone")
+    designs.set_material(parts["Alone"], "aluminium_6061")
+    doc.recompute()
+    study = study_of(doc, {"chip": parts["Chip"]}, power=power, limit=limit)
+    sim.add_item(study, "load", "part_heat", [(parts["Alone"], "")], {"power": 0.2, "limited": True, "limit": 180.0})
+    return study, parts
+
+
+@case
+def through_a_part():
+    """What a lost gap does goes on through every part that touches: none of them is judged. A part that touches none is."""
+    gone = "a gap in the heat's way"
+    for what, kind, words in (("a gap past the spreader", {"gap": 0.09}, gone), ("a gap at the chip", {"gap": 0.09, "spreader": False}, gone),
+                              ("a sleeve the grid does not have", {"sleeve": 0.06}, "too thin for the grid")):
+        study, _parts = stacked(**kind)
+        sim.solve(study, timeout=300)
+        state, short, rows, said = judged(study)
+        expect("%s: no green" % what, state == "meets" and "cool enough" not in short, "%s %s %s" % (state, short, rows))
+        expect("%s: the chip is not judged" % what, rows["Chip"].startswith("Not judged") and words in rows["Chip"], str(rows))
+        expect("%s: the part that stands alone is" % what, rows["Alone"] == "Stays cool enough", str(rows))
+        sim.update_item(sim.items(study, "load")[0], opts={"limit": 28.0})
+        sim.solve(study, timeout=300)
+        expect("%s: over its limit stays red" % what, judged(study)[0] == "below" and judged(study)[2]["Chip"] == "Too hot", str(judged(study)))
+        App.closeDocument(study.Document.Name)
+    for kind in ({}, {"sleeve": 1.0}):  # (all parts touch, nothing is lost)
+        study, _parts = stacked(**kind)
+        sim.solve(study, timeout=300)
+        expect("nothing lost: green", judged(study)[0] == "above", "%s %s" % (kind, judged(study)))
+        App.closeDocument(study.Document.Name)
+
+
+@case
+def hairlines_of_any_shape():
+    """A gap of 0.06 mm is noticed between round faces and tilted ones too."""
+    ag = cooling._grid()
+    tilt = App.Placement(V(0, 0, 30), App.Rotation(V(0, 1, 0), 8)).toMatrix()
+    chip, sink = Part.makeBox(15, 15, 2, V(-7.5, -7.5, -2)), Part.makeBox(30, 30, 8, V(-15, -15, 0.06))
+    for shape in (chip, sink):
+        shape.transformShape(tilt, True)
+    for what, one, other in (("tilted", chip, sink), ("a pin in a bore", Part.makeCylinder(3, 12), Part.makeBox(30, 30, 12, V(-15, -15, 0)).cut(
+            Part.makeCylinder(3.06, 12)))):
+        doc = App.newDocument("Hair")
+        parts = [designs.make_body(doc, shape, name) for shape, name in (
+            (one, "Chip"), (other, "Sink"), (Part.makeBox(60, 60, 2, V(-30, -30, -20)), "Floor"))]
+        for body in parts:
+            designs.set_material(body, "aluminium_6061")
+        doc.recompute()
+        made = cooling.plan(study_of(doc, {"chip": parts[0]}))
+        grid = ag.make_grid(made.case, ag.Options(cells=60000))
+        label, openings, _notes = ag.rasterize(made.case, grid)
+        found = [names for _level, text, names in cooling._lost(made.case, grid, openings, label) if cooling_core.LOST_GAPS in text]
+        expect(what, found == [["Chip", "Sink"]], str(found))
+        App.closeDocument(doc.Name)
+
+
 @case
 def two_in_one_hole():
     """Two fans in one hole are refused before Solve; a guard on a fan's hole is fine."""

@@ -120,7 +120,7 @@ of 1 mm would brake slow air (warm air that rises by itself; up to 100 %). All o
 but not surely"); none of it takes a red back.
 
 Not judged at all: a part beside a gap the grid lost (drawn 0.1 mm wide or less: no grid has it), a part too thin or too small for the
-grid, and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
+grid, every part joined to one of these by touching, over any number of parts (the heat goes on through them), and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
 than the study gives its parts, nothing is judged (red); heat on a body that stands for a fan or a grille is refused before the solve.
 Results of a design that has changed since show no green: "Out of date: solve again", in the window, the legend, the panel and
 the AI tools' answer.
@@ -274,7 +274,8 @@ Later changes (the doubt, two things in one hole, closed gaps) left all 59 quick
   has both thick parts and such a sheet it can run too well (cool side). The study names the body.
 - **Flat faces up to 0.1 mm apart** touch on almost every grid, though such a gap keeps much heat back: in one case a chip showed
   96 °C under a sink drawn 0.08 mm above it and 160 °C at 0.12 mm (cool side). The study names the two bodies and does not judge them.
-  A thin gap between curved or slanted faces is not noticed.
+  Between curved or slanted faces the study notices such a gap from 0.05 mm on: 40 of 40 tried (a pin in a bore, a ball in a cup,
+  faces tilted by 3, 8 and 30 degrees; 0.05 to 0.1 mm; 60,000 and 200,000 cells). At 0.03 mm it missed 3 of 10.
 - **Two things in one hole**: a guard or a filter on the hole of a fan brakes the air and stops radiation as if it lay
   behind it. Two fans in one hole are refused.
 - **Long eddies behind steps and tall parts** end 7 to 14 % too early on few cells, 1 to 3 % on many. One that still grows very

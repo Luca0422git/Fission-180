@@ -512,6 +512,18 @@ class Tools(unittest.TestCase):
         tools.problems({"kind": "vent", "options": {"free": None}}, out)
         self.assertEqual(out, [])
 
+    def test_a_layer_the_grid_does_not_have(self):
+        one = cool.lost_layer_words(["Sleeve"], False)
+        self.assertIn("Sleeve is too thin for the grid: heat passes there as if it were not drawn", one)
+        self.assertIn("No finer grid helps", one)
+        self.assertIn("A, B are too thin", cool.lost_layer_words(["A", "B"]))
+        self.assertIn("choose a finer Grid", cool.lost_layer_words(["A"]))
+
+    def test_every_reason_has_a_line_and_a_sentence(self):
+        for short, long_ in cool.WHY.values():
+            self.assertTrue(short.startswith("Not judged: "), short)
+            self.assertLessEqual(long_.count("%s"), 1)
+
     def test_a_holes_width_in_the_designs_units(self):
         self.assertEqual(cool.width_words(3.64), "3.6 mm")
         self.assertEqual(cool.width_words(4.0, {"length": "in"}), "0.16 in")
