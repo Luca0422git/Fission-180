@@ -188,7 +188,7 @@ def bodies_of(doc):
     from . import electronics_board3d
 
     out = []
-    for obj in electronics.designs(doc):
+    for obj, _design in electronics.readable(doc):
         board = electronics_board3d.component(obj)
         if board is not None:
             out += [one for one in board.OutListRecursive]

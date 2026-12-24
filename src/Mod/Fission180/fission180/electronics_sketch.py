@@ -42,10 +42,18 @@ def is_sketch(obj):
     return obj is not None and obj.isDerivedFrom("Sketcher::SketchObject")
 
 
+ID = "outline_id"  # in Link3D.options: the sketch's own number in the document, which no other gets
+
+
+def sketch_in(doc, design):
+    """The sketch the outline follows, or None. FreeCAD gives the name of a deleted sketch to the next one somebody draws: that
+    one is not the outline."""
+    sketch = doc.getObject(design.link.outline) if design.link.outline else None
+    return sketch if is_sketch(sketch) and design.link.options.get(ID, sketch.ID) == sketch.ID else None
+
+
 def linked(obj):
-    design = electronics.read(obj)
-    sketch = obj.Document.getObject(design.link.outline) if design.link.outline else None
-    return sketch if is_sketch(sketch) else None
+    return sketch_in(obj.Document, electronics.read(obj))
 
 
 # ---------------------------------------------------------------------------------------------- reading a sketch
@@ -152,6 +160,8 @@ def _take(design, sketch):
             one.width = before[one.uid].width
     design.board.graphics[:] = [one for one in design.board.graphics if one.uid not in old and one.uid not in {m.uid for m in made}] + made
     design.link.options[UIDS] = sorted(one.uid for one in made)
+    if design.link.outline == sketch.Name:
+        design.link.options.setdefault(ID, sketch.ID)  # (a design of before it was kept)
     board_ops.stale(design)
     return True
 
@@ -176,8 +186,9 @@ def link(obj, sketch, name="Create Associative PCB"):
         _place_new_board(obj, design, sketch)
         _clear(design)
         design.link.outline = sketch.Name
-        design.link.options["sketch_label"] = sketch.Label
+        design.link.options["sketch_label"], design.link.options[ID] = sketch.Label, sketch.ID
         design.link.options.pop(BEFORE, None)
+        design.link.options.pop("%s_id" % BEFORE, None)
         _take(design, sketch)
     if App.GuiUp:
         electronics_board3d.paint(obj.Document)
@@ -202,6 +213,7 @@ def _clear(design):
     """What was the outline goes (cut-outs too: the sketch has them)."""
     design.link.outline = ""
     design.link.options.pop(UIDS, None)
+    design.link.options.pop(ID, None)
     design.board.graphics[:] = [one for one in design.board.graphics if one.layer != EDGE]
 
 
@@ -216,6 +228,7 @@ def _own(design):
             one.uid = model.new_uid()
     if design.link.outline:
         design.link.options[BEFORE] = design.link.outline
+        design.link.options["%s_id" % BEFORE] = design.link.options.pop(ID, None)
     design.link.outline = ""
     design.link.options.pop("sketch_label", None)
 
@@ -229,7 +242,7 @@ def before(obj):
     """The sketch the outline followed until its link was broken, when it is still there."""
     design = electronics.read(obj)
     sketch = obj.Document.getObject(design.link.options.get(BEFORE) or "") if not design.link.outline else None
-    return sketch if is_sketch(sketch) else None
+    return sketch if is_sketch(sketch) and design.link.options.get("%s_id" % BEFORE) in (None, sketch.ID) else None
 
 
 def link_again(obj):
@@ -467,8 +480,8 @@ def _follow(obj, design, sections):
     """Inside every undo step that changes the board."""
     if not design.link.outline or not {"board_graphics", "design"} & set(sections) or obj in _TAKING:
         return None
-    sketch = obj.Document.getObject(design.link.outline)
-    if not is_sketch(sketch):
+    sketch = sketch_in(obj.Document, design)
+    if sketch is None:
         return None  # (the sketch was deleted: the outline stays; Unlink or another sketch puts it right)
     if _give(design, sketch):
         return ["design", "board_graphics"]
@@ -542,11 +555,12 @@ def know(obj, design):
 def take_sketches(doc, names):
     """The boards whose outline is one of these sketches follow. -> sentences the person was told"""
     words = []
-    for obj in electronics.designs(doc):
-        design = electronics.read(obj)
+    for obj, design in electronics.readable(doc):
         if design.link.outline not in names or electronics.editing(obj):
             continue
-        sketch = doc.getObject(design.link.outline)
+        sketch = sketch_in(doc, design)
+        if sketch is None:
+            continue
         _TAKING.append(obj)
         try:
             with electronics.edit(obj, "Board Outline", ["design", "board", "board_graphics", "board_zones"]) as design:

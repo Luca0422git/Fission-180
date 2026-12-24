@@ -389,6 +389,10 @@ class MyLibraryWindow(QtWidgets.QDialog):
         menu.addAction("Change Folder...").triggered.connect(lambda *_: self.change_folder())
         menu.addAction("Use the Standard Folder").triggered.connect(lambda *_: self.change_folder(""))
         menu.addAction("Open the Folder").triggered.connect(lambda *_: self.show_folder())
+        libraries = _more_libraries()
+        if libraries is not None:
+            menu.addSeparator()
+            menu.addAction("Libraries on This Computer...").triggered.connect(lambda *_: _said(lambda: libraries(self)))
         self.more.setMenu(menu)
         bar.addWidget(self.more)
         layout_items.add_layout(outer, bar)
@@ -585,7 +589,10 @@ class MyLibraryWindow(QtWidgets.QDialog):
         """The cards of what is searched for."""
         self.soon.stop()
         kind, category = self.chosen_category()
-        found = core.search(self.search.text(), category, kind, MOST_CARDS)
+        words = self.search.text().strip()
+        found = core.search(words, category, kind, MOST_CARDS)
+        if not words and kind is None:  # (Fission 180's own and other libraries' thousands: when searched for, or in their category)
+            found = [e for e in found if e.origin == core.MINE]
         before = self.chosen()
         self.entries = {e.key: e for e in found}
         self._later = []
@@ -617,6 +624,8 @@ class MyLibraryWindow(QtWidgets.QDialog):
         text = "%d part%s" % (count, "" if count == 1 else "s") if count else ""
         if count >= MOST_CARDS:
             text = "The first %d parts: type a word to find the others" % count
+        elif count == mine and self.chosen_category()[0] is None and not self.search.text().strip():
+            text += " of your own (a search finds the standard ones too)"
         elif 0 < mine < count:
             text += ", %d of them yours" % mine
         self.status.setText("  -  ".join(t for t in (text, "Kept in %s" % my_library.root()) if t))
@@ -893,6 +902,24 @@ def _card(picture):
     finally:
         painter.end()
     return card
+
+
+def _more_libraries():
+    """What opens the list of further electronic libraries (a KiCad's on this computer: read only), or None."""
+    try:
+        from . import electronics_my_library_ui
+
+        return electronics_my_library_ui.show_libraries
+    except Exception:
+        return None
+
+
+def _said(work):
+    try:
+        return work()
+    except Exception as exc:
+        warn("My Library: %s" % exc)
+        return None
 
 
 def _downloads():

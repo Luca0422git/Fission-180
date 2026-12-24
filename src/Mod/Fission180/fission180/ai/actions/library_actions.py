@@ -37,7 +37,10 @@ def _row(entry):
     row.update({name: getattr(entry, name) for name in SAID if getattr(entry, name)})
     if entry.origin == "fission":
         row.pop("source", None)
-        row["insert_with"] = "insert_hardware" if entry.kind == "mechanical" else "electronics_schematic"
+    if entry.kind != "mechanical":
+        row["insert_with"] = "electronics_schematic"
+    elif entry.origin == "fission":
+        row["insert_with"] = "insert_hardware"
     if entry.note:
         row["note"] = entry.note
     return row
@@ -57,7 +60,8 @@ def _the_part(core, wanted):
     """The entry of a key, a name or a part number: exactly one."""
     from ...ecad import script
 
-    found = [e for e in core.search("", "", None, 5000) if e.origin != "fission"]
+    found = [e for e in core.search("", "", "mechanical", 5000) if e.origin != "fission"]
+    found += [e for e in core.search(wanted, "", "electronic", 200) if e.origin != "fission"]
     for same in (
         lambda e: e.key == wanted,
         lambda e: e.name.lower() == wanted.lower(),
