@@ -18,7 +18,7 @@ opened from where this was written), G = Fission 180's own choice.
 | C5 | The air is made by itself from the design | Same: the space the bodies leave free, plus the air around the case (one case length to every side, two above). A box closed all round is found and said | A |
 | C6 | Natural convection with gravity | Same: Airflow Settings, on by default, which way is down | A |
 | C7 | Ambient temperature 25 °C | Same, Airflow Settings | A |
-| C8 | - | **Vent**: a face or holes that are a grille (open share) or a filter (Pa at 1 m/s). Hole Size: fine holes brake slow air more; not given and no fan, the pre-check and the results say so. On a wall without a hole: the wall itself, not the side walls behind its edges nor where another body lies against it; the same for a plain filter plate over a hole. Holes drawn one by one need no Vent; picked anyway, share and size are measured from them | G |
+| C8 | - | **Vent**: a face or holes that are a grille (open share) or a filter (Pa at 1 m/s). Hole Size: fine holes brake slow air more; not given, not drawn and no fan, the pre-check and the results say so and a part is green only with room for holes of 1 mm. Open Area: measured from the drawing when nothing is typed, in the dialog, by Claude and by scripts, on a face or on a body (seen along its thinnest side). On a wall without a hole: the wall itself, not the side walls behind its edges nor where another body lies against it; the same for a plain filter plate over a hole. Holes drawn one by one need no Vent; picked anyway, share and size are measured from them | G |
 | C9 | - | **Circuit Board**: conducts along itself and through itself differently, from copper layers, thickness and coverage (layers side by side along, one after the other through; FR-4 0.8 and 0.3 W/(m K)) | G |
 | C10 | - | **Surface**: emissivity. Without it the material decides: metals 0.1, anodised 0.8, everything else 0.9. Radiation can be switched off. A Vent lets its open share of it through, the rest meets bars as warm as the body around it; a fan is taken as half open | G |
 | C11 | - | On a table (no air under the case) or free in the air; height above the sea (thinner air) | G |
@@ -45,7 +45,8 @@ the simulate_* tools say and do for this type), `simulation_own.py` (the hook fo
 - `unit/test_cooling_core.py`: options, units, sentences, a board's conductivity, the verdicts.
 - `headless/cooling_setup_check.py` (a quick stand-in for the solver): what a click on a hole, face or body means, a turned
   design, the pre-check's sentences, results kept, copied, undone, out of date, saved and reopened, Cancel, inches; grilles that are not drawn, on walls,
-  a lid and in front of a rib; walls and gaps that a grid cannot hold.
+  a lid and in front of a rib; walls and gaps that a grid cannot hold; faces renumbered by an edit, a hole made again; the open area of
+  drawn grilles; heat that would be lost; the fan's arrow against the solver's fan; three solves at once.
 - `headless/cooling_check.py` (the real solver, from a design): the table below.
 - `gui/scenarios/sim_cooling.py`: the study from the ribbon to its results with real clicks and the real solver.
 - `docs/ai/recipes/electronics-cooling.md`: a vented case with a fan, drawn, solved and read with the AI tools alone.
@@ -107,7 +108,16 @@ The small grid shows the chip with the fan 4 °C hotter than the Normal one does
 together, and use Normal for numbers.
 
 What the results count as doubt when a part is held against its limit: how much the second grid changed, how much the air
-swings, 2 / n² of the rise over the room where only n < 6 cells fit across a gap, and 20 % of the rise in turbulent air.
+swings, and in shares of the rise over the room 2 / n² where only n < 6 cells fit across a gap, 20 % in turbulent air, 15 % where the
+grid is coarse for the warm air around the case, and for a grille whose hole size nobody gave the cube root of how much more holes
+of 1 mm would brake slow air (warm air that rises by itself; up to 100 %). All of it stands in the way of a green ("Under its limit,
+but not surely"); none of it takes a red back.
+
+Not judged at all: a part beside a gap the grid lost (drawn 0.1 mm wide or less: no grid has it), a part too thin or too small for the
+grid, and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
+than the study gives its parts, nothing is judged (red); heat on a body that stands for a fan or a grille is refused before the solve.
+Results of a design that has changed since show no green: "Out of date: solve again", in the window, the legend, the panel and
+the AI tools' answer.
 
 A part that is shown under its limit is not judged ("Not judged: use a finer grid", amber, never green) when the grid's doubt is more
 than a quarter of its rise over the room (and more than 2 °C), or more than its way to the limit, or when the solver itself says so (it

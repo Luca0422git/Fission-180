@@ -65,9 +65,12 @@ def set_settings(study, new):
     if problems:
         raise SimulationError(" ".join(problems))
     data = simulation.study_data(study)
-    data["cooling"] = core.air_settings(dict(core.air_settings(data.get("cooling")), **new))
+    now = core.air_settings(dict(core.air_settings(data.get("cooling")), **new))
+    data["cooling"] = {key: value for key, value in now.items() if value != core.AIR[key]}
+    if not data["cooling"]:  # (the same study as one whose settings nobody opened: its results stay in date)
+        del data["cooling"]
     simulation._save(study, simulation.STUDY_PROP, data)
-    return data["cooling"]
+    return now
 
 
 # -- openings from picks -----------------------------------------------------------------------------
@@ -75,7 +78,9 @@ class Opening:
     """Where air goes through for a Fan or Vent item: a flat box in the design's coordinates.
     middle, along (unit vector through it), across: two unit vectors in it, half: its half sizes
     along those two, depth: (from, to) along `along` measured from middle. body: a fan or grille
-    drawn as a body (its pick)."""
+    drawn as a body (its pick), which goes from the calculation; whole: the body picked, also when its rim stays."""
+
+    whole = None
 
     def __init__(self, middle, along, across, half, depth, round_, body=None):
         self.middle, self.along, self.across = middle, along, across
@@ -237,10 +242,10 @@ class _Rays:
         return deep[np.append(True, np.diff(deep) > 1e-4)] if len(deep) else deep  # (an edge of two triangles: once)
 
 
-def _wall_only(opening, obj, shape):
+def _wall_only(opening, obj, shape, plate=None):
     """A flat face without a hole stands for a grille or fan that is not drawn: air goes through the wall behind the
     face, but not down the side walls behind its edges, nor where another body lies against the wall. The opening is
-    made as small as that, and as deep as the wall."""
+    made as small as that, and as deep as the wall. plate: the body is a plate of this thickness, whatever holes it has."""
     np = _np()
     point, along, across = opening.middle, opening.along, opening.across
     mine, size = _Rays(shape, point, along, across), max(opening.half)
@@ -255,7 +260,7 @@ def _wall_only(opening, obj, shape):
 
     def thick(u, v):
         """The wall's thickness there, None where it is not the clicked face or another body is right behind."""
-        deep = mine.depths(u, v)
+        deep = np.array([0.0, plate]) if plate else mine.depths(u, v)
         if not len(deep) or np.abs(deep).min() > 1e-3 * size:
             return None
         behind = deep[deep > 1e-3 * size]
@@ -368,16 +373,14 @@ def _measure_holes(opening, shape):
 
 
 def _over_a_hole(one, obj, shape):
-    """A plain filter plate that lies over the edge of its hole: only what is over the hole lets air through, the rim
+    """A filter, a grille or a lid that lies over the edge of its hole: only what is over the hole lets air through, the rim
     stays (cut away, air would slip in under it). None when it does not lie on anything."""
     depth = one.depth[1] - one.depth[0]
-    if shape.Volume < 0.98 * one.area * depth:
-        return None  # (a grille drawn with its holes)
     best = None
     for side in (1.0, -1.0):
         along = one.along * side
         flat = Opening(one.middle + along * (depth / 2.0), along, one.across, one.half, (0.0, 0.0), one.round)
-        small = _wall_only(flat, obj, shape)
+        small = _wall_only(flat, obj, shape, depth)
         if small.area < 0.98 * (best or one).area:
             best = small
     return best
@@ -417,8 +420,9 @@ def openings_at(picks, label="Fan", turn=None, kind="fan"):
                 one = small
             else:
                 one.body = bodies.body_of(obj) or obj
-                if kind == "vent":
-                    _measure_holes(one, shape)
+            one.whole = bodies.body_of(obj) or obj
+            if kind == "vent":
+                _measure_holes(one, shape)
         else:
             face = shape.getElement(sub.split(".")[-1])
             one = _face_opening(shape, face)
@@ -535,6 +539,7 @@ class Plan:
         self.openings, self.notes, self.box = {}, [], None
         self.cells = 0
         self.leads_out = set()  # the vents inside the space where +axis leads out of the case
+        self.airy = {}  # body name -> the Fan or Vent it was picked for as a whole: no place for heat
         self.stand_in = {}  # body name -> the Fan or Vent it stands for: no part of the calculation, or cut open
         self.assumed = []  # what is taken for a Vent nobody described, as sentences
         self.unsized_doubt = 0.0  # by which part of their rise parts may be warmer because of `unsized`
@@ -652,6 +657,8 @@ def plan(study, meshes=True):
             _holds_nothing(opening, out.parts, boxes, name)
             box_lo, box_hi, axis, way = _opening_box(opening, turn, (lo, hi), name)
             out.openings[name] = (item, opening)
+            if opening.whole is not None:
+                out.airy[opening.whole.Name] = item.Label
             if kind == "vent":
                 if way < 0:
                     out.leads_out.add(name)
@@ -681,8 +688,8 @@ def plan(study, meshes=True):
     for item, kind, _opts in _items(study):  # (its heat would be nowhere in the calculation)
         for obj, _sub in picks_of(item) if kind == "part_heat" else ():
             body = bodies.body_of(obj) or obj
-            if body.Name in out.stand_in:
-                raise SimulationError(HEAT_IN_AN_OPENING % (item.Label, body.Label, out.stand_in[body.Name]))
+            if body.Name in out.airy:
+                raise SimulationError(HEAT_IN_AN_OPENING % (item.Label, body.Label, out.airy[body.Name]))
     order = sorted(range(len(out.parts)), key=lambda k: -out.parts[k].shape.Volume)  # (small ones win)
     solids = []
     for k in order:
@@ -1319,7 +1326,8 @@ class Job(simulation_own.OwnJob):
                 "conductivity": part.conductivity,
             }
             if highest is None:
-                self.notes.append("%s is too small for the grid: it has no temperature of its own." % part.key)
+                if part.body.Name not in self.plan.stand_in:
+                    self.notes.append("%s is too small for the grid: it has no temperature of its own." % part.key)
                 rows[part.key].update(temperature_min=None, temperature_max=None)
                 if part.limit is not None:
                     without.append((part, "opening" if part.body.Name in self.plan.stand_in else "small"))

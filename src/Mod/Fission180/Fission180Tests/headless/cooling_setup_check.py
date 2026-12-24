@@ -423,6 +423,11 @@ def solved():
     doc.undo()
     near("undone", cooling.settings(study)["room"], 25.0)
     expect("and fresh again", not sim.out_of_date(study))
+    cooling.set_settings(study, cooling.settings(study))
+    expect("Airflow Settings opened and nothing changed: still fresh", not sim.out_of_date(study))
+    for new_one in ({"room": 40.0}, {"grid": "fine"}, {"room": 25.0, "grid": "normal"}):
+        cooling.set_settings(study, new_one)
+    expect("changed and typed back: fresh", not sim.out_of_date(study), str(sim.study_data(study).get("cooling")))
     folder = tempfile.mkdtemp()
     path = os.path.join(folder, "cooling.FCStd")
     doc.saveAs(path)
@@ -735,16 +740,18 @@ def no_heat_gets_lost():
         sim.delete_item(heat)
     for body in (grille, blower):
         sim.add_item(study, "load", "temperature_limit", [(body, "")], {"limit": 26.0})
-    expect("said before", sum("cannot be held against its limit" in t for _l, t in sim.precheck(study)) == 2, str(sim.precheck(study)))
+    # (the grille lies over slots in the wall: its rim stays, and has a temperature)
+    said = [t for _l, t in sim.precheck(study) if "cannot be held against its limit" in t]
+    expect("said before", len(said) == 1 and said[0].startswith("Blower stands for Fan 1"), str(sim.precheck(study)))
     sim.solve(study, timeout=300)
     state, short, rows, said = judged(study)
     expect("no green", state == "meets" and "cool enough" not in short, "%s %s" % (state, short))
-    expect("both not judged", all(rows[n].startswith("Not judged") for n in ("Grille", "Blower")), str(rows))
+    expect("not judged", rows["Blower"].startswith("Not judged"), str(rows))
     from fission180.ai.actions import cooling_actions
     from fission180.ai.actions import simulate_actions  # noqa: F401 (registers the tools)
 
     told = {p["body"]: p for p in cooling_actions.results(study, sim.summary(study))["cooling"]["parts"]}
-    expect("Claude hears it", told["Grille"]["hottest_c"] is None and told["Grille"]["judged"].startswith("Not judged"), str(told))
+    expect("Claude hears it", told["Blower"]["hottest_c"] is None and told["Blower"]["judged"].startswith("Not judged"), str(told))
     cooling_core.table_rows(cooling.cooling_of(study))
 
     def forgets(*args):
@@ -777,7 +784,10 @@ def holes_as_drawn():
     sim.update_item(vent, opts={"free": 30.0})
     near("what is given counts", cooling.plan(study).case.vents[0].free, 0.3, 1e-6)
     sim.delete_item(vent)
+    App.closeDocument(doc.Name)
     # a grille drawn as a body: slots in a plate; and a round one with round holes
+    doc, parts = new()
+    study = study_of(doc, parts)
     bars = Part.makeBox(1.0, 40, 20, V(120, 20, 10))
     for k in range(3):
         bars = bars.cut(Part.makeBox(3, 36, 4, V(119, 22, 12 + 6 * k)))
@@ -797,6 +807,27 @@ def holes_as_drawn():
         sim.delete_item(vent)
         doc.removeObject(body.Name)
         doc.recompute()
+    # a lid with three slots, taken as a whole: its slots, and its rim stays on the walls
+    slotted = parts["lid"].Shape
+    for k in range(3):
+        slotted = slotted.cut(Part.makeBox(20, 2, 4, V(50, 36 + 4 * k, 37)))
+    slotted = designs.make_body(doc, slotted.removeSplitter(), "Slotted")
+    designs.set_material(slotted, "abs")
+    kept = parts["lid"].Shape
+    doc.removeObject(parts["lid"].Name)
+    doc.recompute()
+    vent = sim.add_item(study, "load", "vent", [(slotted, "")])
+    made = cooling.plan(study)
+    found = made.case.vents[0]
+    near("a lid's slots", found.free * (found.hi[0] - found.lo[0]) * (found.hi[1] - found.lo[1]), 120.0, 3.0)
+    near("their width", found.hole, 4 * 40.0 / 44.0, 0.1)
+    expect("only over the inside", found.hi[0] - found.lo[0] < 116.1 and "Slotted" in [x.name for x in made.case.solids],
+           "%s %s" % (found, [x.name for x in made.case.solids]))
+    sim.delete_item(vent)
+    doc.removeObject(slotted.Name)
+    parts["lid"] = designs.make_body(doc, kept.copy(), "Lid")
+    designs.set_material(parts["lid"], "abs")
+    doc.recompute()
     # no holes drawn: half of it, and that is said
     top = designs.face_of(parts["lid"], lambda f: f.CenterOfMass.z > 39.999)
     vent = sim.add_item(study, "load", "vent", [(parts["lid"], top)])
