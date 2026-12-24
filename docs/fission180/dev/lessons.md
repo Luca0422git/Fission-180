@@ -951,6 +951,49 @@ test there only checks that the border is asked for.
 - **Work out a brush stroke from the whole line and the surface at its start**, not dab by dab: the same result however fast
   the mouse went, and it can be tested with numbers.
 
+## From an optimizer's cubes to a body (2026-12-24, Shape Optimization and Generative Design)
+
+`voxel_body_core.py` makes the smooth surface, `voxel_solid.py` the solid and the form. What made bodies fail, and how it was found:
+
+- **"Valid" says little.** OpenCASCADE called every failed body valid. What decides is what is done with the body next: a trial mesh
+  at the sizes of the strength check. An element that is nearly flat (`voxel_solid.worst_element`, under 0.001) gives a false peak
+  of stress, or no result.
+- **Gmsh's Netgen pass (`Mesh.OptimizeNetgen=1`) takes most flat elements away**, 0.0001 to 0.007 on one body. Now and then Gmsh
+  ends inside it: try 0.85 of the size, then without the pass, before the body gets the blame.
+- **Strips.** A face whose outline nearly touches itself has no short edge and no small area, so a check of those two passes
+  it (`voxel_solid._strips`). Some came in with the part: a rounding that began 0.05 mm before the side of the allowed space.
+- **A seam can look like a crossing.** Where two curved faces join smoothly, the flat triangles that stand for them scratch one
+  another by thousandths of a mm, at one fineness and not at the next. Look where the crossing is and how deep, before believing it.
+- **Rounding makes a flat top uneven.** Corners a billionth off a plane of the grid read as a hole in a closed body
+  (`voxelize_core._on_planes`).
+- **Smoothing eats thin ribs, and the volume can still be right.** Count what hangs together and what goes through
+  (`Work.against_density`) and hold it against the cubes. Thickness is the biggest ball that fits, not the deepest place near by.
+- **Measure a distance both ways.** From the form's surface to the body's alone, a web that is gone or a hole that filled up does
+  not show: every point the form does have is near. (`voxel_solid._far_off` is run in both directions.)
+- **A mesh with straight edges has another volume than the body.** Round holes become polygons: 0.7 and 1.2 % too much on two
+  bodies. With curved elements, the strength check's default, 0.005 and 0.009 %. A test that compares volumes needs the curved ones
+  (`voxel_body_check.curved_volume`); a study that meshes again with straight sides says so in its notes.
+- **Inside creases give no settled stress.** Where flat facets meet at an inside corner the stress goes on rising as the mesh gets
+  finer, faster the sharper the corner. Marching cubes leaves hundreds of them over 10 degrees; smaller facets make more, not fewer.
+- **A ramp in the cubes does not round the corners at kept bodies** (tried 2026-12-24, half a cube and one cube long, three bodies).
+  Rim over 45 degrees, in mm, without / half / one: 94/87/92, 90/84/60, 106/102/110. The exact cut comes after it, and one body
+  got sharper. A rounding of the finished solid is untried. Compare lengths, not numbers of corners: those follow the facet size.
+- **Fix the cause once, then judge the whole set.** Three changes that mended one body each broke another. Only the set showed it.
+
+**The set** (branch `next/gen-b-set`, test data, never merged) holds the inputs of 39 real optimizer results and three programs.
+FREECAD is the unpacked FreeCAD's folder with `AppRun`; `-j` the number at once; an interrupted run goes on where it stopped:
+
+    ./run.sh <checkout> <new out folder> -j 3 [name ...]                    the solids: seven criteria each, "SET ok 39 of 39"
+    SCRIPT=forms.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    the forms: right, refused in words, or wrong
+    SCRIPT=bytes.py ./run.sh <checkout> <new out folder> -j 3 [name ...]    one change of the search for touching triangles
+
+Run it after every change of those files. A body that newly fails somewhere goes into `bodies/` as another one. The judge measures
+thickness and meshes on its own; "clean" and "ribs" use the code's own checks, so an error in those two would not show.
+
+**Time**: measure first. My guess (the crossing check) was half a second of 87; the real cause was the search for triangles whose
+boxes meet, in `mesh_boolean_core.py`, 298 of 560 seconds, only on parts with big flat faces beside fine curved ones.
+A second real case, 52,154 triangles with 446,359 pairs, went from 30 seconds to 1 with the same pairs in the same order.
+
 ## Building for the Quest (Android) (2026-12-14)
 
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
