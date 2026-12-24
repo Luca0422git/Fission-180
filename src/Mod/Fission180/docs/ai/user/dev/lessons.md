@@ -1172,3 +1172,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **TechDraw's sheet holds the point under the pointer when its view changes its size** (`AnchorUnderMouse`): what is seen after an
   opening then depends on where the pointer was, and a test whose menu is one row longer turns red. `drawing_ui._keep_middle`
   (2026-12-24). A test that fails on one branch only can still be showing a fault that every user has.
+- **How long a patch takes now** (6.0.1, 2026-12-24): full tests 1 h to 1 h 25, then the release run 1 h 15 to 1 h 55: its Linux part tests
+  the finished program again, and GitHub's machines differ by almost a factor of two (that part may take 150 minutes at most). A
+  background watch here ends after two hours; the run on GitHub goes on without it.

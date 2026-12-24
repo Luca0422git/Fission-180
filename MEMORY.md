@@ -4,12 +4,13 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
-**0.1.0-beta.6.0 is out (2026-12-24): `develop` is open again.** Branches that started from `track/all` join `develop` now (`git merge
-origin/develop` first). Before a push that starts the tests, run all quick unit tests (under four minutes: `docs/fission180/dev/lessons.md`).
-- **0.1.0-beta.6.0.1, a patch, is on `develop`; Luca: "Release the patch once it's done" (2026-12-24).** In it: a drawing opens with its
-  whole sheet in sight (`drawing_ui._keep_middle`, `_bring_in_sight`) and caches that ask for the shape itself and not its memory
-  address (both found by the session on `next/generative`), the gloss on finished forms, and GitHub's building blocks on Node.js 24
-  (`fission180*.yml`; FreeCAD's own `sub_*.yml` are left as they came; the full build has not run with them yet).
+**0.1.0-beta.6.0.1 is out (2026-12-24 11:35 UTC, tag and `Release` on 70fb85b973): `develop` is open.** Branches that started from
+`track/all` join `develop` now (`git merge origin/develop` first). Before a push that starts the tests, run all quick unit tests (under
+four minutes: `docs/fission180/dev/lessons.md`). Nothing waits for the next patch yet.
+- In 6.0.1, on top of 0.1.0-beta.6.0 (out the same day, 06:26 UTC): a drawing opens with its whole sheet in sight
+  (`drawing_ui._keep_middle`, `_bring_in_sight`) and caches that ask for the shape itself and not its memory address (both found by the
+  session on `next/generative`), the gloss on finished forms, and GitHub's building blocks on Node.js 24 (`fission180*.yml`; FreeCAD's
+  own `sub_*.yml` are left as they came; tests and patch release ran with them, the full build has not yet).
 - The Partdown importer is paused, about half done, on `track/partdown` (hand-over: `docs/fission180/dev/briefs/partdown.md` there).
 - `shape_print.marks(shape)` is what tells a changed shape (volume, area, box and middle do not): anything kept for later asks it.
 **2026-12-23/24: beyond Fusion, everything into one release, 0.1.0-beta.6.0 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca's goal

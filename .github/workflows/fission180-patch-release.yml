@@ -3,7 +3,7 @@
 #
 # When only Fission 180's own files changed since a full release (the same "core id",
 # tools/fission180/core_id.sh), this publishes the newest commit of `develop` as a new version
-# in about half an hour: the earlier full release's Windows portable build and Linux AppImage
+# in one to two hours: the earlier full release's Windows portable build and Linux AppImage
 # with the new Fission 180 module put in (tools/fission180/repack_module.sh), a Windows installer
 # made from that portable build, and the quick update. Every Fission 180 with that core then
 # offers Update now, which installs the few MB of the module and restarts (update_core.plan).

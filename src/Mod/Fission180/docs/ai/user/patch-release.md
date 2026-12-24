@@ -1,11 +1,11 @@
 <!-- A copy of docs/fission180/patch-release.md for AI models, made by tools/fission180/make_ai_docs.py: edit the original, then run the script. -->
 
-# Patch releases: a bug fix out in about half an hour
+# Patch releases: a bug fix out without the 4-hour build
 
 Most bugs are in Fission 180's own Python files, not in the compiled FreeCAD program underneath.
 A fix like that does not need the 4-hour build. A **patch release** publishes it as a new
 version, for example `0.1.0-beta.2.1`, and every Fission 180 out there offers **Update now**: a
-download of a few MB that installs itself and restarts Fission 180. Nobody unzips anything.
+small download (44 MB for 0.1.0-beta.6.0.1; on Linux the whole AppImage) that installs itself and restarts Fission 180. Nobody unzips anything.
 
 A **full release** (a full build) is only needed when the compiled program changes, or for a big
 release you want built from scratch. Its build runs once, as the test build; the release then
@@ -26,7 +26,7 @@ Timeline and VEX, nothing compiled) can go out the same quick way: its notes the
    (the command is in `docs/fission180/dev/lessons.md`). You can still start it yourself on
    GitHub (**Actions > Fission 180 patch release > Run workflow**); the patch is always
    `develop`'s newest commit.
-4. About half an hour later the new version is on the Releases page, and Fission 180 offers it
+4. One to two hours later (the finished Linux program is tested once more) the new version is on the Releases page, and Fission 180 offers it
    (at its next start, or right away with **Help > Check for Updates**). Claude checks that it
    arrived and tells you.
 

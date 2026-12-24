@@ -16,7 +16,7 @@ The update works on every Fission 180 layout:
 ## Get it
 
 1. GitHub > **Actions** > **Fission 180 tests** > the newest run with a green tick.
-2. Scroll to **Artifacts**, download `Fission180-quick-update-...` (a few MB).
+2. Scroll to **Artifacts**, download `Fission180-quick-update-...` (about 44 MB).
 
 ## Install it (about a minute)
 
