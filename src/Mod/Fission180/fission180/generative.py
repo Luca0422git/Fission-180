@@ -639,6 +639,7 @@ def _open_room(line, out, deep, wide, how, strip=False, slope=False, clear=None)
     try:
         turn = 0.0
         if how.of(out) == ROUND and not slope:
+            wide = max(wide, 2.25 * cube) if how.sides else wide  # (a round of less than two cubes is a corner to them)
             turn_ = 0.9 * min(wide, deep)
             far = how.foot_of(line, out, wide, turn_) + wide
             points, turns = [(0.0, 0.0), (far, 0.0), (far, deep)], [0, turn_, 0.4 * deep]

@@ -312,10 +312,20 @@ def the_space():
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
     # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
-    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 at the face, 30 x 30 at the end, the
-    # corners rounded by two cubes at the face and 5 mm more at the end
-    turn = min(2 * core.step_for(space.box, gen.settings(study)), 9.0)
-    heads = 4 * ((30**3 - 20**3) / 6 - (4 - math.pi) * ((turn + 5) ** 3 - turn**3) / 3 - math.pi * 16 * 5)
+    # less the room in front of each boss's two end faces, up to the box's end 5 mm on: 20 x 20 at the face, wider on every side by a round
+    # of 2.5 cubes that starts level with it, then by a slope of 45 degrees; the box ends 5 mm beside the boss
+    cube = core.step_for(space.box, gen.settings(study))
+    foot = 2.5 * cube * math.tan(math.pi / 8)
+    if 0 < math.hypot(5, 5) - 5 - foot < 0.3 * cube:  # (up to the box's corner, where a sliver would stay)
+        foot = math.hypot(5, 5) - 5 + 0.01
+    bend, heads, steps = foot / math.tan(math.pi / 8), 0.0, 100000
+    for k in range(steps):
+        z = 5 * (k + 0.5) / steps
+        w = math.sqrt(bend**2 - (bend - z) ** 2) if z < bend * (1 - math.sqrt(0.5)) else foot + z
+        # (at each corner a quarter of a disc, cut off by the box: on two sides, and only on one towards the other boss)
+        side = min(w, 5.0)
+        off = 0.5 * w * w * math.acos(side / w) - 0.5 * side * math.sqrt(w * w - side * side)
+        heads += 4 * 5 / steps * (400 + 60 * side + 20 * w + math.pi * w * w - 6 * off - math.pi * 16)
     near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume", 1e-5)
     screw = Part.makeCylinder(8, 5, V(0, 0, 10))  # (a head with its washer, twice as wide as the hole)
     check(space.shape.common(screw).Volume < 1e-6, "a screw's head has its place on the boss", space.shape.common(screw).Volume)
