@@ -71,7 +71,8 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
   it works. Put a **fillet** on it in the original and solve again: the part gets stronger and the number can be trusted. With less than
   1.5 times the safety factor you asked for, the card stays amber because of it, also when the highest stress is somewhere else. A green
   card can still miss such a corner when its own number is far from the limit on a coarse mesh: round every inside corner that carries load.
-- **The new body has not been checked**: the check could not be done, and the card says why. There is no strength number then, so
+- **The new body has not been checked**: the check could not be done, and the card says why. One reason can be a mesher that
+  got stuck: it is stopped after ten minutes, tried once more another way, and then given up. There is no strength number then, so
   do not use the part. Try another Detail or a slightly different weight.
 
 A body you create from a result that is not green is called "(too weak)", "(moves too far)", "(poor shape)", "(not as asked)" or "(not checked)" in the browser, so

@@ -238,6 +238,7 @@ def the_check():
     one = shape_study_check.Check(setup.shape, setup)
     one.poll(), one.poll(), one.cancel()
     check("cancelled: nothing left", one.state == "cancelled" and len(App.listDocuments()) == 1, one.message)
+    mesher_that_never_ends(setup, found)
 
     # the mesher refuses a free-formed body (2026-12-23, a bracket): other element sizes are tried, and it is said
     real, asked = sim.Job, []
@@ -325,6 +326,72 @@ def the_check():
                              ("nowhere", sharp.Shape, None)):
         check("%s is not" % words, not corner(shape, at), at)
     App.closeDocument(doc.Name)
+
+
+def mesher_that_never_ends(setup, found):
+    """2026-12-24: Gmsh went round for ever on a closed spline face. It is stopped, the body meshed another way, and then given up."""
+    import shutil
+    import stat
+    import tempfile
+
+    import FreeCAD as App
+
+    from fission180 import shape_study_check, shape_study_core as score, simulation as sim
+
+    if os.name == "nt":  # (the stand-in is a shell script)
+        return
+    now, ways, waits, binary, meshed = [0.0], [], [], sim._binary, sim._write_fields
+    folder = tempfile.mkdtemp()
+    never = os.path.join(folder, "never")
+    with open(never, "w", encoding="utf-8") as handle:
+        handle.write("#!/bin/sh\nexec sleep 3600\n")
+    os.chmod(never, os.stat(never).st_mode | stat.S_IXUSR)
+
+    def written(path, *args):
+        with open(path, encoding="utf-8") as handle:
+            ways.append(next(line.split("=")[1].strip(" ;\n") for line in handle if line.startswith("Mesh.Algorithm =")))
+        return meshed(path, *args)
+
+    def run(times, like=None, before=1.0):
+        """The Check, whose first `times` meshers never end; the clock moves on only while one of those is at work."""
+        del ways[:], waits[:]
+        sim._binary = lambda name: never if name == "gmsh" and len(ways) < times else binary(name)
+        one = shape_study_check.Check(setup.shape, setup, score.FINER * found["usual"] if like else 0.0, like)
+        one.meshing = before
+        seen = None
+        while one.poll() == "running":
+            process = getattr(one.job, "_process", None)
+            if process is not None and process.args[0] == never:
+                if process is not seen:
+                    seen = process
+                    waits.append([process, now[0], 0.0])
+                now[0] += 50.0
+                waits[-1][2] = now[0] - waits[-1][1]
+            elif one.busy is not None:
+                one.busy.join(0.05)
+        return one
+
+    clock = shape_study_check.clock
+    try:
+        sim._write_fields, shape_study_check.clock = written, lambda: now[0]
+        one = run(1)
+        ended = [w[0].poll() is not None for w in waits]
+        check("a mesher that never ends is stopped after ten minutes, and the body meshed another way", one.state == "done" and ways[:2] == ["2", "6"]
+              and ended == [True] and 600 <= waits[0][2] <= 750, (one.state, one.message, ways, ended, [w[1:] for w in waits]))
+        near("... with the same answer", (one.result or {}).get("movement") or 0.0, found["movement"], 0.01)
+        check("... and the next mesh of this body goes that way at once", one.result is not None and one.result.other_way)
+        one = run(1, before=100.0)
+        check("where the mesh before took long, it gets twenty times that", 2000 <= waits[0][2] <= 2150, [w[1:] for w in waits])
+        one = run(9)
+        check("stuck twice: no number, a sentence, nothing left", one.state == "failed" and one.message == shape_study_check.HUNG and one.result is None
+              and len(waits) == 2 and all(w[0].poll() is not None for w in waits) and len(App.listDocuments()) == 1, (one.state, one.message, ways))
+        one = run(9, like=found)
+        check("the finer mesh stuck twice: no second answer", one.state == "failed" and one.message == shape_study_check.HUNG, (one.state, one.message))
+        one = run(0)
+        check("a mesher that ends is left alone", one.state == "done" and set(ways) == {"2"} and not waits, (one.state, ways))
+    finally:
+        sim._binary, sim._write_fields, shape_study_check.clock = binary, meshed, clock
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 # -- the study with stand-ins for the engine and the mesher -------------------------------------------------

@@ -149,6 +149,11 @@ pass over the mesh (its Netgen optimizer; no other study does), and looks at the
 thousandth of an even one, the body is meshed again with elements of 0.85 of the size; still flat, the higher stress of the two counts
 and the notes say so.
 
+**A mesher without end.** On a closed free-formed face Gmsh once went round for ever (24 December 2026: 14 minutes at full load, the mesh
+before took a second). The check stops a mesher after ten minutes, or twenty times what the mesh of this body before took if that is
+longer, and meshes once more with Gmsh's Frontal-Delaunay for the faces. Stuck again: no number, "the mesher got stuck on this body, twice", and a
+search goes on with its next try. Ordinary studies do not have this limit; their Cancel stops the mesher.
+
 **Known: own weight.** A shelf of 400 x 60 x 100 mm held at one end, nothing on it but its own weight, 20 % to stay: with cubes of 10 mm
 the result sags 0.0070 to 0.0095 mm, a plain V of two ribs 0.0032 mm. The study calls it poor. With cubes of 6.7 mm it sags 0.0013 to
 0.0024 mm. A thicker thinnest rib made it worse. The engine's own mark for stiffness reads too high under own weight, so it is not shown.

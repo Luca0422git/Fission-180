@@ -54,6 +54,16 @@ SPOTS_PROP = "SimSpots"  # on a finer check's study, JSON: [[x, y, z, radius, el
 FINER_TO, FINER_BY = 0.4, 0.75  # times as long: what is asked for at a deciding place, and what it takes to say something new
 CLOSE, NEAR_MOST, BLIND_MOST = creases.CLOSE, 30, 40  # near(): places near the highest stress; creases with too long elements
 NOT_FINER = "The mesh did not get finer where the stress is highest."
+clock = time.monotonic  # (the tests put their own here)
+# A mesher can go round for ever (2026-12-24: Gmsh's MeshAdapt on a closed spline face, 14 minutes at full load where the mesh before took
+# 1 s). The first mesh of the largest parts so far took about two minutes.
+STUCK = 600.0  # s, or this many times what the mesh before took, whichever is longer:
+STUCK_TIMES = 20.0
+OTHER_WAY = "Frontal"  # Gmsh's way to mesh the faces after that
+HUNG = (
+    "The check could not be meshed: the mesher got stuck on this body, twice. Nobody can say how strong it is. Try again with another "
+    "Detail or a slightly different weight."
+)
 READ = 0.1  # s at a time to look for the weakest place
 FLAT = 0.001  # of the volume of an even element with the same longest side
 FLAT_AGAIN = 0.85  # of the element size, once more
@@ -217,9 +227,10 @@ def deciding(result):
 
 class Answer(dict):
     """The result of a check, and for the finer one after it: how long the edges of its elements were all over the body (sizes: SizesOf),
-    close: near(), the other places that came close to deciding, and spots: where its mesh was made finer (the next one keeps them)."""
+    close: near(), the other places that came close to deciding, spots: where its mesh was made finer (the next one keeps them), and
+    meshing: s that its mesh took, other_way: made with OTHER_WAY."""
 
-    sizes, close, spots = None, (), ()
+    sizes, close, spots, meshing, other_way = None, (), (), 0.0, False
 
 
 class SizesOf:
@@ -632,6 +643,9 @@ class Check:
         self.plain = False  # the last try: without the pass that evens out the elements (on one body Gmsh ended inside it)
         self.refused = ""  # what the mesher said to the first try
         self.reading = None  # measuring(), while it is at work
+        self.other_way = getattr(like, "other_way", False)  # the mesher got stuck: another way to mesh the faces
+        self.watched, self.since = None, 0.0  # the mesher's thread, and when it was first seen
+        self.meshing = like.meshing if isinstance(like, Answer) else 0.0  # s, the longest mesh so far
         self.job = self._doc = None
 
     @property
@@ -675,6 +689,8 @@ class Check:
             if self.like is not None:
                 closer(study, self.like, self.also)
             self.job = _sim().Job(study)
+            if self.other_way:
+                self._mesh_another_way(self.job)
         finally:
             insert.restore_active_document(active)
 
@@ -688,7 +704,9 @@ class Check:
             if self.reading is not None:
                 state = "done"
             else:
-                state = self.job.poll()
+                state = self._stuck() or self.job.poll()
+                if state == "again":
+                    return self.state
                 self.message = self.job.message
                 if state == "running":
                     return self.state
@@ -714,6 +732,7 @@ class Check:
                     return self.state
                 if self.like is None and self.before is None and may_matter(rows):
                     self.before, self.first = rows, self.job
+                    self.meshing = max(self.meshing, float(self.job.timings.get("mesh") or 0.0))
                     self._close()
                     self.job, self.message = None, "Once more with finer elements at the edge of what is held"
                     return self.state
@@ -737,6 +756,45 @@ class Check:
             self._end("failed", "The check failed: %s" % exc)
         return self.state
 
+    @staticmethod
+    def _mesh_another_way(job):
+        """The job's mesh gets OTHER_WAY as soon as there is one."""
+        start = job._start_mesh
+
+        def meshing():
+            if "Algorithm2D" in job._mesh.PropertiesList:
+                job._mesh.Algorithm2D = OTHER_WAY
+            start()
+
+        job._start_mesh = meshing
+
+    def _stuck(self):
+        """Ends a mesher that goes round for ever. None: it does not; "again": the body is meshed another way; "failed": stuck once more
+        (the job's message says it)."""
+        job, thread = self.job, getattr(self.job, "_thread", None)
+        if getattr(job, "stage", "") != "mesh" or getattr(job, "_process", None) is None or thread is None:
+            return None
+        now = clock()
+        if thread is not self.watched:
+            self.watched, self.since = thread, now
+        limit = max(STUCK, STUCK_TIMES * self.meshing)
+        if now - self.since < limit:
+            return None
+        self.watched = None
+        job.cancel()
+        thread.join(20.0)
+        job.poll()
+        warn("shape check: the mesher was not done after %.0f s and was stopped%s" % (limit, "" if self.other_way else "; meshing another way"))
+        self.elapsed += job.elapsed
+        if self.other_way:
+            job.message = HUNG
+            self.refused = ""
+            return "failed"
+        self.other_way = True
+        self._close()
+        self.job, self.message = None, "The mesher got stuck: meshing another way"
+        return "again"
+
     def _read(self):
         """measuring()'s rows, or None while there is more to look at: READ seconds at a time."""
         started = time.monotonic()
@@ -755,6 +813,7 @@ class Check:
     def _done(self, rows, job):
         """The result, from the rows of the last solve."""
         self.job = job
+        self.meshing = max(self.meshing, float(job.timings.get("mesh") or 0.0))
         self.result = Answer(judged(rows, self.before, self.like and self.like.get("rims"), self.rims), volume=self.shape.Volume)
         self.result["sharp"] = self._sharp(rows)
         for key in ("own", "cut"):
@@ -770,6 +829,7 @@ class Check:
         self.result["nodes"] = mesh.get("nodes")
         found = _sim().results(job.study, self.result["cases"][0]["id"])
         self.result.sizes = SizesOf(found.mesh) if found is not None and found.mesh is not None else None
+        self.result.meshing, self.result.other_way = self.meshing, self.other_way
         self.result.spots = json.loads(getattr(job.study, SPOTS_PROP, "") or "[]")
         self.result.close = near(rows, self.result, self.setup.asked) if self.result["safety"] else ()
         for case in self.result["cases"]:
