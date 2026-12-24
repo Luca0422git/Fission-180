@@ -1,0 +1,141 @@
+=== rims
+ok   a held end of 20 x 40: its four edges, elements of 2 mm, a band of 4 [{'label': 'Fixed 1', 'face': 'Face1', 'element': <Edge object at 0x5584746259f0>, 'size': 1.9999999999999993, 'arc': 9.999999999999996, 'name': '
+ok   in the band: by distance [True, False, True, False, False, True]
+ok   on the rim itself [True, False, False, False, False, False]
+ok   two held faces: the edge between them is no rim 6
+ok   a held hole of 4 mm radius: its two circles, elements of 0.4 mm, a band of 1; Frictionless has none [{'label': 'Fixed 3', 'face': 'Face7', 'element': <Edge object at 0x558474b232b0>, 'size': 0.4, 'arc': 4.0, 'name':
+ok   a round rim: points between the ones it is measured with are on it too 
+ok   a hole in a thin sheet: the band goes by its 2 mm length, half of the bore stays outside [{'label': 'Fixed 4', 'face': 'Face7', 'element': <Edge object at 0x558474af8f20>, 'size': 0.2, 'arc': 4.0, 'name': 'Edge10', 
+ok   too many nodes: bigger elements, and the band with them [{'label': 'Fixed 3', 'face': 'Face7', 'element': <Edge object at 0x558474a7ffc0>, 'size': 0.8796459430051421, 'arc': 4.0, 'name': 'Edge10', 'coarser': 2.19911
+ok   held along an edge: that edge [{'label': 'Fixed 5', 'face': 'Edge1', 'element': <Edge object at 0x558474c090d0>, 'size': 2.0, 'arc': 20.0, 'name': 'Edge1', 'coarser': 1.0, 'band': 5.0}]
+ok   finer where it decides; another load case far from it, at the smallest element there is, does not matter 
+ok   ... near it, at the smallest element there is: as fine as it gets 
+ok   ... near it and simply not finer: no second answer 
+ok   the deciding place at the smallest element there is: could not be checked finer 
+ok   a case that turned into the deciding one has to be finer too 
+ok   ... compared with the elements that were at the same place before 
+ok   an edge at its cap: the place beside it is the deciding one [{'id': '1', 'label': 'Case 1', 'safety': 1.8181818181818181, 'surely': 1.8181818181818181, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0],
+ok   ... and the finer check passes when that got finer 
+ok   ... an edge that counts in full decides itself [{'id': '1', 'label': 'Case 1', 'safety': 0.8, 'surely': 0.8, 'movement': 0.1, 'stress': 250.0, 'at': [1, 0, 0], 'even': 1.0, 'edge': 0.4, 'places': [[[1, 0, 0], 0.4]],
+ok   grown in both: a tenth more than beside it counts, and it is said ({'safety': 1.8181818181818181, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.8181818181818181
+ok   grown in one case, settled in the other: that one counts there in full {'safety': 1.6, 'movement': 0.1, 'stress': 125.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.6, 'rough': False, 'unjudged': None, 'ca
+ok   settled: it counts, nothing to say 150.0
+ok   half way: half of it counts, in the stress and in the safety factor ({'safety': 1.6, 'movement': 0.1, 'stress': 125.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.6, 'rough': False, 'unjudged': None, 'case
+ok   a rim less than a tenth above the rest counts as it is, whatever it grew by 107
+ok   it goes over evenly, without a jump 0.625000000000071
+ok   the mean along the rim says how much it grew, not one point {'safety': 1.25, 'movement': 0.1, 'stress': 160.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.25, 'rough': False, 'unjudged': None, 'cases': [{'
+ok   no second mesh: the rim counts {'safety': 1.25, 'movement': 0.1, 'stress': 160.0, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 1.25, 'rough': False, 'unjudged': None, 'cases': [{'id': '1', 'label': 'Case 1', 
+ok   a finer check keeps what the first found out 1.8001800180018
+ok   a true safety factor of 16 beside a rim: 14.55 {'safety': 14.545454545454545, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 14.545454545454545, 'rough': False, 'u
+ok   a true safety factor of 16.6 beside a rim: 15 {'safety': 15.0, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 15.0, 'rough': False, 'unjudged': None, 'cases': [{'i
+ok   a true safety factor of 400 beside a rim: 15 {'safety': 15.0, 'movement': 0.1, 'stress': 110.00000000000001, 'at': [1, 0, 0], 'even': 1.0, 'open': '', 'surely': 15.0, 'rough': False, 'unjudged': None, 'cases': [{'id
+ok   a rim far below the rest needs no second mesh 
+-- rims: 1.1 s
+SHAPE STUDY: 31 checks, 0 failed
+=== stepped
+ok   the bar in two steps weighs about as much 508000, by hand 480000 (5.83 %)
+ok   solved, and checked by CalculiX This shape is poor: the same weight could do much more, the notes say how. Strong enough: safety factor 15, wanted 2.
+ok   own weight, 20 %, cubes of 10 mm: as good as the bar drawn by hand, or called poor (0.00650095763826192, 0.00687448174309923, 'This shape is poor: the same weight could do much more, the notes say how. Strong enough
+ok   own weight, 20 %, cubes of 10 mm: the check and the estimate (0.00650095763826192, {'movement': 0.00743168169167104, 'safety': 155.1631524811164})
+ok   solved, and checked by CalculiX The shape is not all it was to be, the notes say why. Strong enough: safety factor 15, wanted 2.
+ok   own weight, 20 %, cubes of 6.67 mm: as good as the bar drawn by hand, or called poor (0.0012291731685781535, 0.00687448174309923, 'The shape is not all it was to be, the notes say why. Strong enough: safety factor 1
+ok   own weight, 20 %, cubes of 6.67 mm: the check and the estimate (0.0012291731685781535, {'movement': 0.0013676155060932081, 'safety': 533.0357736844335})
+ok   own weight, 20 %: with the finer cubes it is as good 0.0012291731685781535
+-- stepped: 232.2 s
+SHAPE STUDY: 8 checks, 0 failed
+=== gravity
+ok   its own weight alone: what goes away is said before ['Only its own weight acts on the part, so whatever carries nothing but itself goes away, whole ends too. Keep what must stay with Preserve Region, or add the load
+ok   solved, and checked by CalculiX The shape is not all it was to be, the notes say why. Strong enough: safety factor 15, wanted 2.
+ok   its own weight alone: movement, the check and the estimate (0.002553466101561045, {'movement': 0.002572588550397416, 'safety': 525.184357450658})
+ok   its own weight alone: the part as it is, by the beam formula 0.0024128, by hand 0.00242086 (0.333 %)
+ok   its own weight alone: not much softer than a plain bar of that weight (0.002553466101561045, 0.0024208617736799997)
+[Fission 180] Study 1 - Shape Optimization, try 1: 59.9 % of the weight, safety factor 15
+ok   solved, and checked by CalculiX Strong enough: safety factor 15, wanted 1.
+ok   a movement limit under its own weight: movement, the check and the estimate (0.0018762359301230421, {'movement': 0.001866210514287935, 'safety': 588.431671527222})
+ok   a movement limit the whole bar breaks under its own weight: a lighter one keeps it ('good', 'Strong enough: safety factor 15, wanted 1.', 0.5994924781958405, 0.0021787755963119998)
+ok   solved, and checked by CalculiX Strong enough: safety factor 11.3, wanted 2.
+ok   its weight and a load, askew: movement, the check and the estimate (0.06450047632824273, {'movement': 0.06751500373854677, 'safety': 21.738541871248238})
+ok   its weight and a load, askew: the part as it is, by the beam formula 0.0347083, by hand 0.0346459 (0.18 %)
+ok   solved, and checked by CalculiX Close to the limit: safety factor 2.53, wanted 2, and it could not be checked on a finer mesh: this computer hasn't enough free memory to solve it (it ran out with a mesh of 142302 no
+ok   2000 N and 1 N: movement, the check and the estimate (0.25039805921342384, {'movement': 0.2566943967043149, 'safety': 5.808958828441133})
+ok   2000 N and 1 N: both are checked [{'at': [113.3224, 7.3657, 5.1497], 'cut': False, 'edge': 0.7131501733856548, 'even': 1.0, 'id': '1', 'label': 'Load Case 1', 'least': 4.273464241364436, 'long': False, 'movement': 0
+-- gravity: 489.2 s
+SHAPE STUDY: 14 checks, 0 failed
+=== whole
+ok   the real thing solves ('done', 'Done', {'shape': 7.214167833328247, 'body': 42.99845314025879, 'check': 119.57445454597473})
+ok   the shape was seen growing 9
+ok   the weight asked for 0.350012, by hand 0.35 (0.00353 %)
+ok   the check agrees with the estimate on the cubes: movement 0.0235167, by hand 0.0244135 (3.67 %)
+ok   the original by the beam formula 0.00899548, by hand 0.0087875 (2.37 %)
+ok   one closed body 2766
+ok   the held face is whole 800, by hand 800 (1.42e-14 %)
+ok   the loaded face is whole 800, by hand 800 (1.42e-14 %)
+ok   nothing sticks out BoundBox (0, -4.88498e-15, -4.44089e-15, 100, 20, 40)
+ok   even in Y and Z Vector (46.419604178109, 9.981017201281274, 20.013024913047975)
+ok   stiffer than a plain bar of that weight 0.0235, plain bar 0.0251 mm
+ok   its STL is closed 3392
+ok   its STL is the body 28001, by hand 28001 (6.97e-05 %)
+-- whole: 177.5 s
+SHAPE STUDY: 13 checks, 0 failed
+=== sharp
+ok   solved, and checked by CalculiX Close to the limit: safety factor 2.91, wanted 2, at a sharp inside corner of the part itself (at 20, 29.1, 20 mm): the stress there has no final value, every finer mesh finds a highe
+ok   movement: the check and the estimate 0.0354137, by hand 0.0373827 (5.27 %)
+ok   the highest stress is at the corner, and that is said once ([20.0, 29.1396, 20.0], ['Close to the limit: safety factor 2.91, wanted 2, at a sharp inside corner of the part itself (at 20, 29.1, 20 mm): the stress the
+ok   the body is not blamed ('Close to the limit: safety factor 2.91, wanted 2, at a sharp inside corner of the part itself (at 20, 29.1, 20 mm): the stress there has no final value, every finer mesh finds a higher one. 
+-- sharp: 510.5 s
+SHAPE STUDY: 4 checks, 0 failed
+=== thin
+ok   solved, and checked by CalculiX Weaker than you asked for: the safety factor is between 0.932 and 1.82, wanted 2.
+ok   the weight asked for 0.120287, by hand 0.12 (0.239 %)
+ok   movement: the check and the estimate 0.08606 and 0.09161 mm
+ok   safety: the check and the estimate 1.83 (with its bound 0.933) and 2.14
+ok   as stiff as its weight allows, about 0.8553899209029897
+ok   not much softer than a plain bar of that weight 0.0861, plain bar 0.0697 mm
+ok   the verdict is the check's Weaker than you asked for: the safety factor is between 0.932 and 1.82, wanted 2.
+ok   one closed body 2813
+-- thin: 257.6 s
+SHAPE STUDY: 8 checks, 0 failed
+=== bracket
+ok   solved, and checked by CalculiX Close to the limit: the safety factor is somewhere between 1.71 and 3.94, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an inside corner of 
+ok   the weight asked for 0.351571, by hand 0.35 (0.449 %)
+ok   both load cases are checked [{'at': [19.5227, 16.4577, 27.5178], 'cut': False, 'edge': 0.2126529802283526, 'even': 1.0, 'id': '1', 'label': 'Load Case 1', 'least': None, 'long': False, 'movement': 0.0303350654510270
+ok   as stiff as its weight allows, about 0.9401020625827642
+ok   movement: the check and the estimate 0.0303351, by hand 0.0314159 (3.44 %)
+ok   an estimate that is far kinder than the check is said (1.0782414183411526, '')
+ok   the bolt holes are whole 1759.29, by hand 1759.29 (0 %)
+ok   the loaded hole is whole 753.982, by hand 753.982 (0 %)
+ok   one closed body 2240
+ok   a finer mesh solves Done
+ok   safety: a much finer mesh (145684 nodes, was 141443) stays inside the band that is checked twice (1.7148730765469502, 2.074328211819092, 0.8267125071027618)
+ok   green only when the finer mesh says so too ('Close to the limit: the safety factor is somewhere between 1.71 and 3.94, wanted 2. The stress there has no settled value: two faces of the new skin meet there in an insi
+-- bracket: 918.4 s
+SHAPE STUDY: 12 checks, 0 failed
+=== creases
+ok   a narrow face beside a wide one is judged (1.17 beside 10 mm, 9.8 mm long) ((10.0, 1.1656999999999993), False, 168.64650953753755, 7.000000000000004, [63491, 63491])
+ok   a crease of 7.18 mm with something tiny at one end is judged, and that costs little (False, 304.1815999435163, 304.1815999435163, [14560, 13804, 4189, 5170, 5277, 5111])
+ok   a high node far from every crease counts by itself, whichever crease claims it {'stress': 50.0, 'low': 50.0, 'at': [0.0, 0.0, 0.0], 'node': 0, 'peak': 50.0, 'edge': None, 'crease': None, 'open': ''}
+ok   no triangle near a crease is missed, however long it is (298.4008781377907, 298.4008781377907, array([10.        ,  6.12411765, 10.        ]), array([10.        ,  6.12411765, 10.        ]))
+ok   every node counts: the number is a node's, and climbs (114.54208973944355, 150.28907479781003, 196.02992704049555)
+ok   elements longer than 0.3 of a facet at the highest stress: rough; then finer ones: not rough (True, True, False, [{'id': '1', 'label': 'Load Case 1', 'safety': 1.8071959440488343, 'surely': 1.8071959440488343, 'move
+FAIL rough: a pass by 1.4 times is looked at again 
+ok   the round notch: about one and a half times the 83 MPa of its neck, which is pulled and bent 120.66695409035046
+ok   the same with facets that turn 25 degrees: 3 % too low to 40 % too high, not the peak of one point (120.66695409035046, 112.80662733695732, 138.86773222702465, {'id': '1', 'label': 'Load Case 1', 'safety': 1.4906270
+ok   ... it counts with that (138.86773222702465, 138.86773222702465, '')
+ok   ... and the next mesh says nearly the same (138.86773222702465, 140.7674517129812, False)
+ok   the same with facets that turn 40 degrees: 3 % too low to 40 % too high, not the peak of one point (120.66695409035046, 120.42019621599086, 138.37964967496205, {'id': '1', 'label': 'Load Case 1', 'safety': 1.3198982
+ok   ... it counts with a little more, not settled (156.83026963162365, 138.37964967496205, 'two faces of the new skin meet there in an inside corner of 140 degrees')
+ok   ... and the next mesh says nearly the same (156.83026963162365, 161.52886025227298, False)
+FAIL creases Traceback (most recent call last):
+-- creases: 177.0 s
+SHAPE STUDY: 15 checks, 2 failed
+=== light
+[Fission 180] Study 1 - Shape Optimization, try 1: 17.8 % of the weight, safety factor 1.5 (1.57 without its careful bound)
+[Fission 180] Study 1 - Shape Optimization, try 2: 25.3 % of the weight, safety factor 1.28 (2.2 without its careful bound)
+[Fission 180] Study 1 - Shape Optimization, try 3: 39.6 % of the weight, safety factor 4.66
+[Fission 180] Study 1 - Shape Optimization, try 4: 26.9 % of the weight, safety factor 2.27
+ok   solved, and checked by CalculiX Strong enough: safety factor 2.27, wanted 2.
+ok   strong enough by CalculiX ('Strong enough: safety factor 2.27, wanted 2.', 4)
+ok   and not much more than asked for 2.273447402441478
+ok   lighter than the 35 % of the_whole 0.2685608347087738
+-- light: 1121.8 s
+SHAPE STUDY: 4 checks, 0 failed
