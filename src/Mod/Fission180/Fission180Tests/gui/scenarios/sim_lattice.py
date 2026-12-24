@@ -11,6 +11,8 @@ C  Its eye off in the browser: nothing is drawn; on again: the solid.
 D  Solve: the results show in colour; the legend says that they are not of the lattice itself. Its eye
    off and on takes the results away and brings them back.
 E  Finish Results: the solid is there again. Workspace > Design: the lattice is, and the solid is not.
+F  The lattice's skin made too thin for a study: the lattice is what SIMULATION draws, and Generate Mesh and
+   Study Materials say why the block cannot be in the study.
 """
 
 import FreeCAD as App
@@ -20,6 +22,7 @@ from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simres_steps as r
 from Fission180Tests.gui import simsetup_steps as s
 from Fission180Tests.gui import timeline_input as ti
+from fission180 import commands, simulation_dialogs
 from fission180.compat import QtWidgets
 
 SIZE = (30.0, 12.0, 12.0)
@@ -283,9 +286,58 @@ def e_check():
     h.shot("E-design")
 
 
+# -- F ------------------------------------------------------------------------------------------
+WHY = "thinner than a tenth of a cell"
+
+
+def f_thin():
+    step().Skin = 0.5
+    design().recompute()
+    s.workspace("Simulation")
+
+
+f_thin.done = lambda: s.current_tab() == "sim_setup" and picture() == (False, True)
+f_thin.done_what = "SIMULATION, with the lattice"
+
+
+def f_mesh():
+    tell, heard = commands.tell, []
+    commands.tell = lambda text: (heard.append(text), tell(text))
+    try:
+        s.menu_item("SOLVE", "Generate Mesh")
+    finally:
+        commands.tell = tell
+    h.check("F: Generate Mesh says why not", WHY in " ".join(heard), heard)
+
+
+def f_materials():
+    h.ribbon("Study Materials")
+
+
+def materials():
+    """Study Materials while it is open, or None."""
+    p = simulation_dialogs.MaterialsPanel.last
+    return p if p is not None and not p._closed else None
+
+
+f_materials.done = lambda: materials() is not None
+f_materials.done_what = "Study Materials is open"
+
+
+def f_check():
+    text = materials().message.text()
+    h.check("F: Study Materials says why not", WHY in text, text)
+    h.shot("F-materials")
+    h.task_button("Cancel")
+
+
+f_check.done = lambda: materials() is None
+f_check.done_what = "closed"
+
+
 h.run(
     "sim_lattice",
     [setup, a_enter, a_study, a_check, b_hold, b_load, b_push, c_off, c_on, d_solve, d_go, d_check, d_eye,
-     d_eye_again, d_slice, d_flip, d_inside, d_finish, e_leave, e_check],
+     d_eye_again, d_slice, d_flip, d_inside, d_finish, e_leave, e_check, f_thin, f_mesh, f_materials, f_check],
     paced_by="state",
 )

@@ -553,6 +553,47 @@ def the_review():
     check("no check of the part as it is: said, with the reason", done["shape"]["original"].get("safety") is None
           and any("nothing to compare" in n and "refused the original" in n for n in done["notes"]), done["notes"])
 
+    # an edit gives the faces other names: found again by their shape; gone: a sentence
+    shape_study.set_criteria(study, {"safety": 1.5, "percent": 60.0})
+    shape_study.add_region(study, [(body, one_face(body, at("z", 10.0)))], {"depth": 2.0})
+    with StandIns():
+        sim.solve(study)
+        before = shape_study.found(study)
+        rows = sim.items(study, "all")
+        names = [sim._picks(i.References)[0][1] for i in rows]
+        turned = Part.Solid(Part.Shell(list(reversed(Part.makeBox(100, 20, 10).Faces))))
+        body.BaseFeature.Shape = turned
+        doc.recompute()
+        for item, name in zip(rows, names):  # (FreeCAD follows this edit; as after one that it cannot follow)
+            item.References = [(body, (name,))]
+        check("other names for the same faces: nothing is lost", sim.precheck(study) == [], sim.precheck(study))
+        sim.solve(study)
+        after, now = shape_study.found(study), [sim._picks(i.References)[0][1] for i in rows]
+        check("solved as before, on the faces found again, and said", all(a != b for a, b in zip(now, names))
+              and abs(after["original"]["safety"] / before["original"]["safety"] - 1) < 0.01
+              and abs(after["new"]["movement"] / before["new"]["movement"] - 1) < 0.02
+              and any("found again the faces" in n for n in sim.summary(study)["notes"]), (names, now, after["text"], sim.summary(study)["notes"]))
+        made, checked = shape_study_body.create(study)
+        sim.solve(checked)
+        near("and its check is loaded and held there too", sim.summary(checked)["stats"]["displacement"]["max"], after["new"]["movement"], 0.02)
+        doc.undo()
+    for item in sim.items(study, "all"):
+        kept = item.References
+        data = sim.item_data(item)
+        item.References = [(body, ("?Face7",))]
+        sim._save(item, sim.ITEM_PROP, dict(data, sigs=None))
+        said = " ".join(t for level, t in sim.precheck(study, "every") if level == "error")
+        with StandIns():
+            job = sim.Job(study)
+            job.wait(60)
+        failed, answer = call("solve_study", study=study.Name)
+        check("%s on a face that is gone: a sentence, before and in the solve" % item.Label, item.Label + " lost what it was on" in said
+              and job.state == "failed" and "lost what it was on" in job.message and failed and "lost what it was on" in answer, (said, job.message, answer))
+        item.References = kept
+        sim._save(item, sim.ITEM_PROP, data)
+    for region in shape_study.regions(study):
+        sim.delete_item(region)
+
     # the design is changed while it solves
     for stage in ("model", "shape", "check"):
         shape_study._ORIGINALS.clear()
@@ -643,6 +684,36 @@ def the_gravity():
     done = run(study, "2000 N and 1 N")
     if done:
         check("2000 N and 1 N: both are checked", [c["label"] for c in done["new"]["cases"]] == ["Load Case 1", "A finger"], done["new"]["cases"])
+    App.closeDocument(doc.Name)
+
+
+def the_stepped():
+    """Nothing but its own weight, 20 % to stay, the far end kept: a bar in two steps, drawn by hand, is the measure (the engine's
+    review, 2026-12-24: it had passed a shape that sagged 4.6 times as much as good). CalculiX checks both."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import material, shape_setup, shape_study, shape_study_check, simulation as sim
+
+    doc = new_doc("ShapeStepped")
+    body = make_body(doc, Part.makeBox(400, 60, 100), "Shelf")
+    material.assign(body, "steel")
+    study = sim.create_study(doc, "shape_optimization", None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 0.0)))])
+    sim.set_case_gravity(study, sim.load_cases(study)[0]["id"], {"on": True, "direction": [0, 0, -1], "g": 9806.65})
+    shape_study.add_region(study, [(body, one_face(body, at("x", 400.0)))])
+    shape_study.set_criteria(study, {"percent": 20.0, "cube": 10.0, "keep_loaded": False})
+    steps = [((380, 0, 0), (20, 60, 100)), ((0, 20, 10), (200, 20, 70)), ((200, 20, 30), (180, 20, 30))]
+    steps = [Part.makeBox(*sizes, App.Vector(*place)) for place, sizes in steps]
+    hand = steps[0].fuse(steps[1:]).removeSplitter()
+    near("the bar in two steps weighs about as much", hand.Volume, 0.2 * 400 * 60 * 100, 0.08)
+    drawn = shape_study_check.check_part(hand, shape_setup.setup_of(study), timeout=200)
+    print("   by hand", drawn["movement"], drawn["mass"], flush=True)
+    done = solve(study)
+    if done:
+        moved = done["new"]["movement"]
+        check("own weight, 20 %: sags no more than 1.2 times the bar drawn by hand", moved < 1.2 * drawn["movement"], (moved, drawn["movement"]))
+        check("own weight, 20 %: the check and the estimate", 1 / 1.5 < moved / done["estimate"]["movement"] < 1.5, (moved, done["estimate"]))
     App.closeDocument(doc.Name)
 
 
@@ -1243,7 +1314,7 @@ def the_limit():
     App.closeDocument(doc.Name)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity,
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools, "odd": odd, "review": the_review, "gravity": the_gravity, "stepped": the_stepped,
          "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 

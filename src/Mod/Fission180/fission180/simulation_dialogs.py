@@ -1206,7 +1206,10 @@ class MaterialsPanel(_SimPanel):
             self.table.selectRow(0)
             self._show_props(0)
         else:
-            self.message.setText("The design has no solid body to simulate.")
+            from . import simulation_lattice
+
+            said = "The design has no solid body to simulate. " + simulation_lattice.refused(self.study.Document)
+            self.message.setText(said.strip())
 
     def _row(self):
         row = self.table.currentRow()
@@ -2004,7 +2007,10 @@ def dof_view(study):
         return []
     if not _sim().study_bodies(study):
         ui.refresh()
-        commands.tell("DOF View: %s has no solid body to show." % study.Label)
+        from . import simulation_lattice
+
+        said = "DOF View: %s has no solid body to show. %s" % (study.Label, simulation_lattice.refused(study.Document))
+        commands.tell(said.strip())
         return []
     motions = free_motions(study)
     free = [body for piece, _centre, _modes in motions for body in piece]

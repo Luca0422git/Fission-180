@@ -37,6 +37,7 @@ How it is built (OpenCASCADE through FreeCAD's Python API):
 """
 
 import contextlib
+import json
 import math
 import re
 
@@ -50,6 +51,7 @@ EQUAL = 1e-9  # mm: an Asymmetric set's two distances this close are one (_swept
 FISSION180_TYPES = {"fillet": "FilletSets", "chamfer": "ChamferSets"}
 KIND_BY_TYPE = {v: k for k, v in FISSION180_TYPES.items()}
 SPEC = "Fission180Blend"
+WHOLE_SETS = "Fission180SetsAsBuilt"  # {number of a set: what it remembers of itself}: set_notes()
 TOL = 1e-6
 
 
@@ -528,18 +530,171 @@ def _claims(info, rows, groups, taken):
 
 
 def variable_laws(info, row, refs, chain=True):
-    """(Layout, [law per run]) of a Variable row (fillet_core.run_laws). Raises SetError."""
+    """(Layout, [law per run]) of a Variable row (fillet_core.run_laws; laws_kept for one that goes on
+    without an edge that is gone). Raises SetError."""
     layout = Layout(info, refs, chain)
     if not layout.names:
         raise core.SetError("Select the edges to round.")
-    laws = core.run_laws(
-        row.get("start", 1.0),
-        row.get("end", 1.0),
-        [list(p) for p in row.get("points", [])],
-        layout.runs,
-        layout.smooth,
-    )
+    sizes = (row.get("start", 1.0), row.get("end", 1.0), [list(p) for p in row.get("points", [])])
+    kept = _kept(row, refs, "picks")
+    if kept:
+        named = zip(refs, kept)
+        mine = {layout.names.index(ref): one for ref, one in named if ref in layout.names}
+        layout.runs, laws = core.laws_kept(*sizes, row["was"], mine, layout.runs, layout.smooth)
+    else:
+        laws = core.run_laws(*sizes, layout.runs, layout.smooth)
     return layout, laws
+
+
+# -- a set that goes on without an edge that is gone (some_picks.py) --------------------------
+def _kept(row, refs, what):
+    """[what the set remembers of each of `refs`] of a set that goes on without some of its edges,
+    else None. `what`: "picks" (Variable) or "sides" (Asymmetric)."""
+    notes, here = (row.get("was") or {}).get(what), row.get("here") or []
+    if not notes:
+        return None
+    if len(here) != len(refs) or any(i >= len(notes) for i in here):
+        raise core.SetError("This set lost one of its edges. Edit it and pick its edges again.")
+    return [notes[i] for i in here]
+
+
+def set_notes(info, spec, groups):
+    """{number of the set: {"runs", "picks"} or {"sides"}} of the Variable and Asymmetric sets of a step
+    that has just been built: what says how its other edges go on when one of them is gone."""
+    out = {}
+    for i, (row, refs) in enumerate(zip(spec.get("sets", []), groups)):
+        rtype, chain = row.get("radius_type"), bool(row.get("tangent_chain", True))
+        if rtype not in ("variable", "asymmetric") or len(refs) < 2 or row.get("was"):
+            continue
+        if list(blend.blended_edges(info, refs)) != list(refs):
+            continue  # (a picked face: all its edges, as many as there are)
+        if rtype == "variable":
+            out[str(i)] = core.runs_note(Layout(info, refs, chain).runs, len(refs))
+            continue
+        flip = bool(row.get("flip"))
+        faces, sides = asymmetric_faces(info, refs, chain, flip), []
+        for name in refs:
+            frame = info.frame(name)
+            one = 0 if faces[name].isSame(frame["faces"][0]) else 1
+            usual = one == blend.reference_face(info, name, flip)
+            normals = [[round(x, 4) for x in frame["normals"][k]] for k in (one, 1 - one)]
+            sides.append([usual] + normals)
+        out[str(i)] = {"sides": sides}
+    return out
+
+
+def _side_kept(info, name, flip, side):
+    """Which of the two faces of an edge (0 / 1 of its frame) has Distance 1, from what the set
+    remembers of it: the one that looks the way it did; when both do as well (the part was
+    turned), the one it was counted from the reference face."""
+    from FreeCAD import Vector
+
+    usual, one, other = side[0], Vector(*side[1]), Vector(*side[2])
+    first, second = info.frame(name)["normals"]
+    better = one.dot(first) + other.dot(second) - one.dot(second) - other.dot(first)
+    if abs(better) > 1e-3:
+        return 0 if better > 0 else 1
+    index = blend.reference_face(info, name, flip)
+    return index if usual else 1 - index
+
+
+def _note_sets(obj, shape, spec, refs):
+    """The step was built: its Variable and Asymmetric sets are remembered as they are."""
+    if spec.get("mode", "fillet") != "fillet" or spec.get("kind") == "chamfer":
+        return
+    groups = core.split_refs(spec, refs)
+    try:
+        notes = set_notes(blend.ShapeInfo(shape), spec, groups)
+    except Exception:
+        notes = {}
+    text = json.dumps(notes, sort_keys=True) if notes else ""
+    if text == getattr(obj, WHOLE_SETS, ""):
+        return
+    if WHOLE_SETS not in obj.PropertiesList:  # (hidden, output, no recompute)
+        obj.addProperty("App::PropertyString", WHOLE_SETS, "Fission180", "Its sets as built", 28)
+    setattr(obj, WHOLE_SETS, text)
+
+
+def set_anew(info, spec, groups, formulas):
+    """The dialog of a step was opened: a set that went on without an edge is one of the edges it has
+    from now on, and nothing on the part changes by that. A Variable set keeps its runs that are whole,
+    with their radius points; every other run becomes a set of its own, with the radii it has. An
+    Asymmetric set is flipped when that puts Distance 1 on the side it was on. `spec`, `groups` are
+    changed; `formulas`: {(row, option): text} of the step. Returns the formulas as they go on."""
+    rows, picks, told = [], [], {}
+    for i, (row, refs) in enumerate(zip(spec.get("sets", []), groups)):
+        mine = {key[1]: text for key, text in formulas.items() if key[0] == i}
+        parts = None
+        if "sides" in (row.get("was") or {}):
+            _flip_anew(info, row, refs)
+        elif row.get("was") and refs:
+            try:
+                parts = _runs_anew(info, row, refs, mine)
+            except core.SetError:
+                pass
+        if refs and parts is None and "picks" in (row.get("was") or {}):
+            row["points"] = []  # (it cannot be laid out: the red step says why)
+        for new, some, texts in parts or [(row, refs, mine)]:
+            new.pop("was", None)
+            new.pop("here", None)
+            told.update({(len(rows), option): text for option, text in texts.items()})
+            rows.append(dict(new, count=len(some)))
+            picks.append(some)
+    told.update({key: text for key, text in formulas.items() if key[0] is None})
+    spec["sets"], groups[:] = rows, picks
+    return told
+
+
+def _flip_anew(info, row, refs):
+    chain, flip = bool(row.get("tangent_chain", True)), bool(row.get("flip"))
+    try:
+        now = asymmetric_faces(info, refs, chain, flip, _kept(row, refs, "sides"))
+        other = asymmetric_faces(info, refs, chain, not flip)
+        if refs and all(now[name].isSame(other[name]) for name in now):
+            row["flip"] = not flip
+    except Exception:
+        pass
+
+
+def _runs_anew(info, row, refs, formulas):
+    """[(row, its picks, {option: formula})]: set_anew of a Variable set."""
+    chain, was, here = bool(row.get("tangent_chain", True)), row["was"], row["here"]
+    layout, laws = variable_laws(info, row, refs, chain)
+    whole, broken = [], []  # the picks of the runs that are whole; (picks, run) of the others
+    for k in range(len(layout.runs)):
+        names = [name for name, _edge, _rev in layout.edges_of(k)]
+        mine = [ref for ref in refs if ref in names]
+        old = {was["picks"][here[refs.index(ref)]][0] for ref in mine}
+        every = [n for n, pick in enumerate(was["picks"]) if pick[0] in old]
+        if len(old) == 1 and set(every) == {here[refs.index(ref)] for ref in mine}:
+            whole += mine
+        elif mine:
+            broken.append((mine, k))
+    out = []
+    if whole:
+        some = [ref for ref in refs if ref in whole]
+        places = [here[refs.index(ref)] for ref in some]
+        points = row.get("points", [])
+        left = core.points_anew(points, was, places, Layout(info, some, chain).runs)
+        new = dict(row, points=[list(points[n][:2]) + ([run] if run else []) for n, run in left])
+        moved = core.moved_formulas(
+            {(0, o): f for o, f in formulas.items()}, 0, [n for n, _r in left]
+        )
+        out.append((new, some, {option: text for (_i, option), text in moved.items()}))
+    for mine, k in broken:
+        some = [ref for ref in refs if ref in mine]
+        law, on = list(laws[k]), [(n, bool(rev)) for n, _edge, rev in layout.edges_of(k)]
+        alone = [(n, bool(rev)) for n, _edge, rev in Layout(info, some, chain).edges_of(0)]
+        if alone == [(name, not rev) for name, rev in reversed(on)]:  # (it begins at its other end)
+            law = [(1.0 - position, r) for position, r in reversed(law)]
+        ends = {"start": round(law[0][1], 6), "end": round(law[-1][1], 6)}
+        points = [[round(position, 6), round(r, 6)] for position, r in law[1:-1]]
+        texts = {}
+        for option, size in ends.items():
+            same = [o for o in ("start", "end") if abs(float(row.get(o, 1.0)) - size) < 1e-6]
+            texts.update({option: formulas[o] for o in same[:1] if o in formulas})
+        out.append((dict(row, points=points, **ends), some, texts))
+    return out
 
 
 def variable_plan(info, row, refs, chain=True):
@@ -812,12 +967,13 @@ def _face_name(info, face):
     return blend.face_name(info.shape, face)
 
 
-def asymmetric_faces(info, refs, chain=True, flip=False):
+def asymmetric_faces(info, refs, chain=True, flip=False, kept=None):
     """{edge name: the face Distance 1 is measured on} of every edge an Asymmetric set rounds
     (Distance 2: on the other face). The first picked edge measures it on its reference face,
     as a Two Distances chamfer does (Flip: on the other); it stays on the same side along
     edges that follow on, and two separate edges on one face have it on the same face
-    (fillet_core.d1_faces)."""
+    (fillet_core.d1_faces). `kept`: what a set that goes on without an edge that is gone remembers of
+    the side of each of `refs` (set_notes)."""
     names = set_edges(info, refs, chain)
     vertices = _Vertices()
     data, faces_of = [], {}
@@ -837,7 +993,12 @@ def asymmetric_faces(info, refs, chain=True, flip=False):
             return data[i][2][0]
         return _face_name(info, frame["faces"][blend.reference_face(info, names[i], flip)])
 
-    chosen = core.d1_faces(data, reference)
+    decided = {}
+    for name, side in zip(refs, kept or ()):
+        if name in names and info.frame(name) is not None:
+            face = info.frame(name)["faces"][_side_kept(info, name, flip, side)]
+            decided[names.index(name)] = _face_name(info, face)
+    chosen = core.d1_faces(data, reference, decided)
     return {name: faces_of.get(key) for name, key in zip(names, chosen)}
 
 
@@ -849,7 +1010,7 @@ def asymmetric_items(info, row, refs, chain=True):
     d1, d2 = distances(row)
     if d1 <= 0 or d2 <= 0:
         raise core.SetError("A distance must be more than 0 mm.")
-    sides = asymmetric_faces(info, refs, chain, bool(row.get("flip")))
+    sides = asymmetric_faces(info, refs, chain, bool(row.get("flip")), _kept(row, refs, "sides"))
     items, square = [], []
     for name, face in sides.items():
         edge = blend.element(info.shape, name)
@@ -876,7 +1037,8 @@ def asymmetric_spots(info, row, refs, chain=True):
     if data is None:
         return []
     try:
-        face = asymmetric_faces(info, refs, chain, bool(row.get("flip"))).get(names[0])
+        kept = _kept(row, refs, "sides")
+        face = asymmetric_faces(info, refs, chain, bool(row.get("flip")), kept).get(names[0])
     except core.SetError:
         face = None
     index = 1 if face is not None and data["faces"][1].isSame(face) else 0
@@ -1577,6 +1739,7 @@ class FilletSetsFeature:
             except Exception:
                 pass
         obj.Shape = result
+        _note_sets(obj, base.Shape, spec, refs)
 
     def dumps(self):
         return None
@@ -1659,6 +1822,15 @@ def read(obj):
         [f for f in obj.RuleFeatures or [] if f is not None],
         [f for f in obj.RuleFeatures2 or [] if f is not None],
     )
+
+
+def told(obj):
+    """read() for the AI: without what a set remembers of an edge that is gone (some_picks.py)."""
+    base, spec, *rest = read(obj)
+    for row in spec.get("sets", []):
+        row.pop("was", None)
+        row.pop("here", None)
+    return (base, spec, *rest)
 
 
 # -- FreeCAD's fillet becomes this step ------------------------------------------------------

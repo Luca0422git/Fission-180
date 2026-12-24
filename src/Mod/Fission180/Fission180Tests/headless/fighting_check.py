@@ -7,11 +7,11 @@ window (fission180/mechanism.py rivals, joints.solve_message).
 Prints "fighting OK|BAD <check> <detail>" and "fighting done <count>".
 Fission180Tests/unit/test_fighting_freecad.py runs it."""
 
-import time
 import traceback
 
 import FreeCAD as App
 
+from Fission180Tests.headless import work_clock
 from Fission180Tests.headless.assembly_hunt_check import boxes, joined
 
 V = App.Vector
@@ -142,9 +142,9 @@ def put_back():
         stood = App.Placement(base.Placement)
         arms[k].Placement = App.Placement(tip + V(70, 40, 90), App.Rotation(50, 130, 20))
         broken = len(joints.broken_joints(doc))
-        began = time.time()
+        began = work_clock.start()
         code = joints.solve(doc)
-        took = time.time() - began
+        took = work_clock.since(began)
         name = "%s, arm %d thrown away" % (kind, k + 1)
         check("%s: its joints were torn" % name, broken >= 1, broken)
         check("%s: they hold again" % name, code == 0 and not joints.broken_joints(doc), code)
@@ -162,9 +162,9 @@ def big():
         doc, arms, _tip, _made = assembly(kind, 150)
         base = doc.getObject("Base")
         joined(doc, "rigid", arms[2], base, "Face1", "Face2", offset={"z": 5000.0})
-        began = time.time()
+        began = work_clock.start()
         code = joints.solve(doc)
-        took = time.time() - began
+        took = work_clock.since(began)
         text = joints.solve_message(code)
         print("fighting text %s, %.1f s: %s" % (kind, took, text), flush=True)
         check(

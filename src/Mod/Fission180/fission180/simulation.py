@@ -55,6 +55,7 @@ import time
 import FreeCAD as App
 
 from . import bodies, body_gap, log, warn
+from . import shape_print
 from . import simulation_balance
 from . import simulation_core as core
 from . import simulation_extras as extras
@@ -2928,6 +2929,13 @@ def _remove_run(study, link="SimRun"):
 _LIVE_RUNS = set()
 
 
+def _run_material(obj):
+    """A material a run made (FreeCAD's own object, by the name _make_run gives it). The app for
+    headsets and phones has no Fem: a design saved there loses its runs but keeps their materials,
+    one more after every such round trip."""
+    return obj.TypeId == "App::MaterialObjectPython" and obj.Name.startswith("SimMaterial")
+
+
 def _orphans(doc):
     """The objects of solves that no study links and no job is still making: a design saved
     while a solve ran keeps that solve's half-made run (its mesh too), which nothing else would
@@ -2942,7 +2950,10 @@ def _orphans(doc):
         run = doc.getObject(name) if doc_name == doc.Name else None
         if run is not None:
             kept.update(o.Name for o in _run_members(run))
-    found = [o for o in doc.Objects if _type(o) in (RUN, MODEL, HELPER) and o.Name not in kept]
+    found = [
+        o for o in doc.Objects
+        if (_type(o) in (RUN, MODEL, HELPER) or _run_material(o)) and o.Name not in kept
+    ]
     # (a run's members with it)
     out = []
     for obj in found:
@@ -6155,7 +6166,7 @@ def _shape_key(facts, before=0):
     was no "0.0")."""
     if facts[1] == "?":
         return list(facts)
-    name, volume, area, faces, box, middle, place, spread = facts
+    name, volume, area, faces, box, middle, place, spread, corners = facts
     if before > 1:
         steady, size = lambda v, digits=4: round(v, digits) + 0.0, lambda v: round(v, 4)
     else:
@@ -6167,6 +6178,8 @@ def _shape_key(facts, before=0):
         key.append([steady(v, 6) for v in place])
     if spread is not None and not before:
         key.append(spread if spread == "?" else [steady(v, 9) for v in spread])
+    if not before:
+        key.append(corners)
     return key
 
 
@@ -6176,7 +6189,8 @@ def _shape_facts(body):
     The size and the box alone missed changes that keep them: a hole moved along a plate, a
     square bar turned a quarter about its axis (its loaded top face then a side): the results
     stayed "in date". All of these missed a change the same on both sides of the middle: two holes
-    moved apart (2026-12-24). So how far the material lies from its middle too (_spread)."""
+    moved apart (2026-12-24). So how far the material lies from its middle too (_spread), and where
+    the corners are (shape_print: a bolt circle turned by half a step weighs the same)."""
     try:
         shape = bodies.global_shape(body, copy=False)
         box = shape.BoundBox
@@ -6210,7 +6224,7 @@ def _shape_facts(body):
     except Exception:
         place = getattr(body, "Placement", None)
     place = None if place is None else list(place.toMatrix().A)
-    return [body.Name, volume, area, faces, corners, middle, place, spread]
+    return [body.Name, volume, area, faces, corners, middle, place, spread, shape_print.marks(shape)]
 
 
 def _spread(solids, middle, size):
@@ -6429,6 +6443,21 @@ def signature(study):
 def same_signature(study, saved):
     """Whether `saved`, the fingerprint kept with a result, is still the study's."""
     return saved in _fingerprint(study)
+
+
+def catch_up(doc):
+    """A design was opened: results solved by an older version that are in date now are kept with today's
+    fingerprint. (With the old one they went on being in date after a change only the new one sees.)"""
+    if not any(study_data(s) for s in studies(doc)):
+        return
+    for study in studies(doc):
+        for prop, now in ((RESULT_PROP, _fingerprint), (MESH_PROP, _mesh_signatures)):
+            kept = bodies.load_meta(study, prop)
+            if not kept.get("signature"):
+                continue
+            found = now(study)
+            if kept["signature"] in found[1:] and kept["signature"] != found[0]:
+                _save(study, prop, dict(kept, signature=found[0]))
 
 
 def _fingerprint(study):

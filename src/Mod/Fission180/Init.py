@@ -33,6 +33,17 @@ except Exception as _exc:
 
     FreeCAD.Console.PrintWarning("[Fission 180] steps saved by an older version: %s\n" % _exc)
 
+# Study results and toolpaths of an older Fission 180 that are up to date when the design is opened are noted
+# with what tells a changed part today (fission180/shape_print.py).
+try:
+    from fission180 import shape_print as _shape_print
+
+    _shape_print.install()
+except Exception as _exc:
+    import FreeCAD
+
+    FreeCAD.Console.PrintWarning("[Fission 180] results of an older version: %s\n" % _exc)
+
 # The interface size chosen in Preferences (General > Appearance): Qt takes it only before the
 # window is made, which is now (fission180/interface_scale.py).
 try:

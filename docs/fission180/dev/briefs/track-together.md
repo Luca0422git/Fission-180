@@ -59,7 +59,9 @@ the part's material; the inside is a softer and lighter material with the stiffn
 - **Not known: the stress in the lattice's own walls.** The inside is grey in the results, has no safety factor, and the
   verdict is never "strong enough". Said in the pre-check, in Results Details, in the report and to the AI.
 - **Taken**: Static Stress; the lattice in the whole body with a skin on all faces at least a tenth of a cell thick; the same
-  solidity everywhere; cells as long as they are wide and high; 10 % filled or more. **Refused, with the reason**: everything
+  solidity everywhere; cells as long as they are wide and high; 10 % filled or more; enough cells across (Cross 2, X-Cell 3,
+  Octet and Schwarz P 1, the others half a one); a Blend Distance up to an eighth of a cell that leaves the walls 45 % of their
+  material, not with Cross; drain holes. **Refused, with the reason**: everything
   else (graded, open faces, no skin, a closed hollow, long cells, a mesh body, the other study types).
 - **It goes in only if** blocks with a really meshed lattice agree within 15 %. Otherwise the refusal stays, and the report
   says what was found.

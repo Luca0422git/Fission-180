@@ -16,6 +16,8 @@ Every place comes from the plate's own sizes (a wide, b deep, h high), never fro
               and the sizes from its left and front edge stay sizes from those edges
   gone        a size from the rim of a hole that is taken away: the sketch stays, says so in words;
               undo brings it back; a size given again takes the warning away
+  a window    the edges some sizes are from go and come back somewhere else: every size is on its own
+              side of its edge again, and the others stay on theirs meanwhile
   fewer       the projected face has an edge less than before: every size stays, whichever edge
   cut         a sketch across the plate, sized from where its top and its side cut it
   across      a sketch of another component sized from this plate's edges; its face taken away: it
@@ -350,6 +352,75 @@ def gone():
     App.closeDocument(plate.doc.Name)
 
 
+def came_back():
+    """A square window in the plate goes and comes, somewhere else: circles 12 right and 8 left of it, 9
+    from the front edge and 14 from the back one. While it is gone those two stay on the inside of the
+    plate; when it is there again the others are on their own sides of it, also where it went past
+    them (they came to lie on the other side without a word: 2026-12-24)."""
+    from fission180 import timeline_ops
+
+    def window(x):
+        p = [V(x, 20), V(x + 20, 20), V(x + 20, 40), V(x, 40)]
+        return [Part.LineSegment(p[i], p[(i + 1) % 4]) for i in range(4)]
+
+    for how in ("taken out of the sketch", "switched off"):
+        plate = Plate(160.0)
+        drawn, _pocket = plate.cut("Holes", [(140, 10, 3)])
+        lines = plate.sketch("Window")
+        for line in window(40):
+            lines.addGeometry(line, False)
+        cut_ = plate.body.newObject("PartDesign::Pocket", "WindowCut")
+        cut_.Profile, cut_.Type = lines, 1
+        plate.compute()
+        s = plate.sketch("Whole")
+        on = _whole(plate, s, {
+            "wall": lambda m: near(m.x, 60), "other": lambda m: near(m.x, 40),
+            "front": lambda m: near(m.y, 0), "back": lambda m: near(m.y, 60)})  # fmt: skip
+        _circle(s, 72, 9, 2, [(on["wall"], 12), (on["front"], 9)])
+        _circle(s, 32, 46, 2, [(on["other"], 8), (on["back"], 14)])
+        plate.compute()
+
+        def look(what, x1, x2, b=60, says=False):
+            (x, y, _z), (u, v, _z) = _center(s, 0), _center(s, 1)
+            kind, said = timeline_ops.problem(s)
+            fine = near(x, x1) and near(y, 9) and near(u, x2) and near(v, b - 14)
+            fine = fine and (kind == "warning" and "went with" in said if says else not kind)
+            _print(fine, "a window %s: %s" % (how, what), ((x, y), (u, v), kind, said))
+
+        def there(on_):
+            if how == "switched off":
+                (timeline_ops.unsuppress if on_ else timeline_ops.suppress)(plate.doc, [cut_.Name])
+            else:
+                kept[:] = kept or list(lines.Geometry)
+                lines.Geometry = kept if on_ else window(-60)  # (off the plate)
+                plate.compute()
+
+        def moved(by):
+            geos = list(kept or lines.Geometry)
+            for geo in geos:
+                geo.translate(V(by, 0))
+            lines.Geometry = kept[:] = geos
+            plate.compute()
+
+        kept = []
+        look("at first", 72, 32)
+        there(False)
+        look("gone", 72, 32, says=True)
+        plate.size(b=70)
+        look("gone, a deeper plate", 72, 32, b=70, says=True)
+        there(True)
+        look("there again", 72, 32, b=70)
+        for by, far in ((60, "further right"), (-80, "further left")):
+            there(False)
+            if how == "switched off":
+                moved(by)
+                there(True)
+            else:
+                moved(by)
+            look("there again, " + far, 72 + by if by > 0 else 52, 32 + by if by > 0 else 12, b=70)
+        App.closeDocument(plate.doc.Name)
+
+
 def round_deleted():
     """The round of a far corner deleted, then switched off: a hole sized from the other edges of the
     top stays 9 mm inside the plate (it came to lie 9 mm outside it)."""
@@ -504,7 +575,7 @@ def main():
     picks.install()
     count, seed = (os.environ.get("FISSION180_SIZES", "") or "12:3").split(":")
     rng = random.Random(int(seed))
-    for case in (lambda: sides(rng, int(count)), its_place, counted, gone, round_deleted,
+    for case in (lambda: sides(rng, int(count)), its_place, counted, gone, came_back, round_deleted,
                  fewer, cut_edges, across):  # fmt: skip
         try:
             case()

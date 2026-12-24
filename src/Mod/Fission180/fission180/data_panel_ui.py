@@ -1184,6 +1184,7 @@ class DataPanel(QtWidgets.QWidget):
             self.list.setSpacing(6)
         self.list.setDragEnabled(False)  # (DataPanelList starts its own drags)
         self.list.setAcceptDrops(True)
+        self.list.viewport().setAcceptDrops(True)  # (setMovement turned it off: a file dropped here was opened instead)
         self.list.doItemsLayout()
 
     def _sort_chosen(self, index):

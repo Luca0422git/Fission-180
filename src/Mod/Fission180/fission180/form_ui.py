@@ -340,15 +340,23 @@ def _refresh_browser():
     mesh_ui._refresh_browser()
 
 
-def _in_vr():
-    """True (and it says so) in the headset: its hands cannot pull on a form yet."""
+def problem():
+    """Why no form can be made now, or None: in the headset the hands cannot pull on one yet
+    (Create Form is greyed there and says this: search_core.NEVER_HERE)."""
     from . import vr_view
 
     if not vr_view.running():
-        return False
-    commands.tell("Forms are made with the mouse: use the Form workspace on a computer. A finished form is an "
-                  "ordinary body here.")  # fmt: skip
-    return True
+        return None
+    return ("Forms are made with the mouse: use the Form workspace on a computer. A finished form is an "
+            "ordinary body here.")  # fmt: skip
+
+
+def _in_vr():
+    """True (and it says why) in the headset."""
+    why = problem()
+    if why:
+        commands.tell(why)
+    return bool(why)
 
 
 def create_form(doc=None):
@@ -964,7 +972,7 @@ def _sculpt():
 COMMANDS = {
     "Fission180_CreateForm": _command(
         "Create", "Create Form", "Push and pull a body like clay: the FORM workspace",
-        create_form, lambda: App.ActiveDocument is None or not is_open()),
+        create_form, lambda: not problem() and (App.ActiveDocument is None or not is_open())),
     "Fission180_FormBox": _tool("Box"),
     "Fission180_FormPlane": _tool("Plane"),
     "Fission180_FormCylinder": _tool("Cylinder"),
