@@ -134,10 +134,10 @@ but not surely"); none of it takes a red back.
 
 Not judged at all: a part beside a gap the grid lost (drawn 0.1 mm wide or less: no grid has it), a part too thin or too small for the
 grid, every part joined to one of these by touching, over any number of parts (the heat goes on through them), every part that air of
-10 mm or less joins to these, directly or over other parts, whatever lies between (plastic too). No estimate decides that. The only way out is a bound: with
-all the watts of the study going through the gap as drawn (0.026 W/(m K) of still air), the parts beside it differ by watts / (W/K), and no other part
-warms by more than they do; when that is less than the doubt already stated, the part is judged and the bound is added to its doubt. A part that stands farther
-off is judged, with what wide air and radiation can bring it (against 5 W/(m² K) from its own open faces) added to its doubt, and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
+10 mm or less joins to these, directly or over other parts, whatever lies between (plastic too). No estimate decides that: how much
+gets through a chain of parts depends on where in them the heat runs, and one temperature per part was wrong by five times. A part that stands farther
+off is judged, with what wide air and radiation can bring it added to its doubt (from parts as warm as all the watts would make their open faces, against 5 W/(m² K) from
+its own), and a body that stands for a fan or a grille. No finer grid is advised where none would help. When the calculation had less heat
 than the study gives its parts, nothing is judged (red); heat on a body that stands for a fan or a grille is refused before the solve.
 Results of a design that has changed since show no green: "Out of date: solve again", in the window, the legend, the panel and
 the AI tools' answer.

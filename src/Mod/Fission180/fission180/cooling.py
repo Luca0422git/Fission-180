@@ -985,8 +985,8 @@ def _pieces(case, grid):
 def _lost(case, grid, openings, label, finest=False, ways=None):
     """[(level, sentence, names of the bodies)] of what is drawn but not there on the grid, whatever the grid's maker says of it: walls the air
     would blow through, closed cases that are open, gaps across which parts would touch, thin layers between parts.
-    ways: a dict that gets what _joined asks for: {"touch": {(body, body): mm2 that touch as drawn}, "gap", "layer": {(body, body):
-    W/K that really get through where the grid has them touch}, "false": {(body, body): mm2 of that}, "thin": {(body, body): [mm2 / mm, mm2]} of
+    ways: a dict that gets what _joined asks for: {"touch": {(body, body): mm2 that touch as drawn}, "false": {(body, body): mm2 where only the
+    grid has them touch}, "thin": {(body, body): [mm2 / mm, mm2]} of
     the thin air between that the grid does have, "far": {(body, body): [W/K]} through wider air, "open": m2 of each body beside no thin air}."""
     ag, np = _grid(), _np()
     drawn = ag.rasterize(case, grid, openings=False)[0]  # (before the vents and fans are cut)
@@ -997,7 +997,7 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
     walls, gaps = {}, {}  # body -> [area lost, share of its walls]; (body, body) -> [area lost, mm]
     leaks = {}  # body -> the area the air could get through
     ways = {} if ways is None else ways
-    ways.update({key: {} for key in ("touch", "gap", "layer", "false", "thin", "far")}, open=np.zeros(count))
+    ways.update({key: {} for key in ("touch", "false", "thin", "far")}, open=np.zeros(count))
     stops = []
     if not case.solids or any(s.mesh is None or not len(s.mesh[1]) for s in case.solids):
         return []
@@ -1034,8 +1034,6 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
                 row = layers.setdefault(n, [0.0, 0.0, set()])
                 row[0], row[1] = row[0] + area[line[gone]].sum(), max(row[1], float(np.median(thick[gone])))
                 row[2] |= {tuple(sorted(p)) for p in zip(one[gone].tolist(), other[gone].tolist())}
-                through = float(np.min(case.solids[n].conductivity)) * area[line] / thick * 1e-3
-                add(ways["layer"], one[gone], other[gone], through[gone])
                 add(ways["false"], one[gone], other[gone], area[line[gone]])
             free = (cells[at - 1, line] < 0) & (cells[at, line] < 0)
             stop[at[free], line[free]] = True
@@ -1061,7 +1059,6 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
         if none.any():
             add(gaps, one[none], other[none], here[none], (here * gap)[none])
             add(ways["false"], one[none], other[none], here[none])
-            add(ways["gap"], one[none], other[none], (AIR_CARRIES * here / gap)[none] * 1e-3)
         near = two & ~none & (gap <= OPEN_AIR)
         if near.any():
             add(ways["thin"], before[near], after[near], (here / gap)[near], here[near])
@@ -1104,16 +1101,15 @@ def _lost(case, grid, openings, label, finest=False, ways=None):
     return said
 
 
-def _joined(why, label, solids, ways, close=()):
-    """(why {part: reason} with every part that touches one of them, over any number of parts: the heat goes on through them, so
-    what is lost beside one says nothing of the others; {part: (K, reason, (part, part, mm of air) or None)} for the others that
-    it reaches through air: by how much what is lost may make them warmer, at most, and across which thin air; reason None: they
-    stand apart).
+def _joined(why, label, solids, ways):
+    """(why {part: reason} with every part that touches one of them or has air of OPEN_AIR or less between, over any number of
+    parts: the heat goes on through them, so what is lost beside one says nothing of the others; [(part, part, mm)] of the thin
+    air it goes through; {part: K} for those that stand apart: about how much warmer what is lost may make them, at most).
 
-    That K is a bound, no guess. Where the grid has two parts touch and really only `ways["gap"]` W/K get through, the real
-    parts differ by no more than all the watts there are / W/K; and no part anywhere gets warmer by more than the one beside
-    the gap does. It holds in full for all that touches or has air under OPEN_AIR between. A part that stands apart
-    gets a share of it: what wide air and radiation carry to it, against that and what its own open faces give off."""
+    No estimate decides who is judged: how much gets through a chain of parts depends on where in them the heat runs, and one
+    number for each part was wrong by five times. For a part that stands apart: no part that heat may pile up in gets warmer than
+    all the watts would make its own open faces, and of that comes over what wide air and radiation carry, against that and what
+    the part's own open faces give off."""
     np = _np()
     names = [s.name for s in solids]
     index = {name: n for n, name in enumerate(names)}
@@ -1138,49 +1134,28 @@ def _joined(why, label, solids, ways, close=()):
                     out.setdefault(names[n], given)
     lost = {index[name]: reason for name, reason in out.items() if name in index and reason in ("gap", "thin", "near thin")}
     if not lost:
-        return out, {}
-    # the drop over all that is lost, one after the other: more it cannot be
-    through = {}
-    for table in (ways["gap"], ways["layer"]):
-        for pair, row in table.items():
-            if pair[0] != pair[1]:
-                through[pair] = through.get(pair, 0.0) + row[0]
-    for one, other, mm in close:  # (hairs of air that count as touching here; the solver found them)
-        pair = tuple(sorted((index[one], index[other])))
-        if pair[0] != pair[1]:
-            through[pair] = through.get(pair, 0.0) + AIR_CARRIES * ways["touch"].get(pair, [0.0])[0] / max(mm, 1e-3) * 1e-3
-    watts = sum(float(s.power or 0.0) for s in solids)
-    known = "thin" not in why.values() or ways["layer"]  # (of a part that is only too thin nobody knows what gets through)
-    most = sum(watts / max(w, 1e-12) for w in through.values()) if through and known else float("inf")
+        return out, [], {}
     # on through thin air, and from there over all that touches
     joined = {n: dict(row) for n, row in beside.items()}
     for (a, b), (per_mm, mm2) in ways["thin"].items():
         if b not in joined.setdefault(a, {}):
             joined[a][b] = joined.setdefault(b, {})[a] = mm2 / per_mm
-    group, via, reason = {n: 0 for n in lost}, {}, dict(lost)
-    for n in range(len(solids)):
-        todo = list(lost) if n == 0 else [] if n in group else [n]
-        for one in todo:
-            group.setdefault(one, n + 1)
+    group, via, reason = {}, {}, dict(lost)  # (group 0: all that is joined to what is lost)
+    for g, start in enumerate([list(lost)] + [[n] for n in range(len(solids))]):
+        todo = [n for n in start if n not in group]
+        group.update(dict.fromkeys(todo, g))
         while todo:
             one = todo.pop(0)
             for other, mm in joined.get(one, {}).items():
                 if other not in group:
-                    group[other] = group[one]
-                    if one in reason:
+                    group[other] = g
+                    todo.append(other)
+                    if g == 0:
                         reason[other] = "gap" if reason[one] == "gap" else "near thin"
                         via[other] = (names[other], names[one], mm) if mm else via.get(one)
-                    todo.append(other)
-        if n == 0 and 0 not in group:
-            group[0], todo = 1, [0]
-            while todo:
-                for other in joined.get(todo.pop(0), {}):
-                    if other not in group:
-                        group[other] = 1
-                        todo.append(other)
-    # what is joined takes it in full; a part that stands apart, what comes over. (In a group of parts the one that gets the most
-    # from outside is the one that gets warmest.) No part can be warmer than all the watts would make its own open faces
-    top = {n: min(most, watts / max(STILL_AIR * ways["open"][n], 1e-12)) for n in range(len(solids))}
+    # (in a group of parts the one that gets the most from outside is the one that gets warmest)
+    watts = sum(float(s.power or 0.0) for s in solids)
+    top = {n: watts / max(STILL_AIR * ways["open"][n], 1e-12) for n in range(len(solids))}
     warm = {g: float("inf") for g in group.values()}
     for _again in range(6):  # (each time from what is surely enough to what still is)
         found = dict.fromkeys(warm, 0.0)
@@ -1190,11 +1165,11 @@ def _joined(why, label, solids, ways, close=()):
                 comes = sum(w * min(top[other], warm[group[other]] if group[other] else top[other]) for w, other in far)
                 found[g] = max(found[g], comes / (sum(w for w, _other in far) + STILL_AIR * ways["open"][n]))
         warm = found
-    reach = {}
     for n, g in group.items():
-        if n not in lost and (g == 0 or warm[g] > 0):
-            reach[names[n]] = (warm[g] if g else most, reason[n] if g == 0 else None, via.get(n))
-    return out, reach
+        if g == 0:
+            out.setdefault(names[n], reason[n])
+    across = sorted({via[n] for n in via if via[n]}, key=lambda row: row[2])
+    return out, across, {names[n]: warm[g] for n, g in group.items() if g and warm[g] > 0}
 
 
 SLOT_DEEP = 3.0  # times as deep as wide: a slot in a wall is no more, the way between cooling fins is
@@ -1644,7 +1619,11 @@ class Job(simulation_own.OwnJob):
             why.update({name: "gap" for row in close for name in row[:2]})
         for name in filter(None, map(core.lost_part, notes)):
             why.setdefault(name, "thin")
-        why, reach = _joined(why, r.solid, self.plan.case.solids, ways, close)
+        why, across, less = _joined(why, r.solid, self.plan.case.solids, ways)
+        if across:
+            self.notes.append(core.across_words(across))
+        if any(more >= 0.5 for more in less.values()):
+            self.notes.append(core.less_words(less))
         said = [(note, core.grid_words(note, grid)) for note in notes
                 if not core.said_by_lost(note, missing) and not core.only_time(note) and not core.closed_gap(note)]
         # (coarse gaps let too much air through, turbulent air takes up heat within a band, fine holes brake it, the air
@@ -1658,7 +1637,7 @@ class Job(simulation_own.OwnJob):
             self.notes.append(core.COARSE_OUTSIDE)
             air_doubt += core.COARSE_OUTSIDE_DOUBT
         air_doubt = min(1.0, air_doubt)
-        parts, rows, across, less = [], {}, [], {}
+        parts, rows = [], {}
         without = [(p, "opening") for p in self.plan.parts if p.index is None and p.limit is not None]  # no temperature
         for n, solved in enumerate(r.solids):
             part = by_index[n]
@@ -1679,16 +1658,7 @@ class Job(simulation_own.OwnJob):
                 if part.limit is not None:
                     without.append((part, "opening" if part.body.Name in self.plan.stand_in else "small"))
                 continue
-            warmer = air_doubt * max(0.0, peak - room)
-            if part.key in reach and part.key not in why:
-                more, reason, air = reach[part.key]
-                if reason and more > (unsure or 0.0) + warmer:
-                    why[part.key] = reason
-                    if air and air not in across:
-                        across.append(air)
-                else:  # (less than what is in doubt already, or it stands apart: it counts as one more doubt)
-                    warmer += more
-                    less[part.key] = more
+            warmer = air_doubt * max(0.0, peak - room) + less.get(part.key, 0.0)
             parts.append(
                 {
                     "label": part.key,
@@ -1712,10 +1682,6 @@ class Job(simulation_own.OwnJob):
             row = dict.fromkeys(("highest", "mean", "to_air", "radiated", "unsure", "swing", "peak"))
             parts.append(dict(row, label=part.key, name=part.body.Name, power=part.power, limit=part.limit, vague=True,
                               warmer=0.0, why=reason, state="rough"))
-        if across:
-            self.notes.append(core.across_words(sorted(across, key=lambda row: row[2])))
-        if any(more >= 0.5 for more in less.values()):
-            self.notes.append(core.less_words(less))
         lowest, hottest = int(np.argmin(temperatures)), int(np.argmax(temperatures))
         air = r.solid < 0
         speed = np.sqrt((r.velocity**2).sum(-1))

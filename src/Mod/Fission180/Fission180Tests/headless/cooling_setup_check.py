@@ -859,19 +859,25 @@ def airs(gap):
 @case
 def chains():
     """Whatever lies between the chip and the lost gap (plastic, air twice, the chip in the middle): not judged; and judged as
-    before when nothing is lost, or when all that is lost could not matter: a large gap that lets the heat through."""
-    wide = [("Board", box(0, 0, 0, 40, 40, 1.6), "fibreglass"), ("Chip", box(5, 5, 1.6, 30, 30, 2), ALU), ("Cap", box(0, 0, 3.75, 80, 80, 3), ALU),
-            ("Sink", box(0, 0, 6.81, 80, 80, 15), ALU)]
+    before when nothing is lost."""
+    wide = [("Board", box(0, 0, 0, 40, 40, 1.6), "fibreglass"), ("Chip", box(18, 18, 1.6, 4, 4, 2), ALU), ("Cap", box(0, 0, 3.75, 80, 80, 0.8), "abs"),
+            ("Sink", box(0, 0, 4.61, 80, 80, 15), ALU)]  # (over the whole gap 2.8 W/K; the heat goes through one spot of it)
     for what, rows, wanted in (("a plastic pad, boss 3.5", padded(3.5, 0.09), True), ("a plastic pad, boss 7", padded(7.0, 0.09), True),
                                ("a metal pad", padded(3.5, 0.09, ALU), True), ("without the board", padded(3.5, 0.09, board=False), True),
                                ("air twice", airs(0.09), True), ("a pad, nothing lost", padded(3.5, 0.0), False), ("air twice, nothing lost", airs(0.0), False),
-                               ("a gap of 6400 mm2", wide, False)):
+                               ("a large gap, the heat in one spot", wide, True)):
         study, _parts = pile(rows, power=1.0)
         sim.solve(study, timeout=300)
         _state, short, found, said = judged(study)
         expect("%s: the chip" % what, found["Chip"].startswith("Not judged: a gap") == wanted, "%s %s %s" % (short, found, said))
+        expect("%s: said" % what, "between" in said and "thin air" in said if wanted else "What is lost" not in said, said)
         expect("%s: green" % what, wanted or "Stays cool enough" in found["Chip"], "%s %s" % (short, found))
         App.closeDocument(study.Document.Name)
+    study, _parts = pile(bossed(0.09, 12.0), power=1.0)
+    sim.solve(study, timeout=300)
+    (part,) = [part for part in cooling.shown_of(study)["parts"] if part["label"] == "Chip"]
+    expect("12 mm of air: what is lost still counts as doubt", part["warmer"] > 2.0, str(part))
+    App.closeDocument(study.Document.Name)
 
 
 @case

@@ -507,7 +507,7 @@ def across_words(across):
 def less_words(less):
     """less: {part: K} for parts that a lost gap reaches only a little."""
     names = sorted(less, key=less.get, reverse=True)
-    return ("What is lost in the heat's way may also make %s warmer than shown: by %.2g °C at most." % (_named(names), less[names[0]]))
+    return ("What is lost in the heat's way may also make %s warmer than shown: by about %.2g °C at most." % (_named(names), less[names[0]]))
 
 
 def gaps_first(notes):
