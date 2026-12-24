@@ -36,7 +36,8 @@ PAD = 4  # empty cubes round the grid, for the material to run past the body
 ROUNDS = 300  # of the smoothing
 THIN = 0.6  # of a rib's half width: how much of it may go at most
 WITHIN = 0.003  # of the volume asked for: near enough to stop looking
-REACH = 0.0
+SLIM = 0.25  # cubes: what a rib of up to two cubes may lose on each side
+REACH = 0.6  # cubes: how far past a ball in the material a cube may lie and still count to it (the steps of the cubes)
 HOLD = 1.3  # cubes: how thick the material under a kept face is at least
 BUBBLE = 8  # cubes: a closed space in the material smaller than this is filled
 FINE = 2.0**-17  # mm: the free surface's corners lie on multiples of this (keeps the exact cutting's numbers short)
@@ -97,7 +98,7 @@ class Work:
         self.density, self.known = density, known
         self.asked = None
         self.room = _depth(np.pad(np.maximum(self.filled, self.held), PAD) - 0.5)  # how deep in the original
-        self.halves = None  # the density's material in cubes half as big, for against_density
+        self.halves = None  # the material there must be, and there may be, in cubes half as big, for against_density
         self.outside = None  # cubes from each padded cube to where the free surface ends outside the original
 
     def say(self, fraction, words):
@@ -112,13 +113,17 @@ class Work:
         # (in a thin rib, and in a thin gap, less may change: the middle of either stays what it is)
         free = self.smooth * _guessed(rho, first)
         within = np.minimum(first, self.room)
-        lower = first - _may_give(first, free, _thickness(within))
+        # (a rib of up to two cubes loses at most a quarter of a cube on each side: the study counted on all of it)
+        deep = _thickness(within)
+        wide = np.clip((deep - 1.0) / 0.7, 0.0, 1.0)
+        lower = first - np.minimum(_may_give(first, free, deep), SLIM + wide)
         upper = first + _may_give(-first, free, _thickness(-within))
         for p, f in self.patches:
             under = HOLD - self._far_from(p, f, HOLD)
             lower = np.maximum(lower, under)
             upper = np.maximum(upper, under)
-        return _smoothest(first, lower, upper, _bending(first), ROUNDS, lambda part: self.say(0.1 + 0.2 * part, "Smoothing the surface"))
+        out = _smoothest(first, lower, upper, _bending(first), ROUNDS, lambda part: self.say(0.1 + 0.2 * part, "Smoothing the surface"))
+        return np.clip(out + (1.0 - wide) * _lost(first, out), lower, upper)
 
     def _far_from(self, p, f, reach):
         """In cubes, from the middle of every padded cube to these triangles (inf beyond `reach`)."""
@@ -176,9 +181,16 @@ class Work:
             held = np.zeros(half.shape, dtype=bool)
             for q, f in self.volumes:
                 held |= voxelize_core.fill(half, q, f) >= 0.5
-            self.halves = (rho >= 0.5) & room | held
+            there = (rho >= 0.5) & room | held
+            self.halves = there, there
+            if self.rule is not None:  # (what the way of making takes away is no rib lost, what it leaves is no web)
+                full = _run_on(np.pad(self.density, PAD), np.pad(self.known, PAD))
+                at = np.meshgrid(*[(np.arange(n) + 0.5) / 2 + PAD - 0.5 for n in half.shape], indexing="ij")
+                made = ndimage.map_coordinates(self.ruled(_depth(full - 0.5)).astype(np.float32), at, order=1) > 0
+                self.halves = there & made | held, there | made & room
         body_ = voxelize_core.fill(half, p, t) >= 0.5
-        return _joins(body_, self.halves & ~body_, 2 * 8), _joins(self.halves, body_ & ~self.halves, 2 * 8)
+        least, most = self.halves
+        return _joins(body_, least & ~body_, 2 * 8), _joins(most, body_ & ~most, 2 * 8)
 
     # -------------------------------------------------------------- 3: the surface
     def surface(self, field):
@@ -401,7 +413,8 @@ def _joins(base, extra, least):
         box_ = tuple(slice(max(0, b.start - 1), b.stop + 1) for b in box_)
         own, under = label[box_] == k, base[box_]
         change = _euler(under | own) - _euler(under)
-        if change:
+        # (what touches nothing is a crumb by itself: those are counted as dropped)
+        if change and (ndimage.binary_dilation(own) & under).any():
             at = np.argwhere(own) + [b.start for b in box_]
             out.append((change, at))
     return out
@@ -468,6 +481,15 @@ def _guessed(rho, first):
     many = ndimage.uniform_filter(band, 5, mode="nearest")
     share = ndimage.uniform_filter(soft, 5, mode="nearest") / np.maximum(many, 1e-6)
     return np.clip(1.2 - 2.0 * share, 0.2, 1.0)
+
+
+def _lost(first, out):
+    """How much of its depth each place lost by smoothing, on average within two cubes: the least bending makes ribs thinner."""
+    from scipy import ndimage
+
+    band = (np.abs(first) < 1.0).astype(float)
+    many = ndimage.uniform_filter(band, 5, mode="nearest")
+    return np.where(many > 1e-6, ndimage.uniform_filter((first - out) * band, 5, mode="nearest") / np.maximum(many, 1e-6), 0.0)
 
 
 def _bending(first):

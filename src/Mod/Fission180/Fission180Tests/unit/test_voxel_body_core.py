@@ -83,9 +83,14 @@ class Body(unittest.TestCase):
 
     def test_no_stairs_on_a_slanted_bar(self):
         way = np.array([-1.0 / 12, 0, 1]) / math.hypot(1, 1.0 / 12)  # one cube up every twelve
-        p, t, facts, off = self.made(lambda q: np.abs((q - np.array([40, 0, 10])) @ way) - 3.2, (80, 12, 20))
-        # (steps: 0.29 of a cube off on average, and half a cube at the most)
-        self.assertLess(off.std(), 0.12)
+        far = lambda q: np.abs((q - np.array([40, 0, 10])) @ way) - 3.2  # noqa: E731
+        p, t, facts, off = self.made(far, (80, 12, 20))
+        # (steps: 0.29 of a cube off on average, and half a cube at the most. By area: there are more corners where the
+        # surface bends)
+        q = p[t]
+        middle, area = q.mean(axis=1), np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)
+        free = ((middle > 1e-6) & (middle < np.array([80, 12, 20]) - 1e-6)).all(axis=1)
+        self.assertLess(math.sqrt((area * far(middle) ** 2)[free].sum() / area[free].sum()), 0.12)
         self.assertLess(np.abs(off).max(), 0.35)
         self.assertAlmostEqual(facts["thinnest"], 6.4, delta=0.7)
 
@@ -222,14 +227,15 @@ class Body(unittest.TestCase):
         with np.load(path) as data:
             density, known, grid = data["density"] / 1000.0, data["known"], None
             grid = Grid(data["origin"], float(data["step"]), density.shape)
-        inside, old = box((0, 0, 0), (100, 20, 40)), vb._thickness
-        for thickness in (old, lambda field: np.maximum(ndimage.maximum_filter(field, 5, mode="nearest"), 0.05)):
-            vb._thickness = thickness  # (the second is what lost them)
+        inside, old = box((0, 0, 0), (100, 20, 40)), (vb._thickness, vb._lost, vb.SLIM)
+        wide = lambda field: np.maximum(ndimage.maximum_filter(field, 5, mode="nearest"), 0.05)  # noqa: E731
+        for way in (old, (wide, lambda first, out: 0.0 * out, 1.0)):  # (the second is what lost them)
+            vb._thickness, vb._lost, vb.SLIM = way
             try:
                 p, t, facts = vb.body(grid, density, inside, known=known)
             finally:
-                vb._thickness = old
-            self.assertEqual(facts["mended"] > 0, thickness is not old)
+                vb._thickness, vb._lost, vb.SLIM = old
+            self.assertEqual(facts["mended"] > 0, way is not old)
             self.assertEqual(facts["dropped"], 0)
             self.assertGreater(facts["thinnest"], 0.5 * grid.step)  # (its end plate is one cube: half of it may go)
             self.assertAlmostEqual(facts["volume"] / facts["asked"], 1.0, delta=0.01)
