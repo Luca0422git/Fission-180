@@ -2605,7 +2605,7 @@ GEN_STUDY = GEN_BODIES + [
     call("add_constraint", study="Link", kind="fixed", on=[{"of": "Body", "face": {"normal": [-1, 0, 0], "count": 1}}]),
     call(
         "add_load", study="Link", kind="force", on=[{"of": "Body001", "face": {"normal": [1, 0, 0], "count": 1}}],
-        magnitude=200, direction="vector", vector=[0, 0, -1],
+        magnitude=80, direction="vector", vector=[0, 0, -1],  # (far from the limit: near it the check takes up to four meshes)
     ),
 ]
 GEN_DONE = GEN_STUDY + [call("generate_outcomes", study="Link")]
