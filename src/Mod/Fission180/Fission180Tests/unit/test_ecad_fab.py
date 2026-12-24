@@ -556,6 +556,19 @@ def test_a_dimension_is_drawn_and_its_line_leaves_room_for_the_text():
     assert "barcode" in " ".join(layers.notes)
 
 
+def test_letters_that_the_font_does_not_have_are_told():
+    design = board()
+    design.board.graphics.append(
+        Graphic("text", [(5 * MM, 5 * MM)], layer="F.SilkS", text="Фреза", style=TextStyle(height=MM))
+    )
+    notes = []
+    gerber.files(design, notes=notes)
+    assert notes == []
+    design.board.graphics[-1].text = "漢 5 字"
+    gerber.files(design, notes=notes)
+    assert len(notes) == 1 and "字漢" in notes[0] and "F.SilkS" in notes[0]
+
+
 def test_text_cut_out_of_a_box():
     design = board()
     text = Graphic("text", [(5 * MM, 5 * MM)], layer="F.SilkS", text="H", style=TextStyle(), knockout=True)
