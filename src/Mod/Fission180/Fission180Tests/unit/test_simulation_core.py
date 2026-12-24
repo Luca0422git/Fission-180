@@ -18,7 +18,7 @@ class StudyTypes(unittest.TestCase):
     def test_the_study_types_it_solves(self):
         available = [k for k, _t, ok in core.STUDY_TYPES if ok]
         first = ["static_stress", "modal", "thermal", "thermal_stress", "buckling"]
-        self.assertEqual(available, first + ["nonlinear_static"])
+        self.assertEqual(available, first + ["nonlinear_static", "injection_molding"])
         self.assertTrue(core.study_type_available("static_stress"))
         self.assertFalse(core.study_type_available("quasi_static"))
         self.assertEqual(core.study_type_title("static_stress"), "Static Stress")

@@ -8,7 +8,7 @@ Branch `next/simulation` (made from `track/all`). For Luca. Nothing of it is in 
 | Nonlinear Static Stress | Every check passes. Open: round faces set to Sliding that turn; then it goes on |
 | Quasi-Static Event Simulation | Every check of parts that slide, press and turn passes. Open: snap hook, pressed ring, strips lying flush on each other |
 | Event Simulation | Open: several cases still to be proven. The windows, Drop Test and AI tools are done |
-| Injection Molding (an estimate) | Reviewed: may go on. Open: last words on the plastics ([h4-molding.md](h4-molding.md)) |
+| Injection Molding (an estimate) | **Switched on.** What it can and cannot tell: [h4-molding.md](h4-molding.md) |
 
 A study that is not switched on stands greyed in the list, with the reason.
 
