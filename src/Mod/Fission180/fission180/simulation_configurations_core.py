@@ -117,6 +117,8 @@ def numbers(kind, summaries):
             out[key] = float(fill[name]) * times if fill.get(name) is not None else None
             if fill.get("verdict") == "short":
                 note = "does not fill"
+                if key == "clamp":
+                    out[key] = None  # (what the melt that got in presses says nothing of the mold)
             elif molding.is_slow(fill):
                 note = SLOW_FILL
                 out["push_most"] = molding.most_pressure(fill)

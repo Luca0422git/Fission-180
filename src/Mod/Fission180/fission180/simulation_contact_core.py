@@ -13,10 +13,42 @@ import math
 
 from . import simulation_studies_core as studies
 
+# Whether a Quasi-Static study may use it (simulation_studies.side_of). Off: it has not passed its checks
+# yet. Those turn it on for themselves (sim_quasi_check.py, QUASI_SLOW=1).
+SECOND_TRY = False
+
+# -- rounded edges -------------------------------------------------------------------------------------
+# A hook of 0.5 mm elements had two flat pieces round its catch's edge of radius 0.3: at the first touch the
+# solver found no balance in 3 of 6 tries. With a third of the radius the same way took 15 steps, none cut.
+BEND_PARTS = 3.0  # elements of a rounded edge that another part runs over: its radius / this
+MOST_BENDS = 6000.0  # their area / the size squared, all together: more takes hours
+MOST_TURN = math.radians(181.0)  # round a cylinder: more is a pin or a hole
+NEAR = 0.1  # of the other part's size: so far past its way are edges still looked at
+BENDS = (
+    "The rounded edges that the parts run over have elements of %s mm, a third of their radius, so that the contact "
+    "goes smoothly over them. A Local Mesh Control on such a face sets another size."
+)
+MANY_BENDS = (
+    "%s has rounded edges that another part can run over. Their elements should be about %s mm, and that is too "
+    "many for one study. If the solve stops where the parts first touch, put a Local Mesh Control of that size on "
+    "the edges that really meet."
+)
+
+
+def bend_size(radius, usual):
+    """The element size (mm) of a rounded edge, None when the usual one is small enough."""
+    size = float(radius) / BEND_PARTS
+    return size if 0 < size < 0.999 * usual else None
+
+
 # -- how slowly ------------------------------------------------------------------------------------
 PERIODS = 20  # of the slowest swing, for a step of the study (10: a hook's force rang by 25 %)
 PER_STEP = 150  # solver steps for a step of the study, at the longest
 SMALLEST = 100  # the shortest is this much shorter (4 was too coarse where a hook lets go)
+# After every new touch the solver goes down to its shortest step and lets it grow by 1 % at a time: 830
+# steps for a way that 300 equal ones went too, with the same forces. Equal ones end at the first that finds
+# no balance, so the solver's own are the second choice.
+EQUAL = 300
 LOSSY = -0.3  # CalculiX's ALPHA: the most damping its time stepping has, of quick swings only
 MODES = 10
 STILL = 1e-3  # a swing this much slower than the next is a free movement of the whole part, not one
@@ -62,9 +94,6 @@ def slowest(dat):
     return None
 
 
-LEAST_STATIC = 1e-3  # of a step: with shorter ones a static solve only creeps up to where it stops
-
-
 # -- the solver's cards ----------------------------------------------------------------------------
 # At a new touch CalculiX compares its sum of energies with that at the start, and asks for ever shorter
 # steps when it is off. The work of a prescribed movement is not in that sum, so with a driven part it is
@@ -102,19 +131,33 @@ def ballast_cards(node, element, box, energy):
     return lines
 
 
-def slow_step(end, seconds, controls=""):
-    """The first lines of the slow step. end: how many steps the study has; seconds: what each takes."""
-    # (1.001: never a whole number of steps between two results. The solver then lands beside a result's
-    # time by rounding and takes a step of no length, which ended a solve in the event studies' trials)
-    longest = 1.001 * seconds / PER_STEP
-    return "*STEP,NLGEOM,INC=1000000\n*DYNAMIC,ALPHA=%g\n%.13g,%.13g,%.13g,%.13g\n%s" % (
-        LOSSY,
-        longest,
-        end * seconds,
-        longest / SMALLEST,
-        longest,
-        controls,
-    )
+def even_steps(times):
+    """(solver steps for a step of the study, results every so many of them) when equal ones of at most
+    1 / EQUAL can meet all the times (in steps), None when they cannot."""
+    times = [t for t in times if t > 0]
+    if not times:
+        return None
+    gap = min(b - a for a, b in zip([0.0] + times, times))
+    if any(abs(t / gap - round(t / gap)) > 1e-6 for t in times):
+        return None
+    between = max(int(math.ceil(gap * EQUAL - 1e-9)), 1)
+    return between / gap, between
+
+
+def slow_step(end, seconds, controls="", equal=None):
+    """The first lines of the slow step. end: how many steps the study has; seconds: what each takes;
+    equal: solver steps for a step of the study when all are to be the same, None: as the solver likes."""
+    whole = end * seconds
+    if equal:
+        size = seconds / equal
+        first, least, longest, word = size, size, size, ",DIRECT"
+    else:
+        # (1.001: never a whole number of steps between two results. A solver that lands beside a result's
+        # time by rounding takes a step of no length there: that ended one solve of the event studies)
+        longest = 1.001 * seconds / PER_STEP
+        first, least, word = longest, longest / SMALLEST, ""
+    text = "*STEP,NLGEOM,INC=1000000\n*DYNAMIC%s,ALPHA=%g\n%.13g,%.13g,%.13g,%.13g\n%s"
+    return text % (word, LOSSY, first, whole, least, longest, controls)
 
 
 # -- is it true ------------------------------------------------------------------------------------
@@ -123,20 +166,28 @@ PEAK = 3.0  # a force so many times both its neighbours is no force of the part
 
 
 def energies(text, name):
-    """([kinetic mJ], [strain mJ]) of an element set, one of each per moment, from the solver's .dat."""
-    found = {"internal": [], "kinetic": []}
-    key = None
+    """[(seconds, kinetic mJ, strain mJ)] of an element set, from the solver's .dat."""
+    found = {"internal": {}, "kinetic": {}}
+    key, at = None, 0.0
     for line in (text or "").splitlines():
         words = line.split()
         if len(words) > 5 and words[0] == "total" and words[2] == "energy":
             key = words[1] if words[5].upper() == name.upper() else None
+            at = float(words[-1])
         elif key in found and len(words) == 1:
             try:
-                found[key].append(float(words[0]))
+                found[key][at] = float(words[0])
             except ValueError:
                 pass
             key = None
-    return found["kinetic"], found["internal"]
+    both = sorted(found["kinetic"].keys() & found["internal"].keys())
+    return [(t, found["kinetic"][t], found["internal"][t]) for t in both]
+
+
+def at_moments(rows, moments):
+    """([kinetic], [strain]) at the moments, from energies() with its times in the same unit."""
+    near = [min(rows, key=lambda row: abs(row[0] - t)) for t in moments] if rows else []
+    return [row[1] for row in near], [row[2] for row in near]
 
 
 def judge(kinetic, strain, forces=()):
@@ -169,6 +220,40 @@ WRONG = {
     "quick": "The parts swing by themselves at %s: the forces there are not those of a slow movement.",
     "peaks": "The force at %s stands alone, far above the moments beside it: do not rely on it.",
 }
+
+
+# -- is the mesh fine enough ----------------------------------------------------------------------
+# A part that climbs a slope is lifted by what the slope is where they touch. With one or two elements on
+# the slope the force went up and down along it and was a third too low half-way (a hook's 30 degree nose).
+# On a flat face along the way the force is the same everywhere: that one is not looked at.
+ACROSS = 4  # elements along the way over a slope, at least
+SLOPES = (3.0, 87.0)  # degrees between a face and the way
+
+
+def coarse(slopes):
+    """Of the slopes that touched, those with too few elements: [(label, elements, the size to ask for)].
+    slopes: [(label, length along the way, size of its elements)], in mm. Several of one body: the worst.
+    """
+    worst = {}
+    for label, length, size in slopes:
+        if size <= 0 or length <= 0 or length / size >= ACROSS:
+            continue
+        want = length / ACROSS
+        if label not in worst or want < worst[label][1]:
+            worst[label] = (length / size, want)
+    return [(label, count, want) for label, (count, want) in sorted(worst.items())]
+
+
+def two_digits(value):
+    """A size rounded down to two digits, to type into a dialog."""
+    step = 10.0 ** (math.floor(math.log10(value)) - 1)
+    return round(math.floor(value / step + 1e-9) * step, 12)
+
+
+COARSE = (
+    "Only %s mesh elements lie along the slope of %s that slides on the other part, so the force there is "
+    "rough. Put a Local Mesh Control of %s on that face for a force you can rely on."
+)
 
 
 # -- why it stopped --------------------------------------------------------------------------------

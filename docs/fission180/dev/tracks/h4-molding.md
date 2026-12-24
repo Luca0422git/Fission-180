@@ -1,8 +1,8 @@
 # Injection Molding: will the plastic fill the mold?
 
-On branch `next/simulation-molding`, 2026-12-23. For Luca. **In one line:** click where the plastic comes in, press Solve, and
-see how it flows through the part. It is an **estimate**, and the program says so next to every number. The study is
-still greyed in the list until somebody else has tried to break it.
+On branch `next/simulation`, 2026-12-23. For Luca. **In one line:** click where the plastic comes in, press Solve, and
+see how it flows through the part. It is an **estimate**, and the program says so next to every number. Somebody
+else has tried to break it, corrected what they found, and it is switched on since 2026-12-24.
 
 ## What it does
 
@@ -20,6 +20,11 @@ still greyed in the list until somebody else has tried to break it.
   review found the first comparison wrong and corrected it.)
 - **The clamp force is only what the melt presses while it fills.** The machine also has to hold the packing after that, which is
   much more, so the range molders count with stands next to it.
+- **The mesh plays a part.** The same tray, cut into small pieces in four different ways, gave 22, 23, 25 and 27 MPa, and smaller pieces
+  did not make it surer. So if one version of a part needs 23 MPa and another 26, that is no difference you can rely on.
+- **"Polypropylene" is not one plastic.** The numbers I found are for a stiff-flowing polypropylene and an easy-flowing polystyrene. The
+  ones usually molded need roughly 0.6 times (polypropylene) and 1.3 times (polystyrene) the pressure shown. The program says so where
+  you choose the plastic and next to the results.
 - **It was never compared with a real molded part.** A real pressure can easily be 30 % off. Ask the molder before paying for a mold.
 
 ## What it does not do
@@ -31,7 +36,7 @@ still greyed in the list until somebody else has tried to break it.
 - Weld lines are told where plastic goes round an opening or comes from two places. A line behind a thick rim without an opening
   is not told: I chose a missing line over a wrong one.
 
-## Look at it in five minutes (once it is switched on)
+## Look at it in five minutes
 
 1. A flat box 100 x 60 x 25 mm with 2 mm walls (Shell) and a hole in its floor; material ABS.
 2. SIMULATION > New Simulation Study > Injection Molding. LOADS > Injection Locations: click the middle of the floor.
