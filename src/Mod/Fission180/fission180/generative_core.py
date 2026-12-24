@@ -412,9 +412,15 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=()):
             return None
     if new(mass) and len(lines) < SEARCHES:
         return {"mass": float(min(mass, most)), "shape": None}
-    if best is not None or tried(edge, mine) or stuck(edge, mine) or not least < edge <= most:
-        return None
-    return {"mass": float(edge), "shape": shape}
+    if best is not None:  # (no shape there is gives anything more: one more search, unless this is near enough)
+        return {"mass": float(mass), "shape": None} if new(mass) and near_aim(goal, best, shape_study_core.NEAR) < 1.0 else None
+    if not (tried(edge, mine) or stuck(edge, mine)) and least < edge <= most:
+        return {"mass": float(edge), "shape": shape}
+    # (three shapes, none can be made any heavier, and tries are left: a sheet part ended so at 1.71 of 2 with one unused, 2026-12-24)
+    for mass in [line[0] for line in lines] + [THICKER_BY * max(t["mass"] for t in tries)]:
+        if new(mass) and mass <= most:
+            return {"mass": float(mass), "shape": None}
+    return None
 
 
 def no_lighter(goal, tries, best, refused=(), least=0.0, say=None):
@@ -439,6 +445,20 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None):
     else:
         why = "no lighter one was found"
     return "It is stronger than asked, a safety factor of %s for %s: %s." % (fmt(best["found"], 3), fmt(goal["safety"], 3), why)
+
+
+def no_stronger(goal, tries, refused=(), most=float("inf")):
+    """Why no heavier body was made of a part that is below what was asked, a sentence, or "" (its weight was typed)."""
+    if goal["goal"] != LIGHT and goal.get("mass") or not tries:
+        return ""
+    checked, failed, heavy = len(tries), len(refused), max(t["mass"] or 0.0 for t in tries)
+    count = "%d %s checked%s" % (checked, "body was" if checked == 1 else "bodies were",
+                                ", %d more did not come out sound" % failed if failed else "")
+    if checked + failed >= TRIES:
+        return "All %d tries are used up: %s." % (TRIES, count)
+    if heavy * THICKER_BY > most:
+        return "The space has no room for much more than that (%s)." % count
+    return "The shapes that were found cannot be made any heavier, and no other weight was left to try (%s)." % count
 
 
 def short_words(words):

@@ -1528,6 +1528,10 @@ class Run:
         words = core.no_lighter(task.wish["goal"], task.tries, best, task.refused, self.kept_volume * weight)
         return [words] if words else []
 
+    def _no_stronger(self, task):
+        weight = (task.wish["material"]["density"] or 0.0) * 1e-9
+        return core.no_stronger(task.wish["goal"], task.tries, task.refused, WHOLE * self.whole_volume * weight)
+
     def _judge(self, task, found, check):
         """The real study's answer: another try, or the outcome."""
         box, goal = self._box, task.wish["goal"]
@@ -1631,7 +1635,7 @@ class Run:
         if state == core.UNCHECKED:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
         elif state == core.BELOW:
-            why = " ".join(x for x in (_below(wish["goal"], found), self._heavier(task), self._weakest(found)) if x)
+            why = " ".join(x for x in (_below(wish["goal"], found), self._no_stronger(task), self._heavier(task), self._weakest(found)) if x)
         elif state == core.UNMADE and box["make"]["level"] == 2:
             why = "%s: %s" % (core.state_text({"state": state, "make": box["make"], "making": wish["making"]}), box["make"]["words"])
         elif state == core.UNMADE:
