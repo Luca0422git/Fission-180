@@ -939,7 +939,7 @@ def part_move():
 @tp.picture("elec_part_flip.png")
 def part_flip():
     b = Board()
-    tp.camera((0.6, 1, 0.55))  # (from below: the back shows)
+    tp.camera("bottom")
     before = b.shot()
     b.edit(lambda d: b.ops.flip(d, [b.ops.footprint(d, "U1").uid]))
     return tp.before_after(before, b.shot("U1"), ("Back, before", "Back, after"))
