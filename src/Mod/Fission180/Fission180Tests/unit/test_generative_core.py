@@ -284,7 +284,7 @@ class Tries(unittest.TestCase):
         self.assertFalse(again(self.goal, 2.45, 2.4))
         self.assertTrue(again({"goal": "stiff"}, 1.1))
         self.assertFalse(again({"goal": "stiff"}, 1.83))
-        self.assertTrue(core.good({"goal": "stiff"}, {"safety": None}))
+        self.assertFalse(core.good({"goal": "stiff"}, {"safety": None}))  # (no factor, no pass)
         self.assertFalse(core.good(self.goal, {"safety": 1.99}))
 
     def test_the_first_stride_is_short(self):
@@ -343,6 +343,30 @@ class Tries(unittest.TestCase):
         self.assertTrue(core.flat(rows[2:]) and not core.flat(rows[:2]) and not core.flat(self.tries((1, 50.0, 2.6), (1, 45.0, 2.2))))
         rows = self.tries((2, 49.69, 2.12), (2, 46.0, 2.12), (3, 40.0, 1.0))  # (below where it should come, and it holds all the same)
         self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 0.95 * 46.0)
+
+    def test_a_kept_body_that_decides_is_no_reason_to_stop(self):
+        """A milled part (2026-12-24): three searches, all decided at the hole of Left, and near enough to the limit by the number."""
+        rows = [dict(t, decides="Left") for t in self.tries((1, 72.41, 2.40), (2, 61.61, 2.35), (3, 52.40, 2.28))]
+        self.assertEqual(core.decided(rows), "Left")
+        self.assertIsNone(core.next_try(self.goal, [dict(t, decides="") for t in rows], 18.9))
+        self.assertIsNone(core.next_try(self.goal, rows[:2] + [dict(rows[2], decides="Right")], 18.9))
+        new = core.next_try(self.goal, rows, 18.9)
+        self.assertEqual(new["shape"], 3)
+        self.assertAlmostEqual(new["mass"], 0.95 * 52.40)
+        # a weight that cannot be made, or gave no sound body: the middle towards the lightest that holds
+        middle = (new["mass"] * 52.40) ** 0.5
+        self.assertAlmostEqual(core.next_try(self.goal, rows[:2] + [dict(rows[2], stuck=[new["mass"]])], 18.9)["mass"], middle)
+        self.assertAlmostEqual(core.next_try(self.goal, rows, 18.9, refused=[{"mass": new["mass"], "shape": 3}])["mass"], middle)
+        # it goes on in longer steps while it holds ...
+        rows.append(dict(self.tries((3, 49.78, 2.27))[0], decides="Left"))
+        self.assertAlmostEqual(core.next_try(self.goal, rows, 18.9)["mass"], 0.9 * 49.78)
+        # ... one that does not hold ends that, and the lightest that holds stays the best
+        rows.append(dict(self.tries((3, 44.80, 1.20))[0], decides=""))
+        self.assertEqual(core.decided(rows), "")
+        after = core.next_try(self.goal, rows, 18.9)
+        self.assertTrue(after is None or 44.80 < after["mass"] < 49.78, after)
+        near = [dict(t, moved=0.095) for t in rows[:4]]  # (another limit would end it anyway)
+        self.assertIsNone(core.next_try(dict(self.goal, movement=0.1), near, 18.9))
 
     def test_the_thinnest_wall_asked_for_is_kept(self):
         rows = self.tries((1, 52.0, 2.5), (2, 44.2, 1.0), (3, 45.0, 1.0))

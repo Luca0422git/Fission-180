@@ -32,7 +32,7 @@ def cage_of(made, shape, keep, step, tell):
     """A finished body as a form: {"cage" (form_cage.Cage's text), "shape" (BREP text: the part it gives)}. made: .points, .triangles, .facts, .free (the smooth surface before it
     was cut to the space: points in mm, triangles). shape, keep: BREP texts of the space and the kept bodies. Runs in a
     background thread; tell(share, words) gives back False to stop. VoxelError where no sound form comes out."""
-    folder = tempfile.mkdtemp(prefix="fission180_form_")
+    folder = tempfile.mkdtemp(prefix="fission180_generative_%d_form_" % os.getpid())  # (generative._sweep knows the name)
     try:
         np.savez(os.path.join(folder, "in.npz"), points=made.points, triangles=made.triangles, free_points=made.free[0], free_triangles=made.free[1])
         beside._write(folder, "in.json", json.dumps({"step": step, "volume": made.facts["volume"], "pieces": made.facts["pieces"], "keep": len(keep)}))
@@ -180,8 +180,8 @@ class _Read:
 def make(doc, obj, text, original, kept, like=None):
     """The outcome `obj` as a form: the new body (the caller has the undo step). text: its cage; original, kept: Part shapes in the
     design's axes; like: a body whose component it goes into."""
-    from . import insert, shape_study_body, voxel_form
+    from . import generative, insert, shape_study_body, voxel_form
 
-    label = insert._unique_label(doc, "Design from %s" % obj.Label, set())
+    label = insert._unique_label(doc, generative._body_name(obj), set())
     row = {"cage": text, "original": original, "kept": kept}
     return voxel_form.make(doc, label, row, shape_study_body._container(like))

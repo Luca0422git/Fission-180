@@ -333,7 +333,7 @@ class WaysPanel(_Panel):
         mine = ways[core.PRINT]
         self.print = self.tick("Print", "3D print", mine["on"], "The part grows so that it needs few or no supports")
         self.up, box = self.ticks("Up", sides, mine["up"])
-        self.angle = _spin(PREFIX + "Angle", 0.0, 80.0, mine["angle"], 0, " deg", 5.0,
+        self.angle = _spin(PREFIX + "Angle", *core.ANGLES, mine["angle"], 0, " deg", 5.0,
                            "Faces that hang over flatter than this need supports (45 for most printers)")
         self.layout.addRow(self.print)
         self.layout.addRow("Build Direction", box)

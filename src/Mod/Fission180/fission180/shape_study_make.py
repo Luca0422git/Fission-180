@@ -18,7 +18,9 @@ from .simulation_core import SimulationError
 SCRIPT = """# -*- coding: utf-8 -*-
 import sys
 sys.path.insert(0, {package!r})
-from fission180 import shape_study_make
+import threading
+from fission180 import own_process, shape_study_make
+threading.Thread(target=own_process._with_the_parent, args=({folder!r}, {parent}), daemon=True).start()
 shape_study_make.work({folder!r})
 """
 
@@ -82,7 +84,7 @@ def _read(folder, name):
 def _run(folder, command, tell, code=SCRIPT):
     package = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     script = os.path.join(folder, "make_body.py")
-    _write(folder, "make_body.py", code.format(package=package, folder=folder))
+    _write(folder, "make_body.py", code.format(package=package, folder=folder, parent=os.getpid()))
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with open(os.path.join(folder, "make.log"), "wb") as out:
         process = subprocess.Popen([command, script], stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,

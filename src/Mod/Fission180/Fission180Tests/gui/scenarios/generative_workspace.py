@@ -166,6 +166,8 @@ def objective():
 def ways():
     tick("Print")
     tick("Mill")
+    angle = field("Angle", QtWidgets.QAbstractSpinBox)
+    h.check("no overhang angle that no print has", (angle.minimum(), angle.maximum()) == (20.0, 70.0), (angle.minimum(), angle.maximum()))
     h.shot("ways")
     st.ok()
     on = [k for k, v in gen().settings(study())["ways"].items() if v["on"]]
@@ -318,9 +320,36 @@ def in_design():
     h.check("the timeline is as low as before Explore", high < 120, high)
 
 
+def too_weak():
+    """Its limits were raised since: Explore says so at once, and so does the body somebody still makes of it."""
+    keep["doc"].undo()
+    gen().change_settings(study(), {"light": {"safety": 9.0}})
+    explore().open_explore(study())
+    window = explore().window("explore")
+    h.check("today's limits judge them", window.rows and all(r["state"] == "below" for r in window.rows), [r["state"] for r in window.rows])
+    h.check("none is recommended", window.best is None, window.best)
+    h.shot("explore weak")
+    st.click_widget(window.make_body)
+
+
+too_weak.done = lambda: made_bodies() != []
+too_weak.done_what = "the weak outcome as a body"
+
+
+def weak_made():
+    from fission180 import commands
+
+    h.check("the body's name says it", made_bodies()[0].Label.endswith("(below its limits)"), made_bodies()[0].Label)
+    h.check("and the message at the mouse", "does not meet what was asked" in (commands._TOLD["msg"] or ""), commands._TOLD["msg"])
+    h.shot("weak made")
+    keep["doc"].undo()
+    gen().change_settings(study(), {"light": {"safety": 2.0}})
+    h.check("changed back: they hold again", any(r["state"] == "meets" for r in gen().rows(study())))
+
+
 steps = [design] + ws.leg("menu", lambda: ws.menu("generative"), "generative") + [new_study, keep_left, keep_right, avoid_one, space_set, loads]
 steps += [dialog("Objective"), objective, dialog("Ways of Making"), ways, undone, dialog("Study Materials"), materials]
 steps += [dialog("Symmetry", "DESIGN SPACE"), look("symmetry"), dialog("Study Settings", "STUDY"), look("settings")]
-steps += [space, space_seen, generate, go, generated, explored, table, chart, close, make, made, make_form, form_made]
+steps += [space, space_seen, generate, go, generated, explored, table, chart, close, make, made, make_form, form_made, too_weak, weak_made]
 steps += ws.leg("menu_design", lambda: ws.menu("design"), "design") + [in_design]
 h.run("generative_workspace", steps, paced_by="state")

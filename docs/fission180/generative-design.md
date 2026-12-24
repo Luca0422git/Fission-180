@@ -39,9 +39,9 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
 | Way | What it means for the shape |
 |---|---|
 | **Unrestricted** | Any shape. Often the lightest, and the hardest to make. |
-| **3D print** | No overhang flatter than the angle you type (45° suits most printers), so it needs no supports inside. Tick several build directions to compare them. |
+| **3D print** | No overhang flatter than the angle you type (45° suits most printers), so what grows needs no supports. 20° to 70°. A body you keep may still need some; the part says so. Tick several build directions to compare them. |
 | **Milling** | The tool reaches every place from the sides you tick, and nothing is narrower than the tool. Inside corners are as round as the tool. |
-| **Cutting** | The same outline all the way through, for a laser or a waterjet: walls of straight and round pieces that run into one another. The sheet is as thick as what the kept bodies share along the cut, level with their faces. |
+| **Cutting** | The same outline all the way through, for a laser or a waterjet: walls of straight and round pieces that run into one another. The sheet is as thick as what the kept bodies share along the cut, level with their faces. A kept body that stands out of the sheet cannot be cut in one go: Pre-check names it, and the part is not recommended. |
 
 ## Generate
 
@@ -74,12 +74,22 @@ is searched. When the part holds, lighter ones are tried. Six weights are checke
 - **Makeable** is measured on the finished part. A milled part whose surface the cutter does not reach everywhere (more than
   1 %) says how much is left, and is not recommended. What only the bodies you keep are to blame for is named apart. Round holes in
   them are taken as drilled.
-- "Out of date" means that you changed the study or a body since. Generate again.
+- **Every part is judged by today's limits.** Raise the safety factor from 2 to 4, and the parts made for 2 say "Below the limits" at
+  once, without a new run; put it back, and they hold again. A part that comes close to a limit it was not made for says "Not checked"
+  until you generate again, because it was not checked finely enough for that limit.
+- "Out of date" means that another part would come out today, so generate again. That is after a change of the space, the loads, the
+  kept or avoided bodies or their material, and after a change of how it is made: print angle, build direction, cutter, sheet. It is
+  never recommended. A part that is too weak as well says both.
+- A material without a known strength (concrete, or your own without a yield strength) gives no safety factor. Such a part is never
+  recommended; Pre-check says it before.
+- The **clearance** round an avoided body is exact for most bodies. Round one whose shape cannot be widened exactly (some smooth blends)
+  the grid's cubes keep it, and it is measured on the finished part: a part that comes nearer is not recommended.
 
 ## Into your design
 
 - **Make a Body of It**: a solid. Its kept bodies are exactly the ones you drew, so your bolts fit. Add holes and fillets, make a
-  drawing, export it.
+  drawing, export it. It is of the material the part was checked with. A body of a part that is too weak, out of date or not as you
+  asked says so in its name, such as "Design from Outcome 1 (below its limits)".
 - **Make an Editable Form of It** (grey for now: it is still being tried on real parts) puts a form into the design that you push and pull (Edit Form). A second step in the timeline, "Cut
   to the Original", keeps the avoided bodies and the bolts' rooms free and the kept bodies exact, however you pull it. The form is a
   little off the body that was checked, so it gets a Static Stress study of its own; the outcome's text says what it found ("As an

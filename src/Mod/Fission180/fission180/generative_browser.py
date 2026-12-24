@@ -149,7 +149,7 @@ def _outcomes(study):
             "%s: %s, %s" % (r["title"], core.way_text(r["making"]), score.format_quantity(r["mass"], "mass", 3, units["mass"])),
             "gen_outcome", OUTCOME, r["name"], None, study=study.Name, object_label=r["title"],
         )  # fmt: skip
-        tips = [r["material"], core.state_text(r)]
+        tips = [r["material"], core.status(r)]
         if best is not None and best["name"] == r["name"]:
             node["active"] = True
             tips.insert(0, "Recommended")
@@ -158,7 +158,7 @@ def _outcomes(study):
             tips.append(shape_study.spoken(study.Document)(r["why"]))
         if r["stale"]:
             node["status"] = "warning"
-            tips.append("Out of date: the study or a body was changed since. Generate again.")
+            tips.append(shape_study.spoken(study.Document)(r["stale_why"]))
         node["tip"] = ". ".join(t.rstrip(".") for t in tips if t)
         kids.append(node)
     return _node("%s:%s" % (OUTCOMES, study.Name), "Outcomes" if kids else "Outcomes: none yet", "gen_explore", OUTCOMES, None, None,

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Generative Design from the study to the body in the design with the real optimizer, mesher and Static Stress study (no
 stand-ins), in real FreeCAD, no window. Prints "generative real BAD <what>" for every failed check and "generative real
-done <n>" at the end. One outcome a run, about three minutes on a coarse grid; run by
+done <n>" at the end. One outcome a run, on a coarse grid; run by
 Fission180Tests/unit/test_generative_real_freecad.py:
 
     freecadcmd -c "from Fission180Tests.headless import generative_real_check as c; c.one('free')"

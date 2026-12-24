@@ -153,8 +153,8 @@ _offer(
     "simulate",
     "GENERATIVE DESIGN > EXPLORE > Explore",
     "The outcomes of a generative study: mass, safety factor, largest movement and stress of its Static Stress check, how well "
-    "it can be made, whether it meets what was asked, and the recommended one with the reason. One that fails is listed but "
-    "never recommended; out_of_date: the study or a body was changed since. show: outcomes to show side by side in the 3D view.",
+    "it can be made, whether it meets today's limits, and the recommended one with the reason. One that fails is listed but "
+    "never recommended; out_of_date: why another part would come out now (generate again). show: outcomes to show side by side in the 3D view.",
     schema(
         {
             "study": _study(),

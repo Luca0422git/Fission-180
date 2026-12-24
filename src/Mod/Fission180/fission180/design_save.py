@@ -529,6 +529,9 @@ def save(
     Raises SaveError with the design on disk, its name and its file name as they were."""
     if saving():
         raise SaveError("another save is still running")
+    from . import generative
+
+    generative.drop_orphans(doc)  # (what Undo of a generative study left, megabytes each)
     design = str(path or doc.FileName or "")
     if not design:
         raise SaveError("the design has no file yet")

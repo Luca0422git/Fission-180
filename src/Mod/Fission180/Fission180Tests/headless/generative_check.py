@@ -148,6 +148,8 @@ class Check:
             "cases": [{"id": "1", "label": "Load Case 1", "safety": 2.0, "movement": 0.2, "stress": 100.0}],
             "notes": [],
         }
+        if STATE.get("at"):
+            self.result["at"] = STATE["at"]
         return "done"
 
     def cancel(self):
@@ -542,7 +544,7 @@ def again(doc, study, left, right):
     doc.recompute()
     check(not any(r["stale"] for r in gen.rows(study)), "changed back: they hold again")
     gen.change_settings(study, {"materials": ["steel"]})
-    check(not any(r["stale"] for r in gen.rows(study)), "another list of materials does not touch them")
+    check(all(r["stale"] == (r["material"] != "Steel") for r in gen.rows(study)), "a material that is not asked for any more: out of date, the others are not", [(r["material"], r["stale"]) for r in gen.rows(study)])
     item = sim.items(study, "load")[0]
     sim.update_item(item, opts=dict(sim.item_data(item)["options"], magnitude=900.0))
     check(all(r["stale"] for r in gen.rows(study)), "another force does")
@@ -644,6 +646,14 @@ def corrected():
     run, row = go(1.6, searches=1)
     steps = [c.result["mass"] for c in Check.seen if c.result and c.level == 0][:-1]
     check(len(steps) > 3 and steps[-1] < 0.8 * steps[0] and row["mass"] == min(steps), "a strength that does not answer to the weight: down in weight all the same", (steps, row["mass"]))
+    label, body = run.space.kept_names[0], run.space.keep[0]
+    STATE["at"] = list(body.Vertexes[0].Point)
+    Check.seen.clear()
+    run, row = go(1.12)  # (three searches, near enough to the limit by the number, and always decided at a kept body)
+    STATE["at"] = None
+    check(row["tries"] == core.TRIES and row["mass"] == min(c.result["mass"] for c in Check.seen if c.result), "a kept body decides: every weight is used", (row["tries"], row["mass"]))
+    check(all(c.like is not None for c in Check.seen[1::2]) and len(Check.seen) == 2 * core.TRIES, "and each one is checked on a finer mesh too", len(Check.seen))
+    check(any("%s, a body you keep, decides it" % label in n for n in row["notes"]), "and it is said", row["notes"])
     STATE["thin"] = 0.93
     Check.seen.clear()
     run, row = go(1.6, searches=1)
@@ -1025,18 +1035,11 @@ def refusal():
         check("Nothing is left" in str(exc), "a refused body is known as one", exc)
 
 
-def main():
-    import inspect
+def run(parts):
+    """The parts one after the other: one that stops is a failed check, and the others still run."""
     import traceback
 
-    try:
-        inspect.signature(gen.ENGINE["optimize"]).bind("problem", "options", "progress")
-        check(True, "the real optimizer takes what a try gives it")
-    except TypeError as exc:
-        check(False, "the real optimizer takes what a try gives it", exc)
-    stand_in()
-
-    for one in (studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal):
+    for one in parts:
         start = time.time()
         try:
             one()
@@ -1045,3 +1048,15 @@ def main():
             traceback.print_exc()
             check(False, one.__name__, "stopped: %s" % traceback.format_exc().replace("\n", " | "))
     print("generative done %d" % _count[0], flush=True)
+
+
+def main():
+    import inspect
+
+    try:
+        inspect.signature(gen.ENGINE["optimize"]).bind("problem", "options", "progress")
+        check(True, "the real optimizer takes what a try gives it")
+    except TypeError as exc:
+        check(False, "the real optimizer takes what a try gives it", exc)
+    stand_in()
+    run((studies_apart, checks_before, the_space, sheets, mouths, no_strips, faces_that_stay, outcomes_made, corrected, poor_ones, cancelled, the_real_study, undone, a_form, renumbered, turned, thin_ones, others_stay, refusal))
