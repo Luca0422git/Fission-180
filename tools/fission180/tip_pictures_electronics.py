@@ -1327,6 +1327,33 @@ def split():
     return halves(b, box, change)
 
 
+@tp.picture("elec_pcb_replace.png")
+def pcb_replace():
+    b = Board2D(routed=False)
+    b.choose("R1")
+
+    def change():
+        window = b.page.replace()
+        window.search.setText("r_1206")
+        if not window.choose("R_1206"):
+            raise RuntimeError("no such footprint")
+        b.accept(window)
+        b.choose("R1")
+
+    return halves(b, (8, -2, 20, 14), change)
+
+
+@tp.picture("elec_pcb_dimension.png")
+def pcb_dimension():
+    b = Board2D()
+    b.page.start_dimension()
+    for x, y in ((0, 10), (30, 10), (15, 23.5)):
+        b.click(x, y)
+    b.page.select()
+    b.canvas.choose([])
+    return b.look((-4, -1.5, 34, 26))
+
+
 @tp.picture("elec_pcb_miter.png")
 def pcb_miter():
     b = Board2D(routed=False, placed=False)

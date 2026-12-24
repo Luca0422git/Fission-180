@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 821 / 857 (95.8%)**
+**Fusion commands present: 823 / 857 (96.0%)**
 
-In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **820 / 841 (97.5%)**.
+In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **822 / 841 (97.7%)**.
 
 What the number means:
 
@@ -179,15 +179,15 @@ What the number means:
 | | AUTOMATE | 2 | 1 | 50.0% |
 | | LIBRARY | 2 | 2 | 100.0% |
 | | SELECT | 5 | 5 | 100.0% |
-| **ELECTRONICS 2D PCB** | all | **60** | **47** | **78.3%** |
+| **ELECTRONICS 2D PCB** | all | **60** | **49** | **81.7%** |
 | | SWITCH | 3 | 2 | 66.7% |
 | | PLACE | 5 | 5 | 100.0% |
 | | ROUTE | 9 | 8 | 88.9% |
 | | QUICK ROUTE | 6 | 3 | 50.0% |
 | | UNROUTE | 4 | 4 | 100.0% |
 | | COPPER POUR | 3 | 3 | 100.0% |
-| | MODIFY | 12 | 8 | 66.7% |
-| | DOCUMENT | 7 | 6 | 85.7% |
+| | MODIFY | 12 | 9 | 75.0% |
+| | DOCUMENT | 7 | 7 | 100.0% |
 | | RULES | 6 | 5 | 83.3% |
 | | MANUFACTURING | 5 | 3 | 60.0% |
 | **ELECTRONICS 3D PCB** | all | **7** | **6** | **85.7%** |
@@ -220,7 +220,7 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - PLACE > Insert Electronic Design (greyed, not sure)
 - AUTOMATE > Run ULP (greyed)
 
-### ELECTRONICS 2D PCB (13)
+### ELECTRONICS 2D PCB (11)
 
 - SWITCH > Push to 3D PCB with Options (greyed)
 - ROUTE > Meander (greyed)
@@ -229,9 +229,7 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - QUICK ROUTE > QuickRoute Smooth (greyed)
 - MODIFY > Align
 - MODIFY > Distribute
-- MODIFY > Replace (greyed)
 - MODIFY > Slice (greyed)
-- DOCUMENT > Dimension (greyed)
 - RULES > Design Preferences (greyed, not sure)
 - MANUFACTURING > CAM Processor (greyed)
 - MANUFACTURING > Export ODB++ (greyed)

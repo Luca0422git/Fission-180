@@ -568,6 +568,12 @@ BOARD = {
         "Give a trace a corner.", "The piece becomes two that meet where you click. Drag either one to make the trace go another way.",
         ["Click Split.", "Click on the trace where it gets a corner.", "Press Esc, then drag a piece."], "split",
     ),
+    "Fission180_ElecPcbReplace": _tip(
+        "Give parts another footprint: a smaller resistor, another package.",
+        "Place, turn, name and value stay, and so do the nets. Traces stay where they are: where they no longer reach a pad an airwire shows it.",
+        ["Choose one part, or several alike.", "Click Replace.", "Type a few letters, such as 0603, and choose the footprint.", "Click Replace in the window."],
+        "pcb_replace", "The schematic's part gets the new footprint too.", "Only footprints with the same pins are listed.",
+    ),
     "Fission180_ElecPcbMiter": _tip(
         "Cut off or round the corner of a trace.",
         "The corner becomes a slanted piece or an arc of the size you type. The trace stays connected.",
@@ -612,6 +618,12 @@ BOARD = {
         ["Click Polygon Shape.", "Click the corners.", "Press Enter, or click the first corner again."], "pcb_polygon",
     ),
     # ------------------------------------------------------------------ RULES
+    "Fission180_ElecPcbDimension": _tip(
+        "Draw a dimension: a line with arrows and the distance.",
+        "For the drawing of the board and for the person who makes the case. It measures between two places; ends of traces, pads and corners are caught.",
+        ["Click Dimension.", "Click the first place, then the second.", "Click where the line goes."],
+        "pcb_dimension", "Straight, Horizontal or Vertical and the layer are in the Inspector.", "On the layer Drawings it is not printed on the board.",
+    ),
     "Fission180_ElecPcbRules": _tip(
         "Say what your board maker can make.",
         "Least distances, trace widths and holes. Routing, pours and the check all keep to these numbers. The makers list them on their websites.",
