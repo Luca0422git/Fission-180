@@ -1044,7 +1044,7 @@ def bundled(multiple, name, count, nets):
         raise RuntimeError("nothing was routed")
     b.page.select()
     b.canvas.choose([])
-    return b.look((98, 0, 130, 21))
+    return b.look((97.5, -1.5, 130.5, 20.5))
 
 
 @tp.picture("elec_pcb_pair.png")
@@ -1119,7 +1119,7 @@ def quick_net():
     from fission180.ecad import parts
 
     b = Board2D(routed=False, placed=False, outline=False)
-    spots = {"R1": (101, 5), "R2": (106, 11), "R3": (101, 17)}
+    spots = {"R5": (101, 5), "R6": (106, 11), "R7": (101, 17)}
 
     def put(design):
         got = []
@@ -1131,7 +1131,7 @@ def quick_net():
 
     b.do(put)
     b.canvas.choose([])
-    (x1, y1), (x2, y2) = b.pad("R1", 2), b.pad("R2", 2)
+    (x1, y1), (x2, y2) = b.pad("R5", 2), b.pad("R6", 2)
 
     def change():
         b.page.quick_route(True)
