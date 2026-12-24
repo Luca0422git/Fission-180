@@ -712,6 +712,12 @@ class Layers:
                 'The font "%s" of the text "%s" on %s is not known here: the text is written in Fission 180\'s own letters.'
                 % (style.face, text.replace("\n", " ")[:40], layer)
             )
+        unknown = "".join(sorted({c for c in stroke_font.shown(text) if c > " " and not stroke_font.has(c)}))
+        if unknown:
+            self.note(
+                "Fission 180's letters have no %s: the text \"%s\" on %s is written with a box in that place."
+                % (unknown[:20], text.replace("\n", " ")[:40], layer)
+            )
         pen = stroke_font.thickness(style)
         chains = stroke_font.strokes(text, style, x, y, angle)
         if knockout:

@@ -293,7 +293,7 @@ def _same(original, ours, ask):
         start = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), 0)
         return "%s... ORIGINAL %s OURS %s" % (a[:60], a[max(0, start - 100) : start + 100], b[max(0, start - 100) : start + 100])
     differ = ["- " + one for one in (a - b)] + ["+ " + one for one in (b - a)]
-    return "%d differ: %s" % (len(differ), "\n      ".join(one[:300] for one in sorted(differ, key=lambda s: s[2:])[:6]))
+    return "%d differ: %s" % (len(differ), "\n      ".join(one[:300] for one in sorted(differ, key=lambda s: s[2:])[:60]))
 
 
 def check_library(path, with_kicad=True):
