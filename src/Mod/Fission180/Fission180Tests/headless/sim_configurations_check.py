@@ -488,7 +488,7 @@ def any_order():
 def noise_is_no_change():
     """A size reached by other ways leaves other rounding noise in the sketch: the fingerprint
     does not see it, also where a corner lies on the edge between two roundings (1/32 in), but it
-    sees a real change of 0.001 mm; what was solved before 2026-12-23 stays in date."""
+    sees a real change of 0.001 mm; what was solved before 2026-12-24 or 2026-12-23 stays in date."""
     for long in (150, 0.79375 * 120, 12.34565 * 5):
         cantilever("Noise", length="%.12g mm" % long, column=None)
         study = study_now()
@@ -502,13 +502,58 @@ def noise_is_no_change():
             marks.add(sim.signature(study))
         check(len(marks) == 1, "%g mm: one fingerprint, whatever the way" % long, marks)
         check(not sim.out_of_date(study), "%g mm: still in date" % long)
-        before = sim._fingerprint(study)[1]
-        sim._save(study, "Fission180SimResult", dict(sim.summary(study), signature=before))
-        check(not sim.out_of_date(study), "%g mm: solved before the change" % long)
+        for before in sim._fingerprint(study)[2:0:-1]:
+            sim._save(study, "Fission180SimResult", dict(sim.summary(study), signature=before))
+            check(not sim.out_of_date(study), "%g mm: solved before the change" % long)
         m.call("set_parameter", name="long", value="%.12g mm" % (long + 0.001))
         check(sim.out_of_date(study), "%g mm: 0.001 mm more is a change" % long)
         App.closeDocument(App.ActiveDocument.Name)
     m.new("End")
+
+
+@case
+def the_same_on_both_sides():
+    """Changes that keep volume, area, box, faces and the middle: two holes moved apart, two holes turned about the middle, in
+    one body or in one of two pieces; as the only body, in a moved component, and after saving and opening. (No solve.)"""
+    import tempfile
+
+    import Part
+
+    from .sim_benchmarks import make_body, one_face
+
+    def plate(off, more=False, across=False):
+        out = Part.makeBox(100, 100, 10)
+        for side in (-off, off):
+            at = App.Vector(50, 50 + side, 0) if across else App.Vector(50 + side, 50, 0)
+            out = out.cut(Part.makeCylinder(5, 10, at))
+        return Part.makeCompound([out, Part.makeBox(5, 5, 5, App.Vector(200, 0, 0))]) if more else out
+
+    for words, kind in (("one solid", {}), ("two solids", {"more": True}), ("in a component", {})):
+        doc = App.newDocument("Sides")
+        body = make_body(doc, plate(10, **kind), "Plate")
+        if words == "in a component":
+            part = doc.addObject("App::Part", "Comp")
+            part.addObject(body)
+            part.Placement = App.Placement(App.Vector(50, 60, 70), App.Rotation(App.Vector(1, 2, 3), 35))
+            doc.recompute()
+        study = sim.create_study(doc, "static_stress", None, [body])
+        sim.add_item(study, "constraint", "fixed", [(body, one_face(body, lambda f: abs(f.CenterOfMass.x) < 1e-6))])
+        now, meshes = sim._fingerprint(study), sim._mesh_signatures(study)
+        check(len(set(now)) == 3 and len(meshes) == 3, "%s: now, and two older ways" % words)
+        for other, shape in (("20 mm apart to 76", plate(38, **kind)), ("0.02 mm apart", plate(10.01, **kind)),
+                             ("turned a quarter", plate(10, across=True, **kind))):
+            body.BaseFeature.Shape = shape
+            doc.recompute()
+            check(not sim.same_signature(study, now[0]) and sim.mesh_signature(study) != meshes[0], "%s, %s: a change" % (words, other))
+        body.BaseFeature.Shape = plate(10, **kind)
+        doc.recompute()
+        check(sim._fingerprint(study) == now and sim._mesh_signatures(study) == meshes, "%s: back as it was, one fingerprint" % words)
+        path, name = os.path.join(tempfile.mkdtemp(), "sides.FCStd"), study.Name
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        check(sim._fingerprint(doc.getObject(name)) == now, "%s: saved and opened, one fingerprint" % words)
+        App.closeDocument(doc.Name)
 
 
 @case
