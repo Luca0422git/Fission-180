@@ -16,7 +16,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 | Numbers that do not add up are never judged | when more than 5 % of the heat is missing, no part is called fine or too hot, whatever the solver says of itself |
 | A wall that is too thin for the calculation is never quietly left out | the study does not solve then and names the part; checked on grids made by hand (`lost_on_the_grid`) and on closed cases of 12 to 120 cm with 1, 2 and 3 mm walls |
 | A grille clicked on a plain wall or lid opens only that wall, not the side walls, the floor or a rib behind it | `cooling_setup_check`, case `grille_not_drawn` |
-| A grid that is too coarse is not trusted | when a finer or coarser grid would change a part a lot, the study says "Not judged: use a finer grid" in the table, on the model, in the report and in Claude's answer (`few_cells`) |
+| A grid that is too coarse is not trusted | when another grid changes a part a lot, the study does not call it cool enough but says "Not judged: use a finer grid" (over its limit: "Too hot (use a finer grid to be sure)"), in the table, on the model, in the report and in Claude's answer (`few_cells`) |
 | Undo, save and reopen, out of date, clone, Cancel, inches (°F, BTU/h, CFM) | `cooling_setup_check` |
 | Claude sets it up, solves it and reads it alone | `cooling_check`, case `by_ai`, and a recipe in the AI docs |
 
@@ -24,7 +24,8 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 
 - **With a fan the answer may be "did not settle".** Air behind a fan often keeps swinging. When it swings evenly
   that is fine: the study gives both numbers and judges by the higher one. When it does not come back to the same numbers it shows red,
-  and no part is judged. In the test case the air came to rest, on the small grid and on the Normal one.
+  and no part is judged. In the test case the air came to rest on the small grid and kept swinging evenly on the
+  Normal one.
 - **Parts that stand alone in a fan's air come out too hot.** A measured heated bar warmed up to about 45 % less than calculated.
   The cause is not found. It errs on the safe side, and the results of every case with a fan say it.
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results
