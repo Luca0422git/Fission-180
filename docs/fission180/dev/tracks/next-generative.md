@@ -38,7 +38,8 @@ part says how many that were.
 ## What I decided
 
 - **A narrow pass is not a pass yet.** Under 1.25 times the safety factor asked, the part is checked again on a finer mesh and the lower
-  number counts (the rule of Shape Optimization). So the parts aim at 1.3 times what was asked and are a little heavier for it.
+  number counts (the rule of Shape Optimization). The search begins at 1.3 times what was asked; once a part holds, the next ones aim at
+  1.1 times. A lightest part that ends above 1.15 times says why it got no lighter, one that ends too weak why it got no stronger.
 - When the check says too weak, the ribs get evenly thicker, or another shape is searched, six bodies at most. A body that does not come out
   sound, or that no study can be made of, counts as one of the six; the search goes on with another weight, and the part says how many
   were left out. It also says how much weight thicker ribs added; it can never get heavier than 98 % of the solid space.
@@ -46,6 +47,10 @@ part says how many that were.
   counted apart. Inside corners round an avoided body get the cutter's radius.
 - A part whose check gives no answer is "Not checked", never green.
 - A part whose search could not keep everything that was asked (too thin, not makeable that way) says so and is never recommended.
+- **What is held or pushed has to stay bare.** A constraint or load on a face that new material could cover by more than a quarter is
+  refused before Generate, with the face and the cure (the first jet engine bracket was held at the outside of its bolts' rings, and
+  its numbers meant nothing). A finished part that lost more than a quarter of such a face gets no safety factor.
+- Before Generate the window says how long it may take: from the last run on that computer, else from a measured small part.
 - Cut parts come from one sheet, as thick as what the kept bodies share along the cut. The part says how thick that is.
 - Headset and phone leave this workspace out, like Simulation: the solver and SciPy are not there. A design with such parts opens
   there and keeps them.
