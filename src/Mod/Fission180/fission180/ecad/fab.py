@@ -11,6 +11,7 @@ the files before it writes them does the steps by itself: filled(), make_all(che
 import io
 import math
 import os
+import re
 import time
 import zipfile
 from dataclasses import dataclass, field
@@ -141,6 +142,9 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
         )
     _against_schematic(design, report)
     _not_counted(design, report, checked, found)
+    if any(via.kind != "through" for via in design.board.vias):
+        report.notes.append("Some vias do not go through the whole board (blind, buried or micro vias): many makers do not make them, or for much more "
+                            "money. Ask yours first.")
 
 
 _TOLD = {"unconnected_items", "invalid_outline"}  # said in words of their own
@@ -174,12 +178,13 @@ def _against_schematic(design, report):
 
 
 def _unfed(nets):
-    """[net]: with a name, with pins that want power, and nothing there could bring it: inputs and capacitors."""
+    """[net]: with a name, with chips that want power, and nothing there could bring it: inputs and capacitors."""
+    chips = re.compile(r"(U|IC|Q|D|LED)\d")
     out = []
     for net, pins in nets.nets.items():
         kinds = {kind.split("+")[0] for _part, _number, kind, _name in pins}
         if "power_in" in kinds and "power_out" not in kinds and not net.startswith(("Net-(", "unconnected-(")):
-            if all(kind.split("+")[0] in ("power_in", "input") or part[:1] == "C" and part[1:].isdigit() for part, _number, kind, _name in pins):
+            if all(kind.split("+")[0] in ("power_in", "input") and chips.match(part) or part[:1] == "C" and part[1:].isdigit() for part, _number, kind, _name in pins):
                 out.append(net)
     return out
 

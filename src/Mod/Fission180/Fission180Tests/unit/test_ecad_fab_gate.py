@@ -127,3 +127,10 @@ def test_the_window_and_the_assistant_get_the_same(lamp):
     order.look_over()
     report = order.files()[1]
     assert report.differences == 1 and "R2 (330)" in " ".join(report.problems)
+
+
+def test_a_hole_that_is_not_drilled_and_vias_few_makers_make(lamp):
+    on_board(lamp, "R1").pads[0].drill = 400_000
+    lamp.board.vias.append(m.Via(2 * MM, 2 * MM, kind="micro", net="GND"))
+    notes = said(lamp)[1]
+    assert "Pad 1 of R1 has a hole" in notes and "do not go through the whole board" in notes
