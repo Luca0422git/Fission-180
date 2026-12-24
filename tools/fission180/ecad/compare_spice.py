@@ -145,7 +145,9 @@ def main():
             print("%-14s FAILED: %s" % (path.stem, problem))
             bad += 1
             continue
-        small = [row for row in rows if not (row[0].startswith("i(") and row[2] < 1e-7)]
+        small = [row for row in rows if not (row[0].startswith("i(") and row[2] < 1e-7 or row[2] < 1e-6 and row[1] < 1e-6)]
+        if "* only the outer nets" in path.read_text():
+            small = [row for row in small if "." not in row[0]]
         worst = max(small, key=lambda row: row[3])
         state = "same" if worst[3] < 0.01 else "DIFFERS"
         bad += state != "same"

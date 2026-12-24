@@ -10,6 +10,7 @@ import pytest
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[n]) for n in (2, 0)]
 from fission180.ecad import parts, spice, spice_design  # noqa: E402
+from fission180.ecad.parts import behaviour  # noqa: E402
 
 LIBRARY = {part.name: part for part in parts.library().parts}
 
@@ -148,3 +149,58 @@ def test_a_drawn_blinker_blinks():
     assert any("U1" in note and "Does not show" in note for note in result.notes)
     lit = crossings(result, "I(R3)", 1e-3)
     assert lit[-1] - lit[-2] == pytest.approx(math.log(2) * 104e3 * 10e-6, rel=0.05)
+
+
+TRUTH = {"00": [1, 1, 1, 0], "02": [1, 0, 0, 0], "08": [0, 0, 0, 1], "32": [0, 1, 1, 1], "86": [0, 1, 1, 0], "04": [1, 0], "14": [1, 0]}
+
+
+def gate(number, deck, analysis="op", only=None):
+    """A 74HC chip with its pins at the nets n1, n2, ..., 0 and v."""
+    say = behaviour.gates(number, only)
+    kind, *words = analysis.split()
+    ends = " ".join({"7": "0", "14": "v"}.get(pin, "n" + pin) for pin in say["pins"])
+    return spice.run(spice.parse("X1 %s %s\n%s" % (ends, say["model"], deck), models=say["card"]), kind, words)
+
+
+@pytest.mark.parametrize("number", sorted(TRUTH))
+def test_the_gates_do_what_their_name_says(number):
+    _kind, units = behaviour.GATES[number]
+    for case, wanted in enumerate(TRUTH[number]):
+        lines = ["V1 v 0 5"] + ["Vin%d n%d 0 %d" % (pin, pin, 5 * (case >> k & 1)) for *ins, _out in units for k, pin in enumerate(ins)]
+        result = gate(number, "\n".join(lines))
+        assert [round(result["v(n%d)" % unit[-1]][0], 2) for unit in units] == [5 * wanted] * len(units)
+
+
+@pytest.mark.parametrize("supply, amps, low, high", [(4.5, 4e-3, 0.17, 4.3), (6, 5.2e-3, 0.15, 5.8)])
+def test_the_output_of_a_gate_under_load(supply, amps, low, high):
+    """TI's SN74HC00: the typical voltages at the output."""
+    pulled = gate("04", "V1 v 0 %g\nVi n1 0 %g\nI1 v n2 %g" % (supply, supply, amps), only=[2])["v(n2)"][0]
+    pushed = gate("04", "V1 v 0 %g\nVi n1 0 0\nI1 n2 0 %g" % (supply, amps), only=[2])["v(n2)"][0]
+    assert pulled == pytest.approx(low, abs=0.01) and pushed == pytest.approx(high, abs=0.02)
+
+
+def test_the_schmitt_trigger_has_two_thresholds_and_swings_with_a_resistor_and_a_capacitor():
+    trips = []
+    for start, end in ((0, 4.5), (4.5, 0)):
+        result = gate("14", "V1 v 0 4.5\nVi n1 0 0", "dc Vi %g %g %g" % (start, end, (end - start) / 300), only=[2])
+        trips += crossings(result, "v(n2)", 2.25, up=start > end)
+    assert trips == [pytest.approx(2.5, abs=0.03), pytest.approx(1.6, abs=0.03)]
+    result = gate("14", "V1 v 0 4.5\nR1 n2 n1 10k\nC1 n1 0 100n\n.ic v(n1)=0", "tran 20u 3m", only=[2])
+    rises = crossings(result, "v(n2)", 2.25)
+    assert rises[-1] - rises[-2] == pytest.approx(1e-3 * math.log(2.5 / 1.6 * (4.5 - 1.6) / (4.5 - 2.5)), rel=0.03)
+
+
+def test_the_delay_of_a_gate():
+    result = gate("00", "V1 v 0 5\nVa n1 0 PULSE(0 5 10n 1n 1n 40n 100n)\nVb n2 0 5\nCl n3 0 15p", "tran 0.2n 100n", only=[3])
+    down = crossings(result, "v(n3)", 2.5, up=False)[0] - crossings(result, "v(n1)", 2.5)[0]
+    up = crossings(result, "v(n3)", 2.5)[0] - crossings(result, "v(n1)", 2.5, up=False)[0]
+    assert 5e-9 < down < 15e-9 and 5e-9 < up < 15e-9
+
+
+def test_a_drawn_gate_takes_only_what_is_wired():
+    from test_ecad_script import made, part
+
+    design = made([part("74HC14 DIP-14", "U1", {"1": "IN", "2": "OUT"}), {**part("74HC14 DIP-14", "U1", {"14": "+5V", "7": "GND"}), "unit": 7}, part("Resistor 0805", "R1", {"1": "OUT", "2": "GND"}, value="1k")])
+    deck, result = spice_design.simulate(design, "op", {"IN": 0})
+    assert not deck.left_out and deck.models.count("\nM") == 6
+    assert 4.5 < result["V(OUT)"][0] < 5  # (5 mA through about 45 ohm)
