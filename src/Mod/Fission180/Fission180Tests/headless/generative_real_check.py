@@ -44,7 +44,7 @@ def studied(name="Real", aside=True, **settings):
     return doc, study, left, right, away
 
 
-def worked(study, limit=900):
+def worked(study, limit=2200):
     start = time.time()
     run = gen.generate(study)
     said = [""]

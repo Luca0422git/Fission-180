@@ -39,7 +39,7 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
 | **Unrestricted** | Any shape. Often the lightest, and the hardest to make. |
 | **3D print** | No overhang flatter than the angle you type (45° suits most printers), so what grows needs no supports. 20° to 70°. A body you keep may still need some; the part says so. Tick several build directions to compare them. A print much heavier than the unrestricted part says so: the extra often only holds up what would hang in the air, and another direction may save some of it. |
 | **Milling** | The tool reaches every place from the sides you tick, and nothing is narrower than the tool. Inside corners are as round as the tool. |
-| **Cutting** | The same outline all the way through, for a laser or a waterjet: walls of straight and round pieces that run into one another. The sheet is as thick as what the kept bodies share along the cut, level with their faces. A kept body that stands out of the sheet cannot be cut in one go: Pre-check names it, and the part is not recommended. |
+| **Cutting** | The same outline all the way through, for a laser or a waterjet: walls of straight and round pieces that run into one another. Round a body to avoid the part keeps a little more room, so its inside corners there are round too. The sheet is as thick as what the kept bodies share along the cut, level with their faces. A kept body that stands out of the sheet cannot be cut in one go: Pre-check names it, and the part is not recommended. |
 
 ## Generate
 
@@ -140,6 +140,9 @@ After you changed the body, check it again: SIMULATION > New Study > Static Stre
   bolt goes in, and choose it as one to avoid.
 - What grows onto a body you keep goes a little over that body's edges, in a round: a sharp corner there is where a part breaks first.
   Nothing grows in front of a flat face that is held or pushed either: something is screwed on or pushes there.
+- A body to avoid leaves its own sharp edges in a part of any shape, and in a 3D print, wherever the part lies against it. When the check
+  names such an inside corner as the weak place, give that body a fillet and generate again. Milling and Cutting round these corners by
+  themselves.
 - A part that comes out as a solid block: the load is too much for the material and the room.
 - A part with thin threads: type a thinnest wall in Study Settings. Then it is a limit. Without one a thin rib is only a note, and the
   check uses a finer mesh there when the rib has little to spare; a rib too thin for any mesh leaves the part "Not checked".
