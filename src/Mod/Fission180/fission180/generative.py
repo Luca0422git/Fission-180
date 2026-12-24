@@ -329,7 +329,8 @@ def _holes(shapes, box):
             mouth = centre + axis * end
             if any(s.isInside(mouth + axis * (way * 0.01 * radius), 1e-6, True) for s in shapes):
                 continue  # (the bottom of a hole that does not go through)
-            room = Part.makeCylinder(HEAD * radius, 2 * radius, mouth, axis * way).cut(shapes)
+            # (wider and wider: what grows beside it leans away from the bolt, and meets the end face without a sharp notch)
+            room = Part.makeCone(HEAD * radius, (HEAD + 2) * radius, 2 * radius, mouth, axis * way).cut(shapes)
             heads += [s for s in room.Solids if s.Volume > 0]
     return out, heads
 

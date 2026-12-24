@@ -114,6 +114,22 @@ class Cutter(unittest.TestCase):
             self.assertLess(line[PAD + 11] / (line[PAD + 11] - line[PAD + 12]), 0.3)  # (the surface runs inside the body)
             self.assertGreater(min(line[PAD : PAD + 11]), 0.05)  # (joined to what grew there)
 
+    def test_the_corner_beside_a_kept_body_is_rounded(self):
+        """A kept block and a plate that grew against it: the corner between them is rounded by about 2.5 cubes, nothing else moves."""
+        g = grid(20, 12, 16)
+        shape = [n + 2 * PAD for n in g.shape]
+        held = np.zeros(shape)
+        held[: PAD + 8] = 1.0
+        z = np.arange(shape[2]) + 0.5
+        depth = np.broadcast_to(PAD + 6.0 - z, shape).copy()  # (up to z = 6)
+        out = generative_mill.blended(depth, held)
+        more = np.maximum(np.minimum(out, 0.5), -0.5) - np.maximum(np.minimum(depth, 0.5), -0.5)
+        filled = more[PAD + 8 :, PAD + 6, :].sum()  # (cubes, for each layer)
+        self.assertLess(filled, (1 - np.pi / 4) * 3.0**2)
+        self.assertGreater(filled, (1 - np.pi / 4) * 2.2**2)
+        self.assertEqual(float(abs(out - depth)[PAD + 12 :].max()), 0.0)
+        self.assertEqual(float(abs(out - depth)[:, :, PAD + 10 :].max()), 0.0)
+
     def test_a_cut_part_has_one_outline(self):
         g = grid(30, 30, 8)
         field = plate(g, self.square) + 0.3 * np.random.default_rng(1).normal(size=[c + 2 * PAD for c in g.shape])

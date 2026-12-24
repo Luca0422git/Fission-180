@@ -257,8 +257,8 @@ def the_space():
     near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
     near(space.box[5], 15.0, "above too")
     # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep),
-    # less the room of a bolt's head d 16 round each of their four mouths, 5 mm to the box's end
-    heads = 4 * math.pi * (64 - 16) * 5
+    # less the room of a bolt's head round each of their four mouths: d 16, 5 mm on, at the box's end, d 26
+    heads = 4 * math.pi * 5 * ((8 * 8 + 8 * 13 + 13 * 13) / 3 - 4 * 4)
     near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20 - heads, "the space's volume")
     gen.change_settings(study, {"holes": False})
     filled = 90 * 30 * 20 - 10 * 10 * 20  # (the holes are free to grow into)
