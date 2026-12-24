@@ -246,8 +246,12 @@ class _Check:
             if "power_in" in kinds:
                 if "power_out" not in kinds:
                     pin = next(pin for pin in order if pin.kind == "power_in")
-                    self.add("power_pin_not_driven", "Nothing feeds the net %s: %s wants power. Join it to a power output, or put a "
-                             "power flag on the net where the power comes in." % (net, _pin(pin)), pin.use, [pin], _at(pin))  # fmt: skip
+                    if len(pins) == 1 and net.startswith("unconnected-("):  # (a made-up name: the person has never seen it)
+                        words = "Nothing feeds %s: it is a supply pin and joined to nothing. Join it to the supply." % _low(_pin(pin))
+                    else:
+                        words = "Nothing feeds the net %s: %s wants power. Join it to a power output, or put a power flag on the net " \
+                                "where the power comes in." % (net, _pin(pin))  # fmt: skip
+                    self.add("power_pin_not_driven", words, pin.use, [pin], _at(pin))
             elif "input" in kinds and not kinds & _DRIVES_AN_INPUT:
                 pin = next(pin for pin in order if pin.kind == "input")
                 self.add("pin_not_driven", "%s is an input, and no output drives it." % _pin(pin), pin.use, [pin], _at(pin))
@@ -768,6 +772,10 @@ def _pin(pin):
     if pin.drawn.power:
         return "The %s symbol" % m.field_value(pin.symbol, "Value")
     return "Pin %s%s of %s" % (pin.pin.number, " (%s)" % pin.name if pin.named else "", pin.reference)
+
+
+def _low(words):
+    return words[:1].lower() + words[1:]
 
 
 def _at(pin):
