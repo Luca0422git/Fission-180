@@ -6,7 +6,8 @@
   C  a click on a line shows the part; one on a finding opens the rule check's list there
   D  the button is closed: it is worked out again by itself; undo opens it
   E  the drawing changes: the verdict goes
-  F  Light, Neon Lights, Dark"""
+  F  Light, Neon Lights, Dark
+  G  a 555 that blinks an LED: the panel starts over time; at rest a line offers it; a click, and the verdict says how often it blinks"""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -177,7 +178,62 @@ e_looks.done_what = "worked out with the new resistor"
 
 def e_better():
     h.check("E2 with what the verdict proposed the lamp is right", not any(one.startswith(("D1", "R1")) for one in texts()), texts())
+
+
+def g_blinker():
+    from fission180 import electronics, transactions
+    from fission180.ecad import script_sch
+    from Fission180Tests.unit.test_ecad_script import BLINK
+
+    doc = App.newDocument("Blinker")
+    with transactions.undo_step(doc, "New Electronics Design"):
+        obj = electronics.create(doc, "Blinker")
+    with electronics.edit(obj, "Circuit") as design:
+        script_sch.run(design, BLINK)
+        script_sch.run(design, [{"do": "place", "part": "Pin header 1x02", "ref": "J2", "nets": {"1": "OUT", "2": "GND"}}])
+    lib("electronics_ui").show_design(obj)
+
+
+g_blinker.done = lambda: page() is not None and page().isVisible() and page().obj.Document.Name == "Blinker"
+g_blinker.done_what = "the blinker's schematic is open"
+
+
+def g_rest():
+    Gui.runCommand("Fission180_ElecSimulate")
+    h.settle()
+    h.check("G1 it starts over time, some blinks long", panel().kind.currentData() == "tran" and panel().rows["stop"].text() == "3 s", panel().kind.currentText())
+    panel().kind.setFocus()
+    QtTest.QTest.keyClick(panel().kind, QtCore.Qt.Key_Home)
+    h.settle()
+    h.check("G2 at rest, as the person wants it", panel().setup()["kind"] == "op", panel().kind.currentText())
+    QtTest.QTest.mouseClick(panel().run_button, LEFT)
+
+
+g_rest.done = solved
+g_rest.done_what = "the blinker's rest is worked out"
+
+
+def g_offer():
+    said = texts()
+    h.check("G3 no lamp is called dark", not any("dark" in one for one in said) and said[0].startswith("At rest cannot show whether D1 blinks"), said)
+    h.check("G4 the connectors in one line", "J1, J2: connectors, nothing to simulate." in said, said)
+    page().canvas.fit()
+    h.settle()
+    h.shot("blinker at rest")
+    click_line(lines()[0])
+
+
+g_offer.done = lambda: solved() and panel().ready.setup["kind"] == "tran"
+g_offer.done_what = "the click has worked it out over time"
+g_offer.timeout_s = 90
+
+
+def g_blinks():
+    said = texts()
+    h.check("G5 it says how often the lamp blinks", said[0].startswith("D1 blinks: 1.4 times a second, "), said)
+    h.check("G6 and so does the head over the curves", "D1 blinks." in page().results().verdict.text(), page().results().verdict.text())
+    h.shot("blinker over time")
     h.expect_no_errors("the verdict")
 
 
-h.run("elec_verdict", [a_circuit, b_simulate, b_look, c_click, d_closed, e_looks, e_better], paced_by="state")
+h.run("elec_verdict", [a_circuit, b_simulate, b_look, c_click, d_closed, e_looks, e_better, g_blinker, g_rest, g_offer, g_blinks], paced_by="state")

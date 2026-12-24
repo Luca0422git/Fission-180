@@ -6,6 +6,10 @@ as the fabrication files see it (ecad.items), hangs in the view of the board's b
 deleted with it, and is never picked: clicks go to the board. In between it is clear, so that the board's own colour and
 a face that is lit show through. Made again only when what is on it changed and the 3D view is looked at."""
 
+import hashlib
+import os
+import tempfile
+
 import FreeCAD as App
 
 from . import electronics, electronics_board3d, warn
@@ -125,22 +129,15 @@ def _node(design):
     material.specularColor.setValue(0.25, 0.25, 0.25)
     material.shininess = 0.4
     root.addChild(material)
-    high = electronics_board3d.top_of(design)
     for back in (False, True):
         image, box = image_of(design, back, everything=everything)
         if image is None:
             continue
         side = coin.SoSeparator()
         side.addChild(_texture(coin, image))
-        a, b = electronics_board3d.spot(design, box[0], box[3]), electronics_board3d.spot(design, box[2], box[1])
-        z = -ABOVE if back else high + ABOVE
-        corners = [(a.x, a.y), (b.x, a.y), (b.x, b.y), (a.x, b.y)]
-        spots = [(0, 0), (1, 0), (1, 1), (0, 1)]
-        if back:
-            corners.reverse()
-            spots.reverse()
+        _back, corners, spots = _sides(design, box)[back]
         coords = coin.SoCoordinate3()
-        coords.point.setValues(0, 4, [(x, y, z) for x, y in corners])
+        coords.point.setValues(0, 4, corners)
         uv = coin.SoTextureCoordinate2()
         uv.point.setValues(0, 4, spots)
         normal = coin.SoNormal()
@@ -153,6 +150,68 @@ def _node(design):
             side.addChild(one)
         root.addChild(side)
     return root
+
+
+def _sides(design, box, above=ABOVE):
+    """[(back, its four corners, where they are in its picture)] of the two pictures, in the board's own frame."""
+    high = electronics_board3d.top_of(design)
+    a, b = electronics_board3d.spot(design, box[0], box[3]), electronics_board3d.spot(design, box[2], box[1])
+    out = []
+    for back in (False, True):
+        z = -above if back else high + above
+        corners = [(a.x, a.y, z), (b.x, a.y, z), (b.x, b.y, z), (a.x, b.y, z)]
+        spots = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        out.append((back, corners[::-1], spots[::-1]) if back else (back, corners, spots))
+    return out
+
+
+def _board_of(body):
+    """The electronics design whose board this body is, or None."""
+    if body is None or body.TypeId != "PartDesign::Body" or not any(getattr(one, electronics_board3d.KEY, "") for one in body.Group):
+        return None
+    for obj in electronics.designs(body.Document):
+        board = electronics_board3d.component(obj)
+        if board is not None and next((one for one in board.Group if one.TypeId == "PartDesign::Body"), None) is body:
+            return obj
+    return None
+
+
+def mark_of(body):
+    """What the print on this body depends on; "" when it has none."""
+    obj = _board_of(body)
+    if obj is None or electronics.read(obj).link.options.get("plain"):
+        return ""
+    return hashlib.sha1("\n".join(_shown_by(obj)).encode()).hexdigest()
+
+
+def pictures_of(body, above=0.02):
+    """The print for a render or an exported scene: [{"file": a PNG with clear parts, "points", "triangles", "normal", "uvs": one
+    for each corner of the triangles}] in the body's own frame; [] for every body that is no board, or whose print is off."""
+    global _FOLDER
+    mark = mark_of(body)
+    if not mark:
+        return []
+    design = electronics.read(_board_of(body))
+    if _FOLDER is None:
+        _FOLDER = tempfile.TemporaryDirectory(prefix="fission180-print-")  # (gone with the program)
+    everything, out = None, []
+    for back in (False, True):
+        path = os.path.join(_FOLDER.name, "%s-%s.png" % (mark[:16], "back" if back else "front"))
+        if path not in _BOXES or not os.path.isfile(path):
+            if everything is None:
+                from .ecad import items
+
+                everything = items.everything(design.board)
+            image, box = image_of(design, back, everything=everything)
+            if image is None or not image.save(path, "PNG"):
+                continue
+            _BOXES[path] = box
+        _back, points, uvs = _sides(design, _BOXES[path], above)[back]
+        out.append({"file": path, "points": points, "triangles": [(0, 1, 2), (0, 2, 3)], "normal": (0, 0, -1 if back else 1), "uvs": [uvs[n] for n in (0, 1, 2, 0, 2, 3)]})
+    return out
+
+
+_FOLDER, _BOXES = None, {}
 
 
 def _shown_by(obj):

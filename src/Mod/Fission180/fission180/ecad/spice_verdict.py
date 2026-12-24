@@ -16,12 +16,15 @@ import math
 import re
 from dataclasses import dataclass, field
 
+from . import spice_swing, spice_told
 from .parts import limits
 
 LASTS = 0.02  # s
 MARGIN = 1.01  # (the last digits of a calculation are no reason to complain)
 _GIVEN = {*limits.SIZES.values(), *limits.MELF.values(), *limits.LEADS.values()}  # (0.125 W is said as it stands, not 0.12)
+_POLAR = re.compile(r"(C_?Polari[sz]ed|CP)(_|$)", re.I)
 DARK = 1e-4  # A: below, an LED counts as dark
+STEADY = 30  # Hz: what is switched faster looks steady to the eye
 E12 = (1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2)
 _CHIP_OUT = ("output", "tri_state", "open_collector", "open_emitter", "bidirectional")
 _VOLTS = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(k?)V(?:DC)?(?![\w.])", re.I)
@@ -31,15 +34,18 @@ _AMPS = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*([mu]?)A(?!\w)", re.I)
 
 @dataclass
 class Line:
-    """`level`: "over" (more than it stands), "look" (it will not do what it is for), "left" (took no part), "unknown" (no limit is known),
-    "ok" (only `head` where there is nothing else). `references`: the parts it is about. `findings`: what the rule check found about it.
-    `brief`: the text without the findings' own words, for a list that shows them below it."""
+    """`level`: "over" (more than it stands), "look" (it will not do what it is for, or this run cannot show it), "seen" (what it does: it
+    blinks), "left" (took no part), "unknown" (no limit is known). `references`: the parts it is about. `findings`: what the rule check found
+    about it. `brief`: the text for a list in a window (without the findings' own words, which stand below it there). `offer`: the settings of
+    the run that shows it, {"kind": "tran", "stop": "3 s"}, for a click. `idle`: nothing to simulate and nothing to do about it."""
 
     level: str
     text: str
     references: list = field(default_factory=list)
     findings: list = field(default_factory=list)
     brief: str = ""
+    offer: dict = field(default_factory=dict)
+    idle: bool = False
 
 
 @dataclass
@@ -53,7 +59,7 @@ class Verdict:
     def told(self):
         """For the AI tools: {"verdict": head, "over": [...], ...}."""
         out = {"verdict": self.head}
-        for level, name in (("over", "over_limit"), ("look", "look_at"), ("left", "not_simulated"), ("unknown", "no_limit_known")):
+        for level, name in (("over", "over_limit"), ("look", "look_at"), ("seen", "seen"), ("left", "not_simulated"), ("unknown", "no_limit_known")):
             texts = [line.text for line in self.of(level)]
             if texts:
                 out[name] = texts
@@ -80,6 +86,20 @@ def _short(value, unit):
     if unit == "A" and abs(value) < 1e-6:  # (what leaks through an open contact is no current to a person)
         return "0 mA"
     return words(value, unit) if abs(value) >= 1e-9 else "0 " + unit
+
+
+def how_often(period):
+    """ "1.4 times a second", "once every 3.2 s"."""
+    rate = 1 / period
+    if rate < 0.95:
+        return "once every %.2g s" % period if period < 99.5 else "once every %.0f s" % period
+    if rate < 1.05:
+        return "once a second"
+    return "%s times a second" % ("%.2g" % rate if rate < 9.95 else "{:,.0f}".format(float("%.2g" % rate)).replace(",", " "))
+
+
+def _and(names):
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
 
 
 def _ohms(value):
@@ -182,6 +202,9 @@ class _Judge:
         self.design, self.deck, self.result = design, deck, result
         self.lines, self.blank = [], {}
         self.checked = 0
+        self.swings = spice_swing.swings(deck)
+        self.over_time = result.axis == "time"
+        self.hidden, self.blinks = [], []  # LEDs of which this run cannot tell what they do; LEDs that blink
         self.at_net = {}  # {net: [(reference, pin)]} of what is in the deck
         for reference, one in deck.placed.items():
             for number, net in zip(one.pins, one.nets):
@@ -205,6 +228,8 @@ class _Judge:
                 getattr(self, kind)(reference, placed, curves, known)
             except (KeyError, IndexError):  # (a model of the person's own with other ends)
                 self.unknown(reference, "what they take")
+        self.sounds()
+        self.swinging()
         return self
 
     @staticmethod
@@ -248,6 +273,8 @@ class _Judge:
         across = curves.volt(a, b)
         names = {number: name for number, name, _kind in placed.info.pins}
         plus = next((number for number in (a, b) if names.get(number) == "+"), None)
+        if plus is None and "1" in (a, b) and _POLAR.match(placed.info.symbol.rpartition(":")[2]):
+            plus = "1"  # (KiCad's own: its pins have no names)
         if plus:
             wrong = max(-one if plus == a else one for one in across)
             if wrong > 0.5:
@@ -275,10 +302,8 @@ class _Judge:
         led = "LED" in (placed.model + info.symbol).upper()
         zener = bool(known and known.amps is None and known.watts)
         limit = own_amps(info) or (known.amps if known else None)
-        if led and peak < DARK:
-            turned = back > 0.5
-            why = "It is the wrong way round: its cathode is %s above its anode." % volts(back) if turned else self.why_dark()
-            self.say("look", "%s stays dark: %s.%s" % (reference, amps(peak), " " + why if why else ""), reference)
+        if led:
+            self.lamp(reference, current, peak, back)
         if zener:
             heat = curves.lasting(curves.heat())
             self.checked += 1
@@ -297,6 +322,67 @@ class _Judge:
         back_limit = own_volts(info, "reverse voltage", "vr", "vrrm") or (known.volts if known else None)
         if back_limit and back > back_limit * MARGIN:
             self.say("over", "%s: %s the wrong way (from cathode to anode), it stands %s." % (reference, volts(back), volts(back_limit)), reference)
+
+    def lamp(self, reference, current, peak, back):
+        """What an LED does for the eye."""
+        x = self.result.x
+        if self.swings and not self.over_time:
+            self.hidden.append(reference)  # (lit or dark here: by chance)
+            return
+        turns = spice_told.repeats(x, current) if self.over_time and peak >= DARK else {}
+        late = [n for n, at in enumerate(x) if at >= x[0] + (x[-1] - x[0]) * 0.3] if self.over_time else []
+        top, least = (max(current[n] for n in late), min(current[n] for n in late)) if late else (peak, peak)
+        if turns and least < 0.25 * top:
+            lit = sum((x[n] - x[n - 1]) * (current[n] + current[n - 1]) / 2 for n in late[1:] if min(current[n], current[n - 1]) > top / 2)
+            lasts = sum(x[n] - x[n - 1] for n in late[1:] if min(current[n], current[n - 1]) > top / 2)
+            bright = amps(lit / lasts) if lasts else amps(top)
+            if turns["frequency"] > STEADY:
+                self.say("seen", "%s is switched %s: the eye sees it lit all the time. %s while it is on." % (reference, how_often(turns["period"]), bright), reference)
+            else:
+                self.say("seen", "%s blinks: %s, %s while it is on." % (reference, how_often(turns["period"]), bright), reference)
+                self.blinks.append(reference)
+        elif self.swings and (x[-1] - x[0] < 2 * self.swings[0].period or (peak >= DARK and least < 0.25 * peak)):
+            self.hidden.append(reference)  # (it does something, or would: the run is too short to say what)
+        elif peak < DARK:
+            why = "It is the wrong way round: its cathode is %s above its anode." % volts(back) if back > 0.5 else self.why_dark()
+            self.say("look", "%s stays dark: %s.%s" % (reference, amps(peak), " " + why if why else ""), reference)
+        elif self.swings:
+            self.say("seen", "%s is lit all the time: %s." % (reference, amps(top)), reference)
+
+    def swinging(self):
+        """What this run cannot show of the parts that swing, and which run does."""
+        told = self.hidden or any(line.level == "seen" for line in self.lines)
+        short = self.over_time and not told and self.result.x[-1] - self.result.x[0] < 2 * self.swings[0].period if self.swings else False
+        if not self.swings or (self.over_time and not self.hidden and not short):
+            return
+        from .sim_setup import words
+
+        seconds = spice_swing.length(self.swings)
+        if self.over_time:
+            seconds = max(seconds, spice_swing.length([spice_swing.Swing(period=(self.result.x[-1] - self.result.x[0]) / 2)]))
+        parts = list(dict.fromkeys(one for swing in self.swings for one in swing.references))
+        does = "%s on and off by %s" % (("switch", "themselves") if len(parts) > 1 else ("switches", "itself"))
+        does = "%s %s" % (_and(parts) if self.hidden else "they" if len(parts) > 1 else "it", does)
+        if len(self.swings) == 1:
+            does += ", about " + how_often(self.swings[0].period)
+        shows = "whether %s blink%s" % (_and(self.hidden), "" if len(self.hidden) > 1 else "s") if self.hidden else "what %s do%s" % (_and(parts), "" if len(parts) > 1 else "es")
+        here = {"": "At rest", "frequency": "Over frequency"}.get(self.result.axis, "A sweep of a supply")
+        text = "%s cannot show %s: %s." % (here, shows, does)
+        if self.over_time:
+            text = "This run is too short to show %s: %s." % (shows, does)
+        self.lines.append(Line("look", "%s Look at it over time: tran %g %g." % (text, seconds / 200, seconds), self.hidden or parts,
+                               brief="%s Click here to see it over time (%s)." % (text, words(seconds, "s")), offer={"kind": "tran", "stop": words(seconds, "s")}))  # fmt: skip
+
+    def sounds(self):
+        """What swings without an LED to show it: how often, and between which voltages."""
+        if not self.over_time or self.blinks or self.hidden or any(line.level == "seen" for line in self.lines):
+            return
+        for swing in self.swings:
+            curve = self.result.values.get("V(%s)" % swing.net.strip("/"))
+            turns = spice_told.repeats(self.result.x, curve) if curve else {}
+            if turns:
+                self.say("seen", "%s switch%s on and off %s, between %s and %s at %s." % (_and(swing.references), "" if len(swing.references) > 1 else "es",
+                         how_often(turns["period"]), volts(min(curve)), volts(max(curve)), swing.net.strip("/")), *swing.references)  # fmt: skip
 
     def why_dark(self):
         open_ = [one for one, how in self.deck.switches.items() if how == "open" and one in self.deck.placed]
@@ -452,25 +538,42 @@ def _wiring(findings):
     return "%s. %s%s" % (_count(findings), first, " (and %d more)" % more if more else "")
 
 
+def _idle(references):
+    """ "J1, J2: connectors, nothing to simulate."."""
+    kinds = {}
+    for one in references:
+        letters = re.match(r"[A-Za-z]*", one).group(0).upper()
+        kinds.setdefault({"TP": "test point", "H": "mounting hole", "MH": "mounting hole", "FID": "fiducial"}.get(letters, "connector"), []).append(one)
+    said = ["%s: %s%s" % (", ".join(names), kind if len(names) > 1 else "a " + kind, "s"[len(names) == 1:]) for kind, names in kinds.items()]
+    return "%s, nothing to simulate." % "; ".join(said)
+
+
 def _count(findings):
     return "Its wiring: %d finding%s" % (len(findings), "" if len(findings) == 1 else "s")
 
 
 def verdict(design, deck, result, found=None):
     """The Verdict of a simulation. `found`: the rule check's Found of this very design, when it is at hand."""
-    from . import erc, netlist
+    from . import erc, netlist, spice_design
 
     judge = _Judge(design, deck, result).run()
-    lines = sorted(judge.lines, key=lambda line: ("over", "look").index(line.level))
+    lines = sorted(judge.lines, key=lambda line: ("over", "look", "seen").index(line.level))
     over = list(dict.fromkeys(one for line in lines if line.level == "over" for one in line.references))
-    look = [line for line in lines if line.level == "look"]
+    look = [line for line in lines if line.level == "look" and not (line.offer and result.axis != "time")]
+    left = 0  # (parts that nobody calculated though they do something)
     if deck.left_out:
         found = erc.check(design) if found is None else found
-        parts = netlist.build(design.schematic).parts
+        parts, idle = netlist.build(design.schematic).parts, []
         for reference, why in deck.left_out:
             theirs = about(design, parts.get(reference), found)
+            if why == spice_design.IDLE and not theirs:
+                idle.append(reference)
+                continue
+            left += 1
             begin = "%s was not simulated: %s. " % (reference, why)
             lines.append(Line("left", begin + _wiring(theirs) + ".", [reference], theirs, begin + (_count(theirs) if theirs else _wiring(())) + "."))
+        if idle:
+            lines.append(Line("left", _idle(idle), idle, idle=True))
     for what, references in judge.blank.items():
         lines.append(Line("unknown", "Not known of %s: %s." % (", ".join(references), what if len(references) > 1 else what.replace("they take", "it takes")), references))
     if not judge.deck.placed:
@@ -479,10 +582,14 @@ def verdict(design, deck, result, found=None):
         head = "%s more than %s." % ("%s gets" % over[0] if len(over) == 1 else "%d parts get" % len(over), "it stands" if len(over) == 1 else "they stand")
     else:
         head = "Nothing exceeds a limit that is known." if judge.checked else "No limit is known for the parts of this drawing."
+    if judge.blinks:
+        head += " %s blink%s." % (_and(judge.blinks), "" if len(judge.blinks) > 1 else "s")
     if look:
         head += " %s." % ("One thing to look at" if len(look) == 1 else "%d things to look at" % len(look))
-    if deck.left_out:
-        head += " %d part%s not simulated." % (len(deck.left_out), " was" if len(deck.left_out) == 1 else "s were")
+    if left:
+        head += " %d part%s not simulated." % (left, " was" if left == 1 else "s were")
     if result.axis == "frequency":
         head = "At rest: " + head
+    if judge.swings and result.axis != "time":
+        head += " The circuit switches on and off by itself: look at it over time."
     return Verdict(head, lines)

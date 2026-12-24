@@ -294,7 +294,7 @@ class SimPanel(QtWidgets.QScrollArea):
         def work(design):
             setup = sim_setup.of(design)
             change(setup)
-            design.simulation = setup
+            design.simulation = sim_setup.kept(design, setup)
             return sch_ops.Did(self.page.sheet)
 
         self.page.do("Simulation Settings", work)
@@ -750,9 +750,21 @@ class SimPanel(QtWidgets.QScrollArea):
                 self.page.tell(Fact("The check does not find that any more."))
             return
         line = self.verdict.lines[which]
-        if line.references:  # (a line about several parts: each click goes to the next)
+        if line.offer:  # (this run cannot show it: the one that does)
+            QtCore.QTimer.singleShot(0, lambda: self._guard(self.offered, line.offer))  # (the list it stands in goes)
+        elif line.references:  # (a line about several parts: each click goes to the next)
             turn = self.at_part[which] = (self.at_part.get(which, -1) + 1) % len(line.references)
-            self._go_part(line.references[turn], model=line.level == "left")
+            self._go_part(line.references[turn], model=line.level == "left" and not line.idle)
+
+    def offered(self, offer):
+        """The run a line of the verdict proposes: one step to undo, and it is worked out."""
+
+        def change(setup):
+            setup["kind"] = offer["kind"]
+            setup[offer["kind"]].update({"stop": offer["stop"], "step": ""})
+
+        self._set(change)
+        self.run()
 
     def _go_part(self, reference, model=False):
         placed = sch_ops.symbol_called(self.page.design, reference)

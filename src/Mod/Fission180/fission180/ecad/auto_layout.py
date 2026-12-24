@@ -504,6 +504,7 @@ class Router:
         self.boxes, self.soft, self.walls = list(boxes), list(soft), list(walls)
         self.pins = dict(pins or {})
         self.wires = list(wires)
+        self.names = []  # [((x, y), group)]: where a label holds its net; a crossing there would name both
 
     def add(self, points, group):
         self.wires += [(a, b, group) for a, b in zip(points, points[1:])]
@@ -523,6 +524,7 @@ class Router:
         """Two groups are one now."""
         self.wires = [(a, b, new if g == old else g) for a, b, g in self.wires]
         self.pins = {at: (dx, dy, new if g == old else g) for at, (dx, dy, g) in self.pins.items()}
+        self.names = [(at, new if g == old else g) for at, g in self.names]
 
     def _lines(self, start, goals):
         """The x's and y's a wire may use: the grid the start is on, and the goals' own."""
@@ -553,7 +555,7 @@ class Router:
         xs, ys = self._lines(start, list(targets) + ends)
         xi, yi = {x: i for i, x in enumerate(xs)}, {y: i for i, y in enumerate(ys)}
         blocked_pins = {at for at, (_x, _y, g) in pins.items() if g not in (goal,) and at != start}
-        stops = {p for wire in others for p in wire}
+        stops = {p for wire in others for p in wire} | {at for at, g in self.names if g not in (goal, group)}
         across, up = {}, {}  # the other wires, by the line they lie on
         for (ax, ay), (bx, by) in others:
             if ay == by:

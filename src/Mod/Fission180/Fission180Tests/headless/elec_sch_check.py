@@ -214,6 +214,13 @@ class Changing(Case):
         self.assertTrue(m.find_field(self.sheet.symbols[1], "Value").hidden)
         self.assertEqual(len(self.sheet.symbols), 3)
 
+    def test_a_part_that_only_hung_on_the_pointer_is_not_in_the_design(self):
+        self.page.place_component("LED 0805")
+        self.canvas.move(20 * G, 20 * G)
+        self.canvas.cancel()
+        library = self.page.design.library
+        self.assertEqual((library.parts, library.footprints), ([], []))
+
     def test_value_in_place(self):
         self.lamp()
         one = self.sheet.symbols[1]
@@ -575,6 +582,35 @@ class Simulating(Case):
         self.assertEqual(plot.units(), ["V", "A"])
         self.panel.probe("I(R1)", on=False)
         self.assertNotIn("I(R1)", [one.name for one in plot.curves])
+
+    def test_a_blinker_starts_over_time_and_the_rest_offers_it(self):
+        from fission180.ecad import script_sch
+        from Fission180Tests.unit.test_ecad_script import BLINK
+
+        def work(design):
+            design.schematic.sheets[self.page.sheet] = m.Sheet()
+            script_sch.run(design, BLINK)
+            return sch_ops.Did(self.page.sheet)
+
+        self.page.do("Blinker", work)
+        APP.processEvents()
+        self.assertEqual((self.panel.kind.currentData(), self.panel.rows["stop"].text()), ("tran", "3 s"))
+        self.panel._set(lambda setup: setup.update(kind="op"))
+        self.panel.run()
+        self.finish()
+        first = self.panel.lines.topLevelItem(0)
+        self.assertTrue(first.text(0).startswith("At rest cannot show whether D1 blinks") and first.text(0).endswith("Click here to see it over time (3 s)."), first.text(0))
+        self.panel.lines.itemClicked.emit(first, 0)
+        APP.processEvents()
+        self.assertEqual(self.panel.kind.currentData(), "tran")
+        self.finish()
+        said = [self.panel.lines.topLevelItem(n).text(0) for n in range(self.panel.lines.topLevelItemCount())]
+        self.assertTrue(said[0].startswith("D1 blinks: 1.4 times a second"), said)
+        self.assertIn("J1: a connector, nothing to simulate.", said)
+        self.assertIn("D1 blinks.", self.page.results().verdict.text())
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(self.panel.kind.currentData(), "op")
 
     def test_a_typed_field_is_kept_and_undone(self):
         self.panel._set(lambda setup: setup.update(kind="tran"))

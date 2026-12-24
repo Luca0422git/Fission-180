@@ -101,7 +101,8 @@ How to read them:
   paste and outline).
 - "The board saved by us": when the lines of a Gerber file differ, the pictures are compared, to 0.01 mm.
 - KiCad's checks that we do not do at all, and why, are listed in `drc.NOT_CHECKED` and `erc.NOT_CHECKED`; how often KiCad
-  found something with them is in the JSON file ("aside").
+  found something with them is in the JSON file ("aside"): about 3,150 findings of its ERC and 2,030 of its DRC. All but one say that
+  a part differs from KiCad's own library or that the library is not there.
 
 What this comparison found wrong in Fission 180, repaired since (so it no longer stands in the tables): dimensions of KiCad 5
 boards were missing in the Gerber files; Cyrillic letters were printed as boxes with a question mark (and nobody was told when a
@@ -375,6 +376,7 @@ What differs, on purpose:
 | --- | --- | --- |
 | a part without a number: `unconnected-(R?-d112b990-Pad1)`, a checksum of its own | the first 8 characters of the symbol's uid | it only has to tell two such parts apart; the comparison looks past it |
 | a vector `D[0..2]` that goes through a sheet pin to a group `X{P Q R}`: all nets of the group become D0 | joined by their order | KiCad's answer shorts three nets; nobody can mean that. In no design of the corpus |
+| a bus without a label of its own that begins at a sheet's pin `D[0..3]`: KiCad 10 joins it to a bus with the label `D[0..3]` elsewhere on the same sheet | not joined | KiCad 9 does not join them either, and nothing that is drawn says so. A label on the bus makes both say the same. In no design of the corpus |
 | one part's unit placed twice (`kopflos`, `view_base` of the corpus in KiCad 10's format): the pin is on both nets, and which one the XML names is chance | the pin is on both nets; `Netlist.pads` names the last | the file is damaged: see below |
 
 **`kicad-cli sch upgrade` damages old projects.** It turns one sheet at a time and loses what stands in the top sheet or the

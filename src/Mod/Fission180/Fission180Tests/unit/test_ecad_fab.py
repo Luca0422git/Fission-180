@@ -361,6 +361,19 @@ def test_bom_groups_equal_parts():
     assert "R2,R10" in bom.text(design, bom.Options(format="text"))
 
 
+def test_parts_with_other_order_numbers_have_lines_of_their_own():
+    """(1 uF for 6 V and 1 uF for 50 V: "C1; C2" in one cell is a guess for the factory.)"""
+    design, add = schematic()
+    design.schematic.top.symbols = []
+    for number, code in enumerate(("C15849", "C15849", "C28323", ""), 1):
+        set_field(add(design.schematic.top, "C%d" % number, "1u"), "LCSC", code)
+    house = bom.table(design, bom.Options(preset="jlcpcb"))[1:]
+    assert [(line[1], line[3]) for line in house] == [("C1,C2", "C15849"), ("C3", "C28323"), ("C4", "")]
+    assert len(bom.rows(design, bom.Options(preset="kicad"))) == 1  # (no such column there)
+    set_field(design.schematic.top.symbols[2], "LCSC", "C15849")
+    assert [line[1] for line in bom.table(design, bom.Options(preset="jlcpcb"))[1:]] == ["C1,C2,C3,C4"]
+
+
 def test_bom_does_not_mind_a_blank_after_a_value():
     design, add = schematic()
     add(design.schematic.top, "R11", "10k ")

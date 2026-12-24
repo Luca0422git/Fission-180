@@ -61,6 +61,10 @@ class Window(QtWidgets.QDialog):
     def take(self):
         pass
 
+    def leave(self):
+        """The editor goes: as Cancel, at once."""
+        QtWidgets.QDialog.reject(self)
+
     def change(self, name, change, sections=None):
         """One undo step; a refusal is a ValueError again."""
         got = self.editor.edit(name, change, sections, quiet=True)
@@ -838,6 +842,14 @@ class AutorouterWindow(Window):
             self.say_wrong(str(exc) if isinstance(exc, ValueError) else "That did not go: %s" % exc)
             if not isinstance(exc, ValueError):
                 warn("electronics, the autorouter: %s" % exc)
+
+    def leave(self):
+        self.timer.stop()
+        self.dropped = True
+        if self.work is not None:
+            self.work.dropped.set()
+            self.work.enough.set()
+        super().leave()
 
     def reject(self):
         """Cancel, Esc, the window's cross: nothing of it is kept."""

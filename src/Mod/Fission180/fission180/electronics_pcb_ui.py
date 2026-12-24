@@ -203,6 +203,8 @@ class PcbPage(BoardEditor):
         self.windows.append(window)  # (kept while it is open)
 
         def finished(_result):
+            if self.closed:
+                return  # (the editor went, and its window with it)
             try:
                 self.window().activateWindow()  # (the keys are the board's again)
                 self.canvas.setFocus()

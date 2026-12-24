@@ -80,6 +80,19 @@ def test_an_electrolytic_capacitor_the_wrong_way_round():
     assert "C1: its + side is 5 V below its other side." in texts(said, "over")[0]
 
 
+def test_kicads_electrolytic_capacitor_the_wrong_way_round():
+    """Its pins have no names: 1 is the + side."""
+    design = made([part("Electrolytic capacitor 5 mm", "C1", {"-": "+5V", "+": "GND"}, value="10u/16V")])
+    one = named(design, "C1")
+    symbol = design.schematic.symbols[one.symbol].copy()
+    symbol.name, symbol.library = "C_Polarized", "Device"
+    for pin in symbol.pins:
+        pin.name = "~"
+    one.symbol = "Device:C_Polarized"
+    design.schematic.symbols[one.symbol] = symbol
+    assert "C1: its + side is 5 V below its other side." in texts(judge(design)[0], "over")[0]
+
+
 def test_an_led_that_stays_dark():
     said, _deck, _result = judge(lamp(turned=True))
     assert "D1 stays dark: 0 mA. It is the wrong way round: its cathode is 5 V above its anode." in texts(said, "look")[0]
@@ -192,11 +205,28 @@ def test_over_time_the_mean_counts_and_the_peak_only_where_a_limit_for_it_is_kno
 
 
 def test_the_blinker_has_nothing_over_its_limits_and_says_what_was_left_out():
-    said, _deck, _result = judge(BLINK, "tran 20m 1.2", {"+5V": 5})
+    said, _deck, _result = judge(BLINK, "tran 20m 3", {"+5V": 5})
     assert not said.of("over") and not said.of("look")
-    assert said.head == "Nothing exceeds a limit that is known. 1 part was not simulated."
-    (left,) = said.of("left")
-    assert left.references == ["J1"] and left.text.startswith("J1 was not simulated: a connector")
+    assert said.head == "Nothing exceeds a limit that is known. D1 blinks."
+    assert [(left.references, left.text) for left in said.of("left")] == [(["J1"], "J1: a connector, nothing to simulate.")]
+
+
+def test_connectors_and_test_points_share_a_line_unless_the_rule_check_finds_something():
+    ops = [
+        *lamp(), part("Pin header 1x02", "J1", {"1": "+5V", "2": "GND"}), part("Pin header 1x02", "J2", {"1": "+5V", "2": "GND"}),
+        part("Pin header 1x02", "TP1", {"1": "LED", "2": "GND"}), part("ATtiny85-20PU", "U1", {"4": "GND", "8": "+5V"}),
+    ]  # fmt: skip
+    design = made(ops)
+    said, _deck, _result = judge(design)
+    left = {line.references[0]: line for line in said.of("left")}
+    assert list(left) == ["U1", "J1"]
+    assert left["J1"].text == "J1, J2: connectors; TP1: a test point, nothing to simulate." and left["J1"].references == ["J1", "J2", "TP1"] and left["J1"].idle
+    assert said.head.endswith(" 1 part was not simulated.")  # (the connectors do not count)
+    assert left["J1"].text in said.told()["not_simulated"]
+    found = [one for one in erc.check(design)] + [erc.Finding("pin_not_connected", "error", "J2 has a pin nobody connected.", items=[named(design, "J2").uid])]
+    deck, result = spice_design.simulate(design, "op")
+    again = {line.references[0]: line for line in spice_verdict.verdict(design, deck, result, found).of("left")}
+    assert again["J1"].references == ["J1", "TP1"] and again["J2"].text.endswith("J2 has a pin nobody connected.") and not again["J2"].idle
 
 
 MCU = [
