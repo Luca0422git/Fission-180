@@ -17,6 +17,7 @@ import numpy as np
 import Part
 
 from fission180 import simulation as sim
+from fission180 import simulation_bends as bends
 from fission180 import simulation_contact_core as contact_core
 from fission180 import simulation_motion as motion
 from fission180 import simulation_nonlinear as steps
@@ -443,6 +444,52 @@ def hook(doc):
 @still_open
 def hook_two(doc):
     snaps(doc, HOOK_TWO, "polypropylene")
+
+
+@case
+def rounded_edges(doc):
+    """Which faces get small elements because another part runs over them: rounded edges, round ones and
+    corners too, that it can reach. Nothing is solved."""
+    solid = Part.makeBox(10, 10, 4)
+    top = [e for e in solid.Edges if near_edge(e, 4.0) or abs(e.tangentAt(0).z) > 0.9]
+    block_ = make_body(doc, solid.makeFillet(0.6, top), "Block")
+    post = Part.makeCylinder(3, 6, V(20, 5, 0))
+    rim = [e for e in post.Edges if near_edge(e, 6.0) and e.Length > 10]
+    post = make_body(doc, post.makeFillet(0.6, rim), "Post")
+    slider = block(doc, "Slider", (30, 4, 4), (-32, 3, 3.5))
+    study = study_of(doc, [block_, post, slider], 2.0)
+    push = sim.add_item(
+        study, "constraint", "prescribed_translation", [flat(slider, 0, -32.0)], {"x": 4.0, "y": 0.0, "z": 0.0}
+    )
+
+    def found():
+        out = {}
+        for body, face, size, many in bends.plan(study):
+            if abs(size - 0.2) > 1e-9:
+                bad("a rounded edge of 0.6 gets %s mm" % size)
+            out.setdefault((body.Label, face.Surface.TypeId[10:]), []).append(many)
+        return out
+
+    near = found()
+    if {name for name, _kind in near} != {"Block"} or ("Block", "Sphere") not in near:
+        bad("rounded edges the slider can reach: %s" % near)
+    if ("Block", "Cylinder") in near and len(near["Block", "Cylinder"]) > 5:
+        bad("edges it cannot reach are taken too: %s" % near)
+    options = {"x": 25.0, "y": 0.0, "z": 0.0}
+    sim.update_item(push, opts=options)
+    if ("Post", "Toroid") not in found():
+        bad("the round rim of a post is no rounded edge: %s" % found())
+    own = sim.add_item(study, "mesh", "local", [(block_, "")], {"size": 0.5})
+    if "Block" in {name for name, _kind in found()}:
+        bad("a Local Mesh Control does not count")
+    own.Suppressed = True
+    most, contact_core.MOST_BENDS = contact_core.MOST_BENDS, 10.0
+    try:
+        said = [text for _level, text in bends.checks(study)]
+        if len(said) != 2 or "Local Mesh Control" not in said[0] or "0.2 mm" not in said[0]:
+            bad("too many small elements, and the pre-check says %s" % said)
+    finally:
+        contact_core.MOST_BENDS = most
 
 
 @case
