@@ -1,0 +1,102 @@
+call took 000 new_design 0 s
+call took 001 list_outcomes 0 s
+call took 002 primitive 0 s
+call took 003 primitive 0 s
+call took 004 primitive 0 s
+call took 005 generative_study 0 s
+call took 006 generative_study 0 s
+call took 007 generate_outcomes 0 s
+call took 008 add_constraint 0 s
+call took 009 add_load 0 s
+call took 010 generate_outcomes 1 s
+Recompute......
+Recompute......
+[Fission 180] AI: Box
+Recompute......
+Recompute......
+[Fission 180] AI: Box
+Recompute......
+Recompute......
+[Fission 180] AI: Box
+Recompute......
+Recompute......
+[Fission 180] AI: Generative Study
+Recompute......
+[Fission 180] AI: Fixed constraint
+Recompute......
+[Fission 180] AI: Force load
+[Fission 180] Link: 1 outcomes to work out
+[Fission 180] Link: outcome 1, a search for the objective
+[Fission 180] model parameter names kept in Joined (3 object(s), as it was opened)
+Recompute......
+call took 011 generate_outcomes 521 s
+call took 012 list_outcomes 0 s
+call took 013 list_outcomes 0 s
+call took 014 make_outcome 0 s
+call took 015 make_outcome 0 s
+  ElementDimension: 3
+  /tmp/fission180_sim_4jf6ppy0/SimModel_Geometry.brep
+  /tmp/fission180_sim_4jf6ppy0/SimModel_Mesh.unv
+  /tmp/fission180_sim_4jf6ppy0/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 66926 nodes, max von Mises 125.8 MPa, max displacement 0.1152 mm
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_e6sh9jv3/SimModel_Geometry.brep
+  /tmp/fission180_sim_e6sh9jv3/SimModel_Mesh.unv
+  /tmp/fission180_sim_e6sh9jv3/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 82977 nodes, max von Mises 111.5 MPa, max displacement 0.1156 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.476, 111.5 MPa at -8.049, 6.143, -0.0123, at the edge of what Fixed 1 holds (there 111.5 MPa, grown 0.992 times); elements 0.36 mm there, evenness 0.13
+[Fission 180] shape check done: Done
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_xq9efx1y/SimModel_Geometry.brep
+  /tmp/fission180_sim_xq9efx1y/SimModel_Mesh.unv
+  /tmp/fission180_sim_xq9efx1y/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 89481 nodes, max von Mises 200.9 MPa, max displacement 0.1157 mm
+[Fission 180] shape check: Load Case 1: safety factor 1.374, 200.9 MPa at -7.959, 6.34, 0, at the edge of what Fixed 1 holds (there 200.9 MPa, grown 0.992 times); elements 0.103 mm there, evenness 0.37
+[Fission 180] shape check: elements at -8.049, 6.143, -0.0123: 0.101 mm, before 0.36: finer
+[Fission 180] shape check done: Done
+[Fission 180] Link: outcome 1, it checked with finer meshes: safety factors 2.48, 1.37
+[Fission 180] Link: outcome 1, body 1 of shape 1: safety factor 1.37 (estimate 5.14), movement 0.1157 mm (estimate 0.1021), 20.04 g
+[Fission 180] Link: outcome 1, its search: efficiency 1.06, too thin 0.0541, met True: 5 % of the shape is thinner than the 3.31 mm its ribs should have: let more material stay, or use cubes smaller than 1.1 mm.
+[Fission 180] Link: outcome 1, its highest stress, 200.9 MPa, is at -7.96, 6.34, 0 (0 mm from the surface of Body1)
+[Fission 180] Link: outcome 1, the solid of this body has a strip of a face
+[Fission 180] Link: done in 520 s
+Recompute......
+Recompute......
+[Fission 180] AI: Make a body of an outcome
+Recompute......
+(
+call took 016 make_outcome 0 s
+call took 017 generative_study 1 s
+call took 018 list_outcomes 0 s
+call took 019 make_outcome 0 s
+call took 020 delete_study 0 s
+[Fission 180] generative calls PASS 000 new_design []
+[Fission 180] generative calls PASS 001 list_outcomes []
+[Fission 180] generative calls PASS 002 primitive []
+[Fission 180] generative calls PASS 003 primitive []
+[Fission 180] generative calls PASS 004 primitive []
+[Fission 180] generative calls PASS 005 generative_study []
+[Fission 180] generative calls PASS 006 generative_study []
+[Fission 180] generative calls PASS 007 generate_outcomes []
+[Fission 180] generative calls PASS 008 add_constraint []
+[Fission 180] generative calls PASS 009 add_load []
+[Fission 180] generative calls PASS 010 generate_outcomes []
+[Fission 180] generative calls PASS 011 generate_outcomes []
+[Fission 180] generative calls PASS 012 list_outcomes []
+[Fission 180] generative calls PASS 013 list_outcomes []
+[Fission 180] generative calls PASS 014 make_outcome []
+[Fission 180] generative calls PASS 015 make_outcome []
+[Fission 180] generative calls FAIL 016 make_outcome ['failed: Outcome 1: A form is made only of a part that keeps the limits. Make a solid body of it.']
+[Fission 180] generative calls PASS 017 generative_study []
+[Fission 180] generative calls PASS 018 list_outcomes []
+[Fission 180] generative calls FAIL 019 make_outcome ['failed: Outcome 1: A form is made only of a part that keeps the limits. Make a solid body of it.', "the answer lacks 'out of date': Outcome 1: A form is made only of a part that keeps the limits. Make a solid body of it."]
+[Fission 180] generative calls PASS 020 delete_study []
+generative calls done 21
+24 %)
+Recompute......
+[Fission 180] AI: Generative Study
+Recompute......
+Recompute......
+[Fission 180] AI: Delete study

@@ -1,0 +1,12 @@
+== [Fission 180] GUI scenarios
+  dialogs_inch_animation: PASS (2 checks)
+  dialogs_inch_generative: PASS (2 checks)
+  dialogs_inch_manufacture: PASS (2 checks)
+  dialogs_inch_rest: PASS (2 checks)
+  dialogs_inch_sheet: PASS (2 checks)
+  dialogs_inch_simulation: PASS (2 checks)
+  dialogs_inch_solid: PASS (2 checks)
+  dialogs_inch_surface: PASS (2 checks)
+  keys_fusion_list: PASS (26 checks)
+== [Fission 180] reports in /tmp/claude-0/s/664486248329/scratchpad/job6/guiB
+== [Fission 180] all passed

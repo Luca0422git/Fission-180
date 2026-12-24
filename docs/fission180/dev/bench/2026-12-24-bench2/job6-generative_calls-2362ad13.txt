@@ -1,0 +1,87 @@
+Recompute......
+Recompute......
+[Fission 180] AI: Box
+Recompute......
+Recompute......
+[Fission 180] AI: Box
+Recompute......
+Recompute......
+[Fission 180] AI: Box
+Recompute......
+Recompute......
+[Fission 180] AI: Generative Study
+Recompute......
+[Fission 180] AI: Fixed constraint
+Recompute......
+[Fission 180] AI: Force load
+[Fission 180] Link: 1 outcomes to work out
+[Fission 180] Link: outcome 1, a search for the objective
+[Fission 180] model parameter names kept in Joined (3 object(s), as it was opened)
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_ukgy0wud/SimModel_Geometry.brep
+  /tmp/fission180_sim_ukgy0wud/SimModel_Mesh.unv
+  /tmp/fission180_sim_ukgy0wud/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 59653 nodes, max von Mises 123.5 MPa, max displacement 0.1043 mm
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_w55795pi/SimModel_Geometry.brep
+  /tmp/fission180_sim_w55795pi/SimModel_Mesh.unv
+  /tmp/fission180_sim_w55795pi/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 68442 nodes, max von Mises 135.3 MPa, max displacement 0.1044 mm
+[Fission 180] shape check: Load Case 1: safety factor 3.586, 76.97 MPa at -8.001, 5.179, -1.468, at the edge of what Fixed 1 holds (there 135.3 MPa, grown 1.21 times); elements 0.487 mm there, evenness 0.1
+[Fission 180] shape check done: Done
+[Fission 180] Link: outcome 1, body 1 of shape 1: safety factor 3.59 (estimate 5.4), movement 0.1044 mm (estimate 0.1017), 20.05 g
+[Fission 180] Link: outcome 1, its search: efficiency 1.06, too thin 0.0443, met True
+[Fission 180] Link: outcome 1, its highest stress, 76.97 MPa, is at -8, 5.18, -1.47 (1.5 mm from the surface of Body1)
+[Fission 180] the form: form of 702 faces: valid True, 1 solids, volume 0.13 % off, holes -3 of -3
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_14j6jm_5/SimModel_Geometry.brep
+  /tmp/fission180_sim_14j6jm_5/SimModel_Mesh.unv
+  /tmp/fission180_sim_14j6jm_5/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 27306 nodes, max von Mises 198.4 MPa, max displacement 0.1043 mm
+Recompute......
+  ElementDimension: 3
+  /tmp/fission180_sim_uxkgcf9j/SimModel_Geometry.brep
+  /tmp/fission180_sim_uxkgcf9j/SimModel_Mesh.unv
+  /tmp/fission180_sim_uxkgcf9j/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 33713 nodes, max von Mises 192 MPa, max displacement 0.1046 mm
+[Fission 180] shape check: Load Case 1: safety factor 1.438, 192 MPa at -8, -5.974, -0.6107, at the edge of what Fixed 1 holds (there 192 MPa, grown 0.894 times); elements 0.0451 mm there, evenness 0.11
+[Fission 180] shape check done: Done
+[Fission 180] Link: done in 484 s
+Recompute......
+Recompute......
+[Fission 180] AI: Make a body of an outcome
+Recompute......
+Recompute......
+[Fission 180] AI: Make a body of an outcome
+Recompute......
+[Fission 180] AI: Generative Study
+Recompute......
+Recompute......
+[Fission 180] generative calls PASS 000 new_design []
+[Fission 180] generative calls PASS 001 list_outcomes []
+[Fission 180] generative calls PASS 002 primitive []
+[Fission 180] generative calls PASS 003 primitive []
+[Fission 180] generative calls PASS 004 primitive []
+[Fission 180] generative calls PASS 005 generative_study []
+[Fission 180] generative calls PASS 006 generative_study []
+[Fission 180] generative calls PASS 007 generate_outcomes []
+[Fission 180] generative calls PASS 008 add_constraint []
+[Fission 180] generative calls PASS 009 add_load []
+[Fission 180] generative calls PASS 010 generate_outcomes []
+[Fission 180] generative calls PASS 011 generate_outcomes []
+[Fission 180] generative calls PASS 012 list_outcomes []
+[Fission 180] generative calls PASS 013 list_outcomes []
+[Fission 180] generative calls PASS 014 make_outcome []
+[Fission 180] generative calls PASS 015 make_outcome []
+[Fission 180] generative calls FAIL 016 make_outcome ["should have failed: Done: Design from Outcome 1 (below its limits) (id 'Body004') is in the design, made of Outcome 1. The form does not meet what was asked: Checked with a Static Stress study: a safety factor of 1.44 was found where 2 was asked. As an editable form: safety factor 1.44, 20.01 g. That is below the 2 tha", "the answer lacks 'solid body of it': Done: Design from Outcome 1 (below its limits) (id 'Body004') is in the design, made of Outcome 1. The form does not meet what was asked: Checked with a Static Stress study: a safety factor of 1.44 was found where 2 was asked. As an editable form: safety factor 1.44, 20.01 g. That is below the 2 that was asked: take the solid body, or make the form a little thicker and check it again. After changi"]
+[Fission 180] generative calls PASS 017 generative_study []
+[Fission 180] generative calls PASS 018 list_outcomes []
+[Fission 180] generative calls FAIL 019 make_outcome ["should have failed: Done: Design from Outcome 1 (below its limits, out of date) (id 'Body005') is in the design, made of Outcome 1. The form does not meet what was asked: Checked with a Static Stress study: a safety factor of 1.44 was found where 2 was asked. It is out of date: The study or a body was changed since: th", "the answer lacks 'solid body of it': Done: Design from Outcome 1 (below its limits, out of date) (id 'Body005') is in the design, made of Outcome 1. The form does not meet what was asked: Checked with a Static Stress study: a safety factor of 1.44 was found where 2 was asked. It is out of date: The study or a body was changed since: these numbers are of what it was before. Generate again. As an editable form: safety factor 1.44, 20.0"]
+[Fission 180] generative calls PASS 020 delete_study []
+generative calls done 21
+[Fission 180] AI: Make a body of an outcome
+Recompute......
+[Fission 180] AI: Delete study

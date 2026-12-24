@@ -1,0 +1,324 @@
+========
+== test_voxel_body_freecad.py (203 s)
+voxel skipped ball ring gyroid bush slit beam wall break unit (FISSION180_LONG=1 runs them)
+voxel took bracket 95 s
+voxel took bosses 47 s
+voxel took folded 61 s
+voxel done 62
+test_every_body_ran (test_voxel_body_freecad.VoxelBodies.test_every_body_ran) ... skipped 'nine more bodies: FISSION180_LONG=1'
+test_every_case_ran (test_voxel_body_freecad.VoxelBodies.test_every_case_ran) ... ok
+test_every_check_passed (test_voxel_body_freecad.VoxelBodies.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 3 tests in 203.206s
+OK (skipped=1)
+========
+== test_shape_opt_freecad.py (448 s)
+test_the_core_tests (test_shape_opt_freecad.ShapeOptimizationEngine.test_the_core_tests) ... ok
+test_the_quick_benchmarks (test_shape_opt_freecad.ShapeOptimizationEngine.test_the_quick_benchmarks) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 447.693s
+OK
+========
+== test_shape_id_freecad.py (1 s)
+test_every_case_ran (test_shape_id_freecad.ShapeId.test_every_case_ran) ... ok
+test_every_check_passed (test_shape_id_freecad.ShapeId.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 0.902s
+OK
+========
+== test_shape_caches_freecad.py (11 s)
+test_the_shape_is_kept_with_what_is_remembered_of_it (test_shape_caches_freecad.ShapeCaches.test_the_shape_is_kept_with_what_is_remembered_of_it) ... ok
+----------------------------------------------------------------------
+Ran 1 test in 10.491s
+OK
+========
+== test_generative_freecad.py (206 s)
+test_every_case_ran (test_generative_freecad.Generative.test_every_case_ran) ... ok
+test_every_check_passed (test_generative_freecad.Generative.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 205.932s
+OK
+========
+== test_generative_core.py (0 s)
+test_a_block_and_a_step_can_be_milled (test_generative_core.Measures.test_a_block_and_a_step_can_be_milled) ... skipped 'SciPy needed'
+test_a_slot_narrower_than_the_cutter (test_generative_core.Measures.test_a_slot_narrower_than_the_cutter) ... skipped 'SciPy needed'
+test_an_undercut_cannot (test_generative_core.Measures.test_an_undercut_cannot) ... skipped 'SciPy needed'
+test_cut_through (test_generative_core.Measures.test_cut_through) ... ok
+test_overhang_angle (test_generative_core.Measures.test_overhang_angle) ... ok
+test_overhang_of_a_table (test_generative_core.Measures.test_overhang_of_a_table) ... ok
+test_what_the_kept_bodies_have_is_counted_apart (test_generative_core.Measures.test_what_the_kept_bodies_have_is_counted_apart) ... skipped 'SciPy needed'
+test_damaged (test_generative_core.Packing.test_damaged) ... ok
+test_there_and_back (test_generative_core.Packing.test_there_and_back) ... ok
+test_filter (test_generative_core.Recommendation.test_filter) ... ok
+test_never_one_that_failed_or_is_out_of_date (test_generative_core.Recommendation.test_never_one_that_failed_or_is_out_of_date) ... ok
+test_the_lightest_that_holds (test_generative_core.Recommendation.test_the_lightest_that_holds) ... ok
+test_the_state_says_what_is_wrong (test_generative_core.Recommendation.test_the_state_says_what_is_wrong) ... ok
+test_what_cannot_be_made_is_not_recommended (test_generative_core.Recommendation.test_what_cannot_be_made_is_not_recommended) ... ok
+test_changes_go_on_top_of_what_was_saved (test_generative_core.Settings.test_changes_go_on_top_of_what_was_saved) ... ok
+test_defaults_are_ready (test_generative_core.Settings.test_defaults_are_ready) ... ok
+test_nothing_chosen_is_missing (test_generative_core.Settings.test_nothing_chosen_is_missing) ... ok
+test_the_plan (test_generative_core.Settings.test_the_plan) ... ok
+test_what_cannot_be_is_said_in_words (test_generative_core.Settings.test_what_cannot_be_is_said_in_words) ... ok
+test_a_heavier_and_weaker_body_is_no_trend (test_generative_core.Tries.test_a_heavier_and_weaker_body_is_no_trend)
+The two bosses with 6,000 cubes (2026-12-23): 1.84 at 35.31 g, 1.48 at 39.65 g; the next one was asked for 67.4 g. ... ok
+test_a_heavier_and_weaker_one_does_not_drive_it_up (test_generative_core.Tries.test_a_heavier_and_weaker_one_does_not_drive_it_up) ... ok
+test_a_kept_body_that_decides_is_no_reason_to_stop (test_generative_core.Tries.test_a_kept_body_that_decides_is_no_reason_to_stop)
+A milled part (2026-12-24): three searches, all decided at the hole of Left, and near enough to the limit by the number. ... ok
+test_a_narrow_pass_needs_a_second_look (test_generative_core.Tries.test_a_narrow_pass_needs_a_second_look)
+A bracket (2026-12-23): 2.00 of 2 wanted, and 1.80 on a finer mesh. ... ok
+test_a_part_that_holds_is_not_the_end (test_generative_core.Tries.test_a_part_that_holds_is_not_the_end)
+The two bosses (2026-12-23): 2.79 of 2 at 49.93 g and nothing else tried; another run had held at 40 g. ... ok
+test_a_refused_body_is_a_try_that_failed (test_generative_core.Tries.test_a_refused_body_is_a_try_that_failed) ... ok
+test_a_shape_that_gets_no_thicker_is_left (test_generative_core.Tries.test_a_shape_that_gets_no_thicker_is_left)
+2026-12-24, milled: 75.93 g of a shape came out as the same 71.49 g again, a window of it closes at once or not at all. ... ok
+test_a_strength_that_does_not_answer_and_a_weight_that_cannot_be_made (test_generative_core.Tries.test_a_strength_that_does_not_answer_and_a_weight_that_cannot_be_made)
+A sheet part (2026-12-24): 2.35 at 49.69, 48.84 and 46.84 g of its second shape, 43.82 g could not be made; it ended there. ... ok
+test_an_end (test_generative_core.Tries.test_an_end) ... ok
+test_an_unsure_pass_gets_heavier (test_generative_core.Tries.test_an_unsure_pass_gets_heavier)
+Above the limit, but worse with every finer mesh: no pass, so the next one is not lighter. ... ok
+test_another_shape_starts_its_own_line (test_generative_core.Tries.test_another_shape_starts_its_own_line) ... ok
+test_down_to_near_what_was_asked (test_generative_core.Tries.test_down_to_near_what_was_asked)
+A milled part (2026-12-24): 2.63 at 72.41 g, 2.62 at 61.61, 2.54 at 52.4, where 2 was asked, and that was the end. ... ok
+test_far_from_it_another_shape_is_searched (test_generative_core.Tries.test_far_from_it_another_shape_is_searched) ... ok
+test_how_long_it_may_take (test_generative_core.Tries.test_how_long_it_may_take) ... ok
+test_lighter_and_it_holds_all_the_same_takes_longer_steps (test_generative_core.Tries.test_lighter_and_it_holds_all_the_same_takes_longer_steps)
+2026-12-24: 2.81 at 79.2 g, 2.93 at 77.3, 2.91 at 74.3, 2.99 at 71.4: four of the six tries for 10 % of the weight. ... ok
+test_movement_counts (test_generative_core.Tries.test_movement_counts) ... ok
+test_much_too_strong_gets_thinner_when_a_search_failed (test_generative_core.Tries.test_much_too_strong_gets_thinner_when_a_search_failed) ... ok
+test_near_enough_is_the_end (test_generative_core.Tries.test_near_enough_is_the_end)
+All three searches made, and no line promises 2 % less. ... ok
+test_near_the_limit_the_same_shape_gets_thicker (test_generative_core.Tries.test_near_the_limit_the_same_shape_gets_thicker) ... ok
+test_never_heavier_than_the_space (test_generative_core.Tries.test_never_heavier_than_the_space) ... ok
+test_never_lighter_than_the_kept_bodies (test_generative_core.Tries.test_never_lighter_than_the_kept_bodies) ... ok
+test_no_more_searches_than_three_then_the_edge_of_what_a_shape_may_gain (test_generative_core.Tries.test_no_more_searches_than_three_then_the_edge_of_what_a_shape_may_gain) ... ok
+test_no_try_is_left_unused (test_generative_core.Tries.test_no_try_is_left_unused)
+A sheet part (2026-12-24): 1.44 at 43.2 g, 1.63 at 49.81, 1.71 at 54.26; none could be made heavier, and it ended after five. ... ok
+test_none_left_to_show (test_generative_core.Tries.test_none_left_to_show)
+"There is no outcome yet" was said of six that were hidden. ... ok
+test_strong_and_weak_of_one_shape (test_generative_core.Tries.test_strong_and_weak_of_one_shape) ... ok
+test_the_first_stride_is_short (test_generative_core.Tries.test_the_first_stride_is_short)
+A milled part (2026-12-23): 1.13 at 33.67 g, 1.46 at 35.89 g, 1.73 at 38.27 g, all of one shape. ... ok
+test_the_freest_way_came_out_heavier (test_generative_core.Tries.test_the_freest_way_came_out_heavier) ... ok
+test_the_mass_that_may_hold (test_generative_core.Tries.test_the_mass_that_may_hold) ... ok
+test_the_same_search_is_not_made_twice (test_generative_core.Tries.test_the_same_search_is_not_made_twice)
+2026-12-24: 44.96 g gave no sound solid, 48.51 g of the same shape was too weak, and 44.96 g was searched again. ... ok
+test_the_shape_that_gets_there_lightest (test_generative_core.Tries.test_the_shape_that_gets_there_lightest)
+A milled part (2026-12-23): its third shape was heavier and weaker than the second one. ... ok
+test_the_stiffest_without_a_mass_gets_heavier_until_it_holds (test_generative_core.Tries.test_the_stiffest_without_a_mass_gets_heavier_until_it_holds)
+2026-12-24: 30 % of the space gave 0.49 and 0.33, and that was the end of it. ... ok
+test_the_thinnest_wall_asked_for_is_kept (test_generative_core.Tries.test_the_thinnest_wall_asked_for_is_kept) ... ok
+test_weight_that_can_still_go (test_generative_core.Tries.test_weight_that_can_still_go)
+The real parts of round four (24 December 2026). The one of any shape stopped at 54.57 g, a fifth above the printed one. ... ok
+test_what_is_wrong_with_the_form (test_generative_core.Tries.test_what_is_wrong_with_the_form) ... ok
+test_what_stands_in_a_cuts_way (test_generative_core.Tries.test_what_stands_in_a_cuts_way) ... ok
+test_why_it_got_no_lighter (test_generative_core.Tries.test_why_it_got_no_lighter) ... ok
+test_progress_says_how_much_once (test_generative_core.Words.test_progress_says_how_much_once) ... ok
+----------------------------------------------------------------------
+Ran 56 tests in 0.060s
+OK (skipped=4)
+========
+== test_shape_opt_core.py (0 s)
+test_corners (test_shape_opt_core.Shape.test_corners) ... ok
+test_how_thin (test_shape_opt_core.Shape.test_how_thin) ... skipped 'SciPy is not here'
+test_mill (test_shape_opt_core.TheChecker.test_mill) ... skipped 'SciPy is not here'
+test_print (test_shape_opt_core.TheChecker.test_print) ... skipped 'SciPy is not here'
+test_the_smooth_rule_agrees (test_shape_opt_core.TheChecker.test_the_smooth_rule_agrees)
+What the rules let through is let through by the checker too. ... skipped 'SciPy is not here'
+test_a_shared_force_adds_up (test_shape_opt_core.TheGrid.test_a_shared_force_adds_up) ... ok
+test_directions (test_shape_opt_core.TheGrid.test_directions) ... ok
+test_places (test_shape_opt_core.TheGrid.test_places) ... ok
+test_a_kept_area_without_a_load_is_joined (test_shape_opt_core.TheOptimizer.test_a_kept_area_without_a_load_is_joined) ... skipped 'SciPy is not here'
+test_a_lighter_part_sags_less (test_shape_opt_core.TheOptimizer.test_a_lighter_part_sags_less)
+Under its own weight alone a lighter bar can keep a limit that the whole one breaks. ... skipped 'SciPy is not here'
+test_a_poor_shape_is_said (test_shape_opt_core.TheOptimizer.test_a_poor_shape_is_said)
+Without the hold on the loads' places the judged part comes apart: no such part is called good. ... skipped 'SciPy is not here'
+test_a_poor_shape_under_its_own_weight (test_shape_opt_core.TheOptimizer.test_a_poor_shape_under_its_own_weight)
+Own weight makes the efficiency read too high. Layouts drawn by hand on two bars: the solid ones are poor, a ... skipped 'SciPy is not here'
+test_a_small_load_keeps_its_material (test_shape_opt_core.TheOptimizer.test_a_small_load_keeps_its_material)
+0.3 N far away from 1000 N: hardly worth a thing to the goal, and still something has to carry it. ... skipped 'SciPy is not here'
+test_a_tiny_load_in_a_case_of_its_own (test_shape_opt_core.TheOptimizer.test_a_tiny_load_in_a_case_of_its_own)
+The same 0.3 N beside 1000 N, each in its own load case. ... skipped 'SciPy is not here'
+test_all_of_it_kept (test_shape_opt_core.TheOptimizer.test_all_of_it_kept) ... skipped 'SciPy is not here'
+test_crumbs_do_not_fall (test_shape_opt_core.TheOptimizer.test_crumbs_do_not_fall)
+A bit of a few cubes that hangs on nothing is left out where own weight pulls. ... skipped 'SciPy is not here'
+test_idle_areas (test_shape_opt_core.TheOptimizer.test_idle_areas)
+Kept areas that carry nothing are not held against a part; the walls of its loaded holes are not idle. ... skipped 'SciPy is not here'
+test_lists_may_come_as_tuples (test_shape_opt_core.TheOptimizer.test_lists_may_come_as_tuples) ... skipped 'SciPy is not here'
+test_mirrors (test_shape_opt_core.TheOptimizer.test_mirrors)
+The plane is in the middle of the whole part, kept areas counted; what is not the same on both sides is said. ... skipped 'SciPy is not here'
+test_more_material_is_stiffer (test_shape_opt_core.TheOptimizer.test_more_material_is_stiffer)
+An arm of 80 x 16 x 40 mm, 2 mm cubes, 100 N at the free end, one share after the other: more material moves ... skipped 'SciPy is not here'
+test_parts_that_were_softer_once (test_shape_opt_core.TheOptimizer.test_parts_that_were_softer_once)
+Floors, so that a change that helps one kind of part cannot cost another unseen. ... skipped 'SciPy is not here'
+test_stopping (test_shape_opt_core.TheOptimizer.test_stopping) ... skipped 'SciPy is not here'
+test_the_blur_is_the_cone (test_shape_opt_core.TheOptimizer.test_the_blur_is_the_cone)
+Every cell the mean of the cells nearer than the radius, each worth radius - distance. ... skipped 'SciPy is not here'
+test_the_lightest_part (test_shape_opt_core.TheOptimizer.test_the_lightest_part) ... skipped 'SciPy is not here'
+test_the_stiffest_part (test_shape_opt_core.TheOptimizer.test_the_stiffest_part) ... skipped 'SciPy is not here'
+test_the_thinnest_rib (test_shape_opt_core.TheOptimizer.test_the_thinnest_rib)
+Ribs as thick as asked for, or it is said. ... skipped 'SciPy is not here'
+test_too_little_for_ribs_that_thick (test_shape_opt_core.TheOptimizer.test_too_little_for_ribs_that_thick) ... skipped 'SciPy is not here'
+test_ways_of_making_are_obeyed (test_shape_opt_core.TheOptimizer.test_ways_of_making_are_obeyed) ... skipped 'SciPy is not here'
+test_what_a_lightest_part_breaks_is_said (test_shape_opt_core.TheOptimizer.test_what_a_lightest_part_breaks_is_said)
+A bridge between two walls cannot be printed as it is, and there is hardly a gram to spare. ... skipped 'SciPy is not here'
+test_what_cannot_work_says_why (test_shape_opt_core.TheOptimizer.test_what_cannot_work_says_why) ... skipped 'SciPy is not here'
+test_against_differences (test_shape_opt_core.TheSlope.test_against_differences) ... skipped 'SciPy is not here'
+test_a_beam_bends_as_the_formula_says (test_shape_opt_core.TheSolver.test_a_beam_bends_as_the_formula_says)
+40 x 4 x 4, held at one end: P L^3 / 3 E I + 6 P L / 5 G A, with only 4 cubes across. The ordinary brick is ... skipped 'SciPy is not here'
+test_a_comb_of_thin_bars (test_shape_opt_core.TheSolver.test_a_comb_of_thin_bars)
+The coarser grids know nothing of gaps between long thin bars: what they leave over is not passed on. ... skipped 'SciPy is not here'
+test_empty_cells_do_not_slow_it_down (test_shape_opt_core.TheSolver.test_empty_cells_do_not_slow_it_down) ... skipped 'SciPy is not here'
+test_even_strain_comes_out_exactly (test_shape_opt_core.TheSolver.test_even_strain_comes_out_exactly)
+The patch test: the outside moved as in a block under even strain, the inside follows, whatever is asked. ... skipped 'SciPy is not here'
+test_going_to_the_coarser_grid_is_the_transpose_of_coming_back (test_shape_opt_core.TheSolver.test_going_to_the_coarser_grid_is_the_transpose_of_coming_back) ... skipped 'SciPy is not here'
+test_guides_and_given_movements (test_shape_opt_core.TheSolver.test_guides_and_given_movements)
+A block pulled by a movement, free to get thinner; and one held by slanted guides instead of the axes. ... skipped 'SciPy is not here'
+test_own_weight (test_shape_opt_core.TheSolver.test_own_weight)
+A column under its own weight gets shorter by density g H^2 / 2 E (free to get wider at the foot). ... skipped 'SciPy is not here'
+test_pieces_that_do_not_touch (test_shape_opt_core.TheSolver.test_pieces_that_do_not_touch)
+While it looks for a shape the optimizer meets parts with a gap, whose far end hangs on empty cells: that has ... skipped 'SciPy is not here'
+test_the_quick_product_is_the_assembled_matrix (test_shape_opt_core.TheSolver.test_the_quick_product_is_the_assembled_matrix) ... skipped 'SciPy is not here'
+----------------------------------------------------------------------
+Ran 40 tests in 0.001s
+OK (skipped=36)
+========
+== test_shape_study_core.py (0 s)
+test_cubes (test_shape_study_core.Criteria.test_cubes) ... ok
+test_target_weight (test_shape_study_core.Criteria.test_target_weight) ... ok
+test_words (test_shape_study_core.Criteria.test_words) ... ok
+test_wrong_values_fall_back (test_shape_study_core.Criteria.test_wrong_values_fall_back) ... ok
+test_a_region_smaller_than_a_cube_still_keeps_one (test_shape_study_core.Cubes.test_a_region_smaller_than_a_cube_still_keeps_one) ... skipped 'needs SciPy'
+test_a_split_triangle_keeps_its_area (test_shape_study_core.Cubes.test_a_split_triangle_keeps_its_area) ... skipped 'needs SciPy'
+test_forces_keep_sum_and_moment (test_shape_study_core.Cubes.test_forces_keep_sum_and_moment) ... skipped 'needs SciPy'
+test_kept_mesh (test_shape_study_core.Cubes.test_kept_mesh) ... skipped 'needs SciPy'
+test_regions (test_shape_study_core.Cubes.test_regions) ... skipped 'needs SciPy'
+test_only_here (test_shape_study_core.Items.test_only_here) ... ok
+test_region (test_shape_study_core.Items.test_region) ... ok
+test_a_wrong_criterion_is_refused (test_shape_study_core.Tools.test_a_wrong_criterion_is_refused) ... skipped 'study_settings has no shape while the study is grey'
+test_claude_is_offered_it_when_people_are (test_shape_study_core.Tools.test_claude_is_offered_it_when_people_are) ... ok
+test_the_ai_tools_know_the_same_words (test_shape_study_core.Tools.test_the_ai_tools_know_the_same_words) ... ok
+test_a_narrow_pass_has_to_settle (test_shape_study_core.Verdict.test_a_narrow_pass_has_to_settle) ... ok
+test_a_narrow_pass_is_checked_again (test_shape_study_core.Verdict.test_a_narrow_pass_is_checked_again) ... ok
+test_a_rib_thinner_than_promised_is_said (test_shape_study_core.Verdict.test_a_rib_thinner_than_promised_is_said) ... ok
+test_a_weight_between (test_shape_study_core.Verdict.test_a_weight_between) ... ok
+test_advice (test_shape_study_core.Verdict.test_advice) ... ok
+test_headlines (test_shape_study_core.Verdict.test_headlines) ... ok
+test_states (test_shape_study_core.Verdict.test_states) ... ok
+test_the_check_and_the_estimate_disagree (test_shape_study_core.Verdict.test_the_check_and_the_estimate_disagree) ... ok
+test_the_least_that_can_carry (test_shape_study_core.Verdict.test_the_least_that_can_carry) ... skipped 'needs NumPy and SciPy'
+----------------------------------------------------------------------
+Ran 23 tests in 0.177s
+OK (skipped=7)
+========
+== test_voxel_body_core.py (0 s)
+test_a_big_hollow_stays_and_is_told (test_voxel_body_core.Body.test_a_big_hollow_stays_and_is_told) ... skipped 'needs numpy and scipy'
+test_a_bracket_with_bolt_holes (test_voxel_body_core.Body.test_a_bracket_with_bolt_holes) ... skipped 'needs numpy and scipy'
+test_a_narrow_gap_stays_a_gap (test_voxel_body_core.Body.test_a_narrow_gap_stays_a_gap)
+A slit two cubes wide, and more volume asked for than the density has: the walls do not close on one another. ... skipped 'needs numpy and scipy'
+test_a_rule_holds_in_the_final_surface (test_voxel_body_core.Body.test_a_rule_holds_in_the_final_surface) ... skipped 'needs numpy and scipy'
+test_a_volume_to_keep (test_voxel_body_core.Body.test_a_volume_to_keep)
+A bush (a ring with its hole) in a plate, joined by one arm: all of the bush, exactly. ... skipped 'needs numpy and scipy'
+test_all_of_the_body (test_voxel_body_core.Body.test_all_of_the_body) ... skipped 'needs numpy and scipy'
+test_ball_and_ring (test_voxel_body_core.Body.test_ball_and_ring) ... skipped 'needs numpy and scipy'
+test_crumbs_bubbles_and_two_bodies (test_voxel_body_core.Body.test_crumbs_bubbles_and_two_bodies) ... skipped 'needs numpy and scipy'
+test_no_rib_is_lost (test_voxel_body_core.Body.test_no_rib_is_lost)
+A bar with diagonal ribs two cubes wide between two chords (Shape Optimization, cut through, 2026-12-24: the ribs ... skipped 'needs numpy and scipy'
+test_no_side_passes_just_beside_an_edge (test_voxel_body_core.Body.test_no_side_passes_just_beside_an_edge) ... skipped 'needs numpy and scipy'
+test_no_stairs_on_a_slanted_bar (test_voxel_body_core.Body.test_no_stairs_on_a_slanted_bar) ... skipped 'needs numpy and scipy'
+test_the_volume_asked_for (test_voxel_body_core.Body.test_the_volume_asked_for) ... skipped 'needs numpy and scipy'
+test_thicker_with_its_opening (test_voxel_body_core.Body.test_thicker_with_its_opening)
+More material than the density has (a search for a stronger part): it grows where there is room and the opening stays, ... skipped 'needs numpy and scipy'
+test_thin_rods_stay (test_voxel_body_core.Body.test_thin_rods_stay) ... skipped 'needs numpy and scipy'
+test_what_cannot_be (test_voxel_body_core.Body.test_what_cannot_be) ... skipped 'needs numpy and scipy'
+test_how_thin (test_voxel_body_core.Measured.test_how_thin) ... skipped 'needs numpy and scipy'
+test_what_a_printer_minds (test_voxel_body_core.Measured.test_what_a_printer_minds) ... skipped 'needs numpy and scipy'
+----------------------------------------------------------------------
+Ran 17 tests in 0.000s
+OK (skipped=17)
+========
+== test_voxelize_core.py (1 s)
+test_a_side_on_the_grid (test_voxelize_core.Faces.test_a_side_on_the_grid) ... ok
+test_a_turning_pull (test_voxelize_core.Faces.test_a_turning_pull)
+A pressure on a slanted plate: the same force and the same moment as by hand. ... ok
+test_faces_that_run_anyhow (test_voxelize_core.Faces.test_faces_that_run_anyhow) ... ok
+test_near (test_voxelize_core.Faces.test_near) ... ok
+test_only_nodes_of_solid_cubes (test_voxelize_core.Faces.test_only_nodes_of_solid_cubes) ... ok
+test_a_flat_top_that_rounding_made_uneven (test_voxelize_core.Filled.test_a_flat_top_that_rounding_made_uneven)
+Corners at 4.000000000000003 and 3.999999999999997 on a plane of the grid: a closed body was refused as one with a ... ok
+test_an_stl_soup_and_numbers_far_away (test_voxelize_core.Filled.test_an_stl_soup_and_numbers_far_away) ... ok
+test_ball_ring_and_two_bodies (test_voxelize_core.Filled.test_ball_ring_and_two_bodies) ... ok
+test_box_on_the_grid (test_voxelize_core.Filled.test_box_on_the_grid) ... ok
+test_each_cube_against_points_inside (test_voxelize_core.Filled.test_each_cube_against_points_inside) ... ok
+test_grid_smaller_than_the_body (test_voxelize_core.Filled.test_grid_smaller_than_the_body) ... ok
+test_hollow_and_inside_out (test_voxelize_core.Filled.test_hollow_and_inside_out) ... ok
+test_mirrored_body_mirrored_grid (test_voxelize_core.Filled.test_mirrored_body_mirrored_grid) ... ok
+test_overlapping_shells_count_once (test_voxelize_core.Filled.test_overlapping_shells_count_once) ... ok
+test_part_of_a_cube (test_voxelize_core.Filled.test_part_of_a_cube) ... ok
+test_quick_at_300000_cubes (test_voxelize_core.Filled.test_quick_at_300000_cubes) ... ok
+test_step_for (test_voxelize_core.Filled.test_step_for) ... ok
+test_walls_thinner_than_a_cube (test_voxelize_core.Filled.test_walls_thinner_than_a_cube) ... ok
+test_what_cannot_be (test_voxelize_core.Filled.test_what_cannot_be) ... ok
+----------------------------------------------------------------------
+Ran 19 tests in 1.147s
+OK
+========
+== test_generative_mill.py (0 s)
+test_a_cut_part_has_one_outline (test_generative_mill.Cutter.test_a_cut_part_has_one_outline) ... skipped 'NumPy and SciPy needed'
+test_a_cut_part_stays_clear_all_through (test_generative_mill.Cutter.test_a_cut_part_stays_clear_all_through)
+An avoided body that takes only a part of the sheet's thickness. ... skipped 'NumPy and SciPy needed'
+test_a_slot_narrower_than_the_tool_is_filled (test_generative_mill.Cutter.test_a_slot_narrower_than_the_tool_is_filled) ... skipped 'NumPy and SciPy needed'
+test_an_avoided_box_is_free_and_can_be_cut_round (test_generative_mill.Cutter.test_an_avoided_box_is_free_and_can_be_cut_round) ... skipped 'NumPy and SciPy needed'
+test_an_undercut_is_filled_where_no_way_reaches (test_generative_mill.Cutter.test_an_undercut_is_filled_where_no_way_reaches) ... skipped 'NumPy and SciPy needed'
+test_avoided_and_narrower_than_the_tool (test_generative_mill.Cutter.test_avoided_and_narrower_than_the_tool) ... skipped 'NumPy and SciPy needed'
+test_depth_and_pickle (test_generative_mill.Cutter.test_depth_and_pickle) ... skipped 'NumPy and SciPy needed'
+test_kept_bodies_shade_but_are_not_changed (test_generative_mill.Cutter.test_kept_bodies_shade_but_are_not_changed) ... skipped 'NumPy and SciPy needed'
+test_no_groove_along_a_kept_bodys_edge (test_generative_mill.Cutter.test_no_groove_along_a_kept_bodys_edge)
+A rib as wide as the kept body that ends a hair inside its edge: the surface goes on over the edge, and runs out flat on the ... skipped 'NumPy and SciPy needed'
+test_no_skin_on_a_kept_body (test_generative_mill.Cutter.test_no_skin_on_a_kept_body) ... skipped 'NumPy and SciPy needed'
+test_no_undercut_along_the_seam (test_generative_mill.Cutter.test_no_undercut_along_the_seam)
+The same corner, the kept block's face partway through a cube: what grew on it is nowhere narrower at the face than a ... skipped 'NumPy and SciPy needed'
+test_round_hole_as_wide_as_needed_stays (test_generative_mill.Cutter.test_round_hole_as_wide_as_needed_stays) ... skipped 'NumPy and SciPy needed'
+test_square_pocket_gets_round_corners (test_generative_mill.Cutter.test_square_pocket_gets_round_corners) ... skipped 'NumPy and SciPy needed'
+test_the_corner_beside_a_kept_body_is_rounded (test_generative_mill.Cutter.test_the_corner_beside_a_kept_body_is_rounded)
+A kept block and a plate that grew against it: the corner between them is rounded by about 2.5 cubes, on a collar of half a cube, and ... skipped 'NumPy and SciPy needed'
+test_a_crumb_is_no_line_and_a_nudge_is_local (test_generative_mill.Line.test_a_crumb_is_no_line_and_a_nudge_is_local) ... skipped 'NumPy and SciPy needed'
+test_a_slice_of_a_closed_mesh_is_its_closed_lines (test_generative_mill.Line.test_a_slice_of_a_closed_mesh_is_its_closed_lines) ... skipped 'NumPy and SciPy needed'
+test_arcs_stay_near_and_join_without_a_corner (test_generative_mill.Line.test_arcs_stay_near_and_join_without_a_corner) ... skipped 'NumPy and SciPy needed'
+----------------------------------------------------------------------
+Ran 17 tests in 0.000s
+OK (skipped=17)
+========
+== test_shape_print.py (0 s)
+test_caught_up_only_where_it_is_right (test_shape_print.Kept.test_caught_up_only_where_it_is_right) ... ok
+test_compared_with_what_older_versions_kept (test_shape_print.Kept.test_compared_with_what_older_versions_kept) ... ok
+test_a_ring_of_corners_turned (test_shape_print.Marks.test_a_ring_of_corners_turned) ... ok
+test_one_corner_of_many_moved_a_little (test_shape_print.Marks.test_one_corner_of_many_moved_a_little) ... ok
+test_order_and_rounding_noise_are_no_change (test_shape_print.Marks.test_order_and_rounding_noise_are_no_change) ... ok
+test_what_cannot_be_read (test_shape_print.Marks.test_what_cannot_be_read) ... ok
+----------------------------------------------------------------------
+Ran 6 tests in 0.207s
+OK
+========
+== test_shape_checks_volume.py (0 s)
+test_a_reversed_shape_is_measured_again (test_shape_checks_volume.VolumeTests.test_a_reversed_shape_is_measured_again) ... ok
+test_a_shape_without_a_hash_is_measured_each_time (test_shape_checks_volume.VolumeTests.test_a_shape_without_a_hash_is_measured_each_time) ... ok
+test_another_shape_is_measured (test_shape_checks_volume.VolumeTests.test_another_shape_is_measured) ... ok
+test_keeps_the_last_eight (test_shape_checks_volume.VolumeTests.test_keeps_the_last_eight) ... ok
+test_the_same_shape_is_measured_once (test_shape_checks_volume.VolumeTests.test_the_same_shape_is_measured_once) ... ok
+----------------------------------------------------------------------
+Ran 5 tests in 0.004s
+OK
+========
+== test_generative_form.py (0 s)
+test_of_a_surface (test_generative_form.Holes.test_of_a_surface) ... ok
+test_of_cubes (test_generative_form.Holes.test_of_cubes) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 0.008s
+OK
+========
+== test_voxel_form_freecad.py (476 s)
+test_every_case_ran (test_voxel_form_freecad.VoxelForms.test_every_case_ran) ... ok
+test_every_check_passed (test_voxel_form_freecad.VoxelForms.test_every_check_passed) ... ok
+----------------------------------------------------------------------
+Ran 2 tests in 475.867s
+OK

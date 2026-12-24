@@ -1,0 +1,9 @@
+== [Fission 180] GUI scenarios
+  FAIL generative_workspace [leftover_gone]: the five leftover outcomes are taken out, the one that does not name its study stays (['GenOutcome', 'GenOutcome001', 'GenOutcome002', 'GenOutcome003', 'GenOutcome004', 'GenOutcome005'], 'GenOutcome002') [last click: under mouse: ('Step002', 'Face6'); selected: [('Step002', ('Face6',))]; on top: 3D view; view 1538x819 (Coin (1538, 819)); picked there: ('Step002', 'Face6')]
+  generative_workspace: FAIL (54 checks)
+  generative_workspace: once more in a fresh profile, to tell a flaky test from a failing one
+  FAIL generative_workspace [leftover_gone]: the five leftover outcomes are taken out, the one that does not name its study stays (['GenOutcome', 'GenOutcome001', 'GenOutcome002', 'GenOutcome003', 'GenOutcome004', 'GenOutcome005'], 'GenOutcome002') [last click: under mouse: ('Step002', 'Face6'); selected: []; on top: 3D view; view 1538x819 (Coin (1538, 819)); picked there: ('Step002', 'Face6')]
+  generative_workspace: FAIL (54 checks)
+  generative_workspace: FAILED (twice)
+== [Fission 180] reports in /tmp/claude-0/s/664486248329/scratchpad/job6/guiN
+== [Fission 180] FAILED: scenario generative_workspace (FAILED twice)
