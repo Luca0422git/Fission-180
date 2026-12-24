@@ -375,7 +375,7 @@ What differs, on purpose:
 | --- | --- | --- |
 | a part without a number: `unconnected-(R?-d112b990-Pad1)`, a checksum of its own | the first 8 characters of the symbol's uid | it only has to tell two such parts apart; the comparison looks past it |
 | a vector `D[0..2]` that goes through a sheet pin to a group `X{P Q R}`: all nets of the group become D0 | joined by their order | KiCad's answer shorts three nets; nobody can mean that. In no design of the corpus |
-| a sheet's bus pin `D[0..3]` that no name is on (loose, or on a bus that ends nowhere) is joined to a bus `D[0..3]` elsewhere on the same sheet | not joined; the ERC names the nets that end alone | what is not drawn together and has no name is not one net. As soon as the bus carries a name or arrives somewhere, both say the same |
+| a bus without a label of its own that begins at a sheet's pin `D[0..3]`: KiCad 10 joins it to a bus with the label `D[0..3]` elsewhere on the same sheet | not joined | KiCad 9 does not join them either, and nothing that is drawn says so. A label on the bus makes both say the same. In no design of the corpus |
 | one part's unit placed twice (`kopflos`, `view_base` of the corpus in KiCad 10's format): the pin is on both nets, and which one the XML names is chance | the pin is on both nets; `Netlist.pads` names the last | the file is damaged: see below |
 
 **`kicad-cli sch upgrade` damages old projects.** It turns one sheet at a time and loses what stands in the top sheet or the
