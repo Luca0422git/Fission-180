@@ -224,6 +224,15 @@ def asked():
     sketch = step(doc, "Sketch", lambda: _drawn(doc, 60, 40))
     same("electronics_to_design", "at the board's edge", "no box: the outline is not taken either", design=obj.Name, outline=sketch.Name,
          enclosure={"openings": {"R99": True}})
+    same("electronics_to_design", "more than an enclosure can have", "a box whose steps would have no shape is refused", design=obj.Name, enclosure={"wall": 1e9})
+    same("electronics_design", "needs a name", "a name of nothing is refused", action="rename", design=obj.Name, name=" ")
+    kept = electronics.read(obj)
+    value = {name: default for name, _words, default in enclosure.VALUES if default is not None}
+    value.update(enclosure._started(obj, kept), Radius=1000.0)
+    plan = enclosure._plan(obj, kept, value, {fp.uid: True for fp in kept.board.footprints if fp.reference == "J1"})
+    middle = plan.outer.BoundBox.Center
+    say(plan.openings and all(max(y for _x, y in one.corners) < middle.y for one in plan.openings), "a cut-out stays in its own wall when the corners cannot be that round",
+        [one.corners for one in plan.openings])
     steps, was = doc.UndoCount, electronics.texts_of(obj)
     wrong, text = call("electronics_to_design", design=obj.Name, outline=sketch.Name, enclosure={})
     say(not wrong and doc.UndoCount == steps + 1 and electronics_sketch.linked(obj) is not None, "outline, 3D board and box: one undo step", (text, doc.UndoCount - steps))
