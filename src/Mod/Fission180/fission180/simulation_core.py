@@ -31,15 +31,13 @@ STUDY_TYPES = (
     ("nonlinear_static", "Nonlinear Static Stress", False),
     ("event", "Event Simulation", False),
     ("quasi_static", "Quasi-Static Event Simulation", False),
-    ("shape_optimization", "Shape Optimization", False),
+    ("shape_optimization", "Shape Optimization", True),
     ("electronics_cooling", "Electronics Cooling", True),
     ("injection_molding", "Injection Molding", False),
 )
 NOT_AVAILABLE = "Fission 180 does not solve studies of this type yet."
 # A type that is built but still being checked says so instead.
-NOT_AVAILABLE_BY_TYPE = {
-    "shape_optimization": "Not available yet: the parts it makes are still being checked for strength.",
-}
+NOT_AVAILABLE_BY_TYPE = {}
 
 
 def not_available_text(key):

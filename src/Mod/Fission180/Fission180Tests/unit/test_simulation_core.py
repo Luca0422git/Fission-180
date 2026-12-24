@@ -17,7 +17,7 @@ from fission180 import simulation_core as core  # noqa: E402
 class StudyTypes(unittest.TestCase):
     def test_the_study_types_it_solves(self):
         available = [k for k, _t, ok in core.STUDY_TYPES if ok]
-        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling", "electronics_cooling"])
+        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling", "shape_optimization", "electronics_cooling"])
         self.assertTrue(core.study_type_available("static_stress"))
         self.assertFalse(core.study_type_available("nonlinear_static"))
         self.assertEqual(core.study_type_title("static_stress"), "Static Stress")
