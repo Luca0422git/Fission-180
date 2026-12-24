@@ -1,7 +1,7 @@
 # The remaining simulation studies
 
 Branch `next/simulation` (made from `track/all`). For Luca. Nothing of it is in `develop` or `Release`.
-State of 2026-12-24, 14:20 UTC. The released beta.6.0 (`develop` at 70fb85b97) is joined into this branch, so it can go into `develop` without clashes.
+State of 2026-12-24, 15:15 UTC. 0.1.0-beta.6.0.2 (`develop` at 19053ef49) is joined into this branch, so it can go into `develop` without clashes.
 
 **All four studies are switched on.** Each was switched on only after its whole set of checks had passed on one version of the code.
 
@@ -78,7 +78,9 @@ now it does (4452f1115: solved again, exactly that one moment is named, and none
 | Block sliding to rest, friction 0.6: way, mm | 0.5311 | 0.5403 | +1.73 % |
 | Block thrown and turned: angle, rad | 1 | 0.99985 | -0.02 % |
 
-**What ran, all read line by line.** Last, on the joined version (5d3c22f6c0): every simulation check there is, new studies and older ones, 63 groups, with 57 windows
+**What ran, all read line by line.** Last, with 0.1.0-beta.6.0.2 joined (08a4b1a33e): every simulation check there is and those of gaps, volumes
+and lofts, 69 groups with 58 windows and 259 benchmarks. No check failed.
+Before that, with beta.6.0 joined (5d3c22f6c0): every simulation check there is, new studies and older ones, 63 groups, with 57 windows
 and 259 benchmarks. One was red and right: a safeguard of mine had got lost in the join (a remembered shape is compared with the shape itself).
 Put back; on that commit (e51f6307c) a cross-section of 7 groups passed. The hooks above ran one by one, on the versions named in
 [calculix-contact.md](../research/calculix-contact.md).
@@ -149,6 +151,12 @@ Repaired here (commit 9e16838c9). Luca, 2026-12-23: it goes out with this update
   again" (Results Details, the legend, the report).
 - **A changed part taken for the one before it**, rarely: contacts, wall thickness, stand-ins and picks remembered shapes by a memory address that
   is used again. In a forced loop 1 of 400 changes that kept the outer size (found by the session of `next/generative`; three more places here).
+
+## Two more that are out already, found while joining 0.1.0-beta.6.0.2, repaired here (08a4b1a33e)
+
+- **FreeCAD crashed**, with everything unsaved in it, when the gap between two parts was measured and one of them was a stretched ball or an egg
+  (a free-form face that closes in a point) that had been drawn on the screen: a simulation study with contacts, or Claude's question what touches.
+- **The word that two parts touch only along a line got lost** once a round pin was on the screen: its box was read off the drawn triangles, up to 0.03 mm short.
 
 ## Decided without asking
 
