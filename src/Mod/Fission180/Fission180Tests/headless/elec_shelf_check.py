@@ -195,6 +195,7 @@ class Mine(Case):
         self.assertEqual(self.design.library.parts, [])
         with open(os.path.join(my_library.electronics_folder(), [one for one in self.files() if one.endswith(".step")][0]), "rb") as a, open(os.path.join(parts, "REG7.step"), "rb") as b:
             self.assertEqual(a.read(), b.read())  # (the maker's file as it came)
+        self.assertEqual(elec.PROVIDER.search("reg7")[0].category, my_library_core.OTHER)
         window = page.import_library(path=path)
         window._take()
         self.assertEqual([one.name for one in self.design.library.parts], ["REG7"])
@@ -208,6 +209,7 @@ class Mine(Case):
         library = lib_ops.to_write(design, ["AA1", "AA2"], "two")
         elec.add_library(library, "two")
         self.assertEqual(self.mine(), ["AA1", "AA2"])
+        self.assertEqual({one.category for one in elec.PROVIDER.search("aa") if one.origin == "mine"}, {"two"})  # (the library they are in)
         elec.PROVIDER.remove(next(one for one in elec.PROVIDER.search("aa1") if one.origin == "mine"))
         self.assertEqual(self.mine(), ["AA2"])
 

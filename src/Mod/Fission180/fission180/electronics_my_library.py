@@ -504,7 +504,8 @@ def can_take(path):
 
 def entry_of(row):
     place = row.place
-    top = row.category or (row.library if row.library != row.title else "") or core.OTHER
+    said = "" if row.category == "Own parts" else row.category  # (what a new part of a design begins with: it says nothing here)
+    top = said or (row.library if row.library != row.title else "") or core.OTHER
     return core.Entry(
         key="elec:%s|%s" % (place.key, row.id), name=row.title, kind="electronic", category=core.clean_category(top if place.own else "%s/%s" % (place.title, row.library)),
         words=" ".join(one for one in (row.description, row.keywords) if one), supplier=row.supplier or row.maker, number=row.number, license=row.license,
