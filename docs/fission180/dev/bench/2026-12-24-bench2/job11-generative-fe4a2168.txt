@@ -1,0 +1,47 @@
+window exit 0
+  generative_workspace: PASS (55 checks)
+  sweep_generative: PASS (164 checks)
+generative_calls exit 0 308 s
+call took 000 new_design 1 s
+call took 001 list_outcomes 0 s
+call took 002 primitive 1 s
+call took 003 primitive 0 s
+call took 004 primitive 0 s
+call took 005 generative_study 0 s
+call took 006 generative_study 1 s
+call took 007 generate_outcomes 0 s
+call took 008 add_constraint 0 s
+call took 009 add_load 0 s
+call took 010 generate_outcomes 1 s
+call took 011 generate_outcomes 245 s
+call took 012 list_outcomes 0 s
+call took 013 list_outcomes 0 s
+call took 014 make_outcome 0 s
+call took 015 make_outcome 0 s
+call took 016 make_outcome 24 s
+call took 017 generative_study 1 s
+call took 018 list_outcomes 0 s
+call took 019 make_outcome 27 s
+call took 020 delete_study 0 s
+[Fission 180] generative calls PASS 007 generate_outcomes []
+[Fission 180] generative calls PASS 010 generate_outcomes []
+[Fission 180] generative calls PASS 011 generate_outcomes []
+generative calls done 21
+PASS 21
+generative_check exit 0 239 s
+generative done 221
+generative_limits exit 0 98 s
+generative done 148
+FreeCAD's Python: core Ran 61 tests in 1.856s OK 
+FreeCAD's Python: mill Ran 17 tests in 5.800s OK 
+FreeCAD's Python: form Ran 2 tests in 0.003s OK 
+the longest: generative_freecad 220 s, generative_limits_freecad 110 s, generative_real_freecad 79 s, generative_core 0 s, generative_mill 0 s
+----------------------------------------------------------------------
+Ran 102 tests in 410 s (6 files, 1 at a time)
+OK (skipped=37)
+test_generative_real_freecad 79s ran 18 skipped 16 OK (skipped=16)
+test_generative_limits_freecad 110s ran 2 skipped 0 OK
+test_generative_freecad 220s ran 2 skipped 0 OK
+test_generative_core 0s ran 61 skipped 4 OK (skipped=4)
+test_generative_mill 0s ran 17 skipped 17 OK (skipped=17)
+test_generative_form 0s ran 2 skipped 0 OK
