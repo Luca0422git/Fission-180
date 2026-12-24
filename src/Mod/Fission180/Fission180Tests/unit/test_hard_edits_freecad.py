@@ -21,7 +21,7 @@ SHARES = 3
 ATONCE = int(
     os.environ.get("FISSION180_HARD_ATONCE", SHARES)
 )  # (1 on a machine others work on too)
-PARTS, EDITS = 27, 74  # (of the shares together)
+PARTS, EDITS = 27, 76  # (of the shares together)
 MORE = [  # (what it runs, its parts and edits)
     ({"_CROSSED": "1", "": "bracket,duct,flush", "_EDITS": "e1,sf,e2"}, 3, 7),
     ({"_DELETED": "1", "": "clamp,imported,base"}, 3, 10),

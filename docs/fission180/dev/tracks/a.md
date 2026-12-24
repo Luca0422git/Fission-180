@@ -113,6 +113,9 @@ The silent ones, worst first (each was a wrong part without a word):
     on the wrong side of it, without a word: in a linked design a post stood 30 mm off. That last part was my own mistake of
     this evening (sizes come back with their edge since then), found by the check of mechanisms. A size brings its side along
     now, and one of which the side is not known stays away, and the sketch goes on saying so. Twelve checks watch it.
+27. **A bevel on the rim of a duct that narrows upwards**: make the duct wider and narrow again, and the bevel was on the
+    *inside* of its wall. The geometry kernel makes the slope a flat face at one width and a curved one at another, and the
+    program took that slope for the top beside it. Found by the whole search, run once more in the night.
 
 And the loud ones (a step was red or switched off although its face was there):
 
@@ -150,6 +153,8 @@ And the loud ones (a step was red or switched off although its face was there):
 - **A step dragged to an earlier place in the timeline** was refused ("Chamfer 1 uses geometry made by a step it would
   move before") although nothing stood in its way: a keyway of a gear, dragged before the hub. It goes there now, and the
   part has the volume of the one built in that order (16,280.0785 mm³). Found on the last evening by the full run of the gear.
+- **A hole dragged behind a Revolve that stands on a face of the part**: the move ended in an error, and nothing was moved.
+  (My own mistake of the afternoon, found by the same search.)
 - A sketch on a face that a Press Pull had moved: delete the Press Pull and the sketch goes back with the face (it was
   left hanging where the face had been).
 - **A crash** of FreeCAD: a sketch sized from a projected face, when that face got an edge less.
