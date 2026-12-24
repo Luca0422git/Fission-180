@@ -1042,6 +1042,14 @@ A stress check that says green has to be right. What wrongly said green, and wha
 - **A key must not depend on how a body is drawn.** OpenCASCADE's `BoundBox` is measured on the display mesh: a ring of 18.000 mm is
   17.994 once drawn and 18.000 again after reopening. `shape.copy(True, False)` has none. Box-shaped tests never show it.
 - **`hashCode()` is a memory address**, so it cannot key a cache of shapes.
+- **The first mesh reads low**: up to 14 % under the known stress on round bars, never more than about 1 % on the second. One mesh alone
+  counts only when the part holds far more than asked.
+- **Looking triangles up by their middle misses the long ones**, whose middle is far away though they lie on the very edge: means were off
+  by -16 to +13 %. Give every triangle its own size and reach, and cut splinters in two.
+- **What a rule looked at and what it leaves out must be the same place.** Nodes under a crease were left out because "the crease stands for
+  them", though its mean never reached them. Count what nobody looked at, on real bodies, and print the highest of it.
+- **Two free skins and round faces make corners as well**: a rule for "one flat face" and one for "both drawn" left the third case open,
+  green at 1.54 where finer meshes went to 1.05. List all pairs of kinds of face, then write the rules.
 
 About tests:
 
@@ -1049,6 +1057,10 @@ About tests:
   At least one test goes the whole way.
 - **A new test must fail on the old code.** Run it there once.
 - Search a log for `BAD`, `FAIL`, `ERROR` and `Traceback` together: one word alone turned "19 of 21" into "all passed".
+- **A method written twice under one name**: Python keeps the last one and says nothing. A mend did that to the check, and 53 of 53 checks
+  of one part were green, because none of them went there (`test_defined_once` finds it now). Run the parts that USE the changed file.
+- **A skipped test proves nothing**: the unit tests of the smooth body were all skipped here, as the system's Python has no SciPy. Read
+  "skipped=" and run them with FreeCAD's own Python.
 - A time limit in a test is read from a clock and has room for a slow machine; a wait counts nobody else's temporary folders.
 - **A reviewer who tries to build a wrong green** found in 40 minutes what the makers' own tests had not. Give the reviewer the code and
   the question, not the maker's reasons, and let them look again after each repair.
