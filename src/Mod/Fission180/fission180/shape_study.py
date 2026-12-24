@@ -458,7 +458,12 @@ class ShapeJob(own.OwnJob):
             try:
                 yield from self._shape()
                 yield from self._make()
-                yield from self._checked_well("The new body, try %d" % self.tries)
+                same = self._same(bodies)
+                if same is None:
+                    yield from self._checked_well("The new body, try %d" % self.tries)
+                else:  # (its check would say the same after the same minutes)
+                    self.answer, self.unchecked = bodies[same][3:]
+                    log("%s, try %d: the same body as try %d, not checked again" % (self.study.Label, self.tries, same + 1))
             except Exception as exc:  # (it cannot be made stronger: the last one stays, with its verdict)
                 if not isinstance(exc, SimulationError):
                     warn("shape optimization, try %d: %r" % (self.tries, exc))
@@ -466,7 +471,7 @@ class ShapeJob(own.OwnJob):
                 if not self.lighter:
                     self.notes.append("A stronger shape could not be found: %s" % exc)
                 break
-            rows.append(self._row())
+            rows.append(dict(self._row(), same=same is not None))
             bodies.append(self._kept())
         if not self._cancel:
             self.found, self.made, self.new, self.answer, self.unchecked = bodies[score.best_try(rows, self.opts)]
@@ -475,6 +480,15 @@ class ShapeJob(own.OwnJob):
 
     def _kept(self):
         return self.found, self.made, self.new, self.answer, self.unchecked
+
+    def _same(self, bodies):
+        """The number of the earlier try whose body is this one once more (the engine may not find another), or None."""
+        from . import shape_print
+
+        for k, (_found, _made, old, _answer, _unchecked) in enumerate(bodies):
+            if abs(self.new.Volume / max(old.Volume, 1e-9) - 1.0) < 1e-5 and abs(self.new.Area / max(old.Area, 1e-9) - 1.0) < 1e-5 and shape_print.alike(self.new, old):
+                return k
+        return None
 
     def _row(self):
         """This try for score.next_try() and best_try()."""

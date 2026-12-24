@@ -1052,8 +1052,10 @@ def _spare(found, opts):
 
 def next_try(rows, original, opts):
     """(times stronger, times stiffer) to ask the engine for than the last time, or None: no other try. rows: [{"part", "found", "asked",
-    "allowed"}], the tries so far with their checks and what the engine was asked for."""
+    "allowed"}], the tries so far with their checks and what the engine was asked for; "same": its body was the one of an earlier try."""
     found = rows[-1]["found"]
+    if len(rows) > 1 and rows[-1].get("same") and (rows[-2].get("same") or any(strong(r["found"], opts) for r in rows)):
+        return None  # (another number between the same two, or a much stronger part asked for twice, gives the same body again)
     if any(strong(r["found"], opts) for r in rows):
         return _between(rows, opts)
     weak, far = missed(found, original, opts)

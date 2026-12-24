@@ -1822,7 +1822,7 @@ def the_study():
 
     import FreeCAD as App
 
-    from fission180 import shape_study, shape_study_core as score, simulation as sim, simulation_core as core
+    from fission180 import shape_study, shape_study_check as checking, shape_study_core as score, simulation as sim, simulation_core as core
 
     doc = new_doc()
     doc.UndoMode = 1
@@ -1858,11 +1858,33 @@ def the_study():
         done = shape_study.found(study)
         check("weaker than asked for is weak, and says what to do", done["state"] == "weak" and "too weak as it is" in done["advice"]["text"], done["text"])
         shape_study.set_criteria(study, {"goal": "light", "safety": 3.0})
-        fake.widths, fake.asked = [9.0, 8.6, 2.0], []
+        fake.widths, fake.asked = [9.0, 8.6, 4.0], []  # (safety factors 0.14, 0.25 and 3.76)
         sim.solve(study)
         done = shape_study.found(study)
         check("the lightest: tried again, stronger, until the check agrees", done["tries"] == 3 and done["state"] == "good"
-              and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 3.0, (done["tries"], done["text"]))
+              and len(fake.asked) == 3 and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 3.0, (done["tries"], done["text"]))
+        # one that holds with half as much again to spare is no end: once more, between it and the one that just failed
+        fake.widths, fake.asked = [9.0, 5.5, 2.0, 4.0], []  # (0.14, 2.2, then 5, then 3.76)
+        sim.solve(study)
+        done = shape_study.found(study)
+        check("... and lighter again when it came out much too strong", done["tries"] == 4 and done["state"] == "good" and len(fake.asked) == 4
+              and fake.asked[1].safety < fake.asked[3].safety < fake.asked[2].safety and abs(done["part"] - 0.762) < 0.002, (done["tries"], done["part"], done["text"]))
+        fake.widths, fake.asked = [9.0, 5.5, 2.0, 6.6, 6.2], []  # (both of the lighter ones are too weak)
+        sim.solve(study)
+        done = shape_study.found(study)
+        check("... twice at most, and the one that holds is kept", done["tries"] == 5 and done["state"] == "good" and len(fake.asked) == 5
+              and abs(done["part"] - 0.881) < 0.002, (done["tries"], done["part"], done["text"]))
+        # a try that comes out as a body that was checked already is not checked again, and ends the search
+        fake.widths, fake.asked, checked, keep = [9.0, 5.5, 2.0], [], [], checking.Check
+        checking.Check = lambda shape, setup, size=0.0, *more: checked.append((round(shape.Volume, 3), size)) or keep(shape, setup, size, *more)
+        try:
+            sim.solve(study)
+        finally:
+            checking.Check = keep
+        done = shape_study.found(study)
+        check("... the same body once more: no second check, and no more tries", (done["tries"], len(fake.asked), done["state"]) == (4, 4, "good")
+              and len(checked) == len(set(checked)) and len({volume for volume, _size in checked}) == 3 and abs(done["part"] - 0.881) < 0.002,
+              (done["tries"], checked, done["text"]))
         # a new shape is not always a stronger one: five tries, and the best of them stays, not the last
         shape_study.set_criteria(study, {"safety": 1.0})
         fake.widths = [8.0]
