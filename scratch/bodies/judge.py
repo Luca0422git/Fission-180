@@ -19,7 +19,7 @@ for name in os.environ["BODIES"].split(","):
         goal=r.get("goal") or gen.settings(study).get("light") or {}; wanted,move=gen.core.asked_of(goal); print("@@",name,"goal",goal,flush=True); wanted=1.1 if name=="bracket" else wanted
         setup.asked=wanted
         answers,failed=[],None
-        while not answers or score.once_more(answers,wanted,move):
+        while not answers or len(answers)<int(os.environ.get("FORCE","0")) or score.once_more(answers,wanted,move):
             t=time.time(); size=score.FINER*(answers[-1]["element"] or answers[-1]["usual"]) if answers else 0.0
             try: answers.append(ssc.check_part(shape,setup,size,timeout=2400,like=answers[-1] if answers else None))
             except Exception as e: failed=str(e) or type(e).__name__; print("@@ %s mesh %d no answer: %s"%(name,len(answers)+1,failed),flush=True); break
