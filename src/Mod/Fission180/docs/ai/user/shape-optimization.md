@@ -61,7 +61,8 @@ The shape is built from small cubes, so an area thinner than a cube keeps one wh
 - **Too little for cubes of ... mm**: the shape is built from small cubes, and the thinnest rib needs two of them side by side.
   So little material cannot reach the loads. Let more stay, or choose a finer Detail.
 - **The highest stress is at a sharp inside corner**: a corner without a rounding tears first, and no program can say exactly how hard
-  it works. Put a **fillet** on it in the original and solve again: the part gets stronger and the number can be trusted.
+  it works. Put a **fillet** on it in the original and solve again: the part gets stronger and the number can be trusted. With less than
+  1.5 times the safety factor you asked for, the card stays amber because of it.
 - **The new body has not been checked**: the check could not be done, and the card says why. There is no strength number then, so
   do not use the part. Try another Detail or a slightly different weight.
 
