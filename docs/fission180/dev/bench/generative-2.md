@@ -8,9 +8,9 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | Run | State | ok | BAD | Outcome | Weight (g) | Safety factor | Finer mesh (before -> finer) | Weights tried | Verdict | Seconds (whole run) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | cut | finished | 11 | 2 | Outcome 1 | 39.7 | 2.09 (asked 2) | 2.44 -> 2.43, 2.09 -> 2.11 | 6 | meets:  | 357.3 |
-| mill | running | 0 | 0 | | | | |  | |  |
+| mill | finished | 12 | 1 | Outcome 1 | 71.49 | 1.82 (asked 2) | not run (not near the limit) | 2 | below: Checked with a Static Stress study: a safety factor of 1.82 was found where 2 was asked. The highest stress is at Left, a body you keep: made thicker or bigger it carries more. | 374.8 |
 | print | running | 0 | 0 | | | | |  | |  |
-| free | waiting | 0 | 0 | | | | |  | |  |
+| free | running | 0 | 0 | | | | |  | |  |
 | bracket | waiting | 0 | 0 | | | | |  | |  |
 
 ## Where each weight tried has its highest stress
@@ -23,6 +23,8 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 | cut | outcome 1, body 4 of shape 2 | 2.09 (1.92) | 39.7 | 132 MPa, is at 4, 0, 0 (0 mm from the surface of Left) |
 | cut | outcome 1, body 5 of shape 3 | 1.51 (1.35) | 33.68 | 182.2 MPa, is at 3.71, 1.5, 10 (0.000053 mm from the surface of Left) |
 | cut | outcome 1, body 6 of shape 3 | 1.92 (1.35) | 38.05 | 143.7 MPa, is at 5.14, 1.6, 0 (0 mm from the surface of Left) |
+| mill | outcome 1, body 1 of shape 1 | 1.82 (2.68) | 71.49 | 151.6 MPa, is at 10, -10, 9.81 (0 mm from the surface of Left) |
+| mill | outcome 1, body 2 of shape 1 | 1.82 (2.68) | 71.49 | 151.6 MPa, is at 10, -10, 9.81 (0 mm from the surface of Left) |
 
 pair and gravity are left out: their default weight for "stiff" is still being changed.
 
@@ -30,6 +32,7 @@ pair and gravity are left out: their default weight for "stiff" is still being c
 
 - cut: `generative real BAD Outcome 1: the avoided body and the holes are free 1.5e+03 mm3 inside`
 - cut: `generative real BAD in the solid too the holes are free and the kept bodies whole 1.49e+03 0`
+- mill: `generative real BAD it holds what was asked below: Checked with a Static Stress study: a safety factor of 1.82 was found where 2 was asked. The highest stress is at Left, a body you keep: made thicker or bigger it carries more.`
 
 ## cut: what it printed
 
@@ -112,6 +115,43 @@ wrapper done 357 s
 ## mill: what it printed
 
 ```
+[Fission 180] Generative Study 1: 1 outcomes to work out
+[Fission 180] Generative Study 1: outcome 1, a search for the objective
+[Fission 180] simulation Study 1 - Static Stress solved: 20169 nodes, max von Mises 151.6 MPa, max displacement 0.1837 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 20169 nodes, max von Mises 33.76 MPa, max displacement 0.04097 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 1 of shape 1: safety factor 1.82 (estimate 2.68), movement 0.1837 mm (estimate 0.1728), 71.49 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.1, too thin 0.131, met True: 13 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The least material is an estimate on cubes. A study of the finished body mostly finds more stress (up to 1.5 times as much in the parts compared), so check it before you rely on it.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 151.6 MPa, is at 10, -10, 9.81 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, the solid of this body has a strip of a face
+[Fission 180] Generative Study 1: outcome 1, next: 75.93 g, the same shape
+[Fission 180] simulation Study 1 - Static Stress solved: 20169 nodes, max von Mises 151.6 MPa, max displacement 0.1837 mm
+[Fission 180] simulation Study 1 - Static Stress solved: 20169 nodes, max von Mises 33.76 MPa, max displacement 0.04097 mm
+[Fission 180] shape check done: Done
+[Fission 180] Generative Study 1: outcome 1, body 2 of shape 1: safety factor 1.82 (estimate 2.68), movement 0.1837 mm (estimate 0.1728), 71.49 g
+[Fission 180] Generative Study 1: outcome 1, its search: efficiency 1.1, too thin 0.131, met True: 13 % of the shape is thinner than the 6.99 mm its ribs should have: let more material stay, or use cubes smaller than 2.33 mm.: The least material is an estimate on cubes. A study of the finished body mostly finds more stress (up to 1.5 times as much in the parts compared), so check it before you rely on it.
+[Fission 180] Generative Study 1: outcome 1, its highest stress, 151.6 MPa, is at 10, -10, 9.81 (0 mm from the surface of Left)
+[Fission 180] Generative Study 1: outcome 1, the solid of this body has a strip of a face
+[Fission 180] Generative Study 1: outcome 1, out of reach or hanging: mesh 0.0473 %, solid 0.375 %, the kept bodies' own 1.08 %
+[Fission 180] Generative Study 1: done
+generative real task Milling from +Z, -Z {'goal': 'light', 'safety': 2.0, 'movement': None} done Below the limits 369 s
+generative real ok every outcome is there 1 of 1
+generative real {'title': 'Outcome 1', 'mass': 0.07148741353246144, 'safety': 1.8202877834294384, 'movement': 0.18366906060050073, 'stress': 151.62437638295498, 'state': 'below', 'why': 'Checked with a Static Stress study: a safety factor of 1.82 was found where 2 was asked. The highest stress is at Left, a body you keep: made thicker or bigger it carries more.', 'make': {'area': 32.48122354101832, 'kept': 0.010799187888569064, 'level': 0, 'share': 0.003748983013462431, 'words': '0.37 % of its surface cannot be reached by a 6 mm cutter from +Z, -Z. The bodies you keep and their holes: 1.1 % more.'}}
+generative real ok Outcome 1: one valid closed solid 1085 faces
+generative real ok Outcome 1: the avoided body and the holes are free 0 mm3 inside
+generative real ok Outcome 1: the kept bodies are in it 0 mm3 missing
+generative real BAD it holds what was asked below: Checked with a Static Stress study: a safety factor of 1.82 was found where 2 was asked. The highest stress is at Left, a body you keep: made thicker or bigger it carries more.
+generative real ok it can be made so 0.37 % of its surface cannot be reached by a 6 mm cutter from +Z, -Z. The bodies you keep and their holes: 1.1 % more.
+generative real ok a solid of Outcome 1 in the design 0.1 s, 26477 mm3 (the outcome: 26477)
+generative real ok the kept and avoided bodies are as they were
+generative real ok in the solid too the holes are free and the kept bodies whole 0 0
+generative real ok it weighs what the outcome does
+generative real ok one Undo takes it away
+generative real ok Redo brings it back
+generative real ok saved and opened again 2.27 MB
+generative real done 13
+wrapper done 375 s
+[Fission 180] Design from Outcome 1 made from Outcome 1
 ```
 
 ## print: what it printed
@@ -119,6 +159,12 @@ wrapper done 357 s
 ```
 ```
 
+## free: what it printed
+
+```
+```
+
 ## Kept files of runs with a BAD line
 
 - cut: `generative-2-cut.FCStd` (0.10 MB)
+- mill: `generative-2-mill.FCStd` (2.27 MB)
