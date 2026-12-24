@@ -63,6 +63,8 @@ def verdict():
     said = [page().sim.verdict_head.text()] + [one.text for one in page().sim.verdict.lines]
     h.note("verdict", said)
     h.check("1  no part gets too much", not any("more than" in one for one in said), said)
+    h.check("1  the light blinks, said in words", any(one.startswith("D1 blinks") for one in said), said)
+    h.check("1  the connectors share one line", sum("J1" in one for one in said) == 1 and any("J1, J2" in one for one in said), said)
     h.shot("1 verdict")
     pick("SWITCH", "Switch to PCB Document")
 
