@@ -1,0 +1,110 @@
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_pon9lvyl/SimModel_Geometry.brep
+  /tmp/fission180_sim_pon9lvyl/SimModel_Mesh.unv
+  /tmp/fission180_sim_pon9lvyl/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 2407 nodes, max von Mises 23.97 MPa, max displacement 0.01798 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_aj1m5ux_/SimModel_Geometry.brep
+  /tmp/fission180_sim_aj1m5ux_/SimModel_Mesh.unv
+  /tmp/fission180_sim_aj1m5ux_/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 6806 nodes, max von Mises 30.36 MPa, max displacement 0.01799 mm
+[Fission 180] shape check: Load Case 1: safety factor 10.54, 19.63 MPa at 0, 0, 0, at the edge of what Fixed 1 holds (there 30.36 MPa, grown 1.18 times); elements 1.76 mm there, evenness 0.38
+[Fission 180] shape check done: Done
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_plw23v3c/SimModel_Geometry.brep
+  /tmp/fission180_sim_plw23v3c/SimModel_Mesh.unv
+  /tmp/fission180_sim_plw23v3c/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 24929 nodes, max von Mises 124 MPa, max displacement 0.115 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_t6__0e9e/SimModel_Geometry.brep
+  /tmp/fission180_sim_t6__0e9e/SimModel_Mesh.unv
+  /tmp/fission180_sim_t6__0e9e/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 28364 nodes, max von Mises 124 MPa, max displacement 0.1151 mm
+[Fission 180] shape check: Load Case 1: safety factor 1.67, 124 MPa at 37.19, 10.24, 34.85, away from held edges; elements 2.59 mm there, evenness 0.4
+[Fission 180] shape check done: Done
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim__dymvem2/SimModel_Geometry.brep
+  /tmp/fission180_sim__dymvem2/SimModel_Mesh.unv
+  /tmp/fission180_sim__dymvem2/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 27228 nodes, max von Mises 83.61 MPa, max displacement 0.07463 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_io_z53v0/SimModel_Geometry.brep
+  /tmp/fission180_sim_io_z53v0/SimModel_Mesh.unv
+  /tmp/fission180_sim_io_z53v0/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 31171 nodes, max von Mises 85.29 MPa, max displacement 0.07466 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.427, 85.29 MPa at 5.554, 17.39, 0, away from held edges; elements 1.31 mm there, evenness 0.1
+[Fission 180] shape check done: Done
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_crfy0m1x/SimModel_Geometry.brep
+  /tmp/fission180_sim_crfy0m1x/SimModel_Mesh.unv
+  /tmp/fission180_sim_crfy0m1x/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 32977 nodes, max von Mises 94.53 MPa, max displacement 0.07466 mm
+[Fission 180] shape check: elements at the deciding places, mm: 0.497, before 1.31
+[Fission 180] shape check: Load Case 1: safety factor 2.19, 94.53 MPa at 5.267, 17.44, 0.305, away from held edges; elements 0.526 mm there, evenness 0.29
+[Fission 180] shape check done: Done
+[Fission 180] Study 1 - Shape Optimization: Strong enough: safety factor 2.19, wanted 2. {'volume': 18767.130643613742, 'area': 10873.574180388245, 'triangles': 5396, 'watertight': True, 'hollows': 0, 'thinnest': 2.736747967745443, 'thinnest_at': [1.3670798927362133, 14.705036326072358, 27.575777771687434], 'asked': 18773.771467341718, 'pieces': 1, 'dropped': 0.0, 'shift': -0.03968607960430346, 'keep_deviation': 7.944109290391274e-15, 'closed': 0, 'mended': 0, 'valid': True, 'faces': 2816, 'solid_volume': 18772.799048319775, 'solid_pieces': 1, 'solid_deviation': 0.4629761914746226, 'tries': 1, 'needles': '', 'quality': 0.03825308063885146}
+   solved: done Done {'shape': 112.89909315109253, 'body': 37.515249252319336, 'check': 142.81706500053406} {'text': 'Strong enough: safety factor 2.19, wanted 2.', 'doubt': '', 'efficiency': 0.9426421802869926, 'estimate': {'movement': 0.08276248487287857, 'safety': 2.724036423423503}, 'advice': None, 'facts': {'area': 10873.574180388245, 'asked': 18773.771467341718, 'closed': 0, 'dropped': 0.0, 'faces': 2816, 'hollows': 0, 'keep_deviation': 7.944109290391274e-15, 'mended': 0, 'needles': '', 'pieces': 1, 'quality': 0.03825308063885146, 'shift': -0.03968607960430346, 'solid_deviation': 0.4629761914746226, 'solid_pieces': 1, 'solid_volume': 18772.799048319775, 'thinnest': 2.736747967745443, 'thinnest_at': [1.3670798927362133, 14.705036326072358, 27.575777771687434], 'triangles': 5396, 'tries': 1, 'valid': True, 'volume': 18767.130643613742, 'watertight': True}, 'cube': 2.5, 'cubes': 5120}
+   notes: ['What is held or loaded: 2 mm deep is less than a cube, so one layer of cubes stays: 2.5 mm.', 'The ribs are only about two cubes (5 mm) thick: thicker ones would make a much softer part of so little material. Cubes of 1.7 mm show them better.', 'The thinnest place is only 2.7 mm (at 1.37, 14.7, 27.6 mm), the ribs were to be 5 mm: too little weight for cubes this big.', 'This close to the limit the check was made twice: safety factor 2.43, and 2.19 with a finer mesh. The lower one counts.']
+ok   solved, and checked by CalculiX Strong enough: safety factor 2.19, wanted 2.
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_b5zot0wi/SimModel_Geometry.brep
+  /tmp/fission180_sim_b5zot0wi/SimModel_Mesh.unv
+  /tmp/fission180_sim_b5zot0wi/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 27228 nodes, max von Mises 83.61 MPa, max displacement 0.07463 mm
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_m1_n6iq5/SimModel_Geometry.brep
+  /tmp/fission180_sim_m1_n6iq5/SimModel_Mesh.unv
+  /tmp/fission180_sim_m1_n6iq5/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 31171 nodes, max von Mises 85.29 MPa, max displacement 0.07466 mm
+[Fission 180] shape check: Load Case 1: safety factor 2.427, 85.29 MPa at 5.554, 17.39, 0, away from held edges; elements 1.31 mm there, evenness 0.1
+[Fission 180] shape check done: Done
+@@ mesh 1: 31171 nodes, 27.7 s, safety factor 2.427
+@@   Load Case 1: 85.294 MPa at [5.554, 17.3854, -0.0], away from held edges, elements 1.31 mm, evenness 0.1
+@@      [5.554, 17.3854, -0.0]: [(0.0, 93.4, 'outside', 0.51, [(655.281, 'Plane'), (2.668, 'Plane')]), (0.255, 96.0, 'outside', 0.705, [(655.281, 'Plane'), (2.909, 'Plane')]), (0.255, 93.5, 'outside', 1.407, [(655.281, 'Plane'), (0.997, 'Plane')]), (0.255, 25.6, 'inside', 2.461, [(2.909, 'Plane'), (2.668, 'Plane')]), (0.255, 0.2, 'inside', 1.863, [(2.668, 'Plane'), (0.997, 'Plane')]), (0.942, 90.9, 'outside', 1.426, [(655.281, 'Plane'), (0.726, 'Plane')])]
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_16k828j3/SimModel_Geometry.brep
+  /tmp/fission180_sim_16k828j3/SimModel_Mesh.unv
+  /tmp/fission180_sim_16k828j3/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 32977 nodes, max von Mises 94.53 MPa, max displacement 0.07466 mm
+[Fission 180] shape check: elements at the deciding places, mm: 0.497, before 1.31
+[Fission 180] shape check: Load Case 1: safety factor 2.19, 94.53 MPa at 5.267, 17.44, 0.305, away from held edges; elements 0.526 mm there, evenness 0.29
+[Fission 180] shape check done: Done
+@@ mesh 2: 32977 nodes, 15.0 s, safety factor 2.19
+@@   Load Case 1: 94.525 MPa at [5.2672, 17.4394, 0.305], away from held edges, elements 0.526 mm, evenness 0.29
+@@      [5.2672, 17.4394, 0.305]: [(0.0, 25.6, 'inside', 2.461, [(2.909, 'Plane'), (2.668, 'Plane')]), (0.307, 96.0, 'outside', 0.705, [(655.281, 'Plane'), (2.909, 'Plane')]), (0.308, 93.4, 'outside', 0.51, [(655.281, 'Plane'), (2.668, 'Plane')]), (0.626, 93.5, 'outside', 1.407, [(655.281, 'Plane'), (0.997, 'Plane')]), (0.626, 0.2, 'inside', 1.863, [(2.668, 'Plane'), (0.997, 'Plane')]), (0.746, 90.9, 'outside', 1.426, [(655.281, 'Plane'), (0.726, 'Plane')])]
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_u3yzwerb/SimModel_Geometry.brep
+  /tmp/fission180_sim_u3yzwerb/SimModel_Mesh.unv
+  /tmp/fission180_sim_u3yzwerb/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 33974 nodes, max von Mises 116.4 MPa, max displacement 0.07466 mm
+[Fission 180] shape check: elements at the deciding places, mm: 0.249, before 0.526
+[Fission 180] shape check: Load Case 1: safety factor 1.779, 116.4 MPa at 5.29, 17.44, 0.1266, away from held edges; elements 0.231 mm there, evenness 0.44
+[Fission 180] shape check done: Done
+@@ mesh 3: 33974 nodes, 15.0 s, safety factor 1.779
+@@   Load Case 1: 116.39 MPa at [5.2904, 17.4444, 0.1266], away from held edges, elements 0.231 mm, evenness 0.44
+@@      [5.2904, 17.4444, 0.1266]: [(0.0, 25.6, 'inside', 2.461, [(2.909, 'Plane'), (2.668, 'Plane')]), (0.127, 96.0, 'outside', 0.705, [(655.281, 'Plane'), (2.909, 'Plane')]), (0.128, 93.4, 'outside', 0.51, [(655.281, 'Plane'), (2.668, 'Plane')]), (0.54, 93.5, 'outside', 1.407, [(655.281, 'Plane'), (0.997, 'Plane')]), (0.54, 0.2, 'inside', 1.863, [(2.668, 'Plane'), (0.997, 'Plane')]), (0.706, 90.9, 'outside', 1.426, [(655.281, 'Plane'), (0.726, 'Plane')])]
+Recompute......
+						(9 %)							(18 %)							(27 %)							(36 %)							(45 %)							(54 %)							(63 %)							(72 %)							(81 %)							(90 %)							(100 %)									  ElementDimension: 3
+  /tmp/fission180_sim_szyhow8_/SimModel_Geometry.brep
+  /tmp/fission180_sim_szyhow8_/SimModel_Mesh.unv
+  /tmp/fission180_sim_szyhow8_/shape2mesh.geo
+[Fission 180] simulation Study 1 - Static Stress solved: 62868 nodes, max von Mises 140.1 MPa, max displacement 0.07486 mm
+[Fission 180] shape check: elements at the deciding places, mm: 0.108, before 0.231
+[Fission 180] shape check: Load Case 1: safety factor 1.478, 140.1 MPa at 5.3, 17.45, 0.0552, away from held edges; elements 0.0932 mm there, evenness 0.34
+[Fission 180] shape check done: Done
+@@ mesh 4: 62868 nodes, 26.6 s, safety factor 1.478
+@@   Load Case 1: 140.09 MPa at [5.2997, 17.4464, 0.0552], away from held edges, elements 0.0932 mm, evenness 0.34
+@@      [5.2997, 17.4464, 0.0552]: [(0.0, 25.6, 'inside', 2.461, [(2.909, 'Plane'), (2.668, 'Plane')]), (0.055, 96.0, 'outside', 0.705, [(655.281, 'Plane'), (2.909, 'Plane')]), (0.056, 93.4, 'outside', 0.51, [(655.281, 'Plane'), (2.668, 'Plane')]), (0.519, 93.5, 'outside', 1.407, [(655.281, 'Plane'), (0.997, 'Plane')]), (0.519, 0.2, 'inside', 1.863, [(2.668, 'Plane'), (0.997, 'Plane')]), (0.703, 90.9, 'outside', 1.426, [(655.281, 'Plane'), (0.726, 'Plane')])]
+@@ done
