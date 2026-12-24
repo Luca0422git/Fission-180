@@ -816,6 +816,65 @@ def hairlines_of_any_shape():
 
 
 @case
+def slots_with_a_given_flow():
+    """Few cells across a slot let no more air through when a fan's fixed flow must go there: such slots cost no doubt. As
+    soon as the air could go another way, or is not given, they do."""
+    np, ag = cooling._np(), cooling._grid()
+
+    def given(change=None, options=None, back=0.0, more=1.0):
+        """What _given_flow says of a case with a fan and three slots, with the air a solver would find there."""
+        doc, parts = new(vents=True, fan=True)
+        if change:
+            change(doc, parts)
+        doc.recompute()
+        study = study_of(doc, parts)
+        sim.add_item(study, "load", "fan", [(parts["case"], designs.round_hole(parts["case"]))], options or {"flow": 3.0})
+        case = cooling.plan(study).case
+        grid = ag.make_grid(case, ag.Options(cells=30000))
+        label, openings, _notes = ag.rasterize(case, grid)
+        x, y, z = np.meshgrid(*grid.centers(), indexing="ij")
+        slots = (x > 118) & (x < 120) & (y > 20) & (y < 60) & (label < 0) & (z > 12) & (z < 32)
+        first = grid.centers()[0][grid.centers()[0] > 118][0]
+        area = (np.multiply.outer(np.diff(grid.y), np.diff(grid.z)) * slots[x[:, 0, 0] == first][0]).sum() * 1e-6
+        speed = more * 3.0 / 3600.0 / area
+        velocity = np.zeros(label.shape + (3,))
+        velocity[slots, 0] = speed
+        velocity[slots & (z < 16), 0] *= 1.0 - 2.0 * back
+        (cells, vents, split), runs = cooling._given_flow(case, grid, label, openings, velocity)
+        App.closeDocument(doc.Name)
+        return cells, vents, split, runs, slots
+
+    cells, _vents, split, runs, slots = given()
+    expect("the slots are found", (cells & slots).sum() == slots.sum() > 0, "%d of %d" % ((cells & slots).sum(), slots.sum()))
+    left = {run[3] for run in runs if not cells.ravel()[run[4]].all()}
+    expect("a gap between two parts stays", left == {-1}, str(left))
+    expect("how the air divides stays a doubt", 0.0 <= split < 0.5, str(split))
+    expect("air that also comes back: nothing", not given(back=1.0)[0].any())
+    expect("not the fan's air: nothing", not given(more=1.5)[0].any())
+    expect("a fan with a data sheet: nothing", not given(options={"given": "curve", "free_flow": 4.0, "stall": 10.0})[0].any())
+
+    def hole(doc, parts):
+        lid = designs.make_body(doc, parts["lid"].Shape.cut(Part.makeBox(90, 60, 9, V(15, 10, 35))), "Open lid")
+        designs.set_material(lid, "abs")
+        doc.removeObject(parts["lid"].Name)
+
+    cells, _vents, _split, _runs, slots = given(hole)
+    expect("another way out: the slots stay in doubt", not (cells & slots).any(), str((cells & slots).sum()))
+
+    def fins(doc, parts):
+        block = Part.makeBox(30, 40, 20, V(90, 20, 12))
+        for k in range(3):
+            block = block.cut(Part.makeBox(40, 40, 4, V(85, 20, 12 + 8 * k)))
+        whole = parts["case"].Shape.cut(Part.makeBox(4, 40, 20, V(117, 20, 12))).fuse(block).removeSplitter()
+        doc.removeObject(parts["case"].Name)
+        parts["case"] = designs.make_body(doc, whole, "Case")
+        designs.set_material(parts["case"], "abs")
+
+    cells, _vents, _split, _runs, slots = given(fins)
+    expect("deep ways as between fins stay in doubt", not (cells & slots).any(), str((cells & slots).sum()))
+
+
+@case
 def two_in_one_hole():
     """Two fans in one hole are refused before Solve; a guard on a fan's hole is fine."""
     doc, parts = new(vents=True, fan=True)

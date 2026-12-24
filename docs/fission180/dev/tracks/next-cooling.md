@@ -9,8 +9,8 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 | What | Proof |
 |---|---|
 | New Study > Electronics Cooling, COOLING > Cooling (Heat Source, Fan, Vent, Circuit Board, Temperature Limit, Surface), Airflow Settings, Solve, the results | `sim_cooling`: real clicks in the real program from the ribbon to the results, 50 checks; its pictures looked at |
-| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (25 cases) |
-| The numbers | 15 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
+| The air is found from the drawn parts: nobody draws air | open, closed and turned designs in `cooling_setup_check` (26 cases) |
+| The numbers | 16 cases, all pass: two warm plates 10 % above the published formula; the air behind a fan 26.6 °C, 26.7 by hand; the outside of a shut steel box 13.7 °C over the room, 13.9 by hand. All of them: `parity/electronics-cooling.md`. The solver against published measurements: `dev/bench/air-5.md` |
 | The heat that goes in comes out | within 0.1 % in every case |
 | The window stays quick while it solves: the airflow is worked out by a second, invisible Fission 180 (`own_process.py`) | `sim_cooling`: the airflow takes 22 s in the window and 21 s alone, the window never waited longer than 0.04 s; Cancel, a crash and closing Fission leave nothing behind (`test_own_process`, on Linux) |
 | Numbers that do not add up are never judged | when more than 5 % of the heat is missing, no part is called fine or too hot, whatever the solver says of itself |
@@ -18,6 +18,7 @@ in New Study stays grey until the last checks and a second pair of eyes are thro
 | A grille clicked on a plain wall or lid opens only that wall, not the side walls, the floor or a rib behind it | `cooling_setup_check`, case `grille_not_drawn` |
 | A grid that is too coarse is not trusted | when another grid changes a part a lot, the study does not call it cool enough but says "Not judged: use a finer grid" (over its limit: "Too hot (use a finer grid to be sure)"), in the table, on the model, in the report and in Claude's answer (`few_cells`) |
 | What the words say may be much warmer is never green | a gap lost on the grid, grille holes of unknown size, fast air, a grid too coarse outside: amber, with how warm it may get (`no_green_past_a_doubt`) |
+| A lost gap counts for every part that touches | a chip under a spreader, 0.09 mm of air, a sink: the study shows 139 °C and does not judge it; with 0.11 mm it shows 267 °C, too hot. A part that touches none of them keeps its verdict (`through_a_part`) |
 | No heat gets lost | the heat in the calculation is compared with the heat typed in; if some is missing, nothing is judged. Heat on a body that is a fan or a grille is refused (`no_heat_gets_lost`) |
 | An edit does not move the fan | a face that gets another number is found again by its shape, and the study says so; a hole that is gone is asked for (`after_an_edit`) |
 | Holes that are drawn are measured | nobody has to type how open a drawn grille is, neither in the dialog nor Claude (`holes_as_drawn`) |

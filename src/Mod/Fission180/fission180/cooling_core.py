@@ -531,6 +531,27 @@ def warm_layer(high, viscosity, spreading, room, warmer=10.0):
 COARSE_OUTSIDE_DOUBT = 0.15
 
 
+def on_a_gap(note):
+    """The solver's note on the narrowest gap."""
+    return bool(_GAPS.search(note))
+
+
+def narrow_opening(note):
+    """The fan or vent that the solver's note calls only a few cells wide, or None."""
+    found = _NARROW.search(note)
+    return found.group(1) if found else None
+
+
+SPLIT_TOLD = 0.01  # a smaller doubt about how a fan's air divides needs no sentence
+
+
+def split_words(share, grid):
+    """The air through some slots is what the fan moves, but not how much of it goes through which."""
+    finer = {"fast": " Airflow Settings: choose Normal or Fine for a surer result.", "normal": " Airflow Settings: choose Fine for a surer result."}
+    return ("How the fan's air divides between the slots is known to about %d %%, so parts may really be warmer than shown.%s"
+            % (max(1, round(100.0 * share)), finer.get(grid, "")))
+
+
 def grid_doubt(notes):
     """How much too much air (0 .. 1) the coarse gaps and openings in the solver's notes may let through."""
     found = [m for note in notes for m in (_GAPS.search(note), _NARROW.search(note)) if m]

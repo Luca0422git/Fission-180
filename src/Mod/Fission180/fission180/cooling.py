@@ -1081,6 +1081,132 @@ def _joined(why, label, names, contacts):
     return out
 
 
+SLOT_DEEP = 3.0  # times as deep as wide: a slot in a wall is no more, the way between cooling fins is
+ONE_WAY = 0.02  # of a slot's air may come back in it; more: warm air moves there by itself as well
+
+
+def _narrow_runs(case, grid, label):
+    """[(cells across, mm, axis, body or -1, cells)] of the gaps that narrow_gaps counts, each with the flat indices of its
+    cells; body: the one that has the gap on both sides (a slot, a hole), -1 between two."""
+    ag, np = _grid(), _np()
+    index, out = np.arange(label.size).reshape(label.shape), []
+    for n in range(3):
+        lab, at, e = np.moveaxis(label, n, 0), np.moveaxis(index, n, 0), grid.edges[n]
+        shut = [case.side(ag.SIDES[2 * n + end]).kind == "wall" for end in (0, 1)]
+        m, none = lab.shape[0], np.full(lab.shape[1:], -1)
+        for cells in range(1, min(ag.SURE_GAP, m + 1)):
+            for i in range(m - cells + 1):
+                if e[i + cells] - e[i] < 0.5:  # (as in narrow_gaps)
+                    continue
+                low, high = lab[i - 1] if i else none, lab[i + cells] if i + cells < m else none
+                both = ((low >= 0) if i else shut[0]) & ((high >= 0) if i + cells < m else shut[1]) & (lab[i : i + cells] < 0).all(axis=0)
+                if not both.any():
+                    continue
+                for body in np.unique(np.where((low == high) & (low >= 0), low, -1)[both]).tolist():
+                    mine = both & (np.where((low == high) & (low >= 0), low, -1) == body)
+                    out.append((cells, float(e[i + cells] - e[i]), n, body, at[i : i + cells][:, mine].ravel()))
+    return out
+
+
+def _given_flow(case, grid, label, openings, velocity):
+    """(cells of the slots and holes through which a fan's fixed flow must go, names of the vents in them, doubt about how
+    the air divides between them) and the runs they were chosen from. More air than in reality cannot go through those,
+    however few cells they have. Empty as soon as anything is unclear: a fan with a data sheet, another way out, air that also comes
+    back, a gap between two bodies, a deep way as between fins, a body that makes heat."""
+    ag, np = _grid(), _np()
+    runs = _narrow_runs(case, grid, label)
+    air, wide = label < 0, [np.diff(e) for e in grid.edges]
+    nothing = np.zeros(label.shape, bool), set(), 0.0
+    if not case.fans or any(fan.flow is None for fan in case.fans):
+        return nothing, runs
+    blowing = [o for o in openings if o.fan]
+    beside_fan = np.zeros(label.shape, bool)
+    for o in blowing:
+        cells = np.moveaxis(beside_fan, o.axis, 0)
+        for at in (o.plane - 1, o.plane):
+            if 0 <= at < cells.shape[0]:
+                cells[at][o.faces] = True
+    slots = np.zeros(label.size, bool)
+    for _cells, _wide, _n, body, at in runs:
+        if body >= 0 and not case.solids[body].power:
+            slots[at] = True
+    slots = slots.reshape(label.shape)
+    holes = regions(slots, blowing)
+    own = np.isin(holes, np.unique(holes[beside_fan & slots])) & slots  # (the fans' own holes)
+    slots &= ~own
+    across = np.full(label.size, np.inf)
+    for _cells, mm, _n, _body, at in runs:
+        across[at] = np.minimum(across[at], mm)
+    across = across.reshape(label.shape)
+    good, through, holes, there = [], {}, slots, slots
+    while slots.any():
+        there = regions(air & ~slots, blowing)
+        room = np.unique(_rim(there, case))
+        there = np.where(np.isin(there, room[room >= 0]), -2, there)  # (the room: -2)
+        holes = regions(slots)
+        through = {int(h): {} for h in np.unique(holes[slots])}  # hole -> {region: [net out of the region, |there|, |back|, area, axis]}
+        for n in range(3):
+            h, t, v = (np.moveaxis(a, n, 0) for a in (holes, there, velocity[..., n]))
+            face = np.multiply.outer(*[wide[k] for k in range(3) if k != n]) * 1e-6
+            for one, other, sign in ((h[1:], t[:-1], 1.0), (h[:-1], t[1:], -1.0)):  # (sign: from the region into the hole)
+                meet = (one >= 0) & ((other >= 0) | (other == -2))
+                flux = (sign * (v[1:] if sign > 0 else v[:-1]) * face)[meet]
+                size = np.broadcast_to(face, one.shape)[meet]
+                for hole in np.unique(one[meet]).tolist():
+                    for side in np.unique(other[meet][one[meet] == hole]).tolist():
+                        mine = (one[meet] == hole) & (other[meet] == side)
+                        row = through[hole].setdefault(side, [0.0, 0.0, 0.0, set()])
+                        row[0] += flux[mine].clip(0.0).sum()
+                        row[1] += (-flux[mine]).clip(0.0).sum()
+                        row[2] += size[mine].sum()
+                        row[3].add(n)
+        good = []
+        for hole, sides in through.items():
+            inside = [side for side in sides if side != -2]
+            if len(sides) == 2 and len(inside) == 1 and sides[-2][3] == sides[inside[0]][3] and len(sides[-2][3]) == 1:
+                (n,) = sides[-2][3]
+                mine = holes == hole
+                along = np.nonzero(mine.any(axis=tuple(k for k in range(3) if k != n)))[0]
+                if grid.edges[n][along.max() + 1] - grid.edges[n][along.min()] <= SLOT_DEEP * across[mine].min():
+                    good.append((hole, inside[0]))
+        kept = np.isin(holes, [hole for hole, _side in good]) & slots
+        if kept.sum() == slots.sum():
+            break
+        slots, good = kept, []
+    split, fewest = 0.0, {}
+    for cells, _mm, _n, _body, at in runs if good else ():
+        for hole in np.unique(holes.ravel()[at]).tolist():
+            fewest[hole] = min(cells, fewest.get(hole, cells))
+    for side in {side for _hole, side in good}:
+        mine = [hole for hole, where in good if where == side]
+        given = 0.0
+        for o in blowing:
+            before, after = ({int(x) for x in np.unique(np.moveaxis(there, o.axis, 0)[at][o.faces])} for at in (o.plane - 1, o.plane))
+            given += o.what.flow * o.what.way * ((side in after) - (side in before))
+        out, back = (sum(through[hole][side][k] for hole in mine) for k in (0, 1))
+        if min(out, back) > ONE_WAY * max(out, back) or abs(out - back - given) > 0.1 * abs(given) or not given:
+            return nothing, runs
+        size = np.array([through[hole][side][2] for hole in mine])
+        more = np.array([1.0 + ag.gap_error(fewest[hole]) for hole in mine])
+        split = max(split, 1.0 - more.min() * size.sum() / float((size * more).sum()))
+    inside = {o.what.name for o in openings if not o.fan and slots.any() and 0 < o.plane <= slots.shape[o.axis]
+              and np.moveaxis(slots, o.axis, 0)[o.plane - 1][o.faces].all()}
+    return (slots | own, inside, float(split)), runs
+
+
+def _gap_notes(result, case, openings):
+    """(the solver's notes without its words on gaps and vents whose air is given anyway, the doubt about how that air
+    divides between them)."""
+    (given, vents, split), runs = _given_flow(case, result.grid, result.solid, openings, result.velocity)
+    if not given.any():
+        return list(result.notes), 0.0
+    left = [run[:2] for run in runs if not given.ravel()[run[4]].all()]
+    notes = [note for note in result.notes if not core.on_a_gap(note) and core.narrow_opening(note) not in vents]
+    if left:
+        notes.append("A gap of %.2g mm has only %d cells across it" % (min(left)[1], min(left)[0]))
+    return notes, split
+
+
 def regions(air, fans=(), stops=None):
     """The number of the connected space each air cell is in (-1: solid); a fan's plane counts as
     shut (what it joins is asked with _beside). stops: per axis, the cells no air passes into from the cell before."""
@@ -1340,7 +1466,9 @@ class Job(simulation_own.OwnJob):
         by_index = {p.index: p for p in self.plan.parts if p.index is not None}
         grid, room = settings(self.study)["grid"], self.plan.case.ambient
         contacts = set()
-        lost = _lost(self.plan.case, r.grid, *_grid().rasterize(self.plan.case, r.grid)[1::-1], finest=grid == "fine", contacts=contacts)
+        label, openings, _notes = _grid().rasterize(self.plan.case, r.grid)
+        lost = _lost(self.plan.case, r.grid, openings, label, finest=grid == "fine", contacts=contacts)
+        notes, split = _gap_notes(r, self.plan.case, openings)
         missing = [row[:2] for row in lost]
         self.notes += self.plan.assumed + [text for _level, text in missing]
         why = {}  # the parts whose number says nothing of the real part (core.WHY)
@@ -1352,14 +1480,16 @@ class Job(simulation_own.OwnJob):
         if close:  # (the solver finds narrower ones than _lost; no grid has them)
             self.notes.append(core.lost_gap_words(close, False))
             why.update({name: "gap" for row in close for name in row[:2]})
-        for name in filter(None, map(core.lost_part, r.notes)):
+        for name in filter(None, map(core.lost_part, notes)):
             why.setdefault(name, "thin")
         why = _joined(why, r.solid, [solid.name for solid in self.plan.case.solids], contacts)
-        said = [(note, core.grid_words(note, grid)) for note in r.notes
+        said = [(note, core.grid_words(note, grid)) for note in notes
                 if not core.said_by_lost(note, missing) and not core.only_time(note) and not core.closed_gap(note)]
         # (coarse gaps let too much air through, turbulent air takes up heat within a band, fine holes brake it, the air
         # outside is known roughly: parts may be warmer)
-        air_doubt = core.grid_doubt(r.notes) + core.turbulent_doubt(r.words) + self.plan.unsized_doubt
+        if split > core.SPLIT_TOLD and split > core.grid_doubt(notes):
+            self.notes.append(core.split_words(split, grid))
+        air_doubt = max(split, core.grid_doubt(notes)) + core.turbulent_doubt(r.words) + self.plan.unsized_doubt
         if _coarse_outside(self.plan.case, r.grid):
             self.notes.append(core.COARSE_OUTSIDE)
             air_doubt += core.COARSE_OUTSIDE_DOUBT

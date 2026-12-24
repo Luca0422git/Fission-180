@@ -512,6 +512,15 @@ class Tools(unittest.TestCase):
         tools.problems({"kind": "vent", "options": {"free": None}}, out)
         self.assertEqual(out, [])
 
+    def test_which_notes_are_about_gaps(self):
+        self.assertTrue(cool.on_a_gap("A gap of 4 mm has only 2 cells across it (6 are wanted): up to 50 % too much."))
+        self.assertFalse(cool.on_a_gap("Vent 1 is only 3 cells wide: the air through it is a rough guess."))
+        self.assertEqual(cool.narrow_opening("Vent 1 is only 3 cells wide: the air through it is a rough guess."), "Vent 1")
+        self.assertIsNone(cool.narrow_opening("Lid is thin."))
+        self.assertIn("about 18 %", cool.split_words(0.182, "normal"))
+        self.assertIn("choose Fine", cool.split_words(0.182, "normal"))
+        self.assertNotIn("Settings", cool.split_words(0.182, "fine"))
+
     def test_a_layer_the_grid_does_not_have(self):
         one = cool.lost_layer_words(["Sleeve"], False)
         self.assertIn("Sleeve is too thin for the grid: heat passes there as if it were not drawn", one)

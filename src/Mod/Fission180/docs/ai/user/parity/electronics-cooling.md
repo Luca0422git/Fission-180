@@ -118,7 +118,13 @@ together, and use Normal for numbers.
 What the results count as doubt when a part is held against its limit: how much the second grid changed, how much the air
 swings, and in shares of the rise over the room 2 / n² where only n < 6 cells fit across a gap, 20 % in turbulent air, 15 % where the
 grid is coarse for the warm air around the case, and for a grille whose hole size nobody gave the cube root of how much more holes
-of 1 mm would brake slow air (warm air that rises by itself; up to 100 %). All of it stands in the way of a green ("Under its limit,
+of 1 mm would brake slow air (warm air that rises by itself; up to 100 %). The first of these is not charged to slots and holes through
+which a fan's fixed flow must go: the fan sets how much air passes there, not the grid. That holds only when every fan has a fixed
+flow, closing those slots would shut the inside off from the room, each is cut into one body that makes no heat and is no deeper than 3 times its
+width, and in the result the air goes one way through them and adds up to the fan's flow. Then only how the air divides between them stays
+in doubt. Gaps between parts, cooling fins, fans with a data sheet and slots without a fan are charged in full. Checked by giving every slot
+six cells (`fans_slots`): the chip changed by -4.4 °C on a small grid with 1 cell in the slots (stated for the grid alone: 6.6) and by -0.6 °C on the Normal one with 2
+(stated: 4.0). All of it stands in the way of a green ("Under its limit,
 but not surely"); none of it takes a red back.
 
 Not judged at all: a part beside a gap the grid lost (drawn 0.1 mm wide or less: no grid has it), a part too thin or too small for the
