@@ -441,7 +441,7 @@ def _make(ctx, args):
     else:
         notes.append("It has no footprint: it can stand in the schematic, not on the board.")
     if not args.get("source"):
-        notes.append("Nobody said where its sizes are from: compare them with the data sheet before a board is ordered.")
+        notes.append("Where its sizes are from is not stated: compare them with the data sheet before a board is ordered.")
     part = m.Part(name=name, description=args.get("description", ""), category="Own parts", symbol=symbol.id,
                   footprint=footprint.id if footprint is not None else "", value=args.get("value", name), source=args.get("source", ""))
 

@@ -60,12 +60,68 @@ class World:
         limits = design.rules
         own = [own_clearance(pad, fp) or 0 for fp in self.board.footprints for pad in fp.pads]
         self.reach = max([self.rules.biggest(), limits.hole_clearance, limits.edge_clearance, limits.hole_to_hole] + own)
+        self._mask_rules()
         self.fences = []  # keep-out areas: (keepout, layers, [Items of their lines], polygon)
         for zone in self.board.zones:
             self._fence(zone)
         for fp in self.board.footprints:
             for zone in fp.zones:
                 self._fence(zone)
+
+    def _mask_rules(self):
+        """Openings of the solder mask bare what lies in them (drc.on_mask): how near other nets' copper may come, and on
+        which layers that can ask for more than the clearance does."""
+        board, rules = self.board, self.design.rules
+        project = rules.project.get("board", {}).get("design_settings", {}).get("rules", {})
+        self.mask_reach = int((project.get("solder_mask_to_copper_clearance") or 0) * 1_000_000)
+        self.mask_web = max(0, board.mask_min_width)
+        least = min([one.clearance for one in rules.classes if one.clearance > 0] or [rules.clearance])
+        least = max(least, rules.clearance)
+        self.bared = {}
+        for layer, mask in ((self.copper[0], "F.Mask"), (self.copper[-1], "B.Mask")):
+            for item in self.items.on(mask):
+                copper = self._copper_of(item, layer)
+                box = copper and [min(o.bounds[0] for o in copper), min(o.bounds[1] for o in copper), max(o.bounds[2] for o in copper), max(o.bounds[3] for o in copper)]
+                over = max(box[0] - item.bounds[0], box[1] - item.bounds[1], item.bounds[2] - box[2], item.bounds[3] - box[3]) if copper else least
+                if over + self.mask_reach >= least or own_clearance(item.thing, item.owner) is not None and item.kind == "pad":
+                    self.bared[layer] = mask
+                    break
+
+    def _copper_of(self, opening, layer):
+        return [one for one in self.items.of((opening.owner or opening.thing).uid) if one.layer == layer and one.thing is opening.thing]
+
+    def openings(self, layer, net, bounds, own=()):
+        """The Blocks of the mask's openings for copper of `net`: it may not be bared beside another net's."""
+        mask, out = self.bared.get(layer), []
+        if mask is None:
+            return out
+        for item in self.items.near(mask, bounds, self.mask_reach):
+            if self.mine(item, net, own) or _bare_hole(item):
+                continue
+            if not item.net and (item.kind == "graphic" or not self._copper_of(item, layer)):
+                # An opening alone: it is wrong when it bares two nets, so it counts when another net lies in it already.
+                if item.owner is not None and any("allow_soldermask_bridges" in one for one in item.owner.extra):
+                    continue
+                there = {one.net for one in self.items.near(layer, item.bounds, self.mask_reach)
+                         if one.net and one.thing is not item.thing and geom.closer(one.shape, item.shape, self.mask_reach or 1) is not None}
+                if net in there or not there:
+                    continue
+            out.append(Block(item, self.mask_reach, "solder_mask_bridge"))
+        return out
+
+    def _via_openings(self, x, y, size, net, layers, own):
+        """A via that is not covered has openings of its own: against other openings and other nets' copper."""
+        out = []
+        for side, layer, mask in (("front", self.copper[0], "F.Mask"), ("back", self.copper[-1], "B.Mask")):
+            if layer not in (layers or self.copper) or side in self.board.tented:
+                continue
+            ring = geom.disc(x, y, size + 2 * self.board.mask_margin)
+            for name, reach in ((mask, self.mask_web), (layer, self.mask_reach)):
+                for item in self.items.near(name, ring.bounds, reach):
+                    if item.kind != "zone" and not self.mine(item, net, own) and not _bare_hole(item) and (item.net or item.kind == "pad"):
+                        if geom.closer(ring, item.shape, reach or 1) is not None:
+                            out.append(Block(item, reach, "solder_mask_bridge"))
+        return out
 
     def _fence(self, zone):
         if zone.keepout is None:
@@ -92,6 +148,7 @@ class World:
         for item in self.items.near(layer, bounds, reach):
             if item.kind != "zone" and not self.mine(item, net, own):
                 out.append(Block(item, self.gap(item, net)))
+        out += self.openings(layer, net, bounds, own)
         for item in self.items.near("holes", bounds, reach):
             if item.kind == "npth" or not self.mine(item, net, own):
                 out.append(Block(item, limits.hole_clearance, "hole_clearance"))
@@ -117,6 +174,7 @@ class World:
             for block in self.near_shape(ring, layer, net, own):
                 if block.why != "keepout" and all(block.item is not one.item for one in out):
                     out.append(block)
+        out += [b for b in self._via_openings(x, y, size, net, layers, own) if all(b.item is not one.item for one in out)]
         for item in self.items.near("holes", hole.bounds, limits.hole_to_hole):
             if geom.closer(hole, item.shape, limits.hole_to_hole) is not None and all(item is not o.item for o in out):
                 out.append(Block(item, limits.hole_to_hole, "hole_to_hole"))
@@ -171,6 +229,14 @@ class World:
         if isinstance(thing, model.Pad):
             return board_ops.pad_layers(thing, self.copper)
         return [item.layer]
+
+
+def _bare_hole(item):
+    """A hole without copper round it: solder does not stick to it."""
+    if item.kind not in ("pad", "npth"):
+        return False
+    pad = item.thing
+    return pad.kind == "npth" and pad.width <= pad.drill and pad.height <= (pad.drill_height or pad.drill)
 
 
 def spot_of(item, x, y):

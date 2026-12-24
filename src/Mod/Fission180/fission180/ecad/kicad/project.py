@@ -20,14 +20,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import model
-from . import kept, pieces, sch, sexpr, sym
+from . import kept, old, pieces, sch, sexpr, sym
 from .pieces import KiCadFileError, q
 
 MOST_BYTES = 200_000_000  # of one file
-OLD_SCHEMATIC = (
-    "%s is a schematic of KiCad 5 or older, which is not read here. Open the project once in KiCad 6 or newer and save it: "
-    "then it can be opened here as a whole."
-)
 MOST_LIBRARY = 12_000_000  # of the project's own footprints together: more stays in its files
 _TABLES = {"symbols": ("sym-lib-table", "sym_lib_table"), "footprints": ("fp-lib-table", "fp_lib_table")}
 _HERE = re.compile(r"^\$[{(]KIPRJMOD[)}][/\\]")
@@ -87,11 +83,11 @@ class Folder:
 class _Sheets:
     """Folder for sch.read: a sheet's file has to be a schematic, whatever a project says."""
 
-    def __init__(self, folder):
-        self.folder = folder
+    def __init__(self, folder, ending=".kicad_sch"):
+        self.folder, self.ending = folder, ending
 
     def get(self, name, default=None):
-        return self.folder.get(name, default) if name.lower().endswith(".kicad_sch") else default
+        return self.folder.get(name, default) if name.lower().endswith(self.ending) else default
 
 
 def find(path):
@@ -165,20 +161,21 @@ def open_project(path, tell=None):
         aliases = more.pop("bus_aliases", None) if isinstance(more, dict) else None
         for alias, members in aliases.items() if isinstance(aliases, dict) else ():  # (KiCad 10 files them there)
             design.schematic.top.bus_aliases.setdefault(str(alias), [str(one) for one in members or ()])
+    elif files.path(name + ".sch") is not None:
+        design.schematic = _open_old(files, name, report)
     else:
         design.schematic = model.Schematic(root=root, sheets={root: model.Sheet()}, project=name)
         blank.append("schematic")
-        if files.path(name + ".sch") is not None:
-            legacy = OLD_SCHEMATIC % (name + ".sch")
-            if files.path(name + ".kicad_pcb") is None:
-                raise KiCadFileError(legacy)
-            report.notes.append(legacy + " Only the board is open now.")
-        else:
-            report.notes.append("There is no schematic %s: the design starts with an empty one." % root)
+        report.notes.append("There is no schematic %s: the design starts with an empty one." % root)
     tell(0.4, "The board")
     text = files.get(name + ".kicad_pcb")
-    if text is None:
+    if text is not None and "schematic" not in blank and _too_old(text):
+        report.notes.append("The board %s.kicad_pcb is of KiCad 4 or older, which is not read here: only the schematic is open. "
+                            "Saved once with KiCad 5 or newer, the board opens too." % name)  # fmt: skip
+        text = None
+    elif text is None:
         report.notes.append("There is no board %s.kicad_pcb: the design starts with an empty one." % name)
+    if text is None:
         design.board = _blank_board()
         blank.append("board")
     else:
@@ -189,6 +186,8 @@ def open_project(path, tell=None):
         report.notes += found.notes
         if found.rules is not None:  # (KiCad 5: they stood in the board's file)
             design.rules = found.rules
+        if "schematic" not in blank and files.path(root) is None:
+            old.board_bars(design.board, design.rules)
     tell(0.85, "The libraries")
     design.rules.custom = files.get(name + ".kicad_dru") or ""
     _open_libraries(design, files, kicad, report)
@@ -198,6 +197,32 @@ def open_project(path, tell=None):
     report.files = sorted(set(files.names))
     report.notes += kept.notes(design)
     return design, report
+
+
+def _too_old(text):
+    from . import pcb
+
+    found = re.match(r"\s*\(kicad_pcb\s+\(version\s+(\d+)\)", text)
+    return found is not None and int(found.group(1)) < pcb.OLDEST or text.startswith("PCBNEW")
+
+
+def _open_old(files, name, report):
+    """The schematic of a project of KiCad 5 or older."""
+    try:
+        rows = read_table(files.get(_TABLES["symbols"][0]) or "(sym_lib_table)")
+    except ValueError:
+        rows = []  # (_open_libraries says so)
+    libraries = {row["name"]: _local(row["uri"]) for row in rows if row["type"].lower() == "legacy" and _local(row["uri"])}
+    for one in sorted([*files.folder.glob("*.lib"), *files.folder.glob("*/*.lib")]):  # (KiCad 4 kept the list elsewhere)
+        libraries.setdefault(one.stem, one.relative_to(files.folder).as_posix())
+    drawings = old.Drawings(files.get, name, libraries)
+    schematic = old.read(_Sheets(files, ".sch"), name + ".sch", drawings, name, report.notes)
+    many = len(schematic.sheets)
+    report.notes.insert(0, (
+        "The schematic is of KiCad 5 or older. It is saved in today's format, in %s: the old file%s."
+        % ("%s.kicad_sch" % name if many == 1 else "%d new files" % many, " stays as it is" if many == 1 else "s stay as they are")
+    ))
+    return schematic
 
 
 def _blank_board():
@@ -310,6 +335,14 @@ def _open_libraries(design, files, kicad, report):
                 if "KIPRJMOD" in row["uri"] or not row["uri"].startswith("$"):
                     elsewhere.append(row["name"])
                 continue
+            if kind == "symbols" and row["type"].lower() == "legacy":
+                try:
+                    _open_old_symbols(design, files, row["name"], place, local[kind], report)
+                    tables[kind] = _todays(tables[kind], row["name"], local[kind][row["name"]]["file"])
+                except ValueError as problem:
+                    asides[place] = row["name"]
+                    report.notes.append('The library "%s" cannot be read: %s' % (row["name"], problem))
+                continue
             if row["type"].lower() != "kicad":
                 report.notes.append('The library "%s" is of the kind %s, which is not read here.' % (row["name"], row["type"]))
                 asides[place] = row["name"]
@@ -330,6 +363,26 @@ def _open_libraries(design, files, kicad, report):
     used |= {one.library for one in design.board.footprints}
     known = set(local["symbols"]) | set(local["footprints"])
     kicad["elsewhere"] = sorted(name for name in used - known if name)
+
+
+def _open_old_symbols(design, files, name, place, local, report):
+    """A library of KiCad 5 or older: it is saved in today's format beside the old file."""
+    text = files.get(place)
+    if text is None:
+        raise KiCadFileError("%s is missing" % place)
+    said = old.read_descriptions(files.get(re.sub(r"\.lib\Z", "", place) + ".dcm") or "")
+    design.library.symbols += _named(lambda text: old.read_symbols(text, name, said, place, report.notes), text, place)
+    local[name] = {"file": re.sub(r"\.lib\Z", "", place) + ".kicad_sym", "version": 0, "extra": []}
+
+
+def _todays(table, name, file):
+    """The list of libraries with this one in today's format."""
+    tree = sexpr.parse(table)
+    for node in sexpr.children(tree, "lib"):
+        if str(sexpr.value(node, "name")) == name:
+            node[:] = [part for part in node if sexpr.name(part) not in ("type", "uri")]
+            node[2:2] = [["type", q("KiCad")], ["uri", q("${KIPRJMOD}/" + file)]]
+    return _table_text(tree, tree[0])
 
 
 def _open_symbols(design, files, name, place, local, _large, _report, _asides):
@@ -378,7 +431,10 @@ def open_library(path):
         library = _named(lambda text: sym.read(text, path.stem), Folder(path.parent).get(path.name), path.name)
         library.source = path.name
     elif path.suffix == ".lib" and path.is_file():
-        raise KiCadFileError("%s is a library of KiCad 5 or older: save it once with KiCad 6 or newer" % path.name)
+        folder = Folder(path.parent)
+        said = old.read_descriptions(folder.get(path.stem + ".dcm") or "")
+        text = folder.get(path.name)
+        library.symbols = _named(lambda text: old.read_symbols(text, path.stem, said, path.name, report.notes), text, path.name)
     elif path.suffix == ".kicad_mod" or path.suffix == ".pretty":
         from . import mod
 
@@ -664,6 +720,10 @@ def _longer_table(text, tag, rows, nodes=()):
             more = [["type", q("KiCad")], ["uri", q(uri)], ["options", q("")], ["descr", q("Made with Fission 180")]]
             tree.append(["lib", ["name", q(name)]] + more)
     tree += nodes
+    return _table_text(tree, tag)
+
+
+def _table_text(tree, tag):
     lines = ["(%s" % tag] + ["  " + sexpr.one_line(node) if isinstance(node, list) else node for node in tree[1:]]
     return "\n".join(lines) + "\n)\n"
 

@@ -6,7 +6,7 @@ import random
 
 import pytest
 from fission180.ecad import board_ops as ops
-from fission180.ecad import geom, items, model, route, route_field
+from fission180.ecad import drc, geom, items, model, route, route_field
 from fission180.ecad.units import MM
 
 
@@ -351,3 +351,29 @@ def test_octagons_hold_their_shape():
         for o in areas:
             ring = route_field.corners(o)
             assert geom._twice_area(ring) > 0
+
+
+def test_openings_of_the_solder_mask():
+    """An opening without copper bares one net alone, or none; a second net's trace goes round it."""
+    d = board((0, 0, "A"), (10, 0, "A"), (0, 4, "B"), (10, 4, "B"))
+    ops.add_graphic(d, "circle", [(5 * MM, 2 * MM), (5 * MM, 4.5 * MM)], "F.Mask", 0, "solid")
+    r = route.Router(d, mode="walk")
+    r.start(0, 0)
+    assert r.move(10 * MM, 0).points == [(0, 0), (10 * MM, 0)]  # nothing else is bared there
+    r.commit(d, last=True)
+    r = route.Router(d, mode="walk")
+    r.start(0, 4 * MM)
+    assert r.move(10 * MM, 4 * MM).reached
+    r.commit(d, last=True)
+    assert max(t.y2 for t in d.board.tracks if t.net == "B") > 4.5 * MM
+    assert not [one for one in drc.check(d) if one.rule == "solder_mask_bridge"]
+
+
+def test_a_wide_opening_of_a_pad():
+    # the opening is 0.5 larger all round: the trace keeps out of it, though 0.2 from the copper would do
+    d = board((0, 0, "A"), (10, 0, "A"), (5, 0, "B"))
+    d.board.mask_margin = 500_000
+    r = route.Router(d, mode="stop")
+    r.start(0, 0)
+    made = r.move(10 * MM, 0)
+    assert 0 <= (4_000_000 - 125_000) - made.end[0] <= 5

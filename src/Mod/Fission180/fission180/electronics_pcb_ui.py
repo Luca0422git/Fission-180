@@ -500,6 +500,8 @@ COMMANDS = {
     "Fission180_ElecPcbLock": _command("Lock", "What is chosen cannot be moved; again: it can", "elec_lock", "lock_chosen_or_not"),
     "Fission180_ElecPcbLockAll": _command("Lock All", "No part can be moved; again: they can", "elec_lock_all", "lock_all"),
     "Fission180_ElecPcbRoute": _command("Route Manual", "Draw traces along the airwires. Space: a via and the next layer", "elec_route", "start_route"),
+    "Fission180_ElecPcbPair": _command("Route Differential Pair", "Two traces side by side for a pair of signals (CLK_P and CLK_N, D+ and D-)", "elec_pair", "start_bundle"),
+    "Fission180_ElecPcbMultiple": _command("Route Multiple", "Several traces beside each other: click their pads, then Enter", "elec_multiple", "start_bundle", True),
     "Fission180_ElecPcbVia": _command("Via", "A via of a net", "elec_via", "start_via"),
     "Fission180_ElecPcbStitch": _command("Via Stitching", "A grid of vias that joins the pours of a net on two layers", "elec_stitch", "stitching"),
     "Fission180_ElecPcbRatsnest": _command("Ratsnest", "Fill the pours again and count what is still to be routed", "elec_ratsnest", "ratsnest"),

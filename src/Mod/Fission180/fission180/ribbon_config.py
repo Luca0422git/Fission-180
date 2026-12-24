@@ -2918,8 +2918,8 @@ ELEC_PCB_ROUTE = group(
     ["Route Manual", "Via", "Ratsnest"],
     [
         item("Route Manual", "Fission180_ElecPcbRoute", "elec_route", "R"),
-        item("Route Differential Pair", None, None, "Ctrl+R"),
-        item("Route Multiple", None, None, "Shift+R"),
+        item("Route Differential Pair", "Fission180_ElecPcbPair", "elec_pair", "Ctrl+R"),
+        item("Route Multiple", "Fission180_ElecPcbMultiple", "elec_multiple", "Shift+R"),
         item("Via", "Fission180_ElecPcbVia", "elec_via", "Alt+V"),
         item("Via Stitching", "Fission180_ElecPcbStitch", "elec_stitch"),
         SEP,
