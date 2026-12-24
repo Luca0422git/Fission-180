@@ -7,10 +7,10 @@ Machine: cloud container, 4 cores (Intel Xeon 2.10 GHz), 15 GB; two runs at a ti
 
 | Run | State | ok | BAD | Outcome | Weight (g) | Safety factor | Finer mesh (before -> finer) | Weights tried | Verdict | Seconds (whole run) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| bracket | stopped on purpose, runs again on the newer commit | 16 | 0 | | | | |  | | 1851.3 |
+| bracket | stopped on request after its first outcome | 16 | 0 | | | | |  | | 1851.3 |
 | mill | finished | 15 | 0 | Outcome 1 | 52.4 | 2.54 (asked 2) | not run (not near the limit) | 3 | meets:  | 592.7 |
 | cut | finished | 15 | 0 | Outcome 1 | 46.3 | 2.63 (asked 2) | not run (not near the limit) | 2 | meets:  | 258.3 |
-| print | running | 14 | 0 | Outcome 1 | 45.02 | 2.6 (asked 2) | not run (not near the limit) | 5 | meets:  |  |
+| print | finished | 21 | 0 | Outcome 1 | 45.02 | 2.6 (asked 2) | not run (not near the limit) | 5 | meets:  | 1005.5 |
 | pair | waiting | 0 | 0 | | | | |  | |  |
 | gravity | waiting | 0 | 0 | | | | |  | |  |
 | free | waiting | 0 | 0 | | | | |  | |  |
@@ -36,24 +36,24 @@ The bracket was stopped on request when its second outcome (3D print) began, so 
 
 ## Every check of a body
 
-make: which of the bodies made (`make-N` in the kept inputs). Stress is the one that decided. Seconds: from start to end, and what its solves took. Held rims, worst load case first: how much the rim's stress grew on the finer mesh (times), and how much of it counts (share).
+make: which of the bodies made (`make-N` in the kept inputs). Stress is the one that decided. Seconds: from start to end, and what its solves took. Held rims, those at the deciding place first: how much the rim's stress grew on the finer mesh (times), and how much of it counts (share).
 
 | Run | make | State | Weight (g) | Safety factor | Stress (MPa) | At | Evenness of its element | Solves | Seconds (solving) | Held rims |
 |---|---|---|---|---|---|---|---|---|---|---|
-| bracket | 1 | done | 469.6 | 1.15 | 794.5 | 145, 89.5, 0 | 0.15 | 2 | 132.9 (126) | **DOES NOT COUNT: decided by a rim with a share between 0 and 1.** Fixed 1, case 1: 1714 MPa, times 1.23, share 0; Fixed 1, case 1: 1681 MPa, times 1.24, share 0; Fixed 1, case 2: 1094 MPa, times 1.2, share 0 |
-| bracket | 1 (finer mesh) | done | 469.6 | 1.15 | 794.5 | 145, 89.5, 0 | 0.15 | 1 | 82.1 (78) | **DOES NOT COUNT: decided by a rim with a share between 0 and 1.** Fixed 1, case 1: 1714 MPa, times 1.23, share 0; Fixed 1, case 1: 1681 MPa, times 1.24, share 0; Fixed 1, case 2: 1094 MPa, times 1.2, share 0 |
-| bracket | 2 | done | 400 | 0.901 | 1010 | 145, 91.3, 0 | 0.14 | 2 | 113.5 (107) | **DOES NOT COUNT: decided by a rim with a share between 0 and 1.** Fixed 1, case 1: 1857 MPa, times 1.28, share 0; Fixed 1, case 1: 1785 MPa, times 1.24, share 0; Fixed 1, case 2: 1273 MPa, times 1.2, share 0.037 |
-| mill | 1 | done | 72.41 | 2.63 | 105.1 | 5.13, 0.898, 10 | 0.082 | 2 | 34.0 (32.2) | Fixed 1, case 1: 200.7 MPa, times 1.25, share 0; Fixed 1, case 2: 36.4 MPa, times 1, share 1 |
-| mill | 2 | done | 61.61 | 2.62 | 105.5 | 4.76, 0.566, 9.36 | 0.17 | 2 | 37.1 (34.5) | Fixed 1, case 1: 204.3 MPa, times 1.23, share 0; Fixed 1, case 2: 36.37 MPa, times 1.01, share 1 |
-| mill | 3 | done | 52.4 | 2.54 | 108.5 | 4.72, 1.2, 0.494 | 0.17 | 2 | 37.0 (34.3) | Fixed 1, case 1: 210 MPa, times 1.28, share 0; Fixed 1, case 2: 35.47 MPa, times 1.01, share 1 |
-| cut | 1 | done | 40.14 | 1.66 | 166.2 | 12.7, 4.61, 0.245 | 0.2 | 2 | 17.1 (16.3) | Fixed 1, case 1: 219.2 MPa, times 1.21, share 0; Fixed 1, case 2: 37.83 MPa, times 1.01, share 1 |
-| cut | 3 | done | 46.3 | 2.63 | 104.9 | 4.96, -0.658, 0.258 | 0.17 | 2 | 17.3 (16.6) | Fixed 1, case 1: 209 MPa, times 1.25, share 0; Fixed 1, case 2: 36.36 MPa, times 1.01, share 1 |
-| print | 1 | done | 55.02 | 2.86 | 96.64 | 4.71, 0.853, 9.35 | 0.16 | 2 | 31.1 (28.4) | Fixed 1, case 1: 189.6 MPa, times 1.29, share 0; Fixed 1, case 2: 36.6 MPa, times 1.01, share 1 |
-| print | 2 | done | 53.35 | 2.89 | 95.67 | 5, -0.28, 0.281 | 0.22 | 2 | 31.0 (28.4) | Fixed 1, case 1: 194 MPa, times 1.28, share 0; Fixed 1, case 2: 36.66 MPa, times 1.02, share 1 |
-| print | 4 | done | 48.13 | 2.59 | 106.5 | 4.92, 0.365, 9.55 | 0.19 | 2 | 36.3 (33) | Fixed 1, case 1: 229.7 MPa, times 1.26, share 0; Fixed 1, case 2: 41.7 MPa, times 1.02, share 1 |
-| print | 5 | done | 40.91 | 1.94 | 141.9 | 14.3, 8.68, 10.4 | 0.12 | 2 | 42.2 (38.4) | Fixed 1, case 1: 216.2 MPa, times 1.26, share 0; Fixed 1, case 2: 42.33 MPa, times 1.03, share 1 |
-| print | 6 | done | 45.02 | 2.6 | 106 | 4.86, -1.09, 9.74 | 0.16 | 2 | 39.8 (36.1) | Fixed 1, case 1: 215.4 MPa, times 1.24, share 0; Fixed 1, case 2: 40.85 MPa, times 1.02, share 1 |
-| print | 6 | done | 44.88 | 2.35 | 117.3 | 5.15, -0.207, 10 | 0.11 | 2 | 80.0 (76.4) | Fixed 1, case 1: 210.1 MPa, times 1.27, share 0; Fixed 1, case 1: 106.1 MPa, times 1.22, share 0; Fixed 1, case 1: 49.88 MPa, times 1.1, share 1 |
+| bracket | 1 | done | 469.6 | 1.15 | 794.5 | 145, 89.5, 0 | 0.15 | 2 | 132.9 (126) | **DOES NOT COUNT: decided by a rim with a share between 0 and 1.** Fixed 1, case 3: 891.4 MPa, times 1.14, share 0.59; Fixed 1, case 2: 978.9 MPa, times 1.14, share 0.55; Fixed 1, case 4: 423.3 MPa, times 1.15, share 0.52 |
+| bracket | 1 (finer mesh) | done | 469.6 | 1.15 | 794.5 | 145, 89.5, 0 | 0.15 | 1 | 82.1 (78) | **DOES NOT COUNT: decided by a rim with a share between 0 and 1.** Fixed 1, case 3: 891.4 MPa, times 1.14, share 0.59; Fixed 1, case 2: 978.9 MPa, times 1.14, share 0.55; Fixed 1, case 4: 423.3 MPa, times 1.15, share 0.52 |
+| bracket | 2 | done | 400 | 0.901 | 1010 | 145, 91.3, 0 | 0.14 | 2 | 113.5 (107) | (a rim counted partly, not the deciding one) Fixed 1, case 2: 1010 MPa, times 1.06, share 1; Fixed 1, case 4: 524.6 MPa, times 1.05, share 1; Fixed 1, case 3: 1017 MPa, times 1.11, share 0.94 |
+| mill | 1 | done | 72.41 | 2.63 | 105.1 | 5.13, 0.898, 10 | 0.082 | 2 | 34.0 (32.2) | Fixed 1, case 2: 36.4 MPa, times 1, share 1; Fixed 1, case 1: 200.7 MPa, times 1.25, share 0 |
+| mill | 2 | done | 61.61 | 2.62 | 105.5 | 4.76, 0.566, 9.36 | 0.17 | 2 | 37.1 (34.5) | Fixed 1, case 2: 36.37 MPa, times 1.01, share 1; Fixed 1, case 1: 204.3 MPa, times 1.23, share 0 |
+| mill | 3 | done | 52.4 | 2.54 | 108.5 | 4.72, 1.2, 0.494 | 0.17 | 2 | 37.0 (34.3) | Fixed 1, case 2: 35.47 MPa, times 1.01, share 1; Fixed 1, case 1: 210 MPa, times 1.28, share 0 |
+| cut | 1 | done | 40.14 | 1.66 | 166.2 | 12.7, 4.61, 0.245 | 0.2 | 2 | 17.1 (16.3) | Fixed 1, case 2: 37.83 MPa, times 1.01, share 1; Fixed 1, case 1: 219.2 MPa, times 1.21, share 0 |
+| cut | 3 | done | 46.3 | 2.63 | 104.9 | 4.96, -0.658, 0.258 | 0.17 | 2 | 17.3 (16.6) | Fixed 1, case 2: 36.36 MPa, times 1.01, share 1; Fixed 1, case 1: 209 MPa, times 1.25, share 0 |
+| print | 1 | done | 55.02 | 2.86 | 96.64 | 4.71, 0.853, 9.35 | 0.16 | 2 | 31.1 (28.4) | Fixed 1, case 2: 36.6 MPa, times 1.01, share 1; Fixed 1, case 1: 189.6 MPa, times 1.29, share 0 |
+| print | 2 | done | 53.35 | 2.89 | 95.67 | 5, -0.28, 0.281 | 0.22 | 2 | 31.0 (28.4) | Fixed 1, case 2: 36.66 MPa, times 1.02, share 1; Fixed 1, case 1: 194 MPa, times 1.28, share 0 |
+| print | 4 | done | 48.13 | 2.59 | 106.5 | 4.92, 0.365, 9.55 | 0.19 | 2 | 36.3 (33) | Fixed 1, case 2: 41.7 MPa, times 1.02, share 1; Fixed 1, case 1: 229.7 MPa, times 1.26, share 0 |
+| print | 5 | done | 40.91 | 1.94 | 141.9 | 14.3, 8.68, 10.4 | 0.12 | 2 | 42.2 (38.4) | Fixed 1, case 2: 42.33 MPa, times 1.03, share 1; Fixed 1, case 1: 216.2 MPa, times 1.26, share 0 |
+| print | 6 | done | 45.02 | 2.6 | 106 | 4.86, -1.09, 9.74 | 0.16 | 2 | 39.8 (36.1) | Fixed 1, case 2: 40.85 MPa, times 1.02, share 1; Fixed 1, case 1: 215.4 MPa, times 1.24, share 0 |
+| print | 6 | done | 44.88 | 2.35 | 117.3 | 5.15, -0.207, 10 | 0.11 | 2 | 80.0 (76.4) | Fixed 1, case 1: 49.88 MPa, times 1.1, share 1; Fixed 1, case 2: 40.65 MPa, times 1.01, share 1; Fixed 1, case 2: 36.68 MPa, times 0.98, share 1 |
 
 ## Editable forms
 
@@ -356,6 +356,16 @@ generative real ok one Undo takes it away
 generative real ok Redo brings it back
 generative form print, Outcome 1: As an editable form: safety factor 2.35, 44.88 g.
 generative real ok a form, or the reason and the solid
+[Fission 180] Design from Outcome 1 (3) made from Outcome 1
+generative real ok a form of Outcome 1 in the design 11.9 s, 16623 mm3 (the outcome: 16674)
+generative real ok the kept and avoided bodies are as they were
+generative real ok in the form too the holes are free and the kept bodies whole 0 0
+generative real ok it weighs what the outcome does
+generative real ok one Undo takes it away
+generative real ok Redo brings it back
+generative real ok saved and opened again 9.52 MB
+generative real done 21
+wrapper done 1002 s
 ```
 
 ## Kept files of runs with a BAD line
