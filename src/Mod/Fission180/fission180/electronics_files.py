@@ -223,16 +223,29 @@ def library_of(path):
 def add_library_file(obj, path):
     """A library's symbols and footprints into the design's own library: one undo step. (new, replaced)"""
     try:
-        library, report = library_of(path)
+        library, notes = _zip_of(path) if path.lower().endswith(".zip") else (lambda one: (one[0], one[1].notes))(library_of(path))
     except Stopped:
         commands.tell("Stopped: nothing was imported.")
         return 0, 0
+    from . import electronics_library
+
+    notes = notes + electronics_library.read_chosen(library)
     with electronics.edit(obj, "Import Library") as design:
         new, replaced = files.add_library(design, library)
     said = "%s is in the library of %s: %d symbols, %d footprints" % (
         os.path.basename(path), obj.Label, len(library.symbols), len(library.footprints))  # fmt: skip
-    say(said + (" (%d replaced)" % replaced if replaced else ""), report.notes)
+    say(said + (" (%d replaced)" % replaced if replaced else ""), notes)
     return new, replaced
+
+
+def _zip_of(path):
+    """Here, not beside the window: its STEP file is read by FreeCAD."""
+    from . import electronics_library
+
+    try:
+        return electronics_library.open_files(path)
+    except ValueError as exc:
+        raise FileError(str(exc)) from None
 
 
 def _open_library(path):

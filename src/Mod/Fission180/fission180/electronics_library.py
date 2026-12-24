@@ -19,6 +19,8 @@ from .ecad.lib_ops import NotPossible
 
 SCHEME = "design:"
 SHAPE, INFO = "ElecModel_", "ElecModelInfo_"
+LENT = "lent:"
+_LENT = {}  # {the path a lent footprint's 3D model has: (shape, colours, name, where from) or the STEP file to read}
 
 
 def libraries():
@@ -83,6 +85,67 @@ def keep_shape(obj, shape, colours, name, origin):
         setattr(obj, SHAPE + key, shape)
         setattr(obj, INFO + key, text)
     return SCHEME + key
+
+
+# A part that comes from a zip or a library on this computer brings its 3D model along. The file is read before the undo step
+# opens; whatever then puts the footprint into the design (Place, Replace, Import, an AI tool), the follower below keeps the shape.
+def lend(path, shape, colours, name, origin):
+    """The shape of a STEP file, for a footprint that is about to come into a design: the Model3D.path to give it."""
+    key = LENT + path
+    _LENT[key] = (shape, colours, name, origin)
+    electronics.follow_first(keep_lent)
+    return key
+
+
+def lend_file(path, origin):
+    """The same for a file that stays where it is: read when it is needed, better before (read_lent)."""
+    if path not in _LENT:
+        _LENT[path] = (None, None, os.path.basename(path), origin)
+    electronics.follow_first(keep_lent)
+
+
+def read_lent(footprints):
+    """Reads the 3D models of footprints that are about to be placed; not inside an undo step. [what did not work]"""
+    notes = []
+    for one in footprints:
+        for model in one.models:
+            held = _LENT.get(model.path)
+            if held is not None and held[0] is None:
+                try:
+                    _LENT[model.path] = read_step(model.path) + held[2:]
+                except NotPossible as exc:
+                    notes.append("%s: no 3D model. %s" % (one.name, exc))
+    return notes
+
+
+def keep_lent(obj, design, changed):
+    """The follower: 3D models that came along with a part are kept in the design."""
+    from .ecad import store
+
+    done, out = {}, set()
+    for section, many in (("library", design.library.footprints), ("board", design.board.footprints)):
+        if not any(one.startswith(section) for one in changed):
+            continue
+        for model in (model for footprint in many for model in footprint.models if model.path in _LENT):
+            if model.path not in done:
+                done[model.path] = _kept_path(obj, model.path)
+            if done[model.path] != model.path:
+                model.path = done[model.path]
+                out.add(section)
+    return [one for one in store.NAMES if one.startswith(tuple(out))] if out else None
+
+
+def _kept_path(obj, path):
+    shape, colours, name, origin = _LENT[path]
+    if shape is None:  # (nobody read it before the step: without its colours, since that reader opens a document)
+        import Part
+
+        try:
+            shape, colours = Part.read(path), [("#8c8c94", 1.0)]
+        except Exception as exc:
+            warn("electronics library, %s: %s" % (path, exc))
+            return path
+    return keep_shape(obj, shape, colours, name, origin)
 
 
 def clear_unused(obj, design):
@@ -185,11 +248,14 @@ def model_words(obj, one):
 
 # ------------------------------------------------------------------------------------------------- KiCad's files
 def open_files(path):
-    """(Library, [sentences]) of a .kicad_sym, .kicad_mod, .pretty, EAGLE's .lbr, or a folder of KiCad's. NotPossible in words."""
+    """(Library, [sentences]) of a .kicad_sym, .kicad_mod, .pretty, EAGLE's .lbr, a folder of KiCad's, or a zip as part websites hand
+    it out (its 3D model comes along: lend()). NotPossible in words. Not inside an undo step."""
     from .ecad import files
     from .ecad.kicad import project
 
     try:
+        if path.lower().endswith(".zip"):
+            return _open_zip(path)
         library, report = project.open_library(path) if os.path.isdir(path) else files.read_library(path)
         notes = list(report.notes)
         beside = os.path.splitext(path)[0] + ".pretty"
@@ -199,7 +265,62 @@ def open_files(path):
             notes += list(report.notes) + ["Its footprints were beside it, in %s." % os.path.basename(beside)]
     except (ValueError, OSError) as exc:
         raise NotPossible(str(exc)) from None
+    _lend_models(library, path)
     return library, notes
+
+
+def _lend_models(library, path):
+    """The STEP files that a library's footprints name and that are on this computer: what is taken in brings them along."""
+    from .ecad import shelf
+
+    place = shelf.Place("", os.path.dirname(os.path.abspath(path)))
+    for footprint in library.footprints:
+        for model in footprint.models:
+            file = "" if model.path.startswith(("$", SCHEME, "fission:")) else place.model_file(footprint.library or library.name, model.path)
+            if file:
+                model.path = file
+                lend_file(file, "from %s" % os.path.basename(path.rstrip("/\\")))
+
+
+MOST_READ = 40  # STEP files that an import reads by itself (some tenths of a second each)
+
+
+def read_chosen(library, ids=None):
+    """Before what is chosen of an opened library is taken in: its 3D models are read. [sentences]"""
+    chosen = [one for one in library.footprints if ids is None or one.id in ids]
+    waiting = {model.path for one in chosen for model in one.models if model.path in _LENT and _LENT[model.path][0] is None}
+    if len(waiting) <= MOST_READ:
+        return read_lent(chosen)
+    for path in waiting:  # (they stay files; the board finds them there)
+        del _LENT[path]
+    return ["%d 3D models are not kept in the design, because there are so many: they stay files on this computer. Take in fewer footprints to keep theirs." % len(waiting)]
+
+
+def _open_zip(path):
+    """Unpacked into a folder of its own, which is gone again at the end: the shapes are in memory then."""
+    import tempfile
+
+    from .ecad import zipped
+
+    with tempfile.TemporaryDirectory(prefix="fission180-part-") as folder:
+        opened = zipped.read(path, folder)
+        name, notes, shapes = os.path.basename(path), opened.notes, {}
+        for footprint in opened.library.footprints:
+            for model in list(footprint.models):
+                try:
+                    if model.path not in shapes:
+                        shapes[model.path] = read_step(model.path)
+                except NotPossible as exc:
+                    notes.append("%s: no 3D model. %s" % (footprint.name, exc))
+                    footprint.models.remove(model)
+                    continue
+                shape, colours = shapes[model.path]
+                if footprint.id in opened.loose:
+                    box = shape.BoundBox
+                    model.offset = lib_ops.first_offset((box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax), footprint)
+                    notes.append("%s: the files do not say where its 3D model stands: it is over the middle of the pads, look at it once." % footprint.name)
+                model.path = lend(model.path, shape, colours, os.path.basename(model.path), "from %s" % name)
+    return opened.library, notes
 
 
 def export(obj, names, folder, nickname):
