@@ -91,7 +91,7 @@ All of it can be undone and survives save and reopen.
 
 ## For the session that releases it
 
-Join `next/electronics` to `develop` (it holds develop's 6fa8b94a8f8). It needs no full build of its own: all of it is
+Join `next/electronics` to `develop` (it holds develop's 407fc7f0). It needs no full build of its own: all of it is
 Python and data, no core patch. The words for the changelog: [electronics-changelog.md](electronics-changelog.md).
 
 ## Licenses

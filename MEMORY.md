@@ -21,7 +21,7 @@ goal: Fusion's Electronics workspace (Schematic, 2D PCB, 3D PCB, Library, linked
   enclosure, files for the maker, push-and-shove, autorouter, a simulator of our own, EAGLE import. Added on Luca's word: a verdict in words
   ("D1 blinks") and one **My Library** for electronic and mechanical parts.
 - [x] Reviewed by helpers who had not written it (lost work, made boards), all findings repaired; the AI can do every command that is not grey.
-- [ ] Join it to `develop` after 6.0 is out: it holds develop's 6fa8b94a8f8 already. Python and data only, no core patch. If `develop` moved, join that
+- [ ] Join it to `develop` after 6.0 is out: it holds develop's 407fc7f0 already. Python and data only, no core patch. If `develop` moved, join that
   first and run the tests again.
 - Where it lives: `fission180/ecad/` (plain Python, tests `test_ecad_*` without FreeCAD), `fission180/electronics*.py`, `my_library*.py`;
   tools `tools/fission180/ecad/` (KiCad as a separate program for checks, the comparison, `deliver.sh`).
