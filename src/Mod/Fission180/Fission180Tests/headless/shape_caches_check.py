@@ -63,6 +63,45 @@ def simulation_caches(doc):
     check(holds(sim._LOCAL_SHAPES, obj.Shape), "simulation: a body's local shape")
 
 
+def simulation_answers(doc):
+    """A hole that moves keeps the part's outer size, area, volume and counts. A pin stands in the hole's middle, or
+    in the solid: are the contacts said to be another design's?"""
+    from fission180 import simulation as sim
+
+    block, pin = (doc.addObject("PartDesign::Body", name) for name in ("Block", "Pin"))
+    solid, rod = (body.newObject("PartDesign::Feature", body.Name + "Solid") for body in (block, pin))
+    solid.Shape, rod.Shape = plate(), Part.makeCylinder(1.0, 30, V(5, 10, -5))
+    block.Tip, pin.Tip = solid, rod
+    doc.recompute()
+    study, wrong = sim.create_study(doc, "static_stress", None, [block, pin]), 0
+    for i in range(300):
+        free = bool(i % 2)
+        solid.Shape = plate(5.0 if free else 7.0 + (i % 9))
+        doc.recompute()
+        touching, overlapping, _slight = sim._contact_data(study)
+        wrong += bool(touching or overlapping) == free
+    check(not wrong, "simulation: 300 designs' own contacts", "%d were another design's" % wrong)
+
+
+def simulation_more(doc):
+    from fission180 import shape_id
+    from fission180 import simulation as sim
+    from fission180 import simulation_primitives as primitives
+
+    shape, moved = plate(), plate(7.0)
+    sim._walls(shape, [shape.getElement(hole_of(shape))])
+    check(holds(shape_id._SEEN, shape), "simulation: a body's walls")
+    primitives.fit([shape], "cylinder")
+    check(holds(primitives._FITS, shape), "simulation: the simple shape that holds a body")
+    first, second = shape_id.number("Block", shape), shape_id.number("Block", moved)
+    check(first != second, "a number for each shape", (first, second))
+    check(shape_id.number("Block", shape) == first, "the same number when Undo brings the shape back")
+    for k in range(20):
+        shape_id.number("Block", plate(5.0 + 0.1 * k))
+    check(len(shape_id._SEEN["Block"]) == shape_id.KEEP, "only the last shapes of a body are kept")
+    check(shape_id.number("Block", shape) not in (first, second), "a forgotten shape gets a new number")
+
+
 def drawing_caches(doc):
     from fission180 import drawing, drawing_cut, drawing_rounds, drawing_threads
 
@@ -153,7 +192,7 @@ def other_caches(doc):
 
 
 def main():
-    for case in (simulation_caches, drawing_caches, drawing_answers, other_caches):
+    for case in (simulation_caches, simulation_answers, simulation_more, drawing_caches, drawing_answers, other_caches):
         doc = App.newDocument("ShapeCaches")
         try:
             case(doc)

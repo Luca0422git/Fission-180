@@ -48,7 +48,7 @@ jobs:
           submodules: false
 
       - name: Cache FreeCAD ${{ env.FREECAD_VERSION }} for Windows
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .fission180-cache/freecad-windows
           key: freecad-windows-${{ env.FREECAD_VERSION }}
@@ -67,7 +67,7 @@ jobs:
 
       - name: Upload the reports
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: fission180-test-output-windows-hang
           path: test-output/

@@ -13,6 +13,8 @@ place (isSame), at the cost of keeping that one shape in memory. A cache that ke
 itself next to its answer and compares with isSame is as good.
 """
 
+import itertools
+
 
 class ShapeId:
     __slots__ = ("shape", "number")
@@ -36,3 +38,27 @@ class ShapeId:
 def of(shape):
     """The key of `shape`, or None when there is none."""
     return None if shape is None else ShapeId(shape)
+
+
+_SEEN = {}  # who -> [(shape, its number)], newest last
+_NUMBERS = itertools.count(1)
+KEEP = 4  # shapes of one body that stay known (Undo and Redo bring the same ones back)
+KEEP_WHO = 5000
+
+
+def number(who, shape):
+    """A number that no other shape of `who` (a body's document and name) ever gets, for keys of caches that keep
+    thousands of answers: `of` would keep a shape in memory for each; here only the last few of each body are.
+    A shape forgotten meanwhile gets a new number: worked out again, never mistaken."""
+    seen = _SEEN.get(who)
+    if seen is None:
+        if len(_SEEN) >= KEEP_WHO:
+            _SEEN.pop(next(iter(_SEEN)))
+        seen = _SEEN[who] = []
+    for i, (known, given) in enumerate(seen):
+        if known.isSame(shape):
+            seen.append(seen.pop(i))
+            return given
+    seen.append((shape, next(_NUMBERS)))
+    del seen[:-KEEP]
+    return seen[-1][1]
