@@ -308,6 +308,15 @@ class Skin:
         face = self.faces[n]
         middle = face.CenterOfMass
         spots = [middle] + [middle + (v.Point - middle) * 0.6 for v in face.Vertexes[:3]]
+        if len(face.Wires) > 1 or len(face.Vertexes) < 3 or not all(face.isInside(p, NEAR, True) for p in spots):
+            # (a ring round a bolt hole, an L: its middle is not on it. In the hole nothing lies on the original, so a person's own face
+            # was taken for the new skin's, 2026-12-24)
+            points, facets = face.tessellate(max(0.05 * face.BoundBox.DiagonalLength, 0.01))
+            size = {row: (points[row[1]] - points[row[0]]).cross(points[row[2]] - points[row[0]]).Length for row in facets}
+            spots = []
+            for row in sorted(size, key=size.get)[-3:]:
+                middle = (points[row[0]] + points[row[1]] + points[row[2]]) / 3.0
+                spots += [middle] + [middle + (points[k] - middle) * 0.6 for k in row]
         return any(all(self._in(box, p) and other.distToShape(Part.Vertex(p))[0] < NEAR for p in spots) for other, box in others)
 
     def _drawn(self, n):
