@@ -237,7 +237,8 @@ class Work:
             """The surface moved out by `shift` cubes, and the volume it gives."""
             self.say(min(0.55, 0.3 + 0.03 * len(tried)), "Finding the volume")
             moved = field + (np.maximum(shift, -0.5 * half) if shift < 0 else shift)
-            free = self.surface(self.ruled(np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved)))
+            moved = np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved)
+            free = self.surface(self.ruled(_gaps_filled(moved)))
             have = self.volume_of(*free)
             tried.append((shift, have))
             return free, have
@@ -360,6 +361,17 @@ def _depth(f):
     along = np.sqrt(np.maximum(far**2 - flat**2, 0.0))
     far = np.where(along < 0.45, flat, far).reshape(f.shape)
     return np.where(f > 0, far, -far)
+
+
+def _gaps_filled(field, gap=1.2):
+    """The field with every gap narrower than `gap` cubes filled, and valleys no sharper than that: between two walls that
+    grow towards one another a slit is left that nobody can make, clean or mesh. (The material grown by half the gap and
+    shrunk again.)"""
+    half = 0.5 * gap
+    if not (field < 0).any() or not (field > 0).any():
+        return field
+    # (0.08: what the two steps lose on a round surface stays as it was)
+    return np.maximum(field, _depth(field + half) - half - 0.08)
 
 
 def _may_give(first, free):
