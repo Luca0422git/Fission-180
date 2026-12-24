@@ -52,7 +52,11 @@ SHAPES = ("Shape", "Mesh")  # the property that holds what a step built
 # computes nothing, and what is built from where it stands (a copy of it, a joint) has its
 # Shape put back by the same Undo. Undo of a component's move rebuilt the whole design
 # (found 2026-12-17 with the drawings' undo check).
-VALUE_ONLY = {"App::VarSet", "App::Part"}
+# The hidden assembly and its group only hold the joints (FreeCAD's own solving is off: joints.own_solver_off).
+VALUE_ONLY = {"App::VarSet", "App::Part", "Assembly::AssemblyObject", "Assembly::JointGroup"}
+# The same by Fission180Type: an electronics design's texts, and joints (joints.JOINT_TYPES). Where a joint's
+# two sides meet is in its own values. A part changed under one, every Ctrl+Z rebuilt the whole design (2026-12-24).
+VALUE_ONLY_TYPES = ("ElecDesign", "Joint", "AsBuiltJoint")
 # Objects without a Shape that depend on the restored shapes but compute nothing that an Undo
 # could have left stale (groups, links, the origin, value holders: what they show is in their
 # properties or is the linked shape itself). Every other dependent without a Shape (a drawing
@@ -256,8 +260,10 @@ stats = {"skipped": 0, "rebuilt": 0}  # Undo / Redo settled without / with a reb
 
 
 def only_values(obj):
-    """True for an object that holds values and builds nothing (VALUE_ONLY, an electronics design's texts)."""
-    return obj.TypeId in VALUE_ONLY or getattr(obj, "Fission180Type", "") == "ElecDesign"
+    """True for an object that holds values and builds nothing (VALUE_ONLY, VALUE_ONLY_TYPES)."""
+    if obj.TypeId in VALUE_ONLY or getattr(obj, "Fission180Type", "") in VALUE_ONLY_TYPES:
+        return True
+    return obj.TypeId == "App::FeaturePython" and "ObjectToGround" in obj.PropertiesList  # (a ground: a link, no more)
 
 
 def ledger(doc_name):
@@ -518,7 +524,7 @@ def touched(doc):
 def _computes_outside_properties(obj):
     """True for an object without a Shape that computes something an Undo cannot put back
     (a drawing view's projected lines, an analysis), see NOTHING_COMPUTED."""
-    if _holds_shape(obj) or obj.TypeId in NOTHING_COMPUTED:
+    if _holds_shape(obj) or obj.TypeId in NOTHING_COMPUTED or only_values(obj):
         return False
     for ext in NOTHING_COMPUTED_EXTENSIONS:
         try:

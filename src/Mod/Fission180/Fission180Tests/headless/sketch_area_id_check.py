@@ -664,6 +664,28 @@ def crank():
            "crank opened and made thicker: %s %s %.3f, expected %.3f"
            % (pad.getStatusString(), pad.Profile[1], pad.Shape.Volume, want))
     App.closeDocument(doc.Name)
+    # opened by an AI app without the window: up to date at once, so the first Undo puts the shapes back
+    from fission180 import undo_fast
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+    said = headless.call("open_design", {"path": path}, host)
+    doc = App.ActiveDocument
+    pad = doc.getObject(label)
+    left = [o.Name for o in doc.Objects if "Touched" in o.State]
+    _print(not said["is_error"] and list(pad.Profile[1]) == holds and not left,
+           "crank opened by an AI app: areas %s, still to compute: %s" % (pad.Profile[1], left))
+    doc.openTransaction("Thicker")
+    pad.Length = 26
+    doc.recompute()
+    doc.commitTransaction()
+    before = dict(undo_fast.stats)
+    said = headless.call("undo", {}, host)
+    want = 24 * area(15, 120)
+    _print(not said["is_error"] and abs(pad.Shape.Volume - want) < 1e-6 * want and undo_fast.stats["rebuilt"] == before["rebuilt"],
+           "crank opened by an AI app, changed and undone without building it again: %.3f, expected %.3f, %s, %s"
+           % (pad.Shape.Volume, want, before, undo_fast.stats))
+    App.closeDocument(doc.Name)
 
 
 def _teeth(many, low, high, arcs, turn=1):
