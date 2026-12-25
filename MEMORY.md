@@ -21,6 +21,7 @@ session_01FXUmC6zUCXDSzGwDJ7Bsy2 ("Beta 7 merge") from simulation, electronics, 
   would have met the 150-minute limit: divided over three machines now). The second failed at a real bug: a design made without a window
   lost sight of a used sketch when a copy of it was written (`ai/headless_look.py`). Only the release's own tests had the renderer, so
   the regular tests had skipped that check and were green.
+- [x] Since then a trial run of the patch workflow has a queue of its own (`concurrency`), so a release never waits behind one.
 - [ ] On `develop` since, not released: any other copy (My Library, the recorder) leaves the design alone too, and the regular tests get the
   renderer (`tools/fission180/get_renderer.sh`). Look at the first run: the unit jobs should skip five tests fewer.
 - Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy: it is in the finished Windows program (6.0.2 looked at).
@@ -37,10 +38,12 @@ that was made of it. How it is built, what it cannot do, how to check it: `docs/
 - [x] Luca's large design (local check, not in the repository): every part built to its end, all 39 bodies agree with the kit's numbers (largest
   volume difference 0.004 %, boxes within 0.0004 mm) and with its STEP file; one parameter moves its six holes; an update keeps what was
   changed by hand; saved and opened again without a failed step; one Undo leaves nothing. About seven minutes to bring in.
+- [x] Released in 0.1.0-beta.7.0 (2026-12-25).
 - Rare lines that are refused, each with its reason: the list in the brief ("What it cannot do yet").
 - Found on the way and repaired for everybody: broken solids of rounds that begin on their own seam, of a pipe along a ring that is not flat and of
   smooth parts' volumes; Cancel after a step was deleted; used sketches shown after an AI app built without a window; one changed parameter
-  computed every step without a window (`parameters._reaching`).
+  computed every step without a window (`parameters._reaching`); Undo built a design with joints again as a whole, and so did the first Ctrl+Z
+  after opening or after an eye was clicked (`undo_fast`: a component marked only because something in it was shown or hidden has not changed).
 - Only Luca can try: Windows by hand, and a design fresh from the Claude app.
 
 **0.1.0-beta.6.0.2 is out (2026-12-24 16:41 UTC, tag and `Release` on 19053ef496): `develop` is open.** Branches that started from
