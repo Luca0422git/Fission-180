@@ -23,7 +23,8 @@ session_01FXUmC6zUCXDSzGwDJ7Bsy2 ("Beta 7 merge") from simulation, electronics, 
   the regular tests had skipped that check and were green.
 - [x] Since then a trial run of the patch workflow has a queue of its own (`concurrency`), so a release never waits behind one.
 - [ ] On `develop` since, not released: any other copy (My Library, the recorder) leaves the design alone too, and the regular tests get the
-  renderer (`tools/fission180/get_renderer.sh`). Look at the first run: the unit jobs should skip five tests fewer.
+  renderer (`tools/fission180/get_renderer.sh`). The first run rendered (12 tests fewer skipped, all passed); its one failure was a time
+  limit: a simulation of 10 minutes on a machine of GitHub that was half as slow again. Limits are wider now (`lessons.md`).
 - Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy: it is in the finished Windows program (6.0.2 looked at).
 
 **2026-12-23/24: the Partdown importer, for Beta 7 (session_01FXUmC61yiA69kiCkpNBTtJ).** The designs that Claude makes as text in the

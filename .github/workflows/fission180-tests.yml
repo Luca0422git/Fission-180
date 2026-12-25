@@ -55,7 +55,7 @@ jobs:
     name: tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
     # (a repeat run of a few scenarios fits; GitHub's own limit for a job is 6 hours. 120: unit 1/2 took 73
-    # minutes and a scenario part 85 on a slow machine, 2026-12-25; the patch release's tests have 120 too)
+    # minutes on a slow machine, 2026-12-25; the patch release's tests have 120 too)
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.repeat != '1' && 360 || 120 }}
     strategy:
       fail-fast: false
