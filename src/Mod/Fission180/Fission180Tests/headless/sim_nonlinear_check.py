@@ -80,7 +80,8 @@ def push(study, kind, refs, **options):
     return sim.add_item(study, "load", kind, refs, options)
 
 
-def solve(study, stops=False, timeout=900):
+# (the limit is for a solver that hangs: less than test_sim_studies_freecad._run gives the whole program)
+def solve(study, stops=False, timeout=1700):
     began = time.time()
     done = sim.solve(study, timeout=timeout)
     ended = done["reached"] >= done["end"]

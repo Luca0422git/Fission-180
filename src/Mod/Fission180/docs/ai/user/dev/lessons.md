@@ -61,7 +61,9 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
 - **A test's own time limit is for a hang, not for a slow machine.** (2026-12-25) GitHub's machines
   differ: one took half as long again for everything, and a simulation that takes 10 minutes met
   its limit of 15. "The longest: ..." at the end of a unit job shows at once whether everything
-  was slower or one test: compare it with an earlier run. Give a test three times what it takes.
+  was slower or one test: compare it with an earlier run. Give a test three times what it takes,
+  and look for every limit on the way: this one had two of 15 minutes, in the unit test and in the
+  check it runs (`sim_nonlinear_check.solve`), and with only the first one raised it failed again.
 - The first VR release failed with 403 "Resource not accessible by integration": the publish
   steps use the repository secret `FISSION180_RELEASE_TOKEN` (a classic token, repo + workflow).
 
