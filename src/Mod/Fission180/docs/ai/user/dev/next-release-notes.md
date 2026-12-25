@@ -9,3 +9,5 @@ at the release it moves to the top of `CHANGELOG.md`.)
 
 - **A design made by an AI app without the window:** a part put into My Library, or a recording, no longer hides its used sketches in the
   design that is open.
+- **Import Partdown:** Cancel could be passed over while a part was being cut out of another one with a gap: the design came in
+  with an unfinished part.

@@ -186,15 +186,6 @@ class _Update(design.Design):
             return len(thing["steps"])
         return len({c["key"] for c in mine})
 
-    stopped = None  # what stopped it: Cancel in the window, or whatever tell() raised (the AI's Stop)
-
-    def _say(self, text, steps=1):
-        try:
-            super()._say(text, steps)
-        except BaseException as exc:
-            self.stopped = exc
-            raise
-
     # -- what is there
 
     def _take_up(self):

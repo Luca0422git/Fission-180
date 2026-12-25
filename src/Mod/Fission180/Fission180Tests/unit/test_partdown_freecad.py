@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 CHECKS = {  # module: how many checks it makes at least
     "partdown_splines_check": 21,
-    "partdown_ways_check": 37,
+    "partdown_ways_check": 45,
     "partdown_build_check": 120,
     "partdown_features_check": 50,
     "partdown_holes_check": 35,

@@ -28,6 +28,8 @@ class Cancelled(Exception):
 class Design(jointing.Joints, design_files.Files):
     """One import. `tell(text, done, of)` is called before each step and says False to cancel."""
 
+    stopped = None  # what stopped it: Cancel in the window, or whatever tell() raised (the AI's Stop)
+
     def __init__(self, doc, plan, parent=None, tell=None, shapes=None):
         self.doc, self.plan, self.parent = doc, plan, parent
         self.had = {o.ID for o in doc.Objects}  # (what is new after this is the import's)
@@ -82,8 +84,12 @@ class Design(jointing.Joints, design_files.Files):
 
     def _say(self, text, steps=1):
         self.done += steps
-        if self.tell is not None and self.tell(text, min(self.done, self.total), self.total) is False:
-            raise Cancelled()
+        try:
+            if self.tell is not None and self.tell(text, min(self.done, self.total), self.total) is False:
+                raise Cancelled()
+        except BaseException as exc:
+            self.stopped = exc
+            raise
 
     def _copies_like_originals(self):
         """The other places of an assembly have the parts that came into it after them, and not those that went."""
@@ -229,7 +235,8 @@ class Design(jointing.Joints, design_files.Files):
         name = part["id"]
         builder = build.Part_(self.doc, part, body, self.names[name], sources=self._source, larger=self._larger,
                               files=self._from_file, placed=self._placed,
-                              tell=lambda step: self._say("%s: %s" % (part["title"], step["title"])))  # fmt: skip
+                              tell=lambda step: self._say("%s: %s" % (part["title"], step["title"])),
+                              stopped=lambda exc: exc is self.stopped)  # fmt: skip
         builder.run()
         self.builders[name] = builder
         for step, reason in builder.findings:
@@ -368,7 +375,8 @@ class Design(jointing.Joints, design_files.Files):
         known.units = dict(known.units, **{a: names.units[b] for a, b in alias.items()})
         builder = build.Part_(self.doc, new, body, known, sources=self._source, larger=self._larger,
                               files=self._from_file, placed=self._placed,
-                              tell=lambda step: self._say("%s: %s" % (body.Label, step["title"]), 0))  # fmt: skip
+                              tell=lambda step: self._say("%s: %s" % (body.Label, step["title"]), 0),
+                              stopped=lambda exc: exc is self.stopped)  # fmt: skip
         builder.run()
         if builder.failed:
             raise build.Cannot("%s cannot be made: %s" % (body.Label, builder.failed[1]))

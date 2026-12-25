@@ -116,12 +116,14 @@ WHY_NOT = {
 class Part_(build_import.Imports):
     """The builder of one part. `sources(id)` gives the body another part of the design was built as,
     `larger(body, gap, names)` a body like it with every face moved outward (`names`: whose formula the gap has),
-    `files(told, into)` the solid of a STEP file, `placed(body, told, names)` a copy moved and resized."""
+    `files(told, into)` the solid of a STEP file, `placed(body, told, names)` a copy moved and resized.
+    `stopped(exc)`: is that Cancel, and nothing wrong with a line?"""
 
-    def __init__(self, doc, part, body, names=None, sources=None, larger=None, tell=None, files=None, placed=None):
+    def __init__(self, doc, part, body, names=None, sources=None, larger=None, tell=None, files=None, placed=None, stopped=None):
         self.doc, self.plan, self.body = doc, part, body
         self.sources, self.larger, self.files, self.placed = sources, larger, files, placed
         self.tell = tell or (lambda text: None)
+        self.stopped = stopped or (lambda exc: False)
         self.names = names or Names(doc, part, part["id"].split(".")[0])
         self.steps = {s["id"]: s for s in part["steps"]}
         self.made, self.traces, self.drawn = {}, {}, {}
@@ -140,6 +142,8 @@ class Part_(build_import.Imports):
             try:
                 self.step(step)
             except Exception as exc:
+                if self.stopped(exc):  # (Cancel, while this line built a larger copy of another part: no failed line)
+                    raise
                 if not isinstance(exc, (Cannot, faces.FaceError, sketches.SketchError, Trouble)):
                     import traceback
 

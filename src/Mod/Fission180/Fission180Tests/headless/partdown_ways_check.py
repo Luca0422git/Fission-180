@@ -3,6 +3,7 @@
 Fission180Tests/unit/test_partdown_freecad.py. Prints "partdown OK|BAD <what>" per check and "partdown ways done <n>".
 
 - cancelled or failed at any of its steps: the design is as it was, also its undo list, and nothing is left open
+- cancelled while a line builds a larger copy of another part (its gap): it stops there, and that is no failed line
 - one undo step: Undo takes all of it out, Redo brings it back
 - twice into the same design: two components that do not know each other
 - the AI's call stopped on the way: no new design is left behind, the open one is in front again"""
@@ -104,6 +105,62 @@ def given_up():
             App.closeDocument(doc.Name)
 
 
+# a line that builds the steps of another part again, larger all round (its curved walls cannot be moved together)
+GAP = {
+    "sign.part": """partdown 2
+part "Sign" {
+  sketch front on xz(-2) {
+    plate = rect(30, 26, center: [0, 15])
+    notch = spline([[4, 30], [6, 23], [9, 21], [12, 23], [14, 30]])
+    board_face = plate - notch
+  }
+  board = extrude(front, 2, down: true)
+}
+""",
+    "stand.part": """partdown 2
+part "Stand" {
+  sketch face on xy { block = rect(60, 40) }
+  stand = extrude(face, 8)
+  room = cut(import: "sign.part", gap: 0.2)
+}
+""",
+}
+
+
+def given_up_in_a_line():
+    from fission180.partdown import build, design
+
+    def go(stop):
+        """(what was raised, how often it asked, how it left the design, what it logged)"""
+        doc, asked, logged, real = with_work(), [], [], build.log
+        before = looks(doc)
+
+        def tell(text, _done, _of):
+            asked.append(text)
+            return stop is None or len(asked) != stop  # (False once: whoever goes on after it has not listened)
+
+        build.log = logged.append
+        try:
+            bring(doc, GAP, tell)
+            raised = "nothing"
+        except design.Cancelled:
+            raised = "Cancelled"
+        finally:
+            build.log = real
+        doc.recompute()
+        same = looks(doc) == before
+        App.closeDocument(doc.Name)
+        return raised, asked, same, logged
+
+    raised, every, _same, logged = go(None)
+    inside = [i for i, text in enumerate(every, start=1) if "larger by" in text]
+    say(raised == "nothing" and len(inside) >= 2 and not logged, "a line builds a larger copy (%s) %s" % (inside, logged[:1]))
+    for at in range(1, len(every) + 1):
+        raised, asked, same, logged = go(at)
+        say(raised == "Cancelled" and len(asked) == at and same and not logged,
+            "cancelled at %d of %d (%s): %s, asked %d times, %s" % (at, len(every), every[at - 1], raised, len(asked), logged[:1]))  # fmt: skip
+
+
 def twice():
     from fission180 import bodies
 
@@ -162,7 +219,7 @@ def stopped():
 def main():
     import traceback
 
-    for check in (given_up, twice, alone, stopped):
+    for check in (given_up, given_up_in_a_line, twice, alone, stopped):
         try:
             check()
         except Exception:
