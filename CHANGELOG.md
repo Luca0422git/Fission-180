@@ -8,6 +8,17 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.1
+
+**A small update:** Cancel always stops a Partdown import. Only Fission 180's own files changed.
+
+### Fixed
+
+- **Import Partdown: Cancel is always heard.** Pressed while a part was being cut out of another one with a gap, it could be passed
+  over: the design came in all the same, with an unfinished part.
+- **A design made by an AI app without the window:** a part put into My Library, or a recording, no longer hides its used sketches in the
+  design that is open.
+
 ## 0.1.0-beta.7.0
 
 **Electronics from circuit to board to box, parts that Fission 180 shapes by itself, drops and snap fits, and the designs that Claude
