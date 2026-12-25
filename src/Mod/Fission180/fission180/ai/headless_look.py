@@ -5,7 +5,8 @@ In the window a sketch goes out of view as soon as a step uses it (Fusion's way)
 FreeCAD's view providers, and without a window nothing does it: every sketch lay over the finished part when the design
 was opened (2026-12-24). So the sketches made in this session that a step uses are hidden when the design is saved, and
 the shapes that a body made here begins with (a copy, an imported solid: the body itself draws them, and once it was cut
-the whole shape lay over it). What was there before is left as the person has it."""
+the whole shape lay over it). What was there before is left as the person has it. The hidden copies that the pictures and
+the files of configurations are made in are no saving: the design stays as it is."""
 
 import FreeCAD as App
 
@@ -35,10 +36,12 @@ class _Watch:
         except Exception:
             pass
 
-    def slotStartSaveDocument(self, doc, _filename):
+    def slotStartSaveDocument(self, doc, filename):
         try:
-            from .. import bodies
+            from .. import bodies, derive_core
 
+            if derive_core.is_copy(filename):
+                return
             for name in sorted(self.made.get(doc.Name, ())):
                 obj = doc.getObject(name)
                 if obj is None:

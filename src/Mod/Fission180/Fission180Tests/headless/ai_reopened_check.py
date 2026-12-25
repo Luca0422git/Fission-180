@@ -144,6 +144,7 @@ def failing_steps():
 def used_sketches_hidden():
     """Nothing hides a used sketch without a window: they lay over the part when it was opened in one. A sketch that
     no step uses stays, and one that a person shows again as well."""
+    from fission180 import configurations as conf
     from fission180.ai import headless
 
     doc = App.newDocument("looks")
@@ -161,6 +162,13 @@ def used_sketches_hidden():
     shown = lambda: {o.Label: o.Visibility for o in doc.findObjects("Sketcher::SketchObject")}  # noqa: E731
     with tempfile.TemporaryDirectory(prefix="fission180-looks-") as folder:
         path = os.path.join(folder, "looks.FCStd")
+        # (a picture of each configuration, a file of each: made in a hidden copy; 2026-12-25)
+        say("edit_configurations", action="create")
+        before = shown()
+        with conf.Variants(doc=doc) as variants:
+            _print(variants.doc.Name != doc.Name, "at work in a hidden copy")
+            _print(shown() == before == {"Base": True, "Idea": True}, "...the design is as it was: %s" % shown())
+        _print(shown() == before, "...and when the copy is closed: %s" % shown())
         say("save_as", path=path)
         _print(shown() == {"Base": False, "Idea": True}, "the used sketch is hidden, the free one is not: %s" % shown())
         base = doc.addObject("Part::Box", "Brought")  # (as an imported solid is: the body draws it)

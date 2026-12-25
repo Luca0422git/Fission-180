@@ -328,7 +328,15 @@ def design_name(path):
     return base
 
 
+COPY = ".fission180-derive-"
+
+
 def copy_name(folder, token):
     """A hidden name beside the source for the copy a Derive reads (the source itself is
     never opened, so an open source and its unsaved changes are left alone)."""
-    return os.path.join(folder, ".fission180-derive-%s.FCStd" % re.sub(r"[^A-Za-z0-9]", "", token))
+    return os.path.join(folder, COPY + "%s.FCStd" % re.sub(r"[^A-Za-z0-9]", "", token))
+
+
+def is_copy(path):
+    """True for a file named by copy_name: a design at work in a hidden copy, not the design saved."""
+    return os.path.basename(str(path or "")).startswith(COPY)
