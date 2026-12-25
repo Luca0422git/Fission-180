@@ -3,7 +3,7 @@
 #
 # When only Fission 180's own files changed since a full release (the same "core id",
 # tools/fission180/core_id.sh), this publishes the newest commit of `develop` as a new version
-# in one to two hours: the earlier full release's Windows portable build and Linux AppImage
+# in about an hour and a quarter: the earlier full release's Windows portable build and Linux AppImage
 # with the new Fission 180 module put in (tools/fission180/repack_module.sh), a Windows installer
 # made from that portable build, and the quick update. Every Fission 180 with that core then
 # offers Update now, which installs the few MB of the module and restarts (update_core.plan).
@@ -367,15 +367,12 @@ jobs:
           path: test-output/
           retention-days: 14
 
-  # Linux: the base's AppImage with the new module, then the tests a full build runs on its
-  # AppImage (unit, golden models, GUI smoke and journey).
+  # Linux: the base's AppImage with the new module (about ten minutes); job linux-tests tests it.
   linux:
     needs: prepare
     if: needs.prepare.outputs.mode == 'patch'
     runs-on: ubuntu-22.04
-    # (0.1.0-beta.4.5.3 was cut off at 60: the unit tests alone take 40 minutes since the hunt of
-    # 2026-12-22, the whole job 66)
-    timeout-minutes: 150
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read
@@ -407,18 +404,59 @@ jobs:
           retention-days: 7
           compression-level: 0
 
-      - name: Test it (unit, golden models, GUI smoke and journey)
+  # The tests a full build runs on its AppImage (unit, golden models, GUI smoke and journey), side
+  # by side on three machines, divided as in fission180-tests.yml. One machine did them all in a
+  # row until 0.1.0-beta.7.0: they had grown to 130 minutes and more, its limit was 150.
+  linux-tests:
+    name: linux tests (${{ matrix.part }})
+    needs: [prepare, linux]
+    if: needs.prepare.outputs.mode == 'patch'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: base
+            args: --only checks
+            id: base
+          - part: unit 1/2
+            args: --only unit --shard 1/2
+            id: unit-1
+          - part: unit 2/2
+            args: --only unit --shard 2/2
+            id: unit-2
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE: ${{ needs.prepare.outputs.new_appimage }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 1
+          submodules: false
+
+      - name: The AppImage of job linux
         run: |
           tools/fission180/gui_env.sh --install
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name patch-linux --dir out
+          chmod +x "out/${IMAGE}"
           mkdir -p .fission180-cache/fission180
           (cd .fission180-cache/fission180 && "$GITHUB_WORKSPACE/out/${IMAGE}" --appimage-extract >/dev/null)
-          tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output --only base
+          rm -rf out
+
+      - name: Test it (${{ matrix.part }})
+        run: tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output ${{ matrix.args }}
 
       - name: Upload the test reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: patch-test-linux
+          name: patch-test-linux-${{ matrix.id }}
           path: test-output/
           retention-days: 14
 
@@ -571,13 +609,14 @@ jobs:
   # The release: notes, fission180-release.json, checksums; then (publish only) the tag, the
   # GitHub Release and Release moved to the commit. The only job that may write.
   release:
-    needs: [prepare, windows, linux, android-base, android]
-    # a patch needs its two jobs, and its APK when there is a base APK (android-base found one:
+    needs: [prepare, windows, linux, linux-tests, android-base, android]
+    # a patch needs its programs and their tests, and its APK when there is a base APK (android-base found one:
     # android ran); a full release from a tested build skips them all
     if: >-
       ${{ !cancelled() && needs.prepare.result == 'success'
       && (needs.prepare.outputs.mode == 'build'
           || (needs.windows.result == 'success' && needs.linux.result == 'success'
+              && needs.linux-tests.result == 'success'
               && (needs.android-base.result == 'success' || needs.android-base.result == 'skipped')
               && (needs.android.result == 'success' || needs.android.result == 'skipped'))) }}
     runs-on: ubuntu-24.04
