@@ -110,12 +110,13 @@ test there only checks that the border is asked for.
   its solver SPOOLES needs minutes to put such a matrix in order. Write it as small sums in extra nodes, added up in a tree
   (`simulation_extras_core.small_sums`): the same result to the last digit, 16 s became 1 s. Found with `gdb -p <ccx> -batch -ex bt`
   after two wrong guesses; look where a slow program is before changing anything.
-- **Tests that need the renderer run only on a full program** (2026-12-25): the tests workflow's plain FreeCAD has none, so
-  `test_render_configurations_freecad.py` and others skip there, and a commit can be green and still fail in the patch
+- **A test that is skipped tells nothing** (2026-12-25): the tests workflow's plain FreeCAD has no renderer, so
+  `test_render_configurations_freecad.py` and others were skipped there; a commit was green and failed in the patch
   workflow, an hour later (the importer's `headless_look` hid sketches also while a hidden copy was written: Beta 7 waited
-  hours for it). After a change to saving, copying, opening or what is shown, run them here with the released renderer:
-  `./Fission180_...AppImage --appimage-extract 'usr/fission180-renderer/*'` (and `*/*`, `*/*/*`), then
-  `FISSION180_RENDERER=<that folder>`. Better still, ask for the same thing in a check that needs no renderer.
+  hours for it). `tools/fission180/get_renderer.sh` now takes the renderer out of the newest release, and the workflow's unit
+  jobs use it. Here: run it, then `export FISSION180_RENDERER=$PWD/.fission180-cache/renderer/usr/fission180-renderer`.
+- **FreeCAD tells its listeners of every file it writes**, a `saveCopy` too: who changes the design in
+  `slotStartSaveDocument` has to look at the file's name (`headless_look._is_the_design`).
 - **No fixed waits** in GUI tests (`tools/fission180/check_waits.py`: 0 allowed). Behaviour that
   depends on time must read a clock the test can drive (in VR: the frame's time), never the
   wall clock: then the test moves the clock instead of sleeping.

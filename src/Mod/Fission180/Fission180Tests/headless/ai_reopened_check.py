@@ -182,6 +182,45 @@ def used_sketches_hidden():
         _print(shown() == {"Base": True, "Idea": True}, "one that was shown again stays: %s" % shown())
 
 
+def copies_leave_it_alone():
+    """A copy of the design (what a render or a check of its configurations reads) changes nothing in the design
+    itself: its used sketch was hidden by it (2026-12-25). The copy looks as a saved design does, and so does the
+    design once it is saved itself."""
+    from fission180 import opened_look
+    from fission180.ai import headless
+
+    doc = App.newDocument("copied")
+    host = headless.HeadlessHost()
+    for tool, args in (
+        ("create_sketch", {"plane": "XY", "name": "Base", "geometry": [{"rect": [0, 0, 40, 30]}]}),
+        ("extrude", {"sketch": "Base", "distance": 20}),
+    ):
+        got = headless.call(tool, args, host)
+        _print(not got["is_error"], "%s: %s" % (tool, got["text"][:200]))
+    look = lambda: [(o.Name, o.Visibility) for o in doc.Objects if hasattr(o, "Visibility")]  # noqa: E731
+    sketch = doc.findObjects("Sketcher::SketchObject")[0]
+    with tempfile.TemporaryDirectory(prefix="fission180-looks-") as folder:
+        path, copy = os.path.join(folder, "copied.FCStd"), os.path.join(folder, "a copy.FCStd")
+        before = look()
+        _print(sketch.Visibility, "the used sketch is shown before anything is saved")
+        for when in ("before the design has a file", "again"):
+            doc.saveCopy(copy)
+            _print(look() == before, "a copy, %s: the design is as it was: %s" % (when, look()))
+            _print(sketch.Name in opened_look.hidden_in(copy), "a copy, %s: the used sketch is hidden in it" % when)
+        try:
+            doc.saveCopy(os.path.join(folder, "no such folder", "x.FCStd"))
+        except Exception:
+            pass
+        _print(look() == before, "a copy that could not be written: the design is as it was: %s" % look())
+        doc.saveAs(path)
+        _print(not sketch.Visibility, "the design itself saved: the used sketch is hidden")
+        _print(sketch.Name in opened_look.hidden_in(path), "and in its file")
+        sketch.Visibility = True
+        doc.saveCopy(copy)
+        _print(sketch.Visibility, "shown again by a person: a copy leaves it")
+        _print(sketch.Name not in opened_look.hidden_in(copy), "and shows it too")
+
+
 def material_made_again():
     """A design opened on another computer: a material of one's own is made again there from what the body keeps.
     Its steps are not computed again for it (each step of such a body was, at every opening)."""
@@ -207,7 +246,7 @@ def material_made_again():
             material.delete_user_material(row["key"])
 
 
-CASES = (one_part, two_parts, no_part, failing_steps, used_sketches_hidden, material_made_again)
+CASES = (one_part, two_parts, no_part, failing_steps, used_sketches_hidden, copies_leave_it_alone, material_made_again)
 
 
 def main():
