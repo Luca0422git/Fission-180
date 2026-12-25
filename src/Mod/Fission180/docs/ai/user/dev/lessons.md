@@ -49,6 +49,11 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
   REST: a release asset is `gh api -H "Accept: application/octet-stream"
   repos/Luca0422git/Fission-180/releases/assets/<id> > file` (the id from
   `gh api repos/.../releases/tags/<tag> --jq '.assets[]'`).
+- **A job that does many tests in a row meets its time limit one day.** (2026-12-25) The patch
+  workflow's Linux job ran all base tests on one machine: 66 minutes for 0.1.0-beta.4.5.3, 101 for
+  6.0.1, 141 or more expected for 7.0, with a limit of 150. The tests workflow had been divided
+  over three machines long before. When tests are added, look at how long every workflow that runs
+  them takes, not only the tests workflow; the patch workflow now divides them the same way.
 - The first VR release failed with 403 "Resource not accessible by integration": the publish
   steps use the repository secret `FISSION180_RELEASE_TOKEN` (a classic token, repo + workflow).
 

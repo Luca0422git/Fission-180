@@ -26,7 +26,7 @@ Timeline and VEX, nothing compiled) can go out the same quick way: its notes the
    (the command is in `docs/fission180/dev/lessons.md`). You can still start it yourself on
    GitHub (**Actions > Fission 180 patch release > Run workflow**); the patch is always
    `develop`'s newest commit.
-4. One to two hours later (the finished Linux program is tested once more) the new version is on the Releases page, and Fission 180 offers it
+4. About an hour and a quarter later (the finished Linux program is tested once more) the new version is on the Releases page, and Fission 180 offers it
    (at its next start, or right away with **Help > Check for Updates**). Claude checks that it
    arrived and tells you.
 
