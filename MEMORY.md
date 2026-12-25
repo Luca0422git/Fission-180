@@ -4,8 +4,8 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
-**2026-12-24: Beta 7 is being put together on `develop` (session_01FXUmC6zUCXDSzGwDJ7Bsy2, "Beta 7 merge").** That session alone merges into
-`develop`; the others hand over their branch and its commit. Luca: "Merge those two now" (simulation, electronics), and Beta 7 waits for Partdown.
+**0.1.0-beta.7.0 is out (2026-12-25 06:07 UTC, tag and `Release` on acb5ede82e): `develop` is open.** Put together by
+session_01FXUmC6zUCXDSzGwDJ7Bsy2 ("Beta 7 merge") from simulation, electronics, generative and Partdown.
 - [x] `next/simulation` bf11eccf8d, then `next/electronics` ef395353e9. Found while merging: Electronics took `shape.BoundBox` for the key and
   the place of a 3D model, so a model that had been on the screen was kept twice, a hair off (now `shape_box`; test `drawn_or_not` in
   `elec_my_library_check`); the AI tool `drop_test` had no headless call; three help texts still said drops do not exist. GitHub's first run
@@ -17,7 +17,12 @@ done, what was learned, what is next. Newest session goes at the top of the log.
   Ctrl+Z, and the undone chamfer stayed in the design, red. It waits for the whole Undo now (`undo_groups.unfinished`, `sketch_mode._go_on`).
 - [x] `next/generative` f074e9ceca (merged without a conflict). [x] `track/partdown` 6d12e68864, then its 8dcf0d3ade (Undo with joints).
 - [x] The version is 0.1.0-beta.7.0, its change log is written. Nothing compiled changed since 0.1.0-beta.6.0, so it goes out the quick way (patch release).
-- [ ] Released: tests green on the release commit, then Claude starts the patch release (Luca's standing go-ahead).
+- [x] Released, at the third start (run 51727417650, 75 minutes; all seven files there, checksums right). The first was stopped (its Linux job
+  would have met the 150-minute limit: divided over three machines now). The second failed at a real bug: a design made without a window
+  lost sight of a used sketch when a copy of it was written (`ai/headless_look.py`). Only the release's own tests had the renderer, so
+  the regular tests had skipped that check and were green.
+- [ ] On `develop` since, not released: any other copy (My Library, the recorder) leaves the design alone too, and the regular tests get the
+  renderer (`tools/fission180/get_renderer.sh`). Look at the first run: the unit jobs should skip five tests fewer.
 - Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy: it is in the finished Windows program (6.0.2 looked at).
 
 **2026-12-23/24: the Partdown importer, for Beta 7 (session_01FXUmC61yiA69kiCkpNBTtJ).** The designs that Claude makes as text in the

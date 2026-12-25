@@ -123,6 +123,25 @@ jobs:
       - name: Get FreeCAD ${{ env.FREECAD_VERSION }}
         run: tools/fission180/get_freecad.sh .fission180-cache/freecad
 
+      # The tests that render need the renderer, which FreeCAD has not: it comes out of the newest
+      # release. Without it they are skipped, as before (then only the patch release runs them).
+      - name: Cache the renderer
+        if: startsWith(matrix.id, 'unit-')
+        continue-on-error: true
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .fission180-cache/renderer
+          key: renderer-of-a-release-${{ hashFiles('tools/fission180/render/build_renderer.py', 'tools/fission180/render/*.patch', 'tools/fission180/render/*.h') }}
+      - name: Get the renderer
+        if: startsWith(matrix.id, 'unit-')
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tools/fission180/get_renderer.sh .fission180-cache/renderer
+          echo "FISSION180_RENDERER=$PWD/.fission180-cache/renderer/usr/fission180-renderer" >> "$GITHUB_ENV"
+
       # The full build installs Fission 180 with src/Mod/Fission180/CMakeLists.txt; a file left out
       # there only shows in a full build, hours later.
       - name: Every Fission 180 file is installed by the full build
