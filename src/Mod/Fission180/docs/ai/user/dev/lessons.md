@@ -43,6 +43,9 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
 - **Push nothing to that branch from the last push until the release has finished**: every push
   restarts the ~50-minute tests and cancels the older run, and the release takes the branch's
   newest commit. Pushing the same commit to a second branch starts a duplicate test run.
+- **A push that changes the patch workflow (or its three tools) starts a trial run of it**, which
+  publishes nothing but holds the same place in the queue: a release started right after stays
+  "pending" for over an hour. Cancel the trial (`event` = `push`), never the `workflow_dispatch`.
 - Afterwards: the release `fission180-v<version>` exists with its files, the tag points at the
   commit, and an installed earlier version is offered it (`update_core`). Record it in MEMORY.md.
 - `gh release download`, `gh pr` and other GraphQL commands are refused in cloud sessions. Use
