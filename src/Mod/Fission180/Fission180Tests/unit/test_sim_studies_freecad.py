@@ -22,7 +22,9 @@ def _command():
     return shlex.split(cmd) if cmd else None
 
 
-def _run(name, timeout=900, **env):
+# (the limit is for a program that hangs, not for a slow machine: the longest, a weight on a beam, takes 10 minutes
+# on GitHub and took over 15 on a machine that was half as slow again, 2026-12-25)
+def _run(name, timeout=1800, **env):
     code = (
         "import sys; sys.path.insert(0, %r); "
         "from Fission180Tests.headless import %s as c; c.main()" % (MODULE, name)
