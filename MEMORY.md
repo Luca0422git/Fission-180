@@ -22,11 +22,13 @@ session_01FXUmC6zUCXDSzGwDJ7Bsy2 ("Beta 7 merge") from simulation, electronics, 
   lost sight of a used sketch when a copy of it was written (`ai/headless_look.py`). Only the release's own tests had the renderer, so
   the regular tests had skipped that check and were green.
 - [x] Since then a trial run of the patch workflow has a queue of its own (`concurrency`), so a release never waits behind one.
-- [ ] **0.1.0-beta.7.0.1** (Luca: "get a fix going and patch it"): Cancel was passed over while a line of a Partdown design built a larger
-  copy of another part (`partdown/build.py` `stopped`; `partdown_ways_check.given_up_in_a_line`). Goes out when green.
+- [x] **0.1.0-beta.7.0.1 is out** (2026-12-25 11:20 UTC, run 51767830591, eeba0709fd; Luca: "get a fix going and patch it"): Cancel was passed over while a line of a Partdown design built a larger
+  copy of another part (`partdown/build.py` `stopped`; `partdown_ways_check.given_up_in_a_line`). All seven files there, checksums right.
 - [x] In 7.0.1 too: any other copy (My Library, the recorder) leaves the design alone too, and the regular tests get the
   renderer (`tools/fission180/get_renderer.sh`). The first run rendered (12 tests fewer skipped, all passed); its one failure was a time
   limit: a simulation of 10 minutes on a machine of GitHub that was half as slow again. Limits are wider now (`lessons.md`).
+- [x] After 7.0.1 (works from the next release on): the Android app's update box said only "A small update:"; `summary_line` in
+  `make_release_files.py` takes the sentence after a bold label now.
 - Never tried in a window on Windows yet: the four new studies and Electronics. Injection Molding needs SciPy: it is in the finished Windows program (6.0.2 looked at).
 
 **2026-12-23/24: the Partdown importer, for Beta 7 (session_01FXUmC61yiA69kiCkpNBTtJ).** The designs that Claude makes as text in the

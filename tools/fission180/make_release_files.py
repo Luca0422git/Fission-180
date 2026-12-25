@@ -126,7 +126,8 @@ def changelog_section(text, version):
 def summary_line(section, limit=160):
     """One plain line of what changed (fission180-release.json's "summary": the Android app's update
     box shows it): the section's first paragraph's bold lead (**...**), else its first sentence,
-    without Markdown; "" when the section has no text."""
+    without Markdown; "" when the section has no text. A bold lead that ends in a colon
+    ("**A small update:** ...") only names what follows: the sentence after it is taken."""
     paragraph = []
     for line in (section or "").replace("\r\n", "\n").split("\n"):
         text = line.strip()
@@ -139,6 +140,10 @@ def summary_line(section, limit=160):
         paragraph.append(text)
     text = " ".join(paragraph)
     bold = re.match(r"^\*\*(.+?)\*\*", text)
+    if bold and bold.group(1).rstrip().endswith(":") and text[bold.end():].strip():
+        text = text[bold.end():].strip()
+        text = text[0].upper() + text[1:]
+        bold = None
     if bold:
         text = bold.group(1)
     else:

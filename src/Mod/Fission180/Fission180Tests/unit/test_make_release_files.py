@@ -237,6 +237,11 @@ class Built(Fixture):
         self.assertEqual(line("First public beta. More text\non two lines.\n\n### Sketching\n- Lines."), "First public beta.")
         self.assertEqual(line("### Fixed\n- The thing that was `broken`.\n- Another."), "The thing that was broken.")
         self.assertEqual(line("See [the docs](https://example.org) now."), "See the docs now.")
+        # a bold label is not the news: the sentence after it is (0.1.0-beta.7.0.1 said "A small update:")
+        self.assertEqual(line("**A small update:** Cancel always stops an import. Only Fission 180's own files changed."),
+                         "Cancel always stops an import.")
+        self.assertEqual(line("**A quick update:** only the\nmenu. More."), "Only the menu.")
+        self.assertEqual(line("**A small update:**"), "A small update:")
         long = line("word " * 100)
         self.assertLessEqual(len(long), 160)
         self.assertTrue(long.endswith("..."))
