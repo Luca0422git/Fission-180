@@ -62,8 +62,10 @@ on:
       - tools/fission180/repack_module.sh
       - tools/fission180/tested_build.py
 
+# A release never waits for a trial run: the push that brings a change of this file to develop starts
+# one by itself, and Beta 7's release waited behind it (2026-12-25).
 concurrency:
-  group: fission180-patch-release
+  group: fission180-patch-release${{ github.event_name == 'push' && '-trial' || '' }}
   cancel-in-progress: false
 
 permissions:

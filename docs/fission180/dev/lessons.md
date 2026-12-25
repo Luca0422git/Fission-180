@@ -47,6 +47,9 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
   REST: a release asset is `gh api -H "Accept: application/octet-stream"
   repos/Luca0422git/Fission-180/releases/assets/<id> > file` (the id from
   `gh api repos/.../releases/tags/<tag> --jq '.assets[]'`).
+- **A push that changes the patch workflow starts a trial run of it** (2026-12-25), over an hour long. Until then a
+  release started right after it waited behind the trial, shown only as "pending". Trials have a queue of their own now.
+  After starting a release, look that it is "in_progress", not only that it is there.
 - **A job that does many tests in a row meets its time limit one day.** (2026-12-25) The patch
   workflow's Linux job ran all base tests on one machine: 66 minutes for 0.1.0-beta.4.5.3, 101 for
   6.0.1, 141 or more expected for 7.0, with a limit of 150. The tests workflow had been divided
