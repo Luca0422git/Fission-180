@@ -11,6 +11,8 @@
      of the 1,760 faces and edges
   F  a box over selection_ui.MANY faces and edges takes the parts as whole bodies (FreeCAD needs
      minutes for tens of thousands), unless the Bodies filter is off
+  G  a box whose side goes through one column of the parts: only the outlines at that side are followed
+  H  the pointer moving: only the sketches that show are looked at, not every hidden one
   E  every part is kept by the graphics card (draw_cache)
 
 By hand: a box has 6 faces and 12 edges; a cylinder 3 and 3 less its seam, 2; a plate with a
@@ -28,7 +30,7 @@ from Fission180Tests.gui import selection_input as si
 
 V = App.Vector
 N = 120
-st = {"undo": [], "moves": 0, "alone": 0, "reads": 0, "cuts": 0, "syncs": 0}
+st = {"undo": [], "moves": 0, "alone": 0, "reads": 0, "cuts": 0, "syncs": 0, "faces": 0, "edges": 0, "sketches": 0}
 
 
 def count(module, name, key):
@@ -229,8 +231,52 @@ def f_end():
     Gui.Selection.clearSelection()
 
 
+def g_cut_box():
+    """x = 131 goes through the sixth column's plates (x 125 to 141, the hole from 130 to 136). Taken by
+    hand: five whole columns, 10 x (18 + 5 + 21 + 18 + 5) = 670, and of each plate cut the face at x = 125
+    and its four edges, 10 x 5 = 50."""
+    from fission180 import selection_ui
+
+    count(selection_ui, "_face_geometry", "faces")
+    count(selection_ui, "_edge_points", "edges")
+    x0, y0, _x1, y1 = si.screen_rect([V(x, y, 0) for x in (0, 292) for y in (0, 250)], 14)
+    side = h.screen_point(V(131, 125, 4)).x()
+    si.drag_box(x0, y0, side, y1)
+
+
+g_cut_box.done = lambda: picked() == 720
+g_cut_box.done_what = "the 720 faces and edges left of the side"
+
+
+def g_check():
+    # of a plate's 7 faces the side goes through 5 (top, bottom, front, back, the hole); of its 14 edges
+    # 4 long ones and the 2 circles (and _face_geometry follows the 22 edges of those 5 faces itself)
+    h.check("G outlines of the faces at the side only", 0 < st["faces"] <= 50, st["faces"])
+    h.check("G edges at the side only", 0 < st["edges"] <= 10 * (6 + 22), st["edges"])
+    mend()
+    Gui.Selection.clearSelection()
+
+
+def h_pointer():
+    from fission180 import sketch_area_pick
+
+    doc = App.ActiveDocument
+    for i in range(30):
+        sketch = doc.addObject("Sketcher::SketchObject", "Drawn%02d" % i)
+        sketch.ViewObject.Visibility = i == 7
+    doc.recompute()
+    count(sketch_area_pick, "_nodes", "sketches")
+    sketch_area_pick._state["sig"] = None
+    sketch_area_pick.update(force=False)
+    h.check("H a move looks at the one sketch that shows", st["sketches"] == 1, st["sketches"])
+    sketch_area_pick.update()
+    h.check("H a click looks at them all", st["sketches"] == 31, st["sketches"])
+    mend()
+
+
 h.run(
     "big_assembly_work",
-    [parts, a_open, a_check, b_hide, c_section, c_check, d_box, d_check, many_box, f_check, f_end],
+    [parts, a_open, a_check, b_hide, c_section, c_check, d_box, d_check, many_box, f_check, f_end,
+     g_cut_box, g_check, h_pointer],
     paced_by="state",
 )

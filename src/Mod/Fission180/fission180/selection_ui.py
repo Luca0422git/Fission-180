@@ -1652,13 +1652,10 @@ class _Sorter:
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
         self.low, self.high = (min(xs), min(ys)), (max(xs), max(ys))
         # (a lasso may cut through between corners that are all inside: rectangles only)
-        self.square = len(poly) == 4 and all(x in xs and y in ys for x in self._ends(0) for y in self._ends(1)) and all(
-            x in self._ends(0) and y in self._ends(1) for x, y in poly
+        self.square = len(poly) == 4 and all(
+            x in (self.low[0], self.high[0]) and y in (self.low[1], self.high[1]) for x, y in poly
         )
         self.camera = None
-
-    def _ends(self, axis):
-        return self.low[axis], self.high[axis]
 
     def of(self, parts):
         """One of the three for each of the shapes."""
