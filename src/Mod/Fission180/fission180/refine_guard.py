@@ -26,11 +26,20 @@ def _look_of(face):
     return tuple(round(size, 5) for size in sizes) + (face.countElement("Edge"),)
 
 
+def _several_areas(obj):
+    """The step is built from more than one area: listed in the step, or the faces of the profile itself (a helper that
+    holds the areas: the step lists none)."""
+    profile, names = obj.Profile or (None, ())
+    if names or profile is None:
+        return len(names) > 1
+    return len(profile.Shape.Faces) > 1
+
+
 def settle(obj):
     """True when the step's merging was switched off, because it had put a fault into the solid."""
     if obj.TypeId not in KINDS or not getattr(obj, "Refine", False) or (obj.Document.Name, obj.Name) in _busy:
         return False
-    if "Invalid" in obj.State or len((obj.Profile or (None, ()))[1]) < 2:
+    if "Invalid" in obj.State or not _several_areas(obj):
         return False
     shape = obj.Shape
     base = getattr(obj, "BaseFeature", None)

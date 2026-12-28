@@ -72,7 +72,7 @@ class Checked:
         refine_guard._new_faces_sound = self.real
 
 
-def _step(kind, slab, outline, what):
+def _step(kind, slab, outline, what, helper=False):
     """(the step, how often a whole solid was checked)"""
     doc = App.newDocument("refine_guard_check")
     body = doc.addObject("PartDesign::Body", "Body")
@@ -83,7 +83,13 @@ def _step(kind, slab, outline, what):
     areas = outline(sketch)
     doc.recompute()
     step = body.newObject(kind, "Step")
-    step.Profile = (sketch, areas or _areas(sketch))
+    areas = areas or _areas(sketch)
+    if helper:  # (the areas in an object of their own, as an Extrude of picked areas may have them)
+        holder = doc.addObject("Part::Feature", "Areas")
+        holder.Shape = Part.makeCompound([sketch.InternalShape.getElement(a[8:]) for a in areas])
+        step.Profile = (holder, [])
+    else:
+        step.Profile = (sketch, areas)
     step.Length = 5
     step.Refine = True
     with Checked() as checked:
@@ -100,13 +106,14 @@ def _apart(sketch):
 
 def main():
     sketch_area_fill.install()
-    for kind, slab, what in (
-        ("PartDesign::Pad", False, "alone"),
-        ("PartDesign::Pad", True, "on a slab"),
-        ("PartDesign::Pocket", True, "cut into a slab"),
+    for kind, slab, what, helper in (
+        ("PartDesign::Pad", False, "alone", False),
+        ("PartDesign::Pad", True, "on a slab", False),
+        ("PartDesign::Pocket", True, "cut into a slab", False),
+        ("PartDesign::Pad", True, "areas in a helper", True),
     ):
-        step, _whole = _step(kind, slab, _touching, what)
-        area = sum(f.Area for f in step.Profile[0].InternalShape.Faces) - 0.3471
+        step, _whole = _step(kind, slab, _touching, what, helper)
+        area = sum(f.Area for f in step.Document.getObject("Sketch").InternalShape.Faces) - 0.3471
         base = step.BaseFeature.Shape.Volume if slab else 0.0
         volume = base + (-1 if "Pocket" in kind else 1) * area * 5
         _print(abs(step.Shape.Volume - volume) < 0.01, "%s: its size" % what, step.Shape.Volume)
