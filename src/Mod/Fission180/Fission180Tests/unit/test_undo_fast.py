@@ -256,7 +256,7 @@ class LedgerTest(unittest.TestCase):
         led.created("Body001")  # (not touched at the start: changes nothing)
         led.committed(True, 1)
         undo(led)
-        self.assertIn("not up to date when the transaction started", led.why_not(TOUCHED))
+        self.assertEqual(led.decision["again"], {"Body"})  # (it alone is computed again)
 
     def test_created_without_the_names_changes_nothing(self):
         led = Ledger()

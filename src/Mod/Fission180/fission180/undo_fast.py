@@ -230,7 +230,10 @@ class Ledger:
         entry = self.undo.pop()
         entry["undone_at"] = self.seq
         self.redo.append(entry)
-        if not entry.get("clean_start", False):
+        # (a few objects out of date then: the file was saved with them so. They are out of date again,
+        # they and what is built on them are computed; the rest is as it was built)
+        again = set() if entry.get("clean_start", False) else set(entry.get("dirty") or ())
+        if not entry.get("clean_start", False) and not again:
             why = "the design was not up to date when the transaction started"
         elif entry.get("start") != self.seq:
             why = "%d changes outside a transaction since it started" % (self.seq - entry["start"])
@@ -238,7 +241,9 @@ class Ledger:
             why = "other steps were in error when it started"
         else:
             why = ""
-        self.decision = {"ok": not why, "seq": self.seq, "restored": restored, "why": why}
+        self.decision = {
+            "ok": not why, "seq": self.seq, "restored": restored, "why": why, "again": again
+        }  # fmt: skip
         return self.decision
 
     def redone(self, count, failed=()):
@@ -281,6 +286,8 @@ class Ledger:
         for name, has_shape, broken in touched:
             if broken:
                 return "%s is in error" % name
+            if name in d.get("again", ()):
+                continue  # (computed again: settle_without_rebuild)
             if not has_shape:
                 return "%s has no shape to put back" % name
             if name not in d["restored"]:
@@ -659,6 +666,16 @@ def stale_dependents(doc, names):
     return out
 
 
+def _with_what_is_on_them(doc, names):
+    """The objects `names` of the design and everything of it built on them."""
+    found = {}
+    for obj in filter(None, map(doc.getObject, names)):
+        for one in [obj] + list(obj.InListRecursive):
+            if one.Document is doc or one.Document.Name == doc.Name:
+                found[one.Name] = one
+    return list(found.values())
+
+
 def _refresh(objs):
     """Recompute `objs` only (the shapes they depend on are up to date), document by
     document. Their own changes are not counted as outside changes: they feed no shape."""
@@ -703,6 +720,7 @@ def settle_without_rebuild(doc):
             _info("after Undo / Redo, %s rebuilt: %s" % (doc.Label, why))
             return False
         restored = set(led.decision.get("restored") or ())
+        again = _with_what_is_on_them(doc, led.decision.get("again") or ())
         for name, _has_shape, _broken in stale:
             restored.add(name)
             obj = doc.getObject(name)
@@ -713,6 +731,7 @@ def settle_without_rebuild(doc):
             # what depends on the shapes put back but computed something from them that the
             # Undo / Redo could not put back (a drawing view): recomputed, nothing else
             dependents = stale_dependents(doc, restored)
+            dependents.extend(o for o in again if o not in dependents)
             known = {o.Name for o in dependents}
             for name, _has_shape, _broken in shown:
                 obj = doc.getObject(name)

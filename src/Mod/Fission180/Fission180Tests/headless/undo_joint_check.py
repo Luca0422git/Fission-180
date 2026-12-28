@@ -178,6 +178,48 @@ def new_body():
     App.closeDocument(doc.Name)
 
 
+def out_of_date_before():
+    """Something was out of date before the change (a file saved so): its undo computes only that again."""
+    from fission180 import undo_fast
+
+    doc = App.newDocument("Stale")
+    doc.UndoMode = 1
+    made = []
+    for name in ("Plate", "Knob"):
+        body = doc.addObject("PartDesign::Body", name)
+        made.append((body, body.newObject("PartDesign::AdditiveBox", name + "Box")))
+    doc.recompute()
+    (plate, box), (knob, knob_box) = made
+    knob_box.Length = 30  # (not computed)
+    with step(doc, "the plate longer"):
+        box.Length = 25
+        doc.recompute()
+
+    class Built:
+        names = []
+
+        def slotRecomputedObject(self, obj):
+            self.names.append(obj.Name)
+
+    built = Built()
+    App.addDocumentObserver(built)
+    try:
+        for tool, volume in (("undo", 1000), ("redo", 2500), ("undo", 1000)):
+            before = undo_fast.stats["skipped"]
+            del built.names[:]
+            getattr(doc, tool)()
+            fast = undo_fast.settle_without_rebuild(doc)
+            _print(fast and undo_fast.stats["skipped"] == before + 1, "%s, something was out of date: no rebuild" % tool)
+            _print(not {"Plate", "PlateBox"} & set(built.names), "...the plate is not built again", built.names)
+            _print(abs(plate.Shape.Volume - volume) < 1e-6, "...it is as it was", plate.Shape.Volume)
+            _print(abs(knob.Shape.Volume - 3000) < 1e-6, "...and what was out of date is right", knob.Shape.Volume)
+            left = [o.Name for o in doc.Objects if "Touched" in o.State or "Invalid" in o.State]
+            _print(not left, "...and nothing is left to compute", left)
+    finally:
+        App.removeDocumentObserver(built)
+        App.closeDocument(doc.Name)
+
+
 def lying():
     """An undo asks only the sketches and planes it can have reached to lie on their faces again."""
     from fission180 import undo_fast
@@ -269,5 +311,6 @@ def main():
     eyes()
     red()
     new_body()
+    out_of_date_before()
     lying()
     print("\nundo joint check done %d" % _count[0], flush=True)
