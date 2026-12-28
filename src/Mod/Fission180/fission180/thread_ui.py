@@ -1034,6 +1034,8 @@ def cosmetic_spots(doc):
             continue
         place = body.getGlobalPlacement()
         for obj in _active_features(body):
+            if not (thread.is_thread(obj) or hole.is_hole(obj)):
+                continue  # (before the look at its State: that one is slow in a big design)
             if _suppressed(obj) or preview.failure(obj):
                 continue
             if thread.is_thread(obj) and not obj.Modeled:

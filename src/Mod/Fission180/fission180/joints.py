@@ -2057,8 +2057,11 @@ def rolled_back_names(doc):
             if any(getattr(o, ROLLS_PROP, False) for o in _python_objects(doc)):
                 from . import timeline_ops
 
-                tl = timeline_ops.timeline(doc, deps=False)
-                found = frozenset(i.name for i in tl.items if i.state == "rolled_back")
+                # (at the end, where it nearly always stands, nothing is before it: reading the
+                # whole timeline to say so made the first move of every drag wait)
+                if not timeline_ops._marker_surely_at_end(doc):
+                    tl = timeline_ops.timeline(doc, deps=False)
+                    found = frozenset(i.name for i in tl.items if i.state == "rolled_back")
         except Exception as exc:
             warn("joints: could not read the history marker: %s" % exc)
         _ROLLED[name] = found
