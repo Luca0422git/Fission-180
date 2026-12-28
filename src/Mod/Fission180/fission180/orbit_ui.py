@@ -1144,7 +1144,10 @@ class SetOrbitCenterCommand(_Command):
 
 class ResetOrbitCenterCommand(_Command):
     title = "Reset Orbit Center"
-    tip = "The orbit turns about the middle of the design again, or about the point under the pointer when part of the design is out of view"
+    tip = (
+        "The orbit turns about the middle of the design again, or about the point under the "
+        "pointer when part of the design is out of view"
+    )
 
     def IsActive(self):
         return _has_view()

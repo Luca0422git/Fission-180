@@ -17,7 +17,7 @@ A block 40 x 30 x 10 standing 200 mm away from the origin. Checked, while the bu
   * The ViewCube turned another way up (Set Current View as Front): the same dot, no jump.
   * The ViewCube's drag, two fingers on a touchpad with Shift, one finger on a touchscreen.
   * Shift let go in the middle of the drag (FreeCAD pans then): no dot while it pans.
-  * A sketch being drawn in an empty design."""
+  * A sketch being drawn in an empty design, and a form (neither is a body yet)."""
 import os
 
 import FreeCAD as App
@@ -25,7 +25,9 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
+from Fission180Tests.gui import form_steps as f
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import insert_steps
 from Fission180Tests.gui import viewcube_input as vc
 
 V = App.Vector
@@ -508,6 +510,17 @@ def sketch_turn():
     Gui.ActiveDocument.resetEdit()
 
 
+def form_open():
+    h.ribbon("Create Form")
+
+
+def form_turn():
+    points = f.cage().points
+    low, high = points.min(axis=0), points.max(axis=0)
+    middle = f.session().placement.multVec(V(*(float(x) for x in (low + high) / 2.0)))
+    turn("a form", off(-90, 50), middle, look=lambda: h.shot("dot-form"), near=0.5)
+
+
 h.run(
     "orbit_pivot_dot",
     [
@@ -538,6 +551,10 @@ h.run(
         back,
         empty_sketch,
         sketch_turn,
+        insert_steps.new_design("PivotForm"),
+        form_open,
+        *f.make("Box", f.CUBE),
+        form_turn,
     ],
     paced_by="state",
 )
