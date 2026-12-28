@@ -239,7 +239,9 @@ def follow_sizes(doc):
     link follows. True when a link changed (recompute then). Never raises."""
     changed = False
     try:
-        for obj in doc.Objects:
+        from . import change_log
+
+        for obj in change_log.typed(doc):
             if not is_included(obj):
                 continue
             if _set_sizes(obj):

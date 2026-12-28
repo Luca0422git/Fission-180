@@ -358,7 +358,9 @@ def follow_counts(doc):
     """Patterns whose quantity follows a parameter have as many copies as it says now
     (component_pattern.follow_counts). True when any were added or removed."""
     changed = False
-    for obj in list(doc.Objects):
+    from . import change_log
+
+    for obj in change_log.typed(doc):
         try:
             if not is_construction_pattern(obj) or not pattern.alive(obj):
                 continue

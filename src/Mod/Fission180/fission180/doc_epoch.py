@@ -21,6 +21,8 @@ The pure part (Gate: the decision) has no FreeCAD in it and is unit tested
 import contextlib
 import time
 
+from . import change_log
+
 SAFETY = 5.0  # seconds: the longest a poll trusts an unchanged key
 
 _count = [0]
@@ -39,15 +41,41 @@ def bump(*_args):
 _EYES = ("Visibility", "_GroupTouched")
 
 
-def _changed_object(_obj=None, prop=None):
+def _changed_object(obj=None, prop=None):
     _count[0] += 1
     if prop in _EYES:
         _eyes[0] += 1
+    change_log.changed(obj, prop)
+
+
+def _telling(told):
+    """A slot that counts and passes what happened on to the log of changes."""
+
+    def slot(obj=None, *_args):
+        _count[0] += 1
+        told(obj)
+
+    return slot
+
+
+def _document(doc=None, prop=None):
+    _count[0] += 1
+    change_log.document_changed(doc, prop)
+
+
+def _new_or_closed(doc=None, *_args):
+    _count[0] += 1
+    change_log.closed(doc)
 
 
 def _undone(*_args):
     _count[0] += 1
     _undos[0] += 1
+
+
+def _opened(doc=None, *_args):
+    _count[0] += 1
+    change_log.everything(doc)
 
 
 def value():
@@ -104,6 +132,13 @@ _APP_SLOTS = (
     "slotRemoveDynamicProperty",
     "slotFinishSaveDocument",
 )  # (no slotFinishRestoreDocument: FreeCAD has no such Python slot; doc_opened instead)
+_OBJECT_SLOTS = {
+    "slotCreatedObject": change_log.created,
+    "slotDeletedObject": change_log.deleted,
+    "slotRecomputedObject": change_log.recomputed,
+    "slotAppendDynamicProperty": change_log.changed,
+    "slotRemoveDynamicProperty": change_log.changed,
+}
 # No slotCreatedObject / slotChangedObject here: FreeCAD calls them with the view provider
 # while it is still being built, and asking for its Python object then fixes that object's
 # type for good as a plain one (PartDesign's makeTemporaryVisible was gone: "Fillet could not
@@ -122,8 +157,13 @@ _GUI_SLOTS = (
 
 def _watcher(slots):
     calls = {name: staticmethod(bump) for name in slots}
-    if "slotChangedObject" in calls:
+    if "slotChangedObject" in calls:  # (the App's watch; the views' passes view providers on)
         calls["slotChangedObject"] = staticmethod(_changed_object)
+        for name, told in _OBJECT_SLOTS.items():
+            calls[name] = staticmethod(_telling(told))
+        calls["slotChangedDocument"] = staticmethod(_document)
+        for name in ("slotCreatedDocument", "slotDeletedDocument"):
+            calls[name] = staticmethod(_new_or_closed)
     for name in ("slotUndoDocument", "slotRedoDocument"):
         if name in calls:
             calls[name] = staticmethod(_undone)
@@ -142,7 +182,7 @@ def install():
             if App.GuiUp:
                 from . import doc_opened
 
-                doc_opened.on_opened(bump)
+                doc_opened.on_opened(_opened)
     except Exception as exc:
         _info("design change watch: %s" % exc)
     try:

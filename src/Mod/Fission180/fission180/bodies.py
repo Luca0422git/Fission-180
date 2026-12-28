@@ -26,7 +26,7 @@ it again while it is used up (keep_hidden).
 import json
 
 import FreeCAD as App
-from . import log, merge_faces
+from . import change_log, log, merge_faces
 
 BODY = "PartDesign::Body"
 TOL = 1e-7
@@ -461,6 +461,28 @@ def global_shape(obj, copy=True):
     return out
 
 
+def placed_shape(obj):
+    """global_shape for a caller that only reads it and draws nothing with it: the same faces put
+    at their place, nothing copied. (The copy of each of the 105 bodies of an assembly took 0.3 s,
+    three times at each value typed for an Extrude; and as every copy is another shape, nothing
+    worked out about a body could be kept.) The same body at the same place gives the same shape
+    (isSame) again."""
+    shape = obj.Shape
+    if shape.isNull():
+        return shape
+    parent = obj.getParentGeoFeatureGroup()
+    place = parent.getGlobalPlacement() if parent is not None else None
+    if place is None or place.isIdentity():
+        return shape
+    try:
+        out = shape.transformed(place.toMatrix())  # (copy=False: a placement, no new faces)
+        if not out.isNull() and out.isPartner(shape):
+            return out
+    except Exception:
+        pass
+    return global_shape(obj, copy=False)
+
+
 _BOXES = {}  # (document, object) -> (its shape, its parent's placement, its box)
 
 
@@ -485,7 +507,7 @@ def global_box(obj):
     return box
 
 
-BOXES_KEPT = 64
+BOXES_KEPT = 1000
 
 
 def to_local(shape, body):
@@ -754,13 +776,21 @@ def consumed(doc):
 COPY_KIND = "InstanceCopy"  # a body's copy in a copy of a component (instances.py)
 
 
+def _may_use_up(obj):
+    # (every named kind: MAKERS and CONSUMERS are filled as the modules are loaded)
+    return bool(getattr(obj, USED_UP, False)) or kind(obj) != ""
+
+
+_MAY_USE_UP = change_log.Chosen(_may_use_up)  # the few objects consumers() asks
+
+
 def consumers(doc):
     """{body name: the step that uses it up} for the bodies active steps use up, and for those a
     step made that is off (a suppressed Split Body: its other piece stayed, a second time over the
     whole body)."""
     found = {}
     copies = []
-    for obj in doc.Objects:
+    for obj in _MAY_USE_UP.of(doc):
         if getattr(obj, USED_UP, False):
             try:
                 body = body_of(obj)

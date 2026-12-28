@@ -487,7 +487,9 @@ def follow_counts(doc):
     (timeline_ops.settle; pattern._CountWatch without the GUI), so an undo of the parameter
     change brings the copies back to the old count the same way."""
     changed = False
-    for obj in list(doc.Objects):
+    from . import change_log
+
+    for obj in change_log.typed(doc):
         try:
             if not is_component_pattern(obj) or not pattern.alive(obj):
                 continue

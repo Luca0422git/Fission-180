@@ -18,7 +18,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import body_visibility
+from . import body_visibility, change_log
 from . import transactions
 from . import _remember, browser_core as core, direct_features_ui
 from . import commands, components, deleted_need, doc_epoch, hover_ghost, selectable, theme
@@ -461,11 +461,10 @@ def _held_names(doc):
     grounded, pinned = set(), set()
     try:
         joints = _joints()
-        for ground in joints.grounds(doc):
-            part = ground.ObjectToGround
-            if part is not None and joints.is_grounded_to_parent(part):
+        for part, why in joints.held_parts(doc):
+            if joints.GROUNDED in why:
                 grounded.add(part.Name)
-            if part is not None and joints.is_pinned(part):
+            if joints.PINNED in why:
                 pinned.add(part.Name)
     except Exception:
         pass
@@ -599,112 +598,37 @@ def _selection_set_row(row, obj):
         pass
 
 
+_ROWS = change_log.Kept()  # what each object's row says (change_log: read again once a change reaches it)
+_NO_ROW = "none"
+FEW = 100  # so many rows to read: worth looking at every Origin once first (_origin_index)
+
+
 def _objects(doc):
     rows = []
     used_up = _used_up_bodies(doc)
     grounded, pinned = _held_names(doc)
     marker_hidden = _marker_hidden(doc)
-    origins = _origin_index(doc)  # (vex: each Origin looked at once, not per plane)
-    try:
-        from . import sketch_companions  # once, not per object (sweep S03-02)
-    except Exception:
-        sketch_companions = None  # (each row then goes without its sketch, as before)
-    sketch_explain = None  # imported at the first sketch, then kept
-    for obj in doc.Objects:
-        if obj.Name in used_up:
+    kept = _ROWS.values(doc)
+    objects = doc.Objects
+    origins = None
+    if sum(o.Name not in kept for o in objects) > FEW:
+        origins = _origin_index(doc)  # (vex: each Origin looked at once, not per plane)
+    for obj in objects:
+        name = obj.Name
+        if name in used_up:
             continue
         try:
-            if _never_a_row(obj, origins):
+            row = kept.get(name)
+            if row is None:
+                never = _never_a_row(obj, origins)
+                row = _NO_ROW if never else _object_row(doc, obj, origins)
+                if never or not _asked_each_time(row):
+                    kept[name] = row
+            if row is _NO_ROW:
                 continue
             if marker_hidden and _in_hidden(obj, marker_hidden):
                 continue  # a component made after the history marker does not exist yet
-            if obj.TypeId in ORIGIN_FEATURE_TYPES:
-                rows.append(_origin_row(obj, origins))  # (thousands in a robot: the short way)
-                continue
-            parent = obj.getParentGeoFeatureGroup()
-            visible = obj.ViewObject.Visibility if obj.ViewObject is not None else None
-            if visible is not None and getattr(obj, "Role", None) in core.ORIGIN_ROLES:
-                visible = _origin_visible(obj)
-            elif visible is not None and body_visibility.is_body(obj):
-                visible = body_visibility.body_shown(obj)  # its solid (a sketch may keep it on)
-            container = components.container_of(obj)
-            row = {
-                "name": obj.Name,
-                "label": obj.Label,
-                "type_id": obj.TypeId,
-                "visible": visible,
-                "body": (
-                    parent.Name
-                    if parent is not None and parent.TypeId == "PartDesign::Body"
-                    else None
-                ),
-                "role": getattr(obj, "Role", None),
-                "helper": getattr(obj, "Fission180Role", ""),  # made for a step (a Hole's sketch)
-                "fission180_type": getattr(obj, "Fission180Type", ""),
-                # The component the row is in (None: the root); a component's own row
-                # carries its parent component, like any other member.
-                "component": container.Name if container is not None else None,
-                "grounded": obj.Name in grounded,
-                "pinned": obj.Name in pinned,
-            }
-            if obj.TypeId in SELECTABLE_TYPES:  # Selectable/Unselectable (selectable.py)
-                row["selectable"] = selectable.get(obj)
-            _joint_row(row, obj)
-            if row["fission180_type"] == "FlatPattern":  # sheet metal: the flat's size
-                try:
-                    from . import design_units, flatpattern, sheetmetal_unfold
-
-                    # (wave 7) in the design's units: an inch design read millimetres
-                    row["describe"] = "Flat %s x %s, %s" % (
-                        design_units.length_text(obj.FlatLength.Value, doc),
-                        design_units.length_text(obj.FlatWidth.Value, doc),
-                        sheetmetal_unfold.bends_text(obj.BendCount),
-                    )
-                    wrong = flatpattern.trouble(obj)
-                    if wrong:
-                        row["describe"] += "\n" + wrong
-                except Exception:
-                    pass
-            try:
-                sketch = sketch_companions.owner(obj)
-                if sketch is not None:  # listed under its sketch (Project to Surface, 3D)
-                    row["owner_sketch"] = sketch.Name
-            except Exception:
-                pass
-            if obj.TypeId in core.MESH_TYPES:
-                note = _mesh_note(obj)  # Fusion's warning beside a mesh body that is not closed
-                if note:
-                    row[note[0]] = note[1]
-                if _mesh_empty(obj):
-                    row["empty"] = True  # a half or part its step does not make now (mesh.py)
-            if obj.TypeId in core.BODY_TYPES and _empty_body(obj):
-                row["empty"] = True  # nothing solid yet: no row (Fusion, browser_core)
-            if obj.TypeId in core.BODY_TYPES:
-                features = direct_features_ui.rows(obj)  # (a design without history)
-                if features:
-                    row["features"] = features
-            if obj.TypeId in core.BODY_TYPES and _is_surface_body(obj):
-                row["surface"] = True  # the surface icon (surface.py)
-            if obj.TypeId in core.BODY_TYPES and getattr(obj, "Fission180SheetMetalRule", ""):
-                row["sheet_metal"] = obj.Fission180SheetMetalRule  # bent-sheet icon (sheetmetal.py)
-            if getattr(obj, "Fission180ComponentKind", "") == "SheetMetal":
-                row["sheet_metal_component"] = True  # Type Sheet Metal (sheetmetal_component)
-            if getattr(obj, "Fission180LinkedFile", ""):
-                _linked_row(row, obj)  # an external component: its link icon, out of date
-            if row["fission180_type"] == "SelectionSet":
-                _selection_set_row(row, obj)
-            if obj.TypeId == "Sketcher::SketchObject":
-                if sketch_explain is None:
-                    from . import sketch_explain
-
-                row["locked"] = sketch_explain.fully_constrained(obj)  # read, not solved
-            if obj.TypeId in core.SKETCH_TYPES or obj.TypeId in core.CONSTRUCTION_TYPES:
-                if ops.is_suppressed(obj):
-                    row["suppressed"] = True  # off, not broken: greyed, like Fusion
-                else:
-                    kind, reason = ops.problem(obj)
-                    if kind:
-                        row[kind] = reason
+            row = dict(row, grounded=name in grounded, pinned=name in pinned)
             rows.append(row)
             if row["fission180_type"] == "Decal":
                 rows += _decal_copies(row, obj)
@@ -713,6 +637,107 @@ def _objects(doc):
     _timeline_names(doc, rows)
     _instance_names(doc, rows)
     return rows
+
+
+def _asked_each_time(row):
+    """A row that says something the log of changes does not hear of: the state of a file on the
+    disk, a rebuild that names its body in a text, sizes in the design's units, a mesh."""
+    return bool(
+        "linked" in row
+        or row.get("empty")
+        or row["type_id"] in core.MESH_TYPES
+        or row["fission180_type"] in ("FlatPattern", "SelectionSet")
+    )
+
+
+def _object_row(doc, obj, origins):
+    """What an object's row says of it, all but what the whole design tells (used up, grounded)."""
+    if obj.TypeId in ORIGIN_FEATURE_TYPES:
+        return _origin_row(obj, origins)  # (thousands in a robot: the short way)
+    parent = obj.getParentGeoFeatureGroup()
+    visible = obj.ViewObject.Visibility if obj.ViewObject is not None else None
+    if visible is not None and getattr(obj, "Role", None) in core.ORIGIN_ROLES:
+        visible = _origin_visible(obj)
+    elif visible is not None and body_visibility.is_body(obj):
+        visible = body_visibility.body_shown(obj)  # its solid (a sketch may keep it on)
+    container = components.container_of(obj)
+    row = {
+        "name": obj.Name,
+        "label": obj.Label,
+        "type_id": obj.TypeId,
+        "visible": visible,
+        "body": (
+            parent.Name
+            if parent is not None and parent.TypeId == "PartDesign::Body"
+            else None
+        ),
+        "role": getattr(obj, "Role", None),
+        "helper": getattr(obj, "Fission180Role", ""),  # made for a step (a Hole's sketch)
+        "fission180_type": getattr(obj, "Fission180Type", ""),
+        # The component the row is in (None: the root); a component's own row
+        # carries its parent component, like any other member.
+        "component": container.Name if container is not None else None,
+    }
+    if obj.TypeId in SELECTABLE_TYPES:  # Selectable/Unselectable (selectable.py)
+        row["selectable"] = selectable.get(obj)
+    _joint_row(row, obj)
+    if row["fission180_type"] == "FlatPattern":  # sheet metal: the flat's size
+        try:
+            from . import design_units, flatpattern, sheetmetal_unfold
+
+            # (wave 7) in the design's units: an inch design read millimetres
+            row["describe"] = "Flat %s x %s, %s" % (
+                design_units.length_text(obj.FlatLength.Value, doc),
+                design_units.length_text(obj.FlatWidth.Value, doc),
+                sheetmetal_unfold.bends_text(obj.BendCount),
+            )
+            wrong = flatpattern.trouble(obj)
+            if wrong:
+                row["describe"] += "\n" + wrong
+        except Exception:
+            pass
+    try:
+        from . import sketch_companions
+
+        sketch = sketch_companions.owner(obj)
+        if sketch is not None:  # listed under its sketch (Project to Surface, 3D)
+            row["owner_sketch"] = sketch.Name
+    except Exception:
+        pass
+    if obj.TypeId in core.MESH_TYPES:
+        note = _mesh_note(obj)  # Fusion's warning beside a mesh body that is not closed
+        if note:
+            row[note[0]] = note[1]
+        if _mesh_empty(obj):
+            row["empty"] = True  # a half or part its step does not make now (mesh.py)
+    if obj.TypeId in core.BODY_TYPES and _empty_body(obj):
+        row["empty"] = True  # nothing solid yet: no row (Fusion, browser_core)
+    if obj.TypeId in core.BODY_TYPES:
+        features = direct_features_ui.rows(obj)  # (a design without history)
+        if features:
+            row["features"] = features
+    if obj.TypeId in core.BODY_TYPES and _is_surface_body(obj):
+        row["surface"] = True  # the surface icon (surface.py)
+    if obj.TypeId in core.BODY_TYPES and getattr(obj, "Fission180SheetMetalRule", ""):
+        row["sheet_metal"] = obj.Fission180SheetMetalRule  # bent-sheet icon (sheetmetal.py)
+    if getattr(obj, "Fission180ComponentKind", "") == "SheetMetal":
+        row["sheet_metal_component"] = True  # Type Sheet Metal (sheetmetal_component)
+    if getattr(obj, "Fission180LinkedFile", ""):
+        _linked_row(row, obj)  # an external component: its link icon, out of date
+    if row["fission180_type"] == "SelectionSet":
+        _selection_set_row(row, obj)
+    if obj.TypeId == "Sketcher::SketchObject":
+        from . import sketch_explain
+
+        row["locked"] = sketch_explain.fully_constrained(obj)  # read, not solved
+    if obj.TypeId in core.SKETCH_TYPES or obj.TypeId in core.CONSTRUCTION_TYPES:
+        if ops.is_suppressed(obj):
+            row["suppressed"] = True  # off, not broken: greyed, like Fusion
+        else:
+            kind, reason = ops.problem(obj)
+            if kind:
+                row[kind] = reason
+    return row
 
 
 ORIGIN_FEATURE_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
@@ -1918,6 +1943,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 return
             if time.monotonic() - self._read_end < POLL_PAUSE * self._read_cost:
                 return  # a big design (a robot: a read takes a second): not on every tick
+            if key is not None and key == self._gate.key and App.ActiveDocument is not None:
+                _ROWS.some_again(App.ActiveDocument, 300)  # (the look every few seconds: change_log)
             self.refresh()
         except Exception as exc:
             _remember("info", "browser poll: %s" % exc)
