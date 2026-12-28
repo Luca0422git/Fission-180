@@ -85,6 +85,13 @@ class When(unittest.TestCase):
         run.go(1, alive=True)
         self.assertEqual(run.go(3)[0], "%s (3 s)" % core.WORKING)
 
+    def test_a_slow_drawing_is_no_news(self):
+        run = Run()
+        for _ in range(20):
+            run.go(1.3)
+            run.go(0.4, alive=True)
+        self.assertEqual(run.shown(), [])
+
     def test_what_follows_at_once_keeps_the_words(self):
         """After the work comes the picture: a second freeze, without a word from anybody."""
         run = Run()

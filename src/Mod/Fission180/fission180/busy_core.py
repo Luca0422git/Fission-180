@@ -20,6 +20,7 @@ SIZE = 8192
 BEAT, THERE, HEAD, WORDS = 0, 8, 16, 24
 
 SHOW_S = 0.7  # work shorter than this shows nothing
+UNSAID_S = 1.5  # a freeze nobody announced: a slow drawing of a big design is no news
 GO_ON_S = 0.3  # ... but when it goes on right after such a line, the line is back sooner
 GO_ON_WITHIN_S = 1.0  # "right after"
 CALM_S = 0.4  # the window lives again for this long: the line goes (it does not flicker
@@ -133,7 +134,7 @@ class Watch:
         text, detail, since = facts.get("text", ""), facts.get("detail", ""), facts.get("since", 0.0)
         if facts.get("then") and now - facts.get("said", now) > THEN_S:
             detail = facts["then"]
-        due = GO_ON_S if self._just_now(now) else SHOW_S
+        due = GO_ON_S if self._just_now(now) else SHOW_S if text or facts.get("hint") else UNSAID_S
         if facts.get("off") or facts.get("window"):  # (another window says it, or a question is open)
             self._gone(now)
             return None
