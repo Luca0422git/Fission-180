@@ -582,9 +582,9 @@ _TECHDRAW_COLORS = "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors"
 # the model off axis). OrbitStyle comes after NavigationStyle: a new style re-reads it.
 # The Orbit drop-down of the navigation bar (orbit_ui.py) may change OrbitStyle to the
 # Free orbit afterwards; the user's own value kept here still comes back.
-# The orbit turns about the middle of the window (RotationMode 0, Fusion turns about the
-# model's centre after a fit) or about the orbit centre a person sets with Shift + middle
-# click (orbit_ui.py draws its own green dot; FreeCAD's red dot stays hidden).
+# FreeCAD's orbit turns about the middle of the window (RotationMode 0); orbit_ui.py makes that
+# Fusion's pivot (the design's middle, the point under the pointer, or a centre a person set)
+# and draws its green dot; FreeCAD's red dot stays hidden.
 # FreeCAD's own cube (the NaviCube) is hidden: Fission 180 draws Fusion's ViewCube itself
 # (viewcube_ui.py). Its colours below only matter if someone turns it back on.
 # A light ViewCube with dark labels and a blue hover.

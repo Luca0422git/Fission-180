@@ -182,7 +182,8 @@ class _Filter(QtCore.QObject):
 
                 deg_x, deg_y = orbit.degrees_per_pixel(gl.width(), gl.height(), orbit_ui._sensitivity())
                 ox, oy = core.orbit_drag(dx, dy, orbit_direction())
-                orbit_ui.drag_camera(view, ox, oy, deg_x, deg_y)
+                orbit_ui.drag_camera(view, ox, oy, deg_x, deg_y, gl, gl.mapFromGlobal(event.globalPosition()))
+                orbit_ui.end_soon()
         else:
             step, _invert = _zoom_settings()
             self._zoom(viewer, event.globalPosition(), core.ctrl_wheel_log(angle.y(), step))
