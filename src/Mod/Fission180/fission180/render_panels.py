@@ -1088,7 +1088,7 @@ class ScenePanel(_Dialog):
         """Generate Preview; while one is made the button is Stop."""
         if self.job is not None:
             self._stop_preview()
-            self._say_preview("Stopped.")
+            self._say_preview(first="Stopped. ")
             return
         view = view_of(self.doc)
         if view is None or self._in_canvas():
@@ -1161,8 +1161,9 @@ class ScenePanel(_Dialog):
             whole = pale
         self.picture.setPixmap(whole)
 
-    def _say_preview(self, words=None):
-        """The line under the little picture, and what its button does now. words: said until something changes."""
+    def _say_preview(self, words=None, first=""):
+        """The line under the little picture, and what its button does now. words: said until something
+        changes; first: said before the usual ones."""
         going = self.job is not None
         text = "Stop" if going else "Generate Preview"
         if self.generate.text() != text:
@@ -1179,6 +1180,7 @@ class ScenePanel(_Dialog):
                 words = "⚠ Out of date: something was changed since. Click Generate Preview for a new one."
             elif self.shown is None:
                 words = "Click Generate Preview to see these settings on the design."
+            words = (first + words).strip()
         if self.preview_words.text() != words:
             self.preview_words.setText(words)
 

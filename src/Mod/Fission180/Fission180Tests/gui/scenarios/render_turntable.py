@@ -177,6 +177,11 @@ def escape():
     h.press(QtCore.Qt.Key_Escape)
 
 
+def left_nothing():
+    """The dialog does not wait for the program it stops: it is gone a moment later."""
+    return closed() and not parts.renderers() and not parts.render()._LIVE
+
+
 def end():
     import shutil
 
@@ -203,7 +208,7 @@ if parts.render().problem() is None:
         waits(again, lambda: panel() is not None, "the dialog again"),
         waits(same_folder, runs, "the renderer runs"),
         waits(stop, measuring, "the time is being measured"),
-        waits(escape, closed, "Esc closed the dialog"),
+        waits(escape, left_nothing, "Esc closed the dialog, nothing of it runs"),
         end,
     ]
 else:

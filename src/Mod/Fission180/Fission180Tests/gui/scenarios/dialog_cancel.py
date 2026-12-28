@@ -3,7 +3,7 @@
 
 The made-up design has a step in error: FreeCAD computes it, and all that stands on it, again in every
 recompute, so each Cancel of any dialog waited for that (20 seconds in a big design, Luca, 2026-12-28).
-The scenario counts the recomputes from the click that opens a dialog until a moment after it is gone.
+The scenario counts the recomputes from the click that closes a dialog until it is gone.
 
 D  Design: Appearance, then Cancel, Esc and OK; a look given, then Cancel (the old look is back) and OK (the
    new one is there, Undo takes it back); Physical Material, Fillet, Shell, Move and Hole, each Cancel.
@@ -55,9 +55,11 @@ def key():
 
 def make():
     doc = App.newDocument("Standing")
-    new = doc.addObject("PartDesign::Body", "Body")
-    box = new.newObject("PartDesign::AdditiveBox", "Box")
-    box.Length, box.Width, box.Height = 40, 30, 10
+    for name, at in (("Body", 0), ("Other", 80)):
+        new = doc.addObject("PartDesign::Body", name)
+        box = new.newObject("PartDesign::AdditiveBox", name + "Box")
+        box.Length, box.Width, box.Height = 40, 30, 10
+        new.Placement.Base = V(at, 0, 0)
     step = new.newObject("PartDesign::FeaturePython", "Bent")
     Bent(step)
     doc.recompute()
@@ -65,6 +67,8 @@ def make():
     doc.recompute()
     h.view().viewIsometric()
     h.fit(iso=False)
+    h.settle("the step in error to be said")
+    h.new_errors()  # (FreeCAD says why the step failed: once, here)
     keep["watch"] = Count()
     App.addDocumentObserver(keep["watch"])
 
@@ -78,7 +82,6 @@ def dialog():
 def opens(command):
     def open_dialog():
         h.check("the step stands in error", "Invalid" in App.ActiveDocument.Bent.State)
-        keep["before"] = (keep["count"], keep["ran"])
         if command == "menu":
             k.open_appearance()
         elif command.startswith("Fission180_"):
@@ -92,6 +95,7 @@ def opens(command):
 
 def closes(how, what):
     def close_dialog():
+        keep["before"] = (keep["count"], keep["ran"])
         h.press(QtCore.Qt.Key_Escape) if how == "Esc" else h.task_button(how)
 
     close_dialog.done, close_dialog.done_what = lambda: dialog() is None, "%s closed by %s" % (what, how)
