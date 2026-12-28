@@ -17,6 +17,7 @@ import math
 import time
 
 import FreeCAD as App
+from . import failed_steps
 from . import pointer
 
 _TYPES = ("Err", "Wrn")
@@ -940,7 +941,7 @@ def failure(obj):
         return ""
     if "Invalid" in state or "Error" in state:
         try:
-            text = obj.getStatusString()
+            text = failed_steps.why(obj)
         except Exception:
             text = ""
         return text or "This step cannot be built with these values."

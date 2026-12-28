@@ -51,7 +51,7 @@ import re
 
 import FreeCAD as App
 
-from . import curves, lineage, log, params_recompute, pattern_copies, projected_curves
+from . import curves, failed_steps, lineage, log, params_recompute, pattern_copies, projected_curves
 from . import revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
 
 PICKS = "Fission180Picks"
@@ -997,7 +997,7 @@ def _link_again(obj):
     """A fillet, chamfer or draft that FreeCAD cannot compute although its edges are there under the
     same numbers: with the step before it deleted, the link goes to the one before that and keeps
     the inner names of the deleted one ("Invalid edge link"). Written again, it has the new ones."""
-    if "Invalid" not in obj.State or not re.match(r"Invalid \w+ link: ", obj.getStatusString()):
+    if "Invalid" not in obj.State or not re.match(r"Invalid \w+ link: ", failed_steps.why(obj)):
         return False
     if not watched(obj) or not _picks(obj, "Base") or _lost(_picks(obj, "Base")):
         return False
