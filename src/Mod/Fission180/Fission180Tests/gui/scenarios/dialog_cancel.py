@@ -9,6 +9,8 @@ D  Design: Appearance, then Cancel, Esc and OK; a look given, then Cancel (the o
    new one is there, Undo takes it back); Physical Material, Fillet, Shell, Move and Hole, each Cancel.
 R  Render: Appearance, Cancel; Scene Settings, Cancel."""
 
+import traceback
+
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
@@ -41,6 +43,7 @@ class Bent:
 class Count:
     def slotRecomputedDocument(self, doc):
         keep["count"] += 1
+        keep["who"] = [(f.name, f.lineno) for f in traceback.extract_stack()[-9:-1]]
 
 
 def body():
@@ -102,7 +105,7 @@ def closes(how, what):
 
     def nothing_computed():
         now = (keep["count"], keep["ran"])
-        h.check("%s, %s: the design is not computed again" % (what, how), now == keep["before"], (keep["before"], now))
+        h.check("%s, %s: the design is not computed again" % (what, how), now == keep["before"], (keep["before"], now, keep.get("who")))
 
     return [close_dialog, nothing_computed]
 

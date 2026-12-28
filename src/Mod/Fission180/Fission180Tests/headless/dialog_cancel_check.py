@@ -74,13 +74,20 @@ def _closed(doc, change=None, abort=False):
 def _dialogs():
     from fission180 import appearance
 
+    from fission180 import timeline_ops
+
+    timeline_ops.install_guard()  # (as in the window: a step in error rests, a Cancel wakes it)
     doc = _design()
+    timeline_ops.settle(doc)
     body = doc.Body
     _print("Invalid" in doc.Leg.State, "a step stands in error")
     _print(_closed(doc, abort=True) == (False, {}), "Cancel with nothing done computes nothing")
     _print(_closed(doc) == (False, {}), "OK with nothing done computes nothing")
 
     look = appearance.custom((0.8, 0.1, 0.1), 0.4, 0.0)
+    told = _closed(doc, lambda: appearance.set_body(body, look), abort=True)
+    _print(told == (False, {}), "Cancel with the design's first look given computes nothing (%s)" % (told,))
+    _print(appearance.get(body).get("body") is None, "and the look is gone")
     told = _closed(doc, lambda: appearance.set_body(body, look))
     _print(told == (False, {}), "OK with a look given computes nothing (%s)" % (told,))
     _print(appearance.get(body).get("body") == look, "the look is there")

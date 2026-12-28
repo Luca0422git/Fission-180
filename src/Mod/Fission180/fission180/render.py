@@ -1123,6 +1123,7 @@ class Job:
         self._cancel = False
         self._process = None
         self._thread = None
+        self._leaving = None  # (let_go: the thread that tidies up after a stopped one)
         self._ahead = None  # (render_ahead: a big design's triangles, made without the window standing still)
         self._failure = None
         self._sky = None  # the light around the design, for the background
@@ -1176,6 +1177,8 @@ class Job:
                 tick(self)
             if self.stage != "model" or self.elsewhere:
                 time.sleep(0.03)
+        if self._leaving is not None:  # (let_go: until its folder is gone too)
+            self._leaving.join(10.0)
         return self.state
 
     @property
@@ -1201,7 +1204,8 @@ class Job:
             thread.join()
             self._end("cancelled", self.STOPPED)
 
-        threading.Thread(target=ended, name="Fission 180 render, stopped", daemon=True).start()
+        self._leaving = threading.Thread(target=ended, name="Fission 180 render, stopped", daemon=True)
+        self._leaving.start()
 
     def poll(self):
         """One turn of work on the caller's thread; True when the job is finished."""

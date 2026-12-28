@@ -202,6 +202,10 @@ def nothing_changed(doc):
         if before is None or changed is None:
             return False
         waiting = _to_compute(doc)
+        if waiting - before and not waiting & changed:
+            # (Cancel wakes the steps in error: with nothing changed they would only fail again)
+            failed_steps.rest([doc.getObject(name) for name in waiting - before])
+            waiting = _to_compute(doc)
         return waiting <= before and not waiting & changed
     except Exception:
         return False
