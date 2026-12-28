@@ -357,7 +357,7 @@ def visible(doc, without=()):
     found = []
     for body in bodies.present_bodies(doc):
         try:
-            if bodies.on_screen(body) and body.Shape.Faces:
+            if bodies.on_screen(body) and has_faces(body.Shape):
                 found.append(body)
         except Exception:
             continue
@@ -366,6 +366,11 @@ def visible(doc, without=()):
     except Exception as exc:
         warn("render: mesh bodies left out (%s)" % exc)
     return [body for body in found if body.Name not in without]
+
+
+def has_faces(shape):
+    """bool(shape.Faces), without making an object of every face (a tenth of a second for an assembly)."""
+    return not shape.isNull() and shape.countSubElements("Face") > 0
 
 
 def shown_decals(doc):
@@ -414,7 +419,7 @@ def _step_of(body):
     """The step that gives the body its shape now."""
     tip = getattr(body, "Tip", None)
     try:
-        if tip is not None and tip.Shape.Faces:
+        if tip is not None and has_faces(tip.Shape):
             return tip
     except Exception:
         pass
@@ -465,18 +470,49 @@ def _opacity(body):
 # -- triangles ------------------------------------------------------------------------------------------
 _MADE = []  # [(shape, tolerance, angle, its triangles)], the last used at the end
 MOST_MADE = 2000000  # triangles kept in all
+_READY = {}  # render_ahead.Ahead's id -> the same rows, made by the program beside this one for a picture under way
+
+
+def _known(shape, tolerance, angle, rows):
+    """The number of the row with this shape's triangles, None: there is none."""
+    for number, (had, fine, turn, _made) in enumerate(rows):
+        if turn == angle and 0.4 * tolerance <= fine <= 1.001 * tolerance and had.isEqual(shape):
+            return number
+    return None
+
+
+def is_tessellated(shape, tolerance, angle=10.0):
+    """True when tessellated() has the shape's triangles already."""
+    return any(_known(shape, tolerance, angle, rows) is not None for rows in [_MADE, *_READY.values()])
+
+
+def shape_to_read(body):
+    """The shape whose triangles the picture of a body is made of (None: a mesh body, a decal, nothing)."""
+    from . import decal
+
+    if _is_mesh(body) or decal.is_decal(body) or not bodies.alive(body):
+        return None
+    step = _step_of(body)
+    shape = step.Shape if step is not None else bodies.global_shape(body)
+    return shape if has_faces(shape) else None
 
 
 def tessellated(shape, tolerance, angle=10.0):
     """_tessellated, kept for the next time the same shape is asked for (another color, the next
     picture): a bolt with a modeled thread takes seconds, in which the window stands still."""
     tolerance = float(tolerance)
-    for number, (had, fine, turn, made) in enumerate(_MADE):
-        if turn == angle and 0.4 * tolerance <= fine <= 1.001 * tolerance and had.isEqual(shape):
-            _MADE.append(_MADE.pop(number))
-            return made
-    made = _tessellated(shape, tolerance, angle)
-    _MADE.append((shape, tolerance, angle, made))
+    number = _known(shape, tolerance, angle, _MADE)
+    if number is not None:
+        _MADE.append(_MADE.pop(number))
+        return _MADE[-1][3]
+    row = None
+    for rows in _READY.values():
+        number = _known(shape, tolerance, angle, rows)
+        if number is not None:
+            row = rows[number]
+            break
+    made = row[3] if row is not None else _tessellated(shape, tolerance, angle)
+    _MADE.append(row or (shape, tolerance, angle, made))
     while len(_MADE) > 1 and sum(len(face[1]) for row in _MADE for face in row[3]) > MOST_MADE:
         _MADE.pop(0)
     while len(_MADE) > 600:
@@ -1029,6 +1065,8 @@ class Job:
     are in `pixels` when it is done. "parts": the bodies as an earlier job read them (its
     `parts`), so that they are read once. "without": names of bodies that are left out."""
 
+    STOPPED = "Stopped: no picture was saved."
+
     def __init__(self, doc, options):
         if doc is None:
             raise RenderError("Open a design first.")
@@ -1085,6 +1123,7 @@ class Job:
         self._cancel = False
         self._process = None
         self._thread = None
+        self._ahead = None  # (render_ahead: a big design's triangles, made without the window standing still)
         self._failure = None
         self._sky = None  # the light around the design, for the background
         self._output = ""
@@ -1120,7 +1159,8 @@ class Job:
         if self.finished:
             return 1.0 if self.state == "done" else 0.0
         if self.stage == "model":
-            return 0.08 * (1.0 - len(self.waiting) / float(max(1, self.total)))
+            ahead = self._ahead.share if self._ahead is not None else 0.0
+            return 0.08 * max(ahead, 1.0 - len(self.waiting) / float(max(1, self.total)))
         return {"scene": 0.08, "render": 0.1 + 0.87 * self.done, "picture": 0.98}[self.stage]
 
     @property
@@ -1134,9 +1174,34 @@ class Job:
                 self.cancel()
             if tick is not None:
                 tick(self)
-            if self.stage != "model":
+            if self.stage != "model" or self.elsewhere:
                 time.sleep(0.03)
         return self.state
+
+    @property
+    def elsewhere(self):
+        """The bodies are being read by another program: poll() has nothing to do meanwhile."""
+        return self._ahead is not None and self._ahead.elsewhere
+
+    def let_go(self):
+        """Stopped, and nobody waits for it: it is finished at once; a thread that still writes a big scene
+        ends in its own time, and its folder goes then. (The window waited for it, up to ten seconds.)"""
+        self.cancel()
+        if self.finished:
+            return
+        thread, self._thread = self._thread, None
+        if thread is None or not thread.is_alive():
+            self._end("cancelled", self.STOPPED)
+            return
+        self.finished = True
+        self.state = "cancelled"
+        self.message = self.error = self.STOPPED
+
+        def ended():
+            thread.join()
+            self._end("cancelled", self.STOPPED)
+
+        threading.Thread(target=ended, name="Fission 180 render, stopped", daemon=True).start()
 
     def poll(self):
         """One turn of work on the caller's thread; True when the job is finished."""
@@ -1152,12 +1217,16 @@ class Job:
                     raise self._failure
                 return self._next()
             if self._cancel:
-                return self._end("cancelled", "Stopped: no picture was saved.")
+                return self._end("cancelled", self.STOPPED)
             if App.listDocuments().get(self.doc_name) is not self.made_of:
                 return self._end("cancelled", "The design was closed: no picture was saved.")
             if self.waiting:
+                if self._reads_ahead():
+                    return False
                 self._read(self.waiting.pop(0))
                 return False
+            if self._ahead is not None:
+                self._ahead.close()  # (all of it was taken)
             return self._start("scene", self._write_scene, "Preparing the scene")
         except RenderError as exc:
             return self._end("failed", str(exc))
@@ -1167,6 +1236,17 @@ class Job:
             return self._end("failed", "The picture could not be made (%s)." % exc)
 
     # -- its stages
+    def _reads_ahead(self):
+        """True while another program makes the triangles of a big design."""
+        if self._ahead is None:
+            from . import render_ahead
+
+            self._ahead = render_ahead.Ahead(self.waiting, self.tolerance)
+        if not self._ahead.busy():
+            return False
+        self.message = "Reading %d bodies" % self.total
+        return True
+
     def _read(self, body):
         t = time.time()
         if bodies.alive(body):
@@ -1200,7 +1280,7 @@ class Job:
 
     def _next(self):
         if self._cancel:
-            return self._end("cancelled", "Stopped: no picture was saved.")
+            return self._end("cancelled", self.STOPPED)
         if self.stage == "scene":
             return self._start("render", self._run, "Rendering")
         if self.stage == "render":
@@ -1466,6 +1546,8 @@ class Job:
     def _end(self, state, message):
         self.finished = True
         self.state, self.message = state, message
+        if self._ahead is not None:
+            self._ahead.cancel()
         if state == "done":
             self.result = self.path
         else:

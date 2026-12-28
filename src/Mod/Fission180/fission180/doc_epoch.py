@@ -38,11 +38,31 @@ def bump(*_args):
 # put in or taken out changes Group too)
 _EYES = ("Visibility", "_GroupTouched")
 
+# what never makes a step be computed again: its eye, its name, its look
+_NO_WORK = _EYES + ("Label", "Fission180Appearance")
+_named = [None]  # the names of the objects changed since name_changes() (None: nobody asked)
 
-def _changed_object(_obj=None, prop=None):
+
+def name_changes():
+    """From now on the changed objects are noted by name: changed_names()."""
+    _named[0] = set()
+
+
+def changed_names():
+    """The names of the objects (of any design) in which something that a step is computed from may have
+    changed since name_changes(); None: not known."""
+    return _named[0] if installed() else None
+
+
+def _changed_object(obj=None, prop=None):
     _count[0] += 1
     if prop in _EYES:
         _eyes[0] += 1
+    if _named[0] is not None and prop not in _NO_WORK:
+        try:
+            _named[0].add(obj.Name)
+        except Exception:
+            _named[0] = None  # (then nobody relies on it)
 
 
 def _undone(*_args):

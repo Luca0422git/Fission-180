@@ -485,7 +485,7 @@ def global_box(obj):
     return box
 
 
-BOXES_KEPT = 64
+BOXES_KEPT = 2000  # (64 was fewer than an assembly has bodies: each look at all of them began anew, seconds each)
 
 
 def to_local(shape, body):

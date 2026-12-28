@@ -76,6 +76,8 @@ class Turntable(render.Job):
     """options: as render.Job's ("width", "height", "quality", "transparent", "camera", "scene",
     "picture") and "kind" ("pictures" or "video"), "count", "fps", "path"."""
 
+    STOPPED = "Stopped: nothing was saved."
+
     def __init__(self, doc, options):
         self.plan = checked(options)
         self.kind, self.count, self.fps = (self.plan[k] for k in ("kind", "count", "fps"))
@@ -159,7 +161,7 @@ class Turntable(render.Job):
 
     def _next(self):
         if self._cancel:
-            return self._end("cancelled", "Stopped: nothing was saved.")
+            return self._end("cancelled", self.STOPPED)
         if self.stage == "scene":
             return self._start("render", self._run, "")
         if self.stage == "render":

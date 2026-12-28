@@ -1100,7 +1100,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
             self._timer.stop()
             self.cleanup()
             preview.end_transaction(self.doc, abort=True)
-            preview.recompute(self.doc)
+            preview.recompute_changed(self.doc)
         except Exception as exc:
             warn("Pipe Cancel: %s" % exc)
         try:

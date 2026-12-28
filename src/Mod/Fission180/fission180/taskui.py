@@ -2580,6 +2580,12 @@ class Panel:
             undo_leftover.install()
         except Exception as exc:
             warn("undo step watch: %s" % exc)
+        try:  # (before its undo step: Cancel with nothing done must not build the design again)
+            from . import preview
+
+            preview.dialog_opened(doc, in_step=doc.Name == _OPEN_STEP["doc"])
+        except Exception as exc:
+            warn("what the dialog changes: %s" % exc)
         if doc.Name != _OPEN_STEP["doc"]:  # (in_open_step: this dialog's step is open already)
             doc.openTransaction(transaction)
         try:  # nothing made by this dialog's boxes yet (parameters.read_in_dialog)
@@ -2928,7 +2934,7 @@ class Panel:
         from . import preview
 
         self._timer.stop()
-        preview.recompute(self.doc)  # the steps after the marker catch up as the step closes
+        preview.recompute_changed(self.doc)  # the steps after the marker catch up as the step closes
         obj = self.feature()
         if obj is not None and "Invalid" in list(obj.State):
             self.show_status()
@@ -2940,10 +2946,13 @@ class Panel:
         return True
 
     def reject(self):
+        from . import preview
+
         self._timer.stop()
         self.cleanup()
         _end_transaction(self.doc, abort=True)
-        self.doc.recompute()
+        if not preview.nothing_changed(self.doc):
+            self.doc.recompute()
         self._close()
         return True
 

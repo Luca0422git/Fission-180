@@ -156,6 +156,65 @@ def recompute(doc):
             doc.recompute()
 
 
+# -- a dialog that changed nothing ---------------------------------------------------------------
+# doc.recompute() is never free, also when nothing changed: FreeCAD tries every step in error (and all that is
+# built on it) once more, and what follows a recompute reads the whole design again. On an assembly of 2500
+# objects a click on Cancel in a dialog where nothing had been done took minutes (2026-12-28).
+_AT_OPEN = {}  # document name -> the names of the objects that were to be computed again when its dialog opened
+
+
+def _to_compute(doc):
+    """The names of the objects FreeCAD's next recompute would work on."""
+    found = set()
+    for obj in doc.Objects:
+        if obj.MustExecute or "Touched" in obj.State:
+            found.add(obj.Name)
+    return found
+
+
+def dialog_opened(doc, in_step=False):
+    """A dialog opens: from now on it is known what it changes (nothing_changed). in_step: it opens in an
+    undo step with changes in it, which go with its Cancel: always computed again."""
+    from . import doc_epoch
+
+    try:
+        if in_step:
+            _AT_OPEN.pop(doc.Name, None)
+            return
+        doc_epoch.install()
+        doc_epoch.name_changes()
+        _AT_OPEN[doc.Name] = _to_compute(doc)
+    except Exception as exc:
+        from . import warn
+
+        _AT_OPEN.pop(getattr(doc, "Name", None), None)
+        warn("what the dialog changes is not known: %s" % exc)
+
+
+def nothing_changed(doc):
+    """True when a recompute could only do again what FreeCAD tried before the dialog opened: every
+    object that waits to be computed waited then already, and nothing in it has changed since."""
+    from . import doc_epoch
+
+    try:
+        before, changed = _AT_OPEN.get(doc.Name), doc_epoch.changed_names()
+        if before is None or changed is None:
+            return False
+        waiting = _to_compute(doc)
+        return waiting <= before and not waiting & changed
+    except Exception:
+        return False
+
+
+def recompute_changed(doc):
+    """recompute(), left out when the dialog changed nothing that a step is computed from (Cancel, or OK
+    with nothing done, a look given to a body). True: it was computed."""
+    if nothing_changed(doc):
+        return False
+    recompute(doc)
+    return True
+
+
 def _refresh_bodies(doc, names):
     """A body waits with the steps after the marker (it depends on all its steps), but its
     shape is only its Tip's: rebuilt alone (not its steps), so body.Shape is the design as
@@ -208,7 +267,8 @@ def catch_up(doc):
         return False  # the document was closed
     if _HELD.pop(name, None) is None:
         return False
-    recompute(doc)
+    if not recompute_changed(doc):
+        return False
     from . import timeline_ops
 
     if timeline_ops.mend_drafts(doc):  # a Draft the change broke: mended in this undo step

@@ -1070,7 +1070,7 @@ class HardwarePanel(Panel):
         self.cleanup()
         preview.end_transaction(self.doc, abort=True)
         try:
-            preview.recompute(self.doc)
+            preview.recompute_changed(self.doc)
             if body is not None:
                 hole.show_tip(hole.owner_body(body))
         except Exception:
