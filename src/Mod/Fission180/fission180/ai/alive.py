@@ -36,7 +36,8 @@ at most every progress.PUMP_EVERY seconds, pump() lets the window live for a mom
 
 What it cannot do: one long OpenCASCADE call (a boolean, isValid() of 3,000 faces) is not
 Python and cannot be split: the window waits for it (Windows may show "Not responding" if it
-takes over 5 s). Re-entrancy checked (docs/fission180/sessions/ai-speed.md lists each one):
+takes over 5 s). The line is there all the same: busy.py's small program beside the window shows
+it from the call's first moment, and goes on counting over the bar when the bar stands still. Re-entrancy checked (docs/fission180/sessions/ai-speed.md lists each one):
 a pump never runs inside a pump, nor inside a recompute (progress.set_guard), nor while a
 modal question of the call is open (its own loop; no step() is called meanwhile); the
 bridge's pump and the chat's are timers (postponed) and refuse a second call anyway.
@@ -48,7 +49,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from .. import log, warn
+from .. import busy, busy_look, log, warn
 from ..compat import QtCore, QtGui, QtWidgets
 from . import progress
 
@@ -319,7 +320,7 @@ class WorkingBar(QtWidgets.QFrame):
         self.setObjectName(BAR_NAME)
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         row = QtWidgets.QHBoxLayout(self)
-        row.setContentsMargins(12, 6, 6, 6)
+        row.setContentsMargins(busy_look.LEFT + busy_look.RING + busy_look.GAP, 6, 6, 6)
         row.setSpacing(10)
         self.label = QtWidgets.QLabel("")
         self.label.setObjectName("Fission180AIWorkingText")
@@ -344,6 +345,18 @@ class WorkingBar(QtWidgets.QFrame):
                 "#%s { padding: 3px 14px; }"
                 % (BAR_NAME, theme.CHROME, theme.ACCENT, theme.TEXT, STOP_NAME)
             )
+        except Exception:
+            pass
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        try:  # the turning ring of every such line (busy_look.py)
+            from .. import theme
+
+            painter = QtGui.QPainter(self)
+            top = (self.height() - busy_look.RING) / 2.0
+            busy_look.ring(QtCore, QtGui, painter, theme.ACCENT, busy_look.LEFT, top, time.monotonic())
+            painter.end()
         except Exception:
             pass
 
@@ -412,6 +425,8 @@ def _show_line(status):
                 QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.BusyCursor)
                 _state["cursor"] = True
         bar.raise_()
+        bar.update()  # (the ring turns)
+        busy.refresh()
         if stats is not None and (not stats["lines"] or stats["lines"][-1] != text):
             stats["lines"].append(text)
             del stats["lines"][:-50]
@@ -432,6 +447,7 @@ def _hide_line():
         bar = _state["bar"]
         if bar is not None:
             bar.hide()
+        busy.refresh()
     except RuntimeError:
         pass
     if _state["cursor"]:
@@ -460,6 +476,7 @@ def pump(call):
         return
     if status["seconds"] >= progress.SHOW_AFTER or status.get("stopping"):
         _show_line(status)
+    busy.ai_line(status)  # (and that the window's thread lives: busy's own timer waits, too)
     _state["pumping"] = True
     try:
         stats = _state["stats"]

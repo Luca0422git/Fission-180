@@ -9,12 +9,14 @@ Fission 180: after Stop the worker is left to itself (it changes nothing any mor
 
 A save quicker than SHOW_AFTER_S shows no window, except a big one (BIG bytes): FreeCAD writes
 the design on the window's own thread first, and says so before it starts.
+Where busy.py's line can say that (it turns and counts while the window stands still), no window
+opens for that part: only for the copying, which can be stopped. An opening has the line alone.
 """
 
 import threading
 import time
 
-from . import log
+from . import busy, log
 from .compat import QtWidgets
 from .progress_window import ProgressWindow
 
@@ -36,7 +38,8 @@ def megabytes(done, total):
 class Window:
     """with Window("Saving Bracket", big=True) as window: design_save.save(..., window.run)"""
 
-    def __init__(self, text, big=False, stop=True):
+    def __init__(self, text, big=False, stop=True, line=None):
+        self.line = line or text  # (busy.py's: without the folder)
         self.stop = stop  # (False: no Stop button, FreeCAD's own reading cannot be stopped)
         self.text = text
         self.big = big
@@ -44,12 +47,18 @@ class Window:
         self.window = None
 
     def __enter__(self):
-        if self.big:
+        self.job = busy.begin(self.line)
+        self.held = None
+        if self.big and busy.box_there():
+            self.held = busy.hold_input()  # (as the window would: the design is not to be touched now)
+        elif self.big:
             self._open()
             self._pump()
         return self
 
     def __exit__(self, *_exc):
+        busy.end(self.job)
+        busy.let_input(self.held)
         STATE["open"] = None
         self.dialog = None
         window, self.window = self.window, None
