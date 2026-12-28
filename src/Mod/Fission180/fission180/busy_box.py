@@ -228,11 +228,11 @@ class Box:
     def look(self):
         self._look()
         if TELL:  # (tests: what is on the screen, from when to when)
-            says = (self.line.words if self.line.isVisible() else "")
+            says = self.line.words if self.line.isVisible() else ""
             if says != self.told:
                 self.told = says
-                box = self.line.geometry()
-                print("%.3f %s %s" % (time.monotonic(), [box.x(), box.y(), box.width(), box.height()], says), file=sys.stderr, flush=True)
+                box = list(self.line.geometry().getRect())
+                print("%.3f %s %s" % (time.monotonic(), box, says), file=sys.stderr, flush=True)
 
     def _look(self):
         now = time.monotonic()

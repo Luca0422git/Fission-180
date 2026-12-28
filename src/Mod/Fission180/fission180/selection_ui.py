@@ -44,7 +44,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import edge_kind, log, selection_core as core, warn
+from . import busy, edge_kind, log, selection_core as core, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
 
@@ -2299,6 +2299,8 @@ class _ViewFilter(QtCore.QObject):
             if self.busy or not _state["on"]:
                 return False
             kind = event.type()
+            if kind == QtCore.QEvent.MouseMove:
+                busy.alive()
             if kind == QtCore.QEvent.ShortcutOverride:
                 # FreeCAD's own 1 / 2 / 3 (front, top, right view) would take the key as a
                 # shortcut before the view ever sees it; Fusion's 1 / 2 / 3 pick the
