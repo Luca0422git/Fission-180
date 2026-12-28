@@ -25,7 +25,8 @@ import math
 import FreeCAD as App
 import Part
 
-from . import bodies, components, curves, failed_steps, log, warn
+from . import bodies, components, curves, log, warn
+from .failed_steps import why
 from . import flatpattern_dxf as fdxf
 from . import sheetmetal, sheetmetal_flat, sheetmetal_pockets
 from . import sheetmetal_unfold as unfolder
@@ -416,7 +417,7 @@ def failed_steps(body):
 def trouble(fp):
     """What is wrong with a flat pattern, a sentence; "" when it can be cut out and bent up."""
     if "Invalid" in list(fp.State) or not fp.Shape.Solids:
-        reason = failed_steps.why(fp).replace("Exception: ", "").strip().rstrip(".")
+        reason = why(fp).replace("Exception: ", "").strip().rstrip(".")
         return "%s cannot be computed: %s." % (fp.Label, reason or "it has no shape")
     said = []
     red = failed_steps(fp.Body) if bodies.alive(fp.Body) else []
