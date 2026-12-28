@@ -52,17 +52,26 @@ def _steps(doc):
     return tl
 
 
-def _anew(doc):
-    """The browser's rows and the timeline, nothing kept."""
-    from fission180 import browser_ui, change_log, timeline_ops
+def _read(doc):
+    from fission180 import profile_pick
 
-    held = browser_ui._ROWS, timeline_ops._STEPS, timeline_ops._ARE_STEPS, timeline_ops._TIMELINES
+    return _rows(doc), _steps(doc), profile_pick.used_sketches(doc)
+
+
+def _anew(doc, work=_read):
+    """The browser's rows, the timeline and the sketches that are used, nothing kept."""
+    from fission180 import browser_ui, profile_pick, split_face, timeline_ops
+
+    keepers = [(browser_ui, "_ROWS"), (split_face, "_LOOKED"), (profile_pick, "_USES")]
+    keepers += [(timeline_ops, n) for n in ("_STEPS", "_ARE_STEPS", "_TIMELINES", "_STEP_LIST", "_NAME_ROWS")]
+    held = [getattr(module, name) for module, name in keepers]
     try:
-        browser_ui._ROWS, timeline_ops._STEPS = change_log.Kept(), change_log.Kept()
-        timeline_ops._ARE_STEPS, timeline_ops._TIMELINES = change_log.Kept(), change_log.Once()
-        return _rows(doc), _steps(doc)
+        for (module, name), old in zip(keepers, held):
+            setattr(module, name, type(old)(old.errors))
+        return work(doc)
     finally:
-        browser_ui._ROWS, timeline_ops._STEPS, timeline_ops._ARE_STEPS, timeline_ops._TIMELINES = held
+        for (module, name), old in zip(keepers, held):
+            setattr(module, name, old)
 
 
 class _Counted:
@@ -128,8 +137,9 @@ def _run():
 
     def compare(what, steps=None, rows=None):
         with _Counted() as calls:
-            kept = _rows(doc), _steps(doc)
+            kept = _read(doc)
         anew = _anew(doc)
+        _say(kept[2] == anew[2], "%s: the sketches in use" % what, (kept[2], anew[2]))
         wrong = [(a, b) for a, b in zip(kept[0], anew[0]) if a != b][:2]
         _say(kept[0] == anew[0], "%s: the browser's rows" % what, (len(kept[0]), len(anew[0]), wrong))
         wrong = [(a, b) for a, b in zip(kept[1].items, anew[1].items) if a != b][:2]
@@ -142,6 +152,8 @@ def _run():
     def value(obj, prop, to):
         return lambda: setattr(obj, prop, to)
 
+    # (a note kept with the design, which every Undo of a step writes, says nothing of its objects)
+    change("a note of the design", lambda: setattr(doc, "Meta", dict(doc.Meta, Note="1")), 0, 0)
     change("a distance", value(pad, "Length", 9))
     change("a sketch renamed", value(sketch, "Label", "Outline"))
     change("a component renamed", value(comp, "Label", "Bracket"))

@@ -153,6 +153,31 @@ def red():
     App.closeDocument(doc.Name)
 
 
+def new_body():
+    """The undo and the redo of a new body build nothing again."""
+    from fission180 import undo_fast
+
+    doc = App.newDocument("NewBody")
+    doc.UndoMode = 1
+    old = doc.addObject("PartDesign::Body", "Old")
+    old.newObject("PartDesign::AdditiveBox", "OldBox")
+    assembly = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    doc.recompute()
+    assembly.touch()  # (FreeCAD leaves what holds the joints marked as changed at times)
+    with step(doc, "new body"):
+        body = doc.addObject("PartDesign::Body", "New")
+        body.newObject("PartDesign::AdditiveBox", "NewBox")
+        doc.recompute()
+    want = _looks(doc)
+    for tool in ("undo", "redo", "undo", "redo"):
+        before = undo_fast.stats["skipped"]
+        getattr(doc, tool)()
+        fast = undo_fast.settle_without_rebuild(doc)
+        _print(fast and undo_fast.stats["skipped"] == before + 1, "%s a new body: nothing built again" % tool, undo_fast.touched(doc))
+    _print(_looks(doc) == want, "...and it is as it was", _differ(_looks(doc), want))
+    App.closeDocument(doc.Name)
+
+
 def lying():
     """An undo asks only the sketches and planes it can have reached to lie on their faces again."""
     from fission180 import undo_fast
@@ -243,5 +268,6 @@ def main():
         App.closeDocument(doc.Name)
     eyes()
     red()
+    new_body()
     lying()
     print("\nundo joint check done %d" % _count[0], flush=True)

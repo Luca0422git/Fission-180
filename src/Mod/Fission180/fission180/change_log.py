@@ -143,8 +143,15 @@ def everything(doc=None, *_args):
 _NOT_SHOWN = ("Label", "LastModifiedDate", "LastModifiedBy", "FileName", "TransientDir", "Uid", "Comment")
 
 
+# (notes kept with the design: a named view, the highest number of a deleted dimension, which every
+# Undo of a step writes. What is said of a whole design may differ, what is said of an object does not)
+_NOTES = "Meta"
+
+
 def document_changed(doc=None, prop=None):
-    if prop not in _NOT_SHOWN:
+    if prop == _NOTES and hasattr(doc, "Name"):
+        _log(doc.Name).number = next(_NUMBERS)
+    elif prop not in _NOT_SHOWN:
         everything(doc)
 
 

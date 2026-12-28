@@ -62,7 +62,13 @@ SHAPES = ("Shape", "Mesh")  # the property that holds what a step built
 # Shape put back by the same Undo. Undo of a component's move rebuilt the whole design
 # (found 2026-12-17 with the drawings' undo check).
 # The hidden assembly and its group only hold the joints (FreeCAD's own solving is off: joints.own_solver_off).
-VALUE_ONLY = {"App::VarSet", "App::Part", "Assembly::AssemblyObject", "Assembly::JointGroup"}
+# The origin a new body or component brings along (its planes and axes stand still): Ctrl+Y of a New Body
+# built the whole design again for it (found 2026-12-28).
+VALUE_ONLY = {"App::VarSet", "App::Part", "Assembly::AssemblyObject", "Assembly::JointGroup",
+              "App::Origin", "App::Line", "App::Plane", "App::Point"}  # fmt: skip
+# The two that only hold the joints: nothing is built from them, and FreeCAD leaves the assembly marked as
+# changed when it is computed on its own. That alone made Ctrl+Z a whole rebuild (found 2026-12-28).
+JOINTS_KEPT_IN = ("Assembly::AssemblyObject", "Assembly::JointGroup")
 # The same by Fission180Type: an electronics design's texts, and joints (joints.JOINT_TYPES). Where a joint's
 # two sides meet is in its own values. A part changed under one, every Ctrl+Z rebuilt the whole design (2026-12-24).
 VALUE_ONLY_TYPES = ("ElecDesign", "Joint", "AsBuiltJoint")
@@ -329,7 +335,7 @@ def _clean(doc):
         for obj in doc.Objects:
             state = obj.State
             if "Touched" in state and not ("Invalid" in state or "Error" in state):
-                if not derived(obj) and not _only_shown(obj):
+                if not derived(obj) and not _only_shown(obj) and obj.TypeId not in JOINTS_KEPT_IN:
                     return False
         return True
     except Exception:
@@ -370,7 +376,11 @@ def _dirty(doc):
     """Names of the design's objects not up to date (None when they cannot be read)."""
     try:
         found = [doc.getObject(name) for name, _shape, broken in touched(doc) if not broken]
-        return [obj.Name for obj in found if not derived(obj) and not _only_shown(obj)]
+        return [
+            obj.Name
+            for obj in found
+            if not derived(obj) and not _only_shown(obj) and obj.TypeId not in JOINTS_KEPT_IN
+        ]
     except Exception:
         return None
 
