@@ -12,9 +12,10 @@ FLAT = [[(0.0, 0.0), (10.0, 0.0), (0.0, 10.0)]]
 
 
 def nearest(places, corners, depths, perspective=False):
-    return sight_core.nearest(
+    far = sight_core.nearest(
         np.array(places, dtype=float), np.array(corners, dtype=float), np.array(depths, dtype=float), perspective
-    ).tolist()
+    )
+    return far.round(9).tolist()  # (sums of thirds: the 16th digit is not what is asked)
 
 
 class Nearest(unittest.TestCase):
@@ -28,7 +29,7 @@ class Nearest(unittest.TestCase):
 
     def test_perspective_changes_by_one_over_the_distance(self):
         # halfway on the screen between 10 and 20 away: 1 / ((1/10 + 1/20) / 2) = 13.333
-        self.assertAlmostEqual(nearest([(5, 0)], FLAT, [(10, 20, 10)], True)[0], 40.0 / 3.0)
+        self.assertAlmostEqual(nearest([(5, 0)], FLAT, [(10, 20, 10)], True)[0], 40.0 / 3.0, places=8)
 
     def test_the_nearest_of_several_whatever_the_order(self):
         self.assertEqual(nearest([(9, 0), (2, 2)], FLAT * 3, [(8, 8, 8), (3, 3, 3), (5, 5, 5)]), [3.0, 3.0])
