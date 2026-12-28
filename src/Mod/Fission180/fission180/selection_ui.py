@@ -1530,11 +1530,19 @@ def _work_elements(doc, to_screen):
         objects = list(doc.Objects)
     except Exception:
         return found
+    shut = set()  # what sits in an origin that is not shown (six things for each body and component)
+    for obj in objects:
+        if obj.TypeId == "App::Origin":
+            try:
+                if not obj.ViewObject.Visibility:
+                    shut.update(inner.Name for inner in obj.OriginFeatures)
+            except Exception:
+                pass
     for obj in objects:
         try:
             if obj.TypeId not in WORK_BOX_TYPES or obj.ViewObject is None:
                 continue
-            if not _shown_in_view(doc, obj):
+            if obj.Name in shut or not _shown_in_view(doc, obj):
                 continue
             box = obj.ViewObject.getBoundingBox()
             if not box.isValid():
@@ -1631,15 +1639,69 @@ def _part_in_box(shape, to_screen, poly):
     )
 
 
+class _Sorter:
+    """Which faces and edges of a part lie wholly outside or wholly inside the drawn box, told from the boxes
+    round them, all at once: only those at the box's own sides need their outlines worked out (a box over a
+    part of a big assembly followed the outline of every face of each part it touched, seconds,
+    2026-12-28)."""
+
+    OUTSIDE, INSIDE, LOOK = -1, 1, 0
+
+    def __init__(self, view, to_screen, poly):
+        self.view, self.to_screen, self.poly = view, to_screen, poly
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        self.low, self.high = (min(xs), min(ys)), (max(xs), max(ys))
+        # (a lasso may cut through between corners that are all inside: rectangles only)
+        self.square = len(poly) == 4 and all(x in xs and y in ys for x in self._ends(0) for y in self._ends(1)) and all(
+            x in self._ends(0) and y in self._ends(1) for x, y in poly
+        )
+        self.camera = None
+
+    def _ends(self, axis):
+        return self.low[axis], self.high[axis]
+
+    def of(self, parts):
+        """One of the three for each of the shapes."""
+        import numpy as np
+
+        from . import mesh_fast_core as fast
+
+        look = [self.LOOK] * len(parts)
+        if not parts:
+            return look
+        try:
+            if self.camera is None:
+                self.camera = _camera_matrix(self.view)
+            boxes = [part.BoundBox for part in parts]
+            ends = np.array([(b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax) for b in boxes])
+            # (a hundredth larger, as _part_in_box)
+            grow = 0.01 * np.linalg.norm(ends[:, 3:] - ends[:, :3], axis=1)[:, None] + 1e-6
+            ends[:, :3] -= grow
+            ends[:, 3:] += grow
+            corners = np.stack([ends[:, [i, 1 + j, 2 + k]] for i in (0, 3) for j in (0, 3) for k in (0, 3)], axis=1)
+            at = fast.on_screen(corners.reshape(-1, 3), *self.camera).reshape(len(parts), 8, 2)
+            there = self.to_screen(corners[0, 0])
+            if not np.abs(at[0, 0] - there).max() <= 1.5:
+                return look  # (not where the view has it, or behind the eye)
+            least, most = at.min(axis=1), at.max(axis=1)
+            # (a pixel to spare: FreeCAD tells a place on the screen in whole pixels)
+            low, high = np.array(self.low), np.array(self.high)
+            outside = ((most < low - 1.0) | (least > high + 1.0)).any(axis=1)
+            inside = ((least > low + 1.0) & (most < high - 1.0)).all(axis=1) & self.square
+        except Exception:
+            return look
+        return np.where(outside, self.OUTSIDE, np.where(inside, self.INSIDE, self.LOOK)).tolist()
+
+
 # FreeCAD looks through all that is selected for each thing added to it, so the time grows with the
 # square of their number: 1,900 faces and edges take half a second, 7,000 took 8 s and the 27,000
 # of 1,500 parts nearly five minutes, with the window frozen.
 MANY = 4000
 
 
-def _too_many(wholes, filters_, in_dialog):
+def _too_many(wholes, filters_, in_dialog, others=0):
     """Should the parts wholly in the box be taken as whole bodies, instead of by more than MANY
-    faces and edges? Only for several parts, with the Bodies, Faces and Edges filters all on,
+    faces and edges (with the `others` taken of parts that the box cuts)? Only for several parts, with the Bodies, Faces and Edges filters all on,
     and not for a command's box: that one asked for faces or edges."""
     if in_dialog or len(wholes) < 2:
         return False
@@ -1648,7 +1710,7 @@ def _too_many(wholes, filters_, in_dialog):
     count = sum(
         shape.countElement("Face") + shape.countElement("Edge") for _o, _f, shape, _p in wholes
     )
-    return count > MANY
+    return count + others > MANY
 
 
 def _whole_part(held, feature, shape, prefix, kinds):
@@ -1701,6 +1763,8 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_, in_dialog=False):
     started = time.perf_counter()
     taken = []
     wholes = []
+    sorter = _Sorter(view, to_screen, poly)
+    through = filters_.select_through
     for obj, feature, shape, prefix in _candidates(doc):
         shape = _placed(obj, shape)
         is_sketch = obj.TypeId == core.SKETCH_TYPE
@@ -1740,28 +1804,40 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_, in_dialog=False):
             found.append(el)
             continue
         if "faces" in kinds:
-            for i, face in enumerate(shape.Faces, start=1):
+            faces = shape.Faces
+            for i, (face, where) in enumerate(zip(faces, sorter.of(faces)), start=1):
+                if where == sorter.OUTSIDE:
+                    continue
                 short = "Face%d" % i
                 el = _Element(doc_name, root, prefix + short, feature, short, "faces")
-                el.points, el.segments, el.outline = _face_geometry(face, to_screen)
+                if where == sorter.INSIDE:
+                    el.points = None  # (taken, whatever its outline)
+                else:
+                    el.points, el.segments, el.outline = _face_geometry(face, to_screen)
                 el.faces, el.samples = [face], None  # (its samples when asked: sample_points)
                 found.append(el)
         if "edges" in kinds:
             from . import seam_edges
 
             seams = seam_edges.hidden_of(feature)  # no edge in Fusion, not drawn
-            for i, edge in enumerate(shape.Edges, start=1):
-                if i in seams:
+            edges = shape.Edges
+            for i, (edge, where) in enumerate(zip(edges, sorter.of(edges)), start=1):
+                if i in seams or where == sorter.OUTSIDE:
                     continue
                 short = "Edge%d" % i
                 el = _Element(doc_name, root, prefix + short, feature, short, "edges")
-                el.points = [to_screen(p) for p in _edge_points(edge)]
-                el.segments = _polyline(el.points)
+                found.append(el)
+                if where == sorter.INSIDE:
+                    el.points = None
+                    if through:
+                        continue  # (nobody asks whether it shows)
+                else:
+                    el.points = [to_screen(p) for p in _edge_points(edge)]
+                    el.segments = _polyline(el.points)
                 try:
                     el.samples = [edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)]
                 except Exception:
                     el.samples = [edge.Vertexes[0].Point]
-                found.append(el)
         if "vertices" in kinds:
             for i, vertex in enumerate(shape.Vertexes, start=1):
                 short = "Vertex%d" % i
@@ -1769,17 +1845,12 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_, in_dialog=False):
                 el.points = [to_screen(vertex.Point)]
                 el.samples = [vertex.Point]
                 found.append(el)
-    as_bodies = _too_many(wholes, filters_, in_dialog)
-    for part in wholes:
-        taken += _whole_part(*part, {"bodies"} if as_bodies else kinds)
-    if as_bodies:
-        _tell(
-            "%d parts selected as whole bodies: they have too many faces and edges to select one "
-            "by one. For those, switch off Bodies in the Selection Filter." % len(wholes)
-        )
     if "work_geometry" in kinds:
         found.extend(_work_elements(doc, to_screen))
     for el in found:
+        if el.points is None:  # (wholly in the box: _Sorter)
+            taken.append(el)
+            continue
         if core.quick_reject(el.points, poly):
             continue
         if el.kind == "bodies":
@@ -1794,6 +1865,16 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_, in_dialog=False):
             hit = core.element_selected(el.points, el.segments, poly, box_mode, el.outline)
         if hit:
             taken.append(el)
+    others, taken = taken, []
+    as_bodies = _too_many(wholes, filters_, in_dialog, len(others))
+    for part in wholes:
+        taken += _whole_part(*part, {"bodies"} if as_bodies else kinds)
+    if as_bodies:
+        _tell(
+            "%d parts selected as whole bodies: they have too many faces and edges to select one "
+            "by one. For those, switch off Bodies in the Selection Filter." % len(wholes)
+        )
+    taken += others
     if filters_.allows("bodies"):
         taken += _mesh_elements(doc, view, to_screen, poly, crossing)
     if not filters_.select_through and taken:
