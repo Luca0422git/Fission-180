@@ -7,6 +7,7 @@ until the program beside the window says what it shows (its own log): nothing wa
 A  Compute All with a step that takes long: the line is really on the screen (a picture of the whole
    screen, taken while the window's thread is held), with its words and the step, over the 3D view,
    and takes neither the focus nor the active window. It goes when the work ends.
+   "step 3 of 9, Fillet3" is what FreeCAD then works out, in its order.
 B  A freeze nobody announced says "Fission 180 is working".
 C  A window with Cancel (ProgressWindow) says it alone: the line goes while it is up.
 D  The program is killed: it comes back. Fission 180's end of the pipe closes: the program ends.
@@ -14,6 +15,7 @@ E  Where there is no such program the same line is drawn in the window, at the p
 F  Preferences > Show when Fission 180 is working, off: no program, no line."""
 
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -109,6 +111,48 @@ def slow_design():
         before = obj
     doc.recompute()
     h.check("a quick rebuild shows nothing", not shown()[1], shown())
+
+
+class _Order:
+    """What a rebuild works out, and what was foreseen after its first step."""
+
+    def __init__(self):
+        self.real, self.foreseen = [], None
+
+    def slotRecomputedObject(self, obj):
+        from fission180 import busy
+
+        self.real.append(obj.Name)
+        if self.foreseen is None:
+            self.foreseen = list(busy._plan(obj.Document, {obj.Name}))
+
+
+def the_order():
+    """ "step 3 of 9, Fillet3": the count and the names are those FreeCAD then works out."""
+    rnd = random.Random(4)
+    doc = App.newDocument("Order", hidden=True, temp=True)
+    try:
+        steps = []
+        for n in range(60):
+            obj = doc.addObject("App::FeaturePython", "O%d" % n)
+            obj.addProperty("App::PropertyLinkList", "After")
+            obj.After = rnd.sample(steps, min(n, rnd.randint(0, 3)))
+            Slow(obj)
+            steps.append(obj)
+        doc.recompute()
+        for turn in range(6):
+            watch = _Order()
+            App.addDocumentObserver(watch)
+            try:
+                for obj in rnd.sample(steps, 3):
+                    obj.touch()
+                doc.recompute()
+            finally:
+                App.removeDocumentObserver(watch)
+            h.check("rebuild %d: foreseen as it went" % turn, watch.real[1:] == watch.foreseen,
+                    [watch.real, watch.foreseen])
+    finally:
+        App.closeDocument(doc.Name)
 
 
 def compute_all():
@@ -255,7 +299,7 @@ if sys.platform.startswith("linux") and QtGui.QGuiApplication.platformName() != 
 
 h.run(
     "busy_line",
-    [i.new_design("Busy"), start, slow_design, compute_all, on_the_screen, unannounced, with_cancel, kill_it,
+    [i.new_design("Busy"), start, slow_design, the_order, compute_all, on_the_screen, unannounced, with_cancel, kill_it,
      ends_with_us, in_the_window, switched_off],
     paced_by="state",
 )

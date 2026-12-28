@@ -216,36 +216,22 @@ def _QtCore():
 
 
 # -- hands off while a design is read or written -----------------------------------------------------
+HELD = (
+    "MouseButtonPress", "MouseButtonRelease", "MouseButtonDblClick", "MouseMove", "Wheel", "KeyPress", "KeyRelease",
+    "ShortcutOverride", "Shortcut", "ContextMenu", "TabletPress", "TabletMove", "TabletRelease", "TouchBegin",
+    "TouchUpdate", "TouchEnd", "DragEnter", "DragMove", "Drop", "NativeGesture", "Gesture", "Close",
+)  # fmt: skip
+
+
 def hold_input():
     """No click and no key reaches Fission 180 until let_input(this): FreeCAD lets the window live for a
     moment here and there while it reads a design. A question the work asks is answered as always."""
-    from .compat import QtCore, QtWidgets
-
-    kinds = QtCore.QEvent
-    names = (
-        "MouseButtonPress", "MouseButtonRelease", "MouseButtonDblClick", "MouseMove", "Wheel", "KeyPress", "KeyRelease",
-        "ShortcutOverride", "Shortcut", "ContextMenu", "TabletPress", "TabletMove", "TabletRelease", "TouchBegin",
-        "TouchUpdate", "TouchEnd", "DragEnter", "DragMove", "Drop", "NativeGesture", "Gesture", "Close",
-    )  # fmt: skip
-    held = frozenset(getattr(kinds, name) for name in names)
-
-    class Hold(QtCore.QObject):
-        def eventFilter(self, _obj, event):
-            try:
-                if event.type() not in held or not event.spontaneous():
-                    return False  # (only what a person does: a design's own view may close)
-                if QtWidgets.QApplication.activeModalWidget() is not None:
-                    return False
-                if event.type() == kinds.Close:
-                    event.ignore()
-                return True
-            except Exception:
-                return False
+    from .compat import QtWidgets
 
     app = QtWidgets.QApplication.instance()
     if app is None:
         return None
-    hold = Hold()
+    hold = _hold_class()()
     app.installEventFilter(hold)
     return hold
 
@@ -255,6 +241,31 @@ def let_input(hold):
 
     if hold is not None:
         QtWidgets.QApplication.instance().removeEventFilter(hold)
+
+
+@functools.lru_cache(maxsize=1)
+def _hold_class():
+    from .compat import QtCore, QtWidgets
+
+    class Hold(QtCore.QObject):
+        def __init__(self):
+            super().__init__()
+            self.close = QtCore.QEvent.Close
+            self.held = frozenset(getattr(QtCore.QEvent, name) for name in HELD)
+
+        def eventFilter(self, _obj, event):
+            try:
+                if event.type() not in self.held or not event.spontaneous():
+                    return False  # (only what a person does: a design's own view may close)
+                if QtWidgets.QApplication.activeModalWidget() is not None:
+                    return False
+                if event.type() == self.close:
+                    event.ignore()
+                return True
+            except Exception:
+                return False
+
+    return Hold
 
 
 # -- told to the other program -----------------------------------------------------------------------
@@ -502,6 +513,7 @@ def _stop():
 
 
 # -- the same line in our own window -------------------------------------------------------------------
+@functools.lru_cache(maxsize=1)
 def _bar_class():
     from .compat import QtCore, QtGui, QtWidgets
 
@@ -631,12 +643,12 @@ class _Watch:
 
 def _step_done(job, obj):
     job["done"] += 1
+    job.setdefault("names", set()).add(obj.Name)
     plan = job["plan"]
     if plan is None:
         if time.monotonic() - job["since"] < PLAN_S:
             return
-        plan = job["plan"] = _plan(obj.Document, obj)
-        job["before"] = job["done"]
+        plan = job["plan"] = _plan(obj.Document, job["names"])
     else:
         plan.pop(obj.Name, None)
     if not plan:
@@ -649,21 +661,24 @@ def _step_done(job, obj):
     _changed(point=True)
 
 
-def _plan(doc, last):
-    """{name: None} of the steps this rebuild still has to do, in FreeCAD's order: what is marked
-    as changed and all that uses it (Document::recompute)."""
-    found, look = set(), [o for o in doc.Objects if "Touched" in o.State] + list(last.InList)
+def _plan(doc, done):
+    """{name: None} of the steps this rebuild still has to do, in FreeCAD's order: what is marked as
+    changed and all that uses it (Document::recompute). done: the names it has worked out."""
+    import FreeCAD as App
+
+    found, look = set(), [o for o in doc.Objects if "Touched" in o.State]
+    for name in done:
+        obj = doc.getObject(name)
+        look.extend(obj.InList if obj is not None else ())
     while look:
         obj = look.pop()
         if obj.Name in found or obj.Document is not doc:
             continue
         found.add(obj.Name)
         look.extend(obj.InList)
-    found.discard(last.Name)
-    order = [o.Name for o in doc.TopologicalSortedObjects]
-    order.reverse()
-    after = order.index(last.Name) if last.Name in order else -1
-    return dict.fromkeys(name for name in order[after + 1:] if name in found)
+    found -= done
+    order = [o.Name for o in App.getDependentObjects(doc.Objects, 1) if o.Document is doc]  # (1: DepSort)
+    return dict.fromkeys(name for name in order if name in found)
 
 
 def _progressed(value):

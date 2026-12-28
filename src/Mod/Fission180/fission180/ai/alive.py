@@ -37,7 +37,8 @@ at most every progress.PUMP_EVERY seconds, pump() lets the window live for a mom
 What it cannot do: one long OpenCASCADE call (a boolean, isValid() of 3,000 faces) is not
 Python and cannot be split: the window waits for it (Windows may show "Not responding" if it
 takes over 5 s). The line is there all the same: busy.py's small program beside the window shows
-it from the call's first moment, and goes on counting over the bar when the bar stands still. Re-entrancy checked (docs/fission180/sessions/ai-speed.md lists each one):
+it from the call's first moment, and goes on counting over the bar when the bar stands still.
+Re-entrancy checked (docs/fission180/sessions/ai-speed.md lists each one):
 a pump never runs inside a pump, nor inside a recompute (progress.set_guard), nor while a
 modal question of the call is open (its own loop; no step() is called meanwhile); the
 bridge's pump and the chat's are timers (postponed) and refuse a second call anyway.

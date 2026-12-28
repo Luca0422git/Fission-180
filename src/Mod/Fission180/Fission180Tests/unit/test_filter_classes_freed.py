@@ -407,6 +407,7 @@ class FilterClassesFreed(unittest.TestCase):
 # are: nothing they use leads back to their instances (and most are made once).
 # (file, class) -> why. vr_pointer and quest_mode are experimental-vr's.
 KNOWN = {
+    ("busy_box.py", "Line"): "made once, in a program of its own; uses the Qt modules only",
     ("drawing_pdf_export.py", "Marker"): "per PDF export; uses the Qt modules only",
     ("neon_boot.py", "_Skip"): "made once per boot screen; uses event kinds only",
     ("neon_effects.py", "Follow"): "made as the effects start; uses event kinds only",
