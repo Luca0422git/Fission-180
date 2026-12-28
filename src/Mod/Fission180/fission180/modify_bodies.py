@@ -24,6 +24,7 @@ keep the names and the properties.
 import FreeCAD as App
 
 from . import bodies
+from . import failed_steps
 from . import merge_faces
 
 ROLE_PROP = "Fission180Role"
@@ -89,7 +90,7 @@ def follower_problem(lead):
             body = bodies.body_of(obj)
             where = body.Label if body is not None else obj.Label
             try:
-                text = obj.getStatusString()
+                text = failed_steps.why(obj)
             except Exception:
                 text = ""
             return "error", text or ("%s could not be changed." % where)

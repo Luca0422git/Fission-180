@@ -19,6 +19,8 @@ the same order, the old curves are deleted, and Auto project's record of its cur
 (sketch_auto_project.PROPERTY) follows.
 """
 
+import collections
+
 from . import log, warn
 
 
@@ -341,10 +343,13 @@ def source_of_reference(obj):
 
 
 # -- the design at a sketch's place in the timeline (2026-12-17) ------------------------------
+Stand = collections.namedtuple("Stand", "index name body")  # one step of Place.items
+
+
 class Place:
     """Where a sketch stands in the timeline, read once: `index` {step name: place},
     `at` the sketch's own place (None: not in the timeline), `users` the names of what uses
-    the sketch (an extrude of it, anything built on that)."""
+    the sketch (an extrude of it, anything built on that), `used_up()` bodies.consumers."""
 
     def __init__(self, sketch):
         from . import timeline_ops
@@ -352,12 +357,21 @@ class Place:
         self.sketch = sketch
         self.users = {o.Name for o in sketch.InListRecursive}
         try:
-            tl = timeline_ops.timeline(sketch.Document, deps=False)
-            self.items = list(tl.items)
+            order = timeline_ops.placed(sketch.Document)  # (no step's state is read: 0.2 s of it)
+            self.items = [Stand(i, name, body) for i, (name, body) in enumerate(order)]
         except Exception:
             self.items = []
+        self._used_up = None
         self.index = {item.name: item.index for item in self.items}
         self.at = self.index.get(sketch.Name)
+
+    def used_up(self):
+        """bodies.consumers of the design, read once (it looks at every object)."""
+        if self._used_up is None:
+            from . import bodies
+
+            self._used_up = bodies.consumers(self.sketch.Document)
+        return self._used_up
 
     def where(self, obj):
         """The timeline place of step `obj` (a multi-body extrude's hidden step in another
@@ -420,10 +434,9 @@ def freed(sketch, body, place=None):
     """True when `body` is hidden only because a step after the sketch's place uses it up
     (a later Combine took it as a tool): at the sketch it is still there."""
     try:
-        from . import bodies
-
-        user = bodies.consumers(sketch.Document).get(body.Name)
-        return user is not None and (place or Place(sketch)).after(user)
+        place = place or Place(sketch)
+        user = place.used_up().get(body.Name)
+        return user is not None and place.after(user)
     except Exception:
         return False
 
