@@ -203,6 +203,10 @@ def in_inches():
     h.check("a design in inches has its lengths in inches", field("distance").suffix().strip() == "in", field("distance").suffix())
 
 
+def numbers_in_inches():
+    numbers()
+
+
 def cancel():
     h.check("Cancel is next: two lamps in the dialog", len(panel().lamps) == 2)
     h.task_button("Cancel")
@@ -251,7 +255,7 @@ if parts.render().problem() is None:
         waits(lamps_kept, lambda: not scene()["lamps"], "undone"),
         waits(inches, parts.no_picture, "Lamps in inches"),
         in_inches,
-        numbers,
+        numbers_in_inches,
         waits(cancel, closed, "Lamps closed by Cancel"),
         end,
     ]
