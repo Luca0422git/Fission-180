@@ -11,7 +11,9 @@ A block grounded, an arm on a hinge, a pasted copy of the arm beside them, dragg
 3 what is built from where the arm stands follows: a pasted copy of the subassembly the arm is
   in, its mirror image across a plane, a formula that reads its place.
 4 a drag that was called off (Esc) leaves everything as it was, without a recompute.
-5 a joint made while a Step watches is worked out by itself."""
+5 a joint made while a Step watches is worked out by itself.
+6 contact sets (contact.Watcher): which parts are drawn into each other is asked once, not at every
+  drag; again when a part changed or stands elsewhere; how far parts are apart is still right."""
 
 import FreeCAD as App
 
@@ -172,7 +174,7 @@ def nothing_built():
 
 
 def built_from_it():
-    from fission180 import bodies, component_pattern, components, instances, moved_parts
+    from fission180 import component_pattern, components, instances, moved_parts
 
     # a pasted copy of the unit shows its arm where the original's is
     made = design(parent=True)
@@ -219,7 +221,6 @@ def built_from_it():
     drag(made).drop()
     check(abs(values.Turned - 30) < 1e-3, "3 a formula follows", values.Turned)
     App.closeDocument(doc.Name)
-    assert bodies
 
 
 def a_joint_made():
@@ -259,6 +260,72 @@ def a_joint_made():
     App.closeDocument(doc.Name)
 
 
+def contact_asked_once():
+    from fission180 import contact, joints
+
+    doc = App.newDocument("Contact")
+
+    def box(name, size, at):
+        import Part
+
+        made = doc.addObject("Part::Feature", name)
+        made.Shape = Part.makeBox(*size)
+        made.Placement.Base = V(*at)
+        return made
+
+    big = box("Big", (40, 40, 40), (0, 0, 0))
+    into = box("Into", (20, 20, 20), (30, 30, 30))  # its corner 10 mm deep in Big
+    touching = box("Touching", (20, 20, 20), (40, 0, 0))
+    within = box("Within", (5, 5, 5), (10, 10, 10))
+    apart = box("Apart", (20, 20, 20), (0, 0, 43))
+    others = [into, touching, within, apart]
+    asked, common = [], contact.Watcher._common
+
+    def counted(a, b, pa, pb):
+        asked.append((a.part.Name, b.part.Name))
+        return common(a, b, pa, pb)
+
+    contact.Watcher._common = staticmethod(counted)
+    try:
+
+        def drawn():
+            asked.clear()
+            watch = contact.Watcher([(big, other) for other in others])
+            return watch, sorted(b.Name for _a, b in watch.ignored)
+
+        watch, names = drawn()
+        check(names == ["Into", "Within"], "6 drawn into each other", names)
+        check(len(asked) == 2, "6 only near faces are compared", asked)
+        check(watch.blocked() is None, "6 touching is allowed", watch.hit)
+        room = watch._surfaces(
+            watch.solids["Big"], watch.solids["Apart"],
+            joints.global_placement(apart).inverse() * joints.global_placement(big),
+        )  # fmt: skip
+        check(abs(room - 3) < 1e-6, "6 how far apart", room)
+        down = App.Placement(V(0, 0, 39), App.Rotation())
+        hit = watch.blocked({"Apart": down})
+        check(hit is not None and hit[1] is apart, "6 it runs into it", hit)
+        hit = watch.blocked({"Apart": App.Placement(V(5, 5, 5), App.Rotation())})
+        check(hit is not None and hit[1] is apart, "6 it is within it", hit)
+        _watch, names = drawn()
+        check(names == ["Into", "Within"] and not asked, "6 not asked again", (names, asked))
+        into.Placement.Base = V(41, 41, 41)
+        _watch, names = drawn()
+        check(names == ["Within"], "6 a part that moved away", names)
+        import Part
+
+        touching.Shape = Part.makeBox(20, 20, 20, V(-5, 0, 0))
+        touching.Placement.Base = V(40, 0, 0)
+        watch, names = drawn()
+        check(names == ["Touching", "Within"], "6 a part that changed", names)
+        apart.Placement = down
+        _watch, names = drawn()
+        check(names == ["Apart", "Touching", "Within"], "6 a part that moved into it", names)
+    finally:
+        contact.Watcher._common = staticmethod(common)
+    App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import undo_fast
 
@@ -270,6 +337,7 @@ def main():
     nothing_built()
     built_from_it()
     a_joint_made()
+    contact_asked_once()
     print("moved parts done %d" % _count[0], flush=True)
 
 

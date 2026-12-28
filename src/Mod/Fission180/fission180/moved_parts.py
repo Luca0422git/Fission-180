@@ -19,7 +19,8 @@ settle() is True when nothing but places and joints changed (what goes with them
 kept for Revert) and nothing is built from where the moved components stand. A joint that was made
 or changed is worked out by itself then (nothing is built from a joint), the marks of the move are
 cleared, and what is drawn beside the solids (joint origins, thread lines) is told. Anything it
-cannot vouch for: False, and the caller recomputes as ever. What was out of date before the move is left as it was, for the next recompute.
+cannot vouch for: False, and the caller recomputes as ever. What was out of date before the move is
+left as it was, for the next recompute.
 
 What is built from a component's place: whatever links to it, but for what only holds places
 (groups, joints, grounds, motion links...) and the linked copies of it that come out the same.
@@ -321,8 +322,8 @@ def tell(doc, moved, linked=()):
 
 def follow_origins(doc, moved, again=False):
     """The marks of the joints (two small coordinate systems, drawn in the design's own place)
-    on the components `moved` go along with them; joint origins do too. `again`: the joints are looked over
-    as well."""
+    on the components `moved` go along with them; joint origins do too. `again`: the joints are
+    looked over as well."""
     from . import joints
 
     try:

@@ -10,12 +10,14 @@ when many bodies move against each other (a mechanism). Bumpers are parts that p
 on. Spec: parity/joints.md, "Contact Sets" and "Contact that pushes"."""
 
 import math
+import weakref
 
 import FreeCAD as App
 
 from . import joints, warn
 
 TOUCH = 1e-3  # mm: nearer than this is touching, and touching is allowed
+NEAR_BOX = 0.05  # mm: faces whose boxes are further apart than this never touch
 
 
 class _Solid:
@@ -41,6 +43,42 @@ class _Solid:
         box = still.BoundBox
         self.corners = [box.getPoint(i) for i in range(8)]
         self.thin = min(box.XLength, box.YLength, box.ZLength)
+        self.still = still
+        self._boxes = None
+        # {another _Solid: (where this one stood from it, whether it was drawn into it)}
+        self.drawn = weakref.WeakKeyDictionary()
+
+    def here(self, part):
+        """The same solids where the part stands now."""
+        home = joints.global_placement(part)
+        self.part = part
+        self.home, self.own = home, home * self.home.inverse() * self.own
+        self.shape.Placement = self.own
+
+    def boxes(self):
+        """(low, high, corners) of the boxes round its faces, in the part's own frame."""
+        if self._boxes is None:
+            import numpy as np
+
+            found = [f.BoundBox for f in self.still.Faces]
+            low = np.array([(b.XMin, b.YMin, b.ZMin) for b in found]).reshape(-1, 3)
+            high = np.array([(b.XMax, b.YMax, b.ZMax) for b in found]).reshape(-1, 3)
+            corners = np.array(
+                [
+                    [(low, high)[bit][:, k] for k, bit in enumerate(bits)]
+                    for bits in np.ndindex(2, 2, 2)
+                ]
+            ).transpose(2, 0, 1)
+            self._boxes = low, high, corners
+        return self._boxes
+
+    def inside(self, other):
+        """Whether one of its solids lies in one of `other` (their faces are apart: a corner
+        says it for the whole solid)."""
+        return any(
+            solid.Vertexes and any(o.isInside(solid.Vertexes[0].Point, TOUCH, False) for o in other)
+            for solid in self.shape.Solids
+        )
 
     def reach(self, point):
         """How far the part's farthest corner is from a place, where the part stands now."""
@@ -65,6 +103,28 @@ class _Solid:
         )
 
 
+_READ = {}  # {(design, part): (joints.part_stamp, its _Solid)}: every drag asks for them again
+
+
+def _solid(part):
+    """The part's _Solid, read again only when a body of it changed."""
+    for key in [k for k in _READ if k[0] not in App.listDocuments()]:
+        del _READ[key]
+    key = (part.Document.Name, part.Name)
+    try:
+        stamp = joints.part_stamp(part)
+    except Exception:
+        return _Solid(part)
+    kept = _READ.get(key)
+    if kept is not None and joints.same_stamp(kept[0], stamp):
+        if not kept[1].empty:
+            kept[1].here(part)
+        return kept[1]
+    made = _Solid(part)
+    _READ[key] = (stamp, made)
+    return made
+
+
 class Watcher:
     """The pairs of parts a move must not push into each other. Pairs that overlap when it
     starts (built that way) do not count (Fusion lets those move)."""
@@ -77,10 +137,10 @@ class Watcher:
         for a, b in pairs:
             for part in (a, b):
                 if part.Name not in self.solids:
-                    self.solids[part.Name] = _Solid(part)
+                    self.solids[part.Name] = _solid(part)
             self.pairs.append((a, b))
         #: pairs drawn into each other: contact cannot count between them (ignored_text)
-        self.ignored = [p for p in self._close(self.pairs) if self._meet(p, None)]
+        self.ignored = [p for p in self._close(self.pairs) if self._drawn(p)]
         drawn = {id(p) for p in self.ignored}
         self.pairs = [p for p in self.pairs if id(p) not in drawn]
 
@@ -115,6 +175,36 @@ class Watcher:
         names = {p.Name for pair in self.pairs for p in pair}
         return max([self.solids[n].reach(point) for n in names] or [0.0])
 
+    def _drawn(self, pair):
+        """Whether two parts are drawn into each other where they stand (blocked, without asking how
+        far apart they are, which takes much longer than what they have in common)."""
+        a, b = (self.solids[p.Name] for p in pair)
+        if a.empty or b.empty:
+            return False
+        pa, pb = joints.global_placement(a.part), joints.global_placement(b.part)
+        seen = pb.inverse() * pa
+        known = a.drawn.get(b)
+        if known is not None and joints.same_place(known[0], seen, 1e-9):
+            return known[1]
+        try:
+            if max(a.gap(seen, b), b.gap(pa.inverse() * pb, a)) > TOUCH:
+                answer = False
+            elif (self._gaps(a, b, seen) > NEAR_BOX).all():
+                answer = a.inside(b.at(pb).Solids) or b.inside(a.at(pa).Solids)
+            else:
+                answer = self._common(a, b, pa, pb)
+        except Exception as exc:
+            warn("contact of %s and %s: %s" % (pair[0].Label, pair[1].Label, exc))
+            answer = False
+        a.drawn[b] = (seen, answer)
+        return answer
+
+    @staticmethod
+    def _common(a, b, pa, pb):
+        """Whether two parts share more than a touch."""
+        common = a.at(pa).common(b.at(pb))
+        return joints._volume(common) > max(1e-6, 1e-5 * min(a.volume, b.volume))
+
     def _meet(self, pair, places):
         a, b = (self.solids[p.Name] for p in pair)
         if a.empty or b.empty:
@@ -130,15 +220,53 @@ class Watcher:
             return False
         try:
             sa, sb = a.at(pa), b.at(pb)
-            far = sa.distToShape(sb)[0]
+            far = self._surfaces(a, b, pb.inverse() * pa)
+            if far > TOUCH and (a.inside(sb.Solids) or b.inside(sa.Solids)):
+                return True
             if far > TOUCH:
                 self.room = min(room, far)
                 return False
-            common = sa.common(sb)
-            return joints._volume(common) > max(1e-6, 1e-5 * min(a.volume, b.volume))
+            return self._common(a, b, pa, pb)
         except Exception as exc:
             warn("contact of %s and %s: %s" % (pair[0].Label, pair[1].Label, exc))
             return False
+
+    @staticmethod
+    def _gaps(a, b, seen):
+        """How far apart (at least, mm) each face of `a` is from each of `b`, by their boxes."""
+        import numpy as np
+
+        corners, (low, high, _corners) = a.boxes()[2], b.boxes()
+        turn = _matrix(seen)
+        found = corners @ turn[:3, :3].T + turn[:3, 3]
+        return np.maximum(
+            found.min(axis=1)[:, None, :] - high[None, :, :],
+            low[None, :, :] - found.max(axis=1)[:, None, :],
+        ).max(axis=2)
+
+    @staticmethod
+    def _surfaces(a, b, seen):
+        """How far apart (at least, mm) the faces of two parts are, both `at` their places;
+        `seen`: the first from the second. Only the faces whose boxes come near each other are
+        measured: two whole parts of some hundred faces took a second, and a design has
+        hundreds of pairs."""
+        import numpy as np
+
+        gaps = Watcher._gaps(a, b, seen)
+        near = gaps <= NEAR_BOX
+        rest = gaps[~near]
+        far = float(rest.min()) if rest.size else float("inf")
+        if not near.any():
+            return far
+        # (face by face, the nearest boxes first: parts that touch are told by the first, and the
+        # kernel takes minutes over many curved faces at once)
+        ones, others = a.shape.Faces, b.shape.Faces
+        near = np.argwhere(near)
+        for i, k in near[np.argsort(gaps[near[:, 0], near[:, 1]], kind="stable")]:
+            far = min(far, ones[i].distToShape(others[k])[0])
+            if far <= TOUCH:
+                break
+        return far
 
     def blocked(self, places=None):
         """The first pair that runs into each other (`places`: {part name: design placement} of

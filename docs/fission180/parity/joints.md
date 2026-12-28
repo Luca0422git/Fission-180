@@ -286,6 +286,7 @@ Align back (VEX journey, beta 3: G, as Fusion's Align is a timeline step).
 | SELECT > Component Drag | Autodesk (11) | A tick in the SELECT menu (on by default, remembered); off, a drag that starts on a component draws a window box. **(Fission 180)**: shown in every design; Fusion shows it for direct designs |
 | One undo step per drag; the POSITION panel then offers Capture / Revert | Autodesk (6, 13) | Same: one step "Drag <component>"; Esc during the drag puts everything back; Capture Position / Revert get enabled |
 | Shift / Ctrl + drag | **Guess** | A selection box (adds / toggles) as before |
+| Moving components computes nothing | Fusion feels like that; no source found | Letting go of a drag, Drive Joints, an animation, a motion study, Capture / Revert Position, Ground and their Undo recompute the design only when something is built from where a moved component stands: a copy of the subassembly it is in, its mirror image or pattern, a formula that reads its place, a projection of it (`moved_parts.py`, 2026-12-28; each cost 7 to 20 seconds in a design of 90 components). The browser and the timeline look at the design once the components stand |
 | Inside a command | **Guess** | No component drag (a drag there is the command's box) |
 
 ### Dragging a mechanism (2026-12-22, G-05)
