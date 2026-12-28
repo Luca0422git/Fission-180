@@ -268,9 +268,14 @@ Matches Fusion (Autodesk sources, see the research report):
 - **Double-click of the middle button**: Fit. A single middle click does nothing (FreeCAD's
   Revit style, which gives Fusion's mouse layout, would re-centre the view on the point).
 - **Ctrl + Shift + middle-drag**: zoom (drag up = in).
-- **Shift + a single middle click on the model**: the orbit centre goes there with a small
-  green dot (9 px, a picture-only node: clicks go through it). Shift + middle-drag and the
-  ViewCube drag then turn about that point, which stays on the same pixel. The dot and the
+- **The green dot** (2026-12-28, Luca: "it shows a green dot when you rotate your model. it shows
+  where you are pivoting from"): from the first movement of any turn (Shift + middle-drag, a
+  middle-drag in the SolidWorks preset, the ViewCube, two fingers with Shift on a touchpad, one
+  finger on a touchscreen) until it is let go, a round green dot (11 px at every zoom, the
+  marker colour in Neon Lights) shows the point the view turns about. That point stays on its
+  pixel. See "The orbit's pivot" below.
+- **Shift + a single middle click on the model**: the orbit centre goes there and its dot stays
+  (clicks go through it). Every turn is then about that point. The dot and the
   centre belong to the design and go when it is closed. **Set Orbit Center** (the next click
   on the model sets it, Esc gives up) and **Reset Orbit Center** are in the right-click
   menu; both are greyed when no design is open.
@@ -280,11 +285,42 @@ Matches Fusion (Autodesk sources, see the research report):
 Unconfirmed (check in real Fusion), Fission 180's guess:
 - Free Orbit is FreeCAD's "Rounded Arcball" (an arcball with a clean roll near the edges);
   with an orbit centre set, Fission 180's own trackball maths is used instead.
-- The dot's colour, size and that it stays visible after the drag.
-- Fusion turns about the model's centre after a Fit; Fission 180 turns about the middle of the
-  window (FreeCAD's `RotationMode` 0) until an orbit centre is set.
-- The orbit about a centre turns about 1.4 % less than FreeCAD's own orbit for the same drag
-  (FreeCAD drops the first move of a drag; Fission 180 starts where the 4 px were crossed).
+- The dot's exact shade and size ("light green", "small"), and that the dot of a centre someone set
+  stays visible after the drag.
+
+### The orbit's pivot (2026-12-28)
+
+What Fusion does. Autodesk's sites could not be opened from the build machine: these are the
+search engine's quotes of the pages.
+
+| Fusion | Source |
+|---|---|
+| "a light green dot that appears when you hold Shift, press and hold the middle mouse button, and drag"; by default it is "in the center of the object you're orbiting"; Set Orbit Center and Reset Orbit Center are in the marking menu | [Autodesk help, Customize your experience](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-E8541F92-A2DA-4CBF-A708-5374679B3F35.htm) |
+| By default "the center of the bounding box around the component group" | [Autodesk support, How to change or reset the orbit pivot center point](https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/How-to-reset-the-orbit-pivot-point-in-Fusion-360.html) |
+| "If the model is entirely on screen, the orbit point is the middle of the design. If the model is partially off screen, the orbit point is the nearest point to the camera." | [Autodesk support, Unable to orbit around selected point](https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Fusion-360-fails-to-orbit-around-selected-point.html) |
+| Partly off screen: "automatically whatever is directly under the mouse cursor" (an Autodesk engineer, as the plan then); "the nearest object to the mouse cursor" (a user); after a pivot of one's own only Reset brings these two back | [Forum: fix the orbit pivot point behavior](https://forums.autodesk.com/t5/fusion-design-validate-document/please-fix-the-orbit-pivot-point-behavior-sooner-rather-than/m-p/6005378), [Forum: pivot point](https://forums.autodesk.com/t5/fusion-design-validate-document/pivot-point/td-p/5486975) |
+| The dot and a pivot of one's own can be switched off (Preferences > General > Enable camera pivot) | [Autodesk support, Option to disable the orbit pivot point](https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Option-to-disable-the-orbit-pivot-point-which-viewed-as-a-small-green-dot-when-orbiting-in-Fusion.html) |
+| A pivot of one's own "will not work with the View Cube" | the second page above |
+
+Fission 180 (`orbit_ui.default_centre`), chosen when a turn starts and kept until it ends:
+1. the orbit centre someone set;
+2. all of the design is on the screen (its box, 5 % of the window over is allowed): the middle
+   of that box. In a sketch with no body shown, the middle of what is drawn;
+3. else the point of the model under the pointer. For "partially off screen" the two sources
+   differ; the engineer's words and the users' agree on the pointer;
+4. nothing there (or the ViewCube is dragged): the model in the middle of the window, else that
+   place at the design's depth (**Guess**).
+
+Different on purpose: a centre someone set works with the ViewCube too. Not built: a switch for
+Enable camera pivot. A 3D mouse is FreeCAD's own (it moves the view about the middle of the
+window, without the dot). A click on the ViewCube shows no dot (nobody holds the model).
+
+How: FreeCAD turns the view as before, so each drag feels as it did; the camera is then moved so
+that the pivot is on its pixel again, before anything is drawn (`Turn.hold`). The dot is one node
+beside the design's scene, not in it: what the graphics card keeps of each body stays good, and
+pictures (Capture Image, videos, previews), a Fit and the headset never have it. The design's box
+is the one Coin keeps anyway: no object is looked at (0.5 to 6 ms on a design of 2,500
+objects). Scenario: `orbit_pivot_dot`.
 
 Known limits: Shift + middle click on sketch geometry inside an open sketch sets nothing
 (FreeCAD reports no object for edit-mode geometry; a body face works). With two views of
