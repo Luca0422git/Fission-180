@@ -11,7 +11,9 @@ If a plane or flat face is already selected, the sketch opens on it at once.
 Esc / Cancel leaves without creating anything.
 """
 
+import contextlib
 import functools
+import re
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -995,8 +997,11 @@ def open_sketch(sketch):
         warn("sketch: %s" % exc)
     _remember_saved(sketch)  # (before FreeCAD's edit marks the design as changed)
     _no_support_shown(sketch)
-    _set_edit(sketch)
-    show_design_at(sketch)  # (sketch_mode does it for sketches opened elsewhere)
+    was = _computed_content(sketch)
+    with only_shown(sketch.Document):
+        _set_edit(sketch)
+        _as_it_was(sketch, was)
+        show_design_at(sketch)  # (sketch_mode does it for sketches opened elsewhere)
     log("sketch %s opened" % sketch.Label)
 
 
@@ -1056,6 +1061,39 @@ def design_step(sketch):
     return sketch_external.design_step(sketch)
 
 
+@contextlib.contextmanager
+def only_shown(doc):
+    """In this block things are only shown and hidden. FreeCAD counts that as a change of the
+    components they are in, and built every copy of those again, twice, at each Finish Sketch: a
+    component that waited for nothing before waits for nothing after."""
+    waited = {o.Name for o in doc.Objects if "Touched" in o.State}
+    try:
+        yield
+    finally:
+        try:
+            for obj in doc.Objects:
+                if obj.Name in waited or "Touched" not in obj.State:
+                    continue
+                if obj.hasExtension("App::GroupExtension"):
+                    obj.purgeTouched()
+        except Exception as exc:
+            warn("sketch: %s" % exc)
+
+
+def _put_back_only_shown(tv, doc):
+    """The same when Finish Sketch puts back what was shown before (FreeCAD calls tv.restore)."""
+    if "restore" in vars(tv):
+        return
+    put_back = tv.restore
+
+    def restore(*args, **kwargs):
+        vars(tv).pop("restore", None)
+        with only_shown(doc):
+            put_back(*args, **kwargs)
+
+    tv.restore = restore
+
+
 def design_shown(sketch):
     """True when show_design_at has done its work for this opening of the sketch (noted on the
     TempoVis, which FreeCAD makes anew each time a sketch opens)."""
@@ -1080,6 +1118,7 @@ def show_design_at(sketch):
         tv = getattr(vp, "TempoVis", None) if vp is not None else None
         if tv is None:
             return  # FreeCAD changed nothing either (its Show module is missing)
+        _put_back_only_shown(tv, sketch.Document)
         place = sketch_external.Place(sketch)  # (the timeline, read once)
         body = _show_own_body_at(sketch, tv, place)
         show, hide = sketch_external.rolled_away(sketch, skip=body, place=place)
@@ -1206,6 +1245,59 @@ def _design_state(sketch):
         ),
         bool(vp is not None and vp.Visibility),
         tuple(_content(sketch, prop) for prop in _SKETCH_CONTENT if prop in sketch.PropertiesList),
+    )
+
+
+def _computed_content(sketch):
+    """What the sketch about to open is made of; None when it waits to be computed anyway."""
+    try:
+        if "Touched" in sketch.State or not sketch.isValid():
+            return None
+        return [_content(sketch, prop) for prop in _SOLVED if prop in sketch.PropertiesList]
+    except Exception as exc:
+        warn("sketch: %s" % exc)
+        return None
+
+
+# what FreeCAD's solve of the sketch as it opens writes again
+_SOLVED = ("Geometry", "Constraints", "ExternalGeometry", "ExternalGeo", "Placement")
+
+
+def _as_it_was(sketch, was):
+    """FreeCAD solves a sketch as it opens and writes its curves again, so it counted as changed
+    before the person touched it: Finish Sketch then built everything after it again (98 steps
+    of a big design, half a minute, for a look at an early sketch). A sketch whose curves the
+    solve left where they were does not count as changed; any change after this does. `was`:
+    _computed_content before it opened. True when the mark was taken off."""
+    try:
+        if was is None or "Touched" not in sketch.State or not sketch.isValid():
+            return False
+        now = [_content(sketch, prop) for prop in _SOLVED if prop in sketch.PropertiesList]
+        if len(now) != len(was) or not all(_same_but_noise(a, b) for a, b in zip(was, now)):
+            return False
+        sketch.purgeTouched()
+        return True
+    except Exception as exc:
+        warn("sketch: %s" % exc)
+        return False
+
+
+# the drawing layer FreeCAD's window notes on every curve the first time a sketch opens
+_DRAWN = re.compile(rb'\s*<GeoExtension type="SketcherGui::[^>]*/>|(?<=<GeoExtensions) count="\d+"')
+_NUMBER = re.compile(rb"(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)")
+
+
+def _same_but_noise(a, b, tol=1e-9):
+    """Two saved forms with the same words (but for how the curves are drawn), and the same
+    numbers but for the solver's rounding (far below what the kernel tells apart, 1e-7 mm)."""
+    if a == b:
+        return True
+    one, two = (_NUMBER.split(_DRAWN.sub(b"", text)) for text in (a, b))
+    if len(one) != len(two) or one[::2] != two[::2]:
+        return False
+    return all(
+        x == y or abs(float(x) - float(y)) <= tol * max(1.0, abs(float(x)))
+        for x, y in zip(one[1::2], two[1::2])
     )
 
 

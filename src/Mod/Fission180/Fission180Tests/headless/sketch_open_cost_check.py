@@ -207,12 +207,43 @@ def _place(doc, body, sketch):
     _print(asked.n <= 1, "what later steps use up is read once, not per hidden body", asked.n)
 
 
+def _looked_at(doc):
+    """FreeCAD's solve as a sketch opens is no change of it; a moved curve is one."""
+    from fission180 import sketch_ui
+
+    body = doc.addObject("PartDesign::Body", "Round")
+    sketch = body.newObject("Sketcher::SketchObject", "Rounds")
+    sketch.addGeometry(Part.Circle(V(1, 2, 0), V(0, 0, 1), 5), False)
+    sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(9, 0.3, 0)), False)
+    doc.recompute()
+    was = sketch_ui._computed_content(sketch)
+    _print(was is not None, "a computed sketch is noted before it opens")
+    sketch.Geometry = sketch.Geometry
+    sketch.solve()
+    _print("Touched" in sketch.State, "written again by the solve: FreeCAD counts it as changed")
+    _print(sketch_ui._as_it_was(sketch, was), "it is as it was")
+    _print("Touched" not in sketch.State, "so nothing is to be computed", sketch.State)
+    sketch.Geometry = [Part.Circle(V(1, 2, 0), V(0, 0, 1), 5.0001)] + sketch.Geometry[1:]
+    _print(not sketch_ui._as_it_was(sketch, was), "a curve a little larger is a change")
+    _print("Touched" in sketch.State, "it is computed", sketch.State)
+    _print(sketch_ui._computed_content(sketch) is None, "one that waits is not noted")
+    text = b'<G><GeoExtensions count="1">\n  <A id="1"/></GeoExtensions><C X="%s" T="on"/></G>'
+    drawn = b"""<G><GeoExtensions count="2">
+      <GeoExtension type="SketcherGui::ViewProviderSketchGeometryExtension" visualLayerId="0"/>
+  <A id="1"/></GeoExtensions><C X="%s" T="on"/></G>"""
+    same = sketch_ui._same_but_noise
+    _print(same(text % b"2.5", drawn % b"2.5000000000000004"), "how it is drawn, and rounding")
+    _print(not same(text % b"2.5", text % b"2.500001"), "a number that changed")
+    _print(not same(text % b"2.5", (text % b"2.5").replace(b"on", b"off")), "a word that changed")
+
+
 def main():
     doc, body = _design()
     name = _faces(body)
     _boxes(doc, body)
     sketch = _create(doc, body, name)
     _place(doc, body, sketch)
+    _looked_at(doc)
     from fission180 import bodies
 
     title = doc.Name
