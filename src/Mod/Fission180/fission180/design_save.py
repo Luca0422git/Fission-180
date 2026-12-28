@@ -9,7 +9,7 @@ also left the design pointing at the place that had failed.
 
 save() here does it in steps, each checked before the next:
 
-  1. FreeCAD writes the design to a stage (Document.saveCopy, the same bytes): in a hidden
+  1. FreeCAD writes the design to a stage (Document.saveCopy, fast_writing): in a hidden
      folder beside the design, or on this computer's own disk when the design lives on a
      network drive (FreeCAD writes in tiny pieces: a 60 MB design took minutes there).
   2. The stage is checked: whole() reads the list at the end of the file and finds every part.
@@ -21,6 +21,7 @@ Whatever goes wrong before that last move, the design on disk stays the one save
 SaveError says in plain words what happened. No Qt here; FreeCAD only through the document given.
 """
 
+import contextlib
 import datetime
 import errno
 import hashlib
@@ -148,6 +149,42 @@ def words(exc, folder=""):
 
 
 # -- 1 and 2: the stage -------------------------------------------------------------------------
+WRITING = "User parameter:BaseApp/Preferences/Document"
+FREECADS_LEVEL = 7  # how hard FreeCAD packs a file when nobody chose
+LEVEL = 1
+
+
+@contextlib.contextmanager
+def fast_writing():
+    """FreeCAD writes the shapes of a design as they are in memory, not as text, and packs the file
+    lightly: an assembly of 105 bodies took 14 s to write as text (the window stood still for that at
+    every save and every recovery copy) and takes 2.6 s this way; the file is smaller, exact to the
+    last digit and opens faster. A person's own choice of how hard to pack stays."""
+    group = None
+    try:
+        import FreeCAD as App
+
+        group = App.ParamGet(WRITING)
+        was = group.GetInt("CompressionLevel", FREECADS_LEVEL), group.GetBool("SaveBinaryBrep", False)
+        if was[0] == FREECADS_LEVEL:
+            group.SetInt("CompressionLevel", LEVEL)
+        group.SetBool("SaveBinaryBrep", True)
+    except Exception:
+        group = None  # (written the slow way)
+    try:
+        yield
+    finally:
+        if group is not None:
+            group.SetInt("CompressionLevel", was[0])
+            group.SetBool("SaveBinaryBrep", was[1])
+
+
+def save_copy(doc, target):
+    """doc.saveCopy(target), the fast way."""
+    with fast_writing():
+        return doc.saveCopy(target)
+
+
 def write_copy(doc, target, design=""):
     """FreeCAD's copy of `doc` in the file `target`, checked to be whole. `design`: the file it
     stands for (final_path, is_stage). Raises SaveError; a broken copy is removed."""
@@ -160,7 +197,7 @@ def write_copy(doc, target, design=""):
     _STAGED[key] = design or target
     problem = None
     try:
-        doc.saveCopy(target)  # (None in FreeCAD 1.1.4; may raise, may also say nothing)
+        save_copy(doc, target)  # (None in FreeCAD 1.1.4; may raise, may also say nothing)
     except Exception as exc:
         problem = words(exc) if getattr(exc, "errno", None) else str(exc)
     finally:

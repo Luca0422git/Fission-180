@@ -38,7 +38,7 @@ import shutil
 
 import FreeCAD as App
 
-from . import bodies, components, log, shape_box, shape_print, taken_over, warn
+from . import bodies, components, design_save, log, shape_box, shape_print, taken_over, warn
 
 LINKED_FILE = "Fission180LinkedFile"
 LINKED_STAMP = "Fission180LinkedStamp"  # a digest of the other design's file when last taken
@@ -1425,7 +1425,7 @@ def _save_safely(other, path, save):
     beside = os.path.join(folder, ".%s.new.FCStd" % name)  # (FreeCAD wants its own ending)
     old = os.path.join(folder, ".%s.old" % name)
     try:
-        other.saveCopy(beside)
+        design_save.save_copy(other, beside)
         if not _whole(beside, other):
             raise ValueError("%s could not be written whole: it was left as it was." % name)
         shutil.copy2(path, old)
