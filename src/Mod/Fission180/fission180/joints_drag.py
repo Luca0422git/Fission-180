@@ -16,7 +16,7 @@ what moves in joints.drag_plan. Spec: docs/fission180/parity/joints.md, "Draggin
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import contact, joints, joints_reach, log, mechanism, motion_core, preview, tangent, warn
+from . import busy, contact, joints, joints_reach, log, mechanism, motion_core, preview, tangent, warn
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY = "ComponentDrag"
@@ -301,6 +301,7 @@ class DragSession:
             log(text)
 
     # -- moves ----------------------------------------------------------------------------------
+    @busy.says("Moving the parts")
     def follow(self, pos):
         """The pointer is at widget pixel `pos`: put the parts where the drag says."""
         if self.done or self.kind == "held":
@@ -467,6 +468,7 @@ class DragSession:
         put(fraction)
 
     # -- the end ------------------------------------------------------------------------------
+    @busy.says("Moving the parts")
     def finish(self):
         """The button came up: keep where the parts are (one undo step)."""
         if self.done:

@@ -11,7 +11,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, export, log, os_files, slicer_core, ui_icon, ui_icon_path, warn
+from . import bodies, busy, commands, export, log, os_files, slicer_core, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .number_box import NumberBox
 
@@ -665,6 +665,7 @@ class ExportDialog(_MeshDialog):
         except Exception as exc:
             warn("export report: %s" % exc)
 
+    @busy.says(lambda self, path, *_, **__: "Exporting %s" % os.path.basename(path))
     def export_to(self, path, fmt, chosen=None):
         from . import exchange
 
@@ -1159,6 +1160,7 @@ class SaveAsMeshDialog(PrintDialog):
 
 
 # ============================================================================ everything
+@busy.says("Exporting everything")
 def export_everything(doc, folder=None, open_after=True):
     """The whole design to open formats in one go (STEP, STL, 3MF, OBJ, a picture and a
     README) in a folder beside the design file, then that folder is opened."""

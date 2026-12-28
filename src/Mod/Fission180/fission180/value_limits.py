@@ -27,7 +27,7 @@ import re
 import time
 from collections import OrderedDict
 
-from . import gc_main_thread
+from . import busy as working_line, gc_main_thread
 
 # The search ends by itself: it halves the gap between a value that works and one that does
 # not until the gap is under the box's step (0.01 mm: about 12 builds from 30 mm), so a slow
@@ -947,6 +947,7 @@ class _WaitCursor:
     """A wait cursor while a search runs at once (OK pressed during a search)."""
 
     def __enter__(self):
+        self.job = working_line.begin("Looking for the largest size that fits")
         self.on = False
         try:
             from .compat import QtCore, QtWidgets
@@ -958,6 +959,7 @@ class _WaitCursor:
         return self
 
     def __exit__(self, *exc):
+        working_line.end(self.job)
         if self.on:
             try:
                 from .compat import QtWidgets

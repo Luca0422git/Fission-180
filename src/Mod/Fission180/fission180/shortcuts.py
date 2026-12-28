@@ -19,7 +19,7 @@ import json
 import os
 import stat
 
-from . import config, log, warn
+from . import busy, config, log, warn
 
 _bound = {}  # normalised key -> (command name, QShortcut)
 # the only keys that go on while held
@@ -149,7 +149,8 @@ def _run(name):
         except Exception:
             pass
         recent.record(name, label)
-        Gui.runCommand(name)
+        with busy.command(label):
+            Gui.runCommand(name)
     except Exception as exc:
         warn("shortcut for %s failed: %s" % (name, exc))
 

@@ -16,7 +16,7 @@ import re
 
 import FreeCAD as App
 
-from . import shape_id, step_makers
+from . import busy, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
 
@@ -2495,6 +2495,7 @@ def _label(doc, name):
 
 
 # -- history marker --------------------------------------------------------------------
+@busy.says("Moving the timeline marker")
 def roll(doc, tips, title="Roll History Marker", before=None):
     """Set the bodies' Tips (the history marker), one undo step; ``before``: the step
     right after the marker when it stands before a sketch/plane."""
@@ -3104,6 +3105,7 @@ def _note_suppressed(obj, info):
         obj.purgeTouched()
 
 
+@busy.says("Suppressing or unsuppressing steps")
 @_picks_paused
 def suppress(doc, names):
     """Suppress steps and, like Fusion, the steps that depend on them, as one undo
@@ -3431,6 +3433,7 @@ def _attached_to(obj, gone):
     return any(o.Name in gone for o in _objects_in(support))
 
 
+@busy.says("Deleting")
 @_picks_paused
 def delete(doc, names):
     """Delete steps, one undo step. Later steps keep working where possible: the
@@ -3618,6 +3621,7 @@ def _columns_go(doc):
     configurations.forget_deleted(doc)
 
 
+@busy.says("Deleting")
 def delete_bodies(doc, names, transaction=True):
     """Delete bodies with everything in them (Fusion: Delete on a body). Sketches of
     other bodies that sat on their faces stay where they were, with a warning.
@@ -3764,6 +3768,7 @@ def plan(doc, name, slot):
     return core.plan_move(timeline(doc), name, slot)
 
 
+@busy.says("Moving a step in the timeline")
 @_picks_paused
 def move(doc, name, slot):
     """Move a step to ``slot`` of the timeline. Raises TimelineError with the reason
@@ -3903,6 +3908,7 @@ def plan_group(doc, gid, slot):
     return core.plan_group_move(timeline(doc), gid, slot)
 
 
+@busy.says("Moving a group in the timeline")
 @_picks_paused
 def move_group(doc, gid, slot):
     """Move a whole timeline group to ``slot`` (Fusion drags a collapsed group as one item):
@@ -4482,6 +4488,7 @@ def rename_group(doc, gid, text):
     return True
 
 
+@busy.says("Suppressing or unsuppressing steps")
 def suppress_many(doc, names, on):
     """Suppress/unsuppress several steps (a group) as one undo step."""
     names = [n for n in names if doc.getObject(n) is not None]

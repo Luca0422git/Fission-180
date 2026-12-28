@@ -19,7 +19,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, os_files, warn
+from . import busy, commands, log, os_files, warn
 from . import manufacture_core as core
 from . import manufacture_post
 from .compat import QtCore, QtGui, QtWidgets
@@ -291,6 +291,7 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
     def _say(self, text, error=False):
         _tell(self, self.result, text, error)
 
+    @busy.says("Writing the machine's program")
     def run(self):
         """Post (or make the sheet); the dialog stays open and says what happened."""
         cam = _cam()
@@ -644,6 +645,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
             warn("NC program: cancelling its undo step: %s" % exc)
         super().reject()
 
+    @busy.says("Writing the machine's program")
     def post_now(self):
         """Keep it, then post it; the dialog stays open and says what happened."""
         obj = self.keep()

@@ -11,7 +11,7 @@ Esc leave nothing.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import analysis, bodypick, commands, contact_progress, hole_common, log, measure, preview, warn
+from . import analysis, bodypick, busy, commands, contact_progress, hole_common, log, measure, preview, warn
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
@@ -221,6 +221,7 @@ class InterferencePanel(bodypick.BodyPickPanel):
             warn("Interference: %s" % exc)
             self.say("⚠ %s" % exc)
 
+    @busy.says("Looking for parts that overlap")
     def run(self):
         """Compare the picked bodies (the Compute button)."""
         if len(self.picked) < 2:
