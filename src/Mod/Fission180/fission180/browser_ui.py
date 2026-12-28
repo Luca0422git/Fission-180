@@ -1937,7 +1937,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             _follow_active(self._doc)
             sig = core.signature(tree)
             if key is not None:
-                self._gate.done(key)
+                self._gate.done(key, time.monotonic() - started)
             if sig != self._sig or force:
                 self._sig = sig
                 self._tree = tree
