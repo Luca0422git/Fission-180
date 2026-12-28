@@ -212,6 +212,15 @@ class MultiBodyTests(unittest.TestCase):
         tl = core.build(rows, {"A": "Pad"})
         self.assertEqual(tl.names(), ["Sketch", "Pad", "New", "Pad002", "Sketch001"])
 
+    def test_a_body_without_a_solid_step_keeps_its_tip(self):
+        """The body of a component's copy has no solid step of its own in the row, only the joint
+        origin made on it: moving the marker must not empty it (2026-12-28)."""
+        rows = self.ROWS + [feat("JointOrigin", "PartDesign::CoordinateSystem", 9, "Copy")]
+        tl = core.build(rows, {"A": "Fillet", "B": "Pad001", "Copy": "BaseFeature"})
+        self.assertIn("JointOrigin", tl.names())
+        for count in range(len([i for i in tl.items if i.solid]) + 1):
+            self.assertNotIn("Copy", core.tips_for_count(tl, count))
+
     def test_roll_back_sets_every_body(self):
         tl = core.build(self.ROWS, {"A": "Fillet", "B": "Pad001"})
         self.assertEqual(core.tips_for_item(tl, 1), {"A": "Pad", "B": None})
