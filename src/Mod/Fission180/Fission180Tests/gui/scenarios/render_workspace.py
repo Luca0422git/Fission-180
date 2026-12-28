@@ -27,9 +27,11 @@ import tempfile
 
 import FreeCAD as App
 from PySide import QtCore, QtWidgets
+from PySide6 import QtTest
 
 from Fission180Tests.gui import blend_steps as bl
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import render_steps as parts
 from Fission180Tests.gui import simsetup_steps as st
 from Fission180Tests.gui import workspaces_steps as ws
 
@@ -106,8 +108,11 @@ def scene_open():
     h.ribbon("Scene Settings")
 
 
-scene_open.done = lambda: panel() is not None and panel().shown is not None
-scene_open.done_what = "Scene Settings with its small picture"
+scene_open.done = parts.no_picture
+scene_open.done_what = "Scene Settings, no picture made by itself"
+scene_first = parts.generate()
+scene_first.done = lambda: panel() is not None and panel().shown is not None
+scene_first.done_what = "Scene Settings with its small picture"
 
 
 def scene_change():
@@ -127,8 +132,23 @@ def scene_changed():
     return p is not None and p.job is None and p.shown is not None and '"evening"' in p.shown
 
 
-scene_change.done = scene_changed
-scene_change.done_what = "a small picture with the new light"
+scene_change.done = parts.out_of_date
+scene_change.done_what = "the small picture is out of date"
+
+
+def scene_given_up():
+    """Generate Preview, then Stop: nothing goes on, the dialog did not wait."""
+    parts.generate()()
+    job = panel().job
+    QtTest.QTest.mouseClick(panel().generate, QtCore.Qt.LeftButton)
+    h.check("Stop: it is given up at once", job.finished and panel().job is None and panel().generate.text() == "Generate Preview")
+
+
+scene_given_up.done = lambda: parts.out_of_date() and not parts.render()._LIVE
+scene_given_up.done_what = "given up, nothing left of it"
+scene_new = parts.generate()
+scene_new.done = scene_changed
+scene_new.done_what = "a small picture with the new light"
 
 
 def scene_ok():
@@ -496,7 +516,7 @@ long_one.done = leave_running.done
 long_one.done_what = leave_running.done_what
 
 
-for slow in (scene_open, scene_change, again, big, stop, leave_running, other_tab, long_one,
+for slow in (scene_open, scene_first, scene_change, scene_given_up, scene_new, again, big, stop, leave_running, other_tab, long_one,
              dialog_of_its_own, close_it):  # fmt: skip
     slow.timeout_s = 300  # (a picture: a busy machine without a graphics card)
 
@@ -505,7 +525,7 @@ steps += ws.leg("menu_render", lambda: ws.menu("render"), "render")
 steps += ws.leg("menu_design", lambda: ws.menu("design"), "design")
 steps += ws.leg("menu_render_again", lambda: ws.menu("render"), "render")
 if rm().problem() is None:
-    steps += [scene_open, scene_change, scene_ok, scene_kept, scene_undone]
+    steps += [scene_open, scene_first, scene_change, scene_given_up, scene_new, scene_ok, scene_kept, scene_undone]
     steps += [scene_open, scene_cancel, scene_as_it_was]
     steps += picture_steps("Perspective", "viewIsometric", "Perspective")
     steps += picture_steps("Orthographic", "viewIsometric", "Orthographic")
