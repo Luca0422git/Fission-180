@@ -522,11 +522,11 @@ def _set_values(mat, typed):
         mat.setPhysicalValue(prop, ("%r %s" % (number, unit)).strip())
 
 
-def box_value(key, prop):
-    """A value of a material as the copy's box shows it (COPY_VALUES' scale), or None."""
+def box_value(key, prop, row=None):
+    """A value of a material as the copy's box shows it (COPY_VALUES' scale), or None. `row`: as value_of."""
     for name, unit, _label, _low, _high, _model, scale in COPY_VALUES:
         if name == prop:
-            value = value_of(key, prop, unit)
+            value = value_of(key, prop, unit, row)
             return None if value is None else value * scale
     return None
 
@@ -636,11 +636,11 @@ def delete_user_material(key):
     return True
 
 
-def card_values(key):
+def card_values(key, row=None):
     """{property: value as typed (COPY_VALUES' units)} of the values a material's card has."""
     out = {}
     for prop, *_rest in COPY_VALUES:
-        value = box_value(key, prop)
+        value = box_value(key, prop, row)
         if value is not None:
             out[prop] = round(value, 9)
     return out
@@ -746,11 +746,11 @@ def cards_follow_undo(doc):
         row = entry(key) if key else None
         if row is None or not row.get("uuid") or row["label"] != data.get("name"):
             continue
-        rho = density_of(key)
+        rho = density_of(key, row)
         kept = data.get("density")
         values = data.get("values") or {}
         same = kept is None or (rho is not None and abs(rho * 1e6 - kept) <= 1e-9 * max(1.0, kept))
-        have = card_values(key)
+        have = card_values(key, row)
         same = same and all(
             prop in have and abs(have[prop] - float(v)) <= 1e-9 * max(1.0, abs(float(v)))
             for prop, v in values.items()
@@ -889,11 +889,12 @@ def specific_heat(mat):
     return value
 
 
-def value_of(key, prop, unit):
+def value_of(key, prop, unit, row=None):
     """A physical value of an entry in `unit` ("GPa", "MPa", "g/cm^3", "" for a plain
     number), or None. Fission 180's own rows answer from what is stated here; the others
-    from FreeCAD's library card."""
-    row = entry(key)
+    from FreeCAD's library card. `row`: entry(key) when the caller has it already (each entry
+    reads the whole list of materials)."""
+    row = entry(key) if row is None else row
     if row is None:
         return None
     for k, (_name, thermal, on_card, scale) in enumerate(THERMAL_PROPS):

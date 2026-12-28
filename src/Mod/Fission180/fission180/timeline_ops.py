@@ -267,22 +267,30 @@ def _face_place(sketch):
 
 def _remember_frames(doc):
     found = {}
+    kept = _FRAMES_READ.values(doc)
     for sketch in doc.findObjects("Sketcher::SketchObject"):
         try:
+            name = sketch.Name
             state = sketch.State
             if "Invalid" in state or "Touched" in state:  # (lost for now: where it lay)
-                old = _FRAMES.get(doc.Name, {}).get(sketch.Name)
+                old = _FRAMES.get(doc.Name, {}).get(name)
                 if old is not None:
-                    found[sketch.Name] = old
-            elif _on_a_face(sketch):
-                found[sketch.Name] = (
+                    found[name] = old
+                continue
+            if name not in kept:
+                kept[name] = _on_a_face(sketch) and (
                     App.Placement(sketch.Placement),
                     App.Placement(sketch.AttachmentOffset),
                     _face_place(sketch),
                 )
+            if kept[name]:
+                found[name] = kept[name]
         except Exception:
             continue
     _FRAMES[doc.Name] = found
+
+
+_FRAMES_READ = change_log.Kept(errors=False)  # (a face's middle and area: 274 sketches, 25 ms)
 
 
 def frames(doc):
@@ -961,6 +969,13 @@ def _starts_a_body(obj):
 
 def steps(doc):
     """[(object, body or None)] in each body's own order, then the rest."""
+    return list(_STEP_LIST.ask(doc, lambda: _step_list(doc)))
+
+
+_STEP_LIST = change_log.Once(errors=False)
+
+
+def _step_list(doc):
     result = []
     inside = set()
     kept = _ARE_STEPS.values(doc)
@@ -1736,23 +1751,27 @@ def display_names(doc, objs):
     """{name: what the timeline calls it ("Sketch 2", "Plane 1", or the name the user
     gave it)} for those of ``objs`` that are timeline steps: Fusion's browser and timeline
     show one name. Pass every object of the kinds wanted (steps are numbered per kind)."""
+    kept = _NAME_ROWS.values(doc)
     rows = []
     for obj in objs:
         try:
-            if not _is_step(obj):
-                continue
-            rows.append(
-                {
-                    "name": obj.Name,
+            name = obj.Name
+            if name not in kept:
+                kept[name] = _is_step(obj) and {
+                    "name": name,
                     "label": obj.Label,
                     "type_id": type_key(obj),
                     "key": _key(obj),
                     "created": float(obj.ID),
                 }
-            )
+            if kept[name]:
+                rows.append(kept[name])
         except Exception:
             continue
     return core.display_names(rows)
+
+
+_NAME_ROWS = change_log.Kept(errors=False)
 
 
 def _helper_problems(doc):
@@ -1784,7 +1803,9 @@ def shown_label(obj):
     try:
         if obj.TypeId == "App::Point" and getattr(obj, "Role", "") == "Origin":
             return "Origin"
-        return display_names(obj.Document, obj.Document.Objects).get(obj.Name) or obj.Label
+        doc = obj.Document
+        names = _STEP_LIST.ask(doc, lambda: display_names(doc, doc.Objects), "names")
+        return names.get(obj.Name) or obj.Label
     except Exception:
         return getattr(obj, "Label", "")
 
@@ -4302,6 +4323,7 @@ _REFS_HELD = []
 def forget(doc_name):
     """A closed document: its remembered references must not apply to the next
     document opened under the same name."""
+    _RECORDED.forget(doc_name)
     _REFS.pop(doc_name, None)
     _FRAMES.pop(doc_name, None)
     step_makers.forget(doc_name)
@@ -4316,9 +4338,15 @@ def remember_references(doc):
     _remember_frames(doc)
     memo = _REFS.setdefault(doc.Name, {})
     alive = set()
+    recorded = _RECORDED.values(doc)
     for body in bodies(doc):
         for obj in body.Group:
+            if obj.Name in recorded:  # (nothing about it, or before it, changed since)
+                if recorded[obj.Name]:
+                    alive.add(obj.Name)
+                continue
             if not _is_solid_step(obj):
+                recorded[obj.Name] = False
                 continue
             alive.add(obj.Name)
             base = getattr(obj, "BaseFeature", None)
@@ -4327,6 +4355,7 @@ def remember_references(doc):
             state = list(getattr(obj, "State", []))
             if "Invalid" in state or "Error" in state or "Touched" in state:
                 continue
+            recorded[obj.Name] = True
             for prop in _ref_props(obj):
                 linked, subs = _own_ref(obj, prop) or (None, [])
                 if linked is None and prop not in REBASE_PROPS:
@@ -4350,6 +4379,9 @@ def remember_references(doc):
                 memo[(obj.Name, prop)] = (key, elements)
     for item in [i for i in memo if i[0] not in alive]:
         del memo[item]
+
+
+_RECORDED = change_log.Kept()  # {step or helper: True, or False for one that is no step of a body}
 
 
 def references_pending(doc):
