@@ -38,7 +38,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import blend, commands, fillet_core as core, fillet_sets, log, shape_checks, ui_icon
+from . import blend, commands, failed_steps, fillet_core as core, fillet_sets, log, shape_checks, ui_icon
 from . import design_units
 from . import layout_items, ui_icon_path, value_limits, warn
 from .blend_field import SaveFinishes, ValueField
@@ -3123,7 +3123,7 @@ class BlendPanel(Panel):
                 self._rebuild_soon()
                 return
             if failed:
-                self._say("⚠ " + blend.friendly(obj.getStatusString()))
+                self._say("⚠ " + blend.friendly(failed_steps.why(obj)))
             else:
                 self._say("⚠ The result is not a valid solid. Try a smaller size.")
             return

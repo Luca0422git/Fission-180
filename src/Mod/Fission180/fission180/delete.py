@@ -27,6 +27,7 @@ import FreeCAD as App
 
 from . import transactions
 from . import bodies
+from . import failed_steps
 from . import merge_faces
 from . import parameters
 
@@ -888,7 +889,7 @@ def delete_faces_open(feature, names):
 
 def _face_failure(step):
     try:
-        text = step.getStatusString()
+        text = failed_steps.why(step)
     except Exception:
         text = ""
     return text or "These faces cannot be deleted."

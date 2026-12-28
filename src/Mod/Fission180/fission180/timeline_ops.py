@@ -16,7 +16,7 @@ import re
 
 import FreeCAD as App
 
-from . import shape_id, step_makers
+from . import failed_steps, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
 
@@ -206,9 +206,10 @@ def settle(doc):
                 doc.recompute()
             if _follow_holes(doc):
                 doc.recompute()
-            _pass_through_failures(doc)
+            red = _pass_through_failures(doc)
             _clear_empty_bodies(doc)
             remember_references(doc)
+            failed_steps.rest(red.values())  # (tried again when something about them changes)
         follow_mesh_steps(doc)  # after an undo, a step added or deleted: mesh steps' sides
     finally:
         _settling.discard(doc.Name)
@@ -417,36 +418,45 @@ def _pass_through_failures(doc):
     what came before it. FreeCAD keeps a failed step's old shape (the 3D view would
     still show it) and skips everything after it, in the other bodies too. So a failed
     step passes its base shape through, and what was skipped (the steps, and the sketches
-    and planes between them) is computed again on that."""
+    and planes between them) is computed again on that.
+
+    This runs after every recompute, and a red step can stand in a design for good: when it
+    has the shape before it already, only what FreeCAD skipped this time is computed. Returns
+    the steps in error ({name: object}), all up to date but for that (failed_steps.rest)."""
     from . import picks
 
-    every, again = bodies(doc), {}
+    every, again, red = bodies(doc), {}, {}  # (red, and `again` below: {name: object})
     with picks.passing(doc):
         for _round in range(len(every) + 1):  # (a body that uses another one waits for it)
-            waiting = False
+            waiting, before = False, sum(WORK.values())
             for body in every:
-                waiting = _pass_through_body(body, again) or waiting
-            if not waiting:
+                waiting = _pass_through_body(body, again, red) or waiting
+            # (it waits for something no body makes, a copy of a component: _what_uses_them)
+            if not waiting or sum(WORK.values()) == before:
                 break
-        if again:
-            _what_uses_them(doc, again)
+        if again or red:
+            _what_uses_them(doc, again, red)
+    return red
 
 
-def _what_uses_them(doc, again):
+WORK = {"computed": 0, "passed": 0}  # steps computed / given the shape before them so far
+
+
+def _what_uses_them(doc, again, red):
     """What stands on the steps computed `again` ({name: object}) from outside their body: the other
     half of a split body, a body cut with this one, a sketch beside the bodies. FreeCAD leaves out
-    everything that depends on a failed step, and says so nowhere: a clamp's other half kept two
-    counterbores that had been deleted (found 2026-12-23)."""
+    everything that depends on a failed step (`red`), and says so nowhere: a clamp's other half kept
+    two counterbores that had been deleted (found 2026-12-23)."""
     behind = {}
-    for obj in again.values():
+    for obj in list(again.values()) + list(red.values()):
         if obj.Name not in behind:  # (else what is behind it is there as well)
             behind.update({u.Name: u for u in obj.InListRecursive})
     users = {
         n: u for n, u in behind.items()
-        if n not in again and "Shape" in u.PropertiesList and not u.TypeId.startswith("App::Link")
-        and not is_suppressed(u)
+        if n not in again and "Shape" in u.PropertiesList
+        and not u.TypeId.startswith("App::Link") and not is_suppressed(u)
     }  # fmt: skip
-    if not users:
+    if not users or not (again or any(_to_do(u) for u in users.values())):
         return
     order = [o.Name for o in doc.TopologicalSortedObjects]
     if not set(users) <= set(order):
@@ -454,10 +464,20 @@ def _what_uses_them(doc, again):
         # FreeCAD does not sort. _rebase puts them right and all is computed again. This stopped the
         # move of a hole behind a Revolve of a face: 2026-12-24.)
         return
-    for name in sorted(users, key=order.index, reverse=_users_first(doc, order)):
-        obj = users[name]
-        if not _computed_again(obj) and _is_solid_step(obj) and body_of(obj) is not None:
-            _pass_on(obj)
+    changed = set(again)  # (a component or a link has no shape of its own to compute: it hands it on)
+    known = [n for n in order if n in behind and n not in again]
+    for name in reversed(known) if _users_first(doc, order) else known:
+        obj = behind[name]
+        on_changed = any(o.Name in changed for o in obj.OutList)
+        if not on_changed and not (name in users and name not in red and _to_do(obj)):
+            continue
+        changed.add(name)
+        if name in users:
+            red.pop(name, None)
+            if not _computed_again(obj):
+                red[name] = obj
+                if _is_solid_step(obj) and body_of(obj) is not None:
+                    _pass_on(obj)
 
 
 def _users_first(doc, order):
@@ -471,30 +491,95 @@ def _users_first(doc, order):
 
 
 def _computed_again(obj):
+    """Compute `obj` now. True when that worked. (FreeCAD leaves the mark "to be computed" on an
+    object computed by itself: with it, it was computed again after every recompute, and what
+    stands on it waited for it for ever.)"""
+    WORK["computed"] += 1
     try:
         obj.touch()
         obj.recompute()
     except Exception:
         pass
-    return "Invalid" not in list(obj.State)
+    if "Invalid" in list(obj.State):
+        failed_steps.tried(obj)
+        return False
+    try:
+        obj.purgeTouched()
+    except Exception:
+        pass
+    return True
+
+
+_PASSED = {}  # design -> {step: (the shape before it, the shape it was given)}
+
+
+def _same_geometry(a, b):
+    """True when two shapes are the same but for rounding (one of them read from a file, or put
+    back by an undo): as many faces, edges and corners in the same order, in the same places, as
+    long and as big."""
+
+    def near(x, y):
+        return abs(x - y) <= 1e-6 * max(1.0, abs(x))
+
+    def each(key, same):
+        first, second = getattr(a, key), getattr(b, key)
+        return len(first) == len(second) and all(map(same, first, second))
+
+    return (
+        len(a.Faces) == len(b.Faces)
+        and len(a.Edges) == len(b.Edges)
+        and each("Vertexes", lambda p, q: p.Point.isEqual(q.Point, 1e-6))
+        and each("Edges", lambda e, f: near(e.Length, f.Length))
+        and each("Faces", lambda f, g: near(f.Area, g.Area))
+    )
+
+
+def _passed_already(obj):
+    """True when a step that cannot be computed has the shape before it already: what stands on it
+    was computed on that. (Giving it again draws the step again and computes everything after
+    it: a design with one red step stood still for that after every change of anything.)"""
+    try:
+        base, now = getattr(obj, "BaseFeature", None), obj.Shape
+        if base is None or base.Shape.isNull():
+            return now.isNull()
+        before = base.Shape
+        if now.isNull():
+            return False
+        kept = _PASSED.get(obj.Document.Name, {}).get(obj.Name)
+        if kept is not None and kept[0].isSame(before) and kept[1].isSame(now):
+            return True
+        # (a design opened, an undo: other shapes for FreeCAD, the same geometry)
+        if not _same_geometry(now, before):
+            return False
+        _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (before, now)
+        return True
+    except Exception:
+        return False
 
 
 def _pass_on(obj):
-    """A step that cannot be computed: the body goes on as it was before it."""
+    """A step that cannot be computed: the body goes on as it was before it. True when that
+    changed the step."""
     import Part
 
     from . import picks
 
+    if _passed_already(obj):
+        _adds_nothing(obj)
+        return False
+    WORK["passed"] += 1
     base = getattr(obj, "BaseFeature", None)
     try:
         if base is not None and not base.Shape.isNull():
             obj.Shape = shape_at(base.Shape, obj.Placement)
+            _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (base.Shape, obj.Shape)
         else:
             obj.Shape = Part.Shape()
     except Exception:
         pass
     _adds_nothing(obj)
     picks.passed_through(obj)
+    return True
 
 
 def _adds_nothing(obj):
@@ -509,16 +594,22 @@ def _adds_nothing(obj):
         pass
 
 
+def _to_do(obj):
+    """Changed since it was computed."""
+    return "Touched" in obj.State
+
+
 def _skipped(obj):
     """FreeCAD left it out of the recompute: something it depends on failed."""
     state = list(obj.State)
     return "Touched" in state and not ("Invalid" in state or "Error" in state)
 
 
-def _pass_through_body(body, every):
+def _pass_through_body(body, every, red):
     """The steps of one body: True when some still wait for another body. What was computed again
-    is added to `every` ({name: object})."""
-    failed, waiting, again = False, False, set()
+    is added to `every`, the steps in error to `red` ({name: object}). `failed`: a step before
+    changed that way, so all after it is computed; `before`: one before is in error."""
+    failed, waiting, again, before = False, False, set(), False
 
     def compute(obj):
         again.add(obj)
@@ -541,18 +632,29 @@ def _pass_through_body(body, every):
             continue
         state = list(obj.State)
         if "Invalid" in state or "Error" in state:
-            again.add(obj)
-            every[obj.Name] = obj
-            _pass_on(obj)
-            failed = True
+            # (FreeCAD does not try a step behind one that failed: in error from before)
+            stale = failed or ("Touched" in state and before and not failed_steps.was_tried(obj))
+            before = True
+            if stale and compute(obj):
+                failed = True
+                red.pop(obj.Name, None)
+                continue
+            red[obj.Name] = obj
+            if _pass_on(obj):
+                again.add(obj)
+                every[obj.Name] = obj
+                failed = True
         elif failed or skipped:  # FreeCAD skipped it: built again on the passed-through shape
             if not compute(obj):
+                red[obj.Name] = obj
                 _pass_on(obj)
             failed = True
     if failed:
         every[body.Name] = body
         try:
             body.recompute()
+            if "Invalid" not in list(body.State):
+                body.purgeTouched()
         except Exception:
             pass
         from . import flatpattern
@@ -595,7 +697,31 @@ class RecomputeGuard:
         self.defer = defer
         self._pending = set()
 
+    def slotChangedObject(self, obj, prop):
+        try:
+            failed_steps.changed(obj, prop)
+        except Exception:
+            pass
+
+    def slotUndoDocument(self, doc):
+        try:
+            failed_steps.wake(doc)
+        except Exception:
+            pass
+
+    slotRedoDocument = slotAbortTransaction = slotUndoDocument
+
+    def slotStartSaveDocument(self, doc, _filename):
+        try:
+            failed_steps.saving(doc)
+        except Exception:
+            pass
+
     def slotRecomputedDocument(self, doc):
+        try:
+            failed_steps.recomputed(doc)
+        except Exception:
+            pass
         try:
             name = doc.Name
             if self.defer is None or name in _settling or name in self._pending:
@@ -644,7 +770,7 @@ _guard = {"observer": None}
 
 
 def install_guard(defer=None):
-    from . import picks, sketch_area_fill
+    from . import doc_opened, picks, sketch_area_fill
 
     install_marker_inserts()
     try:
@@ -659,6 +785,7 @@ def install_guard(defer=None):
         pattern.install_count_watch()  # a pattern of bodies follows its quantity parameter
     except Exception:
         pass
+    doc_opened.on_opened(failed_steps.opened)
     picks.install()  # picked edges / faces kept when FreeCAD loses their names
     sketch_area_fill.install()  # sketch areas FreeCAD cannot make (a line through a circle)
     if _guard["observer"] is None:
@@ -1179,7 +1306,7 @@ def problem(obj, broken_before=None):
             if said:
                 return "error", said
         try:
-            text = obj.getStatusString()
+            text = failed_steps.why(obj)
         except Exception:
             text = ""
         return "error", _repeats_failed(obj) or _more_in_profile(obj) or _friendly(obj, text)
@@ -1352,7 +1479,7 @@ def _helper_failure(obj):
             if "Invalid" in state or "Error" in state:
                 if getattr(helper, ROLE, "") == "HoleSketch":
                     return "The face it was on is gone. Edit it and click its place again."
-                return _friendly(helper, helper.getStatusString())
+                return _friendly(helper, failed_steps.why(helper))
             waiting += helper.OutList
     except Exception:
         pass
@@ -1754,7 +1881,7 @@ def _helper_problems(doc):
         try:
             if obj.isValid() or not getattr(obj, primitives.ROLE, ""):
                 continue
-            reason = _friendly(obj, obj.getStatusString())
+            reason = _friendly(obj, failed_steps.why(obj))
             for user in obj.InList:
                 if not getattr(user, primitives.ROLE, "") and _is_step(user):
                     found.setdefault(user.Name, reason)
@@ -3891,7 +4018,7 @@ def _fails_there(doc, name, what):
     obj = doc.getObject(name)
     reason = ""
     try:
-        reason = _plain(obj.getStatusString() or "") if obj is not None else ""
+        reason = _plain(failed_steps.why(obj)) if obj is not None else ""
     except Exception:
         reason = ""
     if reason and reason.lower() not in ("valid", "touched", "invalid", "error"):
@@ -4257,6 +4384,8 @@ def forget(doc_name):
     document opened under the same name."""
     _REFS.pop(doc_name, None)
     _FRAMES.pop(doc_name, None)
+    _PASSED.pop(doc_name, None)
+    failed_steps.forget(doc_name)
     step_makers.forget(doc_name)
     _TRIED.pop(doc_name, None)
 
