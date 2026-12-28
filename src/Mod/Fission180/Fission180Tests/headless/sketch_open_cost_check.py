@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""What Create Sketch reads and computes does not grow with everything else in the design, and
+gives what it gave (sketch_ui.create_sketch, hole.earliest_faces, sketch_external.Place,
+bodies.global_box), in real FreeCAD without a window; run by
+Fission180Tests/unit/test_sketch_open_cost_freecad.py. Prints "sketch cost BAD <what>" for every
+failed check and "sketch cost done <n>" at the end.
+
+The made-up design: a plate with six posts added one after the other (its top face is there from
+the first step on; its outline changes at the fourth, which sticks out over the side), 70 small
+blocks beside it and a step that waits to be tried
+again at every recompute."""
+
+import FreeCAD as App
+import Part
+
+V = App.Vector
+_count = [0]
+
+
+def _print(ok, what, detail=""):
+    _count[0] += 1
+    print("sketch cost %s %s %s" % ("ok" if ok else "BAD", what, detail), flush=True)
+
+
+class Counted:
+    """Counts the calls of a module's function while the block runs."""
+
+    def __init__(self, module, name):
+        self.module, self.name, self.n = module, name, 0
+
+    def __enter__(self):
+        self.real = getattr(self.module, self.name)
+
+        def counted(*args, **kwargs):
+            self.n += 1
+            return self.real(*args, **kwargs)
+
+        setattr(self.module, self.name, counted)
+        return self
+
+    def __exit__(self, *_error):
+        setattr(self.module, self.name, self.real)
+
+
+class Recomputes:
+    """The recomputes of the whole design: those that reach a step nothing asked for."""
+
+    def __init__(self):
+        self.whole = 0
+
+    def slotRecomputedObject(self, obj):
+        if obj.Name == "Waits":
+            self.whole += 1
+
+
+class Waits:
+    """A step like one in error: every recompute of the design tries it again."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        pass
+
+
+def _design():
+    doc = App.newDocument("sketch_open_cost_check")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Plate")
+    first = body.newObject("PartDesign::AdditiveBox", "First")
+    first.Length, first.Width, first.Height = 60, 40, 5
+    doc.recompute()
+    for i in range(6):
+        post = body.newObject("PartDesign::FeaturePython", "Post%d" % i)
+        Post(post, 5 + 8 * i, -2 if i == 3 else 4)
+        doc.recompute()
+    for i in range(70):
+        other = doc.addObject("PartDesign::Body", "Small%d" % i)
+        box = other.newObject("PartDesign::AdditiveBox", "SmallBox%d" % i)
+        box.Length, box.Width, box.Height = 2, 2, 2
+        other.Placement.Base = V(100 + 5 * i, 0, 0)
+    doc.addObject("App::FeaturePython", "Waits")
+    Waits(doc.Waits)
+    doc.recompute()
+    return doc, body
+
+
+class Post:
+    """A post on the plate; one with a negative `side` also widens the plate."""
+
+    def __init__(self, obj, at, side):
+        obj.addProperty("App::PropertyFloat", "At")
+        obj.addProperty("App::PropertyFloat", "Side")
+        obj.Proxy = self
+        obj.At, obj.Side = at, side
+
+    def execute(self, obj):
+        shape = obj.BaseFeature.Shape.fuse(Part.makeBox(2, 2, 12, V(obj.At, 4, 0)))
+        if obj.Side < 0:
+            shape = shape.fuse(Part.makeBox(10, 5, 5, V(obj.At, obj.Side, 0)))
+        obj.Shape = shape.removeSplitter()
+
+
+def _top(step, point):
+    for i, face in enumerate(step.Shape.Faces, start=1):
+        if abs(face.CenterOfMass.z - 5) < 1e-6 and face.isInside(point, 1e-6, True):
+            return "Face%d" % i
+    raise RuntimeError("no top face on %s" % step.Name)
+
+
+def _faces(body):
+    from fission180 import hole
+
+    point = V(30, 30, 5)
+    name = _top(body.Tip, point)
+    with Counted(hole, "base_face_at") as looked:
+        made, alike = hole.earliest_faces(body.Tip, name, point)
+    _print(looked.n == 6, "both answers from one walk through the history", looked.n)
+    _print(made[0].Name == "First", "the step that made the face", made[0].Name)
+    _print(alike[0].Name == "Post3", "the earliest with this outline", alike[0].Name)
+    _print(made[1] == _top(made[0], point), "its face there", made[1])
+    _print(alike[1] == _top(alike[0], point), "its face with this outline", alike[1])
+    _print(hole.earliest_face(body.Tip, name, point) == made, "asked alone: the same step")
+    _print(
+        hole.earliest_face(body.Tip, name, point, same_outline=True) == alike,
+        "asked alone with the outline: the same step",
+    )
+    return name
+
+
+def _boxes(doc, body):
+    from fission180 import bodies, sketch_ui
+
+    first = sketch_ui.design_box(body)
+    with Counted(bodies, "global_shape") as copied:
+        again = sketch_ui.design_box(body)
+    _print(copied.n == 0, "no body's shape is copied for its box a second time", copied.n)
+    _print(first == again, "the same box")
+    _print(abs(first[1] - 447) < 1e-6, "it reaches the last block", first)
+    doc.Small69.Placement.Base = V(500, 0, 0)
+    doc.recompute()
+    _print(abs(sketch_ui.design_box(body)[1] - 502) < 1e-6, "a moved body: its new box")
+    doc.SmallBox69.Length = 20
+    doc.recompute()
+    _print(abs(sketch_ui.design_box(body)[1] - 520) < 1e-6, "a changed body: its new box")
+
+
+def _create(doc, body, name):
+    from fission180 import sketch_ui
+
+    seen = Recomputes()
+    App.addDocumentObserver(seen)
+    try:
+        doc.Waits.touch()
+        keep = _KeepWaiting(doc)
+        App.addDocumentObserver(keep)
+        try:
+            sketch = sketch_ui.create_sketch(body, (body.Tip, name))
+        finally:
+            App.removeDocumentObserver(keep)
+    finally:
+        App.removeDocumentObserver(seen)
+    _print(seen.whole == 1, "one recompute of the whole design for a new sketch", seen.whole)
+    support = sketch.AttachmentSupport[0][0].Name
+    _print(support == "First", "the sketch hangs on the step that made the face", support)
+    _print(sketch.isValid() and "Touched" not in sketch.State, "the sketch is computed")
+    _print(abs(sketch.Placement.Base.z - 5) < 1e-6, "it lies on the top", sketch.Placement.Base)
+    _print(len(sketch.ExternalGeo) > 6, "the face's edges are projected", len(sketch.ExternalGeo))
+    left = [o.Name for o in doc.Objects if "Touched" in o.State and o.Name != "Waits"]
+    _print(not left, "nothing is left to compute", left)
+    return sketch
+
+
+class _KeepWaiting:
+    """Touches Waits again after every recompute, as FreeCAD does with a step that failed."""
+
+    def __init__(self, doc):
+        self.doc = doc
+
+    def slotRecomputedDocument(self, doc):
+        doc.Waits.touch()
+
+
+def _place(doc, body, sketch):
+    from fission180 import bodies, sketch_external, timeline_ops
+
+    late = doc.addObject("PartDesign::Body", "Late")
+    box = late.newObject("PartDesign::AdditiveBox", "LateBox")
+    box.Length = box.Width = box.Height = 3
+    doc.recompute()
+    with Counted(timeline_ops, "snapshot") as read:
+        place = sketch_external.Place(sketch)
+    _print(read.n == 0, "the sketch's place without every step's state", read.n)
+    items = timeline_ops.timeline(doc, deps=False).items
+    _print(
+        [(i.index, i.name, i.body) for i in place.items]
+        == [(i.index, i.name, i.body) for i in items],
+        "the same steps in the same order as the timeline's",
+        len(items),
+    )
+    _print(place.after(box), "a later body's step is after the sketch")
+    _print(not place.after(doc.First), "the plate is before it")
+    for i in range(10):
+        doc.getObject("Small%d" % i).Visibility = False
+    with Counted(bodies, "consumers") as asked:
+        sketch_external.rolled_away(sketch, skip=body, place=place)
+    _print(asked.n <= 1, "what later steps use up is read once, not per hidden body", asked.n)
+
+
+def main():
+    doc, body = _design()
+    name = _faces(body)
+    _boxes(doc, body)
+    sketch = _create(doc, body, name)
+    _place(doc, body, sketch)
+    from fission180 import bodies
+
+    title = doc.Name
+    App.closeDocument(title)
+    other = App.newDocument("sketch_open_cost_other")
+    box = other.addObject("Part::Box", "Box")
+    other.recompute()
+    bodies.global_box(box)
+    _print(not [k for k in bodies._BOXES if k[0] == title], "a closed design's boxes are let go")
+    App.closeDocument(other.Name)
+    print("sketch cost done %d" % _count[0], flush=True)

@@ -479,13 +479,18 @@ def global_box(obj):
         return kept[2]
     box = global_shape(obj).BoundBox
     _BOXES.pop(key, None)
+    there = App.listDocuments()
+    for gone in [k for k in _BOXES if k[0] not in there]:
+        _BOXES.pop(gone)  # (a closed design's shapes are let go)
     while len(_BOXES) >= BOXES_KEPT:
         _BOXES.pop(next(iter(_BOXES)))  # (the oldest)
     _BOXES[key] = (shape, place, box)
     return box
 
 
-BOXES_KEPT = 64
+# one box and one shape (the design's own) per body. More than a big design has bodies: read one
+# after the other, with 64 kept, a design of 105 bodies found none of them (0.4 s each time)
+BOXES_KEPT = 4096
 
 
 def to_local(shape, body):

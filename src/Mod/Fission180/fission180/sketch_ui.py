@@ -11,6 +11,7 @@ If a plane or flat face is already selected, the sketch opens on it at once.
 Esc / Cancel leaves without creating anything.
 """
 
+import functools
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -784,8 +785,7 @@ def create_sketch(body, target):
             target = (components.same_role_plane(body, target[0]), "")
             across = False
     point = _face_point(target)
-    shown = _earliest(target, point, same_outline=True)
-    target = _earliest(target, point)
+    target, shown = _earliest_both(target, point)
     doc = body.Document
     doc.openTransaction("Create Sketch")
     try:
@@ -796,11 +796,15 @@ def create_sketch(body, target):
         sketch = body.newObject("Sketcher::SketchObject", "Sketch")
         sketch.AttachmentSupport = [target]
         sketch.MapMode = "FlatFace"
-        doc.recompute()
+        # (each part of it with what it stands on; the design once, at the end: a step in error, or
+        # any other that waits, was built again up to four times for one new sketch)
+        compute = functools.partial(doc.recompute, [sketch])
+        compute()
         if target[1]:
-            _set_upright(sketch, body)
+            _set_upright(sketch, body, compute)
         if sketch_auto_project.enabled():
-            sketch_auto_project.auto_project(sketch, shown, at=point)
+            sketch_auto_project.auto_project(sketch, shown, at=point, compute=compute)
+        doc.recompute()
     except Exception:
         transactions.close(doc, abort=True)
         raise
@@ -881,13 +885,13 @@ def _across(body, target, shown):
     doc = body.Document
     if name.startswith("Face"):
         binder = components.reference_binder(body, obj, [name])
-        doc.recompute()
+        doc.recompute([binder])
         if binder.Shape.isNull() or not binder.Shape.Faces:
             raise RuntimeError("the face of %s could not be referenced" % obj.Label)
         seen = (binder, "Face1")
         if shown != target:  # the face as a later step left it (a Draft, a fillet round it)
             other = components.reference_binder(body, shown[0], [shown[1]])
-            doc.recompute()
+            doc.recompute([other])
             if not other.Shape.isNull() and other.Shape.Faces:
                 seen = (other, "Face1")
         return (binder, "Face1"), seen, None
@@ -904,7 +908,7 @@ def _across(body, target, shown):
         plane.ViewObject.Visibility = False
     except Exception:
         pass
-    doc.recompute()
+    doc.recompute([plane])
     return (plane, ""), (plane, ""), None
 
 
@@ -938,6 +942,19 @@ def _earliest(target, point=None, same_outline=False):
         return hole.earliest_face(obj, name, point, same_outline=same_outline)
     except Exception:
         return target
+
+
+def _earliest_both(target, point):
+    """(_earliest(target), _earliest(target, same_outline=True)), the history read once."""
+    obj, name = target
+    if not name.startswith("Face") or point is None:
+        return target, target
+    try:
+        from . import hole
+
+        return hole.earliest_faces(obj, name, point)
+    except Exception:
+        return target, target
 
 
 def _face_point(target):
@@ -979,7 +996,7 @@ def open_sketch(sketch):
     _remember_saved(sketch)  # (before FreeCAD's edit marks the design as changed)
     _no_support_shown(sketch)
     _set_edit(sketch)
-    show_design_at(sketch)  # (again from sketch_mode for sketches opened elsewhere)
+    show_design_at(sketch)  # (sketch_mode does it for sketches opened elsewhere)
     log("sketch %s opened" % sketch.Label)
 
 
@@ -1039,6 +1056,14 @@ def design_step(sketch):
     return sketch_external.design_step(sketch)
 
 
+def design_shown(sketch):
+    """True when show_design_at has done its work for this opening of the sketch (noted on the
+    TempoVis, which FreeCAD makes anew each time a sketch opens)."""
+    vp = sketch.ViewObject
+    tv = getattr(vp, "TempoVis", None) if vp is not None else None
+    return getattr(tv, "fission180_design_shown", False)
+
+
 def show_design_at(sketch):
     """While a sketch is open the design shows as it is at the sketch's place in the
     timeline, as Fusion does: a new sketch shows every edit made so far (also when it hangs
@@ -1072,6 +1097,7 @@ def show_design_at(sketch):
                 "sketch %s: the design as it is at the sketch in the timeline (%d shown, "
                 "%d hidden until it closes)" % (sketch.Label, len(show), len(hide))
             )
+        tv.fission180_design_shown = True
     except Exception as exc:
         warn("sketch: could not show the design at the sketch: %s" % exc)
 

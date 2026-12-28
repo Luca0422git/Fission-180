@@ -1106,14 +1106,19 @@ def steps(doc):
 
 
 def step_order(doc):
-    """Names of the timeline's steps in the timeline's order (timeline()'s merge, without
-    reading each step's state: cheap enough to run before every recompute)."""
+    """Names of the timeline's steps in the timeline's order."""
+    return [name for name, _body in placed(doc)]
+
+
+def placed(doc):
+    """[(step's name, its body's name or None)] in the timeline's order (timeline()'s merge,
+    without reading each step's state: cheap enough to run before every recompute)."""
     rows = []
     for obj, body in steps(doc):
         rows.append(
             {"name": obj.Name, "body": body.Name if body is not None else None, "key": _key(obj)}
         )
-    return [r["name"] for r in core.merge(rows)]
+    return [(r["name"], r["body"]) for r in core.merge(rows)]
 
 
 def _objects_in(value):

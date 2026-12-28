@@ -441,14 +441,20 @@ def earliest_face(base, face_name, point, same_outline=False):
     Only the reference goes back to the earlier step: the design is still shown and built as
     it is now (sketch_ui.show_design_at; Luca: "sketching on an edited object will revert it
     to a previous state")."""
+    return earliest_faces(base, face_name, point)[1 if same_outline else 0]
+
+
+def earliest_faces(base, face_name, point):
+    """(earliest_face(...), earliest_face(..., same_outline=True)): the history read once."""
     try:
         face = base.Shape.getElement(face_name)
     except Exception:
-        return base, face_name
+        return (base, face_name), (base, face_name)
     if not flat_faces.flat(face):
-        return base, face_name
+        return (base, face_name), (base, face_name)
     normal = face_normal_at(face, point)
-    best = (base, face_name)
+    best = alike = (base, face_name)
+    same = True  # the outline, in every step so far
     body = owner_body(base)
     newer = base
     for obj in _history(base):
@@ -468,10 +474,11 @@ def earliest_face(base, face_name, point, same_outline=False):
             break
         if face_normal_at(other, point).dot(normal) < 1.0 - 1e-9:
             break
-        if same_outline and not same_outer_boundary(face, other):
-            break
         best = (obj, name)
-    return best
+        same = same and same_outer_boundary(face, other)
+        if same:
+            alike = best
+    return best, alike
 
 
 def same_outer_boundary(a, b, tol=1e-6):
