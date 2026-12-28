@@ -22,7 +22,7 @@ import FreeCAD as App
 
 from .. import log, os_files, shape_id, warn
 from ..compat import QtCore
-from . import journal, progress, recorder
+from . import catalog, journal, progress, recorder
 
 RESTORE = "FISSION180_AI_RESTORE"  # the folder a window started by the nurse takes over
 COPY_LIMIT = 3.0  # seconds copies may take before a call
@@ -80,7 +80,7 @@ def before(tool, call_id, consent):
         write_json(
             _file("running.json"),
             {"tool": tool, "id": call_id, "at": time.time(), "design": design,
-             "covered": _state["covered"], "pid": os.getpid()},
+             "covered": _state["covered"], "pid": os.getpid(), "reads": not catalog.changes_design(tool)},
         )  # fmt: skip
         _touch()
         _nurse()
