@@ -703,13 +703,11 @@ class RecomputeGuard:
         except Exception:
             pass
 
-    def slotUndoDocument(self, doc):
+    def slotAbortTransaction(self, doc):
         try:
             failed_steps.wake(doc)
         except Exception:
             pass
-
-    slotRedoDocument = slotAbortTransaction = slotUndoDocument
 
     def slotStartSaveDocument(self, doc, _filename):
         try:
