@@ -229,6 +229,24 @@ def number(doc, errors=True):
     return log.number
 
 
+def mark(doc):
+    """A number to ask since() with later; None: any object may have changed by then."""
+    now = number(doc, errors=False)
+    if now is not None:
+        _log(doc.Name).spread(doc)  # (what changed until here is stamped with this number)
+    return now
+
+
+def since(doc, number_then):
+    """The names of the objects the changes after `number_then` (from mark) reached,
+    or None: any may have changed."""
+    if number(doc, errors=False) is None:
+        return None
+    log = _log(doc.Name)
+    log.spread(doc)
+    return log.since(number_then)
+
+
 def typed(doc):
     """The objects with a Fission180Type, in the design's order: a look for "every combine",
     "every joint origin"... need not ask all the origins and planes of an assembly each time."""

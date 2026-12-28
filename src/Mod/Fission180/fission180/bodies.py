@@ -474,13 +474,22 @@ def placed_shape(obj):
     place = parent.getGlobalPlacement() if parent is not None else None
     if place is None or place.isIdentity():
         return shape
+    matrix = place.toMatrix()
+    key = (obj.Document.Name, obj.Name)
+    kept = _PLACED.get(key)
+    if kept is not None and kept[0].isSame(shape) and kept[1] == matrix.A:
+        return kept[2]
     try:
-        out = shape.transformed(place.toMatrix())  # (copy=False: a placement, no new faces)
-        if not out.isNull() and out.isPartner(shape):
-            return out
+        out = shape.transformed(matrix)  # (copy=False: a placement, no new faces)
+        if out.isNull() or not out.isPartner(shape):
+            out = global_shape(obj, copy=False)
     except Exception:
-        pass
-    return global_shape(obj, copy=False)
+        out = global_shape(obj, copy=False)
+    _PLACED[key] = (shape, matrix.A, out)
+    return out
+
+
+_PLACED = {}  # (document, object) -> (its shape, its parent's placement, placed_shape)
 
 
 _BOXES = {}  # (document, object) -> (its shape, its parent's placement, its box)
@@ -507,7 +516,7 @@ def global_box(obj):
     return box
 
 
-BOXES_KEPT = 1000
+BOXES_KEPT = 64
 
 
 def to_local(shape, body):
@@ -871,6 +880,9 @@ def resume(doc):
 
 
 def forget(doc_name):
+    for kept in (_PLACED, _BOXES):
+        for key in [k for k in kept if k[0] == doc_name]:
+            del kept[key]
     _CONSUMED_BEFORE.pop(doc_name, None)
     _WAS_HIDDEN.pop(doc_name, None)
     _OWN.pop(doc_name, None)

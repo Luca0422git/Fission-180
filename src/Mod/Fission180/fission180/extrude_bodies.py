@@ -32,7 +32,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, change_log, log, shape_checks, warn
+from . import bodies, log, shape_checks, warn
 from .extrude import (
     FOLLOWER_ROLE,
     INTERSECT_TYPE,
@@ -52,6 +52,7 @@ from .extrude import (
     read,
     start_offset_of,
 )
+from . import change_log
 
 WARNING = "Fission180Warning"  # timeline_ops.WARNING: the timeline shows it in yellow
 USED_UP = bodies.USED_UP  # a cut that takes all of a body: the body is used up (hidden)

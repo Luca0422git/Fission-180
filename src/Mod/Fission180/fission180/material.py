@@ -726,15 +726,23 @@ def cards_follow_undo(doc):
     so the mass and Simulation follow the undo too."""
     import json
 
+    seen = set()
     for body in bodies.list_bodies(doc):
         text = getattr(body, USER_PROP, "") if USER_PROP in body.PropertiesList else ""
         if not text:
             continue
         try:
+            made_of = (body.ShapeMaterial.UUID, body.ShapeMaterial.Name, text)
+        except Exception:
+            made_of = (body.Name, "", text)
+        if made_of in seen:
+            continue  # (looked at on another body: 100 bodies of one material read its card 100 times)
+        seen.add(made_of)
+        key = key_of(body)
+        try:
             data = json.loads(text)
         except ValueError:
             continue
-        key = key_of(body)
         row = entry(key) if key else None
         if row is None or not row.get("uuid") or row["label"] != data.get("name"):
             continue

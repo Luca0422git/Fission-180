@@ -16,9 +16,10 @@ import re
 
 import FreeCAD as App
 
-from . import change_log, shape_id, step_makers
+from . import shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
+from . import change_log
 
 # Console observers that show messages to the user (FreeCAD's Report view, its
 # notification pop-ups and the status bar).
