@@ -1,0 +1,212 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A step in error that stands in a design for good costs nothing when something else changes, and
+is tried again when there is a reason (timeline_ops._pass_through_failures, failed_steps.py), in
+real FreeCAD without a window; run by Fission180Tests/unit/test_failed_steps_freecad.py. Prints
+"failed steps BAD <what>" for every failed check and "failed steps done <n>" at the end.
+
+The made-up design: a body whose second step fails, a third step after it, a copy of that body
+(an object beside the bodies, as a pasted component's) and a body made of the copy, which stood
+still for good: "waiting" for the copy, the failed step was passed over once for every body of
+the design, after every change of anything. The steps count how often they are computed."""
+
+import os
+import shutil
+import tempfile
+
+import FreeCAD as App
+import Part
+
+V = App.Vector
+WHY = "The spring cannot be bent like that"
+_count = [0]
+runs = {}  # step -> how often it was computed
+
+
+def _print(ok, what):
+    _count[0] += 1
+    print("failed steps %s %s" % ("ok" if ok else "BAD", what), flush=True)
+
+
+class Step:
+    """A step of a body that adds a post, or fails while its Bend is over 90."""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyAngle", "Bend")
+        obj.addProperty("App::PropertyFloat", "At")
+        obj.Proxy = self
+
+    def execute(self, obj):
+        runs[obj.Name] = runs.get(obj.Name, 0) + 1
+        base = obj.BaseFeature.Shape
+        if float(obj.Bend) > 90 or base.BoundBox.ZMax > 50:
+            raise ValueError(WHY)
+        obj.Shape = base.fuse(Part.makeBox(2, 2, 30, V(obj.At, 2, 0)))
+
+
+class Copy:
+    """A copy of a body beside the bodies (as instances.py makes one)."""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyLink", "Source")
+        obj.Proxy = self
+
+    def execute(self, obj):
+        runs[obj.Name] = runs.get(obj.Name, 0) + 1
+        there = App.Matrix()
+        there.move(V(100, 0, 0))
+        obj.Shape = obj.Source.Shape.transformGeometry(there)
+
+
+def _design():
+    doc = App.newDocument("failed_steps_check")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 40, 10, 5
+    for name, at in (("Leg", 10), ("After", 30)):
+        step = body.newObject("PartDesign::FeaturePython", name)
+        Step(step)
+        step.At = at
+    copy = doc.addObject("Part::FeaturePython", "Copy")
+    Copy(copy)
+    copy.Source = body
+    other = doc.addObject("PartDesign::Body", "Other")
+    other.BaseFeature = copy
+    for i in range(12):  # (the rest of the design)
+        more = doc.addObject("PartDesign::Body", "More%d" % i)
+        more.newObject("PartDesign::AdditiveBox", "MoreBox%d" % i)
+    return doc
+
+
+def _posts(shape):
+    """Where the posts of the part stand (they reach higher than its plate)."""
+    tops = [f for f in shape.Faces if abs(f.CenterOfMass.z - 30) < 1e-6]
+    return sorted(round(f.CenterOfMass.x) for f in tops)
+
+
+def _red(obj):
+    return "Invalid" in obj.State
+
+
+def _step(doc, name, act):
+    doc.openTransaction(name)
+    act()
+    doc.commitTransaction()
+
+
+def _ran(doc, act):
+    """What was computed when `act` was done and the design recomputed: {step: how often}."""
+    from fission180 import timeline_ops
+
+    before = dict(runs)
+    act()
+    timeline_ops.recompute(doc)
+    timeline_ops.settle(doc)  # (the window settles after every recompute, whoever started it)
+    return {n: k - before.get(n, 0) for n, k in runs.items() if k != before.get(n, 0)}
+
+
+def _passed_over(doc, where):
+    """The failed step adds nothing, what stands after it and on it is there."""
+    leg, other = doc.Leg, doc.Other
+    _print(_red(leg) and _posts(leg.Shape) == [], "%s: the failed step is red, adds nothing" % where)
+    _print(_posts(doc.Body.Shape) == [31] and not _red(doc.After), "%s: the step after it is there" % where)
+    _print(_posts(other.Shape) == [131], "%s: the body made of the copy too (%s)" % (where, _posts(other.Shape)))
+
+
+def _all_there(doc, where):
+    _print(not _red(doc.Leg), "%s: no step is red" % where)
+    _print(_posts(doc.Body.Shape) == [11, 31], "%s: the step has its shape back" % where)
+    _print(_posts(doc.Other.Shape) == [111, 131], "%s: so has the copy (%s)" % (where, _posts(doc.Other.Shape)))
+
+
+def main():
+    folder = tempfile.mkdtemp(prefix="failed-steps-")
+    try:
+        _check(folder)
+    except Exception as exc:
+        import traceback
+
+        traceback.print_exc()
+        _print(False, "raised %s" % exc)
+    shutil.rmtree(folder, ignore_errors=True)
+    print("failed steps done %d" % _count[0], flush=True)
+
+
+def _check(folder):
+    from fission180 import timeline_ops
+
+    timeline_ops.install_guard()
+    doc = _design()
+    _ran(doc, lambda: None)
+    _all_there(doc, "to begin with")
+
+    ran = _ran(doc, lambda: _step(doc, "Bend it", lambda: setattr(doc.Leg, "Bend", 120)))
+    _passed_over(doc, "its own value changed")
+    _print(max(ran.values()) <= 2, "each step is computed once or twice, not once for each body: %s" % ran)
+    _print(WHY in timeline_ops.problem(doc.Leg)[1], "the timeline says why: %s" % (timeline_ops.problem(doc.Leg),))
+
+    ran = _ran(doc, lambda: setattr(doc.MoreBox1, "Length", 25))
+    _print(ran == {}, "something else changed: none of it is computed again: %s" % ran)
+    _passed_over(doc, "something else changed")
+    said = timeline_ops.problem(doc.Leg)
+    _print(said[0] == "error" and WHY in said[1], "it still says why: %s" % (said,))
+
+    ran = _ran(doc, lambda: setattr(doc.Box, "Width", 12))
+    _print(ran.get("Leg", 0) >= 1, "the step before it changed: it is tried again: %s" % ran)
+    _passed_over(doc, "the step before it changed")
+    wide = [round(o.Shape.BoundBox.YMax) for o in (doc.Leg, doc.Body, doc.Other)]
+    _print(wide == [12, 12, 12], "the change reaches everything after it: %s" % wide)
+
+    ran = _ran(doc, lambda: setattr(doc.After, "At", 20))
+    _print(ran.get("Leg", 0) == 0 and _posts(doc.Other.Shape) == [121], "a step after it: only that (%s)" % ran)
+    _ran(doc, lambda: setattr(doc.After, "At", 30))
+
+    # a change that waits (Compute All off) is not taken for tried
+    doc.RecomputesFrozen = True
+    doc.Leg.Bend = 45
+    timeline_ops.settle(doc)
+    _print("Touched" in doc.Leg.State, "a value changed while nothing is computed waits: %s" % doc.Leg.State)
+    doc.RecomputesFrozen = False
+    _ran(doc, lambda: None)
+    _all_there(doc, "computed again")
+
+    _ran(doc, lambda: _step(doc, "Bend it again", lambda: setattr(doc.Leg, "Bend", 100)))
+    _passed_over(doc, "red again")
+    _ran(doc, lambda: _step(doc, "Straighten it", lambda: setattr(doc.Leg, "Bend", 10)))
+    _all_there(doc, "its value put right")
+    _ran(doc, doc.undo)
+    _passed_over(doc, "after an Undo")
+    _ran(doc, doc.undo)
+    _all_there(doc, "after another Undo")
+    _ran(doc, doc.redo)
+    _passed_over(doc, "after a Redo")
+
+    ran = _ran(doc, lambda: [obj.touch() for obj in doc.Objects])
+    _print(ran.get("Leg", 0) >= 1, "Compute All tries it (%s)" % ran)
+    _passed_over(doc, "Compute All")
+
+    # saved and opened again
+    _ran(doc, lambda: setattr(doc.MoreBox1, "Length", 26))
+    path = os.path.join(folder, "a.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    said = timeline_ops.problem(doc.Leg)
+    _print(said[0] == "error" and WHY in said[1], "opened again it says why: %s" % (said,))
+    ran = _ran(doc, lambda: None)
+    _print(ran.get("Leg", 0) >= 1, "opened again it is tried once more: %s" % ran)
+    _print(set(ran) <= {"Leg"}, "and nothing else is computed for it: %s" % ran)
+    _passed_over(doc, "opened again")
+    ran = _ran(doc, lambda: None)
+    _print(ran == {}, "then it rests: %s" % ran)
+    _ran(doc, lambda: setattr(doc.Leg, "Bend", 5))
+    _all_there(doc, "put right after opening")
+
+    # the step before it is what is wrong; two in error, one after the other
+    _ran(doc, lambda: setattr(doc.Box, "Height", 60))
+    _print(_red(doc.Leg) and _red(doc.After), "both steps after a tall box are red")
+    ran = _ran(doc, lambda: setattr(doc.MoreBox1, "Length", 27))
+    _print(ran == {}, "and rest: %s" % ran)
+    _ran(doc, lambda: setattr(doc.Box, "Height", 5))
+    _all_there(doc, "the box put right")
+    App.closeDocument(doc.Name)

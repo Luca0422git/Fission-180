@@ -27,7 +27,7 @@ import weakref
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import drag_guard, increments, log, warn
+from . import drag_guard, failed_steps, increments, log, warn
 from .shown_names import fit_names, shown_name  # noqa: F401  (taskui.shown_name)
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -2913,7 +2913,7 @@ class Panel:
             return
         state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state:
-            text = obj.getStatusString() if hasattr(obj, "getStatusString") else "Invalid result"
+            text = failed_steps.why(obj) if hasattr(obj, "getStatusString") else "Invalid result"
             self.message.setText("⚠ " + text)
         else:
             self.message.setText("")
