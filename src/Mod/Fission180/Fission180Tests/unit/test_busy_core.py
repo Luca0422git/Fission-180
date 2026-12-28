@@ -155,6 +155,11 @@ class Words(unittest.TestCase):
         jobs = [self.job("Exporting everything"), self.job("Exporting cap.step", "body 2 of 3")]
         self.assertEqual(core.words_of(jobs)[:2], ("Exporting everything", "Exporting cap.step, body 2 of 3"))
 
+    def test_nothing_is_said_twice(self):
+        """A save's window says the same words and the folder."""
+        jobs = [self.job("Saving Cap"), self.job("Saving Cap to S:/Designs")]
+        self.assertEqual(core.words_of(jobs)[:2], ("Saving Cap", ""))
+
     def test_a_quiet_rebuild_keeps_what_was_said(self):
         jobs = [self.job("Export", "writing"), self.job("Rebuilding the design", quiet_name=True)]
         self.assertEqual(core.words_of(jobs)[:2], ("Export", "writing"))

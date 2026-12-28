@@ -1123,9 +1123,13 @@ def _feature_commands():
 
 def _said(command):
     """command.Activated, with its name on the "it is working" line while it runs (busy.py)."""
-    run, title = command.Activated, getattr(command, "title", "") or ""
+    run = command.Activated
 
     def activated(*args):
+        try:
+            title = getattr(command, "title", "") or command.GetResources().get("MenuText", "")
+        except Exception:
+            title = ""
         with busy.command(title):
             return run(*args)
 

@@ -451,3 +451,19 @@ Still open: Fusion's "n selected" wording on selection buttons (Fission 180 show
 earlier decision); the layout grid is drawn where the view looks, six view heights wide (not
 endless, as Fusion's looks); "Scale entire sketch at first dimension" (a sketch preference,
 not shell's).
+
+## The program says what it is doing (goggle round, 2026-12-28)
+
+| Fusion | Source | Fission 180 |
+|---|---|---|
+| Long work shows a progress window or the busy cursor; Compute All has a progress bar. | Forum ("Compute All Progress Bar Not Displaying") | Whatever a person starts and that takes longer than about a second: a line over the upper edge of the 3D view, in the look of the AI's working line, with a ring that turns and the seconds: "Opening Drone (12 s): reading the file, 40 %", "Finishing the sketch (6 s): step 14 of 43, Fillet3", "Extrude: working out the shape (3 s)". It goes on while the window itself cannot answer, because a small program beside the window draws it (`busy.py`, `busy_box.py`). |
+| Cancel in the progress window. | Autodesk | Only where stopping works: the windows with Cancel or Stop (`progress_window.py`, `save_progress.py`) and the AI's line. This line then keeps away. |
+| | Guess | Preferences > General > **Show when Fission 180 is working** (on). |
+
+It shows for: opening and saving, a rebuild after OK, previews, the start and the finish of a sketch, Undo and Redo, the
+timeline, the browser's eye and activating, switching workspaces, insert and export, Compute All, dragging a joint, getting a render ready,
+Interference, and an AI's call from its first moment. A freeze nobody announced says "Fission 180 is working". It takes no
+click, no key and no focus, hides while another program is in front, and ends with Fission 180, also after a crash.
+On the Quest and on Linux with Wayland there is no such second program: the line is a part of the window and moves only between two steps.
+
+Tests: unit test `test_busy_core.py`, scenario `busy_line`.

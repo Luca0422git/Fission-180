@@ -101,7 +101,7 @@ def words_of(jobs):
     if last is None:
         return named["text"], named["detail"], jobs[0]["since"]
     detail = last["detail"]
-    if not last.get("quiet_name") and last["text"] != named["text"]:
+    if not last.get("quiet_name") and not last["text"].startswith(named["text"]):  # (not said twice)
         detail = "%s, %s" % (last["text"], detail) if detail else last["text"]
     if not detail:  # (a rebuild inside that has nothing to say yet)
         detail = next((j["detail"] for j in reversed(inside) if j["detail"]), named["detail"])
