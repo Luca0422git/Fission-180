@@ -1877,10 +1877,12 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_, in_dialog=False):
     if not filters_.select_through and taken:
         # (planes and axes are drawn see-through: one that shows can be boxed: Guess)
         per_box = {}
+        seen = _seen(doc, view, gl, taken, per_box)
         taken = [
             el
-            for el in taken
-            if el.kind == "work_geometry" or _is_visible(view, gl, el, to_screen, per_box)
+            for el, shows in zip(taken, seen)
+            if el.kind == "work_geometry"
+            or (_is_visible(view, gl, el, to_screen, per_box) if shows is None else shows)
         ]
     spent = time.perf_counter() - started
     if spent > 0.5:
@@ -1899,6 +1901,96 @@ def _pixel_mm(view, gl):
         return 0.0
 
 
+FEW = 40  # places the 3D view itself is asked about without a second thought
+MESHED = 0.5  # mm: how far from a part its triangles may be, at most
+
+
+def _seen(doc, view, gl, elements, per_box):
+    """For each element: True (it shows), False (it is behind something), None (ask the view:
+    _is_visible). Told from the triangles of all the parts that show, in one go: a pick in the 3D view
+    looks at the whole design and takes milliseconds, and a box takes thousands of things."""
+    answer = [None] * len(elements)
+    single = [i for i, el in enumerate(elements) if el.kind in ("faces", "edges", "vertices")]
+    if len(single) < FEW:
+        return answer
+    try:
+        import numpy as np
+        import Part
+
+        from . import mesh, mesh_fast_core, section_ui, sight_core
+
+        if section_ui.visible_sections(doc):
+            return answer  # (what is cut away hides nothing: the view knows)
+        points, owner = [], []
+        for i in single:
+            for point in elements[i].sample_points():
+                points.append(tuple(point))
+                owner.append(i)
+        eye = view.getCameraNode()
+        at = np.array(eye.position.getValue().getValue(), dtype=float)
+        look = np.array(tuple(view.getViewDirection()), dtype=float)
+        look /= np.linalg.norm(look)
+        matrix, width, height = _camera_matrix(view)
+        perspective = "Perspective" in eye.getTypeId().getName().getString()
+        corners, off, sure = [], [], not mesh.mesh_bodies(doc, include_hidden=False)
+        for obj, _feature, shape, _prefix in _candidates(doc):
+            if obj.TypeId == core.SKETCH_TYPE:
+                continue
+            places, faces = _placed(obj, shape).tessellate(MESHED)  # (what is drawn already, when that is finer)
+            if faces:
+                corners.append(np.array([tuple(p) for p in places], dtype=float)[np.array(faces)])
+                # how far from the part itself its triangles may be: nothing where all is flat
+                round_ = any(not isinstance(face.Surface, Part.Plane) for face in shape.Faces)
+                off.append(np.full(len(faces), min(MESHED, 0.005 * shape.BoundBox.DiagonalLength) if round_ else 0.0))
+        corners = np.concatenate(corners) if corners else np.zeros((0, 3, 3))
+        off = np.concatenate(off) if off else np.zeros(0)
+        corner_far = (corners - at) @ look
+        if perspective:
+            ahead = (corner_far > 1e-6).all(axis=1)
+            # (one that reaches behind the eye is left out: what seems to show is then asked of the view)
+            sure = sure and not ((corner_far > 1e-6).any(axis=1) & ~ahead).any()
+            corners, corner_far, off = corners[ahead], corner_far[ahead], off[ahead]
+        points = np.array(points, dtype=float).reshape(-1, 3)
+        far = (points - at) @ look
+        spots = mesh_fast_core.on_screen(points, matrix, width, height)
+        on_view = np.isfinite(spots).all(axis=1) & (spots >= 0).all(axis=1) & (spots < (width, height)).all(axis=1)
+        front = np.full(len(points), -np.inf)
+        at_least = front.copy()  # (the triangles as far back as the parts themselves can be)
+        flat = mesh_fast_core.on_screen(corners.reshape(-1, 3), matrix, width, height).reshape(-1, 3, 2)
+        front[on_view] = sight_core.nearest(spots[on_view], flat, corner_far, perspective)
+        at_least[on_view] = sight_core.nearest(spots[on_view], flat, corner_far + off[:, None], perspective)
+        shows, hidden = set(), {}
+        for i, here, first, last in zip(owner, far.tolist(), front.tolist(), at_least.tolist()):
+            tol = _depth_tol(elements[i], per_box)
+            if first >= here - tol:
+                shows.add(i)
+            hidden[i] = hidden.get(i, True) and last < here - tol
+        for i in single:
+            if i in shows:
+                answer[i] = True if sure else None
+            elif hidden.get(i):
+                answer[i] = False
+    except Exception as exc:
+        warn("selection box: what shows is asked of the view: %s" % exc)
+        return [None] * len(elements)
+    return answer
+
+
+def _depth_tol(el, per_box):
+    """core.depth_tolerance of the element's part, read once for the elements of one box."""
+    feature = getattr(el.feature, "Name", None)
+    tol = per_box.get(("tol", feature)) if feature is not None else None
+    if tol is None:
+        try:
+            diag = el.feature.Shape.BoundBox.DiagonalLength
+        except Exception:
+            diag = 100.0
+        tol = core.depth_tolerance(diag)
+        if feature is not None:
+            per_box[("tol", feature)] = tol
+    return tol
+
+
 def _is_visible(view, gl, el, to_screen, per_box=None):
     """Without Select Through: the element shows at one of its sample points (the pick
     there lands on it, not on something in front of it).
@@ -1910,16 +2002,7 @@ def _is_visible(view, gl, el, to_screen, per_box=None):
     per_box: a dict kept for the elements of one box (the view does not change meanwhile):
     the line of sight, a pixel's size and each part's depth tolerance are read once."""
     per_box = {} if per_box is None else per_box
-    feature = getattr(el.feature, "Name", None)
-    tol = per_box.get(("tol", feature)) if feature is not None else None
-    if tol is None:
-        try:
-            diag = el.feature.Shape.BoundBox.DiagonalLength
-        except Exception:
-            diag = 100.0
-        tol = core.depth_tolerance(diag)
-        if feature is not None:
-            per_box[("tol", feature)] = tol
+    tol = _depth_tol(el, per_box)
     if "look" not in per_box:
         try:
             look = App.Vector(view.getViewDirection())
@@ -1965,8 +2048,10 @@ def _shown_faces_first(view, gl, elements):
     shown = []
     to_screen = _project(view)
     per_box = {}
-    for el in elements:
-        if el.kind == "faces" and not _is_visible(view, gl, el, to_screen, per_box):
+    for el, shows in zip(elements, _seen(App.ActiveDocument, view, gl, elements, per_box)):
+        if el.kind == "faces" and shows is None:
+            shows = _is_visible(view, gl, el, to_screen, per_box)
+        if el.kind == "faces" and not shows:
             hidden.append(el)
         else:
             shown.append(el)

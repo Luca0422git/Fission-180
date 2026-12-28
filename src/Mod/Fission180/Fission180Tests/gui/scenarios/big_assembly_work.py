@@ -12,6 +12,7 @@
   F  a box over selection_ui.MANY faces and edges takes the parts as whole bodies (FreeCAD needs
      minutes for tens of thousands), unless the Bodies filter is off
   G  a box whose side goes through one column of the parts: only the outlines at that side are followed
+  I  a box round all without Select Through: what shows is told in one go, the 3D view is hardly asked
   H  the pointer moving: only the sketches that show are looked at, not every hidden one
   E  every part is kept by the graphics card (draw_cache)
 
@@ -30,7 +31,7 @@ from Fission180Tests.gui import selection_input as si
 
 V = App.Vector
 N = 120
-st = {"undo": [], "moves": 0, "alone": 0, "reads": 0, "cuts": 0, "syncs": 0, "faces": 0, "edges": 0, "sketches": 0}
+st = {"undo": [], "moves": 0, "alone": 0, "reads": 0, "cuts": 0, "syncs": 0, "faces": 0, "edges": 0, "sketches": 0, "asked": 0}
 
 
 def count(module, name, key):
@@ -257,6 +258,38 @@ def g_check():
     Gui.Selection.clearSelection()
 
 
+def i_seen_box():
+    from fission180 import selection_ui
+
+    selection_ui.set_select_through(False)
+    count(selection_ui, "_is_visible", "asked")
+    d_box()
+
+
+def by_height():
+    """How many of the flat faces selected look up, and how many down."""
+    ways = [0, 0]
+    for sel in Gui.Selection.getSelectionEx():
+        for face in sel.SubObjects:
+            if face.ShapeType == "Face" and abs(face.normalAt(0, 0).z) > 0.9:
+                ways[face.normalAt(0, 0).z < 0] += 1
+    return tuple(ways)
+
+
+i_seen_box.done = lambda: by_height()[0] == N
+i_seen_box.done_what = "the 120 tops to be selected"
+
+
+def i_check():
+    from fission180 import selection_ui
+
+    h.check("I no underside", by_height()[1] == 0, by_height())
+    h.check("I the 3D view asked about few of the 1,760", st["asked"] <= 60, st["asked"])
+    selection_ui.set_select_through(True)
+    mend()
+    Gui.Selection.clearSelection()
+
+
 def h_pointer():
     from fission180 import sketch_area_pick
 
@@ -277,6 +310,6 @@ def h_pointer():
 h.run(
     "big_assembly_work",
     [parts, a_open, a_check, b_hide, c_section, c_check, d_box, d_check, many_box, f_check, f_end,
-     g_cut_box, g_check, h_pointer],
+     g_cut_box, g_check, i_seen_box, i_check, h_pointer],
     paced_by="state",
 )
