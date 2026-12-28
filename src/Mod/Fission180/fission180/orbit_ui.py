@@ -12,9 +12,14 @@ What a person gets (Fusion's behaviour, Fission 180's own code and words):
   the clicked point).
 * **Ctrl + Shift + middle-drag**: zoom (up = in). The Revit style has nothing on it; FreeCAD
   gets the events as Ctrl + middle, its own zoom drag.
-* **Shift + a single middle click** on the model: the orbit centre (pivot) goes there, with
-  a small green dot. Shift + middle-drag stays the orbit; with a pivot set, Fission 180 turns
-  the camera about the pivot itself (FreeCAD cannot be told a centre from Python).
+* **The orbit's pivot** (default_centre; docs/fission180/parity/ui-shell.md, "Orbit"): the
+  middle of the design while all of it is on the screen, else the point of the model under the
+  pointer. While the view is being turned, whatever turns it (the mouse, the ViewCube, a
+  touchpad, a finger), a small green dot shows it (Turn).
+* **Shift + a single middle click** on the model: the orbit centre (pivot) goes there and
+  stays, with its dot. Shift + middle-drag stays the orbit. FreeCAD cannot be told a centre
+  from Python: it turns the view as ever, and the camera is then put where the pivot is on
+  the same pixel as before (Turn.hold).
 * **Set Orbit Center / Reset Orbit Center** (right-click menu and commands): the next click
   on the model sets the pivot; Reset removes it and the dot.
 
@@ -55,6 +60,8 @@ _state = {
     "arming": False,
     "on": False,
     "observer": None,
+    "turn": None,  # the Turn going on, or None
+    "timer": None,  # ends a turn nobody says the end of (end_soon)
 }
 # document name -> {"doc": the App document, "point": (x, y, z), "marker": PivotMarker}.
 # The entry goes when the design closes (_DocObserver), and is ignored for another design
@@ -102,10 +109,42 @@ def set_mode(name):
 # -- the orbit centre (pivot) ----------------------------------------------------------------
 
 
+DOT = 11  # pixels across, the rim included
+
+
+def _dot_picture(ratio):
+    """The dot as Coin wants a picture: (bytes, width, height). Round and smooth at any
+    screen scale (`ratio`), solid in its colour, with the darker rim."""
+    side = max(int(math.ceil((DOT + 2) * ratio)), 5)
+    side += 1 - side % 2  # (odd: its middle is a pixel, the one the point falls on)
+    image = QtGui.QImage(side, side, QtGui.QImage.Format_RGBA8888)
+    image.fill(QtCore.Qt.transparent)
+    painter = QtGui.QPainter(image)
+    try:
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        rim = max(1.0, 1.5 * ratio)
+        half = (DOT * ratio - rim) / 2.0
+        painter.setPen(QtGui.QPen(QtGui.QColor.fromRgbF(*RIM), rim))
+        painter.setBrush(QtGui.QColor.fromRgbF(*orbit.MARKER_COLOUR))
+        painter.drawEllipse(QtCore.QPointF(side / 2.0, side / 2.0), half, half)
+    finally:
+        painter.end()
+    line = image.bytesPerLine()
+    data = bytes(image.constBits())
+    return b"".join(data[y * line : y * line + side * 4] for y in range(side)), side, side
+
+
+def _outer_scene(view):
+    """The scene the 3D window draws: the camera, the lamps and the design's scene. What is
+    added here is on the screen only: pictures FreeCAD saves (Capture Image, a video, a
+    design's preview) and the headset take the design's scene inside it."""
+    return view.getViewer().getSoRenderManager().getSceneGraph()
+
+
 class PivotMarker:
-    """The small green dot at the orbit centre: one Coin node in the view's scene, drawn on
-    top of the model, never picked. Only a picture (like cut_preview.py's), nothing in the
-    document."""
+    """The small green dot at the orbit's pivot: one Coin node beside the design's scene
+    (_outer_scene), so nothing the graphics card keeps of the design is drawn again for it.
+    On top of the model, the same size at every zoom, never picked, left out of every fit."""
 
     def __init__(self):
         self.view = None
@@ -114,6 +153,8 @@ class PivotMarker:
     def show(self, view, point):
         from pivy import coin
 
+        from . import view_fit
+
         self.clear()
         node = coin.SoSeparator()
         node.setName(orbit.MARKER_NAME)
@@ -121,27 +162,18 @@ class PivotMarker:
         pick.style = coin.SoPickStyle.UNPICKABLE  # clicks go through to the model
         node.addChild(pick)
         top = coin.SoAnnotation()  # drawn after (over) everything else
-        lighting = coin.SoLightModel()
-        lighting.model = coin.SoLightModel.BASE_COLOR
-        top.addChild(lighting)
-        coords = coin.SoCoordinate3()
-        coords.setName("point")
-        coords.point.setValue(point.x, point.y, point.z)
-        top.addChild(coords)
-        dot_colour = coin.SoMaterial()
-        dot_colour.diffuseColor.setValue(*orbit.MARKER_COLOUR)
-        top.addChild(dot_colour)
-        dot = coin.SoMarkerSet()
-        dot.markerIndex.setValue(coin.SoMarkerSet.CIRCLE_FILLED_9_9)
+        place = coin.SoTranslation()
+        place.setName("point")
+        place.translation.setValue(point.x, point.y, point.z)
+        top.addChild(place)
+        dot = coin.SoImage()
+        dot.vertAlignment = coin.SoImage.HALF
+        dot.horAlignment = coin.SoImage.CENTER
+        data, width, height = _dot_picture(_pixel_ratio(view))
+        dot.image.setValue(coin.SbVec2s(width, height), 4, data)
         top.addChild(dot)
-        rim_colour = coin.SoMaterial()
-        rim_colour.diffuseColor.setValue(*RIM)  # a darker rim: readable anywhere
-        top.addChild(rim_colour)
-        rim = coin.SoMarkerSet()
-        rim.markerIndex.setValue(coin.SoMarkerSet.CIRCLE_LINE_9_9)
-        top.addChild(rim)
-        node.addChild(top)
-        view.getSceneGraph().addChild(node)
+        node.addChild(view_fit.skip_fit(coin, top))
+        _outer_scene(view).addChild(node)
         self.view, self.node = view, node
 
     def clear(self):
@@ -150,9 +182,16 @@ class PivotMarker:
         if node is None or view is None:
             return
         try:
-            view.getSceneGraph().removeChild(node)
+            _outer_scene(view).removeChild(node)
         except Exception:
             pass  # the view closed with its design: the node went with it
+
+
+def _pixel_ratio(view):
+    try:
+        return float(view.graphicsView().viewport().devicePixelRatioF()) or 1.0
+    except Exception:
+        return 1.0
 
 
 def _doc_name():
@@ -219,7 +258,7 @@ def set_pivot(point, view=None):
 
 
 def clear_pivot():
-    """Reset Orbit Center: the orbit turns about the middle of the window again."""
+    """Reset Orbit Center: the orbit turns about the design's middle again (default_centre)."""
     entry = _entry()
     if entry is not None:
         entry = _pivots.pop(_doc_name(), None)
@@ -243,6 +282,7 @@ def recolour():
 
 
 def _clear_all_pivots():
+    end_turn()
     for entry in _pivots.values():
         try:
             entry["marker"].clear()
@@ -259,6 +299,9 @@ class _DocObserver:
     def slotDeletedDocument(self, doc):
         try:
             _pivots.pop(doc.Name, None)
+            turn = _state["turn"]
+            if turn is not None and turn.doc_name == doc.Name:
+                end_turn()
         except Exception as exc:
             warn("orbit centre: %s" % exc)
 
@@ -269,28 +312,28 @@ def marker_points(view=None):
     found = []
     try:
         view = view if view is not None else _active_view()
-        root = view.getSceneGraph()
+        root = _outer_scene(view)
         for i in range(root.getNumChildren()):
             node = root.getChild(i)
             if node.getName().getString() != orbit.MARKER_NAME:
                 continue
-            coords = _find_coordinates(node)
-            if coords is not None and coords.point.getNum():
-                found.append(App.Vector(*coords.point.getValues()[0].getValue()))
+            place = _find_place(node)
+            if place is not None:
+                found.append(App.Vector(*place.translation.getValue().getValue()))
     except Exception as exc:
         warn("orbit centre: %s" % exc)
     return found
 
 
-def _find_coordinates(node):
-    """The SoCoordinate3 inside a marker node (its point), searching the children."""
+def _find_place(node):
+    """The SoTranslation inside a marker node (its point), searching the children."""
     from pivy import coin
 
-    if isinstance(node, coin.SoCoordinate3):
+    if isinstance(node, coin.SoTranslation):
         return node
-    if isinstance(node, coin.SoGroup):
+    if node.isOfType(coin.SoGroup.getClassTypeId()):
         for i in range(node.getNumChildren()):
-            found = _find_coordinates(node.getChild(i))
+            found = _find_place(node.getChild(i))
             if found is not None:
                 return found
     return None
@@ -315,6 +358,12 @@ def is_arming():
     return _state["arming"]
 
 
+def _timed():
+    """Whether the turn going on ends by itself (end_soon: a touchpad's)."""
+    timer = _state["timer"]
+    return timer is not None and timer.isActive()
+
+
 # -- turning the camera -------------------------------------------------------------------
 
 
@@ -336,6 +385,181 @@ def _place(view, cam, position, rotation):
     cam.position.setValue(*position)
 
 
+# -- where the orbit turns about, and the turn going on -------------------------------------
+
+
+def _node_box(view, nodes):
+    """The box round what these Coin nodes draw (App.BoundBox, invalid for nothing). Coin
+    keeps the box of every part of the scene and works out only what changed (every frame
+    asks it for the same boxes, to place the near and far planes): no object or shape of the
+    design is looked at."""
+    from pivy import coin
+
+    action = coin.SoGetBoundingBoxAction(
+        view.getViewer().getSoRenderManager().getViewportRegion()
+    )
+    total = App.BoundBox()
+    for node in nodes:
+        action.apply(node)
+        box = action.getBoundingBox()
+        if not box.isEmpty():
+            total.add(App.BoundBox(*box.getMin().getValue(), *box.getMax().getValue()))
+    return total
+
+
+def design_box(view):
+    """The box round what the design shows in this view: its bodies and sketches; when none
+    shows, what is drawn in their place (the sketch being drawn, a form, a study's results)."""
+    from . import grid_ui, view_fit
+
+    root = view.getSceneGraph()
+    children = [root.getChild(i) for i in range(root.getNumChildren())]
+    names = [child.getName().getString() for child in children]
+    box = _node_box(view, [c for c, name in zip(children, names) if name == "ObjectGroup"])
+    if box.isValid():
+        return box
+    sketch = view_fit.editing_sketch()
+    if sketch is not None:
+        return view_fit.sketch_box(sketch)
+    ours = [
+        c
+        for c, name in zip(children, names)
+        if name not in ("ObjectGroup", "EditingRoot", "RootDimensions", grid_ui.NODE_NAME)
+    ]
+    return _node_box(view, ours)
+
+
+EDGE = 0.05  # of the window's width and height
+
+
+def _all_seen(view, box, position, rotation):
+    """Whether the whole of `box` is inside the view's window, or as good as (EDGE: a corner of
+    the box has more room than the model in it, and a Fit in perspective leaves one just outside)."""
+    from . import view_fit
+
+    corners = view_fit._corners(box)
+    if any(
+        orbit.in_camera(position, rotation, (c.x, c.y, c.z))[2] >= 0.0 for c in corners
+    ) and _in_perspective(view):
+        return False  # (beside or behind the eye)
+    width, height = view.getSize()
+    for corner in corners:
+        x, y = view.getPointOnViewport(corner)
+        if abs(x / max(width, 1) - 0.5) > 0.5 + EDGE or abs(y / max(height, 1) - 0.5) > 0.5 + EDGE:
+            return False
+    return True
+
+
+def _in_perspective(view):
+    from pivy import coin
+
+    return view.getCameraNode().isOfType(coin.SoPerspectiveCamera.getClassTypeId())
+
+
+def default_centre(view, gl=None, pos=None):
+    """The point the orbit turns about while no centre is set, as Fusion chooses it: the
+    middle of the design while all of it is on the screen, else the point of the model under
+    the pointer (widget pixel `pos` of the drawing area `gl`; None: the ViewCube is dragged).
+    With nothing there, what is in the middle of the window, or that spot at the design's depth."""
+    cam, position, rotation = _camera(view)
+    focal = orbit.focal_point(position, rotation, cam.focalDistance.getValue())
+    box = design_box(view)
+    if not box.isValid():
+        return App.Vector(*focal)
+    middle = box.Center
+    if _all_seen(view, box, position, rotation):
+        return middle
+    if gl is None:
+        gl = view.graphicsView().viewport()
+    spots = [pos] if pos is not None else []
+    spots.append(QtCore.QPointF(gl.width() / 2.0, gl.height() / 2.0))
+    for spot in spots:
+        point = _picked_point(gl, spot, view)
+        if point is not None:
+            return point
+    depth = -orbit.in_camera(position, rotation, (middle.x, middle.y, middle.z))[2]
+    if depth <= 0.0 and _in_perspective(view):
+        return App.Vector(*focal)
+    return App.Vector(*orbit.focal_point(position, rotation, depth))
+
+
+class Turn:
+    """One turn of a view, from its first movement until it is let go: the pivot, chosen
+    once, and the dot that shows it."""
+
+    def __init__(self, view, gl=None, pos=None):
+        self.view = view
+        self.scene = _scene_id(view)
+        self.doc_name = _doc_name()
+        self.point = pivot() or default_centre(view, gl, pos)
+        self.held = None  # the pivot as the camera sees it (see())
+        self.see()
+        self.marker = PivotMarker()
+        self.marker.show(view, self.point)
+
+    def see(self):
+        """Remember where the pivot is in the camera's eyes: hold() keeps it there."""
+        _cam, position, rotation = _camera(self.view)
+        self.held = orbit.in_camera(position, rotation, tuple(self.point))
+
+    def hold(self):
+        """The camera was turned about another point: move it to where the pivot is on the
+        same pixel of the screen (and as far away) as when the turn began."""
+        from pivy import coin
+
+        cam, _position, rotation = _camera(self.view)
+        x, y, z = self.held
+        if cam.isOfType(coin.SoOrthographicCamera.getClassTypeId()):
+            # (how far away the eye is shows nowhere; FreeCAD keeps it this near, for precision)
+            z = -cam.focalDistance.getValue()
+        cam.position.setValue(*orbit.camera_position(rotation, tuple(self.point), (x, y, z)))
+
+
+def _scene_id(view):
+    """Which view it is (FreeCAD can hand out more than one Python object for a view)."""
+    return int(view.getSceneGraph().this)
+
+
+def begin_turn(view, gl=None, pos=None):
+    """The Turn of this view: the one going on, or a new one (default_centre's arguments)."""
+    turn = _state["turn"]
+    if turn is not None and turn.scene != _scene_id(view):
+        end_turn()
+        turn = None
+    if turn is None:
+        turn = _state["turn"] = Turn(view, gl, pos)
+    return turn
+
+
+def end_turn():
+    """The view was let go: its dot goes."""
+    turn, _state["turn"] = _state["turn"], None
+    if _state["timer"] is not None:
+        _state["timer"].stop()
+    if turn is not None:
+        turn.marker.clear()
+
+
+def turning():
+    """Whether a view is being turned now (a button or a finger is still down)."""
+    return _state["turn"] is not None
+
+
+REST_MS = 400
+
+
+def end_soon():
+    """End the turn REST_MS after the last call: a touchpad does not always say when the
+    fingers leave it."""
+    timer = _state["timer"]
+    if timer is None:
+        timer = _state["timer"] = QtCore.QTimer()
+        timer.setSingleShot(True)
+        timer.setInterval(REST_MS)
+        timer.timeout.connect(lambda: _safely(end_turn))
+    timer.start()
+
+
 def _sensitivity():
     """FreeCAD's orbit sensitivity (View preference "Sensitivity", 2 by default): its own
     orbit multiplies the turn by it when it is above 1."""
@@ -346,7 +570,8 @@ def _sensitivity():
 
 
 def turn_about_pivot(view, centre, dx, dy, width, height, settings=None):
-    """Shift + middle-drag with a pivot set: the view turns about `centre` for a mouse move
+    """Shift + middle-drag with the ViewCube set another way up: the view turns about `centre`
+    and the cube's own up axis (FreeCAD's orbit knows only the design's Z) for a mouse move
     of (dx, dy) pixels, as much per pixel as FreeCAD's own orbit on a view this size.
     `settings`: (sensitivity, mode) read once for a whole drag, else read now."""
     sensitivity, how = settings if settings is not None else (_sensitivity(), mode())
@@ -365,14 +590,13 @@ def _frame():
     return viewcube_ui.frame_of(App.ActiveDocument)
 
 
-def drag_camera(view, dx, dy, deg_per_pixel=viewcube.ORBIT_DEG_PER_PIXEL, deg_y=None):
+def drag_camera(view, dx, dy, deg_per_pixel=viewcube.ORBIT_DEG_PER_PIXEL, deg_y=None, gl=None, pos=None):
     """The ViewCube's drag: the same orbit as Shift + middle-drag, in the chosen mode and
-    about the pivot when one is set (else about the point the camera looks at). `deg_y`:
-    another rate for up/down moves (the touchscreen's, FreeCAD's own orbit's per view size)."""
+    about the same pivot, with its dot; whoever calls it says when it is over (end_turn, or
+    end_soon). `deg_y`: another rate for up/down moves (the touchscreen's, FreeCAD's own
+    orbit's per view size). `gl`, `pos`: the pointer's place in the view, where it has one."""
+    centre = begin_turn(view, gl, pos).point
     cam, position, rotation = _camera(view)
-    centre = pivot()
-    if centre is None:
-        centre = App.Vector(*orbit.focal_point(position, rotation, cam.focalDistance.getValue()))
     new_position, new_rotation = orbit.orbit_camera(
         position, rotation, (centre.x, centre.y, centre.z), dx, dy, mode(), deg_per_pixel, deg_y, _frame()
     )
@@ -439,9 +663,9 @@ def _view_for(gl):
     return active
 
 
-def _picked_point(gl, pos):
+def _picked_point(gl, pos, view=None):
     """The point of the model under widget pixel `pos` (App.Vector), or None."""
-    view = _view_for(gl)
+    view = view if view is not None else _view_for(gl)
     if view is None:
         return None
     ratio = gl.devicePixelRatioF()
@@ -486,20 +710,18 @@ def _distance(a, b):
 class _Press:
     """One middle-button press being handled."""
 
-    def __init__(self, event, plan, double, centre):
+    def __init__(self, event, plan, double):
         self.pos = QtCore.QPointF(event.position())
         self.global_pos = QtCore.QPointF(event.globalPosition())
         self.modifiers = event.modifiers()
         self.buttons = event.buttons()
         self.plan = plan  # "pan", "orbit" or "zoom"
         self.double = double  # the press of a double-click
-        self.centre = centre  # the pivot, for an orbit with one set
         self.forwarded = False  # FreeCAD got the press (the mouse moved)
-        self.turning = False  # Fission 180 orbits about the pivot itself
+        self.turning = False  # Fission 180 turns the camera itself (turn_about_pivot)
         self.done = False  # acted on already (a double-click): only its release is left
         self.last = QtCore.QPointF(event.position())
         # Found when the turn starts and kept for the drag (neither changes during it):
-        self.view = None  # the 3D view being turned
         self.settings = None  # (orbit sensitivity, orbit mode) from the preferences
 
 
@@ -512,6 +734,7 @@ class _ViewFilter(QtCore.QObject):
         self.busy = False  # our own copy of an event is being handled
         self.press = None  # the middle button's press, while it is down
         self.left = None  # a left press while Set Orbit Center waits for a click
+        self.view = None  # the 3D view of the middle button's drag
 
     def eventFilter(self, obj, event):
         try:
@@ -536,6 +759,7 @@ class _ViewFilter(QtCore.QObject):
         except Exception as exc:
             self.press = None
             self.left = None
+            _safely(end_turn)
             warn("orbit: %s" % exc)
         return False
 
@@ -552,6 +776,7 @@ class _ViewFilter(QtCore.QObject):
         FreeCAD gets the release it missed (its pan, orbit or zoom ends, with its pointer),
         then a move with no button and no key (it takes the keys of an event as held)."""
         press, self.press = self.press, None
+        end_turn()
         if press is None or not press.forwarded:
             return
         pos, global_pos = QtCore.QPointF(event.position()), event.globalPosition()
@@ -567,11 +792,12 @@ class _ViewFilter(QtCore.QObject):
         if self.press is not None and button != MIDDLE and self._really_up(MIDDLE):
             self._lost_release(obj, event)  # (a press after a drag whose release was lost)
         if button == MIDDLE:
+            end_turn()  # (one whose release never came)
+            self.view = None
             plan = _plan(event.modifiers())
             if plan is None:
                 return False
-            centre = pivot() if plan == "orbit" else None
-            self.press = _Press(event, plan, double, centre)
+            self.press = _Press(event, plan, double)
             if double:
                 # The second press of a double-click (Qt: press, release, double-click,
                 # release). Acted on here, not at its release: Fit, or the pivot with Shift.
@@ -595,6 +821,10 @@ class _ViewFilter(QtCore.QObject):
     def _moved(self, obj, event):
         press = self.press
         if press is None:
+            if event.buttons() & MIDDLE:  # another preset (SolidWorks): FreeCAD's own orbit
+                return self._carry(obj, event, QtCore.QPointF(event.position()))
+            if _state["turn"] is not None and event.buttons() == NONE and not _timed():
+                end_turn()  # (its release went elsewhere)
             return False
         if not (event.buttons() & MIDDLE):
             # A move that says no button is down, in the middle of a drag: Qt sends such
@@ -620,7 +850,11 @@ class _ViewFilter(QtCore.QObject):
         if not press.forwarded and not press.turning:
             if _distance(pos, press.pos) <= CLICK_SLOP:
                 return True  # still a click
-            if press.plan == "orbit" and press.centre is not None:
+            if press.plan == "orbit":
+                self.view = _view_for(obj)
+                if self.view is not None:
+                    begin_turn(self.view, obj, press.pos)
+            if self.view is not None and is_constrained() and _frame() != viewcube.STRAIGHT:
                 press.turning = True
                 # From here, not from the press: FreeCAD's own orbit drops the first move
                 # of a drag too, so the two turn the same amount for the same drag.
@@ -641,13 +875,10 @@ class _ViewFilter(QtCore.QObject):
         if press.turning:
             dx, dy = pos.x() - press.last.x(), pos.y() - press.last.y()
             press.last = pos
-            if press.view is None:
-                press.view = _view_for(obj)
-            view = press.view
-            if view is not None:
-                turn_about_pivot(
-                    view, press.centre, dx, dy, obj.width(), obj.height(), press.settings
-                )
+            centre = begin_turn(self.view, obj, pos).point
+            turn_about_pivot(
+                self.view, centre, dx, dy, obj.width(), obj.height(), press.settings
+            )
             return True
         if press.plan == "zoom":
             self._forward(
@@ -660,10 +891,47 @@ class _ViewFilter(QtCore.QObject):
                 CTRL,
             )
             return True
-        return False  # pan or FreeCAD's orbit: the real move goes on to FreeCAD
+        if press.plan == "orbit" or event.buttons() & (LEFT | QtCore.Qt.RightButton):
+            # (a second button pressed during a pan makes FreeCAD orbit)
+            return self._carry(obj, event, press.pos)
+        return False  # pan: the real move goes on to FreeCAD
+
+    def _carry(self, obj, event, start):
+        """Hand FreeCAD a move that may turn the view, and when it did, put the camera back to
+        where the pivot has not moved on the screen. FreeCAD turns about the middle of the
+        window; the picture is drawn once, after both. `start`: where the drag began, for the
+        choice of the pivot when nobody knew that this drag turns the view."""
+        view = self.view = self.view or _view_for(obj)
+        if view is None:
+            return False
+        cam, position, rotation = _camera(view)
+        self._forward(
+            obj,
+            QtCore.QEvent.MouseMove,
+            event.position(),
+            event.globalPosition(),
+            NONE,
+            event.buttons(),
+            event.modifiers(),
+        )
+        _cam, new_position, new_rotation = _camera(view)
+        turn = _state["turn"]
+        if new_rotation == rotation:
+            if turn is not None and new_position != position:
+                end_turn()  # (Shift let go in the middle of the drag: FreeCAD pans now)
+            return True
+        if turn is None:
+            cam.position.setValue(*position)
+            cam.orientation.setValue(*rotation)
+            turn = begin_turn(view, obj, start)
+            cam.orientation.setValue(*new_rotation)
+        turn.hold()
+        return True
 
     def _released(self, obj, event):
         button = event.button()
+        if button == MIDDLE:
+            end_turn()
         if button == MIDDLE and self.press is not None:
             press, self.press = self.press, None
             if press.turning or press.done:
@@ -876,7 +1144,7 @@ class SetOrbitCenterCommand(_Command):
 
 class ResetOrbitCenterCommand(_Command):
     title = "Reset Orbit Center"
-    tip = "The orbit turns about the middle of the view again; the green dot goes"
+    tip = "The orbit turns about the middle of the design again, or about the point under the pointer when part of the design is out of view"
 
     def IsActive(self):
         return _has_view()

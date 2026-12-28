@@ -106,6 +106,17 @@ def turn():
     h.fit(iso=False)
     now().tick()
     h.check("while the view turns the ordinary view shows", not now().picture.isVisible())
+    # held still in the middle of a turn, however long: the view and its pivot's dot stay
+    from fission180 import orbit_ui
+
+    orbit_ui.begin_turn(h.view())
+    try:
+        now()._since -= 60.0
+        now().tick()
+        h.check("held still with the button down, no picture is begun over the view",
+                "until the view rests" in now().words() and not now().picture.isVisible(), now().words())  # fmt: skip
+    finally:
+        orbit_ui.end_turn()
 
 
 def look_turned():

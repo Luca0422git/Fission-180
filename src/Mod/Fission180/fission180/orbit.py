@@ -14,11 +14,12 @@ Fusion has two orbit modes:
   screen's axes.) Which one Fusion really feels like is unconfirmed.
 
 The orbit centre (pivot): FreeCAD's own orbit turns about the point the camera looks at
-(the middle of the window), and FreeCAD gives Python no way to move that centre. So when
-a person sets an orbit centre (Shift + a middle click on the model, or Set Orbit Center),
-Fission 180 turns the camera itself with `orbit_camera`: the orientation changes exactly as
-in the constrained (or free) orbit, and the camera's position swings round the pivot so
-the pivot stays on the same pixel of the screen.
+(the middle of the window), and FreeCAD gives Python no way to move that centre. Fusion's
+pivot is the middle of the design, a point under the pointer, or one the person set
+(orbit_ui.default_centre). So either FreeCAD turns the camera and it is then moved to where the
+pivot is on the same pixel of the screen (`in_camera`, `camera_position`), or, for the ViewCube, a
+touchpad and a finger, Fission 180 turns the camera itself with `orbit_camera`: the orientation
+changes as in the constrained (or free) orbit, and the position swings round the pivot.
 
 Rotations are quaternions (x, y, z, w) like FreeCAD's ``Rotation.Q``; see viewcube.py.
 """
@@ -139,6 +140,12 @@ def in_camera(position, q, point):
     `orbit_camera` keeps unchanged for the pivot."""
     offset = viewcube.add(point, viewcube.scale(position, -1.0))
     return viewcube.rotate(viewcube.q_conj(viewcube.q_unit(q)), offset)
+
+
+def camera_position(q, point, seen):
+    """Where a camera with the orientation `q` stands to see the world point `point` at `seen`
+    (in_camera's answer): the other way round of `in_camera`."""
+    return viewcube.add(point, viewcube.scale(viewcube.rotate(viewcube.q_unit(q), seen), -1.0))
 
 
 def focal_point(position, q, focal_distance):

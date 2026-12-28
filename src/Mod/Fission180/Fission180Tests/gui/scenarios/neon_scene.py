@@ -145,9 +145,9 @@ def _changed_pixels(around, reach, change, undo):
     return out
 
 
-def _node_pixels(node, around, reach=70):
+def _node_pixels(node, around, reach=70, root=None):
     """The pixels a plain node (no dragger in it) draws: the view without it."""
-    root = h.view().getSceneGraph()
+    root = root if root is not None else h.view().getSceneGraph()
     box = {}
 
     def change():
@@ -219,8 +219,11 @@ def _dot_node():
 
 
 def _dot_pixels():
+    from fission180 import orbit_ui
+
     node = _dot_node()
-    return _node_pixels(node, PIVOT, reach=14) if node is not None else {}
+    # (beside the design's scene, not in it: orbit_ui._outer_scene)
+    return _node_pixels(node, PIVOT, reach=14, root=orbit_ui._outer_scene(h.view())) if node is not None else {}
 
 
 def _hidden_node():
