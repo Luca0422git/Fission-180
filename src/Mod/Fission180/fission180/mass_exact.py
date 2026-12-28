@@ -378,6 +378,20 @@ def _solid_volume(solid):
     return _solid_converged(solid, _volumes, plain)[0]
 
 
+def read_ahead(shape):
+    """What volume() and area() of a shape need, face by face (a generator, see volume_exact.read_ahead):
+    a body of 28 faces with a few cut through free-form patches took seconds in one go."""
+    from . import volume_exact
+
+    try:
+        for solid in [shape] if shape.ShapeType == "Face" else shape.Solids:
+            if _worth_it(solid, MOST_FACES):
+                yield from volume_exact.read_ahead(solid)
+            yield
+    except Exception:  # (volume() and area() have their own ways out)
+        return
+
+
 def volume(shape):
     """The volume of the shape's solids (mm3), exact for free-form ones."""
     try:
