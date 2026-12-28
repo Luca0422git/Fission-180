@@ -728,6 +728,45 @@ def _plain(shape):
     )
 
 
+def _near_parts(s1, s2):
+    """The two shapes, or of each only the faces that can hold the nearest places: those whose boxes lie
+    nearer to the other shape than some faces of the two are from each other. The answer is the same; between
+    two whole bodies the kernel looks at every face of both (8 s for 28 and 45 faces, with the window standing
+    still as soon as both were selected, 2026-12-28)."""
+    from . import body_gap
+
+    try:
+        if len(s1.Faces) * len(s2.Faces) < MANY_PAIRS:
+            return s1, s2
+        import numpy as np
+
+        a, b = body_gap.Measured(s1), body_gap.Measured(s2)
+        a_faces, b_faces = a.faces, b.faces
+        apart = np.maximum(a._low[:, None] - b._high[None], b._low[None] - a._high[:, None])
+        apart = np.sqrt((np.maximum(apart, 0.0) ** 2).sum(axis=2))  # (box to box, each face with each)
+        # (they are at most as far apart as the nearest of their corners)
+        p, q = (np.array([tuple(v.Point) for v in s.Vertexes]).reshape(-1, 3) for s in (a.shape, b.shape))
+        best = math.inf
+        if len(p) and len(q):
+            best = math.sqrt(min(((q - at) ** 2).sum(axis=1).min() for at in p)) + body_gap.ROOM
+        for k in np.argsort(apart, axis=None, kind="stable")[:FIRST_PAIRS]:
+            i, j = divmod(int(k), len(b_faces))
+            if apart[i, j] >= best:
+                break
+            best = min(best, a_faces[i].distToShape(b_faces[j])[0])
+        if best > 0.0 and (s1.Solids or s2.Solids) and body_gap._one_in_the_other(a, b):
+            return s1, s2
+        near = apart <= best + body_gap.ROOM
+        keep, there = np.flatnonzero(near.any(axis=1)), np.flatnonzero(near.any(axis=0))
+        return body_gap._together([a_faces[i] for i in keep]), body_gap._together([b_faces[j] for j in there])
+    except Exception:
+        return s1, s2
+
+
+MANY_PAIRS = 60  # (faces of one x faces of the other) from which _near_parts pays
+FIRST_PAIRS = 40
+
+
 def relation(e1, e2):
     """{"distance", "angle" (or None), "dx", "dy", "dz", "points": (p1, p2)} for two
     entities: the minimum distance between them and where it is."""
@@ -735,7 +774,7 @@ def relation(e1, e2):
     if endless is not None:
         dist, pts = endless
     else:
-        s1, s2 = _shape(e1, e2), _shape(e2, e1)
+        s1, s2 = _near_parts(_shape(e1, e2), _shape(e2, e1))
         try:
             dist, pairs, _info = s1.distToShape(s2)
         except Exception as exc:
