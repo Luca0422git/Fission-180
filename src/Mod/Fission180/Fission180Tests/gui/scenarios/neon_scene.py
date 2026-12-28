@@ -518,13 +518,14 @@ def _arrow_follows(label):
 
 
 def _extras_follow(label):
-    """The orbit-centre dot and the hidden edges, drawn before the change, in the new colours."""
-    from fission180 import neon_scene_core
+    """The orbit-centre dot and the hidden edges, drawn before the change: the dot stays green, the edges take the
+    new colours."""
+    from fission180 import neon_scene_core, orbit
 
     roles = neon_scene_core.roles3d(_palette())
     dot = _common(_dot_pixels())
-    want = tuple(int(round(c * 255)) for c in roles["marker"])
-    h.check("%s: the orbit-centre dot shows the marker colour" % label, dot is not None and _off(dot, want) <= 1,
+    want = tuple(int(round(c * 255)) for c in orbit.MARKER_COLOUR)
+    h.check("%s: the orbit-centre dot stays green" % label, dot is not None and _off(dot, want) <= 1,
             (dot, want))
     hidden = _common(_hidden_pixels())
     want = tuple(int(round(c * 255)) for c in roles["hidden_edge"])

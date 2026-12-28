@@ -36,9 +36,8 @@ import FreeCADGui as Gui
 
 from . import log, orbit, viewcube, warn
 from .compat import QtCore, QtGui, QtWidgets
-from .neon_scene_core import Live
 
-RIM = Live((0.10, 0.35, 0.16), "marker_rim")  # the orbit dot's darker rim
+RIM = (0.10, 0.35, 0.16)  # the orbit dot's darker rim
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 MODE_KEY = "OrbitMode"  # "constrained" or "free", Fission 180's own, kept across sessions
