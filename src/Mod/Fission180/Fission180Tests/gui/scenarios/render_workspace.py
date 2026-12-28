@@ -354,22 +354,22 @@ def stop():
     h.check("Stop: no picture, the dialog stays", p is not None and p.job is None)
     h.check("... it says so", "Stopped" in p.message.text(), p.message.text())
     h.check("... no file", not os.path.exists(keep["path"]) and not os.path.exists(keep["path"] + ".part"))
-    h.check("... no program", live() == ([], []), live())
     h.check("... OK again", ok_button().isEnabled())
     h.check("... the fields again", field("quality").isEnabled())
-    h.task_button("OK")
+    h.task_button("OK")  # (at once, the same name: the stopped one is no picture being made)
+    h.check("... OK makes it again", panel().job is not None, panel().message.text())
 
 
-stop.done = big.done
-stop.done_what = "the renderer runs again"
+stop.done = lambda: big.done() and len(live()[0]) == 1
+stop.done_what = "one renderer runs again, the stopped one is gone"
 
 
 def escape():
     h.press(QtCore.Qt.Key_Escape)
 
 
-escape.done = lambda: panel() is None
-escape.done_what = "Esc closed the dialog"
+escape.done = lambda: panel() is None and live() == ([], [])
+escape.done_what = "Esc closed the dialog, no program is left"
 
 
 def escaped():

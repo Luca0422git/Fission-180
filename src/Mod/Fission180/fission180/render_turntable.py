@@ -108,7 +108,7 @@ class Turntable(render.Job):
 
     def _where(self, options):
         path = checked_path(options.get("path"), self.kind)
-        if any(os.path.normcase(j.path or "") == os.path.normcase(path) for j in render._LIVE):
+        if render.being_made(path):
             raise RenderError("A turntable with this name is being made now: choose another name.")
         if self.kind == "video":
             render._try_place(path)

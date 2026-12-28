@@ -1052,6 +1052,19 @@ def _sweep():
         pass
 
 
+def being_made(path):
+    """True while a picture of this name is being made. One that was stopped a moment ago (let_go) is waited
+    for first, until its renderer has ended: Stop and then OK again is the same name."""
+    for job in list(_LIVE):
+        if os.path.normcase(job.path or "") == os.path.normcase(path):
+            if not job.finished:
+                return True
+            job.wait(10.0)
+            if job in _LIVE:
+                return True
+    return False
+
+
 class Job:
     """One picture. Make it, then call poll() (a timer, or wait()) until `finished`.
 
@@ -1084,7 +1097,7 @@ class Job:
         self.quality = "preview" if self.preview else options.get("quality") or "standard"
         core.samples(self.quality)
         if self.path:
-            if any(os.path.normcase(j.path or "") == os.path.normcase(self.path) for j in _LIVE):
+            if being_made(self.path):
                 raise RenderError("A picture with this name is being made now: choose another name.")
             _try_place(self.path)
         self.transparent = bool(options.get("transparent"))
