@@ -3025,13 +3025,13 @@ def toggle_ground(obj):
     grounded = joints.is_grounded(part)
     doc.openTransaction("Unground %s" % part.Label if grounded else "Ground %s" % part.Label)
     try:
-        if grounded:
-            joints.unground(part)
-        else:
-            joints.ground(part)
-            attach_views(doc)
-        joints.solve(doc)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            if grounded:
+                joints.unground(part)
+            else:
+                joints.ground(part)
+                attach_views(doc)
+            joints.solve(doc)
     except Exception as exc:
         _close_step(doc, abort=True)
         warn("Ground: %s" % exc)
@@ -3055,10 +3055,10 @@ def toggle_pin(obj):
     on = not joints.is_pinned(part)
     doc.openTransaction("%s %s" % ("Pin" if on else "Unpin", part.Label))
     try:
-        joints.pin(part, on)
-        attach_views(doc)
-        joints.solve(doc)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            joints.pin(part, on)
+            attach_views(doc)
+            joints.solve(doc)
     except Exception as exc:
         _close_step(doc, abort=True)
         warn("Pin: %s" % exc)
@@ -3120,11 +3120,11 @@ def capture_position(doc):
         return None
     doc.openTransaction("Capture Position")
     try:
-        since = _last_id(doc)
-        obj = joints.capture_position(doc)
-        attach_views(doc)
-        _claim_for_active(doc, since)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            since = _last_id(doc)
+            obj = joints.capture_position(doc)
+            attach_views(doc)
+            _claim_for_active(doc, since)
     except Exception as exc:
         _close_step(doc, abort=True)
         commands.tell(str(exc))
@@ -3142,8 +3142,8 @@ def revert_position(doc):
         return False
     doc.openTransaction("Revert Position")
     try:
-        joints.revert_position(doc)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            joints.revert_position(doc)
     except Exception as exc:
         _close_step(doc, abort=True)
         commands.tell(str(exc))
@@ -3713,9 +3713,9 @@ def edit_position(feature):
         return
     doc.openTransaction("Go to %s" % feature.Label)
     try:
-        joints.apply_placements(doc, joints._json(feature, joints.PROPS["placements"]))
-        joints.solve(doc)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            joints.apply_placements(doc, joints._json(feature, joints.PROPS["placements"]))
+            joints.solve(doc)
     except Exception as exc:
         _close_step(doc, abort=True)
         warn("Position: %s" % exc)

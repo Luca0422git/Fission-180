@@ -27,6 +27,8 @@ A copy's solid is its original's as seen from the copied component (instances.In
 it changes only when something inside that component moved in it, or for the copies of a pattern
 of components."""
 
+import contextlib
+
 import FreeCAD as App
 
 from . import undo_fast, warn
@@ -42,8 +44,11 @@ SAME = 1e-9  # mm and shares: two places nearer than this are one
 stats = {"settled": 0, "why": ""}  # moves that needed no recompute; why the last one did (tests)
 
 
-def _same_matrix(a, b):
-    return all(abs(x - y) <= SAME for x, y in zip(a.A, b.A))
+def _same(a, b):
+    """The same value, or two places so near each other that they are one."""
+    if isinstance(a, App.Placement) and isinstance(b, App.Placement):
+        return all(abs(x - y) <= SAME for x, y in zip(a.toMatrix().A, b.toMatrix().A))
+    return a == b
 
 
 class Step:
@@ -53,7 +58,7 @@ class Step:
         self.doc = doc
         self.name = doc.Name
         self.old = {}  # (object, property) -> its value before
-        self.joined = set()  # joints made or changed since
+        self.joined = {}  # the same of the joints
         self.made = set()  # other objects made since
         self.gone = False  # one of them that was there before was deleted
         self.stale = {entry[0] for entry in undo_fast.touched(doc)}
@@ -67,7 +72,7 @@ class Step:
                 return
             if _ties(obj):
                 if _worked_out(obj) and not _kept(prop):
-                    self.joined.add(obj.Name)
+                    self.joined.setdefault((obj.Name, prop), getattr(obj, prop))
                 return
             if prop != PLACE and (self.name, obj.Name) in undo_fast._quiet:
                 return  # (a sketch laid on its face again after an Undo: its place says it all)
@@ -113,7 +118,7 @@ class Step:
             pass
 
     def _start_again(self):
-        self.old, self.joined, self.made, self.gone = {}, set(), set(), False
+        self.old, self.joined, self.made, self.gone = {}, {}, set(), False
 
     def drop(self):
         if self._watching:
@@ -160,18 +165,22 @@ class Step:
             if obj is None or name in self.made:
                 continue  # (gone: self.gone says so, unless it was made on the way)
             if prop == PLACE and obj.TypeId == HOLDS:
-                if not _same_matrix(was.toMatrix(), obj.Placement.toMatrix()):
+                if not _same(was, obj.Placement):
                     moved[name] = was
-            elif prop == PLACE and _same_matrix(was.toMatrix(), obj.Placement.toMatrix()):
-                continue
-            elif prop in undo_fast.SHAPES or (getattr(obj, prop) != was and not _kept(prop)):
+            elif prop in undo_fast.SHAPES or not (_kept(prop) or _same(was, getattr(obj, prop))):
                 return "%s.%s changed" % (name, prop), {}, [], []
         made = [doc.getObject(name) for name in self.made]
         if self.gone or not all(_ties(obj) for obj in made):
             return "something was made or deleted", {}, [], []
-        linked = [doc.getObject(name) for name in self.joined]
-        linked = [obj for obj in linked if obj is not None]
-        linked += [obj for obj in made if _worked_out(obj) and obj.Name not in self.joined]
+        linked = {obj.Name: obj for obj in made if _worked_out(obj)}
+        for (name, prop), was in self.joined.items():
+            obj = doc.getObject(name)
+            # (a solve switches joints off and on again: they are what they were)
+            if obj is not None and not _same(was, getattr(obj, prop)):
+                linked[name] = obj
+        linked = list(linked.values())
+        if any(obj.ExpressionEngine for obj in linked):
+            return "a formula of a joint", {}, [], []  # (followed after a recompute: pattern.py)
         fresh = []
         for name, _shape, broken in undo_fast.touched(doc):
             if name in self.stale:
@@ -218,7 +227,22 @@ class Step:
         holder = copy.Source.getParentGeoFeatureGroup()
         now = _place(copy.Root, {}).inverse() * _place(holder, {})
         was = _place(copy.Root, moved).inverse() * _place(holder, moved)
-        return _same_matrix(now.toMatrix(), was.toMatrix())
+        return _same(now, was)
+
+
+@contextlib.contextmanager
+def recomputed(doc):
+    """After this block the design is up to date: recomputed when what the block did needs it. (A
+    command that moves components, grounds one or keeps where they stand.)"""
+    step = Step(doc)
+    try:
+        yield
+        if not step.settle():
+            from . import preview
+
+            preview.recompute(doc)
+    finally:
+        step.drop()
 
 
 def _place(part, moved):
