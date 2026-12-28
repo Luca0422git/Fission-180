@@ -224,6 +224,10 @@ def on_top(coin):
         return band
     for name in ("test", "write", "function", "range"):
         band.getField(name).setIgnored(True)
+    # Drawing a node whose range is ignored writes the range in use into it, which Coin takes for a
+    # change of the scene and draws again, without end: a dialog with an arrow drew a big assembly
+    # over and over while nobody touched anything (2026-12-28). VR switches its notices off too.
+    band.enableNotify(False)
     return band
 
 
