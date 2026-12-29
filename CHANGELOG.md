@@ -36,13 +36,17 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Dragging the plane of a Section Analysis** no longer freezes the window.
 - **Properties and Center of Mass** no longer freeze the window: they say how far they are and show the numbers when all bodies are measured. What a
   body comes to is kept until the body changes.
-- **Adding a detail view to a drawing of a big design** is quicker.
+- **Adding a view to the drawing of a big design** starts sooner, and a detail view is quicker.
+- **Exporting a big drawing as PDF** is quicker, and the window stays alive. Cancel leaves the old file as it was.
 
 ### Fixed
 
 - **A round or bevel that ends at a corner**, three quarters round a boss for example, is built along its whole edge. A piece at its end could be missing,
   and nothing said so.
 - **A fillet exactly as big as the round boss it runs around** no longer closes Fission on Linux.
+- **A drawing in a design that was closed and opened again** keeps no old centre marks, thread circles and hatching beside the new ones when the design
+  changes, and a centre line made by hand follows its edges again.
+- **A drawing exported or printed right after a change** shows that change completely.
 - **Emboss opens at the top of an assembly too:** click the sketch and then a face of any part, and it goes on that part. It said that the part had to
   be made first.
 - **A milling contour keeps its edge** when the sketch of the part is changed, also in designs made earlier. It could say that its edge was gone.
