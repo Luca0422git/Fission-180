@@ -226,10 +226,20 @@ def recompute_changed(doc):
     return True
 
 
+_SHOWN = {}  # design -> {body: what its shape was made of, and what it was}
+
+
+def _made_of(body):
+    tip = body.Tip
+    return (tip.Name, tip.Shape.hashCode(), body.Shape.hashCode(), str(body.Placement)) if tip is not None else None
+
+
 def _refresh_bodies(doc, names):
     """A body waits with the steps after the marker (it depends on all its steps), but its
     shape is only its Tip's: rebuilt alone (not its steps), so body.Shape is the design as
-    it is at the marker, as Fusion shows it while a step is edited."""
+    it is at the marker, as Fusion shows it while a step is edited. Not when it is that already: each value
+    typed made all the bodies with a step after the marker again (37 in a large assembly)."""
+    shown = _SHOWN.setdefault(doc.Name, {})
     for name in names:
         body = doc.getObject(name)
         if body is None or body.TypeId != "PartDesign::Body":
@@ -238,7 +248,10 @@ def _refresh_bodies(doc, names):
         if tip is not None and tip.Name in names:
             continue
         try:
-            body.recompute()  # this object only
+            made_of = _made_of(body)
+            if made_of is None or shown.get(name) != made_of:
+                body.recompute()  # this object only
+                shown[name] = _made_of(body)
         except Exception:
             pass
 
