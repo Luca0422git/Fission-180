@@ -90,8 +90,8 @@ def _of_source(maker, index):
 
 
 def _by_number(doc, number):
-    """The object with this number (its ID), or None. (FreeCAD finds it itself: looked for among the objects of a
-    design of 2,500, each of the hundreds a recompute asks for took a millisecond.)"""
+    """The object with this number (its ID), or None. (FreeCAD finds it itself: looked for among the objects of a big
+    design, each of the hundreds a recompute asks for took a millisecond.)"""
     try:
         return doc.getObject(number)
     except (OverflowError, TypeError):  # (no number an object can have)
