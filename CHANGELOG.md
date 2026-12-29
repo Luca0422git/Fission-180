@@ -42,6 +42,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time. An app
   that asks for something else while a long step is still being calculated is told how to wait for that step.
+- **AI apps:** on a slow or busy computer, Check Design and Interference could leave out gaps between bodies without saying so. They find them now, and say when
+  the time was up before all were measured.
 - **Inserting or deriving a design with many bodies** is quicker.
 - **Animating, driving or dragging a joint** in a big assembly runs smoother: a part that moves no longer makes Fission look through the design for
   decals, drawings and analyses.
