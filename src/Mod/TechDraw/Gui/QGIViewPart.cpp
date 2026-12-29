@@ -480,6 +480,15 @@ bool QGIViewPart::drawAddedEdge(int iEdge)
     return true;
 }
 
+bool QGIViewPart::hasHatchedFace() const
+{
+    const QList<QGraphicsItem*> children = childItems();
+    return std::any_of(children.begin(), children.end(), [](QGraphicsItem* child) {
+        auto* face = dynamic_cast<QGIFace*>(child);
+        return face && face->isHatched();
+    });
+}
+
 void QGIViewPart::drawEdgesFrom(int first)
 {
     // dvp and vp already validated
