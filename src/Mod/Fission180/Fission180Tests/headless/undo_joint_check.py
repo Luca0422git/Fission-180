@@ -339,6 +339,10 @@ def main():
             joints.solve(doc)
         _print(_looks(doc) == looks[1], "the same change again gives the same", _differ(_looks(doc), looks[1]))
         _print(undo_fast.stats["skipped"] >= 4, "the fast way was taken", undo_fast.stats)
+        # (joints_ui's watch, a moment after the step: the joint finds its faces again, outside the step)
+        first.Reference1 = first.Reference1
+        first.Placement1 = first.Placement1
+        _go(doc, "undo", looks[0], "a part made higher, whose joint was looked after since")
     finally:
         App.closeDocument(doc.Name)
     eyes()

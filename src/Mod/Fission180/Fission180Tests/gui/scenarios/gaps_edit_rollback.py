@@ -91,6 +91,7 @@ def a_edit():
     h.check(
         "A: the boss added", abs(s["full"] - (s["pattern"] + BOSS)) < 1e-3, (s["full"], s["pattern"])
     )
+    s["steps"] = App.ActiveDocument.UndoNames
     ps.timeline_double_click("Rectangular Pattern 1")
 
 
@@ -103,7 +104,6 @@ def a_editing():
         abs(v - s["pattern"]) < 1e-3,
         (v, s["pattern"], s["full"]),
     )
-    s["steps"] = App.ActiveDocument.UndoNames
     s["built"] = Built()
     h.task_button("OK")
 
@@ -112,8 +112,7 @@ def a_after():
     v = h.solid_volume()
     h.check("A: after OK the boss is back", abs(v - s["full"]) < 1e-3, (v, s["full"]))
     built = s["built"].stop()
-    boss = [o.Name for o in App.ActiveDocument.Objects if o.isDerivedFrom("PartDesign::Pad")][-1]
-    h.check("A: nothing was changed: the boss is not built again", boss not in built, (boss, built))
+    h.check("A: nothing was changed: no step is built again", not built, built)
     h.check("A: ... and there is nothing new to undo", App.ActiveDocument.UndoNames == s["steps"])
 
 

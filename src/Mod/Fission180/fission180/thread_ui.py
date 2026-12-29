@@ -906,7 +906,7 @@ class ThreadPanel(Panel):
         body = self.body
         self.cleanup()
         preview.end_transaction(self.doc, abort=True)
-        preview.recompute(self.doc)
+        preview.recompute_changed(self.doc)
         thread.show_tip(body)
         self._close()
         CosmeticThreads.schedule()

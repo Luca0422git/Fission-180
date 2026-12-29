@@ -187,7 +187,19 @@ def _put(body, data, version="keep", convert=True):
             return
         body.addProperty("App::PropertyString", PROP, "Base", "Appearance (Fission 180)", 4)
     if getattr(body, PROP) != text:
+        _no_rebuild(body, PROP)
         setattr(body, PROP, text)
+
+
+def _no_rebuild(obj, *props):
+    """A look is no part of the shape: changing it does not have the body, and all that is built on it,
+    computed again (the property's status is kept in the file; designs from before 2026-12-28 lack it)."""
+    for prop in props:
+        try:
+            if "Output" not in obj.getPropertyStatus(prop):
+                obj.setPropertyStatus(prop, "Output")
+        except Exception:
+            pass  # (then it is computed again, as it was)
 
 
 def set_body(body, look, keep_faces=False):
@@ -605,9 +617,13 @@ def _stored(doc, prop, fallback):
 
 def _store_set(doc, prop, value):
     text = json.dumps(value, sort_keys=True) if value else ""
+    made = store(doc) is None
     obj = store(doc, create=bool(text))
     if obj is not None and getattr(obj, prop) != text:
+        _no_rebuild(obj, prop)
         setattr(obj, prop, text)
+    if obj is not None and made:
+        obj.purgeTouched()  # (nothing of it is ever computed)
 
 
 def extra_looks(doc):

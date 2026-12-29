@@ -67,6 +67,8 @@ class _Changes:
         self.doc, self.name = doc, doc.Name
         self.old = {}  # (object, property) -> its value then
         self.other = False  # something was made or deleted
+        self.tried = False  # a preview computed other values
+        self.waited = {obj.Name for obj in doc.Objects if "Touched" in obj.State}
         App.addDocumentObserver(self)
 
     def slotBeforeChangeObject(self, obj, prop):
@@ -101,6 +103,22 @@ class _Changes:
         except Exception:
             return False
 
+    def built(self, waiting):
+        """True when the design is computed from the values it has: no preview tried others, and nothing
+        waits but what was written with the value it had (and the steps after the marker, `waiting`)."""
+        if self.tried or not self.nothing():
+            self.tried = True
+            return False
+        written = {name for name, _prop in self.old}
+        for obj in self.doc.Objects:
+            if "Touched" not in obj.State or obj.Name in self.waited or obj.Name in waiting:
+                continue
+            if obj.Name not in written:
+                self.tried = True
+                return False
+            obj.purgeTouched()
+        return True
+
     def stop(self):
         import FreeCAD as App
 
@@ -115,6 +133,15 @@ def _stop_watching(name):
     if watch is not None:
         watch.stop()
     return watch
+
+
+def built(doc, waiting):
+    """A preview of an edit that would only compute what is there already (_Changes.built)."""
+    watch = _WATCHED.get(doc.Name)
+    try:
+        return watch is not None and watch.built(waiting)
+    except Exception:
+        return False
 
 
 def given_up(doc):

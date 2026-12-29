@@ -1108,7 +1108,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             body = self._source_body()
             self.cleanup()
             preview.end_transaction(self.doc, abort=True)
-            preview.recompute(self.doc)
+            preview.recompute_changed(self.doc)
             if body is not None and curves.owner_body(body) is not None:
                 extrude.show_tip(body)
         except Exception as exc:

@@ -12,7 +12,7 @@ holding where the plane cuts the mesh. Spec: docs/fission180/parity/mesh.md."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, handles3d, insert_ui, log, mesh, mesh_ui, origin_look, taskui
+from . import bodies, commands, handles3d, insert_ui, log, mesh, mesh_ui, origin_look, preview, taskui
 from . import warn
 from . import mesh_core as core
 from .compat import QtCore
@@ -720,7 +720,7 @@ class SectionSketchPanel(PlaneRows, mesh_ui.MeshPanel):
     def reject(self):
         self.cleanup()
         taskui._end_transaction(self.doc, abort=True)
-        self.doc.recompute()
+        preview.recompute_changed(self.doc)
         self._close()
         return True
 

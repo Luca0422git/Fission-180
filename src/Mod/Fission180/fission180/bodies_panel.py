@@ -337,7 +337,8 @@ class BodyPanel(Panel):
             if self.error:
                 self.message.setText("⚠ " + self.error)
                 return False
-            self.rebuild()
+            if not preview.nothing_changed(self.doc):
+                self.rebuild()
             text = self.failure()
             if text:
                 self.message.setText("⚠ " + text)
@@ -362,7 +363,8 @@ class BodyPanel(Panel):
             self.before_close(ok=False)
             self.cleanup()
             preview.end_transaction(self.doc, abort=True)
-            self.rebuild()
+            if not preview.nothing_changed(self.doc):
+                self.rebuild()
             self._close()
             self.after_close(ok=False)
         except Exception as exc:

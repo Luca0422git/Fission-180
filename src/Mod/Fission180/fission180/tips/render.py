@@ -29,12 +29,13 @@ TIPS = {
         "what": (
             "Sets what is around the design in a picture: lamps or a sky, a color or the "
             "surroundings behind it, a ground with its shadow, and the camera's lens. The "
-            "settings are saved in the design; a small picture shows them at once."
+            "settings are saved in the design. Generate Preview makes a small picture with them."
         ),
         "steps": [
             "Pick an Environment and turn it with Rotation until the light falls well.",
             "Set Background, Ground Plane and Reflections.",
             "Pick a Camera; for Perspective type a Focal Length.",
+            "Click Generate Preview to see them on the design.",
             "Click OK, then Render.",
         ],
         "tips": [
