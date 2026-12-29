@@ -316,6 +316,27 @@ class LedgerTest(unittest.TestCase):
             redo(led)
             self.assertIn("Copy was not put back", led.why_not(TOUCHED + copy))
 
+    def test_a_sketch_computed_outside_the_undo_steps_is_computed_by_itself(self):
+        """After a Ctrl+Z in the open sketch: an Undo puts back what it is drawn from, but not its shape."""
+        led = Ledger()
+        edit(led, shaped=("Sketch", "Pad"))
+        led.shape_changed("Sketch", False)
+        both = TOUCHED + [("Sketch", True, False)]
+        for step in (undo, redo):
+            led.decision = None
+            step(led)
+            self.assertEqual(led.lost(both), {"Sketch"})
+            self.assertIn("Sketch was not put back", led.why_not(both))
+            self.assertEqual(led.why_not(both, {"Sketch"}), "")
+            self.assertIn("Copy was not put back", self._also_lost(led, both))
+        led.outside_change()  # (and nothing is vouched for once something else changed)
+        self.assertIn("changed outside", led.why_not(both, {"Sketch"}))
+
+    @staticmethod
+    def _also_lost(led, both):
+        led.decision["shaped"].add("Copy")
+        return led.why_not(both + [("Copy", True, False)], {"Sketch"})
+
     def test_a_shape_changed_after_the_undo_nobody_looked_at(self):
         led = Ledger()
         edit(led)
