@@ -32,7 +32,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time. An app
   that asks for something else while a long step is still being calculated is told how to wait for that step.
 - **Inserting or deriving a design with many bodies** is quicker.
-- **Animating, driving or dragging a joint** in a big assembly runs smoother.
+- **Animating, driving or dragging a joint** in a big assembly runs smoother: a part that moves no longer makes Fission look through the design for
+  decals, drawings and analyses.
 - **With contact on,** the first drag, Drive Joints, Animate and motion studies in a big assembly start much sooner, show how far they are and can
   be cancelled.
 - **Display Component Colors** switches at once in a big assembly, and a Section Analysis cuts the coloured faces too.

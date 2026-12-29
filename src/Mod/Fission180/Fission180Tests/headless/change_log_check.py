@@ -384,7 +384,7 @@ def _panel_rows():
     import os
     import random
 
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"  # (FreeCAD's start script says xcb: a screen is asked for)
     from fission180 import browser_core, browser_ui
     from fission180.compat import QtCore, QtWidgets
 
@@ -579,9 +579,61 @@ def _follows_selection(rows, tree, kinds):
         browser_ui.Gui = was
 
 
+def _kept_lists():
+    """The decals, sections, drawings... of a design: kept, and right again as soon as one comes or goes."""
+    from fission180 import bodies, change_log, decal, drawing
+
+    doc = App.newDocument("Lists")
+    doc.UndoMode = 1
+    looked = []
+
+    def look():
+        looked.append(1)
+        return [o for o in doc.findObjects("App::FeaturePython") if o.Label.startswith("Decal")]
+
+    def same(when, count):
+        found = decal.decals(doc)
+        now = [o for o in doc.findObjects("App::FeaturePython") if bodies.kind(o) == decal.TYPE]
+        _say(found == now and len(found) == count, "%s: %d decals" % (when, count), [o.Name for o in found])
+
+    same("none", 0)
+    doc.openTransaction("one")
+    one = doc.addObject("App::FeaturePython", "One")
+    same("made, not a decal yet", 0)
+    bodies.mark(one, decal.TYPE)
+    doc.commitTransaction()
+    same("it is one now", 1)
+    box = doc.addObject("Part::Box", "Box")
+    change_log.listed(doc, "test", look)
+    for x in range(5):
+        box.Placement = App.Placement(App.Vector(x, 0, 0), App.Rotation())
+        box.Visibility = bool(x % 2)
+        change_log.listed(doc, "test", look)
+    _say(len(looked) == 1, "a part that moves: not looked for again", len(looked))
+    decal.decals(doc).clear()
+    same("the answer is the asker's own", 1)
+    doc.openTransaction("gone")
+    doc.removeObject(one.Name)
+    same("deleted", 0)
+    doc.commitTransaction()
+    doc.undo()
+    same("undo", 1)
+    doc.undo()
+    same("undo of its making", 0)
+    doc.redo()
+    same("redo", 1)
+    _say(drawing.all_pages(doc) == [], "no drawing")
+    pages = [doc.addObject("TechDraw::DrawPage", "Page") for _ in range(2)]
+    _say(drawing.all_pages(doc) == pages, "two sheets", len(drawing.all_pages(doc)))
+    doc.removeObject(pages[0].Name)
+    _say(drawing.all_pages(doc) == pages[1:], "one sheet left", len(drawing.all_pages(doc)))
+    App.closeDocument(doc.Name)
+
+
 def main():
     try:
         _looks()
+        _kept_lists()
         _panel_rows()
         _run()
         _numbers()
