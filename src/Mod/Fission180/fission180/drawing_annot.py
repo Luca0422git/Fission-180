@@ -235,17 +235,7 @@ def _elements(view, hatching, clip, drawn):
                 x, y = to_view(edge.valueAt(at))
                 info[key] = math.degrees(math.atan2(y - c[1], x - c[0]))
         found.append((name, info))
-    i = 0
-    while i < 5000:
-        try:
-            vertex = drawing.view_vertex(view, "Vertex%d" % i)
-        except Exception:
-            break
-        if vertex is None:
-            break
-        p = vertex.Point
-        found.append(("Vertex%d" % i, {"kind": "vertex", "point": (p.x, p.y)}))
-        i += 1
+    found += [("Vertex%d" % i, {"kind": "vertex", "point": p}) for i, p in enumerate(drawing_drawn.points(view))]
     return found
 
 

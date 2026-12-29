@@ -106,6 +106,12 @@ def _given(doc):
     return kept
 
 
+def _all_named(doc, rows):
+    """Whether each size of `rows` (parameters.feature_rows) has a name kept, on the object the row names."""
+    kept = {name: stored(doc.getObject(name)) for name in {row["object"] for row in rows}}
+    return all(kept[row["object"]].get(row["path"]) for row in rows)
+
+
 def keep_all(doc, opening=False):
     """Keep the names of every sketch dimension and step size that has none kept yet (see
     the module's text). `opening`: the design was just opened: a sketch never kept keeps the
@@ -123,6 +129,10 @@ def keep_all(doc, opening=False):
         # every step made, 0.6 s in a large design, 2026-12-28)
         due = _LOOKED.due(doc, doc.Objects)
         sketches = [o for o in due if o.TypeId.startswith("Sketcher::SketchObject")]
+        sketches = [o for o in sketches if sdn._stored(o) is None or sdn._all_kept(o) is None]
+        rows = parameters.feature_rows(doc, due)
+        if not sketches and _all_named(doc, rows):
+            return 0  # (every size has its name, as after most steps: the names of the design are not read)
         # the highest number in use, worked out once (each sketch's keep would look at all)
         top = sdn.counter(doc)
         for kept, _own in _given(doc).values():
@@ -131,7 +141,7 @@ def keep_all(doc, opening=False):
             written += 1 if sdn.keep(sketch, old=opening, top=top) else 0
             top = max([top] + [sdn._number(n) for n in (sdn._stored(sketch) or {}).values()])
         used = {n for kept, own in _given(doc).values() for n in kept + own}
-        found, new = names(doc, parameters.feature_rows(doc, due), used=used)
+        found, new = names(doc, rows, used=used)
         by_object = {}
         for obj_name, path in new:
             by_object.setdefault(obj_name, {})[path] = found[(obj_name, path)]

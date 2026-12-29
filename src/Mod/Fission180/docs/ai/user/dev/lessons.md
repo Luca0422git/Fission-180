@@ -1502,3 +1502,7 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   log showed that the keyboard's focus had been elsewhere each time. Run it several at a time (pinned to one core each), log the state that
   matters, and count only the runs in which the bad state came up. The cause here: `QMdiArea.activeSubWindow()` is None while another window is
   the active one, so "back to the design" (`setActiveSubWindow(None)`) left Home in front of it. Ask `subWindowList()` for the design.
+- **The Windows installer (NSIS) keeps a file's time in steps of two seconds, rounded down.** Python's bytecode names its source's exact time, so a
+  third of our files (and about half of the standard library) counted as changed once installed, and were compiled at every start all the same
+  (0.1.0-beta.7.0.5's trial run, 2026-12-29). `compile_bundle.py` gives every source an even second before it compiles it. Whatever compares times
+  across a packer: try it with an odd second, and check the result where it ends up (`test_installer.ps1`), not where it was made.

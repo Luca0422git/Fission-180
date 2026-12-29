@@ -322,21 +322,38 @@ def _across_edge(one, views):
 
 def _edges(view):
     """The part's visible edges as a view draws them: short lines on the sheet."""
+    from . import drawing_drawn
+
+    drawn = drawing_drawn.of(view)
+    found = _strokes(view) if drawn is None else drawn.keep("strokes", lambda: _strokes(view))
     out = []
+    for stroke in found:
+        spots = [drawing.local_to_page(view, p) for p in stroke]
+        out += list(zip(spots, spots[1:]))
+    return out
+
+
+def _strokes(view):
+    """The points along each of the part's visible edges, in the view's own coordinates."""
+    from . import drawing_drawn
+
     try:
         count = drawing.edge_counts(view)[0]
     except Exception:
-        return out
+        return []
+    drawn = drawing_drawn.of(view)
+    raw = drawing_drawn.lines(view, drawn) if drawn is not None else None
+    to_view = drawing_drawn.seen(drawn)[0] if raw is not None else lambda p: (p.x, p.y)
+    found = []
     for i in range(count):
         try:
-            edge = drawing.view_edge(view, "Edge%d" % i)
+            edge = drawing.view_edge(view, "Edge%d" % i) if raw is None else raw[i]
             straight = getattr(edge.Curve, "TypeId", "") in ("Part::GeomLine", "Part::GeomLineSegment")
             points = [v.Point for v in edge.Vertexes] if straight else edge.discretize(25)
-            spots = [drawing.local_to_page(view, (p.x, p.y)) for p in points]
+            found.append([to_view(p) for p in points])
         except Exception:
             continue  # (TechDraw numbers an edge it cannot give)
-        out += list(zip(spots, spots[1:]))
-    return out
+    return found
 
 
 def _parent(view):

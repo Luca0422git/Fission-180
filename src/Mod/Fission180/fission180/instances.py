@@ -815,6 +815,14 @@ class InstanceCopy:
             obj.Shape = known[2]  # (the body is what it was a moment ago: the marker went there and came back)
             _note_built(obj, inputs, known[2])
             return
+        across = _mirror_of(obj) if pattern is None else None
+        if pattern is None and across is None and _stands_in(source, obj.Root):
+            # (its faces with the triangles they are drawn with: the copy of a detailed part was made into triangles
+            # anew each time, longer than all the rest of making it, 2026-12-29)
+            shape = source.Shape.copy(False, True)
+            obj.Shape = shape
+            _note_built(obj, inputs, shape)
+            return
         shape = bodies.global_shape(source)
         if pattern is not None:
             try:  # the definition moved to another occurrence: as it stood for the pattern
@@ -851,7 +859,6 @@ class InstanceCopy:
             place = root.getGlobalPlacement()
             if not place.isIdentity():
                 shape.transformShape(place.inverse().toMatrix(), True)
-        across = _mirror_of(obj)
         if across is not None:
             shape = shape.mirror(App.Vector(), across)
         obj.Shape = shape
@@ -865,6 +872,15 @@ class InstanceCopy:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+def _stands_in(source, root):
+    """True when the shape of the body `source` is, as it is, the one it has in the component `root`."""
+    try:
+        parent = source.getParentGeoFeatureGroup()
+        return source.Shape.Placement.isIdentity() and getattr(parent, "Name", None) == getattr(root, "Name", None)
+    except Exception:
+        return False
 
 
 # -- making --------------------------------------------------------------------------------------
