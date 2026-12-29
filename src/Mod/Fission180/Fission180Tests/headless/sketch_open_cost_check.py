@@ -392,6 +392,78 @@ def _put_back():
     _print(not sketch_put_back._watched, "nor is anything of a design that closed")
 
 
+def _kept_as_looked_for():
+    """The areas kept for sketches of many sizes are those that looking for them gives; what cannot be read never
+    costs a sketch its areas."""
+    import Sketcher
+
+    from fission180 import sketch_area_fill, sketch_regions, sketch_ui
+
+    sketch_area_fill.install()
+    doc = App.newDocument("sketch_open_cost_sizes")
+
+    def looked_for(sketch):  # (as before they were kept)
+        faces = sketch_regions.regions(sketch_regions.sketch_edges(sketch))
+        return [(face, point) for face in faces for point in [sketch_regions.inner_point(face)] if point is not None]
+
+    def areas(sketch):
+        shape = sketch.InternalShape
+        return [(f.Area, tuple(f.CenterOfGravity), len(f.Edges), f.Orientation) for f in shape.Faces]
+
+    def drawn(n):
+        """n rectangles, each with a circle in it and a line across both: FreeCAD makes no areas of these."""
+        sketch = doc.addObject("Sketcher::SketchObject", "Drawn%d" % n)
+        sketch.MakeInternals = True
+        curves, joined = [], []
+        for i in range(n):
+            x, y, w, h = i % 10 * 40 + i / 7.0, i // 10 * 30, 30 - i / 9.0, 20
+            p = [V(x, y, 0), V(x + w, y, 0), V(x + w, y + h, 0), V(x, y + h, 0)]
+            joined += [Sketcher.Constraint("Coincident", 6 * i + j, 2, 6 * i + (j + 1) % 4, 1) for j in range(4)]
+            curves += [Part.LineSegment(p[j], p[(j + 1) % 4]) for j in range(4)]
+            curves.append(Part.LineSegment(V(x + 12, y - 2, 0), V(x + 13, y + h + 2, 0)))
+            curves.append(Part.Circle(V(x + 13, y + 10, 0), V(0, 0, 1), 5))
+        sketch.addGeometry(curves, False)
+        sketch.addConstraint(joined)
+        return sketch
+
+    sizes, wrong = (1, 2, 3, 4, 6, 9, 13, 19, 27, 38, 50, 64), []
+    for sketch in map(drawn, sizes):
+        doc.recompute()
+        sketch.touch(), doc.recompute()  # (from those that are kept)
+        kept, enclosed = areas(sketch), sketch_area_fill._enclosed
+        sketch_area_fill._enclosed = looked_for
+        try:
+            sketch.touch(), doc.recompute()
+        finally:
+            sketch_area_fill._enclosed = enclosed
+        if areas(sketch) != kept or len(kept) != sketch.GeometryCount // 6 * 4:
+            wrong.append((sketch.GeometryCount, len(kept), len(areas(sketch))))
+    _print(not wrong, "areas kept as looked for, 6 to %d curves" % (6 * sizes[-1]), wrong)
+
+    sketch, reads = doc.getObject("Drawn3"), sketch_ui._content
+
+    def moved(x):
+        """The first line across moved to `x`: are the areas those of the line there?"""
+        curves = sketch.Geometry
+        curves[4] = Part.LineSegment(V(x, -2, 0), V(x + 1, 22, 0))
+        sketch.Geometry = curves
+        doc.recompute()
+        want = sorted(round(face.Area, 6) for face, _point in looked_for(sketch))
+        return sorted(round(face.Area, 6) for face in sketch.InternalShape.Faces) == want and len(want) == 12
+
+    def unreadable(_obj, _prop):
+        raise ValueError("cannot be read")
+
+    sketch_ui._content = unreadable
+    try:
+        _print(moved(10), "areas of a sketch that cannot be read", areas(sketch))
+    finally:
+        sketch_ui._content = reads
+    sketch.addProperty("App::PropertyString", "Fission180PartdownSketch")
+    sketch.Fission180PartdownSketch = "{}"
+    _print(moved(14), "areas of a sketch with a Partdown note that cannot be read", areas(sketch))
+    App.closeDocument(doc.Name)
+
 def _looked_at(doc):
     """FreeCAD's solve as a sketch opens is no change of it; a moved curve is one."""
     from fission180 import sketch_ui
@@ -513,6 +585,7 @@ def main():
     _holders()
     _put_back()
     _areas_kept()
+    _kept_as_looked_for()
     from fission180 import bodies
 
     title = doc.Name
