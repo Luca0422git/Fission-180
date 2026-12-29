@@ -31,7 +31,7 @@ import os
 
 import FreeCAD as App
 
-from . import change_log
+from . import change_log, drawing_added
 from . import drawing_core as core
 from . import drawing_dims_core as dims_core
 from . import drawing_light
@@ -858,9 +858,14 @@ def is_added(view, name, edge):
         return False
     curve = edge.Curve
     if hasattr(curve, "Radius") and hasattr(curve, "Center"):
-        return _line_key((curve.Center.x, curve.Center.y), float(curve.Radius)) in known
-    ends = [v.Point for v in edge.Vertexes]
-    return _line_key((ends[0].x, ends[0].y), (ends[-1].x, ends[-1].y)) in known
+        key = _line_key((curve.Center.x, curve.Center.y), float(curve.Radius))
+    else:
+        ends = [v.Point for v in edge.Vertexes]
+        key = _line_key((ends[0].x, ends[0].y), (ends[-1].x, ends[-1].y))
+    # (a hole now as wide as its thread was lies where that was drawn: it lost its centre marks and its row in the hole table)
+    from . import drawing_drawn
+
+    return key in known and drawing_drawn.lists_taken_off(view)
 
 
 def edge_counts(view):
@@ -2454,11 +2459,7 @@ def remove_center_mark(view, index):
     marks = center_marks(view)
     if not 0 <= index < len(marks):
         return
-    for tag in marks[index]["tags"]:
-        try:
-            view.removeCosmeticEdge(tag)
-        except Exception:
-            pass
+    drawing_added.erase(view, marks[index]["tags"])
     del marks[index]
     _save_marks(view, marks)
 
@@ -2486,20 +2487,12 @@ def circles_of(view):
 LOST_MARKS = "Fission180LostMarks"  # the marks whose circle is gone, for when it is back (Undo)
 
 
-def _erase(view, tags):
-    for tag in tags or []:
-        try:
-            view.removeCosmeticEdge(tag)
-        except Exception:
-            pass
-
-
 def _drawn_for_scale(view, tag, radius):
     """A centre mark's line reaches CENTER_EXTENSION past its circle on the paper at the
     view's scale now (after a new scale the marks stayed as long as at the old one, and the
     DXF had both)."""
     try:
-        line = view.getCosmeticEdge(tag)
+        line = view.getCosmeticEdge(drawing_added.names_now(view, [tag])[0])
         length = line.Start.distanceToPoint(line.End)
     except Exception:
         return True  # (cannot tell)
@@ -2538,7 +2531,7 @@ def follow_center_marks(view):
         at = mark["tags"] and math.hypot(mark["c"][0] - cx, mark["c"][1] - cy) < 1e-4
         at = at and _drawn_for_scale(view, mark["tags"][0], r)
         if not at or abs(mark["r"] - r) > 1e-4:
-            _erase(view, mark["tags"])
+            drawing_added.erase(view, mark["tags"])
             mark = dict(mark, tags=_mark_lines(view, (cx, cy), r), c=[cx, cy], r=r)
             changed = True
         if mark.get("src") != source:
@@ -2560,7 +2553,7 @@ def follow_center_marks(view):
             keep.append(mark)
         else:
             if mark["tags"]:
-                _erase(view, mark["tags"])
+                drawing_added.erase(view, mark["tags"])
                 changed = True
             gone.append(dict(mark, tags=[]))
     for mark in guess:
@@ -2580,7 +2573,7 @@ def follow_center_marks(view):
             i for i in free if i["kind"] == "circle" and abs(i["radius"] - r) < max(1.0, 0.5 * r)
         ]
         if not pool:
-            _erase(view, mark["tags"])
+            drawing_added.erase(view, mark["tags"])
             changed = True
             continue
         best = min(pool, key=lambda i: math.hypot(i["center"][0] - cx, i["center"][1] - cy))
@@ -2615,7 +2608,7 @@ def _carry_marks(broken):
         drawn = {}
     fresh = lines != drawn.get("lines", [])
     if fresh:
-        _erase(broken, drawn.get("tags"))
+        drawing_added.erase(broken, drawn.get("tags"))
         tags = [
             cosmetic_line(broken, V(a, b, 0), V(c, d, 0), LINE_DASHDOT, 0.18)
             for a, b, c, d in lines
@@ -2634,7 +2627,7 @@ def _carry_marks(broken):
             broken.recompute()
         return fresh
     for mark in have:
-        _erase(broken, mark["tags"])
+        drawing_added.erase(broken, mark["tags"])
     keep = [m for m in marks if not m.get("carried")]
     for c, r in wanted:
         keep.append({"tags": _mark_lines(broken, c, r), "c": list(c), "r": r, "carried": True})
@@ -2752,7 +2745,7 @@ def follow_centerlines(view):
     keep, gone = [], []
     for line in lines + lost:
         try:
-            current = view.getCenterLine(line["tag"]) if line["tag"] else None
+            current = drawing_added.centre_line(view, line["tag"])
         except Exception:
             current = None
         if current is None and line["tag"]:
@@ -2778,10 +2771,7 @@ def follow_centerlines(view):
             anchors.append(new)
         if None in anchors:
             if line["tag"]:
-                try:
-                    view.removeCenterLine(line["tag"])
-                except Exception:
-                    pass
+                drawing_added.erase(view, [line["tag"]], drawing_added.CENTRE_LINES)
                 changed = True
             if all(anchor.get("src") for anchor in line["edges"]):
                 gone.append(dict(line, tag=""))  # (drawn again when its edges are back: Undo)
@@ -2791,10 +2781,7 @@ def follow_centerlines(view):
             changed = True
         if current is None or list(current.Edges) != names:
             if current is not None:
-                try:
-                    view.removeCenterLine(line["tag"])
-                except Exception:
-                    pass
+                drawing_added.erase(view, [line["tag"]], drawing_added.CENTRE_LINES)
             line = dict(line, tag=_make_centerline(view, names, line.get("mode", 2)))
             changed = True
         keep.append(dict(line, edges=anchors))
@@ -3016,11 +3003,7 @@ def refresh_auto_marks(view, force=False):
         and old.get("lines", []) == geometry["lines"]
     ):
         return False
-    for tag in list(_get(view, "Fission180AutoTags", []) or []):
-        try:
-            view.removeCosmeticEdge(tag)
-        except Exception:
-            pass
+    drawing_added.erase(view, _get(view, "Fission180AutoTags", []))
     tags = []
     s = scale_of(view) or 1.0
     for cx, cy, r in geometry["marks"]:
@@ -3101,11 +3084,7 @@ def _extension_cosmetics(view, item):
 
 
 def _remove_extension(view, item):
-    for tag in item.get("tags", []):
-        try:
-            view.removeCosmeticEdge(tag)
-        except Exception:
-            pass
+    drawing_added.erase(view, item.get("tags"))
     if item.get("vertex"):
         try:
             view.removeCosmeticVertex(item["vertex"])
@@ -4690,8 +4669,9 @@ def delete_drawing(page):
 def export_pdf(page, path):
     """The sheet as a PDF with layers, searchable text, links and metadata
     (drawing_pdf_export.py; needs FreeCAD's GUI: TechDraw prints its own page view)."""
-    from . import drawing_pdf_export
+    from . import drawing_pdf_export, turns
 
+    turns.finish()  # (what follows the last change of the design)
     return drawing_pdf_export.export([page], path)
 
 
@@ -4711,6 +4691,9 @@ def print_pdf(page, path):
     """The sheet as TechDraw prints it (Qt's PDF writer), nothing added."""
     import TechDrawGui
 
+    from . import turns
+
+    turns.finish()
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)
@@ -4724,6 +4707,9 @@ def export_dxf(page, path, unit=None):
     """The sheet as a DXF (R12): frame and title block, every view (visible, hidden,
     centre lines on their own layers), dimensions, text, balloons and the parts list. Its
     numbers are in the drawing's units (Fusion: an inch drawing's DXF is in inches), or `unit`."""
+    from . import turns
+
+    turns.finish()
     dxf = core.DxfWriter(unit=unit or units_of(page))
     dxf.layer("SHEET", 7)
     dxf.layer("VISIBLE", 7)

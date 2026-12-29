@@ -195,12 +195,9 @@ def knurl_case():
         check("a Coil is not a pattern step", not pattern._only_cuts(builder.objects["c1"]))
 
         del pattern._DIFFERENCES[:]
-        start = work_clock.start()
-        first = pattern.feature_tools(mirror)
-        once = work_clock.since(start)
-        start = work_clock.start()
-        again = pattern.feature_tools(mirror)
-        twice = work_clock.since(start)
+        # (processor time: the first spreads over the cores, the second does not)
+        first, once = work_clock.processor(lambda: pattern.feature_tools(mirror))
+        again, twice = work_clock.processor(lambda: pattern.feature_tools(mirror))
         note("what the Mirror removed: %.2f s, again %.3f s" % (once, twice))
         check("the Mirror removes one solid", [h for _t, h in first] == ["cut"], first)
         check("kept", len(pattern._DIFFERENCES) == 1, len(pattern._DIFFERENCES))
@@ -406,12 +403,10 @@ def kernel_case():
     # the split of a compare is kept for an unchanged pair
     del rebuild._PIECES[:]
     volumes = (plate.Volume, other.Volume)
-    start = work_clock.start()
-    first = rebuild._kept_pieces(plate, other, None, volumes)
-    once = work_clock.since(start)
-    start = work_clock.start()
-    again = rebuild._kept_pieces(plate.copy(), other.copy(), None, volumes)
-    twice = work_clock.since(start)
+    first, once = work_clock.processor(lambda: rebuild._kept_pieces(plate, other, None, volumes))
+    again, twice = work_clock.processor(
+        lambda: rebuild._kept_pieces(plate.copy(), other.copy(), None, volumes)
+    )
     note("a compare's split: %.2f s, again %.3f s" % (once, twice))
     check("the split kept", len(rebuild._PIECES) == 1, len(rebuild._PIECES))
     check("the same answer again", first[:3] == again[:3] and first[5] == again[5], (first, again))

@@ -51,15 +51,16 @@ def tight_box(shape):
 # Surfaces and curves whose box OpenCASCADE works out exactly from their geometry (BndLib):
 # a shape made only of them gets its exact box from its edges and these surfaces, without
 # optimalBoundingBox's search over every face (_exact_box).
-_RULED = ("Plane", "Cylinder", "Cone")  # (their extremes lie on their edges)
+_RULED = ("Plane", "Cylinder", "Cone", "SurfaceOfExtrusion")  # (straight one way at least: their extremes lie on their edges)
+WORK = {"measured": 0}  # edges and faces measured by _exact_box (tests)
 _EXACT_CURVES = ("Line", "LineSegment", "Circle")
 
 
 def _exact_box(shape):
     """The exact box of a shape, the quick way where the geometry allows it:
-    * the extremes of a flat face, and of a cylinder or cone face (straight along its axis,
-      so linear there), lie on its edges, and the box of straight lines and circles is exact
-      (the edges' points: vertices and circle extremes, worked out here);
+    * the extremes of a flat face, and of a cylinder, cone or extruded face (straight along its
+      axis, so linear there), lie on its edges, and the box of straight lines, circles and ellipses
+      is exact (the edges' points: vertices and circle extremes, worked out here);
     * every other face (sphere, torus, free-form) and every other edge is measured with
       optimalBoundingBox, alone.
     The shape's tolerance is not added (optimalBoundingBox's useShapeTolerance False: a solid
@@ -78,15 +79,15 @@ def _exact_box(shape):
             free.append((face, _held(face, "poles", face.Surface)))
         for vertex in shape.Vertexes:
             box.add(vertex.Point)
+        bent = []
         for edge in shape.Edges:
-            _add_edge(box, edge)
-        # a free-form face lies within the box of its control points: the ones that stick out most first,
+            _add_edge(box, edge, bent)
+        # a free-form edge or face lies within the box of its control points: the ones that stick out most first,
         # and no look at those whose control points are all inside by then
-        out = {i: _sticks_out(poles, box) for i, (_face, poles) in enumerate(free)}
-        for i in sorted(out, key=out.get, reverse=True):
-            face, poles = free[i]
-            if _sticks_out(poles, box) > 0.0:
-                box.add(by_face.kept(face, "box", lambda: face.optimalBoundingBox(False, False)))
+        for one, poles in _furthest_first(bent, box):
+            box.add(one.optimalBoundingBox(False, False))
+        for one, poles in _furthest_first(free, box):
+            box.add(by_face.kept(one, "box", lambda: one.optimalBoundingBox(False, False)))
         if box.isValid():
             return box
     except Exception:
@@ -98,6 +99,15 @@ def _exact_box(shape):
     except Exception:
         pass
     return shape.BoundBox
+
+
+def _furthest_first(some, box):
+    """Those of `some` (shape, box of its control points) that stick out of `box`, which grows meanwhile."""
+    out = [_sticks_out(poles, box) for _one, poles in some]
+    for i in sorted(range(len(some)), key=out.__getitem__, reverse=True):
+        if _sticks_out(some[i][1], box) > 0.0:
+            WORK["measured"] += 1
+            yield some[i]
 
 
 def _held(face, what, surface):
@@ -120,6 +130,19 @@ def _sticks_out(poles, box):
         return math.inf
     return max(box.XMin - poles[0], box.YMin - poles[1], box.ZMin - poles[2],
                poles[3] - box.XMax, poles[4] - box.YMax, poles[5] - box.ZMax, 0.0)  # fmt: skip
+
+
+def _curve_poles(curve, kind):
+    """The box of a spline curve's control points, six numbers, or None (another curve: measured always)."""
+    if kind not in ("BSplineCurve", "BezierCurve"):
+        return None
+    try:
+        if curve.isRational() and min(curve.getWeights()) <= 0:
+            return None
+        x, y, z = zip(*map(tuple, curve.getPoles()))
+    except Exception:
+        return None
+    return min(x), min(y), min(z), max(x), max(y), max(z)
 
 
 def _add_round(box, face, kind):
@@ -175,9 +198,9 @@ def _in_range(t, lo, hi, period=2.0 * math.pi):
     return t if t <= hi + slack else None
 
 
-def _add_edge(box, edge):
+def _add_edge(box, edge, bent):
     """The edge's exact box into `box`: a line by its ends (the vertices do that), a circle
-    or arc by its extremes along x, y and z, any other curve by optimalBoundingBox (a
+    or ellipse, whole or an arc of it, by its extremes along x, y and z; any other curve goes to `bent`, to be measured (a
     degenerated edge is a point: its vertex gives it)."""
     if edge_kind.is_degenerate(edge):
         return
@@ -185,13 +208,16 @@ def _add_edge(box, edge):
     kind = type(curve).__name__ if curve is not None else ""
     if kind in ("Line", "LineSegment"):
         return
-    if kind != "Circle":
-        box.add(edge.optimalBoundingBox(False, False))
+    if kind not in ("Circle", "Ellipse"):
+        bent.append((edge, _curve_poles(curve, kind)))
         return
     import FreeCAD as App
 
-    c, r = curve.Center, curve.Radius
-    x, y = curve.XAxis, curve.YAxis
+    c = curve.Center
+    if kind == "Circle":
+        x, y = curve.XAxis * curve.Radius, curve.YAxis * curve.Radius
+    else:
+        x, y = curve.XAxis * curve.MajorRadius, curve.YAxis * curve.MinorRadius
     t0, t1 = edge.FirstParameter, edge.LastParameter
     full = (t1 - t0) >= 2.0 * math.pi - 1e-12
     for i, (xi, yi) in enumerate(((x.x, y.x), (x.y, y.y), (x.z, y.z))):
@@ -205,7 +231,7 @@ def _add_edge(box, edge):
                 angle += k * 2.0 * math.pi
                 if angle > t1:
                     continue
-            p = c + x * (r * math.cos(angle)) + y * (r * math.sin(angle))
+            p = c + x * math.cos(angle) + y * math.sin(angle)
             box.add(App.Vector(p))
 
 

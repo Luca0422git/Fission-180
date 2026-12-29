@@ -13,6 +13,9 @@ same, so nothing is decided differently: only the waiting goes. A sketch below B
 as always (asking costs more than it saves).
 """
 
+import io
+import zipfile
+
 BIG = 100  # curves
 STILL = 1e-11  # mm: a solve moves the last digit of a number that is not round (a dragged corner)
 WATCHED = ("Geometry", "Constraints", "ExternalGeo", "ExternalGeometry", "ExternalTypes")
@@ -70,7 +73,10 @@ def take_out(sketch, indices):
 
 
 def _content(sketch):
-    return bytes(sketch.dumpPropertyContent("Constraints", Compression=0)), sketch.Geometry
+    # (FreeCAD's dump is a zip file with the time in it: compared as it is, every solve that took longer
+    # than the two seconds that clock ticks in had changed the constraints, those of a big sketch above all)
+    with zipfile.ZipFile(io.BytesIO(bytes(sketch.dumpPropertyContent("Constraints", Compression=0)))) as z:
+        return [z.read(name) for name in sorted(z.namelist())], sketch.Geometry
 
 
 def _same(a, b):

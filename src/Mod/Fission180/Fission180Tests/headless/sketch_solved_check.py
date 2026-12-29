@@ -12,9 +12,15 @@ Fission180Tests/unit/test_sketch_solved_freecad.py. Prints "solved OK|BAD <what>
 4 Constraints put in and taken out by Fission 180's own steps (what a drawn rectangle snapped to, a
   used up corner, a conic) cost a few solves, not one or two for each constraint, and leave the
   sketch as one by one did, names and formulas too.
+5 The time FreeCAD writes into what it saves is no change of the sketch: a solve that took long is
+  remembered too.
+6 A dimension that would say a thing twice comes in as a driven one with two solves fewer, and the
+  search for what a refused constraint fights ends after a second.
 """
 
+import io
 import random
+import zipfile
 
 import FreeCAD as App
 import Part
@@ -249,8 +255,99 @@ def section_4():
     App.closeDocument(doc.Name)
 
 
+class Ticking(Counting):
+    """A sketch whose saved form carries another time whenever it is asked for."""
+
+    def dumpPropertyContent(self, name, **how):
+        self.__dict__["hour"] = self.__dict__.get("hour", 0) + 1
+        out = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(bytes(self._sk.dumpPropertyContent(name, **how)))) as was:
+            with zipfile.ZipFile(out, "w") as now:
+                for one in was.namelist():
+                    now.writestr(zipfile.ZipInfo(one, (2020, 1, 1, self.hour % 24, 0, 0)), was.read(one))
+        return out.getvalue()
+
+
+def section_5():
+    from fission180 import sketch_solved
+
+    doc = App.newDocument("Ticking")
+    sk = Ticking(rectangles(doc, 26))
+    sketch_solved.forget(sk)
+    codes = [sketch_solved.solve(sk) for _ in range(3)]
+    _print(codes == [0, 0, 0] and sk.solves == 1, "5 solved once, asked three times", (codes, sk.solves))
+    sk.addConstraint([Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 9.0)])
+    _print(sketch_solved.solve(sk) == 0 and sk.solves == 2, "5 a changed one is solved", sk.solves)
+    _print(abs(sk.Geometry[0].length() - 9) < 1e-7, "5 and has its new size", sk.Geometry[0].length())
+    App.closeDocument(doc.Name)
+
+
+class Open(Counting):
+    """... and switching a constraint on, off or to driven, which solve an open sketch too."""
+
+    def setDriving(self, index, driving):
+        self.solves += 1
+        return self._sk.setDriving(index, driving)
+
+    def setActive(self, index, active):
+        self.solves += 1
+        self.__dict__.setdefault("switched", set()).add(index)
+        return self._sk.setActive(index, active)
+
+
+def section_6():
+    from fission180 import sketch_constrain_tools as tools
+    from fission180 import sketch_dimension_tool as dimension
+    from fission180 import sketch_explain as explain
+    from fission180 import sketch_geometry
+
+    doc = App.newDocument("Driven")
+    sk = Open(rectangles(doc, 3))
+    width = lambda geo: Sketcher.Constraint("DistanceX", geo, 1, geo, 2, 10.0)  # noqa: E731
+    sk.addConstraint([width(0)])
+    sk.solve()
+    places, before = sketch_geometry.snapshot(sk), said(sk)
+    again = Sketcher.Constraint("DistanceX", 2, 2, 2, 1, 10.0)  # (the opposite side)
+    sk.solves = 0
+    refused = tools.add_forms(sk, "Sketch Dimension", [[again]], solve=False)
+    full = sk.solves
+    _print(not refused.ok and len(sk.Constraints) - 1 in refused.culprits, "6 the width is set already", refused.text)
+    _print(said(sk) == before, "6 nothing of the try is left")
+    sk.solves = 0
+    index = dimension.add_driven(sk, again)
+    _print(sk.solves <= 2, "6 a driven dimension: two solves", sk.solves)
+    _print(
+        index == len(before) and not sk.Constraints[index].Driving and abs(sk.Constraints[index].Value - 10) < 1e-9,
+        "6 it is driven and shows the size",
+        said(sk)[-1],
+    )
+    _print(not sketch_geometry.moved(sk, places), "6 no curve moved")
+    _print(sk.solve() == 0 and not sk.RedundantConstraints, "6 the sketch is sound", state(sk)[:3])
+    sk.delConstraint(index, True)
+    sk.solves = 0
+    other = tools.add_forms(sk, "Sketch Dimension", [[again]])
+    _print(sk.solves == full + 1, "6 the caller solves: one fewer", (full, sk.solves))
+    _print((other.text, other.culprits) == (refused.text, refused.culprits), "6 and the same is said")
+    _print(sk.solve() == 0 and said(sk) == before, "6 the sketch is as it was")
+
+    # a corner far off, both ways: the solver finds no solution or names nothing
+    first = len(sk.Constraints)
+    sk.addConstraint([width(4), Sketcher.Constraint("DistanceX", 6, 2, 6, 1, 4.0)])
+    sizes, places = tools._sizes(sk), sketch_geometry.snapshot(sk)
+    found = tools._fights(sk, [first + 1], sizes, places)
+    _print(first in found and len(sk.switched) > 1, "6 what it fights is found", (found, sk.switched))
+    sk.switched.clear()
+    seconds, explain.PROBE_SECONDS = explain.PROBE_SECONDS, -1.0
+    try:
+        found = tools._fights(sk, [first + 1], sizes, places)
+    finally:
+        explain.PROBE_SECONDS = seconds
+    _print(found == [] and not sk.switched, "6 no time left: no more tries", (found, sk.switched))
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for section in (section_1, section_3, section_4):
+    for section in (section_1, section_3, section_4, section_5, section_6):
         try:
             section()
         except Exception as exc:

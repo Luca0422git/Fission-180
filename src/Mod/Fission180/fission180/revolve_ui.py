@@ -1032,6 +1032,7 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         self.formula_error = ""  # a formula typed in a field that is no value
         self._last_handle = "angle"  # the handle dragged last (typed numbers go to its value)
         self.dirty = False
+        self._solid = bodies_row_ui.TestSolid()  # what the change is tested with
         self._geometry_changed = False
         self.active = "profiles"
         self.handles = {}
@@ -1323,12 +1324,16 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         self._show_active()
         self._show_bodies_row()
 
+    def _tool(self):
+        picks = list(self.profiles), self.axis
+        return self._solid.of(
+            picks, self.options, lambda: revolve.tool_shape(self.profiles, self.axis, self.options)
+        )
+
     def _test_bodies(self):
         """The Objects To Cut row: which bodies the revolve's solid is in."""
         if self.options.get("operation") in ("join", "cut", "intersect"):
-            self.bodies_row.update(
-                lambda: revolve.tool_shape(self.profiles, self.axis, self.options), self.target
-            )
+            self.bodies_row.update(self._tool, self.target)
 
     def _show_bodies_row(self):
         if getattr(self, "bodies_row", None) is None:
@@ -1396,7 +1401,8 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         self._refresh_picks()
         self._next_field()
         self._collect()
-        self._auto_operation()
+        if not self.profiles or not self.axis:
+            self._auto_operation()  # (else the preview asks, right below)
         if self.profiles and self.axis:
             self._picks_changed()
             # Started from a selection: the preview is there when the dialog appears.
@@ -2219,7 +2225,7 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
             return  # join or cut is known once the axis is there
         else:
             try:
-                tool = revolve.tool_shape(self.profiles, self.axis, self.options)
+                tool = self._tool()
             except Exception:
                 return
             wanted = extrude_bodies.auto_into(self.doc, tool, self.target)[0]
@@ -2234,7 +2240,8 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         self._update_visibility()
         self._collect()
         self.show_formulas()
-        self._auto_operation()
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, _apply, so the
+        # digits of a typed value and the moves of a drag do not each wait for it; as in Extrude)
         self.dirty = True
         if new_geometry:
             self._geometry_changed = True
@@ -2272,6 +2279,12 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
             return False
 
     def _apply(self):
+        """The change worked in: the operation proposed for it, then the step."""
+        with self._solid:
+            self._auto_operation()
+            self._apply_now()
+
+    def _apply_now(self):
         if not self.profiles or self.axis is None:
             return
         if self.options["type"] == "to" and not self.options.get("to"):

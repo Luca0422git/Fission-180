@@ -117,8 +117,21 @@ def centre_of_a_wavy_block():
 
     area = integral(high)
     want = V(integral(lambda x: x * high(x)) / area, 10, integral(lambda x: high(x) ** 2 / 2) / area)
-    com = analysis.make_com(doc, [body])
-    doc.recompute()
+    # (what takes long is read before, in pieces, so that the window can live: Center of Mass on a big body
+    # stood still for eight seconds, 2026-12-29)
+    from fission180 import volume_exact
+
+    read, real = [], volume_exact._share_steps
+    volume_exact._share_steps = lambda *args: read.append(1) or real(*args)
+    try:
+        pieces = list(analysis.measure_ahead([body]))
+        faces = len(read)
+        com = analysis.make_com(doc, [body])
+        doc.recompute()
+    finally:
+        volume_exact._share_steps = real
+    check("read ahead in pieces", len(pieces) > faces > 3 and pieces[-1] == 1, faces, pieces)
+    check("then the analysis only adds up", len(read) == faces, len(read), faces)
     check("the centre of a free-form block", (com.Position - want).Length < 2e-5, com.Position, want)
     volume = body.Shape.Solids[0].Volume
     from fission180 import mass_exact
@@ -182,6 +195,82 @@ def material_of_a_mesh():
     check("saved and opened", material.key_of(doc.getObject("Cube")) == key)
     App.closeDocument(doc.Name)
     os.remove(path)
+
+
+# -- Properties --------------------------------------------------------------------------------------
+def measured_once():
+    """Properties measures a body again only when the body or its place changed, also when that happens between
+    two pieces of the measuring (2026-12-29: the list of a big design took seconds at every dialog opened)."""
+    from fission180 import mass_exact, material, properties_ui
+
+    doc = App.newDocument("MeasuredOnce")
+    doc.UndoMode = 1
+    part = doc.addObject("App::Part", "Holder")
+    found = []
+    for name, size in (("Inside", (10, 20, 30)), ("Beside", (4, 5, 6))):
+        body = doc.addObject("PartDesign::Body", name)
+        if name == "Inside":
+            part.addObject(body)
+        cube = body.newObject("PartDesign::AdditiveBox", name + "Box")
+        cube.Length, cube.Width, cube.Height = size
+        body.Tip = cube
+        found.append(body)
+    inside, beside = found
+    doc.recompute()
+    asked, real = [], mass_exact.solid_properties
+    mass_exact.solid_properties = lambda solid: asked.append(1) or real(solid)
+
+    def numbers():
+        del asked[:]
+        got = properties_ui.gather(doc, found)[0]
+        return got, len(asked)
+
+    try:
+        first, n = numbers()
+        check("two bodies measured", n == 2 and near(first["volume"], 6120), n, first["volume"])
+        again, n = numbers()
+        check("asked again: none", n == 0 and again == first, n, again)
+        part.Placement = App.Placement(V(100, 0, 0), App.Rotation(V(0, 0, 1), 90))
+        moved, n = numbers()
+        want = V(6000 * 90 + 120 * 2, 6000 * 5 + 120 * 2.5, 6000 * 15 + 120 * 3) * (1 / 6120.0)
+        check("its component moved: that one", n == 1 and (V(*moved["center"]) - want).Length < 1e-6, n, moved["center"])
+        material.assign(inside, "aluminium")
+        light, n = numbers()
+        kg = 6000 * material.density_of("aluminium") + 120 * material.density_of(material.default_key())
+        check("another material: none, another mass", n == 0 and near(light["mass"], kg), n, light["mass"], kg)
+        doc.recompute()  # (a body given a material is computed again)
+        numbers()
+        doc.openTransaction("Longer")
+        doc.BesideBox.Length = 8
+        doc.recompute()
+        doc.commitTransaction()
+        longer, n = numbers()
+        check("a changed body: that one", n == 1 and near(longer["volume"], 6240), n, longer["volume"])
+        doc.undo()
+        back, _n = numbers()
+        check("Undo", back == light, back["volume"], light["volume"])
+
+        properties_ui._MEASURED.clear()
+        steps = properties_ui.measure_steps(beside)
+        next(steps)
+        doc.openTransaction("Longer")
+        doc.BesideBox.Length = 8
+        doc.recompute()
+        doc.commitTransaction()
+        pieces = 1 + sum(1 for _piece in steps)
+        check("measured in pieces", pieces >= 3, pieces)
+        now = properties_ui.measure(beside)[0]
+        check("changed between two of them", near(now["volume"], 240) and near(now["box"][3], 8), now)
+        doc.undo()
+        now = properties_ui.measure(beside)[0]
+        steel = material.density_of(material.default_key())
+        check("and undone", near(now["volume"], 120) and near(now["mass"], 120 * steel), now)
+    finally:
+        mass_exact.solid_properties = real
+    App.closeDocument(doc.Name)
+    properties_ui._keep(("Other", "Body"), None)
+    check("a closed design is let go", not [k for k in properties_ui._MEASURED if k[0] == "MeasuredOnce"])
+    properties_ui._MEASURED.clear()
 
 
 # -- animation ---------------------------------------------------------------------------------------
@@ -253,6 +342,7 @@ CASES = (
     centre_of_a_wavy_block,
     stitch_over_a_gap,
     material_of_a_mesh,
+    measured_once,
     trail_pulled,
     older_decal,
 )

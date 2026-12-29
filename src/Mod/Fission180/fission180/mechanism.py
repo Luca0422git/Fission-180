@@ -363,6 +363,12 @@ class Mechanism:
         return contact
 
     # -- what it is ----------------------------------------------------------------------------
+    def one_body(self, joint):
+        """True when rigid joints, rigid groups or the ground hold the two components of `joint` to
+        each other."""
+        one, other = (self._body.get(p.Name) for p in (joints.part1(joint), joints.part2(joint)))
+        return one is not None and one == other
+
     def whole(self):
         """True when a drag of the part needs the whole mechanism: it hangs on several joints,
         or on a closed loop, or a joint is locked."""
@@ -658,14 +664,18 @@ def _joined(joint, left, tries, without=(), held=(), until=None, flipped=(), alo
     if alone:
         without = [*without, *_beside(joint.Document, left, without)]
     mech = Mechanism(part, held=held, open_=left, without=without, flipped=flipped)
+    if mech.one_body(joint):  # (rigid joints hold its two components to each other in another place)
+        return mech, float("inf")
     mine = [j for j in mech.apart if j.a in mech.core.index and j.b in mech.core.index]
     if not mech.core.closed or len(mine) < len(mech.apart):
         return none
     if not mine:
         return (mech, 0.0) if joint.Name in mech.core.joints else none
-    if mech.core.n == 0:
-        return none
     goal, best, began = mech.core.joining(mine), None, mech.core.state
+    if mech.core.n == 0:  # nothing of it can move: what does not hold where it stands cannot hold
+        if not all(_solver_holds(j) for j in held):
+            return none
+        return mech, float(np.abs(goal(began)[0]).max()) / mech.core.size
     for attempt in range(tries):
         if attempt > 1 and until is not None and time.monotonic() > until:
             break
@@ -683,6 +693,20 @@ def _joined(joint, left, tries, without=(), held=(), until=None, flipped=(), alo
             break
     mech.core.state = best[1]
     return mech, best[0]
+
+
+def _solver_holds(joint):
+    """Whether FreeCAD's solver keeps this joint at its value too (joints._holding): it would turn
+    another one back instead, and find a place where ours says there is none."""
+    return joints.is_locked(joint) or (joint.JointType in joints.HOLDABLE and joints.in_loop(joint))
+
+
+def stiff(joint):
+    """True when the two components of `joint` are one body (one_body) and every joint holds where
+    the parts stand: it cannot go anywhere."""
+    if core is None or joints.broken_joints(joint.Document):
+        return False
+    return Mechanism(joints.part1(joint)).one_body(joint)
 
 
 RIVAL_TIME = 1.5  # s that looking for the joints that fight may take

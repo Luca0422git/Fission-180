@@ -66,6 +66,7 @@ Only inside corners: a round on an outside edge that runs off a face would eat t
 Fission 180 holds at the largest size that fits (Luca's decision, scenario limits_fillet).
 """
 
+import functools
 import math
 
 from . import blend, edge_faces, edge_kind, fillet_core, flat_faces
@@ -329,6 +330,22 @@ class _Piece:
             return None
         return solid, area
 
+    def tool_at(self, kind, hair, margin, start, angle):
+        """tool()'s part round one open end of a circle's arc (`start`, else its end): from `margin` past it to
+        `angle` (radians) along the edge. None when it cannot be made."""
+        rest = angle - self.angle
+        made = self.tool(kind, hair, *((margin, rest) if start else (rest, margin)))
+        return made and made[0]
+
+    def covered(self, tool, places=10):
+        """True when `tool` holds the edge from one end to the other: a round that leaves out a piece of its edge is a
+        sound solid all the same, and nothing else would say so."""
+        point = self.frame["point"]
+        return all(
+            tool.isInside(self._moved(point, (k + 0.5) / places - 0.5), 1e-7, False)
+            for k in range(places)
+        )
+
     def landing(self, kind, along=ALONG, across=ACROSS):
         """Points on the two strips the blend lands on, each with its face (0 / 1):
         `along` places along the edge, at the fractions `across` of the strip's width."""
@@ -463,15 +480,36 @@ def _half_space(point, normal, size):
     return box
 
 
-def _clip(shape, tool, point, out, own, size):
-    """`tool` cut off at the open end `point` (the edge leaves it along `out`) by the flat
-    faces that meet there, keeping the edge's side of each. None when no flat face ends
-    it (a curved face, or faces the edge runs along)."""
-    faces = _end_faces(shape, point, own)
-    if not faces:
+def _comes_back(piece, point, out, normal):
+    """The angle (radians) along a circle's arc from its open end `point` (left along `out`) to where the arc comes back
+    through the plane there across `normal`, or None when it does not: three quarters round a box's corner run through
+    the plane of the wall they end on once more, half way."""
+    if piece.kind != "circle":
         return None
-    cut = 0
-    for face in faces:
+    arm = point - piece.center
+    angle = 2.0 * math.atan2(-arm.Length * normal.dot(out), normal.dot(arm)) % (2.0 * math.pi)
+    return angle if 1e-6 < angle < piece.angle - 1e-6 else None
+
+
+def _ended(tool, piece, start, normal, size, near):
+    """`tool`, swept along `piece`, cut off at the edge's open end (its `start`, else its end) by the plane there across
+    `normal`: what `normal` points to is gone. `near(angle)`: the tool's part from that end on, `angle` along the arc.
+    """
+    point, out = (piece.start, piece.out_start) if start else (piece.end, piece.out_end)
+    again = _comes_back(piece, point, out, normal)
+    if again is None:
+        return tool.common(_half_space(point, normal, size))
+    # the plane ends the tool here only: all beyond it was two thirds of the round, which stayed sharp
+    beyond = near(again / 2.0).common(_half_space(point, normal * -1.0, size))
+    return tool.cut(beyond) if beyond.Solids else tool
+
+
+def _walls(shape, piece, start):
+    """The ways out of the flat faces an open end of the edge runs into (its `start`, else its end), each turned the
+    way the edge leaves. None when there is none, or a curved face."""
+    point, out = (piece.start, piece.out_start) if start else (piece.end, piece.out_end)
+    found = []
+    for face in _end_faces(shape, point, piece.faces):
         if not flat(face):
             return None
         try:
@@ -484,15 +522,48 @@ def _clip(shape, tool, point, out, own, size):
         along = normal.dot(out)
         if abs(along) < math.sin(math.radians(1.0)):
             continue  # the edge runs along this face: it does not end the blend
-        keep_away_from = normal if along > 0 else normal * -1.0
+        found.append(normal if along > 0 else normal * -1.0)
+    return found or None
+
+
+def _far_enough(piece, kind, hair, start, walls, margin, most):
+    """`margin` (mm, radians round a circle), or as many times it as the swept section needs to be past the `walls` of
+    an open end as a whole; None when `most` does not do. Where a wall slants away from the edge, a tool that ends too
+    soon leaves a sliver of the corner standing, and that is a sound solid too."""
+    marks, frame = piece.marks(kind), piece.frame
+    push = _unit(frame["normals"][0] + frame["normals"][1])
+    if marks is None or push is None:
+        return None
+    point = piece.start if start else piece.end
+    corner = frame["point"] + push * (hair if frame["convex"] else -hair)
+    steps = 8
+    spots = [
+        corner + (marks["p1"] - corner) * (i / steps) + (marks["p2"] - corner) * (j / steps)
+        for i in range(steps + 1)
+        for j in range(steps + 1 - i)
+    ]
+    whole = piece.angle if piece.kind == "circle" else piece.length
+    while margin <= most * (1.0 + 1e-9):
+        turn = (0.5 + margin / whole) * (-1.0 if start else 1.0)
+        there = [piece._moved(spot, turn) - point for spot in spots]
+        if all(any(spot.dot(wall) > -1e-7 for wall in walls) for spot in there):
+            return margin
+        if margin >= most:
+            break
+        margin = min(margin * 2.0, most)
+    return None
+
+
+def _clip(tool, piece, start, walls, size, near):
+    """`tool` cut off at an open end of the edge (_ended) by its `walls` (_walls), or None."""
+    for wall in walls or ():
         try:
-            tool = tool.common(_half_space(point, keep_away_from, size))
+            tool = _ended(tool, piece, start, wall, size, near)
         except Exception:
             return None
         if tool.isNull() or not tool.Solids:
             return None
-        cut += 1
-    return tool if cut else None
+    return tool
 
 
 def _lands(piece, kind):
@@ -616,23 +687,32 @@ def build(kind, shape, items):
     tool, expected = None, 0.0
     for piece, free_start, free_end in chain:
         if piece.kind == "line":
-            margin = size + 1.0
+            margin, most = size + 1.0, reach
         else:
             # a little further round, never past the other end
-            margin = min(math.radians(10.0), (2.0 * math.pi - piece.angle) / 3.0)
-        made = piece.tool(kind, hair, margin if free_start else 0.0, margin if free_end else 0.0)
+            most = (2.0 * math.pi - piece.angle) / 3.0
+            margin = min(math.radians(10.0), most)
+        margins, walls = [], []
+        for start, free in ((True, free_start), (False, free_end)):
+            walls.append(_walls(shape, piece, start) if free else [])
+            if walls[-1] is None:
+                return None
+            margins.append(
+                _far_enough(piece, kind, hair, start, walls[-1], margin, most) if free else 0.0
+            )
+            if margins[-1] is None:
+                return None
+        made = piece.tool(kind, hair, *margins)
         if made is None:
             return None
         solid, area = made
-        own = piece.faces
-        if free_start:
-            solid = _clip(shape, solid, piece.start, piece.out_start, own, reach)
+        for start, ending, past in zip((True, False), walls, margins):
+            near = functools.partial(piece.tool_at, kind, hair, past, start)
+            solid = _clip(solid, piece, start, ending, reach, near)
             if solid is None:
                 return None
-        if free_end:
-            solid = _clip(shape, solid, piece.end, piece.out_end, own, reach)
-            if solid is None:
-                return None
+        if not piece.covered(solid):
+            return None
         expected += area * piece.length
         try:
             tool = solid if tool is None else tool.fuse(solid)
@@ -1284,27 +1364,40 @@ def overhang(kind, shape, items):
                 ("end", piece.end, piece.out_end, plan[(id(piece), "end")]),
             ]
             margins = []
-            for _side, point, out, how in ways:
+            for side, point, out, how in ways:
                 margin = _margin(shape, piece, point, out, how, extent)
                 if margin is None:
                     return None
                 if piece.kind == "circle" and how[0] != "joined":
-                    margin = min(math.radians(10.0), (2.0 * math.pi - piece.angle) / 3.0)
+                    most, start = (2.0 * math.pi - piece.angle) / 3.0, side == "start"
+                    walls = {"mitre": [how[-1]], "square": [out]}.get(how[0])
+                    if walls is None:
+                        walls = _walls(shape, piece, start)
+                    margin = min(math.radians(10.0), most)
+                    margin = walls and _far_enough(piece, kind, hair, start, walls, margin, most)
+                    if not margin:
+                        return None
                 margins.append(margin)
         made = piece.tool(kind, hair, margins[0], margins[1])
         if made is None:
             return None
         solid = made[0]
-        for _side, point, out, how in ways:
+        for (side, _point, _out, how), margin in zip(ways, margins):
+            near = functools.partial(piece.tool_at, kind, hair, margin, side == "start")
             try:
                 if how[0] == "free":
-                    solid = _clip(shape, solid, point, out, piece.faces, reach)
+                    ending = _walls(shape, piece, side == "start")
+                    if ending is None:
+                        return None
+                    solid = _clip(solid, piece, side == "start", ending, reach, near)
                 elif how[0] == "mitre":
-                    solid = solid.common(_half_space(point, how[1], reach))
+                    solid = _ended(solid, piece, side == "start", how[1], reach, near)
             except Exception:
                 return None
             if solid is None or solid.isNull() or not solid.Solids:
                 return None
+        if not piece.covered(solid):
+            return None
         try:
             tool = solid if tool is None else tool.fuse(solid)
         except Exception:

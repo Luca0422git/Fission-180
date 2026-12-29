@@ -2525,9 +2525,9 @@ def check_big_handover(doc, out):
             job._thread.join(0.01)
             continue
         stage = job.stage
-        t = time.perf_counter()
+        t, worked = time.perf_counter(), time.thread_time()
         job.poll()
-        turns.append((time.perf_counter() - t, stage))
+        turns.append((time.thread_time() - worked, stage, time.perf_counter() - t))
     out.append(("solved", job.state == "done", job.message))
     if job.state != "done":
         return
@@ -2536,16 +2536,18 @@ def check_big_handover(doc, out):
     limit = BIG_TURN_LIMIT
     out.append(
         (
-            "%d nodes: the longest turn on the window's thread %.2f s (%s; at most %.2f s)"
-            % (nodes, longest[0], longest[1], limit),
-            nodes > 40000 and longest[0] <= limit,
+            "%d nodes: the longest turn on the window's thread %.2f s (%s; at most %.2f s; by the clock %.2f s)"
+            % (nodes, longest[0], longest[1], limit, max(t[2] for t in turns)),
+            nodes > 40000 and longest[0] <= limit and max(t[2] for t in turns) <= 4 * limit,
             sorted(turns, reverse=True)[:6],
         )
     )
 
 
 # the longest turn a big study may take on the window's thread (s): 0.23 s in the Claude sandbox
-# (4 cores); the old code took 2.2 s there on the same 156 000 nodes
+# (4 cores); the old code took 2.2 s there on the same 156 000 nodes. The thread's own work counts:
+# with four other programs beside it on the same cores the clock said 0.85 s (2026-12-29). The clock's
+# limit is four times as much, for a turn that waits instead of working.
 BIG_TURN_LIMIT = 0.6
 
 

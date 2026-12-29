@@ -10,7 +10,9 @@ The coil is one step "Coil 1" (no sketch of its own). Undo / redo. Double-click 
 timeline: Section Size 1.5, OK.
 Second use: a Box 40 x 40 x 30 next to it, then Coil from its selected top face, centre
 (60, 0), diameter 20, height -20: running down into the block, Fusion switches to Cut by
-itself (the coil's turns are cut into the block). Cancel and Esc change nothing.
+itself (the coil's turns are cut into the block). Opened again from the timeline it lists the
+block it cuts, and stands there before the bodies are looked through; a change asks for them once.
+Cancel and Esc change nothing.
 
 Hand-derived volumes (Pappus: section area x the path its centre travels round the axis,
 FreeCAD's coil sweeps the upright section, so rising adds nothing):
@@ -59,7 +61,23 @@ def new_design():
     h.fit()
 
 
+def watch_questions():
+    """Every time the bodies around the coil are looked through: for which shape and state of the design, and
+    whether the dialog stood there by then."""
+    from fission180 import change_log, coil
+
+    asked, look = [], coil.auto_into
+
+    def counted(doc, ref, options, lead=None):
+        shape = sorted((k, repr(v)) for k, v in options.items() if k not in ("operation", "into", "bodies"))
+        asked.append((shape, change_log.number(doc), bool(Gui.Control.activeDialog())))
+        return look(doc, ref, options, lead)
+
+    s["asked"], coil.auto_into = asked, counted
+
+
 def coil_start():
+    watch_questions()
     h.check("nothing selected", not Gui.Selection.getSelectionEx())
     pi.menu("Coil")
 
@@ -330,6 +348,10 @@ def coil2_cut():
     removed = s["before"] - vol()
     whole = 90.0 * PI * PI  # circle d2 inside D20, 5 turns
     h.check("nearly the whole coil is cut out", 0.93 * whole < removed < whole, (removed, whole))
+    asked = [(shape, number) for shape, number, _shown in s["asked"]]
+    h.check("the bodies around it were looked through", len(asked) > 5, len(asked))
+    again = sum(a == b for a, b in zip(asked, asked[1:]))
+    h.check("once for each change, not for the operation and again for the row", again == 0, (again, len(asked)))
     h.shot("4-cut-coil")
     h.task_button("OK")
 
@@ -339,6 +361,25 @@ def coil2_kept():
     h.check("Coil 2 in the timeline", "Coil 2" in ui.timeline_titles(), ui.timeline_titles())
     s["volume"] = vol()
     s["count"] = len(App.ActiveDocument.Objects)
+    del s["asked"][:]
+    h.check("double-click Coil 2", ui.double_click_timeline("Coil 2"), ui.timeline_titles())
+
+
+def coil2_edit():
+    p = panel()
+    h.check("editing the cut", p is not None and p.editing and p.operation.currentText() == "Cut")
+    if p is None:
+        return
+    shown = [there for _shape, _number, there in s["asked"]]
+    h.check("the dialog stands there before the bodies are looked through", shown and all(shown), shown)
+    block = pi.steps_of("SubtractiveHelix")[0].getParentGeoFeatureGroup()
+    h.check("its row lists the block", p.bodies_row.listed("cut") == [block.Name], p.bodies_row.listed("cut"))
+    h.check("in words too", block.Label in p.bodies_row.names.text(), p.bodies_row.names.text())
+    h.task_button("Cancel")
+
+
+def coil2_left():
+    h.check("Cancel leaves the cut", pi.no_dialog() and near(vol(), s["volume"]), vol())
     h.fit()
 
 
@@ -424,6 +465,8 @@ h.run(
         coil2_down,
         coil2_cut,
         coil2_kept,
+        coil2_edit,
+        coil2_left,
         cancel_start,
         cancel_plane,
         cancel_centre,
