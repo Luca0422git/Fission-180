@@ -67,6 +67,7 @@ import time
 from . import handle_look_core, log, pointer, warn
 from . import vr_math as m
 from . import vr_scene_core as core
+from . import vr_scene_find
 
 REFRESH_S = 3.0  # how often the scene is searched again anyway (a handle shown by a switch)
 LAST_CHILD_EVERY = 5  # pictures: how often the scene's last child is looked at (a handle swapped)
@@ -78,6 +79,8 @@ LABELS = "Fission180VrLabels"  # ... and dimension labels told VR's focal distan
 MARKERS = "Fission180VrMarkers"  # the one scale all the joints' origins share while VR runs (_Markers)
 LABEL_TYPE = "SoDatumLabel"  # FreeCAD's dimension label (Gui::SoDatumLabel)
 SHIFT_TYPE = "SoZoomTranslation"  # where Sketcher draws a constraint icon
+# what is looked for in the design's scene (Scene._look_through)
+QUESTIONS = KITS, ON_TOP, LABELS_SHOWN, SHIFTS = "handle", "on-top node", "dimension label", "constraint icon"
 
 _STATE = {"scene": None, "told": set()}
 
@@ -291,8 +294,7 @@ class _Markers:
 
     def take(self, groups):
         """These ({_Kit.marker: [_Kit]}) from now on; those not among them are given back."""
-        for key in [k for k, (kits, _reach) in self.groups.items()
-                    if [_key(kit.kit) for kit in groups.get(k, ())] != [_key(kit.kit) for kit in kits]]:
+        for key in [k for k, (kits, _reach) in self.groups.items() if groups.get(k) != kits]:  # (the very same ones)
             self._give_back(self.groups.pop(key)[0])
         for key, kits in groups.items():
             if key not in self.groups:
@@ -539,6 +541,7 @@ class Scene:
         self._probe_set = None  # where the probe was put last
         self._matrix = coin.SoGetMatrixAction(coin.SbViewportRegion(100, 100))
         self.markers = _Markers(coin, self._matrix)
+        self.finder = None  # vr_scene_find.Finder: what was found where (made when the scene is first searched)
         self._kit_type = coin.SoType.fromName("SoShapeScale")
         self._label_type = coin.SoType.fromName(LABEL_TYPE)
         self._shift_type = coin.SoType.fromName(SHIFT_TYPE)  # (bad until the Sketcher is loaded)
@@ -645,6 +648,46 @@ class Scene:
             copies.append(coin.cast(copy, "SoFullPath"))
         return copies
 
+    def _look_through(self, node):
+        """All of a branch of the scene, for vr_scene_find.Finder: {question: [(way down from `node`, what was found)]}."""
+        coin, found, used = self.coin, {question: [] for question in QUESTIONS}, []
+
+        def note(question, path, inside=None):
+            way = tuple(path.getIndex(i) for i in range(1, path.getLength()))
+            if inside is not None:  # (a dragger's path, then the part's inside it)
+                way += tuple(inside.getIndex(i) for i in range(1, inside.getLength()))
+            found[question].append((way, (inside or path).getTail()))
+
+        def search(node, **what):
+            paths = self._search(node, **what)
+            used.extend(paths)
+            return paths
+
+        try:
+            if not self._kit_type.isBad():
+                for path in search(node, kind=self._kit_type):
+                    note(KITS, path)
+                for dragger in search(node, kind=coin.SoDragger.getClassTypeId()):
+                    for inside in search(dragger.getTail(), kind=self._kit_type, everywhere=True):
+                        note(KITS, dragger, inside)
+            for path in search(node, name=handle_look_core.ON_TOP_NAME, everywhere=True):
+                note(ON_TOP, path)
+            for question, kind in ((LABELS_SHOWN, self._label_type), (SHIFTS, self._shift_type)):
+                for path in search(node, kind=kind) if not kind.isBad() else ():  # (those shown)
+                    note(question, path)
+        finally:
+            _unref(used)
+        return found
+
+    def _path_to(self, scene, way):
+        """The path from the scene down `way`; the caller owns it (_unref)."""
+        path = self.coin.SoPath(scene)
+        path.ref()
+        full = self.coin.cast(path, "SoFullPath")
+        for number in way:
+            full.append(number)
+        return full
+
     def _find(self, scene):
         """The kits drawn (a dragger's parts all: a grab swaps them), Fission's on-top nodes and
         the sketch's dimension labels and constraint icons shown. Those found last time are kept
@@ -654,54 +697,42 @@ class Scene:
         kept = dict((_key(kit.kit), kit) for kit in self.kits + many)
         kept_bands = dict((_key(band.node), band) for band in self.bands)
         kept_placed = dict((_key(one.node), one) for one in self.labels + self.shifts)
-        kits, bands, labels, shifts, used, seen_kits = [], [], [], [], [], set()
+        used = []
         if self._shift_type.isBad():  # (the Sketcher loads when a sketch is first opened)
             self._shift_type = coin.SoType.fromName(SHIFT_TYPE)
-        try:
-            if not self._kit_type.isBad():
-                paths = self._search(scene, kind=self._kit_type)
-                used += paths
-                draggers = self._search(scene, kind=coin.SoDragger.getClassTypeId())
-                used += draggers
-                for dragger in draggers:
-                    inside = self._search(dragger.getTail(), kind=self._kit_type, everywhere=True)
-                    used += inside
-                    for one in inside:  # (the dragger's path, then the part's inside it)
-                        full = dragger.copy()
-                        full.ref()
-                        used.append(full)
-                        for i in range(1, one.getLength()):
-                            full.append(one.getIndex(i))
-                        paths.append(coin.cast(full, "SoFullPath"))
-                for path in paths:
-                    kit = path.getTail()
-                    key = _key(kit)
-                    if key in seen_kits:
-                        continue
-                    seen_kits.add(key)
-                    if key in kept:
-                        kits.append(kept.pop(key))
-                        continue
-                    try:
-                        kits.append(_Kit(kit, path, coin))
-                    except Exception as exc:
-                        _once("kit", "a handle VR cannot size: %s" % exc)
-            for path in self._search(scene, name=handle_look_core.ON_TOP_NAME, everywhere=True):
-                used.append(path)
-                key = _key(path.getTail())
-                bands.append(kept_bands.pop(key) if key in kept_bands else _Band(path.getTail()))
-            for kind, cls, found in ((self._label_type, _Label, labels), (self._shift_type, _Shift, shifts)):
-                if kind.isBad():
+            if not self._shift_type.isBad():
+                self.finder = None  # (what is known of the scene does not say where these are)
+        if self.finder is None:
+            self.finder = vr_scene_find.Finder(self._look_through, _key, QUESTIONS, everywhere=(ON_TOP,))
+
+        def those(question, known, make):
+            """One for each node found: the one of last time, or a new one."""
+            out, seen = [], set()
+            for way, node in found[question]:
+                key = _key(node)
+                if key in seen:
                     continue
-                seen = set()
-                for path in self._search(scene, kind=kind):  # (those shown)
+                seen.add(key)
+                one = known.pop(key, None)
+                if one is not None and question != ON_TOP and one.full.getLength() != one.length:
+                    known[key], one = one, None  # (Coin cut its path: it was taken out and put back. Let go below)
+                if one is None:
+                    path = self._path_to(scene, way)
                     used.append(path)
-                    key = _key(path.getTail())
-                    if key in seen:
+                    try:
+                        one = make(node, path)
+                    except Exception as exc:
+                        _once(question, "a %s VR cannot size: %s" % (question, exc))
                         continue
-                    seen.add(key)
-                    found.append(kept_placed.pop(key) if key in kept_placed
-                                 else cls(path.getTail(), path, coin, self._matrix))
+                out.append(one)
+            return out
+
+        try:
+            found = self.finder.find(scene)
+            kits = those(KITS, kept, lambda node, path: _Kit(node, path, coin))
+            bands = those(ON_TOP, kept_bands, lambda node, path: _Band(node))
+            labels = those(LABELS_SHOWN, kept_placed, lambda node, path: _Label(node, path, coin, self._matrix))
+            shifts = those(SHIFTS, kept_placed, lambda node, path: _Shift(node, path, coin, self._matrix))
             groups = {}
             for kit in kits:
                 if kit.marker is not None:

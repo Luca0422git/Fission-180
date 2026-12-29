@@ -30,6 +30,7 @@ Kept holds a value per object and forgets those a change reached. Without the wa
 """
 
 import itertools
+import time
 
 HOLDERS = ("App::Part", "PartDesign::Body", "App::Origin", "Assembly::AssemblyObject")
 # FreeCAD's mark on a component when something in it was shown or hidden: no one shows it
@@ -338,6 +339,9 @@ def typed(doc):
     return list(log.typed)
 
 
+LOOK_S = 0.002  # one look at a few of the kept values (Kept.look): not felt between two pictures
+
+
 class Kept:
     """What one reader keeps of each object: values(doc) is the dictionary {name: value} without
     those a change has reached since; the reader fills in what is missing. errors False: for
@@ -373,14 +377,25 @@ class Kept:
             seen[obj.Name] = True
         return found
 
-    def some_again(self, doc, count):
-        """Read `count` of the objects anew the next time, whatever the log says: a few at every
-        look while nothing happens, so all of them in turn."""
-        entry = self._of.get(doc.Name)
-        if entry is None:
-            return
-        for name in list(entry[1])[:count]:  # (read again they go to the end)
-            del entry[1][name]
+    def look(self, doc, read, seconds=LOOK_S, clock=time.perf_counter):
+        """Read a few of the objects again, whatever the log says, in case FreeCAD changed one without
+        a word: read(name), the longest kept first, for `seconds`. True when one of them says something
+        else now (it is put right here). Asked while nothing happens, all of them get their turn; a
+        long look every few seconds was a hitch in an orbit and in VR (2026-12-29)."""
+        kept, end, other = self.values(doc), clock() + seconds, False
+        for name in list(kept):
+            was = kept.pop(name)
+            try:
+                value = read(name)
+            except Exception:
+                value = None  # (read with the whole design, which knows what to do with it)
+            if value is not None:  # (None: no longer one of them)
+                kept[name] = value  # (at the end)
+            if value != was:
+                other = True
+            if clock() >= end:
+                break
+        return other
 
     def forget(self, doc_name=None, names=None):
         """Nothing kept any more: of `names` in a design, of the design, of all."""

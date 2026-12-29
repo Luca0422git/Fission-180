@@ -2359,11 +2359,27 @@ _TIMELINES = change_log.Once(eyes=False)  # the timeline as last read (question:
 _BUILT = change_log.Same()  # ... and as last built: most changes change nothing a step says
 
 
-def look_again(doc, count=150):
-    """The panel's look every few seconds while nothing happens: a part of the steps is read anew
-    then, in case FreeCAD changed something without a word (change_log)."""
+def look_again(doc):
+    """The panel's look while nothing happens: a few of the steps are read again, in case FreeCAD
+    changed something without a word (change_log). True when one did: the timeline is read anew."""
+    from . import extrude_bodies, modify_bodies
+
+    now = {obj.Name: (obj, body) for obj, body in steps(doc)}
+    explain = []
+
+    def read(name):
+        found = now.get(name)
+        return _read_step(*found, extrude_bodies, modify_bodies, explain) if found is not None else None
+
+    other = _STEPS.look(doc, read)
+    if other:
+        _TIMELINES.forget(doc.Name)
+    return other
+
+
+def read_whole(doc):
+    """The next timeline is put together anew, the steps as they are kept (once a minute)."""
     _TIMELINES.forget(doc.Name)
-    _STEPS.some_again(doc, count)
 
 
 _ONE_READ = []  # [{document name: its timeline}] of the one_read blocks running

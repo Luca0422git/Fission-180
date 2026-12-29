@@ -8,6 +8,24 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.5
+
+**Big designs, fourth round:** the headset, Undo and Redo while you sketch, assemblies, drawings and STEP files. Only Fission 180's own files changed.
+
+### Fixed: slow in the headset (Quest and PC)
+
+- **A jerk every few seconds in a big design.** VR looked through the whole design for handles and sizes each time something in it had changed, a tenth of a
+  second on a fast PC. It looks only at what changed now. The browser and the timeline did much the same behind the scenes; they look at a few rows at
+  a time now, which helps on the desktop as well.
+- **Pointing at the design with the laser** costs about half as much in a design with many sketches.
+
+### Fixed: slow in big designs
+
+- **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time.
+- **Inserting or deriving a design with many bodies** is quicker.
+- **Animating, driving or dragging a joint** in a big assembly runs smoother.
+- **Undo, and hiding a component,** are quicker in a big design.
+
 ## 0.1.0-beta.7.0.4
 
 **Big designs, third round:** opening a dialog, typing in it, sketching and measuring. Only Fission 180's own files changed.

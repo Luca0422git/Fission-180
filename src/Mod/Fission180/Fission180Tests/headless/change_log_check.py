@@ -60,14 +60,16 @@ def _read(doc):
 
 def _anew(doc, work=_read):
     """The browser's rows, the timeline and the sketches that are used, nothing kept."""
-    from fission180 import browser_ui, profile_pick, split_face, timeline_ops
+    from fission180 import browser_ui, change_log, profile_pick, split_face, timeline_ops
 
     keepers = [(browser_ui, "_ROWS"), (split_face, "_LOOKED"), (profile_pick, "_USES")]
     keepers += [(timeline_ops, n) for n in ("_STEPS", "_ARE_STEPS", "_TIMELINES", "_STEP_LIST", "_NAME_ROWS")]
+    keepers += [(browser_ui, n) for n in ("_ROLLED", "_NAMED", "_COPIES")]
     held = [getattr(module, name) for module, name in keepers]
     try:
         for (module, name), old in zip(keepers, held):
-            setattr(module, name, type(old)(old.errors, old.eyes))
+            again = (old.test,) if isinstance(old, change_log.Chosen) else (old.errors, old.eyes)
+            setattr(module, name, type(old)(*again))
         return work(doc)
     finally:
         for (module, name), old in zip(keepers, held):
@@ -150,8 +152,61 @@ def _numbers():
     said("a note of the design", lambda: setattr(doc, "Meta", {"Note": "1"}), everything)
 
 
+def _looks():
+    """The panels' looks while nothing happens (Kept.look): a few rows each, all of them in turn, and what
+    was changed without a word is found."""
+    from fission180 import browser_ui, change_log, components, doc_epoch, extrude, instances, timeline_ops
+
+    doc_epoch.install()
+    doc = App.newDocument("Looks")
+    made = [_part(doc, components, extrude, n) for n in range(4)]
+    instances.make_instance(made[1][0])
+    doc.recompute()
+    _read(doc)
+    for name, look, kept in (
+        ("browser", browser_ui.look_again, browser_ui._ROWS),
+        ("timeline", timeline_ops.look_again, timeline_ops._STEPS),
+    ):
+        rows = kept.values(doc)
+        first, before = list(rows), dict(rows)
+        with _Counted() as calls:
+            other = [look(doc) for _ in range(len(first) + 1)]
+        _say(not any(other), "%s: nothing says anything else" % name, sum(other))
+        _say(calls.steps + calls.rows >= 0.9 * sum(v != browser_ui._NO_ROW for v in before.values()),
+             "%s: all are looked at in turn" % name, (calls.steps, calls.rows, len(first)))
+        _say(dict(kept.values(doc)) == before, "%s: the same is kept" % name)
+        # (as if FreeCAD had renamed it without a word)
+        rows = kept.values(doc)
+        wrong = next(n for n in reversed(list(rows)) if isinstance(rows[n], dict))
+        rows[wrong] = dict(rows[wrong], label="As it was")
+        looks = next((n for n in range(len(first) + 1) if look(doc)), None)
+        _say(looks is not None, "%s: a change without a word is found" % name, looks)
+        _say(kept.values(doc)[wrong] == before[wrong], "%s: and put right" % name)
+        now = _steps(doc) == _anew(doc)[1] and _rows(doc) == _anew(doc)[0]
+        _say(now, "%s: the panels show what a whole read gives" % name)
+        # (one that can be read no more: the whole read is asked, which leaves it out)
+        rows = kept.values(doc)
+        rows["NoSuchThing"] = {"label": "gone"}
+        found = [look(doc) for _ in range(len(first) + 2)]
+        _say(any(found) and "NoSuchThing" not in kept.values(doc), "%s: what is no longer there goes" % name)
+    # a look ends after its time: with a clock that a read moves by 1 ms, two in 2 ms
+    ticks = [0.0]
+    mine = change_log.Kept()
+    mine.values(doc).update({str(n): n for n in range(9)})
+
+    def read(name):
+        ticks[0] += 0.001
+        return int(name)
+
+    asked = []
+    for _ in range(3):
+        mine.look(doc, lambda name: asked.append(name) or read(name), 0.0015, lambda: ticks[0])
+    _say(asked == list("012345"), "a look ends after its time, the next goes on from there", asked)
+
+
 def main():
     try:
+        _looks()
         _run()
         _numbers()
     except Exception:

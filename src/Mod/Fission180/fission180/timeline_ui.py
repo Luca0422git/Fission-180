@@ -852,7 +852,7 @@ class TimelineWidget(QtWidgets.QWidget):
         self._timer = QtCore.QTimer(self)
         self._timer.setInterval(400)
         self._timer.timeout.connect(self._poll)
-        self._gate = doc_epoch.Gate()  # the poll reads the design only after a change
+        self._gate = doc_epoch.Gate(pause=doc_epoch.LOOK_PAUSE)  # the poll reads the design only after a change
         self._play_timer = QtCore.QTimer(self)
         self._play_timer.setInterval(450)
         self._play_timer.timeout.connect(self._play_step)
@@ -1005,9 +1005,10 @@ class TimelineWidget(QtWidgets.QWidget):
                 return
             if key is not None and not self._gate.ready(key):
                 self._sync_selection()
-                return
-            if key is not None and key == self._gate.key and _doc() is not None:
-                ops.look_again(_doc())  # (nothing was told: only the look every few seconds)
+                if _doc() is None or doc_epoch.button_held() or not ops.look_again(_doc()):
+                    return  # (nothing was told: only a short look at a few steps)
+            elif key is not None and key == self._gate.key and _doc() is not None:
+                ops.read_whole(_doc())
             self.refresh()
         except Exception as exc:
             _remember("info", "timeline poll: %s" % exc)

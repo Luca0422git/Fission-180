@@ -604,26 +604,42 @@ _NO_ROW = "none"
 FEW = 100  # so many rows to read: worth looking at every Origin once first (_origin_index)
 
 
+def look_again(doc):
+    """The panel's look while nothing happens: a few of the rows are read again, in case FreeCAD
+    changed something without a word (change_log). True when one did."""
+
+    def read(name):
+        obj = doc.getObject(name)
+        if obj is None:
+            return None
+        row = _read_row(doc, obj, None)
+        return None if _asked_each_time(row) else row
+
+    return _ROWS.look(doc, read)
+
+
+def _read_row(doc, obj, origins):
+    return _NO_ROW if _never_a_row(obj, origins) else _object_row(doc, obj, origins)
+
+
 def _objects(doc):
     rows = []
     used_up = _used_up_bodies(doc)
     grounded, pinned = _held_names(doc)
     marker_hidden = _marker_hidden(doc)
     kept = _ROWS.values(doc)
-    objects = doc.Objects
+    objects = [(obj.Name, obj) for obj in doc.Objects]
     origins = None
-    if sum(o.Name not in kept for o in objects) > FEW:
+    if sum(name not in kept for name, _obj in objects) > FEW:
         origins = _origin_index(doc)  # (vex: each Origin looked at once, not per plane)
-    for obj in objects:
-        name = obj.Name
+    for name, obj in objects:
         if name in used_up:
             continue
         try:
             row = kept.get(name)
             if row is None:
-                never = _never_a_row(obj, origins)
-                row = _NO_ROW if never else _object_row(doc, obj, origins)
-                if never or not _asked_each_time(row):
+                row = _read_row(doc, obj, origins)
+                if not _asked_each_time(row):
                     kept[name] = row
             if row is _NO_ROW:
                 continue
@@ -643,7 +659,7 @@ def _objects(doc):
 def _asked_each_time(row):
     """A row that says something the log of changes does not hear of: the state of a file on the
     disk, a rebuild that names its body in a text, sizes in the design's units, a mesh."""
-    return bool(
+    return row is not _NO_ROW and bool(
         "linked" in row
         or row.get("empty")
         or row["type_id"] in core.MESH_TYPES
@@ -922,12 +938,13 @@ def _component_rename(obj, text):
 def _marker_hidden(doc):
     """Components the history marker hides (made after it): timeline_ops.hide_by_marker; and
     mesh steps after it (timeline_ops.follow_mesh_steps): their body is listed as it was."""
-    return {
-        o.Name
-        for o in doc.Objects
-        if (o.TypeId == "App::Part" and getattr(o, ops.ROLLED_HIDDEN, False))
-        or getattr(o, ops.ROLLED_BACK, False)
-    }
+    return {o.Name for o in _ROLLED.of(doc)}
+
+
+_ROLLED = change_log.Chosen(
+    lambda o: (o.TypeId == "App::Part" and getattr(o, ops.ROLLED_HIDDEN, False)) or getattr(o, ops.ROLLED_BACK, False)
+)
+_NAMED = change_log.Chosen(lambda o: o.TypeId in core.SKETCH_TYPES | core.CONSTRUCTION_TYPES)
 
 
 def _in_hidden(obj, hidden):
@@ -949,10 +966,8 @@ def _instance_names(doc, rows):
         return
     # one pass over the occurrences (not one per component: hundreds of occurrences)
     named = set()
-    for part in doc.Objects:
+    for part in _COPIES.of(doc):
         try:
-            if part.TypeId != "App::Part" or not instances.is_instance(part):
-                continue
             # copies the history marker hides do not exist at the marker (a pattern after it)
             if ops.hidden_by_marker(part):
                 continue
@@ -1029,13 +1044,21 @@ def _mesh_note(obj):
         return None
 
 
+def _is_copy(part):
+    from . import instances
+
+    return part.TypeId == "App::Part" and instances.is_instance(part)
+
+
+_COPIES = change_log.Chosen(_is_copy)
+
+
 def _timeline_names(doc, rows):
     """Sketches and construction are called what the timeline calls them ("Sketch 2",
     "Plane 1"), like Fusion, where both show one name; FreeCAD's labels ("Sketch001") are
     kept for looking rows up."""
     try:
-        kinds = core.SKETCH_TYPES | core.CONSTRUCTION_TYPES
-        names = ops.display_names(doc, [o for o in doc.Objects if o.TypeId in kinds])
+        names = ops.display_names(doc, _NAMED.of(doc))
         for row in rows:
             if row["name"] in names:
                 row["display"] = names[row["name"]]
@@ -1679,7 +1702,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._timer = QtCore.QTimer(self)
         self._timer.setInterval(500)
         self._timer.timeout.connect(self._poll)
-        self._gate = doc_epoch.Gate()  # the poll reads the design only after a change
+        self._gate = doc_epoch.Gate(pause=doc_epoch.LOOK_PAUSE)  # the poll reads the design only after a change
         self._observer = None
         self._read_cost = 0.0  # how long the last read took (s), and when it ended
         self._read_end = 0.0
@@ -1947,11 +1970,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 return
             if key is not None and not self._gate.ready(key):
                 self._sync_selection()
-                return
-            if time.monotonic() - self._read_end < POLL_PAUSE * self._read_cost:
+                doc = App.ActiveDocument
+                if doc is None or doc_epoch.button_held() or not look_again(doc):
+                    return  # (nothing was told: only a short look at a few rows)
+            elif time.monotonic() - self._read_end < POLL_PAUSE * self._read_cost:
                 return  # a big design (a robot: a read takes a second): not on every tick
-            if key is not None and key == self._gate.key and App.ActiveDocument is not None:
-                _ROWS.some_again(App.ActiveDocument, 300)  # (the look every few seconds: change_log)
             self.refresh()
         except Exception as exc:
             _remember("info", "browser poll: %s" % exc)
