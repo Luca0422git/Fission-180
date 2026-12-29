@@ -36,7 +36,7 @@ from . import primitives
 from . import profile_pick, taskui, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .primitives import PrimitiveError
-from .primitives_core import nearest_snap, nearest_to_ray, nice_floor, round_to
+from .primitives_core import nearest_snap, nearest_to_ray, nice_floor, ray_points, round_to
 from .taskui import BoxCarrier, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
 from . import pointer
@@ -398,7 +398,9 @@ class LinearHandle(BoxCarrier):
             bx, by = self._screen(self.position())
             tx, ty = self._screen(self.tip())
             reach = handle_look.reach_px(
-                self.view, self.position(), handle_look.core.grab_px(self.SHAPE, at_least=self.GRAB_PIXELS)
+                self.view,
+                self.position(),
+                handle_look.core.grab_px(self.SHAPE, at_least=self.GRAB_PIXELS),
             )
             mx, my = float(position[0]), float(position[1])
             return handle_look.core.segment_distance((mx, my), (bx, by), (tx, ty)) <= reach
@@ -552,16 +554,18 @@ class Placer:
     (FreeCAD's callbacks); a Qt timer draws and calls back."""
 
     POLL_MS = 25
+    GATHER_S = 0.02  # how long one tick looks for points to snap to
 
-    def __init__(
-        self, view, frame, outline, on_click, on_move=None, blocked=None, snaps=None, off=None
-    ):
+    def __init__(self, view, frame, outline, on_click, on_move=None, blocked=None, spots=None):
         from pivy import coin
 
         self.view = view
         self.frame = frame  # global Placement of the plane
-        self.snaps = list(snaps or [(0.0, 0.0)])  # (x, y) on the plane a click lands on
-        self.off = [(p.x, p.y, p.z) for p in off or []]  # points off the plane (global)
+        self.spots = spots  # primitives.PlacingPoints: gathered while the mouse is on its way
+        self._gathering = spots is not None
+        self.snaps = [(0.0, 0.0)] if spots is None else spots.on  # (x, y) a click lands on
+        self.off = [] if spots is None else spots.off  # points off the plane (global)
+        self._rays = None  # self.off as nearest_to_ray wants it, and how many there were
         self.over = None  # the one the mouse is over: its foot on the plane is taken
         self.outline = outline
         self.on_click = on_click
@@ -570,6 +574,7 @@ class Placer:
         self.points = []
         self.mouse = None
         self._moved_to = None
+        self._at = None  # where the mouse was last
         self._clicks = []
         self._drawn = None
         self.root = coin.SoAnnotation()
@@ -638,11 +643,17 @@ class Placer:
         start, ray = profile_pick.mouse_ray(self.view, tuple(position))
         ray = App.Vector(ray).normalize()
         best = None
-        for i in nearest_to_ray(self.off, tuple(start), tuple(ray)):
+        if self._rays is None or len(self._rays) != len(self.off):
+            self._rays = ray_points(self.off)
+        for i in nearest_to_ray(self._rays, tuple(start), tuple(ray)):
             point = App.Vector(*self.off[i])
             x, y = self.view.getPointOnViewport(point)
             gap = math.hypot(x - position[0], y - position[1])
-            if gap <= SNAP_PIXELS and (best is None or gap < best[0]) and self._seen(x, y, point, ray):
+            if (
+                gap <= SNAP_PIXELS
+                and (best is None or gap < best[0])
+                and self._seen(x, y, point, ray)
+            ):
                 best = (gap, point)
         return None if best is None else best[1]
 
@@ -674,13 +685,23 @@ class Placer:
         except Exception as exc:
             warn("placing: %s" % exc)
 
+    def gather(self, everything=False):
+        """Some more of the points to snap to; all that are left for a click."""
+        until = time.perf_counter() + self.GATHER_S
+        while self._gathering and (everything or time.perf_counter() < until):
+            self._gathering = self.spots.step()
+            if not self._gathering and self._moved_to is None:
+                self._moved_to = self._at  # (a mouse that rested meanwhile: over one of them?)
+
     def _poll(self):
         try:
             if Gui.ActiveDocument is None:
                 self._timer.stop()
                 return
+            self.gather(everything=bool(self._clicks))
             if self._moved_to is not None:
                 position, self._moved_to = self._moved_to, None
+                self._at = position
                 point = self.plane_point(position)
                 if point is not None:
                     self.mouse = point
@@ -988,9 +1009,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         # Bodies to Cut: every body in the way (Fusion's Objects To Cut)
         self.bodies_active = False
         self.bodies_field = SelectionField(self, "bodies", "No bodies")
-        self.bodies_row = bodies_row_ui.BodiesRow(
-            self, form, self.bodies_field, self.title.lower()
-        )
+        self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.bodies_field, self.title.lower())
         self._show_bodies_row()
         self.formulas = QtWidgets.QLabel("")
         self.formulas.setWordWrap(True)
@@ -1014,7 +1033,9 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self.offset, self.offset_label = self.distance_field(
             form, "Offset", "offset", name="Fission180%s_offset" % self.title
         )
-        tip = "How far above its plane the %s starts. Below 0: under the plane." % self.title.lower()
+        tip = (
+            "How far above its plane the %s starts. Below 0: under the plane." % self.title.lower()
+        )
         self.offset.widget.setToolTip(tip)
         self._show_offset()
 
@@ -1334,10 +1355,10 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         try:
             frame = primitives.global_frame(self.ref, self.options)
             try:
-                snaps, off = primitives.placing_points(self.doc, frame)
+                spots = primitives.PlacingPoints(self.doc, frame)
             except Exception as exc:
                 warn("%s snap points unavailable: %s" % (self.title, exc))
-                snaps = off = None
+                spots = None
             self.placer = Placer(
                 Gui.ActiveDocument.ActiveView,
                 frame,
@@ -1345,8 +1366,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
                 self._clicked,
                 on_move=self._mouse_moved,
                 blocked=self._handle_at,
-                snaps=snaps,
-                off=off,
+                spots=spots,
             )
         except Exception as exc:
             warn("%s placing unavailable: %s" % (self.title, exc))
