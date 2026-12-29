@@ -13,6 +13,7 @@ import traceback
 
 import FreeCAD as App
 import Part
+import Sketcher
 
 V = App.Vector
 PARTS = 12
@@ -262,13 +263,15 @@ def _idle_looks(doc, made):
     pad, heard = made[2][3], change_log.changed
     length = pad.Length.Value
 
-    def silently(value):
+    def unheard(work):
         change_log.changed = lambda *_args, **_more: None
         try:
-            pad.Length = value
-            pad.recompute()
+            work()
         finally:
             change_log.changed = heard
+
+    def silently(value):
+        unheard(lambda: (setattr(pad, "Length", value), pad.recompute()))
 
     silently(0)
     _say(not pad.isValid(), "a step in error, and nobody was told")
@@ -284,6 +287,34 @@ def _idle_looks(doc, made):
     pad.touch()
     doc.recompute()
     _read(doc)
+
+    # (the browser shows it of a sketch: two sizes of one line that cannot both be)
+    sketch = made[3][2]
+    count = sketch.ConstraintCount
+
+    def spoil():
+        for size in (20, 25):
+            sketch.addConstraint(Sketcher.Constraint("Distance", 0, size))
+        sketch.recompute()
+
+    def mend():
+        while sketch.ConstraintCount > count:
+            sketch.delConstraint(sketch.ConstraintCount - 1)
+        sketch.recompute()
+
+    says = lambda: next(({k: row[k] for k in ("error", "warning") if k in row} for row in _rows(doc)
+                         if row["name"] == sketch.Name), None)  # fmt: skip
+    _say(says() == {}, "browser: a sketch that is well", says())
+    unheard(spoil)
+    _say(not sketch.isValid(), "a sketch in error, and nobody was told", sketch.getStatusString())
+    turns = range(len(browser_ui._ROWS.values(doc, False)) + 1)
+    looks = next((n for n in turns if browser_ui.look_again(doc)), None)
+    _say(looks is not None, "browser: the look going round finds it", looks)
+    _say(says() and _rows(doc) == _anew(doc)[0], "... and it shows what a whole read gives", says())
+    unheard(mend)
+    change_log.number(doc)
+    _say(sketch.isValid() and browser_ui.look_again(doc), "browser: well again, another reader saw it first: found")
+    _say(says() == {} and not browser_ui.look_again(doc), "... once", says())
 
     # (half as long with the headset on or on Android)
     name = change_log.__package__ + ".vr_view"
