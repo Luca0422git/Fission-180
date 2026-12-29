@@ -43,7 +43,10 @@ class NotYet(Exception):
 
 
 class CalledOff(NotYet):
-    """... and it is not wanted any more (Esc)."""
+    """... and it is not wanted any more (Esc, Cancel): nothing moved."""
+
+    def __str__(self):
+        return "Stopped: the parts stay where they were."
 
 
 class _Solid:
@@ -1476,6 +1479,7 @@ class StudyRun:
         self.hit_step = None  # the first step where a joint is held back, once met
         self.paths = []
         self.done = []  # where everything stands at step 0, 1, 2...: (places, states, hit)
+        self.lost = False  # what the parts are near is to be looked at again (called off half way)
         if joints.contact_mode(doc) != "off":
             joints.apply_placements(doc, start)
             self._read()
@@ -1492,38 +1496,55 @@ class StudyRun:
             left = [j for j in left if j not in mine]
         if not any(path.mech.bumpers for path, _names in self.paths):
             self.paths = []  # (nothing to run into: as without contact)
+        self.begun = self._standing(None)
 
     def pose(self, step):
-        """Everything where the study has it at `step`. Returns the solver's code."""
+        """Everything where the study has it at `step`. Returns the solver's code. CalledOff: everything
+        stands where it was, and the steps found so far are kept."""
         step = max(0.0, float(step))
-        self.hit = None
+        was, self.hit = self.hit, None
         if not self.paths:
             joints.apply_placements(self.doc, self.start)
             return joints.study_pose(self.doc, self.data, step)
-        whole = int(step)
-        while len(self.done) <= whole:
-            if self.done:
-                self._stand(self.done[-1])
-            hit = self._go(float(len(self.done)))
-            if hit is not None and self.hit_step is None:
-                self.hit_step = len(self.done)
-            states = [path.mech.core.state for path, _names in self.paths]
-            self.done.append((joints.placements(self.doc), states, hit))
-        self._stand(self.done[whole])
-        self.hit = self.done[whole][2]
-        if step > whole:
-            self.hit = self._go(step)
+        from . import contact_progress
+
+        stood = self._standing(was)
+        whole, first = int(step), len(self.done)
+        try:
+            with contact_progress.moving(*(path.mech.watch for path, _names in self.paths)) as going:
+                while len(self.done) <= whole:
+                    going.step("step", len(self.done) - first, whole + 1 - first)
+                    self._stand(self.done[-1] if self.done else self.begun)
+                    hit = self._go(float(len(self.done)))
+                    if hit is not None and self.hit_step is None:
+                        self.hit_step = len(self.done)
+                    self.done.append(self._standing(hit))
+                self._stand(self.done[whole])
+                self.hit = self.done[whole][2]
+                if step > whole:
+                    self.hit = self._go(step)
+        except CalledOff:  # (at once: what looks at the parts there comes with the next step asked for)
+            self.lost, self.hit = True, was
+            joints.apply_placements(self.doc, stood[0])
+            for (path, _names), state in zip(self.paths, stood[1]):
+                path.mech.core.state = state
+            raise
         return 0
+
+    def _standing(self, hit):
+        states = [path.mech.core.state for path, _names in self.paths]
+        return joints.placements(self.doc), states, hit
 
     def _stand(self, then):
         places, states, _hit = then
         joints.apply_placements(self.doc, places)
         for (path, _names), state in zip(self.paths, states):
-            if path.mech.core.state is not state:
+            if path.mech.core.state is not state or self.lost:
                 path.mech.core.state = state
                 if path.mech.bumpers:
                     path.mech.bumpers.forget()
                     path.mech.bumpers.look(path.mech.core.poses())
+        self.lost = False
 
     def _go(self, step):
         """From where everything stands to the study's values at `step`, as far as the parts

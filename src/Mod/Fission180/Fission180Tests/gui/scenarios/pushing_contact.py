@@ -8,7 +8,10 @@ pushes"): two blocks of 20 mm that slide on one wall along X, 20 mm between them
   C  Dragged back: the second block stays where it was pushed to. Ctrl+Z twice: as it was.
   D  Drive Joints of the first block, 45 mm: the second goes 25 mm along; Cancel puts both back.
   E  As in a big design: with no hand on the mouse the parts are read for the next drag
-     (contact_ahead), and with Disable Contact nothing looks for them any more.
+     (contact_ahead).
+  F  As in a big design: Drive Joints of 45 mm shows a window with Cancel while it is found out what is
+     in the way. Cancel: nothing moved, the box shows 0 mm; typed again: driven as in D. With Disable
+     Contact nothing is read ahead any more.
 """
 
 import FreeCAD as App
@@ -147,20 +150,76 @@ def e_ahead():
         read = {key for key, (_stamp, solid) in contact._READ.items() if solid._net is not None}
         return parts <= read and contact_ahead._STATE["done"]
 
-    try:
-        h.wait_for(ready, "the parts are read for the next drag")
-    finally:
-        contact.MANY[0] = S["many"]
+    h.wait_for(ready, "the parts are read for the next drag")
+
+
+def f_open():
+    from fission180 import contact, contact_progress as cp
+
+    contact._READ.clear()
+    S["pace"] = cp.FIRST_S, cp.EVERY_S, cp.AFTER_MS
+    cp.FIRST_S, cp.EVERY_S, cp.AFTER_MS = 0.0, 0.0, 0  # (whatever the computer)
+    j.browser_menu("Slider 1", "Drive Joints")
+
+
+def f_cancel():
+    """The window comes in the middle of the work: a timer of the test presses its Cancel."""
+    from fission180 import contact_progress as cp
+
+    S["seen"], window = [], cp._MovingWindow
+    S["window"] = window
+
+    class Pressed(window):
+        def _heard(self, what, done, whole):
+            super()._heard(what, done, whole)
+            if len(S["seen"]) < 3:
+                S["seen"].append((self.shown.dialog.isVisible(), self.shown.dialog.labelText()))
+                if len(S["seen"]) == 3:
+                    from PySide6 import QtCore, QtTest, QtWidgets
+
+                    button = self.shown.dialog.findChild(QtWidgets.QPushButton)
+                    QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
+
+    cp._MovingWindow = Pressed
+    s.type_value(j.panel().slide.widget, S["way"])
+
+
+def f_cancelled():
+    from fission180 import contact_progress as cp
+
+    seen = S["seen"]
+    good = len(seen) == 3 and seen[-1][0] and seen[-1][1].startswith("Moving the parts: ")
+    h.check("a window says what is worked out", good, seen)
+    stand("Cancel in it: nothing moved", 0, 40, 1e-6)
+    panel = j.panel()
+    h.check("the box shows where the joint stands", abs(panel.slide.value()) < 1e-6, panel.slide.value())
+    h.check("the dialog says so", "stay where they were" in panel.note.text(), panel.note.text())
+    cp._MovingWindow = S["window"]
+    s.type_value(panel.slide.widget, S["way"])
+
+
+def f_driven():
+    from fission180 import contact, contact_progress as cp
+
+    stand("typed again: the second block is pushed 25 mm along", 45, 65, 0.02)
+    cp.FIRST_S, cp.EVERY_S, cp.AFTER_MS = S["pace"]
+    contact.MANY[0] = S["many"]
+    j.cancel()
+
+
+def f_off():
+    stand("Cancel puts both back", 0, 40, 1e-6)
     j.menu("Disable Contact")
 
 
-def e_off():
+def f_quiet():
     from fission180 import contact_ahead
 
     h.wait_for(lambda: not contact_ahead._STATE["timer"].isActive(), "nothing looks for them any more")
 
 
 steps = [setup, a_drag, a_through, b_on, b_drag, b_pushed, c_back, c_stays, c_undo]
-steps += [d_open, d_type, d_driven, d_cancelled, e_ahead, e_off]
+steps += [d_open, d_type, d_driven, d_cancelled, e_ahead]
+steps += [f_open, f_cancel, f_cancelled, f_driven, f_off, f_quiet]
 
 h.run("pushing_contact", steps, paced_by="state")

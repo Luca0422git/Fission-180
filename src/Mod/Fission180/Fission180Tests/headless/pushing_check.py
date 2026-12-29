@@ -852,7 +852,76 @@ def big_same_place():
 CASES = (pushed_block, flush_block, corner_on_corner, geneva_turns, cam_and_spring, ratchet)
 CASES += (study_of_a_geneva, springs_come_back, across_two_planes, drawn_into_each_other)
 BIG = (big_only_what_moves, big_a_little_at_a_time, big_again, big_there_and_back)
-BIG += (big_alone, big_ready, big_same_place)
+def big_called_off():
+    """Drive Joints and a motion study in a big design, stopped while it is found out what is in the way
+    (Cancel in the window of contact_progress.moving): nothing has moved, and asked again everything goes
+    where it goes when nobody stops it."""
+    from fission180 import contact, contact_progress
+
+    joints, plain = J(), contact_progress._Moving
+    doc, base = design()
+    finger = solid(doc, "Finger", Part.makeBox(20, 6, 6), V(0, 0, 0))
+    block = solid(doc, "Block", Part.makeBox(10, 20, 6), V(30, -7, 0))
+    drives = rail(doc, finger, base, "x")
+    rail(doc, block, base, "x")
+    contact_on(doc, finger, block)
+    before = joints.placements(doc)
+    calls = {"n": 0, "at": None, "moved": 0}
+
+    def lives(what, done, whole):
+        calls["n"] += 1
+        if calls["n"] == calls["at"]:
+            raise contact.CalledOff(what, done, whole)
+
+    def drive():
+        path = joints.loop_path(drives)
+        try:
+            path.go(None, 25.0)
+        except contact.CalledOff:
+            if joints.placements(doc) != before:
+                calls["moved"] += 1
+            path.go(None, 25.0)
+
+    def study():
+        data = {"joints": [drives.Name], "keys": {drives.Name: [[0, 0.0], [20, 25.0]]}}
+        run = contact.StudyRun(doc, data, joints.placements(doc))
+        for step in (7, 20):
+            stood = joints.placements(doc)
+            try:
+                run.pose(step)
+            except contact.CalledOff as exc:
+                if joints.placements(doc) != stood or "stay where they were" not in str(exc):
+                    calls["moved"] += 1
+                run.pose(step)
+
+    def ends(work, at):
+        contact._READ.clear()
+        calls.update(n=0, at=at, moved=0)
+        work()
+        there = finger.Placement.Base.x, block.Placement.Base.x
+        joints.apply_placements(doc, before)
+        return there
+
+    contact_progress._Moving = lambda slice=None, step=None: plain(0.0, lives)
+    try:
+        with big():
+            for name, work in (("drive", drive), ("study", study)):
+                free = ends(work, None)
+                asked = calls["n"]
+                check("called off, %s: the window lives on the way" % name, asked > 8, asked)
+                for at in (1, asked // 3, asked // 2, asked - 1):
+                    there = ends(work, at)
+                    check("called off, %s at %d: nothing moved" % (name, at), calls["moved"] == 0)
+                    same = max(abs(a - b) for a, b in zip(there, free)) < 0.02
+                    check("called off, %s at %d: then it goes there" % (name, at), same, (there, free))
+            good = abs(abs(free[0]) - 25) < 0.02 and abs(free[1] - free[0] - 20) < 0.06
+            check("called off: the block was pushed", good, free)
+    finally:
+        contact_progress._Moving = plain
+    check("called off: nothing is left of it", contact_progress._GOING[0] is None and not contact_progress.busy())
+
+
+BIG += (big_alone, big_called_off, big_ready, big_same_place)
 
 
 def main(only=None):
