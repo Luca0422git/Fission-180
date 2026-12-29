@@ -133,6 +133,7 @@ class Ledger:
         self.rested = set()  # of `marked`, those up to date when the running one began
         self.shown = set()  # components marked only because something in them was shown or hidden
         self.valued = set()  # components one of whose values changed since they were computed
+        self.waiting = set()  # components a recompute that was stopped, or a step in error, left marked
         self.began = None  # how the design was when the running Undo / Redo began (begins)
 
     # -- recording
@@ -523,6 +524,50 @@ def _only_shown(obj):
     return not any(s in obj.State for s in ("Invalid", "Error"))
 
 
+def _read_whole(part, seen=None):
+    """True when something may be built from all that shows in the component `part`, or in one around it: a drawing
+    view, a binder or a link that takes a component as one shape follows its eyes. What only asks where a component
+    stands does not: joints, grounds, the copies in linked components."""
+    from . import instances
+
+    seen = {part.Name} if seen is None else seen
+    for user in part.InList:
+        if user.TypeId == "App::Part":
+            if user.Name not in seen:
+                seen.add(user.Name)
+                if _read_whole(user, seen):
+                    return True
+        elif not (user.TypeId in JOINTS_KEPT_IN or _joint(user) or instances.is_copy_feature(user)
+                  or (user.TypeId == "App::FeaturePython" and "ObjectToGround" in user.PropertiesList)):  # fmt: skip
+            return True
+    return False
+
+
+def let_eyes_rest(doc, but=()):
+    """The components marked only because something in them was shown or hidden are up to date: they compute nothing,
+    but FreeCAD then computes all that hangs on them (every joint and all on it after Isolate, 2026-12-29).
+    `but`: names left as they are. How many."""
+    led = _ledgers.get(doc.Name)
+    if led is None or not led.shown:
+        return 0
+    parts = [doc.getObject(name) for name in led.shown - led.waiting - set(but)]
+    parts = [obj for obj in parts if obj is not None and "Touched" in obj.State and _only_shown(obj)]
+    parts = [obj for obj in parts if not _read_whole(obj)]
+    around = {obj.Name: obj for obj in parts}
+    for obj in parts:  # (computed, each would tell the ones around it to forget the shape FreeCAD keeps of them)
+        around.update((up.Name, up) for up in obj.InListRecursive if "_Part_ShapeCache" in up.PropertiesList)
+    for name in set(around) - {obj.Name for obj in parts}:
+        up, stood = around[name], "Touched" in around[name].State
+        up.touch("_GroupTouched")
+        if not stood:
+            up.purgeTouched()
+            led.shown.discard(name)
+    for obj in parts:
+        obj.purgeTouched()
+        led.component_computed(obj.Name)
+    return len(parts)
+
+
 def _up_to_date(doc, name):
     try:
         obj = doc.getObject(name)
@@ -590,6 +635,21 @@ class _Watch:
             doc = obj.Document
             if doc.Transacting and not doc.Restoring:
                 self._begins(doc).applying = True  # (before anything is marked as changed)
+        except Exception:
+            pass
+
+    def slotBeforeRecomputeDocument(self, doc):
+        try:
+            let_eyes_rest(doc)
+        except Exception:
+            pass
+
+    def slotRecomputedDocument(self, doc):
+        try:
+            parts = doc.findObjects("App::Part")
+            waiting = {obj.Name for obj in parts if "Touched" in obj.State or "Invalid" in obj.State}
+            if waiting or doc.Name in _ledgers:
+                ledger(doc.Name).waiting = waiting
         except Exception:
             pass
 
