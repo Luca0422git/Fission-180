@@ -173,8 +173,9 @@ def _chosen_level():
 def fast_writing(packed=True):
     """FreeCAD writes the shapes of a design as they are in memory, not as text, and packs the file
     lightly: a large assembly took 14 s to write as text (the window stood still for that at
-    every save and every recovery copy) and takes 2.6 s this way; the file is smaller, exact to the
-    last digit and opens faster. A person's own choice of how hard to pack stays. packed=False: not
+    every save and every recovery copy) and takes 2.6 s this way; the file is smaller
+    and opens faster. The numbers are the ones in memory (text keeps about 15 digits of them); only
+    where a shape is placed may the last digit change when FreeCAD reads it. A person's own choice of how hard to pack stays. packed=False: not
     packed at all (0.9 s of the 2.6), for a file that pack() packs afterwards."""
     group = None
     try:
