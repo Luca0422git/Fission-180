@@ -38,6 +38,7 @@
 #include <Inventor/SoPrimitiveVertex.h>
 #include <Inventor/actions/SoGetBoundingBoxAction.h>
 #include <Inventor/actions/SoGLRenderAction.h>
+#include <Inventor/actions/SoRayPickAction.h>
 #include <Inventor/bundles/SoMaterialBundle.h>
 #include <Inventor/details/SoLineDetail.h>
 #include <Inventor/elements/SoCoordinateElement.h>
@@ -746,6 +747,33 @@ void SoBrepEdgeSet::doAction(SoAction* action)
     }
 
     inherited::doAction(action);
+}
+
+// FISSION180: the ray is tested against the lines here first, by the function Coin asks as well, but
+// without sending it every point; Coin does the rest when one is hit (docs/fission180/core-patches.md #56)
+void SoBrepEdgeSet::rayPick(SoRayPickAction* action)
+{
+    if (!this->vertexProperty.getValue()) {
+        // as SoShape::rayPick() does
+        if (!this->shouldRayPick(action)) {
+            return;
+        }
+        this->computeObjectSpaceRay(action);
+
+        const auto* coords = SoCoordinateElement::getInstance(action->getState());
+        const int32_t* index = this->coordIndex.getValues(0);
+        const int32_t* end = index + this->coordIndex.getNum();
+        SbVec3f at;
+        bool hit = false;
+        for (; !hit && index + 1 < end; ++index) {
+            hit = index[0] >= 0 && index[1] >= 0
+                && action->intersect(coords->get3(index[0]), coords->get3(index[1]), at);
+        }
+        if (!hit) {
+            return;
+        }
+    }
+    inherited::rayPick(action);
 }
 
 SoDetail* SoBrepEdgeSet::createLineSegmentDetail(

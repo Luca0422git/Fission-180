@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49, #52 and #55), on the running program; on a program built before them only
+#38, #43, #47, #48, #49, #52, #55 and #56), on the running program; on a program built before them only
 the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
@@ -17,7 +17,8 @@ the results are checked.
   J  files in which a body is not quite its last step: each keeps the shape it was saved with
   K  buttons and menus are judged after a recompute, not in the middle, also when a step fails
   L  an event passes the parts of the scene where nobody listens; whoever listens there later, or is
-     shown later, gets it"""
+     shown later, gets it
+  M  a pick meets the same faces and edges, at the same places, as Coin's own shapes"""
 
 import collections
 import math
@@ -33,6 +34,7 @@ from Fission180Tests.gui import harness as h
 from Fission180Tests.headless.core_patches_check import _least, built
 
 V = App.Vector
+LIMIT_56 = 0.8  # (a miss: part of the time Coin's own shapes take)
 st = {}
 
 
@@ -724,6 +726,73 @@ def l_listeners():
     inner.removeChild(ring)
 
 
+def m_ring():
+    doc = App.newDocument("Picked")
+    ring = doc.addObject("Part::Feature", "Ring")
+    ring.Shape = Part.makeTorus(20, 5).fuse(Part.makeBox(4, 4, 9, V(16, 0, 0)))
+    ring.ViewObject.Deviation = 0.02
+    doc.recompute()
+
+
+def m_pick():
+    from pivy import coin
+
+    doc = App.ActiveDocument
+    ring = doc.Ring
+
+    def found(name):
+        search = coin.SoSearchAction()
+        search.setType(coin.SoType.fromName(coin.SbName(name)))
+        search.setSearchingAll(True)
+        search.apply(ring.ViewObject.RootNode)
+        return search.getPath().getTail()
+
+    points = found("Coordinate3")
+    action = coin.SoRayPickAction(coin.SbViewportRegion(400, 400))
+    action.setPickAll(True)
+    action.setRadius(5)
+
+    def alone(shape):
+        root = coin.SoSeparator()
+        root.addChild(points)
+        root.addChild(shape)
+        return root
+
+    def pick(root, start, way):
+        action.setRay(coin.SbVec3f(*start), coin.SbVec3f(*way))
+        action.apply(root)
+        hits = action.getPickedPointList()
+        return [tuple(hits[i].getPoint().getValue()) for i in range(hits.getLength())]
+
+    edges = [p for edge in ring.Shape.Edges for p in edge.discretize(15)]
+    rays = [((p.x + 0.01, p.y, 40), (0, 0, -1)) for p in edges]
+    rays += [
+        ((x, y, 40), (0.05 * (x % 3), 0.1, -1))
+        for x in range(-27, 28, 3)
+        for y in range(-27, 28, 3)
+    ]
+    for name, other in (
+        ("SoBrepFaceSet", coin.SoIndexedFaceSet()),
+        ("SoBrepEdgeSet", coin.SoIndexedLineSet()),
+    ):
+        ours = found(name)
+        index = list(ours.coordIndex.getValues())
+        other.coordIndex.setValues(0, len(index), index)
+        a, b = alone(ours), alone(other)
+        met = [(pick(a, *ray), pick(b, *ray)) for ray in rays]
+        same = sum(1 for one, two in met if one == two)
+        hits = sum(len(two) for _one, two in met)
+        h.check(
+            "M %s: the same places" % name, same == len(rays) and hits > 5, (same, len(rays), hits)
+        )
+        through = ((0, 0, 40), (0, 0, -1))  # (through the hole: near everything, meets nothing)
+        h.check("M %s: nothing is met in the hole" % name, not pick(a, *through))
+        ratio = _least(lambda: pick(a, *through)) / _least(lambda: pick(b, *through))
+        limit = LIMIT_56 if built("2026/12/29 18:25") else 1e9
+        h.check("M %s: a miss is quick" % name, ratio < limit, "%.2f of Coin's time" % ratio)
+    App.closeDocument(doc.Name)
+
+
 h.run(
     "core_patches_view",
     [
@@ -749,6 +818,8 @@ h.run(
         k_long,
         k_fails,
         l_listeners,
+        m_ring,
+        m_pick,
     ],
     paced_by="state",
 )
