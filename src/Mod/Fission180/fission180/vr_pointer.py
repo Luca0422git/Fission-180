@@ -1005,6 +1005,7 @@ class Layer:
         self._costs = collections.deque(maxlen=3)  # seconds the last moves took
         self._trail = collections.deque()  # (time, origin mm, direction, pick mm) in the view
         self._now = 0.0  # the VR frame's time (the pointer's clock: _frame_time)
+        self._carry = {"world": None, "time": None, "at": None}  # _carried
         self._shift = False  # this frame's events carry Shift (B held: vr_input.shift)
 
     def _frame_time(self):
@@ -1076,7 +1077,8 @@ class Layer:
         origin = world.to_design(laser.origin)
         direction = world.dir_to_design(laser.direction)
         reach_m = core.pick_reach(self._hit_m, PICK_M)
-        pick_mm = (min(reach_m, DRAW_PICK_M) if _placing_points() else reach_m) * mm_per_m
+        placing = _placing_points()
+        pick_mm = (min(reach_m, DRAW_PICK_M) if placing else reach_m) * mm_per_m
         right = ctx.frame.hands[1]
         self._hand_ray(world, right)
         changes = []  # (button, down) to send this frame
@@ -1094,6 +1096,9 @@ class Layer:
         self._shift = vr_input.shift(right, self._shift, bool(self.held))
         self.pointer.shift = self._shift
         self._remember(now, origin, direction, pick_mm, mm_per_m)
+        if self._carried(world, laser, now) and not (changes or self.held or placing):
+            self._hold_look(ctx, right, laser)
+            return
         if changes or not (self._still(origin, direction, pick_mm, mm_per_m, now) or self._too_soon(now)):
             began = self.timer()
             hit_mm = self.pointer.move(origin, direction, pick_mm)
@@ -1115,6 +1120,33 @@ class Layer:
             else:
                 self.held.discard(button)
             self.pointer.button(button, down)
+        self._stick_zoom(ctx, right, laser, hit_m)
+
+    def _carried(self, world, laser, now):
+        """The design is on its way (held by the grips, turned, zoomed) at more than a resting hand's pace, or was
+        a moment ago: nobody points at anything then, and a look through a big design in every picture is what made
+        it stutter. Not before the first look."""
+        carry = self._carry
+        before, then = carry["world"], carry["time"]
+        carry["time"] = now
+        if before is None or before.state() != world.state():
+            carry["world"] = world.copy()
+        if self._sent is None or not self.inside:
+            carry["at"] = None
+            return False
+        if before is not None and 0.0 < now - then < 1.0:
+            reach = self._hit_m if self._hit_m is not None else 1.0
+            point = vr_math.add(laser.origin, vr_math.mul(laser.direction, reach))
+            if core.carried(before, world, point, now - then):
+                carry["at"] = now
+        return carry["at"] is not None and 0.0 <= now - carry["at"] < core.CARRY_S
+
+    def _hold_look(self, ctx, right, laser):
+        """A picture without a look: the laser is as long as at the last one."""
+        self._blind["since"] = None
+        hit_m = self._hit_m if self._sent[4] is not None else None
+        if hit_m is not None:
+            laser.distance = hit_m
         self._stick_zoom(ctx, right, laser, hit_m)
 
     def _watch_blind(self, now, origin, direction, hit_mm):

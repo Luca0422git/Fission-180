@@ -472,6 +472,74 @@ def turned_aim(degrees):
     return AIM[:3] + m.axis_angle((0.0, 1.0, 0.0), math.radians(degrees))
 
 
+class CarriedDesign(unittest.TestCase):
+    """The design goes along in a hand: what is under the laser is not looked for in every picture (a big
+    design stuttered while it was moved), but at once when it rests, and for a press or a drag."""
+
+    def carry(self, drv, frames, speed, **right):
+        """Moved sideways at `speed` metres a second. How often the pointer looked."""
+        before = drv.pointer.names().count("move")
+        for _ in range(frames):
+            x, y, z = drv.world.position
+            drv.world.position = (x + speed / 72.0, y, z)
+            self.last = drv.frame(**right)
+        return drv.pointer.names().count("move") - before
+
+    def driver(self):
+        drv = Driver()
+        drv.frame()
+        return drv
+
+    def test_no_look_on_the_way(self):
+        drv = self.driver()
+        self.assertEqual(self.carry(drv, 60, 0.4), 0)
+        self.assertAlmostEqual(self.last.laser.distance, 0.4)  # (as long as at the last look)
+        self.assertNotIn("leave", drv.pointer.names())
+
+    def test_a_look_once_it_rests(self):
+        drv = self.driver()
+        self.carry(drv, 30, 0.4)
+        self.assertEqual(self.carry(drv, 9, 0.0), 1)
+        want = drv.world.to_design((0.0, 1.2, -0.2))
+        self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(drv.pointer.calls[-1][1], want)))
+
+    def test_a_hand_that_holds_it_nearly_still_points_as_ever(self):
+        self.assertEqual(self.carry(self.driver(), 30, 0.05), 30)
+
+    def test_a_press_and_a_drag_look_at_once(self):
+        drv = self.driver()
+        self.carry(drv, 20, 0.4)
+        self.assertEqual(self.carry(drv, 10, 0.4, trigger=1.0), 10)
+        self.assertEqual(drv.pointer.names().count(("left", True)), 1)
+
+    def test_a_tool_that_places_points_looks_all_the_time(self):
+        drv, saved = self.driver(), vp._placing_points
+        vp._placing_points = lambda: True
+        try:
+            self.assertEqual(self.carry(drv, 10, 0.4), 10)
+        finally:
+            vp._placing_points = saved
+
+    def test_turned_and_scaled_too(self):
+        drv = self.driver()
+        drv.world.orientation = m.axis_angle((1.0, 0.0, 0.0), math.radians(30))  # (all at once)
+        drv.frame()
+        self.assertEqual(drv.pointer.names(), ["move"])
+        drv = self.driver()
+        for _ in range(20):  # (about the spot the laser hits: that spot stays, the scale tells)
+            m.zoom_about(drv.world, (0.0, 1.2, -0.6), 1.1)
+            self.assertAlmostEqual(drv.frame().laser.distance, 0.4)
+        self.assertEqual(drv.pointer.names(), ["move"])
+
+    def test_nothing_hit_is_no_blind_laser(self):
+        drv = self.driver()
+        drv.pointer.hit_mm = None
+        self.carry(drv, 30, 0.0)
+        drv.layer._aimed_at_design = lambda *args: True
+        self.carry(drv, 72 * 4, 0.3)
+        self.assertFalse(drv.layer._blind["told"])
+
+
 class BackWhereItRested(unittest.TestCase):
     """The laser swept quickly from the design onto a panel (the number pad on the left hand):
     the 3D view gets one more move, back where the laser rested, before it is told the laser

@@ -29,6 +29,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **A jerk every few seconds in a big design.** VR looked through the whole design for handles and sizes each time something in it had changed, a tenth of a
   second on a fast PC. It looks only at what changed now. The browser and the timeline did much the same behind the scenes; they look at a few rows at
   a time now, which helps on the desktop as well.
+- **Moving, turning and scaling a big design with the grips** costs a tenth of the work: Fission no longer looks for what the laser is on while the
+  design is on its way, only when it comes to rest or you press a button.
 - **Pointing at the design with the laser** costs about half as much in a design with many sketches.
 - **A big sketch open in the headset** costs less in each picture: its dimensions are looked at only when something changed.
 - **After a change to a big design** the headset's picture no longer jerks when the laser points past the parts.
