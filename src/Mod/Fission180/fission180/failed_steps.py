@@ -92,6 +92,11 @@ def was_tried(obj):
     return obj.Name in _tried.get(obj.Document.Name, ())
 
 
+def from_file(obj):
+    """`obj` was in error when its design was opened, and nothing about it changed since."""
+    return _since.get(obj.Document.Name, {}).get(obj.Name) == -1
+
+
 def done(doc):
     """An undo step of `doc` was closed, undone or redone."""
     _done[doc.Name] = _done.get(doc.Name, 0) + 1

@@ -164,6 +164,20 @@ def _passes_by_itself(doc):
     _ran(doc, lambda: setattr(hook, "Bend", 10))
     _print(_posts(body.Shape) == [11] and _posts(copy.Shape) == [111], "put right: both have it again")
 
+    # the same with a step after it, and what is before it changing while it is in error
+    last = body.newObject("PartDesign::FeaturePython", "Last")
+    Step(last)
+    last.At = 30
+    _ran(doc, lambda: None)
+    _ran(doc, lambda: setattr(hook, "Bend", 120))
+    _print(_posts(body.Shape) == [31] and _posts(copy.Shape) == [131], "the step after it: without it too")
+    _ran(doc, lambda: setattr(box, "Width", 14))
+    wide = [round(o.Shape.BoundBox.YMax) for o in (hook, last, body, copy)]
+    _print(wide == [14, 14, 14, 14], "a change before it reaches what is after it: %s" % wide)
+    _ran(doc, lambda: setattr(doc.MoreBox3, "Length", 27))
+    ran = _ran(doc, lambda: setattr(doc.MoreBox3, "Length", 28))
+    _print(ran == {}, "and it rests: %s" % ran)
+
 
 def _nothing_left(doc):
     """A body whose only step fails has nothing left, which is no fault of the body: FreeCAD does not try
