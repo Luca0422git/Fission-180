@@ -17,7 +17,15 @@ physical material; nothing selected means the whole design, as Properties of Fus
 component. Lengths are in the design's units. Copy to Clipboard copies the list as text.
 The dialog floats (work goes on behind it) and follows the selection: click another body
 or component while it is open. The numbers are properties_core.py.
+
+What a body comes to is kept while the body and its place stay the same: every dialog that opens
+or closes clears the selection, and the list then shows the whole design again (a design of a
+hundred bodies was measured anew each time, seconds with the window standing still). What is not
+known yet is measured in short pieces while the window lives; the list says how far it is. Whoever
+asks for the numbers in the program (a test, Copy to Clipboard) gets them when all are there.
 """
+
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -207,47 +215,84 @@ def mesh_analysis(obj):
     return [("Mesh Analysis", [(name, "Yes" if yes else "No") for name, yes in answers])]
 
 
+_MEASURED = {}  # (design, body) -> (the body where it stands, its shape's plain volume, its solids without a mass)
+MEASURED_KEPT = 4096  # bodies
+
+
 def measure(body):
     """[solid dict] (properties_core.combine) of a body's solids, in design coordinates."""
-    from . import material
+    steps = measure_steps(body)
+    while True:
+        try:
+            next(steps)
+        except StopIteration as end:
+            return end.value
 
-    from . import mass_exact
-    from .ai import geometry_facts
+
+def measure_steps(body):
+    """measure() in short pieces (a generator that returns the list): the window can live in between."""
+    from . import material
 
     if _is_mesh(body):
         return _measure_mesh(body)
     try:
         if not bodies.has_solid(body):
             return []
-        shape = bodies.global_shape(body, copy=False)
-        kg = material.mass(body)
-        # (exact for free-form solids: OpenCASCADE's default measuring was 1e-4 to 3e-4 off
-        # on a spline wall, Luca's NREAL benchmark; mass_exact)
-        measured = [mass_exact.solid_properties(s) for s in shape.Solids]
-        total = sum(m["volume"] for m in measured) or 0.0
+        _label, rho = material.effective(body)
+        key, stands = (body.Document.Name, body.Name), bodies.placed_shape(body)
+        kept = _MEASURED.get(key)
+        # (the same body at the same place gives the same shape: placed_shape; every step computed gives another)
+        if kept is None or not kept[0].isEqual(stands):
+            # (all of it from the shapes as they are now: the design may change between two pieces, and an
+            # Undo brings the very same shape back)
+            own, shape = body.Shape, bodies.global_shape(body, copy=False)
+            solids = yield from _solids_steps(shape)
+            kept = (stands, own.Volume, solids)
+            _keep(key, kept)
     except Exception:
         return []
+    _stands, plain, solids = kept
+    total = sum(s["volume"] for s in solids)
+    kg = None if rho is None else plain * rho  # (material.mass, with the volume kept)
+    known = kg is not None and total > 0
+    return [dict(s, mass=(kg * s["volume"] / total) if known else None) for s in solids if s.get("box")]
+
+
+def _keep(key, kept):
+    _MEASURED.pop(key, None)
+    there = App.listDocuments()
+    for gone in [k for k in _MEASURED if k[0] not in there]:
+        _MEASURED.pop(gone)  # (a closed design's shapes are let go)
+    while len(_MEASURED) >= MEASURED_KEPT:
+        _MEASURED.pop(next(iter(_MEASURED)))
+    _MEASURED[key] = kept
+
+
+def _solids_steps(shape):
+    """The solids of a body's shape, without a mass; one that cannot be measured has no "box"."""
+    from . import mass_exact
+    from .ai import geometry_facts
+
+    yield
+    yield from mass_exact.read_ahead(shape)
     out = []
-    for solid, props in zip(shape.Solids, measured):
+    for solid in shape.Solids:
+        # (exact for free-form solids: OpenCASCADE's default measuring was 1e-4 to 3e-4 off
+        # on a spline wall, Luca's NREAL benchmark; mass_exact)
+        props = mass_exact.solid_properties(solid)
+        yield
+        found = {"volume": props["volume"], "area": props["area"], "center": tuple(props["center"])}
+        found["inertia"] = props["inertia"]
         try:
-            volume = props["volume"]
-            if volume <= 0:
-                continue
-            # (FreeCAD's quick BoundBox is that of the triangles on the screen: a cylinder of
-            # 20 mm read 19.85 wide; round a spline wall it is that of its control points)
-            box = geometry_facts.tight_box(solid)
-            out.append(
-                {
-                    "volume": volume,
-                    "area": props["area"],
-                    "mass": (kg * volume / total) if kg is not None and total > 0 else None,
-                    "center": tuple(props["center"]),
-                    "inertia": props["inertia"],
-                    "box": (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax),
-                }
-            )
+            if props["volume"] > 0:
+                # (FreeCAD's quick BoundBox is that of the triangles on the screen: a cylinder of
+                # 20 mm read 19.85 wide; round a spline wall it is that of its control points)
+                box = geometry_facts.tight_box(solid)
+                found["box"] = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
         except Exception:
-            continue
+            pass
+        out.append(found)
+        yield
     return out
 
 
@@ -258,16 +303,19 @@ def _one(values):
     return values[0] if len(set(values)) == 1 else "Various"
 
 
+def _used_up(doc):
+    try:
+        return set(bodies.consumed(doc))
+    except Exception:
+        return set()
+
+
 def gather(doc, found):
     """(result, material name, appearance name, bodies counted) for a list of bodies. Bodies
     a Combine used up, and bodies without a solid, do not count."""
     from . import appearance, material
 
-    used = set()
-    try:
-        used = set(bodies.consumed(doc))
-    except Exception:
-        pass
+    used = _used_up(doc)
     solids, materials, looks, counted = [], [], [], []
     for body in found:
         if body.Name in used:
@@ -288,7 +336,29 @@ def gather(doc, found):
     return core.combine(solids), _one(materials), _one(looks), counted
 
 
+# (seconds this thread worked: a machine busy with something else does not cut a small design in pieces)
+FIRST_S = 0.25  # measuring goes on so long at once when the list is asked for (most designs are done then)
+PIECE_S = 0.04  # ... and so long each time after that,
+REST_MS = 5  # ... with so much for the window in between
+
+
+def _all_there(name):
+    """A number of the dialog: asked for while bodies are still being measured, it waits for them."""
+    kept = "_" + name  # (a plain attribute: the __dict__ of a Qt object is another one than its attributes')
+
+    def get(self):
+        self.complete()
+        return getattr(self, kept, None)
+
+    def put(self, value):
+        setattr(self, kept, value)
+
+    return property(get, put)
+
+
 class PropertiesDialog(QtWidgets.QDialog):
+    values, counted, result, sections = (_all_there(n) for n in ("values", "counted", "result", "sections"))
+
     def __init__(self, doc):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180Properties")
@@ -298,6 +368,8 @@ class PropertiesDialog(QtWidgets.QDialog):
         self.values = {}  # (section, name) -> the text shown (tests)
         self.counted = []
         self.result = None
+        self._waiting = None  # what is still to be measured: the bodies' measure_steps
+        self._said = False
         layout = QtWidgets.QVBoxLayout(self)
         self.title = QtWidgets.QLabel("")
         self.title.setObjectName("Fission180PropertiesTitle")
@@ -346,6 +418,10 @@ class PropertiesDialog(QtWidgets.QDialog):
         self._timer.setSingleShot(True)
         self._timer.setInterval(120)
         self._timer.timeout.connect(lambda: self._guarded(self.fill))
+        self._measurer = QtCore.QTimer(self)
+        self._measurer.setSingleShot(True)
+        self._measurer.setInterval(REST_MS)
+        self._measurer.timeout.connect(lambda: self._guarded(self._measure_on))
         panel = self
 
         class Observer:
@@ -371,6 +447,8 @@ class PropertiesDialog(QtWidgets.QDialog):
         if not self._watching:
             Gui.Selection.addObserver(self._observer)
             self._watching = True
+            if self._waiting is not None:
+                self._measurer.start()
         super().showEvent(event)
 
     def hideEvent(self, event):
@@ -385,6 +463,7 @@ class PropertiesDialog(QtWidgets.QDialog):
             except Exception:
                 pass
             self._timer.stop()
+            self._measurer.stop()
 
     def _guarded(self, fn):
         try:
@@ -394,15 +473,73 @@ class PropertiesDialog(QtWidgets.QDialog):
 
     def fill(self):
         doc = self.doc
-        try:
-            gone = doc is None or doc.Name not in App.listDocuments()
-        except Exception:
-            gone = True  # (the design was closed under the dialog)
-        if gone:
+        self._measurer.stop()
+        self._waiting = None
+        if self._gone():
             self.close()
             return
         title, found = targets_of_selection(doc)
+        used = _used_up(doc)
+        self._waiting = [measure_steps(body) for body in found if body.Name not in used]
+        self._begun = len(self._waiting)
+        if self._measure(FIRST_S):
+            self._show(title, found)
+            return
+        self.name = title
+        self._fill_general(doc, title, listed=False)
+        self.title.setText("<b>%s</b>" % title)
+        self.tree.clear()  # (what stood there was measured for something else)
+        self.copy.setEnabled(False)
+        self._tell_how_far()
+        self._measurer.start()
+
+    def _gone(self):
+        try:
+            return self.doc is None or self.doc.Name not in App.listDocuments()
+        except Exception:
+            return True  # (the design was closed under the dialog)
+
+    def _measure(self, seconds=None):
+        """Goes on measuring what waits, about so long; True when all is there."""
+        until = None if seconds is None else time.thread_time() + seconds
+        while self._waiting:
+            try:
+                for _piece in self._waiting[0]:
+                    if until is not None and time.thread_time() > until:
+                        return False
+            except Exception as exc:  # (a body deleted meanwhile: gather() leaves it out)
+                warn("Properties: %s" % exc)
+            self._waiting.pop(0)
+        self._waiting = None
+        return True
+
+    def _measure_on(self):
+        if self._waiting is None:
+            return
+        if self._gone():
+            self.close()
+        elif self._measure(PIECE_S):
+            self._show(*targets_of_selection(self.doc))
+        else:
+            self._tell_how_far()
+            self._measurer.start()
+
+    def _tell_how_far(self):
+        self.message.setText("Measuring: %d of %d bodies." % (self._begun - len(self._waiting), self._begun))
+
+    def complete(self):
+        """Measures what is still missing and shows it, however long it takes."""
+        if self._waiting is None:
+            return
+        self._measurer.stop()
+        self._measure()
+        if not self._gone():
+            self._show(*targets_of_selection(self.doc))
+
+    def _show(self, title, found):
+        doc = self.doc
         result, material_name, look_name, counted = gather(doc, found)
+        self.copy.setEnabled(True)
         self.result, self.counted = result, counted
         unit = _unit(doc)
         only = found[0] if len(found) == 1 and _is_mesh(found[0]) else None
@@ -450,10 +587,14 @@ class PropertiesDialog(QtWidgets.QDialog):
             if len(counted) > 6:
                 names += " and %d more" % (len(counted) - 6)
             self.message.setText("Counted: %s." % names)
+        if not self._said:
+            self._said = True
+            log("Properties of %s: %d bodies" % (title, count))
 
-    def _fill_general(self, doc, title):
+    def _fill_general(self, doc, title, listed=True):
         """The General fields: the one selected component's, to edit; else what is shown
-        (the design's or the selection's name), greyed, with why."""
+        (the design's or the selection's name), greyed, with why. `listed`: the text to copy
+        begins with them (not while the bodies are still being measured)."""
         part = self.subject = subject_of_selection(doc)
         if part is not None:
             shown = general_of(part)
@@ -472,7 +613,7 @@ class PropertiesDialog(QtWidgets.QDialog):
                 edit.setToolTip(tip)
             finally:
                 edit.blockSignals(False)
-        if part is not None:
+        if part is not None and listed:
             self.sections = [("General", [(label, shown[key]) for key, label in FIELDS])] + list(
                 self.sections
             )
@@ -565,7 +706,6 @@ def show():
     _STATE["dialog"] = made
     made.show()
     made.raise_()
-    log("Properties of %s: %d bodies" % (made.name, len(made.counted)))
     return made
 
 

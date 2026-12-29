@@ -34,6 +34,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Dragging a big group of joined parts** follows the mouse more smoothly.
 - **Moving the history marker after a joint** was made, undone or redone is as quick as before it.
 - **Dragging the plane of a Section Analysis** no longer freezes the window.
+- **Properties and Center of Mass** no longer freeze the window: they say how far they are and show the numbers when all bodies are measured. What a
+  body comes to is kept until the body changes.
 - **Adding a detail view to a drawing of a big design** is quicker.
 
 ### Fixed

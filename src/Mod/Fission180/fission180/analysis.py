@@ -173,13 +173,17 @@ def _set(obj, prop, value):
 
 
 def _targets(obj):
-    picked = [o for o in obj.Bodies if o is not None]
     if not all_bodies(obj):
-        return picked
+        return [o for o in obj.Bodies if o is not None]
+    return visible_bodies(obj.Document)
+
+
+def visible_bodies(doc):
+    """What a Center of Mass of every visible body measures."""
     from . import bodies as body_tools
 
     found = []
-    for o in bodies(obj.Document):
+    for o in bodies(doc):
         try:
             if o.ViewObject is not None and not body_tools.on_screen(o):
                 continue  # (its own eye or its component's: a body kept on for its sketch too)
@@ -292,6 +296,23 @@ def measure_com(obj):
     if None in densities:
         densities = [1.0] * len(targets)
     return _sum_parts(parts, densities)
+
+
+def measure_ahead(targets, obj=None):
+    """Measures the bodies a Center of Mass (`obj`, once it is made) is about to, in short pieces: a generator of
+    how many are done, so that the window can live in between (a big design's take seconds, its largest body
+    alone up to eight). What it finds is kept (mass_exact): measure_com then only adds up."""
+    kept = getattr(getattr(obj, "Proxy", None), "_measured", None) or {}
+    for done, target in enumerate(targets):
+        try:
+            if _kept_parts(kept, _measure_key(target)) is None:
+                solid = solid_of(target, copy=False)
+                for _piece in mass_exact.read_ahead(solid):
+                    yield done
+                _parts(solid)
+        except Exception:
+            pass  # (measure_com says what is wrong with it)
+        yield done + 1
 
 
 def _measure_key(obj):

@@ -215,7 +215,15 @@ def com2():
 
 
 def com_all_start():
+    """From here to com_follows_undo every body takes "long": the window lives after each piece."""
+    from fission180 import com_ui
+
     h.click_empty()
+    st["times"], st["hints"] = (com_ui.FIRST_S, com_ui.PIECE_S), []
+    com_ui.FIRST_S = com_ui.PIECE_S = -1.0
+    real = com_ui.CenterOfMassPanel.hint
+    com_ui.CenterOfMassPanel.hint = lambda panel, text: st["hints"].append(text) or real(panel, text)
+    st["hint"] = real
     s.menu("INSPECT", "Center of Mass")
 
 
@@ -223,6 +231,13 @@ def com_all_ok():
     p = b.active_panel()
     text = p.box.button.text() if p is not None and hasattr(p, "box") else None
     h.check("nothing picked: all visible bodies", text == "All visible bodies", text)
+    first = [t for t in st["hints"] if t][:1]
+    h.check("it says how far the measuring is", first == ["Measuring: 0 of 2 bodies."], first)
+    got = [p.coords[a].text() for a in "XYZ"]
+    h.check("then the centre of both", got == ["22.857 mm", "17.143 mm", "5.357 mm"], got)
+    p._apply_now()
+    h.check("asked again: no number until it is right", p.coords["X"].text() == "" and p._ahead is not None)
+    # (OK while bodies are still being measured: measured to the end first)
     h.task_button("OK")
 
 
@@ -290,6 +305,10 @@ def com_follows_edit():
 
 def com_follows_undo():
     v = App.ActiveDocument.getObject(st["b2"]).Shape.Volume
+    from fission180 import com_ui
+
+    com_ui.FIRST_S, com_ui.PIECE_S = st["times"]
+    com_ui.CenterOfMassPanel.hint = st["hint"]
     h.check("Undo: body 2 is 2000 again", s.close(v, 2000.0), v)
     h.check(
         "Undo: the centre of both again",
