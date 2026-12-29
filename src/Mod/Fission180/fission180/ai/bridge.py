@@ -472,6 +472,15 @@ def _flush_notes():
         pass  # (never one up into Qt's timer)
 
 
+def computing():
+    """True while a design is computed or read. FreeCAD lets timers run in the middle of that (its progress bar), and
+    a call that closed or changed the design there ended the program, or left steps computed half: a call waits."""
+    try:
+        return any(d.Recomputing or d.Restoring for d in App.listDocuments().values())
+    except Exception:
+        return False
+
+
 def _pump():
     """Takes the waiting calls one by one (on Fission 180's own thread)."""
     if _state["notes"]:
@@ -480,6 +489,8 @@ def _pump():
         return  # (a question of this call is open: its own event loop calls the timer)
     if os.environ.get("FISSION180_AI_RESTORE"):
         return  # (window_safe.come_back first: the designs, and that the person allowed this AI)
+    if computing():
+        return
     while True:
         try:
             job = _state["jobs"].get_nowait()

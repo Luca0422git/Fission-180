@@ -366,7 +366,7 @@ class ChatPanel(QtWidgets.QWidget):
     def _drain(self):
         """Fission 180's thread: run waiting tool calls, show the worker's events."""
         try:
-            while True:
+            while not bridge.computing():
                 try:
                     job = self.calls.get_nowait()
                 except queue.Empty:

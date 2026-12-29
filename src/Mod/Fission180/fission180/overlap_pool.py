@@ -22,7 +22,9 @@ if __package__:
     from . import log, os_files
 
 MOST = 6  # programs
-LIMIT_S = [60.0]  # for one pair (a list: the tests set it)
+LIMIT_S = [60.0]  # for one pair (a list: the tests set it) ...
+SURE_S = 20.0  # ... less, but at least so long, where this computer is quick:
+TIMES = 6.0  # so many times what the slowest pair took that was answered
 RAYS_S = 120.0  # for one that is counted along rays, until its first answer
 START_S = 120.0  # for a program to be there
 NICER_S = 15.0  # ... and for a nicer shape of an overlap already known
@@ -116,6 +118,7 @@ class _Pool:
         self.hard = 0  # how many at its front are given out before the others
         self.written = set()
         self.failed = 0
+        self.slowest = None  # seconds of the slowest pair answered
         self.most = max(1, min(MOST, (os.cpu_count() or 2) - 1))
 
     # -- what a check uses
@@ -182,7 +185,11 @@ class _Pool:
             return START_S
         if program.so_far is not None:
             return min(NICER_S, LIMIT_S[0])
-        return LIMIT_S[0] if program.job[2] == "pair" else RAYS_S
+        if program.job[2] != "pair":
+            return RAYS_S
+        if self.slowest is None:
+            return LIMIT_S[0]
+        return min(LIMIT_S[0], max(SURE_S, TIMES * self.slowest))
 
     def _write(self, known):
         if known.number not in self.written:
@@ -262,6 +269,8 @@ class _Pool:
             program.so_far = message["so_far"], message["file"]
             program.began = time.monotonic()
             return
+        if program.job[2] == "pair":
+            self.slowest = max(self.slowest or 0.0, time.monotonic() - program.began)
         program.job = None
         STATE["cpu_s"] += message.get("cpu", 0.0)
         if message.get("wrong"):

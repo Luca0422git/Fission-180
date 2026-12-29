@@ -1137,7 +1137,8 @@ def heal(doc, opened=False):
             follow(sketch)
             for obj in lost:
                 if not _misses(obj):
-                    if fresh:  # (a change made meanwhile must still be computed)
+                    # (a change made meanwhile must still be computed, and so must a step that failed for it)
+                    if fresh and "Invalid" not in obj.State:
                         obj.purgeTouched()
                     healed.append(obj.Label)
         except Exception as exc:
@@ -1164,7 +1165,7 @@ def _saved(doc):
 
 
 _ADOPTED = set()  # names of the documents whose steps were given their notes
-_LOOKS = {}  # without a window: how often a design's links were looked at (heal)
+_LOOKS = {}  # how often a design's links were looked at (heal) before a change, or in the window a recompute
 LOOKS = 10
 
 
@@ -1310,6 +1311,11 @@ class Follower:
             return
         if name not in _ADOPTED:
             self._adopt(doc, name)
+        if App.GuiUp and _LOOKS.get(name, 0) < LOOKS and not getattr(doc, "Restoring", False):
+            # (linked copies compute the design right after it opened, before the timer that calls heal: the steps
+            # with a lost link failed, and stayed red. 2026-12-29)
+            _LOOKS[name] = _LOOKS.get(name, 0) + 1
+            heal(doc)
 
     def _adopt(self, doc, name):
         try:

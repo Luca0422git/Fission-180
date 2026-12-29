@@ -2097,7 +2097,8 @@ def _model_parameters(doc, entries):
                 row = _row(obj, path, label, quantity, expr)
                 row["name"] = label
                 row["parameter"] = DIMENSION_WORDS.get(constraint.Type, "Dimension")
-                row["leftward"] = _leftward(obj, path)
+                # (_leftward's answer, without the list of all dimensions made again for each)
+                row["leftward"] = constraint.Type in SIGNED + ("Angle",) and quantity.Value < 0
                 found.append(row)
         else:
             found = _object_rows(obj, expressions)
