@@ -31,6 +31,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 ### Fixed
 
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
+- **Deleting a body or a component that cut another part** (Combine) leaves that cut as it is. It could change without a word.
 - **Closing a design while a sketch is open** finishes the sketch first. The file could keep the part as it was before your last change.
 - **Interference** no longer gets stuck on a screw in its nut.
 - **Undo in a design with a step in error** no longer makes the next command try that step again.
