@@ -930,15 +930,14 @@ class Bumpers:
             self.packed = (self.turn, self._pack())
         if self.packed[1] is None:
             return [], [], [], [], [], [], [], []
-        ones, others, on1, on2, way, room, keep, which, pairs = self.packed[1]
+        names, one, other, bodies_, on1, on2, way, room, keep, which, pairs = self.packed[1]
         places = self.places(poses)
-        used = {name: _matrix(places[name]) for name in {*ones, *others}}
-        a, b = np.array([used[n] for n in ones]), np.array([used[n] for n in others])
+        used = np.array([_matrix(places[name]) for name in names])
+        a, b = used[one], used[other]
         p = np.einsum("kij,kj->ki", a[:, :3, :3], on1) + a[:, :3, 3]
         q = np.einsum("kij,kj->ki", b[:, :3, :3], on2) + b[:, :3, 3]
         n = np.einsum("kij,kj->ki", a[:, :3, :3], way)
         left = room + np.einsum("ki,ki->k", q - p, n)
-        bodies_ = [[self.body_of(name) for name in names] for names in (ones, others)]
         return left, *bodies_, p, n, keep, which, pairs
 
     def _pack(self):
@@ -948,9 +947,13 @@ class Bumpers:
         found = [(k, bump, p) for k, bump in enumerate(self.busy) for p in bump.points]
         if not found:
             return None
+        ends = [[bump.pair[i].Name for _k, bump, _p in found] for i in (0, 1)]
+        order = {name: k for k, name in enumerate(dict.fromkeys(ends[0] + ends[1]))}
+        body = {name: self.body_of(name) for name in order}
         return (
-            [bump.pair[0].Name for _k, bump, _p in found],
-            [bump.pair[1].Name for _k, bump, _p in found],
+            list(order),
+            *(np.array([order[name] for name in names]) for names in ends),
+            [[body[name] for name in names] for names in ends],
             *(np.array([tuple(p[i]) for _k, _b, p in found]) for i in range(3)),
             # (p[5]: how far apart the two points were along the way when looked at)
             np.array([p[3] - p[5] for _k, _b, p in found]),

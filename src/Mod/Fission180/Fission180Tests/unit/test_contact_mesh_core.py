@@ -5,6 +5,7 @@ with their radii. Runs without FreeCAD."""
 
 import itertools
 import unittest
+from unittest import mock
 
 try:
     import numpy as np
@@ -144,6 +145,27 @@ class ContactMesh(unittest.TestCase):
             self.assertGreaterEqual(room, min(gap, 2.0) - 1e-3, gap)
             if gap < 2.0:
                 self.assertLessEqual(room, gap + 2 * cm.FINE)
+
+    def test_parts_that_hardly_move_are_not_searched_again(self):
+        """What is near is kept from look to look, and every look says what the first one there would."""
+        rng = np.random.default_rng(7)
+        for one, other, place in ((box(LONG), box(POST), (3, 1, 8.1)), (ball(3.0), ball(3.0), (0, 0, 6.1))):
+            searched, close = [], cm._close
+            for n in range(30):
+                small = np.eye(3) + 2e-3 * np.cross(np.eye(3), rng.normal(size=3))
+                turn = np.linalg.qr(small)[0]
+                turn = turn * np.sign(np.diag(turn))
+                m = at(np.array(place) + rng.uniform(-0.05, 0.05, 3), turn)
+                fresh = [cm.Net(x.corners, x.faces, x.flat, x.straight) for x in (one, other)]
+                alone = cm.spots([(*fresh, m)], 0.3)[0][0]
+                with mock.patch.object(cm, "_close", lambda *a: searched.append(n) or close(*a)):
+                    again = cm.spots([(one, other, m)], 0.3)[0][0]
+                first, second = ([(s.i, s.k, s.lost) for s in x] for x in (alone, again))
+                self.assertTrue(first)
+                self.assertEqual(first, second)
+                for a, b in zip(alone, again):
+                    self.assertAlmostEqual(a.room, b.room, 9)
+            self.assertLessEqual(len(searched), 3, searched)
 
     def test_many_at_once_say_what_each_says_alone(self):
         one, other = box(LONG), box(POST)
