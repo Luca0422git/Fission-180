@@ -11,6 +11,7 @@ until the view is drawn again: that says whether what was read is still right.""
 
 import collections
 import contextlib
+import math
 
 import FreeCAD as App
 
@@ -41,7 +42,7 @@ def of(view):
 
     try:
         visible, hidden = view.getVisibleEdges(False), view.getHiddenEdges(False)
-        corners = [tuple(p) for p in view.getVisibleVertexes(False) + view.getHiddenVertexes(False)]
+        corners = [[tuple(p) for p in some] for some in (view.getVisibleVertexes(False), view.getHiddenVertexes(False))]
         rest = drawing.scale_of(view) or 1.0, drawing.rotation_of(view), corners
         key = view.Document.Name, view.Name
     except Exception:
@@ -208,8 +209,6 @@ def lines(view, drawn):
 
 def seen(drawn):
     """(point of a raw line -> (x, y) in the view's own coordinates: unscaled, y up, not turned; the size of 1 mm there)."""
-    import math
-
     scale, turn, _corners = drawn.rest
     size, c, s = 1.0 / scale, math.cos(math.radians(turn)), math.sin(math.radians(turn))
     if not turn:
@@ -220,6 +219,66 @@ def seen(drawn):
         return x * c + y * s, y * c - x * s
 
     return to_view, size
+
+
+def points(view, most=5000):
+    """[(x, y)] of a view's corners by their numbers ("Vertex0" first), in its own coordinates."""
+    drawn = of(view)
+    found = drawn.keep("points", lambda: _points(view, drawn)) if drawn is not None else None
+    if found is None:
+        found = _one_by_one(view, most)
+    return found[:most]
+
+
+def _one_by_one(view, most):
+    from . import drawing
+
+    found = []
+    while len(found) < most:
+        try:
+            vertex = drawing.view_vertex(view, "Vertex%d" % len(found))
+        except Exception:
+            break
+        if vertex is None:
+            break
+        found.append((vertex.Point.x, vertex.Point.y))
+    return found
+
+
+def _points(view, drawn):
+    """All at once. The hidden corners stand in one block somewhere among the visible ones: where the first and the last of
+    them are says where all are. None: it is not so."""
+    from . import drawing
+
+    scale, turn, (visible, hidden) = drawn.rest
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+
+    def there(p):
+        x, y = p[0] / scale, -p[1] / scale + 0.0
+        return (x * c + y * s, y * c - x * s) if turn else (x, y)
+
+    def asked(i, wanted):
+        try:
+            p = drawing.view_vertex(view, "Vertex%d" % i).Point
+        except Exception:
+            return False
+        return math.dist((p.x, p.y), there(wanted)) < 1e-6
+
+    count = len(visible)
+    if hidden:
+        low = 0
+        while low < count:  # (visible up to the first hidden one, then out of step)
+            middle = (low + count) // 2
+            if asked(middle, visible[middle]):
+                low = middle + 1
+            else:
+                count = middle
+    inside = visible[:count] + hidden + visible[count:]
+    last = count + len(hidden) - 1
+    for i in {0, count - 1, count, last, last + 1, len(inside) - 1, len(inside) // 3, len(inside) // 2}:
+        if 0 <= i < len(inside) and not asked(i, inside[i]):
+            return None
+    return [there(p) for p in inside]
 
 
 def edges(view):

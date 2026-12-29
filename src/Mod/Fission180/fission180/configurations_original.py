@@ -191,7 +191,19 @@ def before(doc, table):
 
 
 def settle(doc, table, row, stood):
-    """The design has the values of configuration `row`: its jointed parts go where they belong."""
+    """The design has the values of configuration `row`: its jointed parts go where they belong, and what stands on
+    them goes along (the Mirror of a part that a joint moved was left at the place of the row before, 2026-12-29)."""
+    from . import edit_marker, timeline_ops
+
+    _put_parts(doc, table, row, stood)
+    for _round in range(3):  # (a joint on a copy of such a part moves the next one)
+        if not edit_marker._to_compute(doc):
+            break
+        timeline_ops.recompute_kept(doc)
+        joints.after_rebuild(doc, now=True)
+
+
+def _put_parts(doc, table, row, stood):
     if not stood:
         joints.after_rebuild(doc, now=True)
         return
