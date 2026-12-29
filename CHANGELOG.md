@@ -50,6 +50,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Display Component Colors** switches at once in a big assembly, and a Section Analysis cuts the coloured faces too.
 - **`Ctrl+Z` and `Ctrl+Y` in an open sketch** no longer build every step made from the sketch, also for a line that snapped to something: about one and
   a half seconds in a big design, where it took up to half a minute. The first `Ctrl+Z` after Finish Sketch no longer does either.
+- **Finish Sketch** no longer builds the steps whose profiles you did not touch, such as after drawing something beside them (8 seconds became 1.4).
 - **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
   to from another one, nor after a sketch was only opened and closed. Undoing a step of many parts, and hiding a component, are quicker too.
 - **Undo and Redo after a paste:** once something was pasted, inserted or derived, every `Ctrl+Z` and `Ctrl+Y` until you closed the design computed
