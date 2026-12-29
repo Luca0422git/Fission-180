@@ -202,6 +202,9 @@ def box_seen():
     part = lib("electronics_enclosure").enclosures(keep["obj"])[0]
     keep["case"] = part
     h.check("one undo step", App.ActiveDocument.UndoNames[0] == "Create Enclosure", App.ActiveDocument.UndoNames)
+    # (the lip goes into the recess, the middle of the wall: of the new wall. It was that of the old one, 2026-12-29)
+    lip = next(one for one in App.ActiveDocument.Objects if one.Label == "Lip" and "AddSubShape" in one.PropertiesList)
+    h.check("the lid's lip fits the thicker wall", abs(lip.AddSubShape.BoundBox.XMin + 2.35) < 1e-6, lip.AddSubShape.BoundBox)
     h.expect_no_errors("Create Enclosure")
     Gui.Selection.clearSelection()
     h.fit()

@@ -1434,3 +1434,16 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   solid with `MeshPart.meshFromShape(LinearDeflection=, AngularDeflection=0.5)`.
 - **Measure long work in the real window too.** The comparison took the time that was measured headless; the window then stood still for
   minutes more to draw the result.
+
+## Quick, and still the same design (2026-12-29)
+
+- **Whatever computes less has to be compared with computing everything.** The timeline's catching up began to clear FreeCAD's
+  "to be computed" marks, and that hid a wrong order: the lid of a box around a circuit board kept the lip of its old wall, all
+  steps "up to date". Only `electronics_enclosure` noticed, and by luck. So after a change to `undo_fast`, `timeline_ops`, `preview` or
+  `left_out`: change something, note every step's volume, area and mean corner, touch everything, recompute, compare
+  (`red_step_users_check.between` and `across` in small). `BoundBox` is a guess that depends on how a shape was drawn: not for this.
+- **An object computed by itself marks nothing that stands on it.** What was made from it has to be asked for (`o in again`).
+- **A window with a bar handles events**, so timers run in the middle of its job: they ask `progress_window.working()` first.
+- **Undo: measure the first one after opening a design**, not only a later one; what is computed after an undo step is closed is
+  noted with it (`undo_fast.late`), or that Undo builds everything.
+- **A Redo that brings an object back tells of the object first**, already marked as changed (`undo_fast.brought_back`).
