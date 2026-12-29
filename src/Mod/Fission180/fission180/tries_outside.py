@@ -9,6 +9,7 @@ back takes the other program with it, not this one: it does not fit.
     question = tries_outside.ask("fission180.shelling", "fits", shapes, [names, options])   None: no such program here
     question.answer()     None while it is worked out, then an Answer: fits, why, seconds
     question.drop()
+    vetted(key, [module, function, shapes, arguments], work)     work(), made there first: see there
 
 The function gets (shapes, *arguments) and raises when it does not fit. The program stays IDLE_S for the next question:
 its start takes longer than most tries (warm() begins it before there is one).
@@ -30,17 +31,56 @@ if __package__:
     from . import log, os_files, overlap_pool
 
 LIMIT_S = [60.0]  # of the program's own work for one try: longer, and it does not fit
+RISK_S = [10.0]  # for one call OpenCASCADE may not come back from (vetted; those that do take under a second)
 START_S = 60.0
 IDLE_S = 90.0
 SHAPES = 6  # the parts it keeps
 ENVIRONMENT = "FISSION180_TRIES_WORKER"
-STATE = {"programs": 0, "asked": 0, "dropped": 0, "crashed": 0, "too_long": 0}  # for the tests
+STATE = {"programs": 0, "asked": 0, "dropped": 0, "crashed": 0, "too_long": 0, "again": 0}  # for the tests
 FORCE = [None]  # (tests: True asks there however quick the part is, False never)
 _NOW = {"program": None, "timer": None, "none": False}
 _LOCK = threading.RLock()
+_FATE = {}  # {key: does OpenCASCADE come back from that call?}, newest last
+FATES = 500
+_THERE = {}  # in the other program: {"say": tells this one, "fatal": the keys of calls not to be made}
 
 Answer = collections.namedtuple("Answer", "fits why seconds")
 NOT_THERE = Answer(None, "", 0.0)  # it has to be tried here
+
+
+class Fatal(Exception):
+    """OpenCASCADE crashes on this call, or never comes back from it: it was not made."""
+
+
+def _know(key, comes_back):
+    _FATE.pop(key, None)
+    _FATE[key] = comes_back
+    for old in list(_FATE)[:-FATES]:
+        del _FATE[old]
+
+
+def vetted(key, question, work):
+    """work(), a call on which OpenCASCADE may crash or never come back, and FreeCAD with it: it is made in the program
+    beside this one first (`question`: ask()'s arguments, a function that raises nothing), and here only when it came
+    back there. Fatal when it did not. `key` (a text) says the same call in both programs, each is made there once.
+    Without such a program it is made here, as before there was one."""
+    if _THERE:  # (this is that program: whoever asked learns what it was at, and asks again without it)
+        if key in _THERE["fatal"]:
+            raise Fatal(key)
+        _THERE["say"]({"risk": key})
+        try:
+            return work()
+        finally:
+            _THERE["say"]({"safe": key})
+    if key not in _FATE:
+        asked = ask(*question, limit=RISK_S[0])
+        while asked is not None and asked.answer() is None:
+            time.sleep(0.002)
+        if asked is not None and asked.answer().fits is not None:
+            _know(key, asked.answer().fits)
+    if _FATE.get(key) is False:
+        raise Fatal(key)
+    return work()
 
 
 class _Program:
@@ -60,7 +100,7 @@ class _Program:
         STATE["programs"] += 1
         self.said, self.shapes, self.count = queue.Queue(), [], 0
         self.ready = self.gone = False
-        self.question = None
+        self.question = self.risk = None  # (risk: (key, what it had worked when that call began))
         self.begin()
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -112,14 +152,24 @@ class _Program:
 
 
 class Question:
-    def __init__(self, program, job):
-        self.program, self.n, self.found = program, job["n"], None
-        self.job = job  # not sent yet: only once it is there, it cannot be told to leave one out
+    def __init__(self, program, what, limit=None):
+        self.what, self.limit, self.found, self.spent = what, limit, None, 0.0
+        self._give(program)
+
+    def _give(self, program):
+        STATE["asked"] += 1
+        module, function, shapes, arguments = self.what
+        self.program, self.n = program, STATE["asked"]
+        # not sent yet: only once it is there, it cannot be told to leave one out
+        self.job = {"n": self.n, "module": module, "function": function, "arguments": arguments}
+        self.job["shapes"] = [program.number(shape) for shape in shapes]
+        program.question, program.risk = self, None
         if program.ready:
             self._send()
 
     def _send(self):
         job, self.job = self.job, None
+        job["fatal"] = [key for key, comes_back in _FATE.items() if not comes_back]
         self.program.begin()
         self.program.send(job)
 
@@ -157,24 +207,49 @@ class Question:
                     _NOW["none"] = True
                     return NOT_THERE
                 STATE["crashed"] += 1
+                if program.risk is not None:
+                    return self._without(program.risk[0])
                 log("tries: OpenCASCADE gave up on a size; it does not fit")
-                return Answer(False, "", program.spent())
-            if message.get("ready"):  # (its start does not count)
+                return Answer(False, "", self.spent + program.spent())
+            if "risk" in message:
+                program.risk = message["risk"], program.spent()
+            elif "safe" in message:
+                program.risk = None
+                _know(message["safe"], True)
+            elif message.get("ready"):  # (its start does not count)
                 program.ready = True
                 if self.job is not None:
                     self._send()
             elif message.get("n") == self.n:
-                return Answer(message["fits"], message.get("why", ""), message["seconds"])
+                return Answer(message["fits"], message.get("why", ""), self.spent + message["seconds"])
         if program.gone:
             return NOT_THERE
-        if program.spent() <= (LIMIT_S[0] if program.ready else START_S):
+        spent, limit = program.spent(), self.limit or LIMIT_S[0]
+        if program.risk is not None and spent - program.risk[1] > RISK_S[0]:
+            _forget(program)
+            STATE["too_long"] += 1
+            return self._without(program.risk[0])
+        if spent <= (limit if program.ready else START_S):
             return None
         _forget(program)
         if not program.ready:
             return NOT_THERE
         STATE["too_long"] += 1
-        log("tries: OpenCASCADE did not come back within %d s; that size does not fit" % LIMIT_S[0])
-        return Answer(False, "", LIMIT_S[0])
+        log("tries: OpenCASCADE did not come back within %d s; that size does not fit" % limit)
+        return Answer(False, "", self.spent + limit)
+
+    def _without(self, key):
+        """The same question once more, in a new program that does not make the call this one ended on: what it is one
+        way of several to do may be done another way."""
+        _know(key, False)
+        self.spent += self.program.spent()
+        log("tries: OpenCASCADE gave up on one way to make a size; the others are tried")
+        program = warm()
+        if program is None:
+            return NOT_THERE
+        STATE["again"] += 1
+        self._give(program)
+        return None
 
     def drop(self):
         """Nobody waits for it any more."""
@@ -217,7 +292,7 @@ def warm():
         return program
 
 
-def ask(module, function, shapes, arguments):
+def ask(module, function, shapes, arguments, limit=None):
     """The Question, or None when it has to be tried here."""
     with _LOCK:
         program = warm()
@@ -229,11 +304,7 @@ def ask(module, function, shapes, arguments):
             if program is None:
                 return None
         try:
-            STATE["asked"] += 1
-            n = STATE["asked"]
-            job = {"n": n, "module": module, "function": function, "arguments": arguments}
-            job["shapes"] = [program.number(shape) for shape in shapes]
-            program.question = Question(program, job)
+            Question(program, (module, function, shapes, arguments), limit)
         except Exception as exc:
             log("tries: a size could not be asked for (%s); it is tried here" % exc)
             _forget(program)
@@ -295,9 +366,13 @@ def main():
         stdout.write((json.dumps(message) + "\n").encode("utf-8"))
         stdout.flush()
 
+    from fission180 import tries_outside  # (not this file as it runs here, but what the function asked for imports)
+
+    tries_outside._THERE.update(say=say, fatal=())
     say({"ready": True})
     for line in iter(stdin.readline, b""):
         job = json.loads(line.decode("utf-8"))
+        tries_outside._THERE["fatal"] = frozenset(job["fatal"])
         said, began = {"n": job["n"], "fits": True}, time.process_time()
         try:
             function = getattr(importlib.import_module(job["module"]), job["function"])
