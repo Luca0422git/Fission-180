@@ -10,10 +10,14 @@ helper objects; plain App::FeaturePython keeps its link.
 
 Setting the same expression again rebuilds the link. That change is made outside any undo
 step (FreeCAD records nothing, the undo/redo lists stay as they are), only for objects
-whose links are really missing, and the touched objects are recomputed (same values).
+whose links are really missing. The value is what its formula says, as when the step was undone:
+nothing is to be computed for it, and it is no change of the design (undo_fast: each Undo of a
+deleted component computed 130 steps for this, 9 s, 2026-12-29). Only when it is another one,
+the design is recomputed.
 install() is called once when the Fission 180 commands load.
 """
 import re
+from math import isclose
 
 import FreeCAD as App
 
@@ -60,20 +64,60 @@ def _by_place(obj, path):
     return parameters._index_path(obj, path) if "Constraints" in path else path
 
 
+def _value(obj, path):
+    """What stands at `path` now (Length, Placement.Base.x, Constraints[3]), as a number."""
+    row = re.fullmatch(r"\.?Constraints\[(\d+)\]", path)
+    if row:
+        found = obj.getDatum(int(row.group(1)))
+    else:
+        found = obj
+        for name in path.strip(".").split("."):
+            found = getattr(found, name)
+    return float(getattr(found, "Value", found))
+
+
+def _as_it_says(obj, path, expression):
+    """True when the value at `path` is what its formula says."""
+    try:
+        says = obj.evalExpression(expression)
+        return isclose(_value(obj, path), float(getattr(says, "Value", says)), rel_tol=1e-9, abs_tol=1e-9)
+    except Exception:
+        return False  # (a text, a list: not known)
+
+
+def _link_again(obj, forgotten):
+    """(set at all, True when no value is another one now)."""
+    done, same, touched = False, True, "Touched" in obj.State
+    for path, expression in forgotten:
+        try:
+            path = _by_place(obj, path)
+            obj.setExpression(path, None)
+            obj.setExpression(path, expression)
+            done = True
+            same = same and _as_it_says(obj, path, expression)
+        except Exception:
+            pass
+    if done and same and not touched:
+        obj.purgeTouched()
+    return done, same
+
+
 def relink(doc):
     """Set the forgotten formulas again; returns the objects that were fixed."""
-    fixed = []
+    from . import undo_fast
+
+    fixed, others = [], False
     for obj in list(doc.Objects):
-        for path, expression in broken(obj):
-            try:
-                path = _by_place(obj, path)
-                obj.setExpression(path, None)
-                obj.setExpression(path, expression)
-                if obj not in fixed:
-                    fixed.append(obj)
-            except Exception:
-                pass
-    if fixed:
+        forgotten = broken(obj)
+        if not forgotten:
+            continue
+        with undo_fast.uncounted(obj):
+            done, same = _link_again(obj, forgotten)
+        if done:
+            fixed.append(obj)
+            others = others or not same
+    if others:
+        undo_fast.ledger(doc.Name).outside_change()
         try:
             from . import preview
 

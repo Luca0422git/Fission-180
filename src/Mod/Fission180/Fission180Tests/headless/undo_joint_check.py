@@ -151,10 +151,54 @@ def red():
     _print(knob.Length.Value == 10 and abs(knob.Shape.Volume - 1000) < 1e-6, "...the knob is as it was", knob.Shape.Volume)
     _print("Invalid" in fillet.State, "...and the fillet is still in error", fillet.State)
     back("undo", "older than that one", True)
-    back("undo", "what broke the fillet", False)
+    back("undo", "what broke the fillet", True)  # (the fillet is computed by itself: undo_fast._errors_right)
     _print("Invalid" not in fillet.State and fillet.Radius.Value == 2, "...and the fillet is right again", fillet.State)
-    back("redo", "what broke the fillet", False)
+    back("redo", "what broke the fillet", True)
     _print("Invalid" in fillet.State, "...and it is in error again", fillet.State)
+    App.closeDocument(doc.Name)
+
+
+class _Holder:
+    def execute(self, obj):
+        pass
+
+
+class _Told:
+    def execute(self, obj):
+        """Its values are all there is."""
+
+
+class _Works:
+    def execute(self, obj):
+        obj.Label2 = "computed"
+
+
+def holders():
+    """What computes nothing is no reason to build the design again: a motion study beside a part deleted and undone."""
+    from fission180 import joints, undo_fast
+
+    doc = App.newDocument("Holders")
+    doc.UndoMode = 1
+    obj = doc.addObject("App::FeaturePython", "Holder")
+    for proxy, nothing in ((None, True), (_Holder(), True), (_Told(), True), (_Works(), False)):
+        obj.Proxy = proxy
+        _print(undo_fast.only_values(obj) == nothing, "%s computes nothing: %s" % (type(proxy).__name__, nothing))
+    linked = doc.addObject("App::FeaturePython", "Linked")
+    linked.addExtension("App::LinkExtensionPython")
+    _print(not undo_fast.only_values(linked), "a link shows a shape")
+    for name in (obj.Name, linked.Name):
+        doc.removeObject(name)
+    box = doc.addObject("Part::Box", "Box")
+    study = joints.create_motion_study(doc, {"keys": {}})
+    name = study.Name
+    doc.recompute()
+    with step(doc, "Delete"):
+        doc.removeObject(name)
+        box.Length = 20
+        doc.recompute()
+    doc.undo()
+    _print(undo_fast.settle_without_rebuild(doc), "a motion study back: nothing built")
+    _print(doc.getObject(name) is not None and abs(box.Shape.Volume - 1000) < 1e-6, "...and the part as it was")
     App.closeDocument(doc.Name)
 
 
@@ -464,6 +508,7 @@ def main():
     eyes()
     red()
     beside_red()
+    holders()
     new_body()
     out_of_date_before()
     out_of_date_before(all_along=True)

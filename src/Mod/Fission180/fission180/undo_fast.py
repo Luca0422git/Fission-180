@@ -407,19 +407,54 @@ def late(*objs):
         _late.difference_update(keys)
 
 
+@contextlib.contextmanager
+def uncounted(obj):
+    """What changes of `obj` in this block leaves its shape as it is."""
+    key = (obj.Document.Name, obj.Name)
+    if key in _quiet:
+        yield
+        return
+    _quiet.add(key)
+    try:
+        yield
+    finally:
+        _quiet.discard(key)
+
+
 def _joint(obj):
     """True for a joint between components. No shape is built from it: the parts it moves tell their own
     move, and after an Undo it finds its faces again as after any change (joints_ui's watch)."""
     return obj.TypeId == "App::FeaturePython" and "JointType" in obj.PropertiesList
 
 
+def _nothing(self, obj):
+    pass
+
+
+def _nothing_said(self, obj):
+    """A text, and nothing done."""
+
+
+_EMPTY = {f.__code__.co_code for f in (_nothing, _nothing_said)}
+
+
+def _computes_nothing(obj):
+    """True for an object of ours whose `execute` does nothing, or that has none: a motion study, a contact set, a
+    rigid group, the stores that hold a text (Partdown's files, appearances). A motion study or an update from Partdown
+    in the design, and every Undo and Redo of a deleted component built it all again (2026-12-29)."""
+    if obj.TypeId != "App::FeaturePython" or obj.hasExtension("App::LinkBaseExtension"):
+        return False
+    run = getattr(getattr(obj, "Proxy", None), "execute", None)
+    return run is None or getattr(getattr(run, "__code__", None), "co_code", None) in _EMPTY
+
+
 def only_values(obj):
-    """True for an object that holds values and builds nothing (VALUE_ONLY, VALUE_ONLY_TYPES)."""
+    """True for an object that holds values and builds nothing (VALUE_ONLY, VALUE_ONLY_TYPES, _computes_nothing)."""
     if obj.TypeId in VALUE_ONLY or getattr(obj, "Fission180Type", "") in VALUE_ONLY_TYPES:
         return True
     # (a ground: a link, no more; the design's settings, where the marker stands: direct.DesignSettings)
     has = obj.PropertiesList if obj.TypeId == "App::FeaturePython" else ()
-    return "ObjectToGround" in has or "CaptureHistory" in has
+    return "ObjectToGround" in has or "CaptureHistory" in has or _computes_nothing(obj)
 
 
 def ledger(doc_name):

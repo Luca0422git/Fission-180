@@ -38,6 +38,10 @@ Path I (review of the merged branches, X1), a new step made as a dialog's OK mak
         which leave Extrude 1 driven by a parameter.)
 Path K, the only step the others stand on suppressed (Extrude 1: the body is empty, which FreeCAD
         calls an error), Ctrl+Z, Ctrl+Y, Ctrl+Z: nothing rebuilt, though what is in error is not put back.
+Path L, Extrude 1, which a parameter drives, deleted with all that stands on it, Ctrl+Z, Ctrl+Y,
+        Ctrl+Z: nothing rebuilt, though its formula has to be linked again after the Undo (undo_links:
+        that made the whole design wait to be computed until 2026-12-29); a motion study in the design
+        is no reason either; and the parameter still drives it.
 Path J (X1), the AI's new step: an AI fillet, Ctrl+Z: nothing rebuilt; an AI fillet again,
         the AI's undo: nothing rebuilt either (it agrees with Ctrl+Z).
 """
@@ -419,8 +423,10 @@ def fast_since(what, label):
             after["skipped"] > before["skipped"] and after["rebuilt"] == before["rebuilt"],
             (before, after),
         )
-        left = [one for one in undo_fast.touched(App.ActiveDocument) if one != S.get("error_" + label)]
+        left = [one for one in undo_fast.touched(App.ActiveDocument) if one[0] not in S.get("red_" + label, ())]
         h.check("%s: nothing left touched (the Body neither)" % what, not left, left)
+        if "red_" + label in S:
+            h.check("%s: the steps in error are those there were" % what, red() == S["red_" + label], red())
         h.check("%s: the design is as before" % what, shapes() == S[label], (shapes(), S[label]))
         S["stats"] = stats()
 
@@ -446,12 +452,43 @@ def k_suppress():
     timeline_ops.suppress(App.ActiveDocument, [t.obj("Extrude 1").Name])
 
 
+def red():
+    """The steps in error now (a body with nothing left: FreeCAD's "Tip shape is empty")."""
+    return sorted(o.Name for o in App.ActiveDocument.Objects if "Invalid" in o.State)
+
+
 def k_empty():
     h.check("K: nothing is left of the body", not shapes(), shapes())
     S["empty_k"] = {}
-    S["error_empty_k"] = ("Body", True, True)  # (in error: FreeCAD's "Tip shape is empty")
+    S["red_empty_k"] = red()
     h.check("K: the empty body rests", "Touched" not in h.body().State, h.body().State)
     S["stats"] = stats()
+
+
+def l_delete():
+    from fission180 import joints, timeline_ops
+
+    doc = App.ActiveDocument
+    joints.create_motion_study(doc, {"keys": {}})
+    doc.recompute()
+    S["before_l"] = shapes()
+    timeline_ops.delete(doc, [t.obj("Extrude 1").Name])
+
+
+def l_deleted():
+    S["deleted_l"], S["red_deleted_l"] = shapes(), red()
+    h.check("L: the part is gone", S["deleted_l"] != S["before_l"], S["deleted_l"])
+    S["stats"] = stats()
+
+
+def l_still_driven():
+    from fission180 import parameters
+
+    doc = App.ActiveDocument
+    parameters.set_user(doc, "depth", "17")
+    doc.recompute()
+    top = h.body().Tip.Shape.BoundBox.ZMax
+    h.check("L: the parameter still drives it", abs(top - 17) < 1e-6, top)
 
 
 def ij_rebuilt_same():
@@ -671,6 +708,12 @@ h.run(
         a_undo, h.idle_step(), remember("undone_h"),
         a_redo, h.idle_step(),
         expect("edited_h", True, "H Ctrl+Y of a user parameter"),
+        # L: a step with a formula deleted
+        l_delete, h.idle_step(), l_deleted,
+        a_undo, h.idle_step(), fast_since("L Ctrl+Z", "before_l"),
+        a_redo, h.idle_step(), fast_since("L Ctrl+Y", "deleted_l"),
+        a_undo, h.idle_step(), fast_since("L Ctrl+Z again", "before_l"),
+        l_still_driven,
     ],
     paced_by="state",
 )
