@@ -847,7 +847,7 @@ def compute_alone(sketch, rest_waits=False):
     from it. `rest_waits` (an Undo in the open sketch): also when steps are made from it, which are
     computed as Finish Sketch closes it, as after anything drawn in it; each Ctrl+Z built all of them
     again from the half finished sketch (half a minute under the first sketch of a big design)."""
-    from . import sketch_put_back, timeline_ops
+    from . import sketch_put_back, sketch_tolerance, timeline_ops
 
     doc = sketch.Document
     current = _up_to_date(doc)
@@ -862,7 +862,8 @@ def compute_alone(sketch, rest_waits=False):
     if held:
         timeline_ops._settling.add(doc.Name)
     try:
-        doc.recompute([sketch])
+        with sketch_tolerance.alone(sketch):
+            doc.recompute([sketch])
     finally:
         if held:
             timeline_ops._settling.discard(doc.Name)
