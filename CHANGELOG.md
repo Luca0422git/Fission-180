@@ -50,7 +50,7 @@ breaks after many changes, Undos and Redos. Only Fission 180's own files changed
   a part back to where it touched another no longer takes a minute, and a quick jump of the mouse pushes parts as far as a slow drag does.
 - **Appearance, Physical Material, Move and Render** open at once. A picture of a big design is prepared while you go on, and Stop answers
   at once.
-- **Saving** stops the window for about a second. The copy for recovery waits until you pause.
+- **Saving** a big design stops the window for a second or two, not a quarter of a minute. The copy for recovery waits until you pause.
 - **Interference** can be canceled at once, leaves the window alive, and only looks again at what changed. The first look at a design with a
   hundred parts can still take minutes. **Undo stops an AI app** that is still working.
 - **Fillet and Chamfer** start again when the top component has no solid of its own.
