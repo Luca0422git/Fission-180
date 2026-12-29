@@ -17,6 +17,8 @@ for every failed check and "combine follow done <n>" at the end.
 - judge: answers wrong only inside the others' box (a join that left out the middle body, a
   cut that skipped one hole or did nothing, an intersect of the right volume elsewhere) are
   found by points just inside each body; the right answers pass.
+- tool deleted: the timeline's and the browser's Delete of a tool body, or of the component it is in, leave
+  the cut as it was, where it was; Undo gives the Combine its tool back.
 - marker: rolled to before the Combine, a step added to the tool body goes in before it.
 """
 
@@ -34,7 +36,7 @@ def _print(ok, what):
 
 def main():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for case in (case_follow, case_marker, case_booleans, case_wrong_answers, case_judge):
+    for case in (case_follow, case_tool_deleted, case_marker, case_booleans, case_wrong_answers, case_judge):
         try:
             case()
         except Exception as exc:
@@ -119,6 +121,72 @@ def case_follow():
     _print(_near(seed.Shape.Volume, 4000), "volume %.3f (4000)" % seed.Shape.Volume)
     _print(list(f.ToolBodies) == [], "no tool body by its name: %s" % list(f.ToolBodies))
     App.closeDocument(doc.Name)
+
+
+def case_tool_deleted():
+    """(Without a window, where nothing watches for a delete, the Combine lost its tools, and the cut was gone; with
+    one, the tool was kept as its last step alone, out of its body: where that stands without it. 2026-12-29)"""
+    from fission180 import combine, components, timeline_ops, undo_fast
+
+    for whole, watched in ((False, False), (True, False), (False, True), (True, True)):
+        doc = App.newDocument("ToolDeleted")
+        doc.UndoMode = 1
+        undo_fast.install()
+        holder, other = (components.new_component(doc, name) for name in ("Holder", "Other"))
+        tool, plate = components.new_body_in(doc, holder, "Tool"), components.new_body_in(doc, other, "Plate")
+        _box(tool, "First", 0, 10, h=5.0)
+        _box(tool, "Second", 10, 20, h=5.0)
+        holder.Placement.Base = App.Vector(20, 0, 0)
+        tool.Placement.Base = App.Vector(0, 2, 0)
+        _box(plate, "Block", 0, 60)
+        timeline_ops.recompute(doc)
+        f = combine.build({"target": plate, "tools": [tool], "operation": "cut", "keep_tools": True})
+        timeline_ops.recompute(doc)
+        said = "%s deleted%s" % ("the tool's component" if whole else "the tool body", ", watched" if watched else "")
+
+        def looks():
+            centre = plate.Shape.CenterOfGravity
+            return [round(v, 6) for v in (plate.Shape.Volume, centre.x, centre.y, centre.z)]
+
+        want = looks()
+        _print(_near(want[0], 6000 - 20 * 8 * 5), "%s: cut before it: %s" % (said, want))
+
+        class Watch:
+            """As the window's (bodies_gui.freeze_for)."""
+
+            def slotDeletedObject(self, obj):
+                if not doc.Transacting:
+                    for user in list(obj.InList):
+                        if combine.is_combine(user) and obj in list(user.Tools):
+                            combine.freeze_tools(user, {obj.Name})
+
+        watch = Watch()
+        if watched:
+            App.addDocumentObserver(watch)
+        name = tool.Name
+        try:
+            if whole:
+                components.remove(doc, holder)
+            else:
+                timeline_ops.delete_bodies(doc, [name])
+        finally:
+            if watched:
+                App.removeDocumentObserver(watch)
+        _print(doc.getObject(name) is None and f.isValid(), "%s: the Combine is not in error: %s" % (said, f.State))
+        _print(looks() == want, "%s: the cut is as it was: %s, %s" % (said, looks(), want))
+        _print(list(f.Tools) == [] and combine.frozen_count(f) == 1, "%s: one shape kept: %d" % (said, combine.frozen_count(f)))
+        for go, tools, frozen in ((doc.undo, 1, 0), (doc.redo, 0, 1), (doc.undo, 1, 0)):
+            go()
+            if not undo_fast.settle_without_rebuild(doc):
+                timeline_ops.recompute(doc)
+            _print(
+                (len(f.Tools), combine.frozen_count(f)) == (tools, frozen) and looks() == want and f.isValid(),
+                "%s, %s: %s %d %s" % (said, go.__name__, [o.Name for o in f.Tools], combine.frozen_count(f), looks()),
+            )
+        doc.getObject("Second").Length = 20
+        timeline_ops.recompute(doc)
+        _print(_near(plate.Shape.Volume, 6000 - 30 * 8 * 5), "%s, undone: the cut follows its tool: %.3f" % (said, plate.Shape.Volume))
+        App.closeDocument(doc.Name)
 
 
 def case_marker():

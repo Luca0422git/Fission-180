@@ -31,17 +31,21 @@ def _bent(points):
     return any(abs(way.dot(normal)) > SAME for way in ways)
 
 
+def _free(edge):
+    return not edge.Degenerated and type(edge.Curve).__name__ in FREE
+
+
 def _rims_of(shape):
     """[(which solid, its corners, the way it looks, the face)] of the flat faces with a free curve in their rim."""
     found = []
     for n, solid in enumerate(shape.Solids):
+        if not any(map(_free, solid.Edges)):  # (most parts: seconds for a big design's faces)
+            continue
         for face in solid.Faces:
+            if face.Surface.__class__.__name__ in flat_faces.CURVED or not any(map(_free, face.Edges)):
+                continue
             corners = [v.Point for v in face.Vertexes]
             if not corners or len(corners) > 3 and _bent(corners):
-                continue
-            if face.Surface.__class__.__name__ in flat_faces.CURVED:
-                continue
-            if not any(not e.Degenerated and type(e.Curve).__name__ in FREE for e in face.Edges):
                 continue
             if not flat_faces.flat(face):  # (a shell's rim is flat, but no plane)
                 continue

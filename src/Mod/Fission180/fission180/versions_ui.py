@@ -2031,6 +2031,17 @@ class _Packing:
             self.problem = exc
 
 
+def _typed(box=None):
+    """What stands in the box that has the keys (a sketch's dimension is typed with the mouse at rest)."""
+    try:
+        box = box or QtWidgets.QApplication.focusWidget()
+        if hasattr(box, "textCursor"):
+            return box.textCursor().position()
+        return box.text() if hasattr(box, "text") else None
+    except Exception:
+        return None
+
+
 class Recovery:
     """Writes a recovery copy of every changed design every few minutes (Fusion: the
     recovery save interval, default 5 minutes, not while a command runs), keeps track of
@@ -2096,11 +2107,11 @@ class Recovery:
         return False
 
     def _hands(self):
-        """What moves while a person works: the pointer, the mouse buttons, the designs."""
+        """What moves while a person works: the pointer, the mouse buttons, the designs, what is typed."""
         from . import doc_epoch
 
         at = QtGui.QCursor.pos()
-        return at.x(), at.y(), QtWidgets.QApplication.mouseButtons(), doc_epoch.value()
+        return at.x(), at.y(), QtWidgets.QApplication.mouseButtons(), doc_epoch.value(), _typed()
 
     def _waits_for_pause(self):
         """True: a slow copy is put off for a moment, the person is at work."""

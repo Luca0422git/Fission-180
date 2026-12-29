@@ -303,13 +303,16 @@ class HoverLook:
 
     @staticmethod
     def _faces(coin, parent, faces):
+        from . import surface_analysis
+
         points, index = [], []
         for face in faces:
             try:
-                # A copy of the face is meshed: meshing the design's own face left the fine mesh
-                # stored on the design's shape until the view meshed it again (tens of MB on a
-                # detailed part). The same triangles; the copy shares the face's geometry.
-                verts, tris = face.copy(False).tessellate(0.1)
+                # The triangles the part is drawn with, so the two lie on each other. A face with
+                # none yet (its body is hidden) is made on a copy: they stayed on the design's own
+                # face until the view meshed it again (tens of MB on a detailed part).
+                own = face if face.countTriangles() else face.copy(False)
+                verts, tris = surface_analysis.drawn_mesh(own, 0.1)
             except Exception:
                 continue
             start = len(points)

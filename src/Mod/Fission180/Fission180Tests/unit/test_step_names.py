@@ -4,6 +4,7 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from fission180 import exchange_core, step_names
 
@@ -80,6 +81,14 @@ class StepNames(unittest.TestCase):
     def test_the_names_of_the_parts(self):
         data = (_part(100, "Rib", []) + _part(200, "Pin; it''s", [("Tip", 6)])).encode()
         self.assertEqual(set(step_names.product_names(data)), {"Rib", "Pin; it's"})
+
+    def test_the_file_is_gone_through_once(self):
+        # (once for each kind of entity before: seconds on a file of some megabytes)
+        data = (_part(100, "Rib", [("Lid", 6)]) + _part(200, "Pin", [("Tip", 3)], plain=True)).encode()
+        with mock.patch.object(step_names.re, "finditer", wraps=step_names.re.finditer) as through:
+            found = step_names.products(data)
+        self.assertEqual(found, [("Rib", [(110, "Lid", 6)]), ("Pin", [(210, "Tip", 3)])])
+        self.assertEqual(through.call_count, 1)
 
     def test_nothing_to_say(self):
         for data in (b"", b"no step at all", _part(100, "A", [("", 6), ("NONE", 6)]).encode()):

@@ -4011,6 +4011,9 @@ def delete_bodies(doc, names, transaction=True):
     if transaction:
         _transaction(doc, "Delete %s" % ", ".join(b.Label for b in targets[:3]))
     try:
+        # (while the bodies are whole and in their places: once a tool body's last step was out of it, the window's
+        # watch kept that step alone, where it stands without its body, and without a window nothing was kept)
+        _reroute_combines(doc, gone)
         for name in stray:
             obj = doc.getObject(name)
             body = body_of(obj) if obj is not None else None
