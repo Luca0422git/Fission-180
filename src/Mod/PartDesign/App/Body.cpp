@@ -596,6 +596,19 @@ App::DocumentObject* Body::getSubObject(
 #endif
 }
 
+// FISSION180: core-patches.md #49
+void Body::shareShapeOfTip()
+{
+    auto tip = freecad_cast<PartDesign::Feature*>(Tip.getValue());
+    if (!tip) {
+        return;
+    }
+    if (auto base = freecad_cast<FeatureBase*>(tip)) {
+        base->shareShapeOfBase();
+    }
+    Shape.shareShapeOf(tip->Shape);
+}
+
 void Body::onDocumentRestored()
 {
     for (auto obj : Group.getValues()) {

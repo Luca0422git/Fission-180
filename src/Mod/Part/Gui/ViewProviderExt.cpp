@@ -1068,8 +1068,7 @@ struct FaceTriangles
 using FacesOfEdges = NCollection_DataMap<const Standard_Transient*, std::vector<std::size_t>>;
 
 // Are these the triangles that BRepMesh would make? The angle must be the one asked for, and the deflection
-// within a tenth of it: OpenCASCADE's own rule (BRepMesh_Deflection::IsConsistent). It is measured on the
-// shape's box, and that differs a little between a shape with and without triangles.
+// within a tenth of it: OpenCASCADE's own rule (BRepMesh_Deflection::IsConsistent).
 bool isMeshedFor(const Handle(Poly_Triangulation) & mesh, const IMeshTools_Parameters& params)
 {
     if (mesh.IsNull() || !mesh->HasGeometry()) {
@@ -1230,7 +1229,14 @@ void ViewProviderPartExt::setupCoinGeometry(
     std::set<int> faceEdges;
 
     // calculating the deflection value
-    Standard_Real deflection = Part::Tools::getDeflection(shape, deviation);
+    // FISSION180: from the box of the shape itself: at its own origin, whether it has triangles or not. The
+    // box of the triangles is smaller round free surfaces (a thread's by more than a tenth), that of a turned
+    // shape is larger, so one shape that is drawn twice (for a body and for its last step, for a copy that is
+    // turned) was meshed again for each (core-patches.md #38)
+    Bnd_Box bounds;
+    BRepBndLib::Add(shape.Located(TopLoc_Location()), bounds, Standard_False);
+    bounds.SetGap(0.0);
+    Standard_Real deflection = Part::Tools::getDeflection(bounds, deviation);
 
     // Since OCCT 7.6 a value of equal 0 is not allowed any more, this can happen if a single
     // vertex should be displayed.
