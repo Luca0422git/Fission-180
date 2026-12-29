@@ -246,6 +246,8 @@ SET(Properties_SRCS
     SameShape.h
     InsideOut.cpp  # FISSION180: core-patches.md #51
     InsideOut.h
+    CopyNames.cpp  # FISSION180: core-patches.md #53
+    CopyNames.h
     PropertyTopoShape.cpp
     PropertyTopoShape.h
     PropertyGeometryList.cpp

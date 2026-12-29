@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #51), in
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #53), in
 real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -857,6 +857,121 @@ def solids_inside_out():
     _print(ratio < limit, "inside out: 200 curved walls and a far box took %.1f copies" % ratio)
 
 
+# -- 53 ------------------------------------------------------------------------------------------
+def _named_design():
+    """A body of steps, each of which uses faces or edges of the one before."""
+    doc = App.newDocument("CoreNames53")
+    body = doc.addObject("PartDesign::Body", "Body")
+
+    def sketch(name, rectangles=(), circles=(), on=None):
+        new = body.newObject("Sketcher::SketchObject", name)
+        for x, y, w, h in rectangles:
+            corners = [V(x, y), V(x + w, y), V(x + w, y + h), V(x, y + h)]
+            new.addGeometry([Part.LineSegment(corners[i - 1], corners[i]) for i in range(4)], False)
+        for x, y, r in circles:
+            new.addGeometry(Part.Circle(V(x, y), V(0, 0, 1), r), False)
+        if on is not None:
+            top = max(range(len(on.Shape.Faces)), key=lambda i: on.Shape.Faces[i].CenterOfMass.z)
+            new.AttachmentSupport, new.MapMode = [(on, "Face%d" % (top + 1))], "FlatFace"
+        return new
+
+    def step(kind, profile, **values):
+        new = body.newObject("PartDesign::" + kind, kind)
+        new.Profile = profile
+        for name, value in values.items():
+            setattr(new, name, value)
+        doc.recompute()
+        note()
+        return new
+
+    first = {}  # the names each object got when it was computed for the first time
+
+    def note():
+        for obj in doc.Objects:
+            first.setdefault(obj.Name, _names(obj))
+
+    pad = step("Pad", sketch("S1", [(0, 0, 60, 40)], [(15, 15, 4)]), Length=12)
+    pocket = step("Pocket", sketch("S2", [(30, 10, 12, 10), (-5, 30, 20, 5)], on=pad), Length=5)
+    fillet = body.newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base, fillet.Radius = (pocket, ["Edge1", "Edge5"]), 1
+    doc.recompute()
+    note()
+    hole = step("Pocket", sketch("S3", circles=[(45, 30, 2)], on=pad), Type=1)
+    row = body.newObject("PartDesign::LinearPattern", "Row")
+    row.Originals, row.Direction = [hole], (body.Origin.OriginFeatures[0], [""])
+    row.Length, row.Occurrences = 10, 2
+    doc.recompute()
+    note()
+    body.Tip = row
+    for _again in range(2):  # (a program without #54 names some elements otherwise the first time)
+        for obj in doc.Objects:
+            obj.touch()
+        doc.recompute()
+    return doc, body, fillet, first
+
+
+def _names(obj):
+    kinds = [n for n in ("Shape", "AddSubShape") if n in obj.PropertiesList]
+    return {n: getattr(obj, n).ElementMap for n in kinds if not getattr(obj, n).isNull()}
+
+
+def names_of_copies():
+    """#53: the faces and edges of a copied design have their names at once: those that computing the
+    copies gives, so what refers to them stays right and the copies need not be computed for them."""
+    doc, body, fillet, _first = _named_design()
+    _print(all(o.isValid() for o in doc.Objects), "names of copies: the design is right")
+    originals = doc.Objects
+    before = {o.Name: _names(o) for o in originals}
+    copies = doc.copyObject(originals, False)
+    if not hasattr(Part, "copyElementNames"):
+        _print(not built("2026/12/29 17:30"), "names of copies: this program is from before them")
+        App.closeDocument(doc.Name)
+        return
+    pairs = list(zip(originals, copies))
+    named = Part.copyElementNames(pairs)
+    _print(all(named) and len(named) == len(pairs), "names of copies: every copy has them %s" % named)
+    _print(before == {o.Name: _names(o) for o in originals}, "names of copies: the originals keep theirs")
+    given = {c.Name: _names(c) for c in copies}
+    counts = [[[len(n) for n in x[k.Name].values()] for k, x in zip(p, (before, given))] for p in pairs]
+    _print(all(a == b for a, b in counts), "names of copies: as many as the originals have")
+    edges = [c for o, c in pairs if o == fillet][0]
+    _print(edges.Base[1] == fillet.Base[1], "names of copies: links to edges stay: %s" % (edges.Base[1],))
+    for copy in copies:
+        copy.touch()
+    doc.recompute(list(copies))
+    _print(all(c.isValid() for c in copies), "names of copies: the copies can be computed")
+    for old, new in pairs:
+        if given[new.Name]:
+            _print(_names(new) == given[new.Name], "names of copies: %s has the computed ones" % old.Name)
+    other = App.newDocument("CoreNames53Other")  # (another design has its own table of names)
+    copies = other.copyObject(originals, False)
+    named = Part.copyElementNames(list(zip(originals, copies)))
+    given = {c.Name: _names(c) for c in copies}
+    for copy in copies:
+        copy.touch()
+    other.recompute()
+    _print(
+        all(named) and all(_names(c) == given[c.Name] for c in copies),
+        "names of copies: in another design too",
+    )
+    # what cannot be named is left alone
+    plain = doc.addObject("Part::Feature", "Plain")
+    plain.Shape = Part.makeBox(1, 2, 3)
+    copy = doc.copyObject(plain)
+    asked = [(plain, copy), (body, body), (body.Tip, copy)]
+    kept = _names(body)
+    answers = Part.copyElementNames(asked)
+    _print(answers == [True, False, False], "names of copies: %s for what has none or is no copy" % answers)
+    _print(_names(body) == kept and not copy.Shape.ElementMap, "names of copies: and nothing changed")
+    try:
+        Part.copyElementNames([(plain, None)])
+        _print(False, "names of copies: something else is refused")
+    except TypeError:
+        _print(True, "names of copies: something else is refused")
+    App.closeDocument(other.Name)
+    App.closeDocument(doc.Name)
+
+
 def _turned(parts, turn):
     for part in parts:
         copy = part.copy()
@@ -880,6 +995,7 @@ CASES = (
     sub_shapes_are_light,
     copies_are_exact,
     solids_inside_out,
+    names_of_copies,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

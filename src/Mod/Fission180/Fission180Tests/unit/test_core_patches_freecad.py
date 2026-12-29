@@ -15,7 +15,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 LIMIT = 300
-CHECKS = 119
+CHECKS = (121, 138)  # in a program without #53, and with it
 
 
 def _command():
@@ -48,7 +48,7 @@ class CorePatches(unittest.TestCase):
         if "stock program" in output:
             self.skipTest("skipped: stock program")
         self.assertEqual(re.findall(r"core patches BAD (.*)", output), [])
-        self.assertEqual(int(done.group(1)), CHECKS, output[-2000:])
+        self.assertIn(int(done.group(1)), CHECKS, output[-2000:])
 
 
 if __name__ == "__main__":
