@@ -34,6 +34,11 @@ def request(obj):
         pass
 
 
+def requested(doc):
+    """The step whose dialog is about to open, or None."""
+    return doc.getObject(_PENDING.get(doc.Name) or "")
+
+
 def unclaimed(doc):
     """Forget a request no Fission 180 dialog took (FreeCAD's own editor, a sketch)."""
     try:

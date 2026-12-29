@@ -1206,8 +1206,9 @@ class _Watch:
             if prop not in ("ShapeMaterial", "Visibility"):
                 return
             body = bodies.body_of(obj)
-            if body is None or (obj is body and prop == "Visibility"):
-                return
+            if body is None or (obj is body and prop == "Visibility" and not body.Visibility):
+                return  # (shown again, FreeCAD writes the material's colours on a body whose opacity was changed
+                # while it was hidden)
             if _has_look(body):
                 self.later(body)
         except Exception:
@@ -1246,7 +1247,7 @@ class _Watch:
             for name in list(names):
                 body = doc.getObject(name)
                 if body is not None and bodies.alive(body):
-                    appearance.apply(body)
+                    appearance.follow(body)
         except Exception as exc:
             warn("appearance: %s" % exc)
 

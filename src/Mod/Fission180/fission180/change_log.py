@@ -14,9 +14,10 @@ change reaches:
 - what it uses directly, now and when last looked at (a row that names what uses it);
 - with a component, a body or an origin: everything in it (which component a thing is in).
 
-A new shape, a body's other last step, an eye or a number (NEAR) reaches less: the object, what it uses, the bodies and
-components it is in, and what uses one of these directly. Whatever is computed from the new shape says so itself
-as it is computed, and as long as it is not (a dialog holds the steps after the marker) it reads as it did. With
+A new shape, a body's other last step, an eye, a number or a sketch's curve (NEAR) reaches less: the object, what it
+uses, the bodies and components it is in, and what uses one of these directly. Whatever is computed from the new
+shape says so itself as it is computed, and as long as it is not (a dialog holds the steps after the marker, a sketch
+is open) it reads as it did. With
 them reaching everything built on them, the marker going to an early step to edit it made both panels read
 hundreds of steps five times over (2026-12-29). An eye (EYES) says nothing of a step at all: readers that say
 `eyes=False` do not hear of it. What a step is called, its place in the order, the names of its sizes hang on no
@@ -48,6 +49,9 @@ EYES = frozenset(("Visibility", "Fission180RolledHidden", "Fission180RolledShown
 NEAR = EYES | {"Shape", "AddSubShape", "SuppressedShape", "PreviewShape", "_ElementMapVersion", "Tip"}
 # Those of them that are what was built, or which step a body ends with
 SHAPE = NEAR - EYES
+# Nor do the curves and the constraints of a sketch, drawn or solved (of its links, the External Geometry, all that is
+# built on it hears): a click with the Line tool in an early sketch made both panels read each step built on it
+CURVES = frozenset(("Geometry", "Constraints", "ExternalGeo", "FullyConstrained", "InternalShape"))
 # Nor does a plain number of a step: a distance typed in a dialog, for each value typed
 NUMBERS = frozenset(
     "App::Property" + kind
@@ -82,6 +86,8 @@ class Log:
         self.used = None  # {object: the objects it used when last looked at}; None: read them all
         self.lists = {}  # {question: objects} (listed), until an object comes or goes or gets its Fission180Type
         self.direct, self.ask_direct = None, True  # the design's switch as last asked; ask it again
+        self.arranged = self.number  # the last change of which objects there are, or of what is in a body or component
+        self.computed = True  # something was computed since the errors were looked up
         self.going = set()  # objects FreeCAD said it deletes: still there while it says so
 
     def changed(self, name, far=_FAR, eye=False, place=False, shape=False):
@@ -96,7 +102,8 @@ class Log:
                 self.said = self.number
 
     def everything(self):
-        self.number = self.whole = self.worked = self.built = self.said = next(_NUMBERS)
+        self.number = self.whole = self.worked = self.built = self.said = self.arranged = next(_NUMBERS)
+        self.computed = True
         for told in (self.new, self.eyes, self.shapes, self.at, self.at_work, self.at_said):
             told.clear()
         self.used = None
@@ -149,17 +156,23 @@ def changed(obj, prop=None):
             return  # (being opened: opened() says so once. Copies are read in too, but the design is not)
         if prop in WIDE or (prop is None and obj.TypeId == WIDE_ON):
             _log(doc.Name).ask_direct = True
-        if prop in (None, TYPE):  # (made, deleted, a property added or taken away)
+        if prop in (None, TYPE, "Proxy"):  # (made, deleted, a property added or taken away; what computes it)
             _log(doc.Name).lists = {}
+        if prop in (None, "Group"):
+            _log(doc.Name).arranged = next(_NUMBERS)
         if prop == "Visibility" and obj.TypeId == "App::Origin":
             far = _DEEP
-        elif prop in NEAR or (prop is not None and _a_number(obj, prop)):
+        elif prop in NEAR or (prop is not None and (_a_curve(obj, prop) or _a_number(obj, prop))):
             far = _NEAR
         else:
             far = _FAR if prop in OWN else _DEEP
         _log(doc.Name).changed(obj.Name, far, eye=prop in EYES, place=prop == "Placement", shape=prop in SHAPE)
     except Exception:
         pass
+
+
+def _a_curve(obj, prop):
+    return prop in CURVES and obj.isDerivedFrom("Sketcher::SketchObject")
 
 
 def _a_number(obj, prop):
@@ -171,7 +184,9 @@ def _a_number(obj, prop):
 
 def created(obj=None, *_args):
     try:
-        _log(obj.Document.Name).going.discard(obj.Name)
+        log = _log(obj.Document.Name)
+        log.going.discard(obj.Name)
+        log.computed = True  # (an Undo puts back an object with the error it had)
     except Exception:
         pass
     changed(obj)
@@ -186,7 +201,18 @@ def deleted(obj=None, *_args):
 
 
 def recomputed(obj=None, *_args):
+    recomputed_design(getattr(obj, "Document", None))
     changed(obj, "Shape")  # (what it holds is as it was: an object that changes says so)
+
+
+def recomputed_design(doc=None, *_args):
+    """FreeCAD puts an object in error, or right again, as it computes it and at no other time (App/Document.cpp:
+    _recomputeFeature). Of one that failed only the end of the design's recompute tells."""
+    try:
+        _log(doc.Name).computed = True
+    except Exception:
+        for log in _LOGS.values():
+            log.computed = True
 
 
 def everything(doc=None, *_args):
@@ -317,10 +343,11 @@ def number(doc, errors=True, eyes=True, places=True, shapes=True):
             log.everything()
     for name in list(log.going):  # (what was read while it was still there is read again)
         log.changed(name)
-        log.lists = {}
+        log.lists, log.computed, log.arranged = {}, True, next(_NUMBERS)
         if doc.getObject(name) is None:
             log.going.discard(name)
-    if errors:
+    if errors and (log.computed or doc.Recomputing):
+        log.computed = doc.Recomputing
         log.in_error({o.Name: o.getStatusString() for o in doc.Objects if not o.isValid()})
     if not places:
         return log.built
@@ -505,6 +532,39 @@ class Once:
             self._of.pop(doc_name, None)
 
 
+def arranged(doc):
+    """The number of the last change of which objects there are or of what is in a body or a component, or None."""
+    return None if number(doc, errors=False) is None else _log(doc.Name).arranged
+
+
+class Answers:
+    """A test asked of every object of a design, again only of those a change reached (as Kept)."""
+
+    def __init__(self, test, **kept):
+        self.test = test
+        self._kept = Kept(errors=False, **kept)
+        self._of = {}  # design -> ({name: answer} in the design's order, a number)
+        _KEEPERS.append(self)
+
+    def of(self, doc):
+        """({name: the answer} in the design's order, a number that is another one once an answer is)."""
+        kept, now = self._kept.values(doc), {}
+        for name in listed(doc, "names", lambda: [o.Name for o in doc.Objects]):
+            if name not in kept:
+                kept[name] = self.test(doc.getObject(name))
+            now[name] = kept[name]
+        held = self._of.get(doc.Name)
+        if held is None or held[0] != now or list(held[0]) != list(now):
+            held = self._of[doc.Name] = now, next(_NUMBERS)
+        return held
+
+    def forget(self, doc_name=None):
+        if doc_name is None:
+            self._of.clear()
+        else:
+            self._of.pop(doc_name, None)
+
+
 class Chosen:
     """The objects of a design a test says yes to, in the design's order; the test is asked
     again only of those a change reached (it may not depend on whether a step failed). shapes: as in Kept."""
@@ -519,12 +579,9 @@ class Chosen:
 
     def _look(self, doc):
         kept = self._kept.values(doc)
-        found = []
-        for obj in doc.Objects:
-            name = obj.Name
-            yes = kept.get(name)
-            if yes is None:
-                yes = kept[name] = bool(self.test(obj))
-            if yes:
-                found.append(obj)
-        return found
+        # (the names, not the objects: each is a new Python object, one list asked again took 10 ms on a large design)
+        names = listed(doc, "names", lambda: [o.Name for o in doc.Objects])
+        for name in names:
+            if name not in kept:
+                kept[name] = bool(self.test(doc.getObject(name)))
+        return [doc.getObject(name) for name in names if kept[name]]

@@ -164,6 +164,7 @@ def _write(doc, table):
     obj = store(doc)
     if obj.Table != text:
         obj.Table = text
+        obj.purgeTouched()  # (nothing is built from it, and the next Undo found the design not up to date)
 
 
 def create(doc):

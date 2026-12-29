@@ -22,10 +22,16 @@ other components is in that sketch.
      on it (not just somewhere on the axis)
   E  Preferences > Design > "Auto project edges on reference" off: a line ended on the
      Nozzle's left edge projects nothing (the end stays where it was clicked, free)
+  F  what a click finds is the same as when it looks everywhere again (17 picks and the
+     shape of every body), over the whole view; on empty space it takes one or two picks, and a
+     body's shape is read once, until it changes
 """
+
+import types
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore
 
 from Fission180Tests.gui import book_components_steps as k
 from Fission180Tests.gui import book_sketch_b_steps as b
@@ -343,6 +349,89 @@ def e_check():
     st.sketch_ok("at the end")
 
 
+# == F ======================================================================================
+class Counting:
+    """The 3D view, its picks counted."""
+
+    def __init__(self, view):
+        self.view, self.picks = view, 0
+
+    def __getattr__(self, name):
+        return getattr(self.view, name)
+
+    def getObjectsInfo(self, *args):
+        self.picks += 1
+        return self.view.getObjectsInfo(*args)
+
+
+def look(point, corners_only=False):
+    """(what a click at this widget pixel finds, how many picks it took)."""
+    from fission180 import sketch_reference as ref
+
+    view = Counting(h.view())
+    session = types.SimpleNamespace(view=view, gl=h.gl_widget(), doc=App.ActiveDocument, sketch=sk())
+    found = ref.element_under(session, point, corners_only)
+    return (found and (type(found).__name__, found[0].Name, found[1])), view.picks
+
+
+def f_same():
+    from fission180 import sketch_reference as ref
+
+    end_tool()
+    w = h.gl_widget()
+    points = [QtCore.QPoint(x, y) for x in range(3, w.width(), 17) for y in range(3, w.height(), 17)]
+    points += [h.screen_point(V(*p)) + QtCore.QPoint(*d) for p in ((30, 20, 10), (50, 0, 10), (42, 20, 10), (0, 40, 20))
+               for d in ((0, 0), (3, -3), (-7, 2), (9, 9))]
+    now = [look(p, only)[0] for only in (False, True) for p in points]
+    near = ref._kinds_near
+    ref._kinds_near = lambda *_args: None
+    try:
+        full = [look(p, only)[0] for only in (False, True) for p in points]
+    finally:
+        ref._kinds_near = near
+    wrong = [(a, b) for a, b in zip(now, full) if a != b]
+    h.check("F one wide pick first: the same is found", not wrong, wrong[:4])
+    kinds = {(kind, sub.rstrip("0123456789")) for kind, _name, sub in filter(None, now)}
+    h.check("F with edges, corners and centres among it",
+            {("tuple", "Edge"), ("tuple", "Vertex"), ("Centre", "Edge")} <= kinds, kinds)
+
+
+def f_kept():
+    from fission180 import sketch_reference as ref
+
+    read = []
+    solid = ref._Solid
+    ref._Solid = lambda shape: read.append(1) or solid(shape)
+    try:
+        ref._KEPT.forget()
+        empty = h.screen_point(V(12, -20, 0))
+        found, picks = look(empty)
+        h.check("F nothing near: one pick for what is near, one for a round edge's face", found is None and picks <= 2,
+                (found, picks))
+        first = len(read)
+        look(empty)
+        h.check("F a second click reads no body's shape again", first >= 2 and len(read) == first, (first, len(read)))
+        pins = next(o for o in App.ActiveDocument.Objects if o.isDerivedFrom("PartDesign::Feature")
+                    and any(e.Curve.TypeId == "Part::GeomCircle" for e in o.Shape.Edges if hasattr(e, "Curve")))
+        was, _picks = look(h.screen_point(V(0, 40, 20)))
+        App.ActiveDocument.openTransaction("moved")
+        profile = pins.Profile[0]
+        for i, c in enumerate(profile.Geometry):
+            if c.TypeId == "Part::GeomCircle":
+                profile.moveGeometry(i, 3, V(-6, 6, 0), True)
+        App.ActiveDocument.commitTransaction()
+        App.ActiveDocument.recompute()
+        centre = pins.Shape.BoundBox.Center
+        gone, there = look(h.screen_point(V(0, 40, 20)))[0], look(h.screen_point(V(centre.x, centre.y, 20)))[0]
+        h.check("F the pin moved: its centre is found where it is now",
+                was is not None and there == was and gone != was, (was, gone, there, tuple(centre)))
+        after = len(read)
+        look(empty)
+        h.check("F its shape was read again for that, once", after > first and len(read) == after, (first, after, len(read)))
+    finally:
+        ref._Solid = solid
+
+
 h.run(
     "book_sketch_c_reference",
     [
@@ -377,6 +466,8 @@ h.run(
         e_first,
         e_on_edge,
         e_check,
+        f_same,
+        f_kept,
     ],
     paced_by="state",
 )

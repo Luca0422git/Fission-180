@@ -14,6 +14,8 @@ G  Started from a picked face in a design with many bodies (the limit is lowered
    what the person does; OK cuts all three.
 H  A value typed while that goes on ends it, and all three follow the value.
 I  OK while that goes on: all three are cut.
+J  Cancel while that goes on: nothing is cut, nothing worked out is kept.
+K  The dialog open first, then the click on the face: as in G.
 """
 
 import math
@@ -276,12 +278,29 @@ def j_cancelled_meanwhile():
         h.check("J and lets go of what was worked out", not extrude_bodies._AHEAD, len(extrude_bodies._AHEAD))
     cut("J nothing is cut", 0, 0, 0)
     b.say_nothing_wrong("J")
+
+
+def k_clicked_in_the_dialog():
+    with Watched() as seen:
+        b.key("h")
+        h.settle()
+        h.check("K the dialog is open and waits for a face", b.panel() is not None and b.panel().target is None)
+        b.on_part(0, 10, 10)
+        h.settle()
+        h.check("K the other plates in pieces, as in G", (seen.pieces, seen.cuts) == (7, 2), (seen.pieces, seen.cuts))
+        h.check("K the hole itself is computed once", seen.holes == 1, seen.holes)
+        cut("K all three in the preview", 1, 1, 1)
+        e.ok()
+    cut("K all three are cut", 1, 1, 1)
+    b.undo(1)
+    cut("K undone", 0, 0, 0)
+    b.say_nothing_wrong("K")
     h.shot("end")
 
 
 h.run(
     "hole_through_bodies",
     [a_first, a_others, a_hole, b_leave_out, c_edit, c_back, d_pattern, e_hidden, f_undone, g_from_a_face, g_done, h_typed_meanwhile,
-     i_ok_meanwhile, j_cancelled_meanwhile],
+     i_ok_meanwhile, j_cancelled_meanwhile, k_clicked_in_the_dialog],
     paced_by="state",
 )
