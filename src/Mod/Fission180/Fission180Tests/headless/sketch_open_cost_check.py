@@ -464,6 +464,44 @@ def _names(doc):
     _print(sdn.names(one)[3] == "d71", "after another sketch's number changed", sdn.names(one))
 
 
+def _areas_kept():
+    """The areas Fission 180 looks for itself are looked for again only when a curve changed."""
+    from fission180 import sketch_area_fill, sketch_regions
+
+    sketch_area_fill.install()
+    doc = App.newDocument("sketch_open_cost_kept")
+    sketch = doc.addObject("Sketcher::SketchObject", "Drawn")
+    sketch.MakeInternals = True
+    lines = ((0, 0, 30, 0), (30, 0, 30, 20), (30, 20, 0, 20), (0, 20, 0, 0), (12, -5, 12, 25))  # (one across, too long)
+    for a, b, c, d in lines:
+        sketch.addGeometry(Part.LineSegment(V(a, b, 0), V(c, d, 0)), False)
+
+    def computed(what, looked, areas):
+        with Counted(sketch_regions, "regions") as calls:
+            sketch.touch()
+            doc.recompute()
+        faces = sorted(round(f.Area, 6) for f in sketch.InternalShape.Faces)
+        _print(calls.n == looked and faces == areas, "areas, %s" % what, (calls.n, faces))
+
+    computed("the first time", 1, [240, 360])
+    computed("again", 0, [240, 360])
+    sketch_area_fill._take_over(sketch)  # (Fission 180 makes them all now)
+    computed("its own", 0, [240, 360])
+    loose = sketch.InternalShape
+    loose.fixTolerance(0.01)
+    sketch.InternalShape = loose
+    computed("made looser by a step", 0, [240, 360])
+    _print(sketch.InternalShape.getTolerance(1) < 1e-6, "they are exact again", sketch.InternalShape.getTolerance(1))
+    sketch.toggleConstruction(4)
+    computed("a line made construction", 1, [600])
+    sketch.toggleConstruction(4)
+    sketch.Geometry = sketch.Geometry[:4] + [Part.LineSegment(V(15, -5, 0), V(15, 25, 0))]
+    computed("a line moved", 1, [300, 300])
+    title = doc.Name
+    App.closeDocument(title)
+    _print(not [k for k in sketch_area_fill._FOUND if k[0] == title], "let go with their design")
+
+
 def main():
     doc, body = _design()
     name = _faces(body)
@@ -474,6 +512,7 @@ def main():
     _names(doc)
     _holders()
     _put_back()
+    _areas_kept()
     from fission180 import bodies
 
     title = doc.Name
