@@ -559,6 +559,18 @@ def signature(tree):
     )
 
 
+def row_changes(have, want):
+    """How the rows with the keys `have` become those of `want`: (the places in `have` of those that go, the places
+    in `want` of those that come), each from the first on; the others stay in their order. None when they do not, or
+    when a key is there twice: then all of them are made again."""
+    old, new = set(have), set(want)
+    if len(old) != len(have) or len(new) != len(want):
+        return None
+    if [k for k in have if k in new] != [k for k in want if k in old]:
+        return None
+    return [i for i, k in enumerate(have) if k not in new], [i for i, k in enumerate(want) if k not in old]
+
+
 def walk(tree):
     yield tree
     for child in tree["children"]:
