@@ -894,8 +894,16 @@ def _up_to_date(doc):
     from . import undo_fast
 
     if doc.isTouched() or any("Touched" in o.State for o in doc.Objects):
-        if not undo_fast.settle_without_rebuild(doc):
+        if not undo_fast.settle_without_rebuild(doc) and not _computed_alone(doc):
             doc.recompute()
+
+
+def _computed_alone(doc):
+    """The open sketch alone was computed (sketch_ui.compute_alone)."""
+    from . import sketch_ui
+
+    sketch = editing_sketch()
+    return sketch is not None and sketch.Document is doc and sketch_ui.compute_alone(sketch)
 
 
 def _one_more_step(doc_name, undo):
