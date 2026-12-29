@@ -431,6 +431,11 @@ class _Placed:
         for one in (self.node, self.path):
             one.ref()
         self.at = None
+        self.fields = ()  # what VR writes while it draws
+        self.values = ()  # ... and what FreeCAD had in them (Scene._sketch_before)
+
+    def read(self):
+        self.values = tuple(map(_vec, self.fields))
 
     def moved(self):
         return self.full.getLength() != self.length
@@ -450,6 +455,7 @@ class _Label(_Placed):
     def __init__(self, node, path, coin, action):
         super().__init__(node, path, coin)
         self.norm = node.getField("norm")
+        self.fields = (self.norm,)
         try:
             points = node.getField("pnts").getValues()
             if points:
@@ -473,6 +479,7 @@ class _Shift(_Placed):
         super().__init__(node, path, coin)
         self.ab = node.getField("abPos")
         self.rel = node.getField("translation")
+        self.fields = (self.ab, self.rel)
         try:
             ab, rel = _vec(self.ab), _vec(self.rel)
             if self.length > 1 and (any(ab) or rel[0] or rel[1]):
@@ -528,6 +535,9 @@ class Scene:
         self.bands = []
         self.labels = []
         self.shifts = []
+        self._middle = None  # (labels, shifts, the middle of each: _middles)
+        self._whole = None  # the scene's number (Coin's node id) when all paths were looked at last ...
+        self._read_at = None  # ... and when the labels' and icons' values were read
         self.found = None  # (scene key, its number of children), its last child, when, in edit
         self._found_id = None  # the scene's node id then (Coin gives it a new one when anything in it changes)
         self._pictures = 0
@@ -758,6 +768,7 @@ class Scene:
         """Let go of the nodes found last time (a handle closed meanwhile is freed now)."""
         kits, bands, placed = self.kits, self.bands, self.labels + self.shifts
         self.kits, self.bands, self.labels, self.shifts = [], [], [], []
+        self._middle = self._read_at = None
         for kit in kits:
             kit.release()
         for band in bands:
@@ -792,15 +803,18 @@ class Scene:
         # a handle is added at the end of the scene (the count or the last child changes), one
         # taken out shortens the paths through it (a dragger's rebuilt part too; a sketch's
         # dimensions, which FreeCAD builds again after each change)
+        number = scene.getNodeId()  # (nothing in the scene changes without a new one)
         if (self.found is not None and self.found[0] == key and self.found[1] == last
                 and self.found[3] == edit
-                and (now - self.found[2] < REFRESH_S or scene.getNodeId() == self._found_id)
-                and all(kit.full.getLength() == kit.length for kit in self.kits)
-                and not any(one.moved() for one in self.labels + self.shifts)):
+                and (now - self.found[2] < REFRESH_S or number == self._found_id)
+                and (number == self._whole
+                     or (all(kit.full.getLength() == kit.length for kit in self.kits)
+                         and not any(one.moved() for one in self.labels + self.shifts)))):
+            self._whole = number
             return
         self._find(scene)
         self.found = (key, last, now, edit)
-        self._found_id = scene.getNodeId()
+        self._found_id = self._whole = scene.getNodeId()
         self._place_labels_node(bool(self.labels))
 
     def _place_labels_node(self, wanted):
@@ -884,33 +898,45 @@ class Scene:
         lines (sized for the icons' middle)."""
         if not self.labels and not self.shifts:
             return
+        # (what they are is read when something in the scene changed. Coin gives the scene no new number for what VR
+        # writes and puts back with the notices off. Hundreds of constraints were read in each picture)
+        if self._read_at != self._whole:
+            for one in self.labels + self.shifts:
+                one.read()
+            self._read_at = self._whole
         world, head = self.world, self.head
         if head is not None:
-            at = core.middle(label.at for label in self.labels if label.at is not None)
+            at, icons = self._middles()
             if at is not None:
                 depth = core.depth_ahead(world.to_room(at), head[0], head[1])
                 self.focal[0] = core.label_focal(depth, world.scale, self.tan_per_px)
-            icons = core.middle(shift.at for shift in self.shifts if shift.at is not None) or at
             if icons is not None and self.shifts:
                 depth = core.depth_ahead(world.to_room(icons), head[0], head[1])
                 unit = core.icon_unit_mm(depth, world.scale)
                 for shift in self.shifts:
-                    rel = _vec(shift.rel)
+                    ab, rel = shift.values
                     if rel[0] == 0.0 and rel[1] == 0.0:
                         continue  # (no move: an icon's unused second place)
-                    ab = _vec(shift.ab)
                     note = shift.node.enableNotify(False)
                     undo.append((shift, note, ab, rel))
                     shift.ab.setValue(ab[0] + rel[0] * unit, ab[1] + rel[1] * unit, ab[2])
                     shift.rel.setValue(0.0, 0.0, rel[2])
         turned = {}
         for label in self.labels:
-            norm = _vec(label.norm)
+            (norm,) = label.values
             if norm not in turned:
                 turned[norm] = world.dir_to_room(norm)
             note = label.node.enableNotify(False)
             undo.append((label, note, norm))
             label.norm.setValue(*turned[norm])
+
+    def _middles(self):
+        """(the middle of the labels, that of the icons), the design's mm."""
+        placed = self.labels, self.shifts
+        if self._middle is None or self._middle[0] is not placed[0] or self._middle[1] is not placed[1]:
+            at, icons = (core.middle(one.at for one in some if one.at is not None) for some in placed)
+            self._middle = placed + (at, icons or at)
+        return self._middle[2:]
 
     def _after(self, undo):
         self.focal[0] = None  # (the eye camera's own again: the LABELS node does nothing)

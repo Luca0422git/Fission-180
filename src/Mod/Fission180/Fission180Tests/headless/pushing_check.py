@@ -921,7 +921,37 @@ def big_called_off():
     check("called off: nothing is left of it", contact_progress._GOING[0] is None and not contact_progress.busy())
 
 
-BIG += (big_alone, big_called_off, big_ready, big_same_place)
+def big_up_against():
+    """A joint with one way to go that comes up against a part: the parts are not looked at back from
+    there to see whether that leads on, each look takes long in a big design."""
+    from fission180 import contact
+
+    joints = J()
+    doc, base = design()
+    finger = solid(doc, "Finger", egg(V(0, 0, 0), (9, 6, 5)), V(0, 0, 0))
+    joints.ground(solid(doc, "Stone", egg(V(40, 5, 1), (7, 8, 6)), V(0, 0, 0)))
+    drives = rail(doc, finger, base, "x")
+    joints.solve(doc)
+    joints.set_contact_mode(doc, "all")
+    places, look = [], contact.Bumpers.look
+
+    def looked(self, poses):
+        places.append(self.places(poses)[finger.Name].Base.x)
+        return look(self, poses)
+
+    contact.Bumpers.look = looked
+    try:
+        with big():
+            joints.loop_path(drives).go(None, 60.0)
+    finally:
+        contact.Bumpers.look = look
+    x = finger.Placement.Base.x
+    check("up against: it stops at the stone", 22.0 < x < 26.0, x)
+    back = max(a - b for a, b in zip(places, places[1:]))
+    check("up against: nothing is looked at behind it", back < 0.1, (back, [round(p, 2) for p in places]))
+
+
+BIG += (big_alone, big_called_off, big_ready, big_same_place, big_up_against)
 
 
 def main(only=None):

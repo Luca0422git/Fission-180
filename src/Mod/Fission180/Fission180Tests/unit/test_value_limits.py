@@ -1374,5 +1374,145 @@ class ShowNow(unittest.TestCase):
         self.assertEqual(field.value(), 3.47)
 
 
+class SlowPanel(SoonPanel):
+    """A part of which one build takes long: its search asks a program beside this one (tries_outside, faked here)."""
+
+    limit_slow = True
+
+    def limit_outside(self, what):
+        return lambda value: ("module", "fits", ["the part"], [value])
+
+
+class FakeQuestion:
+    def __init__(self, beside, value):
+        self.beside, self.value, self.dropped = beside, value, False
+
+    def answer(self):
+        from fission180 import tries_outside
+
+        if self.beside.works:
+            return None
+        if self.beside.gone:
+            return tries_outside.NOT_THERE
+        return tries_outside.Answer(self.value <= self.beside.edge, "", 1.0)
+
+    def drop(self):
+        self.dropped = True
+
+
+class Beside:
+    """The other program: `works` True while it works on the value it was asked for last."""
+
+    def __init__(self, edge):
+        self.edge, self.works, self.gone, self.asked = edge, False, False, []
+
+    def ask(self, _module, _function, _shapes, arguments):
+        self.asked.append(FakeQuestion(self, arguments[0]))
+        return self.asked[-1]
+
+
+class TriesBeside(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+
+        from fission180 import tries_outside
+
+        self._start = vl.Background.start
+        vl.Background.start = start_by_hand
+        self.beside = Beside(3.4789)
+        patch = mock.patch.object(tries_outside, "ask", self.beside.ask)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def tearDown(self):
+        vl.Background.start = self._start
+        vl._WORKING.clear()
+
+    def search(self, kind=SlowPanel):
+        p = kind()
+        self.assertEqual(p.edit_soon(2.0), "ok")
+        self.assertEqual(p.edit_soon(20.0), "later")
+        return p
+
+    def test_nothing_is_built_here_and_the_limit_is_the_same(self):
+        here, p = self.search(SoonPanel), self.search()
+        here.run(80)
+        builds = p.builds
+        p.run(80)
+        self.assertEqual((p.ended, p.value), (here.ended, here.value))
+        self.assertEqual(p.ended, [3.47])
+        self.assertEqual(p.builds, builds)
+        self.assertGreater(len(self.beside.asked), 3)
+        self.assertEqual(len({q.value for q in self.beside.asked}), len(self.beside.asked))  # none twice
+
+    def test_the_window_lives_while_it_works(self):
+        p = self.search()
+        self.beside.works = True
+        p.run(50)
+        self.assertEqual((p.builds, len(self.beside.asked), p.ended), (0, 1, []))
+        self.assertTrue(vl.working())
+        self.beside.works = False
+        p.dragging = True  # (no build stops the handle now: nothing waits for it)
+        p.run(80)
+        self.assertEqual(p.ended, [3.47])
+
+    def test_closing_the_dialog_stops_it(self):
+        p = self.search()
+        self.beside.works = True
+        p.run(3)
+        p.limit_cancel()
+        self.assertTrue(self.beside.asked[-1].dropped)
+        self.assertFalse(vl.working())
+
+    def test_ok_does_not_wait_for_it(self):
+        p = self.search()
+        self.beside.works = True
+        p.run(3)
+        p.limit_finish()
+        self.assertTrue(self.beside.asked[-1].dropped)
+        self.assertEqual((p.value, len(self.beside.asked)), (3.47, 1))
+        self.assertGreater(p.builds, 0)
+
+    def test_without_the_program_it_is_tried_here(self):
+        p = self.search()
+        self.beside.gone = True
+        p.run(80)
+        self.assertEqual((p.ended, len(self.beside.asked)), ([3.47], 1))
+        self.assertGreater(p.builds, 3)
+
+    def test_a_quick_part_is_tried_here(self):
+        class Quick(SlowPanel):
+            limit_slow = False
+
+        p = self.search(Quick)
+        p.run(80)
+        self.assertEqual((p.ended, self.beside.asked), ([3.47], []))
+
+    def test_its_work_counts_for_the_time_guard(self):
+        p = self.search()
+        p.limits.budget = 2.5  # (each answer took a second)
+        p.run(80)
+        self.assertLessEqual(len(self.beside.asked), vl.MIN_TRIALS + 1)
+        self.assertLess(p.ended[0], 3.47)
+
+    def test_the_hint_of_a_formula_comes_when_it_is_known(self):
+        p = SlowPanel()
+        p.edit_soon(2.0)
+        p.value = p.limit_edit("wall", 20.0, "formula")
+        said, builds = [], p.builds
+        p.limit_hint_soon("20 mm is too thick.", said.append)
+        self.assertEqual(said, [])
+        for _ in range(80):
+            if p._limit_hint_job is not None:
+                p._limit_hint_job._tick()
+        self.assertEqual(said, ["20 mm is too thick.\n" + vl.hint(3.47, "hi", "mm")])
+        self.assertEqual((p.builds, p.value), (builds, 20.0))  # (a formula is never held)
+        p.limits.cache = type(p.limits.cache)()
+        p.limit_hint_soon("20 mm is too thick.", said.append)
+        p.limit_waits()  # the next preview
+        self.assertIsNone(p._limit_hint_job)
+        self.assertEqual(len(said), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

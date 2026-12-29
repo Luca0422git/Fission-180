@@ -79,22 +79,31 @@ class _Side:
 
 
 def _ends(solid):
-    """(end, other end, axis from the first to the second, length) of the body, or None."""
+    """(end, other end, axis from the first to the second, length) of the body, or None. Remembered for the last one:
+    it does not depend on the wall, and the search for the thickest one asks at every try."""
+    if not _LAST or not _LAST[0][0].isSame(solid):
+        _LAST[:] = [(solid, _find_ends(solid))]
+    return _LAST[0][1]
+
+
+_LAST = []  # [(the last body, its ends)]
+
+
+def _find_ends(solid):
     from . import flat_faces
 
-    flat = [f for f in solid.Faces if flat_faces.flat(f)]
-    best = None
-    for i, a in enumerate(flat):
-        na = a.normalAt(*_middle(a))
-        for b in flat[i + 1 :]:
-            nb = b.normalAt(*_middle(b))
-            if na.dot(nb) > -1 + 1e-9:
+    faces, best = solid.Faces, None
+    both = len(solid.Edges) - (len(faces) - 2)  # (every side has one edge on each end and shares one with the next)
+    flat = [
+        (f, f.normalAt(*_middle(f)), len(f.Edges)) for f in faces if flat_faces.flat(f) and len(f.Wires) == 1
+    ]  # fmt: skip
+    for i, (a, na, edges) in enumerate(flat):
+        for b, nb, others in flat[i + 1 :]:
+            if edges + others != both or na.dot(nb) > -1 + 1e-9:
                 continue
             length = (b.CenterOfMass - a.CenterOfMass).dot(nb)
-            if length <= 1e-6 or len(a.Wires) != 1 or len(b.Wires) != 1:
+            if length <= 1e-6:
                 continue
-            if len(a.Edges) + len(b.Edges) + (len(solid.Faces) - 2) != len(solid.Edges):
-                continue  # (every side has one edge on each end and shares one with the next)
             if best is None or a.Area + b.Area > best[0]:
                 best = (a.Area + b.Area, a, b, nb, length)
     return best[1:] if best else None
