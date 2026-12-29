@@ -226,6 +226,7 @@ class DragSession:
         self.line = None  # ... what busy.py says meanwhile
         self.heard = 0  # how many pairs contact does not count for were told so far
         self.step = None  # moved_parts.Step: whether anything is to be computed at the end
+        self.rides = None  # joints.riding of what a free drag moves: the parts and where they stood, or ()
         if self.kind == "held":
             self._tell(self.plan["why"])
             log("Component Drag: %s" % self.plan["why"])
@@ -477,14 +478,21 @@ class DragSession:
         if move is None:
             return
         movers = self.plan["movers"]
+        if self.rides is None:
+            self._restore()
+            self.rides = joints.riding(self.doc, movers)
 
         def put(fraction):
+            shift = App.Placement(App.Vector(*move) * fraction, App.Rotation())
+            if self.rides:
+                joints.ride(self.rides, shift)
+                return
             self._restore()
-            shift = App.Vector(*move) * fraction
-            joints.move_parts(movers, App.Placement(shift, App.Rotation()))
+            joints.move_parts(movers, shift)
 
         self._with_contact(put)
-        joints.solve(self.doc)
+        if not self.rides:
+            joints.solve(self.doc)
 
     def _along_joint(self, o, d):
         joint = self.joint

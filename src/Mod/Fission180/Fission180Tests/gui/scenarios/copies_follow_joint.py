@@ -6,7 +6,8 @@ Change Parameters, Thick 8: the joint lifts the arm by 3 mm, and its three copie
 until something else was computed. Nothing is left to compute. Ctrl+Z: all of them down again; Ctrl+Y: up. The design
 is made by script, the parameter is changed by real input.
 
-Then the arm is joined to the top of its own image, which can never fit: the program comes to rest all the same."""
+Then the arm is joined to the top of its own image, which can never fit: the program comes to rest all the same, no
+undo step stays open, and Ctrl+Z puts the arm and its copies back on the plate."""
 
 import FreeCAD as App
 
@@ -108,20 +109,30 @@ def onto_its_own_image():
     App.addDocumentObserver(state["seen"])
     arm, body = doc().getObject(state["arm"]), doc().getObject(state["body"])
     image = component_pattern.copies(doc().getObject(state["mirror"]))[0]
+    state["steps"] = doc().UndoCount
+    doc().openTransaction("Join to its image")  # (FreeCAD opens one of its own for what is deleted outside of any)
     joints.delete_joint(joints.joints_of(arm)[0])
     sides = [joints.Pick(body, arm, "Face5"), joints.Pick(components.bodies_in(doc(), image)[0], image, "Face6")]
     joints.create_joint(doc(), "rigid", *[x for side in sides for x in (side, joints.snap_candidates(side)[0])])
     doc().recompute()
+    doc().commitTransaction()
 
 
 def at_rest():
     App.removeDocumentObserver(state["seen"])
     h.check("a part joined to its own image: the program rests", state["seen"].count <= 8, state["seen"].count)
+    left = (doc().HasPendingTransaction, App.getActiveTransaction(), doc().UndoCount - state["steps"])
+    h.check("...with one undo step, and none left open", left == (False, None, 1), left)
+    s.undo()
+
+
+def back_on_the_plate():
+    stand(12.0, "Ctrl+Z of that")
 
 
 steps = [s.new_design("CopiesFollowJoint"), make, made]
 steps += ps.change("thick8", ("Thick", "8")) + [lifted, undone, redone]
 steps += ps.change("thick12", ("Thick", "12")) + [thicker]
-steps += [onto_its_own_image, at_rest]
+steps += [onto_its_own_image, at_rest, back_on_the_plate]
 
 h.run("copies_follow_joint", steps, paced_by="state")

@@ -29,6 +29,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Copies of a detailed part** are drawn sooner after a change.
 - **Choosing the motion of a second joint between two parts**, and Animate on a joint that rigid joints hold, no longer freeze a big assembly. The parts
   stay exactly where they are.
+- **Dragging a big group of joined parts** follows the mouse more smoothly.
 - **Moving the history marker after a joint** was made, undone or redone is as quick as before it.
 - **Adding a detail view to a drawing of a big design** is quicker.
 
