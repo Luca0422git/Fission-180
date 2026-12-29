@@ -1165,7 +1165,8 @@ def drop_broken_off(folder, older_than_s=24 * 3600):
     try:
         for name in os.listdir(folder):
             path = os.path.join(folder, name)
-            if ".tmp" + DESIGN_SUFFIX in name and time.time() - os.path.getmtime(path) > older_than_s:
+            broken_off = ".tmp" + DESIGN_SUFFIX in name or name.endswith(DESIGN_SUFFIX + ".packed")
+            if broken_off and time.time() - os.path.getmtime(path) > older_than_s:
                 os.remove(path)
     except OSError:
         pass
