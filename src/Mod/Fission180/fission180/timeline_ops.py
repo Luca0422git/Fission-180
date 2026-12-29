@@ -207,8 +207,13 @@ def settle(doc):
                 doc.recompute()
             if _follow_holes(doc):
                 doc.recompute()
+            before = sum(WORK.values())
             red = _pass_through_failures(doc)
             _clear_empty_bodies(doc)
+            if red:
+                from . import left_out
+
+                left_out.catch_up(doc, red, sum(WORK.values()) != before)
             remember_references(doc)
             failed_steps.rest(red.values())  # (tried again when something about them changes)
             for body in bodies(doc):
