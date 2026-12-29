@@ -744,6 +744,20 @@ def drawn_mesh(face, tolerance):
     return face.tessellate(1e9)  # (any tolerance: what is there)
 
 
+def drawn_shape(shape, tolerance):
+    """drawn_mesh for a whole shape at once: (points, triangles) of all its faces."""
+    if all(face.countTriangles() for face in shape.Faces):
+        return shape.tessellate(1e9)  # (any tolerance: what is there)
+    try:
+        import MeshPart
+
+        return MeshPart.meshFromShape(
+            Shape=shape, LinearDeflection=float(tolerance), AngularDeflection=0.5, Relative=False
+        ).Topology
+    except Exception:
+        return shape.tessellate(tolerance)
+
+
 def face_mesh(face, tolerance, max_edge, curvature=False):
     """(points, triangles, normals, curvatures) of one face on the model's own triangles,
     split finer where they are longer than `max_edge`."""

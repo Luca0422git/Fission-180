@@ -14,6 +14,7 @@ neither the block nor the boss was computed for it and both are still as they we
   D  a recovery copy written with the sketch open: opened and computed, it is as the sketch says
   E  Ctrl+S with the sketch open: the saved file is as the sketch says
   F  the design closed by its tab's x with the sketch open, Save: so is that file
+Before them, one change and Ctrl+Z, the sketch as it opened: Finish Sketch computes nothing either.
 """
 
 import os
@@ -141,6 +142,31 @@ def edit():
     )
     s["constraints"] = len(sketch().Constraints)
     s["computed"].clear()
+
+
+def edit_once():
+    step(
+        "Edit dimension",
+        lambda: sketch().setDatum("Wide", App.Units.Quantity("%r mm" % (s["value"] + 10))),
+    )
+    s["computed"].clear()
+
+
+def taken_back():
+    h.check("taken back: as wide as it opened", sketch().getDatum("Wide").Value == s["value"])
+
+
+taken_back.ready = lambda: sketch().getDatum("Wide").Value == s["value"]
+
+
+def nothing_built():
+    from fission180 import sketch_put_back
+
+    made = [n for n in s["computed"] if n in s["steps"]]
+    h.check("taken back: Finish Sketch computed nothing made from it", not made, (made, sketch_put_back.ended))
+    h.check("taken back: the part is as it was", now() == s["was"], (now(), s["was"]))
+    left = [o.Name for o in doc().Objects if "Touched" in o.State or "Invalid" in o.State]
+    h.check("taken back: nothing waits", not left, left)
 
 
 def undo():
@@ -271,7 +297,7 @@ def case(tag, *rest):
 h.run(
     "sketch_undo_waits",
     si.watched(
-        [setup]
+        [setup, open_it, edit_once, undo, taken_back, finish, nothing_built]
         + case("A", finish, follows("A"))
         + case("B", undo, redo, finish, follows("B"))
         + case("C", export, follows("C"), no_export)
