@@ -23,6 +23,9 @@
 #ifndef GUI_SODATUMLABEL_H
 #define GUI_SODATUMLABEL_H
 
+#include <cstdint>
+#include <map>
+
 #include <Inventor/SbBox3f.h>
 #include <Inventor/fields/SoSFBool.h>
 #include <Inventor/fields/SoSFColor.h>
@@ -95,7 +98,7 @@ public:
     bool useAntialiasing;
 
 protected:
-    ~SoDatumLabel() override = default;
+    ~SoDatumLabel() override;
     void GLRender(SoGLRenderAction* action) override;
     void computeBBox(SoAction*, SbBox3f& box, SbVec3f& center) override;
     void generatePrimitives(SoAction* action) override;
@@ -236,6 +239,17 @@ private:
     float imgWidth;
     float imgHeight;
     bool glimagevalid;
+
+    // FISSION180: the picture of the text stays on the graphics chip, one for each OpenGL context
+    // that the label is drawn in (docs/fission180/core-patches.md, 59)
+    struct KeptPicture
+    {
+        unsigned int texture {0};
+        uint32_t stamp {0};  // the imageStamp of the picture that is in it
+    };
+    std::map<uint32_t, KeptPicture> keptPictures;  // by Coin's number of the context
+    uint32_t imageStamp {1};                       // another one for each picture that `image` gets
+    static void contextDestroyed(uint32_t context, void* self);
 };
 
 }  // namespace Gui

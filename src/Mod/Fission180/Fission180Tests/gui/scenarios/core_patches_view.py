@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49, #52 and #55 to #58), on the running program; on a program built before them only
+#38, #43, #47, #48, #49, #52 and #55 to #59), on the running program; on a program built before them only
 the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
@@ -20,9 +20,12 @@ the results are checked.
      shown later, gets it
   M  a pick meets the same faces and edges, at the same places, as Coin's own shapes
   N  an object that shows nothing is passed by the drawing, and drawn once it shows something
-  O  a watcher that names the properties it wants hears of these ones only"""
+  O  a watcher that names the properties it wants hears of these ones only
+  P  the picture of a dimension's text stays on the graphics chip until the text changes
+"""
 
 import collections
+import ctypes
 import math
 import os
 
@@ -997,6 +1000,162 @@ def o_watchers():
     App.closeDocument(doc.Name)
 
 
+RED = b"\xff\0\0\xff"
+
+
+class Chip:
+    """What is on the graphics chip: asked while a view draws, at a node behind all others, because
+    only then is it that view's turn there."""
+
+    TEXTURE, BOUND, WIDTH, HEIGHT, RGBA, BYTE = 0x0DE1, 0x8069, 0x1000, 0x1001, 0x1908, 0x1401
+
+    def __init__(self, view, scene):
+        from pivy import coin
+
+        self.gl = ctypes.CDLL("libGL.so.1")
+        self.view, self.todo, self.answer = view, None, None
+        self.last = coin.SoCallback()
+        self.last.setCallback(self._drawn, None)
+        for node in (scene, self.last):
+            view.getSceneGraph().addChild(node)
+
+    def _drawn(self, *_args):
+        if self.todo:
+            todo, self.todo = self.todo, None
+            bound = ctypes.c_int()
+            self.gl.glGetIntegerv(self.BOUND, ctypes.byref(bound))
+            try:
+                self.answer = (bound.value, todo())
+            finally:
+                self.gl.glBindTexture(self.TEXTURE, bound.value)
+
+    def ask(self, todo):
+        """Draws the view, twice: the answer is from the end of the second picture."""
+        for what in (int, todo):
+            self.todo, self.answer = what, None
+            self.last.touch()
+            self.view.redraw()
+            h.wait_for(lambda: self.answer is not None, "the view to be drawn")
+        self.bound, answer = self.answer
+        return answer
+
+    def _size(self, name):
+        self.gl.glBindTexture(self.TEXTURE, name)
+        size = [ctypes.c_int(), ctypes.c_int()]
+        for value, what in zip(size, (self.WIDTH, self.HEIGHT)):
+            self.gl.glGetTexLevelParameteriv(self.TEXTURE, 0, what, ctypes.byref(value))
+        return size[0].value, size[1].value
+
+    def pictures(self):
+        """{name of the texture: (its size, its colours)}"""
+        found = {}
+        for name in range(1, 4000):
+            if self.gl.glIsTexture(name):
+                size = self._size(name)
+                if 0 < size[0] * size[1] < 90000:
+                    room = ctypes.create_string_buffer(size[0] * size[1] * 4)
+                    self.gl.glGetTexImage(self.TEXTURE, 0, self.RGBA, self.BYTE, room)
+                    found[name] = (size, room.raw)
+        self.last_seen = found
+        return found
+
+    def mark(self, names):
+        """Writes one red point into each of them: it is gone when the picture is sent again."""
+        for name in names:
+            self.gl.glBindTexture(self.TEXTURE, name)
+            point = (0, 0, 0, 1, 1, self.RGBA, self.BYTE, RED)
+            self.gl.glTexSubImage2D(self.TEXTURE, *point)
+
+
+def a_label(text):
+    label = of_type("SoDatumLabel")
+    label.getField("string").setValue(text)
+    label.getField("pnts").setValues(0, 2, [(0, 0, 0), (20, 0, 0)])
+    return label
+
+
+def windows():
+    return Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+
+
+def p_labels():
+    from pivy import coin
+
+    if not built("2026/12/29 20:55"):
+        return
+    App.newDocument("Labels")
+    view = Gui.ActiveDocument.ActiveView
+    view.viewTop()
+    scene = coin.SoSeparator()
+    scene.renderCaching = coin.SoSeparator.OFF  # (as in an open sketch: in a list nothing is kept)
+    place = coin.SoTranslation()
+    place.translation = (0, 30, 0)
+    scene.addChild(place)
+    chip = Chip(view, scene)
+
+    def added(text):
+        """(the label, the textures that came with it) of a label more."""
+        before = chip.ask(chip.pictures)
+        label, step = a_label(text), coin.SoTranslation()
+        step.translation = (0, -9, 0)
+        scene.addChild(step)
+        scene.addChild(label)
+        view.fitAll()  # (what is out of the picture is not drawn, and has no texture then)
+        return label, [name for name in chip.ask(chip.pictures) if name not in before]
+
+    made = [added(text) for text in ("12.50", "7", "31.2 mm")]
+    h.check("P each label's picture is kept once", [len(m[1]) for m in made] == [1, 1, 1], made)
+    h.check("P none of them stays bound", chip.bound == 0, chip.bound)
+    labels, first = [m[0] for m in made], [name for m in made for name in m[1]]
+    chip.ask(lambda: chip.mark(first))
+
+    def marked():
+        there = chip.ask(chip.pictures)
+        return [name in there and there[name][1][:4] == RED for name in first]
+
+    h.check("P drawn again: not sent again", marked() == [True] * 3, first)
+    view.zoomIn()
+    h.check("P nor when it is seen from nearer", marked() == [True] * 3, first)
+    view.fitAll()
+    labels[0].getField("string").setValue("13.75")
+    h.check("P a changed text: only that one", marked() == [False, True, True], first)
+    like, name = added("13.75")
+    there = chip.ask(chip.pictures)
+    same = len(name) == 1 and len(first) == 3 and there[name[0]] == there[first[0]]
+    h.check("P it is the picture of the new text", same, (name, first))
+    labels[1].getField("textColor").setValue(coin.SbColor(1, 0, 0))
+    h.check("P a changed colour: only that one", marked() == [False, False, True], first)
+    scene.removeChild(like)
+    del like
+    h.check(
+        "P a label that is gone leaves none", not set(name) & set(chip.ask(chip.pictures)), name
+    )
+    st["labels"] = (chip, scene, labels, first, windows().activeSubWindow())
+    Gui.runCommand("Std_ViewCreate")
+
+
+def p_two_views():
+    if "labels" not in st:
+        return
+    chip, scene, labels, first, window = st.pop("labels")
+    other = Chip(Gui.ActiveDocument.ActiveView, scene)
+    other.view.viewTop()
+    other.view.fitAll()
+    first_view = [chip.last_seen.get(name) for name in first[:1]]
+    names = [n for n, what in other.ask(other.pictures).items() if what in first_view]
+    # (the views of one window share what is on the chip: the same texture, else one of its own)
+    h.check("P a second view has it too, once", len(names) == 1, (names, first))
+    scene.removeChild(labels.pop(0))
+    there = other.ask(other.pictures)
+    windows().setActiveSubWindow(window)  # (a view that is behind another one does not draw)
+    there.update(chip.ask(chip.pictures))
+    h.check("P a label gone from both leaves none", not set(names) & set(there), names)
+    for one in (chip, other):
+        one.view.getSceneGraph().removeChild(one.last)
+        one.view.getSceneGraph().removeChild(scene)
+    App.closeDocument("Labels")
+
+
 h.run(
     "core_patches_view",
     [
@@ -1028,6 +1187,8 @@ h.run(
         n_object,
         n_passed,
         o_watchers,
+        p_labels,
+        p_two_views,
     ],
     paced_by="state",
 )
