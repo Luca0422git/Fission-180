@@ -93,6 +93,9 @@
 #include <Gui/Utilities.h>
 
 #include <Mod/Part/App/ShapeMapHasher.h>
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include <Mod/Part/App/KernelGuard.h>
 #include <Mod/Part/App/Tools.h>
 
 #include "ViewProviderExt.h"
@@ -1189,7 +1192,7 @@ bool meshWhatIsMissing(const TopoDS_Shape& shape, const IMeshTools_Parameters& p
         }
     }
     BRepTools::Clean(missing);
-    BRepMesh_IncrementalMesh(around, params);
+    Part::kernelCall([&] { BRepMesh_IncrementalMesh(around, params); });
     checkTriangles(shape, nullptr, faces, facesOfEdges);
     return std::all_of(faces.begin(), faces.end(), [](const FaceTriangles& item) { return item.good; });
 }
@@ -1268,7 +1271,7 @@ void ViewProviderPartExt::setupCoinGeometry(
         BRepTools::Clean(shape, Standard_True);
 #endif
 
-        BRepMesh_IncrementalMesh(shape, meshParams);
+        Part::kernelCall([&] { BRepMesh_IncrementalMesh(shape, meshParams); });
     }
 
     // We must reset the location here because the transformation data

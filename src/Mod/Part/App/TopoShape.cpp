@@ -190,6 +190,9 @@
 #include "TopoShapeVertexPy.h"
 #include "TopoShapeWirePy.h"
 #include "OCCTProgressIndicator.h"
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include "KernelGuard.h"
 
 FC_LOG_LEVEL_INIT("TopoShape", true, true)
 
@@ -1003,14 +1006,16 @@ void TopoShape::dump(std::ostream& out) const
 void TopoShape::exportStl(const char* filename, double deflection) const
 {
     StlAPI_Writer writer;
-    BRepMesh_IncrementalMesh aMesh(
-        this->_Shape,
-        deflection,
-        /*isRelative*/ Standard_False,
-        /*theAngDeflection*/
-        defaultAngularDeflection(deflection),
-        /*isInParallel*/ true
-    );
+    kernelCall([&] {
+        BRepMesh_IncrementalMesh aMesh(
+            this->_Shape,
+            deflection,
+            /*isRelative*/ Standard_False,
+            /*theAngDeflection*/
+            defaultAngularDeflection(deflection),
+            /*isInParallel*/ true
+        );
+    });
     writer.Write(this->_Shape, encodeFilename(filename).c_str());
 }
 
@@ -1671,7 +1676,7 @@ bool TopoShape::analyze(bool runBopCheck, std::ostream& str) const
             BOPCheck.MergeVertexMode() = true;
             BOPCheck.CurveOnSurfaceMode() = true;
             BOPCheck.MergeEdgeMode() = true;
-            BOPCheck.Perform();
+            kernelCall([&] { BOPCheck.Perform(); });
             if (!BOPCheck.HasFaulty()) {
                 return true;
             }
@@ -1908,9 +1913,9 @@ TopoDS_Shape TopoShape::section(TopoDS_Shape shape, Standard_Boolean approximate
     mkSection.Init2(shape);
     mkSection.Approximation(approximate);
 #if OCC_VERSION_HEX >= 0x070600
-    mkSection.Build(OCCTProgressIndicator::getAppIndicator().Start());
+    kernelCall([&] { mkSection.Build(OCCTProgressIndicator::getAppIndicator().Start()); });
 #else
-    mkSection.Build();
+    kernelCall([&] { mkSection.Build(); });
 #endif
     if (!mkSection.IsDone()) {
         throw Base::RuntimeError("Section failed");
@@ -1949,9 +1954,9 @@ TopoDS_Shape TopoShape::section(
         mkSection.setAutoFuzzy();
     }
 #if OCC_VERSION_HEX >= 0x070600
-    mkSection.Build(OCCTProgressIndicator::getAppIndicator().Start());
+    kernelCall([&] { mkSection.Build(OCCTProgressIndicator::getAppIndicator().Start()); });
 #else
-    mkSection.Build();
+    kernelCall([&] { mkSection.Build(); });
 #endif
     if (!mkSection.IsDone()) {
         throw Base::RuntimeError("Multi section failed");
@@ -2998,9 +3003,7 @@ TopoDS_Shape TopoShape::makeOffset2D(
 
         if (fabs(offset) > Precision::Confusion()) {
             try {
-#if defined(__GNUC__) && defined(FC_OS_LINUX)
-                Base::SignalException se;
-#endif
+                // FISSION180: without Base::SignalException, which ends the program (core-patches.md #61)
                 mkOffset.Perform(offset);
             }
             catch (Standard_Failure&) {
@@ -3374,7 +3377,7 @@ void TopoShape::sewShape(double tolerance)
 {
     BRepBuilderAPI_Sewing sew(tolerance);
     sew.Load(this->_Shape);
-    sew.Perform();
+    kernelCall([&] { sew.Perform(); });
 
     this->_Shape = sew.SewedShape();
 }
@@ -3396,7 +3399,7 @@ bool TopoShape::fix()
     // underlying shape data. Therefore, we try with a copy first.
     auto copy = makeElementCopy();
     ShapeFix_Shape fix(copy._Shape);
-    fix.Perform();
+    kernelCall([&] { fix.Perform(); });
 
     if (fix.Shape().IsSame(copy._Shape)) {
         return false;
@@ -3411,7 +3414,7 @@ bool TopoShape::fix()
     // because BRepBuilderAPI_Copy has some undesired side effect (e.g. flatten
     // underlying shape, and thus break internal shape sharing).
     ShapeFix_Shape fixThis(this->_Shape);
-    fixThis.Perform();
+    kernelCall([&] { fixThis.Perform(); });
 
     aChecker.Init(fixThis.Shape());
     if (aChecker.IsValid()) {
@@ -3445,7 +3448,7 @@ bool TopoShape::fix(double precision, double mintol, double maxtol)
     fix.SetMinTolerance(mintol);
     fix.SetMaxTolerance(maxtol);
 
-    fix.Perform();
+    kernelCall([&] { fix.Perform(); });
 
     if (type == TopAbs_SOLID) {
         // fix.FixEdgeTool();
@@ -3660,14 +3663,16 @@ void TopoShape::
     }
 
     // get the meshes of all faces and then merge them
-    BRepMesh_IncrementalMesh aMesh(
-        this->_Shape,
-        accuracy,
-        /*isRelative*/ Standard_False,
-        /*theAngDeflection*/
-        defaultAngularDeflection(accuracy),
-        /*isInParallel*/ true
-    );
+    kernelCall([&] {
+        BRepMesh_IncrementalMesh aMesh(
+            this->_Shape,
+            accuracy,
+            /*isRelative*/ Standard_False,
+            /*theAngDeflection*/
+            defaultAngularDeflection(accuracy),
+            /*isInParallel*/ true
+        );
+    });
     std::vector<Domain> domains;
     getDomains(domains);
     getFacesFromDomains(domains, aPoints, aTopo);
@@ -4040,9 +4045,9 @@ TopoDS_Shape TopoShape::defeaturing(const std::vector<TopoDS_Shape>& s) const
         defeat.AddFaceToRemove(it);
     }
 #if OCC_VERSION_HEX >= 0x070600
-    defeat.Build(OCCTProgressIndicator::getAppIndicator().Start());
+    kernelCall([&] { defeat.Build(OCCTProgressIndicator::getAppIndicator().Start()); });
 #else
-    defeat.Build();
+    kernelCall([&] { defeat.Build(); });
 #endif
     if (!defeat.IsDone()) {
         // error treatment

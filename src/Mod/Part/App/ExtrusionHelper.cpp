@@ -49,6 +49,9 @@
 #include "ExtrusionHelper.h"
 #include "TopoShape.h"
 #include "BRepOffsetAPI_MakeOffsetFix.h"
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include "KernelGuard.h"
 #include "Geometry.h"
 
 using namespace Part;
@@ -686,10 +689,7 @@ void ExtrusionHelper::makeElementDraft(
         }
 
         try {
-#if defined(__GNUC__) && defined(FC_OS_LINUX)
-            Base::SignalException se;
-#endif
-
+            // FISSION180: without Base::SignalException, which ends the program (core-patches.md #61)
             // make loft
             BRepOffsetAPI_ThruSections mkGenerator(
                 params.solid ? Standard_True : Standard_False,
@@ -699,7 +699,7 @@ void ExtrusionHelper::makeElementDraft(
                 mkGenerator.AddWire(TopoDS::Wire(s.getShape()));
             }
 
-            mkGenerator.Build();
+            kernelCall([&] { mkGenerator.Build(); });
             drafts.push_back(TopoShape(0, hasher).makeElementShape(mkGenerator, list_of_sections));
         }
         catch (Standard_Failure&) {

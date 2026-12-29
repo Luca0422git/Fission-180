@@ -26,6 +26,11 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Drawings:** a sheet with many edges is laid out and drawn sooner.
 - Buttons and menus are no longer checked again and again while a design is being computed.
 
+### Fixed: Fission 180 closed by itself
+
+- **On Linux and in the headset** some steps closed the whole program because the geometry engine crashed, such as a fillet exactly as big as the round
+  end it lies on, and some drafts. Now the step fails, says so, and you can change it. (On Windows such a step already ended as an error.)
+
 ### Fixed
 
 - A fillet or a sketch put on a brand-new edge or face no longer loses it when an earlier step is changed.
