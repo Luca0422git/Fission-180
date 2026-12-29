@@ -226,6 +226,7 @@ class Watcher:
         #: s of work after which the hand is given back, since when it was not, and how: `pump` is
         #: called there (the window's events), None: NotYet comes, and the same is asked again
         self.slice, self.fresh, self.pump = None, 0.0, None
+        self.said = LOOKING, 0, 0  # (what pause told last)
         self.looks = 0  # pairs measured since `begin`
         self.stood = self.boxed = self.none = None  # (_blocked_nets: how the parts stood, their boxes)
         self.unsure = {id(p): p for p in near}
@@ -260,6 +261,7 @@ class Watcher:
     def pause(self, *said):
         """Now and then in long work: gives the hand back when it was long enough. When that is
         changes nothing in what is found."""
+        self.said = said
         busy.step(*said)
         if self.slice is None or CLOCK[0]() - self.fresh <= self.slice:
             return
@@ -268,8 +270,10 @@ class Watcher:
         self.pump(*said)
         self.fresh = CLOCK[0]()
 
-    def breath(self, said):
-        """`pause` for the inside of a piece of work, which asks very often."""
+    def breath(self, said=None):
+        """`pause` for the inside of a piece of work, which asks very often. `said`: as before when it
+        is None."""
+        said = self.said if said is None else said
         if self.slice is not None and CLOCK[0]() - self.fresh > self.slice:
             self.pause(*said)
 
@@ -323,8 +327,9 @@ class Watcher:
         self.read(list(dict.fromkeys(p.Name for x in asked for p in x[0])))
         left = []
         for k, (pair, a, b, seen) in enumerate(asked):  # (deep in each other: known at a glance)
-            self.pause(LOOKING, k, len(asked))
-            if contact_mesh.drawn(a.net(), b.net(), seen):
+            said = LOOKING, k, len(asked)
+            self.pause(*said)
+            if contact_mesh.drawn(a.net(), b.net(), seen, lambda said=said: self.breath(said)):
                 a.drawn_net[b] = (seen, True, True, None)
             else:
                 left.append((pair, a, b, seen))
@@ -901,6 +906,8 @@ class Bumpers:
         """Look at where the parts come near each other; True when none runs into another."""
         import numpy as np
 
+        if self.watch.later:
+            self.watch.breath()  # (the joints' own sums take time too)
         self.turn += 1
         places = self.places(poses)
         moved = np.zeros(len(self.skins), dtype=bool)

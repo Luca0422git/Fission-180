@@ -321,18 +321,20 @@ def _best_ways(found, breathe=None):
     return out
 
 
-def drawn(one, other, seen):
+def drawn(one, other, seen, breathe=None):
     """Whether two parts are surely deep in each other: their skins cross even drawn in. False does not
     say that they are not."""
     if not len(one) or not len(other):
         return False
-    a, b, _gaps, _rest = _close(one, other, seen, 0.0, 3000)
+    a, b, _gaps, _rest = _close(one, other, seen, 0.0, 3000, breathe)
     # (from all over them: where they lie in each other most of it crosses)
     order = np.argsort(np.arange(len(a)) * 0.6180339887498949 % 1.0, kind="stable")
     for start, size in ((0, 500), (500, 5000), (5500, 50000)):
         some = order[start : start + size]
         if not len(some):
             break
+        if breathe is not None:
+            breathe()
         q = other.inner[b[some]] @ seen[:3, :3].T + seen[:3, 3]
         if (_measure(one.inner[a[some]], q)[0] <= 1e-7).any():
             return True
@@ -454,16 +456,15 @@ def _close(one, other, seen, near, most=None, breathe=None):
         return *none, rest
     a, b = (np.concatenate(c) for c in zip(*ends))
     i, k = np.divmod(np.arange(LEAF * LEAF), LEAF)
-    a, b = (a[:, None] * LEAF + i).reshape(-1), (b[:, None] * LEAF + k).reshape(-1)
-    real = (a < len(one)) & (b < len(other))
-    a, b = a[real], b[real]
-    if not len(a):
-        return *none, rest
     turn, move, found = seen[:3, :3], seen[:3, 3], []
-    for s in range(0, len(a), CHUNK):
+    some = CHUNK // (LEAF * LEAF)
+    for s in range(0, len(a), some):
         if breathe is not None:
             breathe()
-        x, y = a[s : s + CHUNK], b[s : s + CHUNK]
+        x = (a[s : s + some, None] * LEAF + i).reshape(-1)
+        y = (b[s : s + some, None] * LEAF + k).reshape(-1)
+        real = (x < len(one)) & (y < len(other))
+        x, y = x[real], y[real]
         p, q = one.corners[x], other.corners[y] @ turn.T + move
         (low1, high1), (low2, high2) = _ends(p.transpose(1, 2, 0)), _ends(q.transpose(1, 2, 0))
         gap = _most(np.maximum(low1 - high2, low2 - high1))

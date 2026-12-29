@@ -772,6 +772,7 @@ def main(only=None):
         if only and case.__name__ not in only:
             continue
         began = time.time()
+        joints_drag.SLICE = 1e9  # (no timer comes here, and no clock decides; some set their own)
         if space is not None:
             print("pushing as in a big design%s" % (", in space" if space else ""), flush=True)
         try:
@@ -779,7 +780,6 @@ def main(only=None):
                 case()
             else:
                 LOOSE[0], TIMES[0] = (0.05, 5.0) if space else (0.0, 1.0)
-                joints_drag.SLICE = 1e9  # (a case is over before any timer comes: big_a_little_at_a_time)
                 with big(space):
                     case()
         except Exception:

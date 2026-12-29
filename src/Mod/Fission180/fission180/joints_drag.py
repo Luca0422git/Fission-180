@@ -20,7 +20,7 @@ from . import motion_core, moved_parts, preview, tangent, warn
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY = "ComponentDrag"
-SLICE = 0.2  # s of finding out what is in the way until the window lives for a moment (DragSession._later)
+SLICE = 0.1  # s of finding out what is in the way until the window lives for a moment (DragSession._later)
 WINDOW_MS = 400  # let go while that still goes on: the window with Cancel comes after so long
 _STATE = {"session": None, "last": None}
 
