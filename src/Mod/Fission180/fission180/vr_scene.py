@@ -27,7 +27,9 @@ it and draws exactly as before):
    headset. The same size is what VR's pointer events use: the SoShapeScales hold it then
    (picking(): FreeCAD's own picks, datum planes) and Fission's handle maths gets it through
    pointer.pixel_mm (handle_look.mm_per_px, handle_look.reach_px). So the laser grabs what is
-   drawn.
+   drawn. A joint's origins (FreeCAD's SoSwitchMarker: four SoShapeScales each) are done another
+   way, because a big assembly has hundreds of them (it cost 27 ms of every picture on a PC and
+   20 ms of every look of the laser; the headset has 14 ms a picture): _Markers.
 3. The depth test. FreeCAD's 3D view draws with OpenGL's GL_LESS; VR's eyes start with GL_LEQUAL.
    FreeCAD draws a preselected (or selected) face's colour first and the face over it at the very
    same depth: with LEQUAL the face covered its own highlight (Luca: "the face under the pointer
@@ -73,6 +75,7 @@ PIXELS = "Fission180VrPixels"  # the name of the scale VR puts in a handle while
 DEPTH_TEST = "Fission180VrDepthTest"  # the nodes at the start of the world: GL_LESS, as FreeCAD
 SEE_THROUGH = "Fission180VrSeeThrough"  # ... and see-through shapes sorted as FreeCAD's 3D view does
 LABELS = "Fission180VrLabels"  # ... and dimension labels told VR's focal distance (an SoCallback)
+MARKERS = "Fission180VrMarkers"  # the one scale all the joints' origins share while VR runs (_Markers)
 LABEL_TYPE = "SoDatumLabel"  # FreeCAD's dimension label (Gui::SoDatumLabel)
 SHIFT_TYPE = "SoZoomTranslation"  # where Sketcher draws a constraint icon
 
@@ -203,6 +206,7 @@ class _Kit:
         self.inner_scale = self.inner.getField("scaleFactor")
         self.caching = self.top.getField("renderCaching")
         self.our_scale = self.scale.getField("scaleFactor")
+        self.marker = self._marker(coin)
         # the separators on its path and its own top, with their pickCulling fields (picking()
         # switches their culling off for each laser event), found once: valid while the path keeps
         # its length (it holds those nodes; Coin shortens it when one is taken out or replaced)
@@ -210,6 +214,16 @@ class _Kit:
             self.culling = self._separators(coin, self.length)
         except Exception:
             self.culling = None  # (picking() looks them up itself, as before)
+
+    def _marker(self, coin):
+        """What it is a part of, for _Markers: (the key of the node above it, its size), when that
+        is an SoAnnotation of an object of the design (FreeCAD's SoSwitchMarker: a joint's origin);
+        None for anything else (a handle, a datum plane)."""
+        above = self.full.getNode(self.length - 2) if self.length > 2 else None
+        if above is None or not above.isOfType(coin.SoAnnotation.getClassTypeId()):
+            return None
+        names = (self.full.getNode(i).getTypeId().getName().getString() for i in range(self.length - 2))
+        return (_key(above), float(self.size.getValue())) if "SoFCSelectionRoot" in names else None
 
     def _separators(self, coin, length):
         out = []
@@ -237,6 +251,132 @@ class _Kit:
                 node.unref()
             except Exception:
                 pass
+
+
+class _Markers:
+    """The joints' origins: many SoShapeScales, each at a size that changes with every picture.
+    Unlike a handle they are left as they are: each works its own size out as it is drawn, in
+    FreeCAD's compiled code, one EYE pixel in the room's metres (all it knows). What is missing is
+    the same for all of them, handle pixels per eye pixel times the design's millimetres in a metre
+    of the room, and it is one scale (MARKERS) that they all share: one number set for each
+    picture, whatever their number. Between pictures it is 1: the desktop draws them as ever.
+
+    While VR runs they do not tell Coin of what changes inside them (their size, on every picture:
+    the desktop would draw again for it), and the real mouse finds them on the desktop's view only
+    right after that has drawn. For a look of the laser (picking) only the origins it passes
+    near are given the size VR draws them at, the others are a speck."""
+
+    SPECK = 1e-3
+    PLACES_S = 0.5  # seconds
+    MARGIN = 1.5  # an origin counts as near up to this many times its own size from the laser
+
+    def __init__(self, coin, matrix):
+        self.coin = coin
+        self.matrix = matrix  # an SoGetMatrixAction
+        self.node = coin.SoGroup()
+        self.node.setName(MARKERS)
+        self.node.addChild(coin.SoCallback())  # (no separator above caches them: as in _Kit)
+        scale = coin.SoScale()
+        self.node.addChild(scale)
+        self.node.ref()
+        for node in (self.node, scale):
+            node.enableNotify(False)
+        self.scale = scale.getField("scaleFactor")
+        self.groups = {}  # _Kit.marker -> ([_Kit], how far the shapes reach from the centre, in their units)
+        self.caching = {}  # the key of a kit's node -> its own renderCaching, put back when it is given back
+        self._places = None  # (the scene's node id, when, places()'s answer)
+
+    def __len__(self):
+        return len(self.groups)
+
+    def take(self, groups):
+        """These ({_Kit.marker: [_Kit]}) from now on; those not among them are given back."""
+        for key in [k for k, (kits, _reach) in self.groups.items()
+                    if [_key(kit.kit) for kit in groups.get(k, ())] != [_key(kit.kit) for kit in kits]]:
+            self._give_back(self.groups.pop(key)[0])
+        for key, kits in groups.items():
+            if key not in self.groups:
+                for kit in kits:
+                    self._put_in(kit)
+                self.groups[key] = (kits, max(self._reach(kit) for kit in kits))
+        self._places = None
+
+    def _put_in(self, kit):
+        kit.kit.enableNotify(False)
+        self.caching.setdefault(_key(kit.kit), kit.caching.getValue())
+        kit.caching.setValue(self.coin.SoSeparator.OFF)
+        if kit.top.findChild(self.node) < 0:
+            kit.top.insertChild(self.node, kit.top.findChild(kit.inner) + 1)
+
+    def _give_back(self, kits):
+        for kit in kits:
+            try:
+                index = kit.top.findChild(self.node)
+                if index >= 0:
+                    kit.top.removeChild(index)
+                kit.caching.setValue(self.caching.pop(_key(kit.kit), self.coin.SoSeparator.AUTO))
+            finally:
+                kit.kit.enableNotify(True)
+                kit.kit.touch()  # (the desktop draws it, at its own size)
+
+    def _reach(self, kit):
+        action = self.coin.SoGetBoundingBoxAction(self.coin.SbViewportRegion(100, 100))
+        action.apply(kit.kit.getPart("shape", False))
+        box = action.getBoundingBox()
+        if box.isEmpty():
+            return 1.0
+        return max(self.coin.SbVec3f(corner).length() for corner in (
+            [x, y, z] for x in (box.getMin()[0], box.getMax()[0]) for y in (box.getMin()[1], box.getMax()[1])
+            for z in (box.getMin()[2], box.getMax()[2])))
+
+    def drawing(self, factor):
+        """factor: the design's mm of one handle pixel over the room's metres of one eye pixel
+        there (the same at any distance); None: the desktop's."""
+        value = 1.0 if factor is None else factor
+        self.scale.setValue(value, value, value)
+
+    def places(self, scene_id, now):
+        """[(_Kit.marker, where that origin is)], one for each place and turn: the joints of parts
+        that share an origin draw theirs on the same spot, and the laser needs one of them. Worked
+        out again when Coin says that something in the scene changed (its node id; a face that
+        lights up is a change too, so at most every PLACES_S)."""
+        if self._places is None or (self._places[0] != scene_id and not 0.0 <= now - self._places[1] < self.PLACES_S):
+            found, taken = [], set()
+            for key, (kits, _reach) in self.groups.items():
+                if kits[0].full.getLength() != kits[0].length:
+                    continue  # (deleted meanwhile: the next search finds that out)
+                self.matrix.apply(kits[0].path)
+                rows = self.matrix.getMatrix().getValue()
+                place = (key[1], tuple(round(float(value), 4) for row in rows for value in row))
+                if place not in taken:
+                    taken.add(place)
+                    found.append((key, tuple(float(c) for c in rows[3][:3])))
+            self._places = (scene_id, now, found)
+        return self._places[2]
+
+    def near(self, ray, pixel_mm, places):
+        """[(kit, the scale VR draws it with)] of the origins (places()) the laser passes near; ray:
+        (origin, direction, how far round it a pick reaches) in the design's mm, None: all."""
+        out = []
+        for key, centre in places:
+            kits, reach = self.groups[key]
+            drawn = pixel_mm(centre) * key[1]
+            if ray is not None:
+                away = m.sub(centre, ray[0])
+                along = max(m.dot(away, ray[1]), 0.0)
+                off = m.length(m.sub(away, m.mul(ray[1], along)))
+                if off > drawn * reach * self.MARGIN + ray[2]:
+                    continue
+            out += [(kit, drawn) for kit in kits]
+        return out
+
+    def release(self):
+        for kits, _reach in self.groups.values():
+            try:
+                self._give_back(kits)
+            except Exception as exc:
+                _once("markers", "putting a joint's origin back: %s" % exc)
+        self.groups, self._places = {}, None
 
 
 def _unref(paths):
@@ -387,6 +527,7 @@ class Scene:
         self.labels = []
         self.shifts = []
         self.found = None  # (scene key, its number of children), its last child, when, in edit
+        self._found_id = None  # the scene's node id then (Coin gives it a new one when anything in it changes)
         self._pictures = 0
         self.head = None  # (position, forward) of the head for the last picture
         self.world = None  # the world (vr_math.World copy) of the last picture
@@ -397,6 +538,7 @@ class Scene:
         self.probe_at = None
         self._probe_set = None  # where the probe was put last
         self._matrix = coin.SoGetMatrixAction(coin.SbViewportRegion(100, 100))
+        self.markers = _Markers(coin, self._matrix)
         self._kit_type = coin.SoType.fromName("SoShapeScale")
         self._label_type = coin.SoType.fromName(LABEL_TYPE)
         self._shift_type = coin.SoType.fromName(SHIFT_TYPE)  # (bad until the Sketcher is loaded)
@@ -508,10 +650,11 @@ class Scene:
         the sketch's dimension labels and constraint icons shown. Those found last time are kept
         as they were (their fields looked up once)."""
         coin = self.coin
-        kept = dict((_key(kit.kit), kit) for kit in self.kits)
+        many = [kit for kits, _reach in self.markers.groups.values() for kit in kits]
+        kept = dict((_key(kit.kit), kit) for kit in self.kits + many)
         kept_bands = dict((_key(band.node), band) for band in self.bands)
         kept_placed = dict((_key(one.node), one) for one in self.labels + self.shifts)
-        kits, bands, labels, shifts, used = [], [], [], [], []
+        kits, bands, labels, shifts, used, seen_kits = [], [], [], [], [], set()
         if self._shift_type.isBad():  # (the Sketcher loads when a sketch is first opened)
             self._shift_type = coin.SoType.fromName(SHIFT_TYPE)
         try:
@@ -533,8 +676,9 @@ class Scene:
                 for path in paths:
                     kit = path.getTail()
                     key = _key(kit)
-                    if any(_key(k.kit) == key for k in kits):
+                    if key in seen_kits:
                         continue
+                    seen_kits.add(key)
                     if key in kept:
                         kits.append(kept.pop(key))
                         continue
@@ -558,6 +702,13 @@ class Scene:
                     seen.add(key)
                     found.append(kept_placed.pop(key) if key in kept_placed
                                  else cls(path.getTail(), path, coin, self._matrix))
+            groups = {}
+            for kit in kits:
+                if kit.marker is not None:
+                    groups.setdefault(kit.marker, []).append(kit)
+            groups = {marker: parts for marker, parts in groups.items() if len(parts) > 1}
+            self.markers.take(groups)  # (gives back those not found again, before they are let go below)
+            kits = [kit for kit in kits if kit.marker not in groups]
         finally:
             _unref(used)
         self.kits, self.bands = list(kept.values()), list(kept_bands.values())
@@ -576,10 +727,18 @@ class Scene:
         for one in placed:
             one.release()
 
+    def _let_go(self):
+        """Every node found, the joints' origins too, as the desktop has them."""
+        many = [kit for kits, _reach in self.markers.groups.values() for kit in kits]
+        self.markers.release()
+        for kit in many:
+            kit.release()
+        self._drop()
+
     def _refresh(self, now):
         scene = self.ctx.room.scene if self.alive() else None
         if scene is None:
-            self._drop()
+            self._let_go()
             self.found = None
             if getattr(self.ctx, "room", None) is not None:
                 self._place_labels_node(False)
@@ -596,12 +755,14 @@ class Scene:
         # taken out shortens the paths through it (a dragger's rebuilt part too; a sketch's
         # dimensions, which FreeCAD builds again after each change)
         if (self.found is not None and self.found[0] == key and self.found[1] == last
-                and self.found[3] == edit and now - self.found[2] < REFRESH_S
+                and self.found[3] == edit
+                and (now - self.found[2] < REFRESH_S or scene.getNodeId() == self._found_id)
                 and all(kit.full.getLength() == kit.length for kit in self.kits)
                 and not any(one.moved() for one in self.labels + self.shifts)):
             return
         self._find(scene)
         self.found = (key, last, now, edit)
+        self._found_id = scene.getNodeId()
         self._place_labels_node(bool(self.labels))
 
     def _place_labels_node(self, wanted):
@@ -651,6 +812,8 @@ class Scene:
         self.world = ctx.world.copy()
         coin = self.coin
         view = ctx.view
+        if len(self.markers):
+            self.markers.drawing(core.mm_per_px(1.0, self.world.scale) / self.tan_per_px)
         for kit in self.kits:
             per_px = self.pixel_mm(view, kit.centre(coin, self._matrix))
             if per_px is None:
@@ -713,6 +876,7 @@ class Scene:
 
     def _after(self, undo):
         self.focal[0] = None  # (the eye camera's own again: the LABELS node does nothing)
+        self.markers.drawing(None)
         problem = None
         for entry in reversed(undo):
             try:
@@ -767,13 +931,24 @@ class Scene:
                 self.tan_per_px = tan
 
     # -- a pointer event -------------------------------------------------------------------------
+    def _cull_not(self, kit, seen, culled):
+        """The separators above `kit` do not cull this pick (picking); culled: what to put back."""
+        for key, node, field in kit.separators(self.coin):
+            if key in seen:
+                continue
+            seen.add(key)
+            note = node.enableNotify(False)
+            culled.append((node, note, field, field.getValue()))
+            field.setValue(self.coin.SoSeparator.OFF)
+
     @contextlib.contextmanager
-    def picking(self, view):
+    def picking(self, view, ray=None):
         """Around a VR pointer event in `view`: the SoShapeScales hold what VR drew (FreeCAD picks
-        them at that size), put back afterwards. The separators above each of them do not cull
-        the pick by their bounding boxes meanwhile: those were cached at the desktop's size and
-        Coin is not told of the change, so a pick on the part of a handle VR draws bigger than
-        the desktop would be skipped."""
+        them at that size), put back afterwards. ray: the laser ((origin, direction, how far round
+        it a pick reaches), the design's mm): only the joints' origins near it count. The
+        separators above each of them do not cull the pick by their bounding boxes meanwhile: those
+        were cached at the desktop's size and Coin is not told of the change, so a pick on the part
+        of a handle VR draws bigger than the desktop would be skipped."""
         coin = self.coin
         undo = []
         culled = []
@@ -786,13 +961,16 @@ class Scene:
                     note = kit.inner.enableNotify(False)
                     undo.append((kit, note, _vec(kit.inner_scale)))
                     kit.inner_scale.setValue(kit.drawn, kit.drawn, kit.drawn)
-                    for key, node, field in kit.separators(coin):
-                        if key in seen:
-                            continue
-                        seen.add(key)
-                        note = node.enableNotify(False)
-                        culled.append((node, note, field, field.getValue()))
-                        field.setValue(coin.SoSeparator.OFF)
+                    self._cull_not(kit, seen, culled)
+                if len(self.markers) and self.head is not None:
+                    speck = self.markers.SPECK
+                    self.markers.drawing(speck)
+                    places = self.markers.places(self.ctx.room.scene.getNodeId(), time.monotonic())
+                    for kit, drawn in self.markers.near(ray, self._pixel_mm_of(), places):
+                        note = kit.inner.enableNotify(False)
+                        undo.append((kit, note, _vec(kit.inner_scale)))
+                        kit.inner_scale.setValue(drawn / speck, drawn / speck, drawn / speck)
+                        self._cull_not(kit, seen, culled)
         except Exception as exc:
             _once("picking", "a VR pointer event at the drawn handles' size: %s" % exc)
         try:
@@ -805,6 +983,7 @@ class Scene:
                     _once("culled", "after a VR pointer event: %s" % exc)
                 finally:
                     node.enableNotify(note)
+            self.markers.drawing(None)
             for kit, note, scale in reversed(undo):
                 try:
                     kit.inner_scale.setValue(*scale)
@@ -812,6 +991,13 @@ class Scene:
                     _once("picked", "after a VR pointer event: %s" % exc)
                 finally:
                     kit.inner.enableNotify(note)
+
+    def _pixel_mm_of(self):
+        """pixel_mm for many points of the view VR shows: a function of the point alone."""
+        scale = self.world.scale
+        eye, ahead = self.world.to_design(self.head[0]), self.world.dir_to_design(self.head[1])
+        per_mm = 1.0 / self.world.mm_per_m()
+        return lambda point: core.mm_per_px(m.dot(m.sub(point, eye), ahead) * per_mm, scale)
 
     def pixel_mm(self, view, point):
         """The design's mm one handle pixel covers at `point` (mm) as VR draws it, or None (not
@@ -851,7 +1037,7 @@ class Scene:
         except Exception:
             pass
         self.focal[0] = None
-        self._drop()
+        self._let_go()
         self.probe = None
         node, self.labels_node = self.labels_node, None
         try:
@@ -911,10 +1097,10 @@ def drawing(ctx):
     return scene.drawing() if scene is not None else contextlib.nullcontext()
 
 
-def picking(view):
-    """vr_pointer, around each event it sends to `view`."""
+def picking(view, ray=None):
+    """vr_pointer, around each event it sends to `view`; ray: its laser (Scene.picking)."""
     scene = _STATE["scene"]
-    return scene.picking(view) if scene is not None else contextlib.nullcontext()
+    return scene.picking(view, ray) if scene is not None else contextlib.nullcontext()
 
 
 def pixel_mm(view, point):

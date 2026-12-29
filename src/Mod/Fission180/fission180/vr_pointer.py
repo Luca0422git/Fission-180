@@ -694,7 +694,7 @@ class Pointer:
         self.busy = True
         try:
             # (in VR the handles FreeCAD picks are at the size the headset drew them: vr_scene)
-            with vr_scene.picking(self.view), swapped_camera(self.view, camera) as node:
+            with vr_scene.picking(self.view, self.ray), swapped_camera(self.view, camera) as node:
                 if refit is not None:
                     vp = self.viewport(gl)
                     better = refit(self._pick(vp.coin(*pixel)))
