@@ -32,6 +32,7 @@ Kept holds a value per object and forgets those a change reached. Without the wa
 """
 
 import itertools
+import sys
 import time
 
 HOLDERS = ("App::Part", "PartDesign::Body", "App::Origin", "Assembly::AssemblyObject")
@@ -359,6 +360,14 @@ def typed(doc):
 LOOK_S = 0.002  # one look at a few of the kept values (Kept.look): not felt between two pictures
 
 
+def look_time():
+    """How long one look may take: half as long with the headset on or on Android, where 72 to 120 pictures a second
+    have to be ready in time."""
+    headset = sys.modules.get(__package__ + ".vr_view")  # (loaded with the first look through one)
+    held = hasattr(sys, "getandroidapilevel") or (headset is not None and headset.running())
+    return LOOK_S / 2 if held else LOOK_S
+
+
 class Kept:
     """What one reader keeps of each object: values(doc) is the dictionary {name: value} without
     those a change has reached since; the reader fills in what is missing. errors False: for
@@ -370,8 +379,9 @@ class Kept:
         self._of = {}  # design -> [number, {name: value}, the longest kept first]
         _KEEPERS.append(self)
 
-    def values(self, doc):
-        now = number(doc, self.errors, self.eyes, shapes=self.shapes)
+    def values(self, doc, errors=None):
+        """errors False: as far as FreeCAD told of it (which objects are in error is not looked up now)."""
+        now = number(doc, self.errors if errors is None else errors, self.eyes, shapes=self.shapes)
         if now is None:
             return {}
         entry = self._of.setdefault(doc.Name, [None, {}])
@@ -395,12 +405,17 @@ class Kept:
             seen[obj.Name] = True
         return found
 
-    def look(self, doc, read, seconds=LOOK_S, clock=time.perf_counter):
+    def look(self, doc, read, seconds=None, clock=time.perf_counter):
         """Read a few of the objects again, whatever the log says, in case FreeCAD changed one without
-        a word: read(name), the longest kept first, for `seconds`. True when one of them says something
+        a word: read(name), the longest kept first, for `seconds` (look_time). True when one of them says something
         else now (it is put right here). Asked while nothing happens, all of them get their turn; a
-        long look every few seconds was a hitch in an orbit and in VR (2026-12-29)."""
-        kept, end, other = self.values(doc), clock() + seconds, False
+        long look every few seconds was a hitch in an orbit and in VR (2026-12-29). Which objects are in error is not
+        asked of all of them here, twice a second with the hands still: what is read again of a step says it of that
+        one, and the whole read that follows then asks them all."""
+        end, before = clock() + (look_time() if seconds is None else seconds), self._of.get(doc.Name, (None,))[0]
+        kept = self.values(doc, False)
+        # (another reader asked for the errors meanwhile: what that reached is no longer kept, and not shown yet)
+        other = before is not None and self._of[doc.Name][0] != before
         for name in list(kept):
             was = kept.pop(name)
             try:

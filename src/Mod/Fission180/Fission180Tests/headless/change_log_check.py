@@ -204,6 +204,7 @@ def _looks():
         rows["NoSuchThing"] = {"label": "gone"}
         found = [look(doc) for _ in range(len(first) + 2)]
         _say(any(found) and "NoSuchThing" not in kept.values(doc), "%s: what is no longer there goes" % name)
+    _idle_looks(doc, made)
     # a look ends after its time: with a clock that a read moves by 1 ms, two in 2 ms
     ticks = [0.0]
     mine = change_log.Kept()
@@ -217,6 +218,91 @@ def _looks():
     for _ in range(3):
         mine.look(doc, lambda name: asked.append(name) or read(name), 0.0015, lambda: ticks[0])
     _say(asked == list("012345"), "a look ends after its time, the next goes on from there", asked)
+
+
+def _idle_looks(doc, made):
+    """With the hands still nothing is asked of all the objects at each tick; a step that goes into error without a
+    word is found all the same, and then what stands on it is read again as well."""
+    import sys
+    import types
+
+    from fission180 import browser_ui, change_log, timeline_ops
+
+    class Counted:
+        """The design, and how often all of its objects were asked for."""
+
+        def __init__(self):
+            self.asked = 0
+
+        def __getattr__(self, name):
+            self.asked += name == "Objects"
+            return getattr(doc, name)
+
+    _read(doc)
+    for name, look in (("browser", browser_ui.look_again), ("timeline", timeline_ops.look_again)):
+        still = Counted()
+        found = [look(still) for _ in range(5)]
+        _say(still.asked == 0 and not any(found), "%s: a tick with the hands still asks not all objects" % name,
+             still.asked)  # fmt: skip
+    maps, real = [], timeline_ops.steps
+    timeline_ops.steps = lambda doc: maps.append(1) or real(doc)
+    try:
+        for _ in range(5):
+            timeline_ops.look_again(doc)
+        _say(not maps, "timeline: the steps are not listed again at each tick", len(maps))
+        made[0][0].Label = "Renamed"  # (a change: from now on another list)
+        _read(doc)
+        maps.clear()
+        timeline_ops.look_again(doc)
+        _say(len(maps) == 1, "... but after a change", len(maps))
+    finally:
+        timeline_ops.steps = real
+
+    # (FreeCAD sets an error without a signal: here the log hears nothing of the whole compute)
+    pad, heard = made[2][3], change_log.changed
+    length = pad.Length.Value
+
+    def silently(value):
+        change_log.changed = lambda *_args, **_more: None
+        try:
+            pad.Length = value
+            pad.recompute()
+        finally:
+            change_log.changed = heard
+
+    silently(0)
+    _say(not pad.isValid(), "a step in error, and nobody was told")
+    rows = timeline_ops._STEPS.values(doc, False)
+    looks = next((n for n in range(len(rows) + 1) if timeline_ops.look_again(doc)), None)
+    _say(looks is not None, "timeline: the look going round finds it", looks)
+    shown = _steps(doc).find(pad.Name).status
+    _say(shown != "ok" and _steps(doc) == _anew(doc)[1], "... and it shows what a whole read gives", shown)
+    silently(length)
+    change_log.number(doc)  # (another reader asks which steps are in error)
+    _say(pad.isValid() and timeline_ops.look_again(doc), "timeline: well again, and another reader saw it first: found")
+    _say(_steps(doc).find(pad.Name).status == "ok" and not timeline_ops.look_again(doc), "... once")
+    pad.touch()
+    doc.recompute()
+    _read(doc)
+
+    # (half as long with the headset on or on Android)
+    name = change_log.__package__ + ".vr_view"
+    was, on = sys.modules.get(name), []
+    sys.modules[name] = types.SimpleNamespace(running=lambda: bool(on))
+    try:
+        plain = change_log.look_time()
+        on.append(1)
+        whole, half = change_log.LOOK_S, change_log.LOOK_S / 2
+        _say((plain, change_log.look_time()) == (whole, half), "a look: half as long with the headset on")
+        on.clear()
+        sys.getandroidapilevel = lambda: 32
+        _say(change_log.look_time() == change_log.LOOK_S / 2, "... and on Android")
+    finally:
+        if hasattr(sys, "getandroidapilevel"):
+            del sys.getandroidapilevel
+        sys.modules.pop(name, None)
+        if was is not None:
+            sys.modules[name] = was
 
 
 def _after_ok():
@@ -307,7 +393,10 @@ def _panel_rows():
 
     class Rows(QtWidgets.QTreeWidget):
         _hover = _doc = _top = _top_of = None
-        for name in ("_rebuild", "_make_all", "_select_keys", "_follow_all", "_follow", "_match", "_list_rows", "_add"):
+        _building = _syncing = _resting = False
+        _synced, _chosen = None, 0
+        for name in ("_rebuild", "_make_all", "_select_keys", "_follow_all", "_follow", "_match", "_list_rows", "_add",
+                     "_sync_selection", "_select_rows", "_other_chosen"):  # fmt: skip
             locals()[name] = real.__dict__[name]
 
         def __init__(self):
@@ -315,6 +404,7 @@ def _panel_rows():
             self.setColumnCount(2)
             self.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
             self.closed = set()
+            self.selectionModel().selectionChanged.connect(self._other_chosen)
             self.selected = lambda: {row[3] for row in self._row_list if row[0].isSelected()}
 
         def _fill(self, row, node):
@@ -426,7 +516,67 @@ def _panel_rows():
         compared(kept, tree(), "other icons", force=True)
     finally:
         browser_ui.ui_icon = icon
+    _follows_selection(kept, tree, kinds)
     del app
+
+
+def _follows_selection(rows, tree, kinds):
+    """The rows chosen are those of what the 3D view has selected, whoever chose it and whatever became of the rows;
+    a tick with nothing new asks no row at all."""
+    import types
+
+    from fission180 import browser_ui
+
+    class Asked(list):
+        times = 0
+
+        def __iter__(self):
+            Asked.times += 1
+            return super().__iter__()
+
+    picked, was = [], browser_ui.Gui
+    view = lambda name, *subs: types.SimpleNamespace(ObjectName=name, SubElementNames=subs)
+    browser_ui.Gui = types.SimpleNamespace(Selection=types.SimpleNamespace(getSelectionEx=lambda: list(picked)))
+
+    def ticks(what, want, asked):
+        rows._row_list = rows._row_list if isinstance(rows._row_list, Asked) else Asked(rows._row_list)
+        Asked.times = 0
+        for _ in range(3):
+            rows._sync_selection()
+        times = Asked.times
+        _say(rows.selected() == want and times == asked, "the rows follow the selection: " + what,
+             (sorted(rows.selected()), times))  # fmt: skip
+
+    try:
+        rows.clearSelection()
+        rows._synced = None
+        ticks("nothing", set(), 1)
+        ticks("... and no row asked after that", set(), 0)
+        picked[:] = [view("03"), view("04.1")]
+        ticks("chosen in the view", {"03", "04.1"}, 1)
+        ticks("... once", {"03", "04.1"}, 0)
+        picked[:] = [view("03"), view("04.1", "Face1")]
+        ticks("a face lights up no row", {"03"}, 1)
+        rows._rows["05"].setSelected(True)
+        ticks("a row chosen that the view does not know", {"03"}, 1)
+        rows.clearSelection()
+        ticks("the rows' selection taken away", {"03"}, 1)
+        rows._make_all(tree())
+        rows._row_list, rows._rows = [], {}
+        rows._list_rows(rows._top)
+        rows.clearSelection()
+        ticks("other rows", {"03"}, 1)
+        rows._rebuild(tree())
+        ticks("the rows read again", {"03"}, 1)
+        kinds.insert(0, dict(kinds[0], key="more", object="more", children=[]))
+        picked.append(view("more"))
+        ticks("the view chose what has no row yet", {"03"}, 1)
+        rows._rebuild(tree())
+        ticks("... and then it has one", {"03", "more"}, 1)
+        picked.clear()
+        ticks("nothing chosen any more", set(), 1)
+    finally:
+        browser_ui.Gui = was
 
 
 def main():

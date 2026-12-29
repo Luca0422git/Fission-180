@@ -2437,7 +2437,7 @@ def look_again(doc):
     changed something without a word (change_log). True when one did: the timeline is read anew."""
     from . import extrude_bodies, modify_bodies
 
-    now = {obj.Name: (obj, body) for obj, body in steps(doc)}
+    now = _STEP_LIST.ask(doc, lambda: {obj.Name: (obj, body) for obj, body in steps(doc)}, "by name")
     explain = []
 
     def read(name):

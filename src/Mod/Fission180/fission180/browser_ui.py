@@ -1689,6 +1689,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         # the selection sync reads these instead of each row's data, which Qt copies out on
         # every read (3300 rows: 14 ms every half second while idle, sweep S03-02)
         self._row_list = []
+        self._synced = None  # what the rows were last matched to the 3D view's selection for (_sync_selection)
+        self._chosen = 0  # moved with every change of the rows' own selection
+        self.selectionModel().selectionChanged.connect(self._other_chosen)
         self._top = None  # the design's _Row, with all the others in it
         self._top_of = None  # ... and the design (its name) it is of
         self._handlers = {}
@@ -2367,6 +2370,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self.refresh(force=True)
 
     # -- selection: browser <-> 3D view ----------------------------------------------
+    def _other_chosen(self, *_args):
+        self._chosen += 1
+
     def _sync_selection(self):
         if self._building or self._syncing or self._resting:
             return  # (resting: the rows are matched to the selection when it wakes)
@@ -2387,6 +2393,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             if (item.data(1, ROLE_NODE) or {}).get("kind") == "sim_item"
         ]
         keep = (_simulation_call("keep_selected", self._doc, sim_rows) or set()) if sim_rows else ()
+        same = self._synced  # (asked at every tick: every row of a big design, though nothing was chosen)
+        if not sim_rows and same is not None and same[0] == names and same[1] == self._chosen:
+            if same[2] is self._row_list:
+                return
+        self._synced = None
         self._syncing = True
         self.blockSignals(True)
         changed, wanted = [], []
@@ -2411,6 +2422,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             # selected from elsewhere (the 3D view, the timeline): the next click on a row
             # is a first click, it selects (it does not rename)
             self._last_click = None
+        self._synced = names, self._chosen, self._row_list  # (chosen: with what was just chosen here)
 
     def _select_rows(self, items):
         """Exactly these rows selected, in one go: one at a time Qt goes through all that are selected for each."""
