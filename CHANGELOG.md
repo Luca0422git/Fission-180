@@ -28,7 +28,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Opening a step to edit it, and Cancel,** no longer build the parts, joints and copies around it. A typed value shows sooner, and so does
   the first OK in a design with linked copies. The dialogs that cut or join are open before every body in the way has been checked.
 - **`Ctrl+Z` in an open sketch** takes back what you drew without building everything that is made from the sketch: a second or two, not a
-  quarter of a minute. Drawing in a sketch with many curves is quicker, and Finish Sketch builds nothing when you took back all you changed.
+  quarter of a minute. (Not yet for a line that snapped to something, level with it or in line, as you drew it: that comes with the next
+  patch.) Drawing in a sketch with many curves is quicker, and Finish Sketch builds nothing when you took back all you changed.
 - **Pointing at a step in the timeline or a row in the browser** lights up detailed parts at once.
 - **Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
 - **Design Advice** no longer freezes the window: it shows how far it is, with Cancel.
@@ -53,6 +54,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed
 
+- **`2` `5` typed for a distance could give 5 instead of 25:** on the VR number pad, while another of Fission 180's windows was in front, each
+  digit replaced the one before.
 - **Joints work again when the history marker goes back to the end.** With only joints or components after the marker they could stay switched
   off (no driving, no dragging) until something else in the design changed.
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.

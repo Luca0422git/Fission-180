@@ -283,7 +283,8 @@ repeats, named in words and by index ([sketches.md](fission180://docs/sketches.m
   solve minutes. `plan_approach` says what is slow on this design (`cost.slow_steps`, and
   `cost.say_first` when the whole job takes minutes): tell the person before you start, read
   the numbers each answer already gives, and check once at the end instead of after every
-  small step. Do not call a slow tool again while it runs.
+  small step. An answer that begins with "Not finished yet" is not the result: call the same tool
+  again with the same arguments, which waits for it (it is not done twice).
 - **"Note: the last 8 changes were the same small step again and again"**: you are making one
   sketch and one feature per copy (or copying a mesh facet by facet). Draw every shape in one
   `create_sketch` and make them in one call, or make one and pattern it; a mesh becomes a

@@ -1495,3 +1495,8 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   one from Python. What many things in the scene need for each picture goes into one node that they share (`vr_scene._Markers`: compiled code
   works out what differs, Python sets the one number that is the same for all). `fake_xr` draws nothing: the size as drawn is checked with VR's
   own OpenGL context and a framebuffer (scenario `vr_joint_origins`). Coin's own offscreen renderer has no context here and crashes.
+- **A test that passes once is no proof, neither for a fix nor for "the last version did not have this".** `vr_panels` typed 5 instead of 25 about
+  one run in two (2026-12-29). One good run of the released version made it look new, three good runs after the fix proved nothing either: the
+  log showed that the keyboard's focus had been elsewhere each time. Run it several at a time (pinned to one core each), log the state that
+  matters, and count only the runs in which the bad state came up. The cause here: `QMdiArea.activeSubWindow()` is None while another window is
+  the active one, so "back to the design" (`setActiveSubWindow(None)`) left Home in front of it. Ask `subWindowList()` for the design.
