@@ -3,6 +3,8 @@
 and at which angle (thread_mate.py), what a Thread step is in one line, and which classes there
 are. Needs FreeCAD; changes nothing."""
 
+from . import progress
+
 
 def _r(value, digits=2):
     return round(float(value), digits) + 0.0
@@ -69,6 +71,7 @@ def pairs(bodies, asked):
 
     threaded = []
     for i, body in enumerate(bodies):
+        progress.step()
         try:
             if thread_mate.threads_of(body):
                 threaded.append(i)
@@ -77,6 +80,7 @@ def pairs(bodies, asked):
     out = []
     for n, i in enumerate(threaded):
         for j in threaded[n + 1 :]:
+            progress.step("looking at which threads fit each other")
             try:
                 mate = thread_mate.of(bodies[i], bodies[j])
             except Exception as exc:
@@ -154,11 +158,10 @@ def words(first, second, mate, rest=None):
 
 
 def overlap_when_meshed(shape, other, mate):
-    """The mm3 the bodies share once the second one is turned to the right angle."""
+    """The mm3 the bodies (overlap_look.of_body) share once the second one is turned to the right angle."""
     from .. import analysis
 
-    turned = other.copy()
-    turned.Placement = mate.placement().multiply(turned.Placement)
+    turned = other[0], mate.placement().multiply(other[1])
     return analysis.interference([("a", shape), ("b", turned)], threads={(0, 1): False})
 
 

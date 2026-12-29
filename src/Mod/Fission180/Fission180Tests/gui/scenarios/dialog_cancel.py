@@ -7,7 +7,7 @@ The scenario counts the recomputes from the click that closes a dialog until it 
 
 D  Design: Appearance, then Cancel, Esc and OK; a look given, then Cancel (the old look is back) and OK (the
    new one is there, Undo takes it back); Physical Material, Fillet, Shell, Move and Hole, each Cancel.
-R  Render: Appearance, Cancel; Scene Settings, Cancel."""
+R  Render: Appearance, Cancel; Scene Settings, Cancel (skipped where no renderer is there: it is greyed then)."""
 
 import traceback
 
@@ -85,6 +85,7 @@ def dialog():
 def opens(command):
     def open_dialog():
         h.check("the step stands in error", "Invalid" in App.ActiveDocument.Bent.State)
+        keep["opened"] = (keep["count"], keep["ran"])
         if command == "menu":
             k.open_appearance()
         elif command.startswith("Fission180_"):
@@ -94,6 +95,11 @@ def opens(command):
 
     open_dialog.done, open_dialog.done_what = lambda: dialog() is not None, "the dialog of %s" % command
     return open_dialog
+
+
+def opened_quietly():
+    now = (keep["count"], keep["ran"])
+    h.check("opening it with nothing picked computed nothing", now == keep["opened"], (keep["opened"], now, keep.get("who")))
 
 
 def closes(how, what):
@@ -127,7 +133,28 @@ def new_look():
 new_look.done, new_look.done_what = lambda: key() is None, "one Undo takes the look away"
 
 
+def weigh_in_pieces():
+    """The masses of a big design come a few at a time: here each turn weighs one body."""
+    from fission180 import material_ui
+
+    keep["weigh"], material_ui.WEIGH_S = material_ui.WEIGH_S, -1.0
+    Gui.runCommand("Fission180_PhysicalMaterial")
+    said = dialog().masses.text()
+    h.check("the dialog is there before every mass is", "more: being worked out" in said, said)
+
+
+def weighed():
+    said = dialog().masses.text() if dialog() is not None else ""
+    return said.count(" g (") + said.count(" kg (") == 2 and "worked out" not in said
+
+
+weigh_in_pieces.done, weigh_in_pieces.done_what = weighed, "both masses"
+
+
 def end():
+    from fission180 import material_ui
+
+    material_ui.WEIGH_S = keep["weigh"]
     App.removeDocumentObserver(keep["watch"])
     h.expect_no_errors("dialogs closed without a change")
 
@@ -138,10 +165,17 @@ for button in ("Cancel", "Esc", "OK"):
 steps += [opens("menu"), give] + closes("Cancel", "Appearance with a look given") + [old_look]
 steps += [opens("menu"), give] + closes("OK", "Appearance with a look given") + [new_look]
 for name in OTHERS:
-    steps += [opens(name)] + closes("Cancel", name[11:])
+    quiet = [opened_quietly] if name in ("Fission180_PhysicalMaterial", "Fission180_Move") else []
+    steps += [opens(name)] + quiet + closes("Cancel", name[11:])
+steps += [weigh_in_pieces] + closes("Cancel", "Physical Material")
 steps += ws.leg("menu_render", lambda: ws.menu("render"), "render")
 steps += [opens("Appearance")] + closes("Cancel", "Appearance in Render")
-steps += [opens("Scene Settings")] + closes("Cancel", "Scene Settings")
+from fission180 import render  # noqa: E402
+
+if render.problem():
+    steps += [lambda: h.note("skipped", "Scene Settings (greyed: there is no renderer)")]
+else:
+    steps += [opens("Scene Settings")] + closes("Cancel", "Scene Settings")
 steps += [end]
 
 h.run("dialog_cancel", steps, paced_by="state")

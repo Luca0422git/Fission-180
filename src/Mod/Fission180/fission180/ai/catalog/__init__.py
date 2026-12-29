@@ -203,6 +203,12 @@ def is_read_only(name):
     return entry is not None and registry.is_read_only(entry)
 
 
+def changes_design(name):
+    """Whether a call of this tool may leave a design changed (an unknown tool: yes)."""
+    entry = tool(name) if isinstance(name, str) else None
+    return entry is None or bool(entry["changes_design"])
+
+
 def public(entry):
     """A tool as plain JSON (for `fission180-cli tools`, the documentation, list_tools)."""
     return {

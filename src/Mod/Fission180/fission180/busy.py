@@ -67,7 +67,7 @@ _jobs = []  # what is going on, the outermost first
 _asides = []  # ... beside the window, which lives meanwhile: work in another program
 _state = {
     "on": False, "memory": None, "process": None, "starts": 0, "begun": 0.0, "number": 0, "last": None, "timer": None,
-    "observer": None, "bar": None, "hint": "", "area": None, "sequencer": None, "path": "", "own": False,
+    "observer": None, "bar": None, "hint": "", "hint_weak": False, "area": None, "sequencer": None, "path": "", "own": False,
 }  # fmt: skip
 
 
@@ -129,7 +129,7 @@ def step(what, done=None, total=None):
 
 def hint(text):
     """What the person has just started: the words for a freeze right after it."""
-    _state["hint"] = str(text or "")
+    _state["hint"], _state["hint_weak"] = str(text or ""), False
     if not _jobs:
         _changed()
 
@@ -215,6 +215,7 @@ def _end(job):
             break
     if not _jobs:
         _state["hint"] = job["text"]  # (what follows in the same breath: the picture, the browser)
+        _state["hint_weak"] = bool(job.get("weak"))
         _hide_bar()
     _changed()
 
@@ -267,13 +268,17 @@ def _hold_class():
     class Hold(QtCore.QObject):
         def __init__(self):
             super().__init__()
-            self.close = QtCore.QEvent.Close
+            self.close, self.shortcut = QtCore.QEvent.Close, QtCore.QEvent.Shortcut
             self.held = frozenset(getattr(QtCore.QEvent, name) for name in HELD)
 
         def eventFilter(self, _obj, event):
             try:
-                if event.type() not in self.held or not event.spontaneous():
-                    return False  # (only what a person does: a design's own view may close)
+                if event.type() not in self.held:
+                    return False
+                # (only what a person does: a design's own view may close. Qt says of a key's command, which it
+                # runs before a filter sees the key, that it is not spontaneous)
+                if event.type() != self.shortcut and not event.spontaneous():
+                    return False
                 if QtWidgets.QApplication.activeModalWidget() is not None:
                     return False
                 if event.type() == self.close:
@@ -289,6 +294,10 @@ def _hold_class():
 def _facts():
     text, detail, since = core.words_of(_jobs or _asides[-1:])
     facts = dict(_state["area"] or {}, text=text, detail=detail, since=since, hint=_state["hint"], **_others())
+    # (a command that says no more than its name, and what follows it in the same breath)
+    weak = core.only_a_command(_jobs) if _jobs else not _asides and _state["hint_weak"] and bool(_state["hint"])
+    if weak or (_jobs and _jobs[0].get("weak")):
+        facts.update(command=True, own_since=core.said_since(_jobs))
     if _jobs and _jobs[-1].get("then"):
         facts.update(then=_jobs[-1]["then"], said=_jobs[-1]["said"])
     return facts
@@ -570,7 +579,7 @@ def _draw_here(facts):
         _hide_bar()
         return
     waited = time.monotonic() - facts["since"]
-    if waited < core.SHOW_S and not any(job["long"] for job in _jobs):
+    if not core.long_enough(facts, time.monotonic()) and not any(job["long"] for job in _jobs):
         return
     import FreeCADGui as Gui
 

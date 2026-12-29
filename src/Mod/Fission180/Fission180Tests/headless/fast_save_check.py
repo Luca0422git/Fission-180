@@ -114,6 +114,55 @@ def _packed_beside(doc, folder):
         App.closeDocument(again.Name)
 
 
+def _corners(doc):
+    return {o.Name: [c for v in o.Shape.Vertexes for c in v.Point] for o in doc.Objects if o.isDerivedFrom("Part::Feature")}
+
+
+def _farthest(one, other):
+    if {k: len(v) for k, v in one.items()} != {k: len(v) for k, v in other.items()}:
+        return 1e9
+    return max(abs(a - b) for name in one for a, b in zip(one[name], other[name]))
+
+
+def _saved_again_and_again(folder):
+    """Numbers that text cannot hold (freshly computed, freshly placed) come back closer than from a
+    file with the shapes as text, and five saves move them no further than one."""
+    from fission180 import design_save
+
+    doc = App.newDocument("Again")
+    for n in range(6):
+        turn = App.Rotation(App.Vector(1, n + 0.3, 2), 33.3 * n + 7.0 / 3.0)
+        solid = Part.makeBox(10 + n / 7.0, 20.0 / 3.0, 5)
+        solid = solid.cut(Part.makeCylinder(1.0 / 0.7, 30, App.Vector(4, 3, -1)))
+        rebuilt = doc.addObject("Part::Feature", "Rebuilt%d" % n)
+        rebuilt.Shape = solid.transformGeometry(App.Placement(App.Vector(n / 3.0, 200.0 / 7, 1), turn).toMatrix())
+        placed = doc.addObject("Part::Feature", "Placed%d" % n)
+        placed.Shape = solid
+        placed.Placement = App.Placement(App.Vector(1.0 / 3 + n, 2.0 / 7, 500.0 / 9), turn)
+    doc.recompute()
+    want = _corners(doc)
+    text = os.path.join(folder, "text.FCStd")
+    doc.saveCopy(text)
+    far = []
+    for n in range(5):
+        file = os.path.join(folder, "again%d.FCStd" % n)
+        design_save.write_copy(doc, file)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(file)
+        far.append(_farthest(want, _corners(doc)))
+        if n == 0:
+            rebuilt = {k: v for k, v in _corners(doc).items() if k.startswith("Rebuilt")}
+            same = rebuilt == {k: v for k, v in want.items() if k.startswith("Rebuilt")}
+            _print(same, "computed numbers come back exactly")
+    _print(all(o.Shape.isValid() for o in doc.Objects), "valid after five saves")
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(text)
+    old = _farthest(want, _corners(doc))
+    App.closeDocument(doc.Name)
+    _print(far[0] < old, "closer than from text", (far[0], old))
+    _print(far[-1] <= max(far[0], 5e-14), "five saves move nothing further", far)
+
+
 def main():
     from fission180 import design_save
 
@@ -158,6 +207,7 @@ def main():
         settings.RemBool("SaveBinaryBrep")
         _packed_beside(doc, folder)
         App.closeDocument(doc.Name)
+        _saved_again_and_again(folder)
     finally:
         settings.RemInt("CompressionLevel")
         settings.RemBool("SaveBinaryBrep")

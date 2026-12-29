@@ -842,6 +842,20 @@ def _holders_rest(sketch, current):
             holder.purgeTouched()
 
 
+def compute_alone(sketch):
+    """Compute `sketch` and nothing else: True when it is all that waits in the design and no step is made
+    from it. (After an Undo in the open sketch.)"""
+    doc = sketch.Document
+    current = _up_to_date(doc)
+    waiting = {o.Name for o in doc.Objects if "Touched" in o.State}
+    holders = {o.Name for o in _holders(sketch)}
+    if waiting != {sketch.Name} or not holders <= current or {o.Name for o in sketch.InList} - holders:
+        return False
+    doc.recompute([sketch])
+    _holders_rest(sketch, current)
+    return True
+
+
 def _set_upright(sketch, body, compute=None):
     """A new sketch on a face opens the right way up: on a wall its Y points up, on a level
     face its X is the design's X. FreeCAD turns it as the face's surface was made: on parts

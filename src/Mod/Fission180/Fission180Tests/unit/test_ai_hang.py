@@ -108,10 +108,10 @@ class Slow:
 
     def call_tool(self, name, args, call_id=None):
         self.ran.append(name)
-        if name == "extrude":
+        if name in ("extrude", "interference"):
             self.go.wait(20)
-        if self.stopped:
-            return bridge_core.error_result("Stopped after 1 s: extrude did not finish.")
+        if self.stopped and name != "undo":
+            return bridge_core.error_result("Stopped after 1 s: %s did not finish." % name)
         return bridge_core.result("Done: %s." % name)
 
     def status(self):
@@ -152,8 +152,8 @@ class Answers(unittest.TestCase):
             time.sleep(0.01)
         return None
 
-    def begin(self):
-        self.ask(1, "extrude", {"profile": "Sketch1", "distance": 5})
+    def begin(self, tool="extrude", args=None):
+        self.ask(1, tool, args or {"profile": "Sketch1", "distance": 5})
         end = time.monotonic() + 5
         while not self.slow.ran and time.monotonic() < end:
             time.sleep(0.01)
@@ -185,6 +185,41 @@ class Answers(unittest.TestCase):
         self.ask(2, "undo")
         self.assertIn("Stopped extrude", self.answer(2))
         self.assertEqual(self.slow.ran, ["extrude"])
+
+    def test_undo_of_a_check_stops_it_then_undoes(self):
+        """A collision check changes nothing: undo only stopped it, and the last change stayed
+        (2026-12-28)."""
+        self.begin("interference", {"include_coincident": False})
+        self.ask(2, "inspect_design")
+        self.assertIn(
+            "call undo: it stops interference, then takes back the last change", self.answer(2, 1.0)
+        )
+        self.ask(3, "undo")
+        self.assertRegex(
+            self.answer(3), r"^Stopped interference after \d s \(it had changed nothing\)\. Done: undo"
+        )
+        self.assertIn("Stopped after", self.answer(1))
+        self.assertEqual(self.slow.ran, ["interference", "undo"])
+
+    def test_undo_waits_for_the_end_of_a_long_calculation(self):
+        """It said "not stopped" after ten seconds; the call was over a moment later."""
+        self.begin()
+
+        def stop(_id, reason):
+            self.slow.stopped = reason
+            threading.Timer(0.5, self.slow.go.set).start()
+
+        self.server.stop = stop
+        with mock.patch.object(fission180_mcp, "STOP_WAIT", 0.1):
+            self.ask(2, "undo")
+            self.assertIn("Stopped extrude", self.answer(2))
+
+    def test_undo_says_when_nothing_was_undone(self):
+        self.begin()
+        self.server.stop = lambda _id, _why: None
+        with mock.patch.object(fission180_mcp, "UNDO_WAIT", 0.1):
+            self.ask(2, "undo")
+            self.assertIn("Nothing was undone yet: extrude was asked to stop", self.answer(2))
 
     def test_undo_of_a_call_that_just_finished_undoes_it(self):
         self.begin()
@@ -259,8 +294,9 @@ class Nurse(unittest.TestCase):
         nurse.write(self.folder, "window.json", {"pid": self.window.pid, "program": self.program})
         self.nurse = nurse.Nurse(self.folder)
 
-    def runs(self, covered=True):
+    def runs(self, covered=True, reads=False):
         call = {"tool": "press_pull", "id": "a-1", "at": time.time(), "covered": covered}
+        call["reads"] = reads
         nurse.write(self.folder, "running.json", call)
         open(os.path.join(self.folder, "alive"), "w").close()
 
@@ -297,6 +333,15 @@ class Nurse(unittest.TestCase):
         self.assertTrue(self.look(self.started_again))
         self.assertIn("press_pull was stopped", nurse.read(self.folder, "again.json")["words"])
         self.assertIsNone(nurse.read(self.folder, "stop.json"))
+
+    def test_a_check_gets_longer_to_stop_by_itself(self):
+        """It changes nothing, and a new window needs half a minute for a big design."""
+        self.runs(reads=True)
+        self.stop(ago=2.0)
+        self.nurse.look()
+        self.assertIsNone(self.window.poll())
+        self.stop(ago=60)
+        self.assertTrue(self.look(self.started_again))
 
     def test_nothing_is_ended_when_it_could_not_come_back(self):
         self.runs(covered=False)

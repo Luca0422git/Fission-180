@@ -2309,6 +2309,7 @@ class Recovery:
             os.makedirs(self.folder, exist_ok=True)
             self._drop_packing(lambda job: job.name == doc.Name)  # (this one is newer)
             core.atomic_copy(stage, copy)
+            design_save.finish_copy(copy)  # (the save may have been stopped before it was packed)
             self._sidecar(key, doc)
             return True
         except OSError as exc:
@@ -2579,7 +2580,9 @@ def take_broken_off_saves():
                 if os.path.exists(core.recovery_paths(folder, key)[0]) and pid != str(entry["pid"]):
                     key += "-save"  # (another session's copy stays)
                 os.makedirs(folder, exist_ok=True)
-                core.atomic_copy(entry["stage"], core.recovery_paths(folder, key)[0])
+                copy = core.recovery_paths(folder, key)[0]
+                core.atomic_copy(entry["stage"], copy)
+                design_save.finish_copy(copy)  # (it may have ended before the design was packed)
                 core.write_recovery_sidecar(
                     folder,
                     key,

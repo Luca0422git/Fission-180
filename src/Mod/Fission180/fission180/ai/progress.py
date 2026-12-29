@@ -50,6 +50,17 @@ SHOW_AFTER = 0.4  # seconds a call runs before its working line shows (short cal
 WINDOW_LIMIT = 15.0
 
 
+# why a call is stopped, when Undo wants it out of its way (for_undo): the AI's own undo, and the
+# person's Ctrl+Z in the window (alive.py)
+UNDO_CALLED = "undo was called"
+UNDO_PRESSED = "the person pressed Undo in Fission 180"
+
+
+def for_undo(reason):
+    """Is `reason` one of Undo's? Then nothing of the stopped call stays, also no finished step."""
+    return str(reason) in (UNDO_CALLED, UNDO_PRESSED)
+
+
 class Stopped(BaseException):
     """The call was asked to stop (the person's Stop, the AI app's cancel). A BaseException
     on purpose: the many `except Exception` of the tools' code must not swallow it."""
@@ -298,6 +309,7 @@ def current():
             "total": call["total"],
             "read_only": call["read_only"],
             "stopping": call["stop"] is not None,
+            "reason": call["stop"],  # why it stops, or None
             "window": window[0] if window else None,  # window_work's words, or None
             "window_seconds": round(time.monotonic() - window[1], 3) if window else None,
         }
@@ -346,9 +358,10 @@ def line(status):
     comparing faces 1,200 of 3,209'; 'AI: stopping ...' once a stop was asked."""
     if not status:
         return ""
-    head = "AI: %s %s (%s)" % (
+    head = "AI: %s %s%s (%s)" % (
         "stopping" if status.get("stopping") else "working on",
         status.get("tool") or "a call",
+        " for Undo" if for_undo(status.get("reason")) else "",
         seconds_words(status.get("seconds") or 0),
     )
     doing = doing_words(status.get("what"), status.get("done"), status.get("total"))

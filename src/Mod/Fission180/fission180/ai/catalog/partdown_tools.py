@@ -49,7 +49,7 @@ define(
     "Bring a Partdown design into Fission 180 with its whole timeline: a component for each part, its sketches and "
     "features as steps, its parameters as user parameters, copies, mirror images and joints. Partdown is a text "
     "format for parametric CAD: files *.part.txt (a part) and *.asm.txt (an assembly) whose first line is "
-    '"partdown 2", often in the folder project/ of a CAD artifact. '
+    '"partdown 2" or "partdown 3", often in the folder project/ of a CAD artifact. '
     "How: read EVERY *.part.txt and *.asm.txt of the project (and each .svg or .dxf that a line imports), and send each one whole and unchanged in files, under "
     "its own name. Leave out *.mesh.txt. When it is too much for one call: send some files with more: true, and the "
     "rest with the batch the answer names; the last call leaves more out. A long file can be cut too: its next piece, "

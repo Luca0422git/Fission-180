@@ -655,6 +655,11 @@ test there only checks that the border is asked for.
   messages). To hit a race of a few milliseconds, tie the late event to the pretend hand's frames
   ("13 frames before the pull") and make pictures slow (60 ms each); load alone never hit it.
 
+- **`isSame` is no key for "the same shape elsewhere"** (2026-12-28): a shape whose placement was set to nothing has another place to
+  OpenCASCADE each time, so a cache by `shape_id.of` after that never hit, and only counting its hits on the real design showed it.
+  `isPartner` compares the shape alone (`overlap_look._Itself`).
+- **An OpenCASCADE call that may not come back runs in another program** (`overlap_pool.py`, `kernel_outside.py`): no safe point helps inside it.
+
 ## Changing files
 
 - **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (2026-12-14: Mesher.cpp,
@@ -1376,6 +1381,11 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Opening a design must compute nothing.** Setting a colour, a material or a property on opening marks the step as changed, and one changed
   step at the root works out all that stand on it. Look at `State` of every object right after the opening, and at what a
   document observer's `slotRecomputedObject` says; give back "not changed" (`purgeTouched`) where nothing did change.
+- **A step that fails in the recompute, not in the call that makes it, must be taken out too** (2026-12-28): `Part_.step` only took back
+  what a maker had made when it raised, so a red step stayed in a hidden body and every change tried it again. The import then
+  compared the finished shape that stood in for the part, and that matched.
+- **Two solids that touch along a line can be a body that nothing can be joined to** ("Null shape", also with a tolerance). Try it with a
+  block far away (`partdown/touching.py`); a thousandth of a millimetre of overlap cures it.
 - **A sketch area that FreeCAD marks `?InternalFace2` on opening** is found again by `sketch_area_id.heal`: before anything is computed,
   or the step fails and stays red.
 - **A progress window costs a drawing of the whole 3D view each time it is looked at.** Long work holds the view and the panels still
@@ -1407,3 +1417,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Windows-only code can be run here:** the published Windows zip's `bin/python.exe` works under Wine 9, PySide6 windows too
   (`env -i HOME=... WINEPREFIX=... DISPLAY=:77 /usr/lib/wine/wine64 .../bin/python.exe script.py`, its input from a pipe, its output
   through `cat`; the session's own environment makes it crash). It shows what user32 answers; it is not a real Windows.
+- **Timers run in the middle of `doc.recompute()`** (FreeCAD's progress bar lets the window live), and so does what they call. A design
+  that is closed there ends the program: `App::Document::recompute` goes on with a design that is gone. A test server that runs commands
+  from a timer, the AI bridge and shortcuts all could get there (2026-12-29: `ai/bridge.computing()`, `hands_off.py`). Qt gives a
+  shortcut to its command before an event filter sees the key: filter `QEvent.Shortcut` too, and it is not `spontaneous()`.
+- **What builds on a step in error is left out of a recompute, without a word:** it stays "Touched" and shows its old answer. Whoever
+  reads a result after a recompute asks for that first (`analysis.left_out`).
+- **Do not use `Shape.tessellate` to draw thin curved faces:** 67,000 triangles for one a few millimetres long, 17,000 for the whole
+  solid with `MeshPart.meshFromShape(LinearDeflection=, AngularDeflection=0.5)`.
+- **Measure long work in the real window too.** The comparison took the time that was measured headless; the window then stood still for
+  minutes more to draw the result.
