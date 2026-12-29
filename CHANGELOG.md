@@ -51,6 +51,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Opening several designs at once** left steps that wait to be computed waiting in some of them.
 - **Interference** no longer gets stuck on a screw in its nut.
 - **Undo in a design with a step in error** no longer makes the next command try that step again.
+- **A body made from a profile of another body's sketch** no longer loses that profile after Undo and Redo of a line drawn in the sketch.
 - **Loft:** a ball at the start of a profile that is dragged quickly moves the loft. Such a quick drag was lost.
 - **Extrude, Revolve and Hole** cut every body in their way: a thin washer in a very long cut, and a round body that they only just reach
   (0.02 mm), could stay whole without a word. Steps that are in your designs already keep the bodies they were made with.
