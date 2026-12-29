@@ -66,6 +66,7 @@ class Log:
     def __init__(self):
         self.number = self.whole = next(_NUMBERS)  # whole: the last change that reached everything
         self.worked = self.number  # ... and the last one that was more than an eye
+        self.built = self.number  # ... and more than where something stands (a Placement)
         self.new, self.eyes = {}, {}  # {object: how far its change reaches} not spread yet; an eye alone
         self.at, self.at_work = {}, {}  # {object: number of the last change that reached it; more than an eye}
         self.wrong = {}  # {the objects in error when last asked: what FreeCAD says of each}
@@ -74,15 +75,17 @@ class Log:
         self.direct, self.ask_direct = None, True  # the design's switch as last asked; ask it again
         self.going = set()  # objects FreeCAD said it deletes: still there while it says so
 
-    def changed(self, name, far=_FAR, eye=False):
+    def changed(self, name, far=_FAR, eye=False, place=False):
         self.number = next(_NUMBERS)
         new = self.eyes if eye else self.new
         new[name] = max(far, new.get(name, _NEAR))
         if not eye:
             self.worked = self.number
+            if not place:
+                self.built = self.number
 
     def everything(self):
-        self.number = self.whole = self.worked = next(_NUMBERS)
+        self.number = self.whole = self.worked = self.built = next(_NUMBERS)
         for told in (self.new, self.eyes, self.at, self.at_work):
             told.clear()
         self.used = self.typed = None
@@ -137,7 +140,7 @@ def changed(obj, prop=None):
             far = _NEAR
         else:
             far = _FAR if prop in OWN else _DEEP
-        _log(doc.Name).changed(obj.Name, far, eye=prop in EYES)
+        _log(doc.Name).changed(obj.Name, far, eye=prop in EYES, place=prop == "Placement")
     except Exception:
         pass
 
@@ -190,7 +193,7 @@ _NOTES = "Meta"
 def document_changed(doc=None, prop=None):
     if prop == _NOTES and hasattr(doc, "Name"):
         log = _log(doc.Name)
-        log.number = log.worked = next(_NUMBERS)
+        log.number = log.worked = log.built = next(_NUMBERS)
     elif prop not in _NOT_SHOWN:
         everything(doc)
 
@@ -278,10 +281,11 @@ def _reached(doc, new, used):
 
 
 # -- asked by the readers ---------------------------------------------------------------------
-def number(doc, errors=True, eyes=True):
+def number(doc, errors=True, eyes=True, places=True):
     """The number of the design's last change; None without the watch, or while the design is
     being opened. errors: the objects in error looked up now (no signal tells of them). eyes False: of
-    the last change that was more than something shown or hidden."""
+    the last change that was more than something shown or hidden. places False: more than that and more
+    than where something stands (for what a drag or an animation does not change; no eyes either)."""
     from . import doc_epoch
 
     if not doc_epoch.installed() or doc.Restoring:
@@ -300,6 +304,8 @@ def number(doc, errors=True, eyes=True):
             log.going.discard(name)
     if errors:
         log.in_error({o.Name: o.getStatusString() for o in doc.Objects if not o.isValid()})
+    if not places:
+        return log.built
     return log.number if eyes else log.worked
 
 
