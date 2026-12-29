@@ -372,6 +372,8 @@ def watch(doc):
 
 def schedule(doc):
     try:
+        if getattr(doc, "Temporary", False):
+            return  # (a file being read into a design nobody sees: its parts get another one)
         _STATE["pending"].add(doc.Name)
     except Exception:
         return

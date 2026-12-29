@@ -208,7 +208,8 @@ def bodies_in_way(doc, tool, lead=None):
     return Way(candidate_bodies(doc, lead), tool, lead, lists=2)
 
 
-SLIVER = 1e-6  # of the new solid's volume: a body that holds less is not gone through
+SLIVER = 1e-6  # of the new solid's volume, or of the body's: a body that holds less is not gone through ...
+SKIN = 1e-4  # ... nor one where what the two share is no thicker than this (mm): that is a rounding, no cut
 ROUGHLY = 0.45  # how far off, at most, a volume counted along rays may be (reach_look.HELD) ...
 SMALL = 0.02  # ... that is at least so much of the solid's own
 
@@ -319,7 +320,9 @@ class Way:
     # -- one body
     def goes_through(self, met):
         if met.through is None:
-            met.through = self.surely_in(met) or (met.gap >= THIN and self._more(met, self.enough))
+            met.through = self.surely_in(met) or (
+                met.gap >= THIN and (self._more(met, self.enough) or self._much_of_it(met))
+            )
         return met.through
 
     def touches(self, met):
@@ -345,7 +348,10 @@ class Way:
     def surely_in(self, met):
         """Without a boolean: the solid surely goes through the body (else not known)."""
         if met.through is None and met.gap >= THIN:
-            if self._surely_more(met, self.enough) or self._holds_inner(met):
+            least = self.enough
+            if not met.known:  # (_much_of_it: what surely is shared is as deep as the room both need, no rounding)
+                least = min(least, _little(_box_volume(met.shape)))
+            if self._surely_more(met, least) or self._holds_inner(met):
                 met.through = True
         return bool(met.through)
 
@@ -379,6 +385,14 @@ class Way:
     def _more(self, met, volume):
         shared = self._exact(met)
         return shared is not None and shared > volume
+
+    def _much_of_it(self, met):
+        """A small body in the way of a very long cut: all of it is less than a millionth of what the cut takes, and
+        it stayed whole without a word."""
+        shared = self._exact(met)
+        if shared is None or shared <= _little(0.0) or shared > self.enough:
+            return False
+        return shared > _little(shape_checks.volume(met.shape)) and _thickness(met.shape, self.tool) > SKIN
 
     def _exact(self, met):
         """The volume shared, by the kernel; None: apart."""
@@ -488,6 +502,22 @@ class _Met:
         self.through = self.touches = self.inner = self.shared = None
         self.about = self.asked = None  # so much it surely holds at the least; the volume that was asked for
         self.known = False  # is `shared` the kernel's answer?
+
+
+def _box_volume(shape):
+    box = shape_checks.box(shape)
+    return box.XLength * box.YLength * box.ZLength
+
+
+def _little(volume):
+    """So much shared with a body of this volume does not count."""
+    return max(VOLUME_TOL, volume * SLIVER)
+
+
+def _thickness(shape, tool):
+    """How thick, about, what the two share is (mm)."""
+    shared = shape.common(tool)
+    return 2.0 * shared.Volume / shared.Area if shared.Area > 0.0 else 0.0
 
 
 def _within(solid, point):
@@ -727,8 +757,12 @@ def hidden_reached(doc, tool_fn, lead=None):
         tool = tool_fn([shape for _body, shape in candidates])
         if tool is None or tool.isNull() or not tool.Solids:
             return []
-        enough = max(VOLUME_TOL, tool.Volume * 1e-6)
-        found = [b for b, shape in candidates if _overlaps(shape, tool, True, enough)]
+        way = Way(candidates, tool, lists=2)
+        found = [
+            met.body
+            for met in way.near
+            if way._asked(way.goes_through, met) or way._asked(lambda met: _face_contact(met.shape, tool), met)
+        ]
         return bodies.list_names(found)
     except Exception:
         return []

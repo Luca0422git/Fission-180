@@ -54,7 +54,10 @@ NAME_KEYS = set(
     "object of part path profiles ref refs screw source start_object step target".split()
 )
 LINKED_FILE = "Fission180LinkedFile"  # design_insert.LINKED_FILE
-NAME_PROPS = {components.OWNER}  # the whole text is an object's name
+# the whole text is an object's name, or each text of a list is
+NAME_PROPS = {
+    components.OWNER, "Fission180On", "SourceBody", "OtherSourceBodies", "ToolBodies", "FrozenBodies", "Fission180EyeShown",
+}  # fmt: skip
 
 
 # -- names, from one design to the other ---------------------------------------------------------
@@ -72,6 +75,12 @@ def rename_text(prop, text, names):
     """The text of a property with the objects it names by their names in the other design."""
     if prop in NAME_PROPS:
         return names.get(text, text)
+    if prop == "Frames":  # sketch_places: "Body|Face3|where it stood"
+        name, bar, rest = text.partition("|")
+        return names.get(name, name) + bar + rest
+    if prop == "Results" and text[:1] != "{":  # derive: "body:Body=Body003", the second one of this design
+        key, sign, name = text.rpartition("=")
+        return key + sign + names.get(name, name) if key else text
     if text[:1] not in ("[", "{") or not names:
         return text
     try:
@@ -80,6 +89,18 @@ def rename_text(prop, text, names):
         return text
     new = _in_json(data, names)
     return text if new == data else json.dumps(new, sort_keys=True)
+
+
+def _aimed(obj, prop, names):
+    """(what the text, or the list of texts, `prop` of a copy says, the same with the copies' names),
+    or None for another kind of property."""
+    kind = obj.getTypeIdOfProperty(prop)
+    if prop == "Label" or kind not in ("App::PropertyString", "App::PropertyStringList"):
+        return None
+    said = getattr(obj, prop)
+    if kind == "App::PropertyString":
+        return said, rename_text(prop, said, names) if said else said
+    return said, [rename_text(prop, text, names) if text else text for text in said]
 
 
 def copy_all(doc, sources):
@@ -96,17 +117,14 @@ def copy_all(doc, sources):
 def aim_notes(made, names):
     """What copied steps note as text (an extrude: its bodies, its profiles) names the copies: it
     named the originals, so an edit of a copied extrude took the first one's sketch and cut the
-    first one's bodies."""
+    first one's bodies, and a copied Combine went on cutting with the first one's tool."""
     for copied in made:
         if copied.TypeId in ORIGIN_TYPES:
             continue
         for prop in copied.PropertiesList:
-            if copied.getTypeIdOfProperty(prop) != "App::PropertyString" or prop in NAME_PROPS or prop == "Label":
-                continue
-            text = getattr(copied, prop)
-            new = rename_text(prop, text, names) if text else text
-            if new != text:
-                setattr(copied, prop, new)
+            aimed = _aimed(copied, prop, names) if prop != components.OWNER else None
+            if aimed is not None and aimed[0] != aimed[1]:
+                setattr(copied, prop, aimed[1])
 
 
 def rename_sub(sub, names):
@@ -321,11 +339,9 @@ def copy_in(other, component):
         if copied.TypeId in ORIGIN_TYPES:
             continue
         for prop in copied.PropertiesList:  # names noted as text: the copies' now
-            if copied.getTypeIdOfProperty(prop) == "App::PropertyString" and prop != "Label":
-                text = getattr(copied, prop)
-                new = rename_text(prop, text, back) if text else text
-                if new != text:
-                    setattr(copied, prop, new)
+            aimed = _aimed(copied, prop, back)
+            if aimed is not None and aimed[0] != aimed[1]:
+                setattr(copied, prop, aimed[1])
         if getattr(copied, LINKED_FILE, ""):
             set_linked_file(copied, _linked_file(source))
         if components.is_component(copied) or bodies.is_body(copied):

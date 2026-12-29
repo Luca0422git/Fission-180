@@ -114,10 +114,35 @@ def groups():
     _change("the marker at the end again", lambda: ops.roll_to_end(doc), kept=False)
 
 
+def closed_and_opened():
+    """A closed group's buttons wait for it to be opened, another design's do not."""
+    from fission180 import timeline_ops as ops
+
+    doc, steps, widget = App.ActiveDocument, s["steps"], t.tl()
+    _change("a group closed", lambda: ops.group(doc, steps[10:13], "Later"))
+    button = widget.button(steps[10])
+    h.check("a closed group shows no button of its steps", button is None)
+    named = [w.objectName() for w in widget._inner.findChildren(type(widget._buttons[0]))]
+    h.check("...nor is one found by the step's name", "Fission180Step_" + steps[10] not in named, named)
+    gid = next(i.group for i in widget._items if i.name == steps[10])
+    _change("the group opened", lambda: widget.toggle_group(gid), kept=False)
+    h.check("the group opened: no button is made again", s["made"] == 0, s["made"])
+    h.check("the steps of the open group are there", all(widget.button(n) for n in steps[10:13]))
+    new = widget._item_button(widget.items()[0])
+    h.check("a new button is styled as one not selected from the start", new.property("selected") == "false")
+    widget._drop(new)
+    ops.delete(doc, [steps[13]])
+    widget = t.tl()
+    h.check("a deleted step has no button left", steps[13] not in widget._aside and widget.button(steps[13]) is None)
+    App.newDocument("Another")
+    widget = t.tl()
+    h.check("another design: nothing waits", not widget._aside, list(widget._aside))
+
+
 def done():
     from fission180 import timeline_ui
 
     timeline_ui._ItemButton.__init__ = s["init"]
 
 
-h.run("timeline_row_stays", [setup, marker, looks, groups, done], paced_by="state")
+h.run("timeline_row_stays", [setup, marker, looks, groups, closed_and_opened, done], paced_by="state")

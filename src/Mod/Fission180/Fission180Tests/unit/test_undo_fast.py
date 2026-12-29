@@ -13,9 +13,11 @@ from fission180.undo_fast import Ledger  # noqa: E402
 TOUCHED = [("Pad", True, False), ("Fillet", True, False), ("Body", True, False)]
 
 
-def edit(led, clean_start=True, clean_end=True):
-    """A dialog's OK: a transaction with the recompute inside it."""
+def edit(led, clean_start=True, clean_end=True, shaped=("Pad", "Fillet", "Body", "Box", "Lid")):
+    """A dialog's OK: a transaction with the recompute inside it, which gives `shaped` another shape."""
     led.opened(clean_start)
+    for name in shaped:
+        led.shape_changed(name, True)
     led.committed(clean_end, len(led.undo) + 1)
 
 
@@ -289,6 +291,49 @@ class LedgerTest(unittest.TestCase):
         edit(led)
         undo(led, restored=("Pad", "Body"))
         self.assertIn("Fillet was not put back", led.why_not(TOUCHED))
+
+    def test_an_object_that_had_the_same_shape_all_along(self):
+        """The body a linked copy repeats is deleted: the copy loses its link, is computed and keeps its shape. The
+        Undo puts the link back, and no shape: there is none to put back (the whole design was built; 2026-12-29)."""
+        copy = [("Copy", True, False)]
+        led = Ledger()
+        edit(led)
+        undo(led)
+        self.assertEqual(led.why_not(TOUCHED + copy), "")
+        redo(led)
+        self.assertEqual(led.why_not(TOUCHED + copy), "")
+        # its shape changed since, however quietly: the Undo of any earlier step does not have it any more
+        edit(led)
+        led.shape_changed("Copy", False)
+        for _step in (2, 1):
+            led.decision = None
+            undo(led)
+            self.assertIn("Copy was not put back", led.why_not(TOUCHED + copy))
+        for _step in (1, 2):
+            led.decision = None
+            redo(led)
+            self.assertIn("Copy was not put back", led.why_not(TOUCHED + copy))
+
+    def test_a_shape_changed_after_the_undo_nobody_looked_at(self):
+        led = Ledger()
+        edit(led)
+        undo(led)
+        led.shape_changed("Copy", False)
+        self.assertIn("Copy was not put back", led.why_not(TOUCHED + [("Copy", True, False)]))
+
+    def test_two_undos_of_an_object_with_one_shape_change(self):
+        led = Ledger()
+        edit(led, shaped=("Pad", "Copy"))
+        edit(led, shaped=("Pad",))
+        undo(led)  # (not looked at yet)
+        undo(led)
+        self.assertIn("Copy was not put back", led.why_not(TOUCHED + [("Copy", True, False)]))
+        led = Ledger()
+        edit(led, shaped=("Pad", "Copy"))
+        edit(led, shaped=("Pad",))
+        undo(led)
+        undo(led, restored=("Pad", "Copy", "Fillet", "Body"))
+        self.assertEqual(led.why_not(TOUCHED + [("Copy", True, False)]), "")
 
     def test_objects_without_a_shape_or_in_error(self):
         led = Ledger()

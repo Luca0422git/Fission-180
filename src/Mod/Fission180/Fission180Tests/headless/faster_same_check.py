@@ -359,12 +359,12 @@ def copies_follow_as_touching_all():
             _bad("the copy of the arm has %d copy features, not 2" % len(features))
             return
         instances.follow(doc)  # every copy built from its inputs once
-        built = {f.Name: f.Proxy._built_from for f, _b in features}
+        built = {f.Name: f.Proxy._known[0] for f, _b in features}
         if any(v is None for v in built.values()):
             _bad("a copy has no record of what it was built from")
         # nothing moved: nothing built again
         instances.follow(doc)
-        rebuilt = [f.Name for f, _b in features if f.Proxy._built_from is not built[f.Name]]
+        rebuilt = [f.Name for f, _b in features if f.Proxy._known[0] is not built[f.Name]]
         if rebuilt:
             _bad("nothing moved, yet built again: %s" % rebuilt)
         # the finger moved inside the arm without a recompute (a Motion Study frame)

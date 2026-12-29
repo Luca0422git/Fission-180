@@ -20,7 +20,7 @@ import tempfile
 
 import FreeCAD as App
 
-from . import appearance, bodies, body_visibility, components, log, material, parameters
+from . import appearance, bodies, body_visibility, busy, components, kept_shape, log, material, parameters
 from . import configurations_core as core, configurations_more as more
 from . import configurations_original as original
 from . import parameters_core, parameters_text, primitive_sizes, taken_over, text_core
@@ -275,12 +275,13 @@ def _place(doc, column):
     return (obj, same[0]) if len(same) == 1 else None
 
 
-def aspects(doc):
+def aspects(doc, only=None):
     """[{"group", "label", "aspect"}] of everything a column can be made for, in the order the
     Configure dialog lists it: user parameters, then each step (suppress it, its sizes), then
-    components and bodies (shown, material, appearance)."""
+    components and bodies (shown, material, appearance). only: names of objects, and what is there
+    for these alone (the sizes of all steps take a second to read in a big design)."""
     found = []
-    for name in parameters.own_names(doc):
+    for name in parameters.own_names(doc) if only is None else ():
         found.append(_aspect("Parameters", name, "parameter", name=name))
     steps = timeline_ops.steps(doc)
     shown = timeline_ops.display_names(doc, [obj for obj, _body in steps])
@@ -289,13 +290,14 @@ def aspects(doc):
         if components.is_component(obj):
             continue
         names[obj.Name] = shown.get(obj.Name) or obj.Label
-        if timeline_ops.can_suppress(obj):
+        if (only is None or obj.Name in only) and timeline_ops.can_suppress(obj):
             found.append(
                 _aspect(names[obj.Name], "%s: Suppress" % names[obj.Name], "suppress", obj)
             )
-    for item in parameters.model_parameters(doc):
+    sizes = only is None or any(name in names for name in only)
+    for item in parameters.model_parameters(doc) if sizes else ():
         owner = names.get(item["object"])
-        if owner is None:
+        if owner is None or (only is not None and item["object"] not in only):
             continue
         aspect = {"object": item["object"], "path": item["path"], "size": item["label"]}
         key = parameters._constraint_key(parameters.model_key(item))
@@ -308,10 +310,12 @@ def aspects(doc):
         entry = {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
         entry["now"] = item.get("shown") or ""
         found.append(entry)
-    found += more.aspects(doc, names)
-    for name, label in core.PROPERTIES.items():
+    found += _only(more.aspects(doc, names), only)
+    for name, label in core.PROPERTIES.items() if only is None else ():
         found.append(_aspect("This Configuration", label, "property", name=name))
     for part in components.list_components(doc):
+        if only is not None and part.Name not in only:
+            continue
         if _shown_row(part) is not None:
             found.append(_aspect(part.Label, "%s: Insert" % part.Label, "insert", part))
         found.append(_aspect(part.Label, "%s: Visibility" % part.Label, "visible", part))
@@ -321,7 +325,7 @@ def aspects(doc):
             label = "%s: Physical Material" % part.Label
             found.append(_aspect(part.Label, label, "material", part))
     for body in bodies.present_bodies(doc):
-        if not bodies.has_solid(body):
+        if (only is not None and body.Name not in only) or not bodies.has_solid(body):
             continue
         name = bodies.shown_name(body)
         for kind, word in (
@@ -330,7 +334,11 @@ def aspects(doc):
             ("appearance", "Appearance"),
         ):
             found.append(_aspect(name, "%s: %s" % (name, word), kind, body))
-    return found + _rule_aspects(doc)
+    return found + _only(_rule_aspects(doc), only)
+
+
+def _only(entries, only):
+    return entries if only is None else [e for e in entries if e["aspect"].get("object") in only]
 
 
 def _made_of(obj):
@@ -397,7 +405,7 @@ def _aspect(group, label, kind, obj=None, **more):
 
 def aspect_for(doc, kind, obj=None, path=None, name=None):
     """The aspect of `aspects` for a step, body, component or parameter; raises Error."""
-    for entry in aspects(doc):
+    for entry in aspects(doc, None if obj is None else {obj.Name}):
         aspect = entry["aspect"]
         if aspect["kind"] != kind:
             continue
@@ -1182,6 +1190,34 @@ def problems(doc):
     return _broken_words(doc, core.active(table)["name"], signs=original.signs(doc, table))
 
 
+_EMPTY = kept_shape.Kept(lambda shape: parameters._solid_empty(shape))
+
+
+def _empty(obj, shape):
+    """parameters' look whether a solid step has nothing solid left, kept until the step has another shape.
+    (It takes the volume of every step of the design, seconds in a big one, and most of them are what they
+    were in the configuration before.)"""
+    if shape is None:
+        return False
+    found = _EMPTY.of(obj)
+    return True if found is None else found
+
+
+def look_ahead(doc):
+    """A generator that looks at one solid step after the other, so that activate() finds the answers there:
+    the table asks for some whenever the person does nothing (configurations_ui)."""
+    for name in [obj.Name for obj in doc.Objects if _is_solid_step(obj)]:
+        obj = doc.getObject(name)
+        if obj is not None:
+            _empty(obj, getattr(obj, "Shape", None))
+        yield
+
+
+def _is_solid_step(obj):
+    kind = obj.TypeId
+    return kind.startswith("PartDesign::") and kind not in parameters.SKIP_TYPES + parameters.NOT_SOLID_STEPS
+
+
 def _broken_words(doc, name, before=None, signs=None):
     """What fails in configuration `name`, the active one: everything, or, with `before`
     (parameters.broken_problems), what did not fail then."""
@@ -1197,7 +1233,8 @@ def _broken_words(doc, name, before=None, signs=None):
     }
     labels = parameters._step_names(doc)
     parts = []
-    problems_now = parameters.broken_problems(doc, signs)
+    busy.step("looking whether every step still works")
+    problems_now = parameters.broken_problems(doc, signs, empty=_empty)
     for failed, found in problems_now.items():
         fresh = [why for key, why in found.items() if key not in (before or {}).get(failed, {})]
         if failed in empty or not fresh:
@@ -1341,7 +1378,7 @@ def _write_and_follow(doc, write, title="Edit Configuration Table", after=None):
         values = {k: v for k, v in then.items() if k not in now or now[k] != v}
         if values:
             signs = original.signs(doc, table)
-            before = parameters.broken_problems(doc, signs)
+            before = parameters.broken_problems(doc, signs, empty=_empty)
             if table["active"] != shown:
                 SWITCHING.add(doc.Name)  # (as in _switch)
             try:
