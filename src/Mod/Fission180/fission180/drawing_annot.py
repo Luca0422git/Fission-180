@@ -180,9 +180,11 @@ def _line_sig(info):
     return [info["p1"][0], info["p1"][1], info["p2"][0], info["p2"][1]]
 
 
-def elements(view):
+def elements(view, only=None):
     """[(name, info)] of every edge and vertex of a view (drawing.edge_info), unscaled
-    view coordinates."""
+    view coordinates; `only` "circle": the full circles alone, much quicker on a view of many lines."""
+    import Part
+
     from . import drawing_cut
 
     hatching = drawing_cut.hatch_tags(view)
@@ -195,7 +197,12 @@ def elements(view):
             break
         if edge is None:
             break
-        info = drawing.edge_info(view, "Edge%d" % i)
+        if only == "circle" and not isinstance(edge.Curve, Part.Circle):
+            i += 1
+            continue
+        info = drawing.edge_info(view, "Edge%d" % i, edge)
+        if only is not None and info is not None and info["kind"] != only:
+            info = None
         if info is not None and hatching:
             cosmetic = drawing.cosmetic_of(view, "Edge%d" % i)
             if cosmetic is not None and str(cosmetic.Tag) in hatching:
@@ -214,7 +221,7 @@ def elements(view):
             found.append(("Edge%d" % i, info))
         i += 1
     i = 0
-    while i < 5000:
+    while i < 5000 and only is None:
         try:
             vertex = drawing.view_vertex(view, "Vertex%d" % i)
         except Exception:

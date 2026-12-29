@@ -1985,8 +1985,9 @@ def refresh_depth(view):
         return False
     from . import drawing_cut, drawing_depth
 
-    changed = drawing_depth.refresh(view)
-    return drawing_cut.refresh(view) or changed  # (its hatching, its parts left whole)
+    with drawing_depth.one_look():
+        changed = drawing_depth.refresh(view)
+        return drawing_cut.refresh(view) or changed  # (its hatching, its parts left whole)
 
 
 def _hatch(section):
@@ -2228,9 +2229,9 @@ def _set_shown(view, shown):
 
 
 # ------------------------------------------------------------------ geometry of picks
-def edge_info(view, name):
+def edge_info(view, name, edge=None):
     """What a picked view element is, in view coordinates (unscaled, y up), for
-    drawing_core.infer_dimension: a line, circle, arc, vertex or other curve."""
+    drawing_core.infer_dimension: a line, circle, arc, vertex or other curve. edge: view_edge(view, name), when known."""
     import Part
 
     try:
@@ -2240,7 +2241,7 @@ def edge_info(view, name):
             return {"kind": "vertex", "point": (p.x, p.y), "name": name}
         if not name.startswith("Edge"):
             return None
-        edge = view_edge(view, name)
+        edge = view_edge(view, name) if edge is None else edge
     except Exception:
         return None
     curve = edge.Curve

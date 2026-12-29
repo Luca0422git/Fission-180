@@ -60,6 +60,18 @@ def _angles(rows):
     return sorted({round(drawing_cut.angle_of(r)) for r in rows})
 
 
+class _Drawn:
+    def __init__(self):
+        self.names = []
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+
+def _told(lines):
+    return [None if i is None else [round(c, 6) for c in (*i["p1"], *i["p2"])] for i in lines]
+
+
 def main():
     doc = App.newDocument("Cut")
     hole = Part.makeCylinder(3, 16, V(20, 10, 0))
@@ -74,7 +86,22 @@ def main():
     doc.recompute()
     section = drawing.add_section(top, (-30.0, 0.0), (30.0, 0.0), (0.0, -80.0), (150.0, 120.0))
     doc.recompute()
+    drawing.follow_placements(page)  # (without a window the first look has every view drawn again)
+    drawn = _Drawn()
+    App.addDocumentObserver(drawn)
     drawing.refresh(page)
+    # (finding the hidden lines of a section of a big design takes most of a minute)
+    _print(section.Name not in drawn.names, "new hatch lines have no view drawn again", drawn.names)
+    _print("Touched" not in section.State, "nor does the view wait for it", section.State)
+    shown = [i for i in range(400) if drawing.cosmetic_of(section, "Edge%d" % i) is not None]
+    _print(len(shown) == len(_hatch(section)) > 4, "and they are in its drawing", (len(shown), len(_hatch(section))))
+    before = [drawing.edge_info(section, "Edge%d" % i) for i in shown]
+    section.recompute()
+    after = [drawing.edge_info(section, "Edge%d" % i) for i in shown]
+    _print(_told(before) == _told(after), "as they are once it is drawn again", (before[:2], after[:2]))
+    drawing.refresh(page)
+    App.removeDocumentObserver(drawn)
+    del drawn.names[:]
 
     faces = {name: f for _k, name, f in drawing_cut.cut_faces(section)}
     _print(sorted(faces) == ["Gasket", "Lower", "Pin", "Upper"], "four parts are cut", faces)

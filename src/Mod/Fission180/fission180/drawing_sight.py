@@ -11,7 +11,7 @@ where the edges of all its turns are one circle.
 
 import FreeCAD as App
 
-from . import flat_faces, kept_shape, thread_turns
+from . import flat_faces, kept_shape, shape_read, thread_turns
 
 V = App.Vector
 HAIR = (1e-6, 2e-6)  # along the view's X and Y
@@ -31,20 +31,22 @@ def _bent(points):
     return any(abs(way.dot(normal)) > SAME for way in ways)
 
 
-def _free(edge):
-    return not edge.Degenerated and type(edge.Curve).__name__ in FREE
+def _any_free(shape):
+    """True when an edge of a part, or of a face, is a free curve."""
+    none, curve = shape_read.of("Degenerated", "Edge"), shape_read.of("Curve", "Edge")
+    return any(not none(edge) and type(curve(edge)).__name__ in FREE for edge in shape_read.of("Edges")(shape))
 
 
 def _rims_of(shape):
     """[(which solid, its corners, the way it looks, the face)] of the flat faces with a free curve in their rim."""
-    found = []
+    found, surface, corners_of = [], shape_read.of("Surface", "Face"), shape_read.of("Vertexes")
     for n, solid in enumerate(shape.Solids):
-        if not any(map(_free, solid.Edges)):  # (most parts: seconds for a big design's faces)
+        if not _any_free(solid):  # (most parts: seconds for a big design's faces)
             continue
         for face in solid.Faces:
-            if face.Surface.__class__.__name__ in flat_faces.CURVED or not any(map(_free, face.Edges)):
+            if surface(face).__class__.__name__ in flat_faces.CURVED or not _any_free(face):
                 continue
-            corners = [v.Point for v in face.Vertexes]
+            corners = [v.Point for v in corners_of(face)]
             if not corners or len(corners) > 3 and _bent(corners):
                 continue
             if not flat_faces.flat(face):  # (a shell's rim is flat, but no plane)

@@ -135,15 +135,6 @@ def set_hatched(section, on):
 
 
 # ------------------------------------------------------------------ the runs of the cut
-def _shape(source):
-    from . import bodies
-
-    try:
-        return bodies.global_shape(source)
-    except Exception:
-        return source.Shape.copy()
-
-
 def _pieces(section, whole):
     if section.TypeId == drawing.COMPLEX:
         return drawing_bent._pieces_of(section, whole)
@@ -157,6 +148,8 @@ def _pieces(section, whole):
 def _crosses(piece, shape):
     """Whether a run's cut plane goes through a part (within the run)."""
     probe = V(piece.b) * piece.n0
+    if not depth.meets(shape, piece.b, piece.n0):
+        return False
     try:
         for wire in shape.slice(piece.b, piece.n0):
             at = wire.BoundBox.Center.dot(piece.t)
@@ -180,13 +173,14 @@ def cut_faces(section):
     skip = set(uncut_names(section))
     found, masks = [], []
     for source in _sources(section):
-        shape = _shape(source)
+        shape = depth.shape_of(source)
         key = _part_of(source)[0]
         for piece in pieces:
             if piece.uncut:
                 continue
             for solid in piece.cut(shape):
-                wires = solid.slice(piece.b, piece.n0 + drawing_bent.EPS)
+                at = piece.n0 + drawing_bent.EPS
+                wires = depth.meets(solid, piece.b, at) and solid.slice(piece.b, at)
                 if wires:
                     faces = piece.shape(Part.makeFace(wires, "Part::FaceMakerBullseye")).Faces
                     if source.Name in skip:
@@ -229,7 +223,7 @@ def whole_parts(section, lines, hidden, mode, value):
         deep = drawing.SLICE_DEPTH if mode == "Slice" else max(value, drawing.SLICE_DEPTH)
     flat, crossed = [], False
     for source in sources:
-        shape = _shape(source)
+        shape = depth.shape_of(source)
         for piece in pieces:
             if source.Name in names and not piece.uncut and _crosses(piece, shape):
                 flat += [piece.shape(s) for s in shape.Solids]
@@ -476,6 +470,14 @@ def set_extra(section, edges):
     _EXTRA[_key(section)] = [line for edge in edges for line in _curve_lines(edge)]
 
 
+def _any_order(text):
+    """Stored lines whatever their order and direction: those follow how FreeCAD happened to cut the part."""
+    try:
+        return sorted((*sorted((tuple(line[:2]), tuple(line[2:4]))), *line[4:]) for line in json.loads(text))
+    except (TypeError, ValueError):
+        return None
+
+
 def refresh(view):
     """Draw a section's own hatching and its whole parts, or a detail's hatching, again when
     what they come from changed. True when the view changed."""
@@ -523,7 +525,7 @@ def refresh(view):
         elif display != "Hide" and view.CutSurfaceDisplay == "Hide":
             drawing._hatch(view)
             changed = True
-    if text == shown:
+    if text == shown or _any_order(text) == _any_order(shown):
         return changed
     gone = depth.take_off(view, list(drawing._get(view, TAGS, []) or []))
     tags = [

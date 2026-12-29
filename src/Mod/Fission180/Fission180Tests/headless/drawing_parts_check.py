@@ -240,7 +240,7 @@ def sections(doc):
     depth._lies = look
     try:
         quick = depth._common(whole, tool)
-        ok("section: only what the cut may touch is cut", said.count("in") >= 1 and said.count("out") >= 1 and None in said, said)
+        ok("section: only what the cut may touch is cut", said.count("in") >= 1 and said.count("out") >= 1 and any(isinstance(s, list) for s in said), said)
         walls, depth._walls = depth._walls, lambda _tool: None
         try:
             slow = depth._common(whole, tool)
@@ -254,6 +254,62 @@ def sections(doc):
 
     ok("section: the same parts as with every part cut", facts(quick) == facts(slow), (facts(quick), facts(slow)))
     ok("section: a tool that is no box is used as it is", depth._walls(Part.makeCylinder(5, 5)) is None)
+    one_look(doc, whole, tool, turn, facts)
+    near_lines()
+
+
+def one_look(doc, whole, tool, turn, facts):
+    """While one section is looked at, a part is made, cut and measured once."""
+    from fission180 import drawing_depth as depth
+
+    source = body_of(doc, Part.makeBox(5, 5, 5), "Looked")
+    deeper = Part.makeBox(300, 300, 150, V(-150, -150, 0))  # (the same wall in front, the others elsewhere)
+    deeper.transformShape(turn.toMatrix(), True)
+
+    def known(found, before):
+        return all(any(a.isPartner(b) for b in before.Solids) for a in found.Solids)
+
+    with depth.one_look():
+        ok("look: a part's shape is made once", depth.shape_of(source).isSame(depth.shape_of(source)))
+        first = depth._common(whole, tool)
+        again = depth._common(whole, deeper)
+        ok("look: a part cut by the same wall is not cut again", known(again, first))
+        ok("look: and is the same", facts(again) == facts(first), (facts(again), facts(first)))
+        across, up = V(1, 0, 0), V(0, 0.6, 0.8)
+        told = depth.spans(first.Solids, (across, up))
+        other = depth.spans(first.Solids, (-up, across))
+        ok("look: measured once", len(depth._LOOK["spans"]) == 1)
+        ok("look: the other way round is the same", other == [(-told[1][1], -told[1][0]), told[0]], (told, other))
+    ok("look: nothing is kept afterwards", depth._LOOK == {"shapes": None, "cuts": None, "spans": None}, depth._LOOK)
+    ok("look: cut again then", not known(depth._common(whole, tool), first))
+
+
+def near_lines():
+    """Lines as numbers: the same distances as FreeCAD measures, for a line, a circle and one seen from its end."""
+    from fission180 import drawing_depth as depth
+
+    class Frame:
+        to_paper = App.Placement(V(1, 2, 3), App.Rotation(V(1, 1, 0), 30)).toMatrix()
+
+    way = App.Placement(Frame.to_paper).inverse().Rotation.multVec(V(0, 0, 1))
+    edges = [Part.makeLine(V(0, 0, 0), V(30, 5, 0)), Part.makeCircle(8, V(10, 0, 4)).Edges[0], Part.makeLine(V(5, 5, 5), V(5, 5, 5) + way * 20)]
+    pieces = depth._flat_edges(edges, Frame)
+    ok("lines: one piece of a line, 23 of a circle, none of one seen from its end", len(pieces) == 24, len(pieces))
+    flat = Part.makeCompound([Part.makeLine(V(*row[:3]), V(*row[3:])) for row in pieces])
+    asked, worst = depth._Near(pieces=(pieces,)), 0.0
+    found = 0
+    for n in range(24):
+        for off in (0.0, 0.03, 0.2):
+            x, y = pieces[n][:2] + (pieces[n][3:5] - pieces[n][:2]) * 0.4 + off
+            true, told = Part.Vertex(V(x, y, 0)).distToShape(flat)[0], asked.gap(x, y)
+            if true <= depth.TOLERANCE:
+                found += 1
+                worst = max(worst, abs(true - told))
+            else:
+                worst = max(worst, 0.0 if told > depth.TOLERANCE else 1.0)
+    ok("lines: as near as FreeCAD says", worst < 1e-9 and found >= 40, (worst, found))
+    ok("lines: nothing far away", depth._Near(pieces=(pieces,)).gap(1e6, -1e6) == float("inf"))
+    ok("lines: none at all", not depth._Near(pieces=(pieces[:0],)).any and not depth._covered(edges[0], depth._Near(), 1.0))
 
 
 def main():
