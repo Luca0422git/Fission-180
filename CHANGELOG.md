@@ -26,6 +26,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed
 
+- **Emboss opens at the top of an assembly too:** click the sketch and then a face of any part, and it goes on that part. It said that the part had to
+  be made first.
 - **Activate Configuration:** the copies of a component (Mirror, patterns) go along at once when a joint moves that component in the other configuration.
 - **A component used as one shape**, in a measurement or a projection, kept its old shape after an Undo or while a dialog was open.
 - **A part that is shown again** has its appearance, not grey, when its opacity was changed while it was hidden.

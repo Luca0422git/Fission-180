@@ -23,7 +23,7 @@ from . import design_units
 from . import ui_icon_path, warn
 from . import emboss_core as core
 from .compat import QtCore, QtWidgets
-from .hole_common import SelectionField
+from .hole_common import SelectionField, has_solid
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Emboss"
@@ -150,7 +150,7 @@ class EmbossPanel(Panel):
             except Exception as exc:
                 warn("could not read %s: %s" % (feature.Label, exc))
         else:
-            self.base = self.body.Tip if self.body is not None else None
+            self._use_body(self.body)
         self._show_sketches()
         self._build_form()
         self._show_options()
@@ -160,6 +160,13 @@ class EmbossPanel(Panel):
             self._make_handles()
         else:
             self._start()
+
+    def _use_body(self, body):
+        """A new Emboss goes on `body`: the one worked in, then the one whose face is clicked first (in any
+        component, as in Fusion). One without a solid (the empty body at the top of an assembly) is none yet."""
+        tip = body.Tip if body is not None else None
+        there = tip is not None and not tip.Shape.isNull() and bool(tip.Shape.Solids)
+        self.body, self.base = (body, tip) if there else (None, None)
 
     # -- the profile's sketch stays in view while the dialog is open -------------------------
     def _show_sketches(self):
@@ -296,7 +303,7 @@ class EmbossPanel(Panel):
 
     # -- start -----------------------------------------------------------------------------------
     def _start(self):
-        if self.body is None or self.base is None or self.base.Shape.isNull():
+        if self.base is None and not has_solid(self.doc):
             self.message.setText("⚠ Emboss needs a part: make a solid first.")
             return
         for obj, short in profile_pick.picks():
@@ -420,10 +427,14 @@ class EmbossPanel(Panel):
     def _base_face(self, obj, short, point):
         """The name of the clicked face on the part before this step (a click on the
         preview is looked up there by the point clicked)."""
+        owner = extrude.owner_body(obj)
+        if owner is not None and owner is not self.body and not self.face_names and not self.editing:
+            before = self.body
+            self._use_body(owner)
+            if self.body is None:  # (a surface: nothing to emboss on)
+                self._use_body(before)
         base = self.base
-        if base is None:
-            return None
-        if extrude.owner_body(obj) is not self.body:
+        if base is None or owner is not self.body:
             return None
         if obj is base and point is None:
             return short
@@ -855,8 +866,7 @@ class EmbossCommand:
         try:
             if not commands.finish_open_dialog():
                 return
-            body = commands.find_body()
-            if body is None or body.Tip is None or body.Tip.Shape.isNull():
+            if not has_solid(App.ActiveDocument):
                 commands.tell("Emboss needs a part and a sketch profile: make the part first.")
                 return
             Gui.Control.showDialog(EmbossPanel(App.ActiveDocument))
