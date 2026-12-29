@@ -339,9 +339,11 @@ class Builder:
         if "Invalid" in state or "Error" in state or obj.Shape.isNull():
             # the step's own words (a Press Pull that goes through the part says so), not
             # FreeCAD's state list ("['Touched', 'Invalid']")
+            from ... import failed_steps
+
             why = ""
             try:
-                why = (obj.getStatusString() or "").strip()
+                why = failed_steps.why(obj).strip()
             except Exception:
                 pass
             if why and why not in ("Touched", "Valid", "Invalid", "Error"):

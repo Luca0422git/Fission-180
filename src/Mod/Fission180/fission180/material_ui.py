@@ -18,6 +18,8 @@ is FreeCAD's own (the body's ShapeMaterial, saved in the file); Inspect and Meas
 mass through bodies.mass(). The document side is material.py.
 """
 
+import time
+
 import FreeCAD as App
 
 from . import bodies, bodies_gui, design_units, material, pointer, properties_core
@@ -140,6 +142,9 @@ class _EnterStays(QtCore.QObject):
         return False
 
 
+WEIGH_S = 0.05  # seconds of volumes in one go
+
+
 class MaterialPanel(BodyPanel):
     title = "Physical Material"
     icon = "material"
@@ -155,6 +160,7 @@ class MaterialPanel(BodyPanel):
         self.pending = []
         self.touched = []
         self._volumes = {}  # body name -> (its shape, that shape's volume): _volume
+        self._weigher = None  # the timer that goes on with them (_show_masses)
         super().__init__(doc, "Physical Material")
         self.pending = []
         for obj, _s, _p in bodies_gui.selection_entries():
@@ -289,8 +295,16 @@ class MaterialPanel(BodyPanel):
         self._show_masses()
 
     def _show_masses(self):
-        rows, unit = [], design_units.length_unit(self.doc)
+        """Every body with its mass. What takes longer than a moment (a big design: half a second and more)
+        goes on in small pieces while the dialog can be used."""
+        rows, unit, waiting = [], design_units.length_unit(self.doc), 0
+        until, worked = time.monotonic() + WEIGH_S, False
         for body in bodies.solid_bodies(self.doc, visible_only=True):
+            if not self._weighed(body):
+                if worked and time.monotonic() > until:
+                    waiting += 1
+                    continue
+                worked = True  # (one at least, each time)
             label, rho = material.effective(body)
             # material.mass(body), with the body's volume kept (_volume)
             kg = None
@@ -298,7 +312,18 @@ class MaterialPanel(BodyPanel):
                 kg = self._volume(body) * rho
             if kg is not None:
                 rows.append("%s: %s (%s)" % (material.body_name(body), _mass_text(kg, unit), label))
+        if waiting:
+            rows.append("%d more: being worked out..." % waiting)
+            if self._weigher is None:
+                self._weigher = QtCore.QTimer(self.masses)
+                self._weigher.setSingleShot(True)
+                self._weigher.timeout.connect(lambda: self._closed or self._guarded(self._show_masses))
+            self._weigher.start(0)
         self.masses.setText("\n".join(rows))
+
+    def _weighed(self, body):
+        kept = self._volumes.get(body.Name)
+        return kept is not None and kept[0].isEqual(body.Shape)
 
     def _volume(self, body):
         """body.Shape.Volume, worked out once while the dialog is open: giving a material

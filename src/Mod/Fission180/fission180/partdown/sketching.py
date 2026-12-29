@@ -298,7 +298,16 @@ class Sketch:
         if name == "path" and (len(pieces) < 2 and pieces[0]["kind"] == "line"):
             raise Trouble("This path has no area.", node.line)
         out["pieces"] = pieces
-        return self.stroked(out, node) if name == "stroke" else out
+        if name == "stroke":
+            return self.stroked(out, node)
+        if any(piece.get("smooth") for piece in pieces):
+            from . import shapes  # (it needs this file)
+
+            try:
+                shapes.rows(out)  # (says what is wrong with it now, at its line)
+            except Trouble as trouble:
+                raise trouble.at(node.line)
+        return out
 
     def stroked(self, out, node):
         from . import strokes  # (it needs shapes.py, which needs this file)
@@ -345,12 +354,8 @@ class Sketch:
             _no_twins(points, node)
             out["points"], out["smooth"] = points, None
             if "smooth" in options:
-                reader.read("word:start end both", options["smooth"])
-                raise Trouble(
-                    "smooth: how strongly the curve follows its neighbour there is not written down, so it"
-                    " cannot be converted exactly. Leave smooth: out, or draw the joint as an arc.",
-                    node.line,
-                )
+                out["smooth"] = reader.read("word:start end both", options["smooth"])
+                reader.remark(node.line, SMOOTH)
             return out
         options = reader.options(node, ["to"], ["through", "center", "radius", "way"] if name == "arc" else [])
         out["from"], out["to"] = at, reader.read("flat", reader.need(options, "to", node))
@@ -393,6 +398,12 @@ class Sketch:
                 raise unknown("shape", node.value, list(self.known), node.line)
             return {"shape": node.value}
         return self.reader.piece(node)
+
+
+SMOOTH = (
+    "With smooth:, the file says which way a spline goes on, not how strongly. It leaves as fast as it would without:"
+    " beside the points it runs through it can lie a little off."
+)
 
 
 def _apart(a, b):

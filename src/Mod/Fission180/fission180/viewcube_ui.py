@@ -757,6 +757,7 @@ class ViewCube(QtWidgets.QWidget):
                 # the button is up, so the drag is over and nothing is clicked (Luca,
                 # 2026-10-29: the cube stayed stuck on the mouse with no button held)
                 self.press, self.dragging = None, False
+                self.end_turn()
             if self.press is not None:
                 start = self.press[0]
                 moved = ((pos.x() - start.x()) ** 2 + (pos.y() - start.y()) ** 2) ** 0.5
@@ -793,6 +794,7 @@ class ViewCube(QtWidgets.QWidget):
             event.accept()
             target, dragged = self.press[1], self.dragging
             self.press, self.dragging = None, False
+            self.end_turn()
             pos = event.position()
             self.hover = self.hit(pos.x(), pos.y())
             self.update()
@@ -800,6 +802,7 @@ class ViewCube(QtWidgets.QWidget):
                 self.activate(target)
         except Exception as exc:
             self.press, self.dragging = None, False
+            self.end_turn()
             warn("ViewCube: %s" % exc)
 
     def wheelEvent(self, event):
@@ -840,10 +843,19 @@ class ViewCube(QtWidgets.QWidget):
         self.target = (new, time.time())
         self.view.setCameraOrientation(tuple(new))
 
+    def end_turn(self):
+        """The cube was let go: the dot at the orbit's pivot goes."""
+        try:
+            from . import orbit_ui
+
+            orbit_ui.end_turn()
+        except Exception as exc:
+            _warn_once("ViewCube drag: %s" % exc)
+
     def drag_by(self, dx, dy):
         """Orbit the model like Shift + middle-drag: in the chosen orbit mode (Constrained:
-        about Z and sideways, never rolling; Free: tumbling) and about the orbit centre when
-        one is set (orbit_ui)."""
+        about Z and sideways, never rolling; Free: tumbling) and about the same pivot, shown
+        by the same green dot (orbit_ui)."""
         try:
             from . import orbit_ui
 

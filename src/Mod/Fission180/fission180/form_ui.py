@@ -12,7 +12,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import numpy as np
 
-from . import form_analysis
+from . import busy, form_analysis
 from . import bodies, commands, form, form_draft, form_look, form_mouse, form_pick, hole_common, log, taskui, warn
 from . import form_cage as fc
 from . import form_tools as ft
@@ -277,9 +277,14 @@ def sync():
                 ft.load(warn)
                 SESSIONS[doc.Name] = Session(draft)
                 log("Form workspace open in %s" % doc.Label)
-        _show_tab(doc is not None and doc.Name in SESSIONS)
-        _refresh_browser()
-        _refresh_timeline()
+        inside = doc is not None and doc.Name in SESSIONS
+        _show_tab(inside)
+        if inside or _WATCH.get("inside") is not False:
+            # (every undo and every other tab comes here: without a form, now and the last time,
+            # the two show what they showed; 1.2 s in a large assembly)
+            _refresh_browser()
+            _refresh_timeline()
+        _WATCH["inside"] = inside
     except Exception as exc:
         warn("Form workspace: %s" % exc)
 
@@ -379,6 +384,7 @@ def edit_step(step):
     sync()
 
 
+@busy.says("Finishing the form")
 def finish_form():
     session = current()
     if session is None or not commands.finish_open_dialog():

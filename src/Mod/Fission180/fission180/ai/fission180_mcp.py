@@ -89,6 +89,7 @@ UNDO_STOPS = 1.0  # from here undo stops the call that runs; before, it waits it
 EARLY = float(os.environ.get("FISSION180_AI_EARLY") or 50.0)  # (tests: shorter)
 TOLD_EARLY = 600.0  # and one with them (the one of 2026-12-22 was given up after 900)
 STOP_WAIT = 10.0  # seconds for a stopped call to be over (it takes about one)
+UNDO_WAIT = 45.0  # the same when undo waits for it (one long boolean; AI apps give up at 60)
 CLOSE_WAIT = 0.5  # seconds a running call gets once the connection is closed
 ENV_BRIDGE_FILE = "FISSION180_BRIDGE_FILE"
 RETRIES = 2  # a read-only tool whose reply was lost is asked again this many times
@@ -673,8 +674,9 @@ class Server:
     While a call calculates (2026-12-22, one of 40 minutes had left Claude with a dead program):
       * another call waits until the first has run for BUSY_WAIT, then hears what runs, on which
         design, for how long, and what can be done; the documentation is answered at once;
-      * undo stops it: "as before that call" is what undo gives in any case. (No tool or argument
-        of its own: nothing more for every AI to read in every session);
+      * undo stops it and waits until it is over: "as before that call" is what undo gives in any
+        case. After a call that changes nothing (a collision check) the last change is then taken
+        back as ever. (No tool or argument of its own: nothing more for every AI to read);
       * a call still running after EARLY seconds is answered with that, before AI apps give up
         (TOLD_EARLY for one that gets progress notifications: it is not blind). It goes on. The
         same call again waits for its result, and any other later answer carries it."""
@@ -799,23 +801,23 @@ class Server:
             "seconds": time.monotonic() - active["began"],
             "design": getattr(self, "design", ""),
             "doing": doing if mine else "",
+            "reads": not catalog.changes_design(active["name"]),
         }
 
     def _undo_stops(self, ident, active):
         name = active["name"]
         seconds = time.monotonic() - active["began"]
-        self.stop(active["call_id"], "undo was called")
-        if active["over"].wait(STOP_WAIT):
+        self.stop(active["call_id"], progress.UNDO_CALLED)
+        if active["over"].wait(UNDO_WAIT):
             with self.lock:
                 self.kept = None
-            if active["cut"]:
-                text = "Stopped %s after %s: the design is as it was before it." % (
-                    name,
-                    progress.seconds_words(seconds),
-                )
-                self._say(ident, text, is_error=False)
-            else:  # (it finished in that very moment: undo has something to undo)
-                self.jobs.put({"jsonrpc": "2.0", "id": ident, "method": "tools/call",
+            stopped = "Stopped %s after %s" % (name, progress.seconds_words(seconds))
+            reads = not catalog.changes_design(name)
+            if active["cut"] and not reads:
+                self._say(ident, stopped + ": the design is as it was before it.", is_error=False)
+            else:  # (a check, or it finished in that very moment: undo has something to undo)
+                lead = stopped + " (it had changed nothing). " if active["cut"] else ""
+                self.jobs.put({"jsonrpc": "2.0", "id": ident, "method": "tools/call", "lead": lead,
                                "params": {"name": "undo", "arguments": {}}})  # fmt: skip
             return
         self._say(ident, bridge_core.not_stopped_text(self._facts(active)))
@@ -889,6 +891,8 @@ class Server:
             )
             text = answer.get("text") if isinstance(answer, dict) else ""
             active["cut"] = str(text).startswith("Stopped after")
+            if message.get("lead") and isinstance(answer, dict):  # (what undo stopped first)
+                answer = dict(answer, text=message["lead"] + str(text))
             return self._with_kept(answer)
 
         reply = None

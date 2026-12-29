@@ -365,6 +365,7 @@ class _Update(design.Design):
         for change in self.changes:
             if change["done"] is None and change["do"] != "conflict":
                 change["done"] = False
+        self._in_error()
         failed = [o.Label for _key, o in self.ours() if "Invalid" in o.State]
         for name, dressed in self.was().items():
             self.was_.setdefault(name, dressed)

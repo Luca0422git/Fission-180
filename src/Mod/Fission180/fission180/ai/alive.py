@@ -15,7 +15,7 @@ at most every progress.PUMP_EVERY seconds, pump() lets the window live for a mom
   * while it does, an event filter on the application decides what may happen:
       - input (mouse, keys, wheel, touch, drag and drop, context menus) reaches only the Stop
         buttons (and a question box the call itself opened); anywhere else it is dropped,
-        and the line says why ("busy with the AI's call: wait, or press Stop");
+        and the line says why ("busy with the AI's call: wait, or press Stop or Undo");
       - timers wait: a timer event for anything but a widget or a window (QTimer and
         single-shot timers, FreeCAD's AutoSaver, Fission 180's recovery copies, the bridge's
         own pump, the chat panel's, the browser's and timeline's polls, Coin's sensors) is
@@ -31,12 +31,17 @@ at most every progress.PUMP_EVERY seconds, pump() lets the window live for a mom
         1 ms timer (_defer_zero), so Fission 180's deferred follow-ups also wait for the end of
         the call instead of running in the middle of it;
       - closing the main window is refused while the call runs.
+  * Undo (its key, or a click on the Undo button of the bar at the top) asks the call to stop too,
+    waits until it is over and then does what Undo does: the call's own change is taken back, or,
+    after a call that changes nothing (a collision check), the design's last step (_undo_pressed);
   * Stop asks the call to stop at its next safe point (progress.request_stop): the
     executor takes back its half-made change and answers in words.
 
 What it cannot do: one long OpenCASCADE call (a boolean, isValid() of 3,000 faces) is not
 Python and cannot be split: the window waits for it (Windows may show "Not responding" if it
-takes over 5 s). Re-entrancy checked (docs/fission180/sessions/ai-speed.md lists each one):
+takes over 5 s). The line is there all the same: busy.py's small program beside the window shows
+it from the call's first moment, and goes on counting over the bar when the bar stands still.
+Re-entrancy checked (docs/fission180/sessions/ai-speed.md lists each one):
 a pump never runs inside a pump, nor inside a recompute (progress.set_guard), nor while a
 modal question of the call is open (its own loop; no step() is called meanwhile); the
 bridge's pump and the chat's are timers (postponed) and refuse a second call anyway.
@@ -48,14 +53,16 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from .. import log, warn
+from .. import busy, busy_look, log, warn
 from ..compat import QtCore, QtGui, QtWidgets
 from . import progress
 
 BAR_NAME = "Fission180AIWorking"
 STOP_NAME = "Fission180AIWorkingStop"
+UNDO_ICON = "qa_undo"  # the icon of the Undo button in the bar at the top (ribbon_ui)
 PANEL_STOP_NAME = "Fission180AIActivityStop"
 PUMP_MS = 50  # at most this long in one look at the window
+RING_SHARE = 20  # the ring rests so many times as long as drawing it took
 REFUSED_SHOW_S = 2.5  # how long the line says a click was refused
 TEST_TICK = None  # tests: function(call) run at every pump, while input is filtered
 TRACE = bool(os.environ.get("FISSION180_ALIVE_TRACE"))  # log every input event's fate
@@ -66,10 +73,13 @@ _state = {
     "bar": None,
     "pumping": False,
     "call": None,
+    "ring_turned": False,  # since the window last lived
+    "ring_next": 0.0,  # when it may turn again
     "cursor": False,  # the busy cursor is ours to take back
     "refused_at": 0.0,  # when a click outside Stop was last dropped
     "stats": None,  # per call: paints, timers held, inputs dropped, pumps (tests read it)
     "level": None,  # the window thread's event loop level when the call began
+    "undo": False,  # the person pressed Undo during this call
 }
 
 _INPUT = None  # the event types that are a person's input (made on first use)
@@ -252,6 +262,9 @@ def _decide(obj, event):
             if _mouse(kind) and _at_point(event, widgets):
                 return False
         stats["inputs_dropped"] += 1
+        if _is_undo(kind, event):
+            _undo_pressed()
+            return True
         if kind in _PRESSES:
             stats["presses_dropped"] += 1
             _state["refused_at"] = time.monotonic()
@@ -264,6 +277,62 @@ def _decide(obj, event):
             _state["refused_at"] = time.monotonic()
             return True
     return False
+
+
+def _undo_keys():
+    """Undo's own key (Ctrl+Z, or what the person made of it)."""
+    try:
+        text = Gui.Command.get("Std_Undo").getShortcut()
+    except Exception:
+        text = ""
+    return QtGui.QKeySequence(text or "Ctrl+Z")
+
+
+def _is_undo(kind, event):
+    """Whether a refused event is the person's Undo: the key, or a press on its button."""
+    E = QtCore.QEvent
+    try:
+        if kind in (E.ShortcutOverride, E.KeyPress):
+            if event.isAutoRepeat():
+                return False
+            return QtGui.QKeySequence(event.keyCombination()) == _undo_keys()
+        if kind == E.MouseButtonPress and event.button() == QtCore.Qt.LeftButton:
+            under = QtWidgets.QApplication.widgetAt(event.globalPosition().toPoint())
+            return under is not None and under.property("fission180Icon") == UNDO_ICON
+    except Exception:
+        pass
+    return False
+
+
+def _undo_pressed():
+    """Undo while the call runs: it stops at its next safe point; _after_undo does the rest."""
+    if _state["undo"]:
+        return
+    if progress.request_stop(progress.UNDO_PRESSED):
+        _state["undo"] = True
+        log("AI: Undo pressed: the call stops first")
+        _show_line(progress.current())
+
+
+def _after_undo(call):
+    """The call that Undo stopped is over (at once after it, from a timer). Its own change is gone
+    already; a call that changes nothing, or was finished in that very moment, leaves Undo its
+    usual work."""
+
+    def run():
+        from .. import commands, sketch_mode
+        from . import catalog
+
+        try:
+            if call.get("stopped") and catalog.changes_design(call.get("tool")):
+                commands.tell("Undone: the AI's step (%s) was stopped." % call.get("tool"))
+                return
+            if commands.make_way_for("Std_Undo"):
+                sketch_mode._run_shortcut("Std_Undo")
+        except Exception as exc:
+            warn("AI: Undo after a stopped call: %s" % exc)
+
+    QtCore.QTimer.singleShot(0, run)
 
 
 def _same(a, b):
@@ -311,6 +380,44 @@ def _defer_zero():
 
 
 # -- the working line ------------------------------------------------------------------------------
+def _back():
+    from .. import theme
+
+    return QtGui.QColor(theme.CHROME)
+
+
+class _Words(QtWidgets.QLabel):
+    """Opaque, as the ring: what changes in the line all the time must not make Qt draw what lies
+    under it, too. That is the 3D view, and it takes a second in a big design."""
+
+    def __init__(self):
+        super().__init__("")
+        self.setAttribute(QtCore.Qt.WA_OpaquePaintEvent, True)
+
+    def paintEvent(self, event):
+        painter = QtGui.QPainter(self)
+        painter.fillRect(self.rect(), _back())
+        painter.end()
+        super().paintEvent(event)
+
+
+class _Ring(QtWidgets.QWidget):
+    """The turning ring of every such line (busy_look.py)."""
+
+    def __init__(self):
+        super().__init__()
+        self.setAttribute(QtCore.Qt.WA_OpaquePaintEvent, True)
+        self.setFixedSize(busy_look.RING, busy_look.RING)
+
+    def paintEvent(self, _event):
+        from .. import theme
+
+        painter = QtGui.QPainter(self)
+        painter.fillRect(self.rect(), _back())
+        busy_look.ring(QtCore, QtGui, painter, theme.ACCENT, 0, 0, time.monotonic())
+        painter.end()
+
+
 class WorkingBar(QtWidgets.QFrame):
     """The working line over the 3D view, with Stop."""
 
@@ -319,9 +426,11 @@ class WorkingBar(QtWidgets.QFrame):
         self.setObjectName(BAR_NAME)
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         row = QtWidgets.QHBoxLayout(self)
-        row.setContentsMargins(12, 6, 6, 6)
-        row.setSpacing(10)
-        self.label = QtWidgets.QLabel("")
+        row.setContentsMargins(busy_look.LEFT, 6, 6, 6)
+        row.setSpacing(busy_look.GAP)
+        self.ring = _Ring()
+        row.addWidget(self.ring)
+        self.label = _Words()
         self.label.setObjectName("Fission180AIWorkingText")
         row.addWidget(self.label, 1)
         self.stop_button = QtWidgets.QPushButton("Stop")
@@ -390,7 +499,7 @@ def press_stop():
 def _line_text(status):
     text = progress.line(status)
     if time.monotonic() - _state["refused_at"] < REFUSED_SHOW_S:
-        text += "  (busy with the AI's call: wait, or press Stop)"
+        text += "  (busy with the AI's call: wait, or press Stop or Undo)"
     return text
 
 
@@ -412,6 +521,10 @@ def _show_line(status):
                 QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.BusyCursor)
                 _state["cursor"] = True
         bar.raise_()
+        if time.monotonic() >= _state["ring_next"]:
+            bar.ring.update()
+            _state["ring_turned"] = True
+        busy.refresh()
         if stats is not None and (not stats["lines"] or stats["lines"][-1] != text):
             stats["lines"].append(text)
             del stats["lines"][:-50]
@@ -432,6 +545,7 @@ def _hide_line():
         bar = _state["bar"]
         if bar is not None:
             bar.hide()
+        busy.refresh()
     except RuntimeError:
         pass
     if _state["cursor"]:
@@ -460,13 +574,18 @@ def pump(call):
         return
     if status["seconds"] >= progress.SHOW_AFTER or status.get("stopping"):
         _show_line(status)
+    busy.ai_line(status)  # (and that the window's thread lives: busy's own timer waits, too)
     _state["pumping"] = True
     try:
         stats = _state["stats"]
         if stats is not None:
             stats["pumps"] += 1
         flags = QtCore.QEventLoop.AllEvents | QtCore.QEventLoop.ExcludeSocketNotifiers
+        began = time.monotonic()
         QtWidgets.QApplication.processEvents(flags, PUMP_MS)
+        if _state["ring_turned"]:  # (where the window is slow to draw it turns less often: 5 % of the time)
+            now = time.monotonic()
+            _state.update(ring_turned=False, ring_next=now + RING_SHARE * (now - began))
         if TEST_TICK is not None:
             try:
                 TEST_TICK(call)
@@ -484,6 +603,7 @@ def _event(kind, call):
         _state["stats"] = _new_stats()
         _state["refused_at"] = 0.0
         _state["level"] = _loop_level()
+        _state["undo"] = False
         if _state["filter"] is None:
             _state["filter"] = _Filter()
         QtWidgets.QApplication.instance().installEventFilter(_state["filter"])
@@ -495,6 +615,9 @@ def _event(kind, call):
         _hide_line()
         _state["call"] = None
         _state["level"] = None
+        if _state["undo"]:
+            _state["undo"] = False
+            _after_undo(call)
         stats = _state["stats"]
         if stats is not None and (stats["presses_dropped"] or stats["closes_refused"]):
             log(

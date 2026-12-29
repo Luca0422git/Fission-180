@@ -14,12 +14,14 @@ what moves in joints.drag_plan. Spec: docs/fission180/parity/joints.md, "Draggin
 """
 
 import FreeCAD as App
-import FreeCADGui as Gui
 
-from . import contact, joints, joints_reach, log, mechanism, motion_core, preview, tangent, warn
+from . import busy, contact, doc_epoch, joints, joints_reach, log, mechanism, model_names
+from . import motion_core, moved_parts, preview, tangent, warn
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY = "ComponentDrag"
+SLICE = 0.1  # s of finding out what is in the way until the window lives for a moment (DragSession._later)
+WINDOW_MS = 400  # let go while that still goes on: the window with Cancel comes after so long
 _STATE = {"session": None, "last": None}
 
 
@@ -199,6 +201,7 @@ class DragSession:
     """One press-move-release on a component: everything starts from where the parts stood
     at the press, so nothing drifts; release keeps it (one undo step), Esc puts it back."""
 
+    @busy.says("Getting the parts ready to move")
     def __init__(self, doc, view, gl, part, grab):
         self.doc = doc
         self.view = view
@@ -214,6 +217,15 @@ class DragSession:
         self.values = None  # (angle, slide) the joint reads now
         self.told = False
         self.joint = None
+        self.waits = None  # the pointer's place while what is in the way is found out (_later)
+        self.after = None  # ... where it went meanwhile
+        self.works = False  # ... it is being found out, and the window lives now and then (_breathe)
+        self.off = False  # ... Esc came
+        self.window = None  # ... the button came up: the ProgressWindow
+        self.stood = None  # where the parts are shown while they are tried elsewhere (_follow)
+        self.line = None  # ... what busy.py says meanwhile
+        self.heard = 0  # how many pairs contact does not count for were told so far
+        self.step = None  # moved_parts.Step: whether anything is to be computed at the end
         if self.kind == "held":
             self._tell(self.plan["why"])
             log("Component Drag: %s" % self.plan["why"])
@@ -225,6 +237,19 @@ class DragSession:
                 "why": self.plan["why"],
             }
             return
+        self.step = moved_parts.Step(doc)
+        moved_parts.watch_history()
+        doc_epoch.in_motion(self, True)
+        try:
+            self._begin()
+        except Exception:
+            _close_step(doc, abort=True)
+            self._let_go()
+            raise
+
+    def _begin(self):
+        """The drag moves something: its undo step, where everything stands, what moves along."""
+        doc, part, view = self.doc, self.part, self.view
         doc.openTransaction("Drag %s" % part.Label)
         movers = self.plan.get("movers") or [part]
         joints.remember_places(doc, movers)
@@ -251,9 +276,7 @@ class DragSession:
             self.kind = "mechanism"
             joints.remember_places(doc, [p for p, _body, _seen in self.whole.parts.values()])
             pairs = []  # (it minds its own: mechanism.Mechanism.bumpers)
-            said = contact.ignored_text(self.whole.watch)
-            if said:
-                self._tell(said)
+            self._tell_ignored()
         else:
             moving = contact.moved_by(joint) if joint is not None else {}
             moving.update({p.Name: "dragged" for p in movers})
@@ -300,22 +323,59 @@ class DragSession:
         except Exception:
             log(text)
 
+    def _tell_ignored(self):
+        """Say it when contact does not count between some of the parts (in a big design that is
+        found as they begin to move)."""
+        watch = self.whole.watch if self.whole is not None else self.contact
+        found = 0 if watch is None else len(watch.ignored)
+        if found > self.heard:
+            self.heard, self.told = found, False
+            self._tell(contact.ignored_text(watch))
+
     # -- moves ----------------------------------------------------------------------------------
-    def follow(self, pos):
-        """The pointer is at widget pixel `pos`: put the parts where the drag says."""
+    @busy.says("Moving the parts")
+    def follow(self, pos, at_once=False):
+        """The pointer is at widget pixel `pos`: put the parts where the drag says. In a big design
+        that may take a while: it goes on later (_later), or `at_once`. They end at the same place."""
         if self.done or self.kind == "held":
             return
+        if self.works or (self.waits is not None and pos is not self.waits):
+            self.after = pos  # (one place after the other: none would ever be done)
+            return
+        self._follow(pos, at_once)
+
+    def _follow(self, pos, at_once=False):
+        slice = None if at_once else SLICE
         try:
             origin, direction = ray(self.view, self.gl, pos)
             o, d = _t(origin), _t(direction)
             if self.whole is not None:
-                self._along_mechanism(o, d)
-            elif self.kind == "free":
-                self._free(o, d)
+                self._along_mechanism(o, d, slice)
             else:
-                self._along_joint(o, d)
+                self.contact.begin(slice)
+                if self.contact.later:
+                    self.stood = joints.placements(self.doc)
+                try:
+                    if self.kind == "free":
+                        self._free(o, d)
+                    else:
+                        self._along_joint(o, d)
+                except contact.NotYet:
+                    joints.apply_placements(self.doc, self.stood)
+                    raise
+                finally:
+                    self.stood = None
             self.moved = True
+            self.waits = None
+            if self.whole is not None or self.contact.later:
+                self._tell_ignored()
+        except contact.CalledOff:
+            self.waits = None
+        except contact.NotYet as wait:
+            self.moved = True
+            self._later(pos, wait)
         except Exception as exc:
+            self.waits = None  # (or _go_on would ask for the same for ever)
             warn("Component Drag: %s" % exc)
 
     def _place(self, joint, angle, slide):
@@ -324,15 +384,93 @@ class DragSession:
     def _restore(self):
         joints.apply_placements(self.doc, self.start_places)
 
-    def _along_mechanism(self, o, d):
+    def _along_mechanism(self, o, d, slice=None):
         """Everything that hangs together moves so that the pressed point comes as near the
         pointer as it can (mechanism_core)."""
         whole = self.whole
         goal = whole.core.grab(whole.body, _t(self.grab), o, d)
-        self.blocked_by = whole.go(goal)
+        self.blocked_by = whole.go(goal, slice=slice)
         whole.write()
         if self.joint is not None:
             self.values = joints.value(self.joint)
+
+    def _later(self, pos, wait):
+        """What may be in the way in a big design takes a while to find out: the mouse move ends, and it
+        goes on from a timer (_go_on). The parts come after the pointer when it is known."""
+        from .compat import QtCore
+
+        self.waits = pos
+        if self.line is None:
+            self.line = busy.begin("Moving the parts")
+        busy.step(*wait.said)
+        if App.GuiUp:  # (without a window nothing would ever run it)
+            QtCore.QTimer.singleShot(0, self._go_on)
+
+    def _line_off(self):
+        if self.line is not None:
+            busy.end(self.line)
+            self.line = None
+
+    def _go_on(self):
+        """The rest of it, with the window alive all along: the mouse, Esc and the button that comes up
+        are heard in between (_breathe) and heeded here."""
+        if self.done or self.works or self.waits is None:
+            return
+        watch = self.whole.watch if self.whole is not None else self.contact
+        self.works, watch.pump = True, self._breathe
+        try:
+            while self.waits is not None and not self.off:
+                self._follow(self.waits)
+                if self.after is not None:
+                    self.waits, self.after = self.after, None
+        except Exception as exc:
+            warn("Component Drag: %s" % exc)
+        self.works, watch.pump, self.waits = False, None, None
+        ended, self.window = self.window, None
+        if ended is not None:
+            ended.close()
+        self._line_off()
+        if self.off:
+            self.cancel()
+        elif ended is not None:
+            self.finish()
+
+    def _breathe(self, what, done, whole):
+        """The window's events, in the middle of finding out what is in the way: the parts are shown
+        where they were, and nothing but this drag may change them."""
+        tried = None
+        if self.stood is not None:
+            tried = joints.placements(self.doc)
+            joints.apply_placements(self.doc, self.stood)
+        if self.window is not None:
+            self.window.set(done / float(max(whole, 1)))
+            self.window.pump()
+            self.off = self.off or self.window.cancelled()
+        else:
+            self._events()
+        if self.off:
+            raise contact.CalledOff(what, done, whole)
+        if tried is not None:
+            joints.apply_placements(self.doc, tried)
+
+    @staticmethod
+    def _events():
+        from .compat import QtCore, QtWidgets
+
+        if App.GuiUp:
+            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 20)
+
+    def _end_later(self):
+        """The button came up before it was known what is in the way: True when _go_on ends the drag,
+        behind a window with Cancel (nothing else can be done to the design until then)."""
+        if self.waits is None or not (App.GuiUp or self.works):
+            return False
+        if self.window is None and not self.off:
+            from . import progress_window
+
+            self._line_off()
+            self.window = progress_window.ProgressWindow("Moving the parts", after_ms=WINDOW_MS)
+        return True
 
     def _free(self, o, d):
         move = motion_core.free_move_from_ray(_t(self.grab), _t(self.view_dir), o, d)
@@ -461,21 +599,31 @@ class DragSession:
                 touched[:] = [pair]
             return pair is not None
 
+        def room():
+            return self.contact.room / max(way, 1e-9)
+
         pieces = motion_core.pieces_for(way, self.contact.thin)
-        fraction = motion_core.first_touch(blocked, pieces)
+        fraction = motion_core.first_touch(blocked, pieces, room=room if self.contact.later else None)
         self.blocked_by = touched[0] if fraction < 1.0 and touched else None
         put(fraction)
 
     # -- the end ------------------------------------------------------------------------------
+    @busy.says("Moving the parts")
     def finish(self):
         """The button came up: keep where the parts are (one undo step)."""
-        if self.done:
+        if self.done or self._end_later():
             return
         self.done = True
         _STATE["session"] = None
         if self.kind == "held" or self.start_places is None:
             return
         try:
+            self._line_off()
+            if self.waits is not None:  # (let go before it was known what is in the way)
+                for pos in (self.waits, self.after):
+                    if pos is not None:
+                        self._follow(pos, at_once=True)
+                self.waits = self.after = None
             if self.moved and self.whole is not None:
                 self.whole.count_turns()
                 if joints.needs_solve(self.doc):  # (never seen: the joints hold as they are)
@@ -491,17 +639,25 @@ class DragSession:
                 if back:
                     self.rested = [j.Name for j in back]
             moved = self.moved and self._changed()
-            _close_step(self.doc, abort=not moved)
-            if moved:
+            # (nothing to compute unless something is built from where the components stand)
+            settled = self.step.settle(more=not moved)
+            with model_names.same_sizes():
+                _close_step(self.doc, abort=not moved)
+            if not moved:
+                self.step.settle()  # (taken back: nothing is left to compute)
+            elif not settled:
                 preview.recompute(self.doc)
             self._report(moved)
         except Exception as exc:
             warn("Component Drag: %s" % exc)
-        self._refresh()
+        self._let_go()
 
     def cancel(self):
         """Esc while dragging: everything goes back where it was."""
         if self.done:
+            return
+        if self.works:  # (_go_on does it, as soon as it hears of it)
+            self.off = True
             return
         self.done = True
         _STATE["session"] = None
@@ -511,11 +667,20 @@ class DragSession:
             self._restore()
             joints.solve(self.doc)
             _close_step(self.doc, abort=True)
-            preview.recompute(self.doc)
+            if not self.step.settle():
+                preview.recompute(self.doc)
             self._report(False)
             log("Component Drag cancelled")
         except Exception as exc:
             warn("Component Drag: %s" % exc)
+        self._let_go()
+
+    def _let_go(self):
+        """No more moves come: the browser and the timeline look at the design again (on their
+        next tick)."""
+        self._line_off()
+        doc_epoch.in_motion(self, False)
+        self.step.drop()
 
     def _changed(self):
         now = joints.placements(self.doc)
@@ -553,14 +718,3 @@ class DragSession:
                     ),
                 )
             )
-
-    def _refresh(self):
-        if not App.GuiUp:
-            return
-        try:
-            from . import joints_ui
-
-            joints_ui._refresh_browser()
-            Gui.updateGui()
-        except Exception:
-            pass

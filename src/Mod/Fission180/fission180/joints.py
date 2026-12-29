@@ -2057,8 +2057,11 @@ def rolled_back_names(doc):
             if any(getattr(o, ROLLS_PROP, False) for o in _python_objects(doc)):
                 from . import timeline_ops
 
-                tl = timeline_ops.timeline(doc, deps=False)
-                found = frozenset(i.name for i in tl.items if i.state == "rolled_back")
+                # (at the end, where it nearly always stands, nothing is before it: reading the
+                # whole timeline to say so made the first move of every drag wait)
+                if not timeline_ops._marker_surely_at_end(doc):
+                    tl = timeline_ops.timeline(doc, deps=False)
+                    found = frozenset(i.name for i in tl.items if i.state == "rolled_back")
         except Exception as exc:
             warn("joints: could not read the history marker: %s" % exc)
         _ROLLED[name] = found
@@ -2675,6 +2678,17 @@ def ground_of(part):
         if g.ObjectToGround is part:
             return g
     return None
+
+
+def held_parts(doc):
+    """[(part, why)] of every part a ground holds (why: _holds), the grounds looked at once.
+    (Asking ground_of for each part looks at all of them each time.)"""
+    found = {}
+    for g in grounds(doc):
+        part = g.ObjectToGround
+        if part is not None and part.Name not in found:  # (the first one counts: ground_of)
+            found[part.Name] = (part, _holds(g))
+    return list(found.values())
 
 
 def is_grounded(part):
@@ -5000,6 +5014,21 @@ def part_shape(part):
 
     if part.TypeId == "App::Part":
         shapes = []
+        for obj in _part_objects(part):
+            try:
+                shape = bodies.global_shape(obj)
+                if not shape.isNull() and shape.Solids:
+                    shapes.append(shape)
+            except Exception:
+                continue
+        return Part.makeCompound(shapes) if shapes else Part.Shape()
+    return bodies.global_shape(part)
+
+
+def _part_objects(part):
+    """The bodies (and loose solids) a part is made of."""
+    out = []
+    if part.TypeId == "App::Part":
         for obj in part.OutListRecursive:
             try:
                 # only what lies INSIDE the part: a pasted or patterned copy links to the
@@ -5017,13 +5046,32 @@ def part_shape(part):
                     and obj.getParentGeoFeatureGroup().TypeId == "App::Part"
                     and not obj.TypeId.startswith("Sketcher")
                 ):
-                    shape = bodies.global_shape(obj)
-                    if not shape.isNull() and shape.Solids:
-                        shapes.append(shape)
+                    out.append(obj)
             except Exception:
                 continue
-        return Part.makeCompound(shapes) if shapes else Part.Shape()
-    return bodies.global_shape(part)
+        return out
+    return [part]
+
+
+def part_stamp(part):
+    """What part_shape reads, to tell whether a part is still what it was: its bodies, their
+    shapes (kept, and compared with isEqual) and where each stands in the part."""
+    back = global_placement(part).inverse()
+    out = []
+    for obj in _part_objects(part):
+        parent = obj.getParentGeoFeatureGroup()
+        place = back * parent.getGlobalPlacement() if parent is not None else back
+        out.append((obj.Name, obj.Shape, place))
+    return out
+
+
+def same_stamp(one, other):
+    return len(one) == len(other) and all(
+        a[0] == b[0]
+        and (a[1].isNull() and b[1].isNull() or a[1].isEqual(b[1]))
+        and same_place(a[2], b[2], 1e-9)
+        for a, b in zip(one, other)
+    )
 
 
 def _is_copy_feature(obj):
@@ -5652,7 +5700,9 @@ def is_joint_origin(obj):
 
 
 def joint_origins(doc):
-    return sorted((o for o in doc.Objects if is_joint_origin(o)), key=lambda o: o.ID)
+    from . import change_log
+
+    return sorted((o for o in change_log.typed(doc) if is_joint_origin(o)), key=lambda o: o.ID)
 
 
 def create_joint_origin(doc, pick, snap, offset=None):

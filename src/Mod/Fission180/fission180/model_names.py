@@ -25,6 +25,9 @@ twice, nor again once its parameter is gone.
 Never raises from keep_all / watch; rename() raises ParameterError with the reason.
 """
 
+import contextlib
+
+from . import change_log
 from . import sketch_dimension_names as sdn
 
 PROP = sdn.PROP
@@ -43,21 +46,23 @@ def stored(obj):
     return {}
 
 
-def names(doc, rows=None, sketch_names=None):
+def names(doc, rows=None, sketch_names=None, used=None):
     """({(object name, path): name} of every step size, [(object name, path)] of the ones
     not kept yet). `rows`: parameters.feature_rows(doc); `sketch_names`: sketch_dimension_names
-    .doc_names(doc) (both worked out when not given)."""
+    .doc_names(doc) (both worked out when not given); `used`: the names given in the design, in
+    place of sketch_names."""
     from . import parameters
 
     if rows is None:
         rows = parameters.feature_rows(doc)
-    if sketch_names is None:
-        sketch_names = sdn.doc_names(doc)
-    used = set()
-    for found in sketch_names.values():
-        used.update(found.values())
-    for sketch in sdn._sketches(doc):  # (with the names of its deleted dimensions)
-        used.update((sdn._stored(sketch) or {}).values())
+    if used is None:
+        if sketch_names is None:
+            sketch_names = sdn.doc_names(doc)
+        used = set()
+        for found in sketch_names.values():
+            used.update(found.values())
+        for sketch in sdn._sketches(doc):  # (with the names of its deleted dimensions)
+            used.update((sdn._stored(sketch) or {}).values())
     kept = {}
     for row in rows:
         if row["object"] not in kept:
@@ -84,26 +89,49 @@ def names(doc, rows=None, sketch_names=None):
     return out, new
 
 
+_LOOKED = change_log.Kept(errors=False)  # the objects keep_all found, or made, named
+_GIVEN = change_log.Kept(errors=False)  # {object: (the names kept on it, those the person gave)}
+
+
+def _given(doc):
+    """What _GIVEN holds of every object that has a name, read again where something changed."""
+    kept = _GIVEN.values(doc)
+    for obj in doc.Objects:
+        if obj.Name in kept:
+            continue
+        own = ()
+        if obj.TypeId.startswith("Sketcher::SketchObject"):
+            own = tuple(c.Name for c in obj.Constraints if c.Name and c.Type in sdn.DIMENSION_TYPES)
+        kept[obj.Name] = (tuple(stored(obj).values()), own)
+    return kept
+
+
 def keep_all(doc, opening=False):
     """Keep the names of every sketch dimension and step size that has none kept yet (see
     the module's text). `opening`: the design was just opened: a sketch never kept keeps the
     names it showed (sketch_dimension_names). The design is not marked as changed by it.
     Returns how many objects were written. Never raises."""
     try:
+        from . import parameters
+
         if doc.Name in HOLD:
             return 0
         gdoc = sdn._gui_doc(doc)
         was = bool(gdoc.Modified) if gdoc is not None else True
         written = 0
-        sketches = sdn._sketches(doc)
+        # (only what changed since the last look can have got a size without a name: it runs after
+        # every step made, 0.6 s in a large design, 2026-12-28)
+        due = _LOOKED.due(doc, doc.Objects)
+        sketches = [o for o in due if o.TypeId.startswith("Sketcher::SketchObject")]
         # the highest number in use, worked out once (each sketch's keep would look at all)
-        top = max([sdn.counter(doc)] + sdn.feature_numbers(doc))
-        for sketch in sketches:
-            top = max([top] + [sdn._number(n) for n in (sdn._stored(sketch) or {}).values()])
+        top = sdn.counter(doc)
+        for kept, _own in _given(doc).values():
+            top = max([top] + [sdn._number(n) for n in kept])
         for sketch in sketches:
             written += 1 if sdn.keep(sketch, old=opening, top=top) else 0
             top = max([top] + [sdn._number(n) for n in (sdn._stored(sketch) or {}).values()])
-        found, new = names(doc)
+        used = {n for kept, own in _given(doc).values() for n in kept + own}
+        found, new = names(doc, parameters.feature_rows(doc, due), used=used)
         by_object = {}
         for obj_name, path in new:
             by_object.setdefault(obj_name, {})[path] = found[(obj_name, path)]
@@ -196,7 +224,7 @@ class _Watch:
     gui = False
 
     def slotCommitTransaction(self, doc):
-        if not self.gui:
+        if not self.gui or _SAME_SIZES[0]:
             return
         try:
             name = doc.Name
@@ -215,6 +243,20 @@ class _Watch:
                 sdn.bump(obj.Document, max(numbers))
         except Exception:
             pass
+
+
+_SAME_SIZES = [0]
+
+
+@contextlib.contextmanager
+def same_sizes():
+    """In this block an undo step ends that made and changed no size (components moved): the names of
+    all sizes of the design are not read for it."""
+    _SAME_SIZES[0] += 1
+    try:
+        yield
+    finally:
+        _SAME_SIZES[0] -= 1
 
 
 def _keep_later(doc_name):

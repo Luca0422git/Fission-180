@@ -386,7 +386,7 @@ class Sketches(unittest.TestCase):
         self.assertEqual([f["level"] for f in result["findings"]], ["note"])  # (w does not move them)
 
     def test_points_that_the_language_does_not_pin_down(self):
-        for more in ("step: 2, stagger: true", "step: 2, jitter: 1", "step: 0", "step: 0.0001", "step: 9, margin: 3"):
+        for more in ("step: 2, jitter: 1", "step: 0", "step: 0.0001", "step: 9, margin: 3"):
             body = "sketch s on xy { a = repeat(circle(d: 1), at: spread(rect(4, 4), %s)) }" % more
             (found,) = part(body)["findings"]
             self.assertIn("spread()", found["reason"])
@@ -445,9 +445,6 @@ class CannotBeConverted(unittest.TestCase):
     def test_nothing_is_built_on_a_line_that_is_switched_off(self):
         result = tray("//off a = extrude(tip, 3)\nb = offset(a.top, by: 1)")
         self.assertEqual([f["level"] for f in result["findings"]], ["stop"])
-
-    def test_smooth_splines_are_said_not_guessed(self):
-        self.stop("sketch s on xy { a = path([0, 0], line([9, 0]), spline([[5, 8], [0, 6]], smooth: start)) }", "smooth")
 
     def test_a_part_that_is_a_mesh_of_its_own_stops_the_parts_that_need_it(self):
         more = {"owl.part": 'partdown 2\npart "Owl" {\nbody = sculpt([ball([0, 0, 0], d: 9)])\n}\n'}

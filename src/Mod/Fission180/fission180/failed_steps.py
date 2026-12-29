@@ -1,0 +1,212 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A step in error that stands in a design is not built again before something about it changes.
+
+FreeCAD leaves a step it could not compute "Touched", so every later recompute, of anything in the
+design, tries it again (1 to 2 s for one pipe that OpenCASCADE cannot make), and everything that
+stands on it with it. As in Fusion it is tried again when there is a reason: a value of its own
+or something it is built on changed (FreeCAD marks it then), after a Cancel, once the design was
+saved and opened again, and by Compute All.
+
+timeline_ops.settle puts such steps to rest (rest): they stay in error ("Invalid"), red, with their
+reason. Only once something else was done in the design since the step failed, and never while a
+dialog or an undo step is open: until then FreeCAD tries it with every recompute, as it always did, which
+the dialogs, the previews and the AI's steps count on. (A first version rested them at once: a
+dialog looking for the largest angle that fits read "Error" for a reason, 2026-12-28.)
+
+FreeCAD forgets the reasons of all steps when a recompute starts, so the last one is kept here: read
+it with why(), not getStatusString(). A saved file carries them in Document.Meta. No GUI code."""
+
+import json
+
+import FreeCAD as App
+
+NOTE = "Fission180.FailedSteps"  # Document.Meta: {step: why it failed}
+NO_REASON = ("", "Error")  # (what FreeCAD says of a step it did not try in this recompute)
+RESULTS = ("Shape", "AddSubShape", "SuppressedShape", "PreviewShape")  # made, not chosen
+LOOKS = ("Visibility", "Label", "Label2", "ShapeMaterial")  # nothing to compute
+
+_tried = {}  # design -> names of steps that failed with all they hold now
+_reasons = {}  # design -> {step: why it failed}
+_resting = {}  # design -> names of the steps at rest
+_woken = {}  # design -> names of the steps the last wake() took from their rest, nothing done since
+_done = {}  # design -> how many undo steps were made, undone or redone in it
+_since = {}  # design -> {step: _done when the undo step it failed in is closed}
+
+
+def _failed(obj):
+    return "Invalid" in obj.State
+
+
+def _said(obj):
+    text = (obj.getStatusString() or "").strip()
+    return "" if text in NO_REASON else text
+
+
+def _busy(doc):
+    """A dialog or an undo step is open (an open sketch is none: it builds no step)."""
+    if doc.HasPendingTransaction or App.getActiveTransaction():
+        return True
+    if not App.GuiUp:
+        return False
+    import FreeCADGui as Gui
+
+    gui_doc = Gui.getDocument(doc.Name)
+    edited = gui_doc.getInEdit() if gui_doc is not None else None
+    if edited is not None and edited.Object.isDerivedFrom("Sketcher::SketchObject"):
+        return False
+    return bool(Gui.Control.activeDialog())
+
+
+def _note(obj):
+    """`obj` was computed just now and failed."""
+    name, doc = obj.Name, obj.Document
+    _tried.setdefault(doc.Name, set()).add(name)
+    said = _said(obj)
+    if said:
+        _reasons.setdefault(doc.Name, {})[name] = said
+    since = _since.setdefault(doc.Name, {})
+    resting = _resting.setdefault(doc.Name, set())
+    if name in resting:  # (there was a reason to try it: it failed anew)
+        resting.discard(name)
+        since.pop(name, None)
+    open_ = 1 if doc.HasPendingTransaction else 0
+    since.setdefault(name, _done.get(doc.Name, 0) + open_)
+
+
+def recomputed(doc):
+    """FreeCAD recomputed `doc`: which steps it tried in vain just now. (One behind another failed
+    step, or one left out, is in error from before, and has no reason.)"""
+    _tried[doc.Name] = set()
+    _woken.pop(doc.Name, None)
+    for obj in doc.Objects:
+        state = obj.State
+        if "Invalid" in state and "Touched" in state and _said(obj):
+            _note(obj)
+
+
+def tried(obj):
+    """`obj` was computed by itself just now and failed."""
+    _note(obj)
+
+
+def was_tried(obj):
+    """True when `obj` failed with all it holds now: no change of it waits to be computed."""
+    return obj.Name in _tried.get(obj.Document.Name, ())
+
+
+def from_file(obj):
+    """`obj` was in error when its design was opened, and nothing about it changed since."""
+    return _since.get(obj.Document.Name, {}).get(obj.Name) == -1
+
+
+def done(doc):
+    """An undo step of `doc` was closed, undone or redone."""
+    _done[doc.Name] = _done.get(doc.Name, 0) + 1
+
+
+def changed(obj, prop):
+    """A property of `obj` changed: it is to be tried again."""
+    if prop in RESULTS or prop in LOOKS:
+        return
+    doc = obj.Document
+    since = _since.get(doc.Name)
+    if since and obj.Name in since and not doc.Recomputing:
+        since.pop(obj.Name)
+        _tried.get(doc.Name, set()).discard(obj.Name)
+        _woken.get(doc.Name, set()).discard(obj.Name)
+
+
+def rest(objs):
+    """The steps `objs` that failed with all they hold now, and before the last thing done in the
+    design, wait for a change."""
+    for obj in objs:
+        try:
+            doc = obj.Document
+            since = _since.get(doc.Name, {}).get(obj.Name)
+            if since is None or _done.get(doc.Name, 0) <= since or _busy(doc):
+                continue
+            if _failed(obj) and "Touched" in obj.State and was_tried(obj):
+                _resting.setdefault(doc.Name, set()).add(obj.Name)
+                obj.purgeTouched()
+        except Exception:
+            continue
+
+
+def rest_again(doc):
+    """A dialog that changed nothing was cancelled: the steps its Cancel woke rest as before it opened,
+    also while the dialog is still on its way out."""
+    for name in _woken.pop(doc.Name, ()):
+        obj = doc.getObject(name)
+        if obj is not None and _failed(obj) and "Touched" in obj.State:
+            _resting.setdefault(doc.Name, set()).add(name)
+            obj.purgeTouched()
+
+
+def at_rest(obj):
+    return (
+        obj.Name in _resting.get(obj.Document.Name, ()) and _failed(obj) and "Touched" not in obj.State
+    )
+
+
+def why(obj):
+    """obj.getStatusString(), and the reason a step in error failed for when FreeCAD did not try it
+    this time."""
+    text = obj.getStatusString() or ""
+    if text.strip() in NO_REASON and _failed(obj):
+        return _reasons.get(obj.Document.Name, {}).get(obj.Name) or text
+    return text
+
+
+def wake(doc):
+    """The steps at rest are tried again in the next recompute (once: they rest again after it)."""
+    gui_doc = modified = None
+    if App.GuiUp:
+        import FreeCADGui as Gui
+
+        gui_doc = Gui.getDocument(doc.Name)
+        modified = gui_doc.Modified if gui_doc is not None else None
+    woken = _woken[doc.Name] = set()
+    resting = _resting.get(doc.Name, set())
+    for name in list(resting):
+        obj = doc.getObject(name)
+        if obj is not None and at_rest(obj):
+            obj.touch()
+            woken.add(name)
+        resting.discard(name)
+    if woken and modified is False:
+        gui_doc.Modified = False  # (to try a step again is no change of the design)
+
+
+def saving(doc):
+    """`doc` is about to be written to a file: the reasons go along."""
+    kept = {}
+    for name, reason in _reasons.get(doc.Name, {}).items():
+        obj = doc.getObject(name)
+        if obj is not None and _failed(obj) and reason:
+            kept[name] = reason
+    said = json.dumps(kept, sort_keys=True) if kept else ""
+    if doc.Meta.get(NOTE, "") != said:
+        meta = {key: value for key, value in doc.Meta.items() if key != NOTE}
+        if said:
+            meta[NOTE] = said
+        doc.Meta = meta
+
+
+def opened(doc):
+    """`doc` was read from its file: its steps in error are tried in its next recompute."""
+    try:
+        kept = json.loads(doc.Meta.get(NOTE, "") or "{}")
+    except ValueError:
+        kept = {}
+    waiting = {obj.Name: str(kept.get(obj.Name, "")) for obj in doc.Objects if _failed(obj)}
+    if waiting:
+        _reasons[doc.Name] = waiting
+        _resting[doc.Name] = set(waiting)
+        _since[doc.Name] = dict.fromkeys(waiting, -1)  # (they failed before it was saved)
+        wake(doc)
+
+
+def forget(doc_name):
+    """The design `doc_name` closed."""
+    for kept in (_tried, _reasons, _resting, _woken, _done, _since):
+        kept.pop(doc_name, None)

@@ -19,7 +19,7 @@ import threading
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, layout_items, log, my_library, ui_icon, ui_icon_path, warn
+from . import busy, commands, layout_items, log, my_library, ui_icon, ui_icon_path, warn
 from . import my_library_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from .my_library_core import LibraryError
@@ -240,6 +240,7 @@ def _selected():
     return None
 
 
+@busy.says("Reading the library")
 def _waiting(work):
     QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
     try:

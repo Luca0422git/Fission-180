@@ -24,7 +24,7 @@ TURN = 2 * math.pi
 CLEAR = 1e-3  # mm: a crossing nearer to the face's edge than this is not counted on
 DIRECTIONS = ((0.5231, 0.3187, 0.7904), (-0.6377, 0.7219, -0.2690), (0.1873, -0.8351, 0.5172))
 ANALYTIC = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
-_KEEP = 4
+_KEEP = 24
 _READ = []  # [_Skin], newest last
 
 

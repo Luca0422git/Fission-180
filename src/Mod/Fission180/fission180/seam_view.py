@@ -16,8 +16,9 @@ The sensors run before the view is drawn (Coin's delay queue, before the redraw)
 never shows for a frame. Never lets an exception out.
 """
 
-from . import doc_epoch, log, seam_edges, warn
+from . import change_log, doc_epoch, log, seam_edges, warn
 
+_WATCHED = change_log.Kept(errors=False)  # the parts looked at since they last changed (watch)
 EDGE_SET = "SoBrepEdgeSet"
 BIG = 300  # edges: a part with more gets its seams found a moment after its last change
 LATER_MS = 300
@@ -359,10 +360,12 @@ def _detach(key):
 
 def watch(doc):
     """Sensors on every part of `doc` (once each), its seams cut out now."""
-    for obj in list(doc.Objects):
+    for obj in _WATCHED.due(doc, doc.Objects):
         try:
             if _wanted(obj):
                 _attach(obj)
+                if (doc.Name, obj.Name) not in _STATE["sensors"]:
+                    _WATCHED.forget(doc.Name, [obj.Name])  # (not drawn yet: looked at again)
         except Exception as exc:
             warn("seam lines: %s" % exc)
 
@@ -510,5 +513,6 @@ def enable():
 def disable():
     """Off: the sensors go (FreeCAD draws the seams again at its next redraw of a part)."""
     _STATE["on"] = False
+    _WATCHED.forget()
     for key in list(_STATE["sensors"]):
         _detach(key)

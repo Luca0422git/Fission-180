@@ -85,7 +85,7 @@ def _of_shape(shape):
         for piece in shape["pieces"]:
             if piece["kind"] == "spline":
                 corners.append(piece["points"][0])
-                curves.append({"kind": "spline", "inner": piece["points"][1:-1]})
+                curves.append({"kind": "spline", "inner": piece["points"][1:-1], "smooth": piece.get("smooth")})
                 continue
             corners.append(piece["from"])
             if piece["kind"] == "line":
@@ -632,12 +632,33 @@ def _fitted(runs, closed=False):
         places = sorted(places + more)
 
 
-def spline(points, closed):
-    """The language's curve through points."""
+def spline(points, closed, ends=None):
+    """The language's curve through points. ends: the directions it has to take there (shapes.smooth_ends)."""
     from ..ai import spline_def, spline_fit
 
-    made = spline_fit.through(points, closed=closed)
+    made = spline_fit.through(points, closed=closed, ends=ends)
     return spline_def.build(made, lambda p: App.Vector(p[0], p[1], 0))
+
+
+def _bent(curve):
+    """Is it a spline that is more than a line between two points?"""
+    return curve["kind"] == "spline" and bool(curve["inner"] or curve.get("smooth"))
+
+
+def _smooth_ends(loop):
+    """The directions that `smooth:` asks of the splines of a Loop, one entry for each curve."""
+    if not any(curve.get("smooth") for curve in loop.curves):
+        return [None] * len(loop.curves)
+    row, n = [], len(loop.curves)
+    for k, curve in enumerate(loop.curves):
+        a, b = _flat(loop.corners[k]), _flat(loop.corners[(k + 1) % n])
+        if curve["kind"] == "spline":
+            row.append(([a] + [_flat(p) for p in curve["inner"]] + [b], curve.get("smooth")))
+        elif curve["kind"] == "arc":
+            row.append(shapes.arc_between(curve["center"], a, b, curve["ccw"]))
+        else:
+            row.append(shapes.Line(a, b))
+    return shapes.smooth_ends(row, True)
 
 
 def _geometry(loop):
@@ -651,13 +672,13 @@ def _geometry(loop):
         return [sized.ellipse(loop.sizes)]
     if not loop.corners:  # (one closed curve)
         return [curve["curve"] for curve in loop.curves]
-    out, n = [], len(loop.curves)
+    out, n, ends = [], len(loop.curves), _smooth_ends(loop)
     for k, curve in enumerate(loop.curves):
         a, b = _flat(loop.corners[k]), _flat(loop.corners[(k + 1) % n])
-        if curve["kind"] == "line" or (curve["kind"] == "spline" and not curve["inner"]):
+        if curve["kind"] == "line" or (curve["kind"] == "spline" and not _bent(curve)):
             out.append(Part.LineSegment(App.Vector(*a, 0), App.Vector(*b, 0)))
         elif curve["kind"] == "spline":
-            out.append(spline([a] + [_flat(p) for p in curve["inner"]] + [b], False))
+            out.append(spline([a] + [_flat(p) for p in curve["inner"]] + [b], False, ends[k]))
         elif curve["kind"] == "arc":
             (cx, cy), (p, q) = curve["center"], (a, b) if curve["ccw"] else (b, a)
             r = (math.dist((cx, cy), p) + math.dist((cx, cy), q)) / 2.0
@@ -685,6 +706,7 @@ class Drawing:
         self.plan = Plan(step)
         self.curves = []  # [Part curve, is it construction]
         self.shown = []  # the splines whose fit points are shown: numbers in self.curves
+        self.beside = {}  # {such a number: the curves it goes on from without a corner (smooth:), None: it does not}
         self.held = []  # (kind, places, value, name, formula)
         self.notes, self.crossings, self.where = [], None, []
 
@@ -874,6 +896,10 @@ class Drawing:
         for k, one in enumerate(geometry):
             if isinstance(one, Part.BSplineCurve) and loop.curves[k]["kind"] == "spline":
                 self.shown.append(drawn[k])
+                smooth = loop.curves[k].get("smooth")
+                if smooth:  # (the curves whose direction it follows at its start and its end)
+                    self.beside[drawn[k]] = [drawn[k - 1] if smooth != "end" else None,
+                                             drawn[(k + 1) % n] if smooth != "start" else None]  # fmt: skip
         if loop.sizes is not None and loop.like is None:
             sized.hold(self, loop, joints)
         elif loop.tie:
@@ -917,7 +943,7 @@ class Drawing:
                         self._middle_of_half(copy)
                     else:
                         self._hold("Equal", [(original, 0), (copy, 0)])
-            elif curve["kind"] == "spline" and curve["inner"]:
+            elif _bent(curve):
                 for i, point in enumerate(curve["inner"], start=1):
                     self._tied(loop, ("fit", original, i), ("fit", copy, i))
                 for end in (1, -2):
@@ -935,7 +961,7 @@ class Drawing:
         self._meet(joints)
         tag = 0
         for k, curve in enumerate(curves):
-            if curve["kind"] != "spline" or not curve["inner"]:
+            if not _bent(curve):
                 continue
             for end, i in ((k, 0), ((k + 1) % n, -1)):
                 if not driven[end] and not fixed[end]:
@@ -950,7 +976,7 @@ class Drawing:
                 self._hold("Block", [("pole", drawn[k], end)])
         for k, curve in enumerate(curves):
             a, b = k, (k + 1) % n
-            straight = curve["kind"] == "line" or (curve["kind"] == "spline" and not curve["inner"])
+            straight = curve["kind"] == "line" or (curve["kind"] == "spline" and not _bent(curve))
             whole = straight or curve["kind"] == "given"
             if whole and a != b and not (driven[a] or driven[b] or fixed[a] or fixed[b]):
                 self._hold("Block", [(drawn[k], 0)])

@@ -31,6 +31,13 @@ def looked_at(pairs):
         yield pair
 
 
+def safe_point():
+    """Between two long calls for one pair: the AI's Stop is heard here."""
+    from .ai import progress
+
+    progress.step()
+
+
 def reset_counts():
     for key in COUNTS:
         COUNTS[key] = 0
@@ -123,6 +130,8 @@ def _face_box(face):
     try:
         if kind == "Plane":
             poles = [p for e in face.Edges for p in e.Curve.toBSpline(*e.ParameterRange).getPoles()]
+        elif kind == "BSplineSurface":  # (its own: toNurbs copies the edges too, 0.3 s for a face cut by many)
+            poles = [p for row in face.Surface.getPoles() for p in row]
         else:
             poles = [
                 p for f in face.toNurbs().Faces for row in f.Surface.getPoles() for p in row

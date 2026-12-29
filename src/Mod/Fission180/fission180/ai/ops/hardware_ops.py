@@ -148,7 +148,7 @@ def _say_where(self, feature, pick):
         return
     import FreeCAD as App
 
-    from fission180 import analysis, bodies, components, hardware, hardware_core, joints
+    from fission180 import analysis, bodies, components, hardware, hardware_core, joints, overlap_look
     from fission180.ai import assembly_facts as facts
 
     options = hardware.read(feature)[1]
@@ -191,14 +191,15 @@ def _say_where(self, feature, pick):
         and b.Name not in skip
         and not any(components.is_inside(b, p) or components.container_of(b) is p for p in parts)
     ]
-    for part in parts[:12]:
-        for own in components.bodies_in(self.doc, part):
-            shape = bodies.global_shape(own)
-            for other in others:
-                pairs = analysis.interference(
-                    [(part.Label, shape), (other.Label, bodies.global_shape(other))]
-                )
-                hits += [(a, b, v) for a, b, v, _s in facts.split_pairs(pairs)[0]]
+    own = [
+        (part.Label, overlap_look.of_body(body))
+        for part in parts[:12]
+        for body in components.bodies_in(self.doc, part)
+    ]
+    here = len(own)
+    own += [(other.Label, overlap_look.of_body(other)) for other in others]
+    pairs = analysis.interference(own, wanted=lambda i, j: i < here <= j)
+    hits += [(a, b, v) for a, b, v, _s in facts.split_pairs(pairs)[0]]
     if hits:
         _note(self, "Warning: %s." % facts.overlap_text(hits[:8]))
 

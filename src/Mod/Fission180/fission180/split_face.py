@@ -27,7 +27,7 @@ apart (no tidy-up of faces in one plane: it would merge them again).
 
 import FreeCAD as App
 
-from . import bodies, curves, presspull_core, seam_edges
+from . import bodies, change_log, curves, presspull_core, seam_edges
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "SplitFace"
@@ -213,14 +213,20 @@ def _middle(line):
         return None
 
 
-class _Looks:
-    """The kept answers for one keep_splits pass over a document. Only the steps looked at
-    in this pass are kept for the next (a deleted step's shape is let go)."""
+_LOOKED = change_log.Kept()  # the bodies keep_splits looked at
 
-    def __init__(self, doc):
+
+class _Looks:
+    """The kept answers for one keep_splits pass over a document. Of the steps looked at (`names`),
+    only those asked about in this pass are kept for the next (a deleted step's shape is let go)."""
+
+    def __init__(self, doc, names):
         self.name = doc.Name
         self.old = _LOOKS.get(self.name, {})
-        self.new = _LOOKS[self.name] = {}
+        there = {o.Name for o in doc.Objects}
+        self.new = _LOOKS[self.name] = {
+            key: kept for key, kept in self.old.items() if key[0] not in names and key[0] in there
+        }
 
     def _answer(self, obj, question, lines, shape, work):
         middles = tuple(_middle(line) for line in lines)
@@ -244,6 +250,7 @@ class _Looks:
 def forget_looks(doc_name):
     """Let go of the kept answers of a closed document."""
     _LOOKS.pop(doc_name, None)
+    _LOOKED.forget(doc_name)
 
 
 def keep_splits(doc):
@@ -252,10 +259,10 @@ def keep_splits(doc):
     Called after a recompute (timeline_ops.settle; without the GUI: the observer below).
     The steps that changed (empty: none): the caller recomputes."""
     changed = []
-    looks = _Looks(doc)
-    for body in doc.Objects:
-        if body.TypeId != "PartDesign::Body":
-            continue
+    # (a body nothing changed in since the last look keeps its answers and is not looked at)
+    due = _LOOKED.due(doc, bodies.list_bodies(doc))
+    looks = _Looks(doc, {obj.Name for body in due for obj in body.Group})
+    for body in due:
         lines, seen, always = [], False, False
         for obj in body.Group:
             if "BaseFeature" not in obj.PropertiesList:

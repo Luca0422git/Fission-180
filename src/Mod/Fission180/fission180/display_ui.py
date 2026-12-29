@@ -73,6 +73,7 @@ _STATE = {
     "area": None,
     "camera_timer": None,
     "pending": set(),
+    "changed": set(),  # of these, the designs in which more changed than where components stand
     "armed": False,
 }
 
@@ -255,9 +256,13 @@ def apply_all():
 
 
 # -- per design: hidden edges, ground, object visibility -----------------------------------------
-def schedule(doc):
+def schedule(doc, only_moved=False):
+    """`only_moved`: components stand elsewhere, nothing else changed (a drag asks many times a
+    second)."""
     try:
         _STATE["pending"].add(doc.Name)
+        if not only_moved:
+            _STATE["changed"].add(doc.Name)
     except Exception:
         return
     if not _STATE["armed"]:
@@ -277,10 +282,12 @@ def _run():
             _forget(name)
             continue
         try:
+            changed = name in _STATE["changed"]
             if doc.Recomputing:
-                schedule(doc)
+                schedule(doc, only_moved=not changed)
                 continue
-            draw(doc)
+            _STATE["changed"].discard(name)
+            draw(doc, only_moved=not changed)
         except Exception as exc:
             warn("display settings: %s" % exc)
 
@@ -333,12 +340,14 @@ def _forget(doc_name):
             node.unref()
 
 
-def draw(doc):
-    """Put the display extras of `doc` in order: hidden edges, ground, object visibility."""
+def draw(doc, only_moved=False):
+    """Put the display extras of `doc` in order: hidden edges, ground, object visibility (this one
+    looks at every object of the design: not when components only moved)."""
     from pivy import coin
 
     _detach(doc.Name)
-    apply_visibility(doc)
+    if not only_moved:
+        apply_visibility(doc)
     _draw(doc, coin)
     try:
         _effects(doc)
@@ -852,7 +861,7 @@ class _Watch:
     def slotChangedObject(self, obj, prop):
         try:
             if prop in ("Visibility", "Placement"):
-                schedule(obj.Document)
+                schedule(obj.Document, only_moved=prop == "Placement")
         except Exception:
             pass
 

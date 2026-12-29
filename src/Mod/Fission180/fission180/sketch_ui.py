@@ -11,11 +11,14 @@ If a plane or flat face is already selected, the sketch opens on it at once.
 Esc / Cancel leaves without creating anything.
 """
 
+import contextlib
+import functools
+import re
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import body_visibility, commands, flat_faces, log, pointer, taskui, ui_icon, warn
+from . import body_visibility, busy, commands, flat_faces, log, pointer, taskui, ui_icon, warn
 from . import transactions
 from .compat import QtCore, QtWidgets
 
@@ -745,6 +748,7 @@ def sketch_target(selection=None):
     return None
 
 
+@busy.says("Creating the sketch")
 def create_sketch(body, target):
     """New sketch in `body` attached flat to `target` = (plane or feature, "" or "FaceN").
 
@@ -784,9 +788,9 @@ def create_sketch(body, target):
             target = (components.same_role_plane(body, target[0]), "")
             across = False
     point = _face_point(target)
-    shown = _earliest(target, point, same_outline=True)
-    target = _earliest(target, point)
+    target, shown = _earliest_both(target, point)
     doc = body.Document
+    current = _up_to_date(doc)
     doc.openTransaction("Create Sketch")
     try:
         if _for_a_sketch_body(body, target):
@@ -796,16 +800,60 @@ def create_sketch(body, target):
         sketch = body.newObject("Sketcher::SketchObject", "Sketch")
         sketch.AttachmentSupport = [target]
         sketch.MapMode = "FlatFace"
-        doc.recompute()
+        # (each part of it with what it stands on; the design once, at the end: a step in error, or
+        # any other that waits, was built again up to four times for one new sketch)
+        compute = functools.partial(doc.recompute, [sketch])
+        compute()
         if target[1]:
-            _set_upright(sketch, body)
+            _set_upright(sketch, body, compute)
         if sketch_auto_project.enabled():
-            sketch_auto_project.auto_project(sketch, shown, at=point)
+            sketch_auto_project.auto_project(sketch, shown, at=point, compute=compute)
+        if "Touched" in sketch.State:  # (the edges Auto project took)
+            compute()
+        _holders_rest(sketch, current)
+        doc.recompute()
     except Exception:
         transactions.close(doc, abort=True)
         raise
     transactions.close(doc)
     return sketch
+
+
+def _up_to_date(doc):
+    """Names of the design's objects that have nothing to compute."""
+    return {o.Name for o in doc.Objects if "Touched" not in o.State and "Invalid" not in o.State}
+
+
+def _holders(sketch):
+    """The body `sketch` is in and the components round it."""
+    out, holder = [], sketch.getParentGeoFeatureGroup()
+    while holder is not None and holder not in out:
+        out.append(holder)
+        holder = holder.getParentGeoFeatureGroup()
+    return out
+
+
+def _holders_rest(sketch, current):
+    """What holds `sketch` has nothing to compute for it: a body has the shape of its last step. FreeCAD
+    marks it all the same, and copied the body's shape again and moved every joint on it for each new
+    sketch (1 to 2 s on a detailed part). `current`: what was up to date before."""
+    for holder in _holders(sketch):
+        if holder.Name in current and "Invalid" not in holder.State:
+            holder.purgeTouched()
+
+
+def compute_alone(sketch):
+    """Compute `sketch` and nothing else: True when it is all that waits in the design and no step is made
+    from it. (After an Undo in the open sketch.)"""
+    doc = sketch.Document
+    current = _up_to_date(doc)
+    waiting = {o.Name for o in doc.Objects if "Touched" in o.State}
+    holders = {o.Name for o in _holders(sketch)}
+    if waiting != {sketch.Name} or not holders <= current or {o.Name for o in sketch.InList} - holders:
+        return False
+    doc.recompute([sketch])
+    _holders_rest(sketch, current)
+    return True
 
 
 def _set_upright(sketch, body, compute=None):
@@ -881,13 +929,13 @@ def _across(body, target, shown):
     doc = body.Document
     if name.startswith("Face"):
         binder = components.reference_binder(body, obj, [name])
-        doc.recompute()
+        doc.recompute([binder])
         if binder.Shape.isNull() or not binder.Shape.Faces:
             raise RuntimeError("the face of %s could not be referenced" % obj.Label)
         seen = (binder, "Face1")
         if shown != target:  # the face as a later step left it (a Draft, a fillet round it)
             other = components.reference_binder(body, shown[0], [shown[1]])
-            doc.recompute()
+            doc.recompute([other])
             if not other.Shape.isNull() and other.Shape.Faces:
                 seen = (other, "Face1")
         return (binder, "Face1"), seen, None
@@ -904,7 +952,7 @@ def _across(body, target, shown):
         plane.ViewObject.Visibility = False
     except Exception:
         pass
-    doc.recompute()
+    doc.recompute([plane])
     return (plane, ""), (plane, ""), None
 
 
@@ -940,6 +988,19 @@ def _earliest(target, point=None, same_outline=False):
         return target
 
 
+def _earliest_both(target, point):
+    """(_earliest(target), _earliest(target, same_outline=True)), the history read once."""
+    obj, name = target
+    if not name.startswith("Face") or point is None:
+        return target, target
+    try:
+        from . import hole
+
+        return hole.earliest_faces(obj, name, point)
+    except Exception:
+        return target, target
+
+
 def _face_point(target):
     """A point of the clicked flat face (body coordinates), or None."""
     obj, name = target
@@ -968,6 +1029,7 @@ def _point_on(face):
     return None
 
 
+@busy.says(lambda sketch: "Opening %s" % sketch.Label)
 def open_sketch(sketch):
     Gui.Selection.clearSelection()
     try:  # (FreeCAD hides the sketch while it is open: sketch_mode._show_finished)
@@ -978,8 +1040,11 @@ def open_sketch(sketch):
         warn("sketch: %s" % exc)
     _remember_saved(sketch)  # (before FreeCAD's edit marks the design as changed)
     _no_support_shown(sketch)
-    _set_edit(sketch)
-    show_design_at(sketch)  # (again from sketch_mode for sketches opened elsewhere)
+    was = _computed_content(sketch)
+    with only_shown(sketch.Document):
+        _set_edit(sketch)
+        _as_it_was(sketch, was)
+        show_design_at(sketch)  # (sketch_mode does it for sketches opened elsewhere)
     log("sketch %s opened" % sketch.Label)
 
 
@@ -1039,6 +1104,47 @@ def design_step(sketch):
     return sketch_external.design_step(sketch)
 
 
+@contextlib.contextmanager
+def only_shown(doc):
+    """In this block things are only shown and hidden. FreeCAD counts that as a change of the
+    components they are in, and built every copy of those again, twice, at each Finish Sketch: a
+    component that waited for nothing before waits for nothing after."""
+    waited = {o.Name for o in doc.Objects if "Touched" in o.State}
+    try:
+        yield
+    finally:
+        try:
+            for obj in doc.Objects:
+                if obj.Name in waited or "Touched" not in obj.State:
+                    continue
+                if obj.hasExtension("App::GroupExtension"):
+                    obj.purgeTouched()
+        except Exception as exc:
+            warn("sketch: %s" % exc)
+
+
+def _put_back_only_shown(tv, doc):
+    """The same when Finish Sketch puts back what was shown before (FreeCAD calls tv.restore)."""
+    if "restore" in vars(tv):
+        return
+    put_back = tv.restore
+
+    def restore(*args, **kwargs):
+        vars(tv).pop("restore", None)
+        with only_shown(doc):
+            put_back(*args, **kwargs)
+
+    tv.restore = restore
+
+
+def design_shown(sketch):
+    """True when show_design_at has done its work for this opening of the sketch (noted on the
+    TempoVis, which FreeCAD makes anew each time a sketch opens)."""
+    vp = sketch.ViewObject
+    tv = getattr(vp, "TempoVis", None) if vp is not None else None
+    return getattr(tv, "fission180_design_shown", False)
+
+
 def show_design_at(sketch):
     """While a sketch is open the design shows as it is at the sketch's place in the
     timeline, as Fusion does: a new sketch shows every edit made so far (also when it hangs
@@ -1055,6 +1161,7 @@ def show_design_at(sketch):
         tv = getattr(vp, "TempoVis", None) if vp is not None else None
         if tv is None:
             return  # FreeCAD changed nothing either (its Show module is missing)
+        _put_back_only_shown(tv, sketch.Document)
         place = sketch_external.Place(sketch)  # (the timeline, read once)
         body = _show_own_body_at(sketch, tv, place)
         show, hide = sketch_external.rolled_away(sketch, skip=body, place=place)
@@ -1072,6 +1179,7 @@ def show_design_at(sketch):
                 "sketch %s: the design as it is at the sketch in the timeline (%d shown, "
                 "%d hidden until it closes)" % (sketch.Label, len(show), len(hide))
             )
+        tv.fission180_design_shown = True
     except Exception as exc:
         warn("sketch: could not show the design at the sketch: %s" % exc)
 
@@ -1183,6 +1291,59 @@ def _design_state(sketch):
     )
 
 
+def _computed_content(sketch):
+    """What the sketch about to open is made of; None when it waits to be computed anyway."""
+    try:
+        if "Touched" in sketch.State or not sketch.isValid():
+            return None
+        return [_content(sketch, prop) for prop in _SOLVED if prop in sketch.PropertiesList]
+    except Exception as exc:
+        warn("sketch: %s" % exc)
+        return None
+
+
+# what FreeCAD's solve of the sketch as it opens writes again
+_SOLVED = ("Geometry", "Constraints", "ExternalGeometry", "ExternalGeo", "Placement")
+
+
+def _as_it_was(sketch, was):
+    """FreeCAD solves a sketch as it opens and writes its curves again, so it counted as changed
+    before the person touched it: Finish Sketch then built everything after it again (98 steps
+    of a big design, half a minute, for a look at an early sketch). A sketch whose curves the
+    solve left where they were does not count as changed; any change after this does. `was`:
+    _computed_content before it opened. True when the mark was taken off."""
+    try:
+        if was is None or "Touched" not in sketch.State or not sketch.isValid():
+            return False
+        now = [_content(sketch, prop) for prop in _SOLVED if prop in sketch.PropertiesList]
+        if len(now) != len(was) or not all(_same_but_noise(a, b) for a, b in zip(was, now)):
+            return False
+        sketch.purgeTouched()
+        return True
+    except Exception as exc:
+        warn("sketch: %s" % exc)
+        return False
+
+
+# the drawing layer FreeCAD's window notes on every curve the first time a sketch opens
+_DRAWN = re.compile(rb'\s*<GeoExtension type="SketcherGui::[^>]*/>|(?<=<GeoExtensions) count="\d+"')
+_NUMBER = re.compile(rb"(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)")
+
+
+def _same_but_noise(a, b, tol=1e-9):
+    """Two saved forms with the same words (but for how the curves are drawn), and the same
+    numbers but for the solver's rounding (far below what the kernel tells apart, 1e-7 mm)."""
+    if a == b:
+        return True
+    one, two = (_NUMBER.split(_DRAWN.sub(b"", text)) for text in (a, b))
+    if len(one) != len(two) or one[::2] != two[::2]:
+        return False
+    return all(
+        x == y or abs(float(x) - float(y)) <= tol * max(1.0, abs(float(x)))
+        for x, y in zip(one[1::2], two[1::2])
+    )
+
+
 def _content(obj, prop):
     """The property's saved form (FreeCAD's dump is a zip file whose time changes)."""
     import io
@@ -1254,6 +1415,7 @@ def shown_before_edit(doc_name, name):
     return _SHOWN_BEFORE.pop((doc_name, name), None)
 
 
+@busy.says(lambda sketch: "Opening %s" % sketch.Label)
 def edit_sketch(sketch):
     """Fusion: double-click a sketch in the browser or timeline to edit it. Its body is
     made active first (a sketch of another body would otherwise open in the wrong one)."""
@@ -1426,6 +1588,7 @@ def _then(then, sketch):
         warn("after Create Sketch: %s" % exc)
 
 
+@busy.says("Create Sketch")
 def start(then=None, title="Create Sketch"):
     """Create Sketch: on the selected plane/face at once, else let the user click one.
     `then(sketch)` runs once the sketch is open."""

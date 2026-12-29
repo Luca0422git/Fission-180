@@ -49,7 +49,7 @@ Sketch keys (the SKETCH tab is open):
 | Action | Fission 180 |
 |---|---|
 | Middle drag | Pan |
-| `Shift` + middle drag | Orbit (constrained: turns and tilts, never rolls; Free Orbit in the navigation bar) |
+| `Shift` + middle drag | Orbit (constrained: turns and tilts, never rolls; Free Orbit in the navigation bar); a green dot shows the point it turns about |
 | Wheel | Zoom at the pointer |
 | Double middle click | Fit |
 | `Ctrl` + `Shift` + middle drag | Zoom by dragging |

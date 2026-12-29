@@ -80,7 +80,23 @@ class Design(jointing.Joints, design_files.Files):
             for name, part in self.homes.items():
                 self.used[name] = part
         self.doc.recompute()
+        self._in_error()
         return self
+
+    def _in_error(self):
+        """No step stays in error in silence: each is said, with its part and its line."""
+        lines = {s["key"]: (part, s) for part in self.plan["parts"] for s in part["steps"]}
+        said = {(f["file"], f["line"]) for f in self.findings if f["level"] != "note"}
+        for key, obj in self.ours():
+            if "Invalid" not in obj.State:
+                continue
+            part, step = lines.get(key) or lines.get(key.rpartition(".")[0]) or (None, None)
+            if step is None or (step["file"], step["line"]) in said:
+                continue
+            said.add((step["file"], step["line"]))
+            why = (obj.getStatusString() or "").strip()
+            self.finding(step, "%s: the step %s is in error%s. The part is not whole: open that step, or change the line." % (
+                part["title"], obj.Label, ": " + why if why not in ("", "Valid", "Touched") else ""))  # fmt: skip
 
     def _say(self, text, steps=1):
         self.done += steps

@@ -35,7 +35,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, theme, warn
+from . import busy, log, theme, warn
 from . import sketch_geometry, sketch_point_first, sketch_rings, sketch_solved
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
@@ -889,6 +889,23 @@ def _rest_of_group(doc_name, undo, more):
         warn("undo: %s" % exc)
 
 
+def _up_to_date(doc):
+    """After an Undo / Redo made here: only what its shapes do not say yet is computed (undo_fast)."""
+    from . import undo_fast
+
+    if doc.isTouched() or any("Touched" in o.State for o in doc.Objects):
+        if not undo_fast.settle_without_rebuild(doc) and not _computed_alone(doc):
+            doc.recompute()
+
+
+def _computed_alone(doc):
+    """The open sketch alone was computed (sketch_ui.compute_alone)."""
+    from . import sketch_ui
+
+    sketch = editing_sketch()
+    return sketch is not None and sketch.Document is doc and sketch_ui.compute_alone(sketch)
+
+
 def _one_more_step(doc_name, undo):
     _merging["busy"] = True
     try:
@@ -901,8 +918,7 @@ def _one_more_step(doc_name, undo):
                 doc.redo()
             if not _glued_next(doc) or (undo and not doc.UndoNames):
                 break
-        if doc.isTouched() or any("Touched" in o.State for o in doc.Objects):
-            doc.recompute()
+        _up_to_date(doc)
     except Exception as exc:
         warn("undo: %s" % exc)
     finally:
@@ -929,8 +945,7 @@ def _back_into_sketch(doc_name, name):
         if doc is None or not doc.RedoNames:
             return
         doc.redo()
-        if doc.isTouched() or any("Touched" in o.State for o in doc.Objects):
-            doc.recompute()
+        _up_to_date(doc)
         sketch = doc.getObject(name)
         if sketch is not None and editing_sketch() is not sketch:
             from . import sketch_ui
@@ -997,7 +1012,8 @@ def _start(sketch):
 
         # the design as it is at the sketch's place, never the step it hangs on (a sketch
         # opened by FreeCAD's own commands still had "Show support" on)
-        sketch_ui.show_design_at(sketch)
+        if not sketch_ui.design_shown(sketch):
+            sketch_ui.show_design_at(sketch)
     except Exception as exc:
         warn("sketch mode: %s" % exc)
     try:
@@ -5217,6 +5233,7 @@ def _sides_label():
     return None
 
 
+@busy.says("Finishing the sketch")
 def finish_sketch():
     """Fusion's Finish Sketch: works with a drawing tool running or a value being typed
     (the typed value is kept). False when no sketch is open."""

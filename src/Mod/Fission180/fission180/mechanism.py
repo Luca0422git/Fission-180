@@ -26,6 +26,7 @@ except Exception as _exc:  # pragma: no cover (numpy comes with every FreeCAD bu
     warn("mechanisms are dragged one joint at a time: %s" % _exc)
 
 WORLD = ""  # the fixed body's name
+AGAIN = 4  # times at most a move that came up against a part goes on from there (Mechanism.go)
 
 
 def to_matrix(plc):
@@ -391,11 +392,32 @@ class Mechanism:
         """{part name: its rigid body} of the parts that can move (contact.pairs_between)."""
         return {name: body for name, (_p, body, _seen) in self.parts.items()}
 
-    def go(self, goal, watch=None):
+    def go(self, goal, watch=None, slice=None):
         """mechanism_core's go, stopped where the parts `watch` (contact.Watcher) minds run into
-        each other. Returns the pair that touches there, or None."""
+        each other. Returns the pair that touches there, or None. `slice`: contact.NotYet comes after
+        so many seconds of reading the parts (a big design): nothing has moved then; ask again."""
         if self.bumpers:
-            answer = self.core.go(goal, stride=self.bumpers.stride)
+            from . import contact
+
+            self.bumpers.begin(slice)
+            later = self.watch.later
+            then = (self.core.remember(), self.bumpers.remember()) if later else None
+            try:
+                for _ in range(AGAIN):
+                    stood = self.core.state.q
+                    if later:  # (there first, then what may touch is looked at closely)
+                        self._roughly(goal)
+                    answer = self.core.go(goal, stride=self.bumpers.stride, whole=30 if later else None)
+                    # (it came up against a part: what a pointer that goes there step by step would push
+                    # is pushed too when it is there at once, or was not followed for a while)
+                    if answer == "there" or not self.core.pressed:
+                        break
+                    if float(abs(self.core.state.q - stood).max(initial=0.0)) <= 1e-6 * self.core.size:
+                        break
+            except contact.NotYet:
+                self.core.go_back(then[0])  # (asked again it goes the same way)
+                self.bumpers.go_back(then[1])
+                raise
             return self.core.pressed[0] if answer != "there" and self.core.pressed else None
         touched = []
 
@@ -410,10 +432,24 @@ class Mechanism:
         )
         return touched[0] if answer == "blocked" and touched else None
 
+    def _roughly(self, goal):
+        """go in a big design, looking less often at parts that hardly move against each other; where
+        that ends they are looked at closely, and it was for nothing if they cannot be there."""
+        sure = self.core.state
+        self.bumpers.rough, stuck = True, self.core.stuck
+        try:
+            self.core.go(goal, stride=self.bumpers.stride, whole=60)
+            self.bumpers.rough = False
+            if not self.core.settle_apart():
+                self.core.state = sure
+        finally:
+            self.bumpers.rough, self.core.stuck = False, stuck
+
     def let_go(self):
         """Nothing pulls any more: the joints with a Rest value go back to it, pushing what is in
         their way, as far as the parts let them."""
         self.core.let_go()
+        self.bumpers.begin()
         for _ in range(40):
             before = self.core.state.q.copy()
             self.core.go(self.core.nothing(), stride=self.bumpers.stride)

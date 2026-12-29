@@ -21,7 +21,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import warn
+from . import change_log, warn
 from .neon_scene_core import Live
 
 FILL = Live((0.45, 0.77, 1.0), "pick_fill")  # Fusion-like profile blue
@@ -818,16 +818,26 @@ def shown_part(base, to_global):
 def used_sketches(doc):
     """Names of sketches some extrude-like feature already uses as its profile."""
     used = set()
+    kept = _USES.values(doc)
     for obj in doc.Objects:
-        # Sections: the other profiles of FreeCAD's Loft (they were offered again as unused)
-        for prop in ("Profile", "Profiles", "Sections", "Support"):
-            if prop not in obj.PropertiesList:
-                continue
-            value = getattr(obj, prop)
-            for linked in _linked_objects(value):
-                if linked.isDerivedFrom("Sketcher::SketchObject") and obj is not linked:
-                    used.add(linked.Name)
+        names = kept.get(obj.Name)
+        if names is None:
+            names = kept[obj.Name] = _uses(obj)
+        used.update(names)
     return used
+
+
+_USES = change_log.Kept(errors=False)  # {object: the sketches it has as a profile}
+
+
+def _uses(obj):
+    found = []
+    # Sections: the other profiles of FreeCAD's Loft (they were offered again as unused)
+    for prop in ("Profile", "Profiles", "Sections", "Support"):
+        for linked in _linked_objects(getattr(obj, prop, None)):
+            if linked.isDerivedFrom("Sketcher::SketchObject") and obj is not linked:
+                found.append(linked.Name)
+    return tuple(found)
 
 
 def _linked_objects(value):

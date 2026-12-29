@@ -210,7 +210,7 @@ def set_flat_on_top(depth_range):
 
 
 def on_top(coin):
-    """A node that does nothing on the desktop (every field ignored); while VR draws, vr_scene
+    """A node that does nothing on the desktop (band_off); while VR draws, vr_scene
     makes it put what follows in front of the design (the desktop's own on-top pass). In flat
     mode it does so always (FLAT_ON_TOP)."""
     band = coin.SoDepthBuffer()
@@ -222,9 +222,20 @@ def on_top(coin):
         band.getField("function").setValue(coin.SoDepthBuffer.LESS)
         band.getField("range").setValue(flat[0], flat[1])
         return band
-    for name in ("test", "write", "function", "range"):
-        band.getField(name).setIgnored(True)
+    band_off([band.getField(name) for name in ("test", "write", "function", "range")])
     return band
+
+
+def band_off(fields):
+    """An on_top node's fields (test, write, function, range) as they do nothing: the first three
+    ignored, the range the whole one. Never the range ignored: Coin then writes it into the node each
+    time it draws it, which asks for the next picture, so the view drew without a pause for as long as
+    a handle showed (every dialog with an arrow, 2026-12-28)."""
+    for field in fields[:3]:
+        field.setIgnored(True)
+    if fields[3].getValue().getValue() != (0.0, 1.0):
+        fields[3].setValue(0.0, 1.0)
+    fields[3].setIgnored(False)
 
 
 class PixelScale:

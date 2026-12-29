@@ -9,16 +9,42 @@ KINDS = ("PartDesign::Pad", "PartDesign::Pocket")
 _busy = set()
 
 
+def _new_faces_sound(shape, base):
+    """The merging can only spoil a face that it makes, so those are looked at: FreeCAD's check of the whole solid took
+    half as long again as building it, for every step of a part with some hundred faces. False (look at the whole) for a
+    first step, when a face has a fault, or when the faces leave a gap."""
+    if base is None or base.Shape.isNull() or not all(shell.isClosed() for shell in shape.Shells):
+        return False
+    before = {_look_of(face) for face in base.Shape.Faces}
+    return all(_look_of(face) in before or face.isValid() for face in shape.Faces)
+
+
+def _look_of(face):
+    """The same for a face the step left alone: its box, the length and number of its edges."""
+    box = face.BoundBox
+    sizes = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax, face.Length)
+    return tuple(round(size, 5) for size in sizes) + (face.countElement("Edge"),)
+
+
+def _several_areas(obj):
+    """The step is built from more than one area: listed in the step, or the faces of the profile itself (a helper that
+    holds the areas: the step lists none)."""
+    profile, names = obj.Profile or (None, ())
+    if names or profile is None:
+        return len(names) > 1
+    return len(profile.Shape.Faces) > 1
+
+
 def settle(obj):
     """True when the step's merging was switched off, because it had put a fault into the solid."""
     if obj.TypeId not in KINDS or not getattr(obj, "Refine", False) or (obj.Document.Name, obj.Name) in _busy:
         return False
-    if "Invalid" in obj.State or len((obj.Profile or (None, ()))[1]) < 2:
+    if "Invalid" in obj.State or not _several_areas(obj):
         return False
     shape = obj.Shape
-    if shape.isNull() or not shape.Solids or shape.isValid():
-        return False
     base = getattr(obj, "BaseFeature", None)
+    if shape.isNull() or not shape.Solids or _new_faces_sound(shape, base) or shape.isValid():
+        return False
     if base is not None and not base.Shape.isNull() and not base.Shape.isValid():
         return False  # (the fault was there before)
     key = (obj.Document.Name, obj.Name)

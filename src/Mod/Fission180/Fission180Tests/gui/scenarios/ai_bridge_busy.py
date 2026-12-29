@@ -10,7 +10,9 @@ stands in for the long one (the waits are made short: BUSY_AFTER 1 s, WAIT 2 s):
   * a call that arrives 1.5 s in (the long one has run past BUSY_AFTER) is answered at once that
     Fission 180 is still working on the long call, and is not queued at all;
   * the long call (past WAIT too) is told it may still be working, as before; a call after it
-    runs again.
+    runs again;
+  * a call that arrives while a design is computed waits until that is done: FreeCAD lets timers
+    run in the middle, and a design closed there ended the program (2026-12-29).
 Through the real bridge (http on 127.0.0.1) with the AI connector's own client.
 """
 
@@ -104,6 +106,38 @@ def next_call_runs():
     h.check("... and is the only other one that ran", s["ran"] == ["get_timeline", "inspect_design"], s["ran"])
 
 
+class _Slow:
+    """A step in whose computing the bridge's timer comes round while a call waits."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        from fission180.ai import bridge
+
+        if "inside" in s:
+            return
+        s["inside"] = None
+        _call("inside", "close_design", 0.0)
+        end = time.monotonic() + 20.0
+        while bridge._state["jobs"].empty() and time.monotonic() < end:
+            time.sleep(0.01)  # input pace: until the bridge's thread has the call
+        s["came"] = not bridge._state["jobs"].empty()
+        bridge._pump()
+        s["inside"] = (list(s["ran"]), obj.Document.Recomputing)
+
+
+def call_during_a_recompute():
+    doc = App.newDocument("Computed")
+    _Slow(doc.addObject("App::FeaturePython", "Slow"))
+    before = list(s["ran"])
+    doc.recompute()
+    h.check("a call came while the design was computed", s.get("came") is True, s)
+    h.check("... and did not run then", s["inside"] == (before, True), s["inside"])
+    h.wait_for(lambda: "inside" in s["answers"], "its answer", timeout_s=30)
+    h.check("... but right after", s["ran"] == before + ["close_design"], s["ran"])
+
+
 def stop():
     from fission180 import preferences_ui
     from fission180.ai import bridge, bridge_core, executor
@@ -115,4 +149,4 @@ def stop():
     h.check("no pop-up left", not h.popups(), h.popups())
 
 
-h.run("ai_bridge_busy", [setup, long_call_and_two_more, next_call_runs, stop], paced_by="state")
+h.run("ai_bridge_busy", [setup, long_call_and_two_more, next_call_runs, call_during_a_recompute, stop], paced_by="state")

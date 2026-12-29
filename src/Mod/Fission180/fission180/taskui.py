@@ -27,7 +27,7 @@ import weakref
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import drag_guard, increments, log, warn
+from . import busy, drag_guard, failed_steps, increments, log, warn
 from .shown_names import fit_names, shown_name  # noqa: F401  (taskui.shown_name)
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -211,6 +211,7 @@ def type_key(obj):
     return "Fission180::" + kind if kind else obj.TypeId
 
 
+@busy.says(lambda obj: "Opening %s" % getattr(obj, "Label", "the step"))
 def edit_object(obj):
     """Open the right dialog for an existing feature (Fusion: double-click in the
     timeline). Finishes whatever is open first."""
@@ -841,7 +842,8 @@ def _with_refused_values(accept):
         held = _held_note(self) if not running else None
         running.append(accept)
         try:
-            done = accept(self, *args, **kwargs)
+            with busy.doing(_words_for(self, "working out the shape")):
+                done = accept(self, *args, **kwargs)
         finally:
             running.remove(accept)
         if held is not None:
@@ -851,6 +853,11 @@ def _with_refused_values(accept):
         return done
 
     return wrapped
+
+
+def _words_for(dialog, what):
+    """What the "it is working" line says while the dialog computes: "Extrude: working out the shape"."""
+    return "%s: %s" % (getattr(dialog, "title", "") or "The step", what)
 
 
 def _held_note(dialog):
@@ -2413,6 +2420,8 @@ def _end_transaction(doc, abort=False):
         preview._parameters_ended(doc, ok=True)  # an unused one it made goes, in this step
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         preview.catch_up(doc)  # the steps after the marker waited: rebuilt in this undo step
+        if edit_rollback.give_up(doc):
+            return
         if preview._bakes(doc):
             return
     if abort:
@@ -2580,6 +2589,12 @@ class Panel:
             undo_leftover.install()
         except Exception as exc:
             warn("undo step watch: %s" % exc)
+        try:  # (before its undo step: Cancel with nothing done must not build the design again)
+            from . import preview
+
+            preview.dialog_opened(doc, in_step=doc.Name == _OPEN_STEP["doc"])
+        except Exception as exc:
+            warn("what the dialog changes: %s" % exc)
         if doc.Name != _OPEN_STEP["doc"]:  # (in_open_step: this dialog's step is open already)
             doc.openTransaction(transaction)
         try:  # nothing made by this dialog's boxes yet (parameters.read_in_dialog)
@@ -2855,7 +2870,8 @@ class Panel:
         held = button_held()
         started = time.perf_counter()
         try:
-            self._recompute()
+            with busy.doing(_words_for(self, "working out the preview")):
+                self._recompute()
         except Exception as exc:
             warn("preview: %s" % exc)
         try:  # the words about a typed value that is none stay through the rebuild
@@ -2913,7 +2929,7 @@ class Panel:
             return
         state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state:
-            text = obj.getStatusString() if hasattr(obj, "getStatusString") else "Invalid result"
+            text = failed_steps.why(obj) if hasattr(obj, "getStatusString") else "Invalid result"
             self.message.setText("⚠ " + text)
         else:
             self.message.setText("")
@@ -2928,7 +2944,7 @@ class Panel:
         from . import preview
 
         self._timer.stop()
-        preview.recompute(self.doc)  # the steps after the marker catch up as the step closes
+        preview.recompute_changed(self.doc)  # the steps after the marker catch up as the step closes
         obj = self.feature()
         if obj is not None and "Invalid" in list(obj.State):
             self.show_status()
@@ -2939,11 +2955,15 @@ class Panel:
         log("%s done" % self.title)
         return True
 
+    @busy.says(lambda self: _words_for(self, "putting the design back"))
     def reject(self):
+        from . import preview, undo_fast
+
         self._timer.stop()
         self.cleanup()
         _end_transaction(self.doc, abort=True)
-        self.doc.recompute()
+        if not undo_fast.after_cancel(self.doc) and not preview.nothing_changed(self.doc):
+            self.doc.recompute()
         self._close()
         return True
 
@@ -3013,7 +3033,7 @@ class Panel:
             # dialog that closed its step itself still gets the marker back after an edit
             from . import edit_rollback, preview
 
-            edit_rollback.restore(self.doc)
+            edit_rollback.restore(self.doc, always=True)
             if preview.holding(self.doc):
                 preview.catch_up(self.doc)
         except Exception as exc:

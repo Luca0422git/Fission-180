@@ -14,17 +14,29 @@ whole design is read only when the key changed, and at least every SAFETY second
 something changed without a signal (a flag FreeCAD sets without telling anyone). An
 explicit refresh() (after a command, from a test) still always reads the design.
 
+A read that finds nothing new is wasted, and on a big design each one is a hitch (a person's
+assembly of many components: 0.3 to 0.7 s for each of the two panels, every 5 seconds while it was
+only turned round, 2026-12-28). So the safety read waits longer where a read costs more
+(COST_PAUSE), and never comes in the middle of a drag.
+
 The pure part (Gate: the decision) has no FreeCAD in it and is unit tested
 (test_doc_epoch.py); install() and key() need FreeCAD.
 """
 
 import contextlib
 import time
+import weakref
+
+from . import change_log
 
 SAFETY = 5.0  # seconds: the longest a poll trusts an unchanged key
+COST_PAUSE = 100.0  # ... or so many times what the last read cost, if that is longer (1 %)
+LONGEST = 60.0  # ... but never longer than this
 
 _count = [0]
 _eyes = [0]  # how many of them were only something shown or hidden
+_moved = [None]  # when a component last moved (monotonic)
+_movers = weakref.WeakSet()  # what moves components now, frame by frame (in_motion)
 _undos = [0]  # how many of them were an Undo or a Redo
 _observers = {"app": None, "gui": None}
 
@@ -38,16 +50,78 @@ def bump(*_args):
 # put in or taken out changes Group too)
 _EYES = ("Visibility", "_GroupTouched")
 
+# what never makes a step be computed again: its eye, its name, its look
+_NO_WORK = _EYES + ("Label", "Fission180Appearance")
+_named = [None]  # the names of the objects changed since name_changes() (None: nobody asked)
 
-def _changed_object(_obj=None, prop=None):
+
+def name_changes():
+    """From now on the changed objects are noted by name: changed_names()."""
+    _named[0] = set()
+
+
+def changed_names():
+    """The names of the objects (of any design) in which something that a step is computed from may have
+    changed since name_changes(); None: not known."""
+    return _named[0] if installed() else None
+
+
+def _changed_object(obj=None, prop=None):
+    if prop in _KEPT:
+        return
     _count[0] += 1
     if prop in _EYES:
         _eyes[0] += 1
+    elif prop == "Placement" and getattr(obj, "TypeId", "") == "App::Part":
+        _moved[0] = time.monotonic()
+    change_log.changed(obj, prop)
+    if _named[0] is not None and prop not in _NO_WORK:
+        try:
+            _named[0].add(obj.Name)
+        except Exception:
+            _named[0] = None  # (then nobody relies on it)
+
+
+# FreeCAD keeps the shape it put together for a component (reading a component's Shape does it) in a
+# hidden property that it adds then: a look at the design, no change of it. (The pointer moving along
+# the timeline of many components had both panels read the whole design at every icon.)
+_KEPT = ("_Part_ShapeCache",)
+
+
+def _property(obj=None, prop=None):
+    if prop not in _KEPT:
+        _count[0] += 1
+        change_log.changed(obj, prop)
+
+
+def _telling(told):
+    """A slot that counts and passes what happened on to the log of changes."""
+
+    def slot(obj=None, *_args):
+        _count[0] += 1
+        told(obj)
+
+    return slot
+
+
+def _document(doc=None, prop=None):
+    _count[0] += 1
+    change_log.document_changed(doc, prop)
+
+
+def _new_or_closed(doc=None, *_args):
+    _count[0] += 1
+    change_log.closed(doc)
 
 
 def _undone(*_args):
     _count[0] += 1
     _undos[0] += 1
+
+
+def _opened(doc=None, *_args):
+    _count[0] += 1
+    change_log.everything(doc)
 
 
 def value():
@@ -62,26 +136,45 @@ def undos():
 
 class Gate:
     """Should a poll read the design? ready(key) is True when the key differs from the one
-    of the last read, or the last read is older than `safety` seconds; done(key) records a
-    read. Pure Python (the clock can be given, for the tests)."""
+    of the last read, or the last read is older than `safety` seconds (longer where a read costs
+    much, and not while a mouse button is held); done(key, cost) records a read and the seconds it
+    took. Pure Python (the clock and the buttons can be given, for the tests)."""
 
-    def __init__(self, safety=SAFETY, clock=time.monotonic):
+    def __init__(self, safety=SAFETY, clock=time.monotonic, held=None):
         self.safety = safety
         self.clock = clock
+        self.held = held if held is not None else _button_held
         self.key = None
         self.at = None
+        self.cost = 0.0
 
     def ready(self, key):
         if self.at is None or key != self.key:
             return True
-        return self.clock() - self.at >= self.safety
+        wait = max(self.safety, min(LONGEST, COST_PAUSE * self.cost))
+        return self.clock() - self.at >= wait and not self.held()
 
-    def done(self, key):
+    def done(self, key, cost=0.0):
         self.key = key
         self.at = self.clock()
+        self.cost = cost
 
     def forget(self):
         self.key = self.at = None
+
+
+def _button_held():
+    """A mouse button is down (an orbit, a drag): no read that nothing asked for."""
+    try:
+        import FreeCAD as App
+
+        if not App.GuiUp:
+            return False
+        from . import pointer
+
+        return bool(pointer.buttons())
+    except Exception:
+        return False
 
 
 # -- FreeCAD ----------------------------------------------------------------------------------
@@ -104,6 +197,11 @@ _APP_SLOTS = (
     "slotRemoveDynamicProperty",
     "slotFinishSaveDocument",
 )  # (no slotFinishRestoreDocument: FreeCAD has no such Python slot; doc_opened instead)
+_OBJECT_SLOTS = {
+    "slotCreatedObject": change_log.created,
+    "slotDeletedObject": change_log.deleted,
+    "slotRecomputedObject": change_log.recomputed,
+}
 # No slotCreatedObject / slotChangedObject here: FreeCAD calls them with the view provider
 # while it is still being built, and asking for its Python object then fixes that object's
 # type for good as a plain one (PartDesign's makeTemporaryVisible was gone: "Fillet could not
@@ -122,8 +220,15 @@ _GUI_SLOTS = (
 
 def _watcher(slots):
     calls = {name: staticmethod(bump) for name in slots}
-    if "slotChangedObject" in calls:
+    if "slotChangedObject" in calls:  # (the App's watch; the views' passes view providers on)
         calls["slotChangedObject"] = staticmethod(_changed_object)
+        for name, told in _OBJECT_SLOTS.items():
+            calls[name] = staticmethod(_telling(told))
+        for name in ("slotAppendDynamicProperty", "slotRemoveDynamicProperty"):
+            calls[name] = staticmethod(_property)
+        calls["slotChangedDocument"] = staticmethod(_document)
+        for name in ("slotCreatedDocument", "slotDeletedDocument"):
+            calls[name] = staticmethod(_new_or_closed)
     for name in ("slotUndoDocument", "slotRedoDocument"):
         if name in calls:
             calls[name] = staticmethod(_undone)
@@ -142,7 +247,7 @@ def install():
             if App.GuiUp:
                 from . import doc_opened
 
-                doc_opened.on_opened(bump)
+                doc_opened.on_opened(_opened)
     except Exception as exc:
         _info("design change watch: %s" % exc)
     try:
@@ -182,13 +287,38 @@ def held(again):
     return True
 
 
+STILL_AFTER = 0.5  # seconds without a move after which the components stand still again
+
+
+def in_motion(mover, on):
+    """`mover` (a drag, an animation) moves components from now on, or no more. (Kept weakly: one
+    that is lost on the way holds nothing up.)"""
+    if on:
+        _movers.add(mover)
+    else:
+        _movers.discard(mover)
+
+
+def playing():
+    """True while something moves components frame by frame, also between two frames."""
+    return len(_movers) > 0
+
+
+def moving():
+    """True while components move (a drag held still, too). Nothing the browser or the timeline
+    shows depends on where a component stands, but each move counted as a change: in a design of
+    2500 objects they read it again and again under a drag, half a second each time (2026-12-28).
+    They look once it stands."""
+    return playing() or (_moved[0] is not None and time.monotonic() - _moved[0] < STILL_AFTER)
+
+
 def busy():
-    """True while a document recomputes or is being opened. FreeCAD keeps the window alive
+    """True while components move, a document recomputes or is being opened. FreeCAD keeps the window alive
     during a long recompute (and while reading a file) by running Qt's events from inside
     it, so the panels' polls came in the middle of one and read a half-built design every
     tick (33 browser and 35 timeline reads, 4 s of a 20 s edit of a 120-step design; 30 reads
     while opening it); they wait for the end instead."""
-    if _HELD[0]:
+    if _HELD[0] or moving():
         return True
     try:
         import FreeCAD as App

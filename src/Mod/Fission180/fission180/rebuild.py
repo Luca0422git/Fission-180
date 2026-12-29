@@ -89,8 +89,10 @@ _HIDDEN = {}  # document name -> {reference name: original's name}: hidden while
 def references(doc):
     if doc is None:
         return []
+    from . import change_log
+
     return sorted(
-        (o for o in doc.Objects if getattr(o, "Fission180Type", "") == REFERENCE),
+        (o for o in change_log.typed(doc) if getattr(o, "Fission180Type", "") == REFERENCE),
         key=lambda o: o.ID,
     )
 

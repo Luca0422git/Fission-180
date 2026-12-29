@@ -9,7 +9,11 @@ import difflib
 import math
 import re
 
-VERSION = "2"  # the one version of the language that is read here
+from . import units
+
+VERSIONS = ("2", "3")  # of the language, that are read here
+VERSION = VERSIONS[-1]
+FIRST_LINE = " or ".join('"partdown %s"' % v for v in VERSIONS)
 MAX_TEXT = 2000000  # characters in one file (25,000 points of a skin are 0.6 million)
 MAX_WORDS = 400000  # words, numbers and signs in one file (those 25,000 points are 0.2 million)
 MAX_NESTING = 40  # brackets in brackets
@@ -167,17 +171,17 @@ class Text:
         self.words, self.comments, self.alone = [], {}, set()
 
 
+_NUMBER = r"(?:\d+(?:\.(?!\.)\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
 _UNIT = "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True))
-_WORD = re.compile(
-    r"""(?P<space>[ \t\f\v\u00a0]+)
+_WORDS = r"""(?P<space>[ \t\f\v\u00a0]+)
       | (?P<comment>//[^\n]*)
       | (?P<line>\n)
-      | (?P<num>(?:\d+(?:\.(?!\.)\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(?:[ \t]*(?P<unit>UNITS)(?![A-Za-z0-9_]))?
+      | (?P<num>NUMBER)(?:[ \t]*(?P<unit>UNITS)(?![A-Za-z0-9_]))?
       | (?P<name>[A-Za-z_][A-Za-z0-9_]*)
       | (?P<str>"(?:[^"\\\n]|\\.)*")
-      | (?P<op>\.\.|==|<=|>=|[-+*/&=<>:,.~(){}\[\]])""".replace("UNITS", _UNIT),
-    re.VERBOSE,
-)
+      | (?P<op>\.\.|==|<=|>=|[-+*/&=<>:,.~(){}\[\]])""".replace("NUMBER", _NUMBER)
+_WORD = re.compile(_WORDS.replace("UNITS", _UNIT), re.VERBOSE)
+_WORD_3 = re.compile(_WORDS.replace("(?:[ \\t]*(?P<unit>UNITS)(?![A-Za-z0-9_]))?", ""), re.VERBOSE)
 # A line that begins like this is never the inside of a bracket: something above is not closed.
 _STARTS = re.compile(
     r"[ \t]*(?:[a-z_][a-z0-9_]*[ \t]*=(?!=)"
@@ -201,11 +205,12 @@ def clean(source):
     return source.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
 
 
-def words(source):
-    """The Text of a cleaned source. Raises Trouble where a character means nothing."""
+def words(source, said="2"):
+    """The Text of a cleaned source in this version of the language. Raises Trouble where a character means
+    nothing."""
     out = Text(source)
     add = out.words.append
-    match = _WORD.match
+    match = (_WORD if said == "2" else _WORD_3).match
     at, line, length, off = 0, 1, len(source), False
     open_ = []  # the brackets that are open
     begins = True  # nothing but blanks stood on this line yet
@@ -238,7 +243,10 @@ def words(source):
             begins, off, at = True, False, end
             continue
         elif kind in ("num", "unit"):
-            add(Word("num", float(found.group("num")), line, at, end, found.group("unit"), off))
+            unit = found.groupdict().get("unit")
+            if said != "2":  # (any combination of units: units.py)
+                unit, end = units.read(source, end)
+            add(Word("num", float(found.group("num")), line, at, end, unit, off))
         elif kind == "op":
             value = found.group()
             if value in "([{":
