@@ -24,10 +24,10 @@ KINDS = {
 }
 
 
-def lost(doc):
-    """The objects of these kinds that have no Python part."""
+def lost(doc, among=None):
+    """The objects of these kinds that have no Python part (among: only these are looked at)."""
     found = []
-    for obj in doc.Objects:
+    for obj in doc.Objects if among is None else among:
         if "Proxy" not in obj.PropertiesList or obj.Proxy is not None:
             continue
         if getattr(obj, "Fission180Type", "") in KINDS:
@@ -35,11 +35,11 @@ def lost(doc):
     return found
 
 
-def adopt(doc):
+def adopt(doc, among=None):
     """Gives them back. Returns their names. Never raises."""
     done = []
     try:
-        for obj in lost(doc):
+        for obj in lost(doc, among):
             module, name, words = KINDS[obj.Fission180Type]
             try:
                 getattr(importlib.import_module("fission180." + module), name)(obj)
@@ -61,9 +61,10 @@ def adopt(doc):
 
 
 def install():
-    """After every design that is opened (once)."""
+    """After every design that is opened, and for what is copied in from one that was not (once)."""
     from . import doc_opened
 
     doc_opened.on_opened(adopt)
+    doc_opened.on_copied(adopt)
 
 

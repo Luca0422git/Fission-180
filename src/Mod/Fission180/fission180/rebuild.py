@@ -2834,6 +2834,8 @@ class _Watch:
     def slotCreatedDocument(self, doc):
         self.closing.discard(doc.Name)
 
+    slotChangedObjectProperties = ("Placement",)
+
     def slotChangedObject(self, obj, prop):
         """A component (or a body) moved: the references of the rebuilds in it follow on
         the screen (reference_shape follows by itself)."""

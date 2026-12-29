@@ -867,6 +867,8 @@ class _Watch:
         except Exception:
             pass
 
+    slotChangedObjectProperties = ("Visibility", "Placement")
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop in ("Visibility", "Placement"):

@@ -745,6 +745,8 @@ class _AppObserver:
     """Changes to the open sketch (new curves, constraints) refresh the shading,
     the display options and open the dimension box. Only schedules work."""
 
+    slotChangedObjectProperties = ("Geometry", "Constraints", "ExternalGeo", "Placement")
+
     def slotChangedObject(self, obj, prop):
         session = _state["session"]
         if session is None or session.closed:

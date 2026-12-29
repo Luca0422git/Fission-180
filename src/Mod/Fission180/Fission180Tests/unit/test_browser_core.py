@@ -496,6 +496,24 @@ class SecondClickTests(unittest.TestCase):
         self.assertFalse(core.second_click(None, "body", None, [], True, self.KINDS))
 
 
+class RowChanges(unittest.TestCase):
+    """row_changes: which rows come and go when the panel's rows follow another tree."""
+
+    def test_plans(self):
+        for have, want, plan in (
+            ("abc", "abc", ([], [])),
+            ("abc", "ac", ([1], [])),
+            ("ac", "abc", ([], [1])),
+            ("abc", "xbcy", ([0], [0, 3])),
+            ("", "ab", ([], [0, 1])),
+            ("ab", "", ([0, 1], [])),
+            ("abc", "acb", None),  # (others in front of each other: made again)
+            ("aab", "ab", None),  # (one key twice: which of them is it?)
+            ("ab", "abb", None),
+        ):
+            self.assertEqual(core.row_changes(list(have), list(want)), plan, (have, want))
+
+
 if __name__ == "__main__":
     unittest.main()
 

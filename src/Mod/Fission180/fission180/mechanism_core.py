@@ -636,7 +636,10 @@ class Mechanism:
     def _apart(self, state):
         """_correct, and no part run into another: what was looked at and found too close is
         pushed out of the way, as far as its joints let it."""
-        ok, state = self._correct(state)
+        return self._cleared(*self._correct(state))
+
+    def _cleared(self, ok, state):
+        """The looking of `_apart`, from what `_correct` said."""
         if self.bumpers is None:
             return ok, state
         for _ in range(4):
@@ -716,7 +719,9 @@ class Mechanism:
                     break
                 # as near as this way leads: is it only balanced there (a crank in line)?
                 found = None
-                if escapes < 3 and not self._still_stuck(state, e):
+                # (on the rough way there it is left to the close look that follows)
+                rough = self.bumpers is not None and self.bumpers.rough
+                if escapes < 3 and not rough and not self._still_stuck(state, e):
                     found = self._escape(state, goal, cost)
                 if found is None:
                     self.stuck = (state.q, e)
@@ -930,24 +935,44 @@ class Mechanism:
         if not 0 < ways.shape[1] <= 6:
             return None
         home = self._home(state)
+
+        def left(there):
+            e, _jac = goal(there)
+            return float(e @ e)
+
+        def gone(there, step):
+            return float(np.abs(there.q - state.q).max()) >= 0.2 * float(np.abs(step).max())
+
+        slack = 1e-6 * cost + (1e-6 * self.size) ** 2
         tries = [ways[:, i] for i in range(ways.shape[1])]
         if ways.shape[1] == 2:
             tries += [ways @ np.array([1.0, 1.0]), ways @ np.array([1.0, -1.0])]
         best = None
-        for way in tries:
+        for n, way in enumerate(tries):
             most = float(np.linalg.norm(state.twists[:, :3] @ way, axis=1).max())
             far = float(np.abs(way).max())
             reach = min(math.radians(3.0) / most if most > 1e-12 else 1e9, 0.02 * self.size / far)
             for sign in (1.0, -1.0):
                 step = way * reach * sign
-                ok, there = self._apart(self._moved(state, step))
+                ok, there = self._correct(self._moved(state, step))
+                if self.bumpers is not None:
+                    # (a look at the parts takes long in a big design, and says no more where it leads
+                    # away from the goal, or back to where it stands because they are in the way. The last
+                    # place is looked at all the same: from what is seen there the next move finds its way
+                    # past a part that can give way)
+                    away = left(there) - cost > slack
+                    if ways.shape[1] == 1:
+                        if away or not gone(there, step):
+                            continue
+                    elif away and (n < len(tries) - 1 or sign > 0.0):
+                        continue
+                    ok, there = self._cleared(ok, there)
                 if not ok or self._turned(state, there) > TURN:
                     continue
-                if float(np.abs(there.q - state.q).max()) < 0.2 * float(np.abs(step).max()):
+                if not gone(there, step):
                     continue
-                e, _jac = goal(there)
-                now = float(e @ e)
-                if cost - now <= 1e-6 * cost + (1e-6 * self.size) ** 2:
+                now = left(there)
+                if cost - now <= slack:
                     continue
                 toward = float((there.q - state.q) @ home)
                 if (

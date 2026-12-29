@@ -305,6 +305,8 @@ class _Watch:
         if is_on(doc):
             schedule(doc)
 
+    slotChangedObjectProperties = ("Visibility", "Placement", "Group")
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop in ("Visibility", "Placement", "Group") and is_on(obj.Document):
@@ -714,6 +716,8 @@ class CycleComponentColorCommand:
 class _MarkWatch:
     """A design changed under the marks in a way the browser and the timeline do not draw
     again for by themselves (an undo of Cycle Component Color)."""
+
+    slotChangedObjectProperties = (COLOR_PROP,)
 
     def slotChangedObject(self, obj, prop):
         if prop == COLOR_PROP:

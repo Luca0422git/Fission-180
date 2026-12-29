@@ -1128,7 +1128,7 @@ def _misses(obj, sketch=None):
     return False
 
 
-def heal(doc, opened=False):
+def heal(doc, among=None, opened=False):
     """A design opened: links to sketch areas that FreeCAD lost while it read the file are
     written again. FreeCAD saves its internal name of an area with the link; after an edit of the
     sketch that name can be one it does not make again from the file. The part looked right, the
@@ -1138,12 +1138,13 @@ def heal(doc, opened=False):
     to compute, nothing to save (unless something changed it already). Returns the labels of the
     steps put right. FreeCAD marks the links only after it said that the design is open: this
     runs a moment after that (doc_opened calls twice), and without a window at the first
-    changes; opened: called by who just opened it there (the AI's open_design)."""
+    changes; opened: called by who just opened it there (the AI's open_design). among: only these objects
+    are looked at (copies: FreeCAD reads them in as it reads a file)."""
     healed = []
     try:
         if getattr(doc, "Restoring", False):
             return healed
-        sketches = [o for o in doc.Objects if is_sketch(o)]
+        sketches = [o for o in (doc.Objects if among is None else among) if is_sketch(o)]
     except Exception:
         return healed
     # (the marking itself counts as a change for FreeCAD: an untouched design has no undo steps)
@@ -1377,3 +1378,4 @@ def install():
             from . import doc_opened
 
             doc_opened.on_opened(heal)
+            doc_opened.on_copied(heal)

@@ -1068,7 +1068,10 @@ def _made_from(sketch):
 
 def _refresh(objs):
     """Recompute `objs` only (the shapes they depend on are up to date), document by
-    document. Their own changes are not counted as outside changes: they feed no shape."""
+    document. Their own changes are not counted as outside changes: they feed no shape. One that fails
+    says so in the timeline, as after any recompute (FreeCAD's own words stay out of the Report view)."""
+    from . import timeline_ops
+
     by_doc = {}
     for obj in objs:
         by_doc.setdefault(obj.Document.Name, (obj.Document, []))[1].append(obj)
@@ -1078,7 +1081,8 @@ def _refresh(objs):
         try:
             for obj in group:
                 obj.touch()
-            other.recompute(group)
+            with timeline_ops.quiet():
+                other.recompute(group)
         finally:
             _quiet.difference_update(keys)
 
@@ -1194,7 +1198,7 @@ def settle_without_rebuild(doc, sketch=None):
     if _observer["app"] is None:
         return False
     try:
-        from . import moved_parts
+        from . import instances, moved_parts
 
         led = _ledgers.get(doc.Name)
         if moved_parts.settle_history(doc):  # (components were put back, nothing more)
@@ -1221,6 +1225,7 @@ def settle_without_rebuild(doc, sketch=None):
         drawn = {name for name, _shape, _broken in stale if doc.getObject(name).isDerivedFrom("Sketcher::SketchObject")}
         why = "no ledger" if led is None else led.why_not(stale, drawn)
         if not why and led.decision is None:
+            let_eyes_rest(doc)
             return True  # (settled a moment ago)
         if why:
             if led is not None:
@@ -1243,8 +1248,10 @@ def settle_without_rebuild(doc, sketch=None):
             obj.purgeTouched()
         led.decision = None  # once
         try:
+            tried = set()  # (computed just now, and in error or not as they were then)
             if errors:
-                again |= _errors_right(doc, errors, wanted)
+                wrong = _errors_right(doc, errors, wanted)
+                again, tried = again | wrong, errors - wrong
             if sketch is not None and (again or lost) and again | lost <= _made_from(sketch):
                 # (computed here, each Ctrl+Z of a line with a constraint of its own built all that is made from the
                 # sketch: every step in an open sketch but the first starts with the sketch out of date)
@@ -1256,9 +1263,11 @@ def settle_without_rebuild(doc, sketch=None):
             _sketches_again(doc, lost - {obj.Name for obj in again})
             # what depends on the shapes put back but computed something from them that the
             # Undo / Redo could not put back (a drawing view): recomputed, nothing else
+            # (a decal that lost its face was tried twice at Ctrl+Y, 2026-12-29)
             dependents = stale_dependents(doc, restored)
+            dependents = [o for o in dependents if o.Document.Name != doc.Name or o.Name not in tried]
             dependents.extend(o for o in again if o not in dependents)
-            known = {o.Name for o in dependents}
+            known = tried | {o.Name for o in dependents}
             for name, _has_shape, _broken in shown:
                 obj = doc.getObject(name)
                 if obj is not None and obj.Name not in known:
@@ -1275,7 +1284,9 @@ def settle_without_rebuild(doc, sketch=None):
                     obj.touch()  # (the caller's recompute rebuilds the design as before)
             stats["rebuilt"] += 1
             return False
-        led.settled_at = led.seq
+        instances.note_put_back(doc, restored)
+        let_eyes_rest(doc)  # (what the Undo hides or shows again marked the components around it: nothing is computed
+        led.settled_at = led.seq  # now that would take the marks away. A linked copy stayed so, 2026-12-29)
         stats["skipped"] += 1
         return True
     except Exception:

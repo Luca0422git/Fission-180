@@ -14,7 +14,8 @@
 #            DIR/NEW stays for make_installer.sh (the installer is made from it).
 # appimage:  unpacks the AppImage, replaces the module, packs it again with appimagetool (the
 #            options of package/rattler-build/linux/create_bundle.sh).
-# Both check that the module inside is the new one (its VERSION file) before packing.
+# Both check that the module inside is the new one (its VERSION file) before packing, and put Python's
+# bytecode in (compile_bundle.py: otherwise every start compiled it again, 5 s).
 set -euo pipefail
 
 MODE="${1:-}"
@@ -36,6 +37,7 @@ fail() { echo "[Fission 180] repack_module.sh: $*" >&2; exit 1; }
 MODULE="$(cd "${MODULE}" && pwd)"
 ARCHIVE="$(cd "$(dirname "${ARCHIVE}")" && pwd)/$(basename "${ARCHIVE}")"
 WANT="$(tr -d '[:space:]' < "${MODULE}/VERSION")"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # The one Mod/Fission180 folder below $1, replaced by the new module.
 replace_module() {
@@ -54,6 +56,11 @@ replace_module() {
     echo "[Fission 180] new module: ${target} (${got})"
 }
 
+# Python's bytecode for $2, by the program's own Python $1
+compile_python() {
+    "$1" -I "${HERE}/compile_bundle.py" "$2" || fail "the new module does not compile"
+}
+
 case "${MODE}" in
     portable)
         [ -n "${NAME}" ] && [ -n "${DIR}" ] || fail "portable needs --name and --dir"
@@ -67,6 +74,7 @@ case "${MODE}" in
         mv "${tops[0]}" "${NAME}"
         rmdir unpacked
         replace_module "${NAME}"
+        compile_python "${NAME}/bin/python.exe" "${NAME}"
         rm -f "${NAME}.7z"
         7z a -t7z -mx9 -mmt=on "${NAME}.7z" "${NAME}" -bb0 >/dev/null
         echo "[Fission 180] packed $(pwd)/${NAME}.7z ($(du -h "${NAME}.7z" | cut -f1))"
@@ -79,10 +87,10 @@ case "${MODE}" in
         (cd "${work}" && "${ARCHIVE}" --appimage-extract >/dev/null)
         [ -x "${work}/squashfs-root/AppRun" ] || fail "${ARCHIVE} did not unpack (no AppRun)"
         replace_module "${work}/squashfs-root"
+        compile_python "${work}/squashfs-root/usr/bin/python" "${work}/squashfs-root"
         # the start script too (it is no compiled program: package/rattler-build/linux/AppDir/
         # AppRun, e.g. the system's libdrm first, reaches a patch release this way)
-        here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-        apprun="${here}/../../package/rattler-build/linux/AppDir/AppRun"
+        apprun="${HERE}/../../package/rattler-build/linux/AppDir/AppRun"
         if [ -f "${apprun}" ]; then
             cp "${apprun}" "${work}/squashfs-root/AppRun"
             chmod 755 "${work}/squashfs-root/AppRun"

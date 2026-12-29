@@ -144,10 +144,10 @@ def _opened(doc):
         warn("opened design: %s" % exc)
 
 
-def _generative(doc):
+def _generative(doc, among=None):
     """Generative Design's outcomes whose study was undone go (generative.drop_orphans); a design without any loads nothing for it."""
     try:
-        if any(o.Name.startswith("GenOutcome") for o in doc.Objects):
+        if any(o.Name.startswith("GenOutcome") for o in (doc.Objects if among is None else among)):
             from . import generative
 
             generative.drop_orphans(doc)
@@ -167,6 +167,7 @@ def install():
 
             doc_opened.on_opened(_opened)
             doc_opened.on_opened(_generative)
+            doc_opened.on_copied(_generative)
     except Exception as exc:
         from . import warn
 

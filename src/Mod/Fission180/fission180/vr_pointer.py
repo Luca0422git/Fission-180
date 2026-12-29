@@ -842,13 +842,15 @@ BLIND_WHY = {
 }
 
 
-_BOX = {"key": None, "box": None}  # the last box worked out, for (design, its change count)
+_BOX = {"key": None, "box": None, "left": None}  # the last box worked out, for (design, its change count); what is left
+WAIT = "wait"  # _design_box(): not known yet
+BOX_STEP, BOX_COST = 120, 20  # so many objects are looked at in one picture, one whose box is measured counting for 20
 
 
 def _design_box():
     """(xmin, ymin, zmin, xmax, ymax, zmax) of the shown solids of the active design, or None.
-    Worked out again only after the design changed (doc_epoch): a big design's boxes take
-    time, and the Quest's frames must keep coming."""
+    Worked out again only after the design changed (doc_epoch), a little in each picture, WAIT until it is done: a
+    design of thousands of steps took 50 ms, a jerk in the headset after every change."""
     import FreeCAD as App
 
     doc = App.ActiveDocument
@@ -860,25 +862,37 @@ def _design_box():
         key = (doc.Name, doc_epoch.value()) if doc_epoch.installed() else None
     except Exception:
         key = None
-    if key is not None and _BOX["key"] == key:
-        return _BOX["box"]
-    box = None
-    for obj in doc.Objects:
+    if key is None or _BOX["key"] != key:
+        _BOX.update(key=key, box=None, left=iter(doc.Objects))
+    room = BOX_STEP
+    while _BOX["left"] is not None:
+        if room <= 0 and key is not None:
+            return WAIT
+        obj = next(_BOX["left"], None)
+        if obj is None:
+            _BOX["left"] = None
+            break
+        this = _shown_box(obj)
+        room -= 1 if this is None else BOX_COST
+        box = _BOX["box"]
+        if this is not None:
+            _BOX["box"] = this if box is None else tuple(min(box[i], this[i]) for i in range(3)) + tuple(
+                max(box[i], this[i]) for i in range(3, 6))
+    return _BOX["box"]
+
+
+def _shown_box(obj):
+    """The box of an object's solids as _design_box gives it, None when it has none or is hidden."""
+    try:
         shape = getattr(obj, "Shape", None)
-        vobj = getattr(obj, "ViewObject", None)
-        if shape is None or vobj is None or not getattr(vobj, "Visibility", False):
-            continue
-        try:
-            if shape.isNull() or not shape.Solids:
-                continue
-            b = shape.BoundBox
-        except Exception:
-            continue
-        this = (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax)
-        box = this if box is None else tuple(min(box[i], this[i]) for i in range(3)) + tuple(
-            max(box[i], this[i]) for i in range(3, 6))
-    _BOX["key"], _BOX["box"] = key, box
-    return box
+        if shape is None or not getattr(getattr(obj, "ViewObject", None), "Visibility", False):
+            return None
+        if shape.isNull() or not shape.Solids:
+            return None
+        b = shape.BoundBox
+        return (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax)
+    except Exception:
+        return None
 
 
 def plane_square_mm(view, origin, direction):
@@ -991,6 +1005,7 @@ class Layer:
         self._costs = collections.deque(maxlen=3)  # seconds the last moves took
         self._trail = collections.deque()  # (time, origin mm, direction, pick mm) in the view
         self._now = 0.0  # the VR frame's time (the pointer's clock: _frame_time)
+        self._carry = {"world": None, "time": None, "at": None}  # _carried
         self._shift = False  # this frame's events carry Shift (B held: vr_input.shift)
 
     def _frame_time(self):
@@ -1062,7 +1077,8 @@ class Layer:
         origin = world.to_design(laser.origin)
         direction = world.dir_to_design(laser.direction)
         reach_m = core.pick_reach(self._hit_m, PICK_M)
-        pick_mm = (min(reach_m, DRAW_PICK_M) if _placing_points() else reach_m) * mm_per_m
+        placing = _placing_points()
+        pick_mm = (min(reach_m, DRAW_PICK_M) if placing else reach_m) * mm_per_m
         right = ctx.frame.hands[1]
         self._hand_ray(world, right)
         changes = []  # (button, down) to send this frame
@@ -1080,6 +1096,9 @@ class Layer:
         self._shift = vr_input.shift(right, self._shift, bool(self.held))
         self.pointer.shift = self._shift
         self._remember(now, origin, direction, pick_mm, mm_per_m)
+        if self._carried(world, laser, now) and not (changes or self.held or placing):
+            self._hold_look(ctx, right, laser)
+            return
         if changes or not (self._still(origin, direction, pick_mm, mm_per_m, now) or self._too_soon(now)):
             began = self.timer()
             hit_mm = self.pointer.move(origin, direction, pick_mm)
@@ -1101,6 +1120,33 @@ class Layer:
             else:
                 self.held.discard(button)
             self.pointer.button(button, down)
+        self._stick_zoom(ctx, right, laser, hit_m)
+
+    def _carried(self, world, laser, now):
+        """The design is on its way (held by the grips, turned, zoomed) at more than a resting hand's pace, or was
+        a moment ago: nobody points at anything then, and a look through a big design in every picture is what made
+        it stutter. Not before the first look."""
+        carry = self._carry
+        before, then = carry["world"], carry["time"]
+        carry["time"] = now
+        if before is None or before.state() != world.state():
+            carry["world"] = world.copy()
+        if self._sent is None or not self.inside:
+            carry["at"] = None
+            return False
+        if before is not None and 0.0 < now - then < 1.0:
+            reach = self._hit_m if self._hit_m is not None else 1.0
+            point = vr_math.add(laser.origin, vr_math.mul(laser.direction, reach))
+            if core.carried(before, world, point, now - then):
+                carry["at"] = now
+        return carry["at"] is not None and 0.0 <= now - carry["at"] < core.CARRY_S
+
+    def _hold_look(self, ctx, right, laser):
+        """A picture without a look: the laser is as long as at the last one."""
+        self._blind["since"] = None
+        hit_m = self._hit_m if self._sent[4] is not None else None
+        if hit_m is not None:
+            laser.distance = hit_m
         self._stick_zoom(ctx, right, laser, hit_m)
 
     def _watch_blind(self, now, origin, direction, hit_mm):
@@ -1153,11 +1199,12 @@ class Layer:
         second: only while the laser finds nothing)."""
         watch = self._blind
         if watch["box_at"] is None or not 0.0 <= now - watch["box_at"] < 1.0:
-            watch["box_at"] = now
             try:
-                watch["box"] = self._design_box()
+                box = self._design_box()
             except Exception:
-                watch["box"] = None
+                box = None
+            if box is not WAIT:  # (else the one before goes on, and it is asked again in the next picture)
+                watch["box"], watch["box_at"] = box, now
         box = watch["box"]
         return box is not None and core.ray_meets_box(origin, direction, box, reach)
 

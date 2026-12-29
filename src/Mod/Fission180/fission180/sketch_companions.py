@@ -153,6 +153,8 @@ def _later(doc_name, name):
 class _Observer:
     """A sketch's eye changed: its companions follow (from a Qt timer)."""
 
+    slotChangedObjectProperties = ("Visibility",)
+
     def slotChangedObject(self, obj, prop):
         if prop != "Visibility":
             return

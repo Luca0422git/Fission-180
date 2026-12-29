@@ -60,6 +60,7 @@ on:
       - .github/workflows/fission180-patch-release.yml
       - tools/fission180/patch_release.py
       - tools/fission180/repack_module.sh
+      - tools/fission180/compile_bundle.py
       - tools/fission180/tested_build.py
 
 # A release never waits for a trial run: the push that brings a change of this file to develop starts
