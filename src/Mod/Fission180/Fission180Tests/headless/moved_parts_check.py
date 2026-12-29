@@ -9,7 +9,8 @@ A block grounded, an arm on a hinge, a pasted copy of the arm beside them, dragg
   is one undo step, nothing is left out of date and a recompute afterwards changes nothing.
 2 what was out of date before the drag still is after it.
 3 what is built from where the arm stands follows: a pasted copy of the subassembly the arm is
-  in, its mirror image across a plane, a formula that reads its place.
+  in, its mirror image across a plane, an image of another part across a plane of the arm, a
+  formula that reads its place.
 4 a drag that was called off (Esc) leaves everything as it was, without a recompute.
 5 a joint made while a Step watches is worked out by itself.
 6 contact sets (contact.Watcher): which parts are drawn into each other is asked once, not at every
@@ -174,7 +175,7 @@ def nothing_built():
 
 
 def built_from_it():
-    from fission180 import component_pattern, components, instances, moved_parts
+    from fission180 import component_pattern, components, instances, moved_parts, timeline_ops
 
     # a pasted copy of the unit shows its arm where the original's is
     made = design(parent=True)
@@ -209,6 +210,33 @@ def built_from_it():
     check(moved_parts.stats["why"], "3 a mirror image is a reason to recompute")
     at, seen = middle(made["arm_body"]), middle(image)
     check(near(V(-at.x, at.y, at.z), seen, 1e-4), "3 the mirror image follows", (at, seen))
+    App.closeDocument(doc.Name)
+
+    # a mirror image of the block across a plane of the arm: FreeCAD does not say that the plane goes with the arm
+    made = design()
+    doc, arm = made["doc"], made["arm"]
+    plane = [f for f in arm.Origin.OriginFeatures if f.Role == "XZ_Plane"][0]
+    options = {"pattern_type": "components", "objects": [(made["base"], "")], "plane": (plane, "")}
+    step = component_pattern.build("mirror", options)
+    doc.recompute()
+    image = components.bodies_in(doc, component_pattern.copies(step)[0])[0]
+
+    def across():
+        at, normal = middle(made["base_body"]), arm.Placement.Rotation.multVec(V(0, 1, 0))
+        return at - normal * (2 * normal.dot(at - arm.Placement.Base))
+
+    before = middle(image)
+    check(near(before, across(), 1e-4), "3 mirrored across the arm's plane", (before, across()))
+    drag(made).drop()
+    check(not near(across(), before, 1), "3 the plane goes with the arm", across())
+    check(near(middle(image), across(), 1e-4), "3 ... and the image across it", (middle(image), across()))
+    check(not out_of_date(doc), "3 ... nothing out of date", out_of_date(doc))
+    doc.undo()
+    after_undo(doc)
+    check(near(middle(image), before, 1e-4), "3 ... and its Undo", (middle(image), before))
+    arm.Placement = App.Placement(V(), App.Rotation(V(0, 0, 1), 50))  # (as a joint or the move of a part leaves it)
+    timeline_ops.recompute(doc)
+    check(near(middle(image), across(), 1e-4), "3 ... and after any other move", (middle(image), across()))
     App.closeDocument(doc.Name)
 
     # a formula

@@ -3036,16 +3036,21 @@ def _label(doc, name):
 def roll(doc, tips, title="Roll History Marker", before=None):
     """Set the bodies' Tips (the history marker), one undo step; ``before``: the step
     right after the marker when it stands before a sketch/plane."""
+    from . import marker_roll
+
     install_marker_inserts()
     if not tips:
         if (before or "") == marker_note(doc):
             return False
-        # only sketches, planes or components change sides: no recompute, but an undo step
+        # only sketches, planes or components change sides: nothing is built from these, but an undo step
         # like any marker drag (it had none: Ctrl+Z then undid the step before it)
         _transaction(doc, title)
         try:
-            _set_marker_note(doc, before)
-            show_marker_state(doc)
+            with marker_roll.only_what_changes(doc) as left:
+                _set_marker_note(doc, before)
+                show_marker_state(doc)
+            if left:  # (a component's captured position, what takes a component as one shape)
+                recompute(doc)
         except Exception:
             end_transaction(doc, abort=True)
             raise
@@ -3053,8 +3058,9 @@ def roll(doc, tips, title="Roll History Marker", before=None):
         return True
     _transaction(doc, title)
     try:
-        _set_marker_note(doc, before)
-        _set_tips(doc, tips)
+        with marker_roll.only_what_changes(doc):
+            _set_marker_note(doc, before)
+            _set_tips(doc, tips)
         recompute(doc)
     except Exception:
         end_transaction(doc, abort=True)

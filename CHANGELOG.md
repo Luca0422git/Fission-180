@@ -18,6 +18,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   design with a step in error or a repeated component.
 - **A step that cannot be computed** is no longer tried again and again: changing something else, moving the history marker, suppressing and deleting do
   not wait for it any more. After an Undo it says why it failed, as before.
+- **Moving the history marker**, to a step or back to the end, takes a third to a quarter of the time, and so do Undo and Redo of it.
 - **Drawing in a sketch:** each click answers sooner, also in an early sketch that much is built on. So does Create Sketch on a face.
 - **Hole:** after a click on a face the hole shows in less than half the time.
 - **Undo after pasting or deleting a component with many sketches** is quicker.
@@ -29,6 +30,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Emboss opens at the top of an assembly too:** click the sketch and then a face of any part, and it goes on that part. It said that the part had to
   be made first.
 - **Activate Configuration:** the copies of a component (Mirror, patterns) go along at once when a joint moves that component in the other configuration.
+- **Copies of a component** made across a plane or around an axis of another part go along when that part moves.
 - **A component used as one shape**, in a measurement or a projection, kept its old shape after an Undo or while a dialog was open.
 - **A part that is shown again** has its appearance, not grey, when its opacity was changed while it was hidden.
 
