@@ -13,6 +13,7 @@ C  A window with Cancel (ProgressWindow) says it alone: the line goes while it i
 D  The program is killed: it comes back. Fission 180's end of the pipe closes: the program ends.
 E  Where there is no such program the same line is drawn in the window, at the points where it can be.
    The AI's line turns and counts without the 3D view under it being drawn anew each time.
+   No click and no key arrives while a design is read (hold_input), but a question gets its answer.
 F  Preferences > Show when Fission 180 is working, off: no program, no line."""
 
 import os
@@ -27,6 +28,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
+from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import insert_steps as i
@@ -276,6 +278,31 @@ def in_the_window():
         busy_core.SHOW_S = before
 
 
+def hands_off():
+    """While a design is read no click and no key arrives; a question the work asks is answered."""
+    from fission180 import busy
+
+    box = QtWidgets.QLineEdit(Gui.getMainWindow())
+    asked = QtWidgets.QDialog(Gui.getMainWindow())
+    answer = QtWidgets.QLineEdit(asked)
+    box.show()
+    hold = busy.hold_input()
+    try:
+        QtTest.QTest.keyClick(box, QtCore.Qt.Key_A)
+        h.check("no key arrives while a design is read", box.text() == "", box.text())
+        asked.setModal(True)
+        asked.show()
+        QtTest.QTest.keyClick(answer, QtCore.Qt.Key_B)
+        h.check("a question can be answered", answer.text() == "b", answer.text())
+    finally:
+        asked.close()
+        busy.let_input(hold)
+    QtTest.QTest.keyClick(box, QtCore.Qt.Key_C)
+    h.check("afterwards they arrive again", box.text() == "c", box.text())
+    box.deleteLater()
+    asked.deleteLater()
+
+
 class Paints(QtCore.QObject):
     """How often the 3D view is drawn."""
 
@@ -339,6 +366,7 @@ if sys.platform.startswith("linux") and QtGui.QGuiApplication.platformName() != 
 h.run(
     "busy_line",
     [i.new_design("Busy"), start, slow_design, the_order, compute_all, on_the_screen, unannounced, with_cancel, kill_it,
-     ends_with_us, in_the_window, the_view_is_not_drawn, switched_off],
+     ends_with_us, in_the_window, the_view_is_not_drawn, hands_off,
+     switched_off],
     paced_by="state",
 )
