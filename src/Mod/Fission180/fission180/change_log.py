@@ -145,8 +145,8 @@ def changed(obj, prop=None):
         return
     try:
         doc = obj.Document
-        if doc.Restoring:
-            return  # (being opened: opened() says so once)
+        if doc.Restoring and not getattr(doc, "Importing", False):
+            return  # (being opened: opened() says so once. Copies are read in too, but the design is not)
         if prop in WIDE or (prop is None and obj.TypeId == WIDE_ON):
             _log(doc.Name).ask_direct = True
         if prop in (None, TYPE):  # (made, deleted, a property added or taken away)

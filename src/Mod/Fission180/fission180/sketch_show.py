@@ -289,8 +289,8 @@ class _Watch:
             pass
 
 
-def on_opened(doc):
-    for obj in doc.Objects:
+def on_opened(doc, among=None):
+    for obj in doc.Objects if among is None else among:
         if obj.TypeId == SKETCH and obj.ViewObject is not None and dimensions_shown(obj):
             draw(obj)
 
@@ -303,3 +303,4 @@ def install():
         _STATE["watch"] = _Watch()
         App.addDocumentObserver(_STATE["watch"])
         doc_opened.on_opened(on_opened)
+        doc_opened.on_copied(on_opened)
