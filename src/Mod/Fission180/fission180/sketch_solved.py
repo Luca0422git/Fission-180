@@ -23,6 +23,9 @@ _state = {"observer": None, "solved": 0, "spared": 0}
 
 
 class _Observer:
+
+    slotChangedObjectProperties = WATCHED
+
     def slotChangedObject(self, obj, prop):
         if prop in WATCHED:
             key = _key(obj)

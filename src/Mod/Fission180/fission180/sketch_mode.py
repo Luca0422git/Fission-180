@@ -745,6 +745,8 @@ class _AppObserver:
     """Changes to the open sketch (new curves, constraints) refresh the shading,
     the display options and open the dimension box. Only schedules work."""
 
+    slotChangedObjectProperties = ("Geometry", "Constraints", "ExternalGeo", "Placement")
+
     def slotChangedObject(self, obj, prop):
         session = _state["session"]
         if session is None or session.closed:
@@ -912,25 +914,32 @@ def _up_to_date(doc):
     from . import undo_fast
 
     if doc.isTouched() or any("Touched" in o.State for o in doc.Objects):
-        if not undo_fast.settle_without_rebuild(doc) and not _computed_alone(doc):
+        sketch = editing_sketch()
+        if sketch is not None and sketch.Document is not doc:
+            sketch = None
+        if undo_fast.settle_without_rebuild(doc, sketch) or _computed_alone(sketch):
+            return
+        with undo_fast.rebuilding(doc):  # (no change of its own: the next Ctrl+Z need not build again)
             doc.recompute()
 
 
-def _computed_alone(doc):
-    """The open sketch alone was computed (sketch_ui.compute_alone); what is made from it waits for
-    Finish Sketch."""
-    from . import sketch_ui
+def _computed_alone(sketch):
+    """The open sketch (None: no sketch is open) alone was computed (sketch_ui.compute_alone); what is made
+    from it waits for Finish Sketch."""
+    from . import sketch_ui, undo_fast
 
-    sketch = editing_sketch()
-    return sketch is not None and sketch.Document is doc and sketch_ui.compute_alone(sketch, rest_waits=True)
+    if sketch is None:
+        return False
+    with undo_fast.sketch_alone(sketch):  # (its shape is worked out from what the Undo / Redo put back)
+        return sketch_ui.compute_alone(sketch, rest_waits=True)
 
 
 def _one_more_step(doc_name, undo):
     _merging["busy"] = True
     try:
         doc = App.getDocument(doc_name)
-        # several glued steps in a row (inferred constraints, then a recompute)
-        for _ in range(4):
+        # several glued steps in a row (FreeCAD's and our constraints, then the sketch and what is made from it)
+        for _ in range(6):
             if undo and doc.UndoNames:
                 doc.undo()
             elif not undo and doc.RedoNames:
@@ -5289,6 +5298,9 @@ def finish_sketch():
     if session is not None:
         session.leaving = True
     try:
+        from . import sketch_put_back
+
+        sketch_put_back.finish(sketch)
         commands.leave_edit()
     finally:
         if session is not None:

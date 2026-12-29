@@ -96,6 +96,21 @@ class QuietUpdate(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(backups, stamp, "fission180", "old_only.py")))
         self.assertTrue(self.wait_for_marker(), "Fission 180 was not started again")
 
+    def test_the_new_files_are_compiled_and_the_backup_holds_no_bytecode(self):
+        python = os.path.join(self.fake, "bin", "python.exe")
+        write(python, '#!/bin/sh\nfor one in "$@"; do echo "$one" >> "$(dirname "$0")/said.txt"; done\nexit 1\n')
+        os.chmod(python, 0o755)
+        write(os.path.join(self.payload, "compile_bundle.py"), "# (the stand-in for Python does not read it)\n")
+        write(os.path.join(self.mod, "fission180", "__pycache__", "a_first.cpython-311.pyc"), "of the old one")
+        code, out, _seconds = self.run_script("-Target", self.fake + "/", "-Quiet", "-NoDialog")
+        self.assertEqual(code, 0, "a compile that fails stops no update: " + out)
+        said = read(os.path.join(self.fake, "bin", "said.txt")).splitlines()
+        self.assertEqual(said, ["-I", os.path.join(self.payload, "compile_bundle.py"), self.fake])
+        self.assertFalse(os.path.exists(os.path.join(self.mod, "fission180", "__pycache__")), "the old bytecode goes")
+        backups = os.path.join(self.fake, "Fission180-backups")
+        (stamp,) = os.listdir(backups)
+        self.assertEqual(sorted(os.listdir(os.path.join(backups, stamp, "fission180"))), ["a_first.py", "old_only.py"])
+
     def test_the_old_sciforge_module_leaves_mod(self):
         # The module's name before the rename: left in Mod it would load as a second workbench.
         old = os.path.join(self.fake, "Mod", "SciForge")

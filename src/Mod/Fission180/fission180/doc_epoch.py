@@ -31,6 +31,7 @@ from . import change_log
 
 SAFETY = 5.0  # seconds: the longest a poll trusts an unchanged key
 COST_PAUSE = 100.0  # ... or so many times what the last read cost, if that is longer (1 %)
+LOOK_PAUSE = 1000.0  # ... for a poll that looks at a few things all the time (change_log.Kept.look)
 LONGEST = 60.0  # ... but never longer than this
 
 _count = [0]
@@ -140,10 +141,11 @@ class Gate:
     much, and not while a mouse button is held); done(key, cost) records a read and the seconds it
     took. Pure Python (the clock and the buttons can be given, for the tests)."""
 
-    def __init__(self, safety=SAFETY, clock=time.monotonic, held=None):
+    def __init__(self, safety=SAFETY, clock=time.monotonic, held=None, pause=COST_PAUSE):
         self.safety = safety
+        self.pause = pause
         self.clock = clock
-        self.held = held if held is not None else _button_held
+        self.held = held if held is not None else button_held
         self.key = None
         self.at = None
         self.cost = 0.0
@@ -151,7 +153,7 @@ class Gate:
     def ready(self, key):
         if self.at is None or key != self.key:
             return True
-        wait = max(self.safety, min(LONGEST, COST_PAUSE * self.cost))
+        wait = max(self.safety, min(LONGEST, self.pause * self.cost))
         return self.clock() - self.at >= wait and not self.held()
 
     def done(self, key, cost=0.0):
@@ -163,7 +165,7 @@ class Gate:
         self.key = self.at = None
 
 
-def _button_held():
+def button_held():
     """A mouse button is down (an orbit, a drag): no read that nothing asked for."""
     try:
         import FreeCAD as App

@@ -504,7 +504,7 @@ class Path:
 
     def go_all(self, targets):
         """[(joint, angle or None, slide or None)], within their limits. Returns the first
-        joint's (angle, slide) then."""
+        joint's (angle, slide) then. contact.CalledOff: Cancel was pressed, and nothing moved."""
         wanted = []
         for joint, angle, slide in targets:
             for motion, asked in (("angle", angle), ("slide", slide)):
@@ -512,8 +512,11 @@ class Path:
                     wanted.append((joint.Name, motion, asked))
         self.hit = None
         if wanted:
+            from . import contact_progress
+
             goal = self.mech.core.at_values(wanted)
-            self.hit = self.mech.go(goal, self.watch)
+            with contact_progress.moving(self.mech.watch) as going:
+                self.hit = self.mech.go(goal, self.watch, slice=going.slice)
             self.mech.write()
             self.mech.count_turns()
         return joints.value(targets[0][0])

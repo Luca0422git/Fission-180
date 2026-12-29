@@ -423,6 +423,8 @@ class _DocWatch:
     def slotCreatedObject(self, _obj):
         WATCH["shown_again"] = True
 
+    slotChangedObjectProperties = ("Visibility",)
+
     def slotChangedObject(self, _obj, prop):
         if prop == "Visibility":
             WATCH["shown_again"] = True

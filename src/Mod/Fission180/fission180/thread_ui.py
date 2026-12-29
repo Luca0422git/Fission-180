@@ -1253,6 +1253,8 @@ class _AppWatch:
         except Exception:
             pass
 
+    slotChangedObjectProperties = ("Tip", "Suppressed", "Visibility")
+
     def slotChangedObject(self, obj, prop):
         # App objects only: a Gui observer gets view providers, which crash FreeCAD when
         # read while they are being built. Visibility mirrors the view's eye.

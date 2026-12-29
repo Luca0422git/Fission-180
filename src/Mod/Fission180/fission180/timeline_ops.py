@@ -11,6 +11,7 @@ muted, and the timeline reads every step's state afterwards.
 """
 
 import contextlib
+import functools
 import json
 import re
 
@@ -160,6 +161,28 @@ def _resolve_patterns(doc):
 
 
 def settle(doc):
+    """settle_now(), and whether it left the design as it was is known until something in it changes."""
+    from . import preview
+
+    _SETTLED.pop(doc.Name, None)
+    before = change_log.number(doc)
+    done = settle_now(doc)
+    # (not while a dialog holds the steps after the marker, or a timeline operation its references: more to do then)
+    if done and not preview.holding(doc) and doc.Name not in _REFS_HELD and change_log.number(doc) == before:
+        _SETTLED[doc.Name] = before
+
+
+_SETTLED = {}  # design -> change_log's number at the end of a settle() that changed nothing
+
+
+def _settled_already(doc):
+    """True when nothing in the design changed since a settle() that had nothing to do. (OK in a dialog settled it
+    with the marker's way back, and once more a moment later, for the recompute before that; 2026-12-29.)"""
+    now = change_log.number(doc)
+    return now is not None and _SETTLED.get(doc.Name) == now
+
+
+def settle_now(doc):
     """What Fusion shows after any recompute, whoever started it (a feature dialog, an
     undo, the timeline):
 
@@ -169,7 +192,9 @@ def settle(doc):
     - a step in error adds nothing and the steps after it build on what came before it;
     - a body with nothing left shows nothing;
     - a sketch's projected face shows the face as it is at the sketch's place
-      (sketch_auto_project.follow: a fillet before it suppressed or deleted)."""
+      (sketch_auto_project.follow: a fillet before it suppressed or deleted).
+
+    True when it came to its end (_settled_first: what comes after a step that fails now is settled later)."""
     _settling.add(doc.Name)
     try:
         with quiet():
@@ -213,14 +238,17 @@ def settle(doc):
             red = _pass_through_failures(doc)
             _clear_empty_bodies(doc)
             if red:
-                from . import left_out
+                from . import left_out, undo_fast
 
                 left_out.catch_up(doc, red, sum(WORK.values()) != before)
             remember_references(doc)
             failed_steps.rest(red.values())  # (tried again when something about them changes)
+            if red:
+                undo_fast.let_left_out_rest(doc, red.values())
             for body in bodies(doc):
                 rest_empty_body(body)
         follow_mesh_steps(doc)  # after an undo, a step added or deleted: mesh steps' sides
+        return True
     finally:
         _settling.discard(doc.Name)
 
@@ -444,6 +472,7 @@ def _pass_through_failures(doc):
     from . import picks
 
     every, again, red = bodies(doc), {}, {}  # (red, and `again` below: {name: object})
+    _KEPT.get(doc.Name, {}).get("seen", set()).clear()
     come = _ToCome()
     with picks.passing(doc):
         for obj in doc.Objects:  # (before the first body: one may use what stands behind another's)
@@ -526,6 +555,45 @@ def _makes_shape(obj):
     return not is_suppressed(obj) or _is_solid_step(obj)  # (switched off, it shows the shape before it)
 
 
+_KEPT = {}  # design in the middle of recompute_kept -> {"red": in error when it began, "seen": helped in this pass}
+
+
+def _keeping(compute):
+    """For recompute_kept: _computed_behind goes by it."""
+
+    @functools.wraps(compute)
+    def run(doc, *args, **more):
+        if doc.Name in _KEPT:
+            return compute(doc, *args, **more)
+        _KEPT[doc.Name] = {"red": {obj.Name for obj in doc.Objects if not obj.isValid()}, "seen": set()}
+        try:
+            return compute(doc, *args, **more)
+        finally:
+            _KEPT.pop(doc.Name, None)
+
+    return run
+
+
+def _computed_behind(obj):
+    """_computed_again, and in recompute_kept a step that fails now, and did not before, finds its picks again or goes
+    on without some at once, before what is built on it is computed (picks.failed_behind). Each once in a pass: two
+    that change each other would never end."""
+    if _computed_again(obj):
+        return True
+    kept = _KEPT.get(obj.Document.Name)
+    if kept is None or obj.Name in kept["red"] or obj.Name in kept["seen"]:
+        return False
+    kept["seen"].add(obj.Name)
+    from . import picks
+
+    for _round in range(2):  # (found again, and then without the others)
+        if not picks.failed_behind(obj):
+            return False
+        if _computed_again(obj):
+            return True
+    return False
+
+
 WORK = {"computed": 0, "passed": 0}  # steps computed / given the shape before them so far
 
 
@@ -566,7 +634,7 @@ def _what_uses_them(doc, again, red, come):
         if name in users or name in again:
             fresh.add(name)
             red.pop(name, None)
-            if not _computed_again(obj):
+            if not _computed_behind(obj):
                 red[name] = obj
                 if _is_solid_step(obj) and body_of(obj) is not None:
                     _pass_on(obj)
@@ -734,7 +802,7 @@ def _pass_through_body(body, every, red, come):
     def compute(obj):
         again.add(obj)
         every[obj.Name] = obj
-        done = _computed_again(obj)
+        done = _computed_behind(obj)
         if done or come.due(obj) or not _is_solid_step(obj):
             come.came(obj)
         return done
@@ -924,7 +992,8 @@ class RecomputeGuard:
 
             if preview.holding(doc):
                 return  # a dialog's preview: the steps after the marker wait (settled after)
-            settle(doc)
+            if not _settled_already(doc):
+                settle(doc)
         except Exception as exc:
             from . import _remember
 
@@ -1031,6 +1100,8 @@ class MarkerInserts:
     def slotDeletedDocument(self, doc):
         self.slotRecomputedDocument(doc)
 
+    slotBeforeChangeObjectProperties = ("Group",)
+
     def slotBeforeChangeObject(self, obj, prop):
         if prop != "Group" or not self._fresh:
             return
@@ -1039,6 +1110,8 @@ class MarkerInserts:
                 self._before[(obj.Document.Name, obj.Name)] = [o.Name for o in obj.Group]
         except Exception:
             pass
+
+    slotChangedObjectProperties = ("Group",)
 
     def slotChangedObject(self, obj, prop):
         if prop != "Group" or not self._before:
@@ -1286,7 +1359,7 @@ def steps(doc):
     return list(_STEP_LIST.ask(doc, lambda: _step_list(doc)))
 
 
-_STEP_LIST = change_log.Once(errors=False, eyes=False)
+_STEP_LIST = change_log.Once(errors=False, shapes=False)
 
 
 def _step_list(doc):
@@ -1316,7 +1389,7 @@ def _step_list(doc):
     return result
 
 
-_ARE_STEPS = change_log.Kept(errors=False, eyes=False)  # {object: is it a step of the timeline}
+_ARE_STEPS = change_log.Kept(errors=False, shapes=False)  # {object: is it a step of the timeline}
 
 
 def step_order(doc):
@@ -1327,6 +1400,10 @@ def step_order(doc):
 def placed(doc):
     """[(step's name, its body's name or None)] in the timeline's order (timeline()'s merge,
     without reading each step's state: cheap enough to run before every recompute)."""
+    return list(_STEP_LIST.ask(doc, lambda: _placed(doc), "placed"))
+
+
+def _placed(doc):
     rows = []
     for obj, body in steps(doc):
         rows.append(
@@ -2094,7 +2171,7 @@ def display_names(doc, objs):
     return core.display_names(rows)
 
 
-_NAME_ROWS = change_log.Kept(errors=False, eyes=False)
+_NAME_ROWS = change_log.Kept(errors=False, shapes=False)
 
 
 def _helper_problems(doc):
@@ -2359,11 +2436,27 @@ _TIMELINES = change_log.Once(eyes=False)  # the timeline as last read (question:
 _BUILT = change_log.Same()  # ... and as last built: most changes change nothing a step says
 
 
-def look_again(doc, count=150):
-    """The panel's look every few seconds while nothing happens: a part of the steps is read anew
-    then, in case FreeCAD changed something without a word (change_log)."""
+def look_again(doc):
+    """The panel's look while nothing happens: a few of the steps are read again, in case FreeCAD
+    changed something without a word (change_log). True when one did: the timeline is read anew."""
+    from . import extrude_bodies, modify_bodies
+
+    now = _STEP_LIST.ask(doc, lambda: {obj.Name: (obj, body) for obj, body in steps(doc)}, "by name")
+    explain = []
+
+    def read(name):
+        found = now.get(name)
+        return _read_step(*found, extrude_bodies, modify_bodies, explain) if found is not None else None
+
+    other = _STEPS.look(doc, read)
+    if other:
+        _TIMELINES.forget(doc.Name)
+    return other
+
+
+def read_whole(doc):
+    """The next timeline is put together anew, the steps as they are kept (once a minute)."""
     _TIMELINES.forget(doc.Name)
-    _STEPS.some_again(doc, count)
 
 
 _ONE_READ = []  # [{document name: its timeline}] of the one_read blocks running
@@ -3016,7 +3109,7 @@ ONE_BY_ONE = 3  # so many steps that fail are switched off before what stands on
 def _failures_first(doc, off):
     """recompute(), and a step that fails now finds its faces and edges again, goes on without some or goes off (`off()`)
     before what stands on it is computed: FreeCAD leaves that out by itself, and it was computed on the shape before the
-    failed step, twice, and once more when the step was off (three times 95 steps in a real design, 2026-12-29)."""
+    failed step, twice, and once more when the step was off (2026-12-29)."""
     from . import picks
 
     first = _FIRST[doc.Name] = {"errors": _errors(doc), "waits": False}
@@ -3043,6 +3136,7 @@ def _failures_first(doc, off):
         recompute(doc)  # (it stays in error: what comes after it is built on what came before it)
 
 
+@_keeping
 def recompute_kept(doc, off=None):
     """recompute() in a timeline operation and after Undo / Redo: the steps after what changed keep the faces and edges
     they picked that are still there (picks.put_back), round by round (a step put right
@@ -4723,6 +4817,7 @@ def forget(doc_name):
     _REFS.pop(doc_name, None)
     _FRAMES.pop(doc_name, None)
     _PASSED.pop(doc_name, None)
+    _SETTLED.pop(doc_name, None)
     failed_steps.forget(doc_name)
     step_makers.forget(doc_name)
     _TRIED.pop(doc_name, None)

@@ -76,6 +76,40 @@ def _broken(face):
         return True
 
 
+_FOUND = {}  # (document, sketch) -> (what is drawn in it, the areas that encloses)
+
+
+def _enclosed(sketch):
+    """[(area, a point inside it)] of the sketch's curves, None when there are none or too many. Kept until a curve
+    changes: a rebuild computes every sketch again, and this was the longest part of it after FreeCAD's own. Nothing
+    is given these faces but copies: the steps make a shape they are given looser (sketch_tolerance)."""
+    import hashlib
+
+    from . import sketch_regions, sketch_ui
+
+    try:
+        drawn = hashlib.sha256()
+        for prop in ("Geometry", "ExternalGeo"):  # (which are construction, and which projected ones count, is in these)
+            content = sketch_ui._content(sketch, prop)
+            drawn.update(b"%d " % len(content) + content)
+        drawn = drawn.digest()
+    except Exception as exc:
+        from . import warn
+
+        warn("the areas of %s are not kept: %s" % (sketch.Label, exc))
+        drawn = None  # (then they are looked for each time)
+    key = sketch.Document.Name, sketch.Name
+    kept = _FOUND.get(key)
+    if kept is None or drawn is None or kept[0] != drawn:
+        edges = sketch_regions.sketch_edges(sketch)
+        found = None
+        if edges and len(edges) <= MAX_EDGES:
+            found = [(face, sketch_regions.inner_point(face)) for face in sketch_regions.regions(edges)]
+            found = [(face, point) for face, point in found if point is not None]
+        kept = _FOUND[key] = (drawn, found)
+    return kept[1]
+
+
 def corrected_areas(sketch):
     """The sketch's areas (sketch coordinates) as they should be, or None when FreeCAD's
     (its InternalShape) are right or on any doubt. FreeCAD's areas keep their places
@@ -85,20 +119,11 @@ def corrected_areas(sketch):
     circles touching from outside made each disc twice. A face that is no area (_broken) is
     left out. A FreeCAD area that does not
     consist of the areas Fission 180 finds (a doubt) is kept as it is."""
-    from . import sketch_regions
-
-    edges = sketch_regions.sketch_edges(sketch)
-    if not edges or len(edges) > MAX_EDGES:
+    regions = _enclosed(sketch)
+    if not regions:
         return None
     shape = sketch.InternalShape
     have = [] if shape.isNull() else list(shape.Faces)
-    regions = []
-    for face in sketch_regions.regions(edges):
-        point = sketch_regions.inner_point(face)
-        if point is not None:
-            regions.append((face, point))
-    if not regions:
-        return None
     # (wave 8, ai-speed) each area's box first: a face holds a point only when its box,
     # grown by TOL, does; the exact test of every face against every area took 2 s per
     # compute of a sketch of 320 circles (and create_sketch computes it several times)
@@ -126,11 +151,11 @@ def corrected_areas(sketch):
         fresh = sorted((r for r in found if r not in used), key=lambda r: -regions[r][0].Area)
         if fresh:  # mended in its place: the largest area it covers that is not taken yet
             used.add(fresh[0])
-            out.append(regions[fresh[0]][0])
+            out.append(regions[fresh[0]][0].copy())
         # (else a copy of areas already there: left out)
     for r, (face, _p) in enumerate(regions):
         if r not in used:  # (an area FreeCAD left out)
-            out.append(face)
+            out.append(face.copy())
             changed = True
     return out if changed else None
 
@@ -207,6 +232,8 @@ class Filler:
     before the steps that use them are computed; a sketch whose lines lie over each other
     gets its areas from Fission 180 before FreeCAD tries (overlapping_lines)."""
 
+    slotChangedObjectProperties = ("Geometry",)
+
     def slotChangedObject(self, obj, prop):
         if prop != "Geometry":
             return
@@ -242,7 +269,12 @@ class Filler:
                 if "Fission180PartdownSketch" in obj.PropertiesList:
                     from .partdown import follow
 
-                    follow.refresh(obj)  # (its splines and offsets follow the parameters: before its areas)
+                    try:
+                        follow.refresh(obj)  # (its splines and offsets follow the parameters: before its areas)
+                    except Exception as exc:  # (a note that cannot be read: the sketch has its areas all the same)
+                        from . import warn
+
+                        warn("%s does not follow the parameters: %s" % (obj.Label, exc))
                 own = own_areas(obj)  # (then it makes all of them on every compute: no word)
                 added = complete(obj)
                 if added and not own:
@@ -257,6 +289,10 @@ class Filler:
             from . import warn
 
             warn("the areas of %s: %s" % (getattr(obj, "Label", "?"), exc))
+
+    def slotDeletedDocument(self, doc):
+        for key in [k for k in _FOUND if k[0] == doc.Name]:
+            del _FOUND[key]
 
 
 _filler = {"observer": None}

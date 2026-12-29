@@ -242,6 +242,8 @@ class _Observer:
 
     slotRedoDocument = slotUndoDocument
 
+    slotChangedObjectProperties = ("Label",)
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop == "Label":

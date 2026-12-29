@@ -22,6 +22,7 @@ def kinds(journal, folder):
 
 
 def main():
+    from fission180 import design_save
     from fission180.ai import journal, recorder, window_safe
 
     root = tempfile.mkdtemp(prefix="fission180-safe-")
@@ -32,7 +33,7 @@ def main():
 
     def slow_copies(must=False, write=None):
         clock[0] += took[0]
-        return real(must=must)
+        return real(must=must, write=write)
 
     fakes = (
         mock.patch.object(window_safe, "_touch", lambda: None),
@@ -63,6 +64,8 @@ def main():
         check(call(), "the person's step is copied before the AI's call")
         folder = recorder.folder()
         check(kinds(journal, folder) == ["base"], "once: %s" % kinds(journal, folder))
+        copy = [r for r in journal.rows(folder) if r["k"] == "base"][-1]["copies"][0]["copy"]
+        check(design_save.whole(copy) and not design_save._is_packed(copy), "a whole file, no time spent on packing it")
         check(call() and kinds(journal, folder) == ["base"], "nothing new: no second copy")
         took[0] = 4.0
         by_hand("Two")

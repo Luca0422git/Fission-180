@@ -279,11 +279,15 @@ class FilterClassesFreed(unittest.TestCase):
         dialog = self._dialog(preview.UndoCancels)
         guard = dialog.guard
         self.assertEqual(self.app.filters, [guard.filter])
-        guard._filter = lambda event: event == "ctrl+z"
-        self.assertTrue(guard.filter.eventFilter(None, "ctrl+z"))
-        self.assertFalse(guard.filter.eventFilter(None, "a"))
+        undo, letter = (FakeEvent(self.core.QEvent.KeyPress, key=key) for key in (1, 2))
+        asked = []
+        guard._filter = lambda event: asked.append(event) or event is undo
+        self.assertTrue(guard.filter.eventFilter(None, undo))
+        self.assertFalse(guard.filter.eventFilter(None, letter))
+        self.assertFalse(guard.filter.eventFilter(None, FakeEvent(self.core.QEvent.MouseMove)))
+        self.assertEqual(asked, [undo, letter])  # (thousands of other events come by while a dialog is open)
         guard.remove()
-        self.assertFalse(guard.filter.eventFilter(None, "ctrl+z"))
+        self.assertFalse(guard.filter.eventFilter(None, undo))
         other = self._dialog(preview.UndoCancels).guard
         self.assertIs(type(other.filter), type(guard.filter))  # made once
         other.remove()

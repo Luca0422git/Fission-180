@@ -210,6 +210,21 @@ def step(what=None, done=None, total=None):
     _safe_point(call)
 
 
+def look(what, done=None, total=None):
+    """step() where the change is made and only its answer is still worked out: the window lives, a Stop pressed
+    now changes nothing any more (the answer comes, so that the AI knows what the design is)."""
+    call = _state["call"]
+    if call is None:
+        return
+    was, asked, call["stop"] = call["stopped"], call["stop"], None
+    try:
+        step(what, done, total)
+    except Stopped:
+        pass
+    finally:  # (what comes after may still stop at its own safe point)
+        call["stopped"], call["stop"] = was, call["stop"] or asked
+
+
 def _safe_point(call):
     guard = _state["guard"]
     if guard is not None:

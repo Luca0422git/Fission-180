@@ -31,6 +31,7 @@ import os
 
 import FreeCAD as App
 
+from . import change_log
 from . import drawing_core as core
 from . import drawing_dims_core as dims_core
 from . import drawing_light
@@ -145,11 +146,10 @@ def all_pages(doc):
     """Every TechDraw page of the design: each sheet of each drawing."""
     if doc is None:
         return []
-    try:  # (FreeCAD's own filter: an assembly that opens asks this once for each component)
-        found = doc.findObjects(PAGE)
-    except Exception:
-        found = doc.Objects
-    return sorted([o for o in found if o.TypeId == PAGE], key=lambda o: o.ID)
+    # (kept: a component that moves asks, and an assembly that opens asks once for each component)
+    return change_log.listed(
+        doc, PAGE, lambda: sorted([o for o in doc.findObjects(PAGE) if o.TypeId == PAGE], key=lambda o: o.ID)
+    )
 
 
 def drawings(doc):

@@ -67,6 +67,7 @@ import time
 from . import handle_look_core, log, pointer, warn
 from . import vr_math as m
 from . import vr_scene_core as core
+from . import vr_scene_find
 
 REFRESH_S = 3.0  # how often the scene is searched again anyway (a handle shown by a switch)
 LAST_CHILD_EVERY = 5  # pictures: how often the scene's last child is looked at (a handle swapped)
@@ -78,6 +79,8 @@ LABELS = "Fission180VrLabels"  # ... and dimension labels told VR's focal distan
 MARKERS = "Fission180VrMarkers"  # the one scale all the joints' origins share while VR runs (_Markers)
 LABEL_TYPE = "SoDatumLabel"  # FreeCAD's dimension label (Gui::SoDatumLabel)
 SHIFT_TYPE = "SoZoomTranslation"  # where Sketcher draws a constraint icon
+# what is looked for in the design's scene (Scene._look_through)
+QUESTIONS = KITS, ON_TOP, LABELS_SHOWN, SHIFTS = "handle", "on-top node", "dimension label", "constraint icon"
 
 _STATE = {"scene": None, "told": set()}
 
@@ -291,8 +294,7 @@ class _Markers:
 
     def take(self, groups):
         """These ({_Kit.marker: [_Kit]}) from now on; those not among them are given back."""
-        for key in [k for k, (kits, _reach) in self.groups.items()
-                    if [_key(kit.kit) for kit in groups.get(k, ())] != [_key(kit.kit) for kit in kits]]:
+        for key in [k for k, (kits, _reach) in self.groups.items() if groups.get(k) != kits]:  # (the very same ones)
             self._give_back(self.groups.pop(key)[0])
         for key, kits in groups.items():
             if key not in self.groups:
@@ -429,6 +431,11 @@ class _Placed:
         for one in (self.node, self.path):
             one.ref()
         self.at = None
+        self.fields = ()  # what VR writes while it draws
+        self.values = ()  # ... and what FreeCAD had in them (Scene._sketch_before)
+
+    def read(self):
+        self.values = tuple(map(_vec, self.fields))
 
     def moved(self):
         return self.full.getLength() != self.length
@@ -448,6 +455,7 @@ class _Label(_Placed):
     def __init__(self, node, path, coin, action):
         super().__init__(node, path, coin)
         self.norm = node.getField("norm")
+        self.fields = (self.norm,)
         try:
             points = node.getField("pnts").getValues()
             if points:
@@ -471,6 +479,7 @@ class _Shift(_Placed):
         super().__init__(node, path, coin)
         self.ab = node.getField("abPos")
         self.rel = node.getField("translation")
+        self.fields = (self.ab, self.rel)
         try:
             ab, rel = _vec(self.ab), _vec(self.rel)
             if self.length > 1 and (any(ab) or rel[0] or rel[1]):
@@ -526,6 +535,9 @@ class Scene:
         self.bands = []
         self.labels = []
         self.shifts = []
+        self._middle = None  # (labels, shifts, the middle of each: _middles)
+        self._whole = None  # the scene's number (Coin's node id) when all paths were looked at last ...
+        self._read_at = None  # ... and when the labels' and icons' values were read
         self.found = None  # (scene key, its number of children), its last child, when, in edit
         self._found_id = None  # the scene's node id then (Coin gives it a new one when anything in it changes)
         self._pictures = 0
@@ -539,6 +551,7 @@ class Scene:
         self._probe_set = None  # where the probe was put last
         self._matrix = coin.SoGetMatrixAction(coin.SbViewportRegion(100, 100))
         self.markers = _Markers(coin, self._matrix)
+        self.finder = None  # vr_scene_find.Finder: what was found where (made when the scene is first searched)
         self._kit_type = coin.SoType.fromName("SoShapeScale")
         self._label_type = coin.SoType.fromName(LABEL_TYPE)
         self._shift_type = coin.SoType.fromName(SHIFT_TYPE)  # (bad until the Sketcher is loaded)
@@ -645,6 +658,53 @@ class Scene:
             copies.append(coin.cast(copy, "SoFullPath"))
         return copies
 
+    def _look_through(self, node):
+        """All of a branch of the scene, for vr_scene_find.Finder: {question: [(way down from `node`, what was found)]}."""
+        coin, found, used = self.coin, {question: [] for question in QUESTIONS}, []
+
+        def note(question, path, inside=None):
+            way = tuple(path.getIndex(i) for i in range(1, path.getLength()))
+            if inside is not None:  # (a dragger's path, then the part's inside it)
+                way += tuple(inside.getIndex(i) for i in range(1, inside.getLength()))
+            found[question].append((way, (inside or path).getTail()))
+
+        def search(node, **what):
+            paths = self._search(node, **what)
+            used.extend(paths)
+            return paths
+
+        if node.getChildren() is None:  # a single node: a search of it finds itself or nothing
+            if node.getName().getString() == handle_look_core.ON_TOP_NAME:
+                found[ON_TOP].append(((), node))
+            for question, kind in ((LABELS_SHOWN, self._label_type), (SHIFTS, self._shift_type)):
+                if not kind.isBad() and node.isOfType(kind):
+                    found[question].append(((), node))
+            return found
+        try:
+            if not self._kit_type.isBad():
+                for path in search(node, kind=self._kit_type):
+                    note(KITS, path)
+                for dragger in search(node, kind=coin.SoDragger.getClassTypeId()):
+                    for inside in search(dragger.getTail(), kind=self._kit_type, everywhere=True):
+                        note(KITS, dragger, inside)
+            for path in search(node, name=handle_look_core.ON_TOP_NAME, everywhere=True):
+                note(ON_TOP, path)
+            for question, kind in ((LABELS_SHOWN, self._label_type), (SHIFTS, self._shift_type)):
+                for path in search(node, kind=kind) if not kind.isBad() else ():  # (those shown)
+                    note(question, path)
+        finally:
+            _unref(used)
+        return found
+
+    def _path_to(self, scene, way):
+        """The path from the scene down `way`; the caller owns it (_unref)."""
+        path = self.coin.SoPath(scene)
+        path.ref()
+        full = self.coin.cast(path, "SoFullPath")
+        for number in way:
+            full.append(number)
+        return full
+
     def _find(self, scene):
         """The kits drawn (a dragger's parts all: a grab swaps them), Fission's on-top nodes and
         the sketch's dimension labels and constraint icons shown. Those found last time are kept
@@ -654,54 +714,42 @@ class Scene:
         kept = dict((_key(kit.kit), kit) for kit in self.kits + many)
         kept_bands = dict((_key(band.node), band) for band in self.bands)
         kept_placed = dict((_key(one.node), one) for one in self.labels + self.shifts)
-        kits, bands, labels, shifts, used, seen_kits = [], [], [], [], [], set()
+        used = []
         if self._shift_type.isBad():  # (the Sketcher loads when a sketch is first opened)
             self._shift_type = coin.SoType.fromName(SHIFT_TYPE)
-        try:
-            if not self._kit_type.isBad():
-                paths = self._search(scene, kind=self._kit_type)
-                used += paths
-                draggers = self._search(scene, kind=coin.SoDragger.getClassTypeId())
-                used += draggers
-                for dragger in draggers:
-                    inside = self._search(dragger.getTail(), kind=self._kit_type, everywhere=True)
-                    used += inside
-                    for one in inside:  # (the dragger's path, then the part's inside it)
-                        full = dragger.copy()
-                        full.ref()
-                        used.append(full)
-                        for i in range(1, one.getLength()):
-                            full.append(one.getIndex(i))
-                        paths.append(coin.cast(full, "SoFullPath"))
-                for path in paths:
-                    kit = path.getTail()
-                    key = _key(kit)
-                    if key in seen_kits:
-                        continue
-                    seen_kits.add(key)
-                    if key in kept:
-                        kits.append(kept.pop(key))
-                        continue
-                    try:
-                        kits.append(_Kit(kit, path, coin))
-                    except Exception as exc:
-                        _once("kit", "a handle VR cannot size: %s" % exc)
-            for path in self._search(scene, name=handle_look_core.ON_TOP_NAME, everywhere=True):
-                used.append(path)
-                key = _key(path.getTail())
-                bands.append(kept_bands.pop(key) if key in kept_bands else _Band(path.getTail()))
-            for kind, cls, found in ((self._label_type, _Label, labels), (self._shift_type, _Shift, shifts)):
-                if kind.isBad():
+            if not self._shift_type.isBad():
+                self.finder = None  # (what is known of the scene does not say where these are)
+        if self.finder is None:
+            self.finder = vr_scene_find.Finder(self._look_through, _key, QUESTIONS, everywhere=(ON_TOP,))
+
+        def those(question, known, make):
+            """One for each node found: the one of last time, or a new one."""
+            out, seen = [], set()
+            for way, node in found[question]:
+                key = _key(node)
+                if key in seen:
                     continue
-                seen = set()
-                for path in self._search(scene, kind=kind):  # (those shown)
+                seen.add(key)
+                one = known.pop(key, None)
+                if one is not None and question != ON_TOP and one.full.getLength() != one.length:
+                    known[key], one = one, None  # (Coin cut its path: it was taken out and put back. Let go below)
+                if one is None:
+                    path = self._path_to(scene, way)
                     used.append(path)
-                    key = _key(path.getTail())
-                    if key in seen:
+                    try:
+                        one = make(node, path)
+                    except Exception as exc:
+                        _once(question, "a %s VR cannot size: %s" % (question, exc))
                         continue
-                    seen.add(key)
-                    found.append(kept_placed.pop(key) if key in kept_placed
-                                 else cls(path.getTail(), path, coin, self._matrix))
+                out.append(one)
+            return out
+
+        try:
+            found = self.finder.find(scene)
+            kits = those(KITS, kept, lambda node, path: _Kit(node, path, coin))
+            bands = those(ON_TOP, kept_bands, lambda node, path: _Band(node))
+            labels = those(LABELS_SHOWN, kept_placed, lambda node, path: _Label(node, path, coin, self._matrix))
+            shifts = those(SHIFTS, kept_placed, lambda node, path: _Shift(node, path, coin, self._matrix))
             groups = {}
             for kit in kits:
                 if kit.marker is not None:
@@ -720,6 +768,7 @@ class Scene:
         """Let go of the nodes found last time (a handle closed meanwhile is freed now)."""
         kits, bands, placed = self.kits, self.bands, self.labels + self.shifts
         self.kits, self.bands, self.labels, self.shifts = [], [], [], []
+        self._middle = self._read_at = None
         for kit in kits:
             kit.release()
         for band in bands:
@@ -754,15 +803,18 @@ class Scene:
         # a handle is added at the end of the scene (the count or the last child changes), one
         # taken out shortens the paths through it (a dragger's rebuilt part too; a sketch's
         # dimensions, which FreeCAD builds again after each change)
+        number = scene.getNodeId()  # (nothing in the scene changes without a new one)
         if (self.found is not None and self.found[0] == key and self.found[1] == last
                 and self.found[3] == edit
-                and (now - self.found[2] < REFRESH_S or scene.getNodeId() == self._found_id)
-                and all(kit.full.getLength() == kit.length for kit in self.kits)
-                and not any(one.moved() for one in self.labels + self.shifts)):
+                and (now - self.found[2] < REFRESH_S or number == self._found_id)
+                and (number == self._whole
+                     or (all(kit.full.getLength() == kit.length for kit in self.kits)
+                         and not any(one.moved() for one in self.labels + self.shifts)))):
+            self._whole = number
             return
         self._find(scene)
         self.found = (key, last, now, edit)
-        self._found_id = scene.getNodeId()
+        self._found_id = self._whole = scene.getNodeId()
         self._place_labels_node(bool(self.labels))
 
     def _place_labels_node(self, wanted):
@@ -846,33 +898,45 @@ class Scene:
         lines (sized for the icons' middle)."""
         if not self.labels and not self.shifts:
             return
+        # (what they are is read when something in the scene changed. Coin gives the scene no new number for what VR
+        # writes and puts back with the notices off. Hundreds of constraints were read in each picture)
+        if self._read_at != self._whole:
+            for one in self.labels + self.shifts:
+                one.read()
+            self._read_at = self._whole
         world, head = self.world, self.head
         if head is not None:
-            at = core.middle(label.at for label in self.labels if label.at is not None)
+            at, icons = self._middles()
             if at is not None:
                 depth = core.depth_ahead(world.to_room(at), head[0], head[1])
                 self.focal[0] = core.label_focal(depth, world.scale, self.tan_per_px)
-            icons = core.middle(shift.at for shift in self.shifts if shift.at is not None) or at
             if icons is not None and self.shifts:
                 depth = core.depth_ahead(world.to_room(icons), head[0], head[1])
                 unit = core.icon_unit_mm(depth, world.scale)
                 for shift in self.shifts:
-                    rel = _vec(shift.rel)
+                    ab, rel = shift.values
                     if rel[0] == 0.0 and rel[1] == 0.0:
                         continue  # (no move: an icon's unused second place)
-                    ab = _vec(shift.ab)
                     note = shift.node.enableNotify(False)
                     undo.append((shift, note, ab, rel))
                     shift.ab.setValue(ab[0] + rel[0] * unit, ab[1] + rel[1] * unit, ab[2])
                     shift.rel.setValue(0.0, 0.0, rel[2])
         turned = {}
         for label in self.labels:
-            norm = _vec(label.norm)
+            (norm,) = label.values
             if norm not in turned:
                 turned[norm] = world.dir_to_room(norm)
             note = label.node.enableNotify(False)
             undo.append((label, note, norm))
             label.norm.setValue(*turned[norm])
+
+    def _middles(self):
+        """(the middle of the labels, that of the icons), the design's mm."""
+        placed = self.labels, self.shifts
+        if self._middle is None or self._middle[0] is not placed[0] or self._middle[1] is not placed[1]:
+            at, icons = (core.middle(one.at for one in some if one.at is not None) for some in placed)
+            self._middle = placed + (at, icons or at)
+        return self._middle[2:]
 
     def _after(self, undo):
         self.focal[0] = None  # (the eye camera's own again: the LABELS node does nothing)

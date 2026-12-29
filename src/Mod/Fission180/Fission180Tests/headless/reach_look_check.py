@@ -6,6 +6,7 @@ check and "reach check done <n>" at the end."""
 
 import math
 import random
+import re
 
 import FreeCAD as App
 import Part
@@ -432,6 +433,80 @@ def the_only_step():
         App.closeDocument(doc.Name)
 
 
+def spelled(shape, first):
+    """{element: its name written out}: without the running numbers of the design's table of texts, and the objects
+    counted from the design's first (`first`: its number)."""
+    table = shape.Hasher
+
+    def text(name, deep=0):
+        if deep > 40:
+            return name
+        name = re.sub("#([0-9a-f]+)(?::[0-9a-f]+)?", lambda m: "<%s>" % text(table.getID(int(m.group(1), 16)).Data, deep + 1), name)
+        return re.sub(":H(-?)([0-9a-f]+)", lambda m: ":H%s(%d)" % (m.group(1), int(m.group(2), 16) - first), name)
+
+    return {element: text(name) for name, element in shape.ElementMap.items()}
+
+
+def a_cut_ahead():
+    """A hole through three more bodies: the cuts a dialog works out before the steps are there are the ones the steps
+    make themselves, face for face and name for name; a body that changed meanwhile is cut as it is now."""
+    from fission180 import hole, hole_bodies
+
+    kinds = [Part.makeBox(40, 40, 8), Part.makeSphere(12), bent()]
+    plain = eb._cut_or_kept
+    cuts = [0]
+
+    def counted(*args):
+        cuts[0] += 1
+        return plain(*args)
+
+    def drilled(ahead, changed=False):
+        doc = App.newDocument("ahead")
+        try:
+            made = []
+            for k, shape in enumerate([Part.makeBox(40, 40, 10)] + kinds):
+                held = doc.addObject("Part::Feature", "Held")
+                held.Shape = shape.translated(V(-20 if shape.isPartner(kinds[0]) or not k else 0, -20 if not k else 0, -40.0 * k))
+                body = doc.addObject("PartDesign::Body", "Body")
+                body.BaseFeature = held
+                made.append(body)
+            doc.recompute()
+            home, others = made[0], made[1:]
+            top = max(range(6), key=lambda i: home.Shape.Faces[i].CenterOfMass.z)
+            step = hole.make_single(home, home.Tip, "Face%d" % (top + 1), V(3, 4, 10), {"diameter": 5.0, "extent": "all"})
+            doc.recompute()
+            if ahead:
+                for body in others:
+                    eb.work_ahead(step, body)
+            if changed:
+                others[0].BaseFeature.Shape = Part.makeBox(40, 40, 3, V(-20, 0, -40))
+                doc.recompute()
+            before = cuts[0]
+            hole_bodies.cut(step, others)
+            doc.recompute()
+            eb.forget_ahead()
+            shapes = [body.Tip.Shape for body in others]
+            named = [(x.exportBrepToString(), spelled(x, doc.Objects[0].ID)) for x in shapes]
+            return cuts[0] - before, named, [x.Volume for x in shapes]
+        finally:
+            App.closeDocument(doc.Name)
+
+    eb._cut_or_kept = counted
+    try:
+        for changed in (False, True):
+            word = "one body changed meanwhile" if changed else "as they were"
+            took, now, volumes = drilled(False, changed)
+            again, ahead, _volumes = drilled(True, changed)
+            _print((took, again) == (3, int(changed)), "%s: %d cuts by the steps, %d with the ahead ones" % (word, took, again))
+            _print([a[0] for a in now] == [a[0] for a in ahead], "%s: the same shapes" % word)
+            _print([a[1] for a in now] == [a[1] for a in ahead] and all(a[1] for a in now), "%s: the same names: %d" % (word, sum(len(a[1]) for a in now)))
+            whole = 40.0 * 40.0 * (3 if changed else 8)
+            _print(abs(volumes[0] - (whole - math.pi * 6.25 * (3 if changed else 8))) < 1e-6, "%s: %.6g" % (word, volumes[0]))
+    finally:
+        eb._cut_or_kept = plain
+        eb.forget_ahead()
+
+
 def points():
     """How many points of a coil's middle lie in a body: as the kernel counts them."""
     line = [V(9 * math.cos(k / 6.0), 9 * math.sin(k / 6.0), k / 4.0) for k in range(120)]
@@ -450,7 +525,7 @@ def points():
 
 
 def main():
-    for check in (the_hard_ones, against_the_kernel, round_and_near, many_bodies, a_coil_against_a_wall, a_small_washer, a_washer_is_cut, an_edited_step, the_only_step, points):
+    for check in (the_hard_ones, against_the_kernel, round_and_near, many_bodies, a_coil_against_a_wall, a_small_washer, a_washer_is_cut, an_edited_step, the_only_step, a_cut_ahead, points):
         try:
             check()
         except Exception as exc:

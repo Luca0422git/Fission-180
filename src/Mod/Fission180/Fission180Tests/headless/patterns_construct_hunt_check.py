@@ -25,6 +25,8 @@ I  Point at Edge and Plane: a circle that lies in the plane is refused (it gave 
    the circle); one that crosses it gives the crossing.
 J  The AI's pattern_edit: a plain distance or quantity given to a pattern that follows a
    parameter replaces the formula (the formula stayed and the change did nothing).
+K  The shading over the picked faces, and of the copies: with the triangles the part is drawn with,
+   and the part keeps those (a coil's face was meshed for seconds, 40 times as fine, and stayed so).
 Prints "pc check OK|BAD <what>" per check and "pc check done <n>".
 """
 
@@ -680,10 +682,38 @@ def ai_edit():
     App.closeDocument(doc.Name)
 
 
+def shading():
+    import MeshPart
+    from pivy import coin
+
+    from fission180 import pattern_light
+
+    class View:
+        root = coin.SoSeparator()
+
+        def getSceneGraph(self):
+            return self.root
+
+    around = Part.Wire(Part.Circle(V(9, 0, 0), V(0, 1, 0), 1.2).toShape())
+    spring = Part.Wire(Part.makeHelix(6, 24, 9)).makePipeShell([around], True, True)
+    face = max(spring.Faces, key=lambda f: f.Area)
+    count = len(face.copy(False).tessellate(0.1)[1])
+    for drawn in (True, False):  # (a face with triangles; one that has none yet)
+        shape = face.copy(True, False)
+        if drawn:
+            MeshPart.meshFromShape(Shape=shape, LinearDeflection=0.2, AngularDeflection=0.5, Relative=False)  # (the view's)
+        had = shape.countTriangles()
+        ghosts = pattern_light.Ghosts(View())
+        shown = ghosts.show([shape], [App.Matrix()])
+        now = shape.countTriangles()
+        _print(shown == 1 and 0 < now * 4 < count, "shading a coil's face: %d triangles, not %d" % (now, count))
+        _print(not drawn or now == had, "a part that is drawn keeps its triangles: %d, %d" % (had, now))
+
+
 def main():
     import traceback
 
-    for part in (constructions, signs, symmetric, copies, formulas, arcs, stays, other_component, curve_in_plane, ai_edit):
+    for part in (constructions, signs, symmetric, copies, formulas, arcs, stays, other_component, curve_in_plane, ai_edit, shading):
         try:
             part()
         except Exception as exc:

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Runs INSIDE real FreeCAD (freecadcmd): a linked copy of a component of several bodies, a component pattern of
 it: where the history marker stands is read once and the joints are looked at once, not for each body of each copy
-(instances.several); and what comes out is what came out before, with the marker in the middle too.
+(instances.several); and what comes out is what came out before, with the marker in the middle too. The same for a
+design inserted into another (linked, as a copy), its link broken, its components derived.
 
 Prints "copies once ok|BAD <what>", then "copies once done <n>"."""
 
@@ -133,6 +134,69 @@ def same():
         check(found[0] == found[1] and len(found[0][0]) > 5, "the marker %s: as before" % where, found)
 
 
+def _from_file(doc, src, was=None):
+    """`src` in `doc`: linked and jointed, as a copy, derived, the link broken. How often the joints were looked
+    at for each, and the components made."""
+    from fission180 import derive, design_insert, instances, joints
+
+    asked, made = {}, {}
+
+    def ask(name, work):
+        with Counted((joints, "reroot")) as one:
+            made[name] = work()
+        asked[name] = one.n["reroot"]
+        doc.recompute()
+
+    real = instances.several
+    instances.several = was or real
+    try:
+        ask("linked", lambda: design_insert.insert_linked(doc, src))
+        own = [c for c in _components(doc) if c.Label == "Rail"][0]
+        joints.create_as_built_joint(doc, "rigid", own, made["linked"])
+        ask("copy", lambda: design_insert.insert_copy(doc, src))
+        data = derive.read_source(src.FileName)
+        keys = [k for k in data["items"] if k.startswith("component:")]
+        ask("derived", lambda: derive.derive(doc, data, keys))
+        before = told(doc, [made["linked"], made["copy"]] + derive.result_components(made["derived"]))
+        ask("broken", lambda: design_insert.break_link(made["linked"]))
+    finally:
+        instances.several = real
+    after = told(doc, [made["linked"], made["copy"]] + derive.result_components(made["derived"]))
+    return asked, before, after
+
+
+def _components(doc):
+    from fission180 import components
+
+    return components.list_components(doc)
+
+
+def from_file():
+    """A design inserted into another: the joints once for each, and what comes out is what came out before."""
+    import os
+    import tempfile
+
+    from fission180 import joints, timeline_ops
+
+    joints.install_delete_watch()
+    timeline_ops.install_marker_inserts()
+    with tempfile.TemporaryDirectory() as folder:
+        found = []
+        for how in ("New", "Old"):
+            src, _frame, _last = design("Source")
+            src.saveAs(os.path.join(folder, "Source.FCStd"))
+            doc, _frame, _last = design("Target")
+            doc.saveAs(os.path.join(folder, "Target.FCStd"))
+            found.append(_from_file(doc, src, None if how == "New" else lambda d: contextlib.nullcontext()))
+            for name in (doc.Name, src.Name):
+                App.closeDocument(name)
+        new, old = found
+        check(max(new[0].values()) <= 2, "linked, copied, derived, link broken: the joints once or twice", new[0])
+        check(min(old[0].values()) >= 3, "... each body for itself before", old[0])
+        check(new[1] == old[1] and len(new[1][0]) > 10, "... what comes in is the same", (new[1], old[1]))
+        check(new[2] == old[2] and new[2] != new[1], "... and what the broken link leaves", (new[2], old[2]))
+
+
 def failed():
     """The making fails half way: the joints are looked at all the same, nothing stays switched off."""
     from fission180 import instances, joints, timeline_ops
@@ -162,7 +226,7 @@ def failed():
 
 
 def main():
-    for case in (once, same, failed):
+    for case in (once, same, from_file, failed):
         try:
             case()
         except Exception:

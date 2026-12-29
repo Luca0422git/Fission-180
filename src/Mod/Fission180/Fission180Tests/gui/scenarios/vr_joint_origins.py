@@ -10,7 +10,9 @@ B  Drawn (VR's own OpenGL context, an eye's camera), near and far, at 1:1 and at
 C  The laser on the tip of an origin's axis hits it as drawn; beside it, it does not. Of the origins
    on one spot only one is given a size for that, the ones far from the laser none.
 D  A joint hidden: its origins are given back as they were at the next search; shown: taken again.
-E  VR closed: nothing of VR's is left in them, and the desktop draws them at its own size.
+E  What VR finds in the scene by looking only at what changed (vr_scene_find) is what a search of all of
+   it finds: a part hidden, moved, added, deleted, Undo, a sketch with its sizes opened and closed.
+F  VR closed: nothing of VR's is left in them, and the desktop draws them at its own size.
 """
 
 import math
@@ -18,6 +20,9 @@ import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
+import Sketcher
+from PySide6 import QtCore
 
 from Fission180Tests.gui import fake_xr, vr_drive
 from Fission180Tests.gui import harness as h
@@ -285,15 +290,75 @@ def d_hidden():
     h.check("D shown again: taken again", sum(len(kits) for kits, _r in markers.groups.values()) == count)
 
 
-def e_closed():
+def searched(anew=False):
+    """What VR's search finds in the design's scene: {what: [(way down, node)]}, and how many branches it searched."""
+    from fission180 import vr_scene, vr_scene_find, vr_view
+
+    finder = scene().finder
+    if anew:
+        finder = vr_scene_find.Finder(scene()._look_through, vr_scene._key, vr_scene.QUESTIONS, (vr_scene.ON_TOP,))
+    before = finder.searched
+    found = finder.find(vr_view.STATE["ctx"].room.scene)
+    return {what: [(way, vr_scene._key(node)) for way, node in ways] for what, ways in found.items()}, finder.searched - before
+
+
+def e_found():
+    from fission180 import components, vr_scene
+
+    doc = App.ActiveDocument
+    sizes = {}
+
+    def after(what, act, most=6):
+        act()
+        doc.recompute()
+        QtCore.QCoreApplication.processEvents()
+        kept, branches = searched()
+        anew, _ = searched(anew=True)
+        sizes[what] = {question: len(ways) for question, ways in anew.items()}
+        h.check("E %s: found as in a search of everything" % what, kept == anew,
+                {q: (len(kept[q]), len(anew[q])) for q in anew})
+        h.check("E %s: only the branches that changed are searched" % what, branches <= most, branches)
+
+    part = doc.getObjectsByLabel("Block2")[0]
+    after("nothing changed", lambda: None, 0)
+    after("a part hidden", lambda: setattr(part.ViewObject, "Visibility", False))
+    after("a part shown", lambda: setattr(part.ViewObject, "Visibility", True))
+    after("a part moved", lambda: setattr(part, "Placement", App.Placement(V(70, 5, 0), App.Rotation())), 40)
+
+    def add():
+        doc.openTransaction("Box")
+        S["new"] = components.new_component(doc, "More")
+        box = components.new_body_in(doc, S["new"]).newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = 5
+        doc.commitTransaction()
+
+    after("a part added", add, 40)
+    after("Undo", doc.undo, 40)
+    after("Redo", doc.redo, 40)
+    after("a joint deleted", lambda: doc.removeObject(S["joints"][1].Name), 40)
+    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+    line = sketch.addGeometry(Part.LineSegment(V(0, 40, 0), V(30, 40, 0)))
+    sketch.addConstraint(Sketcher.Constraint("DistanceX", line, 1, line, 2, 30.0))
+    sketch.addConstraint(Sketcher.Constraint("Horizontal", line))
+    after("a sketch added", lambda: None, 40)
+    after("a sketch opened", lambda: Gui.ActiveDocument.setEdit(sketch.Name), 40)
+    h.check("E ... with its sizes", sizes["a sketch opened"][vr_scene.LABELS_SHOWN] >= 1, sizes["a sketch opened"])
+    after("a size changed", lambda: sketch.setDatum(0, App.Units.Quantity("35 mm")), 40)
+    after("a sketch closed", lambda: Gui.ActiveDocument.resetEdit(), 40)
+    scene().found = None
+    tick()
+    h.check("E a picture after all this", scene() is not None)
+
+
+def f_closed():
     from fission180 import vr_input, vr_scene, vr_view
 
     paths = shown_origins()
     vr_view.stop()
     vr_view.XR_MODULE = vr_input.TEST = None
-    h.check("E VR is closed", not vr_view.running())
-    h.check("E nothing of VR's is left in the origins", inside(vr_scene.MARKERS) == 0, inside(vr_scene.MARKERS))
-    h.check("E they tell Coin of their changes again", all(p.getTail().isNotifyEnabled() for p in paths))
+    h.check("F VR is closed", not vr_view.running())
+    h.check("F nothing of VR's is left in the origins", inside(vr_scene.MARKERS) == 0, inside(vr_scene.MARKERS))
+    h.check("F they tell Coin of their changes again", all(p.getTail().isNotifyEnabled() for p in paths))
     S["paths"] = paths
     h.view().redraw()
 
@@ -313,7 +378,7 @@ def desktop_sized():
     return 0.8 < min(off) and max(off) < 1.25
 
 
-e_closed.done = desktop_sized
-e_closed.done_what = "the desktop draws the origins at its own size"
+f_closed.done = desktop_sized
+f_closed.done_what = "the desktop draws the origins at its own size"
 
-h.run("vr_joint_origins", [build, a_taken, b_drawn, c_laser, d_hidden, e_closed], paced_by="state")
+h.run("vr_joint_origins", [build, a_taken, b_drawn, c_laser, d_hidden, e_found, f_closed], paced_by="state")

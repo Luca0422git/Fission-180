@@ -58,6 +58,7 @@ class Mesh:
         self.lines = []  # point counts per polyline
         self._arrays = None
         self._moves = {}  # (_offset_move) rows -> core.offset_move(rows), while building
+        self._shares = {}  # (_rows) id(face) -> (face, its normal if it is flat, its share), while building
         # what no solid can have (trouble): the part's box (unplaced; None: the picture may
         # leave it) and how far a point may lie outside it (live_stop.part_box), the outlines'
         # pieces
@@ -66,6 +67,23 @@ class Mesh:
         self.margin = self.tol
         self._outline = None
         self._raw_memo = None  # (coefficient table, unplaced points): trouble() then the draw
+
+    def _rows(self, p, faces, share):
+        """[(normal at p, share(face))] of `faces`. What does not depend on the point is asked once per face object
+        (kept with it: an id taken again by another object never matches)."""
+        rows = []
+        for f in faces:
+            known = self._shares.get(id(f))
+            if known is None or known[0] is not f:
+                known = self._shares[id(f)] = (f, self.info.flat_normal(f), share(f))
+            n = known[1] if known[1] is not None else self.info.normal(f, p)
+            if n is not None:
+                rows.append((n, known[2]))
+        return rows
+
+    def _built(self):
+        """What was only kept for the build is let go."""
+        self._moves, self._shares, self.info._keys, self.info._beside = {}, {}, {}, {}
 
     def _offset_move(self, rows):
         """core.offset_move(rows), worked out once per set of rows while the picture is built
@@ -273,6 +291,7 @@ class Faces:
         self._count = 0
         self._feet = {}  # a face's number -> where points lie on it (near_faces.Foot)
         self._keys = {}  # id(shape) -> (shape, key): key() of each face object, once
+        self._beside = {}  # id(edge or vertex) -> (it, [(number, face)] around it), for on()
 
     def key(self, shape):
         # asked for every point of a build: kept per face object, with the object itself so
@@ -380,17 +399,25 @@ class Faces:
             out.append((edge, pts, box, ends))
         return out
 
+    def _around(self, element, faces):
+        """[(number, face)] of the faces around an edge or a vertex, once per object (kept with it); faces:
+        faces_of_edge or faces_of_vertex."""
+        known = self._beside.get(id(element))
+        if known is None or known[0] is not element:
+            known = self._beside[id(element)] = (element, [(self._number(f), f) for f in faces(element)])
+        return known[1]
+
     def on(self, p, face, bounds):
         """The faces point p (on `face`) lies on: itself, the faces across the edges it lies
         on, and every face of a vertex it sits at."""
         found = [face]
         seen = {self._number(face)}
         reach = self.deflection * 1.5 + self.tol * 10.0
+        corner = self.tol * 100.0
         x, y, z = p
 
         def take(faces):
-            for f in faces:
-                number = self._number(f)
+            for number, f in faces:
                 if number not in seen:
                     seen.add(number)
                     found.append(f)
@@ -403,11 +430,11 @@ class Faces:
                 continue
             at_vertex = False
             for q, vertex in ends:
-                if core.norm(core.sub(p, q)) <= self.tol * 100.0:
-                    take(self.faces_of_vertex(vertex))
+                if abs(x - q[0]) <= corner and core.norm(core.sub(p, q)) <= corner:
+                    take(self._around(vertex, self.faces_of_vertex))
                     at_vertex = True
             if at_vertex or core.near_polyline(p, pts, reach):
-                take(self.faces_of_edge(edge))
+                take(self._around(edge, self.faces_of_edge))
         return found
 
 
@@ -461,7 +488,7 @@ class OffsetPicture(Mesh):
         # (a face that isSame one of them has the same hashCode: the set answers most asks)
         self._moved_hashes = {f.hashCode() for f in self.moved}
         self._build()
-        self._moves, self.info._keys = {}, {}  # (only for the build)
+        self._built()
         self.compile()
         self.box, self.margin = live_stop.part_box(shape, 2e-4 * self.size + 10.0 * self.tol)
 
@@ -481,12 +508,7 @@ class OffsetPicture(Mesh):
         return face.hashCode() in self._moved_hashes and any(face.isSame(f) for f in self.moved)
 
     def _move_of(self, p, faces):
-        rows = []
-        for f in faces:
-            n = self.info.normal(f, p)
-            if n is not None:
-                rows.append((n, 1.0 if self._is_moved(f) else 0.0))
-        return self._offset_move(rows)
+        return self._offset_move(self._rows(p, faces, lambda f: 1.0 if self._is_moved(f) else 0.0))
 
     def _build(self):
         done = {}  # hashCode -> the edges done with it (isSame only among those)
@@ -592,7 +614,7 @@ class ShellPicture(Mesh):
         if not self.walls:
             raise ValueError("no wall")
         self._build()
-        self._moves, self.info._keys = {}, {}  # (only for the build)
+        self._built()
         self.compile()
         self.box, self.margin = live_stop.part_box(shape, 2e-4 * self.size + 10.0 * self.tol)
 
@@ -604,12 +626,7 @@ class ShellPicture(Mesh):
         return face.hashCode() in self._opened_hashes and any(face.isSame(f) for f in self.opened)
 
     def _move_of(self, p, faces):
-        rows = []
-        for f in faces:
-            n = self.info.normal(f, p)
-            if n is not None:
-                rows.append((n, 0.0 if self._is_opened(f) else 1.0))
-        return self._offset_move(rows)
+        return self._offset_move(self._rows(p, faces, lambda f: 0.0 if self._is_opened(f) else 1.0))
 
     def _build(self):
         done = {}  # hashCode -> the edges done with it (isSame only among those)

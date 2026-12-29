@@ -35,6 +35,8 @@ from . import busy as working_line, gc_main_thread
 # above what those builds need (it was 1.5 s, and the AI's 3 s: under load a search stopped
 # early and answered "19.98 mm" and another sentence where it answers "19.99 mm"; wave 7).
 # When the guard does stop a search, the value is said to be "about" that.
+SLOW_S = 0.25  # of the processor's time for one build: the next ones are asked in a program beside this one, where
+# the dialog can (limit_outside)
 BUDGET = 30.0  # seconds: the guard of a dialog's search (counted over its builds)
 MIN_TRIALS = 3  # ... and at least this many builds, even then
 VERIFY_TRIES = 6  # tidy candidates tried toward the safe side before giving up on tidiness
@@ -380,7 +382,7 @@ def search_steps(
     per_try=0.0,
     refusals=None,
 ):
-    """The search as a generator: it yields before every build, so a dialog can run one build
+    """The search as a generator: it yields the value before every build, so a dialog can run one build
     per turn of the event loop (Background) and a dragged handle keeps moving in between; the
     generator's return value is search()'s. `seen` (a dict) follows its progress: "works" the
     nearest value built that works, "fails" the nearest one that does not.
@@ -426,7 +428,7 @@ def search_steps(
     if not good_known:
         if not room():
             return None, False
-        yield
+        yield good
         if not build(good):
             # a few values between it and the refused one before "no limit" (SCAN_TRIES): the
             # first that works is where the bisection starts
@@ -435,7 +437,7 @@ def search_steps(
                 if not room() or (not strict and clock() - begun > budget):
                     break
                 value = round(value, _digits(step) + 2)
-                yield
+                yield value
                 if build(value):
                     found = value
                     break
@@ -459,7 +461,7 @@ def search_steps(
             break
         mid = _tidy_middle(lo, hi, step)
         trials += 1
-        yield
+        yield mid
         if build(mid):
             lo = mid
         else:
@@ -478,7 +480,7 @@ def search_steps(
     if abs(above - hi) < 1e-12:
         above = round(above + toward * step, digits)
     if exact and (above - lo) * toward < -1e-12 and room():
-        yield
+        yield above
         if build(above):
             return above, exact
     candidate = tidy(lo, step, good)
@@ -492,7 +494,7 @@ def search_steps(
             # worked, not built (the bisection's own value is untidy: shown rounded, it could
             # read as more than what worked)
             return candidate, False
-        yield
+        yield candidate
         if build(candidate):
             return candidate, exact
         candidate = round(candidate + toward * step, digits)
@@ -999,6 +1001,10 @@ class Background:
     trial build would freeze it for its whole length, review finding DRAFT-2-F1); the job
     looks again every PAUSE_POLL_MS. finish() does not wait for it.
 
+    `outside(value)` (optional) -> (module, function, shapes, arguments): that value asked in a program beside this
+    one (tries_outside). Once a build took SLOW_S here (`slow`: the dialog's own did already) the next ones are asked
+    there: no build stops the window then, and nothing waits for a hand or a key either.
+
     (wave 7, the book replay) No build either for INPUT_REST_S after a key or a mouse press:
     on a part with a modeled thread one trial build takes a second or two, and with a build
     between every two keys a size typed right after a pick (the Fire Piston's 0.02 in for
@@ -1007,9 +1013,14 @@ class Background:
     size ends it."""
 
     PAUSE_POLL_MS = 25
+    OUTSIDE_POLL_MS = 10
     INPUT_REST_S = 0.4
 
-    def __init__(self, make_steps, on_done, key=None, paused=None):
+    def __init__(self, make_steps, on_done, key=None, paused=None, outside=None, slow=False):
+        self.outside, self.slow = outside, slow
+        self.question = None  # what the other program is asked now
+        self.asked = None
+        self.answers = {}  # value -> does it fit, as it said (the dialog's works() looks here first)
         self.spent = 0.0
         self._in = None
         self.key = key
@@ -1095,7 +1106,12 @@ class Background:
             return True
         self._in = time.perf_counter()
         try:
-            next(self.steps)
+            worked = time.thread_time()
+            value = next(self.steps)
+            self.slow = self.slow or time.thread_time() - worked > SLOW_S
+            self.asked = value
+            if self.outside is not None and self.slow and value is not None:
+                self._ask(value)
             return False
         except StopIteration as stop:
             self.result = stop.value
@@ -1109,9 +1125,45 @@ class Background:
             self.spent += time.perf_counter() - self._in
             self._in = None
 
+    def _ask(self, value):
+        from . import tries_outside
+
+        self.question = None
+        try:
+            wanted = self.outside(value)
+            self.question = tries_outside.ask(*wanted) if wanted else None
+        except Exception as exc:
+            _warn("value limit: %s" % exc)
+        if self.question is None:
+            self.outside = None  # (no such program: the rest is tried here)
+
+    def _answered(self):
+        """False while the other program works on the next value."""
+        if self.question is None:
+            return True
+        found = self.question.answer()
+        if found is None:
+            return False
+        self.question = None
+        if found.fits is None:
+            self.outside = None
+        else:
+            self.answers[self.asked] = found.fits
+            self.spent += found.seconds
+        return True
+
+    def _drop_question(self):
+        question, self.question = self.question, None
+        if question is not None:
+            question.drop()
+
     def _tick(self):
         try:
             if self.done:
+                return
+            if not self._answered():
+                self.timer.setInterval(self.OUTSIDE_POLL_MS)
+                self.timer.start()
                 return
             if self._waits():
                 self.timer.setInterval(self.PAUSE_POLL_MS)
@@ -1128,7 +1180,7 @@ class Background:
             self._unwatch_input()
 
     def _waits(self):
-        if self.timer is None:
+        if self.timer is None or self.asked in self.answers:
             return False
         if self._typing():
             return True
@@ -1152,6 +1204,8 @@ class Background:
         """Run what is left now (OK pressed meanwhile) and report the result."""
         if self.timer is not None:
             self.timer.stop()
+        self._drop_question()
+        self.outside = None
         while not self.step():
             pass
         self._end()
@@ -1163,12 +1217,48 @@ class Background:
         self.done = True
         busy(self, False)
         self._unwatch_input()
+        self._drop_question()
         if self.timer is not None:
             self.timer.stop()
         try:
             self.steps.close()
         except Exception:
             pass
+
+
+class Heard:
+    """An answer of tries_outside waited for with the window alive: then(answer), not after cancel()."""
+
+    def __init__(self, question, then, key=None):
+        from .compat import QtCore
+
+        self.question, self.then, self.key, self.done = question, then, key, False
+        self.timer = QtCore.QTimer()
+        self.timer.setInterval(Background.OUTSIDE_POLL_MS)
+        self.timer.timeout.connect(self._look)
+        busy(self)
+        self.timer.start()
+
+    def _look(self):
+        try:
+            answer = self.question.answer()
+            if answer is None or self.done:
+                return
+            self.done = True
+            self.timer.stop()
+            try:
+                self.then(answer)
+            finally:
+                busy(self, False)
+        except Exception as exc:
+            _warn("value limit: %s" % exc)
+
+    def cancel(self):
+        if not self.done:
+            self.done = True
+            self.timer.stop()
+            self.question.drop()
+            busy(self, False)
 
 
 def note_label():
@@ -1326,6 +1416,14 @@ class LimitedValues:
         self._limit_ok_tip = None  # ... and its own tooltip and style
         self._limit_ok_style = None
         self._limit_ok_watched = []  # the boxes whose typing gives it back
+
+    _limit_hint_job = None  # a Background search for limit_hint_soon
+    limit_slow = False  # the dialog's own build took SLOW_S: the search asks outside from its first value on
+
+    def limit_outside(self, what):
+        """A function: value -> (module, function, shapes, arguments) for tries_outside.ask(), the same question
+        limit_works(what) answers here. None: it cannot be asked there."""
+        return None
 
     def limit_unit(self, what):
         return "mm"
@@ -1667,7 +1765,9 @@ class LimitedValues:
         limit_search)."""
         done, paused = soon
         self.limit_cancel()
-        works = self._limit_works_with(what, values)
+        here = self._limit_works_with(what, values)
+        outside = self.limit_with(values, lambda: self.limit_outside(what))
+        answers = {}
         unit, keep = self.limit_unit(what), self.limit_keep()
         good, known, fails = self._limit_bracket(what, key, value, good, known)
         progress = {}
@@ -1675,9 +1775,12 @@ class LimitedValues:
         check_first = bool(values)
         values = dict(values)
 
+        def works(tried):
+            return answers[tried] if tried in answers else here(tried)
+
         def steps(clock):
             if check_first:
-                yield
+                yield value
                 if _safe(works)(value):
                     fit_back.add((key, round(float(value), 9)))
                     return None
@@ -1705,7 +1808,8 @@ class LimitedValues:
             self._limit_ended(what, key, value, source, limit, key, inputs)
             done(limit)
 
-        job = Background(steps, ended, key, paused)
+        job = Background(steps, ended, key, paused, outside, self.limit_slow)
+        job.answers = answers
         job.what, job.value, job.progress = what, value, progress
         job.sign = 1.0 if value > good else -1.0
         self._limit_job = job
@@ -1783,6 +1887,7 @@ class LimitedValues:
         """At the start of the dialog's preview: True while a search runs (the preview waits;
         the search's end previews again). Else the preview asked for by a search's end is
         this one (value_limits.working() stops counting it)."""
+        self._limit_hint_cancel()
         if self.limit_searching() and not getattr(self, "_closed", False):
             return True
         busy(self, False)
@@ -1870,8 +1975,11 @@ class LimitedValues:
     def _limit_show_searching(self):
         """The search started: the dialog says so (the error of the refused value is not
         shown: the value is about to be held at the limit)."""
+        self.limit_said(self.limit_searching_text())
+
+    def limit_said(self, note):
         try:
-            self.limits.note = self.limit_searching_text()
+            self.limits.note = note
             if hasattr(self, "error"):
                 self.error = None
             self.show_status()
@@ -1928,6 +2036,7 @@ class LimitedValues:
             job.finish()
 
     def limit_cancel(self):
+        self._limit_hint_cancel()
         job = getattr(self, "_limit_job", None)
         self._limit_job = None
         if job is not None:
@@ -1953,6 +2062,47 @@ class LimitedValues:
             return error
         finally:
             self._limit_busy = False
+
+    def limit_hint_soon(self, error, say):
+        """say(limit_hint(error)), at once or, where one build takes long (limit_slow), when a search in the Background
+        has ended. The next preview cuts it off (limit_waits)."""
+        self._limit_hint_cancel()
+        outside = None
+        if self.limit_slow and not self._limit_busy and self._limit_edit is not None and is_limit_error(error):
+            what = self._limit_edit[0]
+            outside = self.limit_outside(what)
+        if outside is None or self.limit_searching():
+            say(self.limit_hint(error))
+            return
+        key, value = self.limit_key(what), float(self.limit_value(what))
+        good, known = self._limit_from(what, key, value)
+        if good is None or abs(good - value) <= 1e-12:
+            return
+        good, known, fails = self._limit_bracket(what, key, value, good, known)
+        here, answers = self.limit_works(what), {}
+        unit, keep = self.limit_unit(what), self.limit_keep()
+
+        def works(tried):
+            return answers[tried] if tried in answers else here(tried)
+
+        def steps(clock):
+            return self.limits.find_steps(
+                key, works, value, good, good_known=known, unit=unit, keep=keep, clock=clock, fails=fails
+            )
+
+        def ended(limit):
+            self._limit_hint_job = None
+            if limit is not None and key == self.limit_key(what):
+                say("%s\n%s" % (error, hint(limit, "hi" if value > limit else "lo", unit)))
+
+        job = self._limit_hint_job = Background(steps, ended, key, self._limit_paused, outside, True)
+        job.answers = answers
+        job.start()
+
+    def _limit_hint_cancel(self):
+        job, self._limit_hint_job = self._limit_hint_job, None
+        if job is not None:
+            job.cancel()
 
     # -- OK greyed while a refusal no value can cure stays --------------------------------------
     # (The Fillet / Chamfer dialog's race, 2026-12-16: OK did nothing; fillet_ui greys it with

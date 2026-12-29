@@ -158,18 +158,18 @@ MESSAGE = (
 
 def fake_kernel(on):
     """Every shell refused as too thick, naming the walls it was given (the one thing here that
-    is not real input)."""
+    is not real input). The program beside this one, which has the real kernel, is not asked."""
     from fission180 import shelling
 
     if on and "real" not in s:
-        s["real"] = shelling.trial
+        s["real"] = shelling.trial, shelling.asked_outside
 
-        def refuse(shape, names, options):
+        def refuse(shape, names, options, explain=True):
             raise shelling.ShellError(MESSAGE % (options["inside"], options["outside"]))
 
-        shelling.trial = refuse
+        shelling.trial, shelling.asked_outside = refuse, lambda shape, names, options: False
     elif not on and "real" in s:
-        shelling.trial = s.pop("real")
+        shelling.trial, shelling.asked_outside = s.pop("real")
 
 
 def nothing_race():

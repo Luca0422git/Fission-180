@@ -22,7 +22,11 @@ Coin does it:
   3. B deleted (Coin threw the cache away), another shape's list C (green, the whole picture) drawn:
      its real buffers may get the freed names;
   4. A drawn again: still red on the left half only (not missing, not spread over the picture);
-  5. A and C deleted (nothing freed twice), an empty frame.
+  5. A and C deleted (nothing freed twice), an empty frame;
+  6. a body as FreeCAD sends it (SoBrepFaceSet, SoBrepEdgeSet, SoBrepPointSet: point by point, between
+     glBegin and glEnd, the faces' colours changing in between, lit, moved by a matrix of its own), then
+     kept as fission180/draw_cache.py has Coin keep it (a list in a list, called for each eye): the very
+     same picture for both eyes, also when the body is drawn anew in another colour.
 The steps run in a child process, so a gl4es that aborts (the double free) is reported, not just a crash.
 Usage: gl4es_lists_check.py [path/to/libgl4es_f180.so]   (exit 0: every list drew its own shape)
 """
@@ -41,6 +45,7 @@ GL_TEXTURE_2D, GL_RGBA, GL_UB, GL_FRAMEBUFFER = 0x0DE1, 0x1908, 0x1401, 0x8D40
 GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER, GL_STATIC_DRAW = 0x8892, 0x8893, 0x88E4
 GL_VERTEX_ARRAY, GL_FLOAT, GL_TRIANGLES, GL_UNSIGNED_SHORT = 0x8074, 0x1406, 0x0004, 0x1403
 GL_COMPILE = 0x1300
+GL_LIGHTING, GL_LIGHT0, GL_COLOR_MATERIAL, GL_CULL_FACE = 0x0B50, 0x4000, 0x0B57, 0x0B44
 W = H = 64
 
 
@@ -175,8 +180,92 @@ def steps(lib):
     g.f180_glDeleteLists(a, 1)
     g.f180_glDeleteLists(c, 1)
     check("5 (A and C deleted; an empty frame)", frame(), {k: blue for k in part})
+    for name, args in (("glVertex3f", [F] * 3), ("glNormal3f", [F] * 3), ("glLineWidth", [F]), ("glPointSize", [F]),
+                       ("glRotatef", [F] * 4), ("glScalef", [F] * 3), ("glTranslatef", [F] * 3)):
+        getattr(g, "f180_" + name).argtypes = args
+
+    def body(tint):
+        """A box with a face in each of six colours, its edges and its corners."""
+        g.f180_glPushMatrix()
+        g.f180_glTranslatef(0.1, -0.05, 0.0)
+        g.f180_glEnable(GL_LIGHTING)
+        g.f180_glBegin(GL_TRIANGLES)
+        for n in range(6):
+            axis, side = n // 2, 1.0 if n % 2 else -1.0
+            g.f180_glColor4ub(tint, 40 + 40 * n, 250 - 40 * n, 255)
+            g.f180_glNormal3f(*[side if i == axis else 0.0 for i in range(3)])
+            for u, v in ((-1, -1), (1, -1), (1, 1), (-1, -1), (1, 1), (-1, 1)):
+                spot = [0.5 * u, 0.5 * v]
+                spot.insert(axis, 0.5 * side)
+                g.f180_glVertex3f(*spot)
+        g.f180_glEnd()
+        g.f180_glDisable(GL_LIGHTING)
+        g.f180_glColor4ub(255, 255, tint, 255)
+        g.f180_glLineWidth(2.0)
+        for z in (-0.5, 0.5):  # (an edge is a strip of its own)
+            g.f180_glBegin(0x0003)
+            for x, y in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5), (-0.5, -0.5)):
+                g.f180_glVertex3f(x, y, z)
+            g.f180_glEnd()
+        g.f180_glColor4ub(tint, 0, 255, 255)
+        g.f180_glPointSize(3.0)
+        g.f180_glBegin(0x0000)
+        for x, y in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)):
+            g.f180_glVertex3f(x, y, 0.5)
+        g.f180_glEnd()
+        g.f180_glPopMatrix()
+
+    def eyes(draw):
+        """The body for the left and the right eye, all values of both pictures."""
+        both = []
+        for turn in (30.0, 36.0):
+            gles.glBindFramebuffer(GL_FRAMEBUFFER, fbo)
+            g.f180_glViewport(0, 0, W, H)
+            g.f180_glClearColor(0.1, 0.1, 0.2, 1.0)
+            g.f180_glClear(0x4100)
+            for what in (GL_LIGHT0, GL_COLOR_MATERIAL, GL_CULL_FACE):
+                g.f180_glEnable(what)
+            g.f180_glMatrixMode(0x1701)
+            g.f180_glLoadIdentity()
+            g.f180_glMatrixMode(0x1700)
+            g.f180_glLoadIdentity()
+            g.f180_glRotatef(turn, 0.3, 1.0, 0.1)
+            draw()
+            for what in (GL_LIGHT0, GL_COLOR_MATERIAL, GL_CULL_FACE):
+                g.f180_glDisable(what)
+            g.gl4es_pre_swap()
+            data = (ctypes.c_ubyte * (W * H * 4))()
+            gles.glBindFramebuffer(0x8CA8, fbo)
+            gles.glReadPixels(0, 0, W, H, GL_RGBA, GL_UB, data)
+            both.append(bytes(data))
+        return both
+
+    def kept(tint):
+        """Two lists: the body, and the one around it that calls it."""
+        names = g.f180_glGenLists(1), g.f180_glGenLists(1)
+        g.f180_glNewList(names[0], GL_COMPILE)
+        body(tint)
+        g.f180_glEndList()
+        g.f180_glNewList(names[1], GL_COMPILE)
+        g.f180_glCallList(names[0])
+        g.f180_glEndList()
+        return names
+
+    for step, tint in (("6 (a body kept)", 30), ("6 (the body in another colour)", 220)):
+        plain = eyes(lambda: body(tint))
+        lists = kept(tint)
+        for again in range(2):
+            got = eyes(lambda: g.f180_glCallList(lists[1]))
+            wrong = [sum(a != b for a, b in zip(one, two)) for one, two in zip(plain, got)]
+            seen = len({plain[0][i:i + 3] for i in range(0, len(plain[0]), 4)})
+            good = wrong == [0, 0] and seen > 4 and plain[0] != plain[1]  # (behind, two faces, edges, corners)
+            ok = ok and good
+            print("step %s, drawn %s: %s" % (step, "again" if again else "once", "right" if good else
+                  "WRONG (values that differ: %s; colours seen: %d)" % (wrong, seen)), flush=True)
+        for name in lists[::-1]:
+            g.f180_glDeleteLists(name, 1)
     print("[Fission 180] gl4es_lists_check: %s" % (
-        "passed" if ok else "FAILED (a list calling a list took its buffers: VR's controllers drew wrong)"))
+        "passed" if ok else "FAILED (what is kept in display lists draws wrong: VR's controllers did, 2026-12-15)"))
     return 0 if ok else 1
 
 

@@ -36,7 +36,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import __version__, commands, home_core as core, log, theme, ui_icon, versions, warn
+from . import __version__, _alive, commands, home_core as core, log, theme, ui_icon, versions, warn
 from . import neon_qss_panels
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -1557,8 +1557,12 @@ def _recover():
 
 # -- the tab ---------------------------------------------------------------------------
 def _area():
+    """The window's area of tabs. (Kept: VR asks which tab is in front for every picture.)"""
     try:
-        return Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+        area = _state.get("area")
+        if area is None or not _alive(area):
+            area = _state["area"] = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+        return area
     except Exception:
         return None
 
@@ -1588,7 +1592,7 @@ def view():
 
 
 def is_active():
-    sub, area = subwindow(), _area()
+    sub, area = _state["sub"], _area()  # (closed: it is not the active one either)
     return sub is not None and area is not None and area.activeSubWindow() is sub
 
 

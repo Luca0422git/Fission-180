@@ -35,7 +35,7 @@ from . import design_units
 from . import shape_id, transactions
 from . import preview, ui_icon_path, warn
 from . import hole_common as common
-from . import edge_kind, profile_pick, selection_ui
+from . import edge_kind, profile_pick, selection_ui, surface_analysis
 from .compat import QtCore, QtGui, QtWidgets
 from .pattern_core import PatternError, default_distance
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
@@ -190,7 +190,7 @@ class Marks:
         self.content.removeAllChildren()
         for face in faces:
             try:
-                points, triangles = face.tessellate(0.1)
+                points, triangles = surface_analysis.drawn_mesh(face, 0.1)
             except Exception:
                 continue
             if not triangles:

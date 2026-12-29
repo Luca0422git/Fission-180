@@ -65,6 +65,8 @@ class _FollowWatch:
     def slotRecomputedDocument(self, doc):
         _follow_later(doc)
 
+    slotChangedObjectProperties = ("Visibility",)
+
     def slotChangedObject(self, obj, prop):
         try:
             # (a hidden body whose sketch shows stays on: its solid, a step, goes off)

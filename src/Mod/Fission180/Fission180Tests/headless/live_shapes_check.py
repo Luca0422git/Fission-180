@@ -153,9 +153,47 @@ def extrude_cases():
     return n
 
 
+def asked_once():
+    """FreeCAD is asked once which faces are around an edge or a corner, and whether a face is opened or moved: not
+    again for each point of the picture (most of the time Shell's picture took at the first drag)."""
+    from fission180 import live_shapes as ls
+
+    plate = Part.makeBox(60, 40, 8)
+    for i in range(4):
+        plate = plate.cut(Part.makeCylinder(2 + i, 8, V(8 + 14 * i, 20, 0)))
+    top = _names(plate, lambda f: f.CenterOfMass.z > 7.9)
+    asked = {}
+    watched = [(ls.Faces, "faces_of_edge"), (ls.Faces, "faces_of_vertex"), (ls.ShellPicture, "_is_opened"), (ls.OffsetPicture, "_is_moved")]
+    kept = [(owner, name, getattr(owner, name)) for owner, name in watched]
+    for owner, name, was in kept:
+
+        def counted(self, what, name=name, was=was):
+            asked[name] = asked.get(name, 0) + 1
+            return was(self, what)
+
+        setattr(owner, name, counted)
+    try:
+        for label, make in (
+            ("shell", lambda: ls.ShellPicture(plate, top, "inside")),
+            ("press pull", lambda: ls.OffsetPicture(plate, top)),
+        ):
+            asked.clear()
+            picture = make()
+            points = len(picture.points) + len(picture.line_points)
+            most = 6 * (len(plate.Faces) + len(plate.Edges) + len(plate.Vertexes))
+            ok = 0 < sum(asked.values()) <= most and points > most
+            print("[Fission 180] live asked %s %s: %d times, %d points" % ("OK" if ok else "BAD", label, sum(asked.values()), points))
+            held = picture._shares or picture.info._beside or picture.info._keys
+            print("[Fission 180] live asked %s %s: nothing of the build is kept" % ("BAD" if held else "OK", label))
+    finally:
+        for owner, name, was in kept:
+            setattr(owner, name, was)
+    return 0
+
+
 def main():
     n = 0
-    for part in (press_pull_cases, shell_cases, extrude_cases):
+    for part in (press_pull_cases, shell_cases, extrude_cases, asked_once):
         try:
             n += part()
         except Exception as exc:

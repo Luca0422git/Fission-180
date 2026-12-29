@@ -414,6 +414,12 @@ class Names:
     def __len__(self):
         return len(self._found)
 
+    def one_by_one(self):
+        """Asks which bodies the solid goes through, one at each step of this generator."""
+        for met in getattr(self._found, "near", ()):
+            self._found._asked(self._found.goes_through, met)
+            yield met.body
+
     @property
     def spent(self):
         """Seconds the lists read until now took."""
@@ -1996,20 +2002,8 @@ class ExtrudeFollower:
             obj.Shape = bodies.baked(base.Shape)
             _set_note(obj, "")
             return
-        before = bodies.global_shape(base)
-        tool = follower_tool(lead, before)
-        from . import boolean_guard
-
-        operation = "intersect" if obj.Operation == "Intersect" else "cut"
-        try:  # checked: a cut never adds material... (tried again, else refused)
-            half = boolean_guard.BUDGET // 2  # (recomputed often: fewer points looked at)
-            result = boolean_guard.run(
-                before, [tool], operation, what="Extrude", pieces=False, budget=half
-            )
-        except boolean_guard.BooleanRefused as exc:
-            raise ExtrudeError(str(exc))
-        solids = bodies.solids_of(result)
-        if not solids:
+        shape, reaches = _worked_out(base, lead, obj.Operation, bool(obj.Refine))
+        if shape is None:
             if obj.Operation == "Intersect":
                 raise ExtrudeError(
                     "%s does not overlap the extrusion, so Intersect would leave nothing of it."
@@ -2023,11 +2017,7 @@ class ExtrudeFollower:
             _set_note(obj, "")
             _set_used_up(obj, True)
             return
-        shape = bodies.as_result(solids, refine=bool(obj.Refine))
-        note = ""
-        if obj.Operation == "Cut" and abs(shape_checks.volume(shape) - shape_checks.volume(before)) < 1e-9:
-            note = "The extrusion no longer reaches %s; it stays as it was." % label
-        _set_note(obj, note)
+        _set_note(obj, "" if reaches else "The extrusion no longer reaches %s; it stays as it was." % label)
         obj.Shape = bodies.to_local(shape, body)
 
     def dumps(self):
@@ -2038,6 +2028,76 @@ class ExtrudeFollower:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+_AHEAD = []  # [(what it was made of, the base's shape (its key is its own while it lives), what came out)]
+
+
+def _worked_out(base, lead, operation, refine, ahead=False):
+    """(what the lead leaves of `base`, a step of another body, in design coordinates, or None: nothing; does a cut
+    reach it at all). A dialog may have worked it out already, of the same shapes (work_ahead)."""
+    before = bodies.global_shape(base)
+    tool = follower_tool(lead, before)
+    if not ahead and not _AHEAD:
+        return _cut_or_kept(before, tool, operation, refine)
+    parent = owner_body(base)
+    place = parent.getGlobalPlacement().toMatrix().A if parent is not None else None
+    key = (_shape_key(base.Shape), place, tool.exportBrepToString(), operation, refine)
+    for known, _kept, found in _AHEAD:
+        if known == key:
+            return found
+    found = _cut_or_kept(before, tool, operation, refine)
+    if ahead:
+        _AHEAD.append((key, base.Shape, found))
+    return found
+
+
+def _shape_key(shape):
+    return (shape.hashCode(), shape.ShapeType, shape.Placement.toMatrix().A)
+
+
+def _cut_or_kept(before, tool, operation, refine):
+    from . import boolean_guard
+
+    try:  # checked: a cut never adds material... (tried again, else refused)
+        half = boolean_guard.BUDGET // 2  # (recomputed often: fewer points looked at)
+        how = "intersect" if operation == "Intersect" else "cut"
+        result = boolean_guard.run(before, [tool], how, what="Extrude", pieces=False, budget=half)
+    except boolean_guard.BooleanRefused as exc:
+        raise ExtrudeError(str(exc))
+    solids = bodies.solids_of(result)
+    if not solids:
+        return None, True
+    shape = bodies.as_result(solids, refine=refine)
+    if operation != "Cut":
+        return shape, True
+    changed = any(shape.countElement(what) != before.countElement(what) for what in ("Face", "Edge", "Vertex"))
+    if changed and _surely_shares(before, tool):
+        return shape, True  # (measuring two big bodies took longer than cutting one)
+    return shape, abs(shape_checks.volume(shape) - shape_checks.volume(before)) >= 1e-9
+
+
+def _surely_shares(shape, tool):
+    try:
+        return _about_shared(shape, tool, VOLUME_TOL) is not None
+    except Exception:
+        return False
+
+
+def work_ahead(lead, body, operation="Cut"):
+    """What the lead's new step in `body` will come out as, worked out before the step is made: a dialog does it
+    between two events, one body at a time. The step finds it when it is computed (_worked_out); once the steps
+    are there: forget_ahead()."""
+    base = place_in(body, lead) or body.Tip
+    if base is not None and not base.Shape.isNull() and base.Shape.Solids:
+        try:
+            _worked_out(base, lead, operation, refine=True, ahead=True)
+        except ExtrudeError:
+            pass  # (said by the step itself)
+
+
+def forget_ahead():
+    del _AHEAD[:]
 
 
 def _set_used_up(obj, value):
