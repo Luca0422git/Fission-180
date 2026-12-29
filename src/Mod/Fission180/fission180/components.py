@@ -972,6 +972,33 @@ def from_bodies(doc, bodies, parent=KEEP, label=None):
     return made
 
 
+_WAITS = {"Touched", "Invalid", "Error"}  # (of an object's State, which also says that its row is open)
+
+
+def _copies(doc):
+    """The copy steps (Move/Copy's Create Copy, a body of a copied component) that are up to date."""
+    from . import bodies, move
+
+    return [
+        obj.Name
+        for obj in doc.Objects
+        if not _WAITS & set(obj.State)
+        and getattr(obj, "Source", None) is not None
+        and (bodies.kind(obj) == bodies.COPY_KIND or move.is_copy(obj))
+    ]
+
+
+def _copies_stay(doc, names):
+    """Those of the copy steps `names` whose original just went keep the shape they have (that is all their
+    execute does then): they and what is built on them need not be computed for it. (Deleting a component
+    built every body again that had begun as a copy of something in it, 2026-12-29.)"""
+    for obj in filter(None, map(doc.getObject, names)):
+        if obj.Source is None and _WAITS & set(obj.State) == {"Touched"} and not obj.Shape.isNull():
+            if hasattr(obj.Proxy, "_built_from"):
+                obj.Proxy._built_from = None  # (as InstanceCopy.execute notes it)
+            obj.purgeTouched()
+
+
 def remove(doc, component, _top=True, _leaving=None):
     """Delete a component with everything inside it, as one undo step (Fusion: Delete on a
     component takes its bodies and nested components with it). Fusion keeps a component
@@ -985,6 +1012,7 @@ def remove(doc, component, _top=True, _leaving=None):
     if _top:
         ops._transaction(doc, "Delete %s" % component.Label)
     leaving = component if _top else _leaving
+    copies = _copies(doc) if _top else []
     try:
         handed = _hand_over(component, leaving) if leaving is not None else None
         if leaving is not None:
@@ -1017,6 +1045,7 @@ def remove(doc, component, _top=True, _leaving=None):
             ops.recompute(doc)
         raise
     if _top:
+        _copies_stay(doc, copies)
         ops.recompute(doc)
         ops._columns_go(doc)
         ops.end_transaction(doc)

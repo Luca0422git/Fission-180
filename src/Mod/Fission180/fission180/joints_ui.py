@@ -1256,6 +1256,24 @@ class _JointsPanel(BodyPanel):
         )
 
     # -- OK of an edit: the later steps come back inside the edit's undo step ------------------
+    def left_as_it_was(self):
+        """OK of an edit that changed nothing, with the parts where the joints put them last and no Rest value
+        to go to: its undo step is given up (edit_rollback) and nothing is computed or solved again. (Where the
+        marker stayed when the dialog opened, nobody watched what changed: the step is kept.)"""
+        try:
+            from . import edit_rollback
+
+            joint = getattr(self, "joint", None)
+            if joint is not None and joints.has_rest(joint):
+                return False
+            if not joints.is_baseline(self.doc):
+                return False  # (Revert goes to where they stand now: that is written down)
+            edit_rollback.restore(self.doc)  # (something changed: the marker goes back, as roll_forward does it)
+            return edit_rollback.given_up(self.doc)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+            return False
+
     def roll_forward(self):
         """OK while the history marker stood at the step being edited: the marker goes back
         where it was now, still inside this undo step; the joints after it find their parts
@@ -2242,7 +2260,7 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
     def before_close(self, ok):
         self._pending_animation = False
         self.stop_animation()
-        if ok and self.joint is not None:
+        if ok and self.joint is not None and not self.left_as_it_was():
             try:
                 self.roll_forward()
                 joints.go_to_rest(self.joint)
@@ -2500,7 +2518,7 @@ class AsBuiltPanel(_JointsPanel):
 
     def before_close(self, ok):
         self.stop_animation()
-        if ok and self.joint is not None:
+        if ok and self.joint is not None and not self.left_as_it_was():
             try:
                 self.roll_forward()
                 joints.go_to_rest(self.joint)
@@ -2742,7 +2760,7 @@ class RigidGroupPanel(_JointsPanel):
         return "" if self.group is not None else "Pick two or more components."
 
     def before_close(self, ok):
-        if ok:
+        if ok and not self.left_as_it_was():
             try:
                 self.roll_forward()
                 joints.save_baseline(self.doc)
