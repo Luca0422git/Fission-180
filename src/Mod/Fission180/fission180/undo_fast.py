@@ -226,7 +226,7 @@ class Ledger:
         """An Undo / Redo (or an abort) is about to be applied. `up_to_date(name)`: asked
         for the sketches earlier cancelled commands left marked. `dirty`: the names of the objects
         out of date now: they still are after it, and are computed then; `failed`: of those in error."""
-        self.began = {"clean": not dirty and self.decision is None, "failed": set(failed)}
+        self.began = {"clean": not dirty and self.decision is None, "failed": set(failed), "stood": _stood(failed)}
         self.noted, self.valued_now = set(), set()
         self.stale_before = set(dirty)
         self.sketches = set()
@@ -269,7 +269,7 @@ class Ledger:
         self.decision = None  # (one not settled: what it left out of date is in `dirty`)
         self.pending = {
             "start": self.seq, "clean_start": bool(clean), "dirty": set(dirty), "failed_start": set(failed),
-            "shaped": set(), "drawn": set(),
+            "stood_start": _stood(failed), "shaped": set(), "drawn": set(),
         }  # fmt: skip
         self.restored = set()
 
@@ -293,6 +293,7 @@ class Ledger:
         if entry is None:  # (it did not see it start)
             entry, clean, dirty = self._unseen(), False, ()
         entry["clean_end"], entry["failed_end"], entry["dirty_end"] = bool(clean), set(failed), set(dirty)
+        entry["stood_end"] = _stood(failed)
         entry["end"] = self.seq
         self.undo.append(entry)
         if count is not None:
@@ -361,7 +362,9 @@ class Ledger:
         else:
             why = ""
         errors = entry.get("failed_start", set()), set(failed)
-        return self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
+        self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
+        self.decision["stood"] = entry.get("stood_start", {})
+        return self.decision
 
     def _decided(self, why, restored, again, errors, shaped):
         """The Undo / Redo judged, together with those made just before it that are not settled yet (one
@@ -402,10 +405,12 @@ class Ledger:
         else:
             why = ""
         if began and began["clean"]:  # (what its Undo puts back is what was there a moment ago)
-            entry["start"], entry["failed_start"] = self.seq, began["failed"]
+            entry["start"], entry["failed_start"], entry["stood_start"] = self.seq, began["failed"], began["stood"]
         self.stale_before = self.stale_before | entry.pop("waited", set())
         errors = entry.get("failed_end", set()), set(failed)
-        return self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
+        self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
+        self.decision["stood"] = entry.get("stood_end", {})
+        return self.decision
 
     def built_again(self, seq, undo, redo):
         """The design was built after an Undo / Redo that began with the counter at `seq` and so many entries
@@ -569,8 +574,20 @@ def derived(obj):
 
 
 def failed(doc):
-    """Names of the design's objects in error."""
-    return {o.Name for o in doc.Objects if not o.isValid() and not derived(o)}
+    """The design's objects in error: {name: (why, whether what stands on it was computed without it)}, or None for
+    one with a change that was not computed yet (failed_steps.standing, timeline_ops.passed_on)."""
+    from . import failed_steps, timeline_ops
+
+    red = {o.Name: o for o in doc.Objects if not o.isValid() and not derived(o)}
+    return {
+        name: None if why is None else (why, timeline_ops.passed_on(red[name]))
+        for name, why in failed_steps.standing(doc, red).items()
+    }
+
+
+def _stood(failed):
+    """Of failed(), those that failed with all they hold."""
+    return {name: why for name, why in failed.items() if why is not None} if isinstance(failed, dict) else {}
 
 
 _unsettled = set()  # designs whose last Undo / Redo the timeline has not looked at yet
@@ -656,15 +673,37 @@ def _rest(led, parts):
     for obj in parts:  # (computed, each would tell the ones around it to forget the shape FreeCAD keeps of them)
         around.update((up.Name, up) for up in obj.InListRecursive if "_Part_ShapeCache" in up.PropertiesList)
     for name in set(around) - {obj.Name for obj in parts}:
-        up, stood = around[name], "Touched" in around[name].State
-        up.touch("_GroupTouched")
-        if not stood:
-            up.purgeTouched()
-            led.shown.discard(name)
+        _forget_kept_shape(led, around[name])
     for obj in parts:
         obj.purgeTouched()
         led.component_computed(obj.Name)
     return len(parts)
+
+
+def _forget_kept_shape(led, up):
+    """FreeCAD puts the shape together anew that it keeps of the component `up`, or of a link to one, when it is asked
+    for next. `up` is as up to date as it was."""
+    stood, shown = "Touched" in up.State, up.Name in led.shown
+    up.touch("_GroupTouched" if "_GroupTouched" in up.PropertiesList else "_LinkTouched")
+    if not stood:
+        up.purgeTouched()
+    if not shown:
+        led.shown.discard(up.Name)
+
+
+def forget_whole_shapes(objs):
+    """The bodies `objs` have another shape and the components they are in are not computed for it: made alone
+    (edit_marker), put back by an Undo. FreeCAD keeps the shape a component has as a whole, once it was asked for,
+    until something in it is computed, hidden or shown: a binder on the component was made from the old solid."""
+    seen, todo = set(), list(objs)
+    while todo:
+        for up in todo.pop().InList:
+            if up.Name in seen or not (up.TypeId == "App::Part" or up.hasExtension("App::LinkBaseExtension")):
+                continue
+            seen.add(up.Name)
+            todo.append(up)
+            if "_Part_ShapeCache" in up.PropertiesList:
+                _forget_kept_shape(ledger(up.Document.Name), up)
 
 
 def _up_to_date(doc, name):
@@ -1014,10 +1053,16 @@ def touched(doc):
     return out
 
 
+def _repeats_components(obj):
+    """A step that repeats or mirrors components: all it works out are the places in its own properties. Computed
+    after an Undo of a change in that component, it marked its copies, and the design was never up to date again."""
+    return type(getattr(obj, "Proxy", None)).__name__ == "ComponentPatternFeature"
+
+
 def _computes_outside_properties(obj):
     """True for an object without a Shape that computes something an Undo cannot put back
     (a drawing view's projected lines, an analysis), see NOTHING_COMPUTED."""
-    if _holds_shape(obj) or obj.TypeId in NOTHING_COMPUTED or only_values(obj):
+    if _holds_shape(obj) or obj.TypeId in NOTHING_COMPUTED or only_values(obj) or _repeats_components(obj):
         return False
     for ext in NOTHING_COMPUTED_EXTENSIONS:
         try:
@@ -1198,7 +1243,7 @@ def settle_without_rebuild(doc, sketch=None):
     if _observer["app"] is None:
         return False
     try:
-        from . import instances, moved_parts
+        from . import failed_steps, instances, moved_parts, timeline_ops
 
         led = _ledgers.get(doc.Name)
         if moved_parts.settle_history(doc):  # (components were put back, nothing more)
@@ -1236,6 +1281,7 @@ def settle_without_rebuild(doc, sketch=None):
         restored = set(led.decision.get("restored") or ())
         again = set(led.decision.get("again") or ())
         errors, wanted = led.decision["errors"] - again, led.decision["failed"]
+        stood = led.decision.get("stood") or {}
         lost = led.lost(stale)
         for obj in map(doc.getObject, lost):  # (what is made from it and was computed since as well is built again)
             again |= (_made_from(obj) & led.decision["shaped"]) - restored - lost
@@ -1284,6 +1330,13 @@ def settle_without_rebuild(doc, sketch=None):
                     obj.touch()  # (the caller's recompute rebuilds the design as before)
             stats["rebuilt"] += 1
             return False
+        for name in set(still) & wanted & set(stood) - known:
+            reason, passed = stood[name]
+            failed_steps.stood(doc.getObject(name), reason)
+            if passed:
+                timeline_ops.passed_then(doc.getObject(name))
+        put_back = [obj for obj in map(doc.getObject, restored) if obj is not None and obj.TypeId == "PartDesign::Body"]
+        forget_whole_shapes(put_back)
         instances.note_put_back(doc, restored)
         let_eyes_rest(doc)  # (what the Undo hides or shows again marked the components around it: nothing is computed
         led.settled_at = led.seq  # now that would take the marks away. A linked copy stayed so, 2026-12-29)

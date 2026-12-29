@@ -461,10 +461,13 @@ def earliest_faces(base, face_name, point):
         try:
             if obj.Shape.isNull():
                 break
-            name = base_face_at(obj, point, normal_hint=normal, loose=0.0)
+            shape = obj.Shape
+            name = flat_faces.near_number(shape, best[1], point, normal)
+            if name is None:
+                name = base_face_at(obj, point, normal_hint=normal, loose=0.0)
             if name is None:
                 break
-            other = obj.Shape.getElement(name)
+            other = shape.getElement(name)
         except Exception:
             break
         if not flat_faces.flat(other):

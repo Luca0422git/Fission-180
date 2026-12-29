@@ -314,6 +314,7 @@ class HolePanel(Panel):
         self.formula_error = ""  # a formula typed in a field that is no value
         self._others_wait = False  # the preview shows the hole in its own body, the others are not looked at yet ...
         self._pieces = iter(())  # ... or are, piece by piece (_next_piece)
+        self._placed = False  # a face was clicked, and no preview shows the hole there yet
         self.place_formulas = {}  # formulas of the hole's place (hole.POSITION_FORMULAS)
         self.target = feature
         self.editing = feature is not None
@@ -919,11 +920,16 @@ class HolePanel(Panel):
             # Started from a selection: the preview is there when the dialog appears. In a design with many
             # bodies the hole in its own body is; the others in its way follow once the dialog is open.
             self._timer.stop()
-            many = len(bodies.list_bodies(self.doc)) > MANY_BODIES
-            self._recompute(others=not many)
-            if many and self._others_wait:
-                self._pieces = self.bodies_row.pieces()
-                QtCore.QTimer.singleShot(0, self._next_piece)
+            self._recompute(others=not self._many_bodies())
+            self._others_later()
+
+    def _many_bodies(self):
+        return len(bodies.list_bodies(self.doc)) > MANY_BODIES
+
+    def _others_later(self):
+        if self._others_wait and not self._closed:
+            self._pieces = self.bodies_row.pieces()
+            QtCore.QTimer.singleShot(0, self._next_piece)
 
     def _use_body(self, body):
         """Holes go into the body whose face was clicked (made the active one)."""
@@ -1062,6 +1068,7 @@ class HolePanel(Panel):
         except Exception as exc:
             self.error = "The hole cannot be placed there: %s" % exc
         self.activate("face")
+        self._placed = True
         self._geometry_changed()
 
     def _edge_clicked(self, obj, short):
@@ -1576,7 +1583,13 @@ class HolePanel(Panel):
             # A long recompute lets Qt run timers meanwhile: never start a second one.
             self._timer.start()
             return
+        placed, self._placed = self._placed, False
+        later = False
         try:
+            if others and not told and placed and self.target is not None:
+                # (a face clicked in the open dialog: as when it starts from one, see _start)
+                later = extrude_bodies.stored_bodies(self.target) is None and self._many_bodies()
+                others = not later
             built, self._others_wait = self._others_wait and not self.dirty, not others
             if self.dirty:
                 self.dirty = False
@@ -1591,6 +1604,8 @@ class HolePanel(Panel):
             self._show_computed()
             self._refresh_fields()
             self._make_draggers()
+            if later:
+                self._others_later()
         except Exception as exc:
             if not self._closed:
                 try:

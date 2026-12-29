@@ -16,10 +16,9 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **Computing** a big design again takes a few seconds less: a shape is no longer kept and turned into triangles twice, and what is asked at every
   step is asked once.
-- **Opening** a big design is quicker, and it needs less memory: a body and its last step are one shape again, and hidden sketches are drawn when you show
-  them.
+- **Opening** a big design is a little quicker, and it needs less memory: a body and its last step are one shape again, and hidden sketches are drawn
+  when you show them.
 - **Moving the mouse** over a very big design costs about half the work it did.
-- **Opening a big design** takes a little less time.
 - **Turning a design with many hidden steps** costs less: what is hidden is no longer walked through for every picture.
 - **Paste New** of a big component is about three times as fast: its steps are no longer computed again.
 - **Sketches with hundreds of lines** are solved up to five times as fast.
@@ -37,8 +36,33 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### On the Quest
 
+- **The picture keeps moving while Fission computes.** It used to stop, and turn along with your head. Now the last picture is shown in 3D from where
+  your head is until Fission is ready; buttons and the controllers wait that long. "Keep the picture moving while Fission computes" in the VR settings
+  turns it off. This could not be tried on a real Quest before the release: please say how it feels.
+- **A sketch with many dimensions** gives the graphics chip less to do in every picture.
 - **The headset is asked for more processor speed**, and for its fastest while Fission computes. Until now Fission left it to the
   headset. The battery may empty somewhat sooner. This could not be measured without a Quest: please say whether it feels smoother.
+## 0.1.0-beta.7.0.6
+
+**Big designs, fifth round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **After OK, Undo and Redo** the browser, the timeline and the looks of the bodies follow sooner. The first OK after an Undo is much quicker in a
+  design with a step in error or a repeated component.
+- **A step that cannot be computed** is no longer tried again and again: changing something else, moving the history marker, suppressing and deleting do
+  not wait for it any more. After an Undo it says why it failed, as before.
+- **Drawing in a sketch:** each click answers sooner, also in an early sketch that much is built on. So does Create Sketch on a face.
+- **Hole:** after a click on a face the hole shows in less than half the time.
+- **Undo after pasting or deleting a component with many sketches** is quicker.
+- **Copies of a detailed part** are drawn sooner after a change.
+- **Adding a detail view to a drawing of a big design** is quicker.
+
+### Fixed
+
+- **Activate Configuration:** the copies of a component (Mirror, patterns) go along at once when a joint moves that component in the other configuration.
+- **A component used as one shape**, in a measurement or a projection, kept its old shape after an Undo or while a dialog was open.
+- **A part that is shown again** has its appearance, not grey, when its opacity was changed while it was hidden.
 
 ## 0.1.0-beta.7.0.5
 
@@ -46,8 +70,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: Fission 180 closed by itself
 
-- **Shell:** some walls closed the whole program or left it standing still, such as a thick wall in a rod with a slot or in a cone cut in half. The dialog
-  says now that this thickness does not fit, and which one does.
+- **Shell:** some walls left the whole program standing still or, on Linux, closed it, such as a thick wall in a rod with a slot or in a cone cut in
+  half. The dialog says now that this thickness does not fit, and which one does.
 - **Shell of a rod or cone cut exactly in half** could get a wall with pieces missing, in the picture and in a 3MF file. It is refused now, with the
   advice that works: choose Shell Type Rounded. (A design that has such a wall shows this step in red once it is computed again.)
 

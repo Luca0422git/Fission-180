@@ -3,6 +3,7 @@
 
 import os
 import sys
+import re
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -98,6 +99,25 @@ class BrowserTests(unittest.TestCase):
     def test_features_are_not_listed(self):
         names = [n["object"] for n in core.walk(self.tree())]
         self.assertNotIn("Pad", names, "features belong to the timeline, not the browser")
+
+    def test_a_step_that_is_not_read_has_no_row(self):
+        """What only_in_the_timeline leaves out is not listed whatever its Fission180Type: every word the tree
+        is built by is tried."""
+        with open(core.__file__, encoding="utf-8") as source:
+            words = set(re.findall(r'"(\w+)"', source.read())) | {"", "Fillet", "LinkedCopy"}
+        plain, skipped, read = self.tree(), 0, set()
+        for type_id in ("Pad", "Pocket", "Fillet", "FeaturePython", "Feature", "SubShapeBinder"):
+            for kind in words:
+                step = obj("Step", "PartDesign::" + type_id, body="Body", fission180_type=kind)
+                if core.only_in_the_timeline(step["type_id"], kind):
+                    skipped += 1
+                    self.assertEqual(self.tree(OBJECTS + [step]), plain, kind)
+                elif self.tree(OBJECTS + [step]) != plain:
+                    read.add(kind)
+        self.assertGreater(skipped, 100)
+        self.assertIn("FlatPattern", read)
+        for type_id in ("PartDesign::Body", "PartDesign::Plane", "Sketcher::SketchObject", "App::Part"):
+            self.assertFalse(core.only_in_the_timeline(type_id, ""))
 
     def test_active_body_marked(self):
         body = self.folder(self.tree(), "Bodies")["children"][0]
