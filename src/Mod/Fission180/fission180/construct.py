@@ -1841,7 +1841,9 @@ def failure(datum):
         state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state:
             try:
-                text = obj.getStatusString()
+                from . import failed_steps
+
+                text = failed_steps.why(obj)
             except Exception:
                 text = ""
             return text or "This construction cannot be built on that selection."

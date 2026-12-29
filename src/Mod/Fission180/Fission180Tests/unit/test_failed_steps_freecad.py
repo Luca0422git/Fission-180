@@ -37,6 +37,9 @@ class FailedSteps(unittest.TestCase):
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"failed steps BAD (.*)", self.output), [])
 
+    def test_an_empty_body_is_no_error(self):
+        self.assertNotIn("Tip shape is empty", self.output)
+
 
 if __name__ == "__main__":
     unittest.main()

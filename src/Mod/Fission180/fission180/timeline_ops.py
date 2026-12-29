@@ -210,6 +210,8 @@ def settle(doc):
             _clear_empty_bodies(doc)
             remember_references(doc)
             failed_steps.rest(red.values())  # (tried again when something about them changes)
+            for body in bodies(doc):
+                rest_empty_body(body)
         follow_mesh_steps(doc)  # after an undo, a step added or deleted: mesh steps' sides
     finally:
         _settling.discard(doc.Name)
@@ -663,13 +665,29 @@ def _pass_through_body(body, every, red):
     return waiting
 
 
+def _nothing_left(body):
+    """The last step of `body` has no solid: every step suppressed, or the first one in error."""
+    tip = getattr(body, "Tip", None)
+    return tip is not None and tip.Shape.isNull()
+
+
+def rest_empty_body(body):
+    """A body with nothing left has nothing to compute until its last step is computed again (FreeCAD
+    computes the body after it). Its last step at rest does not hold it back any more, so FreeCAD would
+    compute it with each recompute and tell the person "Tip shape is empty" each time."""
+    try:
+        if _to_do(body) and body.TypeId == "PartDesign::Body" and _nothing_left(body) and not _to_do(body.Tip):
+            body.purgeTouched()
+    except Exception:
+        pass
+
+
 def _clear_empty_bodies(doc):
     """A body whose last step has no solid (everything suppressed) fails in FreeCAD
     and keeps showing its old shape; Fusion shows nothing. Empty it."""
     for body in bodies(doc):
-        tip = getattr(body, "Tip", None)
         try:
-            if tip is not None and tip.Shape.isNull() and not body.Shape.isNull():
+            if _nothing_left(body) and not body.Shape.isNull():
                 import Part
 
                 body.Shape = Part.Shape()
@@ -699,7 +717,25 @@ class RecomputeGuard:
 
     def slotChangedObject(self, obj, prop):
         try:
+            if prop == "_GroupTouched":  # (something in it was hidden or shown)
+                rest_empty_body(obj)
+                return
             failed_steps.changed(obj, prop)
+        except Exception:
+            pass
+
+    def slotCommitTransaction(self, doc):
+        self._done(doc)
+
+    def slotUndoDocument(self, doc):
+        self._done(doc)
+
+    def slotRedoDocument(self, doc):
+        self._done(doc)
+
+    def _done(self, doc):
+        try:
+            failed_steps.done(doc)
         except Exception:
             pass
 
@@ -1545,7 +1581,7 @@ def _from_text(sketch, what):
     """The constraints (from 0) FreeCAD's saved reason names ("conflicting constraints:9\\n,
     13"): a design just opened has not been solved, so the solver's own lists are empty and
     its raw text, which counts from 1, was shown (2026-12-22)."""
-    found = re.search(what + r" constraints?:?\s*(\d[\d\s,]*)", str(sketch.getStatusString()))
+    found = re.search(what + r" constraints?:?\s*(\d[\d\s,]*)", str(failed_steps.why(sketch)))
     return _from_zero(re.findall(r"\d+", found.group(1))) if found else []
 
 
