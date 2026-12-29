@@ -814,14 +814,14 @@ def step_times(doc):
     return dict(_TIMES.ask(doc, lambda: _step_times(doc)))
 
 
-_TIMES = change_log.Once()  # step_times, until the design changes
+_TIMES = change_log.Once(errors=False, eyes=False)  # step_times, until the design changes
 
 
 def _step_times(doc):
     from . import split, timeline_ops
 
     try:
-        names = timeline_ops.timeline(doc, deps=False).names()
+        names = timeline_ops.step_order(doc)
     except Exception:
         return {}
     times = {name: i for i, name in enumerate(names)}
@@ -2025,7 +2025,7 @@ class ExtrudeFollower:
             return
         shape = bodies.as_result(solids, refine=bool(obj.Refine))
         note = ""
-        if abs(shape.Volume - before.Volume) < 1e-9 and obj.Operation == "Cut":
+        if obj.Operation == "Cut" and abs(shape_checks.volume(shape) - shape_checks.volume(before)) < 1e-9:
             note = "The extrusion no longer reaches %s; it stays as it was." % label
         _set_note(obj, note)
         obj.Shape = bodies.to_local(shape, body)
