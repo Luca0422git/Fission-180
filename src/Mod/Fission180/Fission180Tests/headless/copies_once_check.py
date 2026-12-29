@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Runs INSIDE real FreeCAD (freecadcmd): a linked copy of a component of several bodies, a component pattern of
+it: where the history marker stands is read once and the joints are looked at once, not for each body of each copy
+(instances.several); and what comes out is what came out before, with the marker in the middle too.
+
+Prints "copies once ok|BAD <what>", then "copies once done <n>"."""
+
+import contextlib
+
+import FreeCAD as App
+
+from Fission180Tests.headless.copied_names_check import _bodies, _box, volumes
+
+_count = [0]
+
+
+def check(ok, what, detail=""):
+    _count[0] += 1
+    print("copies once %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True)
+
+
+def design(name):
+    """A frame of four bodies on a rail (a joint), a loose block last."""
+    from fission180 import components, joints
+
+    doc = App.newDocument(name)
+    doc.UndoMode = 1
+    rail = components.new_component(doc, "Rail")
+    _box(doc, rail, "Bar", (80, 10, 5), (0, 0, 0))
+    frame = components.new_component(doc, "Frame")
+    for i in range(4):
+        _box(doc, frame, "Post%d" % (i + 1), (5, 5, 20 + i), (12 * i, 0, 5))
+    doc.recompute()
+    joints.create_as_built_joint(doc, "rigid", rail, frame)
+    last = components.new_component(doc, "Last")
+    _box(doc, last, "Block", (5, 5, 5), (0, 60, 0))
+    _box(doc, last, "Lid", (5, 5, 2), (0, 60, 5))
+    doc.recompute()
+    return doc, frame, last
+
+
+class Counted:
+    """How often these are asked in the block: Counted((module, "function"), ...)."""
+
+    def __init__(self, *what):
+        self.what = what
+        self.n = {name: 0 for _m, name in what}
+
+    def __enter__(self):
+        self.were = [(m, name, getattr(m, name)) for m, name in self.what]
+        for module, name, was in self.were:
+            def said(*args, _was=was, _name=name, **more):
+                self.n[_name] += 1
+                return _was(*args, **more)
+
+            setattr(module, name, said)
+        return self
+
+    def __exit__(self, *_exc):
+        for module, name, was in self.were:
+            setattr(module, name, was)
+
+
+def as_before():
+    """The way it was: each body for itself."""
+    from fission180 import instances
+
+    was = instances.several
+    instances.several = lambda doc: contextlib.nullcontext()
+    return was
+
+
+def told(doc, copies):
+    """All that a person sees of the design: its steps in order, the copies' trees, the joints."""
+    from fission180 import joints, timeline_ops
+
+    def tree(obj):
+        return [obj.Label, [tree(o) for o in getattr(obj, "Group", None) or []]]
+
+    order = [doc.getObject(n).Label for n in timeline_ops.step_order(doc)]
+    held = [(j.Label, j.Suppressed, joints.part1(j).Label, joints.part2(j).Label) for j in joints.joints(doc)]
+    return order, [tree(c) for c in copies], held, [volumes(_bodies(doc, c)) for c in copies]
+
+
+def once():
+    from fission180 import component_pattern, instances, joints, timeline_ops
+
+    doc, frame, _last = design("Once")
+    joints.install_delete_watch()
+    timeline_ops.install_marker_inserts()
+    asked = (joints, "reroot"), (timeline_ops, "steps_after_marker"), (timeline_ops, "snapshot")
+    with Counted(*asked) as one:
+        copy = instances.make_instance(frame)
+    check(one.n["reroot"] == 1 and one.n["snapshot"] == 0, "a copy of four bodies: the joints once, no timeline", one.n)
+    doc.recompute()
+    along = [f for f in frame.Origin.OriginFeatures if f.Role == "X_Axis"][0]
+    options = {"objects": [(frame, "")], "direction": (along, ""), "quantity": 4, "distance": 100.0}
+    with Counted(*asked) as many:
+        row = component_pattern.build("rectangular", dict(options, distribution="spacing"))
+    made = component_pattern.copies(row)
+    check(len(made) == 3 and many.n["reroot"] <= 2, "a pattern of three copies: no more than that", (len(made), many.n))
+    doc.recompute()
+    whole = volumes(_bodies(doc, frame))
+    check(all(volumes(_bodies(doc, c)) == whole for c in [copy] + made), "... and each is whole")
+
+
+def same():
+    """With the marker at the end and in the middle: what comes out is what came out before."""
+    from fission180 import instances, joints, timeline_core, timeline_ops
+
+    joints.install_delete_watch()
+    timeline_ops.install_marker_inserts()
+    for middle in (False, True):
+        found = []
+        for how in ("new", "old"):
+            doc, frame, last = design("Same%s%s" % (how, middle))
+            if middle:
+                tl = timeline_ops.timeline(doc, deps=False)
+                timeline_ops.roll(doc, timeline_core.tips_for_count(tl, timeline_core.active_count(tl) - 1))
+                check(not timeline_ops._marker_surely_at_end(doc), "the marker is in the middle (%s)" % how)
+            was = instances.several if how == "new" else as_before()
+            try:
+                copies = [instances.make_instance(frame), instances.make_instance(last)]
+            finally:
+                instances.several = was
+            doc.recompute()
+            if middle:
+                timeline_ops.roll_to_end(doc)
+                doc.recompute()
+            timeline_ops.settle(doc)
+            found.append(told(doc, copies))
+        where = "in the middle, then rolled to the end" if middle else "at the end"
+        check(found[0] == found[1] and len(found[0][0]) > 5, "the marker %s: as before" % where, found)
+
+
+def failed():
+    """The making fails half way: the joints are looked at all the same, nothing stays switched off."""
+    from fission180 import instances, joints, timeline_ops
+
+    doc, frame, _last = design("Failed")
+    joints.install_delete_watch()
+    was, made = instances._add_copy, []
+
+    def breaks(*args, **more):
+        if len(made) == 2:
+            raise RuntimeError("made to fail")
+        made.append(was(*args, **more))
+
+    instances._add_copy = breaks
+    said = ""
+    try:
+        with Counted((joints, "reroot")) as one:
+            try:
+                instances.make_instance(frame)
+            except RuntimeError as exc:
+                said = str(exc)
+    finally:
+        instances._add_copy = was
+    check(said == "made to fail" and one.n["reroot"] == 1, "a copy that fails half way: said, the joints looked at once",
+          (said, one.n))
+    check(not joints._LATER and doc.Name not in timeline_ops._ADDING, "... and nothing waits any more")
+
+
+def main():
+    for case in (once, same, failed):
+        try:
+            case()
+        except Exception:
+            import traceback
+
+            check(False, case.__name__, traceback.format_exc())
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+    print("copies once done %d" % _count[0], flush=True)

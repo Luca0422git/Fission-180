@@ -33,6 +33,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
 - **Showing or hiding a part, and Isolate,** no longer make the next step in an assembly slow.
+- **Opening a design with a step that cannot be built** no longer tries that step again each time, and `Ctrl+Z` after Finish Sketch builds nothing.
 - **Deleting a sketch or a step that much is built on** builds each step behind it once, not twice, and its Undo builds much less.
 - **Changing to another configuration** takes a moment, not six seconds.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
@@ -50,6 +51,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Opening several designs at once** left steps that wait to be computed waiting in some of them.
 - **Interference** no longer gets stuck on a screw in its nut.
 - **Undo in a design with a step in error** no longer makes the next command try that step again.
+- **A body made from a profile of another body's sketch** no longer loses that profile after Undo and Redo of a line drawn in the sketch.
 - **Loft:** a ball at the start of a profile that is dragged quickly moves the loft. Such a quick drag was lost.
 - **Extrude, Revolve and Hole** cut every body in their way: a thin washer in a very long cut, and a round body that they only just reach
   (0.02 mm), could stay whole without a word. Steps that are in your designs already keep the bodies they were made with.

@@ -3579,13 +3579,7 @@ def has_parts(doc, at_least):
     far: the ASSEMBLE commands ask this to grey themselves when their menu opens, and the VR
     palette twice a second, and listing every part of a 6,000-object design took ~20 ms a
     command (S07-05). The answer is the same."""
-    found = 0
-    for obj in doc.Objects:
-        if joints.is_part(obj):
-            found += 1
-            if found >= at_least:
-                return True
-    return False
+    return joints.have_parts(doc, at_least)
 
 
 class _Command:
@@ -3684,11 +3678,11 @@ class DriveJointsCommand(_Command):
 
     def IsActive(self):
         doc = App.ActiveDocument
-        return doc is not None and any(joints.fusion_type(j) != "rigid" for j in joints.joints(doc))
+        return doc is not None and joints.have_motion(doc)
 
     def run(self):
         doc = App.ActiveDocument
-        if doc is None or not any(joints.fusion_type(j) != "rigid" for j in joints.joints(doc)):
+        if doc is None or not joints.have_motion(doc):
             commands.tell("Make a joint with a motion (Revolute, Slider...) first.")
             return
         _start(DrivePanel)
