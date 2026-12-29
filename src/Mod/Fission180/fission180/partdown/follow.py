@@ -143,7 +143,7 @@ def _now(sketch, data):
     """{own name: what its parameter is worth now}."""
     from .. import parameters
 
-    known = {row["name"]: row["value"] for row in parameters.user_parameters(sketch.Document)}
+    known = parameters.own_values(sketch.Document, [new for new, _unit in data["names"].values()])
     return {own: float(known[new]) for own, (new, _unit) in data["names"].items() if new in known}
 
 

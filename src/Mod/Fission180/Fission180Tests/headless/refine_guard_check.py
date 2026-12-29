@@ -126,5 +126,13 @@ def main():
         App.closeDocument(step.Document.Name)
     step, whole = _step("PartDesign::Pad", True, _apart, "two discs on a slab")
     _print(step.Refine and whole == 0, "nothing wrong: the whole solid is not checked", whole)
+    doc, seen, look = step.Document, [], refine_guard._look_of
+    more = doc.Body.newObject("PartDesign::Pad", "More")
+    more.Profile, more.Length, more.Refine = step.Profile, 8, True
+    refine_guard._look_of = lambda face: seen.append(face) or look(face)
+    doc.recompute()
+    refine_guard._look_of = look
+    faces = len(more.Shape.Faces)  # (106 of the slab, and the discs)
+    _print(faces >= 110 and 0 < len(seen) < 12, "faces a step left alone are not measured", "%d of %d" % (len(seen), faces))
     App.closeDocument(step.Document.Name)
     print("refine guard done %d" % _count[0], flush=True)
