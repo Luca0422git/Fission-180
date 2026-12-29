@@ -112,7 +112,7 @@ class Setting(unittest.TestCase):
                 fake.leave()
 
     def test_no_place_for_the_marker(self):
-        fake = self._fake("/proc/nowhere", True)
+        fake = self._fake(os.path.join(__file__, "nowhere"), True)  # (no folder can be made inside a file, on any system)
         fake.enter()
         try:
             from fission180 import vr_settings
