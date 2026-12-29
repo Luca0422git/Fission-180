@@ -21,7 +21,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import warn
+from . import busy, warn
 from . import properties_core as core
 from .compat import QtCore, QtWidgets
 
@@ -200,11 +200,13 @@ def _apart(pair):
         while time.monotonic() < end:
             yield WAIT
         asked = measure_outside.Asked(pair)
+        said = busy.aside("Measuring between the two selected")
         try:
             while not asked.done:
                 yield WAIT
             return asked.answer
         finally:
+            busy.end(said)
             asked.drop()
     except Exception:
         return None

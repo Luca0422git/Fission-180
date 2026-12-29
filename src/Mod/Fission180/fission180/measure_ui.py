@@ -17,7 +17,7 @@ or Esc ends Measure only. It also ends when the sketch is finished."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, handles3d, hole_common, log, marker_core, measure, pointer, preview, taskui
+from . import busy, commands, handles3d, hole_common, log, marker_core, measure, pointer, preview, taskui
 from . import neon_qss_panels, sketch_panel_buttons, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .neon_scene_core import Live
@@ -398,6 +398,7 @@ class MeasurePanel:
             out[top.text(0)] = rows
         return out
 
+    @busy.says("Measuring")
     def _refresh(self):
         """Fill the results and draw the measured distance."""
         self.tree.clear()

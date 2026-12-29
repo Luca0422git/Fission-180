@@ -10,7 +10,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, ui_icon, ui_icon_path, warn
+from . import busy, commands, log, ui_icon, ui_icon_path, warn
 from .compute_core import ordered, summary_words
 from .compat import QtCore, QtWidgets
 from . import layout_items
@@ -51,6 +51,7 @@ def _status(text):
         pass
 
 
+@busy.says("Computing all steps")
 def compute_all(doc):
     """Touch everything and recompute (quietly: failures are shown in the timeline, never as
     Report-view errors). Returns (step count, seconds, problems)."""

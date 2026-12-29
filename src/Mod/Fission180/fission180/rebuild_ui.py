@@ -22,7 +22,7 @@ green overlay hangs under the same view provider, so it goes with the reference.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, rebuild, rebuild_core, ui_icon_path, warn
+from . import busy, commands, log, rebuild, rebuild_core, ui_icon_path, warn
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -379,6 +379,7 @@ def start_for(source):
 _LAST = {"refused": None, "message": None, "dialog": None}
 
 
+@busy.says("Rebuilding the part as steps")
 def _busy(fn, *args):
     """fn(*args) under the wait cursor: a mesh made into a solid, or a compare of a big part,
     takes seconds."""
