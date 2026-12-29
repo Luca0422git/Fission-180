@@ -177,6 +177,72 @@ def _open_sketch():
         App.closeDocument(doc.Name)
 
 
+def _closed_after_an_undo():
+    """A change in an open sketch, another one, Ctrl+Z of that, Finish Sketch. The Ctrl+Z after it takes back the first
+    change and what was built from it, but no undo step holds the shape of the sketch, which was computed alone: only
+    the sketch is computed (all that is made from it was; 2026-12-29)."""
+    from fission180 import sketch_mode, undo_fast
+
+    doc = App.newDocument("UndoClosedAfter")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 5), False)
+    size = sketch.addConstraint(Sketcher.Constraint("Radius", 0, 5.0))
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = sketch, 10
+    copy = doc.addObject("Part::Offset", "Copy")
+    copy.Source, copy.Value = body, 1
+    doc.recompute()
+
+    def change(radius):
+        doc.openTransaction("Edit dimension")
+        sketch.setDatum(size, App.Units.Quantity("%r mm" % radius))
+        doc.commitTransaction()
+
+    def pressed(step, times=1):
+        with _Computed() as computed:
+            for _ in range(times):
+                step()
+            if not undo_fast.settle_without_rebuild(doc):
+                with undo_fast.rebuilding(doc):
+                    doc.recompute()
+        return sorted(set(computed.names))
+
+    def is_right(wanted, what):
+        found = [round(o.Shape.BoundBox.XLength / 2, 6) for o in (sketch, pad, body)]
+        found += [round(f.Surface.Radius, 6) for f in copy.Shape.Faces if isinstance(f.Surface, Part.Cylinder)]
+        _print(found == [wanted] * 3 + [wanted + 1] and not _touched(doc), what, (found, _touched(doc)))
+
+    editing, sketch_mode.editing_sketch = sketch_mode.editing_sketch, lambda: sketch
+    try:
+        change(6)
+        change(7)
+        doc.undo()
+        sketch_mode._up_to_date(doc)
+        sketch_mode.editing_sketch = lambda: None  # (Finish Sketch)
+        doc.openTransaction("Recompute")
+        doc.recompute()
+        doc.commitTransaction()
+        is_right(6, "Ctrl+Z in a sketch, and the sketch closed")
+        for once in ("", ", once more"):
+            made = pressed(doc.undo, 2)  # (what was built and the change it was built for: one Ctrl+Z)
+            _print(made == ["Sketch"], "Ctrl+Z after it computes the sketch alone" + once, made)
+            is_right(5, "...and all is as it was at first")
+            made = pressed(doc.redo, 2)
+            _print(made == ["Sketch"], "Ctrl+Y the same" + once, made)
+            is_right(6, "...and all is as it was before it")
+        pad.Length = 12  # (a change no undo step holds: now the design has to be built)
+        doc.recompute()
+        made = pressed(doc.undo, 2)
+        _print("Copy" in made, "after a change outside the undo steps the design is built", made)
+        is_right(5, "...and right")
+        _print(round(body.Shape.BoundBox.ZLength, 6) == 12, "...with that change", body.Shape.BoundBox.ZLength)
+    finally:
+        sketch_mode.editing_sketch = editing
+        App.closeDocument(doc.Name)
+
+
 def _not_recorded():
     """A transaction nobody recorded stands between two others: its Undo builds the design once, and the older one is
     vouched for all the same."""
@@ -345,4 +411,5 @@ def main():
     _open_sketch()
     _area_notes()
     _not_recorded()
+    _closed_after_an_undo()
     print("\nundo check done %d" % _count[0], flush=True)
