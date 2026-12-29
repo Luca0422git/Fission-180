@@ -19,6 +19,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Opening** a big design is quicker, and it needs less memory: a body and its last step are one shape again, and hidden sketches are drawn when you show
   them.
 - **Moving the mouse** over a very big design costs about half the work it did.
+- **Opening a big design** takes a little less time.
 - **Turning a design with many hidden steps** costs less: what is hidden is no longer walked through for every picture.
 - **Paste New** of a big component is about three times as fast: its steps are no longer computed again.
 - **Sketches with hundreds of lines** are solved up to five times as fast.
@@ -40,7 +41,10 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: Fission 180 closed by itself
 
-- **Shell:** on some parts a wall that could not be made properly closed the whole program. The dialog says now that this thickness does not work.
+- **Shell:** some walls closed the whole program or left it standing still, such as a thick wall in a rod with a slot or in a cone cut in half. The dialog
+  says now that this thickness does not fit, and which one does.
+- **Shell of a rod or cone cut exactly in half** could get a wall with pieces missing, in the picture and in a 3MF file. It is refused now, with the
+  advice that works: choose Shell Type Rounded. (A design that has such a wall shows this step in red once it is computed again.)
 
 ### Fixed: slow to start
 
@@ -65,6 +69,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time. An app
   that asks for something else while a long step is still being calculated is told how to wait for that step.
+- **AI apps:** on a slow or busy computer, Check Design and Interference could leave out gaps between bodies without saying so. They find them now, and say when
+  the time was up before all were measured.
 - **Inserting or deriving a design with many bodies** is quicker.
 - **Animating, driving or dragging a joint** in a big assembly runs smoother: a part that moves no longer makes Fission look through the design for
   decals, drawings and analyses.
@@ -73,6 +79,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Display Component Colors** switches at once in a big assembly, and a Section Analysis cuts the coloured faces too.
 - **`Ctrl+Z` and `Ctrl+Y` in an open sketch** no longer build every step made from the sketch, also for a line that snapped to something: about one and
   a half seconds in a big design, where it took up to half a minute. The first `Ctrl+Z` after Finish Sketch no longer does either.
+- **Finish Sketch** no longer builds the steps whose profiles you did not touch, such as after drawing something beside them (8 seconds became 1.4).
 - **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
   to from another one, nor after a sketch was only opened and closed. Undoing a step of many parts, and hiding a component, are quicker too.
 - **Undo and Redo after a paste:** once something was pasted, inserted or derived, every `Ctrl+Z` and `Ctrl+Y` until you closed the design computed

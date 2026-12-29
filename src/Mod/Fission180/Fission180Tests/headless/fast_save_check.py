@@ -13,6 +13,7 @@ import threading
 import zipfile
 
 import FreeCAD as App
+import Materials
 import Part
 
 _count = [0]
@@ -57,10 +58,21 @@ def _no_empty_shapes(file):
         _print(handle.read() == design_save.NO_SHAPE, "...as this FreeCAD writes them")
 
 
+def _words(value):
+    """A property's value as text. A material by what it is: its own text is where a copy of it stood
+    in memory, another place each time."""
+    if hasattr(value, "PhysicalProperties"):
+        return str(
+            [value.UUID, value.Name]
+            + [sorted(p.items()) for p in (value.PhysicalProperties, value.AppearanceProperties)]
+        )
+    return str(value)
+
+
 def _values(doc):
     """Every property of every object, as words (the shapes: _looks)."""
     return {
-        (obj.Name, name): str(getattr(obj, name))
+        (obj.Name, name): _words(getattr(obj, name))
         for obj in doc.Objects
         for name in obj.PropertiesList
         if not name.startswith("_")  # (_ElementMapVersion: FreeCAD notes it when it opens a file)
@@ -180,6 +192,9 @@ def main():
         curve.interpolate([App.Vector(x, (x * 7919) % 5 / 3.0, 0) for x in range(9)])
         free = doc.addObject("Part::Feature", "Free")
         free.Shape = curve.toShape().extrude(App.Vector(0, 1, 11))
+        materials = Materials.MaterialManager()
+        steel = next(uuid for uuid, found in materials.Materials.items() if found.Name == "CalculiX-Steel")
+        free.ShapeMaterial = materials.getMaterial(steel)
         doc.recompute()
         want = _looks(doc)
         for level, binary in ((7, False), (9, False)):

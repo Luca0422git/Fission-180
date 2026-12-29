@@ -765,11 +765,8 @@ def _by_splitting(solid, faces, offset, join):
         part, chosen = split
         for one in joins:
             try:
-                if chosen:
-                    result = kernel_offset.thickness(part, chosen, offset, TOL, False, False, 0, one)
-                else:
-                    result = kernel_offset.offset(part, offset, TOL, False, False, 0, one, False)
-                if len(result.Solids) != 1 or not _sound(result, solid, offset):
+                result = _split_wall(part, chosen, offset, one)
+                if len(result.Solids) != 1 or _torn_corner(result) or not _sound(result, solid, offset):
                     continue
                 result = result.Solids[0]
                 if abs(result.Volume - solid.Volume) <= 1e-9 * solid.Volume:
@@ -781,6 +778,59 @@ def _by_splitting(solid, faces, offset, join):
             except Exception:
                 continue
     return None
+
+
+def _split_wall(part, chosen, offset, join):
+    """OpenCASCADE's wall of the split `part`. Where a corner moves past a line the part was split along it can crash on
+    the sharp one, or never come back (a rod with a slot, a cone cut half way: mostly walls thicker than a third of the
+    radius), and nothing about the part says so before: tries_outside.vetted."""
+    from . import tries_outside
+
+    def work():
+        if chosen:
+            return kernel_offset.thickness(part, chosen, offset, TOL, False, False, 0, join)
+        return kernel_offset.offset(part, offset, TOL, False, False, 0, join, False)
+
+    if join != 2:
+        return work()
+    places = [i for i, face in enumerate(part.Faces) if any(face.isSame(f) for f in chosen)]
+    size = (part.Volume, part.Area) + tuple(part.CenterOfMass)
+    key = "wall %s %s %r %s" % (["%.9g" % s for s in size], places, offset, [len(part.Faces), len(part.Edges)])
+    return tries_outside.vetted(key, ["fission180.shelling", "split_wall_made", [part], [places, offset]], work)
+
+
+CORNER_GAP = 0.01  # mm
+
+
+def _torn_corner(shape):
+    """True when an edge of `shape` ends beside its corner. A corner of the part on the very line the round is split
+    along, or on its seam (a rod cut exactly half way), moves off that line with the wall: OpenCASCADE leaves the edges
+    apart, by as much as the wall is thick, and widens the corner over the gap. That is "valid", and its volume is about
+    right, but half of the wall was missing from its picture and from a 3MF of it."""
+    import Part
+
+    for vertex in shape.Vertexes:
+        if vertex.Tolerance <= CORNER_GAP:
+            continue
+        for edge in shape.ancestorsOfType(vertex, Part.Edge):
+            if edge_kind.is_degenerate(edge):
+                continue
+            ends = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
+            if min((end - vertex.Point).Length for end in ends) > CORNER_GAP:
+                return True
+    return False
+
+
+def split_wall_made(shapes, places, offset):
+    """Makes that wall in the program beside this one, only to see that OpenCASCADE comes back from it."""
+    part = shapes[0]
+    try:
+        if places:
+            kernel_offset.thickness(part, [part.Faces[i] for i in places], offset, TOL, False, False, 0, 2)
+        else:
+            kernel_offset.offset(part, offset, TOL, False, False, 0, 2, False)
+    except Exception:
+        pass
 
 
 def _outside_trimmed(solid, faces, offset, join, what):
@@ -1993,7 +2043,13 @@ def _within(result, solid, outside, solid_box=None):
     if _surely_within(result, solid, around, outside):
         return True
     box = _box(result)
-    if _inside_box(box, around, outside) or _drawn_within(result, box, around, outside):
+    if _inside_box(box, around, outside):
+        return True
+    if outside <= 0 and shape_checks.volume(result) > shape_checks.volume(solid) * (1 - 1e-6):
+        # Too large, and nothing was taken away. A wall just thicker than a round pipe's radius turns what is in it inside
+        # out: "valid", and its triangles (_drawn_within) never came to an end: the window stood still for good.
+        return False
+    if _drawn_within(result, box, around, outside):
         return True
     # (half as much again: between curved faces a corner runs on further than the faces'
     # directions at the corner itself say, a horn left by a round bite: 2.65 mm for 2.50)

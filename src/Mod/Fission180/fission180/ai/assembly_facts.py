@@ -527,21 +527,31 @@ def clashes(chosen, shapes, touching=False, threads=None):
 
 
 NEAR = 2.0  # mm: bodies this near each other have their gap told
-GAP_TIME = 2.0  # s for all the gaps of one answer
+GAP_TIME = 2.0  # s for all the gaps of one answer, from the first pair that is measured
+
+
+class Gaps(list):
+    """The rows of gaps(). cut: the time was up before every pair near each other was measured;
+    failed: how many could not be measured."""
+
+    cut = False
+    failed = 0
 
 
 def gaps(named, overlapping=()):
     """[(label, label, gap in mm, where)] of the bodies nearest each other that do not overlap, the
     smallest gap first; 0: they touch. named: [(label, overlap_look.of_body's)]. Fits had to
     be measured pair by pair, three calls (blind round 3). What was measured is remembered, so that
-    the next answer of a big design, which has the same time, comes further."""
+    the next answer of a big design, which has the same time, comes further. The time counts from the
+    first pair measured: on a slow computer it was up before that, while the bodies' meshes were made,
+    and the answer looked like "no gap"."""
     from .. import body_gap
     from .. import overlap_look as look
     from . import progress
 
     held = {frozenset(pair[:2]) for pair in overlapping}
     placed = [look.known(shape) if not isinstance(shape, tuple) else shape for _label, shape in named]
-    began, out = time.monotonic(), []
+    began, out, wrong = None, Gaps(), None
     ends = [known.ends(place) for known, place in placed]
     for i, (one, _shape) in enumerate(named):
         a, at_a = placed[i]
@@ -560,12 +570,16 @@ def gaps(named, overlapping=()):
                 if far is not None:
                     out.append((one, other, far, at_a.multVec(at)))
                 continue
-            if time.monotonic() - began > GAP_TIME:
-                return sorted(out, key=lambda row: row[2])
+            if began is None:
+                began = time.monotonic()
+            elif time.monotonic() - began > GAP_TIME:
+                out.cut = True
+                break
             progress.step("measuring the smallest gaps")
             try:
                 found = body_gap.gap(look.measured(a, at_a), look.measured(b, at_b), NEAR)
-            except Exception:
+            except Exception as exc:
+                out.failed, wrong = out.failed + 1, exc
                 continue
             far = at = None
             if found is not None:
@@ -573,15 +587,22 @@ def gaps(named, overlapping=()):
                 out.append((one, other, far, at))
                 at = at_a.inverse().multVec(at)
             look.keep(a, b, way, (far, at), ("gap", NEAR))
-    return sorted(out, key=lambda row: row[2])
+        if out.cut:
+            break
+    if wrong is not None:
+        App.Console.PrintWarning(
+            "[Fission 180] the gap of %d pair(s) of bodies could not be measured: %s\n"
+            % (out.failed, wrong)
+        )
+    out.sort(key=lambda row: row[2])
+    return out
 
 
 def gaps_text(rows, most=6):
-    """ " Smallest gaps: Lid and Box 0.2 mm (at 10, 0, 30); Pin and Box touch." """
+    """ " Smallest gaps: Lid and Box 0.2 mm (at 10, 0, 30); Pin and Box touch." An answer that is not
+    whole says so (Gaps.cut, Gaps.failed)."""
     from .where_words import point
 
-    if not rows:
-        return ""
     apart = ["%s and %s %.4g mm (at %s)" % (a, b, gap, point(at)) for a, b, gap, at in rows if gap]
     touch = ["%s and %s" % (a, b) for a, b, gap, _at in rows if not gap]
     text = ""
@@ -591,6 +612,13 @@ def gaps_text(rows, most=6):
     if touch:
         text += " Touching: %s" % "; ".join(touch[:most])
         text += "; and %d more." % (len(touch) - most) if len(touch) > most else "."
+    if getattr(rows, "cut", False):
+        text += (
+            " Not all pairs of bodies near each other were measured, the time was up: there can be"
+            " smaller gaps. Ask again and it goes on from here."
+        )
+    if getattr(rows, "failed", 0):
+        text += " The gap of %d pair(s) could not be measured." % rows.failed
     return text
 
 
