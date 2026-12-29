@@ -28,7 +28,11 @@ his own (never in this repository, nor its names, sizes or pictures): everything
   - [ ] 0.1.0-beta.7.0.4: the third round, and the Quest's choppy drop-downs (Luca: "Everything gets choppy when those drop downs are open": the palette
     paints only what changed, `PaletteUI._paint_changed`, `vr_paint.py`), and the joints' origins, which took 27 ms of every picture (`vr_scene._Markers`). Not tried
     in a real headset.
-  - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 50 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch solver).
+  - [ ] 0.1.0-beta.7.0.5: the fourth round: the Quest keeps the bodies on its graphics chip like the PC (`draw_cache.py`; its triangles went there one by
+    one, for each eye, in each picture), Shell no longer closes the program, the first Undo after a sketch, contact ready ahead (`contact_ahead.py`),
+    drawings, STEP files, the Hole dialog. Checked through the Quest's OpenGL on Linux, not in a real headset.
+  - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 54 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch solver, names right from
+    the first computing) on the local branch `speed/full`.
 
 **0.1.0-beta.7.0 is out (2026-12-25 06:07 UTC, tag and `Release` on acb5ede82e): `develop` is open.** Put together by
 session_01FXUmC6zUCXDSzGwDJ7Bsy2 ("Beta 7 merge") from simulation, electronics, generative and Partdown.
