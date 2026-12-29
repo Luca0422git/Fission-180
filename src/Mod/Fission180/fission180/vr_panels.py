@@ -2,11 +2,15 @@
 """VR's flat panels: pictures floating in the room or held on a controller, that the right
 controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.md, contract C5).
 
-- Panel(name, width_m, height_m, parent, px_per_m=1600): a flat picture of width_m x height_m
+- Panel(name, width_m, height_m, parent, px_per_m=1600, tile_px=None): a flat picture of width_m x height_m
   metres. parent is ctx.room.overlay (room space), ctx.room.left or ctx.room.right (it then moves
   with that controller; its pose is in the controller's own space). node (the Coin node under
   parent), visible, set_pose(pose), paint(fn) (fn(QPainter, w_px, h_px) draws a fresh picture of
-  w_px x h_px pixels, w_px = width_m * px_per_m), set_image(qimage), destroy(). The laser calls
+  w_px x h_px pixels, w_px = width_m * px_per_m), paint(fn, only=[QRectF, ...]) (the same picture
+  painted again in these places alone: fn paints as before, what it draws elsewhere is clipped away;
+  a big picture that changes in places while it shows is cut into tiles of about tile_px, and only
+  the tiles that changed go to the graphics card), image (the last picture painted, or None),
+  set_image(qimage), destroy(). The laser calls
   on_hover(x_px, y_px), on_press(button, x_px, y_px), on_release(button, x_px, y_px), on_leave()
   and on_wheel(steps) (assign functions; button is "left" or "right"; steps +1 = wheel up).
   Callbacks run inside the VR frame: something that can open a modal dialog (a command) is
@@ -41,6 +45,7 @@ from pivy import coin
 
 from . import log, pointer, warn
 from . import vr_math as m
+from . import vr_paint
 from . import vr_panels_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import vr_input
@@ -143,10 +148,28 @@ def room_pose(panel, ctx):
 # -- Panel -----------------------------------------------------------------------------------------
 
 
+class _Tile:
+    """A piece of a panel's picture with a texture of its own: `cut` is where it lies in it (pixels from its
+    top-left corner: left, top, right, bottom; None: all of it, whatever its size)."""
+
+    def __init__(self, cut=None):
+        self.cut = cut
+        self.fill = (0.0, 0.0, 1.0, 1.0)  # the part of the texture that is seen: s, t from, s, t to
+        self.texture = coin.SoTexture2()
+        self.texture.model = coin.SoTexture2.MODULATE
+        self.texture.wrapS = coin.SoTexture2.CLAMP
+        self.texture.wrapT = coin.SoTexture2.CLAMP
+        self.texcoords = coin.SoTextureCoordinate2()
+        self.coords = coin.SoCoordinate3()
+        self.face = coin.SoFaceSet()
+        self.face.numVertices.setValue(4)
+        self.nodes = (self.texture, self.texcoords, self.coords, self.face)
+
+
 class Panel:
     """A flat picture in VR (see the module text)."""
 
-    def __init__(self, name, width_m, height_m, parent, px_per_m=1600):
+    def __init__(self, name, width_m, height_m, parent, px_per_m=1600, tile_px=None):
         self.name = name
         self.key = next(_SERIAL)
         self.width_m = float(width_m)
@@ -161,10 +184,11 @@ class Panel:
         self.on_wheel = None
         self.destroyed = False
         self.takes_all = False  # True: its see-through parts take the laser too (an open pin menu)
-        self._alpha = None  # how solid its picture is (a small QImage, Alpha8), None: not known
+        self._alpha = None  # how solid its picture is (a QImage, any size), None: not known
+        self.image = None  # the last picture painted (paint), None: none yet, or one set as a whole since
         self._visible = True
         self._now = 0.0
-        self._fill = (1.0, 1.0)
+        self._tiles = [_Tile(cut) for cut in core.tiles(self.w_px, self.h_px, tile_px)]
         self._build()
         if parent is not None:
             parent.addChild(self.node)
@@ -178,7 +202,12 @@ class Panel:
     def h_px(self):
         return max(1, int(round(self.height_m * self.px_per_m)))
 
+    @property
+    def size_px(self):
+        return self.w_px, self.h_px
+
     def _build(self):
+        self._cut_w, self._cut_h = self.w_px, self.h_px  # the size of picture the tiles were cut for
         self.node = coin.SoSeparator()
         self._switch = coin.SoSwitch()
         self._switch.whichChild = 0
@@ -196,17 +225,11 @@ class Panel:
         material.transparency.setValue(0.0)
         complexity = coin.SoComplexity()
         complexity.textureQuality = 0.4  # linear filtering, no mipmaps: sharp text, cheap uploads
-        self._texture = coin.SoTexture2()
-        self._texture.model = coin.SoTexture2.MODULATE
-        self._texture.wrapS = coin.SoTexture2.CLAMP
-        self._texture.wrapT = coin.SoTexture2.CLAMP
-        self._texcoords = coin.SoTextureCoordinate2()
-        self._coords = coin.SoCoordinate3()
-        face = coin.SoFaceSet()
-        face.numVertices.setValue(4)
-        for child in (self._transform, light, material, complexity, self._texture, self._texcoords,
-                      self._coords, face):
+        for child in (self._transform, light, material, complexity):
             body.addChild(child)
+        for tile in self._tiles:
+            for child in tile.nodes:
+                body.addChild(child)
         self._switch.addChild(body)
         self.node.addChild(self._switch)
         self._geometry()
@@ -217,13 +240,19 @@ class Panel:
             blank.fill(vr_look.colour("panel", 235))  # (the look's panel colour until painted)
         except Exception:
             blank.fill(QtGui.QColor(38, 40, 46, 235))
-        self._upload(blank)
+        for tile in self._tiles:
+            self._send(tile, blank, (0.0, 0.0, 1.0, 1.0))
 
-    def _geometry(self):
-        w, h = self.width_m / 2.0, self.height_m / 2.0
-        self._coords.point.setValues(0, 4, [(-w, -h, 0.0), (w, -h, 0.0), (w, h, 0.0), (-w, h, 0.0)])
-        s, t = self._fill
-        self._texcoords.point.setValues(0, 4, [(0.0, 0.0), (s, 0.0), (s, t), (0.0, t)])
+    def _geometry(self, only=None):
+        w, h = self.width_m, self.height_m
+        for tile in self._tiles if only is None else (only,):
+            a, b, c, d = 0.0, 0.0, 1.0, 1.0  # left, top, right, bottom, as parts of the panel
+            if tile.cut is not None:
+                a, b, c, d = (v / float(side) for v, side in zip(tile.cut, (self._cut_w, self._cut_h) * 2))
+            x0, x1, y0, y1 = (a - 0.5) * w, (c - 0.5) * w, (0.5 - d) * h, (0.5 - b) * h
+            tile.coords.point.setValues(0, 4, [(x0, y0, 0.0), (x1, y0, 0.0), (x1, y1, 0.0), (x0, y1, 0.0)])
+            s0, t0, s1, t1 = tile.fill
+            tile.texcoords.point.setValues(0, 4, [(s0, t0), (s1, t0), (s1, t1), (s0, t1)])
 
     # -- C5 --------------------------------------------------------------------------------------
     @property
@@ -272,38 +301,87 @@ class Panel:
         self.width_m, self.height_m = width_m, height_m
         self._geometry()
 
-    def paint(self, fn):
-        """A fresh picture: fn(QPainter, w_px, h_px) draws it (on transparent). True when done."""
+    def paint(self, fn, only=None):
+        """A fresh picture: fn(QPainter, w_px, h_px) draws it (on transparent). True when done.
+        only: the places (QRectF, in pixels) that changed since the last one: fn then paints into that picture,
+        emptied there and clipped to them."""
         if self.destroyed:
             return False
-        image = QtGui.QImage(self.w_px, self.h_px, QtGui.QImage.Format_ARGB32_Premultiplied)
-        image.fill(QtCore.Qt.transparent)
+        w, h = self.w_px, self.h_px
+        image, clip = self.image, None
+        if only is not None and image is not None and (image.width(), image.height()) == (w, h):
+            clip = vr_paint.region_of(only, w, h)
+            if clip.isEmpty():
+                return True
+        else:
+            image = QtGui.QImage(w, h, QtGui.QImage.Format_ARGB32_Premultiplied)
+            image.fill(QtCore.Qt.transparent)
+        self.image = None  # (until it is done: one that failed half way is not painted on)
         painter = QtGui.QPainter(image)
         try:
             painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
             painter.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
-            fn(painter, self.w_px, self.h_px)
+            if clip is not None:
+                painter.setClipRegion(clip)
+                vr_paint.clear(painter, w, h)
+            fn(painter, w, h)
         except Exception as exc:
             _warn_once("painting %s" % self.name, exc)
             return False
         finally:
             painter.end()
-        return self.set_image(image)
+        try:
+            done = self._upload(image, clip)
+        except Exception as exc:
+            _warn_once("picture of %s" % self.name, exc)
+            return False
+        if done:
+            self.image = image
+        return done
 
     def set_image(self, qimage):
         """Show a QImage (stretched over the panel; its alpha makes it see-through)."""
         if self.destroyed or qimage is None or qimage.isNull():
             return False
+        self.image = None
         try:
             return self._upload(qimage)
         except Exception as exc:
             _warn_once("picture of %s" % self.name, exc)
             return False
 
-    def _upload(self, image):
-        """Into Coin's texture: RGBA bytes, rows bottom-up (OpenGL's order, Qt's are top-down),
-        padded by a transparent row or column where its side is not a power of two
-        (core.texture_side; the picture fills the s, t part of it)."""
+    def _upload(self, image, changed=None):
+        """Into Coin's textures (changed: a QRegion, the only places that are not as they were)."""
+        if self._tiles[0].cut is None:
+            return self._upload_whole(image)
+        if (image.width(), image.height()) != (self._cut_w, self._cut_h):
+            image = image.scaled(self._cut_w, self._cut_h, QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation)
+            changed = None
+        self._alpha = image
+        for tile in self._tiles:
+            left, top, right, bottom = tile.cut
+            # a texel more on each side: the next tile's, so no seam shows where they meet; at the picture's own
+            # top and right edges a see-through one (core.texture_side), at the others none
+            x0, y0 = left - (1 if left > 0 else 0), top - 1
+            x1, y1 = right + 1, bottom + (1 if bottom < self._cut_h else 0)
+            if changed is not None and not changed.intersects(QtCore.QRect(x0, y0, x1 - x0, y1 - y0)):
+                continue
+            w, h = float(x1 - x0), float(y1 - y0)
+            self._send(tile, image.copy(x0, y0, x1 - x0, y1 - y0),
+                       ((left - x0) / w, (y1 - bottom) / h, (right - x0) / w, (y1 - top) / h))
+        return True
+
+    def _send(self, tile, image, fill):
+        """A picture into a tile's texture: RGBA bytes, rows bottom-up (OpenGL's order, Qt's are top-down)."""
+        rows = image.convertToFormat(QtGui.QImage.Format_RGBA8888).mirrored(False, True)
+        tile.texture.image.setValue(coin.SbVec2s(rows.width(), rows.height()), 4, rows.constBits().tobytes())
+        if fill != tile.fill:
+            tile.fill = fill
+            self._geometry(tile)
+
+    def _upload_whole(self, image):
+        """The whole picture into one texture, padded by a transparent row or column where its side is
+        not a power of two (core.texture_side; the picture fills the s, t part of it)."""
         img = image.convertToFormat(QtGui.QImage.Format_RGBA8888)
         w, h = img.width(), img.height()
         if w < 1 or h < 1:
@@ -314,15 +392,10 @@ class Panel:
             w, h = img.width(), img.height()
         self._alpha = img.scaled(max(w // 4, 1), max(h // 4, 1)).convertToFormat(QtGui.QImage.Format_Alpha8)
         full_w, full_h = core.texture_side(w), core.texture_side(h)
-        rows = img.mirrored(False, True)
         if (full_w, full_h) != (w, h):
-            rows = rows.copy(0, 0, full_w, full_h)  # (outside the picture: 0, see-through)
-        data = rows.constBits().tobytes()
-        self._texture.image.setValue(coin.SbVec2s(full_w, full_h), 4, data)
-        fill = (w / float(full_w), h / float(full_h))
-        if fill != self._fill:
-            self._fill = fill
-            self._geometry()
+            # (outside the picture: 0, see-through; the row more is the top one of the rows bottom-up)
+            img = img.copy(0, h - full_h, full_w, full_h)
+        self._send(self._tiles[0], img, (0.0, 0.0, w / float(full_w), h / float(full_h)))
         return True
 
     def tick(self, now):

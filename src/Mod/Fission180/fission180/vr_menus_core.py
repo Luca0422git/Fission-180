@@ -376,8 +376,11 @@ class Palette:
         return fan.reach if fan is not None else self.layout.radius
 
     def max_radius(self):
-        """How far out it can reach (any group fanned out)."""
-        return max([self.layout.radius] + [f.reach for f in self.fans if f.slots])
+        """How far out it can reach (any group fanned out), whole pixels further than the rings do: the
+        picture with a group fanned out can then begin as a copy of the one without (vr_menus)."""
+        radius = self.layout.radius
+        reach = max([radius] + [f.reach for f in self.fans if f.slots])
+        return max(radius + math.ceil((reach - radius) * PX_PER_M - 1e-6) / float(PX_PER_M), reach)
 
     def choose_group(self, g):
         """A group picked: it fans out; picked again: it folds back."""
