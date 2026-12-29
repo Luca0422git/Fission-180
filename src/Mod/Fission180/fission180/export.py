@@ -15,6 +15,7 @@ import re
 import shutil
 import struct
 import tempfile
+import time
 import zipfile
 
 from . import change_log, log, os_files, warn
@@ -373,15 +374,18 @@ def body_triangles(body_list, level=DEFAULT_REFINEMENT, surface=None, normal=Non
     return sum(body_mesh(b, surface, normal, level).CountFacets for b in body_list)
 
 
+PUMP_S = 0.1  # so often at most the window gets its turn during an export (each turn costs a few ms)
+
+
 class Steps:
     """How far a long export is: a window with Cancel once it takes a moment, `busy`'s line before that. One inside
-    another shares the outer one's window. Cancel raises ExportError at the next step."""
+    another shares the outer one's window. Cancel raises ExportError (or `stopped`) at the next step."""
 
     _open = []
 
-    def __init__(self, text):
-        self.text = text
-        self.window = None
+    def __init__(self, text, stopped=None):
+        self.text, self.stopped = text, stopped
+        self.window, self.pumped = None, 0.0
 
     def __enter__(self):
         import FreeCAD as App
@@ -407,15 +411,17 @@ class Steps:
         from . import busy
 
         busy.step(what, done, total)
-        window = Steps._open[0].window if Steps._open else None
-        if window is None:
+        outer = Steps._open[0] if Steps._open else None
+        window = outer.window if outer is not None else None
+        if window is None or time.monotonic() - outer.pumped < PUMP_S:
             return
-        window.tell("%s: %s" % (Steps._open[0].text, what))
+        window.tell("%s: %s" % (outer.text, what))
         if total:
             window.set(done / total)
         window.pump()
+        outer.pumped = time.monotonic()
         if window.cancelled():
-            raise ExportError("The export was stopped.")
+            raise outer.stopped or ExportError("The export was stopped.")
 
 
 # -- meshes --------------------------------------------------------------------------------

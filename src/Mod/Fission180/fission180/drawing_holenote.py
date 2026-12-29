@@ -861,5 +861,5 @@ def sync_thread_marks(view):
     if tags or THREAD_TAGS in view.PropertiesList:
         drawing._add(view, "App::PropertyStringList", THREAD_TAGS, tags)
     drawing._add(view, "App::PropertyString", THREAD_KEY, key if complete else "")
-    drawing_depth.draw_again(view, gone)  # (a view's added lines show from its last recompute)
+    drawing_depth.draw_again(view, gone)
     return True

@@ -1,0 +1,243 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""What TechDraw has drawn of a view, read once for each drawing of it (no Qt).
+
+    drawn = drawing_drawn.of(view)          # None when it cannot be read so
+    drawn.keep("circles", work)             # work(), kept until the view is drawn again
+
+A view of a big design has thousands of lines, most of them hidden ones, and FreeCAD gives a line by its name ("Edge17")
+as a copy it turns and scales each time: whoever looked through them all waited seconds, at every look at the sheet.
+TechDraw hands out its own lines all at once in a moment (getVisibleEdges(False)), and they are the same shapes (isSame)
+until the view is drawn again: that says whether what was read is still right."""
+
+import collections
+import contextlib
+
+import FreeCAD as App
+
+from . import change_log, shape_read, warn
+
+MOST = 60  # views whose lines are held
+_KNOWN = collections.OrderedDict()  # (document, view) -> Drawn
+
+
+class Drawn:
+    def __init__(self, visible, hidden, rest):
+        self.visible, self.hidden, self.rest = visible, hidden, rest
+        self._answers = {}
+
+    def keep(self, what, work):
+        if what not in self._answers:
+            self._answers[what] = work()
+        return self._answers[what]
+
+
+def _same(some, others):
+    return len(some) == len(others) and all(map(shape_read.of("isSame"), some, others))
+
+
+def of(view):
+    """The lines a view shows now, as TechDraw keeps them (scaled, y down): the same Drawn while they are."""
+    from . import drawing
+
+    try:
+        visible, hidden = view.getVisibleEdges(False), view.getHiddenEdges(False)
+        corners = [tuple(p) for p in view.getVisibleVertexes(False) + view.getHiddenVertexes(False)]
+        rest = drawing.scale_of(view) or 1.0, drawing.rotation_of(view), corners
+        key = view.Document.Name, view.Name
+    except Exception:
+        return None  # (a stand-in in a test, or nothing is drawn yet)
+    known = _KNOWN.get(key)
+    if known is None or known.rest != rest or not (_same(known.visible, visible) and _same(known.hidden, hidden)):
+        known = _KNOWN[key] = Drawn(visible, hidden, rest)
+        while len(_KNOWN) > MOST:
+            _KNOWN.popitem(last=False)
+    return known
+
+
+class _Held:
+    """A closed design's lines go (change_log)."""
+
+    def forget(self, doc_name=None, names=None):
+        for held in (_KNOWN, _DRAWN, _DROPPED):
+            for key in [k for k in held if doc_name in (None, k[0]) and (names is None or k[1] in names)]:
+                held.pop(key)
+
+
+change_log._KEEPERS.append(_Held())
+
+
+# ------------------------------------------------------------------ does a view have a change to draw yet?
+# FreeCAD's "Touched" does not say it: a note of Fission 180's on a view, or a line added to it (which shows at once), touches
+# it as well, and a view drawn alone (view.recompute()) stays touched. So it is watched: a view is as drawn when it was seen
+# being drawn, or up to date, and nothing of it has changed since. One that nothing is known of has a change to draw.
+_DRAWN = {}  # (document, view) that are drawn as they ask to be
+_DROPPED = {}  # changed while TechDraw was drawing: it drops the recompute that comes then
+_BEGAN = {}  # (document, view) -> up to date when the look at it began
+_OURS = ("CosmeticEdges",)  # (lines added show at once; draw_again is told of those taken off)
+_WATCH = []
+
+
+def _busy():
+    if not App.GuiUp:
+        return False
+    from . import drawing_ui
+
+    return drawing_ui.hlr_busy()
+
+
+class _Watch:
+    def slotChangedObject(self, obj, prop):
+        try:
+            if prop in _OURS or prop.startswith("Fission180") or not obj.TypeId.startswith("TechDraw::DrawView"):
+                return
+            key = obj.Document.Name, obj.Name
+            _DRAWN.pop(key, None)
+            if _busy():
+                _DROPPED[key] = True
+        except Exception:
+            _DRAWN.clear()  # (then nobody relies on it)
+
+    def slotRecomputedObject(self, obj):
+        try:
+            if obj.TypeId.startswith("TechDraw::DrawView"):
+                key = obj.Document.Name, obj.Name
+                if not _DROPPED.pop(key, False) and obj.isValid():
+                    _DRAWN[key] = True
+        except Exception:
+            _DRAWN.clear()
+
+    def slotDeletedObject(self, obj):
+        self.slotChangedObject(obj, "")
+
+
+def _watch():
+    if not _WATCH:
+        watch = _Watch()
+        try:
+            App.addDocumentObserver(watch)
+        except Exception as exc:
+            warn("drawings: cannot watch the views: %s" % exc)
+            return
+        _WATCH.append(watch)
+
+
+def _up_to_date(view):
+    try:
+        return "Touched" not in view.State
+    except Exception:
+        return False
+
+
+@contextlib.contextmanager
+def looked_at(views):
+    """While views are looked at, and noted on: which of them were up to date when that began."""
+    _watch()
+    began = {}
+    for view in views:
+        try:
+            key = view.Document.Name, view.Name
+        except Exception:
+            continue
+        if key not in _BEGAN:
+            began[key] = _up_to_date(view)
+            if began[key] and key not in _DROPPED:
+                _DRAWN[key] = True
+    _BEGAN.update(began)
+    try:
+        yield
+    finally:
+        for key in began:
+            _BEGAN.pop(key, None)
+
+
+def waits(view):
+    """Whether TechDraw has a change of the view to draw yet."""
+    try:
+        return (view.Document.Name, view.Name) not in _DRAWN
+    except Exception:
+        return True
+
+
+def nothing_to_draw(view):
+    """What was added to a view shows already: up to date when the look at it began, it stays so. (One that was touched
+    before stays touched: what follows it may have to be drawn as well.)"""
+    if _BEGAN.get((view.Document.Name, view.Name)):
+        view.purgeTouched()
+
+
+# ------------------------------------------------------------------ its lines by their names
+def _in_order(view, drawn):
+    """The lines as their names count them (the visible ones, the hidden ones, then what was added to the view,
+    which is visible too), or None when that is not how it is."""
+    from . import drawing
+
+    visible, hidden = drawn.visible, drawn.hidden
+    if not hidden:
+        return visible
+    count, last = len(visible), len(visible) + len(hidden) - 1
+    while count > 0 and _added(view, "Edge%d" % (last - len(visible) + count)):
+        count -= 1
+    lines = visible[:count] + hidden + visible[count:]
+    for i in {0, count - 1, count, count + len(hidden) - 1, min(count + len(hidden), last), last}:
+        if i >= 0 and not _alike(drawing.view_edge(view, "Edge%d" % i), lines[i], drawn):
+            return None
+    return lines
+
+
+def _added(view, name):
+    for ask in (view.getCosmeticEdgeBySelection, view.getCenterLineBySelection):
+        try:
+            if ask(name) is not None:
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _alike(edge, raw, drawn):
+    to_view, size = seen(drawn)
+    ends = [to_view(v.Point) for v in raw.Vertexes]
+    near = all(abs(a - b) < 1e-7 for p, v in zip(ends, edge.Vertexes) for a, b in zip(p, v.Point))
+    return near and len(ends) == len(edge.Vertexes) and abs(raw.Length * size - edge.Length) < 1e-6 * max(1.0, edge.Length)
+
+
+def lines(view, drawn):
+    """[raw line] by number, kept, or None."""
+    return drawn.keep("lines", lambda: _in_order(view, drawn))
+
+
+def seen(drawn):
+    """(point of a raw line -> (x, y) in the view's own coordinates: unscaled, y up, not turned; the size of 1 mm there)."""
+    import math
+
+    scale, turn, _corners = drawn.rest
+    size, c, s = 1.0 / scale, math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    if not turn:
+        return (lambda p: (p.x * size, -p.y * size + 0.0)), size
+
+    def to_view(p):
+        x, y = p.x * size, -p.y * size
+        return x * c + y * s, y * c - x * s
+
+    return to_view, size
+
+
+def edges(view):
+    """[(name, edge)] of a view, as drawing.view_edge gives them one by one, kept; None when they have to be asked so."""
+    drawn = of(view)
+    if drawn is None:
+        return None
+
+    def work():
+        import Part
+
+        raw = lines(view, drawn)
+        if not raw or drawn.rest[1]:
+            return None
+        size = 1.0 / drawn.rest[0]
+        there = App.Matrix(size, 0, 0, 0, 0, -size, 0, 0, 0, 0, size, 0, 0, 0, 0, 1)
+        found = Part.makeCompound(raw).transformed(there, True).SubShapes
+        return [("Edge%d" % i, edge) for i, edge in enumerate(found)] if len(found) == len(raw) else None
+
+    found = drawn.keep("edges", work)
+    return None if found is None else list(found)

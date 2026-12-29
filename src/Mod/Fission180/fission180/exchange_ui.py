@@ -10,7 +10,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, busy, commands, components, log, ui_icon_path, warn
+from . import bodies, busy, commands, components, export, log, ui_icon_path, warn
 from . import exchange_core as core
 from .compat import QtCore, QtWidgets
 
@@ -303,13 +303,18 @@ def insert_cad_files(paths, parent=None, place=True):
     # would cut the step short); a file already in the design needs no reading
     trees = {}
     failed = []
-    for path in paths:
-        if path in trees or step_import.inserted_from(doc, path) is not None:
-            continue
-        try:
-            trees[path] = step_import.read(path)
-        except core.ExchangeError as exc:
-            failed.append((path, str(exc)))
+    with export.Steps("Inserting", core.Stopped("Stopped: nothing was inserted.")) as steps:
+        for i, path in enumerate(paths):
+            if path in trees or step_import.inserted_from(doc, path) is not None:
+                continue
+            steps.step("reading %s" % os.path.basename(path), i, len(paths))
+            try:
+                trees[path] = step_import.read(path)
+            except core.Stopped:
+                raise
+            except core.ExchangeError as exc:
+                failed.append((path, str(exc)))
+        steps.step("making the parts")
     App.setActiveDocument(doc.Name)
     doc.openTransaction("Insert STEP")
     made = []
