@@ -4,6 +4,20 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-28/29: big designs (0.1.0-beta.7.0.2), session_01FXUmC6zUCXDSzGwDJ7Bsy2 ("Beta 7 merge").** Luca's list, tried on an assembly of
+his own (never in this repository, nor its names, sizes or pictures): everything froze for 15 s to minutes, and parts broke by themselves.
+- [x] **Breaking:** FreeCAD's kernel loosens a sketch's corners at each build, so a design built often enough broke (plain FreeCAD too):
+  `sketch_tolerance.py`. Guards: `rebuild_same_check`, `undo_joint_check`.
+- [x] **Undo / Redo / Cancel / unchanged OK build nothing** (`undo_fast.py`, `edit_rollback.py`, `preview.py`). Found at the end, by measuring the first
+  Undo after opening rather than a later one: what the timeline computes beside a red step comes after the undo step, so it is noted with it
+  (`undo_fast.late`), else that Undo built it all; and a Redo built a new step again (`brought_back`, seen by `book_modifyc_knurl`).
+- [x] Looking and selecting, sketches, joints, Render, Appearance, Move, saving: each reads only what changed (`change_log.py`), long looks are cut in
+  pieces or run in another program (`overlap_pool.py`). The working line: `busy.py`, `busy_box.py` (say it with `busy.doing`).
+- [x] Partdown 3; collision checks in the window with Cancel; what stands on a body with a red step follows it (`left_out.py`).
+- [x] Contact in big designs by triangles (`contact_mesh.py`, 0.05 mm on curved faces): no pair is left out for time.
+- How to measure such a thing: the released Linux build with this module inside, real mouse events, and the longest block beside the total.
+- Never tried: a real Windows PC, a real graphics card, a real headset. A first collision check of a hundred parts still takes minutes.
+
 **0.1.0-beta.7.0 is out (2026-12-25 06:07 UTC, tag and `Release` on acb5ede82e): `develop` is open.** Put together by
 session_01FXUmC6zUCXDSzGwDJ7Bsy2 ("Beta 7 merge") from simulation, electronics, generative and Partdown.
 - [x] `next/simulation` bf11eccf8d, then `next/electronics` ef395353e9. Found while merging: Electronics took `shape.BoundBox` for the key and

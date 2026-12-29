@@ -17,7 +17,8 @@ breaks after many changes, Undos and Redos. Only Fission 180's own files changed
 
 - **You see that Fission is working.** When something takes longer than a moment, a small line says what it is and for how long
   ("Opening Drone (12 s)", "step 14 of 120, Fillet3"). Preferences > General > **Show when Fission 180 is working** turns it off.
-- **The green dot while you turn the view** marks the point that you turn around, as in Fusion, and it is the point under the mouse.
+- **The green dot while you turn the view** marks the point that you turn around, as in Fusion: the middle of the design, what is in
+  front of you when you are zoomed in, or a point of your own (`Shift` + a click with the middle button on the model).
 - **Render pictures only when you ask:** Scene Settings and Lamps have a **Generate Preview** button. A preview can be stopped, and says when
   it is out of date.
 - **Partdown 3** files can be imported.
