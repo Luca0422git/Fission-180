@@ -1506,6 +1506,24 @@ def uses(obj):
     return names
 
 
+_USES = change_log.Kept(errors=False, eyes=False)  # {step: uses() of it}
+
+
+def _uses_read(doc):
+    """uses() for asking many steps of `doc` one after the other, while nothing in it changes: read again only of
+    those a change reached since. (All of a large design's steps were read twice for each step suppressed or
+    deleted, a quarter of a second each time; 2026-12-29.)"""
+    kept = _USES.values(doc)
+
+    def read(obj):
+        found = kept.get(obj.Name)
+        if found is None:
+            found = kept[obj.Name] = frozenset(uses(obj))
+        return found
+
+    return read
+
+
 def _own_sketches(obj):
     """The hidden sketches made for step `obj` alone (a Hole's, placed by a click on a face)."""
     try:
@@ -2225,7 +2243,7 @@ def snapshot(doc, deps=True):
         modify_bodies = None
     explain = []  # sketch_explain, imported at the first sketch (as before)
     helped = _helper_problems(doc)
-    kept = _STEPS.values(doc)
+    kept, used = _STEPS.values(doc), _uses_read(doc) if deps else None
     features = []
     for obj, body in steps(doc):
         row = kept.get(obj.Name)
@@ -2240,7 +2258,7 @@ def snapshot(doc, deps=True):
             dict(
                 row,
                 error=error,
-                deps=sorted(uses(obj)) if (deps and not row["own_label"]) else [],
+                deps=sorted(used(obj)) if (deps and not row["own_label"]) else [],
                 component=home.Label if home is not None else "",
             )
         )
@@ -3164,9 +3182,9 @@ def recompute_kept(doc, off=None):
 def dependents(doc, names, soft=()):
     """Steps that use any of ``names``, directly or through each other. ``soft``: (user,
     used) links left out (a sketch's projected face that follows the design)."""
-    users = {}
+    users, used = {}, _uses_read(doc)
     for obj, _body in steps(doc):
-        for dep in uses(obj):
+        for dep in used(obj):
             if (obj.Name, dep) not in soft:
                 users.setdefault(dep, set()).add(obj.Name)
     found = set()
@@ -3204,8 +3222,9 @@ class StandsOn:
             for one in _inside_components(doc, [name]):
                 inside.setdefault(one, set()).add(name)
         before = {}  # {body: the steps so far in it that make a solid by themselves}
+        used = _uses_read(doc)
         for obj, body in steps(doc):
-            needs = {n for n in uses(obj) if (obj.Name, n) not in soft} | inside.get(obj.Name, set())
+            needs = {n for n in used(obj) if (obj.Name, n) not in soft} | inside.get(obj.Name, set())
             base = getattr(obj, "BaseFeature", None)
             kept = _own_links(obj) if is_suppressed(obj) else {}
             for prop, _kind in _link_props(obj) if base is not None and not kept else ():
@@ -3430,11 +3449,11 @@ def _only_carried(doc, off):
     from . import carried
 
     placed = {n for n in off if doc.getObject(n) and carried.only_placed(doc.getObject(n))}
-    found = set()
+    found, used = set(), _uses_read(doc)
     for obj, _body in steps(doc) if placed else ():
         if obj.Name in off:
             continue
-        for name in uses(obj) & placed:
+        for name in used(obj) & placed:
             picked = [
                 prop
                 for prop, kind in _link_props(obj)

@@ -60,12 +60,15 @@ def _read(doc):
 
 
 def _said(doc):
-    """What hangs on no shape: the steps in their order, what they are called, the names of their sizes."""
+    """What hangs on no shape: the steps in their order, what they are called, the names of their sizes. And what
+    each step is made from."""
     from fission180 import bodies, model_names, timeline_ops
 
     names = {o.Name: timeline_ops.shown_label(o) for o in doc.Objects}
     given = {name: dict(enumerate(found)) for name, found in model_names._given(doc).items() if doc.getObject(name)}
-    return timeline_ops.placed(doc), names, given, [o.Name for o in bodies._MAY_USE_UP.of(doc)]
+    used = timeline_ops._uses_read(doc)
+    used = {obj.Name: set(used(obj)) for obj, _body in timeline_ops.steps(doc)}
+    return timeline_ops.placed(doc), names, given, [o.Name for o in bodies._MAY_USE_UP.of(doc)], used
 
 
 def _anew(doc, work=_read):
@@ -74,7 +77,7 @@ def _anew(doc, work=_read):
 
     keepers = [(bodies, "_MAY_USE_UP"), (browser_ui, "_NAMES"), (model_names, "_GIVEN")]
     keepers += [(browser_ui, "_ROWS"), (split_face, "_LOOKED"), (profile_pick, "_USES")]
-    keepers += [(timeline_ops, n) for n in ("_STEPS", "_ARE_STEPS", "_TIMELINES", "_STEP_LIST", "_NAME_ROWS")]
+    keepers += [(timeline_ops, n) for n in ("_STEPS", "_USES", "_ARE_STEPS", "_TIMELINES", "_STEP_LIST", "_NAME_ROWS")]
     keepers += [(browser_ui, n) for n in ("_ROLLED", "_NAMED", "_COPIES")]
     held = [getattr(module, name) for module, name in keepers]
     try:
@@ -93,8 +96,8 @@ class _Counted:
     def __enter__(self):
         from fission180 import browser_ui, timeline_ops
 
-        self.steps = self.rows = 0
-        self.real = timeline_ops._read_step, browser_ui._object_row
+        self.steps = self.rows = self.uses = 0
+        self.real = timeline_ops._read_step, browser_ui._object_row, timeline_ops.uses
 
         def step(*args):
             self.steps += 1
@@ -104,13 +107,17 @@ class _Counted:
             self.rows += 1
             return self.real[1](*args)
 
-        timeline_ops._read_step, browser_ui._object_row = step, row
+        def uses(obj):
+            self.uses += 1
+            return self.real[2](obj)
+
+        timeline_ops._read_step, browser_ui._object_row, timeline_ops.uses = step, row, uses
         return self
 
     def __exit__(self, *_exc):
         from fission180 import browser_ui, timeline_ops
 
-        timeline_ops._read_step, browser_ui._object_row = self.real
+        timeline_ops._read_step, browser_ui._object_row, timeline_ops.uses = self.real
         return False
 
 
@@ -800,7 +807,7 @@ def _run():
     made = [_part(doc, components, extrude, n) for n in range(PARTS)]
     comp, body, sketch, pad = made[4]
     other = made[7]
-    _rows(doc), _steps(doc)
+    _read(doc)
 
     with _Counted() as calls:
         _rows(doc), _steps(doc)
@@ -830,6 +837,7 @@ def _run():
         _say(kept[1] == anew[1], "%s: the timeline" % what, wrong or (kept[1].marker, anew[1].marker))
         if steps is not None:
             _say(calls.steps <= steps, "%s: steps read" % what, calls.steps)
+            _say(calls.uses <= steps, "%s: steps asked what they are made from" % what, calls.uses)
         if rows is not None:
             _say(calls.rows <= rows, "%s: rows read" % what, calls.rows)
 
@@ -878,6 +886,17 @@ def _run():
     change("history is not captured", off, None, None)
     doc.undo()
     compare("history is captured again")
+    # (what a step is made from: a size that follows another step's, and a face of another body)
+    used = lambda name: name in timeline_ops._uses_read(doc)(pad)
+    change("a size follows another step", lambda: pad.setExpression("Length", other[3].Name + ".Length"), 8, 40)
+    _say(used(other[3].Name), "it is made from that step now")
+    change("it follows no more", lambda: pad.setExpression("Length", None), 8, 40)
+    _say(not used(other[3].Name), "it is not made from it any more")
+    change("up to a face of another body", lambda: setattr(pad, "UpToFace", (made[2][3], ["Face6"])))
+    _say(used(made[2][3].Name), "it is made from that body's step")
+    doc.undo()
+    compare("the face taken back")
+    _say(not used(made[2][3].Name), "and not made from it again")
     change("a line more in a sketch", lambda: sketch.addGeometry(Part.LineSegment(V(5, 2), V(8, 2)), True))
     change("a step that fails", value(pad, "Length", 0))
     _say(any(i.status == "error" for i in _steps(doc).items), "the failed step is red")
