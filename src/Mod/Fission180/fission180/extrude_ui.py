@@ -35,7 +35,7 @@ import FreeCADGui as Gui
 
 from . import commands, cut_preview, drag_guard, extrude, log, preview, profile_pick, taskui
 from . import design_units
-from . import bodies, extrude_bodies, extrude_to_face, protractor, text, ui_icon_path, warn
+from . import bodies, bodies_row_ui, extrude_bodies, extrude_to_face, protractor, text, ui_icon_path, warn
 from . import drag_snap, extrude_finish, live_shapes, sketch_open_ends, value_limits
 from . import extrude_bodies_core as bodies_core
 from . import extrude_to_face_core as to_face
@@ -2665,11 +2665,13 @@ class ExtrudePanel(
     # a body (with the row active) leaves it out or takes it back. The document side is
     # extrude_bodies.py, the wording and rules extrude_bodies_core.py.
     def _init_bodies(self):
-        self.excluded = set()  # names of bodies in the way that the user clicked away
+        self._excluded = set()  # (excluded)
+        self._saved = None  # editing (extrude_bodies.Saved): what the extrude left out, not worked out yet
+        self._listed = None  # the bodies told when the row was drawn last (Saved.listed)
         self._stored_bodies = None  # editing: the names the extrude was saved with
-        self._way = None  # (bodies it cuts through, bodies it touches): names, or None
+        self._way = None  # extrude_bodies.Names (bodies it cuts through, touches, overlaps), or None
         self._way_key = None
-        self._way_cost = 0.0  # seconds the last test of the bodies in the way took
+        self._way_cost = 0.0  # seconds it took to get to the last _way (and _way.spent since)
         self._way_side = None  # _way_signature(side_only=True) of that test
         self._auto_cache = None  # (signature, automatic operation) of the last decision
         self._auto_reach = None  # the side on which the automatic Cut reached into a body
@@ -2679,6 +2681,22 @@ class ExtrudePanel(
         self._bodies_problem = ""  # e.g. a cut that goes through no body (OK refused)
         self._hidden_left_out = []  # hidden bodies in the way, no shown one (names)
         self._hidden_cache = (None, [])  # (_way_key, names) of the last hidden_reached
+
+    @property
+    def excluded(self):
+        """The names of the bodies in the way that the person clicked away."""
+        if self._saved is not None:
+            saved, self._saved = self._saved, None
+            try:
+                self._excluded = saved.left_out()
+            except Exception as exc:
+                warn("extrude bodies left out: %s" % exc)
+        return self._excluded
+
+    @excluded.setter
+    def excluded(self, names):
+        self._saved = None
+        self._excluded = set(names)
 
     def _read_bodies(self, read):
         stored = read.pop("bodies", None)
@@ -2792,7 +2810,7 @@ class ExtrudePanel(
             side = self._way_signature(side_only=True)
             if (
                 self._way_key is not None
-                and self._way_cost > DRAG_TEST_BUDGET
+                and self._way_cost + getattr(self._way, "spent", 0.0) > DRAG_TEST_BUDGET
                 and side == self._way_side
                 and any(_is_dragging(handle) for handle in self.draggers.values())
             ):
@@ -2808,14 +2826,39 @@ class ExtrudePanel(
         except Exception as exc:
             warn("extrude bodies: %s" % exc)
             key, found = None, None
-        self._way = None if found is None else tuple([b.Name for b in f] for f in found)
+        self._way = None if found is None else extrude_bodies.Names(found)
         self._way_key = key
         if self._way is not None and self._stored_bodies is not None:
             # Editing: start from the saved list (bodies clicked away stay away).
-            touched = self._way[1] if self.options["operation"] == "join" else self._way[0]
-            self.excluded = bodies_core.excluded_for_edit(touched, self._stored_bodies)
+            self._saved = extrude_bodies.Saved(self._way, self.options["operation"], self._stored_bodies)
             self._stored_bodies = None
+            if not self._saved.advance(bodies_row_ui.OPENING):
+                QtCore.QTimer.singleShot(0, self._ask_on_bodies)
         return self._way
+
+    def _ask_on_bodies(self):
+        """The dialog is open: the bodies not told yet, one after the other between what the person does."""
+        try:
+            if self._closed or self._saved is None:
+                return
+            if not self._saved.advance(0.0):
+                QtCore.QTimer.singleShot(0, self._ask_on_bodies)
+            elif self._saved.listed() != self._listed:  # (once, at the end: drawing the row takes longer than asking)
+                self._update_bodies_row()
+        except Exception as exc:
+            warn("extrude bodies: %s" % exc)
+
+    def _in_way(self):
+        """[(name, is it changed)] of the bodies in the way as last tested, as far as they are told; None: not known.
+        (_touched_names and excluded: all, exactly)"""
+        operation = self.options.get("operation")
+        saved = self._saved
+        if saved is not None and saved.names is self._way and saved.which == (operation == "join"):
+            return [(name, name in saved.stored) for name in saved.listed()]
+        touched = self._touched_names(compute=False)
+        if touched is None:
+            return None
+        return [(name, name not in self.excluded) for name in touched]
 
     def _touched_names(self, compute=True):
         """The bodies in the way for the operation (names). compute=False: as last tested
@@ -2967,7 +3010,9 @@ class ExtrudePanel(
                 self.activate("profiles")
             return
         self.bodies_label.setText(label)
-        names = self._participant_names(compute=False) if self._way is not None else None
+        found = self._in_way()
+        self._listed = self._saved.listed() if self._saved is not None else None
+        names = [name for name, on in found if on] if found is not None else None
         if names is None:
             body = self._source_body()
             names = [body.Name] if body is not None and not self._src_hidden() else []
@@ -3009,8 +3054,8 @@ class ExtrudePanel(
             warn("extrude bodies list: %s" % exc)
 
     def _fill_body_checks(self, show):
-        touched = (self._touched_names(compute=False) or []) if show else []
-        found = [self.doc.getObject(name) for name in touched]
+        ticks = dict((self._in_way() or []) if show else [])
+        found = [self.doc.getObject(name) for name in ticks]
         found = [obj for obj in found if obj is not None]
         # Cut and Intersect: Fusion's Objects To Cut list, also for one body. Join: only
         # when there is a choice (the row above names the one body)
@@ -3018,7 +3063,7 @@ class ExtrudePanel(
         if len(found) < (1 if cuts else 2):
             found = []
         wanted = [(b.Name, shown) for b, shown in zip(found, bodies.list_names(found))]
-        state = [(name, shown, name not in self.excluded) for name, shown in wanted]
+        state = [(name, shown, ticks[name]) for name, shown in wanted]
         self.bodies_checks.setVisible(bool(wanted))
         if state == self._body_checks_shown:
             return

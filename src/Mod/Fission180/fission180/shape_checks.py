@@ -81,25 +81,24 @@ def _twins(a, b):
     return True
 
 
-_FACE_BOXES = []  # [(key, shape, [(face, its bounding box)])], newest last
-_KEEP_FACES = 40  # (an assembly: the bodies an extrusion comes near)
+_FACE_BOXES = {}  # {hashCode: (shape, [(face, its bounding box)])}, the oldest first
+_KEEP_FACES = 250  # (a large assembly: the bodies an extrusion comes near)
 
 
 def face_boxes(shape):
-    """[(face, face.BoundBox)] of every face of `shape`, remembered for the last few shapes
+    """[(face, face.BoundBox)] of every face of `shape`, remembered for the last shapes
     (the extrude dialog asks on every preview whether the extrusion lies on a face of each
     body: listing a plate of 1700 faces with their boxes took 0.12 s each time). The list
     and its boxes are shared: callers only read them."""
-    try:
-        key = _key(shape)
-    except Exception:
-        return [(f, f.BoundBox) for f in shape.Faces]
-    for k, kept, boxes in _FACE_BOXES:
-        if k == key and kept.isSame(shape):
-            return boxes
+    key = shape.hashCode()
+    held = _FACE_BOXES.get(key)
+    if held is not None and held[0].isSame(shape):
+        return held[1]
     boxes = [(f, f.BoundBox) for f in shape.Faces]
-    _FACE_BOXES.append((key, shape, boxes))
-    del _FACE_BOXES[:-_KEEP_FACES]
+    _FACE_BOXES.pop(key, None)
+    while len(_FACE_BOXES) >= _KEEP_FACES:
+        _FACE_BOXES.pop(next(iter(_FACE_BOXES)))
+    _FACE_BOXES[key] = (shape, boxes)
     return boxes
 
 
@@ -118,6 +117,25 @@ def box(shape):
     while len(_BOXES) >= _KEEP_BOXES:
         _BOXES.pop(next(iter(_BOXES)))
     _BOXES[key] = (shape, found)
+    return found
+
+
+BULGE = 0.2  # of its size: more than a face can bulge out of the triangles it was drawn with, however roughly
+_BARE = {}  # {hashCode: (shape, its box without triangles)}, the oldest first
+
+
+def bare_box(shape):
+    """The box of the shape itself, remembered. box() of a drawn one is the box of its triangles, and those lie
+    inside a round face: a body cut 0.02 mm deep read as beside the cut."""
+    key = shape.hashCode()
+    held = _BARE.get(key)
+    if held is not None and held[0].isSame(shape):
+        return held[1]
+    found = shape.copy(False).BoundBox
+    _BARE.pop(key, None)
+    while len(_BARE) >= _KEEP_BOXES:
+        _BARE.pop(next(iter(_BARE)))
+    _BARE[key] = (shape, found)
     return found
 
 

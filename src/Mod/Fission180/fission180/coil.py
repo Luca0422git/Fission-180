@@ -183,7 +183,7 @@ def auto_into(doc, ref, options, lead=None):
     auto_operation (a swept helix is slow to build at every change)."""
     import Part
 
-    from . import bodies, extrude_bodies
+    from . import bodies, components, extrude_bodies, reach_look, shape_checks
     from . import extrude_bodies_core as core
 
     points = helix_points(ref, with_defaults(options), count=120)
@@ -197,14 +197,13 @@ def auto_into(doc, ref, options, lead=None):
         try:
             if not bodies.is_shown(body) or bodies.solid_hidden(body):
                 continue
-            box = shape.BoundBox
-            if not box.intersect(near):
+            if not shape_checks.box(shape).intersect(near):
                 continue
-            inside = sum(1 for p in points if box.isInside(p) and shape.isInside(p, 1e-6, True))
+            inside = reach_look.holds(shape, points, lambda solid, p: solid.isInside(p, 1e-6, True))
             if inside:
                 shared.append((body, float(inside)))
                 touching.append(body)
-            elif shape.distToShape(line)[0] <= reach:
+            elif components.may_change(body, lead=lead) and shape.distToShape(line)[0] <= reach:
                 touching.append(body)
         except Exception:
             continue
