@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #50), in
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #51), in
 real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -25,6 +25,7 @@ LIMIT_40 = 30.0  # (15 with the patch, 62 without)
 LIMIT_41 = 1.6  # (1.1 with the patch, 2.5 without)
 LIMIT_42 = 4.0  # (1.2 with the patch, 25 without)
 LIMIT_44 = 0.6  # (0.26 with the patch, 1 without)
+LIMIT_51 = 4.5  # (2.2 with the patch, 7.7 without)
 LIMIT_46 = 4000.0  # bytes for each sub-shape taken (2100 with the patch, 6000 without)
 
 
@@ -794,6 +795,68 @@ def copies_are_exact():
     App.closeDocument(doc.Name)
 
 
+# -- 51 ------------------------------------------------------------------------------------------
+def _solids():
+    """Solids of all kinds of faces, right side out."""
+    box = Part.makeBox(30, 20, 10)
+    spline = Part.BSplineCurve()
+    spline.interpolate([V(0, 0, 0), V(9, 3, 0), V(20, -2, 0), V(30, 8, 0)])
+    border = [spline.toShape(), Part.makeLine(V(30, 8, 0), V(30, 40, 0))]
+    border += [Part.makeLine(V(30, 40, 0), V(0, 40, 0)), Part.makeLine(V(0, 40, 0), V(0, 0, 0))]
+    ring = [V(8 + 3 * math.cos(a), 0, 3 * math.sin(a)) for a in (0, 1.5, 3, 4.5)]
+    curve = Part.BSplineCurve()
+    curve.interpolate(ring, PeriodicFlag=True)
+    turned = Part.Face(Part.Wire(curve.toShape())).revolve(V(), V(0, 0, 1), 360)
+    yield "box", box
+    yield "rounded", box.makeFillet(2, box.Edges)
+    yield "drilled", box.cut(Part.makeCylinder(3, 30, V(10, 10, -5)))
+    yield "hollow", box.cut(Part.makeBox(10, 10, 4, V(5, 5, 3)))  # (a shell inside)
+    yield "ball", Part.makeSphere(7)
+    yield "cone", Part.makeCone(5, 0, 12)
+    yield "ring", Part.makeTorus(10, 2)
+    yield "curved wall", Part.Face(Part.Wire(border)).extrude(V(0, 0, 12))
+    yield "turned spline", turned.Solids[0]
+    yield "tilted", box.rotated(V(1, 2, 3), V(1, 1, 0), 37)
+
+
+def _wavy(count):
+    """A solid with this many spline walls: a kind of face that takes long to prepare for a line."""
+    rim = []
+    for i in range(count):
+        angle, radius = 2 * math.pi * i / count, 50 + 3 * (i % 2)
+        rim.append(V(radius * math.cos(angle), radius * math.sin(angle), 0))
+    walls = []
+    for a, b in zip(rim, rim[1:] + rim[:1]):
+        middle = (a + b) * 0.5
+        middle = middle * (1 + 0.6 / middle.Length)
+        curve = Part.BSplineCurve()
+        curve.interpolate([a, (a + middle) * 0.5 + V(0.05, 0, 0), middle, (middle + b) * 0.5, b])
+        walls.append(curve.toShape())
+    return Part.Face(Part.Wire(walls)).extrude(V(0, 0, 10)).Solids[0]
+
+
+def solids_inside_out():
+    """#51: whether a solid is inside out is asked once per shape, by a quicker test. One that is means
+    all the space around it: cuts and joins still take it so, the first time and when it is known."""
+    tool = Part.makeBox(9.3, 1.7, 40, V(2.1, 1.2, -20))
+    for name, solid in _solids():
+        turned = solid.reversed()
+        _print(solid.Volume > 0 > turned.Volume, "inside out: %s, before" % name)
+        cut, joined, rest = solid.cut(tool), solid.fuse(tool), tool.cut(solid)
+        for when in ("asked", "known"):
+            got = [getattr(turned, what)(tool).Volume for what in ("fuse", "cut", "common")]
+            want = [-cut.Volume, -joined.Volume, rest.Volume]
+            same = all(near(a, b, 1e-5) for a, b in zip(got, want))
+            _print(same, "inside out: %s, %s: %s" % (name, when, ["%.3f" % v for v in got]))
+        out = tool.Volume + solid.Volume - joined.Volume
+        _print(near(solid.common(tool).Volume, out, 1e-4), "inside out: %s, not turned" % name)
+    wall = _wavy(200)
+    far = Part.makeBox(1, 1, 1, V(1000, 0, 0))
+    ratio = _least(lambda: wall.common(far)) / _least(lambda: wall.copy())
+    limit = LIMIT_51 if built("2026/12/29 17:30") else 1e9
+    _print(ratio < limit, "inside out: 200 curved walls and a far box took %.1f copies" % ratio)
+
+
 def _turned(parts, turn):
     for part in parts:
         copy = part.copy()
@@ -816,6 +879,7 @@ CASES = (
     middle_of_a_view,
     sub_shapes_are_light,
     copies_are_exact,
+    solids_inside_out,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

@@ -22,6 +22,7 @@
  *                                                                          *
  ***************************************************************************/
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -92,6 +93,7 @@
 #include "TopoShape.h"
 #include "TopoShapeOpCode.h"
 #include "TopoShapeCache.h"
+#include "InsideOut.h"
 #include "TopoShapeMapper.h"
 #include "FaceMaker.h"
 #include "Geometry.h"
@@ -4225,6 +4227,10 @@ TopoShape& TopoShape::makeElementGeneralFuse(
         FCBRepAlgoAPIHelper::setAutoFuzzy(&mkGFA);
     }
     mkGFA.SetNonDestructive(Standard_True);
+    // FISSION180: as in makeElementBoolean() (docs/fission180/core-patches.md #51)
+    if (std::all_of(shapes.begin(), shapes.end(), [](const TopoShape& s) { return s.hasRightSolids(); })) {
+        mkGFA.SetCheckInverted(Standard_False);
+    }
 #if OCC_VERSION_HEX >= 0x070600
     mkGFA.Build(OCCTProgressIndicator::getAppIndicator().Start());
 #else
@@ -5772,18 +5778,51 @@ TopoShape& TopoShape::makeElementShellFromWires(
     return *this;
 }
 
+// FISSION180: no solid of this shape is inside out. Asked once per shape
+// (docs/fission180/core-patches.md #51)
+bool TopoShape::hasRightSolids() const
+{
+    if (isNull()) {
+        return false;
+    }
+    initCache();
+    if (!_cache->solidsAreRight) {
+        try {
+            for (TopExp_Explorer it(_Shape, TopAbs_SOLID); it.More(); it.Next()) {
+                if (isInsideOut(TopoDS::Solid(it.Current()))) {
+                    return false;
+                }
+            }
+        }
+        catch (const Standard_Failure&) {
+            return false;  // not known: the one who asks does as if one was
+        }
+        _cache->solidsAreRight = true;
+    }
+    return true;
+}
+
 bool TopoShape::fixSolidOrientation()
 {
     if (isNull()) {
         return false;
     }
 
+    // FISSION180: the test walks through all faces of the solid; its answer is kept with the shape. A step's
+    // result was tested again whenever it was taken, and by the next step's cut (makeElementBoolean),
+    // docs/fission180/core-patches.md #51
+    initCache();
+    if (_cache->solidsAreRight) {
+        return false;
+    }
+
     if (shapeType() == TopAbs_SOLID) {
         TopoDS_Solid solid = TopoDS::Solid(_Shape);
-        BRepLib::OrientClosedSolid(solid);
-        if (solid.IsEqual(_Shape)) {
+        if (!isInsideOut(solid)) {  // (was BRepLib::OrientClosedSolid(), the same test)
+            _cache->solidsAreRight = true;
             return false;
         }
+        solid.Reverse();
         setShape(solid, false);
         return true;
     }
@@ -5797,6 +5836,7 @@ bool TopoShape::fixSolidOrientation()
             }
         }
         if (!touched) {
+            _cache->solidsAreRight = true;
             return false;
         }
 
@@ -6024,6 +6064,11 @@ TopoShape& TopoShape::makeElementBoolean(
 
     mk->SetArguments(shapeArguments);
     mk->SetTools(shapeTools);
+    // FISSION180: OpenCASCADE tests each solid it is given for being inside out, and takes long for it: only
+    // if one is (docs/fission180/core-patches.md #51)
+    if (std::all_of(inputs.begin(), inputs.end(), [](const TopoShape& s) { return s.hasRightSolids(); })) {
+        mk->SetCheckInverted(Standard_False);
+    }
     if (tolerance > 0.0) {
         mk->SetFuzzyValue(tolerance);
     }

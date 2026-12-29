@@ -148,6 +148,10 @@ public:
     std::array<Ancestry, TopAbs_SHAPE + 1> shapeAncestryCache;
 
     std::map<ShapeRelationKey, QVector<Data::MappedElement>> relations;
+
+    /// FISSION180: this very shape was looked at and no solid of it is inside out
+    /// (TopoShape::hasRightSolids(), docs/fission180/core-patches.md #51)
+    bool solidsAreRight = false;
 };
 
 }  // namespace Part

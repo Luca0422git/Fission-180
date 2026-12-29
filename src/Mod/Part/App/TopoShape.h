@@ -679,6 +679,8 @@ public:
     bool fix();
     bool fix(double, double, double);
     bool fixSolidOrientation();
+    /// FISSION180: no solid of this shape is inside out (docs/fission180/core-patches.md #51)
+    bool hasRightSolids() const;
     bool removeInternalWires(double);
     TopoDS_Shape removeSplitter() const;
     TopoDS_Shape defeaturing(const std::vector<TopoDS_Shape>& s) const;
