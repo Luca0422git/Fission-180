@@ -468,19 +468,43 @@ def _copy_inputs(obj):
     return shape, tuple(found)
 
 
+KNOWN = 4  # so many times it is kept what a copy was built from
+
+
+def _note_built(feature, inputs, given=None):
+    """The shape `feature` has is the copy of `inputs`; `given`: the shape it was given for that (the property changes
+    the names of its faces). Kept, and the ones before too: Undo and Redo put the shape back, and what it was built
+    from, and the marker comes back to where it was. (Only the last inputs were kept: after an Undo 35 of the copies of
+    a large design counted as out of date, and were built again by the next OK.)"""
+    known = getattr(feature.Proxy, "_known", None) or []
+    feature.Proxy._known = [(feature.Shape, inputs, given)] + known[: KNOWN - 1]
+
+
+def _known_from(feature, inputs):
+    """What the copy built from exactly `inputs` was, among the last ones: (its shape, inputs, the shape given), or None."""
+    for found in getattr(feature.Proxy, "_known", None) or ():
+        if inputs[1] == found[1][1] and _same_shape(inputs[0], found[1][0]):
+            return found
+    return None
+
+
 def _up_to_date(feature):
-    """True when the copy feature was built from exactly the inputs it has now."""
+    """True when the shape the copy feature has was built from exactly the inputs it has now."""
     try:
-        built = getattr(feature.Proxy, "_built_from", None)
-        if built is None:
+        known = getattr(feature.Proxy, "_known", None)
+        now = _copy_inputs(feature) if known else None
+        if now is None:
             return False
-        now = _copy_inputs(feature)
-        return now is not None and now[1] == built[1] and _same_shape(now[0], built[0])
+        own = feature.Shape
+        return any(
+            now[1] == built[1] and _same_shape(own, shape) and _same_shape(now[0], built[0])
+            for shape, built, _given in known
+        )
     except Exception:
         return False
 
 
-def note_built(doc):
+def note_opened(doc):
     """A design was opened: each copy in it that waits for nothing was built from what is there, as FreeCAD takes it
     to be. (None of them knew: the first OK of a dialog built all the copies of the design again.)"""
     for part in components.of_type(doc, "App::Part"):
@@ -488,8 +512,10 @@ def note_built(doc):
             continue
         for feature, _body in copy_features(part):
             try:
-                if getattr(feature.Proxy, "_built_from", None) is None and feature.State == ["Up-to-date"]:
-                    feature.Proxy._built_from = _copy_inputs(feature) if not feature.Shape.isNull() else None
+                if not getattr(feature.Proxy, "_known", None) and feature.State == ["Up-to-date"]:
+                    inputs = _copy_inputs(feature) if not feature.Shape.isNull() else None
+                    if inputs is not None:
+                        _note_built(feature, inputs)
             except Exception:
                 continue
 
@@ -746,8 +772,7 @@ class InstanceCopy:
 
     def execute(self, obj):
         # what this copy is built from, noted once it is built (follow builds a copy again
-        # only when that changed); a copy that keeps its last shape notes nothing
-        self._built_from = None
+        # only when that changed); a copy that keeps its last shape notes nothing new
         try:
             inputs = _copy_inputs(obj)
         except Exception:
@@ -757,8 +782,13 @@ class InstanceCopy:
             return  # the source body was deleted: the copy keeps its last shape
         if source.Shape.isNull() or not source.Shape.Solids:
             return  # nothing to copy yet (a body that is rolled back): keep the last shape
-        shape = bodies.global_shape(source)
         pattern = obj.Pattern
+        known = _known_from(obj, inputs) if inputs is not None and pattern is None else None
+        if known is not None and known[2] is not None:
+            obj.Shape = known[2]  # (the body is what it was a moment ago: the marker went there and came back)
+            _note_built(obj, inputs, known[2])
+            return
+        shape = bodies.global_shape(source)
         if pattern is not None:
             try:  # the definition moved to another occurrence: as it stood for the pattern
                 from . import component_pattern
@@ -787,7 +817,7 @@ class InstanceCopy:
                 warn("mirrored copy %s: %s" % (obj.Label, exc))
             body = copy_body(obj)
             obj.Shape = bodies.to_local(shape, body) if body is not None else shape
-            self._built_from = inputs
+            _note_built(obj, inputs)
             return
         root = obj.Root
         if root is not None:
@@ -798,7 +828,7 @@ class InstanceCopy:
         if across is not None:
             shape = shape.mirror(App.Vector(), across)
         obj.Shape = shape
-        self._built_from = inputs
+        _note_built(obj, inputs, shape)
 
     def dumps(self):
         return None
@@ -1273,6 +1303,6 @@ def install_watch():
     if _WATCH["observer"] is None:
         from . import doc_opened
 
-        doc_opened.on_opened(note_built)
+        doc_opened.on_opened(note_opened)
         _WATCH["observer"] = _Watch()
         App.addDocumentObserver(_WATCH["observer"])

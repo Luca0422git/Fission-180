@@ -234,6 +234,50 @@ def what_fails_is_told_once():
     check(sizes and all(e["now"] for e in sizes), "Configure shows each size's value", sizes)
 
 
+def each_step_is_looked_at_once():
+    """Whether a step has nothing solid left takes its volume: only steps with another shape are asked again."""
+    doc, _block, _second = design("Looked At")
+    conf.create(doc)
+    first = rows(doc)[0]["id"]
+    (hole,) = conf.add_columns(doc, [conf.aspect_for(doc, "suppress", doc.getObject("Pocket"))])
+    (plain,) = conf.add_rows(doc)
+    conf.set_cell(doc, plain, hole, True)
+    asked, look = [], conf._EMPTY.work
+    conf._EMPTY.work = lambda shape: asked.append(shape) or look(shape)
+    try:
+        for _seen in conf.look_ahead(doc):
+            pass
+        check(len(asked) == 3, "ahead: every solid step is looked at", len(asked))
+        del asked[:]
+        check(conf.activate(doc, plain) == "" and len(asked) <= 1, "only the step that changed is looked at", len(asked))
+        conf._EMPTY.forget(doc.Name, ["Pad2"])
+        conf._EMPTY.work = lambda shape: shape.isPartner(doc.getObject("Pad2").Shape) or look(shape)
+        words = conf.activate(doc, first)
+        check("its solid would be empty" in words, "a step with nothing solid left is told", words)
+        check(conf.problems(doc) == words, "... and told again", conf.problems(doc))
+    finally:
+        conf._EMPTY.work = look
+        conf._EMPTY.forget(doc.Name)
+
+
+def one_object_configured():
+    """Configure on one body or step lists what the whole list has for it, without reading every size."""
+    doc, block, _second = design("One")
+    conf.create(doc)
+    everything = conf.aspects(doc)
+    for name in ("Pad", "Pocket", "Base", block.Name):
+        wanted = [e for e in everything if e["aspect"].get("object") == name]
+        got = conf.aspects(doc, {name})
+        check(wanted and got == wanted, "only %s" % name, (len(got), len(wanted)))
+    read, sizes = [], parameters.model_parameters
+    parameters.model_parameters = lambda doc: read.append(doc) or sizes(doc)
+    try:
+        conf.aspects(doc, {block.Name})
+    finally:
+        parameters.model_parameters = sizes
+    check(not read, "a body has no sizes: none are read")
+
+
 def suppression():
     doc, block, second = design("Plates")
     conf.create(doc)
@@ -1203,7 +1247,7 @@ def tabulated():
 
 
 def main():
-    for part in (table_and_sizes, what_fails_is_told_once, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, linked_material, material_of_a_component, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
+    for part in (table_and_sizes, what_fails_is_told_once, each_step_is_looked_at_once, one_object_configured, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, linked_material, material_of_a_component, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
         try:
             part()
         except Exception as exc:

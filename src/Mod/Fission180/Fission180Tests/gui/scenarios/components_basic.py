@@ -13,6 +13,7 @@ Path D, a nested component from Bracket's menu: Parent is Bracket; the new one (
         activating Bracket shows Bracket's and Pin's.
 Path E, rename Pin to Axle in the browser: the timeline step follows.
 Path F, Isolate Bracket hides the root body; the menu offers Exit Isolate; it shows again.
+    Nothing is computed for an eye.
 Path G, Create Components from Bodies on the root body: a component named after the body
         holding it; the active component stays.
 Path H, Delete the new component: body gone; Undo brings both back; Redo removes them.
@@ -319,6 +320,24 @@ def f_exit():
 def f_back():
     root_body = App.ActiveDocument.getObject(state["b2"])
     h.check("root body shown again", t.shown(root_body))
+    # an eye marks its component as changed: nothing is computed for that (undo_fast.let_eyes_rest)
+    doc, bracket, body, computed = root_body.Document, cs.component("Bracket"), cs.body_labelled("Body1"), []
+
+    class Watch:
+        def slotRecomputedObject(self, obj):
+            computed.append(obj.Name)
+
+    watch = Watch()
+    App.addDocumentObserver(watch)
+    try:
+        for shown in (False, True):
+            body.Visibility = shown
+            marked = "Touched" in bracket.State
+            doc.recompute()
+            left = [o.Name for o in doc.Objects if "Touched" in o.State]
+            h.check("an eye computes nothing", marked and not computed and not left, (shown, marked, computed, left))
+    finally:
+        App.removeDocumentObserver(watch)
 
 
 # -- Path G: Create Components from Bodies ---------------------------------------------------------

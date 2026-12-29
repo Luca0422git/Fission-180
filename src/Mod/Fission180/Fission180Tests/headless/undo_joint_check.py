@@ -101,6 +101,98 @@ def eyes():
     App.closeDocument(doc.Name)
 
 
+class _Computed:
+    """The names of the objects computed while it watches."""
+
+    def __init__(self):
+        self.names = []
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+    def of(self, work):
+        self.names = []
+        App.addDocumentObserver(self)
+        try:
+            work()
+        finally:
+            App.removeDocumentObserver(self)
+        return sorted(self.names)
+
+
+def eyes_at_rest():
+    """An eye or Isolate, then the next step: FreeCAD computed the component with everything on it (a joint moves
+    the next component, and so on). What takes a whole component as one shape still follows its eyes."""
+    from fission180 import components, joints, undo_fast
+
+    doc, (foot,) = boxes(1)
+    outer = components.new_component(doc, "Outer")
+    lid = components.new_component(doc, "Lid", parent=outer)
+    bodies = [components.new_body_in(doc, lid, name) for name in ("Plate", "Knob")]
+    box, knob = (body.newObject("PartDesign::AdditiveBox", body.Name + "Box") for body in bodies)
+    doc.recompute()
+    first = joints.create_as_built_joint(doc, "rigid", lid, foot)
+    doc.recompute()
+    joints.solve(doc)
+    doc.recompute()
+    count = _Computed()
+
+    def compute():  # (FreeCAD says that a recompute begins only where there is a window)
+        undo_fast._observer["app"].slotBeforeRecomputeDocument(doc)
+        doc.recompute()
+
+    def longer(size):
+        box.Length = size
+        compute()
+
+    def click(shown):
+        bodies[1].Visibility = shown
+        _print("Touched" in lid.State, "FreeCAD marks the component for an eye", lid.State)
+
+    alone = count.of(lambda: longer(20))
+    _print(first.Name in alone, "a longer part has its joint computed", alone)
+    click(False)
+    found = count.of(compute)
+    _print(not found, "nothing is computed for an eye alone", found)
+    _print(not [o.Name for o in doc.Objects if "Touched" in o.State], "...and nothing is left to compute")
+    click(True)
+    found = count.of(lambda: longer(30))
+    _print(found == alone, "the next step computes what it does without the eye", (found, alone))
+    # moved as well, or left waiting: computed as ever
+    click(False)
+    lid.Placement.Base = App.Vector(0, 0, 3)
+    found = count.of(compute)
+    _print(lid.Name in found and first.Name in found, "a component moved as well is computed, with its joint", found)
+    undo_fast.ledger(doc.Name).waiting = {lid.Name}
+    click(True)
+    found = count.of(compute)
+    _print(lid.Name in found and first.Name in found, "a component a stopped recompute left is computed", found)
+    _print(not undo_fast.ledger(doc.Name).waiting, "...and waits no more")
+    # the shape FreeCAD keeps of a component around it
+    size = Part.getShape(outer).Volume
+    click(False)
+    compute()
+    small = Part.getShape(outer).Volume
+    without = abs(size - small - knob.Shape.Volume) < 1e-6
+    _print(without, "the shape of the component around it is without it", (size, small))
+    click(True)
+    compute()
+    _print(abs(Part.getShape(outer).Volume - size) < 1e-6, "...and with it again", Part.getShape(outer).Volume)
+    # something made from the whole component around it follows
+    whole = doc.addObject("PartDesign::SubShapeBinder", "Whole")
+    whole.Support = [(outer, ("",))]
+    compute()
+    size = whole.Shape.Volume
+    click(False)
+    found = count.of(compute)
+    _print(whole.Name in found and abs(size - whole.Shape.Volume - knob.Shape.Volume) < 1e-6,
+           "what is made from a whole component follows its eyes", (found, size, whole.Shape.Volume))  # fmt: skip
+    click(True)
+    compute()
+    _print(abs(whole.Shape.Volume - size) < 1e-6, "...and back", whole.Shape.Volume)
+    App.closeDocument(doc.Name)
+
+
 def red():
     """A design with a step in error: an undo beside it builds nothing, one under it does."""
     from fission180 import components, undo_fast
@@ -245,6 +337,52 @@ def beside_red():
             fast = undo_fast.settle_without_rebuild(doc)
             _print(fast and undo_fast.stats["rebuilt"] == before["rebuilt"], "%s beside a step in error: no rebuild" % go.__name__)
             _print(looks() == seen[want], "%s beside a step in error: all of it as it was" % go.__name__, (looks(), seen[want]))
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def copies_without_their_original():
+    """The body a linked copy repeats is deleted: the copy loses its link and keeps its shape. Undo and Redo of that
+    build nothing again (the whole design was built, for a few copies beside what was deleted; 2026-12-29)."""
+    from fission180 import components, instances, timeline_ops, undo_fast
+
+    doc = App.newDocument("Copies")
+    doc.UndoMode = 1
+    try:
+        arm = components.new_component(doc, "Arm")
+        bodies = [components.new_body_in(doc, arm, name) for name in ("Plate", "Knob")]
+        for body in bodies:
+            body.newObject("PartDesign::AdditiveBox", "Box")
+        doc.recompute()
+        copy = instances.make_instance(arm, placement=App.Placement(App.Vector(0, 50, 0), App.Rotation()))
+        doc.recompute()
+        feature = next(f for f, _body in instances.copy_features(copy) if f.Source is bodies[0])
+        first, plate = _looks(doc), bodies[0].Name
+        with step(doc, "Delete"):
+            timeline_ops.delete_bodies(doc, [plate], transaction=False)
+            doc.recompute()
+        second = _looks(doc)
+        _print(doc.getObject(plate) is None and feature.Source is None and abs(feature.Shape.Volume - 1000) < 1e-6,
+               "the original is gone, its copy is not")  # fmt: skip
+        for go, want in ((doc.undo, first), (doc.redo, second), (doc.undo, first)):
+            before = undo_fast.stats["rebuilt"]
+            go()
+            _print("Touched" in feature.State, "%s: FreeCAD marks the copy" % go.__name__, feature.State)
+            fast = undo_fast.settle_without_rebuild(doc)
+            what = "%s of the original's deletion" % go.__name__
+            _print(fast and undo_fast.stats["rebuilt"] == before, what + ": nothing built again")
+            _print(_looks(doc) == want, what + ": all as it was", _differ(_looks(doc), want))
+        _print(feature.Source is not None and instances._up_to_date(feature), "...and the copy follows its original again")
+        # a copy given another shape since, however quietly: no Undo of what was before has the old one
+        doc.redo()
+        undo_fast.settle_without_rebuild(doc)
+        with undo_fast.uncounted(feature):
+            feature.Shape = Part.makeBox(1, 1, 1)
+        feature.purgeTouched()
+        doc.undo()
+        _print(not undo_fast.settle_without_rebuild(doc), "a copy with another shape since is built again")
+        doc.recompute()
+        _print(_looks(doc) == first, "...and is right", _differ(_looks(doc), first))
     finally:
         App.closeDocument(doc.Name)
 
@@ -506,10 +644,12 @@ def main():
     finally:
         App.closeDocument(doc.Name)
     eyes()
+    eyes_at_rest()
     red()
     beside_red()
     holders()
     new_body()
+    copies_without_their_original()
     out_of_date_before()
     out_of_date_before(all_along=True)
     lying()
