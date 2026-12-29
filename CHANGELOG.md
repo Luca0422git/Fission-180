@@ -33,6 +33,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
 - **Showing or hiding a part, and Isolate,** no longer make the next step in an assembly slow.
+- **Deleting a sketch or a step that much is built on** builds each step behind it once, not twice, and its Undo builds much less.
 - **Changing to another configuration** takes a moment, not six seconds.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
 
