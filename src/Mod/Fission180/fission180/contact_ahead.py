@@ -138,7 +138,7 @@ def _tick():
             return  # (nothing runs any more: wake)
         doc = App.ActiveDocument
         if doc is not None and joints.contact_mode(doc) != "off":
-            pause = WAIT_MS if _in_the_way(doc) else _work(doc)
+            pause = LOOK_MS if _in_the_way(doc) else _work(doc)
     except Exception as exc:  # (not again until the design changes: a drag says what is wrong)
         _STATE["job"], _STATE["done"] = None, _STATE["at"]
         if str(exc) != _STATE["said"]:
