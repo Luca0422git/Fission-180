@@ -39,6 +39,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 ### Fixed
 
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
+- **Paste New** makes a copy that is really independent. A Combine in it was still cut with the first component's tool body, so changing that
+  one changed the copy too. (A copy that you pasted before stays as it is: paste it again, or edit its Combine and pick its own tool body.)
 - **Deleting a body or a component that cut another part** (Combine) leaves that cut as it is. It could change without a word.
 - **Closing a design while a sketch is open** finishes the sketch first. The file could keep the part as it was before your last change.
 - **Interference** no longer gets stuck on a screw in its nut.
