@@ -1442,6 +1442,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   steps "up to date". Only `electronics_enclosure` noticed, and by luck. So after a change to `undo_fast`, `timeline_ops`, `preview` or
   `left_out`: change something, note every step's volume, area and mean corner, touch everything, recompute, compare
   (`red_step_users_check.between` and `across` in small). `BoundBox` is a guess that depends on how a shape was drawn: not for this.
+- **Compare to 1e-5 of the size, not finer.** FreeCAD itself gives two results for one cut, 1e-6 of the volume apart, depending on whether
+  the body's first sketch and step were computed anew with the rest. And change values that stay changed: an Undo after an OK
+  that changed nothing takes back the step before it.
+- **"Tried that already" needs the whole state.** Suppress knew a round by the picks alone: a chamfer that had its edge back looked like an
+  earlier round, and went off without having been tried. By the picks and which steps fail (`timeline_ops._failures_first`).
+- **What is computed as a design opens leaves drawings alone** (`doc_opened._waiting`): a dimension computed before its view has lines marks the design
+  as changed.
 - **An object computed by itself marks nothing that stands on it.** What was made from it has to be asked for (`o in again`).
 - **A window with a bar handles events**, so timers run in the middle of its job: they ask `progress_window.working()` first.
 - **Undo: measure the first one after opening a design**, not only a later one; what is computed after an undo step is closed is
