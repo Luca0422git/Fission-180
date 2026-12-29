@@ -100,6 +100,11 @@ def _sheets(design):
     return {**found, **{file: file for file in design.schematic.sheets if file not in found}}
 
 
+def adds(doc):
+    """Does the design hold electronics designs, whose rows with_electronics shows?"""
+    return bool(electronics.designs(doc))
+
+
 def with_electronics(doc, tree):
     """The browser's tree with the electronics designs of the document in it."""
     try:

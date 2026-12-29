@@ -27,6 +27,7 @@ shape of more than MAX_FACES faces, a cut that fails, or pieces that do not add 
 1 % of FreeCAD's own number keep FreeCAD's own number. Needs FreeCAD (Part); no Qt.
 """
 
+import collections
 import time
 
 ANALYTIC_SURFACES = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
@@ -48,6 +49,8 @@ GRID_COUNTS = (4, 6)  # cuts across each side of the box (0.4 and 0.8 s for a cy
 GRID_OFF = 0.037  # ... this part of a slab off the even places
 GRID_AGREE = 1e-6
 _GRIDS = {}  # the last solid cut so and its pieces: volume, area and mass ask one after another
+KEEP_SOLIDS = 300
+_SOLIDS = collections.OrderedDict()  # shape_id.Itself -> {"solid", "volume", "area", "all"}
 _KNOTS = {}  # the solid read last along its knots (volume_exact) and what came of it
 OWN_SANE = 0.1  # (volume_exact checks itself: its faces must close. FreeCAD's number of what a ball and a ring share
 # was 2 % off, and the area of a face of it 4 %)
@@ -339,7 +342,44 @@ def _by_knots(solid, plain=None):
     return _KNOTS["found"]
 
 
+def _known(solid):
+    """(what is kept of a solid wherever it stands: {"solid": it at its own origin, name: number ...}, its place).
+    (Every copy of a part, and every part in a component that was moved, was measured anew: seconds in a big
+    assembly each time its middle was asked for.)"""
+    from . import shape_id
+
+    own, place = shape_id.at_home(solid)
+    key = shape_id.Itself(own)
+    found = _SOLIDS.get(key)
+    if found is None:
+        found = _SOLIDS[key] = {"solid": own.Solids[0]}
+        while len(_SOLIDS) > KEEP_SOLIDS:
+            _SOLIDS.popitem(last=False)
+    else:
+        _SOLIDS.move_to_end(key)
+    return found, place
+
+
+def _kept(solid, name, work):
+    """work(the solid at its own origin), or what it gave before."""
+    try:
+        found, _place = _known(solid)
+    except Exception:
+        return work(solid)
+    if name not in found:
+        found[name] = work(found["solid"])
+    return found[name]
+
+
 def _solid_area(solid):
+    return _kept(solid, "area", _area_of)
+
+
+def _solid_volume(solid):
+    return _kept(solid, "volume", _volume_of)
+
+
+def _area_of(solid):
     own = _by_knots(solid) if _worth_it(solid, MOST_FACES) else None
     if own is not None:
         return own.area
@@ -357,7 +397,7 @@ def _solid_area(solid):
     return _solid_converged(solid, _outside_area, plain)[0]
 
 
-def _solid_volume(solid):
+def _volume_of(solid):
     own = _by_knots(solid) if _worth_it(solid, MOST_FACES) else None
     if own is not None:  # (FreeCAD's own numbers are only asked for where they are needed: 0.3 s on 40 patches)
         return own.volume
@@ -385,6 +425,11 @@ def read_ahead(shape):
 
     try:
         for solid in [shape] if shape.ShapeType == "Face" else shape.Solids:
+            if shape.ShapeType != "Face":
+                found, _place = _known(solid)
+                if "volume" in found and "area" in found:
+                    continue
+                solid = found["solid"]  # (that is the one volume() and area() measure)
             if _worth_it(solid, MOST_FACES):
                 yield from volume_exact.read_ahead(solid)
             yield
@@ -430,6 +475,22 @@ def _rows(matrix):
 def solid_properties(solid):
     """{volume, area, center (x, y, z), inertia (3 x 3 rows, mm^5: density 1, about the
     centre, OpenCASCADE's signs)} of one solid, exact for a free-form one."""
+    import FreeCAD as App
+
+    own = _kept(solid, "all", _properties)
+    place = App.Placement(solid.Placement)
+    if place.isIdentity():
+        return dict(own, inertia=[list(row) for row in own["inertia"]])
+    turn, inertia = _rows(place.Rotation.toMatrix()), own["inertia"]
+    half = [[sum(turn[i][k] * inertia[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+    return dict(
+        own,
+        center=tuple(place.multVec(App.Vector(*own["center"]))),
+        inertia=[[sum(half[i][k] * turn[j][k] for k in range(3)) for j in range(3)] for i in range(3)],
+    )
+
+
+def _properties(solid):
     own = _by_knots(solid) if _worth_it(solid, MOST_FACES) else None
     if own is not None:
         return {"volume": own.volume, "area": own.area, "center": own.center, "inertia": own.inertia}

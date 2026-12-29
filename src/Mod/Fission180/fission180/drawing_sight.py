@@ -11,7 +11,7 @@ where the edges of all its turns are one circle.
 
 import FreeCAD as App
 
-from . import flat_faces
+from . import flat_faces, kept_shape, thread_turns
 
 V = App.Vector
 HAIR = (1e-6, 2e-6)  # along the view's X and Y
@@ -20,59 +20,101 @@ SAME = 1e-5  # mm: two cuts this near lie in one plane
 FREE = ("BSplineCurve", "BezierCurve", "OffsetCurve")
 
 
-def _cuts(shape, way):
-    """[(height along `way`, +1 | -1, its box)] of the flat faces square to `way` with a free curve in their rim."""
+def _bent(points):
+    """True when the points lie in no plane."""
+    first = points[0]
+    ways = sorted((p - first for p in points[1:]), key=lambda way: -way.Length)
+    normal = max((ways[0].cross(way) for way in ways[1:]), key=lambda n: n.Length)
+    if normal.Length < 1e-12:
+        return False
+    normal.normalize()
+    return any(abs(way.dot(normal)) > SAME for way in ways)
+
+
+def _rims_of(shape):
+    """[(which solid, its corners, the way it looks, the face)] of the flat faces with a free curve in their rim."""
     found = []
-    for face in shape.Faces:
-        heights = [v.Point.dot(way) for v in face.Vertexes]
-        if not heights or max(heights) - min(heights) > SAME:
-            continue
-        if not any(not e.Degenerated and type(e.Curve).__name__ in FREE for e in face.Edges):
-            continue
-        u0, u1, v0, v1 = face.ParameterRange
-        out = face.normalAt((u0 + u1) / 2, (v0 + v1) / 2).dot(way)
-        if abs(out) < 1 - 1e-9 or not flat_faces.flat(face):  # (a shell's rim is flat, but no plane)
-            continue
-        found.append((heights[0], 1 if out > 0 else -1, face.BoundBox))
+    for n, solid in enumerate(shape.Solids):
+        for face in solid.Faces:
+            corners = [v.Point for v in face.Vertexes]
+            if not corners or len(corners) > 3 and _bent(corners):
+                continue
+            if face.Surface.__class__.__name__ in flat_faces.CURVED:
+                continue
+            if not any(not e.Degenerated and type(e.Curve).__name__ in FREE for e in face.Edges):
+                continue
+            if not flat_faces.flat(face):  # (a shell's rim is flat, but no plane)
+                continue
+            u0, u1, v0, v1 = face.ParameterRange
+            found.append((n, corners, face.normalAt((u0 + u1) / 2, (v0 + v1) / 2), face))
     return found
 
 
-def meet(shapes, way):
-    """True when two of the shapes lie against each other in such a cut."""
-    cuts = [(n, cut) for n, shape in enumerate(shapes) for cut in _cuts(shape, way)]
-    return any(
-        n < m and a[1] != b[1] and abs(a[0] - b[0]) < SAME and a[2].intersect(b[2])
-        for n, a in cuts for m, b in cuts
-    )  # fmt: skip
+_RIMS = kept_shape.Kept(_rims_of)
+_AXES = kept_shape.Kept(thread_turns.axes)
+_COUNT = kept_shape.Kept(lambda shape: len(shape.Solids))
 
 
-def _solids(sources):
+def _place(source):
+    """Where a source's own coordinates stand in the design."""
     from . import bodies
 
-    found = []
-    for source in sources:
-        shape = bodies.global_shape(source) if bodies.is_body(source) else getattr(source, "Shape", None)
-        if shape is not None and not shape.isNull():
-            found += shape.Solids
+    return kept_shape.place(source) if bodies.is_body(source) else App.Placement(source.Shape.Placement)
+
+
+def _cuts(source, way):
+    """[(which solid, height along `way`, +1 | -1, the face, its place)] of the rims of a source square to `way`."""
+    rims = _RIMS.of(source)
+    if not rims:
+        return []
+    place = _place(source)
+    along = place.Rotation.inverted().multVec(way)
+    up, found = place.Base.dot(way), []
+    for n, corners, out, face in rims:
+        side = out.dot(along)
+        if abs(side) < 1 - 1e-9:
+            continue
+        heights = [p.dot(along) for p in corners]
+        if max(heights) - min(heights) <= SAME:
+            found.append(((source.Name, n), up + heights[0], 1 if side > 0 else -1, face, place))
     return found
+
+
+def _box(face, place):
+    import Part
+
+    moved = Part.Shape(face)
+    moved.Placement = place.multiply(moved.Placement)
+    box = moved.BoundBox
+    box.enlarge(10 * SAME)  # (a flat face has a flat box)
+    return box
+
+
+def meet(sources, way):
+    """True when two of the sources' solids lie against each other in such a cut."""
+    cuts = sorted((cut for source in sources for cut in _cuts(source, way)), key=lambda cut: cut[1])
+    boxes = {}
+    for i, a in enumerate(cuts):
+        for j in range(i + 1, len(cuts)):
+            b = cuts[j]
+            if b[1] - a[1] >= SAME:
+                break
+            if a[0] == b[0] or a[2] == b[2]:
+                continue
+            for k, cut in ((i, a), (j, b)):
+                if k not in boxes:
+                    boxes[k] = _box(cut[3], cut[4])
+            if boxes[i].intersect(boxes[j]):
+                return True
+    return False
 
 
 def _threads(sources):
     """The axes of the parts' modeled threads."""
-    from . import thread_turns
+    from . import drawing_light
 
-    found = []
-    for source in sources:
-        for axis in thread_turns.axes(getattr(source, "Shape", None)):
-            found.append(_turned(source).multVec(V(*axis)))
-    return found
-
-
-def _turned(source):
-    from . import bodies
-
-    parent = source.getParentGeoFeatureGroup() if bodies.is_body(source) else None
-    return parent.getGlobalPlacement().Rotation if parent is not None else App.Rotation()
+    heavy = [s for s in sources if drawing_light.HEAVY.of(s)]
+    return [_place(s).Rotation.multVec(V(*axis)) for s in heavy for axis in _AXES.of(s)]
 
 
 def look(sources, direction, across, axes=()):
@@ -86,8 +128,7 @@ def look(sources, direction, across, axes=()):
         sources = drawing_light.real(sources)
         # (along a modeled thread each turn's edges lie on those of all the others)
         along = any(abs(way.dot(V(axis).normalize())) > 1 - 1e-9 for axis in list(axes) + _threads(sources))
-        solids = _solids(sources) if not along else ()
-        if along or len(solids) > 1 and meet(solids, way):
+        if along or sum(_COUNT.of(s) or 0 for s in sources) > 1 and meet(sources, way):
             x = V(*across).normalize()
             return way + x * HAIR[0] + way.cross(x) * HAIR[1]
     except Exception as exc:

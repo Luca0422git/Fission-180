@@ -747,13 +747,14 @@ def thread_circles(view):
         return []
     axes = drawing.axes_of(view)
     toward = V(*axes[2])
-    middle = drawing.centre_of(view)
-    found = []
+    found, middle = [], []
 
     def add(point, direction, radius, internal):
         if abs(abs(V(direction).normalize().dot(toward)) - 1.0) > 1e-6:
             return
-        u, v = core.to_view(axes, middle, (point.x, point.y, point.z))
+        if not middle:  # (only a view with such a thread needs its middle)
+            middle.append(drawing.centre_of(view))
+        u, v = core.to_view(axes, middle[0], (point.x, point.y, point.z))
         for f in found:
             if math.hypot(f[0] - u, f[1] - v) < TOL and abs(f[2] - radius) < TOL:
                 return

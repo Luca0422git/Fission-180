@@ -1732,10 +1732,10 @@ def _restore_helper_ties(sketch, geo, ties):
                 warn("%s not kept: a curve it named is gone" % what.strip())
                 continue
             con.First, con.Second, con.Third = refs
-            index = sketch.addConstraint(con)
+            index = sketch_solved.add(sketch, con)
             sketch_solved.solve(sketch)
             if len(_flagged(sketch, partly=False)) > flagged:
-                sketch.delConstraint(index)
+                sketch.delConstraint(index, True)
                 sketch_solved.solve(sketch)
                 warn("%s not kept: it no longer fits the sketch" % what.strip())
                 continue

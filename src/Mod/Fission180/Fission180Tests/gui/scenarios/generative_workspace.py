@@ -493,8 +493,15 @@ def close_and_open(path):
 
 
 def worked_on(name):
-    """The opened design was worked on both times it is (at its activation and a moment later)."""
-    return lambda: keep["opened"].count(os.path.join(keep["folder"], name)) >= 2
+    """The work on the opened design is done, a moment after its file was read (once or twice, by whether another design
+    was open)."""
+
+    def done():
+        from fission180 import doc_opened
+
+        return os.path.join(keep["folder"], name) in keep["opened"] and not doc_opened.at_work(keep["doc"])
+
+    return done
 
 
 def open_whole():

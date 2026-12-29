@@ -553,8 +553,8 @@ class SketchMirror(draw.DrawTool):
                 for i in copied
                 if core.says_itself(self._refs_of(sketch.Constraints[i]), after[i][0], new_ids)
             ]
-            for index in reversed(copied):
-                sketch.delConstraint(index)
+            if copied:
+                sketch.delConstraints(sorted(copied))  # (at once: one solve, not one for each)
         ties = []
         joined = 0
         links, alternatives = [], []  # ties to the curves there already (sketch_mirror_link)

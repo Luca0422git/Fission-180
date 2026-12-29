@@ -4013,16 +4013,27 @@ def _finish_dialog_of(doc):
 
     try:
         dialog = taskui.current()
-        if dialog is None:
-            return
         own = getattr(dialog, "doc", None)
-        if doc is None or (own is not None and own.Name == doc.Name):
+        if dialog is not None and (doc is None or (own is not None and own.Name == doc.Name)):
             typing = QtWidgets.QApplication.focusWidget()
             if isinstance(typing, QtWidgets.QLineEdit):
                 typing.clearFocus()  # (a tab's x takes no focus: the number being typed counts)
             commands.finish_open_dialog()
+        if _in_edit(doc):  # (an open sketch is no dialog: it was saved open, what stands on it as it was before)
+            commands.finish_open_dialog()
     except Exception as exc:
         warn("the open command of a closing design: %s" % exc)
+
+
+def _in_edit(doc):
+    """A sketch is open in `doc` (None: in any design)."""
+    for one in [doc] if doc is not None else list(App.listDocuments().values()):
+        try:
+            if Gui.getDocument(one.Name).getInEdit() is not None:
+                return True
+        except Exception:
+            continue  # (a design without a window)
+    return False
 
 
 class _CloseWatch(QtCore.QObject):

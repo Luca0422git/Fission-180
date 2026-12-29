@@ -40,6 +40,34 @@ def of(shape):
     return None if shape is None else ShapeId(shape)
 
 
+class Itself:
+    """The key of a shape wherever it stands (at_home's). (Not `of`: isSame also compares the places, and one that is
+    set to nothing is a new place to OpenCASCADE each time.)"""
+
+    __slots__ = ("shape", "number")
+
+    def __init__(self, shape):
+        self.shape = shape
+        self.number = hash((shape.Orientation,) + tuple(shape.countElement(k) for k in ("Face", "Edge", "Vertex")))
+
+    def __eq__(self, other):
+        return self.number == other.number and bool(self.shape.isPartner(other.shape))
+
+    def __hash__(self):
+        return self.number
+
+
+def at_home(shape):
+    """(the shape at its own origin, where it stands): the same faces, nothing copied."""
+    import FreeCAD as App
+    import Part
+
+    place = App.Placement(shape.Placement)
+    own = Part.Shape(shape)
+    own.Placement = App.Placement()
+    return own, place
+
+
 _SEEN = {}  # who -> [(shape, its number)], newest last
 _NUMBERS = itertools.count(1)
 KEEP = 4  # shapes of one body that stay known (Undo and Redo bring the same ones back)

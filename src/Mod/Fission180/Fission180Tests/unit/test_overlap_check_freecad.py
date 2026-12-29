@@ -9,7 +9,7 @@ from Fission180Tests.unit.test_sim_studies_freecad import Runs, _command
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class Overlaps(Runs, unittest.TestCase):
     def test_the_same_overlaps_with_less_work(self):
-        self._check("overlap_check_check", "overlaps", 6)
+        self._check("overlap_check_check", "overlaps", 9)
 
 
 if __name__ == "__main__":

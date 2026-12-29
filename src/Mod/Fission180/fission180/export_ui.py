@@ -25,6 +25,7 @@ PROGRAM_DIALOG = None
 SLICER_ENV = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 NOTE_STYLE = "color: #9fb3c8;"
+COUNT_TURN_S = 0.04  # so long the triangles of a big design are counted before the window gets its turn
 # QUEST HOOK (fission180/quest_shell.py sets it False on the Quest; True on a PC): the Quest has no
 # file browser to open and no slicer program to start. There the "Open the folder" boxes are
 # unticked and hidden (the export's message says where the file is), open_folder only logs where
@@ -275,8 +276,10 @@ class _RefinementRows:
             self.normal.value(),
         )
 
-    def set_triangles(self, count):
-        self.triangles.setText("" if count is None else "{:,}".format(count).replace(",", " "))
+    def set_triangles(self, count, more=False):
+        """`more`: some bodies are not counted yet."""
+        text = "" if count is None else "{:,}".format(count).replace(",", " ")
+        self.triangles.setText(text + " and counting" if more and text else text)
 
 
 class _MeshDialog(QtWidgets.QDialog):
@@ -299,6 +302,14 @@ class _MeshDialog(QtWidgets.QDialog):
         self._count_timer.setSingleShot(True)
         self._count_timer.setInterval(150)
         self._count_timer.timeout.connect(self._count)
+        self._counting = None  # what is counted, body by body, in turns of COUNT_TURN_S
+        export.MESHES.hold()  # (what was counted is what is written)
+        self.finished.connect(self._no_more_counting)
+
+    def _no_more_counting(self, *_result):
+        self._count_timer.stop()
+        self._counting = None
+        export.MESHES.let_go()
 
     def say(self, text):
         self.message.setText(("⚠ " + text) if text else "")
@@ -307,8 +318,9 @@ class _MeshDialog(QtWidgets.QDialog):
         self._count_timer.start()
 
     def _count(self):
-        """The Number of Triangles at the current refinement (meshing is quick on the kinds of
-        parts Luca prints; a very big design shows the count a moment later)."""
+        """The Number of Triangles at the current refinement: a big design's grows while its bodies are turned into
+        triangles, a few at a time, and the window lives meanwhile."""
+        self._counting = None
         try:
             if not hasattr(self, "refinement") or not self.isVisible():
                 return
@@ -319,12 +331,32 @@ class _MeshDialog(QtWidgets.QDialog):
             if not chosen:
                 self.refinement.set_triangles(0)
                 return
-            level, surface, normal = self.refinement.values()
-            self.refinement.set_triangles(export.body_triangles(chosen, level, surface, normal))
+            self._counting = {"names": [b.Name for b in chosen], "values": self.refinement.values(), "count": 0}
+            self._count_on(self._counting)
+        except Exception as exc:
+            warn("triangle count: %s" % exc)
+
+    def _count_on(self, job):
+        if job is not self._counting:
+            return  # (another refinement or another tick meanwhile, or the dialog went)
+        try:
+            level, surface, normal = job["values"]
+            until = time.monotonic() + COUNT_TURN_S
+            while job["names"] and time.monotonic() < until:
+                body = self.doc.getObject(job["names"].pop(0))
+                if body is not None:
+                    job["count"] += export.body_triangles([body], level, surface, normal)
+            self.refinement.set_triangles(job["count"], bool(job["names"]))
+            if job["names"]:
+                QtCore.QTimer.singleShot(0, lambda: self._count_on(job))
+            else:
+                self._counting = None
         except export.ExportError as exc:
+            self._counting = None
             self.refinement.set_triangles(None)
             self.say(str(exc))
         except Exception as exc:
+            self._counting = None
             warn("triangle count: %s" % exc)
 
     def is_mesh(self):
