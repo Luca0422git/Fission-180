@@ -14,7 +14,8 @@ neither the block nor the boss was computed for it and both are still as they we
   D  a recovery copy written with the sketch open: opened and computed, it is as the sketch says
   E  Ctrl+S with the sketch open: the saved file is as the sketch says
   F  the design closed by its tab's x with the sketch open, Save: so is that file
-Before them, one change and Ctrl+Z, the sketch as it opened: Finish Sketch computes nothing either.
+Before them, one change and Ctrl+Z, the sketch as it opened: Finish Sketch computes nothing either; and
+a circle drawn beside the block: Finish Sketch computes nothing made from the sketch, as its area is the same.
 """
 
 import os
@@ -66,7 +67,9 @@ def setup():
     index = base.addConstraint([Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 40.0)])[0]
     base.renameConstraint(index, "Wide")
     design.recompute()
-    block = extrude.make(body, base, {"distance": 10.0})
+    # (its area, as a click takes it: a whole sketch would have the circle drawn beside it too)
+    extrude.ensure_regions(base)
+    block = extrude.make(body, [(base, "InternalFace1")], {"distance": 10.0})
     design.recompute()
     top = sketch_ui.create_sketch(body, (body.Tip, looks.face_named(body, V(20, 15, 10))))
     h.draw_rectangle(top, 2, 2, 12, 12)
@@ -167,6 +170,24 @@ def nothing_built():
     h.check("taken back: the part is as it was", now() == s["was"], (now(), s["was"]))
     left = [o.Name for o in doc().Objects if "Touched" in o.State or "Invalid" in o.State]
     h.check("taken back: nothing waits", not left, left)
+
+
+def beside():
+    import Part
+
+    step("Circle", lambda: sketch().addGeometry(Part.Circle(V(20, -50, 0), V(0, 0, 1), 4), False))
+    s["computed"].clear()
+
+
+def block_is_the_same():
+    from fission180 import sketch_put_back
+
+    made = [n for n in s["computed"] if n in s["steps"]]
+    h.check("beside: the sketch was computed", s["sketch"] in s["computed"], s["computed"])
+    h.check("beside: nothing made from it was", not made, (made, sketch_put_back.ended))
+    h.check("beside: the part is as it was", now() == s["was"], (now(), s["was"]))
+    left = [o.Name for o in doc().Objects if "Touched" in o.State or "Invalid" in o.State]
+    h.check("beside: nothing waits", not left, left)
 
 
 def undo():
@@ -298,6 +319,7 @@ h.run(
     "sketch_undo_waits",
     si.watched(
         [setup, open_it, edit_once, undo, taken_back, finish, nothing_built]
+        + [open_it, beside, finish, block_is_the_same]
         + case("A", finish, follows("A"))
         + case("B", undo, redo, finish, follows("B"))
         + case("C", export, follows("C"), no_export)
