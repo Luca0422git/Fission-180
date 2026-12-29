@@ -209,10 +209,21 @@ def f_drawn():
                 out.add(round(min(p.getValue()[0] for p in points), 1))
         return sorted(out)
 
+    def coloured(node):
+        """(the colours are drawn on the bodies' own points, which stand where each body puts them)"""
+        out = []
+        for i in range(node.getNumChildren()):
+            if node.getChild(i).isOfType(coin.SoSeparator.getClassTypeId()):
+                look = coin.SoGetBoundingBoxAction(coin.SbViewportRegion(400, 400))
+                look.apply(node.getChild(i))
+                box = look.getBoundingBox()  # (held: what getMin gives is a part of it)
+                out.append(round(box.getMin().getValue()[0], 1))
+        return sorted(out)
+
     doc = App.ActiveDocument
     zebra = surface_analysis.analyses(doc, surface_analysis.ZEBRA)[0]
     colours = component_colors_ui._STATE["nodes"].get(doc.Name)
-    return lefts(colours) if colours is not None else [], lefts(zebra.ViewObject.RootNode)
+    return coloured(colours) if colours is not None else [], lefts(zebra.ViewObject.RootNode)
 
 
 def f_shown(what, x, bodies):
