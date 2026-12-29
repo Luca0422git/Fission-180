@@ -122,16 +122,25 @@ class _Facts:
         self.vt = [_volume(t, v) for t, v in zip(self.tools, self.signs[1:])]
         self.pieces = len(_solids(base)) + sum(max(1, len(_solids(t))) for t in self.tools)
         self.eps = max(1e-6, REL * max([self.vb] + self.vt + [sum(self.vt)]))
-        self._points = self._exact = self._free = None
+        self._points = self._exact = self._formed = self._free = None
 
-    def free(self):
-        """A free-form body takes part, and all of them are sound: so the answer has to be sound too."""
-        if self._free is None:
+    def formed(self):
+        """A free-form body takes part."""
+        if self._formed is None:
             from . import mass_exact
 
-            bodies = [self.base] + self.tools
             try:
-                self._free = any(map(mass_exact.free_form, bodies)) and all(map(shape_checks.is_valid, bodies))
+                self._formed = any(map(mass_exact.free_form, [self.base] + self.tools))
+            except Exception:
+                self._formed = False
+        return self._formed
+
+    def free(self):
+        """A free-form body takes part, and all of them are sound: so the answer has to be sound too. (Whether big
+        bodies are sound takes long: asked only once there is an answer that is not, or none.)"""
+        if self._free is None:
+            try:
+                self._free = self.formed() and all(map(shape_checks.is_valid, [self.base] + self.tools))
             except Exception:
                 self._free = False
         return self._free
@@ -512,7 +521,7 @@ def judge(result, facts, operation, pieces=True, budget=None):
                     lost.append("%s (%.2f mm3 of it)" % (what, outside))
             if lost:
                 hard.append("the join left out part of %s" % ", ".join(lost))
-    if not hard and n and facts.free() and not shape_checks.is_valid(result):
+    if not hard and n and facts.formed() and not shape_checks.is_valid(result) and facts.free():
         hard.append("the result is not a sound solid")
     if not hard:
         hard.extend(_by_points(result, facts, operation, _Budget(budget or BUDGET), volumes))
@@ -532,6 +541,17 @@ def _ways(operation, count):
     return ways
 
 
+def _all_ways(facts, operation):
+    """_ways with the tools each takes, and the ones for free-form bodies when it comes to them."""
+    tools = facts.tools
+    for way in _ways(operation, len(tools)):
+        yield (*way, tools)
+    if facts.free():
+        yield "with a fuzzy value of %g mm" % COARSE, COARSE, False, tools
+        for hair in HAIRS:
+            yield "with a hair between (%g mm)" % hair, 0.0, False, _aside(tools, hair)
+
+
 def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET):
     """`base` combined with `tools` (operation join | cut | intersect) -> the result shape,
     checked (module doc). Raises BooleanRefused when no way gives a correct answer, or the
@@ -548,11 +568,7 @@ def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET)
     first_error = None
     first_problems = None
     seen = []
-    ways = [(*way, tools) for way in _ways(operation, len(tools))]
-    if facts.free():
-        ways.append(("with a fuzzy value of %g mm" % COARSE, COARSE, False, tools))
-        ways += [("with a hair between (%g mm)" % hair, 0.0, False, _aside(tools, hair)) for hair in HAIRS]
-    for how, fuzzy, one_by_one, some in ways:
+    for how, fuzzy, one_by_one, some in _all_ways(facts, operation):
         try:
             result = _do(base, some, operation, fuzzy, one_by_one)
         except Exception as exc:
