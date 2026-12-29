@@ -4810,6 +4810,14 @@ def keep_in_limits(joint):
     return True
 
 
+def has_rest(joint):
+    """Whether the joint has a Rest value (go_to_rest would put it there)."""
+    lim = limits(joint)
+    return (has_angle(joint) and lim["angle"]["rest"] is not None) or (
+        has_slide(joint) and lim["slide"]["rest"] is not None
+    )
+
+
 def go_to_rest(joint):
     """Put the joint at its Rest value(s), when set (Fusion: where the motion settles).
     Returns True when it moved."""
@@ -5320,6 +5328,14 @@ def save_baseline(doc):
     _set_json(asm, PROPS["baseline"], placements(doc))
 
 
+def is_baseline(doc):
+    """Whether everything stands where save_baseline remembers it (saving it again would change nothing)."""
+    asm = assembly(doc)
+    if asm is None:
+        return True
+    return getattr(asm, PROPS["baseline"], None) == json.dumps(placements(doc), sort_keys=True)
+
+
 def baseline(doc):
     asm = assembly(doc)
     return _json(asm, PROPS["baseline"]) if asm is not None else {}
@@ -5825,7 +5841,7 @@ def remove_joints_of(part):
     group left with one member goes too. Returns the names removed."""
     doc = part.Document
     doomed = []
-    for obj in doc.Objects:
+    for obj in _python_objects(doc):  # (joints, their helpers and grounds are of that kind)
         if obj is part:
             continue
         if (is_joint(obj) or is_helper(obj)) and _references(obj, part):

@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Does a solid reach into a body, told from triangles (fission180/reach_look.py), against OpenCASCADE's own
+answer; and which bodies a step meets (extrude_bodies.Way), with the booleans it takes counted. Real FreeCAD, no
+window; run by Fission180Tests/unit/test_reach_look_freecad.py. Prints "reach check BAD <what>" for every failed
+check and "reach check done <n>" at the end."""
+
+import math
+import random
+
+import FreeCAD as App
+import Part
+
+from fission180 import extrude_bodies as eb
+from fission180 import reach_look, shape_checks
+
+V = App.Vector
+_count = [0]
+
+
+def _print(ok, what):
+    _count[0] += 1
+    print("reach check %s %s" % ("ok" if ok else "BAD", what), flush=True)
+
+
+def plate():
+    found = Part.makeBox(80, 50, 6)
+    holes = [Part.makeCylinder(2.5, 6, V(8 + 9 * i, 8 + 11 * j, 0)) for i in range(8) for j in range(4)]
+    return found.cut(Part.Compound(holes))
+
+
+def coil():
+    way = Part.makeHelix(6, 36, 9)
+    ring = Part.Wire(Part.Circle(V(9, 0, 0), V(0, 1, 0), 1.2).toShape())
+    return Part.Wire(way).makePipeShell([ring], True, True)
+
+
+def bent():
+    """A finished form's kind of body: free-form faces."""
+    outline = Part.BSplineCurve()
+    outline.interpolate([V(0, 0, 0), V(20, 5, 0), V(26, 22, 0), V(8, 30, 0), V(-8, 14, 0)], PeriodicFlag=True)
+    low = Part.Wire(outline.toShape())
+    high = low.copy()
+    high.scale(0.6)
+    high.translate(V(4, 5, 24))
+    return Part.makeLoft([low, high], True)
+
+
+BODIES = (("plate", plate), ("coil", coil), ("bent", bent), ("tube", lambda: Part.makeCylinder(13, 40).cut(Part.makeCylinder(11, 40))))
+TOOLS = (
+    ("box", lambda: Part.makeBox(14, 9, 60)),
+    ("bar", lambda: Part.makeCylinder(3, 70)),
+    ("ball", lambda: Part.makeSphere(5)),
+    ("cone", lambda: Part.makeCone(1, 9, 30)),
+    ("bent", bent),
+)
+
+
+def against_the_kernel():
+    """At 25 places of each pair: never a yes, nor a "far apart", that the kernel does not give; the volume near its own."""
+    dice = random.Random(7)
+    told = {"met": 0, "apart": 0, "kernel": 0}
+    for body_name, body in BODIES:
+        body = body()
+        room = body.BoundBox
+        for tool_name, tool in TOOLS:
+            tool = tool()
+            wrong = []
+            for _k in range(25):
+                turn = App.Rotation(V(*(dice.uniform(-1, 1) for _ in range(3))), dice.choice((0, 0, 90, dice.uniform(0, 180))))
+                at = V(*(dice.uniform(a - 8, b + 8) for a, b in ((room.XMin, room.XMax), (room.YMin, room.YMax), (room.ZMin, room.ZMax))))
+                here = tool.copy()
+                here.Placement = App.Placement(at, turn)
+                least = max(1e-6, here.Volume * 1e-6)
+                surely = reach_look.shared(body, here, least)
+                about = reach_look.shared(body, here, least, True)
+                apart = surely is None and about is None and reach_look.apart(body, here, eb._within)
+                really = body.common(here).Volume
+                if surely is not None and (surely <= least or really < surely):
+                    wrong.append("surely %.4g at the least, the kernel says %.4g" % (surely, really))
+                if about is not None and (really <= least or abs(about - really) > eb.ROUGHLY * about):
+                    wrong.append("shares %.4g, the kernel says %.4g" % (about, really))
+                if apart and (really > 0 or body.distToShape(here)[0] <= 0):
+                    wrong.append("apart, the kernel says %.4g" % really)
+                if tool_name == "bent":  # (fine triangles of a free-form new solid take longer than the boolean)
+                    if surely is not None or about is not None or apart:
+                        wrong.append("a free-form solid was not left to the kernel")
+                else:
+                    told["met" if surely is not None else "apart" if apart else "kernel"] += 1
+            _print(not wrong, "%s and %s at 25 places: %s" % (body_name, tool_name, "; ".join(wrong[:3])))
+    _print(told["met"] >= 130 and told["apart"] >= 150, "most are told without the kernel: %s" % told)
+    _print(told["kernel"] <= 40, "at most a tenth of 400 is left to the kernel: %s" % told)
+
+
+def the_hard_ones():
+    """What triangles must not decide: solids that only touch, a pin in its hole, one inside the other."""
+    block = Part.makeBox(20, 20, 20)
+    pin, sleeve = Part.makeCylinder(5, 20), Part.makeCylinder(8, 20).cut(Part.makeCylinder(5, 20))
+    for name, a, b in (
+        ("boxes face to face", block, Part.makeBox(20, 20, 20, V(20, 0, 0))),
+        ("a pin that fills its hole", sleeve, pin),
+        ("a ball that touches a face", block, Part.makeSphere(5, V(10, 10, 25))),
+    ):
+        about = reach_look.shared(a, b, 1e-6)
+        _print(about is None, "%s share nothing: %s" % (name, about))
+        _print(not reach_look.apart(a, b, eb._within), "%s are not apart" % name)
+    inside = Part.makeSphere(4, V(10, 10, 10))
+    for name, a, b in (("a ball in a block", block, inside), ("a block round a ball", inside, block)):
+        about = reach_look.shared(a, b, 1e-3, True)
+        _print(about is not None and abs(about - inside.Volume) < 0.1 * inside.Volume, "%s: %s" % (name, about))
+        _print(not reach_look.apart(a, b, eb._within), "%s is not apart" % name)
+    hollow = block.cut(Part.makeSphere(8, V(10, 10, 10)))
+    _print(reach_look.apart(hollow, inside, eb._within), "a ball loose in a hollow block is apart")
+    _print(reach_look.shared(hollow, inside, 1e-6) is None, "and shares nothing with it")
+
+
+class _Body:
+    """Enough of a body for a Way."""
+
+    def __init__(self, name):
+        self.Name = self.Label = name
+
+
+def _old_lists(candidates, tool):
+    """(through, touching, any volume shared) as every body's boolean gives them."""
+    enough = max(eb.VOLUME_TOL, tool.Volume * 1e-6)
+    through, touching, sharing = [], [], []
+    for body, shape in candidates:
+        share = shape.common(tool).Volume
+        if share > enough:
+            through.append(body.Name)
+        if share > enough or share > eb.VOLUME_TOL or eb._face_contact(shape, tool):
+            touching.append(body.Name)
+        if share > eb.VOLUME_TOL:
+            sharing.append(body.Name)
+    return through, touching, sharing
+
+
+def many_bodies():
+    """A long solid through a design of 48 bodies: the lists are the booleans' own, and nearly none is needed."""
+    parts = [plate(), coil(), bent()]
+    candidates = []
+    for i in range(48):
+        shape = parts[i % 3].copy()
+        shape.Placement = App.Placement(V(0, 0, 45 * (i // 3)), App.Rotation(V(0, 0, 1), 7 * i))
+        candidates.append((_Body("Body%d" % i), shape))
+    slim, wide = Part.makeCylinder(2.5, 45 * 17, V(9, 0, -10)), Part.makeBox(12, 30, 45 * 17, V(-4, 3, -10))
+    shape_checks._COMMONS[:] = []
+    calls = [0]
+    common = shape_checks.common_volume
+
+    def counted(shape, tool):
+        calls[0] += 1
+        return common(shape, tool)
+
+    for name, tool in (("a bar", slim), ("a beam", wide)):
+        through, touching, sharing = _old_lists(candidates, tool)
+        calls[0], shape_checks.common_volume = 0, counted
+        try:
+            way = eb.Way(candidates, tool, lists=2)
+            found = eb.Names(way)
+            _print(found[0] == through, "%s goes through %d bodies, not %d" % (name, len(through), len(found[0])))
+            _print(calls[0] <= 5, "%s: %d booleans to know it, at most 5 of 48" % (name, calls[0]))
+            _print(found[1] == touching, "%s touches %d bodies, not %d" % (name, len(touching), len(found[1])))
+            spent = calls[0]
+            found = eb.Names(way)[0], eb.Names(way)[1]
+            _print(calls[0] == spent, "%s: asked again, nothing is worked out" % name)
+            volumes = {met.body.Name: volume for met, volume in eb.Way(candidates, tool, lists=2).volumes(1e9)}
+            _print(sorted(volumes) == sorted(sharing), "%s: the same bodies have a volume" % name)
+        finally:
+            shape_checks.common_volume = common
+
+
+def _drawn(shape, how):
+    """A copy of the shape as the 3D view may have left it: with rough triangles, with fine ones, with none."""
+    import MeshPart
+
+    shape = shape.copy(True, False)
+    if how != "not at all":
+        linear, angle = (6.0, 1.3) if how == "roughly" else (0.005, 0.1)
+        MeshPart.meshFromShape(Shape=shape, LinearDeflection=linear, AngularDeflection=angle, Relative=False)
+    return shape
+
+
+def _by_the_kernel(shape, tool):
+    """(goes through, touches): each body's boolean, on copies without triangles, by the rule there was before."""
+    shape, tool = shape.copy(True, False), tool.copy(True, False)
+    share = shape.common(tool).Volume
+    through = share > max(eb.VOLUME_TOL, tool.Volume * 1e-6)
+    return through, through or share > eb.VOLUME_TOL or eb._face_contact(shape, tool)
+
+
+def round_and_near():
+    """Triangles lie inside a round face and outside a hollow one, by more the rougher it was drawn: a shallow cut,
+    a touch, a pin in its hole, one inside the other give the list the booleans give, however the body is drawn."""
+    turn = App.Rotation
+    across = turn(V(0, 1, 0), 90)
+    rod, ball = Part.makeCylinder(10, 40), Part.makeSphere(10)
+    plate_with_hole = Part.makeBox(40, 40, 8, V(-20, -20, 0)).cut(Part.makeCylinder(6, 8))
+    ring, cone = Part.makeTorus(20, 5), Part.makeCone(12, 6, 30)
+    tube = Part.makeCylinder(13, 40).cut(Part.makeCylinder(11, 40))
+    cases = []
+    for degrees in (0, 4, 11, 45):
+        turned = rod.copy()
+        turned.Placement = App.Placement(V(), turn(V(0, 0, 1), degrees))
+        for deep in (0.0005, 0.02, 0.0, -0.02, 0.3, 2.0):  # (0: it touches; less: beside it)
+            tool = Part.makeBox(30, 60, 20, V(10 - deep, -30, 10))
+            cases.append(("a rod turned %d, a flat tool %.4g deep" % (degrees, deep), turned, tool))
+    for deep in (0.02, 0.0, -0.02, 1.0):
+        cases.append(("a ball, a flat tool %.4g deep" % deep, ball, Part.makeBox(30, 60, 60, V(10 - deep, -30, -30))))
+        cases.append(("a ring, a flat tool %.4g deep" % deep, ring, Part.makeBox(30, 90, 30, V(25 - deep, -45, -15))))
+        cases.append(("a cone, a flat tool %.4g deep" % deep, cone, Part.makeBox(30, 60, 4, V(12 - deep, -30, 0))))
+        cases.append(("a rod, a round tool %.4g deep" % deep, rod, Part.makeCylinder(3, 60, V(13 - deep, 0, -10))))
+        crossing = Part.makeCylinder(3, 60)
+        crossing.Placement = App.Placement(V(-30, 13 - deep, 20), across)
+        cases.append(("a rod, a round tool across %.4g deep" % deep, rod, crossing))
+        cases.append(("a long tool %.4g deep" % deep, rod, Part.makeBox(30, 60, 4000, V(10 - deep, -30, -2000))))
+    for more in (-0.5, -0.02, -0.0005, 0.0, 0.0005, 0.02, 0.5):
+        cases.append(("a pin %.4g wider than its hole" % (2 * more), plate_with_hole, Part.makeCylinder(6 + more, 20, V(0, 0, -5))))
+        cases.append(("a pin %.4g wider than its tube" % (2 * more), tube, Part.makeCylinder(11 + more, 60, V(0, 0, -10))))
+        cases.append(("a sleeve %.4g narrower than its rod" % (2 * more), rod, Part.makeCylinder(16, 20).cut(Part.makeCylinder(10 - more, 20))))
+    cases += [
+        ("a body inside the tool", Part.makeSphere(4), Part.makeBox(20, 20, 20, V(-10, -10, -10))),
+        ("a tube inside the tool", tube, Part.makeCylinder(20, 60, V(0, 0, -10))),
+        ("a tool inside a body", ball, Part.makeSphere(3, V(1, 0, 0))),
+        ("a small tool inside a body, near its skin", ball, Part.makeSphere(1, V(8.9, 0, 0))),
+        ("a tool loose in a hollow body", ball.cut(Part.makeSphere(8)), Part.makeSphere(6)),
+        ("a tool that fills a hollow body", ball.cut(Part.makeSphere(8)), Part.makeSphere(8)),
+        ("a body loose in a hollow tool", Part.makeSphere(6), ball.cut(Part.makeSphere(8))),
+        ("a thin sheet cut across", Part.makeCylinder(30, 0.3), Part.makeCylinder(5, 20, V(9, 0, -10))),
+        ("a thin round wall cut across", Part.makeCylinder(20, 30).cut(Part.makeCylinder(19.8, 30)), Part.makeBox(9, 9, 9, V(15, 0, 5))),
+    ]
+    look = [0, 0, 0]
+    for name, body, tool in cases:
+        want = _by_the_kernel(body, tool)
+        for how in ("roughly", "finely", "not at all"):
+            here = _drawn(body, how)
+            shape_checks._COMMONS[:] = []
+            least = max(eb.VOLUME_TOL, tool.Volume * 1e-6)
+            surely = reach_look.shared(here, tool, least) is not None
+            far = reach_look.apart(here, tool, eb._within)
+            look[0 if surely else 1 if far else 2] += 1
+            if surely:
+                _print(want[0], "%s, drawn %s: the triangles say surely in" % (name, how))
+            if far:
+                _print(want == (False, False), "%s, drawn %s: the triangles say surely apart" % (name, how))
+            names = eb.Names(eb.Way([(_Body("It"), here)], tool.copy(), lists=2))
+            got = names[0] == ["It"], names[1] == ["It"]
+            _print(got == want, "%s, drawn %s: (through, touches) %s, the booleans say %s" % (name, how, got, want))
+    print("reach check told in, apart, left to the kernel: %s of %d" % (look, 3 * len(cases)), flush=True)
+
+
+def an_edited_step():
+    """An edited step's dialog starts from its saved bodies and asks about the others a few at a time
+    (extrude_bodies.Saved); what it left out is what every body's boolean says."""
+    row = [(_Body("B%d" % i), Part.makeBox(8, 8, 8, V(10 * i, 0, 0))) for i in range(12)]
+    row += [(_Body("Touched%d" % i), Part.makeBox(8, 8, 8, V(10 * i, 8, 0))) for i in range(12)]
+    row += [(_Body("Over"), Part.makeBox(8, 8, 8, V(0, 0, 20)))]
+    tool = Part.makeBox(118, 6, 4, V(0, 2, 2))
+    through, touching, _sharing = _old_lists(row, tool)
+    calls, kernel = [0], shape_checks.common_volume
+
+    def counted(a, b):
+        calls[0] += 1
+        return kernel(a, b)
+
+    for operation, all_of_them in (("cut", through), ("join", touching)):
+        for kept in (all_of_them[:3], all_of_them[2:], all_of_them, []):
+            names = eb.Names(eb.Way(row, tool, lists=2))
+            saved = eb.Saved(names, operation, kept)
+            calls[0], shape_checks.common_volume = 0, counted
+            try:
+                listed = saved.listed()
+                first = calls[0]
+                rounds = 0
+                while not saved.advance(0.0):
+                    rounds += 1
+            finally:
+                shape_checks.common_volume = kernel
+            what = "%s with %d of %d kept" % (operation, len(kept), len(all_of_them))
+            _print(first == 0 and set(kept) <= set(listed), "%s: opens without a boolean (%d)" % (what, first))
+            _print(rounds >= min(1, len(all_of_them) - len(kept) - 1), "%s: one after the other" % what)
+            _print(saved.listed() == all_of_them, "%s: told %s" % (what, saved.listed()))
+            out = saved.left_out()
+            _print(out == set(all_of_them) - set(kept), "%s: left out %s" % (what, sorted(out)))
+            _print(names[operation == "join"] == all_of_them, "%s: the lists stay" % what)
+    # a body whose boolean may take seconds is left for when the answer is needed
+    body = coil()
+    pin = Part.makeCylinder(0.4, 3, V(9, 0.01, 0), V(0, -1, 0))  # (0.01 mm into it)
+    names = eb.Names(eb.Way([(_Body("Coil"), body)], pin, lists=2))
+    saved = eb.Saved(names, "cut", [])
+    saved.HARD_POLES = 1
+    calls[0], shape_checks.common_volume = 0, counted
+    try:
+        _print(saved.advance(1.0) and calls[0] == 0, "a free-form body: not asked while the dialog opens")
+        out = saved.left_out()
+    finally:
+        shape_checks.common_volume = kernel
+    _print(out == {"Coil"} == set(_old_lists([(_Body("Coil"), body)], pin)[0]), "but told: %s" % out)
+
+
+def points():
+    """How many points of a coil's middle lie in a body: as the kernel counts them."""
+    line = [V(9 * math.cos(k / 6.0), 9 * math.sin(k / 6.0), k / 4.0) for k in range(120)]
+    for name, body in BODIES:
+        body = body()
+        want = sum(1 for p in line if body.isInside(p, 1e-6, True))
+        asked = [0]
+
+        def inside(solid, p):
+            asked[0] += 1
+            return solid.isInside(p, 1e-6, True)
+
+        got = reach_look.holds(body, line, inside)
+        _print(got == want, "%s holds %d of the points, not %d" % (name, want, got))
+        _print(asked[0] <= 60, "%s: %d points asked of the kernel" % (name, asked[0]))
+
+
+def main():
+    for check in (the_hard_ones, against_the_kernel, round_and_near, many_bodies, an_edited_step, points):
+        try:
+            check()
+        except Exception as exc:
+            import traceback
+
+            _print(False, "%s raised %s %s" % (check.__name__, exc, traceback.format_exc()[-600:]))
+    print("reach check done %d" % _count[0], flush=True)

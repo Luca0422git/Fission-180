@@ -491,6 +491,9 @@ def big_only_what_moves():
         idle = [p for p in pairs if not {"Finger", "Block"} & set(p)]
         check("big: what stands still is not looked at", pairs and not idle, idle)
         check("big: the kernel measures nothing", not seen.kernel, seen.kernel[:5])
+        skins = [solid._skin for (_doc, _part), (_stamp, solid) in seen.contact._READ.items() if solid._skin]
+        read = [skin.part.Label for skin in skins if skin.own._faces is not None or skin.own._ways is not None]
+        check("big: ... and no part is taken apart into its faces", skins and not read, (len(skins), read))
         drag.drop()
 
 

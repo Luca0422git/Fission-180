@@ -34,12 +34,13 @@ first look would mark a design as changed just by opening its drawing): after op
 the first look works them out again, and writes nothing when they are the same.
 """
 
+import itertools
 import json
 
 import FreeCAD as App
 
 from . import drawing
-from . import log, seam_edges, shape_box, shape_print, warn
+from . import kept_shape, log, seam_edges, shape_box, shape_print, warn
 
 V = App.Vector
 TOLERANCE = 0.05  # mm (unscaled) a line of the section may lie off a line of the copy
@@ -106,6 +107,25 @@ def _fingerprint(whole):
     )
 
 
+# A number for each shape of each part: another number, another shape. Nothing is measured until a part has a new shape,
+# and then only that part, before and after (the first look at a section of a big design measured every part exactly).
+_NUMBERS = itertools.count(1)
+_MARKS = kept_shape.Kept(lambda _shape: next(_NUMBERS), alike=lambda old, new: _fingerprint(old) == _fingerprint(new))
+
+
+def _parts_mark(sources):
+    """What a section is cut from, for "is it as it was?": the parts and where they stand ("": nothing)."""
+    said = []
+    for src in sources:
+        number = _MARKS.of(src)
+        if number is None:
+            continue
+        m = kept_shape.place(src).toMatrix().A
+        at = [shape_print.steady(v, 4 if i % 4 == 3 else 7) for i, v in enumerate(m[:12])]
+        said.append("%s:%d:%s" % (src.Name, number, ",".join("%.7g" % v for v in at)))
+    return " ".join(said)
+
+
 def _slab(section, size, back, front):
     """A box square to the section's cut: from `back` mm behind the cut to `front` in
     front of it (behind: away from the viewer)."""
@@ -119,11 +139,48 @@ def _slab(section, size, back, front):
     return box
 
 
+CLEAR = 1e-3  # mm: so far from a wall of the tool a part's box must be for the part to need no cut
+
+
+def _walls(tool):
+    """[(a point, the way out)] of a tool that is a plain box, else None."""
+    import Part
+
+    if len(tool.Faces) != 6 or len(tool.Vertexes) != 8:
+        return None
+    found, middle = [], tool.CenterOfMass
+    for face in tool.Faces:
+        if not isinstance(face.Surface, Part.Plane):
+            return None
+        at, out = face.Vertexes[0].Point, V(face.Surface.Axis)
+        out.normalize()
+        found.append((at, out if (at - middle).dot(out) > 0 else -out))
+    return found
+
+
+def _lies(solid, walls):
+    """Where a part lies as to a tool's walls, by its box alone: "in", "out" or None (it has to be cut)."""
+    box = shape_box.plain(solid)  # (without triangles, so never too small)
+    corners = [box.getPoint(i) for i in range(8)]
+    inside = True
+    for at, out in walls:
+        off = [(corner - at).dot(out) for corner in corners]
+        if min(off) > CLEAR:
+            return "out"
+        inside = inside and max(off) < -CLEAR
+    return "in" if inside else None
+
+
 def _common(whole, tool):
     import Part
 
-    solids = []
+    solids, walls = [], _walls(tool)
     for solid in whole.Solids:
+        lies = _lies(solid, walls) if walls else None
+        if lies == "in":
+            solids.append(solid)
+        if lies is not None:
+            continue
         try:
             part = solid.common(tool)
             if not part.isNull():
@@ -167,14 +224,15 @@ def cut_centre(section):
     from . import drawing_bent
     from . import drawing_core as core
 
-    whole = _whole(_sources(section))
-    if whole is None:
+    sources = _sources(section)
+    parts = _parts_mark(sources)
+    if not parts:
         return None
     key = _key(section)
     bent = section.TypeId == drawing.COMPLEX
     line = [tuple(p) for p in drawing_bent.line_points(section)] if bent else []
     sig = "%s | %s %s %s %s %s" % (
-        _fingerprint(whole),
+        parts,
         line,
         tuple(section.SectionOrigin),
         tuple(section.SectionNormal),
@@ -184,6 +242,7 @@ def cut_centre(section):
     known = _CENTRES.get(key)
     if known is not None and known[0] == sig:
         return known[1]
+    whole = _whole(sources)
     if bent:
         behind = drawing_bent.behind(section, whole)
     else:
@@ -575,10 +634,11 @@ def refresh(section, force=False):
     if len(lines) > MAX_LINES:
         warn("section %s has too many lines to look through" % section.Label)
         return clear(section)
-    whole = _whole(_sources(section))
-    if whole is None:
+    sources = _sources(section)
+    parts = _parts_mark(sources)
+    if not parts:
         return False
-    sig = "%s %g | %s | %s" % (mode, value, _signature(lines), _fingerprint(whole))
+    sig = "%s %g | %s | %s" % (mode, value, _signature(lines), parts)
     from . import drawing_cut
 
     sig += " | %s %s" % (drawing_cut.uncut_names(section), bool(section.HardHidden))
@@ -588,6 +648,7 @@ def refresh(section, force=False):
         sig += " | %s" % [tuple(p) for p in drawing_bent.line_points(section)]
     if not force and sig == signature(section):
         return False
+    whole = _whole(sources)
     try:
         if bent:
             hidden = drawing_bent.hidden_lines(section, lines, whole, mode, value)
