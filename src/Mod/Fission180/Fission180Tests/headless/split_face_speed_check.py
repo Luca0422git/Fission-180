@@ -74,8 +74,9 @@ class Counted:
 
 
 def check_answers_and_memo():
-    doc = types.SimpleNamespace(Name="SplitCheck")
-    step = types.SimpleNamespace(Name="Pad001")
+    step, second = (types.SimpleNamespace(Name=name) for name in ("Pad001", "Pad002"))
+    doc = types.SimpleNamespace(Name="SplitCheck", Objects=[step, second])
+    names = {"Pad001", "Pad002"}  # the steps the pass looks at
     shape = plate(2, 2)
     lines = lines_on(shape)
     want_merged = sf._merged_away(lines, shape)
@@ -85,11 +86,11 @@ def check_answers_and_memo():
         len(want_kept) == 1 and want_kept[0] is lines[0], "only the line on an edge is still there"
     )
     with Counted() as counted:
-        looks = sf._Looks(doc)
+        looks = sf._Looks(doc, names)
         got = (looks.merged_away(step, lines, shape), looks.still_there(step, lines, shape))
         _print(got[0] == want_merged and got[1] == want_kept, "first pass: the same answers")
         _print(counted.calls == 2, "first pass: worked out (%d)" % counted.calls)
-        looks = sf._Looks(doc)  # the next settle: the same shape and lines (new line objects)
+        looks = sf._Looks(doc, names)  # the next settle: the same shape and lines (new line objects)
         again = [line.copy() for line in lines]
         got = (looks.merged_away(step, again, shape), looks.still_there(step, again, shape))
         _print(counted.calls == 2, "next pass, nothing changed: answered from the kept ones")
@@ -97,21 +98,26 @@ def check_answers_and_memo():
             got[0] == want_merged and len(got[1]) == 1 and got[1][0] is again[0],
             "...the same answers, with this pass's lines",
         )
-        looks = sf._Looks(doc)
+        looks = sf._Looks(doc, names)
         other = plate(2, 2)  # the step recomputed: a new shape, alike
         looks.merged_away(step, again, other)
         _print(counted.calls == 3, "a new shape (the step recomputed): worked out again")
-        looks = sf._Looks(doc)
+        looks = sf._Looks(doc, names)
         moved = again[:1] + [again[1].translated(V(0, 1e-7, 0))] + again[2:]
         looks.merged_away(step, moved, other)
         _print(counted.calls == 4, "a line moved by 1e-7 mm: worked out again")
-        looks = sf._Looks(doc)
-        looks.merged_away(types.SimpleNamespace(Name="Pad002"), moved, other)
+        looks = sf._Looks(doc, names)
+        looks.merged_away(second, moved, other)
         _print(counted.calls == 5, "another step: its own answer")
         _print(
             ("Pad001", "merged") not in sf._LOOKS["SplitCheck"],
-            "a step not looked at in a pass is let go",
+            "a step looked at that needs no answer any more is let go",
         )
+        looks = sf._Looks(doc, {"Pad001"})  # a change that reached the first step only
+        _print(("Pad002", "merged") in sf._LOOKS["SplitCheck"], "a step the change did not reach keeps its answer")
+        doc.Objects = [step]
+        looks = sf._Looks(doc, {"Pad001"})
+        _print(("Pad002", "merged") not in sf._LOOKS["SplitCheck"], "a deleted step's answer is let go")
         sf.forget_looks("SplitCheck")
         _print("SplitCheck" not in sf._LOOKS, "a closed document's answers are let go")
     _print(
@@ -243,13 +249,13 @@ def time_them():
         return min(out), max(out)
 
     step = types.SimpleNamespace(Name="Pad")
-    doc = types.SimpleNamespace(Name="SplitTime")
-    looks = sf._Looks(doc)
+    doc = types.SimpleNamespace(Name="SplitTime", Objects=[step])
+    looks = sf._Looks(doc, {"Pad"})
     looks.merged_away(step, lines, shape)
     looks.still_there(step, lines, shape)
 
     def settle():
-        again = sf._Looks(doc)
+        again = sf._Looks(doc, {"Pad"})
         again.merged_away(step, lines, shape)
         again.still_there(step, lines, shape)
 
