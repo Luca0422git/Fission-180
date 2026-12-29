@@ -295,6 +295,78 @@ def copies_without_their_original():
         App.closeDocument(doc.Name)
 
 
+def a_corner_gone():
+    """A change takes the corner an as-built joint names, and leaves a step in error with another step behind it. The
+    joint finds another corner a moment later: only the joint is computed then, and the Undo builds nothing. (The whole
+    design was computed for it, outside the undo step: what stood behind the step in error was built a second time, and
+    again by the Undo.)"""
+    from fission180 import components, delete, joints, joints_ui, timeline_ops, undo_fast
+
+    doc = App.newDocument("Corner")
+    doc.UndoMode = 1
+    built, whole = [], []
+
+    class Built:
+        def slotRecomputedObject(self, obj):
+            built.append(obj)
+
+        def slotRecomputedDocument(self, one):
+            whole.append(one.Name)
+
+    watch = Built()
+    try:
+        parts = [components.new_component(doc, name) for name in ("Case", "Lid")]
+        case, lid = (components.new_body_in(doc, part, name) for part, name in zip(parts, ("Shell", "Cap")))
+        box = case.newObject("PartDesign::AdditiveBox", "Box")
+        lid.newObject("PartDesign::AdditiveBox", "CapBox")
+        doc.recompute()
+        sketch = case.newObject("Sketcher::SketchObject", "Outline")
+        points = [App.Vector(12, 0, 0), App.Vector(16, 0, 0), App.Vector(16, 5, 0), App.Vector(5, 5, 0)]
+        for a, b in zip(points, points[1:] + points[:1]):
+            sketch.addGeometry(Part.LineSegment(a, b))
+        wing = case.newObject("PartDesign::Pad", "Wing")
+        wing.Profile, wing.Length = sketch, 4
+        doc.recompute()
+        knob = case.newObject("PartDesign::AdditiveBox", "Knob")
+        knob.Length = knob.Width = knob.Height = 3
+        knob.Placement.Base = App.Vector(4, 4, 10)
+        doc.recompute()
+        joint = joints.create_as_built_joint(doc, "rigid", *parts)
+        prop = "Reference1" if joint.Reference1[0] is parts[0] else "Reference2"
+        last = "%s.%s.Vertex%d" % (case.Name, case.Tip.Name, len(case.Shape.Vertexes))
+        setattr(joint, prop, [parts[0], [last, last]])
+        doc.recompute()
+        timeline_ops.settle(doc)
+        look = joints_ui.Watch()
+        look._run(doc.Name)  # (as the window does, a moment after each compute)
+        doc.recompute()
+        first = _looks(doc)
+        _print(getattr(joint, prop)[1][0] == last, "the joint names the last corner of its part", getattr(joint, prop))
+        delete.run(doc, delete.plan([(sketch, "")]))
+        _print("Invalid" in wing.State and "Invalid" not in knob.State, "a step in error, and one behind it", wing.State)
+        App.addDocumentObserver(watch)
+        look._run(doc.Name)
+        App.removeDocumentObserver(watch)
+        _print(getattr(joint, prop)[1][0] != last, "the joint found another corner", getattr(joint, prop))
+        _print(not whole, "...without the whole design computed", whole)
+        shaped = [o.Name for o in built if o.isDerivedFrom("PartDesign::Feature") or o is case or o is lid]
+        _print(not shaped, "...and no step is built for it", shaped)
+        _print(not joints.lost_reference(joint) and "Touched" not in joint.State, "...the joint is worked out", joint.State)
+        before = undo_fast.stats["rebuilt"]
+        doc.undo()
+        fast = undo_fast.settle_without_rebuild(doc)
+        _print(fast and undo_fast.stats["rebuilt"] == before, "the Undo builds nothing again", undo_fast.touched(doc))
+        _print(_looks(doc) == first, "...and all is as it was", _differ(_looks(doc), first))
+        # something that reads a joint is computed as well: a formula somebody typed
+        reader = doc.addObject("App::VarSet", "Reader")
+        reader.addProperty("App::PropertyFloat", "Angle")
+        reader.setExpression("Angle", "%s.Placement1.Rotation.Angle" % joint.Name)
+        doc.recompute()
+        _print(reader in joint.InList and joints_ui._worked_out([joint], set()) is False, "a formula reads the joint: all is computed")
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def new_body():
     """The undo and the redo of a new body build nothing again."""
     from fission180 import undo_fast
@@ -555,6 +627,7 @@ def main():
     red()
     beside_red()
     holders()
+    a_corner_gone()
     new_body()
     copies_without_their_original()
     out_of_date_before()
