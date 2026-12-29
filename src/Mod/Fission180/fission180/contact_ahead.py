@@ -12,20 +12,21 @@ Watcher.sort_out takes it instead of working it out, only for parts that stand t
 as they did here.
 
 steps(doc) is the work (no window needed); the rest is when to do it: not while a mouse button is held,
-a dialog or a sketch is open, or anything else is at work.
+a dialog or a sketch is open, components move, the headset shows the design or anything else is at work.
 """
 
+import sys
 import time
 
 import FreeCAD as App
 
-from . import change_log, contact, joints, warn
+from . import change_log, contact, doc_epoch, joints, warn
 
 SLICE_S = 0.03  # so long at a time ...
 PAUSE_MS = 20  # ... and so long the window has for itself in between ...
 WAIT_MS = 150  # ... more while the pointer moves or something else is going on
 LOOK_MS = 2000  # all is ready: how often it is asked whether anything changed since
-_STATE = {"timer": None, "job": None, "at": None, "done": None, "pointer": None}
+_STATE = {"timer": None, "job": None, "at": None, "done": None, "pointer": None, "said": None}
 
 
 def _bodies(doc):
@@ -114,9 +115,13 @@ def _in_the_way(doc):
     from . import busy, pointer
     from .compat import QtCore
 
+    headset = sys.modules.get("%s.vr_view" % __package__)  # (loaded with the first look through one)
+
     shown = Gui.getDocument(doc.Name)
     return (
         pointer.buttons() != QtCore.Qt.NoButton
+        or doc_epoch.moving()
+        or (headset is not None and headset.running())  # (a picture of 13 ms has no moment to spare)
         or bool(Gui.Control.activeDialog())
         or doc.Recomputing
         or (shown is not None and shown.getInEdit() is not None)
@@ -134,9 +139,11 @@ def _tick():
         doc = App.ActiveDocument
         if doc is not None and joints.contact_mode(doc) != "off":
             pause = WAIT_MS if _in_the_way(doc) else _work(doc)
-    except Exception as exc:
-        warn("contact, read ahead: %s" % exc)
-        _give_up()
+    except Exception as exc:  # (not again until the design changes: a drag says what is wrong)
+        _STATE["job"], _STATE["done"] = None, _STATE["at"]
+        if str(exc) != _STATE["said"]:
+            _STATE["said"] = str(exc)
+            warn("contact, read ahead: %s" % exc)
     _STATE["timer"].start(pause)
 
 
@@ -147,9 +154,12 @@ def _work(doc):
     at = doc.Name, change_log.number(doc, errors=False, eyes=False)
     if at[1] is None or at == _STATE["done"]:
         return LOOK_MS
-    if _STATE["job"] is None or at != _STATE["at"]:
+    if at != _STATE["at"]:  # (it just changed: once it stays as it is)
         _drop()
-        _STATE["job"], _STATE["at"] = steps(doc), at
+        _STATE["at"] = at
+        return WAIT_MS
+    if _STATE["job"] is None:
+        _STATE["job"] = steps(doc)
     end = time.perf_counter() + SLICE_S
     try:
         while time.perf_counter() < end:
@@ -166,11 +176,6 @@ def _drop():
     job, _STATE["job"] = _STATE["job"], None
     if job is not None:
         job.close()
-
-
-def _give_up():
-    """It failed: not again until the design changes (the drag says what is wrong)."""
-    _STATE["job"], _STATE["done"] = None, _STATE["at"]
 
 
 def install():
