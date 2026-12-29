@@ -124,6 +124,25 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(led.why_not(TOUCHED + [("Sketch", True, False)]), "")
         self.assertEqual(led.decision["again"], set())
 
+    def test_a_cancelled_dialog_is_as_good_as_an_undo(self):
+        led = Ledger()
+        led.opened(True)
+        for name in ("Pad", "Fillet", "Body"):
+            led.shape_restored(name)
+        led.aborted()
+        self.assertTrue(led.decision["cancel"])
+        self.assertEqual(led.why_not(TOUCHED), "")
+        led.opened(True)
+        led.outside_change()  # (counted when it was not made in the step)
+        led.aborted()
+        self.assertIn("outside a transaction", led.why_not([]))
+        led.opened(False)
+        led.aborted()
+        self.assertIn("not up to date", led.why_not([]))
+        led.decision = None
+        led.aborted()  # (one it did not see start)
+        self.assertIsNone(led.decision)
+
     def test_a_change_after_an_undo_nobody_looked_at(self):
         led = Ledger()
         edit(led)

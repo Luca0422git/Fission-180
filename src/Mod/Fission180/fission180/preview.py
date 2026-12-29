@@ -91,6 +91,8 @@ def end_transaction(doc, abort=False):
         _parameters_ended(doc, ok=True)  # (in this undo step)
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         catch_up(doc)  # the steps after the marker, in this undo step
+        if edit_rollback.give_up(doc):
+            return
         if _bakes(doc):
             return
     if abort:
@@ -146,8 +148,10 @@ def recompute(doc):
     dialog holds the steps after the history marker (hold()), those wait. In VR, when this
     design's last preview took long (Extrude on a detailed body), the headset first shows
     "Working…": its picture stands still meanwhile (vr_feedback.busy)."""
-    from . import vr_feedback
+    from . import undo_fast, vr_feedback
 
+    if undo_fast.after_cancel(doc):
+        return  # (a dialog was cancelled, and what FreeCAD put back is right as it is)
     with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet(), keys_wait(doc):
         names = _waiting(doc)
         if names:
@@ -207,6 +211,10 @@ def catch_up(doc):
         name = doc.Name
     except Exception:
         return False  # the document was closed
+    from . import edit_rollback
+
+    if edit_rollback.given_up(doc):
+        return False  # (an edit that changed nothing: its undo step is given up)
     if _HELD.pop(name, None) is None:
         return False
     recompute(doc)

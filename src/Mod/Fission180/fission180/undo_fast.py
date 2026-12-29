@@ -217,12 +217,18 @@ class Ledger:
             else:
                 del self.undo[: len(self.undo) - count]  # FreeCAD forgot its oldest
 
-    def aborted(self):
+    def aborted(self, failed=()):
+        """The transaction was given up and what it changed put back: the same as its Undo."""
+        entry, start = self.pending, self.seq
         self._end_applying(False)
         self.marked |= self.sketches
         self.sketches, self.rested = set(), set()
-        self.pending = None
-        self.restored = set()
+        restored, self.restored, self.pending = self.restored, set(), None
+        if entry is None:
+            return
+        self.decision = None
+        self._put_back(entry, start, restored, failed)
+        self.decision["cancel"] = True
 
     def forget(self):
         self._end_applying(False)
@@ -243,13 +249,17 @@ class Ledger:
         entry = self.undo.pop()
         entry["undone_at"] = self.seq
         self.redo.append(entry)
+        return self._put_back(entry, self.seq, restored, failed)
+
+    def _put_back(self, entry, seq, restored, failed):
+        """What transaction `entry` changed was put back, with the counter at `seq`."""
         # (a few objects out of date then: the file was saved with them so. They are out of date again,
         # they and what is built on them are computed; the rest is as it was built)
         again = set() if entry.get("clean_start", False) else set(entry.get("dirty") or ())
         if not entry.get("clean_start", False) and not again:
             why = "the design was not up to date when the transaction started"
-        elif entry.get("start") != self.seq:
-            why = "%d changes outside a transaction since it started" % (self.seq - entry["start"])
+        elif entry.get("start") != seq:
+            why = "%d changes outside a transaction since it started" % (seq - entry["start"])
         elif entry.get("failed_start", set()) != set(failed):
             why = "other steps were in error when it started"
         else:
@@ -530,7 +540,8 @@ class _Watch:
 
     def slotAbortTransaction(self, doc):
         try:
-            ledger(doc.Name).aborted()
+            ledger(doc.Name).aborted(failed(doc))
+            lie_on_support(doc)
         except Exception:
             pass
 
@@ -774,6 +785,18 @@ def _compute_again(doc, dependents, again, in_error):
             timeline_ops.settle(doc)
     finally:
         _quiet.difference_update(keys)
+
+
+def after_cancel(doc):
+    """A dialog was cancelled and is about to compute the design again: True when that is not needed,
+    as after an Undo."""
+    led = _ledgers.get(doc.Name)
+    if led is None or not (led.decision or {}).get("cancel"):
+        return False
+    counted = dict(stats)
+    done = settle_without_rebuild(doc)
+    stats.update(counted)  # (they count Undo and Redo)
+    return done
 
 
 def settle_without_rebuild(doc):

@@ -1270,7 +1270,7 @@ class _JointsPanel(BodyPanel):
         try:
             from . import edit_rollback
 
-            edit_rollback.restore(self.doc)
+            edit_rollback.restore(self.doc, always=True)
             preview.catch_up(self.doc)
             joints.forget_marker(self.doc)
             joints.repair_references(self.doc)
