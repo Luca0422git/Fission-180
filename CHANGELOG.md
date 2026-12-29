@@ -16,6 +16,12 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **Shell:** on some parts a wall that could not be made properly closed the whole program. The dialog says now that this thickness does not work.
 
+### Fixed: slow to start
+
+- **Every start of an installed Fission 180 on Windows** (and of the AppImage after a patch release) prepared about a thousand of its files anew,
+  because it may not save them in `C:\Program Files`: 5 of the 8 seconds of computing a start takes. The installer and Update now bring them ready
+  made. The first start after this update is quicker already.
+
 ### Fixed: slow in the headset (Quest and PC)
 
 - **Quest and phone: the parts of a design stay on the graphics chip.** Until now every triangle was sent to it again for each eye, in every picture

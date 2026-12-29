@@ -7,7 +7,8 @@
 #                                       [--core ID]
 #
 # --out     the folder to build in (made fresh): Fission180/ (the module), install_update.ps1,
-#           install_update.cmd and README.md (docs/fission180/quick-update.md)
+#           install_update.cmd, compile_bundle.py (which install_update.ps1 runs) and README.md
+#           (docs/fission180/quick-update.md)
 # --zip     also pack DIR's content into this zip (the folder content at the zip's root, as
 #           the CI artifact has it; the same bytes for the same input: fixed file dates)
 # --commit  written to fission180/build_info.py (default: $GITHUB_SHA or git HEAD, 8 characters)
@@ -46,7 +47,8 @@ cp -r "${REPO}/src/Mod/Fission180" "${OUT}/Fission180"
 find "${OUT}" -name __pycache__ -prune -exec rm -rf {} +
 "${REPO}/tools/fission180/write_build_info.sh" --module "${OUT}/Fission180" \
     --commit "${COMMIT}" --date "${DATE}" ${CORE:+--core "${CORE}"}
-cp "${REPO}/tools/fission180/install_update.ps1" "${REPO}/tools/fission180/install_update.cmd" "${OUT}/"
+cp "${REPO}/tools/fission180/install_update.ps1" "${REPO}/tools/fission180/install_update.cmd" \
+    "${REPO}/tools/fission180/compile_bundle.py" "${OUT}/"
 cp "${REPO}/docs/fission180/quick-update.md" "${OUT}/README.md"
 echo "[Fission 180] quick update built in ${OUT}"
 
