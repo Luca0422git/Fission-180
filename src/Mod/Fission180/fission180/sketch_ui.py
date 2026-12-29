@@ -1061,12 +1061,25 @@ def open_sketch(sketch):
     _no_support_shown(sketch)
     was = _computed_content(sketch)
     with only_shown(sketch.Document):
-        _set_edit(sketch)
-        _as_it_was(sketch, was)
+        _solved_as_it_opens(sketch, was)
         show_design_at(sketch)  # (sketch_mode does it for sketches opened elsewhere)
     if was is not None:
         sketch_put_back.watch(sketch)
     log("sketch %s opened" % sketch.Label)
+
+
+def _solved_as_it_opens(sketch, was):
+    """FreeCAD opens the sketch and solves it: no change when its curves are where they were. Not for Undo
+    either: a look at a sketch, and Ctrl+Z of the step before it built the whole design again."""
+    from . import undo_fast
+
+    if was is None:
+        _set_edit(sketch)
+        return
+    with undo_fast.uncounted(sketch):
+        _set_edit(sketch)
+    if not _as_it_was(sketch, was) and "Touched" in sketch.State:
+        undo_fast.ledger(sketch.Document.Name).outside_change()
 
 
 def _set_edit(sketch):
