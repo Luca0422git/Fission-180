@@ -368,6 +368,101 @@ def once(crossed):
     return {name: n for name, n in count.items() if n > 1}, left, got, volumes()
 
 
+def face_gone(how):
+    """A boss with a hole drawn on its top, a chamfer round the top of the plate and of the boss, and steps after them,
+    in this body and in another: what the boss was drawn from is deleted (or the boss switched off, and the hole with
+    it). The hole's sketch stays where it lay and the chamfer goes on with the plate's edge, before what is built on
+    them is computed: that is computed once. (FreeCAD leaves them out behind the boss in error, so they failed only once all of the design was
+    computed without it, and all of it was computed again.) Returns what was computed more than once, what is wrong,
+    and the volumes now, with everything computed, and after the Undo with those before."""
+    from fission180 import picks, sketch_kept, timeline_ops
+
+    picks.install()
+    doc = App.newDocument("FaceGone")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Plate")
+    block = body.newObject("PartDesign::AdditiveBox", "Block")
+    block.Length, block.Width, block.Height = 40, 40, 10
+    plan = body.newObject("Sketcher::SketchObject", "BossPlan")
+    plan.addGeometry(Part.Circle(V(20, 20, 0), V(0, 0, 1), 8))
+    plan.Placement.Base = V(0, 0, 10)
+    boss = body.newObject("PartDesign::Pad", "Boss")
+    boss.Profile, boss.Length = plan, 5
+    doc.recompute()
+
+    def named(shape, items, test):
+        return next("%s%d" % (items[:-1], i + 1) for i, one in enumerate(getattr(shape, items)) if test(one))
+
+    top = named(boss.Shape, "Faces", lambda f: abs(f.CenterOfMass.z - 15) < 1e-6)
+    hole_plan = body.newObject("Sketcher::SketchObject", "HolePlan")
+    hole_plan.AttachmentSupport, hole_plan.MapMode = [(boss, top)], "FlatFace"
+    doc.recompute()
+    middle = hole_plan.Placement.inverse().multVec(V(20, 20, 15))
+    hole_plan.addGeometry(Part.Circle(V(middle.x, middle.y, 0), V(0, 0, 1), 2))
+    hole = body.newObject("PartDesign::Pocket", "Hole")
+    hole.Profile, hole.Length = hole_plan, 9
+    doc.recompute()
+    edges = [
+        named(hole.Shape, "Edges", lambda e: abs(e.CenterOfMass.z - 10) < 1e-6 and abs(e.CenterOfMass.x) < 1e-6),
+        named(hole.Shape, "Edges", lambda e: abs(e.CenterOfMass.z - 15) < 1e-6 and e.Length > 40),
+    ]
+    chamfer = body.newObject("PartDesign::Chamfer", "Rim")
+    chamfer.Base, chamfer.Size = (hole, edges), 1.0
+    knob = body.newObject("PartDesign::AdditiveBox", "Knob")
+    knob.Length = knob.Width = knob.Height = 3
+    knob.Placement.Base = V(30, 30, 9)
+    lid = doc.addObject("PartDesign::Body", "Lid")
+    lid.Placement.Base = V(0, 80, 0)
+    lid_plan = lid.newObject("Sketcher::SketchObject", "LidPlan")
+    ring(lid_plan, 0, 0, 6)
+    lid_plan.setExpression("Placement.Base.z", "Knob.Height")
+    post = lid.newObject("PartDesign::Pad", "Post")
+    post.Profile, post.Length = lid_plan, 4
+    doc.recompute()
+    timeline_ops.settle(doc)
+    steps = [boss, hole, chamfer, knob, body, post, lid]
+    if not all(one.isValid() for one in steps):
+        bad("the design is not sound before the change: %s" % [o.Name for o in steps if not o.isValid()])
+
+    def volumes():
+        return [round(one.Shape.Volume, 2) for one in (body, lid)]
+
+    before, count, real = volumes(), {}, timeline_ops._computed_again
+
+    def counted(obj):
+        count[obj.Name] = count.get(obj.Name, 0) + 1
+        return real(obj)
+
+    timeline_ops._computed_again = counted
+    try:
+        if how == "delete":
+            timeline_ops.delete(doc, [plan.Name])
+        else:
+            timeline_ops.suppress(doc, [boss.Name])
+    finally:
+        timeline_ops._computed_again = real
+    wrong = []
+    if how == "delete" and ("Invalid" not in boss.State or "Knob" not in count):
+        wrong.append("no step stands behind one in error: %s" % count)
+    if how == "delete" and not (sketch_kept.kept(hole_plan) and hole_plan.isValid()):
+        wrong.append("the hole's sketch did not stay where it lay")
+    if not chamfer.isValid() or len(chamfer.Base[1]) != 1:
+        wrong.append("the chamfer did not go on with the plate's edge: %s" % (chamfer.Base,))
+    got = volumes()
+    for one in doc.Objects:
+        one.touch()
+    timeline_ops.recompute(doc)
+    meant = volumes()
+    # (a sketch that lost its face and a step that lost an edge are computed in vain first)
+    helped = ("HolePlan", "Rim")
+    twice = {n: k for n, k in count.items() if k > (2 if n in helped else 1)}
+    doc.undo()
+    timeline_ops.recompute_kept(doc)
+    if sketch_kept.kept(hole_plan) or len(chamfer.Base[1]) != 2:
+        wrong.append("after the Undo the picks are not as they were")
+    return twice, wrong, got, meant, volumes(), before
+
+
 def compare(later=lambda doc: None):
     """[what differs]."""
     doc, made = design("Red")
@@ -432,6 +527,11 @@ def main():
             print("\nbehind a sketch outside: %s, should be %s" % (there, meant), flush=True)
             if twice or left or there != meant:
                 bad("computed more than once %s, left out %s, %s should be %s" % (twice, left, there, meant))
+        for how in ("delete", "suppress"):
+            twice, wrong, there, meant, undone, before = face_gone(how)
+            print("\n%s a boss: %s, should be %s; undone %s of %s" % (how, there, meant, undone, before), flush=True)
+            if twice or wrong or there != meant or undone != before:
+                bad("%s a boss: computed more than once %s; %s" % (how, twice, "; ".join(wrong)))
         print("\nred step users done %d" % 1, flush=True)
     except Exception:
         bad(traceback.format_exc())
