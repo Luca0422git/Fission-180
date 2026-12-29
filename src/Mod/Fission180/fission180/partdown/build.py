@@ -27,6 +27,7 @@ from . import (
     now,
     rims,
     sketches,
+    touching,
     values,
 )
 from .making import BETWEEN, Cannot, mark
@@ -130,6 +131,7 @@ class Part_(build_import.Imports):
         self.regions = {}
         self.findings = []
         self.failed = None  # (step, reason)
+        self.loose = None  # the step whose solid only touches the ones before it
 
     def run(self):
         for i, step in enumerate(self.plan["steps"]):
@@ -148,7 +150,11 @@ class Part_(build_import.Imports):
                     import traceback
 
                     log("partdown %s line %s: %s" % (step["file"], step["line"], traceback.format_exc()))
-                self.failed = (step, str(exc) or type(exc).__name__)
+                reason = str(exc) or type(exc).__name__
+                if self.loose is not None:  # (OpenCASCADE often cannot join anything to such a pair)
+                    reason += " Line %s before it is a likely cause: %s only touches the solid there." % (
+                        self.loose["line"], self.loose["id"])  # fmt: skip
+                self.failed = (step, reason)
                 self._take_back(step)
                 break
         return self
@@ -165,13 +171,16 @@ class Part_(build_import.Imports):
                 self.drawn[step["id"]] = sketches.Drawing(None, rims.whole(obj, step), self.formula, plain=True).lay_out()
                 self.regions[step["id"]] = sketches.regions(obj, step)
                 continue
-            if step["op"] in ("extrude", "cut") and step.get("sketch") and not step.get("axis") and not step.get("wrap"):
+            if self._is_pushed(step):
                 self.traces[step["id"]] = self._pushed_faces(step, obj)
             else:
                 self.traces[step["id"]] = self.trace_again(step, obj) or faces.Trace(before=before, after=obj.Shape)
             self.renamed(step, before, obj.Shape)
             before = obj.Shape
         return self
+
+    def _is_pushed(self, step):
+        return bool(step["op"] in ("extrude", "cut") and step.get("sketch") and not step.get("axis") and not step.get("wrap"))
 
     def _take_back(self, step):
         """The step that failed goes out of the timeline again."""
@@ -184,6 +193,11 @@ class Part_(build_import.Imports):
             except Exception as exc:
                 warn("partdown: %s not taken out: %s" % (step["id"], exc))
         self.half = []
+        self.made.pop(step["id"], None)
+
+    def _new_in_body(self, known):
+        """What a line made in the body so far, the last first: a step, its path, its planes. known: what was there before."""
+        return [o for o in reversed(self.body.Group) if o.Name not in known]
 
     # -- one line
 
@@ -200,7 +214,7 @@ class Part_(build_import.Imports):
         try:
             obj = make(step)
         except Exception:
-            self.half = [o for o in self.body.Group if o.Name not in known][:1]
+            self.half = self._new_in_body(known)
             raise
         if obj is None:  # (a line that says to do nothing as its numbers stand)
             self.traces[step["id"]] = faces.Trace(before=before, after=before)
@@ -211,8 +225,13 @@ class Part_(build_import.Imports):
             obj.Label2 = step["note"]
         mark(obj, step["key"])
         if op != "sketch":
+            self.half = self._new_in_body(known)  # (one that is made and then does not compute goes out again too)
             self._compute(obj)
             self._put_away(known)
+            if touching.look(self, step, obj, before):
+                self.traces.pop(step["id"], None)  # (its faces are new ones)
+                if self._is_pushed(step):
+                    self.traces[step["id"]] = self._pushed_faces(step, obj)
             if step["id"] not in self.traces:
                 self.traces[step["id"]] = self.trace_again(step, obj) or faces.Trace(before=before, after=self.shape())
             self.renamed(step, before, self.shape())

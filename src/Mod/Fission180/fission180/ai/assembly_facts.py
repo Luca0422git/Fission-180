@@ -514,7 +514,7 @@ def names_of(chosen):
 
 def clashes(chosen, shapes, touching=False, threads=None):
     """(overlapping pairs, pairs that only touch, gaps()) of the bodies; the pairs by label, as
-    analysis.interference gives them. shapes: their solids in design coordinates; threads: what is
+    analysis.interference gives them. shapes: the bodies as overlap_look.of_body gives them; threads: what is
     known of threads that screw together ({(i, j): do they overlap as they stand})."""
     from .. import analysis
 
@@ -532,33 +532,47 @@ GAP_TIME = 2.0  # s for all the gaps of one answer
 
 def gaps(named, overlapping=()):
     """[(label, label, gap in mm, where)] of the bodies nearest each other that do not overlap, the
-    smallest gap first; 0: they touch. named: [(label, solid in design coordinates)]. Fits had to
-    be measured pair by pair, three calls (blind round 3)."""
+    smallest gap first; 0: they touch. named: [(label, overlap_look.of_body's)]. Fits had to
+    be measured pair by pair, three calls (blind round 3). What was measured is remembered, so that
+    the next answer of a big design, which has the same time, comes further."""
     from .. import body_gap
-    from . import overlap_facts
+    from .. import overlap_look as look
+    from . import progress
 
-    measured = [body_gap.Measured(shape) for _label, shape in named]
-    began, out = time.monotonic(), []
     held = {frozenset(pair[:2]) for pair in overlapping}
-    boxes = [shape.BoundBox for _label, shape in named]
-    slow = [overlap_facts.has_thread_faces(shape) for _label, shape in named]
-    for i, (one, a) in enumerate(named):
+    placed = [look.known(shape) if not isinstance(shape, tuple) else shape for _label, shape in named]
+    began, out = time.monotonic(), []
+    ends = [known.ends(place) for known, place in placed]
+    for i, (one, _shape) in enumerate(named):
+        a, at_a = placed[i]
+        low, high = ends[i]
         for j in range(i + 1, len(named)):
-            other, b = named[j]
-            near = App.BoundBox(boxes[i])
-            near.enlarge(NEAR)
-            if frozenset((one, other)) in held or not near.intersect(boxes[j]):
+            other = named[j][0]
+            b, at_b = placed[j]
+            if (ends[j][0] > high + NEAR).any() or (ends[j][1] < low - NEAR).any():
                 continue
-            if slow[i] or slow[j]:
+            if frozenset((one, other)) in held or a.free_form_faces or b.free_form_faces:
+                continue
+            way = at_a.inverse().multiply(at_b)
+            before = look.recall(a, b, way, ("gap", NEAR))
+            if before is not None:
+                far, at = before
+                if far is not None:
+                    out.append((one, other, far, at_a.multVec(at)))
                 continue
             if time.monotonic() - began > GAP_TIME:
                 return sorted(out, key=lambda row: row[2])
+            progress.step("measuring the smallest gaps")
             try:
-                found = body_gap.gap(measured[i], measured[j], NEAR)
+                found = body_gap.gap(look.measured(a, at_a), look.measured(b, at_b), NEAR)
             except Exception:
                 continue
+            far = at = None
             if found is not None:
-                out.append((one, other, found[0] if found[0] > 1e-5 else 0.0, found[1]))
+                far, at = found[0] if found[0] > 1e-5 else 0.0, found[1]
+                out.append((one, other, far, at))
+                at = at_a.inverse().multVec(at)
+            look.keep(a, b, way, (far, at), ("gap", NEAR))
     return sorted(out, key=lambda row: row[2])
 
 
@@ -583,43 +597,34 @@ def gaps_text(rows, most=6):
 def overlaps(doc, among=None):
     """[(label 1, label 2, volume)] of the bodies that really overlap now; among: only pairs with
     one of these bodies (names)."""
-    from .. import analysis, bodies
+    from .. import analysis, bodies, overlap_look
 
     found = [b for b in bodies.present_bodies(doc) if bodies.has_solid(b)]
-    shapes = {b.Name: bodies.global_shape(b) for b in found}
-    if among is None:
-        pairs = analysis.interference([(b.Label, shapes[b.Name]) for b in found])
-    else:
-        pairs = []
-        done = set()
-        for b in found:
-            if b.Name not in among:
-                continue
-            done.add(b.Name)
-            for other in found:
-                if other.Name in done:
-                    continue
-                pairs += analysis.interference(
-                    [(b.Label, shapes[b.Name]), (other.Label, shapes[other.Name])]
-                )
+    wanted = None
+    if among is not None:
+        moved = [b.Name in among for b in found]
+
+        def wanted(i, j):
+            return moved[i] or moved[j]
+
+    pairs = analysis.interference([(b.Label, overlap_look.of_body(b)) for b in found], wanted=wanted)
     return [(a, b, v) for a, b, v, _s in split_pairs(pairs)[0]]
 
 
 def overlaps_between(doc, one, other):
     """[(label, label, volume)] of the bodies of two components that go into each other."""
-    from .. import analysis, bodies, components
+    from .. import analysis, bodies, components, overlap_look
 
     def solids(part):
         if bodies.is_body(part) or not components.is_component(part):
             found = [part]
         else:
             found = components.bodies_in(doc, part, recursive=True)
-        return [(b.Label, bodies.global_shape(b)) for b in found if bodies.has_solid(b)]
+        return [(b.Label, overlap_look.of_body(b)) for b in found if bodies.has_solid(b)]
 
-    pairs = []
-    for a in solids(one):
-        for b in solids(other):
-            pairs += analysis.interference([a, b])
+    first, second = solids(one), solids(other)
+    here = len(first)
+    pairs = analysis.interference(first + second, wanted=lambda i, j: i < here <= j)
     return [(a, b, v) for a, b, v, _s in split_pairs(pairs)[0]]
 
 

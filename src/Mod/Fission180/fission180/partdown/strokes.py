@@ -4,7 +4,8 @@ that go on to a point. Pure logic, no FreeCAD."""
 
 import math
 
-from .shapes import Arc, Cubic, Line, arc_between, cubics
+from . import shapes
+from .shapes import Arc, Cubic, Line, arc_between
 from .text import Trouble
 from .values import number
 
@@ -16,37 +17,14 @@ TOLD = (
 )
 
 
-def _flat(point):
-    return number(point[0]), number(point[1])
-
-
-def middle(shape):
-    """The curves of the line itself, piece by piece: [[Line | Arc | Cubic, ...]]."""
-    out = []
-    for piece in shape["pieces"]:
-        if piece["kind"] == "spline":
-            out.append(cubics([_flat(p) for p in piece["points"]]))
-        elif piece["kind"] == "line":
-            out.append([Line(_flat(piece["from"]), _flat(piece["to"]))])
-        else:
-            ends = _flat(piece["from"]), _flat(piece["to"])
-            out.append([arc_between(_flat(piece["center"]), *ends, piece["ccw"])])
-    return out
+middle = shapes.rows  # the curves of the line itself, piece by piece: [[Line | Arc | Cubic, ...]]
 
 
 def way(curve, end):
-    """The direction (a unit vector) of a curve at its start (0) or end (1)."""
-    if isinstance(curve, Line):
-        dx, dy = curve.b[0] - curve.a[0], curve.b[1] - curve.a[1]
-    elif isinstance(curve, Arc):
-        p, s = (curve.b if end else curve.a), math.copysign(1.0, curve.sweep)
-        dx, dy = -(p[1] - curve.c[1]) * s, (p[0] - curve.c[0]) * s
-    else:
-        dx, dy = _slope(curve, end)
-    size = math.hypot(dx, dy)
-    if size < 1e-12:
+    found = shapes.way(curve, end)
+    if found is None:
         raise Trouble("Two points of this stroke are in the same place.")
-    return dx / size, dy / size
+    return found
 
 
 def _slope(cubic, t):

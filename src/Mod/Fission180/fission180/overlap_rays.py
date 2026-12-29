@@ -112,24 +112,24 @@ def _shared(pair, box, rays):
     return cell, x0, y0, nx, ray[:-1][both], height[:-1][both], height[1:][both]
 
 
-def overlap(a, b, fine=FINE):
+def overlap(a, b, fine=FINE, meshes=None, deep=DEEP):
     """(volume, shape): how much the solids a and b share, and columns that show where (a
     compound of boxes: their own volume is only near it). (0.0, None) when they do not
-    overlap by more than DEEP."""
+    overlap by more than `deep`. meshes: their triangles (n, 3, 3), when they are there already."""
     import Part
 
     box = a.BoundBox.intersected(b.BoundBox)
     if not box.isValid() or min(box.XLength, box.YLength) <= 1e-9:
         return 0.0, None
-    pair = [_triangles(shape, fine) for shape in (a, b)]
+    pair = meshes or [_triangles(shape, fine) for shape in (a, b)]
     cell, _x, _y, _n, _ray, low, high = _shared(pair, box, RAYS)
-    if not len(low) or float((high - low).max()) < DEEP:
+    if not len(low) or float((high - low).max()) < deep:
         return 0.0, None
     volume = float((high - low).sum()) * cell * cell
     boxes = []
     cell, x0, y0, nx, ray, low, high = _shared(pair, box, COLUMNS)
     for k in range(len(ray)):
-        if high[k] - low[k] >= DEEP / 3.0:
+        if high[k] - low[k] >= deep / 3.0:
             x, y = x0 + (ray[k] % nx) * cell, y0 + (ray[k] // nx) * cell
             corner = App.Vector(x - cell / 2.0, y - cell / 2.0, float(low[k]))
             boxes.append(Part.makeBox(cell, cell, float(high[k] - low[k]), corner))

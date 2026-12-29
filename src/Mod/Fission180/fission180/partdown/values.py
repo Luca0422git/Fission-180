@@ -9,7 +9,7 @@ grammar.py parses it and the functions here work it out."""
 
 import math
 
-from . import grammar
+from . import grammar, units
 from .text import Trouble
 
 MAX_COUNT = 5000  # copies, points of a row, parts of a set
@@ -52,12 +52,13 @@ NUMBER, PI = "num", ("pi",)
 
 class Quantity:
     """A number of a file. tree: ("num", v), ("pi",), ("name", id), ("sum", ((sign, tree), ...)),
-    ("prod", ((sign, tree), ...)), ("call", function, (tree, ...)) or ("pick", tree, (tree, ...))."""
+    ("prod", ((sign, tree), ...)), ("call", function, (tree, ...)) or ("pick", tree, (tree, ...)).
+    dims: all the units in it (units.py), known in files of version 3; None: not known, taken for right."""
 
-    __slots__ = ("value", "deg", "gram", "tree", "guess", "size")
+    __slots__ = ("value", "deg", "gram", "tree", "guess", "size", "dims")
 
-    def __init__(self, value, deg=0, gram=0, tree=None, guess=False, size=1):
-        self.value, self.deg, self.gram = value, deg, gram
+    def __init__(self, value, deg=0, gram=0, tree=None, guess=False, size=1, dims=None):
+        self.value, self.deg, self.gram, self.dims = value, deg, gram, dims
         self.tree = tree if tree is not None else (NUMBER, value)
         self.guess, self.size = guess, size  # (size: numbers and names in the tree)
 
@@ -70,49 +71,83 @@ class Quantity:
         return "<%g %s>" % (self.value, text(self.tree))
 
 
+    @property
+    def nothing(self):
+        """A 0 that is written without a unit: it goes with every other number."""
+        return self.dims == units.NONE and self.value == 0 and self.fixed
+
+
 def plain(value):
-    return Quantity(float(value))
+    return Quantity(float(value), dims=units.NONE)
 
 
-def named(name, value, kind="ratio"):
+def length(value):
+    return Quantity(float(value), dims=units.dims_of("mm"))
+
+
+def named(name, value, kind="ratio", dims=None):
     """The value of a param or a scalar `let`, by its name."""
     _unit, deg, gram = KINDS[kind]
-    return Quantity(float(value), deg, gram, ("name", name))
+    return Quantity(float(value), deg, gram, ("name", name), dims=dims)
 
 
 # ---- arithmetic
 
 
 def unit_words(quantity):
+    if quantity.dims is not None:
+        return units.words(quantity.dims)
     parts = [w for w, n in (("degrees", quantity.deg), ("grams", quantity.gram)) if n]
     return " and ".join(parts) or "a plain number"
 
 
-def _made(value, deg, gram, tree, parts):
+def _made(value, deg, gram, tree, parts, dims=None):
     if isinstance(value, complex) or not math.isfinite(value):
         raise Trouble("This formula has no usable result (it is too large or has none).")
     guess = any(p.guess for p in parts)
     if all(p.fixed for p in parts):
-        return Quantity(value, deg, gram, None, guess)
+        return Quantity(value, deg, gram, None, guess, dims=dims)
     size = sum(p.size for p in parts)
     if size > MAX_FORMULA:
         raise Trouble("This formula grows to more than %d numbers and names." % MAX_FORMULA)
-    return Quantity(value, deg, gram, tree, guess, size)
+    return Quantity(value, deg, gram, tree, guess, size, dims)
+
+
+def _other_kind(values):
+    """The first of these numbers that is of another kind than the ones before it, and one of those; else None."""
+    first = None
+    for value in values:
+        if value.nothing:
+            continue
+        if first is None:
+            first = value
+        elif (value.deg, value.gram) != (first.deg, first.gram):
+            return first, value
+        elif None not in (value.dims, first.dims) and value.dims != first.dims:
+            return first, value
+    return None
+
+
+def _like(values):
+    """The one of them that says what kind they all are."""
+    counts = [v for v in values if not v.nothing] or values
+    return next((v for v in counts if v.dims is not None), counts[0])
 
 
 def total(terms):
     """The sum of [(sign, Quantity)]."""
-    first = terms[0][1]
+    parts = [term for _sign, term in terms]
+    two, first = _other_kind(parts), _like(parts)
+    if two:
+        raise Trouble(
+            "This adds %s and %s. Write the unit behind the number, such as 30 deg or 5 g."
+            % (unit_words(two[0]), unit_words(two[1]))
+        )
     value = 0.0
     for sign, term in terms:
-        if (term.deg, term.gram) != (first.deg, first.gram):
-            raise Trouble(
-                "This adds %s and %s. Write the unit behind the number, such as 30 deg or 5 g."
-                % (unit_words(first), unit_words(term))
-            )
         value = value + term.value if sign == "+" else value - term.value
     tree = ("sum", tuple((sign, term.tree) for sign, term in terms))
-    return _made(value, first.deg, first.gram, tree, [t for _s, t in terms])
+    return _made(value, first.deg, first.gram, tree, parts, first.dims)
 
 
 def product(factors):
@@ -125,8 +160,21 @@ def product(factors):
             if factor.value == 0:
                 raise Trouble("This formula divides by zero.")
             value, deg, gram = value / factor.value, deg - factor.deg, gram - factor.gram
-    tree = ("prod", tuple((sign, factor.tree) for sign, factor in factors))
-    return _made(value, deg, gram, tree, [f for _s, f in factors])
+    trees = [(sign, factor.tree) for sign, factor in factors]
+    parts = [f for _s, f in factors]
+    if any(p.dims is None for p in parts):
+        return _made(value, deg, gram, ("prod", tuple(trees)), parts)
+    dims, smaller = units.NONE, 0
+    for sign, factor in factors:
+        one = 1 if sign == "*" else -1
+        dims = tuple(a + one * b for a, b in zip(dims, factor.dims))
+        smaller += one * units.scaled(factor.dims)
+    smaller -= units.scaled(dims)
+    if smaller:  # (grams, mm and seconds make millionths of a newton)
+        value *= 1e6**smaller
+        trees.append(("*" if smaller > 0 else "/", (NUMBER, 1e6 ** abs(smaller))))
+    deg, gram, _dims = units.old(dims)
+    return _made(value, deg, gram, ("prod", tuple(trees)), parts, dims)
 
 
 def minus(quantity):
@@ -134,7 +182,7 @@ def minus(quantity):
         inner = quantity.tree[1][0][1]  # (minus minus)
     else:
         inner = ("sum", (("-", quantity.tree),))
-    return _made(-quantity.value, quantity.deg, quantity.gram, inner, [quantity])
+    return _made(-quantity.value, quantity.deg, quantity.gram, inner, [quantity], quantity.dims)
 
 
 def plus(a, b):
@@ -156,7 +204,7 @@ def times(a, factor):
 
 
 def _angle(quantity, name):
-    if quantity.deg == 1 and quantity.gram == 0:
+    if quantity.deg == 1 and quantity.gram == 0 and quantity.dims in (None, units.dims_of("deg")):
         return math.radians(quantity.value)
     if quantity.deg == 0 and quantity.value == 0:
         return 0.0
@@ -164,7 +212,7 @@ def _angle(quantity, name):
 
 
 def _alike(values, name):
-    if len({(v.deg, v.gram) for v in values}) > 1:
+    if _other_kind(values):
         raise Trouble("The values in %s() are of different kinds." % name)
 
 
@@ -178,12 +226,18 @@ def call(name, values):
     if (wanted is None and not values) or (wanted is not None and len(values) != wanted):
         raise Trouble("%s() takes %s." % (name, "two values" if wanted == 2 else "one value"))
     first, deg, gram = values[0], 0, 0
+    known = first.dims is not None
+    dims = units.NONE if known else None
     numbers = [v.value for v in values]
     try:
         if name in ("min", "max"):
             _alike(values, name)
-            value, deg, gram = (min if name == "min" else max)(numbers), first.deg, first.gram
+            first = _like(values)
+            value, deg, gram, dims = (min if name == "min" else max)(numbers), first.deg, first.gram, first.dims
         elif name in ("abs", "floor", "ceil", "round"):
+            if known and name != "abs" and first.dims != units.NONE:
+                raise Trouble("%s() takes a plain number, not %s: divide by the unit it counts in." % (name, unit_words(first)))
+            dims = first.dims
             does = {"abs": abs, "floor": math.floor, "ceil": math.ceil, "round": _round}[name]
             value, deg, gram = float(does(numbers[0])), first.deg, first.gram
         elif name == "sqrt":
@@ -192,18 +246,26 @@ def call(name, values):
             if first.deg % 2 or first.gram % 2:
                 raise Trouble("This takes the square root of %s." % unit_words(first))
             value, deg, gram = math.sqrt(first.value), first.deg // 2, first.gram // 2
+            if known:
+                if any(d % 2 for d in first.dims):
+                    raise Trouble("This takes the square root of %s." % unit_words(first))
+                dims = tuple(d // 2 for d in first.dims)
+                if units.scaled(first.dims) != 2 * units.scaled(dims):
+                    raise Trouble("This square root of %s is not converted." % unit_words(first))
         elif name in ("sin", "cos", "tan"):
             value = getattr(math, name)(_angle(first, name))
         elif name == "atan2":
             _alike(values, name)
             value, deg = math.degrees(math.atan2(*numbers)), 1
+            dims = units.dims_of("deg") if _like(values).dims is not None else None
         else:
-            if first.deg or first.gram:
+            if first.deg or first.gram or first.dims not in (None, units.NONE):
                 raise Trouble("%s() needs a plain number." % name)
             value, deg = math.degrees(getattr(math, name)(first.value)), 1
+            dims = units.dims_of("deg") if known else None
     except (ValueError, OverflowError):
         raise Trouble("%s(%g) has no result." % (name, first.value))
-    return _made(value, deg, gram, ("call", name, tuple(v.tree for v in values)), values)
+    return _made(value, deg, gram, ("call", name, tuple(v.tree for v in values)), values, dims)
 
 
 FUNCTIONS = "min max abs sqrt sin cos tan asin acos atan atan2 floor ceil round".split()
@@ -212,8 +274,11 @@ FUNCTIONS = "min max abs sqrt sin cos tan asin acos atan atan2 floor ceil round"
 def pick(items, index):
     """The value of a list of numbers at a place that a param may choose."""
     chosen = items[int(index.value)]
+    if chosen.dims is not None and not _other_kind(items):
+        kind = _like(items)
+        chosen = Quantity(chosen.value, kind.deg, kind.gram, chosen.tree, dims=kind.dims)
     tree = ("pick", index.tree, tuple(i.tree for i in items))
-    return _made(chosen.value, chosen.deg, chosen.gram, tree, list(items) + [index])
+    return _made(chosen.value, chosen.deg, chosen.gram, tree, list(items) + [index], chosen.dims)
 
 
 # ---- how a tree is written

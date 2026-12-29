@@ -10,7 +10,7 @@ a thousand faces) runs in path 6.
 
 Path 1, a long read-only call: the window repaints and shows "AI: working on inspect_design
   (N s)" with Stop (on the screen, not only in the widget), the seconds go up; a click in the
-  3D view, Ctrl+Z and a click on the ribbon change nothing (refused, the line says so); a
+  3D view, Ctrl+Y and a click on the ribbon change nothing (refused, the line says so); a
   recovery copy due every second is not written during the call (and is right after it);
   closing the main window is refused; the AI app gets progress notifications for its token;
   Stop ends the call at its next safe point: "Stopped ... Nothing was changed.", the line and
@@ -22,6 +22,9 @@ Path 3, the AI app cancels a long read-only call (notifications/cancelled): Fiss
 Path 4, a call that comes while a long one runs is answered at once that Fission 180 is busy,
   with what the long one is doing.
 Path 5, after all that a call runs as before and the window takes clicks again.
+Path 7, Undo during a call: Ctrl+Z stops a check (which changes nothing) and then takes the
+  design's last step back; a click on the Undo button during a change takes back that change,
+  and only it.
 Path 6, a real long tool keeps the window alive too: check_design of a plate with 400 holes
   pumps (its own safe points), and its answer is the normal one.
 """
@@ -35,6 +38,8 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from Fission180Tests.gui import harness as h
 from PySide6 import QtCore, QtGui, QtTest, QtWidgets
+
+from fission180 import commands
 
 LONG_S = 6.0
 s = {"ticks": [], "slow": {}}
@@ -330,8 +335,8 @@ def p1_long_read_only_call():
             _click(view)
             seen["tabs"].append(_front())
             QtTest.QTest.keyClick(
-                Gui.getMainWindow().windowHandle(), QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier
-            )
+                Gui.getMainWindow().windowHandle(), QtCore.Qt.Key_Y, QtCore.Qt.ControlModifier
+            )  # (Ctrl+Z does stop it: path 7)
             seen["tabs"].append(_front())
             ribbon = _ribbon_button()
             seen["ribbon"] = ribbon.objectName() if ribbon is not None else None
@@ -399,7 +404,7 @@ def p1_long_read_only_call():
     h.check("P1 paint events came during the call", stats["paints"] > 0, stats)
     h.check("P1 timers waited during the call", stats["timers_held"] > 0, stats)
     h.check(
-        "P1 the click in the 3D view, Ctrl+Z and the ribbon click were refused",
+        "P1 the click in the 3D view, Ctrl+Y and the ribbon click were refused",
         stats["presses_dropped"] >= 4 and seen.get("selection") == seen.get("selection_before"),
         (stats, seen.get("selection_before"), seen.get("selection")),
     )
@@ -612,6 +617,98 @@ def p4_a_call_while_busy():
     )
 
 
+# -- Path 7 -------------------------------------------------------------------------------------
+def _undone_while(tool, press, **slow):
+    """(the answer, how long it took) of a long call during which the person asks for Undo."""
+    from fission180.ai import alive
+
+    seen = {}
+
+    def tick(call):
+        if time.monotonic() - call["started"] > 1.0 and "undo" not in seen:
+            seen["undo"] = True
+            press()
+            seen["line"] = _bar().label.text()
+
+    _slow(tool, LONG_S * 3, **slow)
+    alive.TEST_TICK = tick
+    began = time.monotonic()
+    try:
+        answer = s["mcp"].request("tools/call", {"name": tool, "arguments": {}})
+    finally:
+        alive.TEST_TICK = None
+        _fast_again()
+    took = time.monotonic() - began
+    text = text_of(answer)
+    h.check("P7 Undo stops %s at its next safe point" % tool, took < LONG_S * 2, took)
+    h.check(
+        "P7 ... the AI is told that the person did it",
+        "Stopped after" in text and "the person pressed Undo" in text,
+        text[:300],
+    )
+    h.check("P7 ... and the line says it", "for Undo" in seen.get("line", ""), seen.get("line"))
+
+
+def p7_undo_during_a_check():
+    def press():
+        QtTest.QTest.keyClick(
+            Gui.getMainWindow().windowHandle(), QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier
+        )
+
+    doc = App.ActiveDocument
+    s["p7"] = list(doc.UndoNames)
+    h.check("P7 there is a step to take back", len(s["p7"]) > 0, s["p7"])
+    _undone_while("inspect_design", press)
+
+
+p7_undo_during_a_check.timeout_s = 120
+p7_undo_during_a_check.done = lambda: list(App.ActiveDocument.UndoNames) == s["p7"][1:]
+p7_undo_during_a_check.done_what = "the design's last step taken back after the stopped check"
+
+
+def p7_back_again():
+    from fission180 import sketch_mode
+
+    h.check("P7 ... Ctrl+Z then took the last step back", App.ActiveDocument.RedoNames[:1] == s["p7"][:1])
+    sketch_mode._run_shortcut("Std_Redo")
+
+
+p7_back_again.done = lambda: list(App.ActiveDocument.UndoNames) == s["p7"]
+p7_back_again.done_what = "that step brought back"
+
+
+def _undo_button():
+    for button in Gui.getMainWindow().findChildren(QtWidgets.QToolButton):
+        if button.property("fission180Icon") == "qa_undo" and button.isVisible():
+            return button
+    return None
+
+
+def p7_undo_during_a_change():
+    from fission180 import bodies
+
+    s["p7_bodies"] = [b.Name for b in bodies.list_bodies(App.ActiveDocument)]
+    s["p7_told"] = []
+    s["p7_tell"] = commands.tell
+    commands.tell = lambda text, *a, **k: (s["p7_told"].append(text), s["p7_tell"](text, *a, **k))[1]
+    _undone_while("new_body", lambda: _click(_undo_button()), make_body=True)
+
+
+p7_undo_during_a_change.timeout_s = 120
+p7_undo_during_a_change.done = lambda: any("Undone" in t for t in s["p7_told"])
+p7_undo_during_a_change.done_what = "the word that the AI's step was undone"
+
+
+def p7_only_that():
+    from fission180 import bodies
+
+    commands.tell = s["p7_tell"]
+    doc = App.ActiveDocument
+    after = [b.Name for b in bodies.list_bodies(doc)]
+    h.check("P7 the half-made body is gone", after == s["p7_bodies"], (s["p7_bodies"], after))
+    h.check("P7 ... and no step before it", list(doc.UndoNames) == s["p7"], list(doc.UndoNames)[:4])
+
+
 # -- Path 5 -------------------------------------------------------------------------------------
 def p5_back_to_normal():
     answer = s["mcp"].request("tools/call", {"name": "get_design", "arguments": {}})
@@ -726,6 +823,10 @@ h.run(
         p2_stop_a_change,
         p3_the_ai_app_cancels,
         p4_a_call_while_busy,
+        p7_undo_during_a_check,
+        p7_back_again,
+        p7_undo_during_a_change,
+        p7_only_that,
         p5_back_to_normal,
         p6_a_real_long_tool,
         stop,

@@ -15,7 +15,7 @@ import stat
 import zipfile
 
 from . import text as text_
-from .text import MAX_TEXT, VERSION, Trouble
+from .text import FIRST_LINE, MAX_TEXT, Trouble
 
 MAX_ALL = 5000000  # bytes of all files together
 MAX_ENTRIES = 2000  # files looked at in a folder or a zip
@@ -148,7 +148,7 @@ class _Taken:
         source = source.replace("\r\n", "\n").replace("\r", "\n")  # (the same files saved on Windows are the same)
         said = text_.version(source)
         if said is None:
-            self.leave(name, 'It is not a Partdown file: its first line is not "partdown %s".' % VERSION)
+            self.leave(name, "It is not a Partdown file: its first line is not %s." % FIRST_LINE)
             return
         if not name.lower().endswith((".part", ".asm")):
             kind = re.search(r"^[ \t]*(part|assembly)\b", source, re.MULTILINE)
@@ -414,7 +414,7 @@ def _one(path):
     base = os.path.basename(path)
     source = _decoded(_bytes(os.path.realpath(path), MAX_TEXT * 4), base)
     if text_.version(source) is None:
-        raise Refused('%s is not a Partdown file: its first line is not "partdown %s".' % (base, VERSION))
+        raise Refused("%s is not a Partdown file: its first line is not %s." % (base, FIRST_LINE))
     first = plain_name(base)
     out.add(first, source)
     main = next(iter(out.files))

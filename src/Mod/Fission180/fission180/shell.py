@@ -391,6 +391,7 @@ def _enable():
     _safely(lambda: __import__("fission180.titlebar_ui").titlebar_ui.enable())
     # "Opening Drone (12 s)": what Fission 180 is doing while its window cannot answer.
     _safely(lambda: __import__("fission180.busy").busy.install())
+    _safely(lambda: __import__("fission180.hands_off").hands_off.install())
     log("interface on")
 
 

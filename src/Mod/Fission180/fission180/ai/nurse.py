@@ -28,6 +28,7 @@ from fission180.ai import bridge_core, journal  # noqa: E402
 
 LOOK = 0.1
 GRACE = 1.0  # seconds a call has to stop by itself
+GRACE_READS = 5.0  # one that changes nothing (a check): a new window takes a big design longer
 SILENT = 10.0
 START = 120.0  # seconds a new window has to be ready
 TRIES = 3  # times a new window is started: right after the old one was ended the screen may
@@ -74,7 +75,8 @@ class Nurse:
         if stop is not None and call is None:
             forget(self.folder, "stop.json")
         elif stop is not None and stop.get("id") in (None, call["id"]):
-            if call.get("covered") and time.time() - stop.get("at", 0) > GRACE:
+            grace = GRACE_READS if call.get("reads") else GRACE
+            if call.get("covered") and time.time() - stop.get("at", 0) > grace:
                 self._end(window)
                 if read(self.folder, "running.json") is None:
                     write(self.folder, "running.json", call)  # (over in that very moment)

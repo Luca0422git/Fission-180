@@ -106,24 +106,32 @@ def calculating_text(tool, facts):
     done."""
     return (
         "%s was not done: %s, and Fission 180 does one thing at a time. Ask again later, or call "
-        "undo: it stops %s and leaves the design as it was before it."
-        % (tool, _runs(facts), facts["tool"])
+        "undo: it stops %s%s." % (tool, _runs(facts), facts["tool"], _undo_then(facts))
     )
+
+
+def _undo_then(facts):
+    """What an undo does once it has stopped the call that runs. A check has changed nothing: then
+    undo does what it always does (until 2026-12-28 it only said "Stopped")."""
+    if facts.get("reads"):
+        return ", then takes back the last change of the design (redo brings that back)"
+    return " and leaves the design as it was before it"
 
 
 def still_text(facts):
     """(The MCP server) The answer of a call that is not finished, before the AI app gives up."""
     return (
         "Not finished yet: %s, and it goes on. Call it again with the same arguments to wait for "
-        "its result (it is not done twice), or call undo to stop it: the design is then as it "
-        "was before it. Tell the person when it takes minutes." % _runs(facts)
+        "its result (it is not done twice), or call undo: it stops %s%s. Tell the person when it "
+        "takes minutes." % (_runs(facts), facts["tool"], _undo_then(facts))
     )
 
 
 def not_stopped_text(facts):
     return (
-        "%s was asked to stop but sits in one long geometry calculation inside the window: it "
-        "stops when that is over. The person can also end Fission 180 there." % facts["tool"]
+        "Nothing was undone yet: %s was asked to stop but sits in one long geometry calculation, "
+        "and stops when that is over. Call undo again then. (The person can also end Fission 180 "
+        "there.)" % facts["tool"]
     )
 
 

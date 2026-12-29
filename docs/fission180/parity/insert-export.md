@@ -384,7 +384,7 @@ export. Fusion has no such command (its nearest is File > Export, one format at 
 ## Partdown designs (track partdown): text files that come in with their timeline
 
 Partdown is a text format for parametric CAD: a design is a few files, `*.part` and
-`*.asm` (often with `.txt` behind it), each with `partdown 2` as its first line. Fusion has no such
+`*.asm` (often with `.txt` behind it), each with `partdown 2` or `partdown 3` as its first line. Fusion has no such
 import; Fission 180 follows its own paths for STEP files. The plan of the work: `dev/briefs/partdown.md`.
 
 | Way in | What happens |

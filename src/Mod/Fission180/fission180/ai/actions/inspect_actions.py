@@ -424,8 +424,10 @@ def interference(ctx, args):
             )
     if len(found) < 2:
         raise UserError(analysis.TOO_FEW + note)
-    shapes = [bodies.global_shape(b) for b in found]
+    from ... import overlap_look
     from .. import assembly_facts, overlap_facts, thread_facts
+
+    shapes = [overlap_look.of_body(b) for b in found]
 
     # (two threads made for each other: whether they mesh, and at which angle, is worked out)
     mates = thread_facts.pairs(found, bool(args.get("bodies")) or len(found) == 2)
@@ -468,6 +470,7 @@ def interference(ctx, args):
         where = overlap_facts.words(row)
         if where:
             text += " %s and %s%s." % (row["body1"], row["body2"], where)
+    note += overlap_facts.not_looked(rows)
     text += assembly_facts.gaps_text(near)
     out = {"pairs": rows}
     if threads:

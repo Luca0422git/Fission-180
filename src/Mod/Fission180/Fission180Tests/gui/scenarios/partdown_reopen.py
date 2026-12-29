@@ -2,7 +2,8 @@
 """A Partdown design saved and opened again in the window: a part whose sketch has three crossing shapes, all of them
 taken (FreeCAD misses one of its areas, so Fission 180 makes them), beside a second part. All its bodies are in
 components, so the window gives it its Origin and computes that; steps that take the areas of such a sketch were computed
-too early then and stayed red (2026-12-24)."""
+too early then and stayed red (2026-12-24). So did they when something computed the design right after it opened, as
+linked copies do (2026-12-29)."""
 
 import os
 import tempfile
@@ -107,8 +108,21 @@ def looked():
     h.check("it has nothing to save", not Gui.ActiveDocument.Modified)
     h.check("each formula is there", s["formulas"] and formulas() == s["formulas"], (s["formulas"], formulas()))
     h.shot("reopened")
+    App.closeDocument(App.ActiveDocument.Name)
+
+
+def opened_and_computed():
+    doc = App.openDocument(s["path"])
+    lost = [o.Label for o in doc.Objects if "Touched" in o.State]
+    h.check("FreeCAD lost areas while it read the file", lost, lost)
+    doc.recompute()  # (at once: before any timer)
+    h.check("no step fails that is computed at once", not bad(), bad())
+
+
+def looked_again():
     from fission180 import parameters
 
+    h.check("... nor later", not bad(), bad())
     parameters.set_user(App.ActiveDocument, "arm", "5 mm")
     App.ActiveDocument.recompute()
 
@@ -118,4 +132,4 @@ def changed():
     App.removeDocumentObserver(s["watch"])
 
 
-h.run("partdown_reopen", [setup, thicker, saved, opened, looked, changed], paced_by="state")
+h.run("partdown_reopen", [setup, thicker, saved, opened, looked, opened_and_computed, looked_again, changed], paced_by="state")

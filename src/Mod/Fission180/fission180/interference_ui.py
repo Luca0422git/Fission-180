@@ -8,6 +8,8 @@ the result in the browser's Analysis folder (eye to show / hide); it is computed
 the model changes. Select it in the browser and run Interference again to change it. Cancel /
 Esc leave nothing.
 """
+import time
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -18,6 +20,26 @@ from .neon_scene_core import Live
 
 RED = Live((0.92, 0.20, 0.18), "cut")
 CONTACT = (0.98, 0.65, 0.20)
+AT_ONCE_S = 0.25  # so long an overlap is drawn before anything else goes on ...
+SLICE_S = 0.08  # ... then in slices, with the window living between them
+PAUSE_MS = 10
+SHOW_S = 1.0  # what is ready appears so often
+
+
+def _triangles(piece):
+    """(points, triangles) of one overlap. (Shape.tessellate makes a hundred times as many of a thin curved face.)"""
+    size = max(0.01, piece.BoundBox.DiagonalLength / 300.0)
+    try:
+        import MeshPart
+
+        points, triangles = MeshPart.meshFromShape(
+            Shape=piece, LinearDeflection=size, AngularDeflection=0.5, Relative=False
+        ).Topology
+        if triangles:
+            return points, triangles
+    except Exception:
+        pass
+    return piece.tessellate(size)
 
 
 def _units(doc):
@@ -51,42 +73,74 @@ class ViewProviderInterference:
         self._update(vobj.Object)
 
     def _update(self, obj):
-        from pivy import coin
-
+        """Draw the overlaps: what a moment allows at once, the rest while the window lives. (A big design has
+        thousands of pieces: the window stood still for minutes after the list was there, 2026-12-29.)"""
+        self.drawing = None  # (an earlier drawing ends)
         try:
             self.content.removeAllChildren()
             shape = obj.Overlap
             if shape is None or shape.isNull():
                 return
-            for solid in shape.Solids:
-                for face in solid.Faces:
-                    self._face(coin, face, RED, 0.35)
-            if not shape.Solids:
-                for face in shape.Faces:
-                    self._face(coin, face, CONTACT, 0.2)
+            pieces, look = (shape.Solids, (RED, 0.35)) if shape.Solids else (shape.Faces, (CONTACT, 0.2))
+            self._material(*look)
+            self.drawing = {"obj": obj, "pieces": iter(pieces), "ready": [], "shown": time.monotonic()}
+            self._draw(self.drawing, AT_ONCE_S)
         except Exception as exc:
+            self.drawing = None
             warn("Interference display: %s" % exc)
 
-    def _face(self, coin, face, color, transparency):
-        points, triangles = face.tessellate(max(0.01, face.BoundBox.DiagonalLength / 300.0))
-        if not triangles:
-            return
-        sep = coin.SoSeparator()
+    def _draw(self, drawing, budget=SLICE_S):
+        try:
+            if self.drawing is not drawing or not hole_common.alive(drawing["obj"]):
+                return  # (computed again, or gone: Cancel, Undo, a closed design)
+            until, over = time.monotonic() + budget, False
+            while not over and time.monotonic() < until:
+                piece = next(drawing["pieces"], None)
+                if piece is None:
+                    over = True
+                else:
+                    drawing["ready"].append(_triangles(piece))
+            now = time.monotonic()
+            if over or budget == AT_ONCE_S or now - drawing["shown"] > SHOW_S:  # (each time draws the whole view)
+                self._show(drawing["ready"])
+                drawing["ready"], drawing["shown"] = [], now
+            if over:
+                self.drawing = None
+            else:
+                QtCore.QTimer.singleShot(PAUSE_MS, lambda: self._draw(drawing))
+        except Exception as exc:
+            self.drawing = None
+            warn("Interference display: %s" % exc)
+
+    def _material(self, color, transparency):
+        from pivy import coin
+
         material = coin.SoMaterial()
         material.diffuseColor.setValue(*color)
         material.emissiveColor.setValue(*[c * 0.5 for c in color])
         material.transparency.setValue(transparency)
         hints = coin.SoShapeHints()
         hints.vertexOrdering = coin.SoShapeHints.UNKNOWN_ORDERING
+        self.content.addChild(material)
+        self.content.addChild(hints)
+
+    def _show(self, meshes):
+        """One node for all these pieces."""
+        from pivy import coin
+
+        points, index = [], []
+        for corners, triangles in meshes:
+            first = len(points)
+            points += [(p.x, p.y, p.z) for p in corners]
+            for a, b, c in triangles:
+                index += [first + a, first + b, first + c, -1]
+        if not index:
+            return
+        sep = coin.SoSeparator()
         coords = coin.SoCoordinate3()
-        coords.point.setValues(0, len(points), [(p.x, p.y, p.z) for p in points])
+        coords.point.setValues(0, len(points), points)
         faces = coin.SoIndexedFaceSet()
-        index = []
-        for a, b, c in triangles:
-            index += [a, b, c, -1]
         faces.coordIndex.setValues(0, len(index), index)
-        sep.addChild(material)
-        sep.addChild(hints)
         sep.addChild(coords)
         sep.addChild(faces)
         self.content.addChild(sep)
@@ -236,9 +290,14 @@ class InterferencePanel(bodypick.BodyPickPanel):
             analysis.set_bodies(self.target, self.picked)
             if bool(self.target.IncludeCoincident) != self.coincident.isChecked():
                 self.target.IncludeCoincident = self.coincident.isChecked()
-        with contact_progress.window():
+        with contact_progress.window(analysis.COMPARING):
             preview.recompute(self.doc)
         problem = analysis.problem(self.target) or preview.failure(self.target)
+        if not problem and analysis.left_out(self.target):  # (never "no interference" without a comparison)
+            red = analysis.with_red_steps(self.target)
+            problem = "The bodies were not compared. " + (
+                "Mend the red step in %s first." % ", ".join(red) if red else "Press Compute again."
+            )
         if problem:
             self.table.clear()
             self.say(problem)
@@ -266,10 +325,8 @@ class InterferencePanel(bodypick.BodyPickPanel):
         problem = analysis.problem(self.target) if self.target is not None else ""
         if problem:
             self.say(problem)
-        elif found:
-            self.hint("%d interference%s found." % (len(found), "" if len(found) == 1 else "s"))
         else:
-            self.hint("No interference: the bodies do not overlap.")
+            self._show_results_hint()
 
     def rows(self):
         return [
@@ -341,9 +398,15 @@ class InterferencePanel(bodypick.BodyPickPanel):
     def _show_results_hint(self):
         found = analysis.results(self.target) if self.target is not None else []
         if found:
-            self.hint("%d interference%s found." % (len(found), "" if len(found) == 1 else "s"))
+            text = "%d interference%s found." % (len(found), "" if len(found) == 1 else "s")
         else:
-            self.hint("No interference: the bodies do not overlap.")
+            text = "No interference: the bodies do not overlap."
+        red = analysis.with_red_steps(self.target) if self.target is not None else []
+        if red:
+            has = "has" if len(red) == 1 else "have"
+            self.say("%s But %s %s a red step: compared without that step." % (text, ", ".join(red), has))
+        else:
+            self.hint(text)
 
     def schedule(self):
         pass  # nothing previews by itself: Compute does

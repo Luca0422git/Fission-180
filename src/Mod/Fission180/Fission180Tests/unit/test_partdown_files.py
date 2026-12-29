@@ -159,7 +159,7 @@ class WaysIn(Folder):
         self.refused({}, "no Partdown file")
 
     def test_another_version_is_refused_when_it_is_read(self):
-        self.put("a.part", PEG.replace("partdown 2", "partdown 3"))
+        self.put("a.part", PEG.replace("partdown 2", "partdown 4"))
         found = plan.make(files.read(self.top))["findings"]
         self.assertEqual(found[0]["level"], "refused")
         self.assertIn("3", found[0]["reason"])

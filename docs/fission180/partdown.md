@@ -3,7 +3,7 @@
 When you ask Claude for a part or a machine in the Claude app, it can write the design as text files (`.part` for a part, `.asm` for an
 assembly, often with `.txt` behind it). Fission 180 makes a real design of them: a component for each part, sketches, a timeline you
 can edit, parameters, joints with their limits, colours and materials. It is not a finished block like a STEP file: change a parameter
-or open a step, and the design follows.
+or open a step, and the design follows. Versions 2 and 3 of the format are read (the first line of each file says which one it is).
 
 ## Bringing one in
 
@@ -21,7 +21,8 @@ whole import out again.
 
 ## When something cannot be converted
 
-Fission 180 never guesses. A part with a line it cannot convert stops before that line and is marked as unfinished; the other parts come in.
+Fission 180 does not guess in silence. Where the text leaves something open that hardly changes the shape (how strongly a curve goes on
+from the one before it), it picks the plain answer and a note names the line. A part with a line it cannot convert stops before that line and is marked as unfinished; the other parts come in.
 
 **Tip:** put the design's STEP file into the same folder or `.zip`. A part that cannot be built then has its finished shape from there,
 named "(no timeline)".
