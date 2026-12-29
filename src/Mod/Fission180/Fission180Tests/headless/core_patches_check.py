@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #53), in
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54), in
 real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -972,6 +972,22 @@ def names_of_copies():
     App.closeDocument(doc.Name)
 
 
+# -- 54 ------------------------------------------------------------------------------------------
+def names_from_the_start():
+    """#54: the faces, edges and corners of a step have the same names after its first computing as
+    after every later one (some had a number too many, so what was put on a new face held a name that
+    was gone after the next computing)."""
+    doc, _body_, _fillet, first = _named_design()
+    exact = built("2026/12/29 17:30")
+    steps = [o for o in doc.Objects if first.get(o.Name) and o.TypeId != "PartDesign::Body"]
+    _print(len(steps) >= 7, "first names: %d steps have some" % len(steps))
+    for obj in steps:
+        now, then = _names(obj), first[obj.Name]
+        other = sum(len(set(then[n].items()) - set(now[n].items())) for n in now)
+        _print(not exact or other == 0, "first names: %s, %d differ later" % (obj.Name, other))
+    App.closeDocument(doc.Name)
+
+
 def _turned(parts, turn):
     for part in parts:
         copy = part.copy()
@@ -996,6 +1012,7 @@ CASES = (
     copies_are_exact,
     solids_inside_out,
     names_of_copies,
+    names_from_the_start,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
