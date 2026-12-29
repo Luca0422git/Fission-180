@@ -174,6 +174,29 @@ def auto_operation(base, ref, options):
     return "join" if gap <= max(out, inward, along / 2.0) + 1e-6 else "new_body"
 
 
+def _in(shape, point):
+    return bool(shape.isInside(point, 1e-6, True))
+
+
+def _points_in(shape, points, line):
+    """(how many of `points`, the corners of `line`, lie in the solid or on it; how far the line is from it, None:
+    not asked). Asking the kernel for a point takes 10 ms in a part of a few hundred faces, and a coil lying against
+    a wall has all its points too near for the triangles: where the line crosses no face, one tells it for all."""
+    from . import reach_look
+
+    unsure = []
+    inside = reach_look.holds(shape, points, lambda _solid, point: unsure.append(point))
+    gap = None
+    if unsure and not inside:
+        gap = shape.distToShape(line)[0]
+        if gap > 1e-5:  # it crosses no face: all of it is out, or all in (the gap is then the one to the skin)
+            if not _in(shape, unsure[0]):
+                return 0, gap
+            if len(unsure) == len(points):
+                return len(points), gap
+    return inside + sum(_in(shape, point) for point in unsure), gap
+
+
 def auto_into(doc, ref, options, lead=None):
     """The coil's answer for the operation its dialog proposes (extrude_bodies.auto_into's
     shape: operation, [bodies it goes into, most first], [bodies of the active component it
@@ -183,7 +206,7 @@ def auto_into(doc, ref, options, lead=None):
     auto_operation (a swept helix is slow to build at every change)."""
     import Part
 
-    from . import bodies, components, extrude_bodies, reach_look, shape_checks
+    from . import bodies, components, extrude_bodies, shape_checks
     from . import extrude_bodies_core as core
 
     points = helix_points(ref, with_defaults(options), count=120)
@@ -199,12 +222,13 @@ def auto_into(doc, ref, options, lead=None):
                 continue
             if not shape_checks.box(shape).intersect(near):
                 continue
-            inside = reach_look.holds(shape, points, lambda solid, p: solid.isInside(p, 1e-6, True))
+            inside, gap = _points_in(shape, points, line)
             if inside:
                 shared.append((body, float(inside)))
                 touching.append(body)
-            elif components.may_change(body, lead=lead) and shape.distToShape(line)[0] <= reach:
-                touching.append(body)
+            elif components.may_change(body, lead=lead):
+                if (shape.distToShape(line)[0] if gap is None else gap) <= reach:
+                    touching.append(body)
         except Exception:
             continue
     joinable = extrude_bodies._joinable(touching, lead)
