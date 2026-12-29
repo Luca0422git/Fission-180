@@ -12,6 +12,10 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 **Big designs, fourth round:** the headset, Undo and Redo while you sketch, assemblies, drawings and STEP files. Only Fission 180's own files changed.
 
+### Fixed: Fission 180 closed by itself
+
+- **Shell:** on some parts a wall that could not be made properly closed the whole program. The dialog says now that this thickness does not work.
+
 ### Fixed: slow in the headset (Quest and PC)
 
 - **A jerk every few seconds in a big design.** VR looked through the whole design for handles and sizes each time something in it had changed, a tenth of a
