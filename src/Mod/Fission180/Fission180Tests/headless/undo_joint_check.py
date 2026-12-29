@@ -239,6 +239,75 @@ def out_of_date_before(all_along=False):
         App.closeDocument(doc.Name)
 
 
+def edited():
+    """An early step is edited from the timeline, the marker rolled to it meanwhile: Cancel, and OK with nothing
+    changed, build nothing and leave no undo step. A change is built once, and undone without building."""
+    from fission180 import direct, edit_rollback, preview, undo_fast
+
+    doc = App.newDocument("Edited")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    steps = [body.newObject("PartDesign::AdditiveBox", "Step%d" % i) for i in range(4)]
+    for i, box in enumerate(steps):
+        box.Length = 10 + 5 * i
+    direct.settings(doc, create=True)  # (where the marker stands is kept in it)
+    doc.recompute()
+
+    class Built:
+        names = []
+
+        def slotRecomputedObject(self, obj):
+            if obj.isDerivedFrom("PartDesign::Feature"):
+                self.names.append(obj.Name)
+
+    def dialog(change=None, abort=False):
+        doc.openTransaction("Edit a step")
+        edit_rollback._PENDING[doc.Name] = "Step1"
+        edit_rollback.take(doc)
+        preview.hold(doc)
+        del Built.names[:]
+        if change is not None:
+            steps[1].Width = change
+        rolled = body.Tip.Name
+        preview.recompute(doc)
+        preview.end_transaction(doc, abort=abort)
+        if abort:
+            preview.recompute(doc)
+        return rolled
+
+    built = Built()
+    App.addDocumentObserver(built)
+    try:
+        for again in ("", ", once more"):
+            size, count = body.Shape.Volume, doc.UndoCount
+            for what, args in (
+                ("Cancel", {"abort": True}),
+                ("OK with nothing changed", {}),
+                ("OK with the same value written", {"change": steps[1].Width}),
+            ):
+                rolled = dialog(**args)
+                _print(rolled == "Step1", "%s%s: the marker stood at the step" % (what, again), rolled)
+                _print(not built.names, "...no step is built", built.names)
+                now = (body.Tip.Name, body.Shape.Volume, doc.UndoCount)
+                _print(now == ("Step3", size, count), "...and all is as it was, the undo list too", now)
+                left = [o.Name for o in doc.Objects if "Touched" in o.State or "Invalid" in o.State]
+                _print(not left, "...nothing left to compute", left)
+            dialog(change=20)
+            _print(body.Shape.Volume > size + 1 and "Step3" in built.names, "a change%s is built" % again, built.names)
+            _print(doc.UndoCount == count + 1, "...as one undo step", doc.UndoNames)
+            dialog(change=30, abort=True)
+            _print("Step2" not in built.names and steps[1].Width == 20, "Cancel of a change%s" % again, built.names)
+            _print(body.Shape.Volume > size + 1, "...the part is as before the dialog", body.Shape.Volume)
+            del built.names[:]
+            doc.undo()
+            fast = undo_fast.settle_without_rebuild(doc)
+            _print(fast and not built.names, "the change%s undone: no step is built" % again, (fast, built.names))
+            _print(abs(body.Shape.Volume - size) < 1e-6 and body.Tip.Name == "Step3", "...the part is as it was")
+    finally:
+        App.removeDocumentObserver(built)
+        App.closeDocument(doc.Name)
+
+
 def lying():
     """An undo asks only the sketches and planes it can have reached to lie on their faces again."""
     from fission180 import undo_fast
@@ -351,4 +420,5 @@ def main():
     out_of_date_before()
     out_of_date_before(all_along=True)
     lying()
+    edited()
     print("\nundo joint check done %d" % _count[0], flush=True)

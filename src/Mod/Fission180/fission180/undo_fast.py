@@ -231,6 +231,8 @@ class Ledger:
         if entry is None:
             return
         self.decision = None
+        # (what waits for a compute now waits for one of the change that was just given up)
+        self.stale_before = self.stale_before & entry["dirty"]
         self._put_back(entry, start, restored, failed)
         self.decision["cancel"] = True
 
@@ -334,8 +336,10 @@ class Ledger:
                 continue  # (marked for a note about it, a name or that it is hidden: nothing to build)
             if not has_shape:
                 return "%s has no shape to put back" % name
-            if name not in d["restored"]:
+            if name not in d["restored"] and not d.get("cancel"):
                 return "the shape of %s was not put back" % name
+            # (a cancelled dialog: nothing was put back because nothing changed it, as with a step after the
+            # marker, which only waits. It is right as it was at the start; what was not is in `again`)
         return ""
 
 
@@ -360,7 +364,9 @@ def only_values(obj):
     """True for an object that holds values and builds nothing (VALUE_ONLY, VALUE_ONLY_TYPES)."""
     if obj.TypeId in VALUE_ONLY or getattr(obj, "Fission180Type", "") in VALUE_ONLY_TYPES:
         return True
-    return obj.TypeId == "App::FeaturePython" and "ObjectToGround" in obj.PropertiesList  # (a ground: a link, no more)
+    # (a ground: a link, no more; the design's settings, where the marker stands: direct.DesignSettings)
+    has = obj.PropertiesList if obj.TypeId == "App::FeaturePython" else ()
+    return "ObjectToGround" in has or "CaptureHistory" in has
 
 
 def ledger(doc_name):
