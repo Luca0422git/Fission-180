@@ -225,8 +225,32 @@ def check_component():
     App.closeDocument(doc.Name)
 
 
+def check_reads():
+    """What a deletion leaves broken is said from the timeline as its own panel reads it: once before, once after."""
+    from fission180 import bodies, deleted_need, doc_epoch, timeline_ops
+
+    doc_epoch.install()
+    doc = App.newDocument("Reads")
+    body = bodies.new_body(doc)
+    first = body.newObject("PartDesign::AdditiveBox", "First")
+    body.newObject("PartDesign::AdditiveCylinder", "Second")
+    doc.recompute()
+    real, reads = timeline_ops.snapshot, []
+    timeline_ops.snapshot = lambda *a, **k: reads.append(1) or real(*a, **k)
+    try:
+        timeline_ops.timeline(doc, deps=False)  # (the panel)
+        with deleted_need.watch(doc):
+            delete.delete_steps(doc, [first])
+            doc.recompute()
+        timeline_ops.timeline(doc, deps=False)
+        _print(len(reads) == 2, "the timeline is read once before a deletion and once after (%d)" % len(reads))
+    finally:
+        timeline_ops.snapshot = real
+    App.closeDocument(doc.Name)
+
+
 def main(timing=False):
-    for check in (check_memo, check_run, check_half, check_loft, check_component) + ((time_them,) if timing else ()):
+    for check in (check_memo, check_run, check_half, check_loft, check_component, check_reads) + ((time_them,) if timing else ()):
         try:
             check()
         except Exception as exc:
