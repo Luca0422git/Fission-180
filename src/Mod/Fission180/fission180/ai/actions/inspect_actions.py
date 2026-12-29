@@ -388,7 +388,13 @@ def center_of_mass(ctx, args):
     found = [b for b in _chosen_bodies(ctx, args) if bodies.has_solid(b)]
     if not found:
         raise UserError("There is no solid body to find the centre of mass of.")
-    shapes = [bodies.global_shape(b) for b in found]
+    from .. import progress
+
+    shapes = []
+    for k, body in enumerate(found):
+        progress.step("measuring the bodies", k, len(found))
+        shapes.append(bodies.placed_shape(body))
+        analysis.center_of_mass(shapes[-1:])  # (one at a time: what they come to is kept)
     densities = [analysis.density_of(b) for b in found]
     try:
         centre, volume = analysis.center_of_mass(shapes, densities)
@@ -495,22 +501,29 @@ def section_analysis(ctx, args):
         )
     except section.SectionError as exc:
         raise UserError(str(exc))
+    from .. import geometry_facts, progress
+
     rows = []
     total_kept = total_cap = 0.0
-    for body in bodies.solid_bodies(ctx.doc):
-        shape = bodies.global_shape(body)
-        kept = section.kept_volume(shape, place)
-        cap = sum(f.Area for f in section.cap_faces(shape, place))
+    solids, way = bodies.solid_bodies(ctx.doc), section.normal_of(place)
+    for k, body in enumerate(solids):
+        progress.step("cutting the bodies", k, len(solids))
+        shape = bodies.placed_shape(body)
+        if section.misses(shape.BoundBox, place):  # (most parts of a big design: nothing to cut)
+            here = (shape.BoundBox.Center - place.Base).dot(way) < 0
+            kept, cap = geometry_facts.volume(body.Shape) if here else 0.0, 0.0
+        else:
+            kept = section.kept_volume(shape, place)
+            cap = sum(f.Area for f in section.cap_faces(shape, place))
         total_kept += kept
         total_cap += cap
         rows.append(
             {"body": body.Name, "kept_volume_mm3": _round(kept), "cut_area_mm2": _round(cap)}
         )
-    normal = section.normal_of(place)
     return json_result(
         {
             "plane_point_mm": [_round(v) for v in place.Base],
-            "plane_normal": [_round(v) for v in normal],
+            "plane_normal": [_round(v) for v in way],
             "bodies": rows,
         },
         "Section: %.6g mm3 kept, %.6g mm2 of cut faces." % (total_kept, total_cap),

@@ -730,9 +730,13 @@ class SurfacePanel(BodyPanel):
             raise
         if self.step is not None and _alive(self.step):
             self._apply_formulas(self.step)
-        self.step = surface.build(self.kind, self.refs(), options, self.step)
+        self.step = surface.build(self.kind, self.refs(), options, self.step, live=self.live())
         self.target = self.step
         self._apply_formulas(self.step)
+
+    def live(self):
+        """How many seconds the bodies an Unstitch makes may take before OK (None: as many as it takes)."""
+        return None
 
     def hidden_numbers(self):
         """The numbers whose rows the choices hide (saved with the step: Change Parameters
@@ -2917,28 +2921,38 @@ class UnstitchPanel(SurfacePanel):
     kind = "unstitch"
     boxes = (("faces", "Faces/Bodies", "refs", ("face",), "Select faces"),)
     chain_boxes = ("faces",)
-    # more faces than this are not taken out before OK: each becomes a body of its own (with its origin and planes),
-    # which looks the same as before in the view, and one click with Chain Selection on takes every face of the part
-    # (hundreds of them: seconds in a big design for opening the dialog, and again for its Cancel)
-    MANY = 10
-    SLOW = 150  # ... and from here on OK is said to take its time
+    # Each face becomes a body of its own (with its origin and planes), and one click with Chain Selection on takes
+    # every face of the part: hundreds take minutes. They are shown leaving the body while they are made in this many
+    # seconds; more of them are made at OK, and the dialog says so.
+    LIVE_S = 0.5
+    SLOW_S = 30.0  # ... and from here on OK is said to take its time
     _finishing = False
+    _late = None  # (how many faces were too many, how long they take)
+    _held = False  # the picks wait for OK
+
+    def live(self):
+        return None if self._finishing else self.LIVE_S
 
     def apply(self):
         count = len(self.picks.get("faces") or [])
-        if count > self.MANY and not self._finishing and not self.missing():
-            self.drop_preview()
-            slow = "; this many can take minutes" if count > self.SLOW else ""
-            raise core.NeedsPick(
-                "%d faces are selected, and each becomes a body of its own. They are made when "
-                "you click OK%s. To take only the faces you click, "
-                "turn Chain Selection off and select again." % (count, slow)
-            )
-        super().apply()
+        if self._finishing or self.missing() or self._late is None or count < self._late[0]:
+            self._held = False
+            try:
+                return super().apply()
+            except surface.TakesLong as exc:
+                self._late = (count, exc.seconds)
+        self._held = True
+        self.drop_preview()
+        slow = "; this many can take minutes" if self._late[1] > self.SLOW_S else ""
+        raise core.NeedsPick(
+            "%d faces are selected, and each becomes a body of its own. They are made when "
+            "you click OK%s. To take only the faces you click, "
+            "turn Chain Selection off and select again." % (count, slow)
+        )
 
     def accept(self):
         self._finishing = True
-        self.dirty = self.dirty or self.step is None
+        self.dirty = self.dirty or self.step is None or self._held
         try:
             return super().accept()
         finally:

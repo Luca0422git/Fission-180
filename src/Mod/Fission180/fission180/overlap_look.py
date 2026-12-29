@@ -31,7 +31,7 @@ KEEP_PLACES = 400  # bodies at a place, with the boxes of their faces
 KEEP_WAYS = 60  # places of one pair (the steps of a motion study)
 SAME_PLACE = 1e-9  # mm, and for the turning
 COUNTS = {"kept": 0, "apart": 0, "inside": 0, "kernel": 0, "meshes": 0}
-_SHAPES = collections.OrderedDict()  # _Itself -> Known
+_SHAPES = collections.OrderedDict()  # shape_id.Itself -> Known
 _WRITTEN = collections.OrderedDict()  # what a shape is written as (hashed) -> Known
 _MEASURED = collections.OrderedDict()  # (Known's number, its place) -> body_gap.Measured
 _PAIRS = collections.OrderedDict()  # (Known's number, Known's number) -> [(matrix, options, result)]
@@ -60,7 +60,8 @@ class Known:
         Known._count += 1
         self.number = Known._count
         self.shape = shape.copy(False, False)
-        self._mesh = self._facts = self._corners = self._volume = self._winding = self._ends = self._free = None
+        self.meshed = None  # (`mesh`, once it was made: no triangles at all when it did not close)
+        self._facts = self._corners = self._volume = self._winding = self._ends = self._free = None
 
     @property
     def facts(self):
@@ -77,10 +78,10 @@ class Known:
     @property
     def mesh(self):
         """Its triangles (n, 3, 3), None when they do not close or are not all there."""
-        if self._mesh is None:
-            self._mesh = _triangles(self.shape)
+        if self.meshed is None:
+            self.meshed = _triangles(self.shape)
             COUNTS["meshes"] += 1
-        return self._mesh if len(self._mesh) else None
+        return self.meshed if len(self.meshed) else None
 
     @property
     def volume(self):
@@ -170,31 +171,12 @@ def _closed(faces, count):
     return bool((there == np.sort(sides[:, 1] * count + sides[:, 0])).all())
 
 
-class _Itself:
-    """The key of a shape wherever it stands. (Not shape_id: isSame also compares the places, and one that is set to
-    nothing is a new place to OpenCASCADE each time.)"""
-
-    __slots__ = ("shape", "number")
-
-    def __init__(self, shape):
-        self.shape = shape
-        self.number = hash((shape.Orientation,) + tuple(shape.countElement(k) for k in ("Face", "Edge", "Vertex")))
-
-    def __eq__(self, other):
-        return self.number == other.number and bool(self.shape.isPartner(other.shape))
-
-    def __hash__(self):
-        return self.number
-
-
 def known(shape):
     """(the Known of a shape wherever it stands, its placement)."""
-    import Part
+    from . import shape_id
 
-    place = App.Placement(shape.Placement)
-    own = Part.Shape(shape)
-    own.Placement = App.Placement()
-    key = _Itself(own)
+    own, place = shape_id.at_home(shape)
+    key = shape_id.Itself(own)
     found = _SHAPES.get(key)
     if found is None:
         found = _SHAPES[key] = _written(own)

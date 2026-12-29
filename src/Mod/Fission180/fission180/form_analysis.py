@@ -16,6 +16,8 @@ from . import form_subdiv as fs
 THICKNESS, CURVATURE, DISTANCE = KINDS = ("Thickness", "Curvature", "Distance to Mesh")
 MOST = 5000  # places a wall is measured from
 AT_ONCE = 512
+HEAP = 16  # triangles looked at together
+LOOKED = [0]  # (triangles the last thickness() held against a way in: a test counts them)
 RED, ORANGE, GREEN = (0.90, 0.16, 0.12), (0.98, 0.62, 0.10), (0.30, 0.72, 0.38)
 BLUE = (0.16, 0.38, 0.92)  # a hollow that bends too tightly
 GREY = (0.66, 0.72, 0.78)
@@ -36,6 +38,23 @@ class Surface:
         self.size = float(np.ptp(self.points[np.unique(q)], axis=0).max())
 
 
+def _heaps(middle, reach):
+    """Triangles (their middles, how far each reaches) in heaps of up to HEAP near each other: (the triangles in the
+    order of the heaps, where each heap begins, how many it has, its middle, how far it reaches)."""
+    at = middle - middle.min(axis=0)
+    at = (at * (1023.0 / max(float(at.max()), 1e-300))).astype(np.int64)
+    key = np.zeros(len(at), dtype=np.int64)
+    for bit in range(10):  # (the numbers x, y, z woven into one: near each other in space, near in the order)
+        for axis in range(3):
+            key |= ((at[:, axis] >> bit) & 1) << (3 * bit + axis)
+    order = np.argsort(key, kind="stable")
+    first = np.arange(0, len(order), HEAP)
+    many = np.diff(np.append(first, len(order)))
+    centre = np.add.reduceat(middle[order], first) / many[:, None]
+    far = np.linalg.norm(middle[order] - np.repeat(centre, many, axis=0), axis=1) + reach[order]
+    return order, first, many, centre, np.maximum.reduceat(far, first)
+
+
 def thickness(surface, places=None, ways=None):
     """For each place (default: every place of the surface) how thick the wall is under it, inf where the way in
     meets nothing (an open form). ways: outwards there."""
@@ -46,21 +65,31 @@ def thickness(surface, places=None, ways=None):
     a, b, c = (surface.points[corner[:, k]] for k in range(3))
     flat = np.cross(b - a, c - a)
     middle = (a + b + c) / 3
-    round_ = np.sqrt(np.max([((p - middle) ** 2).sum(1) for p in (a, b, c)], axis=0))
     out = np.full(len(places), np.inf)
     near = 1e-6 * surface.size
-    low, high = middle.astype(np.float32), (round_ * 1.001 + near).astype(np.float32) ** 2
-    square = (low**2).sum(1)
+    reach = np.sqrt(np.max([((p - middle) ** 2).sum(1) for p in (a, b, c)], axis=0)) * 1.001 + near
+    order, first, many, centre, wide = _heaps(middle, reach)
+    LOOKED[0] = 0
+    steep = 1e-12 * np.linalg.norm(flat, axis=1)
     for k in range(0, len(places), AT_ONCE):
         p, d = places[k:k + AT_ONCE], inward[k:k + AT_ONCE]
-        p4, d4 = p.astype(np.float32), d.astype(np.float32)
-        along = d4 @ low.T - (p4 * d4).sum(1)[:, None]
-        aside = square[None] - 2 * (p4 @ low.T) + (p4**2).sum(1)[:, None] - along**2
-        ray, tri = np.nonzero((aside < high[None]) & (along > -np.sqrt(high)[None]))
+        # the heaps a way in comes by, then the triangles of those it comes by
+        along = d @ centre.T - (p * d).sum(1)[:, None]
+        aside = (centre**2).sum(1)[None] - 2 * (p @ centre.T) + (p**2).sum(1)[:, None] - along**2
+        ray, heap = np.nonzero((aside < (wide**2 * (1 + 1e-9) + near**2)[None]) & (along > -wide[None]))
         if not len(ray):
             continue
+        each = many[heap]
+        LOOKED[0] += int(each.sum())
+        step = np.arange(each.sum()) - np.repeat(np.cumsum(each) - each, each)
+        tri, ray = order[np.repeat(first[heap], each) + step], np.repeat(ray, each)
+        way = middle[tri] - p[ray]
+        along = np.einsum("ij,ij->i", way, d[ray])
+        by = np.einsum("ij,ij->i", way, way) - along**2 < reach[tri] ** 2
+        by &= along > -reach[tri]
+        ray, tri = ray[by], tri[by]
         slope = (d[ray] * flat[tri]).sum(1)
-        on = slope > 1e-12 * np.linalg.norm(flat[tri], axis=1)  # (met from the inside)
+        on = slope > steep[tri]  # (met from the inside)
         ray, tri, slope = ray[on], tri[on], slope[on]
         far = ((a[tri] - p[ray]) * flat[tri]).sum(1) / slope
         spot = p[ray] + far[:, None] * d[ray]

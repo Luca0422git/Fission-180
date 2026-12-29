@@ -53,7 +53,6 @@ def repair(sketch):
     replacements = [
         Sketcher.Constraint("PointOnObject", geo, pos, curve) for _, geo, pos, curve in bad
     ]
-    for index, _, _, _ in sorted(bad, reverse=True):
-        sketch.delConstraint(index)
+    sketch.delConstraints(sorted({index for index, _, _, _ in bad}))
     sketch.addConstraint(replacements)
     return len(bad)

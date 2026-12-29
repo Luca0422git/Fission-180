@@ -2252,8 +2252,8 @@ def timeline(doc, deps=True):
     deps = deps or bool(_ONE_READ)
 
     def read():
-        features, tips = snapshot(doc, deps)
-        return core.build(features, tips, marker_note(doc))
+        what = snapshot(doc, deps) + (marker_note(doc),)
+        return _BUILT.ask(doc, what, lambda: core.build(*what), deps)
 
     found = _TIMELINES.ask(doc, read, deps)
     if _ONE_READ:
@@ -2262,6 +2262,7 @@ def timeline(doc, deps=True):
 
 
 _TIMELINES = change_log.Once(eyes=False)  # the timeline as last read (question: with deps)
+_BUILT = change_log.Same()  # ... and as last built: most changes change nothing a step says
 
 
 def look_again(doc, count=150):
@@ -2279,6 +2280,17 @@ def one_read():
     """In this block, which changes nothing in the design, its timeline is read once (an AI
     connector call asked for it two and three times in a row, 25 ms each at 80 steps)."""
     _ONE_READ.append({})
+    try:
+        yield
+    finally:
+        _ONE_READ.pop()
+
+
+@contextlib.contextmanager
+def marker_stays(doc):
+    """In this block, which moves no marker, the timeline (without deps) is the one it is now: each joint on a body
+    that is made asks which steps are after the marker, and read all of it."""
+    _ONE_READ.append({doc.Name: timeline(doc, deps=False)})
     try:
         yield
     finally:
@@ -2920,7 +2932,9 @@ def _failures_first(doc, off):
         while first["waits"]:
             with quiet():
                 changed = picks.put_back(doc) or picks.go_on_without(doc)
-            now = picks.state_of(doc) if changed else None
+            # (with the steps that fail: a chamfer that lost its edge and has it back has the picks it had when the
+            # fillet before it was put right, and went off without having been tried)
+            now = (picks.state_of(doc), frozenset(_errors(doc))) if changed else None
             if changed and now not in seen:
                 seen.add(now)
             elif off is not None and times < ONE_BY_ONE and off():
@@ -3997,6 +4011,9 @@ def delete_bodies(doc, names, transaction=True):
     if transaction:
         _transaction(doc, "Delete %s" % ", ".join(b.Label for b in targets[:3]))
     try:
+        # (while the bodies are whole and in their places: once a tool body's last step was out of it, the window's
+        # watch kept that step alone, where it stands without its body, and without a window nothing was kept)
+        _reroute_combines(doc, gone)
         for name in stray:
             obj = doc.getObject(name)
             body = body_of(obj) if obj is not None else None

@@ -651,9 +651,9 @@ def add_needed(sketch, constraints):
     sketch_solved.solve(sketch)
     dropped = []
     for c in constraints:
-        index = sketch.addConstraint(c)
+        index = sketch_solved.add(sketch, c)
         if not clean(sketch_solved.solve(sketch)):
-            sketch.delConstraint(index)
+            sketch.delConstraint(index, True)
             sketch_solved.solve(sketch)
             dropped.append(c.Type)
     return dropped
@@ -675,7 +675,7 @@ def _apply(sketch, leg, steps):
     changed = sorted(steps["change"])
     dropped = steps["drop"]
     if dropped:
-        sketch.delConstraints(dropped)
+        sketch_solved.take_out(sketch, dropped)  # (the line deleted below solves)
     now = {i: i - sum(1 for d in dropped if d < i) for i in changed}
     gone = sorted({leg} | set(steps.get("points", ())))
     # the old corner points that go: their tie to the other curve of their corner goes too
@@ -687,7 +687,7 @@ def _apply(sketch, leg, steps):
         if points & {c.First, c.Second, c.Third}
     ]
     if ties:
-        sketch.delConstraints(ties)
+        sketch_solved.take_out(sketch, ties)
         now = {i: n - sum(1 for t in ties if t < n) for i, n in now.items()}
     if len(gone) == 1:
         sketch.delGeometry(leg)

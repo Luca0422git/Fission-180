@@ -17,6 +17,14 @@ def _session(doc=None):
     return session if session is None or doc is None or session.doc is doc else None
 
 
+def adds(doc):
+    """Is a form open, whose bodies with_form shows?"""
+    try:
+        return _session(doc) is not None
+    except Exception:
+        return True
+
+
 def with_form(doc, tree):
     """The browser's tree with the open form's bodies in it, and without the finished bodies that
     are being edited (they are the same ones)."""

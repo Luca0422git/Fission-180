@@ -882,8 +882,7 @@ class PickConstraint(draw.DrawTool):
             raise TakeBack(
                 Outcome(False, explain.refusal(sketch, self.title, finding), finding.culprits)
             )
-        for i in reversed(ours):
-            sketch.delConstraint(i)
+        sketch_solved.take_out(sketch, ours)
         if ours:
             sketch_solved.solve(sketch)
         if len(sketch.Constraints) == first:

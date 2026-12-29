@@ -52,6 +52,20 @@ def forget(sketch):
     _known.pop(key, None)
 
 
+def add(sketch, constraint):
+    """sketch.addConstraint(constraint), its index. One given alone is solved and looked over again by
+    FreeCAD on the spot (as much as two solves), one in a list is not: the caller solves."""
+    return sketch.addConstraint([constraint])[0]
+
+
+def take_out(sketch, indices):
+    """The constraints `indices` go, all at once and without the solve FreeCAD makes after each in an
+    open sketch (four for a rectangle's corners held a moment): the caller solves."""
+    indices = sorted(set(indices))
+    if indices:
+        sketch.delConstraints(indices, False, True)
+
+
 def _content(sketch):
     return bytes(sketch.dumpPropertyContent("Constraints", Compression=0)), sketch.Geometry
 

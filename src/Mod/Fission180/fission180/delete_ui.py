@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Delete (Del, Modify > Delete, the marking menu) on what is selected, like Fusion:
 
-  a body (picked in the browser)        deleted with everything in it
+  a component or a body (picked in the  deleted with everything in it
+  browser)
   a sketch, feature or plane            deleted; what came after it keeps working where it can
                                         (fillets and sketches move onto the same edges and
                                         faces of the step before it, the body's history is
@@ -101,7 +102,7 @@ def _heals():
 
 
 def _title(found):
-    parts = [b.Label for b in found["bodies"]]
+    parts = [c.Label for c in found["components"]] + [b.Label for b in found["bodies"]]
     parts += [s.Label for s in found["steps"]]
     if found["faces"]:
         count = sum(len(v) for v in found["faces"].values())

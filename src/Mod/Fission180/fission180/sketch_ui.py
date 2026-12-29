@@ -842,17 +842,33 @@ def _holders_rest(sketch, current):
             holder.purgeTouched()
 
 
-def compute_alone(sketch):
+def compute_alone(sketch, rest_waits=False):
     """Compute `sketch` and nothing else: True when it is all that waits in the design and no step is made
-    from it. (After an Undo in the open sketch.)"""
+    from it. `rest_waits` (an Undo in the open sketch): also when steps are made from it, which are
+    computed as Finish Sketch closes it, as after anything drawn in it; each Ctrl+Z built all of them
+    again from the half finished sketch (half a minute under the first sketch of a big design)."""
+    from . import sketch_put_back, timeline_ops
+
     doc = sketch.Document
     current = _up_to_date(doc)
     waiting = {o.Name for o in doc.Objects if "Touched" in o.State}
     holders = {o.Name for o in _holders(sketch)}
-    if waiting != {sketch.Name} or not holders <= current or {o.Name for o in sketch.InList} - holders:
+    alone = waiting == {sketch.Name} and holders <= current and not {o.Name for o in sketch.InList} - holders
+    if not alone and not rest_waits:
         return False
-    doc.recompute([sketch])
+    # (the timeline settles the design after a recompute: it takes a step that waits for one FreeCAD left
+    # out behind a step in error, and builds it. It does so when the sketch closes)
+    held = not alone and doc.Name not in timeline_ops._settling
+    if held:
+        timeline_ops._settling.add(doc.Name)
+    try:
+        doc.recompute([sketch])
+    finally:
+        if held:
+            timeline_ops._settling.discard(doc.Name)
     _holders_rest(sketch, current)
+    if not alone:
+        sketch_put_back.settle(sketch)  # (as it was when it opened: nothing has to wait)
     return True
 
 
@@ -1039,12 +1055,16 @@ def open_sketch(sketch):
     except Exception as exc:
         warn("sketch: %s" % exc)
     _remember_saved(sketch)  # (before FreeCAD's edit marks the design as changed)
+    from . import sketch_put_back
+
     _no_support_shown(sketch)
     was = _computed_content(sketch)
     with only_shown(sketch.Document):
         _set_edit(sketch)
         _as_it_was(sketch, was)
         show_design_at(sketch)  # (sketch_mode does it for sketches opened elsewhere)
+    if was is not None:
+        sketch_put_back.watch(sketch)
     log("sketch %s opened" % sketch.Label)
 
 

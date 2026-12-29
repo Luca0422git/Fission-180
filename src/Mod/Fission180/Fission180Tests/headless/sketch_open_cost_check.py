@@ -10,6 +10,8 @@ the first step on; its outline changes at the fourth, which sticks out over the 
 blocks beside it and a step that waits to be tried
 again at every recompute."""
 
+import math
+
 import FreeCAD as App
 import Part
 
@@ -224,7 +226,7 @@ class Computed:
 
 def _holders():
     """A new sketch, and an Undo in one, computes neither the body it is in nor what stands on that body."""
-    from fission180 import sketch_ui
+    from fission180 import sketch_ui, timeline_ops
 
     doc = App.newDocument("sketch_open_cost_holders")
     doc.UndoMode = 1
@@ -268,12 +270,126 @@ def _holders():
     _print(not sketch_ui.compute_alone(sketch), "a sketch a step is made from: the design's recompute")
     _print("Touched" in sketch.State, "for which it waits")
     doc.recompute()
+
+    # Undo in the open sketch: what is made from it waits for Finish Sketch, as after a line drawn
+    doc.openTransaction("Draw")
+    sketch.addGeometry(Part.Circle(V(2, 1, 0), V(0, 0, 1), 0.4), False)
+    doc.commitTransaction()
+    doc.undo()
+    sketch.touch()
+    later = []
+    guard = timeline_ops.RecomputeGuard(lambda work, *_ms: later.append(work))  # (as in the program)
+    App.addDocumentObserver(guard)
+    try:
+        with Computed() as made:
+            alone = sketch_ui.compute_alone(sketch, rest_waits=True)
+            while later:
+                later.pop(0)()
+        only = alone and set(made.names) == {sketch.Name}
+        _print(only, "an Undo in a sketch with steps: only it", made.names)
+        _print("Touched" in pad.State, "the step made from it waits")
+        with Computed() as made:
+            doc.recompute()
+        _print("Raised" in made.names, "and is computed as the sketch closes", made.names)
+        _print(len(later) == 1, "and the timeline settles the design then", len(later))
+        while later:
+            later.pop(0)()
+    finally:
+        App.removeDocumentObserver(guard)
     box.Length = 20
     with Computed() as made:
         sketch_ui.create_sketch(body, (box, "Face6"))
     _print({"HeldBox", "Held", "Follower"} <= set(made.names), "what waited is computed", made.names)
     _print(abs(body.Shape.BoundBox.XMax - 20) < 1e-6, "and the body follows it")
     App.closeDocument(doc.Name)
+
+
+def _put_back():
+    """Ctrl+Z back to how the sketch opened: nothing has to wait, unless anything else changed meanwhile."""
+    from fission180 import sketch_put_back, sketch_ui
+
+    doc = App.newDocument("sketch_open_cost_put_back")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Below")
+    sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 5), False)
+    pad = body.newObject("PartDesign::Pad", "Post")
+    pad.Profile = sketch
+    pad.Length = 10
+    beside = doc.addObject("Part::Box", "Beside")
+    doc.recompute()
+
+    def drawn(times=1):
+        for k in range(times):
+            doc.openTransaction("Draw")
+            sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 2 + k), False)
+            doc.commitTransaction()
+
+    def back():
+        doc.undo()
+        sketch.touch()
+        sketch_ui.compute_alone(sketch, rest_waits=True)
+        return sorted(o.Name for o in doc.Objects if "Touched" in o.State)
+
+    def finished():
+        with Computed() as made:
+            doc.recompute()
+        return set(made.names)
+
+    def volume():
+        return round(pad.Shape.Volume / math.pi, 6)
+
+    sketch_put_back.watch(sketch)
+    drawn(2)
+    one = back()
+    _print("Post" in one, "one of two shapes taken back: the step made from it waits", one)
+    none = back()
+    _print(not none, "both taken back: nothing waits", none)
+    _print(not finished() and volume() == 250, "Finish Sketch computes nothing", volume())
+
+    drawn()
+    doc.undo()
+    doc.redo()
+    sketch.touch()
+    sketch_ui.compute_alone(sketch, rest_waits=True)
+    _print("Post" in finished() and volume() == 210, "put in again (Ctrl+Y): computed", volume())
+    doc.undo()
+    doc.recompute()
+
+    sketch_put_back.watch(sketch)
+    drawn()
+    pad.Length = 12
+    left = back()
+    _print("Post" in left, "the step itself changed meanwhile: it waits", left)
+    _print("Post" in finished() and volume() == 300, "and is computed", volume())
+
+    sketch_put_back.watch(sketch)
+    drawn()
+    sketch.touch()
+    doc.recompute()  # (the step has the ring now)
+    left = back()
+    _print("Post" in left, "it was computed meanwhile: it waits", left)
+    _print("Post" in finished() and volume() == 300, "and has its disc again", volume())
+
+    for what, change in (
+        ("another object changed", lambda: setattr(beside, "Length", beside.Length.Value + 1)),
+        ("an object made", lambda: doc.addObject("Part::Box", "New")),
+        ("an object deleted", lambda: doc.removeObject("New")),
+    ):
+        doc.recompute()
+        sketch_put_back.watch(sketch)
+        drawn()
+        doc.undo()
+        change()
+        sketch.touch()
+        sketch_ui.compute_alone(sketch, rest_waits=True)
+        _print("Touched" in pad.State, "%s meanwhile: no word about what waits" % what)
+    doc.recompute()
+    sketch.touch()
+    sketch_put_back.watch(sketch)
+    _print(not sketch_put_back._watched, "a sketch that waits itself is not watched")
+    App.closeDocument(doc.Name)
+    _print(not sketch_put_back._watched, "nor is anything of a design that closed")
 
 
 def _looked_at(doc):
@@ -310,8 +426,10 @@ def _names(doc):
     """The names of a sketch's dimensions, without those of every other sketch."""
     import Sketcher
 
+    from fission180 import doc_epoch
     from fission180 import sketch_dimension_names as sdn
 
+    doc_epoch.install()  # (as in the program: it tells what changed)
     sketches = [doc.addObject("Sketcher::SketchObject", "Named%d" % i) for i in range(3)]
     for sketch in sketches:
         sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 5), False)
@@ -322,7 +440,7 @@ def _names(doc):
         sdn.keep(sketch)
     whole = {s.Name: sdn.doc_names(doc)[s.Name] for s in sketches}
     _print(len({n for w in whole.values() for n in w.values()}) == 3, "each has its own", whole)
-    with Counted(sdn, "doc_names") as every, Counted(sdn, "feature_numbers") as steps:
+    with Counted(sdn, "_each_named") as every, Counted(sdn, "_design_top") as steps:
         again = {s.Name: sdn.names(s) for s in sketches}
         kept = [sdn.keep(s) for s in sketches]
     _print(every.n == 0 and steps.n == 0, "asked again: no other sketch is read", (every.n, steps.n))
@@ -331,6 +449,19 @@ def _names(doc):
     one.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 0, 3, 0.0))
     _print(sdn.names(one) == sdn.doc_names(doc)[one.Name], "a new dimension: the design's next number")
     _print(sdn.keep(one) and len(set(sdn.names(one).values())) == 2, "kept", sdn.names(one))
+    sdn.doc_names(doc)
+    one.addGeometry(Part.Circle(V(9, 0, 0), V(0, 0, 1), 2), False)
+    one.addConstraint(Sketcher.Constraint("Radius", 1, 2))
+    with Counted(sdn, "_stored") as reads:
+        found = sdn.names(one)
+        sdn.keep(one)
+    _print(reads.n <= 12, "one more dimension: the other objects are not read again", reads.n)
+    numbers = sorted(int(n[1:]) for w in sdn.doc_names(doc).values() for n in w.values())
+    _print(len(set(numbers)) == len(numbers) and int(found[2][1:]) == numbers[-1], "the next number", found)
+    other = sketches[2]
+    setattr(other, sdn.PROP, {k: "d70" for k in getattr(other, sdn.PROP)})
+    one.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 1, 3, 9.0))
+    _print(sdn.names(one)[3] == "d71", "after another sketch's number changed", sdn.names(one))
 
 
 def main():
@@ -342,6 +473,7 @@ def main():
     _looked_at(doc)
     _names(doc)
     _holders()
+    _put_back()
     from fission180 import bodies
 
     title = doc.Name

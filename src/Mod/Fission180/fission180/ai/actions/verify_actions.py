@@ -184,7 +184,8 @@ def _steps(doc, detail="summary"):
         return [], None
     values = _values_of(doc)
     rows = []
-    for item in tl.items:
+    for k, item in enumerate(tl.items):
+        progress.step("reading the steps", k, len(tl.items))
         obj = doc.getObject(item.name)
         row = {
             "index": item.index,
@@ -1403,7 +1404,7 @@ def _print_row(print_facts, body, shape, up, angle, least):
     if thin:
         row["thin_wall"] = {"mm": _r(thin[0], 2), "at": [_r(v, 2) for v in thin[1]]}
         words.append("a wall is only %.2g mm thick at (%.4g, %.4g, %.4g)" % (thin[0], *thin[1]))
-    elif getattr(skin, "looked", False):
+    else:
         words.append("no wall under %.3g mm" % least)
     if len(shape.Solids) > 1:
         words.append("it is %d separate pieces" % len(shape.Solids))
@@ -1526,6 +1527,9 @@ def _only(ctx, ident):
 CUT_COLOR = (214, 110, 82)  # the cut faces of a section picture
 
 
+CLEAR = 0.1  # mm
+
+
 def _cut_open(shape, section, direction):
     """(the half of `shape` behind the section plane as the camera looks, the plane's normal,
     its height) for render's `section`."""
@@ -1543,6 +1547,12 @@ def _cut_open(shape, section, direction):
         low[k] = at
     if high[k] - low[k] <= 1e-6 or not (box.DiagonalLength > 0):
         return None
+    # (most parts of a big design lie wholly on one side of the plane: nothing to cut; the box of a round
+    # part is that of its triangles, a hair short)
+    least, most = (box.XMin, box.YMin, box.ZMin)[k], (box.XMax, box.YMax, box.ZMax)[k]
+    before, after = most + CLEAR <= at, least - CLEAR >= at
+    if before or after:
+        return shape if before == (direction[k] > 0) else None
     block = Part.makeBox(*[b - a for a, b in zip(low, high)], App.Vector(*low))
     out = shape.common(block)
     return None if out.isNull() or not out.Faces else out
