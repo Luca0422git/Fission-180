@@ -1409,3 +1409,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Windows-only code can be run here:** the published Windows zip's `bin/python.exe` works under Wine 9, PySide6 windows too
   (`env -i HOME=... WINEPREFIX=... DISPLAY=:77 /usr/lib/wine/wine64 .../bin/python.exe script.py`, its input from a pipe, its output
   through `cat`; the session's own environment makes it crash). It shows what user32 answers; it is not a real Windows.
+- **Timers run in the middle of `doc.recompute()`** (FreeCAD's progress bar lets the window live), and so does what they call. A design
+  that is closed there ends the program: `App::Document::recompute` goes on with a design that is gone. A test server that runs commands
+  from a timer, the AI bridge and shortcuts all could get there (2026-12-29: `ai/bridge.computing()`, `hands_off.py`). Qt gives a
+  shortcut to its command before an event filter sees the key: filter `QEvent.Shortcut` too, and it is not `spontaneous()`.
+- **What builds on a step in error is left out of a recompute, without a word:** it stays "Touched" and shows its old answer. Whoever
+  reads a result after a recompute asks for that first (`analysis.left_out`).
+- **Do not use `Shape.tessellate` to draw thin curved faces:** 67,000 triangles for one a few millimetres long, 17,000 for the whole
+  solid with `MeshPart.meshFromShape(LinearDeflection=, AngularDeflection=0.5)`.
+- **Measure long work in the real window too.** The comparison took the time that was measured headless; the window then stood still for
+  minutes more to draw the result.

@@ -267,13 +267,17 @@ def _hold_class():
     class Hold(QtCore.QObject):
         def __init__(self):
             super().__init__()
-            self.close = QtCore.QEvent.Close
+            self.close, self.shortcut = QtCore.QEvent.Close, QtCore.QEvent.Shortcut
             self.held = frozenset(getattr(QtCore.QEvent, name) for name in HELD)
 
         def eventFilter(self, _obj, event):
             try:
-                if event.type() not in self.held or not event.spontaneous():
-                    return False  # (only what a person does: a design's own view may close)
+                if event.type() not in self.held:
+                    return False
+                # (only what a person does: a design's own view may close. Qt says of a key's command, which it
+                # runs before a filter sees the key, that it is not spontaneous)
+                if event.type() != self.shortcut and not event.spontaneous():
+                    return False
                 if QtWidgets.QApplication.activeModalWidget() is not None:
                     return False
                 if event.type() == self.close:

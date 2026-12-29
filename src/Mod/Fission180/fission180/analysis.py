@@ -14,6 +14,8 @@ Saved documents store "fission180.analysis.CenterOfMassAnalysis" / "...Interfere
 keep the names stable.
 """
 
+import contextlib
+
 try:
     import FreeCAD as App
 
@@ -25,6 +27,7 @@ from . import labels, log, mass_exact  # noqa: E402
 
 COM_KIND = "CenterOfMassAnalysis"
 INTERFERENCE_KIND = "InterferenceAnalysis"
+COMPARING = "Comparing the bodies: %d of %d pairs done"
 VOLUME_EPS = 1e-6  # mm^3: less than this does not count as an overlap
 
 
@@ -422,6 +425,37 @@ class _MoveWatch:
         except Exception:
             pass  # never out of FreeCAD's callback
 
+    def slotRecomputedDocument(self, doc):
+        try:
+            catch_up(doc)
+        except Exception:
+            pass  # never out of FreeCAD's callback
+
+
+def catch_up(doc):
+    """FreeCAD leaves out of a recompute what builds on a step in error, and says nothing: with one red step in
+    one of its bodies an Interference compared nothing, and its dialog said that nothing overlaps (2026-12-29).
+    The bodies have a shape all the same (without that step): the analysis is worked out from those."""
+    for kind in (INTERFERENCE_KIND, COM_KIND):
+        for obj in of_kind(doc, kind):
+            if left_out(obj):
+                obj.recompute()
+                obj.purgeTouched()
+
+
+def left_out(obj):
+    """Was the analysis not worked out by the last recompute?"""
+    return "Touched" in obj.State
+
+
+def with_red_steps(obj):
+    """The names of the compared bodies that have a step in error (the timeline's red ones)."""
+    return [_pair_name(b) for b in obj.Bodies if b is not None and _red(b)]
+
+
+def _red(body):
+    return any("Invalid" in o.State for o in [body] + list(getattr(body, "Group", None) or ()))
+
 
 _WATCH = {"observer": None}
 
@@ -641,7 +675,8 @@ class InterferenceAnalysis:
             if len(picked) < 2:
                 raise AnalysisError(TOO_FEW)
             named = [(_pair_name(o), placed_solid(o)) for o in picked]
-            found = interference(named, obj.IncludeCoincident)
+            with _watched():
+                found = interference(named, obj.IncludeCoincident)
         except (Exception, body_gap.Stopped) as exc:
             stopped = isinstance(exc, body_gap.Stopped)
             _set(obj, "Problem", STOPPED if stopped else str(exc) or TOO_FEW)
@@ -667,6 +702,18 @@ class InterferenceAnalysis:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+def _watched():
+    """The window with Cancel, for an Interference kept in the design that a change works out again (its dialog
+    has one already, and an AI call says itself how far it is)."""
+    from .ai import progress
+
+    if not App.GuiUp or progress.working():
+        return contextlib.nullcontext()
+    from . import contact_progress
+
+    return contact_progress.window(COMPARING)
 
 
 def _pair_name(obj):

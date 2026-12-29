@@ -1195,6 +1195,7 @@ class Follower:
 
     def __init__(self):
         self.busy = False
+        self.as_saved = set()  # names of designs just opened whose links are put right now
 
     def slotRecomputedObject(self, obj):
         if self.busy:
@@ -1315,7 +1316,17 @@ class Follower:
             # (linked copies compute the design right after it opened, before the timer that calls heal: the steps
             # with a lost link failed, and stayed red. 2026-12-29)
             _LOOKS[name] = _LOOKS.get(name, 0) + 1
-            heal(doc)
+            if heal(doc) and doc.UndoCount == 0:
+                self.as_saved.add(name)
+
+    def slotRecomputedDocument(self, doc):
+        try:
+            if doc.Name in self.as_saved:  # (that recompute put links right that were lost while opening: no change)
+                self.as_saved.discard(doc.Name)
+                if doc.UndoCount == 0:
+                    _saved(doc)
+        except Exception:
+            pass  # never out of FreeCAD's callback
 
     def _adopt(self, doc, name):
         try:

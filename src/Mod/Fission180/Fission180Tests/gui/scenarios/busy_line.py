@@ -314,6 +314,9 @@ def hands_off():
     try:
         QtTest.QTest.keyClick(box, QtCore.Qt.Key_A)
         h.check("no key arrives while a design is read", box.text() == "", box.text())
+        before = list(App.listDocuments())
+        QtTest.QTest.keyClick(Gui.getMainWindow().windowHandle(), QtCore.Qt.Key_N, QtCore.Qt.ControlModifier)
+        h.check("... nor Ctrl+N", list(App.listDocuments()) == before, list(App.listDocuments()))
         asked.setModal(True)
         asked.show()
         QtTest.QTest.keyClick(answer, QtCore.Qt.Key_B)
