@@ -25,6 +25,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   a time now, which helps on the desktop as well.
 - **Pointing at the design with the laser** costs about half as much in a design with many sketches.
 - **A big sketch open in the headset** costs less in each picture: its dimensions are looked at only when something changed.
+- **After a change to a big design** the headset's picture no longer jerks when the laser points past the parts.
 
 ### Fixed: slow in big designs
 

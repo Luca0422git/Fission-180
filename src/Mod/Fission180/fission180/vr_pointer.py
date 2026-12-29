@@ -842,13 +842,15 @@ BLIND_WHY = {
 }
 
 
-_BOX = {"key": None, "box": None}  # the last box worked out, for (design, its change count)
+_BOX = {"key": None, "box": None, "left": None}  # the last box worked out, for (design, its change count); what is left
+WAIT = "wait"  # _design_box(): not known yet
+BOX_STEP, BOX_COST = 120, 20  # so many objects are looked at in one picture, one whose box is measured counting for 20
 
 
 def _design_box():
     """(xmin, ymin, zmin, xmax, ymax, zmax) of the shown solids of the active design, or None.
-    Worked out again only after the design changed (doc_epoch): a big design's boxes take
-    time, and the Quest's frames must keep coming."""
+    Worked out again only after the design changed (doc_epoch), a little in each picture, WAIT until it is done: a
+    design of thousands of steps took 50 ms, a jerk in the headset after every change."""
     import FreeCAD as App
 
     doc = App.ActiveDocument
@@ -860,25 +862,37 @@ def _design_box():
         key = (doc.Name, doc_epoch.value()) if doc_epoch.installed() else None
     except Exception:
         key = None
-    if key is not None and _BOX["key"] == key:
-        return _BOX["box"]
-    box = None
-    for obj in doc.Objects:
+    if key is None or _BOX["key"] != key:
+        _BOX.update(key=key, box=None, left=iter(doc.Objects))
+    room = BOX_STEP
+    while _BOX["left"] is not None:
+        if room <= 0 and key is not None:
+            return WAIT
+        obj = next(_BOX["left"], None)
+        if obj is None:
+            _BOX["left"] = None
+            break
+        this = _shown_box(obj)
+        room -= 1 if this is None else BOX_COST
+        box = _BOX["box"]
+        if this is not None:
+            _BOX["box"] = this if box is None else tuple(min(box[i], this[i]) for i in range(3)) + tuple(
+                max(box[i], this[i]) for i in range(3, 6))
+    return _BOX["box"]
+
+
+def _shown_box(obj):
+    """The box of an object's solids as _design_box gives it, None when it has none or is hidden."""
+    try:
         shape = getattr(obj, "Shape", None)
-        vobj = getattr(obj, "ViewObject", None)
-        if shape is None or vobj is None or not getattr(vobj, "Visibility", False):
-            continue
-        try:
-            if shape.isNull() or not shape.Solids:
-                continue
-            b = shape.BoundBox
-        except Exception:
-            continue
-        this = (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax)
-        box = this if box is None else tuple(min(box[i], this[i]) for i in range(3)) + tuple(
-            max(box[i], this[i]) for i in range(3, 6))
-    _BOX["key"], _BOX["box"] = key, box
-    return box
+        if shape is None or not getattr(getattr(obj, "ViewObject", None), "Visibility", False):
+            return None
+        if shape.isNull() or not shape.Solids:
+            return None
+        b = shape.BoundBox
+        return (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax)
+    except Exception:
+        return None
 
 
 def plane_square_mm(view, origin, direction):
@@ -1153,11 +1167,12 @@ class Layer:
         second: only while the laser finds nothing)."""
         watch = self._blind
         if watch["box_at"] is None or not 0.0 <= now - watch["box_at"] < 1.0:
-            watch["box_at"] = now
             try:
-                watch["box"] = self._design_box()
+                box = self._design_box()
             except Exception:
-                watch["box"] = None
+                box = None
+            if box is not WAIT:  # (else the one before goes on, and it is asked again in the next picture)
+                watch["box"], watch["box_at"] = box, now
         box = watch["box"]
         return box is not None and core.ray_meets_box(origin, direction, box, reach)
 
