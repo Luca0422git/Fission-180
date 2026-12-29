@@ -2252,8 +2252,8 @@ def timeline(doc, deps=True):
     deps = deps or bool(_ONE_READ)
 
     def read():
-        features, tips = snapshot(doc, deps)
-        return core.build(features, tips, marker_note(doc))
+        what = snapshot(doc, deps) + (marker_note(doc),)
+        return _BUILT.ask(doc, what, lambda: core.build(*what), deps)
 
     found = _TIMELINES.ask(doc, read, deps)
     if _ONE_READ:
@@ -2262,6 +2262,7 @@ def timeline(doc, deps=True):
 
 
 _TIMELINES = change_log.Once(eyes=False)  # the timeline as last read (question: with deps)
+_BUILT = change_log.Same()  # ... and as last built: most changes change nothing a step says
 
 
 def look_again(doc, count=150):
@@ -2279,6 +2280,17 @@ def one_read():
     """In this block, which changes nothing in the design, its timeline is read once (an AI
     connector call asked for it two and three times in a row, 25 ms each at 80 steps)."""
     _ONE_READ.append({})
+    try:
+        yield
+    finally:
+        _ONE_READ.pop()
+
+
+@contextlib.contextmanager
+def marker_stays(doc):
+    """In this block, which moves no marker, the timeline (without deps) is the one it is now: each joint on a body
+    that is made asks which steps are after the marker, and read all of it."""
+    _ONE_READ.append({doc.Name: timeline(doc, deps=False)})
     try:
         yield
     finally:

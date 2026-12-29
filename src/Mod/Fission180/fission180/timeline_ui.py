@@ -793,6 +793,7 @@ class TimelineWidget(QtWidgets.QWidget):
         self._items = []
         self._buttons = []
         self._row_plan = None  # (_row_shows)
+        self._read = (None, None, None)  # the timeline last read, where, their signature
         self._selected = []
         self._drag = None  # (button, drop indicator)
         self._drop_hint = None
@@ -1032,7 +1033,11 @@ class TimelineWidget(QtWidgets.QWidget):
                 active = components.active_component(doc)
             # Fusion: with a component active, the timeline shows that component's
             # features (and those of the components inside it); the root shows all.
-            sig = core.signature(timeline, (name, active.Name if active is not None else None))
+            where = (name, active.Name if active is not None else None)
+            read = self._read
+            if read[0] is not timeline or read[1] != where:  # (the very same one: nothing a step says changed)
+                read = self._read = (timeline, where, core.signature(timeline, where))
+            sig = read[2]
         except Exception as exc:  # e.g. an object deleted mid-read
             _remember("info", "timeline refresh skipped: %s" % exc)
             return

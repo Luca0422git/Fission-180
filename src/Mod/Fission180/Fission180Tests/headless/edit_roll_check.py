@@ -7,6 +7,10 @@ The timeline goes back to a step while its dialog is open. No step changes by th
 another one then. FreeCAD's recompute computed all that uses these bodies as well: the components, the joints, the
 copies of a component, 200 to 330 objects of a large design for every step opened and closed again (2026-12-29)."""
 
+import os
+import shutil
+import tempfile
+
 import FreeCAD as App
 
 _count = [0]
@@ -96,6 +100,18 @@ def _waits(doc):
     return [o.Name for o in doc.Objects if "Touched" in o.State or "Invalid" in o.State]
 
 
+_APP = []
+
+
+def _a_moment():
+    """What waits for the next moment is done (doc_opened, instances): left to the end of the program it crashed."""
+    from fission180.compat import QtCore
+
+    if not _APP:  # (without a window there is none)
+        _APP.append(QtCore.QCoreApplication.instance() or QtCore.QCoreApplication([]))
+    _APP[0].processEvents()
+
+
 def _from_scratch(doc, what):
     quick = _sizes(doc)
     for obj in doc.Objects:
@@ -121,6 +137,8 @@ def _check():
 
     timeline_ops.install_guard()
     undo_fast.install()
+    instances.install_watch()
+    _a_moment()
     doc = _design()
     before = _sizes(doc)
     step = doc.First1
@@ -181,4 +199,22 @@ def _check():
     fast = undo_fast.settle_without_rebuild(doc)
     _print(fast and _sizes(doc) == changed, "Redo: as after OK, nothing built", fast)
     _from_scratch(doc, "after Redo")
+
+    # (no copy of an opened design knew what it was built from: the first OK built all of them)
+    folder = tempfile.mkdtemp()
+    doc.saveAs(os.path.join(folder, "roll.FCStd"))
     App.closeDocument(doc.Name)
+    doc = App.openDocument(os.path.join(folder, "roll.FCStd"))
+    _a_moment()
+    doc.UndoMode = 1
+    _open(doc, doc.First1)
+    doc.First1.Length = 22
+    preview.recompute(doc)
+    with _Computed() as made:
+        _ok(doc)
+    copied = [n for n in made.names if n.startswith("InstanceCopy")]
+    _print(len(copied) == 2 and len(set(copied)) == 2, "opened from its file: as few copies are built", made.names)
+    _from_scratch(doc, "after opening it from its file")
+    App.closeDocument(doc.Name)
+    _a_moment()
+    shutil.rmtree(folder, ignore_errors=True)
