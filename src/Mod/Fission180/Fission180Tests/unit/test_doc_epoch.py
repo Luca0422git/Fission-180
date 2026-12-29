@@ -71,6 +71,43 @@ class GateTest(unittest.TestCase):
         held[0] = False
         self.assertTrue(gate.ready((1,)))
 
+    def test_a_dialogs_preview_is_read_once_it_stands_still(self):
+        """Every value typed made the browser and the timeline read a big design twice and three times."""
+        clock = Clock()
+        gate = doc_epoch.Gate(clock=clock)
+        self.assertTrue(gate.calm(False))
+        for _tick in range(4):  # (0.4 s apart)
+            self.assertFalse(gate.calm(True))
+            clock.now += 0.4
+        self.assertTrue(gate.calm(False))  # it stands still
+        clock.now += 60.0
+        self.assertFalse(gate.calm(True))  # (the next one waits as long again)
+        clock.now += doc_epoch.PREVIEWS
+        self.assertTrue(gate.calm(True))  # one that goes on and on: read now and then
+        self.assertFalse(gate.calm(True))
+
+    def test_a_preview_is_a_recompute_with_a_dialog_open(self):
+        dialog = [True]
+        gui = types.SimpleNamespace(Control=types.SimpleNamespace(activeDialog=lambda: dialog[0]))
+        was, now = sys.modules.get("FreeCADGui"), doc_epoch.time.monotonic()
+        watch = doc_epoch._watcher(doc_epoch._APP_SLOTS)
+        sys.modules["FreeCADGui"] = gui
+        try:
+            watch.slotRecomputedDocument("doc")
+            self.assertGreaterEqual(doc_epoch._computed[0], now)
+            self.assertTrue(doc_epoch.previewing())
+            dialog[0] = False
+            self.assertFalse(doc_epoch.previewing())  # OK was pressed: at once
+            dialog[0] = True
+            doc_epoch._computed[0] = now - doc_epoch.CALM
+            self.assertFalse(doc_epoch.previewing())
+        finally:
+            doc_epoch._computed[0] = None
+            if was is None:
+                del sys.modules["FreeCADGui"]
+            else:
+                sys.modules["FreeCADGui"] = was
+
     def test_a_shape_freecad_kept_is_no_change(self):
         """Reading a component's Shape makes FreeCAD add a hidden property to keep it: the
         pointer moving along the timeline had both panels read the design at every icon."""

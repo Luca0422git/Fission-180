@@ -625,6 +625,7 @@ def copies_of_a_jointed_part():
     else was computed)."""
     from fission180 import component_pattern, edit_marker, joints
 
+    joints.own_solver_off()  # (as in Fission itself: red in a fresh profile, where FreeCAD's own solve is still on)
     doc = App.newDocument("Arms")
     doc.UndoMode = 1
     parameters.add_user(doc, "thick", "mm", "5 mm")

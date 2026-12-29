@@ -86,6 +86,8 @@ class Log:
         self.used = None  # {object: the objects it used when last looked at}; None: read them all
         self.lists = {}  # {question: objects} (listed), until an object comes or goes or gets its Fission180Type
         self.direct, self.ask_direct = None, True  # the design's switch as last asked; ask it again
+        self.arranged = self.number  # the last change of which objects there are, or of what is in a body or component
+        self.computed = True  # something was computed since the errors were looked up
         self.going = set()  # objects FreeCAD said it deletes: still there while it says so
 
     def changed(self, name, far=_FAR, eye=False, place=False, shape=False):
@@ -100,7 +102,8 @@ class Log:
                 self.said = self.number
 
     def everything(self):
-        self.number = self.whole = self.worked = self.built = self.said = next(_NUMBERS)
+        self.number = self.whole = self.worked = self.built = self.said = self.arranged = next(_NUMBERS)
+        self.computed = True
         for told in (self.new, self.eyes, self.shapes, self.at, self.at_work, self.at_said):
             told.clear()
         self.used = None
@@ -153,8 +156,10 @@ def changed(obj, prop=None):
             return  # (being opened: opened() says so once. Copies are read in too, but the design is not)
         if prop in WIDE or (prop is None and obj.TypeId == WIDE_ON):
             _log(doc.Name).ask_direct = True
-        if prop in (None, TYPE):  # (made, deleted, a property added or taken away)
+        if prop in (None, TYPE, "Proxy"):  # (made, deleted, a property added or taken away; what computes it)
             _log(doc.Name).lists = {}
+        if prop in (None, "Group"):
+            _log(doc.Name).arranged = next(_NUMBERS)
         if prop == "Visibility" and obj.TypeId == "App::Origin":
             far = _DEEP
         elif prop in NEAR or (prop is not None and (_a_curve(obj, prop) or _a_number(obj, prop))):
@@ -179,7 +184,9 @@ def _a_number(obj, prop):
 
 def created(obj=None, *_args):
     try:
-        _log(obj.Document.Name).going.discard(obj.Name)
+        log = _log(obj.Document.Name)
+        log.going.discard(obj.Name)
+        log.computed = True  # (an Undo puts back an object with the error it had)
     except Exception:
         pass
     changed(obj)
@@ -194,7 +201,18 @@ def deleted(obj=None, *_args):
 
 
 def recomputed(obj=None, *_args):
+    recomputed_design(getattr(obj, "Document", None))
     changed(obj, "Shape")  # (what it holds is as it was: an object that changes says so)
+
+
+def recomputed_design(doc=None, *_args):
+    """FreeCAD puts an object in error, or right again, as it computes it and at no other time (App/Document.cpp:
+    _recomputeFeature). Of one that failed only the end of the design's recompute tells."""
+    try:
+        _log(doc.Name).computed = True
+    except Exception:
+        for log in _LOGS.values():
+            log.computed = True
 
 
 def everything(doc=None, *_args):
@@ -325,10 +343,11 @@ def number(doc, errors=True, eyes=True, places=True, shapes=True):
             log.everything()
     for name in list(log.going):  # (what was read while it was still there is read again)
         log.changed(name)
-        log.lists = {}
+        log.lists, log.computed, log.arranged = {}, True, next(_NUMBERS)
         if doc.getObject(name) is None:
             log.going.discard(name)
-    if errors:
+    if errors and (log.computed or doc.Recomputing):
+        log.computed = doc.Recomputing
         log.in_error({o.Name: o.getStatusString() for o in doc.Objects if not o.isValid()})
     if not places:
         return log.built
@@ -505,6 +524,39 @@ class Once:
                 return answer  # (it changed the design itself: true now, not kept)
             held[1][question] = answer
         return held[1][question]
+
+    def forget(self, doc_name=None):
+        if doc_name is None:
+            self._of.clear()
+        else:
+            self._of.pop(doc_name, None)
+
+
+def arranged(doc):
+    """The number of the last change of which objects there are or of what is in a body or a component, or None."""
+    return None if number(doc, errors=False) is None else _log(doc.Name).arranged
+
+
+class Answers:
+    """A test asked of every object of a design, again only of those a change reached (as Kept)."""
+
+    def __init__(self, test, **kept):
+        self.test = test
+        self._kept = Kept(errors=False, **kept)
+        self._of = {}  # design -> ({name: answer} in the design's order, a number)
+        _KEEPERS.append(self)
+
+    def of(self, doc):
+        """({name: the answer} in the design's order, a number that is another one once an answer is)."""
+        kept, now = self._kept.values(doc), {}
+        for name in listed(doc, "names", lambda: [o.Name for o in doc.Objects]):
+            if name not in kept:
+                kept[name] = self.test(doc.getObject(name))
+            now[name] = kept[name]
+        held = self._of.get(doc.Name)
+        if held is None or held[0] != now or list(held[0]) != list(now):
+            held = self._of[doc.Name] = now, next(_NUMBERS)
+        return held
 
     def forget(self, doc_name=None):
         if doc_name is None:

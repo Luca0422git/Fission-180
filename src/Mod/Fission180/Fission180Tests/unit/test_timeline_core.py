@@ -862,5 +862,60 @@ class KernelReasonTests(unittest.TestCase):
         self.assertIsNone(core.kernel_reason(None))
 
 
+class BuildAgain(unittest.TestCase):
+    """build() with `last`: what comes out is what comes out without it, and only what changed is made."""
+
+    def rows(self):
+        import random
+
+        self.random = random.Random(7)
+        kinds = ["PartDesign::Pad", "PartDesign::Pocket", "PartDesign::Fillet", "Sketcher::SketchObject", "App::Part"]
+        rows = []
+        for i in range(60):
+            kind = kinds[i % 5]
+            rows.append({"name": "S%d" % i, "label": "S%d" % i, "type_id": kind, "key": float(i), "created": float(i),
+                         "body": None if kind == "App::Part" else "Body%d" % (i % 3), "rolls": kind == "App::Part",
+                         "error": "", "warning": "", "own_label": kind == "App::Part"})  # fmt: skip
+        return rows
+
+    def test_the_same_as_built_anew(self):
+        rows, last = self.rows(), core.Last()
+        tips = {"Body%d" % n: None for n in range(3)}
+        for turn in range(300):
+            i = self.random.randrange(len(rows))
+            row = dict(rows[i])  # (nobody writes into a row that was given)
+            what = self.random.choice(["label", "error", "key", "tip", "tip", "gone", "new", "nothing", "before"])
+            before = None
+            if what == "label":
+                row["label"] = self.random.choice(["Mine", row["name"], "Pad%03d" % turn])
+            elif what == "error":
+                row["error"] = self.random.choice(["", "red"])
+            elif what == "key":
+                row["key"] = self.random.random() * 60
+            rows = rows[:i] + [row] + rows[i + 1 :]
+            if what == "gone" and len(rows) > 40:
+                rows = rows[:i] + rows[i + 1 :]
+            elif what == "new":
+                rows = rows + [dict(row, name="N%d" % turn, label="N%d" % turn, created=100.0 + turn)]
+            elif what == "tip":
+                body = "Body%d" % self.random.randrange(3)
+                tips = dict(tips, **{body: self.random.choice([None] + [r["name"] for r in rows if r["body"] == body])})
+            elif what == "before":
+                before = row["name"]
+            self.assertEqual(core.build(rows, tips, before, last), core.build(rows, tips, before), (turn, what))
+
+    def test_only_what_changed_is_made(self):
+        rows, last = self.rows(), core.Last()
+        tips = {"Body%d" % n: rows[55 + n]["name"] for n in range(3)}
+        first = core.build(rows, tips, None, last)
+        rows = [dict(row, error="red") if row["name"] == "S7" else row for row in rows]
+        merge, core.merge = core.merge, None  # (nothing to put in order)
+        try:
+            second = core.build(rows, tips, None, last)
+        finally:
+            core.merge = merge
+        self.assertEqual([a.name for a, b in zip(first.items, second.items) if a is not b], ["S7"])
+
+
 if __name__ == "__main__":
     unittest.main()

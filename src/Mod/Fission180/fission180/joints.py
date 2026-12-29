@@ -2160,6 +2160,21 @@ class _only_active:
         return False
 
 
+_RENAMED = []  # (references_wait)
+
+
+@contextlib.contextmanager
+def references_wait():
+    """Bodies are made one after the other in this block. FreeCAD gives the faces picked on each their names on its new
+    shape, in the joints too, and a joint then looked where it is at once, twice for one between two of them. The
+    block gets the set of their names: they are to be computed after it."""
+    _RENAMED.append(set())
+    try:
+        yield _RENAMED[-1]
+    finally:
+        _RENAMED.pop()
+
+
 class JointProxy(_JointBase):
     """Fission 180's joint: FreeCAD's JointObject.Joint with Fusion's joint-origin rules.
     Saved in files as "fission180.joints.JointProxy": keep the name."""
@@ -2194,6 +2209,9 @@ class JointProxy(_JointBase):
             # wrong and stayed so: after Undo and Redo the pin no longer slid in its slot
             return
         if prop in ("Reference1", "Reference2"):
+            if _RENAMED:
+                _RENAMED[-1].add(joint.Name)
+                return
             try:
                 joint.recompute()
             except Exception:

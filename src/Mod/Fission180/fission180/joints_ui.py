@@ -23,7 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_gui, commands, hole_common, joints, joints_core as core, joints_drag, log
-from . import change_log, design_units, doc_epoch, moved_parts, preview, ui_icon_path, undo_fast, warn
+from . import change_log, design_units, doc_epoch, moved_parts, preview, turns, ui_icon_path, undo_fast, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField
@@ -3381,7 +3381,6 @@ class Watch:
     origins on their geometry, a moment after FreeCAD's own callbacks."""
 
     def __init__(self):
-        self._pending = set()
         self._tidy = set()
 
     def _later(self, doc, tidy=False):
@@ -3391,10 +3390,7 @@ class Watch:
             return
         if tidy:
             self._tidy.add(name)
-        if name in self._pending:
-            return
-        self._pending.add(name)
-        QtCore.QTimer.singleShot(0, lambda: self._run(name))
+        turns.soon(lambda: self._run(name), (self, name), doc=name)
 
     def slotDeletedObject(self, obj):
         try:
@@ -3417,13 +3413,11 @@ class Watch:
 
     def slotDeletedDocument(self, doc):
         try:
-            self._pending.discard(doc.Name)
             self._tidy.discard(doc.Name)
         except Exception:
             pass
 
     def _run(self, name):
-        self._pending.discard(name)
         tidy = name in self._tidy
         self._tidy.discard(name)
         try:
@@ -3438,8 +3432,7 @@ class Watch:
             if undo_fast.unsettled(name):  # (first what the undo put back)
                 if tidy:
                     self._tidy.add(name)
-                self._pending.add(name)
-                QtCore.QTimer.singleShot(20, lambda: self._run(name))
+                QtCore.QTimer.singleShot(20, lambda: turns.soon(lambda: self._run(name), (self, name), doc=name))
                 return
             attach_views(doc)
             # Never inside a dialog's undo step (opening a step would close the dialog's:
