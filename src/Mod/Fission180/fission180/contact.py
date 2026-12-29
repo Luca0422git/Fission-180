@@ -262,13 +262,18 @@ class Watcher:
         self.pump(*said)
         self.fresh = CLOCK[0]()
 
+    def breath(self, said):
+        """`pause` for the inside of a piece of work, which asks very often."""
+        if self.slice is not None and CLOCK[0]() - self.fresh > self.slice:
+            self.pause(*said)
+
     def read(self, names):
         """The parts `names` as triangles, those that are not read yet a few at a time."""
         new = [n for n in names if self.solids[n]._net is None]
         for done, name in enumerate(new):
             said = READING, len(names) - len(new) + done, len(names)
             self.pause(*said)
-            self.solids[name].net(lambda said=said: self.pause(*said))
+            self.solids[name].net(lambda said=said: self.breath(said))
 
     def spots(self, pairs, seen, near=NEAR_NET):
         """contact_mesh.spots of some pairs of parts; `seen`: part 2 seen from part 1 of each."""
@@ -290,7 +295,7 @@ class Watcher:
         for k, (n, a, b, m, kept) in enumerate(asked):
             said = LOOKING, self.looks, self.looks + len(asked) - k
             self.pause(*said)
-            out[n] = contact_mesh.spots([(a, b, m)], near, lambda said=said: self.pause(*said))[0]
+            out[n] = contact_mesh.spots([(a, b, m)], near, lambda said=said: self.breath(said))[0]
             kept[:] = [(near, m, out[n]), *kept[: LOOKED - 1]]
             self.looks += 1
         return out

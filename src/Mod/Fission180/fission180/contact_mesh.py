@@ -22,6 +22,7 @@ FAR = 1e18
 TIE = 1e-6  # mm: places as near as the nearest one count too (a block lies on more than one corner)
 SPOTS = 4  # ... at most so many for two faces
 SHORT = 1e-4  # mm: boxes are kept in short numbers
+WIDE = 100000  # pairs of boxes compared at once
 CHUNK = 20000  # pairs of triangles measured at once (a few hundredths of a second)
 
 
@@ -218,6 +219,8 @@ def spots(asked, near, breathe=None):
     crossed = np.unique(whose[far <= 1e-7]).tolist()
     found = {n: [] for n in np.unique(whose).tolist()}
     for g in range(len(first)):
+        if breathe is not None:
+            breathe()
         n = int(whose[g])
         if n in crossed:
             continue
@@ -248,6 +251,8 @@ def spots(asked, near, breathe=None):
         for n in crossed:
             found[n] = []
         for x, g in enumerate(groups):
+            if breathe is not None:
+                breathe()
             n = int(whose[g])
             if far[x] <= 1e-7:
                 found[n].append((-FAR, None, None, None, g, None))
@@ -271,9 +276,11 @@ def spots(asked, near, breathe=None):
             a, b = (at - half)[push][least], (at + half)[push][least]
             found[n].append((float(rooms[push].min()), a, b, ways[push][least], g, tri1, tri2, *looks, at))
         for n in crossed:
-            found[n] = _best_ways(found[n])
+            found[n] = _best_ways(found[n], breathe)
     for n, those in found.items():
         for room, ps, qs, ways, g in those:
+            if breathe is not None:
+                breathe()
             i, k = int(i_of[g]), int(k_of[g])
             if ps is None:
                 out[n][0].append(Spot(i, k, room, 0.0, [], True))
@@ -285,28 +292,26 @@ def spots(asked, near, breathe=None):
     return out
 
 
-def _best_ways(found):
+def _best_ways(found, breathe=None):
     """Where corners or edges of two parts meet, the way between the nearest places is not always the one
     they are the least deep in each other along (two blocks side by side whose edges pass each other
     only touch): one that a face there looks may tell them apart better. `found`: [room, places on 1,
     on 2, ways, group, triangles of 1, of 2, their ways out of 1, of 2] of two parts; the first five."""
     out = []
     mids = [None if x[1] is None else 0.5 * (x[1] + x[2]) for x in found]
+    known = [x for x in found if x[1] is not None]
+    if known:
+        tri1, tri2, look1, look2, places = (np.concatenate([x[k] for x in known]) for k in range(5, 10))
     for n, (room, ps, qs, ways, g, *_rest) in enumerate(found):
         if ps is None or room > -TIE:
             out.append((room, ps, qs, ways, g))
             continue
-        here = mids[n][:1]
-        ones, others, tries = [], [], []
-        for x, mid in zip(found, mids):
-            if mid is None:
-                continue
-            at = np.linalg.norm(x[9] - here, axis=1) < 0.1 * INNER
-            ones.append(x[5][at].reshape(-1, 3))
-            others.append(x[6][at].reshape(-1, 3))
-            tries += [x[7][at], -x[8][at]]
-        tries = np.unique(np.round(np.concatenate(tries), 9), axis=0)
-        rooms = (np.concatenate(others) @ tries.T).min(axis=0) - (np.concatenate(ones) @ tries.T).max(axis=0)
+        if breathe is not None:
+            breathe()
+        at = np.linalg.norm(places - mids[n][:1], axis=1) < 0.1 * INNER
+        tries = np.unique(np.round(np.concatenate([look1[at], -look2[at]]), 9), axis=0)
+        rooms = (tri2[at].reshape(-1, 3) @ tries.T).min(axis=0)
+        rooms = rooms - (tri1[at].reshape(-1, 3) @ tries.T).max(axis=0)
         best = int(np.argmax(rooms))
         if rooms[best] > room + TIE:
             room, way = float(rooms[best]), tries[best]
@@ -394,7 +399,7 @@ def _close(one, other, seen, near, most=None, breathe=None):
     turn, move = seen[:3, :3].astype(np.float32), seen[:3, 3].astype(np.float32)
     size = np.abs(turn)
     rest = FAR
-    a, b = np.zeros(1, dtype=int), np.zeros(1, dtype=int)  # (nodes of each tree)
+    todo = [(np.zeros(1, dtype=int), np.zeros(1, dtype=int))]  # (nodes of each tree)
     ends = []
 
     def drop(gap):
@@ -405,9 +410,13 @@ def _close(one, other, seen, near, most=None, breathe=None):
             rest = min(rest, float(gap.min(where=gap > near, initial=FAR)))
         return go
 
-    while len(a):
+    while todo:
         if breathe is not None:
             breathe()
+        a, b = todo.pop()
+        if most is None and len(a) > WIDE:  # (wide faces side by side: a second and more at once)
+            todo += [(a[s : s + WIDE], b[s : s + WIDE]) for s in range(0, len(a), WIDE)]
+            continue
         half1, half2 = one.half.take(a, axis=1), other.half.take(b, axis=1)
         between = turn @ other.middle.take(b, axis=1)
         between += move[:, None]
@@ -439,9 +448,8 @@ def _close(one, other, seen, near, most=None, breathe=None):
                     for i in down1
                     for k in down2
                 ]
-        if not parts:
-            break
-        a, b = (np.concatenate(c) for c in zip(*parts))
+        if parts:
+            todo.append(tuple(np.concatenate(c) for c in zip(*parts)))
     if not ends:
         return *none, rest
     a, b = (np.concatenate(c) for c in zip(*ends))
