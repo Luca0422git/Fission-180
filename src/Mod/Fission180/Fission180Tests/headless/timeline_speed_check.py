@@ -9,7 +9,9 @@ window; run by Fission180Tests/unit/test_timeline_speed_freecad.py. Prints "time
 - a timeline read's per-step answers (_step_label, _follower_problem, _locked) are those of
   the old way (kept below) for every object of a small design;
 - a step switched off whose edges a later step picked: what stands behind both is computed once,
-  after that later step went off too, not on the way there as well.
+  after that later step went off too, not on the way there as well;
+- the name of a step in an undo step's title, the marker sent to the end and a step deleted ask no step what it uses
+  for that (they read the timeline as if to move one: a quarter of a second on a big design, up to four times).
 """
 
 import FreeCAD as App
@@ -31,6 +33,7 @@ def main():
         _twins()
         _per_step()
         _suppressed_once()
+        _what_steps_use()
     except Exception as exc:
         import traceback
 
@@ -177,4 +180,39 @@ def _suppressed_once():
         _print(abs(body.Shape.Volume - fine) < 1e-6, "both back on: the part as it was")
     finally:
         App.removeDocumentObserver(count)
+    App.closeDocument(doc.Name)
+
+
+def _what_steps_use():
+    doc = App.newDocument("timeline_uses_check")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    steps = []
+    for i in range(4):
+        step = body.newObject("PartDesign::AdditiveBox", "Block%d" % i)
+        step.Placement = App.Placement(V(5 * i, 0, 0), App.Rotation())
+        steps.append(step)
+    doc.recompute()
+    asked, real = [], ops.uses
+
+    def counted(obj):
+        asked.append(obj.Name)
+        return real(obj)
+
+    ops.uses = counted
+    try:
+        full = [i.display for i in ops.timeline(doc).items]
+        _print(len(asked) == len(full) == 4, "to move a step each is asked what it uses: %s" % asked)
+        del asked[:]
+        _print(ops._label(doc, "Block2") == full[2], "the name of a step as the whole timeline has it")
+        ops.roll(doc, {"Body": "Block1"})
+        ops.roll_to_end(doc)
+        _print(body.Tip is steps[3], "the marker at the end")
+        _print(not asked, "a name and the marker: no step was asked what it uses: %s" % asked)
+        ops.delete(doc, ["Block3"])
+        # (each of the four at most once, for what stands on the deleted one)
+        _print(max(asked.count(n) for n in set(asked) | {"Block0"}) <= 1, "a step deleted: %s" % asked)
+        _print(body.Tip is steps[2] and abs(body.Shape.Volume - 2000) < 1e-6, "the part without it: %s" % body.Shape.Volume)
+    finally:
+        ops.uses = real
     App.closeDocument(doc.Name)

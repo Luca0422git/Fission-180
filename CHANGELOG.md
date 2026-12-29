@@ -23,23 +23,36 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Design Advice** no longer freezes the window: it shows how far it is, with Cancel.
 - **Measuring between two bodies, Center of Mass, the check for 3D printing** and the AI tools that read the design take a second or two, not up
   to half a minute.
-- **3D Print and Export Everything** make each body's triangles once instead of again for every count and file, and a long export can be
-  cancelled.
-- **Drawings:** Automatic Views, and every later look at the sheet, do much less work. **MANUFACTURE:** so does New Setup.
+- **3D Print and Export Everything** make each body's triangles once instead of again for every count and file. These exports, and those to
+  STEP, IGES and SAT, say how far they are and can be cancelled.
+- **Drawings:** Automatic Views, section views and every later look at the sheet do much less work. So do New Setup in **MANUFACTURE**, and
+  solving and looking at results in **SIMULATION**.
+- **The recovery copy** of a big design also waits while you are typing.
+- **Undoing the deletion of a component** no longer builds the whole design again, and closing or undoing an edit builds no linked copies again.
 - **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
-  the first drag starts sooner.
+  the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
+- **Showing or hiding a part, and Isolate,** no longer make the next step in an assembly slow.
+- **Deleting a sketch or a step that much is built on** builds each step behind it once, not twice, and its Undo builds much less.
+- **Changing to another configuration** takes a moment, not six seconds.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
 
 ### Fixed
 
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
+- **Copies of a component are really independent** (Paste New, Insert, Break Link, a paste into another design). A Combine in the copy was
+  still cut with the first component's tool body, a Move changed in the copy moved the first component's bodies too, and switching a suppressed
+  step on in the copy switched the first one's on. A Combine that an earlier version pasted this way stays as it is, and its step in the
+  timeline has a yellow mark that says what to pick.
+- **Save Copy As** works for a component with a pattern of bodies, or a sketch of its own, in it.
 - **Deleting a body or a component that cut another part** (Combine) leaves that cut as it is. It could change without a word.
 - **Closing a design while a sketch is open** finishes the sketch first. The file could keep the part as it was before your last change.
+- **Opening several designs at once** left steps that wait to be computed waiting in some of them.
 - **Interference** no longer gets stuck on a screw in its nut.
 - **Undo in a design with a step in error** no longer makes the next command try that step again.
 - **Loft:** a ball at the start of a profile that is dragged quickly moves the loft. Such a quick drag was lost.
-- **Extrude, Revolve and Hole** cut a round body also when they go into it only very slightly (0.02 mm). Some were left whole.
+- **Extrude, Revolve and Hole** cut every body in their way: a thin washer in a very long cut, and a round body that they only just reach
+  (0.02 mm), could stay whole without a word. Steps that are in your designs already keep the bodies they were made with.
 
 ## 0.1.0-beta.7.0.3
 

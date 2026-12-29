@@ -231,7 +231,8 @@ def lettering(row):
     feet = [round(t[2] - middle, 2) for t in ink.said]
     want = [round(k * high, 2) for k in (-0.5, 0.22, -0.83)]
     _print(
-        [t[0] for t in ink.said][1:] == ["+0.015", "-0.002"] and feet == want,
+        [t[0] for t in ink.said][1:] == ["+0.015", "-0.002"]
+        and all(abs(a - b) < 0.02 for a, b in zip(feet, want)),  # (both are rounded, one of them twice)
         "7 tolerances over one another",
         (ink.said, feet, want),
     )

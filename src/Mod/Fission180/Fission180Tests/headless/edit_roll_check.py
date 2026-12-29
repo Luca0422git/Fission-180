@@ -121,9 +121,32 @@ def _from_scratch(doc, what):
     _print(quick == whole, "%s: as computed from scratch" % what, [k for k in whole if quick.get(k) != whole[k]])
 
 
+def _check_body_that_stays():
+    """A body whose last step is before the marker, with a plane after it: nothing about it changes."""
+    from fission180 import components, preview
+
+    doc = App.newDocument("EditRollStays")
+    doc.UndoMode = 1
+    stays, edited = (components.new_body_in(doc, components.new_component(doc, name)) for name in ("Stays", "Edited"))
+    for body, name in ((stays, "Still"), (edited, "Step")):
+        box = body.newObject("PartDesign::AdditiveBox", name)
+        box.Length, box.Width, box.Height = 20, 20, 5
+        doc.recompute()
+    stays.newObject("PartDesign::Plane", "Later")
+    doc.recompute()
+    _open(doc, doc.Step)
+    doc.Step.Length = 25
+    with _Computed() as made:
+        preview.recompute(doc)
+    _print("Step" in made.names and stays.Name not in made.names, "a value typed: not a body that stays", made.names)
+    _cancel(doc)
+    App.closeDocument(doc.Name)
+
+
 def main():
     try:
         _check()
+        _check_body_that_stays()
     except Exception as exc:
         import traceback
 
@@ -133,6 +156,7 @@ def main():
 
 
 def _check():
+    from fission180 import bodies as bodies_module
     from fission180 import instances, timeline_ops, undo_fast
 
     timeline_ops.install_guard()
@@ -173,7 +197,16 @@ def _check():
     stale = [copy.Name for copy in copies.values() if not instances._up_to_date(copy)]
     _print(not stale, "no copy counts as out of date", stale)
 
+    # (this one shows an earlier step while the dialog is open, and what it showed before when it closes)
+    other = copies[doc.Second0.getParentGeoFeatureGroup().Name]
+    names, built = dict(other.Shape.ElementMap), []
+    copied = [other, bodies_of[other.Source.Name], bodies_of[other.Source.Name].Tip]
+    looks = [(o.Shape.ElementMap, _sizes(doc).get(o.Name)) for o in copied]
+    shape, global_shape = other.Shape, bodies_module.global_shape
+    bodies_module.global_shape = lambda source: (built.append(source.Name), global_shape(source))[1]
     _open(doc, step)
+    _print(not other.Shape.isPartner(shape), "a copy shows the earlier step")
+    built.clear()
     step.Length = 25
     from fission180 import preview
 
@@ -182,6 +215,10 @@ def _check():
     _print("Second0" not in made.names and "Second1" not in made.names, "a value typed: no later step", made.names)
     with _Computed() as made:
         _ok(doc)
+    bodies_module.global_shape = global_shape
+    now = [(o.Shape.ElementMap, _sizes(doc).get(o.Name)) for o in copied]
+    _print(names and now == looks, "OK: that copy is the one it was, its faces have the names they had", (looks, now))
+    _print(other.Source.Name not in built, "and it was not built anew", built)
     others = [n for n in made.names if n.startswith(("First", "Second")) and n != "Second1"]
     _print(others == [], "OK: of the steps only the one behind it", made.names)
     _print(all(made.names.count(n) <= 1 for n in plates), "OK: each body once", made.names)
@@ -195,9 +232,26 @@ def _check():
     doc.undo()
     fast = undo_fast.settle_without_rebuild(doc)
     _print(fast and _sizes(doc) == before, "Undo: as before, nothing built", fast)
+    stale = [copy.Name for copy in copies.values() if not instances._up_to_date(copy)]
+    _print(not stale, "Undo: no copy counts as out of date", stale)
     doc.redo()
     fast = undo_fast.settle_without_rebuild(doc)
     _print(fast and _sizes(doc) == changed, "Redo: as after OK, nothing built", fast)
+    stale = [copy.Name for copy in copies.values() if not instances._up_to_date(copy)]
+    _print(not stale, "Redo: no copy counts as out of date", stale)
+    _open(doc, step)
+    for length in (26, 27, 28, 29, 30):  # (values typed: the copies are built for each)
+        step.Length = length
+        preview.recompute(doc)
+    _ok(doc)
+    for times in (1, 2):
+        doc.undo()
+        undo_fast.settle_without_rebuild(doc)
+        stale = [copy.Name for copy in copies.values() if not instances._up_to_date(copy)]
+        _print(not stale, "another edit, undone %d: no copy counts as out of date" % times, stale)
+    _print(_sizes(doc) == before, "both undone: as before")
+    doc.redo()
+    undo_fast.settle_without_rebuild(doc)
     _from_scratch(doc, "after Redo")
 
     # (no copy of an opened design knew what it was built from: the first OK built all of them)

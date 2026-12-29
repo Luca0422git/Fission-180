@@ -60,7 +60,8 @@ def body_picked():
     h.check("the body is picked", p is not None and p.base is not None, p and p.message.text())
     h.check("Entities shows the body", p and p.entities.button.text() == App.ActiveDocument.getObject("Body").Label)
     h.check("the Point box takes the clicks now", p is not None and p.active == "point")
-    h.check("a Scale step previewed", len(sd.scales()) == 1, sd.scales())
+    # (a step of factor 1 changes nothing, and what comes after the body would be computed for it)
+    h.check("factor 1: no Scale step yet", len(sd.scales()) == 0, sd.scales())
     h.check("factor 1: the part is unchanged", sd.close(h.solid_volume(), sd.BOX))
     h.check("a blue arrow on the far corner", p is not None and len(p.arrows) == 1)
 
@@ -79,6 +80,7 @@ def dragged():
     p = sd.scale_panel()
     f = p.factor.value() if p else 1.0
     h.check("dragging the arrow outward grows the factor", f > 1.05, f)
+    h.check("a Scale step previewed", len(sd.scales()) == 1, sd.scales())
     v = h.solid_volume()
     h.check("preview: 12000 * f^3", sd.close(v, sd.BOX * f**3), (v, f))
     h.shot("2-dragged")

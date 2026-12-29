@@ -8,6 +8,7 @@ every change in it is one undo step, done at once, and it follows what is change
 """
 
 import json
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -32,6 +33,7 @@ CHOICES = QtCore.Qt.UserRole + 3  # [(value, label)] of a cell picked from a lis
 PLAIN = QtCore.Qt.UserRole + 4  # a text cell that is no size (a part number)
 OFF_ALONG = "Off along"  # a step that is on by itself and off with one it stands on
 ACTIVE_MARK = "●"
+AHEAD_MS, AHEAD_S = 20, 0.015  # how often and how long the table looks at the steps ahead (_look_ahead)
 _open = {"dialog": None, "configure": None, "select": None}
 
 
@@ -570,6 +572,10 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.timer.setInterval(400)
         self.timer.timeout.connect(self._follow)
         self.timer.start()
+        self._ahead = None  # conf.look_ahead's, until it has seen every step
+        self.ahead = QtCore.QTimer(self)
+        self.ahead.setInterval(AHEAD_MS)
+        self.ahead.timeout.connect(self._look_ahead)
         self.reload()
 
     def _step(self, command):
@@ -603,6 +609,21 @@ class ConfigurationTable(QtWidgets.QDialog):
         except Exception as exc:
             warn("configurations: the table did not follow the design: %s" % exc)
 
+    def _look_ahead(self):
+        """A click in front of a row has to know which steps have nothing solid left: that is looked at a few
+        steps at a time while the person reads (six seconds of a big design's first click, 2026-12-29)."""
+        try:
+            if doc_epoch.busy() or QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+                return
+            until = time.monotonic() + AHEAD_S
+            for _step in self._ahead or ():
+                if time.monotonic() > until:
+                    return
+        except Exception as exc:
+            warn("configurations: looking at the steps ahead: %s" % exc)
+        self._ahead = None
+        self.ahead.stop()
+
     def editing(self):
         return any(
             g.state() == QtWidgets.QAbstractItemView.EditingState for g in [self.top] + self.grids()
@@ -627,6 +648,9 @@ class ConfigurationTable(QtWidgets.QDialog):
             return
         self._shown = shown
         self._choices = {}
+        if len(table["rows"]) > 1:
+            self._ahead = conf.look_ahead(self.doc)
+            self.ahead.start()
         self.along = conf.off_along(self.doc, table)
         if conf.behind_words(table):
             self.say(conf.behind_words(table))
@@ -759,6 +783,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         calling close(): Qt's closeEvent calls reject(), took the close for refused, and the
         window stayed and kept FreeCAD from quitting.)"""
         self.timer.stop()
+        self.ahead.stop()
         if self.checker is not None:
             self.checker.close()
         if _open["dialog"] is self:
@@ -816,10 +841,8 @@ class ConfigureDialog(QtWidgets.QDialog):
     def _fill(self, only):
         have = {core.key_of(c): c["id"] for _t, c in core.places(conf.load(self.doc))}
         groups = {}
-        for entry in conf.aspects(self.doc):
+        for entry in conf.aspects(self.doc, only):
             aspect = entry["aspect"]
-            if only is not None and aspect.get("object") not in only:
-                continue
             group = groups.get(entry["group"])
             if group is None:
                 group = groups[entry["group"]] = QtWidgets.QTreeWidgetItem(

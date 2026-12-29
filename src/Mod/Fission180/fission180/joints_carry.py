@@ -41,6 +41,8 @@ def twins(source, copied):
 
     kinds = (components.PART, components.BODY)
     found = [(source, copied)]
+    if "Group" not in source.PropertiesList:  # (a pattern of bodies, a sketch: they stand in a component too)
+        return found
     for pick in (
         lambda o: o.TypeId in kinds,
         lambda o: o.TypeId not in kinds and joints.is_joint_origin(o),
@@ -133,7 +135,7 @@ def carry(there, doc, pairs, names=None):
         found = {a.Name: b for a, b in pairs if b is not None and bodies.alive(b)}
         for origin, copy in pairs:  # (a joint origin names the body it sits on)
             on = getattr(origin, "Fission180On", "") if joints.is_joint_origin(origin) else ""
-            if on in found:
+            if on in found and copy.Fission180On != found[on].Name:  # (design_sync.aim_notes did it)
                 copy.Fission180On = found[on].Name
         old = joints.joints(there)
         groups = joints.rigid_groups(there)
@@ -204,9 +206,20 @@ def carry_inside(source, copied, names=None):
     return carry(source.Document, copied.Document, twins(source, copied), names)
 
 
-def needs(source):
-    """True when the design of `source` has joints at all (else nothing is recomputed early)."""
+def needs(source, copied):
+    """True when something between two copied things comes along: carry() needs them computed then. (A design
+    has joints, but none inside the component: its copy was computed twice in part for nothing.)"""
     from . import joints
 
     doc = source.Document
-    return bool(joints.joints(doc) or joints.rigid_groups(doc) or joints.contact_sets(doc))
+    inside = {there.Name for there, _here in twins(source, copied)}
+
+    def both(joint):
+        sides = [ref[0] for ref in (joint.Reference1, joint.Reference2) if ref]
+        return len(sides) == 2 and all(o is not None and o.Name in inside for o in sides)
+
+    def several(group):
+        return sum(m is not None and m.Name in inside for m in group.Members or []) > 1
+
+    groups = joints.rigid_groups(doc) + joints.contact_sets(doc)
+    return any(map(both, joints.joints(doc))) or any(map(several, groups))

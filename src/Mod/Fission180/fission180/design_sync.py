@@ -53,18 +53,50 @@ NAME_KEYS = set(
     "bodies body copy_of created_body curves extent_object extent_object2 feature helpers joint obj "
     "object of part path profiles ref refs screw source start_object step target".split()
 )
+# ... and under these only in the notes of one kind of step ("axis" is "X" or a role in others)
+NAME_KEYS_OF = {
+    "Fission180Hole": {"face", "to", "to_helper", "on_face"},
+    "Fission180Revolve": {"axis", "to"},
+    "Fission180Combine": {"created_component"},
+    "Fission180Hardware": {"hole"},
+}
 LINKED_FILE = "Fission180LinkedFile"  # design_insert.LINKED_FILE
-NAME_PROPS = {components.OWNER}  # the whole text is an object's name
+# the whole text is an object's name, or each text of a list is
+NAME_PROPS = {
+    components.OWNER, "Fission180On", "SourceBody", "OtherSourceBodies", "ToolBodies", "FrozenBodies", "Fission180EyeShown",
+    "Fission180FrameOf", "Fission180AutoProjectedOn", "Fission180KeptUnder", "Fission180Derive", "TargetName",
+}  # fmt: skip
+# notes in which every text and every key that is a name is one, "Sketch1.g1/FAC" too: what a step picked and
+# where that was, what went off with a suppressed step and what it was tied to
+ALL_NAMES = {
+    "Fission180AreaIds", "Fission180WholeAreas", "Fission180Picks", "Fission180PickedCurves", "Fission180LinkMemory",
+    "Fission180SuppressInfo", "Fission180SuppressLinks",
+}  # fmt: skip
+# what steps that belong together have in common: the bodies of one Move or Align, the two sides of a boss, a
+# timeline group, the bodies of one base feature. Those of a copy belong together, not with the first ones
+ID_PROPS = ("MoveId", "AlignId", "BossGroup", "Fission180Group", "Fission180BaseId")
+IN_PLACE_MARK = "#"  # ... and while a design is edited in place: the id it has there, "#" and the component's name
 
 
 # -- names, from one design to the other ---------------------------------------------------------
-def _in_json(value, names, named=False):
+def _in_json(value, names, named=False, keys=NAME_KEYS):
     if isinstance(value, str):
         return names.get(value, value) if named else value
     if isinstance(value, list):
-        return [_in_json(v, names, named) for v in value]
+        return [_in_json(v, names, named, keys) for v in value]
     if isinstance(value, dict):
-        return {k: _in_json(v, names, named or k in NAME_KEYS) for k, v in value.items()}
+        return {k: _in_json(v, names, named or k in keys, keys) for k, v in value.items()}
+    return value
+
+
+def _all_names(value, names):
+    if isinstance(value, str):
+        head, dot, rest = value.partition(".")
+        return names.get(head, head) + dot + rest
+    if isinstance(value, list):
+        return [_all_names(v, names) for v in value]
+    if isinstance(value, dict):
+        return {_all_names(k, names): _all_names(v, names) for k, v in value.items()}
     return value
 
 
@@ -72,14 +104,61 @@ def rename_text(prop, text, names):
     """The text of a property with the objects it names by their names in the other design."""
     if prop in NAME_PROPS:
         return names.get(text, text)
+    if prop in ID_PROPS:
+        return text.partition(IN_PLACE_MARK)[0]
+    if prop == "Frames":  # sketch_places: "Body|Face3|where it stood"
+        name, bar, rest = text.partition("|")
+        return names.get(name, name) + bar + rest
+    if prop == "Results" and text[:1] != "{":  # derive: "body:Body=Body003", the second one of this design
+        key, sign, name = text.rpartition("=")
+        return key + sign + names.get(name, name) if key else text
     if text[:1] not in ("[", "{") or not names:
         return text
     try:
         data = json.loads(text)
     except ValueError:
         return text
-    new = _in_json(data, names)
+    if prop in ALL_NAMES:
+        new = _all_names(data, names)
+    else:
+        new = _in_json(data, names, keys=NAME_KEYS | NAME_KEYS_OF.get(prop, set()))
     return text if new == data else json.dumps(new, sort_keys=True)
+
+
+def own_ids(doc, made, mark=""):
+    """The copies `made` belong together as their originals do, and not with those: a Move of two bodies in a
+    pasted component moved the first component's two as well when it was edited. An id nothing else here has
+    stays. `mark`: what a new id gets behind the old one (else "@2", the first number nothing has)."""
+    copied = {obj.Name for obj in made}
+    taken, wanted = {prop: set() for prop in ID_PROPS}, []
+    for obj in doc.Objects:
+        for prop in ID_PROPS:
+            text = getattr(obj, prop, "")
+            if isinstance(text, str) and text:
+                taken[prop].add(text) if obj.Name not in copied else wanted.append((obj, prop, text))
+    new = {}
+    for obj, prop, text in wanted:
+        if text not in taken[prop]:
+            continue
+        if (prop, text) not in new:
+            first, number = text.partition("@")[0], 2
+            while not mark and "%s@%d" % (first, number) in taken[prop]:
+                number += 1
+            new[prop, text] = text + mark if mark else "%s@%d" % (first, number)
+            taken[prop].add(new[prop, text])
+        setattr(obj, prop, new[prop, text])
+
+
+def _aimed(obj, prop, names):
+    """(what the text, or the list of texts, `prop` of a copy says, the same with the copies' names),
+    or None for another kind of property."""
+    kind = obj.getTypeIdOfProperty(prop)
+    if prop == "Label" or kind not in ("App::PropertyString", "App::PropertyStringList"):
+        return None
+    said = getattr(obj, prop)
+    if kind == "App::PropertyString":
+        return said, rename_text(prop, said, names) if said else said
+    return said, [rename_text(prop, text, names) if text else text for text in said]
 
 
 def copy_all(doc, sources):
@@ -90,23 +169,21 @@ def copy_all(doc, sources):
         raise RuntimeError("its steps could not all be copied")
     names = {one.Name: copied.Name for one, copied in zip(everything, made)}
     aim_notes(made, names)
+    own_ids(doc, made)
     return [doc.getObject(names[one.Name]) for one in sources], names
 
 
 def aim_notes(made, names):
     """What copied steps note as text (an extrude: its bodies, its profiles) names the copies: it
     named the originals, so an edit of a copied extrude took the first one's sketch and cut the
-    first one's bodies."""
+    first one's bodies, and a copied Combine went on cutting with the first one's tool."""
     for copied in made:
         if copied.TypeId in ORIGIN_TYPES:
             continue
         for prop in copied.PropertiesList:
-            if copied.getTypeIdOfProperty(prop) != "App::PropertyString" or prop in NAME_PROPS or prop == "Label":
-                continue
-            text = getattr(copied, prop)
-            new = rename_text(prop, text, names) if text else text
-            if new != text:
-                setattr(copied, prop, new)
+            aimed = _aimed(copied, prop, names) if prop != components.OWNER else None
+            if aimed is not None and aimed[0] != aimed[1]:
+                setattr(copied, prop, aimed[1])
 
 
 def rename_sub(sub, names):
@@ -321,11 +398,9 @@ def copy_in(other, component):
         if copied.TypeId in ORIGIN_TYPES:
             continue
         for prop in copied.PropertiesList:  # names noted as text: the copies' now
-            if copied.getTypeIdOfProperty(prop) == "App::PropertyString" and prop != "Label":
-                text = getattr(copied, prop)
-                new = rename_text(prop, text, back) if text else text
-                if new != text:
-                    setattr(copied, prop, new)
+            aimed = _aimed(copied, prop, back)
+            if aimed is not None and aimed[0] != aimed[1]:
+                setattr(copied, prop, aimed[1])
         if getattr(copied, LINKED_FILE, ""):
             set_linked_file(copied, _linked_file(source))
         if components.is_component(copied) or bodies.is_body(copied):
@@ -337,6 +412,7 @@ def copy_in(other, component):
                 outer.removeObject(copied)
             if outer is not component:
                 component.addObject(copied)
+    own_ids(doc, copies, IN_PLACE_MARK + component.Name)
     _same_order(sources, copies, other)
     return names
 
