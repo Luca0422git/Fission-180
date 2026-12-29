@@ -630,8 +630,8 @@ jobs:
       - name: Test the Linux build (unit, golden models, GUI smoke and journey)
         if: runner.os == 'Linux'
         run: |
-          # (Luca's home server has these packages in its image and no sudo: nothing to install)
-          if [ "${{ runner.environment }}" != "self-hosted" ]; then tools/fission180/gui_env.sh --install; fi
+          # (Luca's home server has these packages in its image, all but pytest, and no sudo)
+          if [ "${{ runner.environment }}" != "self-hosted" ]; then tools/fission180/gui_env.sh --install; else source tools/fission180/get_pytest.sh; fi
           image=$(ls package/rattler-build/linux/Fission180_*.AppImage | head -1)
           mkdir -p .fission180-cache/fission180
           (cd .fission180-cache/fission180 && "$GITHUB_WORKSPACE/$image" --appimage-extract >/dev/null)
