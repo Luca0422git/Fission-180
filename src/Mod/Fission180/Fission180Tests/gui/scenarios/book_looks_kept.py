@@ -19,6 +19,8 @@ Handle = a root body 40 x 30 x 10; Bracket = a component with a body 40 x 30 x 1
      on again (the dialog says so). A look dragged onto the Bracket's row of the browser
      goes to the Bracket's body.
   H  save, close, reopen: brown.
+  I  the Bracket gets taller (a script): its look is worked out again, the Handle's is not, and
+     the grey a script wrote on the Handle meanwhile is its look again all the same.
 """
 
 import os
@@ -384,6 +386,34 @@ def h_back():
     h.shot("H-reopened")
 
 
+# -- I ---------------------------------------------------------------------------------------------
+def i_taller():
+    from fission180 import appearance
+
+    worked, real = [], appearance.apply
+    state["worked"], state["apply"] = worked, real
+    appearance.apply = lambda body, *more, **named: worked.append(body.Name) or real(body, *more, **named)
+    view = handle().Tip.ViewObject
+    view.ShapeAppearance = [App.Material(DiffuseColor=(0.8, 0.8, 0.8))]
+    doc, bracket = App.ActiveDocument, s.bodies()[1]
+    doc.openTransaction("Taller")
+    bracket.Tip.Length = 12
+    doc.recompute()
+    doc.commitTransaction()
+
+
+def i_right():
+    from fission180 import appearance
+
+    appearance.apply = state["apply"]
+    worked = state["worked"]
+    h.check("the Bracket's look is worked out again", s.bodies()[1].Name in worked, worked)
+    h.check("the Handle's is not", handle().Name not in worked, worked)
+    brown("I after another wrote on it")
+    cols = k.shown_colors(s.bodies()[1].Tip)
+    h.check("the Bracket is still brass", bool(cols) and k.same(cols[0], (0.78, 0.62, 0.30)), cols[:1])
+
+
 h.run(
     "book_looks_kept",
     [s.new_design("LooksKept")]
@@ -446,6 +476,8 @@ h.run(
         h_save,
         h_reopen,
         h_back,
+        i_taller,
+        i_right,
     ],
     paced_by="state",
 )

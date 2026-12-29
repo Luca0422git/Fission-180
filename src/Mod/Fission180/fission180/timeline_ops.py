@@ -161,14 +161,14 @@ def _resolve_patterns(doc):
 
 
 def settle(doc):
-    """settle_now(), and whether it left the design as it was is known until something in it changes."""
-    from . import preview
-
+    """settle_now(), and whether it left the design as it was is known until something in it changes. (The way back of
+    the marker after OK settles it while the dialog still holds the steps after the marker: those that wait are
+    computed next and say so.)"""
     _SETTLED.pop(doc.Name, None)
     before = change_log.number(doc)
     done = settle_now(doc)
-    # (not while a dialog holds the steps after the marker, or a timeline operation its references: more to do then)
-    if done and not preview.holding(doc) and doc.Name not in _REFS_HELD and change_log.number(doc) == before:
+    # (not while a timeline operation holds its references: more to do then)
+    if done and doc.Name not in _REFS_HELD and change_log.number(doc) == before:
         _SETTLED[doc.Name] = before
 
 

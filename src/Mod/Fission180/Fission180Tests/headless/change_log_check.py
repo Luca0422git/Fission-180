@@ -336,10 +336,61 @@ def _idle_looks(doc, made):
             sys.modules[name] = was
 
 
+def _drawn_again():
+    """Which bodies draw_cache looks at: after an Undo those it reached, for a component's eye those in it."""
+    from fission180 import components, doc_epoch, draw_cache, extrude
+
+    doc_epoch.install()
+    doc = App.newDocument("Drawn")
+    doc.UndoMode = 1
+    made = [_part(doc, components, extrude, n) for n in range(4)]
+    outer = components.new_component(doc, "Outer")
+    outer.addObject(made[3][0])
+    doc.recompute()
+    held = draw_cache.set_roots, draw_cache._rules, draw_cache._arm, dict(draw_cache._STATE)
+    looked, rules, watch = [], [(True, set())], draw_cache._Watch()
+    draw_cache.set_roots = lambda doc, names=None: looked.append(names)
+    draw_cache._rules, draw_cache._arm = lambda doc: rules[0], lambda: None
+    draw_cache._STATE.update(on=True, pending={})
+    App.addDocumentObserver(watch)
+    bodies = {body.Name for _comp, body, _sketch, _pad in made}
+
+    def now():
+        looked.clear()
+        draw_cache._run()
+        return looked[0] & bodies if looked and looked[0] is not None else (looked or ["nothing"])[0]
+
+    try:
+        draw_cache.schedule(doc)
+        _say(now() is None, "the graphics card: every body as the design opens", looked)
+        body, pad = made[1][1], made[1][3]
+        doc.openTransaction("Longer")
+        pad.Length = 9
+        doc.recompute()
+        doc.commitTransaction()
+        doc.undo()
+        _say(now() == {body.Name}, "... after an Undo the one it changed", looked)
+        doc.redo()
+        _say(now() == {body.Name}, "... after its Redo too", looked)
+        rules[0] = (False, set())
+        doc.undo()
+        _say(now() is None, "... and all when what holds for all is another", looked)
+        doc.redo()
+        _say(now() == {body.Name}, "... once", looked)
+        outer.Visibility = not outer.Visibility
+        _say(now() == {made[3][1].Name}, "a component shown again: the bodies in the components in it", looked)
+    finally:
+        App.removeDocumentObserver(watch)
+        draw_cache.set_roots, draw_cache._rules, draw_cache._arm = held[:3]
+        draw_cache._STATE.update(held[3])
+        draw_cache._LOOKED.pop(doc.Name, None)
+    App.closeDocument(doc.Name)
+
+
 def _after_ok():
     """What follows a compute: the design is settled once, and the names of the sizes are asked of what has other
     values, not of all that a new shape reaches."""
-    from fission180 import components, doc_epoch, extrude, model_names, timeline_ops
+    from fission180 import components, doc_epoch, extrude, model_names, parameters, preview, timeline_ops
 
     doc_epoch.install()
     doc = App.newDocument("AfterOK")
@@ -349,10 +400,9 @@ def _after_ok():
     for _once in range(2):  # (the names it writes are a change as well)
         model_names.keep_all(doc)
 
-    asked, real = [], model_names.names
-    model_names.names = lambda doc, rows, **more: asked.append(len({row["object"] for row in rows})) or real(
-        doc, rows, **more
-    )
+    asked, whole, real = [], [], (parameters.feature_rows, model_names._given)
+    parameters.feature_rows = lambda doc, objs=None: asked.append(len(real[0](doc, objs))) or real[0](doc, objs)
+    model_names._given = lambda doc: whole.append(1) or real[1](doc)
     try:
         for tip in (None, pad):  # (the marker goes there and back as a dialog opens and closes)
             for _comp, one, _sketch, step in made:
@@ -364,9 +414,15 @@ def _after_ok():
         pad.Length = 8
         doc.recompute()
         model_names.keep_all(doc)
-        _say(asked[1:] == [1], "... after a new distance: of its step", asked)
+        _say(len(asked) == 2 and 0 < asked[1] < 4, "... after a new distance: of its step", asked)
+        _say(not whole, "... and as each size has its name, those of the design are not read", whole)
+        setattr(pad, model_names.PROP, {})
+        had = {n for found in real[1](doc).values() for part in found for n in part}
+        _say(model_names.keep_all(doc) == 1 and whole, "a size without a name gets one", whole)
+        new = set(model_names.stored(pad).values())
+        _say(new and not new & had, "... that no other size has", (new, had))
     finally:
-        model_names.names = real
+        parameters.feature_rows, model_names._given = real
 
     later, settled, now = [], [], timeline_ops.settle_now
     guard = timeline_ops.RecomputeGuard(lambda work, *_wait: later.append(work))
@@ -388,6 +444,18 @@ def _after_ok():
         doc.recompute()
         timeline_ops.recompute(doc)
         _say(run() == 1, "settled with the marker's way back: not once more")
+        pad.Length = 10.5
+        preview._HELD[doc.Name] = frozenset((pad.Name,))  # (the dialog that rolls it back still holds what waits)
+        doc.recompute()
+        timeline_ops.recompute(doc)
+        preview.release(doc)
+        _say(run() == 1, "... nor when the dialog had not let go yet")
+        preview._HELD[doc.Name] = frozenset((pad.Name,))
+        timeline_ops.recompute(doc)
+        preview.release(doc)
+        pad.touch()
+        doc.recompute()
+        _say(run() == 2, "... but when what waited was computed after it")
         doc.recompute()
         timeline_ops.recompute(doc)
         pad.Length = 11
@@ -717,6 +785,7 @@ def main():
         _run()
         _numbers()
         _after_ok()
+        _drawn_again()
     except Exception:
         _say(False, "ran", traceback.format_exc())
     print("\nchange log check done %d" % _count[0], flush=True)
