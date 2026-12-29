@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49 and #52), on the running program; on a program built before them only the results are
-checked.
+#38, #43, #47, #48, #49, #52 and #55), on the running program; on a program built before them only
+the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
   B  triangles that are right stay: drawn again, the view uses the ones the shape has; a thread drawn
@@ -15,7 +15,9 @@ checked.
   I  a design saved and opened: a body and its last step are one shape again, drawn alike, with the
      names, places and sizes the file has; opening is no change
   J  files in which a body is not quite its last step: each keeps the shape it was saved with
-  K  buttons and menus are judged after a recompute, not in the middle, also when a step fails"""
+  K  buttons and menus are judged after a recompute, not in the middle, also when a step fails
+  L  an event passes the parts of the scene where nobody listens; whoever listens there later, or is
+     shown later, gets it"""
 
 import collections
 import math
@@ -633,6 +635,95 @@ def k_fails():
     App.closeDocument(doc.Name)
 
 
+def of_type(name):
+    from pivy import coin
+
+    return coin.SoType.fromName(coin.SbName(name)).createInstance()
+
+
+def crowd(root):
+    """Many nodes below root that do nothing with events."""
+    from pivy import coin
+
+    for _number in range(400):
+        branch = coin.SoSeparator()
+        choice = coin.SoSwitch()
+        choice.whichChild = coin.SO_SWITCH_ALL
+        for node in (coin.SoMaterial(), coin.SoTransform(), coin.SoDrawStyle(), coin.SoCube()):
+            choice.addChild(node)
+        branch.addChild(choice)
+        root.addChild(branch)
+    return root
+
+
+def l_listeners():
+    from pivy import coin
+
+    action = coin.SoHandleEventAction(coin.SbViewportRegion(100, 100))
+    event = coin.SoLocation2Event()
+    heard = []
+
+    def send(root, times=1):
+        for _time in range(times):
+            action.setEvent(event)
+            action.apply(root)
+
+    def listener():
+        ears = coin.SoEventCallback()
+        ears.addEventCallback(
+            coin.SoLocation2Event.getClassTypeId(), lambda *_args: heard.append(1)
+        )
+        return ears
+
+    def expect(what, count):
+        del heard[:]
+        send(top)
+        h.check("L " + what, len(heard) == count, len(heard))
+
+    top, plain = coin.SoSeparator(), crowd(coin.SoSeparator())
+    root, inner = of_type("SoFCSelectionRoot"), of_type("SoFCSelectionRoot")
+    top.addChild(crowd(root))
+    root.addChild(inner)
+    ratio = _least(lambda: send(top, 20)) / _least(lambda: send(plain, 20))
+    limit = 0.2 if built("2026/12/29 18:25") else 1e9
+    h.check("L what nobody listens to is passed quickly", ratio < limit, "%.3f" % ratio)
+
+    expect("nobody listens", 0)
+    ears = listener()
+    root.getChild(7).addChild(ears)
+    expect("somebody listens now", 1)
+    expect("and still does", 1)
+    root.getChild(7).removeChild(ears)
+    expect("no longer", 0)
+    deep = coin.SoSwitch()
+    inner.addChild(deep)
+    expect("a hidden part is added", 0)
+    deep.addChild(listener())
+    expect("a listener in the hidden part", 0)
+    deep.whichChild = 0
+    expect("it is shown", 1)
+    root.getChild(3).addChild(listener())
+    expect("two listen", 2)
+    deep.whichChild = coin.SO_SWITCH_NONE
+    expect("one of them is hidden", 1)
+
+    twice, part = coin.SoSwitch(), coin.SoSeparator()
+    for node in (part, coin.SoSeparator(), part):
+        twice.addChild(node)
+    twice.whichChild = 2
+    inner.addChild(twice)
+    expect("a part that is in a switch twice", 1)
+    part.addChild(listener())
+    expect("somebody listens in it", 2)
+
+    ring = of_type("SoFCSelectionRoot")
+    ring.addChild(top)
+    inner.addChild(ring)
+    send(top)
+    h.check("L a scene that contains itself is no endless walk", True)
+    inner.removeChild(ring)
+
+
 h.run(
     "core_patches_view",
     [
@@ -657,6 +748,7 @@ h.run(
         k_counts,
         k_long,
         k_fails,
+        l_listeners,
     ],
     paced_by="state",
 )

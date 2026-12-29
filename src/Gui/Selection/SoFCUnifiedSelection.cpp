@@ -84,6 +84,7 @@
 #include "DocumentObserver.h"
 #include "MainWindow.h"
 #include "SoFCInteractiveElement.h"
+#include "SoFCSelection.h"
 #include "SoFCSelectionAction.h"
 #include "ViewParams.h"
 #include "ViewProvider.h"
@@ -1700,8 +1701,94 @@ void SoFCSelectionRoot::rayPick(SoRayPickAction* action)
     END_ACTION;
 }
 
+// FISSION180: every event (a mouse move above all) walked through all nodes of the 3D view, though hardly
+// any does something with it. What is below a SoFCSelectionRoot is looked through once, and again only when
+// it changed: Coin gives a node a new id with every change of it or of what is below it, except in a hidden
+// child of a switch, and showing that child changes the switch (docs/fission180/core-patches.md #55)
+namespace
+{
+
+/// The kinds of nodes known to do nothing with an event but hand it on to their children
+bool handsEventsOn(SoNode* node)
+{
+    static const std::unordered_set<std::string> names {
+        // groups
+        "Annotation", "Group", "Separator", "SoFCSelectionRoot", "SoFCSeparator", "SoFCShape",
+        "SoPreviewShape", "SoShapeScale", "SoSkipBoundingGroup", "SoToggleSwitch", "Switch",
+        "TransformSeparator",
+        // how it is drawn, and where
+        "BaseColor", "Complexity", "Coordinate3", "DrawStyle", "Font", "LightModel", "Material",
+        "MaterialBinding", "MatrixTransform", "Normal", "NormalBinding", "PackedColor", "PickStyle",
+        "PolygonOffset", "ResetTransform", "Rotation", "RotationXYZ", "Scale", "ShapeHints",
+        "SoAutoZoomTranslation", "SoFCTransform", "SoZoomTranslation", "Texture2", "Texture2Transform",
+        "Texture3", "TextureCoordinate2", "TextureCoordinate3", "Transform", "Translation",
+        // shapes
+        "AsciiText", "Cone", "Cube", "Cylinder", "FaceSet", "Image", "IndexedFaceSet", "IndexedLineSet",
+        "LineSet", "MarkerSet", "PointSet", "SoBrepEdgeSet", "SoBrepFaceSet", "SoBrepPointSet",
+        "SoFCIndexedFaceSet", "SoSketchFaces", "Sphere", "Text2"
+    };
+    static std::unordered_map<int, bool> known;  // by type, so that names are compared once
+
+    const SoType type = node->getTypeId();
+    if (type == SoFCSelection::getClassTypeId()) {
+        return static_cast<SoFCSelection*>(node)->useNewSelection.getValue();
+    }
+    auto [it, isNew] = known.try_emplace(type.getKey(), false);
+    if (isNew) {
+        it->second = names.count(type.getName().getString()) > 0;
+    }
+    return it->second;
+}
+
+bool somebodyListens(SoNode* node)
+{
+    if (!handsEventsOn(node)) {
+        return true;  // it does something with events, or is not known
+    }
+    if (node->getTypeId() == SoFCSelectionRoot::getClassTypeId()) {
+        return !static_cast<SoFCSelectionRoot*>(node)->nobodyListens();
+    }
+    if (node->isOfType(SoSwitch::getClassTypeId())) {
+        // the shown child stands there twice: then Coin does not always tell of a change in it
+        auto* choice = static_cast<SoSwitch*>(node);
+        const int which = choice->whichChild.getValue();
+        if (which >= 0 && which < choice->getNumChildren()
+            && choice->findChild(choice->getChild(which)) != which) {
+            return true;
+        }
+    }
+    if (const SoChildList* children = node->getChildren()) {
+        for (int i = 0; i < children->getLength(); ++i) {
+            if (somebodyListens((*children)[i])) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+bool SoFCSelectionRoot::nobodyListens()
+{
+    if (askedAt != getNodeId()) {
+        askedAt = getNodeId();
+        listens = true;  // what a scene that contains itself is told, so that it is walked and reported
+        const SoChildList* children = getChildren();
+        bool found = false;
+        for (int i = 0; i < children->getLength() && !found; ++i) {
+            found = somebodyListens((*children)[i]);
+        }
+        listens = found;
+    }
+    return !listens;
+}
+
 void SoFCSelectionRoot::handleEvent(SoHandleEventAction* action)
 {
+    if (nobodyListens()) {
+        return;
+    }
     BEGIN_ACTION;
     inherited::handleEvent(action);
     END_ACTION;
