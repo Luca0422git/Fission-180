@@ -173,6 +173,136 @@ def held(name, red):
     return [round(v, 3) for v in block.Placement.Base]
 
 
+def ring(sketch, x, y, radius):
+    """A ring drawn anew."""
+    while sketch.GeometryCount:
+        sketch.delGeometry(0)
+    for r in (radius, radius - 2):
+        sketch.addGeometry(Part.Circle(V(x, y, 0), V(0, 0, 1), r))
+
+
+def made_of_ring(body, sketch, name="Extrude"):
+    """A step that starts at a distance from its sketch: it is made from a copy of the sketch's outline."""
+    from fission180 import extrude
+
+    step = extrude.make(body, sketch, {"operation": "join", "start": "offset", "start_offset": -1, "distance": 6}, name)
+    if not any(getattr(o, "Fission180Role", "") == "ExtrudeProfile" for o in step.OutListRecursive):
+        bad("the step is made from the sketch itself: this check says nothing")
+    return step
+
+
+def outlined(name, red, drawn):
+    """A boss on a sketch that lies on the body, and a change that makes the rounding under it fail: the boss is made
+    from a copy of the sketch's outline, which has to be computed between the two. `drawn`: the sketch is drawn anew
+    in the same change; else it only goes along with its face."""
+    from fission180 import timeline_ops
+
+    doc = App.newDocument(name)
+    body = doc.addObject("PartDesign::Body", "Cover")
+    block = body.newObject("PartDesign::AdditiveBox", "Block")
+    block.Length, block.Width, block.Height = 20, 20, 20
+    rounding = body.newObject("PartDesign::Fillet", "Rounding")
+    rounding.Base, rounding.Radius = (block, ["Edge1"]), 1.0
+    if not red:
+        without({"body": body, "rounding": rounding, "block": block})
+    under = rounding if red else block
+    doc.recompute()
+    top = next("Face%d" % (i + 1) for i, f in enumerate(under.Shape.Faces) if f.normalAt(0, 0).z > 0.99)
+    sketch = body.newObject("Sketcher::SketchObject", "Outline")
+    sketch.AttachmentSupport, sketch.MapMode = (under, [top]), "FlatFace"
+    ring(sketch, 10, 10, 4)
+    doc.recompute()
+    boss = made_of_ring(body, sketch)
+    doc.recompute()
+    timeline_ops.settle(doc)
+    if red:
+        rounding.Radius = 1000.0
+    block.Height = 30
+    if drawn:
+        ring(sketch, 10, 10, 6)
+    doc.recompute()
+    timeline_ops.settle(doc)
+    return [round(boss.Shape.Volume, 2), box(boss.Shape), round(body.Shape.Volume, 2), boss.isValid()]
+
+
+def between():
+    """A design computed one step at a time (a box around a circuit board), and settled between two of them: at
+    the end all is as when it is computed in one go. (The lid of such a box kept the lip of its old wall, 2026-12-29.)"""
+    from fission180 import timeline_ops
+
+    doc = App.newDocument("Between")
+    body = doc.addObject("PartDesign::Body", "Lid")
+    block = body.newObject("PartDesign::AdditiveBox", "Block")
+    block.Length, block.Width, block.Height = 60, 20, 5
+    doc.recompute()
+    steps, sketches = [], []
+    for n in range(3):
+        sketch = body.newObject("Sketcher::SketchObject", "Outline%d" % n)
+        sketch.Placement.Base = V(0, 0, 5)
+        ring(sketch, 10 + 20 * n, 10, 4)
+        doc.recompute()
+        steps.append(made_of_ring(body, sketch, "Post%d" % n))
+        sketches.append(sketch)
+        doc.recompute()
+    timeline_ops.settle(doc)
+
+    def volumes():
+        return [round(one.Shape.Volume, 2) for one in steps + [body]]
+
+    for sketch in sketches:
+        ring(sketch, 10 + 20 * sketches.index(sketch), 10, 6)
+    for one in steps:
+        one.touch()  # (as a parameter in its sizes does)
+    for one in [block] + steps:
+        doc.recompute([one])
+        timeline_ops.settle(doc)
+    doc.recompute()
+    timeline_ops.settle(doc)
+    got = volumes()
+    for one in doc.Objects:
+        one.touch()
+    doc.recompute()
+    return got, volumes()
+
+
+def across():
+    """The same with the sketch in another body than the step made from it, and that body made later."""
+    from fission180 import extrude, timeline_ops
+
+    doc = App.newDocument("Across")
+    first, second = (doc.addObject("PartDesign::Body", name) for name in ("First", "Second"))
+    for body in (first, second):
+        block = body.newObject("PartDesign::AdditiveBox", body.Name + "Block")
+        block.Length, block.Width, block.Height = 20, 20, 5
+    second.Placement.Base = V(0, 40, 0)
+    doc.recompute()
+    sketch = second.newObject("Sketcher::SketchObject", "Outline")
+    sketch.Placement.Base = V(0, 0, 5)
+    ring(sketch, 10, -30, 4)
+    doc.recompute()
+    options = {"operation": "join", "start": "offset", "start_offset": -1, "distance": 6, "bodies": [first]}
+    step = extrude.make(first, sketch, options, "Post")
+    doc.recompute()
+    timeline_ops.settle(doc)
+    where = next(one.Name for one in (first, second) if step in one.Group)
+    ring(sketch, 10, -30, 6)
+    step.touch()
+    doc.recompute([doc.getObject("SecondBlock")])
+    timeline_ops.settle(doc)
+    doc.recompute()
+    timeline_ops.settle(doc)
+
+    def volumes():
+        return where, [round(one.Shape.Volume, 2) for one in (step, first, second)]
+
+    got = volumes()
+    for one in doc.Objects:
+        one.touch()
+    doc.recompute()
+    timeline_ops.settle(doc)
+    return got, volumes()
+
+
 def compare(later=lambda doc: None):
     """[what differs]."""
     doc, made = design("Red")
@@ -219,6 +349,19 @@ def main():
         print("\njoined to the body: %s, should be %s" % (there, meant), flush=True)
         if there != meant or abs(meant[0] - 30) > 1e-6:
             bad("what is joined to a body with a red step does not follow it: %s, should be %s" % (there, meant))
+        for drawn in (True, False):
+            there, meant = outlined("OutlineRed", True, drawn), outlined("OutlinePlain", False, drawn)
+            print("\nthe outline of a step: %s, should be %s" % (there, meant), flush=True)
+            if there != meant:
+                bad("a step after a red one is made from the outline its sketch had before: %s, should be %s" % (there, meant))
+        there, meant = between()
+        print("\ncomputed one by one: %s, should be %s" % (there, meant), flush=True)
+        if there != meant:
+            bad("a design settled while it is computed step by step stays out of date: %s, should be %s" % (there, meant))
+        there, meant = across()
+        print("\nfrom another body: %s, should be %s" % (there, meant), flush=True)
+        if there != meant:
+            bad("a step made from another body's sketch stays out of date: %s, should be %s" % (there, meant))
         print("\nred step users done %d" % 1, flush=True)
     except Exception:
         bad(traceback.format_exc())

@@ -481,19 +481,26 @@ def _what_uses_them(doc, again, red):
         # move of a hole behind a Revolve of a face: 2026-12-24.)
         return
     changed = set(again)  # (a component or a link has no shape of its own to compute: it hands it on)
-    known = [n for n in order if n in behind and n not in again]
+    fresh = set()  # (computed here, or on something that was: a step in `again` made from it is computed once more)
+    known = [n for n in order if n in behind]
     for name in reversed(known) if _users_first(doc, order) else known:
         obj = behind[name]
-        on_changed = any(o.Name in changed for o in obj.OutList)
-        if not on_changed and not (name in users and name not in red and _to_do(obj)):
+        used = {o.Name for o in obj.OutList}
+        if name in again:
+            if not used & fresh:
+                continue
+        elif not used & changed and not (name in users and name not in red and _to_do(obj)):
             continue
         changed.add(name)
-        if name in users:
+        if name in users or name in again:
+            fresh.add(name)
             red.pop(name, None)
             if not _computed_again(obj):
                 red[name] = obj
                 if _is_solid_step(obj) and body_of(obj) is not None:
                     _pass_on(obj)
+        elif used & fresh:
+            fresh.add(name)
 
 
 def _users_first(doc, order):
@@ -662,8 +669,11 @@ def _pass_through_body(body, every, red):
         if skipped and any(o not in group and o is not body and _skipped(o) for o in obj.OutList):
             waiting = True
             continue
+        # (something it is made from was computed just now: nothing marks it. The lid of a box around a circuit
+        # board kept the lip of its old wall, made from the outline its sketch had before, 2026-12-29)
+        behind = any(o in again for o in obj.OutList)
         if not _is_solid_step(obj):
-            if skipped or (failed and any(o in again for o in obj.OutList)):
+            if skipped or behind:
                 compute(obj)
             continue
         state = list(obj.State)
@@ -680,7 +690,7 @@ def _pass_through_body(body, every, red):
                 again.add(obj)
                 every[obj.Name] = obj
                 failed = True
-        elif failed or skipped:  # FreeCAD skipped it: built again on the passed-through shape
+        elif failed or skipped or behind:  # FreeCAD skipped it: built again on the passed-through shape
             if not compute(obj):
                 red[obj.Name] = obj
                 _pass_on(obj)
@@ -814,7 +824,9 @@ class RecomputeGuard:
         except Exception:
             return  # closed meanwhile
         try:
-            if _recomputing(doc):  # a long recompute runs Qt timers (MEMORY): later
+            # (a long recompute runs Qt timers (MEMORY), and so does the window of a long job, which may be
+            # computing the steps one by one: later)
+            if _recomputing(doc) or _long_job():
                 self._pending.add(name)
                 self.defer(lambda: self._settle(name), 100)
                 return
@@ -834,6 +846,14 @@ def _recomputing(doc):
         return bool(doc.Recomputing)
     except Exception:
         return False
+
+
+def _long_job():
+    """A window with a bar is up: the job it is for is not done with the design."""
+    import sys
+
+    windows = sys.modules.get("fission180.progress_window")
+    return bool(windows is not None and windows.working())
 
 
 _guard = {"observer": None}

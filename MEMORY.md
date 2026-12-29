@@ -15,6 +15,8 @@ his own (never in this repository, nor its names, sizes or pictures): everything
   pieces or run in another program (`overlap_pool.py`). The working line: `busy.py`, `busy_box.py` (say it with `busy.doing`).
 - [x] Partdown 3; collision checks in the window with Cancel; what stands on a body with a red step follows it (`left_out.py`).
 - [x] Contact in big designs by triangles (`contact_mesh.py`, 0.05 mm on curved faces): no pair is left out for time.
+- The full tests found one bug of this round before it went out: the catching up (`timeline_ops`) built a step from an outline of before
+  (`electronics_enclosure`; "Quick, and still the same design" in `lessons.md`). On the big design nothing differs from scratch.
 - How to measure such a thing: the released Linux build with this module inside, real mouse events, and the longest block beside the total.
 - Never tried: a real Windows PC, a real graphics card, a real headset. A first collision check of a hundred parts still takes minutes.
 
