@@ -23,7 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_gui, commands, hole_common, joints, joints_core as core, joints_drag, log
-from . import design_units, doc_epoch, moved_parts, preview, ui_icon_path, warn
+from . import change_log, design_units, doc_epoch, moved_parts, preview, ui_icon_path, undo_fast, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField
@@ -981,10 +981,6 @@ class _JointsPanel(BodyPanel):
         if not self.changes.settle(more=True):
             super().rebuild()
 
-    def after_close(self, ok):
-        self.changes.drop()
-        super().after_close(ok)
-
     def refuse(self, text):
         """Show why a click was refused; it stays until the next good pick."""
         self.notice = text
@@ -1270,7 +1266,7 @@ class _JointsPanel(BodyPanel):
         try:
             from . import edit_rollback
 
-            edit_rollback.restore(self.doc)
+            edit_rollback.restore(self.doc, always=True)
             preview.catch_up(self.doc)
             joints.forget_marker(self.doc)
             joints.repair_references(self.doc)
@@ -1315,6 +1311,7 @@ class _JointsPanel(BodyPanel):
             self.gate = None
 
     def after_close(self, ok):
+        self.changes.drop()
         super().after_close(ok)
         try:
             attach_views(self.doc)
@@ -3405,6 +3402,12 @@ class Watch:
             if getattr(doc, "Recomputing", False):
                 self._later(doc, tidy)
                 return
+            if undo_fast.unsettled(name):  # (first what the undo put back)
+                if tidy:
+                    self._tidy.add(name)
+                self._pending.add(name)
+                QtCore.QTimer.singleShot(20, lambda: self._run(name))
+                return
             attach_views(doc)
             # Never inside a dialog's undo step (opening a step would close the dialog's:
             # what a dialog deletes is its own business) nor while one is pending.
@@ -3421,15 +3424,22 @@ class Watch:
                     _close_step(doc, abort=not removed)
                 if removed:
                     preview.recompute(doc)
-            for origin in joints.joint_origins(doc):
-                if joints.joint_origin_owner(origin) is None:
-                    continue
-                joints.place_joint_origin(origin)
             calm = (
                 joints.assembly(doc) is not None
                 and not getattr(doc, "Transacting", False)
                 and joints_drag.active() is None
             )
+            # (nothing a joint, a ground or a joint origin stands on changed since all this was
+            # last done: a change of one part of an assembly has nothing to do with the others)
+            if calm and _dialog_joint() is None:
+                if not _IN_ORDER.due(doc, joints._python_objects(doc) + joints.joint_origins(doc)):
+                    return
+            else:
+                _IN_ORDER.forget(doc.Name)
+            for origin in joints.joint_origins(doc):
+                if joints.joint_origin_owner(origin) is None:
+                    continue
+                joints.place_joint_origin(origin)
             # a later step on a jointed body numbered its faces anew (a fillet): the joints
             # find their faces again before anything is solved (joints.repair_references),
             # also while a dialog is open (its own joint is left to it); a joint whose face
@@ -3451,6 +3461,7 @@ class Watch:
 
 
 _WATCH = {"observer": None}
+_IN_ORDER = change_log.Kept()  # the joints and joint origins Watch._run left in order
 _LOST_SAID = {}  # document name -> names of the joints already said to be lost
 
 
@@ -3482,6 +3493,26 @@ def _say_lost(doc, lost):
         warn("joints watch: %s" % exc)
 
 
+def find_references_opened(doc):
+    """The joints of an opened design find their faces again now, before the first step: found during
+    it, the Undo of the step gave them the lost names back, they were found again after it, and that
+    change from outside made every Ctrl+Z build the whole design again (2026-12-28). The design
+    counts as saved as before."""
+    from . import versions_ui
+
+    if joints.assembly(doc) is None:
+        return
+    changed = versions_ui.is_modified(doc)
+    before = {o.Name for o in doc.Objects if "Touched" in o.State}
+    if not joints.repair_references(doc):
+        return
+    for obj in doc.Objects:
+        if "Touched" in obj.State and obj.Name not in before:
+            obj.purgeTouched()
+    if not changed:
+        versions_ui.set_modified(doc, False)
+
+
 def look_again(doc):
     """Components moved without a recompute: the joint origins on them go along, a moment later."""
     if _WATCH["observer"] is not None:
@@ -3492,6 +3523,9 @@ def install():
     if _WATCH["observer"] is None:
         _WATCH["observer"] = Watch()
         App.addDocumentObserver(_WATCH["observer"])
+        from . import doc_opened
+
+        doc_opened.on_opened(find_references_opened)
 
 
 # -- commands --------------------------------------------------------------------------------------

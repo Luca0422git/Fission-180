@@ -21,6 +21,8 @@ from . import warn
 
 _PENDING = {}  # document name -> name of the step whose dialog is about to open
 _ACTIVE = {}  # document name -> (solid steps before the marker, marker note) to go back to
+_WATCHED = {}  # document name -> _Changes since the dialog of an edit opened
+_GIVEN_UP = set()  # document names: OK of an edit that changed nothing, its undo step is about to go
 
 
 def request(obj):
@@ -51,11 +53,97 @@ def take(doc):
     back = roll_to(obj)
     if back is not None:
         _ACTIVE[doc.Name] = back[0]
+        _stop_watching(doc.Name)
+        _WATCHED[doc.Name] = _Changes(doc)
 
 
-def restore(doc):
-    """The dialog closes with OK: the marker goes back where it was, in its undo step."""
+class _Changes:
+    """What changes in a design while the dialog of an edit is open, and whether it is back at OK as it
+    was when the dialog opened. What a step computes does not count: from the same values it is the same."""
+
+    def __init__(self, doc):
+        import FreeCAD as App
+
+        self.doc, self.name = doc, doc.Name
+        self.old = {}  # (object, property) -> its value then
+        self.other = False  # something was made or deleted
+        App.addDocumentObserver(self)
+
+    def slotBeforeChangeObject(self, obj, prop):
+        try:
+            if (obj.Name, prop) in self.old or obj.Document.Name != self.name or self._computed(obj, prop):
+                return
+            self.old[obj.Name, prop] = getattr(obj, prop)
+        except Exception:
+            self.other = True
+
+    @staticmethod
+    def _computed(obj, prop):
+        if prop.startswith("_"):
+            return True
+        shape = obj.getTypeIdOfProperty(prop) in ("Part::PropertyPartShape", "Part::PropertyShapeCache")
+        return shape and obj.TypeId != "Part::Feature"  # (that one computes nothing: its shape is its value)
+
+    def _made(self, obj, prop=""):
+        try:
+            if obj.Document.Name == self.name and not prop.startswith("_"):
+                self.other = True
+        except Exception:
+            self.other = True
+
+    slotCreatedObject = slotDeletedObject = slotAppendDynamicProperty = slotRemoveDynamicProperty = _made
+
+    def nothing(self):
+        try:
+            return not self.other and all(
+                getattr(self.doc.getObject(name), prop) == was for (name, prop), was in self.old.items()
+            )
+        except Exception:
+            return False
+
+    def stop(self):
+        import FreeCAD as App
+
+        try:
+            App.removeDocumentObserver(self)
+        except Exception:
+            pass
+
+
+def _stop_watching(name):
+    watch = _WATCHED.pop(name, None)
+    if watch is not None:
+        watch.stop()
+    return watch
+
+
+def given_up(doc):
+    """OK was pressed in the dialog of an edit that changed nothing (restore)."""
+    return doc.Name in _GIVEN_UP
+
+
+def give_up(doc):
+    """The undo step of an edit that changed nothing goes, marker and all: the design is as it was, and
+    nothing is computed. (Rolled back and forward, every step after it was built again.) True: it went."""
+    if doc.Name not in _GIVEN_UP:
+        return False
+    _GIVEN_UP.discard(doc.Name)
+    from . import preview
+
+    preview.end_transaction(doc, abort=True)
+    preview.recompute(doc)
+    return True
+
+
+def restore(doc, always=False):
+    """The dialog closes with OK: the marker goes back where it was, in its undo step. An edit that changed
+    nothing: that step is given up instead (give_up), unless `always`."""
     try:
+        watch = _stop_watching(doc.Name)
+        if watch is not None and not always and doc.Name in _ACTIVE and watch.nothing():
+            _ACTIVE.pop(doc.Name, None)
+            _GIVEN_UP.add(doc.Name)
+            return
         before = _ACTIVE.pop(doc.Name, None)
     except Exception:
         return
@@ -72,6 +160,8 @@ def restore(doc):
 def drop(doc):
     """The dialog was cancelled: the aborted undo step took the roll back already."""
     try:
+        _stop_watching(doc.Name)
+        _GIVEN_UP.discard(doc.Name)
         _ACTIVE.pop(doc.Name, None)
     except Exception:
         pass

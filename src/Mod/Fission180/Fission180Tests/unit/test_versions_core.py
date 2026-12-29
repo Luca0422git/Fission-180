@@ -402,6 +402,18 @@ class RecoveryTests(Scratch):
         v.discard_session_recovery(folder, "sess-B")
         self.assertEqual(v.list_recovery(folder), [])
 
+    def test_a_copy_a_crash_broke_off_goes_after_a_day(self):
+        folder = v.recovery_folder(self.root)
+        old, old_packed, new = (os.path.join(folder, n) for n in ("a.tmp.FCStd", "b.tmp.FCStd.packed", "c.tmp.FCStd"))
+        copy, _ = v.recovery_paths(folder, "d")
+        for path in (old, old_packed, new, copy):
+            make_design(path)
+        for path in (old, old_packed, copy):
+            os.utime(path, (time.time() - 2 * 24 * 3600,) * 2)
+        v.drop_broken_off(folder)
+        self.assertEqual(sorted(os.listdir(folder)), ["c.tmp.FCStd", "d.FCStd"])
+        v.drop_broken_off(os.path.join(folder, "none"))
+
     def test_copy_without_sidecar_is_still_listed(self):
         folder = v.recovery_folder(self.root)
         copy, _ = v.recovery_paths(folder, "abc123")

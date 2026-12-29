@@ -47,6 +47,25 @@ class LedgerTest(unittest.TestCase):
         undo(led)
         self.assertIn("outside a transaction", led.why_not(TOUCHED))
 
+    def test_a_step_in_error_all_along_is_no_reason(self):
+        led = Ledger()
+        led.opened(True, failed=["Pipe"])
+        led.committed(True, 1, ["Pipe"])
+        self.assertTrue(led.undone(0, ["Pipe"])["ok"])
+        self.assertTrue(led.redone(1, ["Pipe"])["ok"])
+
+    def test_a_step_in_error_only_now_or_only_then_is(self):
+        for start, end, now in (([], ["Pipe"], ["Pipe"]), (["Pipe"], [], [])):
+            led = Ledger()
+            led.opened(True, failed=start)
+            led.committed(True, 1, end)
+            self.assertIn("other steps were in error", led.undone(0, now)["why"])
+        led = Ledger()
+        led.opened(True)
+        led.committed(True, 1, ["Pipe"])
+        led.undone(0)
+        self.assertFalse(led.redone(1)["ok"])
+
     def test_outside_change_after_the_undo_blocks_the_redo(self):
         led = Ledger()
         edit(led)
@@ -74,6 +93,86 @@ class LedgerTest(unittest.TestCase):
         undo(led)
         redo(led)
         self.assertIn("not up to date when the transaction ended", led.why_not(TOUCHED))
+
+    def test_what_was_out_of_date_at_the_end_is_computed_after_the_redo(self):
+        led = Ledger()
+        led.opened(True)
+        led.committed(False, 1, dirty=["Lid"])
+        undo(led)
+        led.restored = {"Pad", "Fillet", "Body"}
+        self.assertEqual(led.redone(1)["again"], {"Lid"})
+        self.assertEqual(led.why_not(TOUCHED + [("Lid", False, False)]), "")
+
+    def test_two_undos_before_the_design_is_looked_at_are_judged_together(self):
+        led = Ledger()  # (a sketch's dimension, then FreeCAD's compute as the sketch closes)
+        led.opened(True)
+        led.committed(False, 1, dirty=["Sketch"])
+        led.opened(False, ["Sketch"])
+        led.committed(True, 2)
+        led.begins(lambda name: True)
+        undo(led, restored=("Pad", "Fillet", "Sketch"))
+        self.assertEqual(led.decision["again"], {"Sketch"})
+        led.begins(lambda name: True, ["Pad", "Fillet", "Sketch", "Lid"])
+        undo(led, restored=("Sketch", "Body"))
+        self.assertEqual(led.why_not(TOUCHED + [("Sketch", True, False)]), "")
+        self.assertEqual(led.decision["again"], {"Lid"})
+        led.decision = None
+        led.begins(lambda name: True)
+        redo(led, restored=("Sketch",))
+        led.begins(lambda name: True, ["Sketch"])
+        redo(led, restored=("Pad", "Fillet", "Body"))
+        self.assertEqual(led.why_not(TOUCHED + [("Sketch", True, False)]), "")
+        self.assertEqual(led.decision["again"], set())
+
+    def test_a_cancelled_dialog_is_as_good_as_an_undo(self):
+        led = Ledger()
+        led.opened(True)
+        for name in ("Pad", "Fillet", "Body"):
+            led.shape_restored(name)
+        led.aborted()
+        self.assertTrue(led.decision["cancel"])
+        self.assertEqual(led.why_not(TOUCHED), "")
+        led.opened(True)
+        led.outside_change()  # (counted when it was not made in the step)
+        led.aborted()
+        self.assertIn("outside a transaction", led.why_not([]))
+        led.opened(False)
+        led.aborted()
+        self.assertIn("not up to date", led.why_not([]))
+        led.decision = None
+        led.aborted()  # (one it did not see start)
+        self.assertIsNone(led.decision)
+
+    def test_a_change_after_an_undo_nobody_looked_at(self):
+        led = Ledger()
+        edit(led)
+        undo(led)
+        led.opened(False, ["Pad"])
+        self.assertIn("no Undo / Redo seen", led.why_not(TOUCHED))
+
+    def test_what_was_out_of_date_just_before_is_computed_after(self):
+        led = Ledger()
+        edit(led)
+        for way in (undo, redo):
+            led.begins(lambda name: True, ["Lid"])  # (marked since by something that changed no value)
+            way(led)
+            self.assertEqual(led.decision["again"], {"Lid"})
+            self.assertEqual(led.why_not(TOUCHED + [("Lid", True, False)]), "")
+            led.decision = None
+        led.begins(lambda name: True)
+        undo(led)
+        self.assertIn("Lid was not put back", led.why_not(TOUCHED + [("Lid", True, False)]))
+
+    def test_a_note_about_an_object_needs_no_shape_put_back(self):
+        led = Ledger()
+        edit(led)
+        led.begins(lambda name: True)
+        led.put_back("Sketch", False)  # (that it was hidden)
+        led.put_back("Box", False)
+        led.put_back("Box", True)
+        undo(led)
+        self.assertEqual(led.why_not(TOUCHED + [("Sketch", True, False)]), "")
+        self.assertIn("Box was not put back", led.why_not(TOUCHED + [("Box", True, False)]))
 
     def test_a_touched_object_whose_shape_was_not_put_back(self):
         led = Ledger()
@@ -237,7 +336,7 @@ class LedgerTest(unittest.TestCase):
         led.created("Body001")  # (not touched at the start: changes nothing)
         led.committed(True, 1)
         undo(led)
-        self.assertIn("not up to date when the transaction started", led.why_not(TOUCHED))
+        self.assertEqual(led.decision["again"], {"Body"})  # (it alone is computed again)
 
     def test_created_without_the_names_changes_nothing(self):
         led = Ledger()

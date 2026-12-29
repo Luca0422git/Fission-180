@@ -43,7 +43,9 @@ def is_step(obj):
 
 
 def steps(doc):
-    return sorted((o for o in doc.Objects if is_step(o)), key=lambda o: o.ID)
+    from . import change_log
+
+    return sorted((o for o in change_log.typed(doc) if is_step(o)), key=lambda o: o.ID)
 
 
 def steps_of(move_id, doc):

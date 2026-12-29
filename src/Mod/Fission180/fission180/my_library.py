@@ -18,7 +18,7 @@ import tempfile
 
 import FreeCAD as App
 
-from . import log, warn
+from . import design_save, log, warn
 from . import my_library_core as core
 from .my_library_core import LibraryError
 
@@ -180,7 +180,7 @@ def _store(doc, name, category, facts):
         while True:
             path = core.free_path(where, category, name)
             doc.Label = versions.design_name(path)
-            doc.saveCopy(scratch)
+            design_save.save_copy(doc, scratch)
             core.write_facts(scratch, {}, picture)
             if not os.path.exists(path):  # (else another Fission 180 has put a part of that name there meanwhile)
                 break

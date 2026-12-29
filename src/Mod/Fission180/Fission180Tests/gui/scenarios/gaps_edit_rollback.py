@@ -6,11 +6,12 @@ the review of the parity work list: edit_rollback.py already covers both).
 A  A 40 x 30 x 10 box, a round hole (r 2), a Rectangular Pattern of the hole (3 along X,
    24 mm), then a boss on the top (a later step), all with real input. Double-click
    "Rectangular Pattern 1" in the timeline: while its dialog is open the boss is gone (the
-   volume is the pattern step's); OK: the boss is back.
+   volume is the pattern step's); OK: the boss is back. Nothing was changed: no step is built
+   again and there is nothing new to undo.
 B  A part as an older file has it: a 90 degree ring revolve (section x 10..20, z 0..5 on XZ,
    about Z), then a pad (a cylinder r 2 at x 15, 10 high) on it. Double-click "Revolve 1" in
    the timeline: while Fission 180's Revolve dialog is open the pad is gone (the volume is the
-   ring's); Esc: the pad is back.
+   ring's); Cancel: the pad is back, and no step is built again.
 """
 
 import math
@@ -31,6 +32,22 @@ R = 2.0
 HOLE = ps.hole(R)
 BOSS = math.pi * 9.0 * 4.0
 RING = 1500.0 * math.pi / 4.0  # 90 degrees of the ring section x 10..20, z 0..5
+
+
+class Built:
+    """The solid steps computed from the click that closes a dialog on."""
+
+    def __init__(self):
+        self.names = []
+        App.addDocumentObserver(self)
+
+    def slotRecomputedObject(self, obj):
+        if obj.isDerivedFrom("PartDesign::Feature"):
+            self.names.append(obj.Name)
+
+    def stop(self):
+        App.removeDocumentObserver(self)
+        return self.names
 
 
 # -- A: a pattern --------------------------------------------------------------------------------
@@ -86,12 +103,18 @@ def a_editing():
         abs(v - s["pattern"]) < 1e-3,
         (v, s["pattern"], s["full"]),
     )
+    s["steps"] = App.ActiveDocument.UndoNames
+    s["built"] = Built()
     h.task_button("OK")
 
 
 def a_after():
     v = h.solid_volume()
     h.check("A: after OK the boss is back", abs(v - s["full"]) < 1e-3, (v, s["full"]))
+    built = s["built"].stop()
+    boss = [o.Name for o in App.ActiveDocument.Objects if o.isDerivedFrom("PartDesign::Pad")][-1]
+    h.check("A: nothing was changed: the boss is not built again", boss not in built, (boss, built))
+    h.check("A: ... and there is nothing new to undo", App.ActiveDocument.UndoNames == s["steps"])
 
 
 # -- B: an older revolve ------------------------------------------------------------------------
@@ -147,12 +170,17 @@ def b_editing():
         abs(v - RING) < 1e-3,
         (v, RING, s["ring_full"]),
     )
+    s["built"] = Built()
     h.task_button("Cancel")
 
 
 def b_after():
     v = s["body"].Shape.Volume
     h.check("B: after Cancel the pad is back", abs(v - s["ring_full"]) < 1e-3, (v, s["ring_full"]))
+    built = s["built"].stop()
+    h.check("B: ... and no step is built again", not built, built)
+    left = [o.Name for o in App.ActiveDocument.Objects if "Touched" in o.State]
+    h.check("B: ... nor left to be built", not left, left)
 
 
 h.run(

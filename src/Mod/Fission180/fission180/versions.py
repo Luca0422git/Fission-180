@@ -1159,6 +1159,18 @@ def discard_recovery(folder, key):
     return removed
 
 
+def drop_broken_off(folder, older_than_s=24 * 3600):
+    """Copies a crash broke off while they were written (another window's may be on its way: only old
+    ones). They are as big as the design."""
+    try:
+        for name in os.listdir(folder):
+            path = os.path.join(folder, name)
+            if ".tmp" + DESIGN_SUFFIX in name and time.time() - os.path.getmtime(path) > older_than_s:
+                os.remove(path)
+    except OSError:
+        pass
+
+
 def discard_session_recovery(folder, session):
     """Remove every recovery entry a session wrote (a clean quit)."""
     for entry in list_recovery(folder):

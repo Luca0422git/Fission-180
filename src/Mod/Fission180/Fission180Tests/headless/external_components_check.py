@@ -75,16 +75,16 @@ def _file_volume(path):
     import Part
 
     with zipfile.ZipFile(path) as z:
-        names = [n for n in z.namelist() if n.endswith(".brp") or n.endswith(".brep")]
+        names = [n for n in z.namelist() if n.endswith((".brp", ".bin"))]
         best = 0.0
         for n in names:
             data = z.read(n)
-            tmp = os.path.join(tempfile.mkdtemp(prefix="extcomp-brep-"), "s.brp")
+            tmp = os.path.join(tempfile.mkdtemp(prefix="extcomp-brep-"), "s" + n[-4:])
             with open(tmp, "wb") as f:
                 f.write(data)
             shape = Part.Shape()
             try:
-                shape.read(tmp)
+                shape.importBinary(tmp) if n.endswith(".bin") else shape.read(tmp)
                 best = max(best, shape.Volume)
             except Exception:
                 pass

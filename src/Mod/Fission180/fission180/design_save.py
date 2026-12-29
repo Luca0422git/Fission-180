@@ -9,10 +9,12 @@ also left the design pointing at the place that had failed.
 
 save() here does it in steps, each checked before the next:
 
-  1. FreeCAD writes the design to a stage (Document.saveCopy, the same bytes): in a hidden
+  1. FreeCAD writes the design to a stage (Document.saveCopy, fast_writing): in a hidden
      folder beside the design, or on this computer's own disk when the design lives on a
      network drive (FreeCAD writes in tiny pieces: a 60 MB design took minutes there).
   2. The stage is checked: whole() reads the list at the end of the file and finds every part.
+     FreeCAD wrote it unpacked, which holds the window for a third of the time; pack() packs it on
+     the worker thread of the next step.
   3. publish() puts it in the design's place in one move. From this computer to a network
      drive it is first copied beside the design in big pieces, on a worker thread (`runner`)
      so the window can show how far it is and be told to stop.
@@ -21,6 +23,7 @@ Whatever goes wrong before that last move, the design on disk stays the one save
 SaveError says in plain words what happened. No Qt here; FreeCAD only through the document given.
 """
 
+import contextlib
 import datetime
 import errno
 import hashlib
@@ -28,10 +31,12 @@ import json
 import os
 import re
 import shutil
+import struct
 import tempfile
 import time
 import uuid
 import zipfile
+import zlib
 
 from . import crashlog_core
 
@@ -148,19 +153,91 @@ def words(exc, folder=""):
 
 
 # -- 1 and 2: the stage -------------------------------------------------------------------------
-def write_copy(doc, target, design=""):
+WRITING = "User parameter:BaseApp/Preferences/Document"
+FREECADS_LEVEL = 7  # how hard FreeCAD packs a file when nobody chose
+LEVEL = 1
+
+
+def _chosen_level():
+    """How hard to pack a design file: LEVEL, or what the person chose in FreeCAD's settings."""
+    try:
+        import FreeCAD as App
+
+        level = App.ParamGet(WRITING).GetInt("CompressionLevel", FREECADS_LEVEL)
+    except Exception:
+        return LEVEL
+    return LEVEL if level == FREECADS_LEVEL else min(9, max(0, level))
+
+
+@contextlib.contextmanager
+def fast_writing(packed=True):
+    """FreeCAD writes the shapes of a design as they are in memory, not as text, and packs the file
+    lightly: a large assembly took 14 s to write as text (the window stood still for that at
+    every save and every recovery copy) and takes 2.6 s this way; the file is smaller, exact to the
+    last digit and opens faster. A person's own choice of how hard to pack stays. packed=False: not
+    packed at all (0.9 s of the 2.6), for a file that pack() packs afterwards."""
+    group = None
+    try:
+        import FreeCAD as App
+
+        group = App.ParamGet(WRITING)
+        was = group.GetInt("CompressionLevel", FREECADS_LEVEL), group.GetBool("SaveBinaryBrep", False)
+        if not packed:
+            group.SetInt("CompressionLevel", 0)
+        elif was[0] == FREECADS_LEVEL:
+            group.SetInt("CompressionLevel", LEVEL)
+        group.SetBool("SaveBinaryBrep", True)
+    except Exception:
+        group = None  # (written the slow way)
+    try:
+        yield
+    finally:
+        if group is not None:
+            group.SetInt("CompressionLevel", was[0])
+            group.SetBool("SaveBinaryBrep", was[1])
+
+
+def save_copy(doc, target):
+    """doc.saveCopy(target), the fast way."""
+    try:
+        with fast_writing(packed=False):
+            doc.saveCopy(target)
+        if whole(target):
+            finish_copy(target)
+            return
+    except Exception:
+        pass  # (no room for the bigger file, say: the next one tells what is wrong)
+    with fast_writing():
+        doc.saveCopy(target)
+
+
+def write_copy(doc, target, design="", packed=True):
     """FreeCAD's copy of `doc` in the file `target`, checked to be whole. `design`: the file it
-    stands for (final_path, is_stage). Raises SaveError; a broken copy is removed."""
+    stands for (final_path, is_stage). Raises SaveError; a broken copy is removed. packed=False:
+    whole too, but not packed and maybe not on the disk itself yet: finish_copy() does both, on
+    any thread (packed all the same when there is no room for the bigger file)."""
     if getattr(doc, "Partial", False):
         raise SaveError(
             "only a part of this design was read (for another design that uses it): open it "
             "from its file first"
         )
+    if _written(doc, target, design, packed=False) is not None:
+        problem = _written(doc, target, design, packed=True)
+        if problem is not None:
+            raise SaveError(problem)
+    if packed:
+        finish_copy(target)
+    return target
+
+
+def _written(doc, target, design, packed):
+    """FreeCAD writes the copy: what went wrong (the broken copy is gone then), or None."""
     key = _key(target)
     _STAGED[key] = design or target
     problem = None
     try:
-        doc.saveCopy(target)  # (None in FreeCAD 1.1.4; may raise, may also say nothing)
+        with fast_writing(packed):
+            doc.saveCopy(target)  # (None in FreeCAD 1.1.4; may raise, may also say nothing)
     except Exception as exc:
         problem = words(exc) if getattr(exc, "errno", None) else str(exc)
     finally:
@@ -169,9 +246,143 @@ def write_copy(doc, target, design=""):
         problem = "it could not be written whole: the disk is full, or the drive went away"
     if problem is not None:
         _remove(target)
-        raise SaveError(problem)
-    settle(target)
-    return target
+    return problem
+
+
+# -- packing, away from the window ---------------------------------------------------------------
+MOST_BYTES = 0xF0000000  # what a plain zip file can hold (4 GB) and how many parts: a design
+MOST_PARTS = 65000  # beyond them stays as FreeCAD wrote it
+GROUP = 1024 * 1024  # so many bytes of parts are packed in one go (TINY)
+# What FreeCAD's binary writer writes for "no shape". Asked to save an empty shape it writes nothing at
+# all, and its reader then says "Reading failed from embedded file" at every opening (1.1.4: only its
+# reader of shapes as text takes an empty part for an empty shape).
+NO_SHAPE = (
+    b"\nOpen CASCADE Topology V3 (c)\nLocations 0\nCurve2ds 0\nCurves 0\nPolygon3D 0\n"
+    b"PolygonOnTriangulations 0\nSurfaces 0\nTriangulations 0\n\nTShapes 0\n" + b"\xff" * 12
+)
+TINY = 1000  # smaller parts stay unpacked: a big design has thousands of them, and a thread waits for
+# the window at each call of zlib
+
+
+def pack(source, target, level=None, report=None, stopped=None, threads=1):
+    """The design file `source`, which FreeCAD wrote unpacked, packed into `target`: the same parts in
+    the same order (FreeCAD reads them in it), each checked against its check number on the way, and
+    NO_SHAPE for a shape that is none. It
+    touches no design and lets the window go on, so any thread may do it. Raises Stopped, OSError or
+    ValueError; what is in `target` is no design then."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    level = _chosen_level() if level is None else level
+    with zipfile.ZipFile(source) as archive, open(target, "wb") as out:
+        infos = archive.infolist()
+        total = sum(info.file_size for info in infos)
+        if total > MOST_BYTES or len(infos) > MOST_PARTS:
+            raise ValueError("too big for a packed file")
+        done, listed, waiting = 0, [], []
+        groups = _groups(infos)
+        with ThreadPoolExecutor(max(1, threads), "Fission180Pack") as pool:
+            while True:
+                while len(waiting) <= threads:
+                    group = next(groups, None)
+                    if group is None:
+                        break
+                    parts = [
+                        archive.read(info) if info.file_size or not _is_shape(info) else NO_SHAPE
+                        for info in group
+                    ]
+                    waiting.append((group, pool.submit(_squeezed, parts, level)))
+                if not waiting:
+                    break
+                if stopped is not None and stopped():
+                    raise Stopped("it was stopped")
+                group, packing = waiting.pop(0)
+                at, together = out.tell(), []
+                for info, (method, check, size, data) in zip(group, packing.result()):
+                    # (the bytes of the name as FreeCAD wrote them: it looks for the same ones)
+                    known = info.flag_bits & 0x800
+                    name = info.orig_filename.encode("utf-8" if known else "cp437")
+                    year, month, day, hour, minute, second = info.date_time
+                    facts = struct.pack(
+                        "<HHHHHLLLHH", 20, known, method, hour << 11 | minute << 5 | second // 2,
+                        (year - 1980) << 9 | month << 5 | day, check, len(data), size, len(name), 0,
+                    )  # fmt: skip
+                    listed.append((facts, info.external_attr, at, name))
+                    together += (b"PK\x03\x04", facts, name, data)
+                    at += 4 + len(facts) + len(name) + len(data)
+                    done += info.file_size
+                out.write(b"".join(together))
+                if report is not None:
+                    report(done, total)
+        start = out.tell()
+        for facts, attributes, at, name in listed:
+            out.write(b"PK\x01\x02" + struct.pack("<H", 20) + facts)
+            out.write(struct.pack("<HHHLL", 0, 0, 0, attributes, at) + name)
+        size, note = out.tell() - start, archive.comment
+        out.write(b"PK\x05\x06" + struct.pack("<HHHHLLH", 0, 0, len(listed), len(listed), size, start, len(note)))
+        out.write(note)
+
+
+def _is_shape(info):
+    return info.filename.endswith(".bin")
+
+
+def _groups(infos):
+    """The parts in their order, about GROUP bytes at a time."""
+    group, size = [], 0
+    for info in infos:
+        group.append(info)
+        size += info.file_size
+        if size >= GROUP:
+            yield group
+            group, size = [], 0
+    if group:
+        yield group
+
+
+def _squeezed(parts, level):
+    """For each part: (the zip's number of the way it is packed, its check number, its size, the
+    bytes)."""
+    found = []
+    for data in parts:
+        small = data
+        if len(data) >= TINY:
+            squeezer = zlib.compressobj(level, zlib.DEFLATED, -15)
+            small = squeezer.compress(data) + squeezer.flush()
+        method = 8 if len(small) < len(data) else 0
+        found.append((method, zlib.crc32(data), len(data), small if method else data))
+    return found
+
+
+def finish_copy(path, report=None, stopped=None, threads=1):
+    """A copy that write_copy(packed=False) left is packed and on the disk itself afterwards, under
+    the same name; at every moment that name is a whole design. Any thread. When it cannot be packed
+    (no room for a second file) it stays as it is. Raises Stopped."""
+    level = _chosen_level()
+    packed = path + ".packed"
+    try:
+        if level > 0 and not _is_packed(path):
+            pack(path, packed, level, report, stopped, threads)
+            settle(packed)
+            if whole(packed):
+                _replace(packed, path, stopped, tries=4)  # (refused: it stays unpacked, no harm)
+                return
+    except Stopped:
+        raise
+    except Exception as exc:
+        from . import log
+
+        log("a design file stays unpacked: %s" % words(exc))
+    finally:
+        _remove(packed)
+    settle(path)
+
+
+def _is_packed(path):
+    """FreeCAD packed it itself (write_copy had no room for the bigger file)."""
+    with zipfile.ZipFile(path) as archive:
+        infos = archive.infolist()
+        # (its lowest level still adds a few bytes to each part: nothing got smaller)
+        return sum(i.compress_size for i in infos) < 0.95 * sum(i.file_size for i in infos)
 
 
 def settle(path):
@@ -221,16 +432,16 @@ def copy_in_pieces(source, target, report=None, stopped=None):
     return digest.hexdigest()
 
 
-def _replace(source, target, stopped=None, pause=time.sleep):
+def _replace(source, target, stopped=None, pause=time.sleep, tries=REPLACE_TRIES):
     """os.replace, tried for some seconds while another program holds the file (Windows)."""
-    for attempt in range(REPLACE_TRIES):
+    for attempt in range(tries):
         if stopped is not None and stopped():
             raise Stopped("it was stopped")
         try:
             os.replace(source, target)
             return
         except PermissionError:
-            if attempt == REPLACE_TRIES - 1:
+            if attempt == tries - 1:
                 raise
             pause(REPLACE_PAUSE_S)
 
@@ -566,11 +777,14 @@ def save(
                 note = _note(scratch, doc, design, stage, base)
             except OSError:
                 pass  # (this computer's own disk is full: the save itself may still go)
-        stage = write_copy(doc, stage, design)
+        stage = write_copy(doc, stage, design, packed=False)
         keep = _backups() if backups is None else backups
-        digest = runner(
-            lambda report, stopped: publish(stage, design, beside, direct, keep, report, stopped)
-        )
+
+        def finish(report, stopped):
+            finish_copy(stage, report, stopped, threads=min(4, os.cpu_count() or 1))
+            return publish(stage, design, beside, direct, keep, report, stopped)
+
+        digest = runner(finish)
         if not whole(design):
             raise OSError(errno.EIO, "only a part of the file arrived")
         if beside:
