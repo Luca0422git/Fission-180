@@ -35,6 +35,7 @@ preview, OK and limit search, the AI's shell steps and limit search, a shell ste
 recompute. FreeCAD's own Thickness feature recomputes in C++ without it (see
 docs/fission180/dev/lessons.md).
 """
+import itertools
 import json
 import math
 import time
@@ -604,7 +605,7 @@ def _split_curved(solid, faces, cuts):
 
 def _lies_on(piece, face):
     """True when `piece` is `face` or a part of it (three points inside it are on it)."""
-    points = _face_spots(piece)[:3]
+    points = list(itertools.islice(_each_spot(piece), 3))
     return bool(points) and all(
         face.distToShape(_vertex(point))[0] < 1e-6 for point, _normal in points
     )
@@ -612,7 +613,12 @@ def _lies_on(piece, face):
 
 def _face_spots(face, places=FILL_SPOTS):
     """[(point, outward normal)] at a few `places` inside `face`."""
-    spots = []
+    return list(_each_spot(face, places))
+
+
+def _each_spot(face, places=FILL_SPOTS):
+    """The same one by one, for who needs only the first that will do (whether a place is inside a face of many
+    edges takes the kernel a millisecond)."""
     try:
         u0, u1, v0, v1 = face.ParameterRange
         for a, b in places:
@@ -620,10 +626,9 @@ def _face_spots(face, places=FILL_SPOTS):
             if face.isPartOfDomain(u, v):
                 normal = face.normalAt(u, v)
                 if normal.Length > 0.5:
-                    spots.append((face.valueAt(u, v), normal.normalize()))
+                    yield face.valueAt(u, v), normal.normalize()
     except Exception:
-        pass
-    return spots
+        return
 
 
 def _past_opening(point, openings, within):
@@ -657,7 +662,7 @@ def misplaced(solid, kept, result, offset, hollow=False, openings=()):
     beyond = depth + max(1e-3, 0.01 * depth)
     shell = None
     for face in kept:
-        for point, normal in _face_spots(face, places):
+        for point, normal in _each_spot(face, places):
             far, near = point + normal * (side * beyond), point + normal * (side * depth / 2.0)
             # (is the wall's far side solid? inside a hollow body's inner solid it should be)
             wrong = result.isInside(far, 1e-6, False) != (hollow and offset < 0)
@@ -716,14 +721,12 @@ def _has_room(kept, faces, offset):
     """True when the offset by `offset` of every one of `faces` is somewhere on the result: over
     a place on it, a point that far off is no nearer to any face of `kept`. (OpenCASCADE is
     not asked for a wall that has none: too thick, and what it does then is not known.)"""
-    import Part
-
     depth, side = abs(offset), 1.0 if offset > 0 else -1.0
-    shell = Part.Compound(list(kept))
+    near = near_faces.Near(kept, near_faces.padded)  # (the whole shell measured for each place: 3 s for a wheel)
     for face in faces:
-        if not any(
-            shell.distToShape(_vertex(point + normal * (side * depth)))[0] >= depth - 1e-6
-            for point, normal in _face_spots(face, ROOM_SPOTS)
+        if all(
+            near.within(point + normal * (side * depth), depth - 1e-6)
+            for point, normal in _each_spot(face, ROOM_SPOTS)
         ):
             return False
     return True
