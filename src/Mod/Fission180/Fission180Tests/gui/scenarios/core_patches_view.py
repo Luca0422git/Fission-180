@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49, #52 and #55 to #57), on the running program; on a program built before them only
+#38, #43, #47, #48, #49, #52 and #55 to #58), on the running program; on a program built before them only
 the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
@@ -19,7 +19,8 @@ the results are checked.
   L  an event passes the parts of the scene where nobody listens; whoever listens there later, or is
      shown later, gets it
   M  a pick meets the same faces and edges, at the same places, as Coin's own shapes
-  N  an object that shows nothing is passed by the drawing, and drawn once it shows something"""
+  N  an object that shows nothing is passed by the drawing, and drawn once it shows something
+  O  a watcher that names the properties it wants hears of these ones only"""
 
 import collections
 import math
@@ -966,6 +967,36 @@ def n_object():
     App.closeDocument(doc.Name)
 
 
+class Watcher:
+    def __init__(self, wanted=None):
+        self.heard = []
+        if wanted is not None:
+            self.slotChangedObjectProperties = wanted
+
+    def slotChangedObject(self, vp, prop):
+        self.heard.append((vp.Object.Name, prop))
+
+
+def o_watchers():
+    doc = App.newDocument("Watched")
+    vp = doc.addObject("Part::Box", "Block").ViewObject
+    some, every, wrong = Watcher(["Visibility"]), Watcher(), Watcher(7)
+    for one in (some, every, wrong):
+        Gui.addDocumentObserver(one)
+    try:
+        vp.Transparency = 30
+        vp.Visibility = False
+    finally:
+        for one in (some, every, wrong):
+            Gui.removeDocumentObserver(one)
+    both = {("Block", "Transparency"), ("Block", "Visibility")}
+    h.check("O one without names hears of all", both <= set(every.heard), every.heard)
+    h.check("O one with a wrong list too", wrong.heard == every.heard, wrong.heard)
+    named = set(some.heard) == {("Block", "Visibility")} or not built("2026/12/29 19:00")
+    h.check("O one with names hears of these only", named, some.heard)
+    App.closeDocument(doc.Name)
+
+
 h.run(
     "core_patches_view",
     [
@@ -996,6 +1027,7 @@ h.run(
         n_nothing,
         n_object,
         n_passed,
+        o_watchers,
     ],
     paced_by="state",
 )

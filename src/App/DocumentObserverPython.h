@@ -27,6 +27,7 @@
 #include <FCGlobal.h>
 #include <boost/signals2.hpp>
 #include <CXX/Objects.hxx>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,32 @@ class Document;
 class DocumentObject;
 class ExtensionContainer;
 class Property;
+
+/**
+ * FISSION180: the names of the properties that a Python observer wants to hear of
+ * (docs/fission180/core-patches.md, 58).
+ *
+ * An observer may have an attribute `slotChangedObjectProperties` or
+ * `slotBeforeChangeObjectProperties`: a list, tuple or set of names. Its slot is then called for
+ * these properties only, and Python is not entered at all for the others. The attribute is read
+ * once, when the observer is added. Without it, or when it is not usable (said by a warning), the
+ * slot is called for every property.
+ */
+class AppExport ObservedPropertyNames
+{
+public:
+    /// Reads the attribute \a attr of the observer. To be called with the GIL held.
+    ObservedPropertyNames(const Py::Object& observer, const char* attr);
+
+    /// Does the observer want to hear of the property with this name?
+    bool wants(const char* name) const
+    {
+        return names.empty() || names.find(name) != names.end();
+    }
+
+private:
+    std::set<std::string, std::less<>> names;  // (empty: all of them)
+};
 
 /**
  * The DocumentObserverPython class is used to notify registered Python instances
@@ -119,6 +146,8 @@ private:
 
 private:
     Py::Object inst;
+    ObservedPropertyNames beforeChangeObjectNames;
+    ObservedPropertyNames changedObjectNames;
     static std::vector<DocumentObserverPython*> _instances;
 
     using Connection = struct PythonObject
