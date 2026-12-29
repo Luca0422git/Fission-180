@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Checks VR (beta; the VR line experimental-vr until 0.1.0-beta.4.5.0) on Linux without a headset:
-#   1. the C++ module's vector maths unit tests (src/Mod/Fission180XR/tests/test_xr_math.cpp);
+#   1. the C++ module's vector maths unit tests (src/Mod/Fission180XR/tests/test_xr_math.cpp), and those
+#      of the picture kept moving while Fission computes: whose turn it is with the headset
+#      (test_xr_turn.cpp, also under ThreadSanitizer), the kept picture's shape (test_xr_still.cpp) and
+#      its drawing with OpenGL ES 3 against a made-up room's true picture (still_check.cpp, no window);
 #   2. the module Fission180XR built for this machine against the FreeCAD AppImage's own Coin
 #      (tools/fission180/get_freecad.sh), with Khronos' loader from src/3rdParty/OpenXR-SDK;
 #   3. a real FreeCAD window (xvfb, GLX) with Monado as the OpenXR runtime: its simulated
@@ -9,7 +12,10 @@
 #      3a. the module's own API (Fission180Tests/gui/xr_api_gui.py drives Fission180XR
 #          directly: a room of its own, wait / render, info, background, haptic, stop / start),
 #          with Monado's simulated controllers too (Khronos' simple controller: the hands' input);
-#      3b. the VR view in Fission (Fission180Tests/gui/vr_gui.py: the VR button, the left eye).
+#      3b. the VR view in Fission (Fission180Tests/gui/vr_gui.py: the VR button, the left eye);
+#      3c. the same with the picture kept moving while Fission computes (vr_keep_gui.py), and
+#          the module's second thread on its own, every frame it submits looked at, 200 short
+#          computings in a row (src/Mod/Fission180XR/tests/keeper_check.cpp: keeper.log).
 #      Each gets a fresh Monado and its own log and result (xr_api.log / .json, vr.log / .json);
 #      the summary says which passed;
 #   4. Quest mode (Fission as it runs on the Quest: VR the only screen, one OpenGL context) with
@@ -39,7 +45,7 @@ if [ "${1:-}" = "--install" ]; then
     shift
     sudo=""; [ "$(id -u)" = 0 ] || sudo=sudo
     DEBIAN_FRONTEND=noninteractive ${sudo} apt-get install -y -qq monado-service libcoin-dev \
-        mesa-vulkan-drivers libgl-dev libx11-dev python3-dev cmake g++ xvfb xauth libgl1-mesa-dri >/dev/null
+        mesa-vulkan-drivers libgl-dev libegl-dev libgles-dev libx11-dev python3-dev cmake g++ xvfb xauth libgl1-mesa-dri >/dev/null
 fi
 case "${1:-}" in -*) echo "usage: xr_check.sh [--install] [OUT_DIR]" >&2; exit 2 ;; esac
 OUT="${1:-${REPO}/.fission180-cache/xr-check}"
@@ -59,6 +65,28 @@ else
     cat "${OUT}/math.log" 2>/dev/null
     FAILED+=("1. the vector maths")
 fi
+XR="${REPO}/src/Mod/Fission180XR"
+# small NAME LABEL COMPILER_ARGUMENTS...: builds a check of its own and runs it
+small() {
+    local name="$1" label="$2"
+    shift 2
+    if g++ -std=c++17 -Wall -Wextra -o "${OUT}/${name}" "$@" > "${OUT}/${name}.log" 2>&1 \
+        && "${RUN[@]}" "${OUT}/${name}" >> "${OUT}/${name}.log" 2>&1; then
+        echo "[Fission 180] xr_check: 1. ${label}: passed"
+    else
+        grep -vE "^ok" "${OUT}/${name}.log" | tail -20
+        FAILED+=("1. ${label}")
+    fi
+}
+RUN=(env)
+small test_xr_turn "whose turn it is" -pthread "${XR}/tests/test_xr_turn.cpp"
+# (setarch -R: ThreadSanitizer cannot live with this kernel's random addresses)
+RUN=(setarch -R)
+small test_xr_turn_tsan "whose turn it is (ThreadSanitizer)" -g -O1 -fsanitize=thread -pthread "${XR}/tests/test_xr_turn.cpp"
+RUN=(env)
+small test_xr_still "the kept picture's shape" "${XR}/tests/test_xr_still.cpp"
+RUN=(env EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1)
+small still_check "the kept picture drawn" -O2 "${XR}/tests/still_check.cpp" "${XR}/xr_still.cpp" "${XR}/xr_gl3.cpp" -lEGL
 
 echo "[Fission 180] xr_check: 2. the module"
 [ -x "${APPDIR}/AppRun" ] || "${REPO}/tools/fission180/get_freecad.sh" "${FREECAD_DIR}"
@@ -72,6 +100,7 @@ add_subdirectory("${REPO}/src/Mod/Fission180XR" xr)
 EOF
 BUILT=0
 if cmake -S "${BUILD}" -B "${BUILD}/b" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DFISSION180_XR_KEEPER_CHECK=ON \
         -DCOIN3D_LIBRARIES="${APPDIR}/usr/lib/libCoin.so.80" -DCOIN3D_INCLUDE_DIRS=/usr/include > "${OUT}/cmake.log" 2>&1 \
     && cmake --build "${BUILD}/b" -j"$(nproc)" > "${OUT}/build.log" 2>&1; then
     echo "[Fission 180] xr_check: built ${BUILD}/b/xr/Fission180XR.so"
@@ -81,17 +110,11 @@ else
     FAILED+=("2. the module (build)")
 fi
 
-# run_with_headset NAME SCRIPT [CONTROLLERS [EYE_PERCENT]]: SCRIPT in a real FreeCAD window with a
-# fresh Monado (its pretend headset) as the OpenXR runtime. CONTROLLERS: Monado's simulated
-# controllers of that kind in both hands ("simple"; none when empty), told to the script in
-# FISSION180_XR_CONTROLLERS. EYE_PERCENT: the eye pictures that many percent of Monado's 128 x 128
-# (its most: 200, 256 x 256). FreeCAD's output goes to ${OUT}/NAME.log, Monado's to
-# ${OUT}/monado-NAME.log; the script writes its result to ${OUT}/NAME.json.
-run_with_headset() {
-    local name="$1" script="$2" controllers="${3:-}" eye="${4:-}"
-    local monado_env=() eye_env=()
-    [ -n "${controllers}" ] && monado_env=(SIMULATED_LEFT="${controllers}" SIMULATED_RIGHT="${controllers}")
-    [ -n "${eye}" ] && eye_env=(OXR_VIEWPORT_SCALE_PERCENTAGE="${eye}")
+# start_monado NAME [VARIABLE=VALUE...]: a fresh Monado (its log: ${OUT}/monado-NAME.log), ${MONADO} its
+# process, its standard input held open as file 9; stop_monado ends it.
+start_monado() {
+    local name="$1"
+    shift
     export XDG_RUNTIME_DIR="${OUT}/runtime"
     # Monado's socket, <XDG_RUNTIME_DIR>/monado_comp_ipc, must fit a Unix socket's path (108 bytes
     # with its end): with a long OUT, monado-service and FreeCAD's OpenXR client abort ("buffer
@@ -104,11 +127,31 @@ run_with_headset() {
     rm -rf "${XDG_RUNTIME_DIR}"/monado* 2>/dev/null
     # (monado-service watches its standard input: a pipe, never /dev/null, which epoll refuses)
     mkfifo "${XDG_RUNTIME_DIR}/monado-stdin"
-    XRT_COMPOSITOR_NULL=1 SIMULATED_ENABLE=1 XRT_LOG=warning env ${monado_env[@]+"${monado_env[@]}"} monado-service \
+    XRT_COMPOSITOR_NULL=1 SIMULATED_ENABLE=1 XRT_LOG=warning env "$@" monado-service \
         < "${XDG_RUNTIME_DIR}/monado-stdin" > "${OUT}/monado-${name}.log" 2>&1 &
-    local monado=$!
+    MONADO=$!
     exec 9> "${XDG_RUNTIME_DIR}/monado-stdin"  # (held open until the end: no EOF for Monado)
     sleep 3
+}
+stop_monado() {
+    exec 9>&-
+    kill "${MONADO}" 2>/dev/null
+    wait "${MONADO}" 2>/dev/null
+}
+RUNTIME_JSON="${XR_RUNTIME_JSON:-/usr/share/openxr/1/openxr_monado.json}"
+
+# run_with_headset NAME SCRIPT [CONTROLLERS [EYE_PERCENT]]: SCRIPT in a real FreeCAD window with a
+# fresh Monado (its pretend headset) as the OpenXR runtime. CONTROLLERS: Monado's simulated
+# controllers of that kind in both hands ("simple"; none when empty), told to the script in
+# FISSION180_XR_CONTROLLERS. EYE_PERCENT: the eye pictures that many percent of Monado's 128 x 128
+# (its most: 200, 256 x 256). FreeCAD's output goes to ${OUT}/NAME.log, Monado's to
+# ${OUT}/monado-NAME.log; the script writes its result to ${OUT}/NAME.json.
+run_with_headset() {
+    local name="$1" script="$2" controllers="${3:-}" eye="${4:-}"
+    local monado_env=() eye_env=()
+    [ -n "${controllers}" ] && monado_env=(SIMULATED_LEFT="${controllers}" SIMULATED_RIGHT="${controllers}")
+    [ -n "${eye}" ] && eye_env=(OXR_VIEWPORT_SCALE_PERCENTAGE="${eye}")
+    start_monado "${name}" ${monado_env[@]+"${monado_env[@]}"}
     local profile
     profile="$(mktemp -d)"
     mkdir -p "${profile}/Mod"
@@ -117,12 +160,10 @@ run_with_headset() {
     # GLX, not EGL: OpenXR's Linux OpenGL binding takes a GLX context.
     FREECAD_USER_HOME="${profile}" QT_XCB_GL_INTEGRATION=xcb_glx FISSION180_SMOKE_OUT="${OUT}" \
         FISSION180_XR_CONTROLLERS="${controllers}" \
-        FISSION180_XR_PATH="${BUILD}/b/xr" XR_RUNTIME_JSON="${XR_RUNTIME_JSON:-/usr/share/openxr/1/openxr_monado.json}" \
+        FISSION180_XR_PATH="${BUILD}/b/xr" XR_RUNTIME_JSON="${RUNTIME_JSON}" \
         env ${eye_env[@]+"${eye_env[@]}"} timeout 300 xvfb-run -a -s "${FISSION180_XVFB_ARGS:--screen 0 1600x1000x24}" \
         "${APPDIR}/AppRun" "${script}" > "${OUT}/${name}.log" 2>&1
-    exec 9>&-
-    kill "${monado}" 2>/dev/null
-    wait "${monado}" 2>/dev/null
+    stop_monado
     rm -rf "${profile}"
 }
 
@@ -159,9 +200,24 @@ if [ "${BUILT}" = 1 ]; then
     # (256 x 256 eyes: a drag arrow is a few eye pixels, not one)
     run_with_headset vr "${GUI}/vr_gui.py" "" 200
     report vr "3b. the VR view" "(vr |VR )"
+
+    echo "[Fission 180] xr_check: 3c. the picture kept moving while Fission computes"
+    run_with_headset vr_keep "${GUI}/vr_keep_gui.py" "" 200
+    report vr_keep "3c. the picture kept moving" "(vr_keep |VR )"
+    start_monado keeper
+    if XR_RUNTIME_JSON="${RUNTIME_JSON}" LIBGL_ALWAYS_SOFTWARE=1 KEEPER_OUT="${OUT}" timeout 600 \
+        xvfb-run -a -s "-screen 0 800x600x24" "${BUILD}/b/xr/keeper_check" 200 > "${OUT}/keeper.log" 2>&1; then
+        grep -aE "^     " "${OUT}/keeper.log"
+        echo "[Fission 180] xr_check: 3c. the second thread, frame by frame: passed"
+    else
+        grep -aE "^(FAIL|     )" "${OUT}/keeper.log"
+        echo "[Fission 180] xr_check: 3c. the second thread, frame by frame: FAILED (see ${OUT}/keeper.log)"
+        FAILED+=("3c. the second thread, frame by frame")
+    fi
+    stop_monado
 else
-    echo "[Fission 180] xr_check: 3a and 3b skipped (no module)"
-    FAILED+=("3a. the module API (not run)" "3b. the VR view (not run)")
+    echo "[Fission 180] xr_check: 3a to 3c skipped (no module)"
+    FAILED+=("3a. the module API (not run)" "3b. the VR view (not run)" "3c. the picture kept moving (not run)")
 fi
 
 echo "[Fission 180] xr_check: 4. Quest mode with the pretend headset"
