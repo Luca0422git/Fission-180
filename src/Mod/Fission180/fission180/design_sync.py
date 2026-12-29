@@ -91,8 +91,8 @@ def _in_json(value, names, named=False, keys=NAME_KEYS):
 
 def _all_names(value, names):
     if isinstance(value, str):
-        head, dot, rest = value.partition(".")
-        return names.get(head, head) + dot + rest
+        told = (part.partition(".") for part in value.split("|"))  # ("Sketch1.g6/GXTR|Sketch2.g3/GXTR")
+        return "|".join(names.get(head, head) + dot + rest for head, dot, rest in told)
     if isinstance(value, list):
         return [_all_names(v, names) for v in value]
     if isinstance(value, dict):

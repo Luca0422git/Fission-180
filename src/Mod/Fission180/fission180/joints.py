@@ -19,6 +19,7 @@ How it fits FreeCAD (the component contract of the spec):
   slot's line. Rigid groups are hidden Fixed helper joints between the members.
 """
 
+import contextlib
 import json
 import math
 
@@ -5988,6 +5989,26 @@ def reroot(doc):
     return changed
 
 
+_LATER = {}  # design's name -> a body went into or out of a component meanwhile (follow_once)
+
+
+@contextlib.contextmanager
+def follow_once(doc):
+    """In this block many bodies go into components (copies are made): the joints follow them once, at its
+    end. Every joint was looked at after each body of a copy, twice."""
+    mine = doc.Name not in _LATER
+    if mine:
+        _LATER[doc.Name] = False
+    try:
+        yield
+    finally:
+        if mine and _LATER.pop(doc.Name, False):
+            try:
+                reroot(doc)
+            except Exception as exc:
+                warn("joints: %s" % exc)
+
+
 class _DeleteWatch:
     """Removes a part's joints while the part itself is being deleted (same undo step as
     the delete, whoever deletes it: the browser, the timeline, a component's Delete, a
@@ -6032,7 +6053,11 @@ class _DeleteWatch:
                 return
             if doc.Name in self.closing:
                 return
-            if assembly(doc) is not None:
+            if assembly(doc) is None:
+                return
+            if doc.Name in _LATER:
+                _LATER[doc.Name] = True
+            else:
                 reroot(doc)
         except Exception as exc:
             warn("joints: %s" % exc)
