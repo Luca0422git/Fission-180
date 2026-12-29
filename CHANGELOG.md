@@ -33,6 +33,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **Emboss opens at the top of an assembly too:** click the sketch and then a face of any part, and it goes on that part. It said that the part had to
   be made first.
+- **A milling contour keeps its edge** when the sketch of the part is changed, also in designs made earlier. It could say that its edge was gone.
 - **Activate Configuration:** the copies of a component (Mirror, patterns) go along at once when a joint moves that component in the other configuration.
 - **Copies of a component** made across a plane or around an axis of another part go along when that part moves.
 - **A component used as one shape**, in a measurement or a projection, kept its old shape after an Undo or while a dialog was open.
