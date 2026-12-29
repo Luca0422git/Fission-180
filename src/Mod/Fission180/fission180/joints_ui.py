@@ -3463,9 +3463,10 @@ class Watch:
             # also while a dialog is open (its own joint is left to it); a joint whose face
             # is really gone says so on its step and next to the mouse, once
             if calm:
+                waiting = {o.Name for o in joints._python_objects(doc) if "Touched" in o.State}
                 fixed = joints.repair_references(doc, skip=_dialog_joint())
                 _say_lost(doc, joints.note_lost(doc))
-                if fixed:
+                if fixed and not _worked_out(fixed, waiting):
                     preview.recompute(doc)
             # a geometry change moved a joint origin (an edited face, a moved body): the
             # parts follow their joints, as in Fusion (FreeCAD's own solve on recompute is
@@ -3481,6 +3482,32 @@ class Watch:
 _WATCH = {"observer": None}
 _IN_ORDER = change_log.Kept()  # the joints and joint origins Watch._run left in order
 _LOST_SAID = {}  # document name -> names of the joints already said to be lost
+
+
+def _worked_out(fixed, waiting):
+    """The joints that found their references again (`fixed`) and their helpers are computed, and nothing else: True.
+    No shape is built from a joint. The whole design was computed for them: its step in error was tried again and all
+    behind it built a second time, outside the undo step, so the Undo built it once more (2026-12-29). False when
+    something does read one (a formula), or one fails. `waiting`: the names of what was to be computed before: with a
+    part of it that is to be computed too, it goes on waiting."""
+    ours = list(fixed)
+    for joint in fixed:
+        ours += [helper for helper in joints.helpers_of(joint) if helper not in ours]
+    for joint in ours:
+        for user in joint.InList:
+            ours_too = joints.is_joint(user) or joints.is_helper(user) or undo_fast.only_values(user)
+            if user.ExpressionEngine or not ours_too:
+                return False
+    for joint in ours:
+        if joint.Name in waiting and any("Touched" in used.State for used in joint.OutList):
+            continue  # (it waits for a part as well)
+        if "Touched" not in joint.State:
+            continue
+        joint.recompute()
+        if "Invalid" in joint.State:
+            return False
+        joint.purgeTouched()  # (FreeCAD leaves the mark on what is computed by itself)
+    return True
 
 
 def _dialog_joint():

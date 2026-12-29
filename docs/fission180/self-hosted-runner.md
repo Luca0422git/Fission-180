@@ -29,7 +29,8 @@ On the home server the workflow first removes the last build's pixi (the home fo
 and setup-pixi will not install over it), installs `patchelf` for the runner's user (`pixi global install`;
 rattler-build needs it, GitHub's image has it) and skips "Maximize build space" (it deletes system folders with
 sudo), GitHub's cache upload / download (the server's /ccache replaces it) and installing the
-test packages (they are in the image).
+test packages (they are in the image; `pytest` is not: `tools/fission180/get_pytest.sh` unpacks it into the
+checkout for that run, since 2026-12-29).
 
 **Compile cache findings (2026-12-12).** The server's first two builds compiled everything (43 min
 each; ccache 0 of 2,571 hits): the conda compiler is installed afresh for every build (copied across
