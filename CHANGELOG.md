@@ -15,7 +15,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 ### Fixed: slow in big designs
 
 - **Opening a step to edit it, and Cancel,** no longer build the parts, joints and copies around it. A typed value shows sooner, and so does
-  the first OK in a design with linked copies.
+  the first OK in a design with linked copies. The dialogs that cut or join are open before every body in the way has been checked.
 - **`Ctrl+Z` in an open sketch** takes back what you drew without building everything that is made from the sketch: a second or two, not a
   quarter of a minute. Drawing in a sketch with many curves is quicker.
 - **Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
@@ -35,6 +35,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Interference** no longer gets stuck on a screw in its nut.
 - **Undo in a design with a step in error** no longer makes the next command try that step again.
 - **Loft:** a ball at the start of a profile that is dragged quickly moves the loft. Such a quick drag was lost.
+- **Extrude, Revolve and Hole** cut a round body also when they go into it only very slightly (0.02 mm). Some were left whole.
 
 ## 0.1.0-beta.7.0.3
 

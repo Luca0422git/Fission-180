@@ -205,25 +205,325 @@ def bodies_in_way(doc, tool, lead=None):
     itself, like Extrude's in_the_way."""
     if tool is None or tool.isNull() or not tool.Solids:
         return [], []
-    candidates = candidate_bodies(doc, lead)
-    enough = max(VOLUME_TOL, tool.Volume * 1e-6)
-    through, touching, along = [], [], []
-    for body, shape in candidates:
-        try:
-            shared = _shared_volume(shape, tool)
-            if shared is None:
+    return Way(candidate_bodies(doc, lead), tool, lead, lists=2)
+
+
+SLIVER = 1e-6  # of the new solid's volume: a body that holds less is not gone through
+ROUGHLY = 0.45  # how far off, at most, a volume counted along rays may be (reach_look.HELD) ...
+SMALL = 0.02  # ... that is at least so much of the solid's own
+
+
+class Way:
+    """The bodies a new step's solid (`tool`, design coordinates) meets, each asked only when it matters and
+    only as much as it matters: way[0] the bodies it passes through, way[1] those of them and of the bodies it only
+    touches that a Join may change, way[2] (an extrusion) those it really overlaps; all oldest first. Reads like
+    the tuple of lists it was until 2026-12-29, when all three were worked out for every body with a boolean
+    each: the dialog of a cut never asks which bodies are only touched, and a Join asks nothing of the bodies of
+    other components."""
+
+    def __init__(self, candidates, tool, lead=None, lists=3, curves=(), inner=None, real=None):
+        self.tool = tool
+        self.lead = lead
+        self.curves = curves  # the profile's edges (_curve_contact), or what gives them
+        self.enough = max(VOLUME_TOL, tool.Volume * SLIVER)  # (less is a sliver: it does not count)
+        self._inner, self._inner_points = inner, None  # gives points inside the tool, asked for once
+        self._real_fn, self._real = real, None
+        self._count = lists
+        self._lists = {}
+        self.spent = 0.0  # seconds
+        reach = tool.BoundBox
+        self.near = []
+        for body, shape in candidates:
+            try:
+                gap = _gap(shape, reach)
+            except Exception:
                 continue
-            if shared > enough:
-                through.append(body)
-                touching.append(body)
-            elif shared > VOLUME_TOL or _face_contact(shape, tool):
-                touching.append(body)
-            elif _curve_contact(shape, tool):
-                along.append(body)
+            if gap >= -1e-4:  # (else apart)
+                self.near.append(_Met(body, shape, gap))
+
+    def __len__(self):
+        return self._count
+
+    def __iter__(self):
+        return iter([self[k] for k in range(self._count)])
+
+    def __getitem__(self, which):
+        if which < 0:
+            which += self._count
+        if not 0 <= which < self._count:
+            raise IndexError(which)
+        if which not in self._lists:
+            began = time.monotonic()
+            try:
+                self._lists[which] = (self._through, self._touching, self._overlapping)[which]()
+            finally:
+                self.spent += time.monotonic() - began
+        return list(self._lists[which])
+
+    # -- the lists
+    def _through(self):
+        return [met.body for met in self.near if self._asked(self.goes_through, met)]
+
+    def _touching(self):
+        from . import components
+
+        own = [met for met in self.near if components.may_change(met.body, lead=self.lead)]
+        found = [met.body for met in own if self._asked(self.touches, met)]
+        if found:
+            return found
+        # A body met only along a curve is joined only when the solid meets nothing else: the
+        # surfboard's fin, whose one contact is the board's outline; a boss that sits on its own
+        # body and only meets the next body along an edge leaves that body alone (golden
+        # extrude_multi_join_edge_touch)
+        along = [met.body for met in own if self._asked(self.along, met)]
+        if along and any(self._asked(self.touches, met) for met in self.near if met not in own):
+            return []
+        return along
+
+    def _overlapping(self):
+        return [met.body for met in self.near if self._asked(self.overlaps, met)]
+
+    @staticmethod
+    def _asked(question, met):
+        try:
+            return question(met)
         except Exception:
-            continue
-    # (a body met only along a curve counts when nothing else is met: _curve_contact)
-    return through, _joinable(touching or along, lead)
+            return False
+
+    def volumes(self, limit, ordered=False):
+        """[(met, the volume the solid shares with it)] of the bodies it shares any with, oldest first: near it, but
+        exact wherever that decides whether together they are more than `limit`, or (ordered) which is the most."""
+        found = []
+        for met in self.near:
+            try:
+                about = None if met.known or met.gap < THIN else _about_shared(met.shape, self.tool, VOLUME_TOL, True)
+                volume = self._exact(met) if about is None else about
+            except Exception:
+                continue
+            if volume is not None and volume > VOLUME_TOL:
+                found.append([met, volume])
+
+        def exact(some):
+            for one in some:
+                if not one[0].known:
+                    one[1] = self._exact(one[0]) or 0.0
+
+        if abs(sum(volume for _met, volume in found) - limit) <= ROUGHLY * limit:
+            exact(found)
+        if ordered and len(found) > 1:
+            most = max(volume for _met, volume in found)
+            small = most < SMALL * self.tool.Volume  # (triangles know little about slivers)
+            exact([one for one in found if small or one[1] >= (1.0 - ROUGHLY) * most])
+        return [(met, volume) for met, volume in found if volume > VOLUME_TOL]
+
+    # -- one body
+    def goes_through(self, met):
+        if met.through is None:
+            met.through = self.surely_in(met) or (met.gap >= THIN and self._more(met, self.enough))
+        return met.through
+
+    def touches(self, met):
+        if met.touches is None:
+            if self.goes_through(met):
+                met.touches = True
+            else:
+                shared = self._exact(met)
+                met.touches = shared is not None and (shared > VOLUME_TOL or _face_contact(met.shape, self.tool))
+        return met.touches
+
+    def along(self, met):
+        """Met along a curve only (asked of a body the solid does not touch)."""
+        return self._exact(met) is not None and _curve_contact(met.shape, self.tool, self._edges())
+
+    def overlaps(self, met):
+        """A point well inside the solid lies in the body, or it holds enough of it (START_SHARE)."""
+        if met.gap < THIN:
+            return False
+        real = self._real_volume()
+        return self._surely_more(met, real) or self._holds_inner(met) or self._more(met, real)
+
+    def surely_in(self, met):
+        """Without a boolean: the solid surely goes through the body (else not known)."""
+        if met.through is None and met.gap >= THIN:
+            if self._surely_more(met, self.enough) or self._holds_inner(met):
+                met.through = True
+        return bool(met.through)
+
+    # -- what it takes to know
+    def _edges(self):
+        if callable(self.curves):
+            self.curves = self.curves()
+        return self.curves
+
+    def _real_volume(self):
+        if self._real is None:
+            self._real = max(VOLUME_TOL, self._real_fn()) if self._real_fn is not None else self.enough
+        return self._real
+
+    def _holds_inner(self, met):
+        if met.inner is None:
+            if self._inner_points is None:
+                self._inner_points = self._inner() if self._inner is not None else []
+            met.inner = _holds_any(met.shape, self._inner_points)
+        return met.inner
+
+    def _surely_more(self, met, volume):
+        """A quick look (reach_look.py): the solid surely shares more than `volume` with the body."""
+        if met.known:
+            return met.shared is not None and met.shared > volume
+        if (met.about is None or met.about <= volume) and (met.asked is None or met.asked != volume):
+            met.asked = volume
+            met.about = _about_shared(met.shape, self.tool, volume) or met.about
+        return met.about is not None and met.about > volume
+
+    def _more(self, met, volume):
+        shared = self._exact(met)
+        return shared is not None and shared > volume
+
+    def _exact(self, met):
+        """The volume shared, by the kernel; None: apart."""
+        if not met.known:
+            met.shared = _shared_volume(met.shape, self.tool)
+            met.known = True
+        return met.shared
+
+
+class Names:
+    """A Way (or a tuple of lists of bodies) by the bodies' names, each list worked out when it is read."""
+
+    def __init__(self, way):
+        self._found = way
+
+    def __getitem__(self, which):
+        return [body.Name for body in self._found[which]]
+
+    def __len__(self):
+        return len(self._found)
+
+    @property
+    def spent(self):
+        """Seconds the lists read until now took."""
+        return getattr(self._found, "spent", 0.0)
+
+
+class Saved:
+    """What the dialog of an edited step starts from: the bodies the step was saved with, and which of those in its
+    way it left out. The saved ones need no test, and the others are asked a few at a time (advance), so the dialog
+    of a step on a design with many bodies is open before all are told; left_out() is exact, whenever it is read."""
+
+    HARD_POLES = 200  # a spline surface of more: its boolean can take seconds
+    HARD_FACES = 60  # in the solid's box
+
+    def __init__(self, names, operation, stored):
+        self.names = names  # a Names
+        self.way = names._found
+        self.which = 1 if operation == "join" else 0
+        self.stored = set(stored)
+        self._skipped = set()  # ids of the bodies left for when the answer is needed
+        self.near = self.way.near
+        if self.which:  # (_touching)
+            from . import components
+
+            self.near = [met for met in self.near if components.may_change(met.body, lead=self.way.lead)]
+
+    def _told(self, met):
+        """True, False, or None: not asked yet."""
+        return met.through if self.which == 0 or met.through else met.touches
+
+    def _hard(self, met):
+        reach = self.way.tool.BoundBox
+        near = [face for face, box in shape_checks.face_boxes(met.shape) if _enters(box, reach)]
+        if len(near) > self.HARD_FACES:
+            return True
+        for face in near:
+            surface = face.Surface
+            if surface.TypeId == "Part::GeomBSplineSurface":
+                if surface.NbUPoles * surface.NbVPoles > self.HARD_POLES:
+                    return True
+        return False
+
+    def advance(self, seconds):
+        """Asks about the bodies not told yet for about so long (at least one). True once there is no more to ask."""
+        until = time.monotonic() + seconds
+        for met in self.near:
+            if self._told(met) is not None or met.body.Name in self.stored or id(met) in self._skipped:
+                continue
+            try:
+                if not self.way.surely_in(met) and self._hard(met):
+                    self._skipped.add(id(met))
+                else:
+                    (self.way.touches if self.which else self.way.goes_through)(met)
+            except Exception:
+                self._skipped.add(id(met))
+            if time.monotonic() > until:
+                return False
+        return True
+
+    def listed(self):
+        """The names in the step's way as far as told: a saved body counts until it is asked."""
+        return [
+            met.body.Name
+            for met in self.near
+            if self._told(met) or (self._told(met) is None and met.body.Name in self.stored)
+        ]
+
+    def left_out(self):
+        """The bodies in the step's way that its saved list leaves out (the person clicked them away)."""
+        others = [met for met in self.near if met.body.Name not in self.stored]
+        if not others:
+            return set()
+        if self.which == 0:
+            return {met.body.Name for met in others if self.way._asked(self.way.goes_through, met)}
+        found = {met.body.Name for met in others if self.way._asked(self.way.touches, met)}
+        return found or {name for name in self.names[1] if name not in self.stored}
+
+
+class _Met:
+    """One body near the solid, and what is known of how the two meet (None: not asked yet)."""
+
+    __slots__ = ("body", "shape", "gap", "through", "touches", "inner", "about", "asked", "shared", "known")
+
+    def __init__(self, body, shape, gap):
+        self.body, self.shape, self.gap = body, shape, gap
+        self.through = self.touches = self.inner = self.shared = None
+        self.about = self.asked = None  # so much it surely holds at the least; the volume that was asked for
+        self.known = False  # is `shared` the kernel's answer?
+
+
+def _within(solid, point):
+    """The point lies in the solid itself, not on its skin."""
+    return _inside(solid, point, 1e-7, False)
+
+
+def _about_shared(shape, tool, least, steady=False):
+    """A volume the two surely share at the least, where it is more than `least`; else None. steady: near all they
+    share instead (reach_look.shared)."""
+    from . import reach_look
+
+    if not _reaches_in(shape, tool):
+        return None  # (_shared_volume knows at once)
+    return reach_look.shared(shape, tool, least, steady)
+
+
+def _reaches_in(shape, tool):
+    """Does a face of `shape` come into the tool's box?"""
+    tbox = tool.BoundBox
+    near = []
+    for face, box in shape_checks.face_boxes(shape):
+        if _enters(box, tbox):
+            return True
+        grown = App.BoundBox(box)
+        grown.enlarge(shape_checks.BULGE * box.DiagonalLength)
+        if _enters(grown, tbox):
+            near.append(face)
+    return any(not _is_flat_and_straight(face) and _enters(shape_checks.bare_box(face), tbox) for face in near)
+
+
+def _is_flat_and_straight(face):
+    """Its triangles fill it whole, so its box is the same drawn or not."""
+    if face.Surface.TypeId != "Part::GeomPlane":
+        return False
+    return all(edge.Curve.TypeId in ("Part::GeomLine", "Part::GeomLineSegment") for edge in face.Edges)
 
 
 TOUCH = 1e-6  # mm: a solid this near a body touches it (the tools' own rule for their body)
@@ -238,22 +538,29 @@ def into_bodies(doc, tool, lead=None):
     (Fusion leaves it alone: wave 7, fix-9), nor one a Combine used up."""
     if tool is None or tool.isNull() or not tool.Solids:
         return [], []
-    shared, touching = [], []
-    for body, shape in candidate_bodies(doc, lead):
+    from . import components
+    from . import extrude_bodies_core as core
+
+    shown = [
+        (body, shape)
+        for body, shape in candidate_bodies(doc, lead)
+        if bodies.is_shown(body) and not bodies.solid_hidden(body)
+    ]
+    way = Way(shown, tool, lead, lists=2)
+    shared = way.volumes(core.INTO_SHARE * tool.Volume, ordered=True)
+    into = {id(met) for met, _volume in shared}
+    touching = []
+    for met in way.near:
         try:
-            if not bodies.is_shown(body) or bodies.solid_hidden(body):
+            if not components.may_change(met.body, lead=lead):
                 continue
-            volume = _shared_volume(shape, tool)
-            if volume is None:
-                continue  # apart (boxes)
-            if volume > VOLUME_TOL:
-                shared.append((body, volume))
-                touching.append(body)
-            elif shape.distToShape(tool)[0] < TOUCH:
-                touching.append(body)
+            if id(met) in into:
+                touching.append(met.body)
+            elif way._exact(met) is not None and met.shape.distToShape(tool)[0] < TOUCH:
+                touching.append(met.body)
         except Exception:
             continue
-    return shared, _joinable(touching, lead)
+    return [(met.body, volume) for met, volume in shared], touching
 
 
 def auto_into(doc, tool, lead=None):
@@ -711,6 +1018,16 @@ def _box_overlap(a, b):
     )
 
 
+def _gap(shape, tbox):
+    """_box_overlap of a body and the new solid's box; where the triangles the body was drawn with could make a
+    difference, of the body itself."""
+    box = shape_checks.box(shape)
+    gap = _box_overlap(box, tbox)
+    if abs(gap) <= shape_checks.BULGE * box.DiagonalLength:
+        gap = _box_overlap(shape_checks.bare_box(shape), tbox)
+    return gap
+
+
 def _enters(box, other):
     """The box reaches into the other one, more than to its skin (a flat box in it too)."""
     return (
@@ -729,16 +1046,18 @@ def _shared_volume(shape, tool):
     boolean is skipped (it took 0.25 s on a plate with 144 holes). Nor is it needed when no
     face of the shape reaches into the tool's box (one more rib between the ribs of a bar:
     0.8 s): the tool is then all in the material or all outside, and one point tells."""
-    from .shape_checks import face_boxes
+    from . import reach_look
 
     tbox = tool.BoundBox
-    gap = _box_overlap(shape_checks.box(shape), tbox)
+    gap = _gap(shape, tbox)
     if gap < -1e-4:
         return None
     if gap < THIN:
         return 0.0
-    if not any(_enters(box, tbox) for _face, box in face_boxes(shape)):
+    if not _reaches_in(shape, tool):
         return tool.Volume if _inside(shape, tbox.Center, 1e-7, False) else 0.0
+    if reach_look.apart(shape, tool, _within):
+        return None  # (the boolean of two free-form solids is slow, also where they share nothing)
     return shape_checks.common_volume(shape, tool)
 
 
@@ -887,7 +1206,7 @@ def _starts(profiles, options):
 
 def _holds_any(shape, points):
     """True when one of `points` lies strictly inside the solid `shape`."""
-    box = shape.BoundBox
+    box = shape_checks.box(shape)
     for p in points:
         if not box.isInside(p):
             continue
@@ -996,7 +1315,7 @@ def _face_contact(shape, tool, tol=1e-6):
 
 
 def _face_contact_faces(shape, tool, tol):
-    sbox = shape.BoundBox
+    sbox = App.BoundBox(shape_checks.box(shape))
     sbox.enlarge(1e-4)
     faces = None
     known = _Samples()
@@ -1092,7 +1411,7 @@ class _Near:
 
 
 def _curve_contact_points(shape, tool, curves):
-    box = shape.BoundBox
+    box = App.BoundBox(shape_checks.box(shape))
     box.enlarge(CURVE_TOL)
     near = None
     for edge in list(tool.Edges) + list(curves):
@@ -1342,50 +1661,16 @@ def in_the_way(profiles, options, lead=None):
         prism = tool_prism(profiles, options, [shape for _body, shape in candidates])
     except Exception:
         return None
-    # A sliver (a tapered neighbour flaring over the profile's edge) does not count.
-    enough = max(VOLUME_TOL, prism.Volume * 1e-6)
-    real = max(VOLUME_TOL, _within_reach(prism, candidates) * START_SHARE)
-    through, touching, overlapping, along = [], [], [], []
-    inner = None
-    reach = prism.BoundBox
-    for body, shape in candidates:
-        try:
-            gap = _box_overlap(shape_checks.box(shape), reach)
-            if gap < -1e-4:
-                continue  # apart
-            if gap >= THIN:
-                if inner is None:
-                    inner = _inner_points(
-                        prism, _starts(profiles, options), profile_normal(profiles)
-                    )
-                if _holds_any(shape, inner):
-                    through.append(body)  # a point inside both: no boolean needed
-                    touching.append(body)
-                    overlapping.append(body)
-                    continue
-            shared = _shared_volume(shape, prism)  # one boolean per body for all lists
-            if shared is None:
-                continue
-            if shared > enough:
-                through.append(body)
-                touching.append(body)
-                if shared > real:
-                    overlapping.append(body)
-            elif shared > VOLUME_TOL or _face_contact(shape, prism):
-                touching.append(body)
-            elif _curve_contact(shape, prism, [e for f in global_faces(profiles) for e in f.Edges]):
-                along.append(body)
-        except Exception:
-            continue
-    # A body met only along a curve is joined only when the extrusion meets nothing else: the
-    # surfboard's fin, whose one contact is the board's outline; a boss that sits on its own
-    # body and only meets the next body along an edge leaves that body alone (golden
-    # extrude_multi_join_edge_touch)
-    if not touching:
-        touching = along
     # (the Join list: only bodies a Join may change, the active component's; components'
     # _joinable, wave 7. The automatic Cut's own scope is the dialog's: auto_scope.)
-    return through, _joinable(touching, lead), overlapping
+    return Way(
+        candidates,
+        prism,
+        lead,
+        curves=lambda: [e for f in global_faces(profiles) for e in f.Edges],
+        inner=lambda: _inner_points(prism, _starts(profiles, options), profile_normal(profiles)),
+        real=lambda: _within_reach(prism, candidates) * START_SHARE,
+    )
 
 
 def auto_scope(doc, lead=None):
@@ -1435,14 +1720,10 @@ def inside_others(profiles, options, lead=None, own=None, names=None):
         if not candidates:
             return []
         prism = tool_prism(profiles, options, [shape for _body, shape in candidates])
-        shared = []
-        for body, shape in candidates:
-            volume = _shared_volume(shape, prism)
-            if volume is not None and volume > VOLUME_TOL:
-                shared.append((body, volume))
-        if not core.mostly_inside([v for _b, v in shared], prism.Volume):
+        shared = Way(candidates, prism, lead).volumes(core.OTHERS_SHARE * prism.Volume)
+        if not core.mostly_inside([volume for _met, volume in shared], prism.Volume):
             return []
-        return [body for body, _v in shared]
+        return [met.body for met, _volume in shared]
     except Exception as exc:
         warn("extrude: bodies of other components: %s" % exc)
         return []

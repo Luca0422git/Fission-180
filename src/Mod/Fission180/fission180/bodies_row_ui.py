@@ -14,7 +14,9 @@ and the click rules are extrude_bodies_core.py. Never lets an exception out (war
 
 from . import bodies, extrude_bodies, log, warn
 from . import extrude_bodies_core as core
-from .compat import QtWidgets
+from .compat import QtCore, QtWidgets
+
+OPENING = 0.08  # seconds an opening dialog asks about the bodies in the way; the rest is asked once it is open
 
 
 def hidden_source(panel):
@@ -82,16 +84,35 @@ class BodiesRow:
         self.names = QtWidgets.QLabel("")
         self.names.setWordWrap(True)
         form.addRow(self.names)
-        self.excluded = set()  # names of bodies in the way that were clicked away
+        self.saved = None  # editing (extrude_bodies.Saved): what the step left out, not worked out yet
+        self._excluded = set()
         self.stored = None  # editing: the names the step was saved with
         self.way = None  # (names it passes through, names it touches), or None
         self.problem = ""  # e.g. a cut that goes through no body (OK refused)
         self.hidden = []  # names of the hidden bodies left out, nothing shown in the way
         self.highlight = None
         self.closed = False
+        self._shown = None  # what show() was asked last ...
+        self._listed = None  # ... and the bodies told by then (Saved.listed)
         self.paused = False  # body hiding paused while a Join merges bodies (see built())
         self.tool = None  # the feature's solid at the last test (design coordinates)
         self.cut_view = None  # the red cut preview (cut_preview.CutPreview)
+
+    @property
+    def excluded(self):
+        """The names of the bodies in the way that were clicked away."""
+        if self.saved is not None:
+            saved, self.saved = self.saved, None
+            try:
+                self._excluded = saved.left_out()
+            except Exception as exc:
+                warn("%s bodies left out: %s" % (self.what, exc))
+        return self._excluded
+
+    @excluded.setter
+    def excluded(self, names):
+        self.saved = None
+        self._excluded = set(names)
 
     # -- reading an existing step -------------------------------------------------------
     def read(self, stored, feature):
@@ -115,7 +136,7 @@ class BodiesRow:
             tool = tool_fn()
             self.tool = tool
             found = extrude_bodies.bodies_in_way(self.panel.doc, tool, lead)
-            self.way = tuple([b.Name for b in f] for f in found)
+            self.way = extrude_bodies.Names(found)
         except Exception as exc:
             self.way = None
             log("%s bodies: not told (%s)" % (self.what, exc))
@@ -133,14 +154,52 @@ class BodiesRow:
     def _take_stored(self):
         if self.stored is not None:
             # Editing: bodies clicked away before stay away.
-            touched = self.touched(self.panel.options.get("operation"))
-            self.excluded = core.excluded_for_edit(touched, self.stored)
+            operation = self.panel.options.get("operation")
+            if isinstance(self.way, extrude_bodies.Names):
+                self.saved = extrude_bodies.Saved(self.way, operation, self.stored)
+                if not self.saved.advance(OPENING):
+                    QtCore.QTimer.singleShot(0, self._ask_on)
+            else:
+                self.excluded = core.excluded_for_edit(self.touched(operation), self.stored)
             self.stored = None
+
+    def _ask_on(self):
+        """The dialog is open: the bodies not told yet, one after the other between what the person does."""
+        try:
+            if self.closed or self.saved is None:
+                return
+            if not self.saved.advance(0.0):
+                QtCore.QTimer.singleShot(0, self._ask_on)
+            elif self.saved.listed() != self._listed:  # (once, at the end: drawing the row takes longer than asking)
+                self.told()
+        except Exception as exc:
+            warn("%s bodies: %s" % (self.what, exc))
+
+    def told(self):
+        """More is known of the bodies in the way: the row shows it."""
+        if self._shown is not None:
+            self.show(*self._shown)
 
     def touched(self, operation):
         if self.way is None:
             return None
         return self.way[1] if operation == "join" else self.way[0]
+
+    def _opening(self, operation):
+        """The row still shows an edited step as it was saved."""
+        saved = self.saved
+        return saved is not None and saved.names is self.way and saved.which == (operation == "join")
+
+    def in_way(self, operation):
+        """The names in the step's way as far as they are told (touched(): all, exactly)."""
+        return self.saved.listed() if self._opening(operation) else self.touched(operation)
+
+    def listed(self, operation):
+        """The names the step acts on as far as they are told; None as touched()."""
+        if self._opening(operation):
+            return [name for name in self.saved.listed() if name in self.saved.stored]
+        touched = self.touched(operation)
+        return None if touched is None else core.participants(touched, self.excluded)
 
     def hidden_reached(self):
         """The hidden bodies the solid of the last test passes through or touches (left out
@@ -195,6 +254,8 @@ class BodiesRow:
             warn("%s bodies row: %s" % (self.what, exc))
 
     def _show(self, operation, active, has_picks):
+        self._shown = (operation, active, has_picks)
+        self._listed = self.saved.listed() if self.saved is not None else None
         label = core.row_label(operation)
         visible = bool(label) and has_picks
         for widget in (self.label, self.field.widget, self.names):
@@ -203,12 +264,10 @@ class BodiesRow:
             self._highlight([])
             return
         self.label.setText(label)
-        touched = self.touched(operation)
-        if touched is None:
+        names = self.listed(operation)
+        if names is None:
             body = self.panel.body
             names = [body.Name] if body is not None and not hidden_source(self.panel) else []
-        else:
-            names = core.participants(touched, self.excluded)
         self._highlight(names if active else [])
         # (two bodies of one name, each its component's first: "Body1 (Bracket)")
         found = [self.panel.doc.getObject(name) for name in names]
