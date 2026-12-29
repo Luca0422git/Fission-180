@@ -9,9 +9,13 @@ C  Edited: the middle one is still left out; a click takes it back. Undo, redo.
 D  Rectangular Pattern: the second hole goes through all three too.
 E  The middle plate hidden: a new hole leaves it alone.
 F  Undone to before the holes: whole plates, nothing in error.
+G  Started from a picked face in a design with many bodies (the limit is lowered): the hole in its own
+   plate is there with the dialog, the other plates are looked at once it is open; OK cuts all three.
 """
 
 import math
+
+import FreeCADGui as Gui
 
 from Fission180Tests.gui import beginner_input as b
 from Fission180Tests.gui import exercise_input as e
@@ -150,11 +154,45 @@ def f_undone():
     b.undo(3)
     cut("F before the holes", 0, 0, 0)
     b.say_nothing_wrong("F")
+
+
+ASKED = []  # [(is the dialog open, is its preview's hole there)], each time the other bodies are looked at
+
+
+def g_from_a_face():
+    from fission180 import hole_ui
+
+    limit, others = hole_ui.MANY_BODIES, hole_ui.HolePanel._other_bodies
+
+    def told(panel):
+        made = panel.target is not None and panel.target.isValid() and not panel.target.Shape.isNull()
+        ASKED.append((bool(Gui.Control.activeDialog()), made))
+        return others(panel)
+
+    b.on_part(0, 10, 10)
+    h.settle()
+    hole_ui.MANY_BODIES, hole_ui.HolePanel._other_bodies = 2, told
+    try:
+        b.key("h")
+        h.settle()
+        h.check("G the others once the dialog is open", ASKED[:1] == [(True, True)], ASKED)
+        h.check("G the row names three", e.row("Bodies to Cut").text() == "3 bodies", b.said())
+        cut("G all three in the preview", 1, 1, 1)
+        e.ok()
+    finally:
+        hole_ui.MANY_BODIES, hole_ui.HolePanel._other_bodies = limit, others
+
+
+def g_done():
+    cut("G all three are cut", 1, 1, 1)
+    b.undo(1)
+    cut("G undone", 0, 0, 0)
+    b.say_nothing_wrong("G")
     h.shot("end")
 
 
 h.run(
     "hole_through_bodies",
-    [a_first, a_others, a_hole, b_leave_out, c_edit, c_back, d_pattern, e_hidden, f_undone],
+    [a_first, a_others, a_hole, b_leave_out, c_edit, c_back, d_pattern, e_hidden, f_undone, g_from_a_face, g_done],
     paced_by="state",
 )

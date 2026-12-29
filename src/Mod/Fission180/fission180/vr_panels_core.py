@@ -40,6 +40,20 @@ def texture_side(n):
     return n if n & (n - 1) == 0 else n + 1
 
 
+def tiles(width, height, side):
+    """How a picture of width x height pixels is cut into pieces of about `side`: [(left, top, right, bottom)],
+    row by row. [None]: it stays whole (side None, or a picture no bigger)."""
+    if not side or (width <= side and height <= side):
+        return [None]
+
+    def cuts(length):
+        n = max(int(math.ceil(length / float(side) - 0.25)), 1)  # (rather a piece a quarter bigger than a sliver)
+        return [int(round(length * i / float(n))) for i in range(n + 1)]
+
+    xs, ys = cuts(width), cuts(height)
+    return [(x0, y0, x1, y1) for y0, y1 in zip(ys, ys[1:]) for x0, x1 in zip(xs, xs[1:])]
+
+
 # -- the laser on a panel ------------------------------------------------------------------------
 
 AIM_BACK = 0.4  # tests: how far in front of a panel aim_ray starts the laser (metres)

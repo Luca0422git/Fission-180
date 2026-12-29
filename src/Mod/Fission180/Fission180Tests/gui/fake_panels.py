@@ -19,7 +19,7 @@ PANELS = []  # every panel made (destroyed ones too: destroyed is True)
 
 
 class Panel:
-    def __init__(self, name, width_m, height_m, parent, px_per_m=1600):
+    def __init__(self, name, width_m, height_m, parent, px_per_m=1600, tile_px=None):
         self.name = name
         self.width_m = float(width_m)
         self.height_m = float(height_m)
@@ -32,6 +32,7 @@ class Panel:
         self.poses = []
         self.paints = 0
         self.image = None
+        self.painted_area = None
         self.paint_errors = []
         self.destroyed = False
         self.on_hover = None
@@ -52,12 +53,26 @@ class Panel:
     def set_pose(self, pose):
         self.poses.append(pose)
 
-    def paint(self, fn):
+    def paint(self, fn, only=None):
+        """As vr_panels.Panel.paint: with `only` into the last picture, emptied in these places and clipped to them."""
+        from fission180 import vr_paint
+
         w, h = self.size_px
-        image = QtGui.QImage(max(w, 1), max(h, 1), QtGui.QImage.Format_ARGB32_Premultiplied)
-        image.fill(0)
+        self.painted_area = None  # (how many pixels were painted again, None: all)
+        if only is not None and self.image is not None:
+            image = self.image.copy()
+        else:
+            image, only = QtGui.QImage(max(w, 1), max(h, 1), QtGui.QImage.Format_ARGB32_Premultiplied), None
+            image.fill(0)
         painter = QtGui.QPainter(image)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        painter.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
         try:
+            if only is not None:
+                region = vr_paint.region_of(only, w, h)
+                self.painted_area = sum(r.width() * r.height() for r in region)
+                painter.setClipRegion(region)
+                vr_paint.clear(painter, w, h)
             fn(painter, w, h)
         except Exception as exc:
             self.paint_errors.append(exc)

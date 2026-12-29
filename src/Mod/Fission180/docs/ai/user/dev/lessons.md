@@ -1486,3 +1486,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **The full build tests more than the regular tests:** its Linux part runs on the home server, whose image has no `pytest`. Beta 7's Electronics
   tests need it, and the first full build after them stopped there (`tools/fission180/get_pytest.sh`). After adding a tool that the tests
   need, start a trial build before the day of a release.
+- **A picture shown in the headset is paid for by the frame that waits for it.** The palette with a long set of tools open was painted whole for
+  each tool the laser came over: 17 ms on a PC, where a frame has 14, and several times that on the Quest. `Panel.paint(fn, only=[places])` paints
+  only what changed, big pictures go to the graphics card in tiles (`tile_px`), a new picture comes in a few parts per frame
+  (`PaletteUI._paint_changed`), and what is asked of many tools is asked a few per frame (`_ask`). The place of a part is its shape (`QRegion`),
+  not the box round it: boxes round the pieces of a ring overlap, and eleven tools were painted for one. The check: the same picture, pixel for
+  pixel, as painted in one go (`vr_menus`, C2).
