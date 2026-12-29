@@ -160,6 +160,11 @@ public:
     bool hasGeometry() const;
     TechDraw::GeometryObjectPtr getGeometryObject() const { return geometryObject; }
 
+    // FISSION180: a line was added behind all the others: the window's half draws this one, and the
+    // whole view only when something else has changed too (docs/fission180/core-patches.md #60)
+    boost::signals2::signal<void (const DrawViewPart*, int)> signalEdgeAdded;
+    void requestPaintOfAdded(int iEdge);
+
     TechDraw::VertexPtr getVertex(std::string vertexName) const;
     TechDraw::BaseGeomPtr getEdge(std::string edgeName) const;
     TechDraw::FacePtr getFace(std::string faceName) const;

@@ -4,7 +4,7 @@
 
     <bundle>/bin/python.exe -I tools/fission180/compile_bundle.py BUNDLE        (Windows)
     <AppDir>/usr/bin/python -I tools/fission180/compile_bundle.py APPDIR        (Linux)
-    ... compile_bundle.py --check BUNDLE     only looks: is Fission 180's own code compiled, and still valid?
+    ... compile_bundle.py --check BUNDLE     only looks: is what a start imports compiled, and still valid?
 
 Why: a start imports about 1450 modules. Fission 180 in "C:\\Program Files" or in an AppImage cannot save what
 Python compiled, so it was done at every start: 8.2 s of computing instead of 3.2 (2026-12-29).
@@ -12,11 +12,14 @@ Run by the bundle's own Python (bytecode belongs to one version of it): package/
 create_bundle.sh, tools/fission180/repack_module.sh (patch releases); --check: test_installer.ps1.
 
 What a start imports: the standard library, FreeCAD's and Fission 180's modules (Mod, Ext) and some packages.
-Timestamp .pyc, Python's default: 7z, NSIS and the AppImage keep the files' times; a .py replaced later is
-compiled again, never run stale. A file that cannot be compiled is left as source, as it always was.
+Timestamp .pyc, Python's default: a .py replaced later is compiled again, never run stale. A file that cannot be
+compiled is left as source, as it always was. A .pyc holds its source's time, and NSIS keeps times in steps of two
+seconds only, rounded down: so each source first gets such a time (without it a third to a half of the installed
+files were compiled at every start all the same).
 """
 
 import concurrent.futures
+import contextlib
 import importlib.util
 import os
 import py_compile
@@ -42,6 +45,15 @@ def valid(path):
         int(there.st_mtime) & 0xFFFFFFFF,
         there.st_size & 0xFFFFFFFF,
     ]
+
+
+def even_time(path):
+    """A time that every packer keeps (see above). Where it cannot be set the file is compiled as it is."""
+    there = os.stat(path)
+    even = int(there.st_mtime) // 2 * 2
+    if there.st_mtime != even:
+        with contextlib.suppress(OSError):
+            os.utime(path, (even, even))
 
 
 def sources(folder, without=TESTS):
@@ -73,6 +85,7 @@ def all_sources(root, library=None):
 def compile_one(path):
     """None when its bytecode is there now, else why not."""
     try:
+        even_time(path)
         if not valid(path):
             py_compile.compile(path, doraise=True, invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP)
         return None
@@ -83,6 +96,16 @@ def compile_one(path):
 def compile_all(paths):
     with concurrent.futures.ProcessPoolExecutor() as pool:
         return [said for said in pool.map(compile_one, paths, chunksize=25) if said]
+
+
+def compiles(path):
+    """Could it be compiled at all? (Some packages bring files for other versions of Python.)"""
+    try:
+        with open(path, "rb") as source:
+            compile(source.read(), path, "exec", dont_inherit=True)
+        return True
+    except (SyntaxError, ValueError, OSError):
+        return False
 
 
 def ours(root):
@@ -104,14 +127,14 @@ def main(argv):
     if not os.path.normcase(library).startswith(os.path.normcase(os.path.join(root, ""))):
         print("[Fission 180] compile_bundle.py: run it with that Fission 180's own Python, not %s" % sys.executable)
         return 2
+    paths = all_sources(root, library)
     if check:
-        paths = list(sources(module))
         missing = [one for one in paths if not valid(one)]
-        print("[Fission 180] %d of %d of its files are compiled" % (len(paths) - len(missing), len(paths)))
+        missing = [one for one in missing if one.startswith(module) or compiles(one)]
+        print("[Fission 180] %d of %d of the files a start needs are compiled" % (len(paths) - len(missing), len(paths)))
         for one in missing[:10]:
             print("    not (or an older one): %s" % one)
         return 1 if missing or not paths else 0
-    paths = all_sources(root, library)
     failed = compile_all(paths)
     for said in failed:
         print("    left as source: %s" % said)

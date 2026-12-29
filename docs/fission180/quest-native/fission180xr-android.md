@@ -448,3 +448,61 @@ is for the Quest 2 and Pro only and takes cores away: not used, FreeCAD meshes o
 **Not measured**: none of this can be tried without a headset. What to look at there: the seconds a big
 design takes to open and to recompute, the late pictures of the status line with a long menu open, the
 heat after half an hour.
+
+## 11. The picture kept moving while Fission computes (2026-12-29)
+
+Fission's Python, Qt and VR share one thread. While it computed, nobody sent the headset pictures: the
+last one stood still and turned with the head, which makes people feel sick. Now the module has a
+second thread (`Fission180VR`) that sleeps and takes over when Fission's thread stays away.
+
+**What it does.** Every call into the module is a turn (`xr_turn.h`). When none has come for about three
+headset frames (40 to 100 ms; longer for a Fission that is always slow), the thread takes the turn, ends a
+frame Fission had begun, and shows the last picture from where the head is now, at the headset's own
+rate. The next call of Fission's gets the turn back after one frame at most. The thread also answers the
+headset taken off, put on again and Quit, so `STOPPING` no longer waits for Fission (or for Qt's timers,
+section 6). It has no Python, no Coin and no gl4es: it draws with the real OpenGL ES 3 only.
+
+**How the picture stays right.** The picture's depth is kept too (a depth texture per eye in place of the
+depth buffer), so the picture is a surface in the room, not a card (`xr_still.cpp`, `xr_still_math.h`):
+cells of 8 x 8 pixels, split where the distance jumps; behind an edge comes what was seen beside it,
+beyond the picture's rim its last colours, blurred and dimmed (with passthrough: the room). Panels,
+handles and the design are told apart by their depth bands (`vr_room_core.UI_DEPTH`,
+`vr_scene_core.ON_TOP_RANGE`; a unit test holds the numbers together). After half a second a small ring
+turns quietly below the middle of the view.
+
+**OpenGL.** OpenXR wants its pictures drawn in the context the session was made with, and a context is
+current in one thread at a time: it is handed over with the turn. On the Quest it is the module's own
+(2.3): nothing else can take it. On a PC it is Python's: `vr_view._call` takes the turn first (`hold()`,
+`let_go()`) and never leaves the context current between two calls. Every OpenGL state the thread touches
+is put back (`Gl3::StateKeeper`).
+
+**A frame that was taken.** `render()` of a frame the thread has ended begins a fresh one and shows
+Python's room in it: a Fission that is always slower than the thread's patience still shows what is new.
+
+**When it goes wrong.** Any failure ends the thread's work for this session, with one log line ("the
+picture is not kept moving while Fission computes: ..."); VR goes on as it was before. A crash cannot be
+caught: a small file (`vr-keep-moving-tried` in Fission's settings folder) is there while it is tried
+for the first time after a start. Found at the next start, it stays off for that version, and VR says so
+once. The switch is on the VR page (≡ > VR): on by default on the Quest, off on a PC (Virtual Desktop
+and SteamVR turn the picture themselves).
+
+**What it costs** (the Quest's pictures at 1680 x 1760, 72 a second; computed, not measured):
+
+| | |
+|-|-|
+| memory, always | 24 MB: two depth textures |
+| memory, while it shows pictures and 5 s after | 40 MB more: copies of the two pictures, one depth buffer, the surfaces |
+| the depth written to memory | at most 1.7 GB/s (24 MB a picture), less with the chip's compression: 2 to 3 % of what the Quest 3's memory can carry, an estimated 0.2 to 0.3 ms of the graphics chip per picture |
+| processor, while nothing computes | one lock per call; the thread sleeps |
+
+**What still stands still**: the picture while Coin draws in `render()` (the first drawing after a big
+recompute), because Coin has the context then.
+
+**Checks**: `tools/fission180/xr_check.sh` stages 1 and 3c: `tests/test_xr_turn.cpp` (also under
+ThreadSanitizer), `tests/test_xr_still.cpp`, `tests/still_check.cpp` (the kept picture against a made-up
+room's true one, OpenGL ES 3), `tests/keeper_check.cpp` (Monado: every frame the thread submits),
+`Fission180Tests/gui/vr_keep_gui.py` (the whole app).
+
+**To look at on the headset**: a long recompute with the head moving (calm? the edges of the view? the
+ring?), passthrough during it, the headset taken off during it, the late pictures of the status line
+with the switch on and off ("N moved on while Fission computed"), logcat for "not kept moving".

@@ -143,10 +143,203 @@ def _check_body_that_stays():
     App.closeDocument(doc.Name)
 
 
+class _Fails:
+    """A step of a body that never works out."""
+
+    tried = 0
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyLength", "Size")
+        obj.Proxy = self
+
+    def execute(self, obj):
+        _Fails.tried += 1
+        raise ValueError("It does not fit on %d" % round(obj.BaseFeature.Shape.BoundBox.XLength))
+
+
+def _check_red_step():
+    """A step in error after the one that is edited: tried once at OK, for then it stands on another shape, and neither
+    at the next OK of a step it has nothing to do with, nor when what it stands on is put back."""
+    from fission180 import components, failed_steps, preview, timeline_ops, undo_fast
+
+    doc = App.newDocument("EditRollRed")
+    doc.UndoMode = 1
+    names = "Holds", "Beside"
+    bodies = [components.new_body_in(doc, components.new_component(doc, name)) for name in names]
+    for name, body in zip(names, bodies):
+        for n in (1, 2):
+            box = body.newObject("PartDesign::AdditiveBox", name + str(n))
+            box.Length, box.Width, box.Height = 20, 20, 5 * n
+    red = bodies[0].newObject("PartDesign::FeaturePython", "Red")
+    _Fails(red)
+    after = bodies[0].newObject("PartDesign::AdditiveBox", "After")
+    after.Length, after.Width, after.Height = 5, 5, 20
+    doc.openTransaction("Red")
+    timeline_ops.recompute(doc)
+    doc.commitTransaction()
+
+    def edit(step, size):
+        _open(doc, step)
+        step.Length = size
+        preview.recompute(doc)
+        _Fails.tried = 0
+        _ok(doc)
+        timeline_ops.settle(doc)
+        return _Fails.tried
+
+    tried = edit(doc.Beside1, 21), edit(doc.Beside1, 22)
+    known = tried, red.State
+    _print("Invalid" in red.State and tried == (0, 0), "a step in error: not tried for another part", known)
+    tried = edit(doc.Holds1, 31)
+    _print(tried == 1, "the step before it edited: tried once at OK", tried)
+    size = bodies[0].Shape.BoundBox.XLength
+    known = size, red.State
+    _print(abs(size - 31) < 1e-6 and "Invalid" in red.State, "... red, and its part has the new size", known)
+    tried = edit(doc.Beside1, 23)
+    _print(tried == 0, "... not at the OK of another part after that", tried)
+    _open(doc, doc.Holds1)
+    doc.Holds1.Length = 41
+    preview.recompute(doc)
+    _cancel(doc)
+    timeline_ops.settle(doc)
+    tried, why = _Fails.tried, failed_steps.why(red)
+    _print(tried == 0 and why.endswith("on 31"), "... nor by a Cancel of the step before it", (tried, why, red.State))
+    doc.undo()
+    undo_fast.settle_without_rebuild(doc)
+    for go, size in ((doc.undo, 20), (doc.redo, 31), (doc.undo, 20)):
+        _Fails.tried = 0
+        go()
+        fast = undo_fast.settle_without_rebuild(doc)
+        why = failed_steps.why(red)
+        _print(fast and _Fails.tried == 0, "... %s: not tried" % go.__name__, (fast, _Fails.tried))
+        _print("Invalid" in red.State and why.endswith("on %d" % size), "... red, for the reason it had then", why)
+    with _Computed() as made:
+        before, tried = dict(timeline_ops.WORK), edit(doc.Beside1, 24)
+    _print(tried == 0, "... nor at the OK of another part then", (tried, red.State))
+    _print("After" not in made.names and timeline_ops.WORK == before, "... which computes nothing after it", made.names)
+    _open(doc, red)
+    red.Size = 3
+    _Fails.tried = 0
+    preview.recompute(doc)
+    _print(_Fails.tried == 1, "... its own dialog tries each value", _Fails.tried)
+    _cancel(doc)
+    _open(doc, doc.Holds1)
+    doc.Holds1.Length = 25
+    preview.recompute(doc)
+    _Fails.tried = 0
+    _ok(doc)
+    _print(_Fails.tried == 1, "... and what it is built on changed after all that: tried", _Fails.tried)
+    tries = []
+    for name, off in (("Holds2", True), ("Beside2", True), ("Beside2", False), ("Beside2", True), ("Holds2", False)):
+        _Fails.tried = 0
+        timeline_ops.suppress_many(doc, [name], off)
+        tries.append(_Fails.tried)
+    _print(tries[0] and tries[-1], "the step before it suppressed, and back: tried", tries)
+    _print(tries[1:-1] == [0, 0, 0], "... not as one of another part is suppressed, and back", tries)
+    _from_scratch(doc, "with a step in error")
+    App.closeDocument(doc.Name)
+
+
+def _check_repeated():
+    """A change in a component that a pattern repeats and a Mirror mirrors, undone and redone: nothing is computed, and
+    nothing waits to be."""
+    from fission180 import component_pattern, components, timeline_ops, undo_fast
+
+    doc = App.newDocument("EditRollRepeated")
+    doc.UndoMode = 1
+    part = components.new_component(doc, "Post")
+    box = components.new_body_in(doc, part).newObject("PartDesign::AdditiveBox", "Post1")
+    timeline_ops.recompute(doc)
+    along, plane = ([f for f in part.Origin.OriginFeatures if f.Role == role][0] for role in ("X_Axis", "YZ_Plane"))
+    options = {"objects": [(part, "")], "direction": (along, ""), "quantity": 2, "distance": 200.0}
+    row = component_pattern.build("rectangular", dict(options, distribution="spacing"))
+    across = component_pattern.build("mirror", {"objects": [(part, "")], "plane": (plane, "")})
+    timeline_ops.recompute(doc)
+    copies = component_pattern.copies(row) + component_pattern.copies(across)
+    sizes = lambda: [round(o.Shape.Volume) for o in doc.Objects if o.TypeId == "PartDesign::Body"]
+    start = sizes()
+    doc.openTransaction("Longer")
+    box.Length = 25
+    timeline_ops.recompute(doc)
+    doc.commitTransaction()
+    longer = sizes()
+    _print(len(copies) == 2 and len(start) == 3 and longer != start, "a component, repeated and mirrored", longer)
+    for go, wanted in ((doc.undo, start), (doc.redo, longer), (doc.undo, start)):
+        go()
+        with _Computed() as made:
+            fast = undo_fast.settle_without_rebuild(doc)
+        found = fast, made.names, undo_fast._dirty(doc)
+        _print(found == (True, [], []), "... %s: nothing computed" % go.__name__, found)
+        _print(sizes() == wanted, "... all of them are as they were", (sizes(), wanted))
+    _from_scratch(doc, "with a component repeated")
+    App.closeDocument(doc.Name)
+
+
+def _check_component_shape():
+    """FreeCAD keeps the shape a component has as a whole. What takes a component as one shape has the new one after
+    OK, and the old one again after a Cancel, also when it was asked for while the marker was at the step."""
+    import Part
+
+    from fission180 import components, preview, undo_fast
+
+    doc = App.newDocument("EditRollWhole")
+    doc.UndoMode = 1
+    outer = components.new_component(doc, "Outer")
+    part = components.new_component(doc, "Inner")
+    outer.addObject(part)
+    body = components.new_body_in(doc, part)
+    for n in (1, 2):
+        box = body.newObject("PartDesign::AdditiveBox", "Whole%d" % n)
+        box.Length, box.Width, box.Height = 20, 20, 5 * n
+    doc.recompute()
+    high = lambda: [round(Part.getShape(taken).BoundBox.ZLength) for taken in (part, outer)]
+    for close in (_cancel, _ok):  # (nobody asked for it before)
+        _open(doc, doc.Whole1)
+        there = high()
+        doc.Whole1.Length = 20 if close is _cancel else 21
+        close(doc)
+        _print((there, high()) == ([5, 5], [10, 10]), "a component's shape, asked for in a dialog first", (there, high()))
+    doc.undo()
+    undo_fast.settle_without_rebuild(doc)
+    taker = components.new_body_in(doc, components.new_component(doc, "Taker"))
+    binder = taker.newObject("PartDesign::SubShapeBinder", "Binder")
+    binder.Support = [(outer, "")]
+    doc.recompute()
+
+    def asked():
+        boxes = [Part.getShape(taken).BoundBox for taken in (part, outer, binder)]
+        return [(round(box.XLength), round(box.ZLength)) for box in boxes]
+
+    _print(asked() == [(20, 10)] * 3, "a component taken as one shape", asked())
+    now = old = 20
+    for size, close in ((25, _cancel), (30, _ok), (35, _ok)):
+        _open(doc, doc.Whole1)
+        there = asked()[:2]
+        doc.Whole1.Length = size
+        preview.recompute(doc)
+        typed = asked()[:2]
+        close(doc)
+        now = now if close is _cancel else size
+        what = "... %d typed in the dialog of its step, %s" % (size, close.__name__[1:])
+        _print(asked() == [(now, 10)] * 3, what, asked())
+        _print((there, typed) == ([(old, 5)] * 2, [(size, 5)] * 2), "... at the marker as it is there", (there, typed))
+        old = now
+    for go, size in ((doc.undo, 30), (doc.undo, 20), (doc.redo, 30)):
+        go()
+        fast = undo_fast.settle_without_rebuild(doc)
+        _print(fast and asked() == [(size, 10)] * 3, "... %s" % go.__name__, (fast, asked()))
+    _print(not _waits(doc), "... nothing waits", _waits(doc))
+    _from_scratch(doc, "with a component taken as one shape")
+    App.closeDocument(doc.Name)
+
+
 def main():
     try:
         _check()
         _check_body_that_stays()
+        _check_red_step()
+        _check_repeated()
+        _check_component_shape()
     except Exception as exc:
         import traceback
 

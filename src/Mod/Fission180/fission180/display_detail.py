@@ -21,7 +21,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, components, log, warn
+from . import bodies, change_log, components, log, warn
 from . import transactions
 
 PROP = "Fission180Detail"
@@ -195,7 +195,9 @@ def apply(doc):
         before = _SHOWN.get(doc.Name, ())
         chosen = before or any(own(o) for o in everything + components.list_components(doc))
         if not chosen:
-            for body in everything:
+            from . import form
+
+            for body in everything if any(form.is_form(step) for step in change_log.typed(doc)) else ():
                 if has_form(body):
                     _show(body, by_itself(body))
             return

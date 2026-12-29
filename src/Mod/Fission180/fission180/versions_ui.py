@@ -37,7 +37,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import busy, change_log, commands, design_save, dialog_enter, log, os_files, theme, ui_icon, unread, warn
+from . import busy, change_log, commands, design_save, dialog_enter, log, os_files, theme, turns, ui_icon, unread, warn
 from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -1012,6 +1012,7 @@ def _write_design(doc, path=None, note=None):
     while FreeCAD writes (vr_feedback.busy)."""
     from . import locations_ui, save_progress, vr_feedback
 
+    turns.finish()  # (before it is asked whether the design is as it was saved)
     target = path or doc.FileName
     folder = os.path.dirname(os.path.abspath(target))
     note = note or "Saving %s…" % core.design_name(target)

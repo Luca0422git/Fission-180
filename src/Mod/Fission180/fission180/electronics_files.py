@@ -21,7 +21,7 @@ import time
 
 import FreeCAD as App
 
-from . import commands, electronics, log, warn
+from . import commands, electronics, log, turns, warn
 from .ecad import files, store
 
 FileError = files.FileError
@@ -286,6 +286,7 @@ def export_kicad(obj, folder, may_replace):
     files that are there are replaced. The report, or None when the person said no or stopped it."""
     from .ecad.kicad import project
 
+    turns.finish()
     design = electronics.read(obj)
     name = project.safe_name(design.name or obj.Label)
     try:

@@ -171,10 +171,12 @@ _AT_OPEN = {}  # document name -> the names of the objects that were to be compu
 
 
 def _to_compute(doc):
-    """The names of the objects FreeCAD's next recompute would work on."""
+    """The names of the objects FreeCAD's next recompute would work on, but for the steps in error that failed with
+    all they hold now. (The marker's way back tried one after the edited step, and OK then tried it once more, for
+    the same input and with the same end, 2026-12-29.)"""
     found = set()
     for obj in doc.Objects:
-        if obj.MustExecute or "Touched" in obj.State:
+        if (obj.MustExecute or "Touched" in obj.State) and (obj.isValid() or not failed_steps.was_tried(obj)):
             found.add(obj.Name)
     return found
 
@@ -182,7 +184,7 @@ def _to_compute(doc):
 def dialog_opened(doc, in_step=False):
     """A dialog opens: from now on it is known what it changes (nothing_changed). in_step: it opens in an
     undo step with changes in it, which go with its Cancel: always computed again."""
-    from . import doc_epoch
+    from . import doc_epoch, edit_rollback
 
     try:
         if in_step:
@@ -190,6 +192,7 @@ def dialog_opened(doc, in_step=False):
             return
         doc_epoch.install()
         doc_epoch.name_changes()
+        failed_steps.rest_beside(doc, edit_rollback.requested(doc))
         _AT_OPEN[doc.Name] = _to_compute(doc)
     except Exception as exc:
         from . import warn
@@ -319,13 +322,13 @@ def catch_up(doc):
         return False  # (an edit that changed nothing: its undo step is given up)
     if _HELD.pop(name, None) is None:
         return False
-    if not recompute_changed(doc):
-        return False
+    computed = recompute_changed(doc)
     from . import timeline_ops
 
     if timeline_ops.mend_drafts(doc):  # a Draft the change broke: mended in this undo step
         recompute(doc)
-    return True
+        return True
+    return computed
 
 
 def release(doc):

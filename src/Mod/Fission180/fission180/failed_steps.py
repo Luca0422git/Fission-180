@@ -16,11 +16,14 @@ dialog or an undo step is open: until then FreeCAD tries it with every recompute
 the dialogs, the previews and the AI's steps count on. (A first version rested them at once: a
 dialog looking for the largest angle that fits read "Error" for a reason, 2026-12-28.) One that was in error
 when the design was opened, and is none of the open dialog's own, rests as soon as it was tried once: each
-preview of the first dialog, and every Cancel after it, took a second longer for it (2026-12-29).
+preview of the first dialog, and every Cancel after it, took a second longer for it (2026-12-29). So does one
+that failed in an earlier undo step, once a dialog opens for something else (rest_beside), and one that an Undo,
+a Redo or a Cancel puts back as it was when it had failed (stood).
 
 FreeCAD forgets the reasons of all steps when a recompute starts, so the last one is kept here: read
 it with why(), not getStatusString(). A saved file carries them in Document.Meta. No GUI code."""
 
+import itertools
 import json
 
 import FreeCAD as App
@@ -28,7 +31,7 @@ import FreeCAD as App
 NOTE = "Fission180.FailedSteps"  # Document.Meta: {step: why it failed}
 TRIED = "Fission180.FailedStepsTried"  # Document.Meta: {"by": _maker(), "steps": those that failed with all they hold}
 NO_REASON = ("", "Error")  # (what FreeCAD says of a step it did not try in this recompute)
-RESULTS = ("Shape", "AddSubShape", "SuppressedShape", "PreviewShape")  # made, not chosen
+RESULTS = ("Shape", "AddSubShape", "SuppressedShape", "PreviewShape", "_ElementMapVersion")  # made, not chosen
 LOOKS = ("Visibility", "Label", "Label2", "ShapeMaterial")  # nothing to compute
 
 _tried = {}  # design -> names of steps that failed with all they hold now
@@ -39,6 +42,9 @@ _done = {}  # design -> how many undo steps were made, undone or redone in it
 _since = {}  # design -> {step: _done when the undo step it failed in is closed}
 _moved = {}  # design -> names of all that changed since its last undo step was closed (while a step is in error)
 _places = {}  # design -> {step: where it was when it failed}
+_NUMBERS = itertools.count(1)
+_last = {}  # design -> {object: when it changed last} (while a step is in error)
+_tried_at = {}  # design -> {step: when it was tried last}
 FROM_FILE = -1  # (in _since) it failed before the design was saved
 
 
@@ -70,6 +76,7 @@ def _note(obj):
     """`obj` was computed just now and failed."""
     name, doc = obj.Name, obj.Document
     _tried.setdefault(doc.Name, set()).add(name)
+    _tried_at.setdefault(doc.Name, {})[name] = next(_NUMBERS)
     said = _said(obj)
     if said:
         _reasons.setdefault(doc.Name, {})[name] = said
@@ -77,7 +84,8 @@ def _note(obj):
     resting = _resting.setdefault(doc.Name, set())
     if name in resting:  # (there was a reason to try it: it failed anew)
         resting.discard(name)
-        since.pop(name, None)
+        if since.get(name, 0) < _done.get(doc.Name, 0):  # (else only a dialog let it rest: rest_beside)
+            since.pop(name, None)
     open_ = 1 if doc.HasPendingTransaction else 0
     since.setdefault(name, _done.get(doc.Name, 0) + open_)
     _places.setdefault(doc.Name, {})[name] = getattr(obj, "Placement", None)
@@ -85,13 +93,24 @@ def _note(obj):
 
 def recomputed(doc):
     """FreeCAD recomputed `doc`: which steps it tried in vain just now. (One behind another failed
-    step, or one left out, is in error from before, and has no reason.)"""
-    _tried[doc.Name] = set()
+    step, or one left out, is in error from before, and has no reason. It was tried with all it holds only when
+    nothing it is built on changed since: the previews of a dialog leave out what comes after its step.)"""
+    before, _tried[doc.Name] = _tried.get(doc.Name, ()), set()
     _woken.pop(doc.Name, None)
     for obj in doc.Objects:
         state = obj.State
         if "Invalid" in state and "Touched" in state and _said(obj):
             _note(obj)
+    for name in set(before) - _tried[doc.Name]:
+        obj = doc.getObject(name)
+        if obj is not None and _failed(obj) and _built_on_the_same(obj):
+            _tried[doc.Name].add(name)
+
+
+def _built_on_the_same(obj):
+    """Nothing the step in error `obj` is built on changed since it was tried last."""
+    last, tried = _last.get(obj.Document.Name, {}), _tried_at.get(obj.Document.Name, {}).get(obj.Name, 0)
+    return all(last.get(other.Name, 0) < tried for other in obj.OutListRecursive)
 
 
 def tried(obj):
@@ -143,6 +162,7 @@ def changed(obj, prop):
             return  # (it is worked out each time the step is tried, and a Cancel puts it back)
     if since:
         _moved.setdefault(doc.Name, set()).add(obj.Name)
+        _last.setdefault(doc.Name, {})[obj.Name] = next(_NUMBERS)
     if prop in RESULTS:
         return
     if since and obj.Name in since and not doc.Recomputing:
@@ -167,6 +187,41 @@ def rest(objs):
                 obj.purgeTouched()
         except Exception:
             continue
+
+
+def rest_beside(doc, step):
+    """A dialog opens for `step` (None: a new one, or an operation of the timeline), before its undo step: the steps
+    that failed in an earlier one, with all they hold now, wait for a change, but for `step` and what it is built on.
+    (An OK that changed something under one tried it, and the next OK, of another part, tried it again.)"""
+    own = set() if step is None else {step.Name} | {obj.Name for obj in step.OutListRecursive}
+    for name, since in _since.get(doc.Name, {}).items():
+        obj = doc.getObject(name)
+        if obj is None or name in own or since > _done.get(doc.Name, 0) or not was_tried(obj):
+            continue
+        if _failed(obj) and "Touched" in obj.State:
+            _resting.setdefault(doc.Name, set()).add(name)
+            obj.purgeTouched()
+
+
+def standing(doc, names):
+    """{step: why it failed, or None when a change of it, or of what it is built on, was not computed yet} of the
+    steps in error `names`."""
+    said = _reasons.get(doc.Name, {})
+    return {name: said.get(name, "") if was_tried(doc.getObject(name)) else None for name in names}
+
+
+def stood(obj, reason):
+    """An Undo, a Redo or a Cancel put `obj` and all it is built on back as they were when it had failed for `reason`:
+    it would only fail again."""
+    name, doc = obj.Name, obj.Document
+    since = _since.setdefault(doc.Name, {})
+    since[name] = min(since.get(name, 0), _done.get(doc.Name, 0))
+    _tried.setdefault(doc.Name, set()).add(name)
+    _tried_at.setdefault(doc.Name, {})[name] = next(_NUMBERS)
+    _reasons.setdefault(doc.Name, {})[name] = reason
+    _places.setdefault(doc.Name, {})[name] = getattr(obj, "Placement", None)
+    _resting.setdefault(doc.Name, set()).add(name)
+    obj.purgeTouched()
 
 
 def _beside_the_dialog(obj):
@@ -197,8 +252,10 @@ def at_rest(obj):
 
 def why(obj):
     """obj.getStatusString(), and the reason a step in error failed for when FreeCAD did not try it
-    this time."""
+    this time (or tried it with a change that was undone since: stood)."""
     text = obj.getStatusString() or ""
+    if at_rest(obj):
+        return _reasons.get(obj.Document.Name, {}).get(obj.Name) or text
     if text.strip() in NO_REASON and _failed(obj):
         return _reasons.get(obj.Document.Name, {}).get(obj.Name) or text
     return text
@@ -314,5 +371,5 @@ def opened(doc):
 
 def forget(doc_name):
     """The design `doc_name` closed."""
-    for kept in (_tried, _reasons, _resting, _woken, _done, _since, _moved, _places):
+    for kept in (_tried, _reasons, _resting, _woken, _done, _since, _moved, _places, _last, _tried_at):
         kept.pop(doc_name, None)

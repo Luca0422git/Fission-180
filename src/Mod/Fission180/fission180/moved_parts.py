@@ -23,7 +23,8 @@ cannot vouch for: False, and the caller recomputes as ever. What was out of date
 left as it was, for the next recompute.
 
 What is built from a component's place: whatever links to it, but for what only holds places
-(groups, joints, grounds, motion links...) and the linked copies of it that come out the same.
+(groups, joints, grounds, motion links...) and the linked copies of it that come out the same; and a
+pattern of components by a plane or an axis in it (no link says so: component_pattern.mark_moved_off).
 A copy's solid is its original's as seen from the copied component (instances.InstanceCopy), so
 it changes only when something inside that component moved in it, or for the copies of a pattern
 of components."""
@@ -193,7 +194,12 @@ class Step:
         from . import joints
 
         linked.sort(key=lambda obj: (joints.is_helper(obj), obj.ID))  # (a helper asks its joint)
-        return self._built_from(moved), moved, fresh, linked
+        why = self._built_from(moved)
+        if moved and not why:
+            from . import component_pattern
+
+            why = "".join("%s stands by it" % name for name in component_pattern.mark_moved_off(doc)[:1])
+        return why, moved, fresh, linked
 
     def _built_from(self, moved):
         """What is built from where the `moved` components stand, in words; "": nothing."""

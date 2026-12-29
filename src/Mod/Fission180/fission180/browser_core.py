@@ -135,6 +135,18 @@ def is_analysis(obj):
     return "Analysis" in kind or "Section" in kind
 
 
+# (what _folders lists by its Fission180Type, whatever the object is)
+LISTED_KINDS = frozenset(("Decal", "DrawingSheet", "DrawingProfile", "DrawingDepth", "DrawingBreak", "JointOrigin",
+                          "SelectionSet", "ContactSet", "MotionStudy", "FlatPattern"))  # fmt: skip
+
+
+def only_in_the_timeline(type_id, kind):
+    """A step that changes a body's solid (an extrude, a fillet): the timeline lists it, the browser never does."""
+    if not type_id.startswith("PartDesign::") or type_id in BODY_TYPES or type_id in CONSTRUCTION_TYPES:
+        return False
+    return kind not in LISTED_KINDS and kind not in JOINT_TYPES and not is_analysis({"fission180_type": kind})
+
+
 def _node(key, label, icon, kind, obj=None, visible=None, children=None, **extra):
     node = {
         "key": key,

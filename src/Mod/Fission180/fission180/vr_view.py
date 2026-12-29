@@ -167,9 +167,11 @@ def context():
 class _Context:
     """VR's own OpenGL context, in the 3D views' share group (FreeCAD shares its GL contexts:
     Qt::AA_ShareOpenGLContexts), on an offscreen surface. Not the 3D view's own context: VR
-    never disturbs how the 3D view draws, needs nothing of its widget (PySide may hold that one
-    as a plain QWidget), and could later run on its own thread. OpenXR takes this context
-    (Windows: its HDC / HGLRC; Linux: GLX)."""
+    never disturbs how the 3D view draws, and needs nothing of its widget (PySide may hold that
+    one as a plain QWidget). OpenXR takes this context (Windows: its HDC / HGLRC; Linux: GLX).
+
+    While STATE["hold"] (a PC with the picture kept moving) the module's second thread uses this
+    context too: makeCurrent() takes the turn first, doneCurrent() gives it back (always call it)."""
 
     def __init__(self):
         from PySide6 import QtGui
@@ -187,15 +189,28 @@ class _Context:
         self.surface.create()
         self.shared = share is not None and self.context.shareContext() is not None
         self._current = QtGui.QOpenGLContext.currentContext
+        self.held = None  # the VR module whose turn makeCurrent() took
 
     def makeCurrent(self):
+        if self.held is None and STATE["hold"] and STATE["xr"] is not None:
+            STATE["xr"].hold()  # (the second thread has left the context then)
+            self.held = STATE["xr"]
         if self._current() is self.context:  # (still current: from wait() to render(), _call)
             return
         if not self.context.makeCurrent(self.surface):
+            self._let_go()
             raise RuntimeError("could not make VR's OpenGL context current")
 
     def doneCurrent(self):
-        self.context.doneCurrent()
+        try:
+            self.context.doneCurrent()
+        finally:
+            self._let_go()
+
+    def _let_go(self):
+        xr, self.held = self.held, None
+        if xr is not None:
+            xr.let_go()
 
     def destroy(self):
         try:
@@ -227,9 +242,9 @@ def _call(name, *args):
 
     STATE["hold"] (a PC with the picture kept moving while Fission computes): the module's second
     thread uses this same context whenever no call comes for a while. So a call that draws takes the
-    turn first (hold: the thread has left the context then) and the context is never left current
-    between two calls; the others use no OpenGL and leave it alone. On the Quest the module has a
-    context of its own and takes the turns by itself."""
+    turn with the context (_Context.makeCurrent) and never leaves it current between two calls; the
+    others use no OpenGL and leave it alone. On the Quest the module has a context of its own and
+    takes the turns by itself."""
     xr, gl = STATE["xr"], STATE["gl"]
     if xr is None:
         return None
@@ -237,19 +252,15 @@ def _call(name, *args):
     if hold and name not in DRAWING_CALLS:
         return getattr(xr, name)(*args)
     keep = False
-    if hold:
-        xr.hold()
+    if gl is not None:
+        gl.makeCurrent()
     try:
-        if gl is not None:
-            gl.makeCurrent()
         result = getattr(xr, name)(*args)
         keep = not hold and name == "wait" and _frame_begun(result)
         return result
     finally:
         if gl is not None and not keep:
             gl.doneCurrent()
-        if hold:
-            xr.let_go()
 
 
 DRAWING_CALLS = ("start", "wait", "render", "stop", "snapshot")  # the module's calls that use OpenGL

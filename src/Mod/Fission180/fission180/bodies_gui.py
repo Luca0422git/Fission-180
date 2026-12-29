@@ -17,7 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, log, ui_icon_path, warn
-from . import transactions
+from . import transactions, turns
 from .compat import QtCore
 
 ICONS = {
@@ -117,7 +117,6 @@ class Watch:
     callbacks)."""
 
     def __init__(self):
-        self._pending = set()
         self._orphans = set()
         self._hiding = set()  # documents where a body was just shown (keep_used_up_hidden)
 
@@ -128,10 +127,7 @@ class Watch:
             return
         if orphans:
             self._orphans.add(name)
-        if name in self._pending:
-            return
-        self._pending.add(name)
-        QtCore.QTimer.singleShot(0, lambda: self._run(name))
+        turns.soon(lambda: self._run(name), (self, name), doc=name)
 
     def slotRecomputedDocument(self, doc):
         self._later(doc)
@@ -223,6 +219,7 @@ class Watch:
 
     def slotDeletedDocument(self, doc):
         try:
+            self._orphans.discard(doc.Name)
             bodies.forget(doc.Name)
             from . import components, components_ui
 
@@ -253,7 +250,6 @@ class Watch:
                 pass
 
     def _run(self, name):
-        self._pending.discard(name)
         try:
             if name not in App.listDocuments():
                 self._orphans.discard(name)
@@ -265,7 +261,7 @@ class Watch:
             if name in self._orphans and not doc.HasPendingTransaction:
                 self._orphans.discard(name)
                 remove_orphans(doc)
-            sync(doc)
+            sync(doc, changed=True)
         except Exception as exc:
             warn("body tools: %s" % exc)
 
@@ -399,14 +395,14 @@ def remove_orphans(doc):
     return True
 
 
-def sync(doc):
+def sync(doc, changed=False):
     """Bring the view in line with the design: used-up bodies hidden (and shown again when
-    free), appearances on every step, opacities, Selectable/Unselectable."""
+    free), appearances on every step, opacities, Selectable/Unselectable. changed: as in appearance.sync."""
     bodies.sync_consumed(doc)
     try:
         from . import appearance
 
-        appearance.sync(doc)
+        appearance.sync(doc, changed)
     except Exception as exc:
         warn("appearance: %s" % exc)
     try:  # after the looks: Opacity Control makes them see-through

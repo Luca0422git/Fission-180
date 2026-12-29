@@ -24,7 +24,7 @@ import time
 
 import FreeCAD as App
 
-from .. import log, transactions, value_limits, warn
+from .. import log, transactions, turns, value_limits, warn
 from ..ecad import store
 from . import (
     bridge_core,
@@ -336,6 +336,7 @@ def run(tool, args, host, call_id=None):
     call (a cancel names it: progress.request_stop)."""
     if args is None:
         args = {}
+    turns.finish()  # (what follows the last change of the design is done before the next one, or an answer about it)
     args = _whole(args)
     tool = catalog.registry.bare(tool)
     # (core before any other ops module: it registers every step on the builder. An action that

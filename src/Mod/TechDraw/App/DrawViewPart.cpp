@@ -876,6 +876,17 @@ const std::vector<TechDraw::FacePtr> DrawViewPart::getFaceGeometry() const
     return geometryObject->getFaceGeometry();
 }
 
+// FISSION180: core-patches.md #60
+void DrawViewPart::requestPaintOfAdded(int iEdge)
+{
+    if (iEdge < 0 || signalEdgeAdded.empty()) {
+        requestPaint();
+    }
+    else {
+        signalEdgeAdded(this, iEdge);
+    }
+}
+
 const BaseGeomPtrVector DrawViewPart::getEdgeGeometry() const
 {
     if (geometryObject) {

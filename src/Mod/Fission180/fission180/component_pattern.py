@@ -32,6 +32,7 @@ from .pattern_core import PatternError
 OBJECT = "App::FeaturePython"
 PROPS = pattern.BODY_PROPS
 ENUM_PROPS = pattern.BODY_ENUMS
+NEAR = 1e-9  # mm and shares: two places nearer than this are one
 
 
 def is_component_pattern(obj):
@@ -279,20 +280,16 @@ class ComponentPatternFeature:
                 "The component it repeated was deleted; its copies stay as they are. Delete "
                 "this step, or undo the delete."
             )
-        kind = pattern.kind_of(obj)
-        options = read(obj)
-        found = moves(kind, options, source, seed_shift(obj, source))
-        if kind == "mirror":
-            point, normal = global_plane(options["plane"])
+        found, plane = _worked_out(obj, source)
+        if plane is not None:
+            point, normal = plane
             if (obj.MirrorBase - point).Length > 1e-12:
                 obj.MirrorBase = point
             if (obj.MirrorNormal - normal).Length > 1e-12:
                 obj.MirrorNormal = normal
-        current = list(obj.Moves)
-        if len(current) != len(found) or any(
-            not a.isSame(b, 1e-12) for a, b in zip(current, found)
-        ):
+        if not _same_moves(list(obj.Moves), found, 1e-12):
             obj.Moves = found
+        self._stood = _frames(obj)
 
     def dumps(self):
         return None
@@ -302,6 +299,53 @@ class ComponentPatternFeature:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+def _worked_out(obj, source):
+    """(each copy's movement, (point, normal) of a Mirror's plane or None) as they are now, design coordinates."""
+    kind, options = pattern.kind_of(obj), read(obj)
+    found = moves(kind, options, source, seed_shift(obj, source))
+    return found, global_plane(options["plane"]) if kind == "mirror" else None
+
+
+def _same_moves(some, others, tol):
+    return len(some) == len(others) and all(a.isSame(b, tol) for a, b in zip(some, others))
+
+
+def _frames(obj):
+    """Where the bodies and components stand that the pattern takes its directions, axis, plane or path from."""
+    links = [getattr(obj, prop, None) for prop, _key, _kinds in PROPS]
+    return [tuple(frame_of(link[0]).toMatrix().A) for link in links if link and link[0] is not None]
+
+
+def mark_moved_off(doc):
+    """The patterns of components that stand by a plane, an axis or an edge of a component that has moved since they
+    were worked out are marked to be computed: their names. FreeCAD knows that such a step takes the plane, not that
+    the plane goes with its component: the copies stayed where they were, and jumped when anything else computed the
+    step (2026-12-29)."""
+    from . import change_log
+
+    found = []
+    for obj in change_log.typed(doc):
+        try:
+            if not is_component_pattern(obj) or not pattern.alive(obj) or pattern._suppressed(obj):
+                continue
+            source = source_of(obj)
+            if source is None or set(obj.State) & {"Invalid", "Error"}:
+                continue  # (it says itself what is wrong)
+            frames = _frames(obj)
+            if getattr(obj.Proxy, "_stood", None) == frames:
+                continue
+            now, plane = _worked_out(obj, source)
+            held = plane is None or max((obj.MirrorBase - plane[0]).Length, (obj.MirrorNormal - plane[1]).Length) <= NEAR
+            if held and _same_moves(list(obj.Moves), now, NEAR):
+                obj.Proxy._stood = frames
+            else:
+                obj.touch()
+                found.append(obj.Name)
+        except Exception as exc:
+            App.Console.PrintLog("[Fission 180] pattern of components not looked at: %s\n" % exc)
+    return found
 
 
 def read(obj):
@@ -486,9 +530,11 @@ def follow_counts(doc):
     as the step has now; copies are added or removed to match. True when any were (the
     caller recomputes: the new copies take their shapes). Called after every recompute
     (timeline_ops.settle; pattern._CountWatch without the GUI), so an undo of the parameter
-    change brings the copies back to the old count the same way."""
-    changed = False
+    change brings the copies back to the old count the same way. Those that stand by something in a component
+    that moved are marked to be computed (mark_moved_off)."""
     from . import change_log
+
+    changed = bool(mark_moved_off(doc))
 
     for obj in change_log.typed(doc):
         try:
