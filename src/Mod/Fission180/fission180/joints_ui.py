@@ -981,10 +981,6 @@ class _JointsPanel(BodyPanel):
         if not self.changes.settle(more=True):
             super().rebuild()
 
-    def after_close(self, ok):
-        self.changes.drop()
-        super().after_close(ok)
-
     def refuse(self, text):
         """Show why a click was refused; it stays until the next good pick."""
         self.notice = text
@@ -1315,6 +1311,7 @@ class _JointsPanel(BodyPanel):
             self.gate = None
 
     def after_close(self, ok):
+        self.changes.drop()
         super().after_close(ok)
         try:
             attach_views(self.doc)
