@@ -1198,7 +1198,7 @@ def steps(doc):
     return list(_STEP_LIST.ask(doc, lambda: _step_list(doc)))
 
 
-_STEP_LIST = change_log.Once(errors=False)
+_STEP_LIST = change_log.Once(errors=False, eyes=False)
 
 
 def _step_list(doc):
@@ -1228,7 +1228,7 @@ def _step_list(doc):
     return result
 
 
-_ARE_STEPS = change_log.Kept(errors=False)  # {object: is it a step of the timeline}
+_ARE_STEPS = change_log.Kept(errors=False, eyes=False)  # {object: is it a step of the timeline}
 
 
 def step_order(doc):
@@ -2002,7 +2002,7 @@ def display_names(doc, objs):
     return core.display_names(rows)
 
 
-_NAME_ROWS = change_log.Kept(errors=False)
+_NAME_ROWS = change_log.Kept(errors=False, eyes=False)
 
 
 def _helper_problems(doc):
@@ -2082,7 +2082,7 @@ def snapshot(doc, deps=True):
     return features, tips
 
 
-_STEPS = change_log.Kept()  # what each step says of itself (change_log: until a change reaches it)
+_STEPS = change_log.Kept(eyes=False)  # what each step says of itself (change_log: until a change reaches it)
 
 
 def _read_step(obj, body, extrude_bodies, modify_bodies, explain):
@@ -2261,7 +2261,7 @@ def timeline(doc, deps=True):
     return found
 
 
-_TIMELINES = change_log.Once()  # the timeline as last read (question: with deps)
+_TIMELINES = change_log.Once(eyes=False)  # the timeline as last read (question: with deps)
 
 
 def look_again(doc, count=150):
