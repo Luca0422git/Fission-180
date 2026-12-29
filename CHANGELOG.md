@@ -32,6 +32,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   a half seconds in a big design, where it took up to half a minute. The first `Ctrl+Z` after Finish Sketch can still be slow.
 - **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
   to from another one. Undoing a step of many parts, and hiding a component, are quicker too.
+- **Changing an early step** in a design with many sketches is computed quicker.
 - **Deleting a step whose face another sketch was drawn on** no longer builds everything after it twice.
 - **Picking a face of a coil or another curved part for a pattern or a mirror** no longer makes it heavier to draw.
 
