@@ -785,7 +785,7 @@ class Server:
         self._say(ident, text)
 
     def _facts(self, active):
-        """{tool, seconds, design, doing} of the call that runs."""
+        """{tool, seconds, design, doing, reads, told} of the call that runs."""
         try:
             status = (self.status() if self.status is not None else None) or {}
         except Exception:
@@ -802,6 +802,7 @@ class Server:
             "design": getattr(self, "design", ""),
             "doing": doing if mine else "",
             "reads": not catalog.changes_design(active["name"]),
+            "told": bool(active.get("told")),
         }
 
     def _undo_stops(self, ident, active):

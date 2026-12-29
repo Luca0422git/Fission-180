@@ -152,17 +152,22 @@ def c_cycled():
     )
 
 
-# -- the faces of a body are made again only when it changed (each change took 4 s in a big design) ------
+# -- the colours are drawn on what the body is drawn from: no triangle is read (5 s in a big design) ------
 def _width_drawn(component):
+    """From where to where (x) the faces in the colour of `component` go."""
     from pivy import coin
 
-    from fission180 import components
-
-    body = components.bodies_in(doc(), component, recursive=True)[0]
-    look = coin.SoGetBoundingBoxAction(coin.SbViewportRegion(400, 400))
-    look.apply(cc()._DRAWN[doc().Name][body.Name][2])
-    box = look.getBoundingBox()  # (held: what getMin gives is a part of it)
-    return round(box.getMin().getValue()[0], 3), round(box.getMax().getValue()[0], 3)
+    node, colour = cc().node_of(doc()), drawn(component)
+    for i in range(node.getNumChildren()):
+        body = node.getChild(i)
+        if not body.isOfType(coin.SoSeparator.getClassTypeId()):
+            continue
+        if cc().hex_of(body.getChild(0).diffuseColor[0].getValue()) == colour:
+            look = coin.SoGetBoundingBoxAction(coin.SbViewportRegion(400, 400))
+            look.apply(body)
+            box = look.getBoundingBox()  # (held: what getMin gives is a part of it)
+            return round(box.getMin().getValue()[0], 3), round(box.getMax().getValue()[0], 3)
+    return None
 
 
 def c_change():
@@ -186,13 +191,6 @@ c_change.done_what = "Base is drawn as wide as it is now"
 
 
 def c_changed():
-    made = set(S["made"])
-    h.check(
-        "C the changed body's faces are made again, Arm's are not",
-        made & {"ArmBody", "BaseBody"} == {"BaseBody"},
-        made,
-    )
-    del S["made"][:]
     doc().openTransaction("Along")
     S["base"].Placement.Base = App.Vector(5, 0, 0)
     doc().commitTransaction()
@@ -207,7 +205,7 @@ def c_moved():
     from fission180 import surface_analysis as sa
 
     sa.mesh = S["mesh"]
-    h.check("C and when it was moved", set(S["made"]) == {"BaseBody"}, S["made"])
+    h.check("C no body's triangles were read for it", not S["made"], S["made"])
     S["made"] = None
 
 

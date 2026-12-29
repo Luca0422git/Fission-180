@@ -195,36 +195,24 @@ def _detach(doc_name):
     node.unref()
 
 
-_DRAWN = {}  # design -> {body: (its shape, where and how it is drawn, its Coin group)}
+def _faces(coin, doc, owner):
+    """The coloured faces of `owner`, or None: the very points, normals and triangles it is drawn from
+    (display_ui._drawn), so nothing is worked out and they follow the body (reading the triangles of
+    every body from its shape took five seconds in a big assembly)."""
+    from . import display_ui
 
-
-def _group(coin, doc, owner, kept):
-    """The coloured faces of `owner`; the ones made before (`kept`) while its shape, its place and its
-    colour are the same: each change of anything in a design made those of every body anew (4 s)."""
-    from . import surface_analysis_ui as ui
-
-    shape, color = owner.Shape, color_of(doc, owner)
-    look = (tuple(sa.parent_placement(owner).toMatrix().A), color, sa.display_tolerance(owner))
-    before = kept.get(owner.Name)
-    if before is not None and before[0].isSame(shape) and before[1] == look:
-        return before
-    m = sa.mesh(owner, (), coarse=True)
-    group = None
-    if m.triangles:
-        group = ui.group_for(coin, owner)
-        group.ref()
-        ui.colored_into(coin, group, m, [color] * len(m.points), 0.0)
-    return (shape, look, group)
-
-
-def _keep(doc_name, drawn):
-    """`drawn` instead of what was kept of the design."""
-    old = _DRAWN.pop(doc_name, {})
-    for name, entry in old.items():
-        if entry[2] is not None and drawn.get(name) is not entry:
-            entry[2].unref()
-    if drawn:
-        _DRAWN[doc_name] = drawn
+    whole = coin.SoSeparator()
+    material = coin.SoMaterial()
+    material.diffuseColor.setValue(*color_of(doc, owner))
+    material.ambientColor.setValue(0.25, 0.25, 0.25)
+    material.emissiveColor.setValue(0.18, 0.18, 0.18)
+    material.specularColor.setValue(0.1, 0.1, 0.1)
+    whole.addChild(material)
+    for group, faces, _edges in display_ui._drawn(coin, owner, lit=True):
+        if faces is not None:
+            group.addChild(display_ui._plain(faces, coin.SoIndexedFaceSet()))
+            whole.addChild(group)
+    return whole if whole.getNumChildren() > 1 else None
 
 
 def draw(doc):
@@ -241,19 +229,24 @@ def draw(doc):
     node.ref()
     pick = coin.SoPickStyle()
     pick.style = coin.SoPickStyle.UNPICKABLE
-    node.addChild(pick)
+    hints = coin.SoShapeHints()
+    hints.vertexOrdering = coin.SoShapeHints.UNKNOWN_ORDERING
+    hints.shapeType = coin.SoShapeHints.UNKNOWN_SHAPE_TYPE
+    offset = coin.SoPolygonOffset()  # like the model's own faces: its edges stay on top
+    offset.factor.setValue(1.0)
+    offset.units.setValue(1.0)
+    for item in (pick, hints, offset):
+        node.addChild(item)
     analysed = ui.analysed_owners(doc)  # an analysis shows on those
-    kept, drawn = _DRAWN.get(doc.Name, {}), {}
     for owner in owners(doc):
         if owner.Name in analysed:
             continue
         try:
-            entry = drawn[owner.Name] = _group(coin, doc, owner, kept)
-            if entry[2] is not None:
-                node.addChild(entry[2])
+            faces = _faces(coin, doc, owner)
+            if faces is not None:
+                node.addChild(faces)
         except Exception as exc:
             warn("component colours of %s: %s" % (owner.Label, exc))
-    _keep(doc.Name, drawn)
     _STATE["nodes"][doc.Name] = node
     for view in _views(doc):
         try:
@@ -297,7 +290,6 @@ def _run():
         except Exception:
             _STATE["on"].discard(name)
             _detach(name)
-            _keep(name, {})
             continue
         try:
             if doc.Recomputing:
@@ -331,7 +323,6 @@ class _Watch:
         try:
             _STATE["on"].discard(doc.Name)
             _STATE["nodes"].pop(doc.Name, None)
-            _keep(doc.Name, {})
         except Exception:
             pass
 
@@ -364,7 +355,6 @@ def toggle(doc=None):
     if doc.Name in _STATE["on"]:
         _STATE["on"].discard(doc.Name)
         _detach(doc.Name)
-        _keep(doc.Name, {})
         _cover(doc)
         log("component colours off")
     else:

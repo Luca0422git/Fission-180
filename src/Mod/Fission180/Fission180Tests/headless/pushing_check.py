@@ -697,6 +697,98 @@ def egg(middle, sizes):
     return Part.makeSolid(Part.makeShell(shape.Faces))
 
 
+def big_ready():
+    """What contact_ahead found out while nobody dragged: the drag asks the same, gets the same and works
+    nothing of it out again; also when it came in the middle. Parts held together are not looked at."""
+    from fission180 import contact, contact_ahead, contact_mesh, joints_drag
+
+    joints, slice_ = J(), joints_drag.SLICE
+    doc, base = design()
+    block = solid(doc, "Block", Part.makeBox(10, 10, 6), V(0, 0, 0))
+    still = [solid(doc, "Post", Part.makeBox(30, 10, 6), V(-10, y, 0)) for y in (-10, 9, 30)]
+    still.append(solid(doc, "Wall", Part.makeBox(5, 60, 6), V(40, -20, 0)))
+    still.append(solid(doc, "Round", egg(V(33, 5, 3), (4, 3, 3)), V(0, 0, 0)))
+    for part in still:  # (the wall and the last post touch, the first two are near the block)
+        joints.ground(part)
+    joints.solve(doc)
+    joints.set_contact_mode(doc, "all")
+    counts, was = {}, {}
+
+    def counted(owner, name):
+        was[owner, name] = work = getattr(owner, name)
+
+        def call(*args):
+            counts[name] = counts.get(name, 0) + 1
+            return work(*args)
+
+        setattr(owner, name, call)
+
+    def dragged():
+        counts.clear()
+        drag = Drag(block, V(5, 5, 6))
+        drag.to(V(60, 5, 6))
+        watch = drag.session.contact
+        room = [[(b.part.Name, sorted(t.items())) for b, t in s.touched.items()] for s in watch.solids.values()]
+        said = tuple(block.Placement.Base), [(a.Name, b.Name) for a, b in watch.ignored], room
+        drag.drop()
+        doc.undo()
+        return said, dict(counts)
+
+    joints_drag.SLICE = 1e9
+    for owner, name in ((contact_mesh.Net, "reading"), (contact_mesh, "crossing"), (contact_mesh, "looking")):
+        counted(owner, name)
+    try:
+        with big():
+            contact._READ.clear()
+            plain, asked = dragged()
+            check("ready: (the drag alone works it out)", asked["reading"] == 4 and asked["crossing"] == 2, asked)
+            contact._READ.clear()
+            counts.clear()
+            stops = sum(1 for _ in contact_ahead.steps(doc))
+            check("ready: only what can meet is looked at", counts["crossing"] == 2, counts)
+            check("ready: all parts are read", counts["reading"] == 7, counts)
+            solids = [kept[1] for kept in contact._READ.values()]
+            check("ready: nothing is decided yet", not any(len(s.drawn_net) or len(s.touched) for s in solids))
+            found, asked = dragged()
+            check("ready: the drag ends the same", found == plain, (found, plain))
+            check("ready: it reads nothing again", not asked.get("reading") and not asked.get("crossing"), asked)
+            counts.clear()
+            list(contact_ahead.steps(doc))
+            check("ready: nothing is left to do", not counts, counts)
+            for stop in (1, 8, stops // 4, stops // 2):
+                contact._READ.clear()
+                counts.clear()
+                ahead = contact_ahead.steps(doc)
+                for _ in range(stop):
+                    next(ahead)
+                begun = counts.get("reading", 0)
+                found, asked = dragged()
+                check("ready: the same from the middle", found == plain, (stop, found, plain))
+                check("ready: each part is read once", begun + asked.get("reading", 0) == 4, (begun, asked))
+                for _ in ahead:
+                    pass
+            block.Placement.Base = V(0, 0, 0.5)
+            contact._READ.clear()
+            plain, _asked = dragged()
+            block.Placement.Base = V(0, 0, 0)
+            contact._READ.clear()
+            list(contact_ahead.steps(doc))
+            block.Placement.Base = V(0, 0, 0.5)
+            found, asked = dragged()
+            check("ready: moved since, it is looked at anew", found == plain and asked["crossing"] >= 1, asked)
+        contact._READ.clear()
+        counts.clear()
+        list(contact_ahead.steps(doc))
+        check("ready: a small design needs none of it", not counts, counts)
+        joints.set_contact_mode(doc, "off")
+        with big():
+            check("ready: nor does contact that is off", not list(contact_ahead.steps(doc)))
+    finally:
+        joints_drag.SLICE = slice_
+        for (owner, name), work in was.items():
+            setattr(owner, name, work)
+
+
 def big_same_place():
     """The same drag ends at the same place, held, let go at once or on a machine that is slow; and
     that is where the sculpted parts touch, to what their triangles leave open."""
@@ -760,7 +852,76 @@ def big_same_place():
 CASES = (pushed_block, flush_block, corner_on_corner, geneva_turns, cam_and_spring, ratchet)
 CASES += (study_of_a_geneva, springs_come_back, across_two_planes, drawn_into_each_other)
 BIG = (big_only_what_moves, big_a_little_at_a_time, big_again, big_there_and_back)
-BIG += (big_alone, big_same_place)
+def big_called_off():
+    """Drive Joints and a motion study in a big design, stopped while it is found out what is in the way
+    (Cancel in the window of contact_progress.moving): nothing has moved, and asked again everything goes
+    where it goes when nobody stops it."""
+    from fission180 import contact, contact_progress
+
+    joints, plain = J(), contact_progress._Moving
+    doc, base = design()
+    finger = solid(doc, "Finger", Part.makeBox(20, 6, 6), V(0, 0, 0))
+    block = solid(doc, "Block", Part.makeBox(10, 20, 6), V(30, -7, 0))
+    drives = rail(doc, finger, base, "x")
+    rail(doc, block, base, "x")
+    contact_on(doc, finger, block)
+    before = joints.placements(doc)
+    calls = {"n": 0, "at": None, "moved": 0}
+
+    def lives(what, done, whole):
+        calls["n"] += 1
+        if calls["n"] == calls["at"]:
+            raise contact.CalledOff(what, done, whole)
+
+    def drive():
+        path = joints.loop_path(drives)
+        try:
+            path.go(None, 25.0)
+        except contact.CalledOff:
+            if joints.placements(doc) != before:
+                calls["moved"] += 1
+            path.go(None, 25.0)
+
+    def study():
+        data = {"joints": [drives.Name], "keys": {drives.Name: [[0, 0.0], [20, 25.0]]}}
+        run = contact.StudyRun(doc, data, joints.placements(doc))
+        for step in (7, 20):
+            stood = joints.placements(doc)
+            try:
+                run.pose(step)
+            except contact.CalledOff as exc:
+                if joints.placements(doc) != stood or "stay where they were" not in str(exc):
+                    calls["moved"] += 1
+                run.pose(step)
+
+    def ends(work, at):
+        contact._READ.clear()
+        calls.update(n=0, at=at, moved=0)
+        work()
+        there = finger.Placement.Base.x, block.Placement.Base.x
+        joints.apply_placements(doc, before)
+        return there
+
+    contact_progress._Moving = lambda slice=None, step=None: plain(0.0, lives)
+    try:
+        with big():
+            for name, work in (("drive", drive), ("study", study)):
+                free = ends(work, None)
+                asked = calls["n"]
+                check("called off, %s: the window lives on the way" % name, asked > 8, asked)
+                for at in (1, asked // 3, asked // 2, asked - 1):
+                    there = ends(work, at)
+                    check("called off, %s at %d: nothing moved" % (name, at), calls["moved"] == 0)
+                    same = max(abs(a - b) for a, b in zip(there, free)) < 0.02
+                    check("called off, %s at %d: then it goes there" % (name, at), same, (there, free))
+            good = abs(abs(free[0]) - 25) < 0.02 and abs(free[1] - free[0] - 20) < 0.06
+            check("called off: the block was pushed", good, free)
+    finally:
+        contact_progress._Moving = plain
+    check("called off: nothing is left of it", contact_progress._GOING[0] is None and not contact_progress.busy())
+
+
+BIG += (big_alone, big_called_off, big_ready, big_same_place)
 
 
 def main(only=None):

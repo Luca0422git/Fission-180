@@ -214,7 +214,7 @@ def is_part(obj):
 
 
 def parts(doc):
-    return [o for o in doc.Objects if is_part(o)]
+    return list(_TIED.ask(doc, "parts", lambda: [o for o in doc.Objects if is_part(o)]))
 
 
 def container_of(part):
