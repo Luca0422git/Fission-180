@@ -54,14 +54,14 @@ class _Solid:
         self.home = joints.global_placement(part)
         self.shape = joints.part_shape(part)
         self.empty = self.shape.isNull() or not self.shape.Solids
-        self.volume = 0.0
+        self._volume = 0.0
         self.corners = []
         self.thin = 0.0
         if self.empty:
             return
         self.shape = self.shape.copy()
         self.own = App.Placement(self.shape.Placement)
-        self.volume = joints._volume(self.shape)
+        self._volume = None  # (a second for the parts of a big design, which never asks)
         back = self.home.inverse()
         # the box in the part's own frame: its corners say quickly where the part is
         still = self.shape.copy()
@@ -77,6 +77,12 @@ class _Solid:
         # {other: {(face, face): the room they may have, for faces that touched where a drag began}}
         self.touched = weakref.WeakKeyDictionary()
         self.drawn_net = weakref.WeakKeyDictionary()  # ... the same by their triangles (sort_out)
+
+    @property
+    def volume(self):
+        if self._volume is None:
+            self._volume = joints._volume(self.shape)
+        return self._volume
 
     def here(self, part):
         """The same solids where the part stands now."""
