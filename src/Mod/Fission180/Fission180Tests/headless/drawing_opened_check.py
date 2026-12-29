@@ -100,30 +100,58 @@ def _unlike(one, other):
     return [(k, one[k][:2], other[k][:2], sorted(set(one[k][2]) ^ set(other[k][2]))[:6]) for k in one if one[k] != other[k]]
 
 
+def _drawn_by_hand(view):
+    """Lines somebody drew with TechDraw's own tools, most of them in its line group of 0.25 mm: as thin as ours."""
+    hole = V(12 - WIDE[1] / 2, 0, 0)
+    drawn = [(V(-9, 3, 0), V(7, 12, 0), 4, 0.5), (V(-9, 2, 0), V(7, 11, 0), 1, 0.18), (V(-9, 1, 0), V(7, 10, 0), 2, 0.18)]
+    drawn += [(hole - V(8, 0, 0), hole + V(8, 0, 0), 4, 0.18), (V(1, 1.3, 0), V(3, 3.3, 0), 1, 0.13), (V(-9, -9, 0), V(9, -9, 0), 1, 0.7)]
+    return [_place(view.getCosmeticEdge(view.makeCosmeticLine(*line))) for line in drawn]
+
+
 def _saved_with_doubled_lines(path, again, third):
     """A design that a version until 0.1.0-beta.7.0.5 opened, changed and saved: it found no line again by its name."""
     doc = App.openDocument(path)
     page = drawing.all_pages(doc)[0]
     found, drawing_added.names_now = drawing_added.names_now, lambda view, tags, prop=drawing_added.EDGES: list(tags or ())
-    own = []
     try:
         _change(doc, page, 1)
-        for view in drawing.all_views(page):  # (and a line a person drew with TechDraw's own tool, one in each view)
-            own.append((view.Name, _place(view.getCosmeticEdge(view.makeCosmeticLine(V(-9, 3, 0), V(7, 12, 0), 4, 0.5)))))
+        own = {view.Label: _drawn_by_hand(view) for view in drawing.all_views(page)}
     finally:
         drawing_added.names_now = found
-    many = [len(v.CosmeticEdges) for v in drawing.all_views(page)]
+    many = {v.Label: len(v.CosmeticEdges) for v in drawing.all_views(page)}
+    places = {v.Label: {str(_place(line)) for line in v.CosmeticEdges} for v in drawing.all_views(page)}
     doc.saveAs(again)
     App.closeDocument(doc.Name)
-    doc = App.openDocument(again)
-    page = drawing.all_pages(doc)[0]
-    _change(doc, page, 2)
-    got = {v.Label: len(v.CosmeticEdges) for v in drawing.all_views(page)}
-    right = {label: row[0] + 1 for label, row in third.items()}
-    _print(got == right and many[0] > right["Base View"], "saved with the old lines beside the new ones: they go at the next change", (many, got, right))
-    there = [(v.Name, _place(line)) for v in drawing.all_views(page) for line in v.CosmeticEdges]
-    _print(all(one in there for one in own), "a line that somebody drew stays", own)
-    App.closeDocument(doc.Name)
+    right = {label: row[0] + len(own[label]) for label, row in third.items()}
+    groups = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations")
+    for fine in (True, False):
+        if fine:
+            groups.SetInt("LineGroup", 0)
+        try:
+            doc = App.openDocument(again)
+            page = drawing.all_pages(doc)[0]
+            doc.UndoMode = 1
+            doc.openTransaction("Change")
+            for name, shape in _shapes(2).items():
+                doc.getObject(name + "Base").Shape = shape
+            doc.recompute()
+            doc.commitTransaction()
+            _drawn(doc, page)
+        finally:
+            groups.RemInt("LineGroup")
+        got = {v.Label: len(v.CosmeticEdges) for v in drawing.all_views(page)}
+        there = {v.Label: [_place(line) for line in v.CosmeticEdges] for v in drawing.all_views(page)}
+        _print(all(one in there[label] for label in own for one in own[label]), "lines that somebody drew stay (%s)" % ("a fine group" if fine else "ours"), (own, there))
+        if fine:
+            _print(all(got[label] > right[label] for label in right), "TechDraw set to lines as thin as ours: the old ones stay", (many, got, right))
+        else:
+            _print(got == right, "saved with the old lines beside the new ones: they go at the next change", (many, got, right))
+            doc.undo()
+            _drawn(doc, page)
+            back = {v.Label: {str(_place(line)) for line in v.CosmeticEdges} for v in drawing.all_views(page)}
+            wrong = [(label, sorted(places[label] ^ back[label])) for label in places if places[label] != back[label]]
+            _print(not wrong, "Undo of that change brings them back", wrong)
+        App.closeDocument(doc.Name)
 
 
 def _place(line):
