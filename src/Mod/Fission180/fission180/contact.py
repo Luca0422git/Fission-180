@@ -26,7 +26,7 @@ NEAR_BOX = 0.05  # mm: faces whose boxes are further apart than this never touch
 MANY = [4000]
 FEW = 12  # pairs of faces the kernel is asked about right away: with more, their turned boxes come first
 ON_THE_WAY = 0.1  # mm two parts may go against each other before they are looked at again (Bumpers.rough)
-NEAR_NET = 0.2  # mm: how near triangles are asked about to tell whether parts touch (Watcher.blocked)
+NEAR_NET = 0.3  # mm: how near triangles are asked about (wide faces side by side have very many)
 READING = "finding out which parts are in the way"
 CLOCK = [time.perf_counter]  # (it says when to give the hand back, never what is in the way)
 
@@ -234,16 +234,22 @@ class Watcher:
             self.solids[name].net()
             self.fresh += CLOCK[0]() - began
 
-    def spots(self, pairs, seen, near):
+    def spots(self, pairs, seen, near=NEAR_NET):
         """contact_mesh.spots of some pairs of parts; `seen`: part 2 seen from part 1 of each."""
         self.read(list(dict.fromkeys(p.Name for pair in pairs for p in pair)))
-        return contact_mesh.spots(
-            [
-                (self.solids[a.Name].net(), self.solids[b.Name].net(), m)
-                for (a, b), m in zip(pairs, seen)
-            ],
-            near,
-        )
+        out, asked = [None] * len(pairs), []
+        for n, ((a, b), m) in enumerate(zip(pairs, seen)):
+            a, b = self.solids[a.Name], self.solids[b.Name]
+            known = a.drawn_net.get(b)  # (where the move began: sort_out)
+            known = known if near == NEAR_NET else None
+            if known is not None and known[3] is not None and abs(known[0] - m).max() <= 1e-9:
+                out[n] = known[3]
+            else:
+                asked.append((n, (a.net(), b.net(), m)))
+        found = contact_mesh.spots([x for _n, x in asked], near) if asked else []
+        for (n, _x), said in zip(asked, found):
+            out[n] = said
+        return out
 
     def sort_out(self, pairs):
         """`counts` for some pairs of a big design, by their triangles: a pair whose faces are deeper
@@ -257,8 +263,15 @@ class Watcher:
             known = None if a.empty or b.empty else a.drawn_net.get(b)
             if known is None or abs(known[0] - seen).max() > 1e-9:
                 asked.append((pair, a, b, seen))
-        found = self.spots([x[0] for x in asked], [x[3] for x in asked], NEAR_NET) if asked else []
-        for (_pair, a, b, seen), (spots, _far) in zip(asked, found):
+        self.read(list(dict.fromkeys(p.Name for x in asked for p in x[0])))
+        left = []
+        for pair, a, b, seen in asked:  # (deep in each other: known at a glance)
+            if contact_mesh.drawn(a.net(), b.net(), seen):
+                a.drawn_net[b] = (seen, True, True, None)
+            else:
+                left.append((pair, a, b, seen))
+        found = self.spots([x[0] for x in left], [x[3] for x in left]) if left else []
+        for (_pair, a, b, seen), (spots, far) in zip(left, found):
             answer = any(_deep(x) for x in spots)
             touch = any(x.room <= x.loose + HAIR for x in spots)
             if not answer and not touch:
@@ -266,7 +279,7 @@ class Watcher:
                 answer = any(a.net().holds(seen[:3, :3] @ x + seen[:3, 3]) for x in b.tips) or any(
                     b.net().holds(back[:3, :3] @ x + back[:3, 3]) for x in a.tips
                 )
-            a.drawn_net[b] = (seen, answer, touch)
+            a.drawn_net[b] = (seen, answer, touch, None if answer else (spots, far))
         for pair in pairs:
             if self.unsure.pop(id(pair), None) is None:
                 continue
@@ -451,7 +464,7 @@ class Watcher:
         self.sort_out(pairs)
         count = {id(p) for p in self.pairs}
         some = [(p, seen[k]) for p, k in zip(pairs, close) if id(p) in count]
-        for (pair, _m), (spots, far) in zip(some, self.spots(*zip(*some), NEAR_NET) if some else ()):
+        for (pair, _m), (spots, far) in zip(some, self.spots(*zip(*some)) if some else ()):
             self.room = min([self.room, far, *(max(0.0, x.room - x.loose) for x in spots)])
             # (what was apart stops where it touches; a shaft in its hole turns all the same)
             touched = id(pair) in self.beside
@@ -660,6 +673,8 @@ class Bumpers:
             u = (side - axis * side.dot(axis)).normalize()
             self.plane = (u, axis.cross(u), axis)
         self.near = NEAR if self.plane is None else NEAR_FLAT
+        if watch.later and self.plane is None:
+            self.near = NEAR_NET
         import numpy as np
 
         skins = {name: s.skin() for name, s in watch.solids.items() if not s.empty}
@@ -944,7 +959,7 @@ class Bumpers:
             rows.append((bump, rel, only, said))
         if not rows:
             return gone
-        found = watch.spots([r[0].pair for r in rows], [_matrix(r[1]) for r in rows], NEAR)
+        found = watch.spots([r[0].pair for r in rows], [_matrix(r[1]) for r in rows], self.near)
         for (bump, rel, only, said), (spots, far) in zip(rows, found):
             if only is None:
                 bump.points = []

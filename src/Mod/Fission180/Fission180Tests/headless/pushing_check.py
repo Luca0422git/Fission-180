@@ -219,7 +219,7 @@ def geneva_turns():
     check("geneva: a turn of the crank turns the wheel a quarter", not wrong, wrong[:6])
     check("geneva: the pin never runs into the wheel", worst < 1e-4, worst)
     check("geneva: the crank came round", abs(joints.value(turn)[0] - sign * 360) < 1e-3)
-    check("geneva: a step of 5 degrees takes less than 0.1 s", took / 72 < 0.1, took / 72)
+    check("geneva: a step of 5 degrees takes less than 0.1 s", took / 72 < 0.1 * TIMES[0], took / 72)
 
 
 def cam_and_spring():
@@ -422,9 +422,9 @@ class big:
         def __init__(bumpers, watch, places, body_of, axis=None):
             begin(bumpers, watch, places, body_of, None if space else axis)
 
-        def counted(watch, pairs, seen, near):
+        def counted(watch, pairs, seen, *near):
             self.asked |= {frozenset(p.Label for p in pair) for pair in pairs}
-            return spots(watch, pairs, seen, near)
+            return spots(watch, pairs, seen, *near)
 
         def heard(name, function):
             def run(*args, **more):
@@ -489,7 +489,7 @@ def big_only_what_moves():
 def big_a_little_at_a_time():
     """What is in the way is found out a little at a time while the button is held; the parts come to
     the pointer then, or when the button comes up."""
-    from fission180 import joints_drag
+    from fission180 import contact, joints_drag
 
     slice_, joints_drag.SLICE = joints_drag.SLICE, 0.0
     try:
@@ -507,6 +507,7 @@ def big_a_little_at_a_time():
             check("bit by bit: ...then they are where the pointer is", *right(finger, block))
             drag.drop()
             doc.undo()
+            contact._READ.clear()  # (as if it was the first one)
             drag = Drag(finger, V(5, 3, 6))
             drag.to(V(30, 3, 6))
             waits = drag.session.waits is not None
