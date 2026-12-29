@@ -110,7 +110,6 @@ class Ledger:
         self.sketches = set()  # sketches the running Undo / Redo / abort changed itself
         self.rested = set()  # of `marked`, those up to date when the running one began
         self.shown = set()  # components marked only because something in them was shown or hidden
-        self.changed = set()  # objects the running Undo / Redo changed in any way
         self.valued = set()  # components one of whose values changed since they were computed
 
     # -- recording
@@ -140,7 +139,7 @@ class Ledger:
     def begins(self, up_to_date):
         """An Undo / Redo (or an abort) is about to be applied. `up_to_date(name)`: asked
         for the sketches earlier cancelled commands left marked."""
-        self.sketches, self.changed = set(), set()
+        self.sketches = set()
         self.rested = {name for name in self.marked if up_to_date(name)}
 
     def transacting_change(self, sketch=None):
@@ -354,13 +353,22 @@ def failed(doc):
     return {o.Name for o in doc.Objects if not o.isValid() and not derived(o)}
 
 
-def _on_what_changed(doc, names, changed):
-    """One of the objects `names` that is, or is built on, one of `changed`; "" when none is."""
-    for name in names:
-        obj = doc.getObject(name)
-        if obj is None or name in changed or any(o.Name in changed for o in obj.OutListRecursive):
-            return name
-    return ""
+_unsettled = set()  # designs whose last Undo / Redo the timeline has not looked at yet
+
+
+def expect_settling(doc_name):
+    """An Undo / Redo was made; the timeline settles it a moment later (timeline_ui.after_undo)."""
+    _unsettled.add(doc_name)
+
+
+def settled():
+    _unsettled.clear()
+
+
+def unsettled(doc_name):
+    """True between an Undo / Redo and its settling: a recompute now would build everything again whose
+    shapes were just put back right (the joints' look did, before the timeline's came round)."""
+    return doc_name in _unsettled
 
 
 def _only_shown(obj):
@@ -402,7 +410,6 @@ class _Watch:
                 return
             if doc.Transacting:
                 led = self._begins(doc)
-                led.changed.add(obj.Name)
                 sketch = obj.Name if obj.isDerivedFrom("Sketcher::SketchObject") else None
                 if prop in SHAPES or only_values(obj):
                     led.shape_restored(obj.Name)
@@ -534,7 +541,7 @@ def lie_on_support(doc):
     of the box (found 2026-12-23). What is not computed or was touched stays touched."""
     from . import change_log
 
-    # (only those FreeCAD can have placed since the last undo step was closed: all 277 sketches of
+    # (only those FreeCAD can have placed since the last undo step was closed: all the sketches of
     # an assembly took 0.4 s at each undo, though one part had changed)
     names = change_log.since(doc, _LAY.get(doc.Name))
     for obj in doc.Objects if names is None else [doc.getObject(n) for n in names]:
@@ -711,10 +718,9 @@ def settle_without_rebuild(doc):
                 still.append(entry[0])  # (in error before as well, or the ledger says no)
                 continue
             (shown if obj is not None and derived(obj) and not entry[2] else stale).append(entry)
+        # (the ledger agrees only when the steps in error are those that were in error then, `still`:
+        # they are made from what they were made from then, and fail the same way)
         why = "no ledger" if led is None else led.why_not(stale)
-        if not why:
-            on = _on_what_changed(doc, still, led.changed | set(led.decision.get("restored") or ()))
-            why = "%s is in error" % on if on else ""
         if why:
             stats["rebuilt"] += 1
             _info("after Undo / Redo, %s rebuilt: %s" % (doc.Label, why))

@@ -23,7 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_gui, commands, hole_common, joints, joints_core as core, joints_drag, log
-from . import change_log, design_units, preview, ui_icon_path, warn
+from . import change_log, design_units, preview, ui_icon_path, undo_fast, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField
@@ -3390,6 +3390,12 @@ class Watch:
                 return
             if getattr(doc, "Recomputing", False):
                 self._later(doc, tidy)
+                return
+            if undo_fast.unsettled(name):  # (first what the undo put back)
+                if tidy:
+                    self._tidy.add(name)
+                self._pending.add(name)
+                QtCore.QTimer.singleShot(20, lambda: self._run(name))
                 return
             attach_views(doc)
             # Never inside a dialog's undo step (opening a step would close the dialog's:
