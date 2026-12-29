@@ -2957,6 +2957,7 @@ PyObject* TopoShapePy::mapSubElement(PyObject* args)
     PY_TRY
     {
         getTopoShapePtr()->mapSubElement(getPyShapes(sh), op);
+        getTopoShapePtr()->forgetSubShapeNames();  // FISSION180: core patch #41
         return IncRef();
     }
     PY_CATCH_OCC
@@ -2966,6 +2967,19 @@ PyObject* TopoShapePy::getCustomAttributes(const char* attr) const
 {
     if (!attr) {
         return nullptr;
+    }
+    // FISSION180: a method or a property of the shape ("Faces", "Volume") is not a sub-shape ("Face3").
+    // Looking for one copied the shape and, on a face or an edge, made the names of all its elements
+    // first: for each name read (docs/fission180/core-patches.md #41).
+    if (PyObject* name = PyUnicode_InternFromString(attr)) {
+        const bool own = _PyType_Lookup(Py_TYPE(const_cast<TopoShapePy*>(this)), name) != nullptr;
+        Py_DECREF(name);
+        if (own) {
+            return nullptr;
+        }
+    }
+    else {
+        PyErr_Clear();
     }
     PY_TRY
     {

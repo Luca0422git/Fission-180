@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #40), in
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #42), in
 real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -22,6 +22,8 @@ _checks = {"n": 0}
 LIMIT_35 = 14.0  # (5.6 with the patch, 32 without)
 LIMIT_39 = 2.5  # (1.4 with the patch, 4.4 without)
 LIMIT_40 = 30.0  # (15 with the patch, 62 without)
+LIMIT_41 = 1.6  # (1.1 with the patch, 2.5 without)
+LIMIT_42 = 4.0  # (1.2 with the patch, 25 without)
 
 
 def _print(ok, what):
@@ -42,6 +44,18 @@ def patched():
 def built(day):
     """True when the running program was built from sources of this day ("2026/12/29") or later."""
     return str(App.Version()[5])[:10] >= day
+
+
+def _least(call, times=5):
+    """The least time a call takes, in seconds of this process."""
+    import time
+
+    best = 1e9
+    for _again in range(times):
+        start = time.process_time()
+        call()
+        best = min(best, time.process_time() - start)
+    return best
 
 
 def near(a, b, tol=1e-6):
@@ -410,8 +424,6 @@ class _Answers:
 def names_of_objects():
     """Reading a name of an object: what an extension gives is still found, what nobody has still
     raises, and the extensions no longer make an exception each for every name that is not theirs."""
-    import time
-
     doc = App.newDocument("Names")
     body = doc.addObject("PartDesign::Body", "Body")
     pad = body.newObject("PartDesign::Pad", "Pad")
@@ -446,16 +458,11 @@ def names_of_objects():
                 raised += 1
     _print(raised == 24, "#39 names that nobody has raise AttributeError: %d of 24" % raised)
 
-    def cost(obj):
-        best = 1e9
-        for _again in range(7):
-            start = time.process_time()
-            for _once in range(20000):
-                obj.Name
-            best = min(best, time.process_time() - start)
-        return best
+    def read(obj):
+        for _once in range(20000):
+            obj.Name
 
-    times = cost(pad) / cost(doc)
+    times = _least(lambda: read(pad), 7) / _least(lambda: read(doc), 7)
     _print(
         times < LIMIT_39 or not built("2026/12/29"),
         "#39 a feature's name takes %.1f times what the document's takes" % times,
@@ -488,8 +495,6 @@ def solver_without_zeros():
     """The sketch solver says the same of a sketch (solved, free, one rule too many, two rules
     against each other), and no longer calculates with all the zeros of its matrix: a sketch four
     times as big took 60 times as long."""
-    import time
-
     import Sketcher
 
     doc = App.newDocument("Solver")
@@ -516,21 +521,90 @@ def solver_without_zeros():
         "#40 without its height the second rectangle is free, and only that: %s" % (free,),
     )
 
-    def cost(sketch):
-        best = 1e9
-        for _again in range(5):
-            start = time.process_time()
-            sketch.solve()
-            best = min(best, time.process_time() - start)
-        return best
-
     small, big = _boxes(doc, 12), _boxes(doc, 48)
-    times = cost(big) / cost(small)
+    times = _least(big.solve) / _least(small.solve)
     _print(
         times < LIMIT_40 or not built("2026/12/29"),
         "#40 four times as many rectangles take %.0f times as long" % times,
     )
     App.closeDocument(doc.Name)
+
+
+# -- 41 ------------------------------------------------------------------------------------------
+def names_of_shapes():
+    """Reading what a shape has ("Orientation") no longer makes the names of all its elements first; a
+    sub-shape by its name is still found, and names given later reach the sub-shapes taken later."""
+    doc = App.newDocument("Shapes")
+    cut = doc.addObject("Part::Feature", "Plate")
+    pins = [Part.makeCylinder(1, 9, V(3 + 5 * i, 3 + 5 * j, -2)) for i in range(8) for j in range(8)]
+    cut.Shape = Part.makeBox(50, 50, 5).cut(Part.makeCompound(pins))
+    shape = cut.Shape
+    face, edge = shape.Faces[2], shape.Edges[4]
+    _print(
+        shape.Face3.isSame(face)
+        and shape.Edge5.isSame(edge)
+        and not hasattr(shape, "Face999")
+        and not hasattr(shape, "Nothing")
+        and face.Vertex1.isSame(face.Vertexes[0]),
+        "#41 a face, an edge and a corner are found by their names, a wrong name is not",
+    )
+    plain = Part.makeBox(1, 2, 3)
+    before = [list(one.ElementMap) for one in plain.Faces]
+    plain.ElementMap = {"front": "Face1", "side": "Edge2"}
+    named = [name for name, element in plain.Faces[0].ElementMap.items() if element == "Face1"]
+    _print(
+        named == ["front"] and before[0] == [],
+        "#41 names given to a shape reach the faces taken after that: %s %s" % (before[0], named),
+    )
+
+    def read():
+        for one in shape.Faces:
+            one.Orientation
+
+    times = _least(lambda: read()) / _least(lambda: shape.Faces)
+    _print(
+        times < LIMIT_41 or not built("2026/12/29"),
+        "#41 reading one value of each face takes %.1f times what the faces alone take" % times,
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- 42 ------------------------------------------------------------------------------------------
+def settings_by_path():
+    """A group of settings asked for again is not searched among all the groups beside it."""
+    root = "User parameter:BaseApp/Fission180CheckOfGroups"
+    top = App.ParamGet(root)
+    top.GetGroup("Kept").SetInt("one", 1)
+    kept = top.GetGroup("Kept")
+    top.RemGroup("Kept")
+    gone = top.GetGroups() == []
+    kept.SetInt("two", 2)
+    again = App.ParamGet(root + "/Kept")
+    _print(
+        gone
+        and (again.GetInt("one", -1), again.GetInt("two", -1)) == (-1, 2)
+        and top.GetGroups() == ["Kept"],
+        "#42 a group taken away and asked for again is there again, empty but for what is new",
+    )
+    top.Clear()
+    _print(
+        top.GetGroups() == [] and App.ParamGet(root + "/Kept").GetInt("two", -1) == -1,
+        "#42 a group cleared has nothing left",
+    )
+    for number in range(400):
+        App.ParamGet("%s/Many/Group%d" % (root, number))
+
+    def ask(name):
+        for _again in range(2000):
+            App.ParamGet(name)
+
+    last, alone = root + "/Many/Group399", root + "/Kept"
+    times = _least(lambda: ask(last)) / _least(lambda: ask(alone))
+    App.ParamGet("User parameter:BaseApp").RemGroup("Fission180CheckOfGroups")
+    _print(
+        times < LIMIT_42 or not built("2026/12/29"),
+        "#42 the last of 400 groups takes %.1f times what a group alone takes" % times,
+    )
 
 
 CASES = (
@@ -542,6 +616,8 @@ CASES = (
     drawing_of_curves,
     names_of_objects,
     solver_without_zeros,
+    names_of_shapes,
+    settings_by_path,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
