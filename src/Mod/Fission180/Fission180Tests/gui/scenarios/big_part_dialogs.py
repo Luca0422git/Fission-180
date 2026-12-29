@@ -15,6 +15,10 @@ hunt of 2026-12-21). What is checked is the work done, not seconds.
   E  Unstitch of a part of a dozen faces: they leave the body at once where that is quick. Where making the bodies
      takes long (a clock the test drives) they are made at OK, nothing of the try stays, and the dialog says so; Undo.
      The same when the step is edited.
+  F  Press Pull with a side of the plate selected: until it has a distance only its own step is
+     computed, not the body and all that is built on it; a distance computes them; OK at 0 asks for one; Cancel.
+  G  Scale with the plate selected: no step before there is a factor (it would change nothing);
+     a factor makes it, and OK with the factor still 1 does too; one Undo.
 """
 
 import FreeCAD as App
@@ -148,6 +152,97 @@ def d_clicks():
     h.check("D: idle again", QtWidgets.QApplication.activeModalWidget() is None)
 
 
+class Computed:
+    """The names of the objects FreeCAD computes."""
+
+    names = []
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+
+def open_press_pull():
+    S["watch"] = Computed()
+    App.addDocumentObserver(S["watch"])
+    S["volume"] = S["b"].body.Shape.Volume
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(S["b"].body.Tip, side_face())
+    del Computed.names[:]
+    Gui.runCommand("Fission180_PressPull")
+    h.wait_for(lambda: panel() is not None and panel().target is not None, "the Press Pull dialog")
+    h.settle("Press Pull")
+
+
+def f_not_moved():
+    p, body = panel(), S["b"].body
+    h.check("F: a side is picked", len(p.names) == 1, p.names)
+    h.check("F: only the step is computed", set(Computed.names) == {p.target.Name}, sorted(set(Computed.names)))
+    h.check("F: it is the part as it was", abs(p.target.Shape.Volume - S["volume"]) < 1e-6, p.target.Shape.Volume)
+    p.field.set_value(3.0)
+    p._typed(3.0)
+    h.settle("3 mm")
+    h.check("F: a distance computes the body too", body.Name in Computed.names, sorted(set(Computed.names)))
+    h.check("F: 3 mm longer", abs(body.Shape.Volume - S["volume"] - 3 * 100 * 8) < 1e-3, body.Shape.Volume)
+    p.field.set_value(0.0)
+    p._typed(0.0)
+    h.settle("back to 0")
+    h.check("F: back at 0 the body is as it was", abs(body.Shape.Volume - S["volume"]) < 1e-3, body.Shape.Volume)
+    App.removeDocumentObserver(S["watch"])
+    p.accept()
+    h.check("F: OK at 0 asks for a distance", panel() is p and "must not be zero" in p.message.text(), p.message.text())
+    h.task_button("Cancel")
+
+
+f_not_moved.done = lambda: panel() is None
+
+
+def open_scale():
+    h.check("the design as it was", abs(S["b"].body.Shape.Volume - S["volume"]) < 1e-3)
+    S["objects"] = len(App.ActiveDocument.Objects)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(S["b"].body.Tip)
+    Gui.runCommand("Fission180_Scale")
+    h.wait_for(lambda: panel() is not None, "the Scale dialog")
+    h.settle("Scale")
+
+
+def g_no_step():
+    p, now = panel(), len(App.ActiveDocument.Objects)
+    h.check("G: the plate is picked", p.base is not None and p.has_entities())
+    h.check("G: no step yet", p.target is None and now == S["objects"], now - S["objects"])
+    h.check("G: nothing is said to be wrong", not p.message.text(), p.message.text())
+
+
+def g_factor():
+    p = panel()
+    p.factor.set_value(2.0)
+    p._typed("factor", 2.0)
+    h.settle("factor 2")
+    volume = S["b"].body.Shape.Volume
+    h.check("G: twice as big in the preview", abs(volume / S["volume"] - 8.0) < 1e-6, volume)
+    h.task_button("Cancel")
+
+
+g_factor.done = lambda: panel() is None
+
+
+def g_ok_at_one():
+    h.task_button("OK")
+
+
+g_ok_at_one.done = lambda: panel() is None
+
+
+def g_step():
+    tip = S["b"].body.Tip
+    h.check("G: OK at 1 makes the step", getattr(tip, "Fission180Type", "") == "Scale", tip.Name)
+    h.check("G: ... which changes nothing", abs(tip.Shape.Volume - S["volume"]) < 1e-3, tip.Shape.Volume)
+    Gui.runCommand("Std_Undo")
+    h.settle("Undo")
+    now = len(App.ActiveDocument.Objects)
+    h.check("G: one Undo takes it back", now == S["objects"], now - S["objects"])
+
+
 class Clock:
     """What Unstitch reads its own time from: `each` seconds more every time."""
 
@@ -257,6 +352,7 @@ def e_edited():
 h.run(
     "big_part_dialogs",
     [setup, open_unstitch, a_all_faces, a_after, open_unstitch, b_one_face, b_undo, c_appearance, d_clicks]
+    + [open_press_pull, f_not_moved, open_scale, g_no_step, g_factor, open_scale, g_no_step, g_ok_at_one, g_step]
     + [e_small_part, e_quick, e_slow, e_said, e_again, e_not_yet, e_made, e_edited],
     paced_by="state",
 )
