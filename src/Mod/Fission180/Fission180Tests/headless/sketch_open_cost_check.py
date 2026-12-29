@@ -408,6 +408,10 @@ class Fails:
 def _same_areas():
     """Finish Sketch builds the steps whose areas changed, and what comes after those; not one made from an
     area something was drawn beside. With what everything computed gives, Undo and Redo included."""
+    import os
+    import shutil
+    import tempfile
+
     import Sketcher
 
     from fission180 import extrude, sketch_area_fill, sketch_put_back, undo_fast
@@ -486,9 +490,9 @@ def _same_areas():
     _print(all(s.isValid() and not s.Shape.isNull() for s in steps), "the made-up design stands",
            [s.Name for s in steps if not s.isValid()])
 
-    def shapes():
+    def shapes(of=steps):
         return [(len(s.Shape.Faces), len(s.Shape.Edges), s.Shape.Volume, s.Shape.Area, tuple(s.Shape.CenterOfGravity))
-                for s in steps]
+                for s in of]
 
     def close(a, b):
         flat = lambda one: [n for s in one for n in s[:4] + s[4]]
@@ -540,11 +544,39 @@ def _same_areas():
         _print(all(s.isValid() for s in steps) and close(again, now), "%s: as with all computed" % what,
                [(s.Name, s.isValid(), a[:4], b[:4]) for s, a, b in zip(steps, now, again) if not close([a], [b])])
 
+    def saved_and_built_again(what):
+        """Saved as it is, opened, and all of it computed: no error, and the same shapes."""
+        here = tempfile.mkdtemp()
+        doc.saveCopy(os.path.join(here, "copy.FCStd"))
+        copy = App.openDocument(os.path.join(here, "copy.FCStd"))
+        try:
+            theirs = [copy.getObject(step.Name) for step in steps]
+            for obj in copy.Objects:
+                obj.touch()
+            copy.recompute()
+            wrong = [o.Name for o in copy.Objects if not o.isValid()]
+            _print(not wrong and close(shapes(theirs), shapes()), "%s: saved, opened and all computed" % what, wrong)
+        finally:
+            App.closeDocument(copy.Name)
+            shutil.rmtree(here)
+
     ever = ["OnIt", "Values", "Wall", "Sixth", "Seventh"]  # (what reads the sketch in any other way, and its users)
     every = ever + [step.Name for step in steps[:-2]]
     checked("a circle drawn beside",
             lambda: sketch.addGeometry(Part.Circle(V(80, 0, 0), V(0, 0, 1), 3), False), ever)
-    checked("a rectangle before the others", lambda: box(-60, -30, 6, 6), ever)
+    checked("a rectangle beside the others", lambda: box(-60, -30, 6, 6), ever)
+
+    def numbers():
+        found = [first.Profile[1], second.Profile[1], third.Profile[1], copied.Support[0][1], own.Profiles[0][1]]
+        return [int(sub.replace("InternalFace", "")) for (sub,) in found]
+
+    was, many = numbers(), sketch.GeometryCount
+    checked("a larger rectangle, which gives the areas other numbers", lambda: box(-160, -130, 90, 60), ever)
+    _print(numbers() == [n + 1 for n in was], "the steps have the new numbers", (was, numbers()))
+    saved_and_built_again("areas with new numbers")
+    checked("it is deleted", lambda: sketch.delGeometries(list(range(many, many + 4))), ever)
+    _print(numbers() == was, "the steps have the old numbers again", numbers())
+    saved_and_built_again("areas with their old numbers")
     sketch.addProperty("App::PropertyString", "Fission180PartdownSketch")
 
     def drawn_and_noted():
@@ -559,6 +591,7 @@ def _same_areas():
             lambda: sketch.addGeometry(Part.Circle(V(36, 9, 0), V(0, 0, 1), 1), False),
             ever + ["Second", "Third", "After", "Own"])
     high = sixth.Shape.Volume, seventh.Shape.Volume
+    saved_and_built_again("an area changed beside one that did not")
     checked("a dimension that a value reads", lambda: sketch.setDatum(far, App.Units.Quantity("4 mm")), ever)
     _print(sixth.Length.Value == 12 and wall.Placement.Base.z == 16 and sixth.Shape.Volume > high[0]
            and seventh.Shape.Volume > high[1], "the steps that follow the value", (sixth.Length, wall.Placement.Base.z))
@@ -606,6 +639,19 @@ def _same_areas():
     own.Thin = True
     _print(ssa.areas(own, sketch) is None, "but not a thin one")
     _print(ssa.areas(other, sketch) is None, "a projection does not count")
+    # what is placed on points of the sketch, follows a line of it, or is not known: always built, even from an area
+    others = [body.newObject("PartDesign::Hole", "Hole"), body.newObject("PartDesign::AdditivePipe", "Pipe"),
+              body.newObject("PartDesign::AdditiveLoft", "Loft")]
+    for one in others:
+        one.Profile = (sketch, list(first.Profile[1]))
+    for kind in ("Rib", "Web", "Sweep", "Hole"):
+        one = body.newObject("PartDesign::FeaturePython", kind)
+        one.addProperty("App::PropertyString", "Fission180Type")
+        one.addProperty("App::PropertyLinkSubList", "Profiles")
+        one.Fission180Type, one.Profiles = kind, [(sketch, tuple(first.Profile[1]))]
+        others.append(one)
+    known = [one.Name for one in others if ssa.areas(one, sketch) is not None]
+    _print(not known, "a Hole, a pipe, a Loft, a Rib, a Web and a Sweep do not count", known)
     first.ReferenceAxis = (sketch, ["Edge1"])
     _print(ssa.areas(first, sketch) is None, "nor a step along a line of the sketch")
     first.ReferenceAxis = (sketch, ["N_Axis"])
@@ -615,6 +661,61 @@ def _same_areas():
     first.setExpression("Length", None)
     first.Profile = sketch
     _print(ssa.areas(first, sketch) is None, "nor one that takes the whole sketch")
+    App.closeDocument(doc.Name)
+
+
+def _area_deleted():
+    """An area is deleted and the number it had is another's now: the step made from it is not left alone, the
+    steps of the other two are, with their new numbers."""
+    from fission180 import sketch_area_fill, sketch_put_back
+
+    sketch_area_fill.install()
+    doc = App.newDocument("sketch_open_cost_deleted")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Three")
+    sketch.MakeInternals = True
+    for x, w, h in ((0, 30, 20), (40, 20, 15), (70, 10, 10)):
+        p = [V(x, 0, 0), V(x + w, 0, 0), V(x + w, h, 0), V(x, h, 0)]
+        sketch.addGeometry([Part.LineSegment(p[i], p[(i + 1) % 4]) for i in range(4)], False)
+    doc.recompute()
+    steps = []
+    for number in (1, 2, 3):
+        holder = doc.addObject("PartDesign::Body", "Of%d" % number)
+        copy = holder.newObject("PartDesign::SubShapeBinder", "Area%d" % number)
+        copy.Support = [(sketch, ("InternalFace%d" % number,))]
+        doc.recompute()
+        pad = holder.newObject("PartDesign::Pad", "Pad%d" % number)
+        pad.Profile, pad.Length = copy, 5
+        steps += [copy, pad]
+    pads = [body.newObject("PartDesign::Pad", "Own%d" % number) for number in (1, 2, 3)]
+    for number, pad in enumerate(pads, 1):
+        pad.Profile, pad.Length = (sketch, ["InternalFace%d" % number]), 5
+        doc.recompute()
+    steps += pads
+
+    def built():
+        return [(s.isValid(), s.isValid() and (round(s.Shape.Area, 6), round(s.Shape.Volume, 6))) for s in steps]
+
+    _print(all(ok for ok, _size in built()), "three areas, three steps of each kind", built())
+    sketch_put_back.watch(sketch)
+    doc.openTransaction("Delete")
+    sketch.delGeometries([0, 1, 2, 3])
+    doc.commitTransaction()
+    sketch.touch()
+    with Computed() as made:
+        sketch_put_back.finish(sketch)
+        doc.recompute()
+    names, now = set(made.names), built()
+    # (one that fails is not told of as computed: Own1 was right before, and says now that its area is gone)
+    _print("Area1" in names and not pads[0].isValid(), "the steps of a deleted area are computed", sorted(names))
+    _print(not {"Area2", "Pad2", "Area3", "Pad3"} & names, "those of the others are not", sorted(names))
+    _print([o.Support[0][1] for o in steps[2:5:2]] == [("InternalFace1",), ("InternalFace2",)], "they have new numbers",
+           [o.Support for o in steps[:5:2]])
+    for obj in [sketch] + steps:
+        obj.touch()
+    doc.recompute()
+    _print(built() == now, "an area deleted: as with all computed", [pair for pair in zip(now, built()) if pair[0] != pair[1]])
     App.closeDocument(doc.Name)
 
 
@@ -871,6 +972,7 @@ def main():
     _holders()
     _put_back()
     _same_areas()
+    _area_deleted()
     _areas_of_a_file()
     _areas_kept()
     _kept_as_looked_for()
