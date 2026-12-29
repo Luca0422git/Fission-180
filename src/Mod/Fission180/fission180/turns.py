@@ -7,8 +7,8 @@ design they stood behind one another in one block: no key, no mouse and in VR no
 until the last was done. `soon` puts them in a line, one in each turn; what a person does comes in between.
 
 `finish` does at once what still waits: for whoever needs the design as it will be (a save, an export, a command of the
-AI connector). An Undo needs no such thing: what it leaves to do goes before what waited, which then looks at the design
-as the Undo left it. A design that is closed takes with it what waited for it, and a program that ends all of it.
+AI connector). An Undo needs no such thing: what it leaves to do goes after a settling that waits and before all else,
+which then looks at the design as the Undo left it. A design that is closed takes with it what waited for it, and a program that ends all of it.
 
 Pure Python but for the timer (Line is given its own by the tests, Fission180Tests/unit/test_turns.py)."""
 
@@ -20,12 +20,13 @@ class Line:
         self._later = later  # (runs a function in the next turn; False: there are none, only finish does what waits)
         self._there = there  # (whether the design of this name is open)
         self._busy = busy  # (whether a design is being changed just now)
-        self._waiting = []  # [(key, function, shows, the design's name or None)]
+        self._waiting = []  # [(key, function, shows, the design's name or None, first)]
         self._called = self._ended = False
         self._running = 0
 
     def soon(self, fn, key=None, first=False, shows=False, doc=None):
-        """fn() in a turn of its own: after those that wait, or before them (`first`: what the others build on). One
+        """fn() in a turn of its own: after those that wait, or before them (`first`: what the others build on; those
+        that are first stay in the order they were asked for: a settling that waits, then what an Undo leaves). One
         that waits under the same `key` is replaced, and its place kept. `shows`: it changes nothing in the design,
         a panel that reads it (finish leaves it in the line). `doc`: the name of the design it is for; not run once
         that is closed."""
@@ -33,9 +34,10 @@ class Line:
             return
         for i, there in enumerate(self._waiting):
             if key is not None and there[0] == key:
-                self._waiting[i] = (key, fn, shows, doc)
+                self._waiting[i] = (key, fn, shows, doc, there[4])
                 return
-        self._waiting.insert(0 if first else len(self._waiting), (key, fn, shows, doc))
+        at = sum(1 for there in self._waiting if there[4]) if first else len(self._waiting)  # (they are at the front)
+        self._waiting.insert(at, (key, fn, shows, doc, first))
         self._call()
 
     def closed(self, doc):
@@ -63,7 +65,7 @@ class Line:
             at = next((i for i, there in enumerate(self._waiting) if not there[2]), None)
             if at is None:
                 return
-            self._do(at)
+            self._run(self._waiting.pop(at))
 
     def _call(self):
         if self._waiting and not self._called:
@@ -78,13 +80,12 @@ class Line:
     def _next(self):
         self._called = False
         if self._waiting:
-            try:
-                self._do(0)
-            finally:
-                self._call()
+            there = self._waiting.pop(0)
+            self._call()  # (before it runs: it may open a box, and the others go on while that stands)
+            self._run(there)
 
-    def _do(self, at):
-        _key, fn, _shows, doc = self._waiting.pop(at)
+    def _run(self, there):
+        _key, fn, _shows, doc, _first = there
         self._running += 1
         try:
             if doc is None or self._there(doc):

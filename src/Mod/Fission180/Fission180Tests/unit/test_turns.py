@@ -42,6 +42,36 @@ class TestTurns(unittest.TestCase):
         self.soon(self.loop.says("settle"), first=True)
         self.assertEqual([self.loop.turn(), self.loop.turn()], [["settle"], ["browser"]])
 
+    def test_those_that_are_first_keep_their_order(self):
+        """Two designs settle, and an Undo in between: each in the order it was asked for, all before the panels."""
+        self.soon(self.loop.says("browser"), shows=True)
+        self.soon(self.loop.says("settle A"), first=True, doc="A")
+        self.soon(self.loop.says("after the Undo"), first=True)
+        self.soon(self.loop.says("settle B"), first=True, doc="B")
+        self.soon(self.loop.says("looks"))
+        found = [self.loop.turn() for _ in range(6)]
+        self.assertEqual(found, [["settle A"], ["after the Undo"], ["settle B"], ["browser"], ["looks"], []])
+
+    def test_first_after_one_of_them_ran(self):
+        self.soon(self.loop.says("settle A"), first=True)
+        self.soon(self.loop.says("browser"))
+        self.loop.turn()
+        self.soon(self.loop.says("settle B"), first=True)
+        self.assertEqual([self.loop.turn(), self.loop.turn()], [["settle B"], ["browser"]])
+
+    def test_a_box_that_one_opens_does_not_stop_the_others(self):
+        """(nobody asks for anything meanwhile: with both panels hidden no timer of theirs moves the line)"""
+        inside = []
+
+        def box():
+            inside.extend(self.loop.turn() for _ in range(3))
+
+        self.soon(box)
+        self.soon(self.loop.says("looks"))
+        self.soon(self.loop.says("browser"), shows=True)
+        self.loop.turn()
+        self.assertEqual((inside, self.loop.line.waiting()), ([["looks"], ["browser"], []], False))
+
     def test_the_same_key_waits_once_in_its_place(self):
         self.soon(self.loop.says("old"), key="timeline")
         self.soon(self.loop.says("browser"), key="browser")
