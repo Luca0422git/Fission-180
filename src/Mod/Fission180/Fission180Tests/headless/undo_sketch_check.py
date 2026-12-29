@@ -146,8 +146,70 @@ def _open_sketch():
         pressed(doc.undo)
         wide = (loose.Shape.BoundBox.XLength, on_it.Shape.BoundBox.XLength)
         _print(wide[0] == 20 and abs(wide[1] - 22) < 1e-6, "another part out of date is computed with it", wide)
+
+        def both(radius_now, length, loose_length=None):
+            doc.openTransaction("Several things")
+            sketch.setDatum(size, App.Units.Quantity("%r mm" % radius_now))
+            pad.Length = length
+            if loose_length:
+                loose.Length = loose_length
+            doc.commitTransaction()
+
+        def closed(radius_now, length, what):
+            sketch_mode.editing_sketch = lambda: None
+            doc.recompute()
+            sketch_mode.editing_sketch = lambda: sketch
+            got = radius(body.Shape), round(body.Shape.BoundBox.ZLength, 6), on_it.Shape.BoundBox.XLength
+            _print(got[:2] == (radius_now, length) and abs(got[2] - loose.Length.Value - 2) < 1e-6, what, got)
+
+        # one Ctrl+Z that takes back a change of the sketch and of a step made from it, or of one that is not
+        both(7, 11)
+        both(8, 12)
+        pressed(doc.undo)
+        closed(7, 11, "a change of the sketch and of its step taken back: right once the sketch closes")
+        both(7.5, 13, 30)
+        both(8, 14, 40)
+        pressed(doc.undo)
+        closed(7.5, 13, "...and with a part beside it")
+        _print(loose.Length.Value == 30, "...which is as it was", loose.Length.Value)
     finally:
         sketch_mode.editing_sketch = editing
+        App.closeDocument(doc.Name)
+
+
+def _not_recorded():
+    """A transaction nobody recorded stands between two others: its Undo builds the design once, and the older one is
+    vouched for all the same."""
+    from fission180 import undo_fast
+
+    doc = App.newDocument("UndoNotRecorded")
+    doc.UndoMode = 1
+    box = doc.addObject("Part::Box", "Box")
+    copy = doc.addObject("Part::Offset", "Copy")
+    copy.Source, copy.Value = box, 1
+    doc.recompute()
+    watch = undo_fast._observer["app"]
+    try:
+        for length, recorded in ((20, True), (30, False), (40, True)):
+            if not recorded:
+                App.removeDocumentObserver(watch)
+            doc.openTransaction("Longer")
+            box.Length = length
+            if not recorded:
+                App.addDocumentObserver(watch)
+            doc.recompute()
+            doc.commitTransaction()
+        for step, length, builds in (("undo", 30, False), ("undo", 20, True), ("undo", 10, False),
+                                     ("redo", 20, False), ("redo", 30, True), ("redo", 40, False)):  # fmt: skip
+            getattr(doc, step)()
+            fast = undo_fast.settle_without_rebuild(doc)
+            if not fast:
+                with undo_fast.rebuilding(doc):
+                    doc.recompute()
+            wide = box.Shape.BoundBox.XLength, copy.Shape.BoundBox.XLength
+            _print(fast is not builds, "%s to %d: %s" % (step, length, "built once" if builds else "nothing built"))
+            _print(wide[0] == length and abs(wide[1] - length - 2) < 1e-6, "...and right", wide)
+    finally:
         App.closeDocument(doc.Name)
 
 
@@ -282,4 +344,5 @@ def main():
     _built_after_an_undo()
     _open_sketch()
     _area_notes()
+    _not_recorded()
     print("\nundo check done %d" % _count[0], flush=True)
