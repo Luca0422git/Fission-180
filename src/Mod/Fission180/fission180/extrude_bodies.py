@@ -32,7 +32,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, shape_checks, warn
+from . import bodies, failed_steps, log, shape_checks, warn
 from .extrude import (
     FOLLOWER_ROLE,
     INTERSECT_TYPE,
@@ -1978,7 +1978,7 @@ def follower_problem(lead):
         where = body.Label if body is not None else obj.Label
         if _failed(obj) and not getattr(obj, "Suppressed", False):
             try:
-                text = obj.getStatusString()
+                text = failed_steps.why(obj)
             except Exception:
                 text = ""
             # The follower's own messages name the body already.

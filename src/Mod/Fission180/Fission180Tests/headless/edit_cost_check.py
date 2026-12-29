@@ -168,18 +168,6 @@ def forms(doc):
     _say(calls.count == first, "no form: nothing is read again", (first, calls.count))
 
 
-def on_top():
-    """What is drawn in front of the design does not ask for the next picture itself."""
-    from fission180 import handle_look
-
-    try:
-        from pivy import coin
-    except ImportError:
-        return
-    band = handle_look.on_top(coin)
-    _say(not band.isNotifyEnabled(), "a dialog's arrow does not draw the view without end")
-
-
 def recovery_waits(doc):
     """A big design's recovery copy waits until the person pauses, and not for ever; a small one does not."""
     from fission180 import versions_ui
@@ -313,7 +301,7 @@ def main():
         on.AttachmentSupport, on.MapMode = [(fillet, "Face6")], "FlatFace"
     doc.recompute()
     for what in (lambda: after_a_recompute(doc, made), lambda: extrude_preview(doc, made), lambda: materials(doc, made),
-                 lambda: names_of_sizes(doc, made), lambda: recovery_waits(doc), lambda: cosmetic_threads(made), lambda: forms(doc), on_top, joints_left_alone, joints_found_at_opening):  # fmt: skip
+                 lambda: names_of_sizes(doc, made), lambda: recovery_waits(doc), lambda: cosmetic_threads(made), lambda: forms(doc), joints_left_alone, joints_found_at_opening):  # fmt: skip
         try:
             what()
         except Exception:

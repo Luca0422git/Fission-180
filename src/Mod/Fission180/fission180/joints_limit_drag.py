@@ -18,7 +18,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import hover_ghost, joints, joints_core as core, warn
+from . import doc_epoch, hover_ghost, joints, joints_core as core, warn
 from .compat import QtCore
 from .neon_scene_core import Live
 
@@ -36,6 +36,7 @@ class LimitDrag:
         self.kind = None  # "angle" or "slide": what the handle drives
         self.focus = None  # (unit, key) of the limit row the drag sets
         self.ghosts = []  # Coin nodes in the view
+        self._meshes = {}  # the moving parts' nodes (hover_ghost.local_pieces)
         self._ghost_key = None
         self._dragging = False
         self.path = None  # joints_reach.LoopPath of the drag under way (a closed loop)
@@ -207,6 +208,7 @@ class LimitDrag:
             return
         try:
             self._dragging = not released
+            doc_epoch.in_motion(self, not released)  # (the browser and the timeline look after it)
             self._last_drag = time.time()
             panel.stop_animation()
             value = round(float(value), 2 if self.kind == "slide" else 1)
@@ -286,6 +288,11 @@ class LimitDrag:
             part, side = joints.driven_part(joint)
             movers = [part] + joints.downstream(part, joint)
             view = Gui.ActiveDocument.ActiveView
+            found = [
+                piece
+                for mover in joints.top_movers(movers)
+                for piece in hover_ghost.local_pieces(mover, self._meshes)
+            ]
             for _key, value in values:
                 T = core.drive_transform(
                     joints.to_frame(jcs1),
@@ -297,12 +304,8 @@ class LimitDrag:
                 if side == 1:
                     T = core.inverse(T)
                 move = joints.from_frame(T)
-                pieces = []
-                for mover in joints.top_movers(movers):
-                    for shape in hover_ghost.placed_pieces(mover):
-                        shape.Placement = move.multiply(shape.Placement)
-                        pieces.append(shape)
-                node = hover_ghost.build(pieces, GHOST_COLOUR, GHOST_TRANSPARENCY)
+                pieces = [(move.multiply(place), node) for place, node in found]
+                node = hover_ghost.build_local(pieces, GHOST_COLOUR, GHOST_TRANSPARENCY)
                 if node is not None:
                     view.getSceneGraph().addChild(node)
                     self.ghosts.append((view, node))
@@ -323,6 +326,7 @@ class LimitDrag:
     def remove(self):
         """Take the handle and the ghosts away (the dialog closes or the limits are hidden)."""
         self._dragging = False
+        doc_epoch.in_motion(self, False)
         self._remove_handle()
         self._remove_ghosts()
         self._ghost_key = None
@@ -330,6 +334,7 @@ class LimitDrag:
 
     def close(self):
         self.remove()
+        hover_ghost.drop(self._meshes)
         for widget, watch in self._filters:
             try:
                 widget.removeEventFilter(watch)

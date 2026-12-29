@@ -708,7 +708,14 @@ def settle_without_rebuild(doc):
     if _observer["app"] is None:
         return False
     try:
+        from . import moved_parts
+
         led = _ledgers.get(doc.Name)
+        if moved_parts.settle_history(doc):  # (components were put back, nothing more)
+            if led is not None:
+                led.decision = None
+            stats["skipped"] += 1
+            return True
         stale, shown, still = [], [], []
         for entry in touched(doc):
             # (a drawing's objects out of date are drawn again below, with what depends on
