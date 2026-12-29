@@ -20,7 +20,8 @@ SIZE = 8192
 BEAT, THERE, HEAD, WORDS = 0, 8, 16, 24
 
 SHOW_S = 0.7  # work shorter than this shows nothing
-UNSAID_S = 1.5  # a freeze nobody announced: a slow drawing of a big design is no news
+UNSAID_S = 1.5  # a freeze nobody announced: a slow drawing of a big design is no news. Nor is a command
+#                 of which only the name is known: "Appearance (0 s)" flashed up as its dialog opened
 GO_ON_S = 0.3  # ... but when it goes on right after such a line, the line is back sooner
 GO_ON_WITHIN_S = 1.0  # "right after"
 CALM_S = 0.4  # the window lives again for this long: the line goes (it does not flicker
@@ -109,6 +110,24 @@ def words_of(jobs):
     return named["text"], detail, jobs[0]["since"]
 
 
+def only_a_command(jobs):
+    """Nothing is known of what goes on but the name of the command it began with."""
+    return bool(jobs) and all(j.get("weak") for j in jobs)
+
+
+def said_since(jobs):
+    """When the first work that says itself what it is began (0.0: none did)."""
+    return next((j["since"] for j in jobs if not j.get("weak")), 0.0)
+
+
+def long_enough(facts, now):
+    """The work has taken long enough to be said; a command's bare name, later (UNSAID_S)."""
+    own = facts.get("own_since") or 0.0
+    if facts.get("command") and not (own and now - own > SHOW_S):
+        return now - facts["since"] > UNSAID_S
+    return now - facts["since"] > SHOW_S
+
+
 # -- when --------------------------------------------------------------------------------------
 class Watch:
     """Looked at a few times a second. look() -> None, or (words' text, detail, seconds, on_bar):
@@ -134,7 +153,11 @@ class Watch:
         text, detail, since = facts.get("text", ""), facts.get("detail", ""), facts.get("since", 0.0)
         if facts.get("then") and now - facts.get("said", now) > THEN_S:
             detail = facts["then"]
-        due = GO_ON_S if self._just_now(now) else SHOW_S if text or facts.get("hint") else UNSAID_S
+        due = SHOW_S if text or facts.get("hint") else UNSAID_S
+        if facts.get("command"):
+            due = UNSAID_S
+        elif self._just_now(now):
+            due = GO_ON_S
         if facts.get("off") or facts.get("window"):  # (another window says it, or a question is open)
             self._gone(now)
             return None
@@ -145,7 +168,8 @@ class Watch:
             self._gone(now)
             return None
         # (a job counts by itself too: FreeCAD lets the window live for a moment between two steps)
-        working = still > due or (text and not facts.get("asks") and now - since > due)
+        said = text and not facts.get("asks")
+        working = still > due or (said and (now - since > due or long_enough(dict(facts, since=since), now)))
         if working:
             self.alive_since = None
             if text:

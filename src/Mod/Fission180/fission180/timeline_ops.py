@@ -966,6 +966,22 @@ def _marker_surely_at_end(doc):
     return not marker_note(doc) and not any(_tip_rolled_back(b) for b in bodies(doc))
 
 
+def nothing_rolled_back(doc):
+    """No step stands after the history marker: what timeline() says, by its own rules (timeline_core.build),
+    without reading what each step uses and whether it is in error (0.25 s in a design of 660 steps)."""
+    if marker_note(doc):
+        return False
+    for body in bodies(doc):
+        tip = _step_at_or_before(body, getattr(body, "Tip", None))
+        group = [obj for obj in body.Group if _is_step(obj)]
+        if tip is not None and tip not in group:
+            continue  # (the timeline knows nothing then: its steps count as computed)
+        after = group[group.index(tip) + 1 :] if tip is not None else group
+        if any(core.is_solid(core.classify(type_key(obj))) for obj in after):
+            return False
+    return True
+
+
 @contextlib.contextmanager
 def adding(doc):
     """In this block many steps are added and the marker is not moved (an import): where it

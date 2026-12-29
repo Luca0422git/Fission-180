@@ -92,13 +92,14 @@ def hold(doc):
             if vobj is None:
                 continue
             for node in _pick_styles(vobj):
-                style = node.style.getValue()
+                field = node.style  # (looked up once: pivy is slow at it, and there are a thousand)
+                style = field.getValue()
                 if style != coin.SoPickStyle.UNPICKABLE:
                     # a Coin reference keeps the node alive until release(): a plane deleted
                     # meanwhile takes its view with it, and writing to a deleted node crashes
                     # FreeCAD (pickpanel.Looks does the same)
                     node.ref()
-                    node.style.setValue(coin.SoPickStyle.UNPICKABLE)
+                    field.setValue(coin.SoPickStyle.UNPICKABLE)
                     held.append((node, style))
         except Exception as exc:
             warn("planes aside: %s" % exc)

@@ -101,6 +101,28 @@ class When(unittest.TestCase):
         run.go(5.0, alive=True, hint="")
         self.assertTrue(run.go(2.0)[0].startswith(core.WORKING))
 
+    def test_the_opening_of_a_dialog_does_not_flash(self):
+        """0.4 s of a command and 0.4 s of drawing after it: "Appearance (0 s)" came and went at once."""
+        run = Run()
+        run.go(0.9, text="Appearance", since=run.now, command=True)
+        run.go(0.4, text="", hint="Appearance", command=True)
+        run.go(2, alive=True, hint="Appearance", command=True)
+        self.assertEqual(run.shown(), [])
+
+    def test_a_command_that_takes_long_is_said(self):
+        run = Run()
+        since = run.now
+        self.assertEqual(run.go(3, text="Appearance", since=since, command=True)[0], "Appearance (3 s)")
+
+    def test_work_a_command_starts_is_said_as_soon_as_any(self):
+        run = Run()
+        since = run.now
+        self.assertIsNone(run.go(0.3, text="Finish Sketch", since=since, command=True))
+        own = run.now
+        run.go(0.6, text="Finishing the sketch", since=since, command=True, own_since=own)
+        self.assertEqual(run.shown(), [])
+        self.assertIsNotNone(run.go(0.3, text="Finishing the sketch", since=since, command=True, own_since=own))
+
     def test_a_question_the_work_asks_takes_the_line_away(self):
         run = Run()
         run.go(3, alive=True, text="Export", since=run.now)
@@ -152,6 +174,13 @@ class Words(unittest.TestCase):
         self.assertEqual(core.words_of([command]), ("Finish Sketch", "", 1.0))
         jobs = [command, self.job("Finishing the sketch", since=2.0)]
         self.assertEqual(core.words_of(jobs), ("Finishing the sketch", "", 1.0))
+
+    def test_only_a_command(self):
+        command = self.job("Finish Sketch", since=1.0, weak=True)
+        own = self.job("Finishing the sketch", since=2.0)
+        self.assertTrue(core.only_a_command([command]))
+        self.assertFalse(core.only_a_command([command, own]) or core.only_a_command([]))
+        self.assertEqual((core.said_since([command]), core.said_since([command, own])), (0.0, 2.0))
 
     def test_a_rebuild_inside_says_only_its_step(self):
         jobs = [self.job("Extrude", weak=True), self.job("Rebuilding the design", "step 3 of 9", quiet_name=True)]
