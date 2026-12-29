@@ -45,6 +45,8 @@ def broken(obj):
     out = []
     try:
         engine = list(obj.ExpressionEngine)
+        if not engine:
+            return out  # (most objects of a design: what they link to need not be put together)
         links = {o.Name for o in obj.OutList}
     except Exception:
         return out

@@ -1160,6 +1160,9 @@ class MarkerInserts:
             if order is not None:
                 by_name = {o.Name: o for o in group}
                 obj.Group = [by_name[n] for n in order]
+                # (FreeCAD tells nobody of a value set while it tells of that property: Property.h, signalCounter;
+                # and the marker was just asked for with the step where FreeCAD had put it)
+                change_log.changed(obj, "Group")
             if after:
                 rank_before(doc, doc.getObject(added[0]), after[0])
         except Exception as exc:
@@ -1381,36 +1384,38 @@ def steps(doc):
 
 
 _STEP_LIST = change_log.Once(errors=False, shapes=False)
+_LISTED = change_log.Same()
 
 
 def _step_list(doc):
+    answers, number = _ARE_STEPS.of(doc)
+    arranged = change_log.arranged(doc)
+    if arranged is None:
+        return _put_together(doc, answers)
+    # (most changes make no other object a step and put none elsewhere)
+    return _LISTED.ask(doc, (number, arranged), lambda: _put_together(doc, answers))
+
+
+def _put_together(doc, is_step):
     result = []
     inside = set()
-    kept = _ARE_STEPS.values(doc)
-
-    def is_step(obj, name):
-        yes = kept.get(name)
-        if yes is None:
-            yes = kept[name] = obj.TypeId not in ORIGIN_TYPES and bool(_is_step(obj))
-        return yes
-
     for body in bodies(doc):
         for obj in body.Group:
-            name = obj.Name
-            inside.add(name)
-            if is_step(obj, name):
+            inside.add(obj.Name)
+            if is_step.get(obj.Name):
                 result.append((obj, body))
-    for obj in doc.Objects:
-        name = obj.Name
-        if name in inside or not is_step(obj, name):
+    for name, yes in is_step.items():
+        if not yes or name in inside:
             continue
+        obj = doc.getObject(name)
         if body_of(obj) is not None:
             continue  # in a body but not in its list (origin...)
         result.append((obj, None))
     return result
 
 
-_ARE_STEPS = change_log.Kept(errors=False, shapes=False)  # {object: is it a step of the timeline}
+# is it a step of the timeline
+_ARE_STEPS = change_log.Answers(lambda obj: obj.TypeId not in ORIGIN_TYPES and bool(_is_step(obj)), shapes=False)
 
 
 def step_order(doc):
@@ -1430,7 +1435,8 @@ def _placed(doc):
         rows.append(
             {"name": obj.Name, "body": body.Name if body is not None else None, "key": _key(obj)}
         )
-    return [(r["name"], r["body"]) for r in core.merge(rows)]
+    what = [tuple(row.values()) for row in rows]
+    return _LISTED.ask(doc, what, lambda: [(r["name"], r["body"]) for r in core.merge(rows)], "placed")
 
 
 def _objects_in(value):
@@ -2265,7 +2271,7 @@ def snapshot(doc, deps=True):
     explain = []  # sketch_explain, imported at the first sketch (as before)
     helped = _helper_problems(doc)
     kept, used = _STEPS.values(doc), _uses_read(doc) if deps else None
-    features = []
+    given, features = _GIVEN.ask(doc, None, dict, ("rows", deps)), []
     for obj, body in steps(doc):
         row = kept.get(obj.Name)
         if row is None:
@@ -2275,14 +2281,18 @@ def snapshot(doc, deps=True):
             error = helped.get(obj.Name, "")
         # Fusion's timeline knows which component each feature belongs to.
         home = doc.getObject(row["component_name"]) if row["component_name"] else None
-        features.append(
-            dict(
-                row,
-                error=error,
-                deps=sorted(used(obj)) if (deps and not row["own_label"]) else [],
-                component=home.Label if home is not None else "",
+        component = home.Label if home is not None else ""
+        needs = sorted(used(obj)) if (deps and not row["own_label"]) else []
+        # (the very same row again while it says the same: timeline_core.Last)
+        before = given.get(row["name"])
+        if before is None or before[1:4] != (error, component, needs) or before[0] != row:
+            before = given[row["name"]] = (
+                row, error, component, needs, dict(row, error=error, deps=needs, component=component)
             )
-        )
+        features.append(before[4])
+    if len(given) > len(features):  # (steps that went)
+        for name in set(given) - {row["name"] for row in features}:
+            del given[name]
     tips = {}
     for body in bodies(doc):
         tip = _step_at_or_before(body, getattr(body, "Tip", None))
@@ -2290,6 +2300,7 @@ def snapshot(doc, deps=True):
     return features, tips
 
 
+_GIVEN = change_log.Same()  # each step's row as last given out
 _STEPS = change_log.Kept(eyes=False)  # what each step says of itself (change_log: until a change reaches it)
 
 
@@ -2463,7 +2474,8 @@ def timeline(doc, deps=True):
 
     def read():
         what = snapshot(doc, deps) + (marker_note(doc),)
-        return _BUILT.ask(doc, what, lambda: core.build(*what), deps)
+        last = _GIVEN.ask(doc, None, core.Last, ("last", deps))
+        return _BUILT.ask(doc, what, lambda: core.build(*what, last=last), deps)
 
     found = _TIMELINES.ask(doc, read, deps)
     if _ONE_READ:

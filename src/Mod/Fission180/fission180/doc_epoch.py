@@ -128,9 +128,10 @@ def _undone(*_args):
     _undos[0] += 1
 
 
-def _recomputed(*_args):
+def _recomputed(doc=None, *_args):
     _count[0] += 1
     _computed[0] = time.monotonic()
+    change_log.recomputed_design(doc)
 
 
 def _opened(doc=None, *_args):
