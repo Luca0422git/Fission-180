@@ -574,10 +574,15 @@ def derived(obj):
 
 
 def failed(doc):
-    """The design's objects in error, with why (failed_steps.standing)."""
-    from . import failed_steps
+    """The design's objects in error: {name: (why, whether what stands on it was computed without it)}, or None for
+    one with a change that was not computed yet (failed_steps.standing, timeline_ops.passed_on)."""
+    from . import failed_steps, timeline_ops
 
-    return failed_steps.standing(doc, [o.Name for o in doc.Objects if not o.isValid() and not derived(o)])
+    red = {o.Name: o for o in doc.Objects if not o.isValid() and not derived(o)}
+    return {
+        name: None if why is None else (why, timeline_ops.passed_on(red[name]))
+        for name, why in failed_steps.standing(doc, red).items()
+    }
 
 
 def _stood(failed):
@@ -1026,10 +1031,16 @@ def touched(doc):
     return out
 
 
+def _repeats_components(obj):
+    """A step that repeats or mirrors components: all it works out are the places in its own properties. Computed
+    after an Undo of a change in that component, it marked its copies, and the design was never up to date again."""
+    return type(getattr(obj, "Proxy", None)).__name__ == "ComponentPatternFeature"
+
+
 def _computes_outside_properties(obj):
     """True for an object without a Shape that computes something an Undo cannot put back
     (a drawing view's projected lines, an analysis), see NOTHING_COMPUTED."""
-    if _holds_shape(obj) or obj.TypeId in NOTHING_COMPUTED or only_values(obj):
+    if _holds_shape(obj) or obj.TypeId in NOTHING_COMPUTED or only_values(obj) or _repeats_components(obj):
         return False
     for ext in NOTHING_COMPUTED_EXTENSIONS:
         try:
@@ -1210,7 +1221,7 @@ def settle_without_rebuild(doc, sketch=None):
     if _observer["app"] is None:
         return False
     try:
-        from . import failed_steps, instances, moved_parts
+        from . import failed_steps, instances, moved_parts, timeline_ops
 
         led = _ledgers.get(doc.Name)
         if moved_parts.settle_history(doc):  # (components were put back, nothing more)
@@ -1298,7 +1309,10 @@ def settle_without_rebuild(doc, sketch=None):
             stats["rebuilt"] += 1
             return False
         for name in set(still) & wanted & set(stood) - known:
-            failed_steps.stood(doc.getObject(name), stood[name])
+            reason, passed = stood[name]
+            failed_steps.stood(doc.getObject(name), reason)
+            if passed:
+                timeline_ops.passed_then(doc.getObject(name))
         instances.note_put_back(doc, restored)
         let_eyes_rest(doc)  # (what the Undo hides or shows again marked the components around it: nothing is computed
         led.settled_at = led.seq  # now that would take the marks away. A linked copy stayed so, 2026-12-29)

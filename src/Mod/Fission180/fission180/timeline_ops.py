@@ -733,6 +733,26 @@ def _passed_already(obj):
         return False
 
 
+def passed_on(obj):
+    """True when the step in error `obj` has the shape before it, and what stands on it was computed on that: known
+    without comparing anything."""
+    try:
+        kept = _PASSED.get(obj.Document.Name, {}).get(obj.Name)
+        return kept is not None and kept[0].isSame(obj.BaseFeature.Shape) and kept[1].isSame(obj.Shape)
+    except Exception:
+        return False
+
+
+def passed_then(obj):
+    """An Undo, a Redo or a Cancel put `obj`, the step before it and all that stands on it back as they were when
+    passed_on() was true of it. (FreeCAD has other shapes for the same thing then: the next OK of another part gave it
+    the shape before it anew and computed all that stands on it, 3 s in a large design, 2026-12-29.)"""
+    try:
+        _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (obj.BaseFeature.Shape, obj.Shape)
+    except Exception:
+        pass  # (it is compared, as in a design that was opened)
+
+
 def _built(doc):
     """What the steps that hold again were given while they were in error is forgotten."""
     passed = _PASSED.get(doc.Name)

@@ -172,6 +172,8 @@ def _check_red_step():
             box.Length, box.Width, box.Height = 20, 20, 5 * n
     red = bodies[0].newObject("PartDesign::FeaturePython", "Red")
     _Fails(red)
+    after = bodies[0].newObject("PartDesign::AdditiveBox", "After")
+    after.Length, after.Width, after.Height = 5, 5, 20
     doc.openTransaction("Red")
     timeline_ops.recompute(doc)
     doc.commitTransaction()
@@ -186,11 +188,13 @@ def _check_red_step():
         return _Fails.tried
 
     tried = edit(doc.Beside1, 21), edit(doc.Beside1, 22)
-    _print("Invalid" in red.State and tried == (0, 0), "a step in error: not tried for another part", (tried, red.State))
+    known = tried, red.State
+    _print("Invalid" in red.State and tried == (0, 0), "a step in error: not tried for another part", known)
     tried = edit(doc.Holds1, 31)
     _print(tried == 1, "the step before it edited: tried once at OK", tried)
     size = bodies[0].Shape.BoundBox.XLength
-    _print(abs(size - 31) < 1e-6 and "Invalid" in red.State, "... red, and its part has the new size", (size, red.State))
+    known = size, red.State
+    _print(abs(size - 31) < 1e-6 and "Invalid" in red.State, "... red, and its part has the new size", known)
     tried = edit(doc.Beside1, 23)
     _print(tried == 0, "... not at the OK of another part after that", tried)
     _open(doc, doc.Holds1)
@@ -209,8 +213,10 @@ def _check_red_step():
         why = failed_steps.why(red)
         _print(fast and _Fails.tried == 0, "... %s: not tried" % go.__name__, (fast, _Fails.tried))
         _print("Invalid" in red.State and why.endswith("on %d" % size), "... red, for the reason it had then", why)
-    tried = edit(doc.Beside1, 24)
+    with _Computed() as made:
+        before, tried = dict(timeline_ops.WORK), edit(doc.Beside1, 24)
     _print(tried == 0, "... nor at the OK of another part then", (tried, red.State))
+    _print("After" not in made.names and timeline_ops.WORK == before, "... which computes nothing after it", made.names)
     _open(doc, red)
     red.Size = 3
     _Fails.tried = 0
@@ -227,11 +233,47 @@ def _check_red_step():
     App.closeDocument(doc.Name)
 
 
+def _check_repeated():
+    """A change in a component that a pattern repeats and a Mirror mirrors, undone and redone: nothing is computed, and
+    nothing waits to be."""
+    from fission180 import component_pattern, components, timeline_ops, undo_fast
+
+    doc = App.newDocument("EditRollRepeated")
+    doc.UndoMode = 1
+    part = components.new_component(doc, "Post")
+    box = components.new_body_in(doc, part).newObject("PartDesign::AdditiveBox", "Post1")
+    timeline_ops.recompute(doc)
+    along, plane = ([f for f in part.Origin.OriginFeatures if f.Role == role][0] for role in ("X_Axis", "YZ_Plane"))
+    options = {"objects": [(part, "")], "direction": (along, ""), "quantity": 2, "distance": 200.0}
+    row = component_pattern.build("rectangular", dict(options, distribution="spacing"))
+    across = component_pattern.build("mirror", {"objects": [(part, "")], "plane": (plane, "")})
+    timeline_ops.recompute(doc)
+    copies = component_pattern.copies(row) + component_pattern.copies(across)
+    sizes = lambda: [round(o.Shape.Volume) for o in doc.Objects if o.TypeId == "PartDesign::Body"]
+    start = sizes()
+    doc.openTransaction("Longer")
+    box.Length = 25
+    timeline_ops.recompute(doc)
+    doc.commitTransaction()
+    longer = sizes()
+    _print(len(copies) == 2 and len(start) == 3 and longer != start, "a component, repeated and mirrored", longer)
+    for go, wanted in ((doc.undo, start), (doc.redo, longer), (doc.undo, start)):
+        go()
+        with _Computed() as made:
+            fast = undo_fast.settle_without_rebuild(doc)
+        found = fast, made.names, undo_fast._dirty(doc)
+        _print(found == (True, [], []), "... %s: nothing computed" % go.__name__, found)
+        _print(sizes() == wanted, "... all of them are as they were", (sizes(), wanted))
+    _from_scratch(doc, "with a component repeated")
+    App.closeDocument(doc.Name)
+
+
 def main():
     try:
         _check()
         _check_body_that_stays()
         _check_red_step()
+        _check_repeated()
     except Exception as exc:
         import traceback
 
