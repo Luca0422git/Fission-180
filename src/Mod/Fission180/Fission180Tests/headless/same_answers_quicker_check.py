@@ -10,13 +10,18 @@ timed. The parts are made up here.
            origins are those of before.
   merge    a merge that merged nothing is not looked at edge by edge, and says so; a real one is.
   info     which edges can be rounded is worked out once for a part, however often a value is typed.
+  inside   which points a solid holds is told as Shape.isInside tells it, the solid read once for all of them; a boolean's
+           check reads each solid once, passes a right result and refuses a wrong one.
+  within   an Offset Face inside a sketch that covers a part of one of its faces does not join what all of them give, and
+           its material is that of before, also where the sketch reaches the end of a face or two of them.
 
 Prints "[Fission 180] same answers OK|BAD <what>" per check, and "... done <n>"."""
 
 import FreeCAD as App
 import Part
 
-from fission180 import blend, carried, lineage, merge_faces, presspull, refind, shape_checks, shape_read
+from fission180 import blend, boolean_guard, carried, inside_solid, lineage, merge_faces, presspull
+from fission180 import presspull_core, presspull_within, refind, shape_checks, shape_read
 
 V = App.Vector
 _checks = {"n": 0}
@@ -206,8 +211,74 @@ def _info():
     _say(blend.info_of(plate.reversed()) is not first, "info: not for the part inside out")
 
 
+def _inside():
+    ball = Part.makeSphere(7.0, V(5, 5, 5))
+    for what, solid in (("a plate", _plate(3)), ("a ball less a box", ball.cut(Part.makeBox(9, 9, 9))), ("a torus", Part.makeTorus(9, 3))):
+        solid = solid.Solids[0]
+        box, held = solid.BoundBox, inside_solid.Inside(solid)
+        points = [
+            V(box.XMin + box.XLength * i / 6.0, box.YMin + box.YLength * k / 6.0, box.ZMin + box.ZLength * j / 6.0)
+            for i in range(7) for k in range(7) for j in range(7)
+        ]  # fmt: skip
+        points += [vertex.Point for vertex in solid.Vertexes[:6]]
+        wrong = [
+            (point, tol, on)
+            for point in points
+            for tol, on in ((1e-6, True), (2e-4, False), (2e-4, True))
+            if held.holds(point, tol, on) != solid.isInside(point, tol, on)
+        ]
+        _say(not wrong, "inside: %d points of %s, %d wrong" % (3 * len(points), what, len(wrong)))
+    made, real = [], inside_solid.Inside._made
+    inside_solid.Inside._made = lambda self: made.append(self.solid) or real(self)
+    try:
+        plate = _plate(4)
+        tools = [Part.makeBox(5, 5, 20, V(10 * i, 0, -5)) for i in range(4)]
+        facts = boolean_guard._Facts(plate, tools)
+        _say(boolean_guard.judge(plate.cut(tools), facts, "cut") == ([], []), "inside: a right cut passes")
+        # (at most two readings of a solid of the base and the result: as a body, and for its own probes)
+        _say(0 < len(made) <= 2 * (2 + len(tools)), "inside: %d solids read" % len(made))
+        _say(any(boolean_guard.judge(plate, facts, "cut")), "inside: a cut that cut nothing does not")
+    finally:
+        inside_solid.Inside._made = real
+
+
+def _within():
+    """A block with a slanted face beside its top: both are pushed in."""
+    outline = [V(0, 0, 0), V(40, 0, 0), V(40, 0, 6), V(20, 0, 10), V(0, 0, 10)]
+    block = Part.Face(Part.makePolygon(outline + outline[:1])).extrude(V(0, 30, 0))
+    faces = sorted((f for f in block.Faces if presspull_core.face_normal(f).z > 0.5), key=lambda f: f.CenterOfMass.x)
+    _say(len(faces) == 2, "within: a top and a slope")
+    joined, real = [], presspull_within._at_a_wall
+    presspull_within._at_a_wall = lambda slab, *rest: joined.append(slab.Volume) or real(slab, *rest)
+    try:
+        for what, x, wide, asked in (
+            ("inside the top", 5, 8, 0), ("inside the slope", 25, 8, 1), ("across the corner", 15, 10, None),
+            ("up to the corner", 10, 10, None), ("over the end of the top", -5, 12, None),
+        ):  # fmt: skip
+            area = Part.Face(Part.makePolygon([V(x, 8, 0), V(x + wide, 8, 0), V(x + wide, 18, 0), V(x, 18, 0), V(x, 8, 0)]))
+            prism = presspull_within.reach(block, [area], V(0, 0, 1), 0)
+            for distance in (-1.5, 1.5):
+                del joined[:]
+                piece = presspull_within.material(block, faces, distance, prism)
+                moved = presspull_core.press_pull(block, faces, distance, False)
+                whole = (moved.cut(block) if distance > 0 else block.cut(moved)).common(prism)
+                _say(abs(piece.Volume - whole.Volume) < 1e-6 or _joined_volume(faces, distance, prism, piece),
+                     "within: %s, %g mm: %.4f, all faces moved %.4f" % (what, distance, piece.Volume, whole.Volume))  # fmt: skip
+                if asked is not None:
+                    alone = presspull_core.slab(faces[asked], distance).Volume
+                    _say(len(joined) == 1 and abs(joined[0] - alone) < 1e-6, "within: %s, one face's alone" % what)
+    finally:
+        presspull_within._at_a_wall = real
+
+
+def _joined_volume(faces, distance, prism, piece):
+    """What the way of before gave: the slabs of all faces joined, then cut to the prism."""
+    slabs = [presspull_core.slab(face, distance) for face in faces]
+    return abs(slabs[0].multiFuse(slabs[1:]).common(prism).Volume - piece.Volume) < 1e-6
+
+
 def main():
-    for check in (_read, _changed, _origins, _merge, _info):
+    for check in (_read, _changed, _origins, _merge, _info, _inside, _within):
         try:
             check()
         except Exception as exc:
