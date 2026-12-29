@@ -40,8 +40,11 @@ releases published under the old name (their tags are `sciforge-v...`).
 ### Fixed
 
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
-- **Paste New** makes a copy that is really independent. A Combine in it was still cut with the first component's tool body, so changing that
-  one changed the copy too. (A copy that you pasted before stays as it is: paste it again, or edit its Combine and pick its own tool body.)
+- **Copies of a component are really independent** (Paste New, Insert, Break Link, a paste into another design). A Combine in the copy was
+  still cut with the first component's tool body, a Move changed in the copy moved the first component's bodies too, and switching a suppressed
+  step on in the copy switched the first one's on. A Combine that an earlier version pasted this way stays as it is, and its step in the
+  timeline has a yellow mark that says what to pick.
+- **Save Copy As** works for a component with a pattern of bodies, or a sketch of its own, in it.
 - **Deleting a body or a component that cut another part** (Combine) leaves that cut as it is. It could change without a word.
 - **Closing a design while a sketch is open** finishes the sketch first. The file could keep the part as it was before your last change.
 - **Opening several designs at once** left steps that wait to be computed waiting in some of them.
