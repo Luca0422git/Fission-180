@@ -164,8 +164,8 @@ def show_groups(on):
         recolour(doc)
 
 
-def recolour(doc):
-    for obj in doc.Objects:
+def recolour(doc, among=None):
+    for obj in doc.Objects if among is None else among:
         if mesh.is_mesh(obj) and len(getattr(obj, "FaceGroups", []) or []):
             mesh.apply_colours(obj)
 
@@ -206,6 +206,7 @@ try:
     # a design keeps the colours as they were when it was saved: opened, it shows them as the
     # switch stands now
     doc_opened.on_opened(recolour)
+    doc_opened.on_copied(recolour)
 except Exception as _exc:  # pragma: no cover - only without FreeCAD
     warn("face group colours: %s" % _exc)
 

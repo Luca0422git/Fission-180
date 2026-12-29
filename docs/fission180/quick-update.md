@@ -57,7 +57,9 @@ Without the installer: close Fission 180, delete `<your Fission 180>\Mod\Fission
 after Fission 180 quits: `install_update.ps1 -Target <Fission 180 folder> -WaitPid <Fission 180's process>
 -Restart -Quiet`. It waits for Fission 180 to end, does the steps above without asking anything,
 puts the old version back and shows one message with the log's path if something fails, and
-starts Fission 180 again when it is done. The log is `install_update.log` next to the script, in
+starts Fission 180 again when it is done. Before that it lets Fission 180's own Python compile the
+new files (`compile_bundle.py`, a few seconds): in `C:\Program Files` a normal start may not save
+them, so each start compiled them again. The log is `install_update.log` next to the script, in
 `%APPDATA%\Fission180\Fission180\updates\<version>\module`.
 
 The .cmd already starts PowerShell with permission to run the script. The manual equivalent:

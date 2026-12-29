@@ -409,9 +409,8 @@ is linked on Android too, so NEEDED says `libpython3.11.so`.
 - **The RGBA8 fallback's colours** (2.5 step 3): by the OpenXR specification the runtime reads a
   non-sRGB picture as linear, so Coin's display colours in RGBA8 may show lighter than in sRGB with the
   encoding off. The PC has the same fallback (it is only used when a runtime offers no sRGB format).
-- The Quest-only `XR_KHR_android_thread_settings` (telling the runtime which thread draws) was left out:
-  Fission's drawing thread is also Qt's and Python's main thread, and what the runtime's priority change
-  does to it can only be judged on the headset (W7).
+- ~~The Quest-only `XR_KHR_android_thread_settings` (telling the runtime which thread draws) was left out.~~
+  In since 0.1.0-beta.7.1, with the headset's speed levels: section 10.
 
 ## 9. The verifier's findings (2026-12-14) and what was done
 
@@ -422,3 +421,30 @@ is linked on Android too, so NEEDED says `libpython3.11.so`.
 | An odd format list left `formats[0]`: sRGB without write control (washed out, `GL_INVALID_ENUM`) or a depth format | `xr_format.h`: sRGB only with write control, else RGBA8 / RGB10_A2, else sRGB with the encoding on (no disable call), else VR does not start; logged with `[Fission 180]` and named in the start message (2.5 step 3) | `tests/test_xr_format.cpp`: 9 PASS |
 | Section 7: the one-state rule was worded as "before VR starts" only | Section 7 (and 2.3, "In plain words"): any Coin drawing through gl4es in another context at any time, before, during or after VR | this document |
 | Build against the prefix's Python, gl4es and Coin; gate; PC unchanged | built and gated against the prefix (section 4); PC: preprocessed source and stripped objects identical, `xr_check.sh` passed (section 3) | sections 3, 4, 5 |
+
+## 10. How fast the headset runs Fission (2026-12-29)
+
+Before, Fission asked the Quest for nothing: it ran at the levels an app gets that says nothing, and
+the runtime did not know which of its threads the pictures wait for. The module now offers two calls
+(`Fission180XR.performance`, `Fission180XR.declare_thread`; both False on the PC), and Python decides
+(`fission180/vr_speed.py`), so a patch release can change the choice without a new build:
+
+| What | When | How |
+|-|-|-|
+| the thread that draws (Qt's and Python's own) is "main" and "renderer" | VR starts | `XR_KHR_android_thread_settings` |
+| the processor at the level it can hold (`SUSTAINED_HIGH`) | VR starts | `XR_EXT_performance_settings` |
+| the processor faster still (`BOOST`) | while Fission computes (`busy.py`), and 0.6 s after | the same |
+| one processor level more, one of the graphics chip less (Quest 3, 3S) | always | the manifest: `com.oculus.trade_cpu_for_gpu_amount` -1 |
+
+What was asked is told again whenever the headset begins the session anew (put back on, back from
+Meta's menu). The start message says whether the runtime has both ("speed levels", "thread kinds").
+
+Where the numbers come from: Meta's pages "CPU and GPU levels" and "Boosting CPU and GPU levels", read
+through a web search's excerpts only (Meta's site cannot be reached from here): Quest 3 and 3S level 4
+is 1.92 GHz, 5 is 2.05 GHz, 6 is 2.36 GHz; a boost lasts at most 45 seconds and a fifth of the time, and
+is refused when the headset is hot or saves its battery. Dual-core mode (`com.oculus.dualcorecpuset`)
+is for the Quest 2 and Pro only and takes cores away: not used, FreeCAD meshes on several.
+
+**Not measured**: none of this can be tried without a headset. What to look at there: the seconds a big
+design takes to open and to recompute, the late pictures of the status line with a long menu open, the
+heat after half an hour.

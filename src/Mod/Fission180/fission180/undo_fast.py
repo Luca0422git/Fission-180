@@ -1194,7 +1194,7 @@ def settle_without_rebuild(doc, sketch=None):
     if _observer["app"] is None:
         return False
     try:
-        from . import moved_parts
+        from . import instances, moved_parts
 
         led = _ledgers.get(doc.Name)
         if moved_parts.settle_history(doc):  # (components were put back, nothing more)
@@ -1275,6 +1275,7 @@ def settle_without_rebuild(doc, sketch=None):
                     obj.touch()  # (the caller's recompute rebuilds the design as before)
             stats["rebuilt"] += 1
             return False
+        instances.note_put_back(doc, restored)
         led.settled_at = led.seq
         stats["skipped"] += 1
         return True

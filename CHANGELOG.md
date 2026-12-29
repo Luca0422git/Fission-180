@@ -8,6 +8,32 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.1
+
+**A faster engine.** This time the compiled part underneath, FreeCAD itself, was made quicker as well: what could not be reached with the small updates.
+
+### Fixed: slow in big designs
+
+- **Computing** a big design again takes a few seconds less: a shape is no longer kept and turned into triangles twice, and what is asked at every
+  step is asked once.
+- **Opening** a big design is quicker, and it needs less memory: a body and its last step are one shape again, and hidden sketches are drawn when you show
+  them.
+- **Moving the mouse** over a very big design costs about half the work it did.
+- **Turning a design with many hidden steps** costs less: what is hidden is no longer walked through for every picture.
+- **Paste New** of a big component is about three times as fast: its steps are no longer computed again.
+- **Sketches with hundreds of lines** are solved up to five times as fast.
+- **Drawings:** a sheet with many edges is laid out and drawn sooner.
+- Buttons and menus are no longer checked again and again while a design is being computed.
+
+### Fixed
+
+- A fillet or a sketch put on a brand-new edge or face no longer loses it when an earlier step is changed.
+
+### On the Quest
+
+- **The headset is asked for more processor speed**, and for its fastest while Fission computes. Until now Fission left it to the
+  headset. The battery may empty somewhat sooner. This could not be measured without a Quest: please say whether it feels smoother.
+
 ## 0.1.0-beta.7.0.5
 
 **Big designs, fourth round:** the headset, Undo and Redo while you sketch, assemblies, drawings and STEP files. Only Fission 180's own files changed.
@@ -16,6 +42,12 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **Shell:** on some parts a wall that could not be made properly closed the whole program. The dialog says now that this thickness does not work.
 
+### Fixed: slow to start
+
+- **Every start of an installed Fission 180 on Windows** (and of the AppImage after a patch release) prepared about a thousand of its files anew,
+  because it may not save them in `C:\Program Files`: 5 of the 8 seconds of computing a start takes. The installer and Update now bring them ready
+  made. The first start after this update is quicker already.
+
 ### Fixed: slow in the headset (Quest and PC)
 
 - **Quest and phone: the parts of a design stay on the graphics chip.** Until now every triangle was sent to it again for each eye, in every picture
@@ -23,15 +55,19 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **A jerk every few seconds in a big design.** VR looked through the whole design for handles and sizes each time something in it had changed, a tenth of a
   second on a fast PC. It looks only at what changed now. The browser and the timeline did much the same behind the scenes; they look at a few rows at
   a time now, which helps on the desktop as well.
+- **Moving, turning and scaling a big design with the grips** costs a tenth of the work: Fission no longer looks for what the laser is on while the
+  design is on its way, only when it comes to rest or you press a button.
 - **Pointing at the design with the laser** costs about half as much in a design with many sketches.
 - **A big sketch open in the headset** costs less in each picture: its dimensions are looked at only when something changed.
+- **After a change to a big design** the headset's picture no longer jerks when the laser points past the parts.
 
 ### Fixed: slow in big designs
 
 - **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time. An app
   that asks for something else while a long step is still being calculated is told how to wait for that step.
 - **Inserting or deriving a design with many bodies** is quicker.
-- **Animating, driving or dragging a joint** in a big assembly runs smoother.
+- **Animating, driving or dragging a joint** in a big assembly runs smoother: a part that moves no longer makes Fission look through the design for
+  decals, drawings and analyses.
 - **With contact on,** the first drag, Drive Joints, Animate and motion studies in a big assembly start much sooner, show how far they are and can
   be cancelled.
 - **Display Component Colors** switches at once in a big assembly, and a Section Analysis cuts the coloured faces too.
@@ -39,7 +75,13 @@ releases published under the old name (their tags are `sciforge-v...`).
   a half seconds in a big design, where it took up to half a minute. The first `Ctrl+Z` after Finish Sketch no longer does either.
 - **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
   to from another one, nor after a sketch was only opened and closed. Undoing a step of many parts, and hiding a component, are quicker too.
+- **Undo and Redo after a paste:** once something was pasted, inserted or derived, every `Ctrl+Z` and `Ctrl+Y` until you closed the design computed
+  all of it again. They stay quick now.
+- **OK in a long session:** after a number of undone edits, every OK built linked copies of parts that had not changed. Not any more.
+- **Combine, and an Extrude that joins or cuts,** no longer checks finished forms before it needs to.
 - **Changing an early step** in a design with many sketches is computed quicker.
+- **The browser and the timeline** do less work after OK, Cancel and Undo, and while nothing happens. A step that fails without FreeCAD saying so
+  shows its error in the timeline now.
 - **Deleting a step whose face another sketch was drawn on** no longer builds everything after it twice.
 - **The Hole dialog** in a design with many bodies: the window answers while the other bodies are worked out.
 - **Shell** looks for the thickest wall that fits beside the window: you can go on or cancel meanwhile. It does not find it sooner.

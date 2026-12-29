@@ -415,6 +415,8 @@ class _HealthWatch:
     closes (a new one can reuse its name), undoes, redoes or is made. The note no longer
     needs the mesh's area added up on every browser read to tell a changed mesh."""
 
+    slotChangedObjectProperties = ("Mesh", "FaceGroups")
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop == "Mesh":

@@ -6140,6 +6140,8 @@ class _DeleteWatch:
         if prop == "Meta":
             forget_marker(doc)
 
+    slotChangedObjectProperties = ("Tip", "Group", ROLLS_PROP, "Fission180Timeline", MARKER_PROP)
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop in ("Tip", "Group", ROLLS_PROP, "Fission180Timeline", MARKER_PROP):

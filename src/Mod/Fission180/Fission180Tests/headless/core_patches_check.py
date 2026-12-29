@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54), in
-real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54 and
+#58), in real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
 ... stock program": two of them would end or freeze it. Which program this is, is asked without any
@@ -13,6 +13,9 @@ Prints "core patches OK|BAD|SKIP <what>" per check, "core patches start <what>" 
 """
 
 import math
+import os
+import sys
+import tempfile
 
 import FreeCAD as App
 import Part
@@ -754,6 +757,22 @@ def middle_of_a_view():
     )
 
 
+def _said(call):
+    """(what call() returns, what the program wrote to its error output meanwhile)."""
+    sys.stderr.flush()
+    kept = os.dup(2)
+    with tempfile.TemporaryFile() as told:
+        os.dup2(told.fileno(), 2)
+        try:
+            result = call()
+        finally:
+            sys.stderr.flush()
+            os.dup2(kept, 2)
+            os.close(kept)
+        told.seek(0)
+        return result, told.read().decode(errors="replace")
+
+
 def copies_are_exact():
     """#50: a copy (Paste New, Duplicate) went through text, 16 digits of each number: its shapes were
     nearly the same. As they are in memory, they are the same to the last bit, and quicker."""
@@ -771,8 +790,9 @@ def copies_are_exact():
     body.BaseFeature = doc.Rounded
     doc.recompute()
     originals = [doc.Empty, doc.Rounded, doc.Several, body, body.Tip]
-    copies = doc.copyObject(originals, False)
+    copies, told = _said(lambda: doc.copyObject(originals, False))
     _print(len(copies) == len(originals), "copies: as many as asked for")
+    _print("failed" not in told.lower(), "copies: an empty shape is no error (%s)" % " ".join(told.split())[:200])
     _print(copies[0].Shape.isNull(), "copies: an object without a shape")
     _print(
         copies[3].Tip == copies[4] and copies[4].BaseFeature == copies[1],
@@ -995,6 +1015,82 @@ def _turned(parts, turn):
         yield copy
 
 
+class _Unreadable:
+    @property
+    def slotChangedObjectProperties(self):
+        raise RuntimeError("not today")
+
+
+def _observer(heard, name, kind=object, **wanted):
+    """An observer that writes down (its name, before or after, object, property) in `heard`."""
+
+    class Observer(kind):
+        def slotBeforeChangeObject(self, obj, prop):
+            heard.append((name, "before", obj.Name, prop))
+
+        def slotChangedObject(self, obj, prop):
+            heard.append((name, "after", obj.Name, prop))
+
+    for attr, names in wanted.items():
+        setattr(Observer, attr, names)
+    return Observer()
+
+
+def observers_name_their_properties():
+    """#58: an observer that says which properties it wants hears of these, one that does not hears
+    of all, in the order they were added."""
+    after, before = "slotChangedObjectProperties", "slotBeforeChangeObjectProperties"
+    heard = []
+    names = ["Placement", "Visibility", "Mine"]
+    some = _observer(heard, "some", **{after: names, before: ("Placement",)})
+    every = _observer(heard, "every")
+    label = _observer(heard, "label", **{after: {"Label2"}, before: (n for n in ["Label2"])})
+    nothing = _observer(heard, "nothing", **{after: ["Label"], before: ["Label"]})
+    wrong = [
+        _observer(heard, "number", **{after: 5, before: 5}),
+        _observer(heard, "one string", **{after: "Label2", before: "Placement"}),
+        _observer(heard, "not all strings", **{after: ["Label2", 5], before: [None]}),
+        _observer(heard, "an empty list", **{after: [], before: ()}),
+        _observer(heard, "cannot be read", _Unreadable),
+    ]
+    order = [some, every, label, nothing] + wrong
+    doc = App.newDocument("Heard")
+    part = doc.addObject("App::Part", "Part")
+    part.addProperty("App::PropertyInteger", "Mine")
+    _added, told = _said(lambda: [App.addDocumentObserver(one) for one in order])
+    knows = built("2026/12/29 19:00")
+    warned = told.count("called for all of them")
+    _print(warned == 9 or not knows, "observers: a wrong list is said (%d of 9)" % warned)
+    try:
+        names.append("Label2")  # (read when it was added: no longer asked for)
+        choosy = ["some", "label", "nothing"]
+        everyone = ["some", "every", "label", "nothing", "number", "one string", "not all strings"]
+        everyone += ["an empty list", "cannot be read"]
+
+        def check(prop, value, *told_of):
+            """Sets it; told_of: which of the choosy ones hear of it before, and after."""
+            heard.clear()
+            setattr(part, prop, value)
+            for when, more in zip(("before", "after"), told_of):
+                asked = [name for name, *what in heard if what == [when, "Part", prop]]
+                want = [
+                    name for name in everyone if name not in choosy or name in more or not knows
+                ]
+                _print(asked == want, "observers: %s %s a change (%s)" % (prop, when, asked))
+
+        check("Placement", App.Placement(V(1, 2, 3), App.Rotation()), ["some"], ["some"])
+        check("Label2", "said", ["label"], ["label"])
+        check("Visibility", not part.Visibility, [], ["some"])
+        check("Mine", 7, [], ["some"])
+    finally:
+        for one in order:
+            App.removeDocumentObserver(one)
+    heard.clear()
+    part.Label2 = "no more"
+    _print(heard == [], "observers: none hears anything once it is taken off")
+    App.closeDocument(doc.Name)
+
+
 CASES = (
     identity,
     straight_splines,
@@ -1013,6 +1109,7 @@ CASES = (
     solids_inside_out,
     names_of_copies,
     names_from_the_start,
+    observers_name_their_properties,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

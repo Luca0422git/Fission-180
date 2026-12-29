@@ -29,8 +29,14 @@
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <map>
 #include <sstream>
+#include <utility>
 #include <vector>
+
+#if defined(__ANDROID__)
+#include <unistd.h>  // gettid()
+#endif
 
 namespace Fission180XR
 {
@@ -201,6 +207,8 @@ public:
     bool wait(FrameInput& frame, bool& begun, std::string& message);
     bool render(std::string& message);
     bool haptic(int hand, double seconds, double amplitude);
+    bool performance(const std::string& domain, const std::string& level);
+    bool declareThread(const std::string& kind);
     void info(SessionInfo& out) const;
     void destroy();
     std::string status() const;
@@ -242,6 +250,9 @@ private:
     void dropPassthrough(const char* why);
     void passthroughChanged(XrPassthroughStateChangedFlagsFB flags);
     bool showRoom(bool show);
+    bool tellLevel(int domain);
+    bool tellThread(XrAndroidThreadTypeKHR kind, uint32_t thread);
+    void tellAll();
 #endif
 
     XrInstance _instance = XR_NULL_HANDLE;
@@ -293,6 +304,13 @@ private:
     bool _touchProExt = false;    // XR_FB_touch_controller_pro (Quest Pro's controllers)
     bool _touchPlusExt = false;   // XR_META_touch_controller_plus (Quest 3 / 3S controllers)
     bool _passthroughExt = false;
+    bool _levelsExt = false;      // XR_EXT_performance_settings
+    bool _threadsExt = false;     // XR_KHR_android_thread_settings
+    XrPerfSettingsLevelEXT _levels[2] = {XR_PERF_SETTINGS_LEVEL_MAX_ENUM_EXT,   // the processor's,
+                                         XR_PERF_SETTINGS_LEVEL_MAX_ENUM_EXT};  // the graphics chip's (max: not said)
+    std::vector<std::pair<XrAndroidThreadTypeKHR, uint32_t>> _threads;  // what declareThread() was told
+    PFN_xrPerfSettingsSetPerformanceLevelEXT _setLevel = nullptr;
+    PFN_xrSetAndroidApplicationThreadKHR _setThread = nullptr;
     bool _seeThrough = false;     // the real room can show where the background's alpha is under 1
     XrPassthroughFB _passthrough = XR_NULL_HANDLE;
     XrPassthroughLayerFB _passthroughLayer = XR_NULL_HANDLE;
@@ -365,6 +383,8 @@ bool Session::createInstance(std::string& message)
         _passthroughExt = _passthroughExt || is(XR_FB_PASSTHROUGH_EXTENSION_NAME);
         _touchProExt = _touchProExt || is(XR_FB_TOUCH_CONTROLLER_PRO_EXTENSION_NAME);
         _touchPlusExt = _touchPlusExt || is(XR_META_TOUCH_CONTROLLER_PLUS_EXTENSION_NAME);
+        _levelsExt = _levelsExt || is(XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME);
+        _threadsExt = _threadsExt || is(XR_KHR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME);
 #else
         if (std::strcmp(e.extensionName, XR_KHR_OPENGL_ENABLE_EXTENSION_NAME) == 0) {
             opengl = true;
@@ -390,7 +410,9 @@ bool Session::createInstance(std::string& message)
                                        XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME};
     for (auto [on, name] : {std::pair<bool, const char*> {_passthroughExt, XR_FB_PASSTHROUGH_EXTENSION_NAME},
                             {_touchProExt, XR_FB_TOUCH_CONTROLLER_PRO_EXTENSION_NAME},
-                            {_touchPlusExt, XR_META_TOUCH_CONTROLLER_PLUS_EXTENSION_NAME}}) {
+                            {_touchPlusExt, XR_META_TOUCH_CONTROLLER_PLUS_EXTENSION_NAME},
+                            {_levelsExt, XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME},
+                            {_threadsExt, XR_KHR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME}}) {
         if (on) {
             enable.push_back(name);
         }
@@ -427,6 +449,16 @@ bool Session::createInstance(std::string& message)
         _instance = XR_NULL_HANDLE;
         return fail("starting OpenXR (xrCreateInstance)", r, message);
     }
+#if defined(__ANDROID__)
+    if (_levelsExt) {
+        xrGetInstanceProcAddr(_instance, "xrPerfSettingsSetPerformanceLevelEXT",
+                              reinterpret_cast<PFN_xrVoidFunction*>(&_setLevel));
+    }
+    if (_threadsExt) {
+        xrGetInstanceProcAddr(_instance, "xrSetAndroidApplicationThreadKHR",
+                              reinterpret_cast<PFN_xrVoidFunction*>(&_setThread));
+    }
+#endif
     XrInstanceProperties props {XR_TYPE_INSTANCE_PROPERTIES};
     if (XR_SUCCEEDED(xrGetInstanceProperties(_instance, &props))) {
         std::ostringstream s;
@@ -1075,7 +1107,8 @@ bool Session::create(SoNode* room, unsigned int cacheContext, double resolutionS
                                           : "no see-through")
       << ", hand tracking " << (_handTrackingExt ? "available" : "not offered (controllers only)")
       << ", floor from " << (_worldType == XR_REFERENCE_SPACE_TYPE_LOCAL ? "a guess (the headset gives none)" : "the headset")
-      << ", picture format " << _formatName << "; "
+      << ", picture format " << _formatName
+      << ", speed levels " << (_setLevel ? "yes" : "no") << ", thread kinds " << (_setThread ? "yes" : "no") << "; "
       << Android::glInfo();
 #else
     s << "VR session started on " << (_runtime.empty() ? std::string("the VR runtime") : _runtime) << ": "
@@ -1159,6 +1192,9 @@ void Session::handleEvents(std::string& message)
                 }
                 else {
                     _sessionRunning = true;
+#if defined(__ANDROID__)
+                    tellAll();
+#endif
                 }
             }
             else if (_state == XR_SESSION_STATE_STOPPING) {
@@ -1671,6 +1707,82 @@ bool Session::haptic(int hand, double seconds, double amplitude)
     return xrApplyHapticFeedback(_session, &info, reinterpret_cast<const XrHapticBaseHeader*>(&buzz)) == XR_SUCCESS;
 }
 
+#if defined(__ANDROID__)
+// Only the running session takes these; what is asked before it runs is told when it begins, and all
+// of it again when the headset begins it anew (put back on, back from Meta's menu).
+bool Session::tellLevel(int domain)
+{
+    const XrResult r = _setLevel(_session, domain == 0 ? XR_PERF_SETTINGS_DOMAIN_CPU_EXT : XR_PERF_SETTINGS_DOMAIN_GPU_EXT,
+                                 _levels[domain]);
+    if (XR_FAILED(r)) {
+        Android::log("%s level %d refused: %s", domain == 0 ? "processor" : "graphics", int(_levels[domain]),
+                     resultText(_instance, r).c_str());
+    }
+    return XR_SUCCEEDED(r);
+}
+
+bool Session::tellThread(XrAndroidThreadTypeKHR kind, uint32_t thread)
+{
+    const XrResult r = _setThread(_session, kind, thread);
+    Android::log("thread %u is of kind %d: %s", unsigned(thread), int(kind), resultText(_instance, r).c_str());
+    return XR_SUCCEEDED(r);
+}
+
+void Session::tellAll()
+{
+    for (int domain = 0; _setLevel && domain < 2; ++domain) {
+        if (_levels[domain] != XR_PERF_SETTINGS_LEVEL_MAX_ENUM_EXT) {
+            tellLevel(domain);
+        }
+    }
+    for (const auto& [kind, thread] : _threads) {
+        tellThread(kind, thread);
+    }
+}
+
+bool Session::performance(const std::string& domain, const std::string& level)
+{
+    static const std::map<std::string, XrPerfSettingsLevelEXT> levels {
+        {"savings", XR_PERF_SETTINGS_LEVEL_POWER_SAVINGS_EXT},
+        {"low", XR_PERF_SETTINGS_LEVEL_SUSTAINED_LOW_EXT},
+        {"high", XR_PERF_SETTINGS_LEVEL_SUSTAINED_HIGH_EXT},
+        {"boost", XR_PERF_SETTINGS_LEVEL_BOOST_EXT}};
+    const auto found = levels.find(level);
+    if (over || !_setLevel || found == levels.end() || (domain != "cpu" && domain != "gpu")) {
+        return false;
+    }
+    const int which = domain == "cpu" ? 0 : 1;
+    _levels[which] = found->second;
+    return !_sessionRunning || tellLevel(which);
+}
+
+bool Session::declareThread(const std::string& kind)
+{
+    static const std::map<std::string, XrAndroidThreadTypeKHR> kinds {
+        {"main", XR_ANDROID_THREAD_TYPE_APPLICATION_MAIN_KHR},
+        {"worker", XR_ANDROID_THREAD_TYPE_APPLICATION_WORKER_KHR},
+        {"renderer", XR_ANDROID_THREAD_TYPE_RENDERER_MAIN_KHR},
+        {"renderer worker", XR_ANDROID_THREAD_TYPE_RENDERER_WORKER_KHR}};
+    const auto found = kinds.find(kind);
+    if (over || !_setThread || found == kinds.end()) {
+        return false;
+    }
+    const auto thread = uint32_t(gettid());
+    _threads.emplace_back(found->second, thread);
+    return !_sessionRunning || tellThread(found->second, thread);
+}
+#else
+bool Session::performance(const std::string&, const std::string&)
+{
+    return false;
+}
+
+bool Session::declareThread(const std::string&)
+{
+    return false;
+}
+#endif
+
 void Session::info(SessionInfo& out) const
 {
     out.runtime = _runtime;
@@ -1950,6 +2062,19 @@ bool VrView::haptic(int hand, double seconds, double amplitude)
     return guarded("VR buzz", ignored, [&] { return _session->haptic(hand, seconds, amplitude); });
 }
 
+bool VrView::performance(const std::string& domain, const std::string& level)
+{
+    std::string ignored;
+    return _session != nullptr
+        && guarded("VR speed level", ignored, [&] { return _session->performance(domain, level); });
+}
+
+bool VrView::declareThread(const std::string& kind)
+{
+    std::string ignored;
+    return _session != nullptr && guarded("VR thread kind", ignored, [&] { return _session->declareThread(kind); });
+}
+
 bool VrView::info(SessionInfo& out) const
 {
     if (_session == nullptr || _session->over) {
@@ -2038,6 +2163,14 @@ void VrView::setBackground(double r, double g, double b, double a)
     _background[3] = clamp01(a);
 }
 bool VrView::haptic(int, double, double)
+{
+    return false;
+}
+bool VrView::performance(const std::string&, const std::string&)
+{
+    return false;
+}
+bool VrView::declareThread(const std::string&)
 {
     return false;
 }

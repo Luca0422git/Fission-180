@@ -289,6 +289,8 @@ class _Watch:
 
             warn("plane size: %s" % exc)
 
+    slotChangedObjectProperties = ("Placement", SIZE_PROP)
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop in ("Placement", SIZE_PROP) and obj.TypeId == "PartDesign::Plane":

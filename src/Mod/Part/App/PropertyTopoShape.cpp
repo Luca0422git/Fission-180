@@ -780,7 +780,11 @@ void PropertyPartShape::RestoreDocFile(Base::Reader& reader)
     std::string ver = _Ver;
 
     if (brep.hasExtension("bin")) {
-        shape.importBinary(reader);
+        // FISSION180: an empty shape is stored as nothing (see SaveDocFile()), which was read as a broken
+        // one here, with an error, and not when it was stored as text (core-patches.md #50)
+        if (reader.peek() != std::istream::traits_type::eof()) {
+            shape.importBinary(reader);
+        }
     }
     else {
         bool direct = App::GetApplication()

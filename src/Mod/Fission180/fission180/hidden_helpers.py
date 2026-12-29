@@ -58,10 +58,10 @@ def _ends_a_body(obj):
     return False
 
 
-def showing(doc):
-    """The hidden helpers of `doc` that show now."""
+def showing(doc, among=None):
+    """The hidden helpers of `doc` that show now (among: only these are looked at)."""
     out = []
-    for obj in list(getattr(doc, "Objects", []) or []):
+    for obj in list(getattr(doc, "Objects", []) or []) if among is None else among:
         try:
             if is_hidden_helper(obj) and (obj.Visibility or obj.ViewObject.Visibility):
                 out.append(obj)
@@ -70,12 +70,12 @@ def showing(doc):
     return out
 
 
-def hide_again(doc):
-    """Hide the helpers of `doc` that show; returns how many. A design that was not marked
+def hide_again(doc, among=None):
+    """Hide the helpers of `doc` that show (among: of these alone); returns how many. A design that was not marked
     as changed is not marked by it (nothing of the design changes). Never raises."""
     count = 0
     try:
-        found = showing(doc)
+        found = showing(doc, among)
         if not found:
             return 0
         gdoc = _gui_doc(doc)
@@ -111,5 +111,6 @@ def install():
             from . import doc_opened
 
             doc_opened.on_opened(hide_again)  # (adds it once)
+            doc_opened.on_copied(hide_again)  # (FreeCAD reads copies in as it reads a file)
     except Exception as exc:
         warn("hidden helpers: %s" % exc)

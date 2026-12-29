@@ -85,6 +85,11 @@ python -I ../../../tools/fission180/pivy/pivy_into_env.py package-list --env ../
 
 mv ${copy_dir} ${version_name}
 
+# FISSION180: ship Python's bytecode, as the Linux bundle does (docs/fission180/core-patches.md #24):
+# in "C:\Program Files" Python cannot save it, so every start compiled about 1450 modules (5 s).
+"${version_name}/bin/python.exe" -I ../../../tools/fission180/compile_bundle.py "${version_name}" \
+    || echo "Some Python files were left as source."
+
 
 # Sign the EXE, DLL, and PYD files (if we can access the Azure account for signing):
 set -euo pipefail

@@ -506,12 +506,13 @@ def _up_to_date(feature):
         return False
 
 
-def note_opened(doc):
+def note_opened(doc, among=None):
     """A design was opened: each copy in it that waits for nothing was built from what is there, as FreeCAD takes it
-    to be. (None of them knew: the first OK of a dialog built all the copies of the design again.)"""
+    to be. (None of them knew: the first OK of a dialog built all the copies of the design again.) among: only these
+    objects are looked at, copied in from elsewhere."""
     from .undo_fast import _up_to_date as _up_to_date_there
 
-    for part in components.of_type(doc, "App::Part"):
+    for part in components.of_type(doc, "App::Part") if among is None else among:
         if not is_instance(part):
             continue
         for feature, _body in copy_features(part):
@@ -522,6 +523,28 @@ def note_opened(doc):
                         _note_built(feature, inputs)
             except Exception:
                 continue
+
+
+def note_put_back(doc, names):
+    """An Undo or Redo put the shapes of the objects `names` back, and the design needs no computing (undo_fast): each
+    copy among them, or of a body among them, was built from what is there now. (It is kept only a few times what a
+    copy was built from. After more Undos than that no copy knew it any more, and each OK from then on built all the
+    copies whose part the marker had passed, though they had not changed; 2026-12-29.)"""
+    from .undo_fast import _up_to_date as _up_to_date_there
+
+    seen = set()
+    for obj in filter(None, map(doc.getObject, names)):
+        users = obj.InList if bodies.is_body(obj) else ()
+        for feature in [o for o in (obj, *users) if is_copy_feature(o) and o.Name not in seen]:
+            seen.add(feature.Name)
+            try:
+                if feature.Shape.isNull() or _up_to_date(feature) or not _up_to_date_there(doc, feature.Name):
+                    continue
+                inputs = _copy_inputs(feature)
+                if inputs is not None and _up_to_date_there(doc, feature.Source.Name):
+                    _note_built(feature, inputs)
+            except Exception:
+                continue  # (it counts as out of date: built again, as before)
 
 
 def _same_shape(a, b):
@@ -1191,11 +1214,13 @@ def paste_new(source, parent=components.KEEP, placement=None):
     doc = source.Document
     labels = [o.Label for o in components.list_components(doc)]
     before = {o.Name for o in doc.Objects}
-    from . import design_paste, design_sync
+    from . import design_paste, design_sync, kept_copies
 
-    copy = design_sync.copy_all(doc, [source])[0][0]
+    (copy,), names = design_sync.copy_all(doc, [source])
     # (FreeCAD copies the set of user parameters too: the copy followed that hidden second set, not Change Parameters)
     design_paste.merge_parameters(doc, doc, [o for o in doc.Objects if o.Name not in before])
+    pairs = [(doc.getObject(one), doc.getObject(made)) for one, made in names.items()]
+    kept_copies.keep([pair for pair in pairs if None not in pair])
     copy.Label = core.paste_new_label(source.Label, labels)
     components.mark(copy)
     where = components.container_of(source) if parent is components.KEEP else parent
@@ -1266,6 +1291,8 @@ class _Watch:
     def slotRecomputedDocument(self, doc):
         self._later(doc)
 
+    slotChangedObjectProperties = ("Label",)
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop == "Label" and components.is_component(obj) and not is_instance(obj):
@@ -1319,5 +1346,6 @@ def install_watch():
         from . import doc_opened
 
         doc_opened.on_opened(note_opened)
+        doc_opened.on_copied(note_opened)
         _WATCH["observer"] = _Watch()
         App.addDocumentObserver(_WATCH["observer"])

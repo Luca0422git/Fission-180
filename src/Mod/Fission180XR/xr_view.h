@@ -121,6 +121,15 @@ public:
     // A buzz on a controller (hand 0 left, 1 right). False when it could not be sent.
     bool haptic(int hand, double seconds, double amplitude);
 
+    // The Quest only (false elsewhere, and where the runtime has no such setting). Both are told to
+    // the runtime again each time the headset begins the session again, until stop().
+    // How fast domain ("cpu" or "gpu") should run: level "savings", "low", "high" (what it can hold)
+    // or "boost" (faster for a short while: a long computing).
+    bool performance(const std::string& domain, const std::string& level);
+    // What the calling thread does: "main", "worker", "renderer" or "renderer worker"
+    // (the runtime gives the first and the third a higher priority).
+    bool declareThread(const std::string& kind);
+
     // What the session is like; false (and nothing filled in) when VR is not running.
     bool info(SessionInfo& out) const;
 

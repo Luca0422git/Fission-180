@@ -217,6 +217,8 @@ class _Watch:
     def slotCreatedObject(self, obj):
         schedule(getattr(obj, "Document", None), obj)
 
+    slotChangedObjectProperties = ("Visibility",)
+
     def slotChangedObject(self, obj, prop):
         if prop == "Visibility":
             schedule(getattr(obj, "Document", None), obj)

@@ -87,7 +87,7 @@ def steps(doc):
 
 # -- when -----------------------------------------------------------------------------------------
 def wake(*_doc):
-    """Contact was switched on, a design was opened or a drag ended: look soon."""
+    """Contact was switched on, a design was opened, something was pasted or a drag ended: look soon."""
     if not App.GuiUp:
         return
     try:
@@ -196,6 +196,7 @@ def install():
     from . import doc_opened
 
     doc_opened.on_opened(wake)
+    doc_opened.on_copied(wake)
 
 
 try:
