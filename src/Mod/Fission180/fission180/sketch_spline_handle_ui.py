@@ -21,7 +21,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, handle_look, log, pointer, sketch_at_hand, ui_icon_path, warn
-from . import transactions
+from . import sketch_solved, transactions
 from . import sketch_spline_handle as model
 from .compat import QtCore
 
@@ -369,8 +369,7 @@ class Handles(QtCore.QObject):
                 line, spline = model.activate(sketch, spline, point)
             # Fusion: the fit points stay where they are while a handle is dragged
             first = len(sketch.Constraints)
-            for geo, _p in model.fit_points(sketch, spline):
-                sketch.addConstraint(Sketcher.Constraint("Block", geo))
+            sketch.addConstraint([Sketcher.Constraint("Block", geo) for geo, _p in model.fit_points(sketch, spline)])
             held = list(range(first, len(sketch.Constraints)))
             sketch.solve()
         except Exception:
@@ -394,8 +393,7 @@ class Handles(QtCore.QObject):
         sketch = self.session.sketch
         doc = sketch.Document
         try:
-            for i in sorted(drag["held"], reverse=True):
-                sketch.delConstraint(i)
+            sketch_solved.take_out(sketch, drag["held"])
             sketch.solve()
         except Exception as exc:
             warn("tangent handle drag: %s" % exc)

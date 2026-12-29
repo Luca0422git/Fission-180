@@ -67,7 +67,8 @@ def _roll(doc, tips, before, computed, back):
             for obj in marked:
                 if obj.Name not in made:
                     obj.purgeTouched()  # (something in it was hidden or shown)
-            again = _bodies_alone(doc, rolled, waited, computed)
+            with ops.marker_stays(doc):
+                again = _bodies_alone(doc, rolled, waited, computed)
             for obj in _to_compute(doc):
                 # (FreeCAD names the faces picked on a body anew in all links to it as the body gets its shape: a joint
                 # reads its own at once, and what else is on these bodies waits with the steps after the marker)

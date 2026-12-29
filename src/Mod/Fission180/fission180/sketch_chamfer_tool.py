@@ -925,7 +925,7 @@ class SketchChamfer(draw.DrawTool):
             if ends & on_corner:
                 spec = from_corner(c, on_corner, picks)
                 expression = cut_tools._expression(sketch, index, c.Name)
-                sketch.delConstraint(index)
+                sketch.delConstraint(index, True)  # (solved below, once the shape is cut)
                 if spec is None:
                     if not joint_of(c, on_corner, picks):  # (the chamfer line joins them now)
                         dropped.append(c.Type)

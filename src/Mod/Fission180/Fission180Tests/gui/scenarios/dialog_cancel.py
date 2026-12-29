@@ -133,6 +133,17 @@ def new_look():
 new_look.done, new_look.done_what = lambda: key() is None, "one Undo takes the look away"
 
 
+class Listed:
+    """The bodies module as the dialog sees it: how often does it ask for the list of bodies?"""
+
+    def __init__(self, bodies):
+        self.bodies, self.times = bodies, 0
+
+    def __getattr__(self, name):
+        self.times += name == "solid_bodies"
+        return getattr(self.bodies, name)
+
+
 def weigh_in_pieces():
     """The masses of a big design come a few at a time: here each turn weighs one body."""
     from fission180 import material_ui
@@ -141,6 +152,7 @@ def weigh_in_pieces():
     Gui.runCommand("Fission180_PhysicalMaterial")
     said = dialog().masses.text()
     h.check("the dialog is there before every mass is", "more: being worked out" in said, said)
+    keep["bodies"], material_ui.bodies = material_ui.bodies, Listed(material_ui.bodies)
 
 
 def weighed():
@@ -149,6 +161,13 @@ def weighed():
 
 
 weigh_in_pieces.done, weigh_in_pieces.done_what = weighed, "both masses"
+
+
+def listed_once():
+    from fission180 import material_ui
+
+    times, material_ui.bodies = material_ui.bodies.times, keep["bodies"]
+    h.check("the bodies are not listed again for each piece", times == 0, times)
 
 
 def end():
@@ -167,7 +186,7 @@ steps += [opens("menu"), give] + closes("OK", "Appearance with a look given") + 
 for name in OTHERS:
     quiet = [opened_quietly] if name in ("Fission180_PhysicalMaterial", "Fission180_Move") else []
     steps += [opens(name)] + quiet + closes("Cancel", name[11:])
-steps += [weigh_in_pieces] + closes("Cancel", "Physical Material")
+steps += [weigh_in_pieces, listed_once] + closes("Cancel", "Physical Material")
 steps += ws.leg("menu_render", lambda: ws.menu("render"), "render")
 steps += [opens("Appearance")] + closes("Cancel", "Appearance in Render")
 from fission180 import render  # noqa: E402

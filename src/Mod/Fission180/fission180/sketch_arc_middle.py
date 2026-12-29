@@ -245,9 +245,7 @@ def _hold(sketch, point, arc, move):
     unmet = any(abs(sketch.calculateConstraintError(i)) > TOLERANCE for i in added)
     if (code != 0 and code_before == 0) or unmet or bad & set(added):
         # everything taken back: ours, then the helpers
-        for i in reversed(added):
-            if i < len(sketch.Constraints):
-                sketch.delConstraint(i)
+        sketch_solved.take_out(sketch, [i for i in added if i < len(sketch.Constraints)])
         if len(sketch.Geometry) > first_geo:
             sketch.delGeometries(list(range(first_geo, len(sketch.Geometry))))
         sketch_solved.solve(sketch)

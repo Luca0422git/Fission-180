@@ -14,12 +14,12 @@ change reaches:
 - what it uses directly, now and when last looked at (a row that names what uses it);
 - with a component, a body or an origin: everything in it (which component a thing is in).
 
-A new shape, a body's other last step or an eye (NEAR) reaches less: the object, what it uses, the bodies and
+A new shape, a body's other last step, an eye or a number (NEAR) reaches less: the object, what it uses, the bodies and
 components it is in, and what uses one of these directly. Whatever is computed from the new shape says so itself
 as it is computed, and as long as it is not (a dialog holds the steps after the marker) it reads as it did. With
 them reaching everything built on them, the marker going to an early step to edit it made both panels read
-hundreds of steps five times over (2026-12-29). An eye (EYES) says nothing of a step at all: readers that say `eyes=False`
-do not hear of it.
+hundreds of steps five times over (2026-12-29). An eye (EYES) says nothing of a step at all: readers that say
+`eyes=False` do not hear of it.
 
 An error is a state FreeCAD sets without telling anyone: which objects are in error is looked
 up at each question. As a last safety a reader drops a part of what it keeps now and then
@@ -42,6 +42,12 @@ OWN = frozenset(
 EYES = frozenset(("Visibility", "Fission180RolledHidden", "Fission180RolledShown"))
 # These change nothing about what is built on the object until that is computed itself
 NEAR = EYES | {"Shape", "AddSubShape", "SuppressedShape", "PreviewShape", "_ElementMapVersion", "Tip"}
+# Nor does a plain number of a step: a distance typed in a dialog, for each value typed
+NUMBERS = frozenset(
+    "App::Property" + kind
+    for kind in ("Length", "Distance", "Angle", "Float", "FloatConstraint", "Quantity", "QuantityConstraint",
+                 "Integer", "IntegerConstraint", "Percent")  # fmt: skip
+)
 _NEAR, _FAR, _DEEP = 0, 1, 2  # how far a change reaches: NEAR; all that is built on it; and all that is in it
 TYPE = "Fission180Type"  # what Fission 180 calls the step (bodies.mark)
 # The design's own switch that each of its bodies reads (direct.is_direct). Its object is made with the first note
@@ -127,13 +133,20 @@ def changed(obj, prop=None):
             _log(doc.Name).typed = None
         if prop == "Visibility" and obj.TypeId == "App::Origin":
             far = _DEEP
-        elif prop in NEAR:
+        elif prop in NEAR or (prop is not None and _a_number(obj, prop)):
             far = _NEAR
         else:
             far = _FAR if prop in OWN else _DEEP
         _log(doc.Name).changed(obj.Name, far, eye=prop in EYES)
     except Exception:
         pass
+
+
+def _a_number(obj, prop):
+    try:
+        return obj.TypeId not in HOLDERS and obj.getTypeIdOfProperty(prop) in NUMBERS
+    except Exception:
+        return False  # (taken away)
 
 
 def created(obj=None, *_args):
@@ -372,6 +385,26 @@ class Kept:
         else:
             for name in names:
                 self._of.get(doc_name, [None, {}])[1].pop(name, None)
+
+
+class Same:
+    """The last answer to a question about a design, given again as long as it is worked out from the same."""
+
+    def __init__(self):
+        self._of = {}  # design -> {question: (what it was worked out from, the answer)}
+        _KEEPERS.append(self)
+
+    def ask(self, doc, what, work, question=None):
+        held = self._of.setdefault(doc.Name, {})
+        if question not in held or held[question][0] != what:
+            held[question] = what, work()
+        return held[question][1]
+
+    def forget(self, doc_name=None):
+        if doc_name is None:
+            self._of.clear()
+        else:
+            self._of.pop(doc_name, None)
 
 
 class Once:

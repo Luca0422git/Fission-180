@@ -86,6 +86,10 @@ def _add_to_page(page, view, x=None, y=None):
     page.addView(view)
     view.X = x
     view.Y = y
+    if App.GuiUp and is_view(view):
+        from . import drawing_ui
+
+        drawing_ui.look_at_birth(view)
 
 
 def _get(obj, name, default=""):
@@ -290,27 +294,11 @@ def centre_of(view):
         except Exception as exc:
             log("section centre of %s: %s" % (getattr(view, "Label", "?"), exc))
     try:
-        import Part
+        from . import drawing_box
 
-        from . import bodies
-
-        shapes = []
-        for src in getattr(view, "Source", []):
-            if not alive(src):
-                continue
-            try:
-                shape = bodies.global_shape(src)
-            except Exception:
-                shape = src.Shape.copy()
-            if not shape.isNull():
-                shapes.append(shape)
-        if shapes:
-            x, y, d = axes_of(view)
-            matrix = App.Matrix(
-                x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, d[0], d[1], d[2], 0, 0, 0, 0, 1
-            )
-            local = Part.makeCompound(shapes).transformed(matrix, True)
-            box = local.optimalBoundingBox(False, False)
+        x, y, d = axes_of(view)
+        box = drawing_box.seen_along([s for s in getattr(view, "Source", []) if alive(s)], (x, y, d))
+        if box is not None:
             c = box.Center
             return core.to_model((x, y, d), (d[0] * c.z, d[1] * c.z, d[2] * c.z), c.x, c.y)
     except Exception as exc:
@@ -957,31 +945,11 @@ def model_extent(sources, axes):
     that was moved counted where it was made. The automatic scale came out too big and the
     automatic views lay on one another: book parity report, chapter 10.)"""
     try:
-        import Part
+        from . import drawing_box
 
-        from . import bodies
-
-        shapes = []
-        for src in sources:
-            if not alive(src):
-                continue
-            try:
-                shape = bodies.global_shape(src)
-            except Exception:
-                shape = src.Shape.copy()
-            if not shape.isNull():
-                shapes.append(shape)
-        if shapes:
-            x, y, d = axes
-            matrix = App.Matrix(
-                x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, d[0], d[1], d[2], 0, 0, 0, 0, 1
-            )
-            box = Part.makeCompound(shapes).transformed(matrix, True).optimalBoundingBox(False)
-            return (
-                max(1e-3, box.XLength),
-                max(1e-3, box.YLength),
-                max(1e-3, box.ZLength),
-            )
+        box = drawing_box.seen_along([s for s in sources if alive(s)], axes)
+        if box is not None:
+            return max(1e-3, box.XLength), max(1e-3, box.YLength), max(1e-3, box.ZLength)
     except Exception as exc:
         log("model extent: %s" % exc)
     return 10.0, 10.0, 10.0

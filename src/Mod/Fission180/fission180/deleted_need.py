@@ -34,7 +34,8 @@ def _steps(doc):
     """{name: (shown name, cannot be built)} of the timeline's steps."""
     from . import timeline_ops
 
-    return {i.name: (i.display, i.status == "error") for i in timeline_ops.timeline(doc).items}
+    # (as the timeline under the view reads it: what it read last is still there, and it shows what is read here)
+    return {i.name: (i.display, i.status == "error") for i in timeline_ops.timeline(doc, deps=False).items}
 
 
 @contextlib.contextmanager

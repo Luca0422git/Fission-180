@@ -32,7 +32,7 @@ class ChangeLog(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"change log check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-3000:])
-        self.assertGreaterEqual(int(done.group(1)), 60, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 180, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"change log check BAD (.*)", self.output), [])

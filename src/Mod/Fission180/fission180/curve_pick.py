@@ -473,6 +473,10 @@ class PathHandle(BoxCarrier):
     def dragging(self):
         return self._drag
 
+    def moving(self):
+        """Dragged, or let go and its last place not told yet (_poll)."""
+        return self._drag or self._released
+
     def busy(self, seconds=0.6):
         return self._drag or time.time() - self._last_event < seconds
 
