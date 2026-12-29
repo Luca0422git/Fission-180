@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180 killed at thirteen moments, and what a person finds afterwards (never-lose-work,
+"""Fission 180 killed at fifteen moments, and what a person finds afterwards (never-lose-work,
 2026-12-22).
 
 For each moment a second Fission 180 (Fission180Tests/gui/lose_kill_child.py) saves Bracket 40
@@ -33,10 +33,12 @@ MOMENTS = {
     "stage_half": (2000, [2500], [2000]),
     "stage_whole": (2000, [2500], [2000]),
     "between_names": (2000, [2500], [2000]),
+    "not_packed": (2000, [2500], [2000]),
     "saved_no_version": (2500, [], [2000]),
     "version_half": (2500, [], [2000]),
     "version_no_index": (2500, [], [2000]),
     "recovery_half": (2000, [2500], [2000]),
+    "recovery_not_packed": (2000, [2500], [2000]),
     "in_a_dialog": (2000, [2500], [2000]),
     "in_a_sketch": (2000, [2500], [2000]),
     "in_a_recompute": (2000, [2500], [2000]),

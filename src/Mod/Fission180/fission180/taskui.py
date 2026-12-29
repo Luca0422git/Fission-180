@@ -2420,6 +2420,8 @@ def _end_transaction(doc, abort=False):
         preview._parameters_ended(doc, ok=True)  # an unused one it made goes, in this step
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         preview.catch_up(doc)  # the steps after the marker waited: rebuilt in this undo step
+        if edit_rollback.give_up(doc):
+            return
         if preview._bakes(doc):
             return
     if abort:
@@ -2955,12 +2957,12 @@ class Panel:
 
     @busy.says(lambda self: _words_for(self, "putting the design back"))
     def reject(self):
-        from . import preview
+        from . import preview, undo_fast
 
         self._timer.stop()
         self.cleanup()
         _end_transaction(self.doc, abort=True)
-        if not preview.nothing_changed(self.doc):
+        if not undo_fast.after_cancel(self.doc) and not preview.nothing_changed(self.doc):
             self.doc.recompute()
         self._close()
         return True
@@ -3031,7 +3033,7 @@ class Panel:
             # dialog that closed its step itself still gets the marker back after an edit
             from . import edit_rollback, preview
 
-            edit_rollback.restore(self.doc)
+            edit_rollback.restore(self.doc, always=True)
             if preview.holding(self.doc):
                 preview.catch_up(self.doc)
         except Exception as exc:

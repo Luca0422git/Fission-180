@@ -2182,11 +2182,11 @@ def _pattern_sizes(obj):
     return pattern_sizes if pattern_sizes.rows(obj) is not None else None
 
 
-def feature_rows(doc):
-    """The model parameter rows of every step that is no sketch, in the timeline's order,
-    each with "step": the object it is listed under (model_names numbers them)."""
+def feature_rows(doc, objs=None):
+    """The model parameter rows of every step that is no sketch (or of `objs`), in the timeline's
+    order, each with "step": the object it is listed under (model_names numbers them)."""
     rows = []
-    for obj in doc.Objects:
+    for obj in doc.Objects if objs is None else objs:
         if obj.TypeId == "Sketcher::SketchObject":
             continue
         try:

@@ -267,6 +267,9 @@ def install():
     if _filler["observer"] is None:
         _filler["observer"] = Filler()
         App.addDocumentObserver(_filler["observer"])
+        from . import sketch_tolerance
+
+        sketch_tolerance.install()  # (after the filler: it looks at the areas as they are then)
     try:  # the steps that use the areas follow them when their numbers change
         from . import sketch_area_id
 

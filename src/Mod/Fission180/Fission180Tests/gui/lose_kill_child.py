@@ -88,8 +88,28 @@ def between_names(doc, vui):
     """the older file kept as a backup, the new one not in its place yet"""
     from fission180 import design_save
 
+    real = design_save._replace
+    design_save._replace = lambda source, target, *a, **k: (die if target == PATH else real)(source, target, *a, **k)
+    vui.save_design(doc)
+
+
+def not_packed(doc, vui):
+    """the design written whole, its packing begun"""
+    from fission180 import design_save
+
     design_save._replace = die
     vui.save_design(doc)
+
+
+def recovery_not_packed(doc, vui):
+    """a recovery copy written over the one before beside the window, its packing begun"""
+    from fission180 import design_save
+
+    recovery_copies(vui)
+    change(doc, 60)
+    vui.set_modified(doc, True)
+    design_save._replace = die
+    vui.recovery().save_all(wait=False)
 
 
 def saved_no_version(doc, vui):

@@ -1395,6 +1395,14 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Two runs of one private check at a time need two names:** a short run wrote over the log of a long one.
 - **Before a push to the public repository compare what the branch adds with the private files** (runs of words, names, numbers), and
   the comments too: example names slip into docstrings.
+- **The kernel changes the shapes it is given.** Where corners of two steps nearly meet, a boolean raises their tolerance in place, and those
+  corners are the sketch's own: a design built again and again got looser each time, until a later step's faces were merged wrongly and
+  what followed went red (found after a Redo, there in plain FreeCAD too). `sketch_tolerance.py` starts each compute from exact
+  sketches. To see such a thing, compare `Shape.getTolerance(1)` of every step after each rebuild, not only volumes and `isValid()`.
+- **`slotBeforeRecomputeDocument` comes only with a window** (Gui::Document sets the hook that tells it). What must happen without one
+  needs `slotRecomputedDocument`, or a call from the command.
+- **After an Undo nobody may recompute before the timeline has looked** (`undo_fast.unsettled`): FreeCAD leaves what it put back marked
+  as changed, and any other watcher's recompute builds all of it again though every shape is right.
 - **While the window's thread is in one long call nothing in the program can draw,** on any thread: OpenCASCADE's calls hold Python's
   lock. What has to move then is drawn by a second program (`busy_box.py`, started with the build's own Python; words and a heartbeat in
   shared memory; it ends when the pipe it holds closes). Say what new work does with `with busy.doing("Exporting %s" % name):`.

@@ -27,6 +27,7 @@ by the Tips alone (its Hardware step rolled back) it goes before both, and a mar
 right after the component step (dropped there, Roll History Marker Here) goes after both.
 """
 
+import functools
 import heapq
 import re
 from dataclasses import dataclass, field
@@ -309,10 +310,13 @@ def is_solid(kind):
     return kind not in NON_SOLID_KINDS
 
 
+# (a design's names are asked at every read of the browser and the timeline)
+@functools.lru_cache(maxsize=20000)
 def _strip(text):
     return re.sub(r"[\s_]*\d+$", "", text or "").strip().lower()
 
 
+@functools.lru_cache(maxsize=20000)
 def is_default_label(label, name):
     """True while the user has not renamed the step: FreeCAD's labels are the object
     name with a number ("Pad", "Pad001"); a renamed step shows its own name."""
@@ -417,6 +421,7 @@ def merge(features):
     return merged
 
 
+@functools.lru_cache(maxsize=20000)
 def label_number(label, name):
     """The number of FreeCAD's default label ("Extrude" 0, "Extrude003" 3), None for a
     label the user typed. Only its order counts: FreeCAD counts every object it ever
@@ -429,6 +434,7 @@ def label_number(label, name):
     return int(m.group(1)) if m else 0
 
 
+@functools.lru_cache(maxsize=20000)
 def _ai_named(label):
     """True for the AI tools' names (Sketch1, Sketch12: ai/ops/core.py), a series of its own
     beside FreeCAD's (Sketch, Sketch001, Sketch002): their numbers say nothing about which of
@@ -713,15 +719,17 @@ def _solid_indexes(timeline):
 
 
 def tips_for_count(timeline, count):
-    """{body: tip} so that the first ``count`` solid steps of the row are active."""
+    """{body: tip} so that the first ``count`` solid steps of the row are active. A body without a
+    solid step in the row is left out, its Tip stays: the body of a component's copy with a joint
+    origin in it lost its Tip here, and each step edited left the copies empty (2026-12-28)."""
     solids = _solid_indexes(timeline)
     active = set(solids[:count])
     tips = {}
     for i, item in enumerate(timeline.items):
-        if item.body is None:
+        if item.body is None or not item.solid:
             continue
         tips.setdefault(item.body, None)
-        if item.solid and i in active:
+        if i in active:
             tips[item.body] = item.name
     return tips
 

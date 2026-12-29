@@ -530,6 +530,7 @@ class _UndoWatcher:
         self.timeline = timeline
 
     def _later(self, doc):
+        undo_fast.expect_settling(doc.Name)
         QtCore.QTimer.singleShot(0, self.timeline.after_undo)
 
     slotUndoDocument = slotRedoDocument = _later
@@ -944,17 +945,20 @@ class TimelineWidget(QtWidgets.QWidget):
         """Fusion recomputes after Undo/Redo; FreeCAD puts the shapes back but leaves
         steps that were red (or waiting) in that state until the next recompute. When the
         shapes it put back are already the right ones, nothing is rebuilt (undo_fast)."""
+        again = False
         try:
             doc = _doc()
             if doc is None or Gui.Control.activeDialog():
                 return
             if undo_groups.unfinished(doc.Name):  # (one Ctrl+Z of several steps: after the last)
+                again = True
                 QtCore.QTimer.singleShot(20, self.after_undo)
                 return
             if getattr(doc, "Recomputing", False):
                 # A long recompute runs Qt's events from inside it, so this can come in the
                 # middle of one (an undo followed by a script's recompute): a second recompute
                 # nested in it rebuilt the whole design twice. Once it has ended.
+                again = True
                 QtCore.QTimer.singleShot(100, self.after_undo)
                 return
             gdoc = Gui.ActiveDocument
@@ -976,6 +980,9 @@ class TimelineWidget(QtWidgets.QWidget):
                 self.refresh(force=True)
         except Exception as exc:
             warn("timeline after undo: %s" % exc)
+        finally:
+            if not again:
+                undo_fast.settled()
 
     # -- reading the design --------------------------------------------------------
     def _poll(self):
@@ -993,6 +1000,8 @@ class TimelineWidget(QtWidgets.QWidget):
             if key is not None and not self._gate.ready(key):
                 self._sync_selection()
                 return
+            if key is not None and key == self._gate.key and _doc() is not None:
+                ops.look_again(_doc())  # (nothing was told: only the look every few seconds)
             self.refresh()
         except Exception as exc:
             _remember("info", "timeline poll: %s" % exc)

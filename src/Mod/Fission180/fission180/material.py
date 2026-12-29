@@ -19,6 +19,9 @@ design, so it has to be in a library). A design opened where one is missing gets
 again (restore_user_materials).
 """
 
+import os
+import time
+
 from . import appearance, bodies
 from . import transactions, typed_number
 
@@ -373,10 +376,7 @@ def _own_material(row):
             except Exception:
                 pass  # (the parent card has no such value: mass needs only the density)
         manager.save(USER_LIBRARY, mat, "%s/%s.FCMat" % (OWN_FOLDER, row["label"]), saveAsCopy=True)
-        try:
-            manager.refresh()
-        except Exception:
-            pass
+        _refresh(manager)
         found = _find_own(_manager(), row["label"])
         if found is None:
             raise MaterialError("%s was saved but FreeCAD does not list it." % row["label"])
@@ -403,10 +403,61 @@ def _manager():
     return Materials.MaterialManager()
 
 
+def _refresh(manager=None):
+    """FreeCAD reads its library anew after a card was written or deleted, and so do we."""
+    _ROWS.clear()
+    try:
+        (manager or _manager()).refresh()
+    except Exception:
+        pass
+
+
+KEPT_S = 2.0  # seconds: how long the list of the user's materials is trusted while its files stand still
+_ROWS = {}  # {"rows", "files", "own", "at"}: the user's materials as last read
+_now = time.monotonic  # (tests: a clock they drive)
+
+
+def _card_files():
+    """The files of FreeCAD's User library, with when they were written: ((path, time, size), ...)."""
+    import FreeCAD as App
+
+    found, folders = [], [os.path.join(App.getUserAppDataDir(), "Material")]
+    while folders:
+        try:
+            with os.scandir(folders.pop()) as inside:
+                for one in inside:
+                    if one.is_dir():
+                        folders.append(one.path)
+                    else:
+                        about = one.stat()
+                        found.append((one.path, about.st_mtime_ns, about.st_size))
+        except OSError:
+            continue
+    return tuple(sorted(found))
+
+
 def user_entries():
     """The user's own materials (Manage Materials > New Material), from FreeCAD's User
     library: {"key": "user:<uuid>", "label", "freecad", "look", "group": "My Materials",
-    "uuid"}. A material made from a library one looks like it."""
+    "uuid"}. A material made from a library one looks like it.
+
+    Every entry(key) of one of them asks for this list: opening Physical Material in a design of 100 bodies read
+    the whole library 83 times, its Cancel 100 times. It is kept for a moment, until a card's file changes."""
+    now, files = _now(), None
+    if _ROWS and now - _ROWS["at"] < KEPT_S and _ROWS["own"] == len(_OWN_MADE):
+        files = _card_files()
+        if files == _ROWS["files"]:
+            return [dict(row) for row in _ROWS["rows"]]
+    files = _card_files() if files is None else files
+    rows = _read_user_entries()
+    if rows is None:
+        return []
+    _ROWS.update(rows=rows, files=files, own=len(_OWN_MADE), at=now)
+    return [dict(row) for row in rows]
+
+
+def _read_user_entries():
+    """user_entries() from FreeCAD's library; None: it cannot be read."""
     rows = []
     try:
         manager = _manager()
@@ -428,7 +479,7 @@ def user_entries():
                 }
             )
     except Exception:
-        return []
+        return None
     return sorted(rows, key=lambda r: r["label"].lower())
 
 
@@ -522,11 +573,11 @@ def _set_values(mat, typed):
         mat.setPhysicalValue(prop, ("%r %s" % (number, unit)).strip())
 
 
-def box_value(key, prop):
-    """A value of a material as the copy's box shows it (COPY_VALUES' scale), or None."""
+def box_value(key, prop, row=None):
+    """A value of a material as the copy's box shows it (COPY_VALUES' scale), or None. `row`: as value_of."""
     for name, unit, _label, _low, _high, _model, scale in COPY_VALUES:
         if name == prop:
-            value = value_of(key, prop, unit)
+            value = value_of(key, prop, unit, row)
             return None if value is None else value * scale
     return None
 
@@ -599,10 +650,7 @@ def create_user_material(name, base_key, density, values=None):
     mat.setPhysicalValue("Density", "%r g/cm^3" % density)
     _set_values(mat, copy_values(values))
     manager.save(USER_LIBRARY, mat, "%s/%s.FCMat" % (USER_FOLDER, name), saveAsCopy=True)
-    try:
-        manager.refresh()
-    except Exception:
-        pass
+    _refresh(manager)
     for row in user_entries():
         if row["label"] == name:
             return row["key"]
@@ -610,8 +658,6 @@ def create_user_material(name, base_key, density, values=None):
 
 
 def user_material_file(row):
-    import os
-
     import FreeCAD as App
 
     return os.path.join(App.getUserAppDataDir(), "Material", USER_FOLDER, row["label"] + ".FCMat")
@@ -620,8 +666,6 @@ def user_material_file(row):
 def delete_user_material(key):
     """Remove one of the user's own materials from the User library (bodies made of it keep
     it in their design). False when it is not one of the user's."""
-    import os
-
     row = entry(key)
     if row is None or not row.get("uuid"):
         return False
@@ -629,18 +673,15 @@ def delete_user_material(key):
     if os.path.isfile(path):
         os.remove(path)
     _DELETED.add(row["uuid"])
-    try:
-        _manager().refresh()
-    except Exception:
-        pass
+    _refresh()
     return True
 
 
-def card_values(key):
+def card_values(key, row=None):
     """{property: value as typed (COPY_VALUES' units)} of the values a material's card has."""
     out = {}
     for prop, *_rest in COPY_VALUES:
-        value = box_value(key, prop)
+        value = box_value(key, prop, row)
         if value is not None:
             out[prop] = round(value, 9)
     return out
@@ -683,10 +724,7 @@ def _write_card(row, density, typed):
         overwrite=True,
         saveAsCopy=False,
     )
-    try:
-        manager.refresh()
-    except Exception:
-        pass
+    _refresh(manager)
 
 
 def _give_again(row, dialog_doc=None):
@@ -726,23 +764,31 @@ def cards_follow_undo(doc):
     so the mass and Simulation follow the undo too."""
     import json
 
+    seen = set()
     for body in bodies.list_bodies(doc):
         text = getattr(body, USER_PROP, "") if USER_PROP in body.PropertiesList else ""
         if not text:
             continue
         try:
+            made_of = (body.ShapeMaterial.UUID, body.ShapeMaterial.Name, text)
+        except Exception:
+            made_of = (body.Name, "", text)
+        if made_of in seen:
+            continue  # (looked at on another body: 100 bodies of one material read its card 100 times)
+        seen.add(made_of)
+        key = key_of(body)
+        try:
             data = json.loads(text)
         except ValueError:
             continue
-        key = key_of(body)
         row = entry(key) if key else None
         if row is None or not row.get("uuid") or row["label"] != data.get("name"):
             continue
-        rho = density_of(key)
+        rho = density_of(key, row)
         kept = data.get("density")
         values = data.get("values") or {}
         same = kept is None or (rho is not None and abs(rho * 1e6 - kept) <= 1e-9 * max(1.0, kept))
-        have = card_values(key)
+        have = card_values(key, row)
         same = same and all(
             prop in have and abs(have[prop] - float(v)) <= 1e-9 * max(1.0, abs(float(v)))
             for prop, v in values.items()
@@ -881,11 +927,12 @@ def specific_heat(mat):
     return value
 
 
-def value_of(key, prop, unit):
+def value_of(key, prop, unit, row=None):
     """A physical value of an entry in `unit` ("GPa", "MPa", "g/cm^3", "" for a plain
     number), or None. Fission 180's own rows answer from what is stated here; the others
-    from FreeCAD's library card."""
-    row = entry(key)
+    from FreeCAD's library card. `row`: entry(key) when the caller has it already (each entry
+    reads the whole list of materials)."""
+    row = entry(key) if row is None else row
     if row is None:
         return None
     for k, (_name, thermal, on_card, scale) in enumerate(THERMAL_PROPS):

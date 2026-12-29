@@ -118,8 +118,29 @@ def _dialogs():
     _print(_closed(doc, lambda: doc.Good.touch())[0], "a step marked to be computed again is")
     made = _closed(doc, lambda: doc.addObject("Part::Box", "New"))
     _print(made[0] and not doc.New.Shape.isNull(), "a new object is computed")
+    mended_after_an_edit(doc)
     preview_unknown(doc)
     App.closeDocument(doc.Name)
+
+
+def mended_after_an_edit(doc):
+    """OK of an edit: the marker's way back computed everything before the held steps catch up. What the
+    edit broke is looked for all the same; after nothing was changed it is not."""
+    from fission180 import preview, timeline_ops
+
+    looked, mend = [], timeline_ops.mend_drafts
+    timeline_ops.mend_drafts = lambda which: looked.append(which.Name)
+    try:
+        for height in (None, 9):
+            preview.dialog_opened(doc)
+            preview._HELD[doc.Name] = {"Good"}
+            if height:
+                doc.Box.Height = height
+                timeline_ops.recompute(doc)  # (edit_rollback.restore)
+            preview.catch_up(doc)
+            _print(len(looked) == (1 if height else 0), "looked for a broken draft (height %s: %s)" % (height, looked))
+    finally:
+        timeline_ops.mend_drafts = mend
 
 
 def preview_unknown(doc):
@@ -127,6 +148,109 @@ def preview_unknown(doc):
 
     preview.dialog_opened(doc, in_step=True)
     _print(preview.recompute_changed(doc), "a dialog inside an open undo step always computes")
+
+
+def _materials():
+    """The user's own materials are read once, not for every body and value; a change shows at once."""
+    from fission180 import material
+
+    read, reads, clock = material._read_user_entries, [], [100.0]
+    material._read_user_entries = lambda: reads.append(1) or read()
+    now, material._now = material._now, lambda: clock[0]
+    material._ROWS.clear()
+    name, key = "Dialog Cancel Alloy %d" % os.getpid(), None
+
+    def density():
+        return round(material.density_of(key) * 1e6, 6)
+
+    try:
+        key = material.create_user_material(name, "steel", 3.0)
+        doc = App.newDocument("dialog_materials_check")
+        made = [doc.addObject("PartDesign::Body", "Body%d" % i) for i in range(12)]
+        for body in made:
+            body.newObject("PartDesign::AdditiveBox", body.Name + "Box")
+        doc.recompute()
+        for body in made:
+            material.assign(body, key)
+        del reads[:]
+        _print(all(material.effective(b)[0] == name for b in made), "every body is made of the user's own material")
+        material.search("")
+        _print(len(reads) <= 1, "opening Physical Material reads the materials once (%d times)" % len(reads))
+        del reads[:]
+        material.cards_follow_undo(doc)
+        _print(len(reads) <= 1, "and so does its Cancel (%d times)" % len(reads))
+        material.entry(key)["label"] = "Spoiled"
+        _print(material.entry(key)["label"] == name, "who gets a row cannot change the list")
+
+        material.update_user_material(key, 4.0)
+        _print(density() == 4.0, "an edited card is there at once (%s)" % density())
+        del reads[:]
+        with open(material.user_material_file(material.entry(key)), "a", encoding="utf-8") as card:
+            card.write("\n")
+        material.entry(key)
+        _print(len(reads) == 1, "a card's file changed by another program: read again")
+        clock[0] += material.KEPT_S + 1
+        material.entry(key)
+        _print(len(reads) == 2, "a while later: read again")
+        material.delete_user_material(key)
+        _print(material.entry(key) is None, "a deleted one is gone at once")
+        App.closeDocument(doc.Name)
+    finally:
+        material._read_user_entries, material._now = read, now
+        if key is not None and material.entry(key) is not None:
+            material.delete_user_material(key)
+
+
+def _marker():
+    """Whether steps wait after the history marker is told without reading the timeline, and told right."""
+    from fission180 import preview, timeline_ops
+
+    doc = App.newDocument("dialog_marker_check")
+    made = []
+    for i in range(2):
+        body = doc.addObject("PartDesign::Body", "Body%d" % i)
+        made.append(body)
+        for kind, name in (("PartDesign::AdditiveBox", "Box"), ("Sketcher::SketchObject", "Sketch"),
+                           ("PartDesign::FeaturePython", "Step"), ("PartDesign::Plane", "Plane")):  # fmt: skip
+            step = body.newObject(kind, "%s%d" % (name, i))
+            if name == "Step":
+                Step(step)
+    doc.recompute()
+
+    def by_timeline():
+        return not any(item.state == "rolled_back" for item in timeline_ops.timeline(doc, deps=False).items)
+
+    wrong, seen = [], set()
+    for body in made:
+        end = body.Tip
+        for tip in [None] + list(body.Group):
+            try:
+                body.Tip = tip
+            except Exception:
+                continue  # (FreeCAD takes only a step that makes a solid)
+            for note in ("", "Sketch1", "Plane1"):
+                timeline_ops._set_marker_note(doc, note)
+                told, right = timeline_ops.nothing_rolled_back(doc), by_timeline()
+                seen.add(right)
+                if told and not right:
+                    wrong.append((body.Name, getattr(tip, "Name", None), note))
+                if not note and told != right:
+                    wrong.append((body.Name, getattr(tip, "Name", None), "read for nothing"))
+        body.Tip = end
+    timeline_ops._set_marker_note(doc, "")
+    _print(seen == {True, False} and not wrong, "steps after the marker are never overlooked (%s)" % wrong)
+    asked, read = [], timeline_ops.timeline
+    timeline_ops.timeline = lambda *a, **k: asked.append(1) or read(*a, **k)
+    try:
+        preview.hold(doc)
+        _print(not asked and not preview.holding(doc), "the marker at the end: a dialog opens without reading the timeline")
+        made[0].Tip = doc.Box0
+        preview.hold(doc)
+        _print("Step0" in preview._HELD.get(doc.Name, ()), "steps after it still wait while a dialog is open")
+    finally:
+        timeline_ops.timeline = read
+        preview.release(doc)
+    App.closeDocument(doc.Name)
 
 
 def _plate(number):
@@ -199,7 +323,7 @@ def _ahead():
 
 
 def main():
-    for part in (_dialogs, _ahead):
+    for part in (_dialogs, _materials, _marker, _ahead):
         try:
             part()
         except Exception as exc:

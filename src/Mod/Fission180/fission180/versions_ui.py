@@ -31,6 +31,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 import time
 
 import FreeCAD as App
@@ -2000,6 +2001,34 @@ def _compared(first, second):
 
 # -- recovery copies ----
 RETRY_MS = 10000  # a recovery copy put off because a command runs is tried again after this
+# A big design's copy holds the window for seconds: it waits until the person has not moved the mouse or
+# changed anything for PAUSE_MS, WAIT_MOST seconds at the most (2026-12-28: it came in the middle of an Undo).
+PAUSE_MS = 2500
+WAIT_MOST = 120.0
+SLOW = 0.4  # seconds
+BIG = 500  # objects: a design whose copy is taken to be slow before one was written
+
+
+PACKED_MS = 100  # how often the window asks whether a copy is packed
+PACK_WAIT_S = 60.0  # who needs it at once waits this long at most (a disk that hangs)
+
+
+class _Packing:
+    """A recovery copy FreeCAD has written (`tmp`: whole, one moment of the design) being packed on a
+    thread. The copy before it stays in its place until Recovery puts this one there."""
+
+    def __init__(self, tmp, copy, side, name, label, epoch):
+        self.tmp, self.copy, self.side = tmp, copy, side
+        self.name, self.label, self.epoch = name, label, epoch
+        self.problem = None
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self._run, name="Fission180Recovery", daemon=True)
+
+    def _run(self):
+        try:
+            design_save.finish_copy(self.tmp, stopped=self.stop.is_set)
+        except BaseException as exc:  # (handed to the window's thread)
+            self.problem = exc
 
 
 class Recovery:
@@ -2020,11 +2049,18 @@ class Recovery:
         self.written = 0  # copies written this session (tests read it)
         self._copied = {}  # design name -> self._epoch() when its last copy was written
         self._own_moves = 0  # doc_epoch moves made by writing the copies themselves
+        self._took = {}  # design name -> how long its last copy took
+        self._waits = None  # (since when a copy waits for a pause, what _hands() was then)
         self.kept = False  # this session's copies stay for the next start (keep_copies)
+        self._packing = []  # the _Packing copies on their way
+        self._look = QtCore.QTimer()
+        self._look.setInterval(PACKED_MS)
+        self._look.timeout.connect(self._put_packed)
 
     def start(self):
         self.timer.setInterval(autosave_interval_ms())
         self.timer.start()
+        core.drop_broken_off(self.folder)
         log(
             "recovery copies every %s to %s" % (_interval_words(self.timer.interval()), self.folder)
         )
@@ -2059,18 +2095,47 @@ class Recovery:
             return False
         return False
 
+    def _hands(self):
+        """What moves while a person works: the pointer, the mouse buttons, the designs."""
+        from . import doc_epoch
+
+        at = QtGui.QCursor.pos()
+        return at.x(), at.y(), QtWidgets.QApplication.mouseButtons(), doc_epoch.value()
+
+    def _waits_for_pause(self):
+        """True: a slow copy is put off for a moment, the person is at work."""
+        slow = any(
+            self._took.get(name, SLOW if len(doc.Objects) > BIG else 0.0) >= SLOW
+            for name, doc in App.listDocuments().items()
+        )
+        now, hands = time.monotonic(), self._hands()
+        since, before = self._waits or (now, None)
+        if not slow or hands == before or now - since >= WAIT_MOST:
+            self._waits = None
+            return False
+        self._waits = (since, hands)
+        self.again.start(PAUSE_MS)
+        return True
+
     def tick(self):
         try:
-            if self.save_all(forced=False) == -1 and self.timer.isActive():
+            if self.timer.isActive() and self._waits_for_pause():
+                return
+            if self._packing:  # (the last one is still on its way: a slow disk)
+                self.again.start(RETRY_MS)
+                return
+            if self.save_all(forced=False, wait=False) == -1 and self.timer.isActive():
                 self.again.start(min(RETRY_MS, self.timer.interval()))
         except Exception as exc:
             warn("recovery copy: %s" % exc)
 
-    def save_all(self, forced=False, even_busy=False):
+    def save_all(self, forced=False, even_busy=False, wait=True):
         """A copy of every changed design (every design when forced: Ctrl+Shift+S). Returns
         the number of copies written; -1 when postponed because a command runs. even_busy:
         also while a command runs (Quest mode, when the Quest ends Fission: no later copy
-        would come)."""
+        would come). wait: the copies are in their places when it returns; else (the timer's
+        copies, while the person works) they are packed beside the window and put there then."""
+        self._put_packed(wait=True)
         if not even_busy and self.busy():
             if not self.postponed:
                 log("recovery copy postponed: a command is running")
@@ -2086,7 +2151,7 @@ class Recovery:
                 continue
             if not forced and self._unchanged_since_copy(doc):
                 continue
-            if self.save_copy(doc):
+            if self.save_copy(doc, wait):
                 count += 1
         return count
 
@@ -2135,7 +2200,10 @@ class Recovery:
             return key
         return self._own_key(key)
 
-    def save_copy(self, doc):
+    def save_copy(self, doc, wait=True):
+        self._put_packed(wait=True)
+        if self._packing:
+            return False  # (the disk hangs: the last copy is still being written)
         key = self.copy_key(doc)
         copy, _side = core.recovery_paths(self.folder, key)
         tmp = copy[: -len(core.DESIGN_SUFFIX)] + ".tmp" + core.DESIGN_SUFFIX
@@ -2143,44 +2211,94 @@ class Recovery:
             os.makedirs(self.folder, exist_ok=True)
             from . import doc_epoch
 
-            before = doc_epoch.value()
+            before, began = doc_epoch.value(), time.monotonic()
             try:
-                design_save.write_copy(doc, tmp, doc.FileName)  # (whole, or it raises)
+                # (whole, or it raises; FreeCAD writes it in one go: one moment of the design)
+                design_save.write_copy(doc, tmp, doc.FileName, packed=wait)
             finally:
                 # (nothing in a design changes while FreeCAD writes it: only its save signals)
                 self._own_moves += doc_epoch.value() - before
-            os_files.replace_file(tmp, copy)
-            self._sidecar(key, doc)
-            self.written += 1
+                self._took[doc.Name] = time.monotonic() - began
             try:
-                self._copied[doc.Name] = self._epoch()
+                epoch = self._epoch()
             except Exception:
-                pass
-            self.told.discard(doc.Name)
-            log("recovery copy of %s written" % doc.Label)
+                epoch = None
+            job = _Packing(tmp, copy, self._side(key, doc), doc.Name, doc.Label, epoch)
+            if wait:
+                return self._put(job)
+            self._packing.append(job)
+            job.thread.start()
+            self._look.start()
             return True
         except Exception as exc:
-            warn("recovery copy of %s failed: %s" % (doc.Label, exc))
-            if doc.Name not in self.told:
-                # (the person counts on these copies: nobody reads the log)
-                self.told.add(doc.Name)
-                why = design_save.words(exc) if isinstance(exc, OSError) else exc
-                commands.tell(
-                    "No recovery copy of %s could be kept (%s): save it yourself (Ctrl+S)."
-                    % (doc.Label, str(why).rstrip(". "))
-                )
+            return self._failed(doc.Name, doc.Label, tmp, exc)
+
+    def _put_packed(self, wait=False):
+        """The copies that are packed go to their places (the window's timer; wait: all of them)."""
+        for job in list(self._packing):
+            if wait:
+                job.thread.join(PACK_WAIT_S)
+            if job.thread.is_alive():
+                continue
+            self._packing.remove(job)
+            self._put(job)
+        if not self._packing:
+            self._look.stop()
+
+    def _put(self, job):
+        """The finished copy takes the place of the one before, in one move."""
+        try:
+            if job.problem is not None:
+                raise job.problem
+            os_files.replace_file(job.tmp, job.copy)
+            core.write_recovery_sidecar(*job.side)
+            self.written += 1
+            if job.epoch is not None:
+                self._copied[job.name] = job.epoch
+            self.told.discard(job.name)
+            log("recovery copy of %s written" % job.label)
+            return True
+        except Exception as exc:
+            return self._failed(job.name, job.label, job.tmp, exc)
+
+    def _failed(self, name, label, tmp, exc):
+        warn("recovery copy of %s failed: %s" % (label, exc))
+        if name not in self.told:
+            # (the person counts on these copies: nobody reads the log)
+            self.told.add(name)
+            why = design_save.words(exc) if isinstance(exc, OSError) else exc
+            commands.tell(
+                "No recovery copy of %s could be kept (%s): save it yourself (Ctrl+S)."
+                % (label, str(why).rstrip(". "))
+            )
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return False
+
+    def _drop_packing(self, unwanted=lambda job: True):
+        """Copies on their way that nobody needs any more (the design was saved or closed): stopped,
+        and their files gone."""
+        for job in [job for job in self._packing if unwanted(job)]:
+            self._packing.remove(job)
+            job.stop.set()
+            job.thread.join(2.0)  # (it looks after each megabyte: hundredths of a second)
             try:
-                os.remove(tmp)
+                os.remove(job.tmp)
             except OSError:
                 pass
-            return False
 
-    def _sidecar(self, key, doc):
+    def _side(self, key, doc):
+        """core.write_recovery_sidecar's arguments, as the design is now."""
         from . import locations_ui
 
-        core.write_recovery_sidecar(
+        return (
             self.folder, key, doc.Label, doc.FileName, self.session, locations_ui.base_of(doc)
-        )
+        )  # fmt: skip
+
+    def _sidecar(self, key, doc):
+        core.write_recovery_sidecar(*self._side(key, doc))
 
     def adopt(self, doc, stage):
         """The whole copy a failed save left on this computer (design_save.SaveError.stage)
@@ -2189,7 +2307,9 @@ class Recovery:
         copy, _side = core.recovery_paths(self.folder, key)
         try:
             os.makedirs(self.folder, exist_ok=True)
+            self._drop_packing(lambda job: job.name == doc.Name)  # (this one is newer)
             core.atomic_copy(stage, copy)
+            design_save.finish_copy(copy)  # (the save may have been stopped before it was packed)
             self._sidecar(key, doc)
             return True
         except OSError as exc:
@@ -2207,6 +2327,7 @@ class Recovery:
         recovered_from = _recovered.get(doc.Name)
         plain = {core.recovery_key(doc.Name, doc.FileName), core.recovery_key(doc.Name, "")}
         keys = plain | {self._own_key(key) for key in plain} | {recovered_from}
+        self._drop_packing(lambda job: job.name == doc.Name)
         for key in keys:
             if not key:
                 continue
@@ -2237,7 +2358,9 @@ class Recovery:
 
     def clear_session(self):
         if self.kept:
+            self._put_packed(wait=True)
             return
+        self._drop_packing()
         core.discard_session_recovery(self.folder, self.session)
 
     def keep_copies(self):
@@ -2245,6 +2368,7 @@ class Recovery:
         close without being saved and Fission quits (Quest mode: the Quest ends Fission and
         nobody can answer "save changes?"; the next start offers the copies, as after a
         crash)."""
+        self._put_packed(wait=True)
         if not self.kept:
             log("recovery copies kept for the next start")
         self.kept = True
@@ -2456,7 +2580,9 @@ def take_broken_off_saves():
                 if os.path.exists(core.recovery_paths(folder, key)[0]) and pid != str(entry["pid"]):
                     key += "-save"  # (another session's copy stays)
                 os.makedirs(folder, exist_ok=True)
-                core.atomic_copy(entry["stage"], core.recovery_paths(folder, key)[0])
+                copy = core.recovery_paths(folder, key)[0]
+                core.atomic_copy(entry["stage"], copy)
+                design_save.finish_copy(copy)  # (it may have ended before the design was packed)
                 core.write_recovery_sidecar(
                     folder,
                     key,

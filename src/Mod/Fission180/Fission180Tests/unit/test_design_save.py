@@ -40,6 +40,103 @@ def text_of(path):
     return versions.read_design_xml(path)[len("<Document>") : -len("</Document>")]
 
 
+class Packing(unittest.TestCase):
+    """pack and finish_copy: FreeCAD's unpacked file made small away from the window."""
+
+    # (a part's name as FreeCAD writes it: plain bytes, no word about what letters they are)
+    ODD = "Gehäuse.png".encode("utf-8")
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.path = os.path.join(self.root, "a.tmp.FCStd")
+        self.parts = [("Document.xml", b"<Document>x</Document>" * 900), ("B.Shape.bin", os.urandom(5000)),
+                      ("A.Shape.bin", b"shape" * 40000), ("Empty.txt", b""), ("0123456789a.png", b"png" * 50)]
+        with zipfile.ZipFile(self.path, "w") as archive:
+            archive.comment = b"FreeCAD Document"
+            for name, data in self.parts:
+                archive.writestr(zipfile.ZipInfo(name, (2026, 12, 28, 23, 59, 58)), data)
+        with open(self.path, "rb") as handle:
+            raw = handle.read()
+        with open(self.path, "wb") as handle:
+            handle.write(raw.replace(b"0123456789a.png", self.ODD.ljust(15, b"_")[:15]))
+
+    def read(self, path=None):
+        with zipfile.ZipFile(path or self.path) as archive:
+            self.assertIsNone(archive.testzip())
+            return [(i.orig_filename, i.date_time, archive.read(i)) for i in archive.infolist()], archive.comment
+
+    def test_the_same_parts_in_the_same_order_and_smaller(self):
+        before, size = self.read(), os.path.getsize(self.path)
+        for threads, group in ((1, ds.GROUP), (3, 2000)):
+            target = os.path.join(self.root, "packed%d" % threads)
+            self.enterContext(mock.patch.object(ds, "GROUP", group))
+            told = []
+            ds.pack(self.path, target, 1, lambda done, total: told.append((done, total)), None, threads)
+            self.assertEqual(self.read(target), before)
+            self.assertLess(os.path.getsize(target), size / 4)
+            self.assertTrue(ds.whole(target))
+            total = sum(len(data) for _name, data in self.parts)
+            self.assertEqual(told[-1], (total, total))
+        with open(target, "rb") as handle:
+            self.assertEqual(handle.read().count(self.ODD.ljust(15, b"_")[:15]), 2)  # (its bytes, both lists)
+
+    def test_an_empty_shape_is_written_as_one(self):
+        """(an empty part made FreeCAD say "Reading failed from embedded file" at every opening)"""
+        with zipfile.ZipFile(self.path, "a") as archive:
+            archive.writestr("Box.SuppressedShape.bin", b"")
+        ds.finish_copy(self.path)
+        with zipfile.ZipFile(self.path) as archive:
+            self.assertIsNone(archive.testzip())
+            self.assertEqual(archive.read("Box.SuppressedShape.bin"), ds.NO_SHAPE)
+            self.assertEqual(archive.read("Empty.txt"), b"")
+
+    def test_finished_under_its_own_name(self):
+        before, size = self.read(), os.path.getsize(self.path)
+        ds.finish_copy(self.path)
+        self.assertEqual(self.read(), before)
+        self.assertLess(os.path.getsize(self.path), size / 4)
+        self.assertEqual(os.listdir(self.root), ["a.tmp.FCStd"])
+        with mock.patch.object(ds, "pack", side_effect=AssertionError("packed twice")):
+            ds.finish_copy(self.path)
+
+    def test_no_room_for_a_second_file(self):
+        before = self.read()
+        with mock.patch.object(ds.zlib, "compressobj", side_effect=OSError(errno.ENOSPC, "full")):
+            ds.finish_copy(self.path)
+        self.assertEqual(self.read(), before)
+        self.assertEqual(os.listdir(self.root), ["a.tmp.FCStd"])
+
+    def test_stopped_on_the_way(self):
+        before = self.read()
+        with self.assertRaises(ds.Stopped):
+            ds.finish_copy(self.path, stopped=lambda: True)
+        self.assertEqual(self.read(), before)
+        self.assertEqual(os.listdir(self.root), ["a.tmp.FCStd"])
+
+    def test_a_part_that_reads_wrong_is_not_packed_as_if_it_were_right(self):
+        with open(self.path, "r+b") as handle:
+            at = handle.read().index(b"shapeshape")
+            handle.seek(at)
+            handle.write(b"SHAPE")
+        with self.assertRaises(Exception):
+            ds.pack(self.path, os.path.join(self.root, "packed"), 1)
+
+    def test_no_room_for_the_unpacked_file(self):
+        doc, room = Doc("", "two"), []
+        real = Doc.saveCopy
+
+        def small_disk(path):
+            doc.cut = None if room else 300  # the first try (unpacked) does not fit
+            room.append(path)
+            real(doc, path)
+
+        doc.saveCopy = small_disk
+        target = os.path.join(self.root, "b.FCStd")
+        ds.write_copy(doc, target, packed=False)
+        self.assertEqual((len(room), text_of(target)), (2, "two"))
+
+
 class Saving(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
