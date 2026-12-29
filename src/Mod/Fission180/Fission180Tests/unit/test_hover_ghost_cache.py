@@ -8,7 +8,9 @@ objects and Coin nodes, no FreeCAD needed:
 - the kept ghosts are bounded by their size (face indices) as well as by their number,
   oldest first, never the one just built;
 - forget(design) lets go of that design's ghosts (bodies_gui calls it when a design is
-  closed) and takes the shown ghost out only when it is one of them."""
+  closed) and takes the shown ghost out only when it is one of them;
+- local_pieces (the ghosts at a joint's limits) makes a body's triangles once, wherever it stands,
+  again only when its shape changed, and none for a hidden body beside ones that show."""
 
 import importlib
 import os
@@ -52,7 +54,7 @@ class Shape:
     def isSame(self, other):
         return self is other
 
-    def copy(self):
+    def copy(self, _geometry=True, _mesh=False):
         Shape.copies += 1
         return Shape(self.faces, self.code)
 
@@ -161,6 +163,38 @@ class HoverGhost(unittest.TestCase):
         hg._BUDGET = 300  # one ghost bigger than the budget: still kept (it is shown)
         hg._ghost_of(Obj("Big"))
         self.assertEqual([m[1] for m in hg._CACHE], ["Big"])
+
+    def test_a_joints_ghosts_share_their_triangles(self):
+        hg = self.hg
+        made = []
+
+        def triangles(shape, least=0.01):
+            made.append(shape.code)
+            return Node(), 4
+
+        hg._triangles = triangles
+        shown, hidden = Obj("Shown"), Obj("Hidden", shape=Shape(code=7))
+        hg._pieces = lambda obj: [shown, hidden]
+        hg._visible = lambda obj: obj is shown
+        kept = {}
+        first = hg.local_pieces("a component", kept)
+        self.assertEqual(made, [1234])  # the hidden one is left out
+        shown.getGlobalPlacement = lambda: "elsewhere"
+        hg._placed = lambda obj, copied=True, was=hg._placed: (
+            was(Obj(obj.Name, shape=obj.Shape), copied)
+        )
+        again = hg.local_pieces("a component", kept)
+        self.assertEqual(made, [1234])
+        self.assertIs(again[0][1], first[0][1])
+        self.assertEqual(again[0][0], "elsewhere")
+        shown.Shape = Shape(code=99)
+        other = hg.local_pieces("a component", kept)
+        self.assertEqual(made, [1234, 99])
+        self.assertEqual((first[0][1].refs, other[0][1].refs), (0, 1))
+        hg.drop(kept)
+        self.assertEqual((other[0][1].refs, kept), (0, {}))
+        hg._visible = lambda obj: False  # a component that is hidden altogether: all of it
+        self.assertEqual(len(hg.local_pieces("a component", kept)), 2)
 
     def test_forget_one_design(self):
         hg = self.hg

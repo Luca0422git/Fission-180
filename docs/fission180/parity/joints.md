@@ -230,7 +230,7 @@ Of the two ways the brief offered, Fission 180 takes the one closest to Fusion: 
 box is the current one follows the drag** (ticking Minimum, Maximum or Rest, or clicking into
 its value, makes it the current row); there is no "use position" button. With no current row
 the drag only moves the part and stops at the limits. A faint amber ghost of the moving part
-(and what hangs on it) stands at Minimum and at Maximum while they are on (Fission 180's stand-in
+(and what hangs on it; hidden bodies left out) stands at Minimum and at Maximum while they are on (Fission 180's stand-in
 for Fusion's flags). It all happens in the dialog's own undo step: OK is one step, Cancel puts
 the part and the limits back. FreeCAD's selection also sees the press on the handle or the part
 as a click; the dialog ignores it (it is not a new pick).
