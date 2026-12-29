@@ -40,6 +40,7 @@
 #include <Inventor/actions/SoGLRenderAction.h>
 #include <Inventor/actions/SoRayPickAction.h>
 #include <Inventor/bundles/SoMaterialBundle.h>
+#include <Inventor/caches/SoBoundingBoxCache.h>
 #include <Inventor/details/SoLineDetail.h>
 #include <Inventor/elements/SoCoordinateElement.h>
 #include <Inventor/elements/SoGLCoordinateElement.h>
@@ -754,11 +755,18 @@ void SoBrepEdgeSet::doAction(SoAction* action)
 void SoBrepEdgeSet::rayPick(SoRayPickAction* action)
 {
     if (!this->vertexProperty.getValue()) {
-        // as SoShape::rayPick() does
+        // as SoShape::rayPick() does: the box around it first, if Coin keeps one
         if (!this->shouldRayPick(action)) {
             return;
         }
         this->computeObjectSpaceRay(action);
+        const SoBoundingBoxCache* kept = this->getBoundingBoxCache();
+        if (kept && kept->isValid(action->getState())) {
+            const SbBox3f& box = kept->getProjectedBox();
+            if (box.isEmpty() || !action->intersect(box, true)) {
+                return;
+            }
+        }
 
         const auto* coords = SoCoordinateElement::getInstance(action->getState());
         const int32_t* index = this->coordIndex.getValues(0);

@@ -790,6 +790,23 @@ def m_pick():
         ratio = _least(lambda: pick(a, *through)) / _least(lambda: pick(b, *through))
         limit = LIMIT_56 if built("2026/12/29 18:25") else 1e9
         h.check("M %s: a miss is quick" % name, ratio < limit, "%.2f of Coin's time" % ratio)
+
+    # a big shape far from the ray: the box that Coin keeps around it is asked first, not its lines
+    count = 60000
+    points = coin.SoCoordinate3()
+    points.point.setValues(0, count, [(i % 100, i % 77, i % 13) for i in range(count)])
+    index = list(range(count)) + [-1]
+    roots = []
+    for shape in (of_type("SoBrepEdgeSet"), coin.SoIndexedLineSet()):
+        shape.coordIndex.setValues(0, len(index), index)
+        roots.append(alone(shape))
+        roots[-1].boundingBoxCaching = coin.SoSeparator.OFF  # (as FreeCAD has it for objects)
+        for _time in range(3):  # (it keeps the box when measuring it took long)
+            coin.SoGetBoundingBoxAction(coin.SbViewportRegion(400, 400)).apply(roots[-1])
+    beside = ((500, 500, 40), (0, 0, -1))
+    ratio = _least(lambda: pick(roots[0], *beside)) / _least(lambda: pick(roots[1], *beside))
+    passed = ratio < 5 or not built("2026/12/29 19:00")
+    h.check("M a big shape beside the ray is passed by its box", passed, "%.1f times" % ratio)
     App.closeDocument(doc.Name)
 
 
