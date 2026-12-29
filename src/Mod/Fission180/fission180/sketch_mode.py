@@ -938,8 +938,8 @@ def _one_more_step(doc_name, undo):
     _merging["busy"] = True
     try:
         doc = App.getDocument(doc_name)
-        # several glued steps in a row (inferred constraints, then a recompute)
-        for _ in range(4):
+        # several glued steps in a row (FreeCAD's and our constraints, then the sketch and what is made from it)
+        for _ in range(6):
             if undo and doc.UndoNames:
                 doc.undo()
             elif not undo and doc.RedoNames:
@@ -5298,6 +5298,9 @@ def finish_sketch():
     if session is not None:
         session.leaving = True
     try:
+        from . import sketch_put_back
+
+        sketch_put_back.finish(sketch)
         commands.leave_edit()
     finally:
         if session is not None:

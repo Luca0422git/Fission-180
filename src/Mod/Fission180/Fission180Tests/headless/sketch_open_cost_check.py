@@ -392,6 +392,330 @@ def _put_back():
     _print(not sketch_put_back._watched, "nor is anything of a design that closed")
 
 
+class Fails:
+    """A step in error: tried again by every recompute."""
+
+    def __init__(self, obj, after):
+        self.n = 0
+        obj.addProperty("App::PropertyLink", "After")
+        obj.After, obj.Proxy = after, self
+
+    def execute(self, _obj):
+        self.n += 1
+        raise ValueError("this step fails on purpose")
+
+
+def _same_areas():
+    """Finish Sketch builds the steps whose areas changed, and what comes after those; not one made from an
+    area something was drawn beside. With what everything computed gives, Undo and Redo included."""
+    import Sketcher
+
+    from fission180 import extrude, sketch_area_fill, sketch_put_back, undo_fast
+
+    sketch_area_fill.install()  # (as in the program: areas are followed by what bounds them)
+    undo_fast.install()
+    doc = App.newDocument("sketch_open_cost_areas")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Base")
+    sketch.MakeInternals = True
+
+    def box(x, y, w, h):
+        first = sketch.GeometryCount
+        p = [V(x, y, 0), V(x + w, y, 0), V(x + w, y + h, 0), V(x, y + h, 0)]
+        for i in range(4):
+            sketch.addGeometry(Part.LineSegment(p[i], p[(i + 1) % 4]), False)
+        joined = [Sketcher.Constraint("Coincident", first + i, 2, first + (i + 1) % 4, 1) for i in range(4)]
+        level = [Sketcher.Constraint(("Horizontal", "Vertical")[i % 2], first + i) for i in range(4)]
+        sketch.addConstraint(joined + level)
+        return first
+
+    def area(x, y):
+        for i, face in enumerate(sketch.InternalShape.Faces, 1):
+            if face.isInside(V(x, y, 0), 1e-6, True):
+                return "InternalFace%d" % i
+        raise ValueError("no area there")
+
+    size = sketch.addConstraint(Sketcher.Constraint("DistanceX", box(0, 0, 30, 20), 1, 0, 2, 30))
+    box(20, 5, 20, 8)
+    sketch.addGeometry(Part.Circle(V(120, 0, 0), V(0, 0, 1), 3), False)
+    far = sketch.addConstraint(Sketcher.Constraint("Radius", sketch.GeometryCount - 1, 3))
+    sketch.renameConstraint(far, "Far")
+    doc.recompute()
+    first = body.newObject("PartDesign::Pad", "First")
+    first.Profile, first.Length = (sketch, [area(5, 15)]), 4
+    second = body.newObject("PartDesign::Pad", "Second")
+    second.Profile, second.Length = (sketch, [area(35, 8)]), 7
+    third = body.newObject("PartDesign::Pocket", "Third")
+    third.Profile, third.Length, third.Reversed = (sketch, [area(25, 8)]), 2, True
+    doc.recompute()
+    top = max(range(len(third.Shape.Edges)), key=lambda i: third.Shape.Edges[i].BoundBox.ZMin)
+    after = body.newObject("PartDesign::Chamfer", "After")
+    after.Base, after.Size = (third, ["Edge%d" % (top + 1)]), 0.5
+    # the first area in another body, as a New Body takes it, and an Extrude of Fission 180's own kind there
+    beside = doc.addObject("PartDesign::Body", "Beside")
+    copied = beside.newObject("PartDesign::SubShapeBinder", "Copied")
+    copied.Support = [(sketch, tuple(first.Profile[1]))]
+    doc.recompute()
+    fifth = beside.newObject("PartDesign::Pad", "Fifth")
+    fifth.Profile, fifth.Length = copied, 3
+    doc.recompute()
+    own = extrude.make(body, [(sketch, first.Profile[1][0])], {"distance": 3.0, "operation": "intersect"}, "Own")
+    doc.recompute()
+    # two more of the first area: as high as a value that reads a dimension of the sketch, and up to a face that
+    # stands where that value says
+    values = doc.addObject("App::VarSet", "Values")
+    values.addProperty("App::PropertyFloat", "Far")
+    values.setExpression("Far", "Base.Constraints.Far / 1 mm")
+    wall = doc.addObject("Part::Box", "Wall")
+    wall.Length = wall.Width = 200
+    wall.setExpression("Placement.Base.z", "Values.Far * 4")
+    sixth = body.newObject("PartDesign::Pad", "Sixth")
+    sixth.Profile = (sketch, list(first.Profile[1]))
+    sixth.setExpression("Length", "Values.Far * 3")
+    doc.recompute()
+    seventh = body.newObject("PartDesign::Pad", "Seventh")
+    seventh.Profile, seventh.Type = (sketch, list(first.Profile[1])), "UpToFace"
+    seventh.UpToFace = (wall, ["Face5"])
+    doc.recompute()
+    other = doc.addObject("Sketcher::SketchObject", "OnIt")  # (it has a line of the sketch projected)
+    doc.recompute()
+    other.addExternal("Base", "Edge1")
+    doc.recompute()
+    steps = (first, second, third, after, copied, fifth, own, sixth, seventh)
+    _print(all(s.isValid() and not s.Shape.isNull() for s in steps), "the made-up design stands",
+           [s.Name for s in steps if not s.isValid()])
+
+    def shapes():
+        return [(len(s.Shape.Faces), len(s.Shape.Edges), s.Shape.Volume, s.Shape.Area, tuple(s.Shape.CenterOfGravity))
+                for s in steps]
+
+    def close(a, b):
+        flat = lambda one: [n for s in one for n in s[:4] + s[4]]
+        return all(abs(x - y) <= 1e-9 * max(1.0, abs(x)) for x, y in zip(flat(a), flat(b)))
+
+    def change(how):
+        sketch_put_back.watch(sketch)
+        doc.openTransaction("Draw")
+        how()
+        doc.commitTransaction()
+        sketch.solve()
+        sketch.touch()
+
+    def finish():
+        with Computed() as made:
+            sketch_put_back.finish(sketch)
+            doc.recompute()
+        return set(made.names) - {"Body", "Base", "Beside"}
+
+    def checked(what, how, built):
+        """`how` changes the sketch: Finish Sketch computes `built`, and it is right; Undo, Redo and a
+        change after them too."""
+        before = shapes()
+        change(how)
+        names = finish()
+        _print(names == set(built), "%s: computed" % what, sorted(names))
+        _print(not [o.Name for o in doc.Objects if "Touched" in o.State], "%s: nothing waits" % what)
+        now = shapes()
+
+        def everything():
+            for obj in (sketch,) + steps:
+                obj.touch()
+            doc.recompute()
+            return shapes()
+
+        depth = doc.UndoCount
+        while doc.UndoNames and doc.UndoNames[0] != "Draw":
+            doc.undo()
+        doc.undo()
+        undo_fast.settle_without_rebuild(doc) or doc.recompute()
+        _print(close(shapes(), before), "%s: Undo" % what, (depth, doc.UndoCount))
+        while doc.RedoCount:
+            doc.redo()
+        undo_fast.settle_without_rebuild(doc) or doc.recompute()
+        after = shapes()
+        _print(close(after, now), "%s: Redo" % what,
+               [(s.Name, a[:4], b[:4]) for s, a, b in zip(steps, now, after) if not close([a], [b])])
+        again = everything()
+        _print(all(s.isValid() for s in steps) and close(again, now), "%s: as with all computed" % what,
+               [(s.Name, s.isValid(), a[:4], b[:4]) for s, a, b in zip(steps, now, again) if not close([a], [b])])
+
+    ever = ["OnIt", "Values", "Wall", "Sixth", "Seventh"]  # (what reads the sketch in any other way, and its users)
+    every = ever + [step.Name for step in steps[:-2]]
+    checked("a circle drawn beside",
+            lambda: sketch.addGeometry(Part.Circle(V(80, 0, 0), V(0, 0, 1), 3), False), ever)
+    checked("a rectangle before the others", lambda: box(-60, -30, 6, 6), ever)
+    sketch.addProperty("App::PropertyString", "Fission180PartdownSketch")
+
+    def drawn_and_noted():
+        sketch.addGeometry(Part.Circle(V(80, 20, 0), V(0, 0, 1), 3), False)
+        sketch.Fission180PartdownSketch = ""  # (written again)
+
+    checked("a circle in a sketch of Partdown's", drawn_and_noted, ever)
+    checked("a circle inside the first area",
+            lambda: sketch.addGeometry(Part.Circle(V(6, 16, 0), V(0, 0, 1), 1), False),
+            every)
+    checked("a circle inside the second area only",
+            lambda: sketch.addGeometry(Part.Circle(V(36, 9, 0), V(0, 0, 1), 1), False),
+            ever + ["Second", "Third", "After", "Own"])
+    high = sixth.Shape.Volume, seventh.Shape.Volume
+    checked("a dimension that a value reads", lambda: sketch.setDatum(far, App.Units.Quantity("4 mm")), ever)
+    _print(sixth.Length.Value == 12 and wall.Placement.Base.z == 16 and sixth.Shape.Volume > high[0]
+           and seventh.Shape.Volume > high[1], "the steps that follow the value", (sixth.Length, wall.Placement.Base.z))
+    checked("a dimension", lambda: sketch.setDatum(size, App.Units.Quantity("31 mm")),
+            every)
+    up = App.Placement(V(0, 0, 1), App.Rotation())
+    checked("the sketch moved up", lambda: setattr(sketch, "Placement", up),
+            every)
+    # (FreeCAD leaves an area out here: Fission 180 makes them all, and those have no names to compare)
+    checked("a line across the second area",
+            lambda: sketch.addGeometry(Part.LineSegment(V(38, 5, 0), V(38, 13, 0)), False),
+            every)
+
+    wrong = doc.addObject("Part::FeaturePython", "Wrong")
+    Fails(wrong, first)
+    waits = doc.addObject("Part::Box", "Waits")
+    while doc.UndoNames[0] != "Draw":
+        doc.undo()
+    doc.undo(), doc.recompute()  # (that line, whose areas have no names)
+    waits.Length = 7
+    tried = wrong.Proxy.n
+    change(lambda: sketch.addGeometry(Part.Circle(V(150, 0, 0), V(0, 0, 1), 2), False))
+    names = finish()
+    _print("First" not in names and "Waits" in names and abs(waits.Shape.Volume - 700) < 1e-6,
+           "a step that waited when the sketch opened is computed", sorted(names))
+    _print(wrong.Proxy.n > tried, "a step in error behind one that is the same is tried again", wrong.Proxy.n - tried)
+
+    from fission180 import sketch_same_areas as ssa
+
+    class Table:  # (two entries of FreeCAD's string table: a corner's whole text, and the text all lines share)
+        Hasher = property(lambda self: self)
+
+        def getID(self, number):
+            self.Data = {4: "g1v1;SKT", 11: "g;SKT"}[number]
+            return self
+
+    read = ssa.Areas.__new__(ssa.Areas)
+    read.shape = Table()
+    corners = [read._corner(name) for name in ("#4:1;:H9,V", "#4;:H9,V", "#b:4;:H9,V", "#4:2;:U;SKF;:H9:7,V")]
+    _print(corners == ["#4;:H9,V", "#4;:H9,V", "#b:4;:H9,V", "#4:2;:U;SKF;:H9:7,V"], "a corner's name", corners)
+
+    _print(ssa.areas(first, sketch) == tuple(first.Profile[1]), "an Extrude of areas", ssa.areas(first, sketch))
+    _print(bool(ssa.areas(own, sketch) and ssa.areas(copied, sketch)), "and one of Fission 180's own, and a copy",
+           (ssa.areas(own, sketch), ssa.areas(copied, sketch), own.Profiles, copied.Support))
+    own.Thin = True
+    _print(ssa.areas(own, sketch) is None, "but not a thin one")
+    _print(ssa.areas(other, sketch) is None, "a projection does not count")
+    first.ReferenceAxis = (sketch, ["Edge1"])
+    _print(ssa.areas(first, sketch) is None, "nor a step along a line of the sketch")
+    first.ReferenceAxis = (sketch, ["N_Axis"])
+    _print(ssa.areas(first, sketch) is not None, "the sketch's own axis is no line of it")
+    first.setExpression("Length", "Base.Constraints[%d] / 5" % size)
+    _print(ssa.areas(first, sketch) is None, "nor one with a formula of its dimension")
+    first.setExpression("Length", None)
+    first.Profile = sketch
+    _print(ssa.areas(first, sketch) is None, "nor one that takes the whole sketch")
+    App.closeDocument(doc.Name)
+
+
+def _areas_of_a_file():
+    """A design's file has its areas in 15 digits, or worked out by another computer. Computed again they are still
+    the same, while the sketch's own curves are what they were; if not, they are not, however little they differ."""
+    import os
+    import random
+    import tempfile
+
+    from fission180 import sketch_same_areas as ssa, sketch_ui
+
+    some = random.Random(4)
+    doc = App.newDocument("sketch_open_cost_file")
+    names, both = ["Drawn%d" % i for i in range(12)], ("InternalFace1", "InternalFace2")
+    for i, name in enumerate(names):
+        sketch = doc.addObject("Sketcher::SketchObject", name)
+        sketch.MakeInternals = True
+        x, y, w, h = some.uniform(-90, 90), some.uniform(-90, 90), some.uniform(1, 70), some.uniform(1, 70)
+        p = [V(x, y, 0), V(x + w, y, 0), V(x + w, y + h, 0), V(x, y + h, 0)]
+        sketch.Geometry = [Part.LineSegment(p[j], p[(j + 1) % 4]) for j in range(4)] + [
+            Part.Circle(V(x + w / 2, y + h / 2, 0), V(0, 0, 1), min(w, h) / 3.3)
+        ]
+        if i % 2:
+            sketch.Placement = App.Placement(V(some.uniform(-9, 9), 1.1, 2.2),
+                                             App.Rotation(V(0.3, 1, 0.2), some.uniform(0, 90)))
+    doc.recompute()
+    path = os.path.join(tempfile.mkdtemp(), "areas.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    sketches = [doc.getObject(name) for name in names]
+
+    def as_they_are():
+        return [(ssa.Areas(sketch), sketch_ui._content(sketch, "Geometry")) for sketch in sketches]
+
+    def computed():
+        for sketch in sketches:
+            sketch.touch()
+        doc.recompute()
+        return as_they_are()
+
+    def like(before, now):
+        return sum(ssa.same(a, both, b, both, ssa.curves_kept(c, d)) for (a, c), (b, d) in zip(before, now))
+
+    read = as_they_are()
+    first = computed()
+    exact = sum(a.of(one) == b.of(one) for (a, _c), (b, _d) in zip(read, first) for one in both)
+    _print(like(read, first) == 12 and exact < 24, "areas read from a file and computed again", (like(read, first), exact))
+    for sketch in sketches:
+        sketch.addGeometry(Part.LineSegment(V(200, 0, 0), V(210, 1, 0)), False)
+    _print(like(read, computed()) == 12, "and with a line drawn elsewhere")
+    for sketch in sketches:
+        circle = sketch.Geometry[4]
+        circle.Radius *= 1 + 1e-13
+        sketch.Geometry = sketch.Geometry[:4] + [circle] + sketch.Geometry[5:]
+    other = computed()
+    _print(like(read, other) == 0 == like(first, other), "areas a little different", (like(read, other), like(first, other)))
+    App.closeDocument(doc.Name)
+    os.remove(path)
+    os.rmdir(os.path.dirname(path))
+
+
+def _areas_kept():
+    """The areas Fission 180 looks for itself are looked for again only when a curve changed."""
+    from fission180 import sketch_area_fill, sketch_regions
+
+    sketch_area_fill.install()
+    doc = App.newDocument("sketch_open_cost_kept")
+    sketch = doc.addObject("Sketcher::SketchObject", "Drawn")
+    sketch.MakeInternals = True
+    lines = ((0, 0, 30, 0), (30, 0, 30, 20), (30, 20, 0, 20), (0, 20, 0, 0), (12, -5, 12, 25))  # (one across, too long)
+    for a, b, c, d in lines:
+        sketch.addGeometry(Part.LineSegment(V(a, b, 0), V(c, d, 0)), False)
+
+    def computed(what, looked, areas):
+        with Counted(sketch_regions, "regions") as calls:
+            sketch.touch()
+            doc.recompute()
+        faces = sorted(round(f.Area, 6) for f in sketch.InternalShape.Faces)
+        _print(calls.n == looked and faces == areas, "areas, %s" % what, (calls.n, faces))
+
+    computed("the first time", 1, [240, 360])
+    computed("again", 0, [240, 360])
+    sketch_area_fill._take_over(sketch)  # (Fission 180 makes them all now)
+    computed("its own", 0, [240, 360])
+    loose = sketch.InternalShape
+    loose.fixTolerance(0.01)
+    sketch.InternalShape = loose
+    computed("made looser by a step", 0, [240, 360])
+    _print(sketch.InternalShape.getTolerance(1) < 1e-6, "they are exact again", sketch.InternalShape.getTolerance(1))
+    sketch.toggleConstruction(4)
+    computed("a line made construction", 1, [600])
+    sketch.toggleConstruction(4)
+    sketch.Geometry = sketch.Geometry[:4] + [Part.LineSegment(V(15, -5, 0), V(15, 25, 0))]
+    computed("a line moved", 1, [300, 300])
+    title = doc.Name
+    App.closeDocument(title)
+    _print(not [k for k in sketch_area_fill._FOUND if k[0] == title], "let go with their design")
+
+
 def _kept_as_looked_for():
     """The areas kept for sketches of many sizes are those that looking for them gives; what cannot be read never
     costs a sketch its areas."""
@@ -536,44 +860,6 @@ def _names(doc):
     _print(sdn.names(one)[3] == "d71", "after another sketch's number changed", sdn.names(one))
 
 
-def _areas_kept():
-    """The areas Fission 180 looks for itself are looked for again only when a curve changed."""
-    from fission180 import sketch_area_fill, sketch_regions
-
-    sketch_area_fill.install()
-    doc = App.newDocument("sketch_open_cost_kept")
-    sketch = doc.addObject("Sketcher::SketchObject", "Drawn")
-    sketch.MakeInternals = True
-    lines = ((0, 0, 30, 0), (30, 0, 30, 20), (30, 20, 0, 20), (0, 20, 0, 0), (12, -5, 12, 25))  # (one across, too long)
-    for a, b, c, d in lines:
-        sketch.addGeometry(Part.LineSegment(V(a, b, 0), V(c, d, 0)), False)
-
-    def computed(what, looked, areas):
-        with Counted(sketch_regions, "regions") as calls:
-            sketch.touch()
-            doc.recompute()
-        faces = sorted(round(f.Area, 6) for f in sketch.InternalShape.Faces)
-        _print(calls.n == looked and faces == areas, "areas, %s" % what, (calls.n, faces))
-
-    computed("the first time", 1, [240, 360])
-    computed("again", 0, [240, 360])
-    sketch_area_fill._take_over(sketch)  # (Fission 180 makes them all now)
-    computed("its own", 0, [240, 360])
-    loose = sketch.InternalShape
-    loose.fixTolerance(0.01)
-    sketch.InternalShape = loose
-    computed("made looser by a step", 0, [240, 360])
-    _print(sketch.InternalShape.getTolerance(1) < 1e-6, "they are exact again", sketch.InternalShape.getTolerance(1))
-    sketch.toggleConstruction(4)
-    computed("a line made construction", 1, [600])
-    sketch.toggleConstruction(4)
-    sketch.Geometry = sketch.Geometry[:4] + [Part.LineSegment(V(15, -5, 0), V(15, 25, 0))]
-    computed("a line moved", 1, [300, 300])
-    title = doc.Name
-    App.closeDocument(title)
-    _print(not [k for k in sketch_area_fill._FOUND if k[0] == title], "let go with their design")
-
-
 def main():
     doc, body = _design()
     name = _faces(body)
@@ -584,6 +870,8 @@ def main():
     _names(doc)
     _holders()
     _put_back()
+    _same_areas()
+    _areas_of_a_file()
     _areas_kept()
     _kept_as_looked_for()
     from fission180 import bodies
