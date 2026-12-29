@@ -935,14 +935,20 @@ def report_curves_import(path, notes):
 
 
 def _refresh_browser():
-    try:
-        from . import browser_ui
+    """The browser reads the design once the dialog has gone, not while it closes (a moment in a big design; and it
+    draws its rows again only when they are others)."""
 
-        widget = browser_ui.widget()
-        if widget is not None:
-            widget.refresh(force=True)
-    except Exception:
-        pass
+    def now():
+        try:
+            from . import browser_ui
+
+            widget = browser_ui.widget()
+            if widget is not None:
+                widget.refresh()
+        except Exception as exc:
+            log("browser after a dialog: %s" % exc)
+
+    QtCore.QTimer.singleShot(0, now)
 
 
 # ============================================================================ Convert Mesh
