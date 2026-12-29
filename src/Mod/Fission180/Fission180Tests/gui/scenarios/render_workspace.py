@@ -111,12 +111,28 @@ def scene_open():
 scene_open.done = parts.no_picture
 scene_open.done_what = "Scene Settings, no picture made by itself"
 scene_first = parts.generate()
-scene_first.done = lambda: panel() is not None and panel().shown is not None
+
+
+def first_there():
+    """The first small picture is there. Until then: what the "Fission 180 is working" line would say."""
+    from fission180 import busy
+
+    p = panel()
+    if p is not None and p.job is not None:
+        keep.setdefault("said", []).append((p.preview_words.text(), busy.jobs(), len(busy._asides)))
+    return p is not None and p.shown is not None
+
+
+scene_first.done = first_there
 scene_first.done_what = "Scene Settings with its small picture"
 
 
 def scene_change():
     p = panel()
+    said_while = keep.get("said", [])
+    h.check("while it was made the dialog alone said so, not the working line too",
+            said_while and all(words and not jobs and not beside for words, jobs, beside in said_while),
+            said_while[:3])  # fmt: skip
     keep["first"] = p.picture.pixmap().toImage()
     h.check("the small picture has a size", keep["first"].width() > 100, keep["first"].width())
     h.shot("scene settings")

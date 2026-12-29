@@ -11,7 +11,7 @@ import time
 
 import FreeCADGui as Gui
 
-from . import commands, layout_items, log, os_files, render, render_configurations, render_surroundings
+from . import busy, commands, layout_items, log, os_files, render, render_configurations, render_surroundings
 from . import screens, taskui, ui_icon, warn
 from . import render_core as core
 from . import render_images as images
@@ -516,9 +516,10 @@ class RenderPanel(_Dialog):
             super().reject()
             commands.tell("The pictures were stopped before the first was made: another command was started.")
             return True
-        while job.stage == "model" and not job.poll():  # (the design is read before it can change)
-            if job.elsewhere:
-                time.sleep(0.005)  # on purpose: the pace of looking whether the other program is done
+        with busy.doing("Reading the design for the picture"):
+            while job.stage == "model" and not job.poll():  # (the design is read before it can change)
+                if job.elsewhere:
+                    time.sleep(0.005)  # on purpose: the pace of looking whether the other program is done
         _go_on(job)
         super().reject()
         commands.tell("The picture goes on being made; you are told when it is saved.")
