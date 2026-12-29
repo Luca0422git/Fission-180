@@ -51,6 +51,7 @@ class BodyPanel(Panel):
         self.error = ""
         self.waiting = ""
         self.dirty = False
+        self._computed = editing  # the design was computed with the dialog's changes in it (_recompute)
         self._quiet = False
         self._syncing = False
         self._busy_until = 0.0  # a handle was just dragged: the click is not a pick
@@ -266,7 +267,10 @@ class BodyPanel(Panel):
             if self.dirty:
                 self.dirty = False
                 self._apply()
-            self.rebuild()
+            # (the first time, with nothing picked yet: Move opened with a second of steps in error tried again)
+            if self._computed or not preview.nothing_changed(self.doc):
+                self._computed = True
+                self.rebuild()
             self.after_recompute()
             self.show_status()
         except Exception as exc:

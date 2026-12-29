@@ -300,8 +300,10 @@ def holding(doc):
 def _after_marker(doc):
     from . import timeline_ops
 
-    timeline = timeline_ops.timeline(doc, deps=False)
     names = set()
+    if timeline_ops.nothing_rolled_back(doc):  # (nearly always: the whole history need not be read)
+        return names
+    timeline = timeline_ops.timeline(doc, deps=False)
     for item in timeline.items:
         if item.state != "rolled_back":
             continue
