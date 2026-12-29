@@ -80,7 +80,7 @@ class Log:
         self.at, self.at_work, self.at_said = {}, {}, {}
         self.wrong = {}  # {the objects in error when last asked: what FreeCAD says of each}
         self.used = None  # {object: the objects it used when last looked at}; None: read them all
-        self.typed = None  # the objects with a Fission180Type (typed), until one comes or goes
+        self.lists = {}  # {question: objects} (listed), until an object comes or goes or gets its Fission180Type
         self.direct, self.ask_direct = None, True  # the design's switch as last asked; ask it again
         self.going = set()  # objects FreeCAD said it deletes: still there while it says so
 
@@ -99,7 +99,8 @@ class Log:
         self.number = self.whole = self.worked = self.built = self.said = next(_NUMBERS)
         for told in (self.new, self.eyes, self.shapes, self.at, self.at_work, self.at_said):
             told.clear()
-        self.used = self.typed = None
+        self.used = None
+        self.lists = {}
 
     def in_error(self, now):
         """now: {object in error: what FreeCAD says of it}. Those that were not before, are not
@@ -149,7 +150,7 @@ def changed(obj, prop=None):
         if prop in WIDE or (prop is None and obj.TypeId == WIDE_ON):
             _log(doc.Name).ask_direct = True
         if prop in (None, TYPE):  # (made, deleted, a property added or taken away)
-            _log(doc.Name).typed = None
+            _log(doc.Name).lists = {}
         if prop == "Visibility" and obj.TypeId == "App::Origin":
             far = _DEEP
         elif prop in NEAR or (prop is not None and _a_number(obj, prop)):
@@ -316,7 +317,7 @@ def number(doc, errors=True, eyes=True, places=True, shapes=True):
             log.everything()
     for name in list(log.going):  # (what was read while it was still there is read again)
         log.changed(name)
-        log.typed = None
+        log.lists = {}
         if doc.getObject(name) is None:
             log.going.discard(name)
     if errors:
@@ -346,15 +347,28 @@ def since(doc, number_then):
     return log.since(number_then)
 
 
+def listed(doc, question, look):
+    """look(): objects of the design, chosen by nothing but what they are (their class, their Fission180Type). Kept
+    until an object comes or goes or gets its type. (A watcher asks for such a list at each move of each component.)"""
+    if number(doc, errors=False) is None:
+        return look()
+    lists = _log(doc.Name).lists
+    if question not in lists:
+        lists[question] = look()
+    return list(lists[question])
+
+
 def typed(doc):
     """The objects with a Fission180Type, in the design's order: a look for "every combine",
     "every joint origin"... need not ask all the origins and planes of an assembly each time."""
-    if number(doc, errors=False) is None:
-        return [o for o in doc.Objects if getattr(o, TYPE, "")]
-    log = _log(doc.Name)
-    if log.typed is None:
-        log.typed = [o for o in doc.Objects if getattr(o, TYPE, "")]
-    return list(log.typed)
+    return listed(doc, TYPE, lambda: [o for o in doc.Objects if getattr(o, TYPE, "")])
+
+
+def of_kind(doc, kind, among="App::FeaturePython"):
+    """The objects of this Fission180Type (and of the class `among`), in the design's order."""
+    return listed(
+        doc, (among, kind), lambda: [o for o in doc.findObjects(among) if getattr(o, TYPE, "") == kind]
+    )
 
 
 LOOK_S = 0.002  # one look at a few of the kept values (Kept.look): not felt between two pictures

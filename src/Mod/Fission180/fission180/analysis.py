@@ -23,7 +23,7 @@ try:
 except ImportError:
     App = V = None
 
-from . import labels, log, mass_exact  # noqa: E402
+from . import change_log, labels, log, mass_exact  # noqa: E402
 
 COM_KIND = "CenterOfMassAnalysis"
 INTERFERENCE_KIND = "InterferenceAnalysis"
@@ -43,10 +43,9 @@ def is_kind(obj, kind):
 
 
 def of_kind(doc, kind):
-    # Both analyses are made as App::FeaturePython (make_com, make_interference): only those
-    # are looked at, in document order, not every object of the design (this runs after
-    # every recompute once a Center of Mass was shown)
-    return [o for o in doc.findObjects("App::FeaturePython") if is_kind(o, kind)]
+    # Both analyses are made as App::FeaturePython (make_com, make_interference). The list is kept: this
+    # is asked at each move of a component, and after every recompute once a Center of Mass was shown.
+    return [o for o in change_log.of_kind(doc, kind) if is_kind(o, kind)]
 
 
 def bodies(doc):

@@ -24,13 +24,16 @@ releases published under the old name (their tags are `sciforge-v...`).
   second on a fast PC. It looks only at what changed now. The browser and the timeline did much the same behind the scenes; they look at a few rows at
   a time now, which helps on the desktop as well.
 - **Pointing at the design with the laser** costs about half as much in a design with many sketches.
+- **A big sketch open in the headset** costs less in each picture: its dimensions are looked at only when something changed.
+- **After a change to a big design** the headset's picture no longer jerks when the laser points past the parts.
 
 ### Fixed: slow in big designs
 
 - **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time. An app
   that asks for something else while a long step is still being calculated is told how to wait for that step.
 - **Inserting or deriving a design with many bodies** is quicker.
-- **Animating, driving or dragging a joint** in a big assembly runs smoother.
+- **Animating, driving or dragging a joint** in a big assembly runs smoother: a part that moves no longer makes Fission look through the design for
+  decals, drawings and analyses.
 - **With contact on,** the first drag, Drive Joints, Animate and motion studies in a big assembly start much sooner, show how far they are and can
   be cancelled.
 - **Display Component Colors** switches at once in a big assembly, and a Section Analysis cuts the coloured faces too.
@@ -39,8 +42,11 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
   to from another one, nor after a sketch was only opened and closed. Undoing a step of many parts, and hiding a component, are quicker too.
 - **Changing an early step** in a design with many sketches is computed quicker.
+- **The browser and the timeline** do less work after OK, Cancel and Undo, and while nothing happens. A step that fails without FreeCAD saying so
+  shows its error in the timeline now.
 - **Deleting a step whose face another sketch was drawn on** no longer builds everything after it twice.
 - **The Hole dialog** in a design with many bodies: the window answers while the other bodies are worked out.
+- **Shell** looks for the thickest wall that fits beside the window: you can go on or cancel meanwhile. It does not find it sooner.
 - **Opening a STEP file** computes its parts once, shows how far it is and can be cancelled.
 - **Section views and the lines of a big drawing view** (details, dimensions, notes) are worked out much quicker.
 - **Picking a face of a coil or another curved part for a pattern or a mirror** no longer makes it heavier to draw.
