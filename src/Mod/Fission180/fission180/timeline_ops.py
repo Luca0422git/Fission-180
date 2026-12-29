@@ -444,27 +444,96 @@ def _pass_through_failures(doc):
     from . import picks
 
     every, again, red = bodies(doc), {}, {}  # (red, and `again` below: {name: object})
+    come = _ToCome()
     with picks.passing(doc):
+        for obj in doc.Objects:  # (before the first body: one may use what stands behind another's)
+            if obj.isValid() or obj.TypeId == "PartDesign::Body" or not _is_solid_step(obj) or is_suppressed(obj):
+                continue
+            if not _passed_already(obj):
+                come.changed(obj)
         for _round in range(len(every) + 1):  # (a body that uses another one waits for it)
             waiting, before = False, sum(WORK.values())
             for body in every:
-                waiting = _pass_through_body(body, again, red) or waiting
+                waiting = _pass_through_body(body, again, red, come) or waiting
             # (it waits for something no body makes, a copy of a component: _what_uses_them)
             if not waiting or sum(WORK.values()) == before:
                 break
-        if again or red:
-            _what_uses_them(doc, again, red)
+        if (again or red) and not _what_uses_them(doc, again, red, come) and come.left:
+            come.in_order = False  # (in a circle nothing is ever ready: each body by itself, as it stands)
+            for body in every:
+                _pass_through_body(body, again, red, come)
     return red
+
+
+class _ToCome:
+    """What stands on a step that has another shape now, until it is computed itself. A step made from something
+    outside its body, a sketch or another body, waits for it: it was computed on what that was before, and once
+    more after it (seen in every deletion under many steps, 2026-12-29)."""
+
+    def __init__(self):
+        self.left = {}  # name -> names of what it is made from that is to come before it
+        self.marked = set()  # names of the steps in error whose followers are in `left`
+        self.in_order = True
+
+    def waits(self, obj):
+        return self.in_order and bool(self.left.get(obj.Name))
+
+    def due(self, obj):
+        return obj.Name in self.left
+
+    def changed(self, obj):
+        """`obj` has another shape: what is made from it, and from that, is to come. (A walk through all of it, once
+        for each step in error and not for each step computed: in an assembly it reaches every joint.)"""
+        self.marked.add(obj.Name)
+        first, work = [], [obj]
+        while work:
+            used = work.pop()
+            for user in used.InList:
+                if user.Name not in self.left:
+                    self.left[user.Name] = set()
+                    work.append(user)
+                if used is not obj:
+                    self.left[user.Name].add(used.Name)
+                elif user not in first:
+                    first.append(user)
+        for user in first:
+            self._hand_on(user)
+
+    def came(self, obj):
+        """`obj` has its new shape: what is made from it need not wait for it any more."""
+        if not self.computed(obj) and obj.Name not in self.marked:
+            self.changed(obj)
+
+    def computed(self, obj):
+        """`obj` is not to come any more. False when it was not."""
+        if self.left.pop(obj.Name, None) is None:
+            return False
+        for user in obj.InList:
+            if obj.Name in self.left.get(user.Name, ()):
+                self.left[user.Name].discard(obj.Name)
+                self._hand_on(user)
+        return True
+
+    def _hand_on(self, obj):
+        """A component, a link or a step switched off has nothing to compute: what is made from it need not wait."""
+        if self.left.get(obj.Name) == set() and not _makes_shape(obj):
+            self.computed(obj)
+
+
+def _makes_shape(obj):
+    if "Shape" not in obj.PropertiesList or obj.TypeId.startswith("App::Link"):
+        return False
+    return not is_suppressed(obj) or _is_solid_step(obj)  # (switched off, it shows the shape before it)
 
 
 WORK = {"computed": 0, "passed": 0}  # steps computed / given the shape before them so far
 
 
-def _what_uses_them(doc, again, red):
+def _what_uses_them(doc, again, red, come):
     """What stands on the steps computed `again` ({name: object}) from outside their body: the other
     half of a split body, a body cut with this one, a sketch beside the bodies. FreeCAD leaves out
     everything that depends on a failed step (`red`), and says so nowhere: a clamp's other half kept
-    two counterbores that had been deleted (found 2026-12-23)."""
+    two counterbores that had been deleted (found 2026-12-23). False when they stand in a circle."""
     behind = {}
     for obj in list(again.values()) + list(red.values()):
         if obj.Name not in behind:  # (else what is behind it is there as well)
@@ -472,16 +541,16 @@ def _what_uses_them(doc, again, red):
     users = {
         n: u for n, u in behind.items()
         if n not in again and "Shape" in u.PropertiesList
-        and not u.TypeId.startswith("App::Link") and not is_suppressed(u)
+        and not u.TypeId.startswith("App::Link") and (come.due(u) or not is_suppressed(u))
     }  # fmt: skip
     if not users or not (again or any(_to_do(u) for u in users.values())):
-        return
+        return True
     order = [o.Name for o in doc.TopologicalSortedObjects]
     if not set(users) <= set(order):
         # (a step was dragged and the picks still stand on the old step before them: in a circle, which
         # FreeCAD does not sort. _rebase puts them right and all is computed again. This stopped the
         # move of a hole behind a Revolve of a face: 2026-12-24.)
-        return
+        return False
     changed = set(again)  # (a component or a link has no shape of its own to compute: it hands it on)
     fresh = set()  # (computed here, or on something that was: a step in `again` made from it is computed once more)
     known = [n for n in order if n in behind]
@@ -501,8 +570,13 @@ def _what_uses_them(doc, again, red):
                 red[name] = obj
                 if _is_solid_step(obj) and body_of(obj) is not None:
                     _pass_on(obj)
+            elif obj.TypeId == "PartDesign::Body":
+                from . import flatpattern
+
+                flatpattern.follow(obj)  # (as in _pass_through_body, which left it to this)
         elif used & fresh:
             fresh.add(name)
+    return True
 
 
 def _users_first(doc, order):
@@ -650,21 +724,30 @@ def _skipped(obj):
     return "Touched" in state and not ("Invalid" in state or "Error" in state)
 
 
-def _pass_through_body(body, every, red):
+def _pass_through_body(body, every, red, come):
     """The steps of one body: True when some still wait for another body. What was computed again
     is added to `every`, the steps in error to `red` ({name: object}). `failed`: a step before
-    changed that way, so all after it is computed; `before`: one before is in error."""
+    changed that way, so all after it is computed; `before`: one before is in error. `come`: what is to
+    be computed for the other bodies' sake, or was left waiting the last time."""
     failed, waiting, again, before = False, False, set(), False
 
     def compute(obj):
         again.add(obj)
         every[obj.Name] = obj
-        return _computed_again(obj)
+        done = _computed_again(obj)
+        if done or come.due(obj) or not _is_solid_step(obj):
+            come.came(obj)
+        return done
 
     group = list(body.Group)
     for obj in group:
+        if come.waits(obj):
+            waiting = True
+            if not is_suppressed(obj) and _is_solid_step(obj) and "Invalid" in obj.State:
+                red[obj.Name], before = obj, True
+            continue
         if is_suppressed(obj):
-            if _is_solid_step(obj) and (failed or _skipped(obj)):
+            if _is_solid_step(obj) and (failed or come.due(obj) or _skipped(obj)):
                 compute(obj)  # (it shows what came before it)
             continue
         skipped = _skipped(obj)
@@ -673,7 +756,7 @@ def _pass_through_body(body, every, red):
             continue
         # (something it is made from was computed just now: nothing marks it. The lid of a box around a circuit
         # board kept the lip of its old wall, made from the outline its sketch had before, 2026-12-29)
-        behind = any(o in again for o in obj.OutList)
+        behind = come.due(obj) or any(o in again for o in obj.OutList)
         if not _is_solid_step(obj):
             if skipped or behind:
                 compute(obj)
@@ -681,7 +764,7 @@ def _pass_through_body(body, every, red):
         state = list(obj.State)
         if "Invalid" in state or "Error" in state:
             # (FreeCAD does not try a step behind one that failed: in error from before)
-            stale = failed or ("Touched" in state and before and not failed_steps.was_tried(obj))
+            stale = failed or behind or ("Touched" in state and before and not failed_steps.was_tried(obj))
             before = True
             if stale and compute(obj):
                 failed = True
@@ -692,12 +775,16 @@ def _pass_through_body(body, every, red):
                 again.add(obj)
                 every[obj.Name] = obj
                 failed = True
+                come.came(obj)
         elif failed or skipped or behind:  # FreeCAD skipped it: built again on the passed-through shape
             if not compute(obj):
                 red[obj.Name] = obj
                 _pass_on(obj)
+                come.came(obj)
             failed = True
-    if failed:
+    if come.waits(body):
+        return True
+    if failed or come.due(body):
         every[body.Name] = body
         from . import flatpattern, undo_fast
 
@@ -709,6 +796,7 @@ def _pass_through_body(body, every, red):
         except Exception:
             pass
         flatpattern.follow(body)  # (FreeCAD leaves it as it was before the failure)
+        come.came(body)
     return waiting
 
 
