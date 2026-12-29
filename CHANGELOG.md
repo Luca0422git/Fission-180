@@ -24,7 +24,11 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time.
 - **Inserting or deriving a design with many bodies** is quicker.
 - **Animating, driving or dragging a joint** in a big assembly runs smoother.
-- **Undo, and hiding a component,** are quicker in a big design.
+- **`Ctrl+Z` and `Ctrl+Y` in an open sketch** no longer build every step made from the sketch, also for a line that snapped to something: about one and
+  a half seconds in a big design, where it took up to half a minute. The first `Ctrl+Z` after Finish Sketch can still be slow.
+- **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
+  to from another one. Undoing a step of many parts, and hiding a component, are quicker too.
+- **Deleting a step whose face another sketch was drawn on** no longer builds everything after it twice.
 
 ## 0.1.0-beta.7.0.4
 
