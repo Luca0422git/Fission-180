@@ -37,7 +37,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import busy, commands, design_save, dialog_enter, log, os_files, theme, ui_icon, unread, warn
+from . import busy, change_log, commands, design_save, dialog_enter, log, os_files, theme, ui_icon, unread, warn
 from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -4243,9 +4243,18 @@ def _linked_copies(doc):
         return []
 
 
+_LINKED = change_log.Once(errors=False)
+
+
 def linked_documents(doc):
     """The other designs `doc` inserts (Insert Design's linked components, and the plain
-    links older designs hold), as open documents."""
+    links older designs hold), as open documents. (Asked every two seconds: refresh_out_of_date.)"""
+    there = App.listDocuments()
+    names = _LINKED.ask(doc, lambda: [other.Name for other in _linked_now(doc)], tuple(there))
+    return [there[name] for name in names if name in there]
+
+
+def _linked_now(doc):
     found = []
     targets = [getattr(o, "LinkedObject", None) for o in doc.Objects if o.TypeId == "App::Link"]
     targets += [getattr(f, "Source", None) for f in _linked_copies(doc)]

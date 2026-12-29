@@ -207,6 +207,8 @@ def settle(doc):
                 doc.recompute()
             if _follow_holes(doc):
                 doc.recompute()
+            if _settled_first(doc):
+                return
             before = sum(WORK.values())
             red = _pass_through_failures(doc)
             _clear_empty_bodies(doc)
@@ -2891,13 +2893,55 @@ def _compute_there(doc, lain, rounds=12):
     _remember_frames(doc)
 
 
-def recompute_kept(doc):
-    """recompute() in a timeline operation and after Undo / Redo: the steps after what changed keep the faces and edges
-    they picked that are still there (picks.put_back), round by round (a step put right
-    changes the ones after it)."""
+_FIRST = {}  # design -> {"errors": steps in error before, "waits": one fails that did not}, see recompute_kept
+
+
+def _settled_first(doc):
+    """True when a step fails that did not before, and what becomes of it is not settled yet (recompute_kept)."""
+    first = _FIRST.get(doc.Name)
+    if first is not None and _errors(doc) - first["errors"]:
+        first["waits"] = True
+    return first is not None and first["waits"]
+
+
+ONE_BY_ONE = 3  # so many steps that fail are switched off before what stands on them is computed; then all at once
+
+
+def _failures_first(doc, off):
+    """recompute(), and a step that fails now finds its faces and edges again, goes on without some or goes off (`off()`)
+    before what stands on it is computed: FreeCAD leaves that out by itself, and it was computed on the shape before the
+    failed step, twice, and once more when the step was off (three times 95 steps in a real design, 2026-12-29)."""
     from . import picks
 
-    recompute(doc)
+    first = _FIRST[doc.Name] = {"errors": _errors(doc), "waits": False}
+    seen, times = set(), 0
+    try:
+        recompute(doc)
+        while first["waits"]:
+            with quiet():
+                changed = picks.put_back(doc) or picks.go_on_without(doc)
+            now = picks.state_of(doc) if changed else None
+            if changed and now not in seen:
+                seen.add(now)
+            elif off is not None and times < ONE_BY_ONE and off():
+                times += 1
+            else:
+                break
+            first["waits"] = False
+            recompute(doc)
+    finally:
+        _FIRST.pop(doc.Name, None)
+    if first["waits"]:
+        recompute(doc)  # (it stays in error: what comes after it is built on what came before it)
+
+
+def recompute_kept(doc, off=None):
+    """recompute() in a timeline operation and after Undo / Redo: the steps after what changed keep the faces and edges
+    they picked that are still there (picks.put_back), round by round (a step put right
+    changes the ones after it). `off()`: switches off the steps that break now, True when there were some."""
+    from . import picks
+
+    _failures_first(doc, off)
     seen = set()
     while True:
         with quiet():
@@ -3440,20 +3484,20 @@ def suppress(doc, names):
             if pressed:
                 recompute(doc)
                 _put_on(doc, pressed)
-        recompute_kept(doc)
-        # Steps that only break now (their edges were made by it) go off too.
-        for _round in range(12):
+
+        def broken_now():
+            """Steps that only break now (their edges were made by it) go off too."""
             newly = ((_errors(doc) | _cut_nothing(doc)) - broken_before) - group
             newly |= _lost_their_face(doc, stay)
             newly = {n for n in newly if not is_suppressed(doc.getObject(n))}
             if not newly:
-                break
+                return False
             # (those that lost an edge or a face first: another may only be red because the part
             # failed before it, and is fine once they are off)
             newly = {n for n in newly if _lost_a_pick(doc.getObject(n))} or newly
             broken = {n for n in newly if "BaseFeature" in doc.getObject(n).PropertiesList}
             still = _faces_that_stay(doc, group | broken)  # (the same for what stands on those)
-            stay |= still
+            stay.update(still)
             # (red only because the step its face is on is: it has it when that one is off)
             newly = (newly - {name for name, step in still if step in newly}) or newly
             more = newly | dependents(doc, newly, _soft_links(doc) | still)
@@ -3461,8 +3505,14 @@ def suppress(doc, names):
             with quiet():
                 for n in more - group:
                     _switch_off(doc.getObject(n))
-            group |= more
-            recompute_kept(doc)
+            group.update(more)
+            return True
+
+        recompute_kept(doc, broken_now)
+        for _round in range(12):
+            if not broken_now():
+                break
+            recompute_kept(doc, broken_now)
         if any(rolls_back(doc.getObject(n)) for n in group if doc.getObject(n) is not None):
             _follow_root_steps(doc)  # a suppressed move of a component puts it back
             recompute(doc)
