@@ -160,6 +160,7 @@ class MaterialPanel(BodyPanel):
         self.pending = []
         self.touched = []
         self._volumes = {}  # body name -> (its shape, that shape's volume): _volume
+        self._listed = []  # what is weighed (_show_masses)
         self._weigher = None  # the timer that goes on with them (_show_masses)
         super().__init__(doc, "Physical Material")
         self.pending = []
@@ -296,28 +297,36 @@ class MaterialPanel(BodyPanel):
 
     def _show_masses(self):
         """Every body with its mass. What takes longer than a moment (a big design: half a second and more)
-        goes on in small pieces while the dialog can be used."""
-        rows, unit, waiting = [], design_units.length_unit(self.doc), 0
-        until, worked = time.monotonic() + WEIGH_S, False
+        goes on in small pieces while the dialog can be used (_weigh)."""
+        self._listed = []  # [(body, its name, its material, that one's density)]
         for body in bodies.solid_bodies(self.doc, visible_only=True):
-            if not self._weighed(body):
-                if worked and time.monotonic() > until:
-                    waiting += 1
-                    continue
-                worked = True  # (one at least, each time)
             label, rho = material.effective(body)
-            # material.mass(body), with the body's volume kept (_volume)
-            kg = None
             if rho is not None and bodies.has_solid(body):
-                kg = self._volume(body) * rho
-            if kg is not None:
-                rows.append("%s: %s (%s)" % (material.body_name(body), _mass_text(kg, unit), label))
+                self._listed.append((body, material.body_name(body), label, rho))
+        self._weigh()
+
+    def _weigh(self):
+        """The listed bodies' masses, as far as a moment goes; the rest a moment later. (The list of them is not
+        made again for each piece: on a big design that took most of the moment, and each piece weighed one.)"""
+        until, worked, waiting = time.monotonic() + WEIGH_S, False, 0
+        rows, unit = [], design_units.length_unit(self.doc)
+        for body, name, label, rho in self._listed:
+            try:
+                if not self._weighed(body):
+                    if worked and time.monotonic() > until:
+                        waiting += 1
+                        continue
+                    worked = True  # (one at least, each time)
+                # material.mass(body), with the body's volume kept (_volume)
+                rows.append("%s: %s (%s)" % (name, _mass_text(self._volume(body) * rho, unit), label))
+            except ReferenceError:
+                continue  # (the body has gone since: an undo)
         if waiting:
             rows.append("%d more: being worked out..." % waiting)
             if self._weigher is None:
                 self._weigher = QtCore.QTimer(self.masses)
                 self._weigher.setSingleShot(True)
-                self._weigher.timeout.connect(lambda: self._closed or self._guarded(self._show_masses))
+                self._weigher.timeout.connect(lambda: self._closed or self._guarded(self._weigh))
             self._weigher.start(0)
         self.masses.setText("\n".join(rows))
 

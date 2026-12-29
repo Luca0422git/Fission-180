@@ -491,12 +491,13 @@ def fillet(sketch, picks, refs, r):
     # arc; not on the spline: past its new end)
     kept = ft.hold_corner_dimensions(sketch, picks, on_corner)
     corner_points = _at_corner(sketch, picks, corner)
-    for index in range(len(sketch.Constraints) - 1, -1, -1):
-        c = sketch.Constraints[index]
-        if c.Type == "InternalAlignment":
-            continue
-        if set(_refs(c)) & corner_points:
-            sketch.delConstraint(index)
+    at_corner = [
+        index
+        for index, c in enumerate(sketch.Constraints)
+        if c.Type != "InternalAlignment" and set(_refs(c)) & corner_points
+    ]
+    if at_corner:
+        sketch.delConstraints(at_corner)  # (at once: one solve)
     point = None
     if any(ft.CORNER in spec for _old, spec, _e in kept):
         point = sketch.addGeometry(Part.Point(V(corner[0], corner[1], 0)), True)
@@ -600,7 +601,7 @@ def close_smooth(sketch, geo):
         if not any(m is not None for m in mine):
             continue
         outside = [r for r in refs if r[0] not in own and r[0] != -2000]
-        sketch.delConstraint(index)
+        sketch.delConstraint(index, True)  # (_remake solves)
         if outside:
             kept.append((c, mine))
     _remake(sketch, geo, new)

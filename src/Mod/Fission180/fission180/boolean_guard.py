@@ -43,6 +43,8 @@ No Qt; logs are prefixed "[Fission 180]".
 
 import FreeCAD as App
 
+from . import inside_solid, shape_checks, shape_read
+
 OPERATIONS = ("join", "cut", "intersect")
 FINE = 1e-6  # mm: faces a rounding apart (a boss's wall 4e-6 off the round end under it, which
 # FUZZY's values lost whole)
@@ -129,7 +131,7 @@ class _Facts:
 
             bodies = [self.base] + self.tools
             try:
-                self._free = any(map(mass_exact.free_form, bodies)) and all(b.isValid() for b in bodies)
+                self._free = any(map(mass_exact.free_form, bodies)) and all(map(shape_checks.is_valid, bodies))
             except Exception:
                 self._free = False
         return self._free
@@ -220,7 +222,7 @@ def probes(shape, count=PROBES, volumes=None):
         try:
             outward = 1.0 if volume >= 0 else -1.0  # (an inside-out solid: reversed)
             faces = list(solid.Faces)
-            boxes = [f.BoundBox for f in faces]
+            boxes = list(map(shape_read.of("BoundBox"), faces))
         except Exception:
             continue
         stride = max(1, len(faces) // (2 * per))  # at most twice `per` faces looked at
@@ -245,14 +247,14 @@ class _Budget:
         self._known = {}
 
     def solids(self, shape):
-        """[(solid, its box, its number of faces)] of `shape`."""
+        """[(inside_solid.Inside of a solid, its box, its number of faces)] of `shape`."""
         key = id(shape)
         found = self._known.get(key)
         if found is None:
             found = []
             for solid in _solids(shape):
                 try:
-                    found.append((solid, solid.BoundBox, solid.countElement("Face")))
+                    found.append((inside_solid.Inside(solid), solid.BoundBox, solid.countElement("Face")))
                 except Exception:
                     continue
             self._known[key] = (shape, found)  # (the shape kept: its id stays its own)
@@ -279,7 +281,7 @@ def _holds(shape, point, budget, tol=ON):
                 continue
             if not budget.take(cost):
                 return None
-            if solid.isInside(point, tol, True):
+            if solid.holds(point, tol, True):
                 return True
         except Exception:
             continue
@@ -294,7 +296,7 @@ def _deep_in(shape, point, budget):
                 continue
             if not budget.take(cost):
                 return None
-            if solid.isInside(point, NEAR, False):
+            if solid.holds(point, NEAR, False):
                 return True
         except Exception:
             continue
@@ -510,7 +512,7 @@ def judge(result, facts, operation, pieces=True, budget=None):
                     lost.append("%s (%.2f mm3 of it)" % (what, outside))
             if lost:
                 hard.append("the join left out part of %s" % ", ".join(lost))
-    if not hard and n and facts.free() and not result.isValid():
+    if not hard and n and facts.free() and not shape_checks.is_valid(result):
         hard.append("the result is not a sound solid")
     if not hard:
         hard.extend(_by_points(result, facts, operation, _Budget(budget or BUDGET), volumes))

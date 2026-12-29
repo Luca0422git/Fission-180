@@ -15,6 +15,7 @@ import re
 
 import FreeCAD as App
 
+from .. import change_log
 from . import person_units, step_words
 from .change_notes import _num
 
@@ -642,8 +643,17 @@ def minus_words(sketch):
     return "minus side of (0, 0): %s%s" % (", ".join(names[:8]), more)
 
 
+_SPOTS = change_log.Kept(errors=False)  # {step: {the design's unit: what spot said}}
+
+
 def spot(obj):
-    return person_units.sentences(_spot(obj), person_units.unit())
+    """_spot in the design's unit, kept until something the step is built on changes: in a big design every
+    get_timeline and inspect_design cut each small tool out of its body again, for seconds (2026-12-29)."""
+    own = person_units.unit()
+    kept = _SPOTS.values(obj.Document).setdefault(obj.Name, {})
+    if own not in kept:
+        kept[own] = person_units.sentences(_spot(obj), own)
+    return kept[own]
 
 
 def _spot(obj):

@@ -161,6 +161,96 @@ def _drawn_colours():
     _print(left <= 2 * drawn, "the coil is not meshed finer than it is drawn (%d, %d)" % (left, drawn))
 
 
+def _window_lives(pa, kernel_limit, asked, checks):
+    """The window is there, alive, while it is looked which bodies changed, and its Cancel works then too."""
+
+    class Window:
+        pumps, closed, stop = 0, 0, 99
+
+        def pump(self):
+            self.pumps += 1
+
+        def cancelled(self):
+            return self.pumps >= self.stop
+
+        def close(self):
+            self.closed += 1
+
+    real, made = kernel_limit.window, []
+    kernel_limit.window = lambda words: made.append(Window()) or made[-1]
+    try:
+        pa._outside(asked, checks)
+        _print(made[0].pumps >= len(asked) and made[0].closed == 1, "the window lives while bodies are looked at")
+        Window.stop = 2
+        try:
+            pa._outside(asked, checks)
+            _print(False, "Cancel works then")
+        except pa.AdviceError:
+            _print(made[1].pumps == 2 and made[1].closed == 1, "Cancel works then")
+    finally:
+        kernel_limit.window = real
+    body = asked[0][0].Document.addObject("Part::Feature", "Sized")
+    body.Shape = asked[0][1]
+    first, kept = pa._sizes(body), pa._SIZES[pa._where(body)]
+    _print(pa._sizes(body) == first and pa._SIZES[pa._where(body)] is kept, "a body's sizes are worked out once")
+    body.Shape = asked[1][1]
+    _print(pa._sizes(body) != first and pa._sizes(body)[0] == body.Shape.Volume, "...and anew when it changed")
+
+
+def _outside(pa, rule, pull, checks):
+    """Several bodies, checked by other programs while the window lives: the same results, one body of two that are alike
+    given out; Cancel says so; a program that gives no answer: checked here."""
+    import FreeCAD as App
+
+    from fission180 import kernel_limit
+
+    doc = App.newDocument("advice_outside")
+    parts = [_plate(), _tray(), _tray()]
+    parts[2].translate(App.Vector(300, 0, 0))
+    asked = [(doc.addObject("PartDesign::Body", "Body"), shape, rule, pull) for shape in parts]
+    here, calls = pa.measure_shape, []
+    real, most = kernel_limit.run_all, pa.OUTSIDE[0]
+    pa.OUTSIDE[0] = 0
+    pa.measure_shape = lambda *args: calls.append(1) or here(*args)
+    try:
+        runs = kernel_limit.STATE["runs"]
+        known = pa._outside(asked, checks)
+        programs = kernel_limit.STATE["runs"] - runs
+        _print(len(known) == 2 and 1 <= programs <= 2, "two of three bodies checked outside (%d programs)" % programs)
+        got = [pa.measure_cached(*one[:4], checks, known) for one in asked]
+        _print(not calls, "none of them checked in the window's program too")
+        want = [json.loads(json.dumps(here(shape, rule, pull, checks))) for shape in parts[:2]]
+        diff = _differences(want, json.loads(json.dumps(got[:2])))
+        _print(not diff, "the same results as here %s" % diff[:3])
+        _print(pa._outside(asked, checks) == {}, "nothing given out when nothing changed")
+        pa.forget(doc)
+
+        def cancel(*_args, **_kw):
+            raise kernel_limit.Cancelled()
+
+        kernel_limit.run_all = cancel
+        try:
+            pa._outside(asked, checks)
+            _print(False, "Cancel says that nothing was checked")
+        except pa.AdviceError as exc:
+            _print("Cancelled" in str(exc), "Cancel says that nothing was checked")
+        kernel_limit.run_all = lambda *_args, **_kw: None
+        _print(pa._outside(asked, checks) == {}, "no other program: checked here")
+        _window_lives(pa, kernel_limit, asked, checks)
+        pa._KEYS[0] = {}  # (as in measure())
+        try:
+            one = parts[0]
+            _print(pa.alike_key(one) is pa.alike_key(one) and pa.shape_key(one) is pa.shape_key(one),
+                   "what a body is like is read once in a measure")
+        finally:
+            pa._KEYS[0] = None
+        _print(pa.alike_key(one) is not pa.alike_key(one), "...and anew for the next one")
+    finally:
+        pa.OUTSIDE[0], pa.measure_shape, kernel_limit.run_all = most, here, real
+        pa.forget(doc)
+        App.closeDocument(doc.Name)
+
+
 def main():
     import FreeCAD as App
 
@@ -239,4 +329,5 @@ def main():
         pa.measure_shape = real
         pa.forget(doc)
         App.closeDocument(doc.Name)
+    _outside(pa, rule, pull, checks)
     print("advice check done %d" % len(DONE))

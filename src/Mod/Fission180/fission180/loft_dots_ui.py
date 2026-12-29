@@ -40,6 +40,7 @@ class Dots:
         self.dots = {}
         self.shapes = {}
         self.keys = {}
+        self.stood = {}  # key -> where its ball was before it was dragged
 
     def show(self, places):
         """places: [(key, loft_skin.Profile, point)]; the others go. One being dragged stays."""
@@ -55,9 +56,11 @@ class Dots:
             )
             dot = self.dots.get(key)
             self.shapes[key] = shape
-            if dot is not None and (dot.dragging() or self.keys.get(key) == geometry):
-                if not dot.dragging() and abs(dot.value() - value) > 1e-9:
-                    dot.set_value(value)
+            if dot is not None and (dot.moving() or self.keys.get(key) == geometry):
+                if not dot.moving():
+                    if abs(dot.value() - value) > 1e-9:
+                        dot.set_value(value)
+                    self.stood[key] = dot.value()
                 continue
             self._drop(key)
             self.shapes[key] = shape
@@ -70,6 +73,7 @@ class Dots:
                     on_release=lambda v, k=key: self._dragged(k, v),
                 )
                 self.keys[key] = geometry
+                self.stood[key] = value
             except Exception as exc:
                 warn("loft start point: %s" % exc)
 
@@ -81,11 +85,12 @@ class Dots:
             warn("loft start point: %s" % exc)
 
     def starts(self):
-        """{key: the start point where every ball is now}."""
+        """{key: the start point where every ball was before one was dragged}. (Where it is now, the first move of a
+        ball was compared with itself: dragged so quickly that there was only one, nothing changed.)"""
         found = {}
         for key, dot in self.dots.items():
             shape = self.shapes[key]
-            found[key] = loft_skin.start_at(shape, shape.at(dot.value())[0])
+            found[key] = loft_skin.start_at(shape, shape.at(self.stood.get(key, dot.value()))[0])
         return found
 
     def at(self, position):
@@ -102,6 +107,7 @@ class Dots:
         dot = self.dots.pop(key, None)
         self.keys.pop(key, None)
         self.shapes.pop(key, None)
+        self.stood.pop(key, None)
         if dot is not None:
             try:
                 dot.remove()

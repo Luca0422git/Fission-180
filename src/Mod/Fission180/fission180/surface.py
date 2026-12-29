@@ -26,6 +26,7 @@ choices and picked cells are JSON in the hidden "Fission180Surface" property.
 """
 
 import json
+import time
 
 import FreeCAD as App
 
@@ -1306,11 +1307,21 @@ def _all_bodies(refs, options, doc, feature):
     return dict(refs, refs2=surface_through_all.visible(doc, feature))
 
 
-def build(kind, refs, options, feature=None, name=None):
+class TakesLong(Exception):
+    """An Unstitch's bodies would take longer to make than a dialog's preview may (build's `live`). seconds: how long,
+    about, for all of them."""
+
+    def __init__(self, seconds):
+        super().__init__("about %.1f s" % seconds)
+        self.seconds = seconds
+
+
+def build(kind, refs, options, feature=None, name=None, live=None):
     """Create a surface step, or update `feature` (a different object when the change
     needs another body: an operation switched between New Body and Join, other picks).
     `refs`: {"refs": [(obj, sub)], "refs2": [...], "refs3": [...]}. Returns the step (the
-    leader for Trim / Reverse Normal over several bodies)."""
+    leader for Trim / Reverse Normal over several bodies). `live` (seconds, a dialog's preview): an Unstitch whose
+    bodies would take longer to make is not made or changed: TakesLong, and the design is as it was."""
     options = core.with_defaults(kind, options)
     core.check_values(kind, options)
     first = feature if feature is not None and bodies.alive(feature) else _first_obj(refs)
@@ -1328,7 +1339,11 @@ def build(kind, refs, options, feature=None, name=None):
             remove(feature)
             feature = None
             name = name or label
-    if feature is None or not bodies.alive(feature):
+    fresh = feature is None or not bodies.alive(feature)
+    if kind == "unstitch":
+        _too_long(doc, len(_flat(refs.get("refs"))) - (0 if fresh else 1 + len(pieces_of(feature))), live)
+    before = None if fresh or kind != "unstitch" else (refs_of(feature, "Refs"), options_of(feature))
+    if fresh:
         if new:
             body = _new_host(doc, _host_refs(kind, refs), options)
             feature = _make_step(body, kind, name)
@@ -1364,7 +1379,15 @@ def build(kind, refs, options, feature=None, name=None):
     if kind == "unstitch":
         # the faces as linked: a whole body picked (its browser row) stands for all its faces
         # (_on_base); counting the one pick made one body for three faces, and two were lost
-        _sync_pieces(feature, len(refs_of(feature, "Refs")))
+        try:
+            _sync_pieces(feature, len(refs_of(feature, "Refs")), live=live)
+        except TakesLong:
+            if fresh:
+                remove(feature)
+            else:
+                _set_links(feature, "Refs", before[0])
+                _save(feature, kind, before[1], extra)
+            raise
     if kind == "untrim":
         _sync_pieces(feature, 1 if options.get("keep_copy") else 0, copy=True)
     return feature
@@ -1509,10 +1532,23 @@ def _reverse_member(feature, body):
 
 
 # -- Unstitch pieces -------------------------------------------------------------------------------
-def _sync_pieces(step, picked, copy=False):
+CLOCK = [time.thread_time]  # (the work of this program's window alone, however busy the computer is)
+EACH = {}  # {Uid of the document: seconds one body took the last time}: a big design is not tried again each time
+SURE = 4  # times too long: one body made is enough to say so (else two: the first one takes longer)
+
+
+def _too_long(doc, count, live):
+    """Raise TakesLong when it is known by now that `count` more bodies take far longer than `live`."""
+    took = EACH.get(doc.Uid, 0.0) * count
+    if live is not None and took > 2 * live:
+        raise TakesLong(took)
+
+
+def _sync_pieces(step, picked, copy=False, live=None):
     """One new surface body per face that leaves the body (all but one when every face was
     picked), each starting with a hidden step that takes its face from the Unstitch. With
-    copy (Untrim's Keep Copy): `picked` is 0 or 1, one body holding the surface as it was."""
+    copy (Untrim's Keep Copy): `picked` is 0 or 1, one body holding the surface as it was. live: build()'s; the bodies
+    made here are taken away again before TakesLong."""
     doc = step.Document
     pieces = pieces_of(step)
     source = bodies.body_of(step)
@@ -1524,9 +1560,17 @@ def _sync_pieces(step, picked, copy=False):
     count = picked - 1 if (picked >= total and not copy) else picked
     for piece in pieces[count:]:
         _remove_piece(piece)
+    made, started = [], CLOCK[0]()
     for index in range(len(pieces) + 1, count + 1):
+        if live is not None and made:
+            took = EACH[doc.Uid] * (count - len(pieces))
+            if took > live * (SURE if len(made) == 1 else 1):
+                for piece in reversed(made):
+                    _remove_piece(piece)
+                raise TakesLong(took)
         body = bodies.new_body(doc, like=source)
         piece = _make_step(body, "piece", "SurfacePiece")
+        made.append(piece)
         piece.Source = step
         piece.Index = index
         bodies.hide_from_timeline(piece)
@@ -1535,6 +1579,8 @@ def _sync_pieces(step, picked, copy=False):
             body.ShapeMaterial = source.ShapeMaterial
         except Exception:
             pass
+        if not copy:
+            EACH[doc.Uid] = (CLOCK[0]() - started) / len(made)
 
 
 def piece_body(piece):

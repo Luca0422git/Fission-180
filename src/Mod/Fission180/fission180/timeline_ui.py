@@ -792,6 +792,8 @@ class TimelineWidget(QtWidgets.QWidget):
         self._timeline = core.build([], {})
         self._items = []
         self._buttons = []
+        self._row_plan = None  # (_row_shows)
+        self._read = (None, None, None)  # the timeline last read, where, their signature
         self._selected = []
         self._drag = None  # (button, drop indicator)
         self._drop_hint = None
@@ -1031,7 +1033,11 @@ class TimelineWidget(QtWidgets.QWidget):
                 active = components.active_component(doc)
             # Fusion: with a component active, the timeline shows that component's
             # features (and those of the components inside it); the root shows all.
-            sig = core.signature(timeline, (name, active.Name if active is not None else None))
+            where = (name, active.Name if active is not None else None)
+            read = self._read
+            if read[0] is not timeline or read[1] != where:  # (the very same one: nothing a step says changed)
+                read = self._read = (timeline, where, core.signature(timeline, where))
+            sig = read[2]
         except Exception as exc:  # e.g. an object deleted mid-read
             _remember("info", "timeline refresh skipped: %s" % exc)
             return
@@ -1145,7 +1151,10 @@ class TimelineWidget(QtWidgets.QWidget):
     def _rebuild(self):
         """The row made again from self._items. A step whose look did not change keeps its
         button: making and styling a button per step after every change took 140 ms on a
-        design of 120 steps (Fission 180 speed with big designs, 2026-10-21)."""
+        design of 120 steps (Fission 180 speed with big designs, 2026-10-21). With the same steps in the
+        same order (the marker moved, a step has a new name or a warning) the row stays (_dress_row)."""
+        if self._dress_row():
+            return
         # The row is laid out once, when all of it is there: Qt shows the new buttons one by one
         # later, and each show laid out and moved every button before it (400 steps: 110,000
         # events, 1.2 s after activating the design of an assembly).
@@ -1166,6 +1175,83 @@ class TimelineWidget(QtWidgets.QWidget):
             for widget in spare.values():
                 self._drop(widget)
 
+    def _row_shows(self):
+        """What the row shows from left to right, but for the marker."""
+        hidden = getattr(self, "_hidden", set())
+        plan = [("doc", self._doc_name, len(hidden))]
+        for seg in core.segments(self._timeline, self._open_groups):
+            if seg[0] == "step":
+                if seg[1].name not in hidden:
+                    plan.append(("step", seg[1].name))
+                continue
+            shown = tuple(m.name for m in seg[3] if m.name not in hidden)
+            if shown:
+                plan.append(("group", seg[1], seg[4], shown))
+                plan += [("step", name) for name in shown] if seg[4] else []
+        return plan
+
+    def _dress_row(self):
+        """The row as it is, each step's button with its look now and the marker at its place: True; False when
+        the row holds other steps than before. (The marker of a large design moved: half of the buttons
+        made new and shown, and all of them laid out, for each step opened and closed; 2026-12-29.)"""
+        if not self._items or not self._buttons or self._row_shows() != self._row_plan:
+            return False
+        marker = getattr(self, "_current_marker", None)
+        try:
+            buttons = {b.item.name: b for b in self._buttons}
+            if marker is None or self._row.indexOf(marker) < 0:
+                return False
+            self.unhover()
+            self._cancel_editor()
+            hidden = getattr(self, "_hidden", set())
+            self._row.setEnabled(False)
+            try:
+                self._row.removeWidget(marker)
+                slots, before = [], []  # before: (index of a step or group, the widget the marker goes before)
+                headers = [w for w, _left, _right in self._slots if isinstance(w, _GroupButton)]
+                for seg in core.segments(self._timeline, self._open_groups):
+                    items = [seg[1]] if seg[0] == "step" else seg[3]
+                    shown = [item for item in items if item.name not in hidden]
+                    if not shown:
+                        continue
+                    if seg[0] == "group":
+                        old, start, end = headers.pop(0), items[0].index, items[-1].index + 1
+                        holds = core.marker_in_group(self._timeline, seg[1])
+                        header = _GroupButton(self, seg[1], seg[2], shown, seg[4], holds)
+                        self._row.insertWidget(self._row.indexOf(old), header)
+                        self._row.removeWidget(old)
+                        self._drop(old)
+                        header.show()
+                        slots.append((header, start, start if seg[4] else end))
+                        before.append((shown[0].index, header))
+                        if not seg[4]:
+                            continue
+                    for item in shown:
+                        button = buttons[item.name]
+                        button.item = item
+                        button._press, button._dragging = None, False
+                        self._dress(button, item)
+                        slots.append((button, item.index, item.index + 1))
+                        if seg[0] == "step" or item is not shown[0]:
+                            before.append((item.index, button))
+                at = next((w for index, w in before if index >= self._timeline.marker), None)
+                last = self._row.count() - (2 if hidden else 1)  # (the note about hidden steps, the space after all)
+                self._row.insertWidget(self._row.indexOf(at) if at is not None else last, marker)
+                self._slots = slots
+            finally:
+                self._row.setEnabled(True)
+                self._row.activate()
+            self._update_selection_look()
+            self._follow_marker()
+            return True
+        except (RuntimeError, KeyError, IndexError):
+            try:  # a widget of it is gone: the row is made again, with a marker of its own
+                if self._row.indexOf(marker) < 0:
+                    self._drop(marker)
+            except RuntimeError:
+                pass
+            return False
+
     def _build_row(self):
         """The row's widgets, laid out once at the end. (Qt shows the widgets of a layout one by
         one, and each one shown moved all the others: 125,000 moves for the 525 steps of a big
@@ -1185,6 +1271,7 @@ class TimelineWidget(QtWidgets.QWidget):
             self._row.activate()
 
     def _fill_row(self):
+        self._row_plan = None
         self._buttons = []
         if self._doc_name is None or not self._items:
             text = (
@@ -1249,10 +1336,14 @@ class TimelineWidget(QtWidgets.QWidget):
             )
             self._row.addWidget(note)
         self._row.addStretch(1)
+        self._row_plan = self._row_shows()
         self._update_selection_look()
-        # Fusion keeps the history marker in view: a new step (or a marker move) on a
-        # long design showed the start of the row with the new step off-screen.
-        where = (len(self._items), marker)
+        self._follow_marker()
+
+    def _follow_marker(self):
+        """Fusion keeps the history marker in view: a new step (or a marker move) on a
+        long design showed the start of the row with the new step off-screen."""
+        where = (len(self._items), self._timeline.marker)
         if where != self._shown_end:
             self._shown_end = where
             # Once the new row is laid out (its width changes the scroll range).
@@ -1307,16 +1398,28 @@ class TimelineWidget(QtWidgets.QWidget):
         old = getattr(self, "_spare", {}).pop(item.name, None)
         if old is not None:
             try:
-                if getattr(old, "_look", None) == look:
-                    old.item = item  # (the new reading of the same step)
-                    old._press = None  # a press on the old row does not carry over
-                    old._dragging = False
-                    return old
+                self._dress(old, item, look)
+                old.item = item  # (the new reading of the same step)
+                old._press = None  # a press on the old row does not carry over
+                old._dragging = False
+                return old
             except RuntimeError:
-                old = None  # deleted meanwhile
-            if old is not None:
-                self._drop(old)
+                pass  # deleted meanwhile
         button = _ItemButton(self, item)
+        self._dress(button, item, look)
+        button.doubleClicked.connect(lambda n=item.name: self.edit(n))
+        button.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        button.customContextMenuRequested.connect(
+            lambda pos, b=button: self._menu(b, b.mapToGlobal(pos))
+        )
+        return button
+
+    def _dress(self, button, item, look=None):
+        """The button of a step looks as the step is now."""
+        look = look or self._look(item)
+        before = getattr(button, "_look", None)
+        if before == look:
+            return
         button._look = look
         icon = ui_icon(item.icon)
         if item.state == "rolled_back" or item.suppressed:
@@ -1331,12 +1434,10 @@ class TimelineWidget(QtWidgets.QWidget):
         button.setProperty("suppressed", "true" if item.suppressed else "false")
         button.setProperty("locked", "true" if item.locked else "false")  # the padlock
         button.setToolTip(plain_tip.plain(core.tooltip(item)))
-        button.doubleClicked.connect(lambda n=item.name: self.edit(n))
-        button.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-        button.customContextMenuRequested.connect(
-            lambda pos, b=button: self._menu(b, b.mapToGlobal(pos))
-        )
-        return button
+        if before is not None and before[4] != look[4]:  # (the look sheet asks for the status)
+            button.style().unpolish(button)
+            button.style().polish(button)
+        button.update()
 
     def _make_marker(self):
         marker = _Marker(self)

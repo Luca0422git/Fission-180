@@ -77,7 +77,7 @@ import math
 import time
 
 from . import blend, edge_kind, fillet_section
-from . import merge_faces
+from . import merge_faces, shape_read
 
 TOL = 1e-6
 ON_TOL = 1e-5  # an edge lies on another one when its points are this near
@@ -293,18 +293,18 @@ def strays(kind, result, base, items):
 
 
 def _strays(kind, result, base, items):
-    table = _table(base)
+    table, code = _table(base), shape_read.of("hashCode")
     if "face_hash" not in table:
         faces = base.Faces
         by_hash = {}
         for face in faces:
-            by_hash.setdefault(face.hashCode(), []).append(face)
+            by_hash.setdefault(code(face), []).append(face)
         table["faces"], table["face_hash"] = faces, by_hash
     faces, by_hash = table["faces"], table["face_hash"]
     out_faces = result.Faces
     out_hash = {}
     for face in out_faces:
-        out_hash.setdefault(face.hashCode(), []).append(face)
+        out_hash.setdefault(code(face), []).append(face)
     gone = [f for f in faces if not _among(out_hash, f)]
     new = [g for g in out_faces if not _among(by_hash, g)]
     if not gone and not new:
@@ -403,7 +403,8 @@ def _strays(kind, result, base, items):
 
 def _among(by_hash, shape):
     """True when `shape` is one of the shapes in `by_hash` ({hashCode: [shapes]})."""
-    return any(shape.isSame(other) for other in by_hash.get(shape.hashCode(), ()))
+    found = by_hash.get(shape_read.of("hashCode")(shape))
+    return bool(found) and any(shape_read.of("isSame")(shape, other) for other in found)
 
 
 def _blended_ends(base, items, gone):
@@ -756,9 +757,10 @@ def _table(shape):
             continue
     edges = shape.Edges
     boxes = []
+    box_of = shape_read.of("BoundBox")
     for edge in edges:
         try:
-            box = edge.BoundBox
+            box = box_of(edge)
             boxes.append((box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax))
         except Exception:
             boxes.append(None)
@@ -2385,13 +2387,12 @@ def _band_faces(shape, picked):
     import FreeCAD as App
 
     flats = []
+    surface, edges = shape_read.of("Surface", "Face"), shape_read.of("Edges")
     for face in shape.Faces:
         try:
-            if face.Surface.__class__.__name__ != "Plane":
+            if surface(face).__class__.__name__ != "Plane":
                 continue
-            if not any(
-                any(e.isSame(x) for x in picked.get(e.hashCode(), ())) for e in face.Edges
-            ):
+            if not any(_among(picked, e) for e in edges(face)):
                 continue  # (only faces a picked edge bounds: cheap on a big part)
             u0, u1, v0, v1 = face.ParameterRange
             n = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)

@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Drawings of many parts ask each part once (kept_shape.py, drawing_sight.py, drawing_box.py), in real FreeCAD without a
+window: run by Fission180Tests/unit/test_drawing_parts_freecad.py. Prints "parts ok|BAD <what>", last "parts done <n>
+checks, <m> bad". Work is counted, not timed."""
+
+import math
+
+import FreeCAD as App
+import Part
+
+from fission180 import drawing, drawing_box, drawing_core, drawing_light, drawing_sight, kept_shape
+
+V = App.Vector
+_count, _bad = [0], [0]
+
+
+def ok(what, good, more=""):
+    _count[0] += 1
+    _bad[0] += not good
+    print("parts %s %s%s" % ("ok" if good else "BAD", what, "" if good else ": %s" % (more,)), flush=True)
+
+
+def body_of(doc, shape, name, component=None):
+    body = doc.addObject("PartDesign::Body", name)
+    if component is not None:
+        component.addObject(body)
+    base = body.newObject("PartDesign::Feature", "Base")
+    base.Shape = shape
+    body.Tip = base
+    return body
+
+
+def outline():
+    """A closed free curve with one corner."""
+    points = [V(20 * math.cos(t), 0, 14 * math.sin(t) + 3 * math.sin(2 * t)) for t in (i * math.pi / 6 for i in range(1, 12))]
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(22, 0, 0)] + points + [V(22, 0, 0)])
+    return Part.Face(Part.Wire(curve.toShape()))
+
+
+def counted(kept):
+    """kept.work, and how often it is called."""
+    calls, work = [0], kept.work
+
+    def once_more(shape):
+        calls[0] += 1
+        return work(shape)
+
+    kept.work = once_more
+    return calls
+
+
+def keeping(doc):
+    kept = kept_shape.Kept(lambda shape: len(shape.Faces))
+    calls = counted(kept)
+    part = doc.addObject("App::Part", "Arm")
+    body = body_of(doc, Part.makeBox(10, 20, 30), "Kept", part)
+    body.Placement = App.Placement(V(0, 7, 0), App.Rotation())
+    doc.recompute()
+    ok("the answer", kept.of(body) == 6 and kept.of(body) == 6 and calls[0] == 1, calls)
+    part.Placement = App.Placement(V(5, 0, 0), App.Rotation(V(0, 0, 1), 30))
+    doc.recompute()
+    ok("a part that was moved is not looked at again", kept.of(body) == 6 and calls[0] == 1, calls)
+    corner = kept_shape.place(body).multVec(V(0, 0, 0))
+    ok("where its own coordinates stand", (corner - part.Placement.multVec(V(0, 7, 0))).Length < 1e-9, corner)
+    body.Tip.Shape = Part.makeCylinder(5, 10)
+    doc.recompute()
+    ok("another shape is", kept.of(body) == 3 and calls[0] == 2, calls)
+    empty = doc.addObject("PartDesign::Body", "Empty")
+    ok("no shape, no answer", kept.of(empty) is None and calls[0] == 2, calls)
+
+
+def halves(doc):
+    """Two halves of a sculpted body that meet in a flat cut with a curved outline."""
+    face = outline()
+    left = body_of(doc, face.extrude(V(0, -8, 0)), "Left")
+    lid = doc.addObject("App::Part", "Lid")
+    right = body_of(doc, face.extrude(V(0, 6, 0)), "Right", lid)
+    plates = [body_of(doc, Part.makeBox(5, 5, 5, V(40 + 8 * i, 0, 0)), "Plate%d" % i) for i in range(6)]
+    doc.recompute()
+    calls = counted(drawing_sight._RIMS)
+    parts = [left, right] + plates
+    across = {(0, -1, 0): (1, 0, 0), (0, 1, 0): (-1, 0, 0), (0, 0, 1): (1, 0, 0), (1, 0, 0): (0, 1, 0)}
+    for way, x in across.items():
+        beside = (drawing_sight.look(parts, way, x) - V(*way)).Length
+        ok("seen along %s: %s" % (way, "a hair beside" if way[1] else "straight"), (beside > 1e-7) == bool(way[1]), beside)
+    ok("each part was looked at once for all the views", calls[0] == len(parts), calls)
+    lid.Placement = App.Placement(V(0, 1, 0), App.Rotation())
+    ok("a gap: straight", not drawing_sight.meet(parts, V(0, -1, 0)))
+    lid.Placement = App.Placement(V(100, 0, 0), App.Rotation())
+    ok("beside each other: straight", not drawing_sight.meet(parts, V(0, -1, 0)))
+    turn = App.Rotation(V(0, 0, 1), 90)
+    lid.Placement = App.Placement(V(), turn)
+    left.Placement = App.Placement(V(), turn)
+    ok("both turned: seen along x", drawing_sight.meet(parts, V(1, 0, 0)) and not drawing_sight.meet(parts, V(0, 1, 0)))
+    ok("and no part was looked at again", calls[0] == len(parts), calls)
+    drawing_sight._RIMS.work = drawing_sight._rims_of
+    heavy = counted(drawing_light.HEAVY)
+    page = drawing.create_drawing(doc, parts)
+    views = drawing.add_automatic_views(page, parts)
+    drawing_light.refresh(page)
+    ok("modeled threads: asked once a part, not once a view", heavy[0] <= len(parts), (heavy, len(views)))
+    drawing_light.HEAVY.work = drawing_light.is_heavy
+
+
+def boxes(doc):
+    """The box of the whole is that of the parts that stick out."""
+    around = doc.addObject("App::Part", "Around")
+    parts = [body_of(doc, Part.makeSphere(3 + i % 3, V(9 * (i % 5) - 18, 9 * (i // 5) - 9, i)), "Ball%d" % i, around) for i in range(15)]
+    parts.append(body_of(doc, outline().extrude(V(0, -8, 0)), "Free", around))
+    around.Placement = App.Placement(V(3, 4, 5), App.Rotation(V(1, 2, 3), 40))
+    doc.recompute()
+    base = drawing_core.view_axes((0, -1, 0), (1, 0, 0))
+    for name in ("", "FrontTopRight", "Top"):
+        axes = drawing_core.view_axes(*drawing_core.projected_axes(base, name)) if name else base
+        found = drawing_box.seen_along(parts, axes)
+        shapes = []
+        for part in parts:
+            shape = part.Shape.copy()
+            shape.Placement = part.getParentGeoFeatureGroup().getGlobalPlacement().multiply(shape.Placement)
+            shapes.append(shape)
+        true = Part.makeCompound(shapes).transformed(drawing_box.matrix_of(axes), True).optimalBoundingBox(False, False)
+        off = max(abs(getattr(found, k) - getattr(true, k)) for k in ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax"))
+        ok("the box seen from %s" % (name or "the front"), off < 1e-5, off)
+    before = drawing_box.WORK["measured"]
+    ok("few of the parts were measured", 0 < before < 3 * len(parts) * 0.7, before)
+    around.Placement = App.Placement(V(30, 4, 5), around.Placement.Rotation)
+    moved = drawing_box.seen_along(parts, axes)
+    ok("moved along: the box with it, nothing measured", drawing_box.WORK["measured"] == before
+       and abs(moved.Center.sub(found.Center).Length - 27) < 1e-6, (drawing_box.WORK, moved.Center - found.Center))  # fmt: skip
+    ok("nothing to see, no box", drawing_box.seen_along([], axes) is None)
+
+
+def setups(doc):
+    """A manufacturing setup asks for the same box: the stock is as big as it was, and few parts are measured."""
+    from fission180 import bodies, manufacture
+
+    parts = [body_of(doc, Part.makeSphere(3 + i % 3, V(9 * (i % 5) - 18, 9 * (i // 5) - 9, i)), "Ball%d" % i) for i in range(15)]
+    top = body_of(doc, Part.makeBox(60, 40, 5, V(-30, -20, 20)), "Top")
+    doc.recompute()
+    before = drawing_box.WORK["measured"]
+    setup = manufacture.create_setup(doc, {}, parts + [top])
+    frame = manufacture.frame(setup)
+    own = [manufacture._box_of([manufacture._oriented(bodies.global_shape(b), frame.rotation)]) for b in parts + [top]]
+    whole = [min(b[i] for b in own) for i in range(3)] + [max(b[i] for b in own) for i in range(3, 6)]
+    found = manufacture._model_box(parts + [top], frame.axes)
+    ok("the setup's box round the parts", max(abs(a - b) for a, b in zip(whole, found)) < 2e-6, (whole, found))
+    measured = drawing_box.WORK["measured"] - before
+    ok("measured only what sticks out", 0 < measured <= 6, measured)
+    manufacture.Frame(setup)
+    ok("and nothing at the next look", drawing_box.WORK["measured"] - before == measured)
+
+
+def lists(doc):
+    """The studies, setups and NC programs of a design are not looked for among all its objects at each click."""
+    from fission180 import doc_epoch, manufacture, simulation
+
+    doc_epoch.install()
+    parts = [body_of(doc, Part.makeBox(5, 5, 5, V(9 * i, 0, 0)), "Box%d" % i) for i in range(12)]
+    doc.recompute()
+    asked = []
+    for chosen in (manufacture._SETUPS, manufacture._NC_PROGRAMS, simulation._STUDIES):
+        test = chosen.test
+        chosen.test = lambda obj, test=test: asked.append(obj.Name) or test(obj)
+    ok("none", not manufacture.setups(doc) and not manufacture.nc_programs(doc) and not simulation.studies(doc))
+    del asked[:]
+    ok("none, again", not manufacture.setups(doc) and not manufacture.nc_programs(doc) and not simulation.studies(doc))
+    ok("no object was asked again", not asked, len(asked))
+    setup = manufacture.create_setup(doc, {}, parts[:1])
+    study = simulation.create_study(doc)
+    ok("a new one is there", manufacture.setups(doc) == [setup] and simulation.studies(doc) == [study])
+    ok("only what is new was asked", not {b.Name for b in parts} & set(asked), asked)
+    second = manufacture.create_setup(doc, {}, parts[1:2])
+    ok("in their order", manufacture.setups(doc) == [setup, second])
+    doc.removeObject(setup.Name)
+    ok("one that is gone is not there", manufacture.setups(doc) == [second])
+
+
+def main():
+    for part in (keeping, halves, boxes, setups, lists):
+        doc = App.newDocument("Parts")
+        try:
+            part(doc)
+        except Exception as exc:
+            import traceback
+
+            ok(part.__name__, False, traceback.format_exc())
+            del exc
+        App.closeDocument(doc.Name)
+    print("parts done %d checks, %d bad" % (_count[0], _bad[0]), flush=True)

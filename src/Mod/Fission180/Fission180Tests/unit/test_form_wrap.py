@@ -138,6 +138,28 @@ class Analysis(unittest.TestCase):
         self.assertAlmostEqual(thin, 1.5, delta=0.02)  # (20 - 18 - 0.5, on the side it was moved to)
         self.assertGreater(place[0], 17)
 
+    def test_every_triangle_in_the_way_is_met_and_few_are_looked_at(self):
+        """The numbers are those of holding every triangle against every way in, without doing so."""
+        cage = fc.box(40, 30, 8, (6, 6, 2))
+        random = np.random.default_rng(3)
+        cage.points = [tuple(np.array(p) + random.normal(0, 0.4, 3)) for p in cage.points]
+        surface = an.Surface(fs.Refined(cage, 2))
+        got = an.thickness(surface)
+        corner = np.concatenate([surface.quads[:, [0, 1, 2]], surface.quads[:, [0, 2, 3]]])
+        a, b, c = (surface.points[corner[:, k]] for k in range(3))
+        flat = np.cross(b - a, c - a)
+        for place in range(0, len(got), 37):
+            p, d = surface.points[place], -surface.normals[place]
+            slope = flat @ d
+            with np.errstate(all="ignore"):
+                far = ((a - p) * flat).sum(1) / slope
+            spot = p + far[:, None] * d
+            met = (slope > 1e-12) & (far > 1e-6 * surface.size)
+            for one, two in ((a, b), (b, c), (c, a)):
+                met &= (np.cross(two - one, spot - one) * flat).sum(1) >= -1e-9 * slope
+            self.assertAlmostEqual(got[place], far[met].min(), delta=1e-9)
+        self.assertLess(an.LOOKED[0], 0.2 * len(got) * len(corner))
+
     def test_an_open_form_has_no_wall(self):
         sheet = fc.sheet(40, 40, (4, 4))
         self.assertIsNone(an.look(sheet)["thinnest"])

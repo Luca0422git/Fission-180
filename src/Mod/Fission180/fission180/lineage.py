@@ -85,7 +85,17 @@ def forget(doc_name):
             del kept[key]
 
 
-def history(shape, name, tails=None):
+def tails_of(doc):
+    """The Tails of the recompute that is running, or None. (Also step by step, after one that failed.)"""
+    from . import picks
+
+    tails = _tails.get(doc.Name)
+    if tails is None and picks.computing(doc):
+        tails = _tails[doc.Name] = Tails()
+    return tails
+
+
+def history(shape, name, tails=None, most=LONGEST):
     """[(id of the object, what it did, "F" | "E" | "V")] of element `name`, newest first, and the
     name it began with ("g4;SKT": a sketch's curve 4), or ([], "") when it cannot be told.
 
@@ -93,14 +103,15 @@ def history(shape, name, tails=None):
     that was mixed up (13 GB of memory, then the system killed FreeCAD; found by the golden
     models, 2026-12-22): do not call it.
 
-    `tails`: Tails, to read what several names share once."""
+    `tails`: Tails, to read what several names share once. `most`: who only asks whether it has more
+    steps than that gets no more than one too many, and what is left of the name."""
     text = shape.getElementMappedName(name)
     if not isinstance(text, str):
         return [], ""
-    return _history(shape.Hasher, text, tails)
+    return _history(shape.Hasher, text, tails, most)
 
 
-def _history(hasher, text, tails=None):
+def _history(hasher, text, tails=None, most=LONGEST):
     """history() of what is called `text`."""
     # (no hasher: a fillet on a shape without names calls its faces "Face2;:M;FLT;:H41f:7,F")
     known = tails.of(hasher) if tails is not None and hasher is not None else {}
@@ -141,6 +152,8 @@ def _history(hasher, text, tails=None):
             did = text[begin : tag.start()]
         steps.append((int(tag.group(2) or "0", 16), _TWIN.sub("", did), tag.group(4)))
         text = text[:begin]
+        if len(steps) > most:
+            return steps, text
     return [], ""
 
 
@@ -173,12 +186,7 @@ def _keep(known, seen, steps, began, reads):
 def origin(owner, name, sketches):
     """The origin of face `name` of `owner`'s shape, or "". `sketches`: {ID: name} of the design's
     sketches (sketches_of)."""
-    doc = owner.Document
-    from . import picks
-
-    tails = _tails.get(doc.Name)
-    if tails is None and picks.computing(doc):  # (also step by step, after one that failed)
-        tails = _tails[doc.Name] = Tails()
+    tails = tails_of(owner.Document)
     steps, began = history(owner.Shape, name, tails)
     if not began:
         if owner.Shape.getElementMappedName(name) not in ("", name, None):

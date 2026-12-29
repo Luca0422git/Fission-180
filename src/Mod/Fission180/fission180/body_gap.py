@@ -132,6 +132,11 @@ def _face_box(face):
             poles = [p for e in face.Edges for p in e.Curve.toBSpline(*e.ParameterRange).getPoles()]
         elif kind == "BSplineSurface":  # (its own: toNurbs copies the edges too, 0.3 s for a face cut by many)
             poles = [p for row in face.Surface.getPoles() for p in row]
+        elif kind == "SurfaceOfExtrusion":  # (a sketch's spline pulled straight: both its ends)
+            u0, u1, v0, v1 = face.ParameterRange
+            way = face.Surface.Direction
+            row = face.Surface.BasisCurve.toBSpline(u0, u1).getPoles()
+            poles = [p + way * v for p in row for v in (v0, v1)]
         else:
             poles = [
                 p for f in face.toNurbs().Faces for row in f.Surface.getPoles() for p in row

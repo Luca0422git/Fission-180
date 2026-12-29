@@ -45,31 +45,44 @@ def caps(faces, distance):
     return out
 
 
-def _walls(slab, faces, distance):
-    """The slab's faces that stand between the faces and where they come to lie."""
+def _at_a_wall(slab, faces, distance, piece):
+    """True when `piece` reaches one of the slab's faces that stand between the faces and where they come to lie. Only
+    the faces it reaches are asked where they stand (a point inside each of them was a third of the work)."""
     import Part
 
     from .partdown.faces import inside_point
 
-    old, out = Part.makeCompound(faces), []
-    for face in slab.Faces:
+    old = Part.makeCompound(faces)
+    # (without the triangles it may carry: the box of those is smaller than a round face)
+    box = App.BoundBox(piece.copy(False).BoundBox)
+    box.enlarge(10.0 * NEAR)
+    for face in slab.copy(False).Faces:
+        if not box.intersect(face.BoundBox) or face.distToShape(piece)[0] >= NEAR:
+            continue
         far = old.distToShape(Part.Vertex(inside_point(face)[0]))[0]
         if NEAR < far < abs(distance) - NEAR:
-            out.append(face)
-    return out
+            return True
+    return False
+
+
+def _holds_something(piece):
+    return not piece.isNull() and bool(piece.Solids) and piece.Volume >= core.TOL
 
 
 def material(base, faces, distance, inside):
     """What comes off (or on) inside a prism."""
-    import Part
-
     slabs = [core.slab(face, distance) for face in faces]
+    if len(slabs) > 1:
+        # mostly the prism stands on one of the faces: then the others need not be joined to it first
+        pieces = [(slab, slab.common(inside)) for slab in slabs]
+        reached = [(slab, piece) for slab, piece in pieces if _holds_something(piece)]
+        if len(reached) == 1 and not _at_a_wall(reached[0][0], faces, distance, reached[0][1]):
+            return reached[0][1]
     slab = slabs[0] if len(slabs) == 1 else slabs[0].multiFuse(slabs[1:])
     piece = slab.common(inside)
-    if piece.isNull() or not piece.Solids or piece.Volume < core.TOL:
+    if not _holds_something(piece):
         raise core.PressPullError("The sketch does not lie on those faces.")
-    walls = _walls(slab, faces, distance)
-    if walls and Part.makeCompound(walls).distToShape(piece)[0] < NEAR:
+    if _at_a_wall(slab, faces, distance, piece):
         # it reaches the edge of the faces, where their neighbours have to grow or shrink with them: the
         # faces moved as a whole say how
         whole = core.press_pull(base, faces, distance, False)

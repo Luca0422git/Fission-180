@@ -13,7 +13,7 @@ parts list and sections go by the part. There is one copy for a part, whatever t
 
 import FreeCAD as App
 
-from . import log, warn
+from . import kept_shape, log, warn
 
 PROP = "Fission180LightCopy"  # (on the copy: true)
 
@@ -99,6 +99,9 @@ def is_heavy(shape):
     return False
 
 
+HEAVY = kept_shape.Kept(is_heavy)  # (each look at a drawing asks it of every part of every view)
+
+
 def is_copy(obj):
     return bool(getattr(obj, PROP, False))
 
@@ -159,7 +162,7 @@ def settle(view, also=()):
     parts = [p for p in real(drawing._view_sources(view)) if drawing.alive(p)]
     wanted = []
     for part in parts:
-        copy = copy_for(part, make=part.Name in also or is_heavy(getattr(part, "Shape", None)))
+        copy = copy_for(part, make=part.Name in also or bool(HEAVY.of(part)))
         wanted.append(copy or part)
     changed = False
     if [s.Name for s in wanted] != [s.Name for s in view.Source]:

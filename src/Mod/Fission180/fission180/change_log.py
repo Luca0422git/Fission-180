@@ -14,6 +14,13 @@ change reaches:
 - what it uses directly, now and when last looked at (a row that names what uses it);
 - with a component, a body or an origin: everything in it (which component a thing is in).
 
+A new shape, a body's other last step, an eye or a number (NEAR) reaches less: the object, what it uses, the bodies and
+components it is in, and what uses one of these directly. Whatever is computed from the new shape says so itself
+as it is computed, and as long as it is not (a dialog holds the steps after the marker) it reads as it did. With
+them reaching everything built on them, the marker going to an early step to edit it made both panels read
+hundreds of steps five times over (2026-12-29). An eye (EYES) says nothing of a step at all: readers that say
+`eyes=False` do not hear of it.
+
 An error is a state FreeCAD sets without telling anyone: which objects are in error is looked
 up at each question. As a last safety a reader drops a part of what it keeps now and then
 (Kept.some_again), so that nothing stays wrong should FreeCAD ever change something silently.
@@ -31,9 +38,22 @@ SILENT = frozenset(("_GroupTouched",))
 OWN = frozenset(
     ("Shape", "Placement", "AddSubShape", "SuppressedShape", "_ElementMapVersion", "Tip", "Visibility")
 )
+# What is shown: an object's eye, and the marker's notes that it hid the object (timeline_ops.ROLLED_HIDDEN, _SHOWN)
+EYES = frozenset(("Visibility", "Fission180RolledHidden", "Fission180RolledShown"))
+# These change nothing about what is built on the object until that is computed itself
+NEAR = EYES | {"Shape", "AddSubShape", "SuppressedShape", "PreviewShape", "_ElementMapVersion", "Tip"}
+# Nor does a plain number of a step: a distance typed in a dialog, for each value typed
+NUMBERS = frozenset(
+    "App::Property" + kind
+    for kind in ("Length", "Distance", "Angle", "Float", "FloatConstraint", "Quantity", "QuantityConstraint",
+                 "Integer", "IntegerConstraint", "Percent")  # fmt: skip
+)
+_NEAR, _FAR, _DEEP = 0, 1, 2  # how far a change reaches: NEAR; all that is built on it; and all that is in it
 TYPE = "Fission180Type"  # what Fission 180 calls the step (bodies.mark)
-# The design's own switch that each of its bodies reads (direct.is_direct)
+# The design's own switch that each of its bodies reads (direct.is_direct). Its object is made with the first note
+# in it, such as the marker's as a step is opened, and says then what was so without it: the answer is compared
 WIDE = frozenset(("CaptureHistory",))
+WIDE_ON = "App::FeaturePython"  # what the object with the switch is
 
 # One count for all designs, never started again: a design closed and another opened under its
 # name cannot be taken for the first one
@@ -45,21 +65,26 @@ class Log:
 
     def __init__(self):
         self.number = self.whole = next(_NUMBERS)  # whole: the last change that reached everything
-        self.new = {}  # {object: whether what it holds is reached too} not spread yet
-        self.at = {}  # {object: number of the last change that reached it}
+        self.worked = self.number  # ... and the last one that was more than an eye
+        self.new, self.eyes = {}, {}  # {object: how far its change reaches} not spread yet; an eye alone
+        self.at, self.at_work = {}, {}  # {object: number of the last change that reached it; more than an eye}
         self.wrong = {}  # {the objects in error when last asked: what FreeCAD says of each}
         self.used = None  # {object: the objects it used when last looked at}; None: read them all
         self.typed = None  # the objects with a Fission180Type (typed), until one comes or goes
+        self.direct, self.ask_direct = None, True  # the design's switch as last asked; ask it again
         self.going = set()  # objects FreeCAD said it deletes: still there while it says so
 
-    def changed(self, name, deep=False):
+    def changed(self, name, far=_FAR, eye=False):
         self.number = next(_NUMBERS)
-        self.new[name] = deep or self.new.get(name, False)
+        new = self.eyes if eye else self.new
+        new[name] = max(far, new.get(name, _NEAR))
+        if not eye:
+            self.worked = self.number
 
     def everything(self):
-        self.number = self.whole = next(_NUMBERS)
-        self.new.clear()
-        self.at.clear()
+        self.number = self.whole = self.worked = next(_NUMBERS)
+        for told in (self.new, self.eyes, self.at, self.at_work):
+            told.clear()
         self.used = self.typed = None
 
     def in_error(self, now):
@@ -74,17 +99,20 @@ class Log:
         """Mark all the objects the changes since the last time reach."""
         if self.used is None:
             self.used = {o.Name: _names(o.OutList) for o in doc.Objects}
-        if not self.new:
-            return
-        new, self.new = self.new, {}
-        for name in _reached(doc, new, self.used):
-            self.at[name] = self.number
+        if self.new:
+            new, self.new = self.new, {}
+            for name in _reached(doc, new, self.used):
+                self.at[name], self.at_work[name] = self.number, self.worked
+        if self.eyes:
+            eyes, self.eyes = self.eyes, {}
+            for name in _reached(doc, eyes, self.used):
+                self.at[name] = self.number
 
-    def since(self, number):
+    def since(self, number, eyes=True):
         """The objects a change after `number` reached, or None: all."""
         if number is None or number < self.whole:
             return None
-        return [name for name, at in self.at.items() if at > number]
+        return [name for name, at in (self.at if eyes else self.at_work).items() if at > number]
 
 
 _LOGS = {}  # design -> Log
@@ -99,15 +127,26 @@ def changed(obj, prop=None):
         doc = obj.Document
         if doc.Restoring:
             return  # (being opened: opened() says so once)
-        if prop in WIDE:
-            _log(doc.Name).everything()
-            return
+        if prop in WIDE or (prop is None and obj.TypeId == WIDE_ON):
+            _log(doc.Name).ask_direct = True
         if prop in (None, TYPE):  # (made, deleted, a property added or taken away)
             _log(doc.Name).typed = None
-        deep = prop not in OWN or (prop == "Visibility" and obj.TypeId == "App::Origin")
-        _log(doc.Name).changed(obj.Name, deep)
+        if prop == "Visibility" and obj.TypeId == "App::Origin":
+            far = _DEEP
+        elif prop in NEAR or (prop is not None and _a_number(obj, prop)):
+            far = _NEAR
+        else:
+            far = _FAR if prop in OWN else _DEEP
+        _log(doc.Name).changed(obj.Name, far, eye=prop in EYES)
     except Exception:
         pass
+
+
+def _a_number(obj, prop):
+    try:
+        return obj.TypeId not in HOLDERS and obj.getTypeIdOfProperty(prop) in NUMBERS
+    except Exception:
+        return False  # (taken away)
 
 
 def created(obj=None, *_args):
@@ -150,7 +189,8 @@ _NOTES = "Meta"
 
 def document_changed(doc=None, prop=None):
     if prop == _NOTES and hasattr(doc, "Name"):
-        _log(doc.Name).number = next(_NUMBERS)
+        log = _log(doc.Name)
+        log.number = log.worked = next(_NUMBERS)
     elif prop not in _NOT_SHOWN:
         everything(doc)
 
@@ -189,10 +229,15 @@ def _held(obj):
 
 def _reached(doc, new, used):
     found = set(new)
-    up, down = [], []
-    for name, deep in new.items():
-        found.update(used.get(name, ()))
+    up, down, near = [], [], []
+    for name, far in new.items():
         obj = doc.getObject(name)
+        if obj is not None and far == _NEAR:
+            near.append(obj)
+            if obj.TypeId not in HOLDERS:  # (a body is made from its last step; it uses all that is in it)
+                found.update(used.get(name, ()))
+            continue
+        found.update(used.get(name, ()))
         if obj is None:
             used.pop(name, None)
             continue
@@ -200,7 +245,7 @@ def _reached(doc, new, used):
         used[name] = now = _names(obj.OutList)
         found.update(now)
         up.append(obj)
-        if deep and obj.TypeId in HOLDERS:
+        if far == _DEEP and obj.TypeId in HOLDERS:
             down.append(obj)
             # (what was taken out of it: an Undo puts a body back at the root and says so of the component alone)
             down += filter(None, map(doc.getObject, set(before) - set(now)))
@@ -211,6 +256,18 @@ def _reached(doc, new, used):
                 seen.add(user.Name)
                 up.append(user)
     found |= seen
+    seen = {obj.Name for obj in near}
+    while near:
+        obj = near.pop()
+        # (a body's own steps name it, and say nothing of its last step, its shape or its eye)
+        own = set(_names(obj.Group)) if obj.TypeId == "PartDesign::Body" else ()
+        for user in obj.InList:
+            if user.Name in own and user.TypeId not in HOLDERS:
+                continue
+            found.add(user.Name)
+            if user.TypeId in HOLDERS and user.Name not in seen:
+                seen.add(user.Name)
+                near.append(user)
     seen = set()
     while down:
         for inside in _held(down.pop()):
@@ -221,14 +278,21 @@ def _reached(doc, new, used):
 
 
 # -- asked by the readers ---------------------------------------------------------------------
-def number(doc, errors=True):
+def number(doc, errors=True, eyes=True):
     """The number of the design's last change; None without the watch, or while the design is
-    being opened. errors: the objects in error looked up now (no signal tells of them)."""
+    being opened. errors: the objects in error looked up now (no signal tells of them). eyes False: of
+    the last change that was more than something shown or hidden."""
     from . import doc_epoch
 
     if not doc_epoch.installed() or doc.Restoring:
         return None
     log = _log(doc.Name)
+    if log.ask_direct:
+        from . import direct
+
+        was, log.direct, log.ask_direct = log.direct, direct.is_direct(doc), False
+        if was is not None and was != log.direct:
+            log.everything()
     for name in list(log.going):  # (what was read while it was still there is read again)
         log.changed(name)
         log.typed = None
@@ -236,7 +300,7 @@ def number(doc, errors=True):
             log.going.discard(name)
     if errors:
         log.in_error({o.Name: o.getStatusString() for o in doc.Objects if not o.isValid()})
-    return log.number
+    return log.number if eyes else log.worked
 
 
 def mark(doc):
@@ -271,22 +335,22 @@ def typed(doc):
 class Kept:
     """What one reader keeps of each object: values(doc) is the dictionary {name: value} without
     those a change has reached since; the reader fills in what is missing. errors False: for
-    values that do not depend on whether a step failed."""
+    values that do not depend on whether a step failed; eyes False: nor on what is shown."""
 
-    def __init__(self, errors=True):
-        self.errors = errors
+    def __init__(self, errors=True, eyes=True):
+        self.errors, self.eyes = errors, eyes
         self._of = {}  # design -> [number, {name: value}, the longest kept first]
         _KEEPERS.append(self)
 
     def values(self, doc):
-        now = number(doc, self.errors)
+        now = number(doc, self.errors, self.eyes)
         if now is None:
             return {}
         entry = self._of.setdefault(doc.Name, [None, {}])
         if entry[0] != now:
             log = _log(doc.Name)
             log.spread(doc)
-            names = log.since(entry[0])
+            names = log.since(entry[0], self.eyes)
             if names is None:
                 entry[1] = {}
             else:
@@ -323,17 +387,37 @@ class Kept:
                 self._of.get(doc_name, [None, {}])[1].pop(name, None)
 
 
-class Once:
-    """What was worked out about a whole design, kept until anything in it changes. The answer is
-    shared: who asks for it only reads it."""
+class Same:
+    """The last answer to a question about a design, given again as long as it is worked out from the same."""
 
-    def __init__(self, errors=True):
-        self.errors = errors
+    def __init__(self):
+        self._of = {}  # design -> {question: (what it was worked out from, the answer)}
+        _KEEPERS.append(self)
+
+    def ask(self, doc, what, work, question=None):
+        held = self._of.setdefault(doc.Name, {})
+        if question not in held or held[question][0] != what:
+            held[question] = what, work()
+        return held[question][1]
+
+    def forget(self, doc_name=None):
+        if doc_name is None:
+            self._of.clear()
+        else:
+            self._of.pop(doc_name, None)
+
+
+class Once:
+    """What was worked out about a whole design, kept until anything in it changes (errors, eyes: as in
+    Kept). The answer is shared: who asks for it only reads it."""
+
+    def __init__(self, errors=True, eyes=True):
+        self.errors, self.eyes = errors, eyes
         self._of = {}  # design -> (number, {question: answer})
         _KEEPERS.append(self)
 
     def ask(self, doc, work, question=None):
-        now = number(doc, self.errors)
+        now = number(doc, self.errors, self.eyes)
         if now is None:
             return work()
         held = self._of.get(doc.Name)
@@ -341,7 +425,7 @@ class Once:
             held = self._of[doc.Name] = (now, {})
         if question not in held[1]:
             answer = work()
-            if number(doc, self.errors) != now:
+            if number(doc, self.errors, self.eyes) != now:
                 return answer  # (it changed the design itself: true now, not kept)
             held[1][question] = answer
         return held[1][question]

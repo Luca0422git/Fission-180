@@ -687,7 +687,13 @@ class ScalePanel(pickpanel.PickPanel):
             return place.multVec(App.Vector())
         return place.multVec(local)
 
-    def _preview(self):
+    def _nothing_yet(self):
+        """A new Scale of one thing whose factor is still 1: its step would change nothing, and to make it computed
+        everything after the body (on a big design the dialog took seconds to open). OK makes it all the same."""
+        same = all(abs(f - 1.0) < 1e-12 for f in scale.factors_of(self.options))
+        return same and self.target is None and self.record is None and not self.members
+
+    def _preview(self, final=False):
         if self._closed:
             return
         self._collect()
@@ -715,6 +721,10 @@ class ScalePanel(pickpanel.PickPanel):
                 self.error = str(exc)
                 self.show_status()
                 return
+        if not final and self._nothing_yet():
+            self.show_status()
+            return
+        if self.base is not None:
             if self.target is None:
                 self.target = scale.make(
                     self.body, self.base, self.point_ref, self.options, formulas=self.formulas
@@ -821,7 +831,7 @@ class ScalePanel(pickpanel.PickPanel):
                     "sketch."
                 )
                 return False
-            self._preview()
+            self._preview(final=True)
             if self.formula_errors or self.error:
                 self.show_status()
                 return False
