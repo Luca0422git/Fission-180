@@ -279,9 +279,9 @@ def sync():
                 log("Form workspace open in %s" % doc.Label)
         inside = doc is not None and doc.Name in SESSIONS
         _show_tab(inside)
-        if inside or _WATCH.get("inside") is not False:
-            # (every undo and every other tab comes here: without a form, now and the last time,
-            # the two show what they showed; 1.2 s in a large assembly)
+        if inside or _WATCH.get("inside"):
+            # (every undo, every other tab and every design that is opened comes here: without a form,
+            # now and the last time, the two show what they showed; 1.2 s in a large assembly)
             _refresh_browser()
             _refresh_timeline()
         _WATCH["inside"] = inside
