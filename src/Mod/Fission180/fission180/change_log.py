@@ -196,11 +196,14 @@ def _reached(doc, new, used):
         if obj is None:
             used.pop(name, None)
             continue
+        before = used.get(name, ())
         used[name] = now = _names(obj.OutList)
         found.update(now)
         up.append(obj)
         if deep and obj.TypeId in HOLDERS:
             down.append(obj)
+            # (what was taken out of it: an Undo puts a body back at the root and says so of the component alone)
+            down += filter(None, map(doc.getObject, set(before) - set(now)))
     seen = set(new)
     while up:
         for user in up.pop().InList:
