@@ -2036,11 +2036,12 @@ class Inference:
             self._hold_exact(sketch, moves)
             # all at once; if some do not fit, one by one, strongest first (sketch_explain)
             names = [c.Type for c in explain.add_checked(sketch, constraints)]
+            # (by sketch_solved: the next dimension or constraint need not solve the same sketch first)
             if not pins and all(c is None for c in constraints):
-                sketch.solve()  # (add_checked leaves the sketch solved)
+                sketch_solved.solve(sketch)  # (add_checked leaves the sketch solved)
             if pins:  # they go again
                 sketch_solved.take_out(sketch, range(first, first + pins))
-                sketch.solve()
+                sketch_solved.solve(sketch)
             if middles:
                 from . import sketch_arc_middle
 

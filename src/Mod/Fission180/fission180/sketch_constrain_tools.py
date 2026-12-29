@@ -137,17 +137,21 @@ class TakeBack(Exception):
         self.outcome = outcome
 
 
-def _rollback(sketch, new, geometry):
+def _rollback(sketch, new, geometry, solve=True):
+    """The constraints `new` go again and the curves are where they were. `solve=False`: the
+    caller changes the sketch further right away and solves it then."""
     from . import preview
 
     for i in sorted(new, reverse=True):
         sketch.delConstraint(i, True)
-    with preview.quiet():
-        sketch_solved.solve(sketch)
+    if solve:
+        with preview.quiet():
+            sketch_solved.solve(sketch)
     try:
         if sketch_geometry.moved(sketch, geometry):
             sketch_geometry.restore(sketch, geometry)
-            sketch_solved.solve(sketch)
+            if solve:
+                sketch_solved.solve(sketch)
     except Exception as exc:
         warn("constraint: could not put the curves back: %s" % exc)
 
@@ -253,7 +257,8 @@ def _all_fixed(sketch, form, but=()):
     return sorted(held[g] for g in own)
 
 
-PROBE_TRIES = 12  # constraints switched off at most to find what a new one fights
+PROBE_TRIES = 12  # constraints switched off at most to find what a new one fights (and no
+# longer than explain.PROBE_SECONDS: in a sketch of hundreds of curves the twelve took half a minute)
 
 
 def _fights(sketch, new, sizes, geometry=None):
@@ -261,6 +266,9 @@ def _fights(sketch, new, sizes, geometry=None):
     found no solution, or only one that squeezes a curve to nothing): each constraint near
     the new ones is switched off in turn; the ones without which the sketch solves are named.
     Nothing is deleted."""
+    import time
+
+    started, slowest = time.time(), 0.0
     cons = sketch.Constraints
     near = [
         j for j in explain.component(sketch, new) if j not in new and explain._nameable(cons[j])
@@ -271,6 +279,10 @@ def _fights(sketch, new, sizes, geometry=None):
     touched = {g for i in new for g in explain._geos(cons[i])}
     found = []
     for j in near:
+        began = time.time()
+        if began - started + slowest > explain.PROBE_SECONDS:
+            log("constraint: stopped looking for what it fights after %.1f s" % (began - started))
+            break
         try:
             if geometry is not None:
                 # from where the curves were: the failed try left them squeezed
@@ -286,6 +298,7 @@ def _fights(sketch, new, sizes, geometry=None):
                 sketch.setActive(j, True)
             except Exception:
                 pass
+        slowest = max(slowest, time.time() - began)
     return found
 
 
@@ -354,7 +367,7 @@ def _without(sketch, which, before, holds, spoilt):
                 pass
 
 
-def add_forms(sketch, title, forms, holds=None, replace_first=False):
+def add_forms(sketch, title, forms, holds=None, replace_first=False, solve=True):
     """_add_forms with FreeCAD's own reports of the tries that fail kept out of the Report
     view (FreeCAD solves an open sketch on every change of its constraints and prints
     "Updating geometry: Error build geometry" for a try that squeezes a line to nothing):
@@ -362,10 +375,10 @@ def add_forms(sketch, title, forms, holds=None, replace_first=False):
     from . import preview
 
     with preview.quiet():
-        return _add_forms(sketch, title, forms, holds, replace_first)
+        return _add_forms(sketch, title, forms, holds, replace_first, solve)
 
 
-def _add_forms(sketch, title, forms, holds, replace_first):
+def _add_forms(sketch, title, forms, holds, replace_first, solve=True):
     """Add a constraint in the first of its `forms` (lists of Sketcher constraints that mean
     the same thing here) the sketch takes; inside the caller's open transaction. Returns an
     Outcome. `holds()`: the geometry now is what the constraint asks for (checked for the
@@ -376,7 +389,10 @@ def _add_forms(sketch, title, forms, holds, replace_first):
     substitution", without its message box. `replace_first`: do that as soon as a form asks
     for it (Tangent); else only when no other form fits (Collinear keeps the lines' own
     Vertical and puts one end on the other line instead). Tried with the older ones switched
-    off before anything is deleted."""
+    off before anything is deleted.
+
+    `solve=False`: after a refusal the caller changes the sketch further and solves it (a
+    dimension that comes in as a driven one)."""
     before = read_state(sketch)
     geometry = sketch_geometry.snapshot(sketch)
     sizes = _sizes(sketch)
@@ -443,7 +459,8 @@ def _add_forms(sketch, title, forms, holds, replace_first):
             holds,
             lambda: vanished(sketch, sizes, touched) or fixes_moved(sketch, geometry, new),
         )
-        _rollback(sketch, new, geometry)
+        last = n == len(forms) - 1 and candidate is None and not usable
+        _rollback(sketch, new, geometry, solve or not last)
         if usable and replace_first:
             return replace(form, which)
         if usable and candidate is None:
