@@ -35,7 +35,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, design_units, edge_faces, log, os_files, shape_box, shape_print, warn
+from . import bodies, change_log, design_units, edge_faces, log, os_files, shape_box, shape_print, warn
 from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
@@ -149,6 +149,10 @@ def is_nc_program(obj):
     return _type(obj) == NC
 
 
+_SETUPS = change_log.Chosen(is_setup)  # (asked for several times by each click in the workspace)
+_NC_PROGRAMS = change_log.Chosen(is_nc_program)
+
+
 def is_cam_object(obj):
     return _type(obj) in (SETUP, OP, NC)
 
@@ -217,7 +221,7 @@ def _next_label(doc, stem, skip=None):
 def setups(doc):
     if doc is None:
         return []
-    return sorted((o for o in doc.Objects if is_setup(o)), key=lambda o: o.ID)
+    return sorted(_SETUPS.of(doc), key=lambda o: o.ID)
 
 
 def setup_options(setup):
@@ -389,25 +393,15 @@ def _box_of(shapes):
     return [round(v, 6) for v in lo + hi]
 
 
-_MODEL_BOXES = {}  # (design, body) -> (its placed shape, the turn, its box so turned)
+def _model_box(models, axes):
+    """The box round the models in the setup's coordinates (drawing_box: of a big design only the few that stick out are
+    measured, and those once)."""
+    from . import drawing_box
 
-
-def _model_box(body, rotation):
-    """_box_of the body turned into the setup's orientation, kept while the body, its place and the turn are
-    the same: a design of a hundred bodies was copied and measured three times for each operation
-    that was opened (6 s)."""
-    shape = bodies.placed_shape(body)
-    turn = tuple(round(q, 12) for q in rotation.Q)
-    key = (body.Document.Name, body.Name)
-    kept = _MODEL_BOXES.get(key)
-    if kept is not None and kept[0].isSame(shape) and kept[1] == turn:
-        return kept[2]
-    box = _box_of([_oriented(bodies.global_shape(body, copy=False), rotation)])
-    there = App.listDocuments()
-    for gone in [k for k in _MODEL_BOXES if k[0] not in there]:
-        _MODEL_BOXES.pop(gone)
-    _MODEL_BOXES[key] = (shape, turn, box)
-    return box
+    box = drawing_box.seen_along(models, axes)
+    if box is None:
+        raise CamError("There is no solid body to machine: model the part first.")
+    return [round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)]
 
 
 class _Turned:
@@ -470,9 +464,7 @@ class Frame:
             xa[0], ya[0], za[0], 0, xa[1], ya[1], za[1], 0, xa[2], ya[2], za[2], 0, 0, 0, 0, 1
         )
         self.rotation = App.Rotation(matrix)
-        boxes = [_model_box(b, self.rotation) for b in self.bodies]
-        model_box = [min(b[i] for b in boxes) for i in range(3)]
-        model_box += [max(b[i] for b in boxes) for i in range(3, 6)]
+        model_box = _model_box(self.bodies, self.axes)
         stock = opts["stock"]
         self.stock_solid = None
         self.rest = False  # the stock is what the preceding setup left (Fusion's rest material)
@@ -3399,7 +3391,7 @@ class NCProgramProxy:
 def nc_programs(doc):
     if doc is None:
         return []
-    return sorted((o for o in doc.Objects if is_nc_program(o)), key=lambda o: o.ID)
+    return sorted(_NC_PROGRAMS.of(doc), key=lambda o: o.ID)
 
 
 def nc_options(obj):

@@ -786,33 +786,47 @@ def apply_view_looks(page):
     except Exception as exc:
         log("looks of %s: %s" % (getattr(page, "Label", "?"), exc))
     for view in drawing.all_views(page):
-        try:
-            vo = getattr(view, "ViewObject", None)
-            if vo is None or "FaceColor" not in vo.PropertiesList:
-                continue
-            shaded = drawing.style_of(view).startswith("Shaded")
-            want = 0 if shaded else 100
-            if vo.FaceTransparency != want:
-                vo.FaceTransparency = want
-            # (compared as FreeCAD keeps a colour, 0-255 a channel: at 3 decimals a design opened
-            # again looked "different", was set again and marked as changed)
-            if shaded and not core.same_color(vo.FaceColor, SHADED_FACE):
-                vo.FaceColor = SHADED_FACE
-            if drawing.is_section(view):
-                # (as wide as the hatching Fission 180 draws; TechDraw's 0.1 mm hardly prints)
-                wide = drawing_cut.core_weight()
-                if "WeightPattern" in vo.PropertiesList:
-                    if abs(float(drawing._value(vo.WeightPattern)) - wide) > 1e-6:
-                        vo.WeightPattern = wide
-                for prop in ("GeomHatchColor", "HatchColor"):
-                    if prop in vo.PropertiesList and not core.same_color(
-                        getattr(vo, prop), HATCH_COLOR
-                    ):
-                        setattr(vo, prop, HATCH_COLOR)
-        except Exception as exc:
-            # (a view TechDraw could not compute refuses its colours: the view itself
-            # shows the problem; the next update tries again)
-            log("look of %s not set: %s" % (getattr(view, "Label", "?"), exc))
+        _view_look(view)
+
+
+def _view_look(view):
+    try:
+        vo = getattr(view, "ViewObject", None)
+        if vo is None or "FaceColor" not in vo.PropertiesList:
+            return
+        shaded = drawing.style_of(view).startswith("Shaded")
+        want = 0 if shaded else 100
+        if vo.FaceTransparency != want:
+            vo.FaceTransparency = want
+        # (compared as FreeCAD keeps a colour, 0-255 a channel: at 3 decimals a design opened
+        # again looked "different", was set again and marked as changed)
+        if shaded and not core.same_color(vo.FaceColor, SHADED_FACE):
+            vo.FaceColor = SHADED_FACE
+        if drawing.is_section(view):
+            # (as wide as the hatching Fission 180 draws; TechDraw's 0.1 mm hardly prints)
+            wide = drawing_cut.core_weight()
+            if "WeightPattern" in vo.PropertiesList:
+                if abs(float(drawing._value(vo.WeightPattern)) - wide) > 1e-6:
+                    vo.WeightPattern = wide
+            for prop in ("GeomHatchColor", "HatchColor"):
+                if prop in vo.PropertiesList and not core.same_color(getattr(vo, prop), HATCH_COLOR):
+                    setattr(vo, prop, HATCH_COLOR)
+    except Exception as exc:
+        # (a view TechDraw could not compute refuses its colours: the view itself
+        # shows the problem; the next update tries again)
+        log("look of %s not set: %s" % (getattr(view, "Label", "?"), exc))
+
+
+def look_at_birth(view):
+    """The looks of a view that has no lines yet. (TechDraw draws a view anew at each of these properties: a big
+    assembly's new views held the window long after their lines were there.)"""
+    try:
+        page = drawing.page_of(view)
+        if page is not None and not drawing.has_geometry(view):
+            drawing_settings.apply_line_widths(view, drawing_settings.settings(page))
+            _view_look(view)
+    except Exception as exc:
+        log("look of %s not set: %s" % (getattr(view, "Label", "?"), exc))
 
 
 # ------------------------------------------------------------------ the mouse on the sheet
