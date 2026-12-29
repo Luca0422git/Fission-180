@@ -298,6 +298,7 @@ def _check(folder):
     App.closeDocument(doc.Name)
     doc = App.openDocument(path)
     doc.UndoMode = 1
+    doc.Leg.ShapeMaterial = doc.Leg.ShapeMaterial  # (as the person's own materials are put back)
     said = timeline_ops.problem(doc.Leg)
     _print(said[0] == "error" and WHY in said[1], "opened again it says why: %s" % (said,))
     ran = _ran(doc, lambda: setattr(doc.MoreBox1, "Length", 27))

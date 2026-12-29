@@ -23,7 +23,7 @@ import FreeCAD as App
 NOTE = "Fission180.FailedSteps"  # Document.Meta: {step: why it failed}
 NO_REASON = ("", "Error")  # (what FreeCAD says of a step it did not try in this recompute)
 RESULTS = ("Shape", "AddSubShape", "SuppressedShape", "PreviewShape")  # made, not chosen
-LOOKS = ("Visibility", "Label", "Label2")  # nothing to compute
+LOOKS = ("Visibility", "Label", "Label2", "ShapeMaterial")  # nothing to compute
 
 _tried = {}  # design -> names of steps that failed with all they hold now
 _reasons = {}  # design -> {step: why it failed}
