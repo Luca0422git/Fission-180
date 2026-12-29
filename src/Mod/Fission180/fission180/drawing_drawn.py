@@ -55,11 +55,52 @@ def of(view):
     return known
 
 
+class Mark:
+    """Which drawing of a view this is: two are the same until TechDraw has drawn the view again, whether its lines came out
+    otherwise or not (adding a line to it or taking one off is no new drawing)."""
+
+    def __init__(self, view):
+        self.lines = []
+        for edges in (view.getVisibleEdges(False), view.getHiddenEdges(False)):
+            self.lines.append((len(edges), edges[0] if edges else None))
+
+    def __eq__(self, other):
+        return isinstance(other, Mark) and all(
+            (a is None) == (b is None) and (a is None or a.isSame(b))
+            for (_many, a), (_more, b) in zip(self.lines, other.lines)
+        )
+
+    __hash__ = None
+
+
+def mark(view):
+    try:
+        return Mark(view)
+    except Exception:
+        return None  # (nothing is drawn yet)
+
+
+_TAKEN = {}  # (document, view) -> which drawing of it (Mark) added lines were taken off last
+
+
+def taken_off(view):
+    """Lines added to the view are taken off: TechDraw lists them until it has drawn the view again."""
+    _TAKEN[view.Document.Name, view.Name] = mark(view)
+
+
+def lists_taken_off(view):
+    """Does what the view shows still have lines that were taken off it?"""
+    key = view.Document.Name, view.Name
+    if key in _TAKEN and _TAKEN[key] != mark(view):
+        del _TAKEN[key]
+    return key in _TAKEN
+
+
 class _Held:
     """A closed design's lines go (change_log)."""
 
     def forget(self, doc_name=None, names=None):
-        for held in (_KNOWN, _DRAWN, _DROPPED):
+        for held in (_KNOWN, _DRAWN, _DROPPED, _TAKEN):
             for key in [k for k in held if doc_name in (None, k[0]) and (names is None or k[1] in names)]:
                 held.pop(key)
 
@@ -89,6 +130,8 @@ def _busy():
 class _Watch:
     def slotChangedObject(self, obj, prop):
         try:
+            if prop in _OURS and obj.Document.Transacting:
+                taken_off(obj)  # (perhaps, by an undo)
             if prop in _OURS or prop.startswith("Fission180") or not obj.TypeId.startswith("TechDraw::DrawView"):
                 return
             key = obj.Document.Name, obj.Name

@@ -413,8 +413,9 @@ def set_logo(page, logo):
 def caught_up(pages):
     """Before sheets go to a file or a printer: the dimensions on the edges they measure and their
     texts beside them (with the window that look comes up to 1.5 s after a change)."""
-    from . import drawing_track
+    from . import drawing_track, turns
 
+    turns.finish()  # (what follows the last change of the design: used-up bodies, joints)
     for sheet in pages:
         try:
             for obj in drawing.annotations(sheet):

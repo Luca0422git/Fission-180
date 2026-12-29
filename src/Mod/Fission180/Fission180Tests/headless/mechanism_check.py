@@ -865,6 +865,110 @@ def free_component_touches():
     check("roll: the plate deleted, the relationship goes too", not tangent.tangents(doc))
 
 
+class Writes:
+    """How often the Placement of each object is written."""
+
+    def __init__(self):
+        self.seen = {}
+
+    def slotChangedObject(self, obj, prop):
+        if prop == "Placement":
+            self.seen[obj.Name] = self.seen.get(obj.Name, 0) + 1
+
+
+def _loose(case):
+    """(design, the part to press, all parts of its group): parts jointed to each other and to no ground, beside
+    others. `case`: "in a turned component", "apart" (one joint does not hold), "a wall" (contact counts)."""
+    joints = joints_of()
+    doc, (a, b, c, beside, held) = boxes(5)
+    held.Placement.Base = V(0, 200, 0)
+    joints.ground(held)
+    joined(doc, "revolute", beside, held)
+    bodies = [a, b, c]
+    if case == "in a turned component":  # (each a component of its own in it)
+        holder = doc.addObject("App::Part", "Holder")
+        for i, body in enumerate(bodies):
+            one = doc.addObject("App::Part", "Part")
+            holder.addObject(one)
+            one.addObject(body)
+            bodies[i] = (one, body)
+        holder.Placement = App.Placement(V(7, -3, 2), App.Rotation(V(1, 2, 3), 50))
+        doc.recompute()
+        a, b, c = (one for one, _body in bodies)
+
+    def pressed(which, element):
+        one, body = which if isinstance(which, tuple) else (which, which)
+        found = joints.Pick(one, body, element)
+        return found, joints.snap_candidates(found)[0]
+
+    for one, other, kind in ((1, 0, "rigid"), (2, 1, "revolute")):
+        made = joints.create_joint(doc, kind, *pressed(bodies[one], "Face5"), *pressed(bodies[other], "Face6"))
+        joints.align(made, first=True)
+    if case == "a wall":
+        wall = doc.addObject("Part::Box", "Box")
+        wall.Length, wall.Width, wall.Height = 5, 400, 60
+        wall.Placement.Base = V(30, -150, -20)
+        joints.create_contact_set(doc, [a, b, c, wall])
+        joints.set_contact_mode(doc, "sets")
+    doc.recompute()
+    joints.solve(doc)
+    if case == "apart":
+        c.Placement.Base += V(0, 3, 0)
+    return doc, joints.anchor_of(a), [a, b, c]
+
+
+def loose_group():
+    """A group that hangs on nothing goes with the pointer as one block: each part is put there once for each move,
+    and stands where setting all back first and asking every joint puts it (joints.riding)."""
+    joints = joints_of()
+    riding = joints.riding
+    for case in ("beside others", "in a turned component", "apart", "a wall"):
+        ends = []
+        for way in (riding, lambda doc, targets: ()):
+            joints.riding = way
+            try:
+                doc, press, group = _loose(case)
+                stood = joints.placements(doc)
+                grab = joints.global_placement(press).multVec(V(5, 5, 10))
+                drag = Drag(press, grab)
+                check("loose %s: the whole group is free" % case, drag.session.kind == "free" and
+                      len(drag.session.plan["movers"]) == 3, drag.session.plan)  # fmt: skip
+                drag.to(grab + V(4, 1, 0))
+                seen = Writes()
+                App.addDocumentObserver(seen)
+                places = [joints.placements(doc)]
+                for k in range(1, 11):
+                    drag.to(grab + V(4.5 * k, 2.0 * k, 0))
+                    places.append(joints.placements(doc))
+                App.removeDocumentObserver(seen)
+                quick = way is riding and case in ("beside others", "in a turned component")
+                if quick:
+                    check("loose %s: each part is put there once" % case,
+                          seen.seen == {part.Name: 10 for part in group}, seen.seen)  # fmt: skip
+                if case == "apart":
+                    check("loose apart: not as a block", not drag.session.rides, drag.session.rides)
+                    check("loose apart: the joint holds again", not joints.broken_joints(doc))
+                drag.drop()
+                places.append(joints.placements(doc))
+                doc.undo()
+                places.append(joints.placements(doc))
+                check("loose %s: Undo puts it back" % case, far_from(stood, places[-1]) < 1e-9)
+                drag = Drag(press, grab)
+                drag.to(grab + V(20, 9, 0))
+                drag.session.cancel()
+                check("loose %s: Esc puts it back" % case, far_from(stood, joints.placements(doc)) < 1e-6 or
+                      case == "apart", far_from(stood, joints.placements(doc)))  # fmt: skip
+                ends.append(places)
+                App.closeDocument(doc.Name)
+            finally:
+                joints.riding = riding
+        off = max(far_from(one, other) for one, other in zip(*ends))
+        check("loose %s: every place as the long way" % case, off < 1e-9, off)
+        gone = far_from(ends[0][0], ends[0][-2])
+        check("loose %s: it moved, and stopped only at the wall" % case,
+              gone > (0.5 if case == "a wall" else 30) and (case != "a wall" or gone < 30), gone)  # fmt: skip
+
+
 def refusals():
     from fission180 import tangent
 
@@ -1020,6 +1124,7 @@ CASES = (
     flipped_cam,
     oval_cam,
     free_component_touches,
+    loose_group,
     refusals,
     locked,
     locked_kinds,

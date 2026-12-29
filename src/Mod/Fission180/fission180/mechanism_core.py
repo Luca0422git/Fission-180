@@ -1047,7 +1047,7 @@ class Mechanism:
                 r, g = self._held_by(joint, state)
                 rest.extend(r)
                 rows.extend(g)
-            return np.array(rest, dtype=float), np.array(rows, dtype=float).reshape(-1, self.n)
+            return np.array(rest, dtype=float), np.array(rows, dtype=float).reshape(len(rest), self.n)
 
         return goal
 
