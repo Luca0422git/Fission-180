@@ -14,6 +14,8 @@ Analysis folder (eye to show / hide, double-click to open the list again); it ch
 design again whenever a body changes. Cancel / Esc leave nothing. The model never changes.
 """
 
+import time
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -26,6 +28,7 @@ from .taskui import Panel
 
 safe = curve_pick.safe("design advice")
 KNIFE_WIDTH = 4.0
+DRAW_S = 0.05  # seconds of drawing in one go
 
 
 # -- drawing --------------------------------------------------------------------------------------
@@ -136,6 +139,7 @@ class ViewProviderDesignAdvice:
     def attach(self, vobj):
         from pivy import coin
 
+        self._drawing = None  # the drawing that goes on (_draw_on)
         self.Object = vobj.Object
         self.root = coin.SoSeparator()
         pick = coin.SoPickStyle()
@@ -197,6 +201,26 @@ class ViewProviderDesignAdvice:
     __setstate__ = loads
 
     def redraw(self, obj):
+        """Draws it anew: a moment's work at a time, so that the window can be used while all bodies of a big design
+        get their colours (they come one after the other)."""
+        self._draw_on(self._bodies_drawn(obj))
+
+    def _draw_on(self, drawing, first=True):
+        if not first and drawing is not self._drawing:
+            return  # (drawn anew since)
+        self._drawing = drawing
+        until = time.monotonic() + DRAW_S
+        try:
+            for _face in drawing:
+                if time.monotonic() > until:
+                    QtCore.QTimer.singleShot(0, lambda: self._draw_on(drawing, False))
+                    return
+        except Exception as exc:
+            warn("Design Advice display: %s" % exc)
+        self._drawing = None
+
+    def _bodies_drawn(self, obj):
+        """What redraw() goes through: a stop after each face."""
         content = getattr(self, "content", None)
         if content is None:
             return
@@ -234,6 +258,7 @@ class ViewProviderDesignAdvice:
             # the map needs points inside the faces too: their triangles split finer
             split = body.Shape.BoundBox.DiagonalLength / 40.0 if smooth else 0.0
             for i, face in enumerate(body.Shape.Faces):
+                yield i
                 name = "Face%d" % (i + 1)
                 try:
                     pts, tris, normals, _k = surface_analysis.face_mesh(face, tolerance, split)
