@@ -4,8 +4,11 @@
 FreeCAD leaves a step it could not compute "Touched", so every later recompute, of anything in the
 design, tries it again (1 to 2 s for one pipe that OpenCASCADE cannot make), and everything that
 stands on it with it. As in Fusion it is tried again when there is a reason: a value of its own
-or something it is built on changed (FreeCAD marks it then), after a Cancel that put such a thing back, once
-when the design was saved and opened again, and by Compute All.
+or something it is built on changed (FreeCAD marks it then), after a Cancel that put such a thing back, and by
+Compute All. Once more when the design was saved and opened again, where it could come out otherwise: in another
+version of the program, after a change that was not computed before the design was saved, or for a step that is a
+Python program (it may read more than the design holds). Any other one would fail for the same reason after the
+same work, at every opening, so the file says that it was tried (_stays_as_it_is).
 
 timeline_ops.settle puts such steps to rest (rest): they stay in error ("Invalid"), red, with their
 reason. Only once something else was done in the design since the step failed, and never while a
@@ -23,6 +26,7 @@ import json
 import FreeCAD as App
 
 NOTE = "Fission180.FailedSteps"  # Document.Meta: {step: why it failed}
+TRIED = "Fission180.FailedStepsTried"  # Document.Meta: {"by": _maker(), "steps": those that failed with all they hold}
 NO_REASON = ("", "Error")  # (what FreeCAD says of a step it did not try in this recompute)
 RESULTS = ("Shape", "AddSubShape", "SuppressedShape", "PreviewShape")  # made, not chosen
 LOOKS = ("Visibility", "Label", "Label2", "ShapeMaterial")  # nothing to compute
@@ -243,33 +247,69 @@ def _wake(doc, names):
         gui_doc.Modified = False  # (to try a step again is no change of the design)
 
 
+def _maker():
+    """What a compiled step comes out of beside what the design holds: this program, FreeCAD's compiled part,
+    OpenCASCADE and the kind of computer."""
+    import sys
+
+    import Part
+
+    from . import __version__
+
+    return " | ".join([__version__, " ".join(App.Version()), Part.OCC_VERSION, sys.platform])
+
+
 def saving(doc):
-    """`doc` is about to be written to a file: the reasons go along."""
-    kept = {}
+    """`doc` is about to be written to a file: the reasons go along, and which steps were tried with all they hold."""
+    kept, sure = {}, []
     for name, reason in _reasons.get(doc.Name, {}).items():
         obj = doc.getObject(name)
         if obj is not None and _failed(obj) and reason:
             kept[name] = reason
-    said = json.dumps(kept, sort_keys=True) if kept else ""
-    if doc.Meta.get(NOTE, "") != said:
-        meta = {key: value for key, value in doc.Meta.items() if key != NOTE}
-        if said:
-            meta[NOTE] = said
+            if (at_rest(obj) or was_tried(obj)) and not hasattr(obj, "Proxy"):
+                sure.append(name)
+    notes = {
+        NOTE: json.dumps(kept, sort_keys=True) if kept else "",
+        TRIED: json.dumps({"by": _maker(), "steps": sorted(sure)}, sort_keys=True) if sure else "",
+    }
+    if any(doc.Meta.get(key, "") != said for key, said in notes.items()):
+        meta = {key: value for key, value in doc.Meta.items() if key not in notes}
+        meta.update((key, said) for key, said in notes.items() if said)
         doc.Meta = meta
 
 
-def opened(doc):
-    """`doc` was read from its file: its steps in error are tried in its next recompute."""
+def _note_of(doc, key):
     try:
-        kept = json.loads(doc.Meta.get(NOTE, "") or "{}")
+        found = json.loads(doc.Meta.get(key, "") or "{}")
+        return found if isinstance(found, dict) else {}
     except ValueError:
-        kept = {}
+        return {}
+
+
+def _stays_as_it_is(doc, waiting):
+    """Those of the steps in error `waiting` that would only fail again: this same version tried them in vain with
+    all they hold. (Where something they are built on still waits to be computed, FreeCAD marks them once it was.)"""
+    note = _note_of(doc, TRIED)
+    if note.get("by") != _maker():
+        return set()
+    sure = set(waiting) & set(note.get("steps", ()))
+    before = _since.get(doc.Name)
+    return sure if before is None else sure & set(before)  # (opened() ran before: a change takes a step out)
+
+
+def opened(doc):
+    """`doc` was read from its file: its steps in error are tried in its next recompute, but for those that would
+    only fail again."""
+    kept = _note_of(doc, NOTE)
     waiting = {obj.Name: str(kept.get(obj.Name, "")) for obj in doc.Objects if _failed(obj)}
     if waiting:
+        sure = _stays_as_it_is(doc, waiting)
         _reasons[doc.Name] = waiting
-        _resting[doc.Name] = set(waiting)
+        _resting[doc.Name] = sure
         _since[doc.Name] = dict.fromkeys(waiting, FROM_FILE)
-        wake(doc)
+        for name in sure:
+            doc.getObject(name).purgeTouched()
+        _wake(doc, set(waiting) - sure)
 
 
 def forget(doc_name):

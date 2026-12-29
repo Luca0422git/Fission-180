@@ -9,6 +9,8 @@ Prints "joints reach OK|BAD <check> <detail>" and "joints reach done <count>".
 Fission180Tests/unit/test_joints_reach_freecad.py runs it."""
 
 import math
+import os
+import tempfile
 import traceback
 
 import FreeCAD as App
@@ -293,8 +295,93 @@ def no_view_yet():
     check("a joint without its view provider is computed all the same", len(drawn) == 1, drawn)
 
 
+def marker_back_at_the_end():
+    """The history marker before the third of four joints, then at the end again, where only joints stand
+    after it: they work again (they stayed switched off until something else changed)."""
+    from fission180 import joints, timeline_ops
+
+    joints.install_delete_watch()
+    doc, made = linkage(100.0, 25.0, 90.0, 40.0, 30.0)
+    off = lambda: [joints.rolled_back(j) for j in made]
+    check("marker: at the end all joints work", off() == [False] * 4, off())
+    timeline_ops.roll(doc, {}, before=made[2].Name)
+    check("marker: before the third, two of them", off() == [False, False, True, True], off())
+    timeline_ops.roll(doc, {}, before=made[1].Name)
+    check("marker: before the second, one", off() == [False, True, True, True], off())
+    timeline_ops.roll_to_end(doc)
+    check("marker: at the end again, all", off() == [False] * 4 and len(joints.active_links(doc)) == 4, off())
+    joints.drive(made[0], angle=40.0)
+    check("marker: ... and the crank turns", abs(joints.value(made[0])[0] - 40.0) < 1e-3, joints.value(made[0]))
+
+
+def menus_ask():
+    """What the ASSEMBLE menu asks of the design while it is open (twice a second in the headset): looked up once,
+    and again at once after a part moved, a joint changed, came or went, an Undo, and with the design opened again."""
+    from fission180 import doc_epoch, joints
+
+    doc_epoch.install()
+    doc, made = linkage(100.0, 25.0, 90.0, 40.0, 30.0)
+    looked = []
+    was = joints.last_positions
+    joints.last_positions = lambda one: looked.append(one) or was(one)
+
+    def asked(what, moved, moving, doc=doc):
+        del looked[:]
+        got = {(joints.positions_dirty(doc), joints.have_motion(doc), joints.have_motion(doc, 2)) for _ in range(5)}
+        check(what + ": looked up once", len(looked) == 1, len(looked))
+        right = joints._moved_since(doc, 1e-6), len([j for j in joints.joints(doc) if joints.fusion_type(j) != "rigid"])
+        check(what, right == (moved, moving) and got == {(moved, moving > 0, moving > 1)}, (got, right))
+
+    try:
+        joints.capture_position(doc)
+        asked("nothing moved", False, 4)
+        crank = [o for o in doc.Objects if o.Label == "Crank"][0]
+        home = App.Placement(crank.Placement)
+        lifted = App.Placement(V(0, 0, 1), App.Rotation()).multiply(home)
+        crank.Placement = lifted
+        asked("a part moved is seen at once", True, 4)
+        crank.Placement = home
+        asked("... and that it is back", False, 4)
+        doc.openTransaction("Lift")
+        crank.Placement = lifted
+        doc.commitTransaction()
+        asked("moved in an undo step", True, 4)
+        doc.undo()
+        asked("... undone", False, 4)
+        doc.redo()
+        asked("... redone", True, 4)
+        joints.capture_position(doc)
+        asked("... captured there", False, 4)
+        doc.openTransaction("Joints")
+        for joint in made[:3]:
+            setattr(joint, joints.PROPS["fusion"], "rigid")
+        asked("three joints are rigid now", False, 1)
+        doc.removeObject(made[3].Name)
+        asked("the last one with a motion is gone", False, 0)
+        doc.commitTransaction()
+        doc.undo()
+        asked("... undone: four again", False, 4)
+        check("four parts, no fifth", joints.have_parts(doc, 4) and not joints.have_parts(doc, 5), len(joints.parts(doc)))
+        with tempfile.TemporaryDirectory() as folder:
+            name, path = doc.Name, os.path.join(folder, "Reach.FCStd")
+            crank.Placement = home
+            doc.saveAs(path)
+            App.closeDocument(name)
+            other = App.newDocument(name)
+            check("another design under its name has none", not joints.have_motion(other) and not joints.have_parts(other, 1))
+            App.closeDocument(other.Name)
+            again = App.openDocument(path)
+            asked("opened again, moved as it was saved", True, 4, again)
+            check("... with its four parts", joints.have_parts(again, 4) and not joints.have_parts(again, 5))
+            App.closeDocument(again.Name)
+    finally:
+        joints.last_positions = was
+
+
 CASES = (
     no_view_yet,
+    marker_back_at_the_end,
+    menus_ask,
     rocker_past_its_reach,
     there_and_back_one_way,
     parallelogram_goes_on,

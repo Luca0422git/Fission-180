@@ -221,6 +221,7 @@ def roll_to(obj, for_dialog=False):
             found = timeline.find(other.Name)
             if found is not None:
                 index = max(index, found.index)
+        index = max([index] + _bodies_made_later(obj, timeline))
         tips, note = core.marker_for_slot(timeline, index + 1)
         if tips is None and (note or "") == (timeline.before or ""):
             return None  # the marker is there already
@@ -231,6 +232,37 @@ def roll_to(obj, for_dialog=False):
     except Exception as exc:
         warn("could not roll the timeline to %s: %s" % (getattr(obj, "Label", obj), exc))
         return None
+
+
+def _bodies_made_later(obj, timeline):
+    """Where the steps stand that made the other bodies ``obj`` works on, as they are when it comes to them. They
+    come before it, but not in a component that was pasted as new before 2026-12-29: its steps stand body by body,
+    a Move of two bodies before the second one is made. The marker right after it left that body empty: "Box2 has
+    nothing to move yet", and no OK."""
+    found = []
+    try:
+        for other in _with_it(obj):
+            body = ops.body_of(other)
+            for step in body.Group if body is not None else ():
+                if step is other:
+                    break
+                item = timeline.find(step.Name)
+                if item is not None:
+                    found.append(item.index)
+    except Exception as exc:
+        warn("the bodies %s works on: %s" % (getattr(obj, "Label", obj), exc))
+    return found
+
+
+def _with_it(obj):
+    """The steps that do in other bodies what ``obj`` does in its own."""
+    from . import move, move_face
+
+    if move.is_move(obj):
+        return [step for step in move.steps_of(obj.MoveId, obj.Document) if step is not obj]
+    if move_face.is_move_face(obj):
+        return [step for step in move_face.steps_of(obj) if step is not obj]
+    return [step for step in obj.InList if ops.is_follower(step) and step.Source is obj]
 
 
 def _companions(obj):
