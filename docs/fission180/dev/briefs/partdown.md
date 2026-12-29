@@ -117,7 +117,27 @@ tools/fission180/run_tests.sh --scenario partdown_open,partdown_reopen,partdown_
    carry that use's values.
 9. **Steps as if made by hand:** material kept only inside an outline comes from an Intersect, another part taken away from a Combine
    whose tool body stays, a drilled place from the Hole tool. Shapes that only cut others are in a hidden group, once each.
-10. A version other than `partdown 2` is refused. (What cannot be converted: the rules above.)
+10. Versions `partdown 2` and `partdown 3` are read, also mixed in one design; any other one is refused. (What cannot be
+    converted: the rules above.) Version 3 as Fission reads it (`partdown/units.py` and its readers):
+    - Every number has its unit; one without is a count or a ratio (0 needs none). Units multiply and divide (`mm/rev`,
+      `W/m2/K`), formulas keep account of them, and a mistake (a length plus a plain number) is said at its line. Fission's
+      own formulas know fewer units: what they cannot say is worked out to a number, with the formula beside it.
+    - `smooth:` ends of a spline take the direction of the curve beside them. **Guess:** how fast the curve leaves there is
+      not in the language; Fission keeps the speed that the spline has there without `smooth:`. A preview of a real design
+      rules out half and double that speed, but cannot tell it from other rules close to it (under about 0.01 mm apart
+      there). Two splines that both follow each other are refused.
+    - `place(...)` and `axis(...)` may stand in the line of a hole or a sketch: they become a frame step of their own.
+    - `spread(..., stagger: true)`. **Guess:** every other row is shifted by half a step, the row through the middle is
+      not; with one `step:` all neighbours are that far apart. `jitter:` is refused: nobody can say where its points go.
+    - A line whose solid only touches the part at a point or along a line (`partdown/touching.py`): the language keeps such
+      a part as one part of two solids, and so does Fission, with a note. When OpenCASCADE cannot join anything more to
+      that body (a straight leg at the flat end of a coil: "Null shape"), the piece's own sketch is moved 0.001 mm into
+      its neighbour so that they are one solid, and the note says so.
+    - A step that is made and then does not compute is taken out again with its path and planes (until 0.1.0-beta.7.0.1 it
+      stayed in the timeline in error, in the hidden unfinished body). Any step in error at the end of an import or an
+      update is said with its part and line.
+    - Still refused, with a message at the line: `rides()` and `track()` (a roller on a cam), a coil whose pitch changes,
+      a hollow coil, a `skin` or `sew` between curves, `fill`.
 11. **One undo step, with progress and Cancel;** a cancelled or failed import or update leaves the design as it was.
 12. **Marks for updating:** every component, sketch, step and parameter remembers its place in the files and its numbers at the time of
     the import. An update compares three states. Changed in the text alone: that step is changed in place. Changed by hand alone: it stays.

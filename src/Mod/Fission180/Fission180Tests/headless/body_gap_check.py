@@ -125,14 +125,17 @@ def compare(doc, name, search=1.0):
             far, told = sa.distToShape(sb)[0], body_gap.distance(measured[i], measured[j])
             if abs(far - told) > 1e-6 * max(1.0, far):
                 bad("%s: %s to %s is %s, not %s" % (name, a, b, told, far))
-    # Interference, with and without the look at whether they can share anything
+    # Interference, and every pair of it with the kernel
     named = [(labels[n], s) for n, s in shapes]
     quick = analysis.interference(named, True)
-    keep, body_gap.may_share = body_gap.may_share, lambda *_a: True
-    try:
-        slow = analysis.interference(named, True)
-    finally:
-        body_gap.may_share = keep
+    slow = []
+    for i, (a, sa) in enumerate(named):
+        for b, sb in named[i + 1 :]:
+            if sa.BoundBox.intersect(sb.BoundBox):
+                volume, common = analysis._overlap(sa, sb)
+                shared = analysis._touching(body_gap.Measured(sa), body_gap.Measured(sb))
+                if volume > analysis.VOLUME_EPS or shared is not None:
+                    slow.append((a, b, volume if volume > analysis.VOLUME_EPS else 0.0, common))
     same("%s, interference" % name, [r[:3] for r in slow], [r[:3] for r in quick])
     print("%s: %d touch, %d overlap, %d slightly, %d near" % ((name,) + tuple(map(len, wanted))), flush=True)
     return wanted
@@ -302,6 +305,42 @@ def interference_stopped(doc):
     doc.recompute()
     if analysis.problem(found) or [round(r[2]) for r in analysis.results(found)] != [2000]:
         bad("interference again: %r, %s" % (analysis.problem(found), analysis.results(found)))
+
+
+@case
+def analyses_of_a_body_with_a_step_in_error(doc):
+    """FreeCAD computes nothing that builds on a failed step: Interference said that nothing overlaps."""
+    from fission180 import failed_steps  # noqa: F401  (the program's own rules for red steps are on)
+
+    body = doc.addObject("PartDesign::Body", "Red")
+    first = doc.addObject("PartDesign::AdditiveBox", "Block")
+    body.addObject(first)
+    first.Length = first.Width = first.Height = 10
+    rounding = doc.addObject("PartDesign::Fillet", "Rounding")
+    body.addObject(rounding)
+    rounding.Base, rounding.Radius = (first, ["Edge1"]), 1.0
+    other = doc.addObject("Part::Box", "Other")
+    other.Length = other.Width = other.Height = 10
+    other.Placement.Base = V(5, 0, 0)
+    doc.recompute()
+    rounding.Radius = 1000.0
+    doc.recompute()
+    if "Invalid" not in rounding.State:
+        bad("the rounding did not fail")
+    found = analysis.make_interference(doc, [body, other])
+    centre = analysis.make_com(doc, [body, other])
+    doc.recompute()
+    told = [r[2] for r in analysis.results(found)]
+    if analysis.problem(found) or analysis.left_out(found) or len(told) != 1 or abs(told[0] - 500) > 5:
+        bad("interference beside a red step: %r, %s, %s" % (analysis.problem(found), told, found.State))
+    if [n.split(" ")[0] for n in analysis.with_red_steps(found)] != ["Red"]:
+        bad("the body with the red step is not named: %s" % analysis.with_red_steps(found))
+    if analysis.left_out(centre) or abs(centre.Volume - 2000) > 5:
+        bad("centre of mass beside a red step: %s, %s" % (centre.Volume, centre.State))
+    other.Placement.Base = V(50, 0, 0)
+    doc.recompute()
+    if analysis.results(found) or analysis.left_out(found):
+        bad("... moved clear of it: %s" % analysis.results(found))
 
 
 # -- how much is measured ------------------------------------------------------------------------

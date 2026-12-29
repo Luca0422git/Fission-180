@@ -543,6 +543,10 @@ class BlendPanel(Panel):
         self.target = feature
         self.created = feature is None
         self.body = feature.getParentGeoFeatureGroup() if feature else commands.find_body()
+        if feature is None and info is not None and solid_base(self.body) is None:
+            # (the component in use has no solid: the one start() found, until the first click says
+            # which body it is, _follow_other_body; without one no click was ever taken)
+            self.body = info[0].getParentGeoFeatureGroup()
         self.base = None
         self.info = None
         # The selection box: one row (selection set) per entry of spec["sets"], its picks in
@@ -4197,6 +4201,11 @@ def start(panel_class):
     body = commands.find_body()
     base = solid_base(body)
     if base is None:
+        # (the active component's body holds only a sketch, say, while the design has solids: the
+        # first click moves the dialog to the body it is on, _follow_other_body)
+        body = _shown_solid_body(doc)
+        base = solid_base(body)
+    if base is None:
         commands.tell(
             "%s needs a solid to round: make one first (Create Sketch, then Extrude)."
             % panel_class.title
@@ -4218,6 +4227,20 @@ def start(panel_class):
         raise
     log("%s started with %d pick(s)" % (panel_class.title.lower(), len(refs)))
     return panel
+
+
+def _shown_solid_body(doc):
+    """The first body with a solid that is in view, or None."""
+    from . import bodies
+
+    try:
+        used_up = bodies.consumed(doc)
+        for body in bodies.list_bodies(doc):
+            if body.Name not in used_up and bodies.on_screen(body) and solid_base(body) is not None:
+                return body
+    except Exception as exc:
+        warn("bodies in view: %s" % exc)
+    return None
 
 
 def _surface_handover_picks():
@@ -4242,7 +4265,9 @@ def _to_surface(panel_class, picks):
         from . import surfmod_ui
 
         kind = "surface_chamfer" if panel_class.title == "Chamfer" else "surface_fillet"
-        solid_ready = solid_base(commands.find_body()) is not None
+        solid_ready = solid_base(commands.find_body()) is not None or bool(
+            _shown_solid_body(App.ActiveDocument)
+        )
         return surfmod_ui.take_blend(kind, picks, solid_ready)
     except Exception as exc:
         warn("surface fillet: %s" % exc)

@@ -42,11 +42,13 @@ DIMENSION_TYPES = {"Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "
 _NUMBERED = re.compile(r"^d(\d+)$")
 
 
-def fingerprint(sketch, index, ids=None):
+def fingerprint(sketch, index, ids=None, c=None):
     """What constraint `index` of `sketch` is: its type and the curves it holds (by the
-    curves' ids) and the points of them; None when it cannot be read."""
+    curves' ids) and the points of them; None when it cannot be read. `c`: that constraint, for one who
+    asks for all of them (FreeCAD makes the whole list again each time it is asked for)."""
     try:
-        c = sketch.Constraints[index]
+        if c is None:
+            c = sketch.Constraints[index]
         if ids is None:
             ids = [f.Id for f in sketch.GeometryFacadeList]
         parts = [c.Type]
@@ -68,7 +70,7 @@ def _keys(sketch):
         for i, c in enumerate(sketch.Constraints):
             if c.Type not in DIMENSION_TYPES:
                 continue
-            key = fingerprint(sketch, i, ids)
+            key = fingerprint(sketch, i, ids, c)
             if key is None:
                 continue
             seen[key] = seen.get(key, 0) + 1
@@ -226,7 +228,7 @@ def _others_top(sketch):
 
 def _all_kept(sketch):
     """names(sketch) when every dimension has its name (the rest of the design has no say in it
-    then), or None. Each curve drawn asked for the names of all 274 sketches of a design."""
+    then), or None. Each curve drawn asked for the names of all sketches of the design."""
     found, kept = _work_out(sketch)
     return found if kept == (_stored(sketch) or {}) else None
 

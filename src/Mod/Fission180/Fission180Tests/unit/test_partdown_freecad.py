@@ -33,6 +33,7 @@ CHECKS = {  # module: how many checks it makes at least
     "partdown_rims_check": 32,
     "partdown_follow_check": 80,
     "partdown_keeps_check": 36,
+    "partdown_three_check": 32,
     "partdown_again_check": 60,
     "partdown_parts_check": 75,
     "partdown_finished_check": 28,

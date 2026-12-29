@@ -52,6 +52,7 @@ from .extrude import (
     read,
     start_offset_of,
 )
+from . import change_log
 
 WARNING = "Fission180Warning"  # timeline_ops.WARNING: the timeline shows it in yellow
 USED_UP = bodies.USED_UP  # a cut that takes all of a body: the body is used up (hidden)
@@ -469,6 +470,13 @@ def step_times(doc):
     """{name: place in the design timeline} of every timeline step, of every follower (at
     the place of its extrude) and of every split-off piece (at the place of its Split Body):
     the order the timeline shows across all bodies."""
+    return dict(_TIMES.ask(doc, lambda: _step_times(doc)))
+
+
+_TIMES = change_log.Once()  # step_times, until the design changes
+
+
+def _step_times(doc):
     from . import split, timeline_ops
 
     try:
@@ -554,6 +562,10 @@ def insert_point(body, after, lead, times=None):
     return point
 
 
+def _solid_of(obj, copy):
+    return bodies.global_shape(obj) if copy else bodies.placed_shape(obj)
+
+
 def before_shape(body, lead=None, times=None, copy=True):
     """`body`'s solid (design coordinates) as it was before the extrude `lead` changed it:
     the step before the lead or before its follower in that body, else the body at the
@@ -562,16 +574,16 @@ def before_shape(body, lead=None, times=None, copy=True):
     import Part
 
     if lead is None or not _alive(lead):
-        return bodies.global_shape(body, copy)
+        return _solid_of(body, copy)
     if owner_body(lead) is body:
         step = lead.BaseFeature
-        return bodies.global_shape(step, copy) if step is not None else Part.Shape()
+        return _solid_of(step, copy) if step is not None else Part.Shape()
     for follower in followers_of(lead):
         if owner_body(follower) is body and not is_merge(follower):
             step = follower.BaseFeature
-            return bodies.global_shape(step, copy) if step is not None else Part.Shape()
+            return _solid_of(step, copy) if step is not None else Part.Shape()
     step = place_in(body, lead, times)
-    return bodies.global_shape(step, copy) if step is not None else Part.Shape()
+    return _solid_of(step, copy) if step is not None else Part.Shape()
 
 
 def _merged_by(lead, body):
@@ -603,6 +615,14 @@ def candidate_bodies(doc, lead=None, hidden=False, only=None):
     sketch of it, its solid hidden, is hidden here too (bodies.is_shown). hidden=True: the
     bodies left out only because they are hidden instead (hidden_reached). only=body: just that
     one is looked at (a circuit board brings hundreds of bodies)."""
+    asked = (lead.Name if lead is not None and _alive(lead) else "", bool(hidden), only and only.Name)
+    return list(_CANDIDATES.ask(doc, lambda: _candidate_bodies(doc, lead, hidden, only), asked))
+
+
+_CANDIDATES = change_log.Once()  # (three questions of each preview ask for them)
+
+
+def _candidate_bodies(doc, lead, hidden, only):
     own = {f.Name for f in followers_of(lead)} if lead is not None else set()
     used = {name for name, step in bodies.consumers(doc).items() if step.Name not in own}
     kept = _kept_when_hidden(lead)
@@ -621,7 +641,7 @@ def candidate_bodies(doc, lead=None, hidden=False, only=None):
             shape = before_shape(body, lead, times, copy=False)
         except Exception:
             continue
-        if shape.isNull() or not shape.Solids:
+        if shape.isNull() or not shape.countElement("Solid"):
             continue
         found.append((body, shape))
     return found
@@ -712,7 +732,7 @@ def _shared_volume(shape, tool):
     from .shape_checks import face_boxes
 
     tbox = tool.BoundBox
-    gap = _box_overlap(shape.BoundBox, tbox)
+    gap = _box_overlap(shape_checks.box(shape), tbox)
     if gap < -1e-4:
         return None
     if gap < THIN:
@@ -1279,7 +1299,7 @@ def _within_reach(prism, candidates):
 
         box = None
         for _body, shape in candidates:
-            bb = shape.BoundBox
+            bb = shape_checks.box(shape)
             if box is None:
                 box = App.BoundBox(bb)
             else:
@@ -1327,9 +1347,10 @@ def in_the_way(profiles, options, lead=None):
     real = max(VOLUME_TOL, _within_reach(prism, candidates) * START_SHARE)
     through, touching, overlapping, along = [], [], [], []
     inner = None
+    reach = prism.BoundBox
     for body, shape in candidates:
         try:
-            gap = _box_overlap(shape.BoundBox, prism.BoundBox)
+            gap = _box_overlap(shape_checks.box(shape), reach)
             if gap < -1e-4:
                 continue  # apart
             if gap >= THIN:
@@ -1543,7 +1564,7 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
             for pieces, _points in sides:
                 for piece in pieces:
                     try:
-                        gap = _box_overlap(shape.BoundBox, piece.BoundBox)
+                        gap = _box_overlap(shape_checks.box(shape), piece.BoundBox)
                         if gap < -1e-4:
                             continue
                         if _face_contact(shape, piece):

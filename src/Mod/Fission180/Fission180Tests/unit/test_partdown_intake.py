@@ -90,7 +90,7 @@ class Paths(unittest.TestCase):
 
     def test_a_design_of_which_nothing_can_be_built_is_refused_with_its_reason(self):
         with self.assertRaises(intake.Refused) as said:
-            intake.look({"peg.part": PEG.replace("partdown 2", "partdown 3")})
+            intake.look({"peg.part": PEG.replace("partdown 2", "partdown 4")})
         self.assertIn("peg.part", str(said.exception))
         with self.assertRaises(intake.Refused):
             intake.look(os.path.join(self.top, "gone"))

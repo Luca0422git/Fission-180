@@ -5,8 +5,9 @@ logic, a hand-written parser: nothing of a file is ever run.
 parse(name, source) gives a File. A statement that cannot be read keeps its place, with its
 Trouble in `error`, and the next line is read as if nothing had happened."""
 
-from .text import OWN_UNITS, UNITS, VERSION, Trouble, clean, unknown, words
 from . import text as text_
+from . import units
+from .text import FIRST_LINE, OWN_UNITS, UNITS, VERSIONS, Trouble, clean, unknown, words
 
 MAX_DEPTH = 60  # brackets, signs and calls inside each other
 MAX_STATEMENTS = 20000
@@ -29,7 +30,8 @@ class Node:
     """A piece of an expression.
 
     kind      value              items                        named
-    num       the number         (degrees, grams) in it       its unit or None
+    num       the number         (degrees, grams) in it,      its unit or None
+                                 all its units (version 3)
     str, name the text
     attr      the word           [what stands before the dot]
     index                        [list, index]
@@ -67,10 +69,11 @@ class Statement:
 
 class File:
     """A file that was read. kind: "part" or "assembly". error: the Trouble that refuses all
-    of it, or None. size: how many words and numbers it has."""
+    of it, or None. size: how many words and numbers it has. version: of the language, "2" or "3"."""
 
     def __init__(self, name):
         self.name, self.kind, self.title, self.note = name, None, "", None
+        self.version = VERSIONS[0]
         self.line, self.statements, self.error, self.size = 1, [], None, 0
 
 
@@ -78,7 +81,12 @@ def parse(name, source):
     """The File of a text. Never raises for what stands in it."""
     out = File(name)
     try:
-        _Parser(clean(source), out).file()
+        source = clean(source)
+        said = text_.version(source)
+        if said not in VERSIONS:
+            raise Trouble(_version_words(said), 1, "refused")
+        out.version = said
+        _Parser(source, out).file()
     except Trouble as trouble:
         out.error = trouble.at(1)
         out.error.level = "refused"
@@ -103,14 +111,15 @@ def tidy(value):
 
 def _version_words(said):
     if said is None:
-        return 'This is not a Partdown file: its first line has to be "partdown %s".' % VERSION
-    return "This file is written in Partdown %s. Fission 180 reads Partdown %s only." % (said, VERSION)
+        return "This is not a Partdown file: its first line has to be %s." % FIRST_LINE
+    return "This file is written in Partdown %s. Fission 180 reads Partdown %s." % (said, " and ".join(VERSIONS))
 
 
 class _Parser:
     def __init__(self, source, out):
         self.source, self.out = source, out
-        self.text = words(source)
+        self.strict = out.version != "2"  # (every number has its unit)
+        self.text = words(source, out.version)
         self.words, self.index, self.depth, self.count = self.text.words, 0, 0, 0
         self.now, out.size = self.words[0], len(self.words)
 
@@ -154,15 +163,13 @@ class _Parser:
         )
         before = self.words[self.index - 1] if self.index else None
         if word.kind == "name" and before is not None and before.kind == "num" and before.line == word.line:
-            return unknown("unit", word.value, UNITS, word.line)
+            return unknown("unit", word.value, units.names() if self.strict else UNITS, word.line)
         return Trouble("There is %s where %s should be." % (said, wanted), word.line)
 
     # ---- the file
 
     def file(self):
-        out, said = self.out, text_.version(self.source)
-        if said != VERSION:
-            raise Trouble(_version_words(said), 1, "refused")
+        out = self.out
         self.empty_lines()
         self.step(), self.step()  # (partdown 2)
         self.empty_lines()
@@ -302,8 +309,9 @@ class _Parser:
 
     def read_param(self, out):
         out.name = self.free_name(self.name("the param's name"))
-        self.take(":", " and the kind of the param")
-        out.more["kind"] = self.name("the kind of the param (length, angle, count ...)").value
+        if self.sees(":") or not self.strict:
+            self.take(":", " and the kind of the param")
+            out.more["kind"] = self.name("the kind of the param (length, angle, count ...)").value
         self.take("=")
         out.value = self.expression()
         if self.sees_name("in"):
@@ -356,18 +364,26 @@ class _Parser:
         if not self.sees_name("by"):
             raise self.surprised('"by"')
         self.step()
-        steps = [self.operation()]
+        steps = [self.operation(out)]
         while self.sees_name("then"):
             self.step()
-            steps.append(self.operation())
+            steps.append(self.operation(out))
         out.value = steps
         if self.sees_name("as"):
             self.step()
             out.more["label"] = self.string("the method's name in quotes")
-        if self.sees(","):
+        while self.sees(","):
             self.step()
-            self.name('"material"')
-            out.more["material"] = self.string("a material in quotes")
+            word = self.name('"material" or "warning"')
+            if word.value == "material":
+                out.more["material"] = self.string("a material in quotes")
+                if self.sees("("):
+                    self.options_of(out)
+            elif word.value == "warning":
+                self.string("the warning in quotes")
+                out.more["with"] = True
+            else:
+                raise unknown("word", word.value, ["material", "warning"], word.line)
 
     def read_or(self, out):
         if not self.sees_name("made"):
@@ -375,10 +391,24 @@ class _Parser:
         self.step()
         self.read_made(out)
 
-    def operation(self):
-        if self.now.kind == "str":
-            return self.step().value
-        return self.name("how it is made").value
+    def operation(self, out):
+        found = self.step().value if self.now.kind == "str" else self.name("how it is made").value
+        if self.sees("("):
+            self.options_of(out)
+        return found
+
+    def options_of(self, out):
+        """(walls: 4, infill: 60) behind a way to make something: read, and kept as text."""
+        self.step()
+        while True:
+            self.name("a word")
+            self.take(":")
+            self.expression()
+            if not self.sees(","):
+                break
+            self.step()
+        self.take(")")
+        out.more["with"] = True
 
     def string(self, wanted):
         if self.now.kind != "str":
@@ -454,14 +484,15 @@ class _Parser:
         over, under = items[-2][1], items[-1][1]
         if over.kind != "num" or under.kind != "num" or over.named or not under.named:
             return
+        if self.strict and under.named not in units.FRACTIONS:  # (`30 / 1 rev` divides by a turn)
+            return
         if items[-2][0] == "/" or (under.named in OWN_UNITS and len(items) > 2):
             return
         if over.value != int(over.value) or under.value == 0:
             return
-        unit = UNITS[under.named]
-        value = over.value * unit[1] / (under.value / unit[1])
-        out = Node("num", over.line, over.start, tidy(value))
-        out.items, out.named = (unit[2], unit[3]), under.named
+        times = units.unit(under.named).times if self.strict else UNITS[under.named][1]
+        out = Node("num", over.line, over.start, tidy(over.value * times / (under.value / times)))
+        out.items, out.named = under.items, under.named
         items[-2:] = [(items[-2][0], out)]
 
     def signed(self):
@@ -500,6 +531,10 @@ class _Parser:
         word = self.now
         if word.kind == "num":
             self.step()
+            if self.strict:
+                unit = units.unit(word.unit) if word.unit else None
+                value = word.value if unit is None or (unit.times == 1.0 and not unit.zero) else tidy(unit.value(word.value))
+                return Node("num", word.line, word.start, value, units.old(unit.dims if unit else units.NONE), word.unit)
             unit = UNITS[word.unit] if word.unit else (None, 1.0, 0, 0)
             value = word.value if unit[1] == 1.0 else tidy(word.value * unit[1])
             return Node("num", word.line, word.start, value, (unit[2], unit[3]), word.unit)

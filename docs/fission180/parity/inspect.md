@@ -46,6 +46,8 @@ Filter list already noted below (Face/Edge/Vertex, Body, Component).
 | Interference bodies are made in direct modeling only (the API refuses in a parametric design) | made in both: a body without history (one Base Feature step in the timeline), not linked to the bodies it came from | deliberate difference (Luca models parametrically); Guess |
 | Touching bodies (Include Coincident Faces) have no volume | their rows have no Create Body tick | Guess (nothing to make) |
 | Interference of bodies in moved components | compared where they show (the component's placement counts; Center of Mass too) | Autodesk (obvious: Fusion measures the assembly as shown) |
+| An Interference kept in the design is worked out again when a compared body changes | the same, with a window that says how far it is and has Cancel when it takes more than a second; the list comes first, the red overlaps are drawn after it while the window lives (a big design has thousands of pieces) | our choice |
+| A compared body has a step in error | it is compared as it is without that step, and the dialog names it. FreeCAD leaves such an analysis out of a recompute without a word: `analysis.catch_up` works it out | our choice |
 | Measure's Selection Filter Component: a pick takes the whole component | a click on any body of a component picks the component: its Volume and Area (all its bodies, those of components inside it too), and between two components the minimum Distance, Delta X / Y / Z | Autodesk (the filter); Guess (what a component shows) |
 | A body that is in no component (at the top of the design) with the Component filter | refused in the dialog: "Body2 is not in a component (it is at the top of the design): pick a component's body, or use the Body filter" | Guess |
 | Inside a sketch | the Component filter goes back to Face/Edge/Vertex and says Measure picks the sketch's curves and points there | Guess |
@@ -154,6 +156,8 @@ scenario `gaps_offset_plane_to.py`.
 | Pick 2+ bodies, Compute, list of interfering pairs with volumes | Same: a table (#, Body 1, Body 2, Volume); overlaps drawn red on top of the part. |
 | Include Coincident Faces | Same: touching bodies are listed with volume 0 and their shared faces drawn orange. |
 | Stored in the Analysis folder | Same (`Interference1`), results kept and shown again when edited. |
+| Large designs | Every pair is compared, and only what may really overlap is worked out exactly. Boxes and the display meshes rule pairs out first, with their rounding allowed for. The exact work runs in a few helper programs beside the window (one fewer than the processor has cores, six at most), so the window stays alive, the status bar says how far it is, and Cancel (or Esc) ends it. A pair that OpenCASCADE does not finish within a minute is counted along rays instead: its volume is then close, not exact. |
+| Computing again after something moved | Only pairs whose places relative to each other changed are compared again; a group that moved as a whole costs nothing. The results are remembered until the design is closed or a shape changes. |
 | Create bodies of the interferences | Create Body ticks and Create Bodies From Interferences (wave 5, see above). |
 
 ## Assumptions to confirm with Luca

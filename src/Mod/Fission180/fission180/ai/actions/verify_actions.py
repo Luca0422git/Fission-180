@@ -1067,7 +1067,8 @@ def check_design(ctx, args):
     problems, warnings = [], []
     rows = []
     chosen = _chosen(ctx, args, doc)
-    for body in chosen:
+    for n, body in enumerate(chosen):
+        progress.step("looking at the bodies", n, len(chosen))
         row = body_row(body)
         rows.append(row)
         name = "%s (%s)" % (body.Label, body.Name)
@@ -1157,8 +1158,10 @@ def check_design(ctx, args):
             progress.step("looking for bodies that overlap (%d bodies)" % len(solid))
             biting = []
             try:
-                shapes = [bodies.global_shape(b) for b in solid]
+                from ... import overlap_look
                 from .. import assembly_facts
+
+                shapes = [overlap_look.of_body(b) for b in solid]
 
                 pairs, _touch, near = assembly_facts.clashes(solid, shapes)
                 nearest = assembly_facts.gaps_text(near)
@@ -1195,6 +1198,9 @@ def check_design(ctx, args):
                         mating.get(tuple(pair.get("ids") or ()), ""),
                     )
                 )
+            told = overlap_facts.not_looked(overlap).strip(" ()")
+            if told:
+                notes.append(told)
     if not args.get("bodies"):
         _joint_problems(doc, problems, warnings)
     others = []

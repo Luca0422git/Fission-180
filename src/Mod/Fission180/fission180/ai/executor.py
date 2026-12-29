@@ -525,6 +525,11 @@ def _stopped(tool, args, stop, call, undo_before):
                 doc.recompute()
                 if undo_before is not None and undo_before[0] == doc.Name:
                     kept = progress.added_steps(list(doc.UndoNames), undo_before[1])
+                if progress.for_undo(stop.reason) and kept:  # (Undo takes the whole call back)
+                    for _name in kept:
+                        doc.undo()
+                    doc.recompute()
+                    kept = []
         except Exception as exc:
             warn("AI: after a stopped call: %s" % exc)
     log("AI: %s stopped after %.1f s (%s)" % (tool, seconds, stop.reason))

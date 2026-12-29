@@ -9,9 +9,10 @@ import subprocess
 import threading
 import time
 
-from . import bridge_core, journal, leash, progress
+from . import bridge_core, catalog, journal, leash, progress
 
 GRACE = 1.0  # seconds a stopped call has to end by itself (Python loops do) before its program is
+GRACE_READS = 5.0  # the same for a check, which changes nothing: opening big designs again takes longer
 READY = 180.0  # seconds a new program has to be ready, the designs brought back
 ENDED = object()
 
@@ -235,7 +236,7 @@ class Keeper:
         )
 
     def stop(self, call_id, reason="the AI app cancelled it"):
-        """The call ends within GRACE and a moment, its change taken back."""
+        """The call ends within GRACE (GRACE_READS) and a moment, its change taken back."""
         now = self.now
         if now is None or (call_id is not None and now["id"] != call_id):
             return {"stopped": False, "running": False}
@@ -244,7 +245,8 @@ class Keeper:
             self._send({"op": "stop", "id": now["id"], "reason": now["stop"]})
         except OSError:
             pass
-        end = time.monotonic() + GRACE
+        changes = catalog.changes_design(now["tool"])
+        end = time.monotonic() + (GRACE if changes else GRACE_READS)
         while time.monotonic() < end:
             if self.now is not now:
                 return {"stopped": True, "running": False, "ended": False}

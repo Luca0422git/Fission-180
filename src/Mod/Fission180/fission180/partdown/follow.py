@@ -48,7 +48,8 @@ def attach(sketch, step, drawing, names):
         sketch.recompute()
     for k in drawing.shown:
         curve = drawing.curves[k][0]
-        splines.append([sketch.getGeometryId(where[k]), bool(curve.isPeriodic())])
+        beside = [m if m is None else sketch.getGeometryId(where[m]) for m in getattr(drawing, "beside", {}).get(k, ())]
+        splines.append([sketch.getGeometryId(where[k]), bool(curve.isPeriodic())] + ([beside] if beside else []))
     data = {
         "step": step,
         "names": {n: [names.rename[n], names.units.get(n) or ""] for n in known},
@@ -152,10 +153,35 @@ def _places(sketch, data):
 
     out = {}
     where = _where(sketch)
-    for gid, _closed in data["splines"]:
+    for gid, _closed, *beside in data["splines"]:
         if gid in where:
             found = [sketch.Geometry[i] for i in sketch_fit_points.points(sketch, where[gid])]
             out[str(gid)] = [[round(p.X, 9), round(p.Y, 9)] for p in found]
+        if gid in where and beside:
+            out[WAYS % gid] = _ways(sketch, where, out[str(gid)], beside[0], {})
+    return out
+
+
+WAYS = "%s goes on"  # beside the points of a spline: the directions `smooth:` gives its ends
+
+
+def _ways(sketch, where, points, beside, new):
+    """[the direction a spline starts in, the one it ends in], as the curves beside it run now; None where it is free.
+    new: {geometry number: the curve that is about to take its place}."""
+    out = []
+    for gid, point, sign in zip(beside, (points[0], points[-1]) if points else (), (1.0, -1.0)):
+        if gid is None or gid not in where:
+            out.append(None)
+            continue
+        curve = new.get(where[gid]) or sketch.Geometry[where[gid]]
+        first, last = curve.FirstParameter, curve.LastParameter
+
+        def point_to(t, curve=curve, point=point):
+            return (App.Vector(*point, 0) - curve.value(t)).Length
+
+        at_end = point_to(last) <= point_to(first)
+        along = App.Vector(curve.tangent(last if at_end else first)[0]) * (sign if at_end else -sign)
+        out.append([round(along.x, 9), round(along.y, 9)])
     return out
 
 
@@ -251,11 +277,15 @@ def _changes(sketch, data, now, anew):
     """({geometry number: its new curve}, the step as it is now when it has more or fewer fixed curves than before,
     which curves are construction now). anew: the step with the edge of the face as it is now (rims.py)."""
     out, where, at = {}, _where(sketch), _places(sketch, data)
-    for gid, closed in data["splines"]:
+    plain, smooth = ([one for one in data["splines"] if (len(one) > 2) == s] for s in (False, True))
+    for gid, closed, *beside in plain + smooth * min(len(smooth), 4):  # (one may go on from another)
         points, before = at.get(str(gid)), data["at"].get(str(gid))
-        if not points or points == before or len(points) != len(before or ()):
+        ends = _ways(sketch, where, points, beside[0], out) if points and beside else None
+        if not points or len(points) != len(before or ()):
             continue
-        curve = sketches.spline(points, closed)
+        if points == before and ends == data["at"].get(WAYS % gid):
+            continue
+        curve = sketches.spline(points, closed, ends)
         old = sketch.Geometry[where[gid]]
         if curve.NbPoles == old.NbPoles and curve.NbKnots == old.NbKnots:
             out[where[gid]] = curve
@@ -297,7 +327,7 @@ def _placed(sketch, data, new):
     ids, where = _marks().drawn_ids(sketch), _where(sketch)
     if len(ids) != len(new.curves):
         return {}
-    others = {gid for _k, gid in data["fixed"]} | {gid for gid, _closed in data["splines"]}
+    others = {gid for _k, gid in data["fixed"]} | {one[0] for one in data["splines"]}
     out = {}
     for gid, (curve, _aside_) in zip(ids, new.curves):
         if gid in where and gid not in others and not _same(sketch.Geometry[where[gid]], curve):

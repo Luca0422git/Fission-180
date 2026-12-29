@@ -9,7 +9,7 @@ import time
 
 import FreeCAD as App
 
-from .. import log, warn
+from .. import design_save, log, warn
 from . import catalog, journal
 
 COPY_COST = 5.0  # a copy is saved when the calls since the last took this many times as long
@@ -116,7 +116,7 @@ def save_copies(must=False, write=None):
             if write is not None:
                 row.update(write(doc, copy))
             else:
-                doc.saveCopy(copy)
+                design_save.save_copy(doc, copy)
             made.append(row)
         active = App.ActiveDocument.Name if App.ActiveDocument is not None else ""
         row = {"k": "base", "n": book.n, "copies": made, "active": active}

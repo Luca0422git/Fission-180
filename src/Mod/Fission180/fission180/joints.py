@@ -2680,6 +2680,17 @@ def ground_of(part):
     return None
 
 
+def held_parts(doc):
+    """[(part, why)] of every part a ground holds (why: _holds), the grounds looked at once.
+    (Asking ground_of for each part looks at all of them each time.)"""
+    found = {}
+    for g in grounds(doc):
+        part = g.ObjectToGround
+        if part is not None and part.Name not in found:  # (the first one counts: ground_of)
+            found[part.Name] = (part, _holds(g))
+    return list(found.values())
+
+
 def is_grounded(part):
     return part is not None and ground_of(part) is not None
 
@@ -5689,7 +5700,9 @@ def is_joint_origin(obj):
 
 
 def joint_origins(doc):
-    return sorted((o for o in doc.Objects if is_joint_origin(o)), key=lambda o: o.ID)
+    from . import change_log
+
+    return sorted((o for o in change_log.typed(doc) if is_joint_origin(o)), key=lambda o: o.ID)
 
 
 def create_joint_origin(doc, pick, snap, offset=None):

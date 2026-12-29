@@ -8,6 +8,47 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.2
+
+**Big designs work again:** looking, selecting, sketching, dragging a joint, Appearance and Render no longer freeze, and a part no longer
+breaks after many changes, Undos and Redos. Only Fission 180's own files changed.
+
+### New
+
+- **You see that Fission is working.** When something takes longer than a moment, a small line says what it is and for how long
+  ("Opening Drone (12 s)", "step 14 of 120, Fillet3"). Preferences > General > **Show when Fission 180 is working** turns it off.
+- **The green dot while you turn the view** marks the point that you turn around, as in Fusion, and it is the point under the mouse.
+- **Render pictures only when you ask:** Scene Settings and Lamps have a **Generate Preview** button. A preview can be stopped, and says when
+  it is out of date.
+- **Partdown 3** files can be imported.
+
+### Fixed: breaking
+
+- **A design that is changed many times stays the same design.** Each time it was built again, the corners of its sketches got a little
+  less exact, until a part broke by itself, often after an Undo or a Redo. Every build starts from exact sketches now.
+- **Steps after a failed one** no longer keep what it had made, and a step that cannot be built says why, stops slowing the rest and is
+  tried again when something about it changes.
+- **Copies of a component with a joint** are no longer emptied by editing a step, and designs with linked copies are no longer red after opening.
+- **Interference no longer says that nothing overlaps** when it had to leave out a step that failed: it names the body.
+- **Keyboard shortcuts wait** while a design is being computed (a new or closed design in the middle of it could end Fission 180).
+
+### Fixed: slow in big designs
+
+- **Looking and selecting:** a click, a box around everything, and moving the mouse over the timeline answer at once. Volumes, areas and
+  distances are worked out while you go on.
+- **Sketches:** New Sketch, Finish Sketch, Undo and Redo in a sketch take a moment, not half a minute.
+- **Cancel, or OK with nothing changed,** computes nothing, in Appearance and in every other dialog. Opening an earlier step builds none of the
+  steps after it.
+- **Undo and Redo** put back what was there, without building the design again.
+- **Joints:** a dragged part follows the mouse and letting go takes about a second. Drive Joints, Animate, motion studies, Ground, Capture
+  Position and Edit Joint Limits are quicker too. **Select Other** is quick on parts with many faces.
+- **Appearance, Physical Material, Move and Render** open at once. A picture of a big design is prepared while you go on, and Stop answers
+  at once.
+- **Saving** stops the window for about a second. The copy for recovery waits until you pause.
+- **Interference** can be canceled at once, leaves the window alive, and only looks again at what changed. The first look at a design with a
+  hundred parts can still take minutes. **Undo stops an AI app** that is still working.
+- **Fillet and Chamfer** start again when the top component has no solid of its own.
+
 ## 0.1.0-beta.7.0.1
 
 **A small update:** Cancel always stops a Partdown import. Only Fission 180's own files changed.
