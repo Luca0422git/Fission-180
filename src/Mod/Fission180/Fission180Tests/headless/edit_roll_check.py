@@ -195,9 +195,26 @@ def _check():
     doc.undo()
     fast = undo_fast.settle_without_rebuild(doc)
     _print(fast and _sizes(doc) == before, "Undo: as before, nothing built", fast)
+    stale = [copy.Name for copy in copies.values() if not instances._up_to_date(copy)]
+    _print(not stale, "Undo: no copy counts as out of date", stale)
     doc.redo()
     fast = undo_fast.settle_without_rebuild(doc)
     _print(fast and _sizes(doc) == changed, "Redo: as after OK, nothing built", fast)
+    stale = [copy.Name for copy in copies.values() if not instances._up_to_date(copy)]
+    _print(not stale, "Redo: no copy counts as out of date", stale)
+    _open(doc, step)
+    for length in (26, 27, 28, 29, 30):  # (values typed: the copies are built for each)
+        step.Length = length
+        preview.recompute(doc)
+    _ok(doc)
+    for times in (1, 2):
+        doc.undo()
+        undo_fast.settle_without_rebuild(doc)
+        stale = [copy.Name for copy in copies.values() if not instances._up_to_date(copy)]
+        _print(not stale, "another edit, undone %d: no copy counts as out of date" % times, stale)
+    _print(_sizes(doc) == before, "both undone: as before")
+    doc.redo()
+    undo_fast.settle_without_rebuild(doc)
     _from_scratch(doc, "after Redo")
 
     # (no copy of an opened design knew what it was built from: the first OK built all of them)
