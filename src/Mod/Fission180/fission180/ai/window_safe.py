@@ -138,7 +138,8 @@ def _write(doc, target):
 
         shutil.copyfile(doc.FileName, target)
     else:
-        design_save.write_copy(doc, target, doc.FileName)
+        # (not packed: it is read once, if ever, and packing a big design took longer than the call)
+        design_save.write_copy(doc, target, doc.FileName, packed=False)
     return {"modified": bool(changed)}
 
 

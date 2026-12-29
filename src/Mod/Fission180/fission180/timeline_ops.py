@@ -11,6 +11,7 @@ muted, and the timeline reads every step's state afterwards.
 """
 
 import contextlib
+import functools
 import json
 import re
 
@@ -444,6 +445,7 @@ def _pass_through_failures(doc):
     from . import picks
 
     every, again, red = bodies(doc), {}, {}  # (red, and `again` below: {name: object})
+    _KEPT.get(doc.Name, {}).get("seen", set()).clear()
     come = _ToCome()
     with picks.passing(doc):
         for obj in doc.Objects:  # (before the first body: one may use what stands behind another's)
@@ -526,6 +528,45 @@ def _makes_shape(obj):
     return not is_suppressed(obj) or _is_solid_step(obj)  # (switched off, it shows the shape before it)
 
 
+_KEPT = {}  # design in the middle of recompute_kept -> {"red": in error when it began, "seen": helped in this pass}
+
+
+def _keeping(compute):
+    """For recompute_kept: _computed_behind goes by it."""
+
+    @functools.wraps(compute)
+    def run(doc, *args, **more):
+        if doc.Name in _KEPT:
+            return compute(doc, *args, **more)
+        _KEPT[doc.Name] = {"red": {obj.Name for obj in doc.Objects if not obj.isValid()}, "seen": set()}
+        try:
+            return compute(doc, *args, **more)
+        finally:
+            _KEPT.pop(doc.Name, None)
+
+    return run
+
+
+def _computed_behind(obj):
+    """_computed_again, and in recompute_kept a step that fails now, and did not before, finds its picks again or goes
+    on without some at once, before what is built on it is computed (picks.failed_behind). Each once in a pass: two
+    that change each other would never end."""
+    if _computed_again(obj):
+        return True
+    kept = _KEPT.get(obj.Document.Name)
+    if kept is None or obj.Name in kept["red"] or obj.Name in kept["seen"]:
+        return False
+    kept["seen"].add(obj.Name)
+    from . import picks
+
+    for _round in range(2):  # (found again, and then without the others)
+        if not picks.failed_behind(obj):
+            return False
+        if _computed_again(obj):
+            return True
+    return False
+
+
 WORK = {"computed": 0, "passed": 0}  # steps computed / given the shape before them so far
 
 
@@ -566,7 +607,7 @@ def _what_uses_them(doc, again, red, come):
         if name in users or name in again:
             fresh.add(name)
             red.pop(name, None)
-            if not _computed_again(obj):
+            if not _computed_behind(obj):
                 red[name] = obj
                 if _is_solid_step(obj) and body_of(obj) is not None:
                     _pass_on(obj)
@@ -734,7 +775,7 @@ def _pass_through_body(body, every, red, come):
     def compute(obj):
         again.add(obj)
         every[obj.Name] = obj
-        done = _computed_again(obj)
+        done = _computed_behind(obj)
         if done or come.due(obj) or not _is_solid_step(obj):
             come.came(obj)
         return done
@@ -2359,11 +2400,27 @@ _TIMELINES = change_log.Once(eyes=False)  # the timeline as last read (question:
 _BUILT = change_log.Same()  # ... and as last built: most changes change nothing a step says
 
 
-def look_again(doc, count=150):
-    """The panel's look every few seconds while nothing happens: a part of the steps is read anew
-    then, in case FreeCAD changed something without a word (change_log)."""
+def look_again(doc):
+    """The panel's look while nothing happens: a few of the steps are read again, in case FreeCAD
+    changed something without a word (change_log). True when one did: the timeline is read anew."""
+    from . import extrude_bodies, modify_bodies
+
+    now = {obj.Name: (obj, body) for obj, body in steps(doc)}
+    explain = []
+
+    def read(name):
+        found = now.get(name)
+        return _read_step(*found, extrude_bodies, modify_bodies, explain) if found is not None else None
+
+    other = _STEPS.look(doc, read)
+    if other:
+        _TIMELINES.forget(doc.Name)
+    return other
+
+
+def read_whole(doc):
+    """The next timeline is put together anew, the steps as they are kept (once a minute)."""
     _TIMELINES.forget(doc.Name)
-    _STEPS.some_again(doc, count)
 
 
 _ONE_READ = []  # [{document name: its timeline}] of the one_read blocks running
@@ -3043,6 +3100,7 @@ def _failures_first(doc, off):
         recompute(doc)  # (it stays in error: what comes after it is built on what came before it)
 
 
+@_keeping
 def recompute_kept(doc, off=None):
     """recompute() in a timeline operation and after Undo / Redo: the steps after what changed keep the faces and edges
     they picked that are still there (picks.put_back), round by round (a step put right

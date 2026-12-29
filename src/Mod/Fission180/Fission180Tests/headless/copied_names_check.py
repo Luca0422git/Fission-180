@@ -614,9 +614,22 @@ def read_again():
     check(now[0] != whole and now[1] == whole, "Partdown read again: the part changes and its copy stays", (whole, now))
 
 
+def texts():
+    """What a step picked, where two sketches meet: both are named in one text."""
+    import json
+
+    from fission180 import design_sync
+
+    names = {"Plan1": "Plan7", "Foot1": "Foot7", "Plan7": "Never"}
+    picked = {"Picks": [["Plan1", "Edge2", {"k": "Edge", "m": ["Plan1.g1/FAC/G0XTR", "Plan1.g6/GXTR|Foot1.g3/GXTR"]}]]}
+    new = json.loads(design_sync.rename_text("Fission180Picks", json.dumps(picked), names))["Picks"][0]
+    wanted = ["Plan7.g1/FAC/G0XTR", "Plan7.g6/GXTR|Foot7.g3/GXTR"]
+    check(new[:2] == ["Plan7", "Edge2"] and new[2] == {"k": "Edge", "m": wanted}, "each sketch a text names", new)
+
+
 CASES = (
     paste_new, paste, insert, break_link, in_place, save_copy, linked, derived, together, in_place_together, earlier,
-    read_again,
+    read_again, texts,
 )
 
 

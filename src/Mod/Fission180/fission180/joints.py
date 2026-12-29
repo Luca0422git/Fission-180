@@ -19,12 +19,13 @@ How it fits FreeCAD (the component contract of the spec):
   slot's line. Rigid groups are hidden Fixed helper joints between the members.
 """
 
+import contextlib
 import json
 import math
 
 import FreeCAD as App
 
-from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges
+from . import bodies, change_log, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges
 from . import taken_over, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
@@ -2001,6 +2002,7 @@ def _add_props(joint):
 # parity report's bugs 11, 12 and 14). Now a rolled-back joint is left out of everything
 # (active_links, the solver, the checks) and says nothing in the Report view.
 ROLLS_PROP = "Fission180Rolls"  # timeline_ops.ROLLS: a step outside the bodies that rolls back
+MARKER_PROP = "MarkerBefore"  # timeline_ops.MARKER_PROP: the step right after the history marker
 _ROLLED = {}  # document name -> frozenset of the names of the rolled-back joint steps
 _SOLVER_HIDES = [0]  # > 0 while _only_active switches joints off for FreeCAD's solver
 
@@ -2812,9 +2814,51 @@ def _with_helpers(joint):
     return [] if joint is None else [joint] + helpers_of(joint)
 
 
+class _Tied:
+    """What ties the components of a design together (which joints work, what hangs on what), kept until
+    something changes but where a component stands: every frame of an animation, a drag or a driven
+    joint worked all of it out again, six times. Who gets an answer only reads it."""
+
+    def __init__(self):
+        self._of = {}  # design -> [change_log.number, {question: answer}]
+        change_log._KEEPERS.append(self)
+
+    def ask(self, doc, question, work, back=False):
+        """`back`: the work switches joints off and on again, so all is as it was when it is done."""
+        now = change_log.number(doc, errors=False, places=False)
+        if now is None:
+            return work()
+        held = self._of.get(doc.Name)
+        if held is None or held[0] != now:
+            held = self._of[doc.Name] = [now, {}]
+        if question not in held[1]:
+            answer = work()
+            then = change_log.number(doc, errors=False, places=False)
+            if then != now:
+                if not back:
+                    return answer
+                held[0], self._of[doc.Name] = then, held
+            held[1][question] = answer
+        return held[1][question]
+
+    def forget(self, doc_name=None):
+        if doc_name is None:
+            self._of.clear()
+        else:
+            self._of.pop(doc_name, None)
+
+
+_TIED = _Tied()
+
+
 def connected(part, excluding=None):
     """True when joints chain the part to a grounded part (excluding one joint and its
     helpers, if given)."""
+    question = "connected", part.Name, excluding.Name if excluding is not None else None
+    return _TIED.ask(part.Document, question, lambda: _connected(part, excluding), back=True)
+
+
+def _connected(part, excluding):
     asm = assembly(part.Document)
     if asm is None:
         return False
@@ -2858,6 +2902,11 @@ def _reachable(start, pairs):
 def downstream(part, joint):
     """The parts that hang on `part` through other joints and are not held by the ground
     themselves: they move with it (FreeCAD's getDownstreamParts, in Python)."""
+    question = "downstream", part.Name, joint.Name if joint is not None else None
+    return list(_TIED.ask(part.Document, question, lambda: _downstream(part, joint)))
+
+
+def _downstream(part, joint):
     doc = part.Document
     pairs = _joints_between(doc, excluding=joint)
     held = {}
@@ -3269,6 +3318,10 @@ def satisfied(joint, tol=1e-4, lean=1e-6):
 
 def active_links(doc):
     """The joints and helpers the solver works on (not suppressed, both sides there)."""
+    return list(_TIED.ask(doc, "links", lambda: _active_links(doc)))
+
+
+def _active_links(doc):
     out = []
     rolled = rolled_back_names(doc)
     for obj in _python_objects(doc):
@@ -3388,6 +3441,10 @@ def takes_part_in_assembly(part):
 def _graph(doc):
     """{part name: [(other part, link)]} over the active joints and rigid-group links (a
     Pin-Slot's slot helper rides with its joint)."""
+    return _TIED.ask(doc, "graph", lambda: _graph_now(doc))
+
+
+def _graph_now(doc):
     graph = {}
     for link in active_links(doc):
         if getattr(link, PROPS["role"], "") == HELPER_ROLE:
@@ -3636,13 +3693,16 @@ def in_loop(joint):
     """True when the joint's two components are also tied through other joints (a closed
     loop: a four-bar linkage)."""
     try:
-        p1, p2 = part1(joint), part2(joint)
-        if p1 is None or p2 is None:
-            return False
-        reached = _reach(_graph(joint.Document), p1, cut=joint)
-        return any(p is p2 for p in reached)
+        return _TIED.ask(joint.Document, ("loop", joint.Name), lambda: _in_loop(joint))
     except Exception:
         return False
+
+
+def _in_loop(joint):
+    p1, p2 = part1(joint), part2(joint)
+    if p1 is None or p2 is None:
+        return False
+    return any(p is p2 for p in _reach(_graph(joint.Document), p1, cut=joint))
 
 
 class _holding:
@@ -5420,8 +5480,17 @@ def forget_places(doc, name):
         _set_json(obj, prop, stored)
 
 
+# What the menus ask of a design again and again (which of their tools are grey): kept until something in it
+# changes. A part that moves is such a change.
+_ASKED = change_log.Once(errors=False, eyes=False)
+
+
 def positions_dirty(doc, tol=1e-6):
     """True when a part stands elsewhere than the last capture / the joints put it."""
+    return _ASKED.ask(doc, lambda: _moved_since(doc, tol), ("moved", tol))
+
+
+def _moved_since(doc, tol):
     stored = last_positions(doc)
     if not stored:
         return False
@@ -5429,11 +5498,41 @@ def positions_dirty(doc, tol=1e-6):
         if name == ANGLES_KEY:
             continue
         obj = doc.getObject(name)
-        if obj is None or not is_part(obj):
+        if obj is None or obj.Placement.isSame(_plc_from_list(values), tol):
             continue
-        if not obj.Placement.isSame(_plc_from_list(values), tol):
+        if is_part(obj):
             return True
     return False
+
+
+def have_motion(doc, at_least=1):
+    """True when the design has so many joints with a motion (Revolute, Slider...), counted only that far."""
+
+    def count():
+        found = 0
+        for obj in _python_objects(doc):
+            if is_joint(obj) and fusion_type(obj) != "rigid":
+                found += 1
+                if found >= at_least:
+                    return True
+        return False
+
+    return _ASKED.ask(doc, count, ("motion", at_least))
+
+
+def have_parts(doc, at_least):
+    """True when the design has so many parts, counted only that far."""
+
+    def count():
+        found = 0
+        for obj in doc.Objects:
+            if is_part(obj):
+                found += 1
+                if found >= at_least:
+                    return True
+        return False
+
+    return _ASKED.ask(doc, count, ("parts", at_least))
 
 
 class PositionProxy:
@@ -5941,7 +6040,7 @@ def reroot(doc):
     moves them. A joint whose two sides end up in one component is switched off (Fusion
     joints components, not bodies of one component). Returns the joints changed."""
     changed = []
-    for obj in doc.Objects:
+    for obj in _python_objects(doc):
         if not (is_joint(obj) or is_helper(obj)):
             continue
         for index, prop in enumerate(("Reference1", "Reference2")):
@@ -5988,6 +6087,26 @@ def reroot(doc):
     return changed
 
 
+_LATER = {}  # design's name -> a body went into or out of a component meanwhile (follow_once)
+
+
+@contextlib.contextmanager
+def follow_once(doc):
+    """In this block many bodies go into components (copies are made): the joints follow them once, at its
+    end. Every joint was looked at after each body of a copy, twice."""
+    mine = doc.Name not in _LATER
+    if mine:
+        _LATER[doc.Name] = False
+    try:
+        yield
+    finally:
+        if mine and _LATER.pop(doc.Name, False):
+            try:
+                reroot(doc)
+            except Exception as exc:
+                warn("joints: %s" % exc)
+
+
 class _DeleteWatch:
     """Removes a part's joints while the part itself is being deleted (same undo step as
     the delete, whoever deletes it: the browser, the timeline, a component's Delete, a
@@ -6023,7 +6142,7 @@ class _DeleteWatch:
 
     def slotChangedObject(self, obj, prop):
         try:
-            if prop in ("Tip", "Group", ROLLS_PROP, "Fission180Timeline"):
+            if prop in ("Tip", "Group", ROLLS_PROP, "Fission180Timeline", MARKER_PROP):
                 forget_marker(obj.Document)
             if prop != "Group" or obj.TypeId != "App::Part":
                 return
@@ -6032,7 +6151,11 @@ class _DeleteWatch:
                 return
             if doc.Name in self.closing:
                 return
-            if assembly(doc) is not None:
+            if assembly(doc) is None:
+                return
+            if doc.Name in _LATER:
+                _LATER[doc.Name] = True
+            else:
                 reroot(doc)
         except Exception as exc:
             warn("joints: %s" % exc)

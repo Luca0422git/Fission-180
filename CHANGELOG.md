@@ -8,16 +8,46 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.5
+
+**Big designs, fourth round:** the headset, Undo and Redo while you sketch, assemblies, drawings and STEP files. Only Fission 180's own files changed.
+
+### Fixed: slow in the headset (Quest and PC)
+
+- **A jerk every few seconds in a big design.** VR looked through the whole design for handles and sizes each time something in it had changed, a tenth of a
+  second on a fast PC. It looks only at what changed now. The browser and the timeline did much the same behind the scenes; they look at a few rows at
+  a time now, which helps on the desktop as well.
+- **Pointing at the design with the laser** costs about half as much in a design with many sketches.
+
+### Fixed: slow in big designs
+
+- **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time.
+- **Inserting or deriving a design with many bodies** is quicker.
+- **Animating, driving or dragging a joint** in a big assembly runs smoother.
+- **Undo, and hiding a component,** are quicker in a big design.
+
 ## 0.1.0-beta.7.0.4
 
 **Big designs, third round:** opening a dialog, typing in it, sketching and measuring. Only Fission 180's own files changed.
+
+### Fixed: slow on the Quest
+
+- **Everything got choppy while a long set of tools was open** (CREATE, MODIFY). The whole picture of the tools was painted again for each one you
+  pointed at, and the headset waited for it. Only the tool you leave and the one you come to are painted now (about nine times less work), and
+  opening a set brings its tools in over a few frames. The ≡ menu, the keyboard and the number pad do the same. The tools of ASSEMBLE no longer
+  look through the whole design twice a second.
+
+- **A big assembly made every picture in the headset late,** also on a PC. Each joint shows two small axes, and VR gave every one of them its
+  size anew for each picture: about 27 thousandths of a second with a few hundred of them, where the headset has 14 for the whole picture.
+  They share one size now, and the design moves smoothly. Pointing at the design with the laser holds the picture up less too.
 
 ### Fixed: slow in big designs
 
 - **Opening a step to edit it, and Cancel,** no longer build the parts, joints and copies around it. A typed value shows sooner, and so does
   the first OK in a design with linked copies. The dialogs that cut or join are open before every body in the way has been checked.
 - **`Ctrl+Z` in an open sketch** takes back what you drew without building everything that is made from the sketch: a second or two, not a
-  quarter of a minute. Drawing in a sketch with many curves is quicker, and Finish Sketch builds nothing when you took back all you changed.
+  quarter of a minute. (Not yet for a line that snapped to something, level with it or in line, as you drew it: that comes with the next
+  patch.) Drawing in a sketch with many curves is quicker, and Finish Sketch builds nothing when you took back all you changed.
 - **Pointing at a step in the timeline or a row in the browser** lights up detailed parts at once.
 - **Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
 - **Design Advice** no longer freezes the window: it shows how far it is, with Cancel.
@@ -32,19 +62,27 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
   the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
+- **On a design with many bodies** the Hole dialog shows sooner, and a Coil follows a typed value sooner.
 - **Showing or hiding a part, and Isolate,** no longer make the next step in an assembly slow.
 - **Opening a design with a step that cannot be built** no longer tries that step again each time, and `Ctrl+Z` after Finish Sketch builds nothing.
 - **Deleting a sketch or a step that much is built on** builds each step behind it once, not twice, and its Undo builds much less.
 - **Changing to another configuration** takes a moment, not six seconds.
+- **Pasting a component of many bodies, component patterns and Duplicate With Joints** look at the design's joints once, not for each body.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
 
 ### Fixed
 
+- **`2` `5` typed for a distance could give 5 instead of 25:** on the VR number pad, while another of Fission 180's windows was in front, each
+  digit replaced the one before.
+- **Joints work again when the history marker goes back to the end.** With only joints or components after the marker they could stay switched
+  off (no driving, no dragging) until something else in the design changed.
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
 - **Copies of a component are really independent** (Paste New, Insert, Break Link, a paste into another design). A Combine in the copy was
   still cut with the first component's tool body, a Move changed in the copy moved the first component's bodies too, and switching a suppressed
   step on in the copy switched the first one's on. A Combine that an earlier version pasted this way stays as it is, and its step in the
   timeline has a yellow mark that says what to pick.
+- **A component pasted with Paste New** has its steps in the right order in the timeline. A Move, or another step of several bodies, stood before the
+  bodies it moves and could not be edited ("has nothing to move yet"). In copies pasted before this version the order stays, and their Moves can be edited too.
 - **Save Copy As** works for a component with a pattern of bodies, or a sketch of its own, in it.
 - **Deleting a body or a component that cut another part** (Combine) leaves that cut as it is. It could change without a word.
 - **Closing a design while a sketch is open** finishes the sketch first. The file could keep the part as it was before your last change.

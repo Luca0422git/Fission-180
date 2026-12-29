@@ -60,14 +60,16 @@ def _read(doc):
 
 def _anew(doc, work=_read):
     """The browser's rows, the timeline and the sketches that are used, nothing kept."""
-    from fission180 import browser_ui, profile_pick, split_face, timeline_ops
+    from fission180 import browser_ui, change_log, profile_pick, split_face, timeline_ops
 
     keepers = [(browser_ui, "_ROWS"), (split_face, "_LOOKED"), (profile_pick, "_USES")]
     keepers += [(timeline_ops, n) for n in ("_STEPS", "_ARE_STEPS", "_TIMELINES", "_STEP_LIST", "_NAME_ROWS")]
+    keepers += [(browser_ui, n) for n in ("_ROLLED", "_NAMED", "_COPIES")]
     held = [getattr(module, name) for module, name in keepers]
     try:
         for (module, name), old in zip(keepers, held):
-            setattr(module, name, type(old)(old.errors, old.eyes))
+            again = (old.test,) if isinstance(old, change_log.Chosen) else (old.errors, old.eyes)
+            setattr(module, name, type(old)(*again))
         return work(doc)
     finally:
         for (module, name), old in zip(keepers, held):
@@ -101,9 +103,112 @@ class _Counted:
         return False
 
 
+def _numbers():
+    """change_log.number: which changes raise which of its three numbers."""
+    from fission180 import change_log, components, doc_epoch, joints
+
+    doc_epoch.install()
+    doc = App.newDocument("Numbers")
+    doc.UndoMode = 1
+    parts = []
+    for n in range(2):
+        parts.append(components.new_component(doc, "Part %d" % n))
+        body = components.new_body_in(doc, parts[-1])
+        body.newObject("PartDesign::AdditiveBox", "Box")
+        parts[-1].Placement.Base = V(20 * n, 0, 0)
+    doc.recompute()
+    joint = joints.create_as_built_joint(doc, "rigid", parts[1], parts[0])
+    change_log.number(doc)
+
+    def raised(act):
+        ask = lambda: [
+            change_log.number(doc),
+            change_log.number(doc, errors=False, eyes=False),
+            change_log.number(doc, errors=False, places=False),
+        ]
+        before = ask()
+        act()
+        return tuple(now != then for now, then in zip(ask(), before))
+
+    def said(what, act, expected):
+        got = raised(act)
+        _say(got == expected, "numbers: %s" % what, (got, expected))
+
+    everything, but_eyes, but_places = (True, True, True), (True, False, False), (True, True, False)
+    moved = App.Placement(V(1, 2, 3), App.Rotation())
+    said("nothing", lambda: None, (False, False, False))
+    said("a component moved", lambda: setattr(parts[1], "Placement", moved), but_places)
+    said("... and turned", lambda: setattr(parts[1], "Placement", App.Placement(V(), App.Rotation(10, 0, 0))), but_places)
+    said("a component hidden", lambda: setattr(parts[1], "Visibility", False), but_eyes)
+    said("a joint switched off", lambda: setattr(joint, "Suppressed", True), everything)
+    said("a joint of another kind", lambda: setattr(joint, joints.PROPS["fusion"], "slider"), everything)
+    said("a joint's offset", lambda: setattr(joint, joints.PROPS["offset"], "{}"), everything)
+    said("a joint's frame", lambda: setattr(joint, "Placement1", moved), everything)
+    said("a joint tied to something else", lambda: setattr(joint, "Reference2", joint.Reference1), everything)
+    said("a step's size", lambda: setattr(doc.getObject("Box"), "Length", 12), everything)
+    said("a name", lambda: setattr(parts[0], "Label", "Plate"), everything)
+    said("an object made", lambda: doc.addObject("App::FeaturePython", "New"), everything)
+    said("an object deleted", lambda: doc.removeObject("New"), everything)
+    said("a note of the design", lambda: setattr(doc, "Meta", {"Note": "1"}), everything)
+
+
+def _looks():
+    """The panels' looks while nothing happens (Kept.look): a few rows each, all of them in turn, and what
+    was changed without a word is found."""
+    from fission180 import browser_ui, change_log, components, doc_epoch, extrude, instances, timeline_ops
+
+    doc_epoch.install()
+    doc = App.newDocument("Looks")
+    made = [_part(doc, components, extrude, n) for n in range(4)]
+    instances.make_instance(made[1][0])
+    doc.recompute()
+    _read(doc)
+    for name, look, kept in (
+        ("browser", browser_ui.look_again, browser_ui._ROWS),
+        ("timeline", timeline_ops.look_again, timeline_ops._STEPS),
+    ):
+        rows = kept.values(doc)
+        first, before = list(rows), dict(rows)
+        with _Counted() as calls:
+            other = [look(doc) for _ in range(len(first) + 1)]
+        _say(not any(other), "%s: nothing says anything else" % name, sum(other))
+        _say(calls.steps + calls.rows >= 0.9 * sum(v != browser_ui._NO_ROW for v in before.values()),
+             "%s: all are looked at in turn" % name, (calls.steps, calls.rows, len(first)))
+        _say(dict(kept.values(doc)) == before, "%s: the same is kept" % name)
+        # (as if FreeCAD had renamed it without a word)
+        rows = kept.values(doc)
+        wrong = next(n for n in reversed(list(rows)) if isinstance(rows[n], dict))
+        rows[wrong] = dict(rows[wrong], label="As it was")
+        looks = next((n for n in range(len(first) + 1) if look(doc)), None)
+        _say(looks is not None, "%s: a change without a word is found" % name, looks)
+        _say(kept.values(doc)[wrong] == before[wrong], "%s: and put right" % name)
+        now = _steps(doc) == _anew(doc)[1] and _rows(doc) == _anew(doc)[0]
+        _say(now, "%s: the panels show what a whole read gives" % name)
+        # (one that can be read no more: the whole read is asked, which leaves it out)
+        rows = kept.values(doc)
+        rows["NoSuchThing"] = {"label": "gone"}
+        found = [look(doc) for _ in range(len(first) + 2)]
+        _say(any(found) and "NoSuchThing" not in kept.values(doc), "%s: what is no longer there goes" % name)
+    # a look ends after its time: with a clock that a read moves by 1 ms, two in 2 ms
+    ticks = [0.0]
+    mine = change_log.Kept()
+    mine.values(doc).update({str(n): n for n in range(9)})
+
+    def read(name):
+        ticks[0] += 0.001
+        return int(name)
+
+    asked = []
+    for _ in range(3):
+        mine.look(doc, lambda name: asked.append(name) or read(name), 0.0015, lambda: ticks[0])
+    _say(asked == list("012345"), "a look ends after its time, the next goes on from there", asked)
+
+
 def main():
     try:
+        _looks()
         _run()
+        _numbers()
     except Exception:
         _say(False, "ran", traceback.format_exc())
     print("\nchange log check done %d" % _count[0], flush=True)

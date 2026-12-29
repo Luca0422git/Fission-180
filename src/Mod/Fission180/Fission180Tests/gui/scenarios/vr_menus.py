@@ -232,9 +232,17 @@ def state():
 def tick(stick=(0.0, 0.0), click=False, trigger=0.0, dt=0.6):
     """One VR frame: the controllers as given, the left hand's panel buttons as vr_view reads
     them (vr_app_core.next_panel: the left trigger backs out), then the menus layer's update."""
+    s["hands"] = (stick, click, trigger)
+    s["t"] += dt  # (0.6: more than the menus' refresh interval: each frame re-reads the desktop)
+    layer().menu.read_at = 0.0  # (what the menus show: read again this frame)
+    layer().palette.checked_at = 0.0
+    frame(stick, click, trigger)
+    settle()
+
+
+def frame(stick=(0.0, 0.0), click=False, trigger=0.0):
     from fission180 import vr_app_core
 
-    s["t"] += dt  # (0.6: more than the menus' refresh interval: each frame re-reads the desktop)
     left = vi().hand_dict(grip=s["grip"], aim=s["grip"], stick=stick, stick_click=click, trigger=trigger)
     right = vi().hand_dict(grip=RIGHT_AIM, aim=RIGHT_AIM)
     frame = vi().read(vi().frame_dict(s["t"], head=s["head"], left=left, right=right), s["prev"])
@@ -242,9 +250,27 @@ def tick(stick=(0.0, 0.0), click=False, trigger=0.0, dt=0.6):
     ctx().frame = frame
     op = ctx().open_panel
     op.name = vr_app_core.next_panel(op.name, frame.hands[0], back=op.back)
-    layer().menu.read_at = 0.0  # (what the menus show: read again this frame)
-    layer().palette.checked_at = 0.0
     layer().update(ctx())
+
+
+def next_frame():
+    """A frame later, the hands as they are; the time between two paintings has passed."""
+    s["t"] += 0.014
+    layer().palette.painted_at = layer().menu.painted_at = None
+    frame(*s["hands"])
+
+
+def settle(each=None):
+    """The next frames, until the palette's picture is complete (what changed on it is painted a few tools per
+    frame) and every tool has been asked whether it is greyed; how many. each(): after every one of them."""
+    frames, pal = 0, layer().palette
+    while not pal.settled() and frames < 80:
+        next_frame()
+        frames += 1
+        if each is not None:
+            each()
+    h.check("the palette's picture gets complete", pal.settled(), (frames, pal.dirty, len(pal.asking)))
+    return frames
 
 
 def stick_at(angle, magnitude):
@@ -599,6 +625,97 @@ def c_full_tilt():
     tick()
     h.check("C closed: nothing of the palette shows", not base.visible and not fan.visible)
     h.check("C closed: folded back", state().get("fanned") is None)
+
+
+def c_bit_by_bit():
+    """Luca, 2026-12-29: on the Quest "opening a set of tools that has lots of options starts to lag the app. [...]
+    Everything gets choppy when those drop downs are open": the whole picture was painted again for each tool the
+    laser came over, and all at once when it opened, while the headset's frame waited. Now a frame paints only
+    what changed, a few tools at most, and the picture is the same as painted in one go."""
+    module, pal = vm(), palette()
+    drawn, asked = [], []
+    sector, refresh = module._sector, module._Command.refresh
+
+    def counted(*args, **kwargs):
+        drawn[-1:] = [drawn[-1] + 1] if drawn else [1]
+        return sector(*args, **kwargs)
+
+    def one_asked(command, busy=None):
+        asked[-1:] = [asked[-1] + 1] if asked else [1]
+        return refresh(command, busy)
+
+    def count():
+        drawn.append(0)
+        asked.append(0)
+
+    def alike(what):
+        panel = pal.fan if pal.palette.fanned is not None else pal.base
+        was = panel.image.copy()
+        pal.new_colours()  # (its whole picture again)
+        settle()
+        same = was == panel.image
+        if not same:
+            was.save(os.path.join(h.OUT_DIR, "vr_menus-bit-by-bit.png"))
+            panel.image.save(os.path.join(h.OUT_DIR, "vr_menus-in-one-go.png"))
+        h.check("C2 %s: the picture is the one painted in one go" % what, same)
+
+    module._sector, module._Command.refresh = counted, one_asked
+    try:
+        ctx().open_panel.open("y")
+        tick()
+        alike("opened")
+        every = len(pal.tools) + len(pal.titles)
+        for title in ("CREATE", "MODIFY"):
+            g = group_index(title)
+            items = [slot for slot in pal.palette.fans[g].slots if slot.kind == "item"]
+            del drawn[:]
+            count()
+            laser_click(pal.spot(("group", g)))
+            next_frame()
+            count()
+            frames = 1 + settle(count)
+            h.check("C2 %s opens over several frames" % title, frames >= len(items) // module.NEW_A_FRAME, frames)
+            h.check("C2 ...none of which paints the half of it", max(drawn) < (every + len(items)) / 2.0, drawn)
+            alike("%s open" % title)
+            del drawn[:], asked[:]
+            for k in range(0, 3 * len(items), 7):  # the laser over its tools
+                count()
+                panel, x, y = pal.spot(("item", g, items[k % len(items)].index))
+                panel.on_hover(x, y)
+                next_frame()
+                count()
+                settle(count)
+            h.check("C2 the laser on another tool of %s: that one is painted, its neighbours at most" % title,
+                    0 < max(drawn) <= 8, drawn)
+            alike("the laser on %s" % title)
+            pal.checked_at = 0.0
+            del asked[:]
+            count()
+            next_frame()
+            count()
+            settle(count)
+            h.check("C2 the tools are asked whether they are greyed a few per frame",
+                    max(asked) <= module.ASK_A_FRAME and sum(asked) == len(pal.tools) + len(items), asked)
+            tick(stick=stick_at(items[1].centre, 0.8))
+            alike("the stick on %s" % title)
+            command = pal.items[g][items[1].index]
+            command.enabled = not command.enabled
+            pal.dirty = True
+            settle()
+            alike("a tool of %s greyed" % title)
+            command.enabled = not command.enabled
+            pal.dirty = True
+            tick()
+        laser_click(pal.spot(("group", group_index("MODIFY"))))
+        tick()
+        h.check("C2 folded back", pal.palette.fanned is None and pal.base.visible)
+        alike("folded back")
+    finally:
+        module._sector, module._Command.refresh = sector, refresh
+    h.check("C2 painted without errors", not pal.base.paint_errors and not pal.fan.paint_errors,
+            (pal.base.paint_errors, pal.fan.paint_errors))
+    ctx().open_panel.close()
+    tick()
 
 
 def d_extrude():
@@ -957,6 +1074,20 @@ def f_menu():
     h.check("F the VrMenus document's tab", any(d.startswith(DOC) for d in docs), docs)
     h.shot("f-menu")
     picture(vm().MENU, "f-menu")
+    menu = layer().menu
+    for action in (("tab", "mesh"), ("tab", "solid"), ("workspace", "design"), ("tab", "sheet_metal"), None):
+        # the laser over its buttons: these alone are painted again (palette: c_bit_by_bit)
+        if action is None:
+            panel.on_leave()
+        else:
+            panel.on_hover(*menu.spot(action)[1:])
+        next_frame()
+        share = panel.painted_area / float(panel.size_px[0] * panel.size_px[1]) if panel.painted_area else 1.0
+        h.check("F the laser on %s: only the buttons it left and came to are painted" % (action,), share < 0.2, share)
+    was = panel.image.copy()
+    menu.dirty = True
+    next_frame()
+    h.check("F ...and the picture is the one painted in one go", panel.painted_area is None and was == panel.image)
     laser_click(layer().menu.spot(("tab", "surface")))
 
 
@@ -1653,6 +1784,7 @@ h.run(
         a_key_colour,
         b_wheel,
         c_full_tilt,
+        c_bit_by_bit,
         d_extrude,
         d_extrude_check,
         d_stick_click,
