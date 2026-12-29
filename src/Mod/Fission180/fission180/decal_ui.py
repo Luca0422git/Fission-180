@@ -779,6 +779,8 @@ class _Watch:
         except Exception as exc:
             warn("decals: %s" % exc)
 
+    slotChangedObjectProperties = ("Placement", "Group", "Visibility", "Moves", "Shape")
+
     def slotChangedObject(self, obj, prop):
         """A body or component moved (a joint, Component Drag, a component Move, an undo),
         shown or hidden, an instance's copy made or a pattern changed: the decals are drawn
@@ -842,6 +844,12 @@ def install_watch():
         from . import doc_opened
 
         doc_opened.on_opened(_opened)
+        doc_opened.on_copied(_copied)
+
+
+def _copied(doc, objs):
+    if any(decal.is_decal(obj) for obj in objs):
+        _opened(doc)
 
 
 def _opened(doc):

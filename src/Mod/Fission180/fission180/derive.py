@@ -33,7 +33,7 @@ import uuid
 
 import FreeCAD as App
 
-from . import bodies, log, taken_over, warn
+from . import bodies, change_log, log, taken_over, warn
 from . import derive_core as core
 from . import parameters_core, parameters_text, text_core
 
@@ -412,11 +412,8 @@ def is_derive(obj):
 
 
 def masters(doc):
-    # every Derive is an App::FeaturePython (make_master): only those are asked, not every
-    # object of the design (the same list, in the same document order)
-    if doc is None:
-        return []
-    return [o for o in doc.findObjects("App::FeaturePython") if is_derive(o)]
+    # (every Derive is an App::FeaturePython: make_master)
+    return change_log.of_kind(doc, TYPE) if doc is not None else []
 
 
 def derived_from(obj):

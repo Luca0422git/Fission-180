@@ -30,7 +30,7 @@ import contextlib
 
 import FreeCAD as App
 
-from . import bodies, transactions, warn
+from . import bodies, change_log, transactions, warn
 from .ecad import model, store
 
 TYPE = "ElecDesign"
@@ -131,9 +131,7 @@ def is_design(obj):
 
 def designs(doc):
     """The electronics designs of a document, the oldest first."""
-    if doc is None:
-        return []
-    return [one for one in doc.findObjects("App::FeaturePython") if is_design(one)]
+    return change_log.of_kind(doc, TYPE) if doc is not None else []
 
 
 def add_text(obj, name, value=""):

@@ -840,6 +840,15 @@ def _row_data(node):
     return {k: v for k, v in node.items() if k != "children"}
 
 
+class _Row:
+    """One row of the panel: its item, what the item was filled from (_row_data), its icon, the rows in it."""
+
+    __slots__ = ("item", "data", "icon", "children")
+
+    def __init__(self, item):
+        self.item, self.data, self.icon, self.children = item, None, None, []
+
+
 def _with_children(tree, node):
     """A row's node as the tree holds it, with its children (its item keeps none)."""
     if node is None or "children" in node:
@@ -944,7 +953,8 @@ def _marker_hidden(doc):
 _ROLLED = change_log.Chosen(
     lambda o: (o.TypeId == "App::Part" and getattr(o, ops.ROLLED_HIDDEN, False)) or getattr(o, ops.ROLLED_BACK, False)
 )
-_NAMED = change_log.Chosen(lambda o: o.TypeId in core.SKETCH_TYPES | core.CONSTRUCTION_TYPES)
+_NAMED = change_log.Chosen(lambda o: o.TypeId in core.SKETCH_TYPES | core.CONSTRUCTION_TYPES, shapes=False)
+_NAMES = change_log.Once(errors=False, shapes=False)  # ... and what the timeline calls them
 
 
 def _in_hidden(obj, hidden):
@@ -1050,7 +1060,7 @@ def _is_copy(part):
     return part.TypeId == "App::Part" and instances.is_instance(part)
 
 
-_COPIES = change_log.Chosen(_is_copy)
+_COPIES = change_log.Chosen(_is_copy, shapes=False)
 
 
 def _timeline_names(doc, rows):
@@ -1058,7 +1068,7 @@ def _timeline_names(doc, rows):
     "Plane 1"), like Fusion, where both show one name; FreeCAD's labels ("Sketch001") are
     kept for looking rows up."""
     try:
-        names = ops.display_names(doc, _NAMED.of(doc))
+        names = _NAMES.ask(doc, lambda: ops.display_names(doc, _NAMED.of(doc)))
         for row in rows:
             if row["name"] in names:
                 row["display"] = names[row["name"]]
@@ -1679,6 +1689,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         # the selection sync reads these instead of each row's data, which Qt copies out on
         # every read (3300 rows: 14 ms every half second while idle, sweep S03-02)
         self._row_list = []
+        self._synced = None  # what the rows were last matched to the 3D view's selection for (_sync_selection)
+        self._chosen = 0  # moved with every change of the rows' own selection
+        self.selectionModel().selectionChanged.connect(self._other_chosen)
+        self._top = None  # the design's _Row, with all the others in it
+        self._top_of = None  # ... and the design (its name) it is of
         self._handlers = {}
         self._busy = 0
         self._press = None  # (row key, pos) of a left press on a draggable row
@@ -2000,45 +2015,121 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             if sig != self._sig or force:
                 self._sig = sig
                 self._tree = tree
-                self._rebuild(tree)
+                self._rebuild(tree, force)
             self._sync_selection()
             self._read_end = time.monotonic()
             self._read_cost = self._read_end - started
         except Exception as exc:
             _remember("info", "browser refresh skipped: %s" % exc)
 
-    def _rebuild(self, tree):
+    def _rebuild(self, tree, force=False):
+        """The rows say what `tree` does. Those that say the same stay as they are, the others are filled again, and
+        only a row that comes or goes is made or taken away: opening the dialog of a step and closing it made every
+        row of a big design anew, twice, for the few that had changed (2026-12-29). `force`: every icon is looked at
+        (another look of the program) and every row opened or closed as it should be."""
         # the design changed: a hovered row's ghost would show it as it was
         hover_ghost.hide()
         self._hover = None
         self._building = True
-        selected = {i.data(1, ROLE_NODE)["key"] for i in self.selectedItems()}
+        name = self._doc.Name if self._doc is not None else None
         try:
-            self._row_list = []  # (before clear(): the old rows' wrappers die with it)
-            self.clear()
-            self._rows = {}
-            self._add(None, tree)
-            for item, _name, _kind, key in self._row_list:
-                if key in selected:
-                    item.setSelected(True)
+            self._row_list, self._rows = [], {}  # (an item that goes takes its Python side with it)
+            same = self._top is not None and self._top_of == name and self._top.data["key"] == tree["key"]
+            if not (same and self._follow_all(tree, force)):
+                self._make_all(tree)
+                self._top_of = name
+            self._list_rows(self._top)
         finally:
             self._building = False
         self._hover_soon()  # a row the hover lit may be under another folder now
 
-    def _add(self, parent, node):
-        item = QtWidgets.QTreeWidgetItem(parent if parent is not None else self)
-        item.setData(1, ROLE_NODE, _row_data(node))  # (vex: without its children)
-        self._rows[node["key"]] = item
-        self._row_list.append((item, node["object"], node["kind"], node["key"]))
-        item.setIcon(1, ui_icon(node["icon"]))
-        item.setText(1, node["label"])
+    def _make_all(self, tree):
+        selected = {i.data(1, ROLE_NODE)["key"] for i in self.selectedItems()}
+        self._top = None
+        self.clear()
+        self._top = self._add(None, tree)
+        self._select_keys(self._top, selected)
+
+    def _select_keys(self, row, keys):
+        if row.data["key"] in keys:
+            row.item.setSelected(True)
+        for child in row.children:
+            self._select_keys(child, keys)
+
+    def _follow_all(self, tree, force):
+        """False when that did not go: all of them are made again."""
+        try:
+            current = self.currentItem()
+            key = current.data(1, ROLE_NODE)["key"] if current is not None else None
+            current = None
+            self._follow(self._top, tree, force)
+            now = self.currentItem()
+            if now is not None and now.data(1, ROLE_NODE)["key"] != key:
+                self.selectionModel().clearCurrentIndex()  # (its row went: the keys are for no other row)
+            return True
+        except Exception as exc:  # (an item that is gone, say)
+            _remember("info", "browser rows made again: %s" % exc)
+            return False
+
+    def _follow(self, row, node, force):
+        data = _row_data(node)
+        if data != row.data or (force and ui_icon(node["icon"]) is not row.icon):
+            self._fill(row, data)
+        kids = node["children"]
+        come = [n["key"] for n in kids] != [child.data["key"] for child in row.children]
+        if come:
+            self._match(row, kids)
+        for child, inside in zip(row.children, kids):
+            self._follow(child, inside, force)
+        if kids and (come or force) and row.item.isExpanded() != self._starts_open(data["key"]):
+            row.item.setExpanded(not row.item.isExpanded())
+
+    def _match(self, row, kids):
+        """The rows in `row` are those of the nodes `kids`, each in its place."""
+        plan = core.row_changes([child.data["key"] for child in row.children], [n["key"] for n in kids])
+        gone, come = plan if plan is not None else (range(len(row.children)), range(len(kids)))
+        for at in reversed(gone):
+            row.children.pop(at)
+            row.item.takeChild(at)
+        for at in come:
+            row.children.insert(at, self._add(row.item, kids[at], at))
+
+    def _list_rows(self, row):
+        self._rows[row.data["key"]] = row.item
+        self._row_list.append((row.item, row.data["object"], row.data["kind"], row.data["key"]))
+        for child in row.children:
+            self._list_rows(child)
+
+    def _add(self, parent, node, at=None):
+        """A new row for `node` with all in it: in the item `parent` (None: the panel), at its place `at` there."""
+        if at is None:
+            item = QtWidgets.QTreeWidgetItem(parent if parent is not None else self)
+        else:
+            item = QtWidgets.QTreeWidgetItem()
+            parent.insertChild(at, item)
+        row = _Row(item)
+        self._fill(row, _row_data(node))  # (vex: without its children)
+        row.children = [self._add(item, child) for child in node["children"]]
+        if self._starts_open(node["key"]):  # (vex: a new item is closed already)
+            item.setExpanded(True)
+        return row
+
+    def _fill(self, row, node):
+        item, before = row.item, row.data or {}
+        row.data, row.icon = node, ui_icon(node["icon"])
+        item.setData(1, ROLE_NODE, node)
+        item.setIcon(1, row.icon)
+        text = node["label"]
         if node["active"]:
             font = item.font(1)
             font.setBold(True)
             item.setFont(1, font)
             if node["kind"] == "body":
-                item.setText(1, node["label"] + "  ●")
+                text += "  ●"
             # A component's mark is the filled ring at the end of its row (the delegate).
+        elif before.get("active"):
+            item.setData(1, QtCore.Qt.FontRole, None)
+        item.setText(1, text)
         tips = [node["tip"]] if node["tip"] else []
         if node.get("locked"):
             tips.append("Fully constrained: nothing in it can move")
@@ -2048,13 +2139,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             tips.append("Click the eye to show or hide")
         if node["kind"] in ("component", "document") and not node["active"]:
             tips.append("Click the ring at the end of the row to activate")
-        if tips:
+        if tips or before:
             item.setToolTip(1, "\n".join(tips))
-        for child in node["children"]:
-            self._add(item, child)
-        if self._starts_open(node["key"]):  # (vex: a new item is closed already)
-            item.setExpanded(True)
-        return item
 
     def _items(self):
         return core.tree_items(self)  # (no QTreeWidgetItemIterator: PySide kept every one)
@@ -2284,6 +2370,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self.refresh(force=True)
 
     # -- selection: browser <-> 3D view ----------------------------------------------
+    def _other_chosen(self, *_args):
+        self._chosen += 1
+
     def _sync_selection(self):
         if self._building or self._syncing or self._resting:
             return  # (resting: the rows are matched to the selection when it wakes)
@@ -2304,6 +2393,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             if (item.data(1, ROLE_NODE) or {}).get("kind") == "sim_item"
         ]
         keep = (_simulation_call("keep_selected", self._doc, sim_rows) or set()) if sim_rows else ()
+        same = self._synced  # (asked at every tick: every row of a big design, though nothing was chosen)
+        if not sim_rows and same is not None and same[0] == names and same[1] == self._chosen:
+            if same[2] is self._row_list:
+                return
+        self._synced = None
         self._syncing = True
         self.blockSignals(True)
         changed, wanted = [], []
@@ -2328,6 +2422,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             # selected from elsewhere (the 3D view, the timeline): the next click on a row
             # is a first click, it selects (it does not rename)
             self._last_click = None
+        self._synced = names, self._chosen, self._row_list  # (chosen: with what was just chosen here)
 
     def _select_rows(self, items):
         """Exactly these rows selected, in one go: one at a time Qt goes through all that are selected for each."""

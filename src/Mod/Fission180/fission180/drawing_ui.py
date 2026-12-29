@@ -480,6 +480,8 @@ class _Observer:
         except Exception:
             pass
 
+    slotChangedObjectProperties = ("Placement", "Label", "X", "Y")
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop == "Placement" and obj.TypeId == "App::Part":

@@ -2071,6 +2071,8 @@ class _HelperGuard:
     sketch of a deleted hole is hidden again. An App observer: FreeCAD passes the document
     object (a Gui observer gets view providers, which crash when read while being built)."""
 
+    slotChangedObjectProperties = ("Visibility",)
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop != "Visibility" or not hole.is_helper(obj) or not obj.Visibility:

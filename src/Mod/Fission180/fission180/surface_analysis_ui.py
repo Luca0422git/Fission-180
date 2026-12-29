@@ -130,6 +130,8 @@ class _DocWatch:
         if sa.analyses(doc):
             schedule(doc)
 
+    slotChangedObjectProperties = ("Visibility", "Placement")
+
     def slotChangedObject(self, obj, prop):
         try:
             # (Placement: a component moved without a recompute, a joint, a drag: the picture stayed)

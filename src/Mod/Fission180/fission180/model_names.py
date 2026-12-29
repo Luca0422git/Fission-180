@@ -89,8 +89,8 @@ def names(doc, rows=None, sketch_names=None, used=None):
     return out, new
 
 
-_LOOKED = change_log.Kept(errors=False)  # the objects keep_all found, or made, named
-_GIVEN = change_log.Kept(errors=False)  # {object: (the names kept on it, those the person gave)}
+_LOOKED = change_log.Kept(errors=False, shapes=False)  # the objects keep_all found, or made, named
+_GIVEN = change_log.Kept(errors=False, shapes=False)  # {object: (the names kept on it, those the person gave)}
 
 
 def _given(doc):

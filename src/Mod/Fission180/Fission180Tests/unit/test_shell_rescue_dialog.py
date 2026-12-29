@@ -61,7 +61,7 @@ class RescueAndDialog(unittest.TestCase):
         shelling = types.ModuleType("fission180.shelling")
         self.switched = []
         shelling.read = lambda obj: (types.SimpleNamespace(Shape=object()), ["Face6"], {}, {})
-        shelling.trial = lambda shape, names, options: True
+        shelling.trial = lambda shape, names, options, explain=True: True
         shelling._replace = lambda old, *a: self.switched.append(old.Name) or Step(old.Name + "_new")
         sys.modules["fission180.shelling"] = shelling
         fission180.shelling = shelling

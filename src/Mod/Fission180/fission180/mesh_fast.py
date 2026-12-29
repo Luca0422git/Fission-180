@@ -553,6 +553,8 @@ class _Watch:
         except Exception:
             pass
 
+    slotChangedObjectProperties = ("Mesh", "Visibility")
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop not in ("Mesh", "Visibility") or obj.TypeId not in MESH_TYPES:
