@@ -1284,8 +1284,7 @@ def g_password_hidden():
     kb = keyboard()
     line = core.display(*vr_keyboard.field_state(S["password"]))
     h.check("G a password shows dots on the keyboard, never its text",
-            line == ("•••", "") and "skx" not in "".join(kb._painted[0]),
-            (line, kb._painted[0] if kb._painted else None))
+            line == ("•••", "") and kb._painted is not None and "skx" not in repr(kb._painted), (line, kb._painted))
     _laser_click(S["number"])  # (the number field clicked with the laser: the number pad's)
 
 

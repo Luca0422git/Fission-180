@@ -2002,6 +2002,7 @@ def _add_props(joint):
 # parity report's bugs 11, 12 and 14). Now a rolled-back joint is left out of everything
 # (active_links, the solver, the checks) and says nothing in the Report view.
 ROLLS_PROP = "Fission180Rolls"  # timeline_ops.ROLLS: a step outside the bodies that rolls back
+MARKER_PROP = "MarkerBefore"  # timeline_ops.MARKER_PROP: the step right after the history marker
 _ROLLED = {}  # document name -> frozenset of the names of the rolled-back joint steps
 _SOLVER_HIDES = [0]  # > 0 while _only_active switches joints off for FreeCAD's solver
 
@@ -6083,7 +6084,7 @@ class _DeleteWatch:
 
     def slotChangedObject(self, obj, prop):
         try:
-            if prop in ("Tip", "Group", ROLLS_PROP, "Fission180Timeline"):
+            if prop in ("Tip", "Group", ROLLS_PROP, "Fission180Timeline", MARKER_PROP):
                 forget_marker(obj.Document)
             if prop != "Group" or obj.TypeId != "App::Part":
                 return

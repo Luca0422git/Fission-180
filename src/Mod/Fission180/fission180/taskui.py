@@ -1128,6 +1128,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         self._commit = commit
         self._cancel = cancel
         self.edited = False  # the user typed in the box since it last showed the field
+        self._value_then = None  # what the dialog's value was as that typing began
         self.anchor = None  # widget pixel of the arrow point it sits next to
         self.handle_pixels = None  # (tail, tip, radius) of the handle on the screen, pixels
         self._placed = None  # what the last placement was worked out from (nothing new: skip)
@@ -1321,6 +1322,8 @@ class ArrowValueBox(QtWidgets.QLineEdit):
     PREVIEW_MS = 400  # the typing rested this long: what is typed is shown
 
     def _typed(self, _text):
+        if not self.edited:
+            self._value_then = self._text()
         self.edited = True
         self._later.start(self.PREVIEW_MS)
 
@@ -1342,6 +1345,12 @@ class ArrowValueBox(QtWidgets.QLineEdit):
             self._commit(text)
         except Exception as exc:
             warn("value box: %s" % exc)
+
+    def being_typed(self):
+        """A number is on its way in this box: the next key goes on with it. (While another window
+        is the active one the box never gets the keyboard's focus: `2 5` typed on VR's number pad
+        gave 5. A value that came from elsewhere since, a drag of the arrow, ends it.)"""
+        return self.edited and (self.hasFocus() or (_has_keys(self) and self._text() == self._value_then))
 
     def _enter(self):
         self._take()
@@ -1772,6 +1781,11 @@ def _out_of_sight():
     return behind.out_of_sight()
 
 
+def _has_keys(widget):
+    """The keyboard is on this widget, or would be if its window were the active one."""
+    return widget.hasFocus() or widget.window().focusWidget() == widget
+
+
 def _typing_somewhere():
     """True when a text field (a dialog field, a value box) has the keyboard: the keys are
     its, never ours."""
@@ -1911,17 +1925,20 @@ class TypeOverView:
                 edit = target if _alive(target) else None
                 if edit is None or not edit.isVisible():
                     return
-                if fresh or not edit.hasFocus():
+                if not edit.being_typed():
                     edit.setFocus(QtCore.Qt.OtherFocusReason)
+                    if not edit.hasFocus():  # (that brought the design's tab to the front, whose view took it)
+                        edit.setFocus(QtCore.Qt.OtherFocusReason)
                     edit.selectAll()  # the first key replaces the value, like Fusion's box
             else:
                 edit = target.widget.findChild(QtWidgets.QLineEdit)
                 if edit is None:
                     return
-                if fresh or not edit.hasFocus():
+                going = getattr(target, "_typed", None) is not None and _has_keys(target.widget)
+                if not going:
                     target.widget.setFocus()
-                if fresh:
-                    edit.selectAll()
+                    if fresh:
+                        edit.selectAll()
             # Sent as a key press, so the box reacts as to a person's typing.
             press = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, key, QtCore.Qt.NoModifier, text)
             QtWidgets.QApplication.sendEvent(edit, press)

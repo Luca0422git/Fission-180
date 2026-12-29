@@ -25,8 +25,9 @@ his own (never in this repository, nor its names, sizes or pictures): everything
   working"):** a team of seven helpers, one area each, merged into the local branch `speed/all` by this session. What was learned: "Quick, and
   still the same design" in `lessons.md`.
   - [x] **0.1.0-beta.7.0.3 is out** (2026-12-29 15:40 UTC, tag and `Release` on 87a68bff7e, seven files, checksums right).
-  - [ ] 0.1.0-beta.7.0.4: the third round, and the Quest's choppy drop-downs (Luca: "Everything gets choppy when those drop downs are open"; the palette
-    paints only what changed, `PaletteUI._paint_changed`, `vr_paint.py`; not tried in a real headset).
+  - [ ] 0.1.0-beta.7.0.4: the third round, and the Quest's choppy drop-downs (Luca: "Everything gets choppy when those drop downs are open": the palette
+    paints only what changed, `PaletteUI._paint_changed`, `vr_paint.py`), and the joints' origins, which took 27 ms of every picture (`vr_scene._Markers`). Not tried
+    in a real headset.
   - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 50 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch solver).
 
 **0.1.0-beta.7.0 is out (2026-12-25 06:07 UTC, tag and `Release` on acb5ede82e): `develop` is open.** Put together by
