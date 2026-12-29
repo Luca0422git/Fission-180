@@ -297,9 +297,11 @@ def hold(doc):
 def _bodies_are_right(doc, names):
     """The bodies that wait for nothing as the dialog opens show their last step (_refresh_bodies made each of them
     again for the first value typed, and every copy of it counted as out of date)."""
+    from .undo_fast import _up_to_date as right
+
     for body in filter(None, map(doc.getObject, names)):
         try:
-            if body.TypeId == "PartDesign::Body" and body.State == ["Up-to-date"] == body.Tip.State:
+            if body.TypeId == "PartDesign::Body" and right(doc, body.Name) and right(doc, body.Tip.Name):
                 shows_its_tip(body)
         except Exception:
             continue  # (no last step)
@@ -1022,15 +1024,17 @@ def _key_filter_class():
         from .compat import QtCore
 
         class KeyFilter(QtCore.QObject):
+            KEYS = (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress)
+
             def __init__(self, guard):
                 super().__init__()
                 self.guard = guard  # None once removed
 
             def eventFilter(self, obj, event):
-                guard = self.guard
-                if guard is None:
+                # (while a dialog is open every event of the whole program comes through here, thousands as it opens)
+                if event.type() not in self.KEYS or self.guard is None:
                     return False
-                return guard._filter(event)
+                return self.guard._filter(event)
 
         _KEY_FILTER.append(KeyFilter)
     return _KEY_FILTER[0]
