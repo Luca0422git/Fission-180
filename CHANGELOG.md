@@ -19,7 +19,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **`Ctrl+Z` in an open sketch** takes back what you drew without building everything that is made from the sketch: a second or two, not a
   quarter of a minute. Drawing in a sketch with many curves is quicker, and Finish Sketch builds nothing when you took back all you changed.
 - **Pointing at a step in the timeline or a row in the browser** lights up detailed parts at once.
-- **Hole, Coil, Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
+- **Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
 - **Design Advice** no longer freezes the window: it shows how far it is, with Cancel.
 - **Measuring between two bodies, Center of Mass, the check for 3D printing** and the AI tools that read the design take a second or two, not up
   to half a minute.
