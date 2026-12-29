@@ -12,6 +12,7 @@ timed. The parts are made up here.
   info     which edges can be rounded is worked out once for a part, however often a value is typed.
   inside   which points a solid holds is told as Shape.isInside tells it, the solid read once for all of them; a boolean's
            check reads each solid once, passes a right result and refuses a wrong one.
+  domain   which places a face covers is told as Face.isPartOfDomain tells it, the face read once for all of them.
   within   an Offset Face inside a sketch that covers a part of one of its faces does not join what all of them give, and
            its material is that of before, also where the sketch reaches the end of a face or two of them.
   same     the face or edge clicked on a body is looked for in the body's last step at its own number first.
@@ -24,7 +25,7 @@ import FreeCAD as App
 import Part
 
 from fission180 import blend, boolean_guard, carried, drawn_look, inside_solid, lineage, merge_faces, near_faces
-from fission180 import presspull, presspull_core, presspull_within, refind, shape_checks, shape_read
+from fission180 import presspull, presspull_core, presspull_within, refind, shape_checks, shape_read, shelling
 
 V = App.Vector
 _checks = {"n": 0}
@@ -249,6 +250,28 @@ def _inside():
         inside_solid.Inside._made = real
 
 
+def _domain():
+    ball = Part.makeSphere(20.0).cut([Part.makeCylinder(1.0, 60.0, V(5 * i - 10, 5 * k - 10, -30), V(0, 0, 1))
+                                      for i in range(5) for k in range(5)])  # fmt: skip
+    for what, faces in (("a plate", _plate(4).Faces), ("a ball with holes", ball.Faces)):
+        face = max(faces, key=lambda f: len(f.Edges))
+        u0, u1, v0, v1 = face.ParameterRange
+        places = [(u0 + (u1 - u0) * i / 40.0, v0 + (v1 - v0) * k / 40.0) for i in range(-1, 42) for k in range(-1, 42)]
+        domain = inside_solid.Domain(face)
+        wrong = [p for p in places if domain.holds(*p) != face.isPartOfDomain(*p)]
+        _say(bool(domain._reader) and not wrong, "domain: %d places on %s, %d wrong" % (len(places), what, len(wrong)))
+    few = inside_solid.Domain(Part.makeBox(1, 1, 1).Faces[0])
+    _say(all(few.holds(0.5, -0.5) for _ in range(9)) and few._reader is False, "domain: a plain face is just asked")
+    asked, real = [], inside_solid.Domain.holds
+    inside_solid.Domain.holds = lambda self, u, v: asked.append(self) or real(self, u, v)
+    try:
+        spots = list(shelling._each_spot(max(_plate(4).Faces, key=lambda f: len(f.Edges)), shelling.ROOM_SPOTS))
+    finally:
+        inside_solid.Domain.holds = real
+    _say(len(spots) > 20 and len(set(map(id, asked))) == 1 and bool(asked[0]._reader),
+         "domain: a Shell reads a face with holes once for its %d places" % len(asked))  # fmt: skip
+
+
 def _within():
     """A block with a slanted face beside its top: both are pushed in."""
     outline = [V(0, 0, 0), V(40, 0, 0), V(40, 0, 6), V(20, 0, 10), V(0, 0, 10)]
@@ -344,7 +367,7 @@ def _drawn():
 
 
 def main():
-    for check in (_read, _changed, _origins, _merge, _info, _inside, _within, _same, _drawn):
+    for check in (_read, _changed, _origins, _merge, _info, _inside, _domain, _within, _same, _drawn):
         try:
             check()
         except Exception as exc:
