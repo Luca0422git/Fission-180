@@ -13,6 +13,7 @@ import traceback
 
 import FreeCAD as App
 import Part
+import Sketcher
 
 V = App.Vector
 PARTS = 12
@@ -262,13 +263,15 @@ def _idle_looks(doc, made):
     pad, heard = made[2][3], change_log.changed
     length = pad.Length.Value
 
-    def silently(value):
+    def unheard(work):
         change_log.changed = lambda *_args, **_more: None
         try:
-            pad.Length = value
-            pad.recompute()
+            work()
         finally:
             change_log.changed = heard
+
+    def silently(value):
+        unheard(lambda: (setattr(pad, "Length", value), pad.recompute()))
 
     silently(0)
     _say(not pad.isValid(), "a step in error, and nobody was told")
@@ -284,6 +287,34 @@ def _idle_looks(doc, made):
     pad.touch()
     doc.recompute()
     _read(doc)
+
+    # (the browser shows it of a sketch: two sizes of one line that cannot both be)
+    sketch = made[3][2]
+    count = sketch.ConstraintCount
+
+    def spoil():
+        for size in (20, 25):
+            sketch.addConstraint(Sketcher.Constraint("Distance", 0, size))
+        sketch.recompute()
+
+    def mend():
+        while sketch.ConstraintCount > count:
+            sketch.delConstraint(sketch.ConstraintCount - 1)
+        sketch.recompute()
+
+    says = lambda: next(({k: row[k] for k in ("error", "warning") if k in row} for row in _rows(doc)
+                         if row["name"] == sketch.Name), None)  # fmt: skip
+    _say(says() == {}, "browser: a sketch that is well", says())
+    unheard(spoil)
+    _say(not sketch.isValid(), "a sketch in error, and nobody was told", sketch.getStatusString())
+    turns = range(len(browser_ui._ROWS.values(doc, False)) + 1)
+    looks = next((n for n in turns if browser_ui.look_again(doc)), None)
+    _say(looks is not None, "browser: the look going round finds it", looks)
+    _say(says() and _rows(doc) == _anew(doc)[0], "... and it shows what a whole read gives", says())
+    unheard(mend)
+    change_log.number(doc)
+    _say(sketch.isValid() and browser_ui.look_again(doc), "browser: well again, another reader saw it first: found")
+    _say(says() == {} and not browser_ui.look_again(doc), "... once", says())
 
     # (half as long with the headset on or on Android)
     name = change_log.__package__ + ".vr_view"
@@ -520,6 +551,53 @@ def _panel_rows():
     del app
 
 
+def _step_buttons():
+    """A step's button is dressed again only when the step says something else or the icons are others."""
+    import dataclasses
+    import types
+
+    from fission180 import timeline_core, timeline_ui
+    from fission180.compat import QtGui, QtWidgets
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    real = next(c for c in vars(timeline_ui).values() if isinstance(c, type) and "_dress_row" in vars(c))
+    asked, icons, was = [], {}, timeline_ui.ui_icon
+    bar = types.SimpleNamespace(_look=lambda item: asked.append(item.name) or real._look(item))
+
+    def icon(name):
+        if name not in icons:
+            picture = QtGui.QPixmap(8, 8)
+            picture.fill(QtGui.QColor("red"))
+            icons[name] = QtGui.QIcon(picture)
+        return icons[name]
+
+    item = timeline_core.Item(
+        0, "Pad", "Pad", "PartDesign::Pad", "extrude", "Extrude 1", "Extrude 1", None, True, "done"
+    )  # fmt: skip
+    button = QtWidgets.QToolButton()
+
+    def dressed(what, step, want, state="done", tip="Extrude 1"):
+        asked.clear()
+        real._dress(bar, button, step)
+        shown = button.property("state"), button.toolTip().split("\n")[0]
+        _say((len(asked), shown) == (want, (state, tip)), "a step's button: " + what, (asked, shown))
+
+    timeline_ui.ui_icon = icon
+    try:
+        dressed("new", item, 1)
+        dressed("read again, the same", dataclasses.replace(item), 0)
+        dressed("after the marker", dataclasses.replace(item, state="rolled_back"), 1, "rolled_back")
+        dressed("... and before it again", dataclasses.replace(item), 1)
+        foot = dataclasses.replace(item, display="Foot", title="Foot")
+        dressed("another name", foot, 1, tip="Foot")
+        icons.clear()
+        dressed("other icons", foot, 1, tip="Foot")
+        _say(button.icon().cacheKey() == icon(item.icon).cacheKey(), "... are shown")
+    finally:
+        timeline_ui.ui_icon = was
+    del app
+
+
 def _follows_selection(rows, tree, kinds):
     """The rows chosen are those of what the 3D view has selected, whoever chose it and whatever became of the rows;
     a tick with nothing new asks no row at all."""
@@ -635,6 +713,7 @@ def main():
         _looks()
         _kept_lists()
         _panel_rows()
+        _step_buttons()
         _run()
         _numbers()
         _after_ok()
@@ -780,5 +859,13 @@ def _run():
     App.closeDocument(doc.Name)
     doc = App.newDocument("Changes")
     doc.UndoMode = 1
-    _part(doc, components, extrude, 1)
+    comp = _part(doc, components, extrude, 1)[0]
     compare("another design of the same name")
+    # (FreeCAD says that the design is being read while it makes copies: nothing was heard of them, 2026-12-29)
+    change("a component copied", lambda: doc.copyObject(comp, True), None, None)
+    doc.undo()
+    compare("the copy undone")
+    doc.redo()
+    compare("the copy back")
+    doc.copyObject(comp, True)
+    compare("a copy that no undo step holds, nothing computed")

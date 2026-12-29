@@ -357,6 +357,23 @@ def _fast(before, after, fast_deg_s, fast_m_s, mm_per_m):
     return turn / dt > fast_deg_s or moved / dt > fast_m_s
 
 
+CARRY_M_S = 0.12  # the design under the laser goes by faster than this (room metres a second): it is carried
+CARRY_ZOOM = 0.25  # ... or grows or shrinks faster than this (e-folds a second)
+CARRY_S = 0.1  # ... and still counts as carried this long after it
+
+
+def carried(before, after, point, dt):
+    """Whether the world (the design's place in the room: vr_math.World) went from `before` to `after`, `dt`
+    seconds apart, faster than a hand that holds the design still lets it: the spot of the design that is at
+    `point` now (room metres) came from too far away, or the scale changed too fast."""
+    if dt <= 0.0 or before.state() == after.state():
+        return False
+    if abs(math.log(after.scale / before.scale)) > CARRY_ZOOM * dt:
+        return True
+    was = before.to_room(after.to_design(point))
+    return math.dist(was, point) > CARRY_M_S * dt
+
+
 def rest_sample(trail, fast_deg_s=FAST_DEG_S, fast_m_s=FAST_M_S, mm_per_m=1000.0):
     """trail: [(time, origin_mm, direction, pick_mm)], oldest first: the laser in the 3D view,
     frame by frame. The newest sample the laser came to slowly (it turned slower than fast_deg_s

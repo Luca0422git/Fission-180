@@ -844,6 +844,12 @@ def install_watch():
         from . import doc_opened
 
         doc_opened.on_opened(_opened)
+        doc_opened.on_copied(_copied)
+
+
+def _copied(doc, objs):
+    if any(decal.is_decal(obj) for obj in objs):
+        _opened(doc)
 
 
 def _opened(doc):

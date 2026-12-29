@@ -81,6 +81,56 @@ def _forms(measure):
     check("a join that left the box out is still found", bool(wrong))
 
 
+def _sound_inputs(_measure):
+    """Whether the bodies of a boolean are sound takes long on big ones, and says something only about an answer that
+    is not sound, or none: a right answer is given without asking it."""
+    from fission180 import boolean_guard, form_brep, shape_checks
+    from Fission180Tests.headless import form_solid_search
+
+    _edits, cage = form_solid_search.case(97)
+    form = form_brep.build(cage).shape
+    box = Part.makeBox(40, 40, 40)
+    box.translate(form.BoundBox.Center + App.Vector(3, 2, 1))
+    real, asked, broken = shape_checks.is_valid, [], []
+
+    def is_valid(shape):
+        name = "form" if shape.isSame(form) else "box" if shape.isSame(box) else "answer"
+        asked.append(name)
+        return name not in broken and real(shape)
+
+    def tried():
+        """The ways gone through when no answer is a sound one: (fuzzy value, one at a time, was the tool moved)."""
+        ways, do = [], boolean_guard._do
+
+        def noted(base, tools, operation, fuzzy=0.0, one_by_one=False):
+            ways.append((fuzzy, one_by_one, not tools[0].isSame(box)))
+            return do(base, tools, operation, fuzzy, one_by_one)
+
+        boolean_guard._do = noted
+        try:
+            boolean_guard.run(form, [box], "join")
+            return None
+        except boolean_guard.BooleanRefused:
+            return ways
+        finally:
+            boolean_guard._do = do
+
+    shape_checks.is_valid = is_valid
+    try:
+        boolean_guard.run(form, [box], "join")
+        check("a right join: only the answer is checked", asked == ["answer"], asked)
+        broken[:] = ["answer"]
+        ways = tried() or []
+        check("no sound answer: the bodies are checked then", {"form", "box"} <= set(asked), sorted(set(asked)))
+        check("... and the ways for forms come last", [w[2] for w in ways] == [False] * 5 + [True] * 2, ways)
+        check("... after the last fuzzy value", len(ways) == 7 and ways[4][0] == boolean_guard.COARSE, ways)
+        broken[:] = ["answer", "box"]
+        joined = boolean_guard.run(form, [box], "join")
+        check("a body that is not sound itself asks no sound answer", joined.Volume > form.Volume)
+    finally:
+        shape_checks.is_valid = real
+
+
 def _beside_a_big_tool(_measure):
     """A small body and a box of 200 mm: the box's size says nothing about how exact the small one is."""
     from fission180 import boolean_guard
@@ -224,7 +274,7 @@ def _pairs(measure):
 def main():
     from fission180 import volume_exact
 
-    for part in (_formulas, _pairs, _forms, _by_code, _beside_a_big_tool, _walls, _many_faces):
+    for part in (_formulas, _pairs, _forms, _sound_inputs, _by_code, _beside_a_big_tool, _walls, _many_faces):
         try:
             part(volume_exact.measure)
         except Exception as exc:

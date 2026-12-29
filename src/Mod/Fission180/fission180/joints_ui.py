@@ -3553,6 +3553,11 @@ def _say_lost(doc, lost):
         warn("joints watch: %s" % exc)
 
 
+def find_references_copied(doc, objs):
+    if any(joints.is_joint(obj) for obj in objs):
+        find_references_opened(doc)
+
+
 def find_references_opened(doc):
     """The joints of an opened design find their faces again now, before the first step: found during
     it, the Undo of the step gave them the lost names back, they were found again after it, and that
@@ -3586,6 +3591,7 @@ def install():
         from . import doc_opened
 
         doc_opened.on_opened(find_references_opened)
+        doc_opened.on_copied(find_references_copied)
 
 
 # -- commands --------------------------------------------------------------------------------------
