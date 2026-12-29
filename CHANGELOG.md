@@ -24,6 +24,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   second on a fast PC. It looks only at what changed now. The browser and the timeline did much the same behind the scenes; they look at a few rows at
   a time now, which helps on the desktop as well.
 - **Pointing at the design with the laser** costs about half as much in a design with many sketches.
+- **A big sketch open in the headset** costs less in each picture: its dimensions are looked at only when something changed.
 
 ### Fixed: slow in big designs
 
@@ -41,6 +42,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Changing an early step** in a design with many sketches is computed quicker.
 - **Deleting a step whose face another sketch was drawn on** no longer builds everything after it twice.
 - **The Hole dialog** in a design with many bodies: the window answers while the other bodies are worked out.
+- **Shell** looks for the thickest wall that fits beside the window: you can go on or cancel meanwhile. It does not find it sooner.
 - **Opening a STEP file** computes its parts once, shows how far it is and can be cancelled.
 - **Section views and the lines of a big drawing view** (details, dimensions, notes) are worked out much quicker.
 - **Picking a face of a coil or another curved part for a pattern or a mirror** no longer makes it heavier to draw.
