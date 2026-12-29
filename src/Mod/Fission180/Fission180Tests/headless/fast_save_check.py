@@ -9,6 +9,7 @@ copy (found 2026-12-28)."""
 import os
 import shutil
 import tempfile
+import threading
 import zipfile
 
 import FreeCAD as App
@@ -36,6 +37,81 @@ def _looks(doc):
                 shape.Placement.Matrix.A,
             )
     return out
+
+
+def _no_empty_shapes(file):
+    """No shape's part is empty (FreeCAD's reader says "Reading failed" for one), and what stands for
+    "no shape" is what this FreeCAD writes for it."""
+    import Part
+
+    from fission180 import design_save
+
+    with zipfile.ZipFile(file) as archive:
+        shapes = [(i.filename, archive.read(i)) for i in archive.infolist() if i.filename.endswith(".bin")]
+    empty = [name for name, data in shapes if not data]
+    none = [name for name, data in shapes if data == design_save.NO_SHAPE]
+    _print(len(none) > 0 and not empty, "empty shapes are written as such", (none, empty))
+    own = file + ".none"
+    Part.Shape().exportBinary(own)
+    with open(own, "rb") as handle:
+        _print(handle.read() == design_save.NO_SHAPE, "...as this FreeCAD writes them")
+
+
+def _values(doc):
+    """Every property of every object, as words (the shapes: _looks)."""
+    return {
+        (obj.Name, name): str(getattr(obj, name))
+        for obj in doc.Objects
+        for name in obj.PropertiesList
+        if not name.startswith("_")  # (_ElementMapVersion: FreeCAD notes it when it opens a file)
+        and not obj.getTypeIdOfProperty(name).startswith("Part::PropertyPartShape")
+        and " object at 0x" not in str(getattr(obj, name))
+        and " object>" not in str(getattr(obj, name))
+    }
+
+
+def _packed_beside(doc, folder):
+    """A copy packed on a thread while the design goes on changing is the design of the moment it was
+    written, whole at every moment and the same when it is opened."""
+    from fission180 import design_save
+
+    file = os.path.join(folder, "beside.FCStd")
+    looks, values = _looks(doc), _values(doc)
+    design_save.write_copy(doc, file, packed=False)
+    size = os.path.getsize(file)
+    _print(design_save.damage(file) == "", "unpacked: whole", design_save.damage(file))
+    halfway, go = threading.Event(), threading.Event()
+    real = design_save.settle
+
+    def settle(path):
+        halfway.set()
+        go.wait(60)
+        real(path)
+
+    design_save.settle = settle
+    try:
+        worker = threading.Thread(target=design_save.finish_copy, args=(file,))
+        worker.start()
+        halfway.wait(60)
+        doc.getObject("Box").Length = 77
+        doc.getObject("Free").Label = "Changed since"
+        doc.recompute()
+        _print(design_save.damage(file) == "", "while it is packed: whole", design_save.damage(file))
+        go.set()
+        worker.join(60)
+    finally:
+        design_save.settle = real
+    _print(os.path.getsize(file) < 0.9 * size, "packed: smaller", (size, os.path.getsize(file)))
+    _print(os.listdir(folder).count("beside.FCStd.packed") == 0, "nothing beside it")
+    _no_empty_shapes(file)
+    again = App.openDocument(file)
+    try:
+        _print(_looks(again) == looks, "the shapes of the moment it was written")
+        found = _values(again)
+        other = [key for key in values if found.get(key) != values[key]]
+        _print(len(values) > 60 and not other, "...and every property", (len(values), other[:5]))
+    finally:
+        App.closeDocument(again.Name)
 
 
 def main():
@@ -78,6 +154,9 @@ def main():
                 _print("Invalid" not in again.getObject("Fillet").State, "...and can be changed")
             finally:
                 App.closeDocument(again.Name)
+        settings.RemInt("CompressionLevel")
+        settings.RemBool("SaveBinaryBrep")
+        _packed_beside(doc, folder)
         App.closeDocument(doc.Name)
     finally:
         settings.RemInt("CompressionLevel")
