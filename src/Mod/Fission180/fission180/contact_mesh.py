@@ -12,7 +12,9 @@ the shapes and where they stand alone, never from a clock.
 
 Only numpy: no FreeCAD in here but in Net.read."""
 
+import itertools
 import math
+import weakref
 
 import numpy as np
 
@@ -26,6 +28,7 @@ SPOTS = 4  # ... at most so many for two faces
 SHORT = 1e-4  # mm: boxes are kept in short numbers
 WIDE = 100000  # pairs of boxes compared at once
 CHUNK = 20000  # pairs of triangles measured at once (a few hundredths of a second)
+MORE = 0.3  # mm: triangles that much farther apart are kept for the next looks at the same two parts
 ROOM = 2.0  # mm: how much room two parts have that do not come near is found out up to here
 
 
@@ -81,6 +84,7 @@ class Net:
         order = _along_a_curve(corners.mean(axis=1)) if len(corners) else np.zeros(0, dtype=int)
         self.corners, self.faces, self.ways = corners[order], faces[order], ways[order]
         self._inner = None
+        self.around = weakref.WeakKeyDictionary()  # {other Net: which of their triangles are near} (_nearby)
         self._plant()
 
     def __len__(self):
@@ -210,7 +214,7 @@ def looking(asked, near):
 def _looking(asked, near):
     out, rows = [], []
     for n, (a, b, m) in enumerate(asked):
-        one, other, gaps, rest = yield from _close(a, b, m, near)
+        one, other, gaps, rest = yield from _nearby(a, b, m, near)
         if len(one):
             ways1, ways2 = a.ways[one], b.ways[other] @ m[:3, :3].T
             # (those that look the same way never push each other: an edge's other face does)
@@ -245,7 +249,7 @@ def _looking(asked, near):
             np.concatenate([asked[r[0]][1].faces[r[2]] for r in rows]),
         ]
     )
-    order = np.lexsort((gaps, key[2], key[1], key[0]))
+    order = np.lexsort((other, one, gaps, key[2], key[1], key[0]))
     which, one, other, gaps, key = which[order], one[order], other[order], gaps[order], key[:, order]
     ways1, ways2 = ways1[order], ways2[order]
     first = np.nonzero(np.r_[True, (key[:, 1:] != key[:, :-1]).any(axis=0)])[0]
@@ -540,8 +544,7 @@ def _close(one, other, seen, near, most=None):
         return *none, rest
     a, b = (np.concatenate(c) for c in zip(*ends))
     i, k = np.divmod(np.arange(LEAF * LEAF), LEAF)
-    turn, move, found = seen[:3, :3], seen[:3, 3], []
-    some = CHUNK // (LEAF * LEAF)
+    found, some = [], CHUNK // (LEAF * LEAF)
     for s in range(0, len(a), some):
         yield
         x = (a[s : s + some, None] * LEAF + i).reshape(-1)
@@ -549,25 +552,80 @@ def _close(one, other, seen, near, most=None):
         real = (x < len(one)) & (y < len(other))
         if not real.all():
             x, y = x[real], y[real]
-        p, there = _rows(one.corners.take(x, axis=0)), _rows(other.corners.take(y, axis=0))
-        q = np.empty_like(there)
-        for n in range(3):
-            q[:, n] = _sum(turn[n], there.transpose(1, 0, 2))
-            q[:, n] += move[n]
-        (low1, high1), (low2, high2) = _ends(p), _ends(q)
-        gap = _most(np.maximum(low1 - high2, low2 - high1))
-        # ... and along each triangle's own way out, which tells most of two that lie side by side
-        for first in (True, False):
-            go = drop(gap)
-            if len(go) < len(gap):
-                x, y, p, q, gap = x[go], y[go], p.take(go, axis=2), q.take(go, axis=2), gap[go]
-            way, mine, theirs = (one.ways[x], p, q) if first else (other.ways[y] @ turn.T, q, p)
-            way = way.T
-            low, high = _ends([_sum([c[n] - mine[0, n] for n in range(3)], way) for c in theirs])
-            gap = np.maximum(gap, np.maximum(low, -high))
-        go = drop(gap)
-        found.append((x[go], y[go], gap[go]))
+        *those, far = _gaps(one, other, seen, near, x, y)
+        found.append(those)
+        rest = min(rest, far)
     return *(np.concatenate(c) for c in zip(*found)), rest
+
+
+def _gaps(one, other, seen, near, x, y):
+    """Of the triangles `x` of part 1 and `y` of part 2, two and two: those that may be nearer than `near`,
+    how far apart they are at least, and how far the others are."""
+    turn, move, rest = seen[:3, :3], seen[:3, 3], FAR
+    p, there = _rows(one.corners.take(x, axis=0)), _rows(other.corners.take(y, axis=0))
+    q = np.empty_like(there)
+    for n in range(3):
+        q[:, n] = _sum(turn[n], there.transpose(1, 0, 2))
+        q[:, n] += move[n]
+    (low1, high1), (low2, high2) = _ends(p), _ends(q)
+    gap = _most(np.maximum(low1 - high2, low2 - high1))
+    # ... and along each triangle's own way out, which tells most of two that lie side by side
+    for last in (False, False, True):
+        go = np.flatnonzero(gap <= near)
+        if len(go) < len(gap):
+            rest = min(rest, float(gap.min(where=gap > near, initial=FAR)))
+            x, y, gap = x[go], y[go], gap[go]
+            if not last:
+                p, q = p.take(go, axis=2), q.take(go, axis=2)
+        if last:
+            return x, y, gap, rest
+        if there is not None:
+            way, mine, theirs, there = one.ways.take(x, axis=0).T, p, q, None
+        else:
+            way, mine, theirs = other.ways.take(y, axis=0).T, q, p
+            way = [_sum(turn[n], way) for n in range(3)]
+        low, high = _ends([_sum([c[n] - mine[0, n] for n in range(3)], way) for c in theirs])
+        gap = np.maximum(gap, np.maximum(low, -high))
+
+
+def _nearby(one, other, seen, near):
+    """`_close` for parts that are looked at again and again while they hardly move: what stands near is
+    found once, with MORE room round it, and then only that is looked at."""
+    if not len(one) or not len(other):
+        return (yield from _close(one, other, seen, near))
+    kept = one.around.get(other)
+    went = FAR if kept is None or kept[1] != near else _went(one, other, seen, kept[0])
+    if went > MORE:
+        one.around[other] = seen, near, None
+        return (yield from _close(one, other, seen, near))
+    if kept[2] is None:
+        kept = one.around[other] = seen, near, (yield from _close(one, other, seen, near + MORE))
+        went = 0.0
+    x, y, gaps, rest = kept[2]
+    go = np.flatnonzero(gaps <= near + went)
+    if len(go) < len(gaps):
+        rest = min(rest, float(gaps.min(where=gaps > near + went, initial=FAR)))
+    rest, found = rest - went, []
+    for s in range(0, len(go), CHUNK):
+        yield
+        some = go[s : s + CHUNK]
+        *those, far = _gaps(one, other, seen, near, x[some], y[some])
+        found.append(those)
+        rest = min(rest, far)
+    if not found:
+        return x[:0], y[:0], gaps[:0], rest
+    return *(np.concatenate(c) for c in zip(*found)), rest
+
+
+def _went(one, other, seen, then):
+    """How far (mm, at most) any place of two parts went against the other since `then`."""
+    out = FAR
+    for net, now, was in ((other, seen, then), (one, np.linalg.inv(seen), np.linalg.inv(then))):
+        change = now - was
+        corners = np.array(list(itertools.product(*zip(net.low[0], net.high[0]))))
+        went = corners @ change[:3, :3].T + change[:3, 3]
+        out = min(out, float(np.linalg.norm(went, axis=1).max()))
+    return out
 
 
 def _most(v):
