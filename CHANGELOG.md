@@ -8,6 +8,15 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.6
+
+**Big designs, fifth round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **Undo after pasting or deleting a component with many sketches** is quicker.
+- **Adding a detail view to a drawing of a big design** is quicker.
+
 ## 0.1.0-beta.7.0.5
 
 **Big designs, fourth round:** the headset, Undo and Redo while you sketch, assemblies, drawings and STEP files. Only Fission 180's own files changed.

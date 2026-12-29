@@ -2039,7 +2039,7 @@ _orphans_due = set()  # designs that are looked through for texts without a sket
 
 def _orphans_soon(doc_name):
     """remove_orphans in a moment, once for all sketches deleted together (the Undo of a paste
-    takes away hundreds)."""
+    takes away many)."""
     if doc_name in _orphans_due:
         return
     _orphans_due.add(doc_name)
