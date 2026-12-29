@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49, #52, #55 to #60 and #62), on the running program; on a program built before
+#38, #43, #47, #48, #49, #52, #55 to #60, #62 and #63), on the running program; on a program built before
 them only the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
@@ -12,7 +12,8 @@ them only the results are checked.
   F  a hidden sketch: its areas are drawn when it is shown, as they are then
   G  the box around an object: measured when it is shown, and right then
   H  a drawing sheet: a view of four times as many lines takes about four times as long; a line added
-     to it is drawn alone, and the sheet looks as if all had been drawn again
+     to it is drawn alone, and the sheet looks as if all had been drawn again; the rectangle of a
+     line is measured once
   I  a design saved and opened: a body and its last step are one shape again, drawn alike, with the
      names, places and sizes the file has; opening is no change
   J  files in which a body is not quite its last step: each keeps the shape it was saved with
@@ -42,6 +43,7 @@ from Fission180Tests.headless.core_patches_check import _least, built
 V = App.Vector
 LIMIT_56 = 0.8  # (a miss: part of the time Coin's own shapes take)
 LIMIT_57 = 2.0  # (a picture with 160,000 hidden parts, times one with none)
+EDGE = 65536 + 19  # (TechDrawGui::UserType::QGIEdge)
 st = {}
 
 
@@ -442,6 +444,46 @@ def h_line():
     h.check("H they are to be seen", now[0] != before)
     for tag in tags:
         view.removeCosmeticEdge(tag)  # (gone from the sheet with the next computing of the view)
+
+
+def h_rects():
+    """The rectangle Qt asks a line for is kept, and right again for another line or pick width."""
+    import shiboken6
+
+    settings = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+    lines = [child for child in views()[0].childItems() if child.type() == EDGE]
+    h.check("H the lines of the view", len(lines) > 90, len(lines))
+
+    def right(what):
+        wrong = sum(one.boundingRect() != one.shape().controlPointRect() for one in lines)
+        h.check("H the rectangle of each line is right: " + what, not wrong, wrong)
+
+    right("as drawn")
+    fuzz = settings.GetFloat("EdgeFuzz", 10.0)
+    small = lines[0].boundingRect().width()
+    settings.SetFloat("EdgeFuzz", fuzz + 7)
+    right("another width to pick")
+    h.check("H it is wider then", lines[0].boundingRect().width() > small + 3)
+    settings.RemFloat("EdgeFuzz")
+    right("no width in the settings")
+    settings.SetFloat("EdgeFuzz", fuzz)
+    right("the old one")
+    h.check("H it is as wide as it was", abs(lines[0].boundingRect().width() - small) < 1e-6)
+    one = shiboken6.wrapInstance(shiboken6.getCppPointer(lines[0])[0], QtWidgets.QGraphicsPathItem)
+    was = one.path()
+    long = QtGui.QPainterPath()
+    for k in range(500):
+        long.cubicTo(k, k + 9, k + 5, k - 9, k + 9, k)
+    one.setPath(long)
+    right("another line")
+    kept = _least(lambda: [one.boundingRect() for _ in range(20)])
+    drawn_ = _least(lambda: [one.shape() for _ in range(20)])
+    said = "%.4f of the time to draw its outline" % (kept / drawn_)
+    print("[Fission 180] core_patches_view: H a rectangle takes " + said, flush=True)
+    fast = kept < drawn_ / 5 or not built("2026/12/29 23:04")
+    h.check("H the rectangle of a line is kept", fast, said)
+    one.setPath(was)
+    right("the line it was")
 
 
 def i_save():
@@ -1248,6 +1290,7 @@ h.run(
         h_sheet,
         h_look,
         h_line,
+        h_rects,
         i_save,
         i_opened,
         j_save,

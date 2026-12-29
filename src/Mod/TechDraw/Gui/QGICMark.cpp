@@ -84,20 +84,17 @@ void QGICMark::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, 
 
 QRectF QGICMark::boundingRect() const
 {
-    return shape().controlPointRect();
+    // FISSION180: kept while the line is the same (core-patches.md #63)
+    return m_outline.rect(path(), getMarkFuzz());
 }
 
 QPainterPath QGICMark::shape() const
 {
-    QPainterPath outline;
-    QPainterPathStroker stroker;
-    stroker.setWidth(getMarkFuzz());
-    outline = stroker.createStroke(path());
-    return outline;
+    return KeptOutline::draw(path(), getMarkFuzz());
 }
 
  double QGICMark::getMarkFuzz() const
 {
-    return Preferences::getPreferenceGroup("General")->GetFloat("MarkFuzz", 5.0);
+    return PreferencesGui::markFuzz();
 }
 
