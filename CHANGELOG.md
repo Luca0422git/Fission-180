@@ -19,7 +19,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **`Ctrl+Z` in an open sketch** takes back what you drew without building everything that is made from the sketch: a second or two, not a
   quarter of a minute. Drawing in a sketch with many curves is quicker, and Finish Sketch builds nothing when you took back all you changed.
 - **Pointing at a step in the timeline or a row in the browser** lights up detailed parts at once.
-- **Hole, Coil, Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
+- **Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
 - **Design Advice** no longer freezes the window: it shows how far it is, with Cancel.
 - **Measuring between two bodies, Center of Mass, the check for 3D printing** and the AI tools that read the design take a second or two, not up
   to half a minute.
@@ -51,6 +51,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Opening several designs at once** left steps that wait to be computed waiting in some of them.
 - **Interference** no longer gets stuck on a screw in its nut.
 - **Undo in a design with a step in error** no longer makes the next command try that step again.
+- **A body made from a profile of another body's sketch** no longer loses that profile after Undo and Redo of a line drawn in the sketch.
 - **Loft:** a ball at the start of a profile that is dragged quickly moves the loft. Such a quick drag was lost.
 - **Extrude, Revolve and Hole** cut every body in their way: a thin washer in a very long cut, and a round body that they only just reach
   (0.02 mm), could stay whole without a word. Steps that are in your designs already keep the bodies they were made with.

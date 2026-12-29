@@ -18,6 +18,7 @@ revolve   a revolve of one of several areas follows too
 legacy    a design saved without the notes: they are taken before its first change (in
           memory: the design is not changed by being opened) and the extrude follows
 undo      a pitch change undone and redone
+elsewhere the area taken into another body, a line drawn across another area, Undo and Redo
 cut       lines drawn across several picked areas, also while a circle is moved: all the
           pieces stay
 slivers   areas thinner than any real profile are not offered
@@ -416,6 +417,43 @@ def undo():
     App.closeDocument(doc.Name)
 
 
+def elsewhere():
+    """FreeCAD linked "edge1" in the area's place after the Redo: the other body had no profile any more."""
+    doc, _body, sk = _doc("Elsewhere")
+    sk.MakeInternals = True
+    doc.UndoMode = 1
+    for x, y, w, h in ((0, 0, 30, 20), (20, 5, 20, 8)):
+        n, p = sk.GeometryCount, [V(x, y, 0), V(x + w, y, 0), V(x + w, y + h, 0), V(x, y + h, 0)]
+        sk.addGeometry([Part.LineSegment(p[i], p[(i + 1) % 4]) for i in range(4)], False)
+        sk.addConstraint([Sketcher.Constraint("Coincident", n + i, 2, n + (i + 1) % 4, 1) for i in range(4)])
+    sk.addGeometry(Part.Circle(V(6, 16, 0), V(0, 0, 1), 1), False)
+    doc.recompute()
+    area = 30 * 20 - 10 * 8 - math.pi
+    other = doc.addObject("PartDesign::Body", "Other")
+    copy = other.newObject("PartDesign::SubShapeBinder", "Copy")
+    copy.Support = [(sk, tuple(_named_by_area(sk, area)))]
+    doc.recompute()
+    pad = other.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = copy, 3
+    doc.recompute()
+
+    def right(what):
+        _print(_valid(pad) and abs(pad.Shape.Volume - 3 * area) < 1e-6 and len(copy.Shape.Faces) == 1,
+               "elsewhere, %s: the same area (%s)" % (what, copy.Support[0][1]))
+
+    right("made")
+    doc.openTransaction("Line")
+    sk.addGeometry(Part.LineSegment(V(38, 5, 0), V(38, 13, 0)), False)
+    doc.recompute()
+    doc.commitTransaction()
+    right("a line drawn")
+    for what in (doc.undo, doc.redo, doc.undo, doc.redo):
+        what()
+        doc.recompute()
+        right(what.__name__)
+    App.closeDocument(doc.Name)
+
+
 def slivers():
     from fission180 import sketch_area_id_core as core
 
@@ -740,7 +778,7 @@ def large():
 
 def main():
     sketch_area_fill.install()  # (also installs the follower, as at start-up)
-    for case in (lens, plate, offset, revolved, legacy, undo, slivers, reopened,
+    for case in (lens, plate, offset, revolved, legacy, undo, elsewhere, slivers, reopened,
                  cut_and_moved, large, crank):
         try:
             case()
