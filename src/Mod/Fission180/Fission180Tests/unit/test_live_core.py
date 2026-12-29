@@ -8,6 +8,7 @@ FreeCAD; the pictures against FreeCAD's exact solids: test_live_shapes_freecad.p
 import math
 import os
 import sys
+import random
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -166,6 +167,32 @@ class Quads(unittest.TestCase):
         self.assertTrue(core.near_polyline((5.0, 0.001, 0.0), line, 0.01))
         self.assertTrue(core.near_polyline((10.0, 5.0, 0.0), line, 0.01))
         self.assertFalse(core.near_polyline((5.0, 5.0, 0.0), line, 0.01))
+        self.assertFalse(core.near_polyline((0.0, 0.0, 0.0), [], 0.01))
+        self.assertFalse(core.near_polyline((0.0, 0.0, 0.0), [(0.0, 0.0, 0.0)], 0.01))
+
+    def test_near_polyline_says_what_its_plain_wording_says(self):
+        def plain(p, line, tol):
+            for a, b in zip(line, line[1:]):
+                lo = [min(a[i], b[i]) - tol for i in range(3)]
+                hi = [max(a[i], b[i]) + tol for i in range(3)]
+                if any(p[i] < lo[i] or p[i] > hi[i] for i in range(3)):
+                    continue
+                if core.point_segment_distance(p, a, b) <= tol:
+                    return True
+            return False
+
+        rng = random.Random(7)
+        said = []
+        for _ in range(3000):
+            line = [tuple(rng.choice((0.0, 1.0, 2.0, rng.uniform(0, 2))) for _k in range(3)) for _n in range(rng.randint(2, 6))]
+            p = tuple(rng.choice((0.0, 1.0, 2.0, rng.uniform(-0.3, 2.3))) for _k in range(3))
+            tol = rng.choice((0.0, 0.05, 0.3))
+            if rng.random() < 0.5:  # (close to a piece of the line)
+                k, t = rng.randrange(len(line) - 1), rng.choice((0.0, 0.5, 1.0, rng.random()))
+                p = tuple(line[k][i] + t * (line[k + 1][i] - line[k][i]) + rng.uniform(-1.5, 1.5) * tol for i in range(3))
+            said.append(plain(p, line, tol))
+            self.assertEqual(core.near_polyline(p, line, tol), said[-1], (p, line, tol))
+        self.assertGreater(min(said.count(True), said.count(False)), 300)
 
 
 if __name__ == "__main__":

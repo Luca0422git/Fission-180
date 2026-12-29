@@ -59,6 +59,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Deleting a step whose face another sketch was drawn on** no longer builds everything after it twice.
 - **The Hole dialog** in a design with many bodies: the window answers while the other bodies are worked out.
 - **Shell** looks for the thickest wall that fits beside the window: you can go on or cancel meanwhile. It does not find it sooner.
+- **Shell and Press Pull:** the picture you drag comes a little quicker on parts with many holes.
 - **Opening a STEP file** computes its parts once, shows how far it is and can be cancelled.
 - **Section views and the lines of a big drawing view** (details, dimensions, notes) are worked out much quicker.
 - **Picking a face of a coil or another curved part for a pattern or a mirror** no longer makes it heavier to draw.
