@@ -111,6 +111,21 @@ def done(doc):
     _moved.pop(doc.Name, None)
 
 
+def undone(doc):
+    """An undo step of `doc` was undone or redone. A step in error that was tried in it, for nothing that changed
+    in it, has back what that trial made (its Placement, what it adds): FreeCAD takes that for a change, tried the
+    step in the next undo step, and so on: every second command of a design with a red step computed it again."""
+    moved = _moved.get(doc.Name, set())
+    for name in list(_since.get(doc.Name, ())):
+        obj = doc.getObject(name)
+        if obj is None or name in moved or not (_failed(obj) and "Touched" in obj.State):
+            continue
+        if moved.isdisjoint(o.Name for o in obj.OutListRecursive):
+            _resting.setdefault(doc.Name, set()).add(name)
+            obj.purgeTouched()
+    done(doc)
+
+
 def changed(obj, prop):
     """A property of `obj` changed: it is to be tried again."""
     if prop in LOOKS:
