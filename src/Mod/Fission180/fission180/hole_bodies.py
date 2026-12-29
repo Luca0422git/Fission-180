@@ -111,8 +111,11 @@ def make_row(panel, form, field):
 
         def look(self):
             home = hole.owner_body(panel.target) if panel.target is not None else None
-            others = [n for n in (self.way or [[]])[0] if home is None or n != home.Name]
+            others = [n for n in self.in_way("cut") or [] if home is None or n != home.Name]
             self.show("cut", panel.active == "bodies", panel.target is not None and bool(others))
+
+        def told(self):
+            self.look()  # (whether the row is there at all may change)
 
         def clicked(self, obj):
             """A click on a body with the row active; what to say ("" when it worked)."""
