@@ -3,6 +3,7 @@
 design), and the window that shows a finished picture. The work is in render.py; what is read
 and typed here goes through its checks. Never lets an exception out of a timer or a handler."""
 
+import copy
 import json
 import os
 import tempfile
@@ -10,7 +11,7 @@ import time
 
 import FreeCADGui as Gui
 
-from . import commands, layout_items, log, os_files, render, render_configurations, render_surroundings
+from . import busy, commands, layout_items, log, os_files, render, render_configurations, render_surroundings
 from . import screens, taskui, ui_icon, warn
 from . import render_core as core
 from . import render_images as images
@@ -40,9 +41,9 @@ CAMERA_NAMES = {
 }
 BACKGROUND_NAMES = {"color": "Solid Color", "environment": "Environment"}
 SHAPE_NAMES = {"view": "As the 3D View", "1:1": "Square 1:1"}
-PREVIEW_WAIT = 0.35  # seconds without a change before the little picture is made again
-PREVIEW_TRIANGLES = 600000  # more: no little picture (it would take too long each time)
-PREVIEW_SIZE = (300, 200)  # the most it fills, in points
+PREVIEW_SIZE = (300, 200)  # the most the little picture fills, in points
+GENERATE_TIP = "Make a small picture of the design with these settings. A big design takes a while; you can go on meanwhile"
+STOP_TIP = "Stop making the small picture"
 _LAST = {  # this session's choices
     "size": "Medium",
     "pixels": None,  # Custom: its width and height
@@ -492,16 +493,14 @@ class RenderPanel(_Dialog):
     def stop(self):
         """The Stop button: the picture is given up, the dialog stays."""
         if self.job is not None:
-            self.job.cancel()
-            self.job.wait(10.0)
+            self.job.let_go()
             self._finished(self.job)
 
     def reject(self):
         job, self.job = self.job, None
         self.poller.stop()
         if job is not None:
-            job.cancel()
-            job.wait(10.0)
+            job.let_go()
         return super().reject()
 
     def keep_rendering(self):
@@ -513,13 +512,14 @@ class RenderPanel(_Dialog):
             return False
         if isinstance(job, render_configurations.Run) and job.stage == "model":
             # (the rows are made beside the design: not while another command changes it)
-            job.cancel()
-            job.wait(10.0)
+            job.let_go()
             super().reject()
             commands.tell("The pictures were stopped before the first was made: another command was started.")
             return True
-        while job.stage == "model" and not job.poll():  # (the design is read before it can change)
-            pass
+        with busy.doing("Reading the design for the picture"):
+            while job.stage == "model" and not job.poll():  # (the design is read before it can change)
+                if job.elsewhere:
+                    time.sleep(0.005)  # on purpose: the pace of looking whether the other program is done
         _go_on(job)
         super().reject()
         commands.tell("The picture goes on being made; you are told when it is saved.")
@@ -810,8 +810,17 @@ class ScenePanel(_Dialog):
         self.picture.setWordWrap(True)
         self.picture.setMinimumHeight(PREVIEW_SIZE[1])
         self.picture.setStyleSheet(HINT_STYLE)
-        # (first in the dialog: on a low window it was below the edge, and it is what the dialog is for)
+        self.generate = self.named(QtWidgets.QPushButton("Generate Preview"), "generate")
+        self.generate.setToolTip(GENERATE_TIP)
+        self.generate.setAutoDefault(False)
+        self.generate.clicked.connect(lambda *_a: self._safely(self._generate))
+        self.preview_words = self.named(QtWidgets.QLabel(""), "preview_words")
+        self.preview_words.setWordWrap(True)
+        self.preview_words.setStyleSheet(HINT_STYLE)
+        # (first in the dialog: on a low window it was below the edge)
         self.layout.insertRow(0, self.picture)
+        self.layout.insertRow(1, self.generate)
+        self.layout.insertRow(2, self.preview_words)
 
     def _start_preview(self):
         self.job = None
@@ -819,8 +828,10 @@ class ScenePanel(_Dialog):
         self._marks, self._epoch = None, None  # what of the design they show
         self._shapes = []  # the bodies' shapes then, kept so that their numbers in the marks stay theirs
         self.shown = None  # what the little picture shows (_key)
-        self._seen, self._since = None, 0.0
-        self.no_preview = ""
+        self.old = False  # something was changed since
+        self.image = None
+        self._draw_picture()
+        self._say_preview()
         self.poller = QtCore.QTimer()
         self.poller.setInterval(POLL_MS)
         self.poller.timeout.connect(lambda: self._safely(self._tick))
@@ -1009,37 +1020,39 @@ class ScenePanel(_Dialog):
         self._picker = picker
         picker.open()
 
-    # -- the little picture
+    # -- the little picture: made when the person asks for it, never by itself (Luca, 2026-12-28: it was
+    # made anew after every change, and each one read and rendered a big design again)
     def _key(self, camera):
         place = [camera.kind, camera.extent, list(camera.position), list(camera.forward), list(camera.up)]
         chosen = getattr(self, "picture_chosen", None)
         return json.dumps([self.values, chosen, self._marks, place, view_size(self.doc)], sort_keys=True)
 
     def _tick(self):
-        """Every turn: the little picture's job goes on; a change (a field, the 3D view turned)
-        that has rested makes a new one."""
+        """Every turn: the little picture's job goes on, and the words beside it say what it shows."""
         if self._closed:
-            return
-        self._design_changed()
-        if self.no_preview:
             return
         if self._in_canvas():
             return
-        view = view_of(self.doc)
-        if view is None:
-            return
-        now = time.monotonic()
-        key = self._key(render.camera_of_view(view))
-        if key != self._seen:
-            self._seen, self._since = key, now
-            if self.job is not None and self.job.stage != "model":
-                self.job.cancel()
         if self.job is not None:
             if self.job.poll():
                 self._picture_made(self.job)
+            else:
+                self._say_preview()
             return
-        if key != self.shown and now - self._since >= PREVIEW_WAIT:
-            self._start(key, render.camera_of_view(view))
+        if self.shown is not None:
+            self._look_whether_old()
+
+    def _look_whether_old(self):
+        """The picture that shows is from before a change (a field, the 3D view turned, the design)."""
+        view = view_of(self.doc)
+        if view is None:
+            return
+        self._design_changed()
+        old = self._key(render.camera_of_view(view)) != self.shown
+        if old != self.old:
+            self.old = old
+            self._draw_picture()
+            self._say_preview()
 
     def _design_changed(self):
         """A body shown, hidden, moved or colored while the dialog is open: read again."""
@@ -1051,7 +1064,7 @@ class ScenePanel(_Dialog):
             return
         self._epoch, marks = epoch, render_live.marks(self.doc)
         if marks != self._marks:
-            self._marks, self.parts, self.no_preview = marks, None, ""
+            self._marks, self.parts = marks, None
             self._shapes = [render_live._held(body) for body in render.visible(self.doc)]
 
     def _in_canvas(self):
@@ -1059,33 +1072,41 @@ class ScenePanel(_Dialog):
         from . import render_canvas
 
         if render_canvas.canvas(self.doc) is None:
+            if self.shown == "canvas":
+                self.shown = None
+                self.generate.setEnabled(True)
+                self._say_preview()
             return False
-        if self.job is not None:
-            self.job.cancel()
-            self.job.wait(5.0)
-            self.job = None
+        self._stop_preview()
         if self.shown != "canvas":
-            self.shown = "canvas"
-            self.picture.setPixmap(QtGui.QPixmap())
-            self.picture.setText("The 3D view shows these settings (In-canvas Render).")
+            self.shown, self.old, self.image = "canvas", False, None
+            self.generate.setEnabled(False)
+            self._draw_picture()
+            self._say_preview()
         return True
 
-    def _start(self, key, camera):
-        reason = render.problem()
-        if reason is not None:
-            self._no_picture(reason)
+    def _generate(self):
+        """Generate Preview; while one is made the button is Stop."""
+        if self.job is not None:
+            self._stop_preview()
+            self._say_preview(first="Stopped. ")
             return
+        view = view_of(self.doc)
+        if view is None or self._in_canvas():
+            return
+        self._design_changed()
+        camera = render.camera_of_view(view)
         shape = core.SHAPES[self.values["shape"]] or view_size(self.doc)
         sharp = self.form.devicePixelRatioF()
         scale = min(PREVIEW_SIZE[0] / float(shape[0]), PREVIEW_SIZE[1] / float(shape[1])) * sharp
-        self.asked, self._read_of = key, self._marks
+        self.asked, self._read_of = self._key(camera), self._marks
         try:
             self.job = render.Job(
                 self.doc,
                 {
                     "preview": True,
                     "parts": self.parts,
-                    "scene": dict(self.values),
+                    "scene": copy.deepcopy(self.values),
                     "picture": getattr(self, "picture_chosen", None),
                     "camera": camera,
                     "width": max(core.MIN_PIXELS, shape[0] * scale),
@@ -1093,39 +1114,76 @@ class ScenePanel(_Dialog):
                 },
             )
         except render.RenderError as exc:
-            self._no_picture(str(exc))
+            self._say_preview("⚠ %s" % exc)
             return
-        if self.picture.pixmap().isNull():
-            self.picture.setText("Making a small picture...")
+        self._say_preview()
+
+    def _stop_preview(self):
+        """The picture under way is given up; the window waits for nothing."""
+        job, self.job = self.job, None
+        if job is not None:
+            job.let_go()
 
     def _picture_made(self, job):
         self.job = None
         if job.parts and self._read_of == self._marks:  # (else: read before the design changed)
             self.parts = job.parts
-            if sum(p.triangles for p in self.parts) > PREVIEW_TRIANGLES:
-                self.parts = None
-                self._no_picture(
-                    "This design is too detailed for a small picture here: Render shows the settings."
-                )
-                return
-        if job.state == "failed":
-            self._no_picture(job.message)
-            return
         if job.state != "done":
-            return  # (a newer one is asked for)
-        self.shown = self.asked
+            self._say_preview("⚠ %s" % job.message if job.state == "failed" else job.message)
+            return
+        self.shown, self.old = self.asked, False
         pixels = job.pixels
         height, width = pixels.shape[:2]
-        image = QtGui.QImage(
+        self.image = QtGui.QImage(
             pixels.tobytes(), width, height, 3 * width, QtGui.QImage.Format_RGB888
         ).copy()
-        image.setDevicePixelRatio(self.form.devicePixelRatioF())
-        self.picture.setPixmap(QtGui.QPixmap.fromImage(image))
+        self.image.setDevicePixelRatio(self.form.devicePixelRatioF())
+        self._draw_picture()
+        self._say_preview()
 
-    def _no_picture(self, why):
-        self.no_preview = why
-        self.picture.setPixmap(QtGui.QPixmap())
-        self.picture.setText(why)
+    def _draw_picture(self):
+        """The little picture, pale when it is out of date; the place is empty when there is none."""
+        if self.image is None:
+            self.picture.setPixmap(QtGui.QPixmap())
+            if self.shown == "canvas":
+                self.picture.setText("The 3D view shows these settings (In-canvas Render).")
+            else:
+                self.picture.setText("No preview yet")
+            return
+        whole = QtGui.QPixmap.fromImage(self.image)
+        if self.old:
+            pale = QtGui.QPixmap(whole.size())
+            pale.setDevicePixelRatio(whole.devicePixelRatio())
+            pale.fill(QtCore.Qt.transparent)
+            painter = QtGui.QPainter(pale)
+            painter.setOpacity(0.4)
+            painter.drawPixmap(0, 0, whole)
+            painter.end()
+            whole = pale
+        self.picture.setPixmap(whole)
+
+    def _say_preview(self, words=None, first=""):
+        """The line under the little picture, and what its button does now. words: said until something
+        changes; first: said before the usual ones."""
+        going = self.job is not None
+        text = "Stop" if going else "Generate Preview"
+        if self.generate.text() != text:
+            self.generate.setText(text)
+            self.generate.setToolTip(STOP_TIP if going else GENERATE_TIP)
+        if going:
+            seconds = int(self.job.elapsed)
+            words = "%s... %d:%02d" % (self.job.message, seconds // 60, seconds % 60)
+        elif words is None:
+            words = ""
+            if self.shown == "canvas":
+                pass
+            elif self.old:
+                words = "⚠ Out of date: something was changed since. Click Generate Preview for a new one."
+            elif self.shown is None:
+                words = "Click Generate Preview to see these settings on the design."
+            words = (first + words).strip()
+        if self.preview_words.text() != words:
+            self.preview_words.setText(words)
 
     def cleanup(self):
         super().cleanup()
@@ -1134,10 +1192,7 @@ class ScenePanel(_Dialog):
     # -- OK / Cancel
     def _end_preview(self):
         self.poller.stop()
-        job, self.job = self.job, None
-        if job is not None:
-            job.cancel()
-            job.wait(10.0)
+        self._stop_preview()
         observer, self.observer = getattr(self, "observer", None), None
         if observer is not None:
             Gui.Selection.removeObserver(observer)

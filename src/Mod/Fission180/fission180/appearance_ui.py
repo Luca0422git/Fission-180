@@ -1159,13 +1159,6 @@ class AppearancePanel(BodyPanel):
         self._choose(look)
         return self._give(hit[0], hit[1], position)
 
-    def after_close(self, ok):
-        super().after_close(ok)
-        try:
-            appearance.sync(self.doc)
-        except Exception as exc:
-            warn("appearance: %s" % exc)
-
 
 class AppearanceCommand:
     def GetResources(self):

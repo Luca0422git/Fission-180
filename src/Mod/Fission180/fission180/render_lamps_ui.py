@@ -93,7 +93,7 @@ class LampsPanel(render_panels.ScenePanel):
         self.hint.setStyleSheet(render_panels.HINT_STYLE)
         self.layout.addRow(self.hint)
         self._picture_row()
-        self._start_preview()
+        self._start_preview()  # (its button makes the small picture)
         self.finish_layout()
         self.drawing = Drawing(self)
         self._observe()

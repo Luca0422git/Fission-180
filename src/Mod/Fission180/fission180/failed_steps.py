@@ -28,6 +28,7 @@ LOOKS = ("Visibility", "Label", "Label2", "ShapeMaterial")  # nothing to compute
 _tried = {}  # design -> names of steps that failed with all they hold now
 _reasons = {}  # design -> {step: why it failed}
 _resting = {}  # design -> names of the steps at rest
+_woken = {}  # design -> names of the steps the last wake() took from their rest, nothing done since
 _done = {}  # design -> how many undo steps were made, undone or redone in it
 _since = {}  # design -> {step: _done when the undo step it failed in is closed}
 
@@ -76,6 +77,7 @@ def recomputed(doc):
     """FreeCAD recomputed `doc`: which steps it tried in vain just now. (One behind another failed
     step, or one left out, is in error from before, and has no reason.)"""
     _tried[doc.Name] = set()
+    _woken.pop(doc.Name, None)
     for obj in doc.Objects:
         state = obj.State
         if "Invalid" in state and "Touched" in state and _said(obj):
@@ -111,6 +113,7 @@ def changed(obj, prop):
     if since and obj.Name in since and not doc.Recomputing:
         since.pop(obj.Name)
         _tried.get(doc.Name, set()).discard(obj.Name)
+        _woken.get(doc.Name, set()).discard(obj.Name)
 
 
 def rest(objs):
@@ -127,6 +130,16 @@ def rest(objs):
                 obj.purgeTouched()
         except Exception:
             continue
+
+
+def rest_again(doc):
+    """A dialog that changed nothing was cancelled: the steps its Cancel woke rest as before it opened,
+    also while the dialog is still on its way out."""
+    for name in _woken.pop(doc.Name, ()):
+        obj = doc.getObject(name)
+        if obj is not None and _failed(obj) and "Touched" in obj.State:
+            _resting.setdefault(doc.Name, set()).add(name)
+            obj.purgeTouched()
 
 
 def at_rest(obj):
@@ -152,13 +165,13 @@ def wake(doc):
 
         gui_doc = Gui.getDocument(doc.Name)
         modified = gui_doc.Modified if gui_doc is not None else None
-    woken = False
+    woken = _woken[doc.Name] = set()
     resting = _resting.get(doc.Name, set())
     for name in list(resting):
         obj = doc.getObject(name)
         if obj is not None and at_rest(obj):
             obj.touch()
-            woken = True
+            woken.add(name)
         resting.discard(name)
     if woken and modified is False:
         gui_doc.Modified = False  # (to try a step again is no change of the design)
@@ -195,5 +208,5 @@ def opened(doc):
 
 def forget(doc_name):
     """The design `doc_name` closed."""
-    for kept in (_tried, _reasons, _resting, _done, _since):
+    for kept in (_tried, _reasons, _resting, _woken, _done, _since):
         kept.pop(doc_name, None)

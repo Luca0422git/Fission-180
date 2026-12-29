@@ -3524,7 +3524,7 @@ class ExtrudePanel(
         self._timer.stop()
         self.cleanup()
         preview.end_transaction(self.doc, abort=True)
-        preview.recompute(self.doc)
+        preview.recompute_changed(self.doc)
         self._close()
         return True
 

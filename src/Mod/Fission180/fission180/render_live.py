@@ -24,7 +24,7 @@ import time
 
 import FreeCAD as App
 
-from . import appearance, bodies, os_files, render, warn
+from . import appearance, bodies, os_files, render, render_ahead, warn
 from . import render_core as core
 from . import render_images as images
 
@@ -141,6 +141,7 @@ class Live:
         self._view = None  # (camera, size, scene) asked for
         self._stale = True  # the design is to be looked at again
         self._waiting = None  # bodies still to be read
+        self._ahead = None  # (render_ahead: the triangles of many of them, made by another program)
         self._parts = {}  # name -> (fingerprint, tolerance, part)
         self._order = []
         self._cuts, self._marks = [], None
@@ -175,7 +176,13 @@ class Live:
             if App.listDocuments().get(self.doc_name) is self.made_of and marks(self.made_of) == self._marks:
                 return
         self._stale, self._waiting = True, None
+        self._not_ahead()
         self._stop_work()
+
+    def _not_ahead(self):
+        ahead, self._ahead = self._ahead, None
+        if ahead is not None:
+            ahead.cancel()
 
     def _anew(self):
         self._fresh = True
@@ -240,6 +247,7 @@ class Live:
         if self.finished:
             return
         self.finished = True
+        self._not_ahead()
         self._stop_work()
         work, self._work = self._work, None
         if work is not None:
@@ -335,11 +343,11 @@ class Live:
             tolerance = self._tolerance(core.Scene(*box))
             self._waiting, self._changed = [], False
             self._cuts, self._marks = render.shown_cuts(doc), marks(doc)
-            cut = repr(self._cuts)
+            cut, prints = repr(self._cuts), dict(self._marks)
             order = []
             for body in shown + render.shown_decals(doc):
                 order.append(body.Name)
-                mark, had = fingerprint(body) + cut, self._parts.get(body.Name)
+                mark, had = prints.get(body.Name, "") + cut, self._parts.get(body.Name)
                 if had is None or had[0] != mark or not 0.1 * tolerance <= had[1] <= 2.5 * tolerance:
                     self._waiting.append((body, mark, tolerance, _held(body)))
             if order != self._order or self._waiting:
@@ -347,8 +355,12 @@ class Live:
             self._order = order
             self._parts = {k: v for k, v in self._parts.items() if k in set(order)}
             self._stale = False
+            self._not_ahead()
+            self._ahead = render_ahead.Ahead([row[0] for row in self._waiting], tolerance)
             if self.state in ("failed", "done") and (self._changed or self._fresh):
                 self.state, self.message = "rendering", ""
+        if self._ahead is not None and self._ahead.busy():
+            return False
         began = time.monotonic()
         while self._waiting and time.monotonic() - began < READ_TURN:
             body, mark, tolerance, held = self._waiting.pop(0)
@@ -360,6 +372,7 @@ class Live:
                 self.reads += 1
         if not self._waiting:
             self._waiting = None
+            self._not_ahead()
             if sum(p[2].triangles for p in self._parts.values()) > render.MAX_TRIANGLES:
                 raise core.RenderError(
                     "The visible bodies have more than %d million triangles: hide some, or reduce "

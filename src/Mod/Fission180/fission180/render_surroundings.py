@@ -32,7 +32,10 @@ class Strip(QtWidgets.QWidget):
         if key != self._shown:
             self._shown = key
             try:
-                light = render.light_around({"environment": environment, "rotation": 0.0}, picture)
+                if environment in images.ENVIRONMENTS and environment not in render._SKIES:
+                    light = images.environment(environment, 2 * WIDTH)  # (its whole size takes a second)
+                else:
+                    light = render.light_around({"environment": environment, "rotation": 0.0}, picture)
                 self.image = self._drawn(light * np.float32(show))
             except Exception as exc:
                 self.image = None
