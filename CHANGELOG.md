@@ -54,7 +54,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   step on in the copy switched the first one's on. A Combine that an earlier version pasted this way stays as it is, and its step in the
   timeline has a yellow mark that says what to pick.
 - **A component pasted with Paste New** has its steps in the right order in the timeline. A Move, or another step of several bodies, stood before the
-  bodies it moves and could not be edited ("has nothing to move yet"). Copies pasted before this version keep their order.
+  bodies it moves and could not be edited ("has nothing to move yet"). In copies pasted before this version the order stays, and their Moves can be edited too.
 - **Save Copy As** works for a component with a pattern of bodies, or a sketch of its own, in it.
 - **Deleting a body or a component that cut another part** (Combine) leaves that cut as it is. It could change without a word.
 - **Closing a design while a sketch is open** finishes the sketch first. The file could keep the part as it was before your last change.
