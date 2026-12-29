@@ -4810,6 +4810,14 @@ def keep_in_limits(joint):
     return True
 
 
+def has_rest(joint):
+    """Whether the joint has a Rest value (go_to_rest would put it there)."""
+    lim = limits(joint)
+    return (has_angle(joint) and lim["angle"]["rest"] is not None) or (
+        has_slide(joint) and lim["slide"]["rest"] is not None
+    )
+
+
 def go_to_rest(joint):
     """Put the joint at its Rest value(s), when set (Fusion: where the motion settles).
     Returns True when it moved."""
@@ -5318,6 +5326,14 @@ def save_baseline(doc):
         return
     bodies.add_prop(asm, "App::PropertyString", PROPS["baseline"], "Fission180")
     _set_json(asm, PROPS["baseline"], placements(doc))
+
+
+def is_baseline(doc):
+    """Whether everything stands where save_baseline remembers it (saving it again would change nothing)."""
+    asm = assembly(doc)
+    if asm is None:
+        return True
+    return getattr(asm, PROPS["baseline"], None) == json.dumps(placements(doc), sort_keys=True)
 
 
 def baseline(doc):

@@ -254,6 +254,30 @@ def d_done():
     bj.no_open_step("Edit Joint Limits OK")
 
 
+def d_only_ok():
+    S["undo"], S["stood"] = bj.doc().UndoCount, jm().placements(bj.doc())
+    S["solve"], S["solved"] = jm().solve, []
+    jm().solve = lambda *args, **more: S["solved"].append(1) or S["solve"](*args, **more)
+    j.browser_menu("Cylindrical 1", "Edit Joint")
+
+
+def d_only_ok_open():
+    h.check("the dialog is open on it", j.panel() is not None and j.panel().editing)
+    del S["solved"][:]
+    j.ok()
+
+
+def d_only_ok_done():
+    jm().solve = S["solve"]
+    j.no_dialog("OK with nothing changed")
+    h.check("... leaves no undo step", bj.doc().UndoCount == S["undo"], bj.undo_names())
+    h.check("... solves nothing again", not S["solved"], len(S["solved"]))
+    h.check("... moves nothing", jm().placements(bj.doc()) == S["stood"])
+    later = t.states().get("Rigid 2", ("",))[0]
+    h.check("... and the later joint is back", later == "done", later)
+    bj.no_open_step("OK with nothing changed")
+
+
 def d_again():
     j.browser_menu("Cylindrical 1", "Edit Joint Limits")
 
@@ -490,7 +514,8 @@ def i_reopened():
 steps = [setup, a_command, a_cap, a_handle, a_ok, a_done, a_ground, a_grounded]
 steps += [b_more_parts, b_press_j, b_bolt, b_bracket, b_ok, b_done]
 steps += [c_edit, c_open, c_waits, c_picked, c_done]
-steps += [d_limits, d_open, d_ok, d_done, d_again, d_change, d_changed, d_cancelled]
+steps += [d_limits, d_open, d_ok, d_done, d_only_ok, d_only_ok_open, d_only_ok_done]
+steps += [d_again, d_change, d_changed, d_cancelled]
 steps += [
     e_save_first,
     e_rigid_group,
