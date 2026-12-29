@@ -475,9 +475,17 @@ def _up_to_date(feature):
         if built is None:
             return False
         now = _copy_inputs(feature)
-        return now is not None and now[1] == built[1] and now[0].isEqual(built[0])
+        return now is not None and now[1] == built[1] and _same_shape(now[0], built[0])
     except Exception:
         return False
+
+
+def _same_shape(a, b):
+    """The very same shape at the same place. (Undo and Cancel put a body's shape back with its place told
+    another way: isEqual says no, and every copy was built again.)"""
+    if a.isEqual(b):
+        return True
+    return a.isPartner(b) and a.Orientation == b.Orientation and _matrix(a.Placement) == _matrix(b.Placement)
 
 
 def is_nested_holder(part):

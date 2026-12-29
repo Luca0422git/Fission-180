@@ -704,11 +704,33 @@ def _beyond(target, start, direction, size):
     return square.extrude(normal * size)
 
 
-def _bound(thing, way):
-    """No point of `thing` lies farther along `way` than this (its box)."""
+def _bound(thing, way, room):
+    """No point of `thing` lies farther along `way` than this: its box and `room` (the box of a face that was
+    drawn is the one of its triangles, so a round one reaches out of it a little)."""
     box = thing.BoundBox
     size = (abs(way.x) * box.XLength + abs(way.y) * box.YLength + abs(way.z) * box.ZLength) / 2.0
-    return box.Center.dot(way) + size
+    return box.Center.dot(way) + size + room
+
+
+def _room(shape):
+    """Drawn faces lie at most a two-thousandth of the shape's size inside the real ones (FreeCAD's
+    Deviation); ten times that."""
+    return max(shape.BoundBox.DiagonalLength * 5e-3, 0.05)
+
+
+ROUND = ("Part::GeomCylinder", "Part::GeomCone", "Part::GeomSphere", "Part::GeomToroid")
+
+
+def _sure_bound(face, way, bound):
+    """_bound without room, where the kernel knows a face's box exactly once its triangles are left out
+    (else `bound`)."""
+    kind = face.Surface.TypeId
+    if kind == "Part::GeomPlane":
+        if any(not hasattr(edge.Curve, "Direction") and not hasattr(edge.Curve, "Center") for edge in face.Edges):
+            return bound  # (a spline)
+    elif kind not in ROUND:
+        return bound
+    return _bound(face.copy(False), way, 0.0)
 
 
 def _ends_at(shape, way, least):
@@ -716,10 +738,12 @@ def _ends_at(shape, way, least):
     faces that can lie beyond them and beyond `least`. (The whole of each part was meshed for this: 20 s for an
     Extrude through All in an assembly of a hundred parts, at its opening and for each value typed, 2026-12-29.)"""
     best = max((v.Point.dot(way) for v in shape.Vertexes), default=-ENDLESS)
-    faces = shape.Faces
-    for bound, i in sorted(((_bound(face, way), i) for i, face in enumerate(faces)), reverse=True):
-        if bound <= max(best, least) + 1e-9:
+    faces, room = shape.Faces, _room(shape)
+    for bound, i in sorted(((_bound(face, way, room), i) for i, face in enumerate(faces)), reverse=True):
+        if bound <= max(best, least):
             break
+        if _sure_bound(faces[i], way, bound) <= max(best, least) + 1e-6:
+            continue
         # on a copy of the topology: a body's own shape may be passed as it is
         # (bodies.global_shape(copy=False)) and its faces must not keep this mesh
         points = faces[i].copy(False).tessellate(0.05)[0]
@@ -742,7 +766,7 @@ def _reach(shape, way, least, keep):
     found = _REACH.get(key)
     if keep and found is not None and found[0].isSame(shape):
         return found[1]
-    if _bound(shape, way) <= least:
+    if _bound(shape, way, _room(shape)) <= least:
         return least  # (its box ends before another part does)
     far = _ends_at(shape, way, least if not keep else -ENDLESS)
     if keep:

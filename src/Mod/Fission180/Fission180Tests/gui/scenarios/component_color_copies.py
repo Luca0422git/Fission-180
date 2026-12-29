@@ -187,7 +187,11 @@ c_change.done_what = "Base is drawn as wide as it is now"
 
 def c_changed():
     made = set(S["made"])
-    h.check("C the changed body's faces are made again, Arm's are not", made & {"ArmBody", "BaseBody"} == {"BaseBody"}, made)
+    h.check(
+        "C the changed body's faces are made again, Arm's are not",
+        made & {"ArmBody", "BaseBody"} == {"BaseBody"},
+        made,
+    )
     del S["made"][:]
     doc().openTransaction("Along")
     S["base"].Placement.Base = App.Vector(5, 0, 0)
@@ -227,7 +231,20 @@ def d_delete():
 
 h.run(
     "component_color_copies",
-    [setup, a_colors, a_check, b_cycle, b_cycled, b_undone, b_redone, c_cycle, c_cycled, c_change, c_changed, c_moved]
+    [
+        setup,
+        a_colors,
+        a_check,
+        b_cycle,
+        b_cycled,
+        b_undone,
+        b_redone,
+        c_cycle,
+        c_cycled,
+        c_change,
+        c_changed,
+        c_moved,
+    ]
     + [d_delete],
     paced_by="state",
 )

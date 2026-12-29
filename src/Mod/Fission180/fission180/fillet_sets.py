@@ -606,7 +606,7 @@ def _note_sets(obj, shape, spec, refs):
         return
     groups = core.split_refs(spec, refs)
     try:
-        notes = set_notes(blend.ShapeInfo(shape), spec, groups)
+        notes = set_notes(blend.info_of(shape), spec, groups)
     except Exception:
         notes = {}
     text = json.dumps(notes, sort_keys=True) if notes else ""
@@ -819,7 +819,7 @@ def _round_fillet_rows(shape, spec, groups):
     row cuts its edges at its radius points first); the Asymmetric rows' rounds, which
     OpenCASCADE cannot make (they are not circular), from their swept cross-section on the
     part before the step, cut from / added to that result (fillet_section.asymmetric)."""
-    info = blend.ShapeInfo(shape)
+    info = blend.info_of(shape)
     rows = spec.get("sets", [])
     cut_points, variable, taken = [], [], set()
     asym, square, asym_rows = [], [], []
@@ -1058,7 +1058,7 @@ def asymmetric_spots(info, row, refs, chain=True):
 
 
 def _chamfer_rows(shape, spec, groups):
-    info = blend.ShapeInfo(shape)
+    info = blend.info_of(shape)
     items, taken = [], set()
     # an edge picked on its own belongs to its set even when another set has its face
     owner = {}
@@ -1384,7 +1384,7 @@ def _compute(shape, spec, refs, refs2, features, features2):
                 raise core.SetError("Select the edges or faces to chamfer.")
             result = _with_rows(_chamfer_rows, shape, spec, groups)
         elif mode == "rule":
-            info = blend.ShapeInfo(shape)
+            info = blend.info_of(shape)
             edges = rule_edges(info, spec, list(refs), features, list(refs2), features2)
             if not edges:
                 raise core.SetError(_rule_empty(spec, refs, refs2, features, features2))
@@ -1736,7 +1736,8 @@ class FilletSetsFeature:
         if obj.Refine:
             try:
                 refined = merge_faces.refined(result)
-                if refined.isValid() and refined.Solids:
+                # (nothing to merge: the very solid compute() has just found sound)
+                if merge_faces.untouched(refined) or (refined.isValid() and refined.Solids):
                     result = refined
             except Exception:
                 pass
@@ -1883,7 +1884,7 @@ def rescue(feature):
     if any(r.startswith("?") or not r for r in refs):
         return None
     options = blend.read(feature)
-    info = blend.ShapeInfo(base.Shape)
+    info = blend.info_of(base.Shape)
     with fillet_robust.source(base):
         try:
             blend.check_build(kind, info, refs, options)
@@ -1930,7 +1931,7 @@ def size_of_face(step, face):
         if spec.get("mode") == "rule":
             return "Size1", "Fillet radius"
         base = step.BaseFeature
-        info = blend.ShapeInfo(base.Shape)
+        info = blend.info_of(base.Shape)
         groups = core.split_refs(spec, _subs(step.Picks))
         best = None
         for i, (row, refs) in enumerate(zip(spec["sets"], groups)):

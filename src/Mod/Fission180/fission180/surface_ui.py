@@ -2917,20 +2917,22 @@ class UnstitchPanel(SurfacePanel):
     kind = "unstitch"
     boxes = (("faces", "Faces/Bodies", "refs", ("face",), "Select faces"),)
     chain_boxes = ("faces",)
-    # more faces than this are not shown before OK: each becomes a body of its own, and one
-    # click with Chain Selection on takes every face of the part (1,700 of a plate with
-    # holes: many minutes without an answer, only for opening the dialog)
-    MANY = 150
+    # more faces than this are not taken out before OK: each becomes a body of its own (with its origin and planes),
+    # which looks the same as before in the view, and one click with Chain Selection on takes every face of the part
+    # (hundreds of them: seconds in a big design for opening the dialog, and again for its Cancel)
+    MANY = 10
+    SLOW = 150  # ... and from here on OK is said to take its time
     _finishing = False
 
     def apply(self):
         count = len(self.picks.get("faces") or [])
         if count > self.MANY and not self._finishing and not self.missing():
             self.drop_preview()
+            slow = "; this many can take minutes" if count > self.SLOW else ""
             raise core.NeedsPick(
                 "%d faces are selected, and each becomes a body of its own. They are made when "
-                "you click OK; this many can take minutes. To take only the faces you click, "
-                "turn Chain Selection off and select again." % count
+                "you click OK%s. To take only the faces you click, "
+                "turn Chain Selection off and select again." % (count, slow)
             )
         super().apply()
 
