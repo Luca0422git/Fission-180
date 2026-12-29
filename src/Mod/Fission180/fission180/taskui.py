@@ -2951,10 +2951,13 @@ class Panel:
 
     @busy.says(lambda self: _words_for(self, "putting the design back"))
     def reject(self):
+        from . import undo_fast
+
         self._timer.stop()
         self.cleanup()
         _end_transaction(self.doc, abort=True)
-        self.doc.recompute()
+        if not undo_fast.after_cancel(self.doc):
+            self.doc.recompute()
         self._close()
         return True
 
