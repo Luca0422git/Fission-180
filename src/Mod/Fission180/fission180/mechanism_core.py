@@ -156,7 +156,6 @@ class Mechanism:
         self.links = list(links)
         self.contacts = list(contacts)
         self.bumpers = bumpers
-        self.reached = None  # how far `go` came (when what it asks for was called off)
         self.cut = False  # whether the last step was cut short (_try)
         self.pressed = []  # the pairs of parts that held the last step back
         self.size = float(size or self._measure())
@@ -674,6 +673,15 @@ class Mechanism:
         return ways
 
     # -- moving ------------------------------------------------------------------------------------
+    def remember(self):
+        """Where it stands and what it learnt on the way there (go_back)."""
+        return self.state, dict(self.near), self.tangent, self.nullity, self.damping, self.stuck
+
+    def go_back(self, then):
+        """As it was at `remember`: the same goal is reached the very same way."""
+        self.state, near, self.tangent, self.nullity, self.damping, self.stuck = then
+        self.near = dict(near)
+
     def go(self, goal, free=None, most=120, stride=None, whole=None):
         """Move towards `goal`, a callable(state) -> (residuals in mm, their change per unknown),
         as near as the mechanism can come. `free(poses)`: False where it must not go (parts
@@ -681,12 +689,12 @@ class Mechanism:
         (with bumpers: a callable that says it for the next step). `whole`: how many steps that were
         not cut short by `stride` are enough (it creeps nearer without end).
         Returns "there", "end" (it comes no
-        nearer) or "blocked". (contact.NotYet: nothing has moved, ask again.)"""
+        nearer) or "blocked"."""
         if self.n == 0:
             return "end"
         if stride is not None:
             most = max(most, 600)
-        state = came = self.reached = self.state
+        state = came = self.state
         e, jac = goal(state)
         cost = float(e @ e)
         tiny = (1e-7 * self.size) ** 2
@@ -755,15 +763,19 @@ class Mechanism:
                     state = following
                     break
             state, e, jac, cost = following, e2, jac2, cost2
-            self.reached = state
         if answer == "end":
             state = self._back_off(state, came, goal, cost)
         if answer == "end" and self.bumpers is not None:
             # what stands in the way: the parts the goal would still push into each other
             wish, _primary = self._step(state, e, jac, 1e-3, 0.0, blind=True)
-            for row, room, pair in self._bumps(state):
-                if room < 0.02 and float(row @ wish) < -1e-9 and pair not in self.pressed:
-                    self.pressed.append(pair)
+            for again in (False, True):
+                if again:  # (the last look may have been at a place it could not go to)
+                    self.bumpers.look(self.poses(state))
+                for row, room, pair in self._bumps(state):
+                    if room < 0.02 and float(row @ wish) < -1e-9 and pair not in self.pressed:
+                        self.pressed.append(pair)
+                if self.pressed:
+                    break
         self.damping = min(max(damping, 1e-6), 10.0)
         self.state = state
         return answer
@@ -881,6 +893,9 @@ class Mechanism:
                 gone = float(np.abs(following.q - state.q).max())
                 if gone <= 3.0 * float(np.abs(step * share).max()) + 1e-6 * self.size:
                     return True, following
+            if self.bumpers is not None and self.bumpers.watch.later:
+                # (what was seen of the parts there says nothing true of where they stand)
+                self.bumpers.look(self.poses(state))
             share *= 0.4
             if share * far < 1e-7 * self.size:
                 break

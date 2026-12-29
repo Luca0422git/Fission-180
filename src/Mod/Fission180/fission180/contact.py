@@ -15,42 +15,28 @@ import time
 import weakref
 
 import FreeCAD as App
-import Part
 
-from . import busy, contact_boxes, joints, warn
+from . import busy, contact_boxes, contact_mesh, joints, warn
 
 TOUCH = 1e-3  # mm: nearer than this is touching, and touching is allowed
 NEAR_BOX = 0.05  # mm: faces whose boxes are further apart than this never touch
-#: how many faces the pairs of parts that stand close may have together: with more, a pair is looked at
-#: only once its parts begin to move against each other (Watcher.later; most never do in one drag)
+#: how many faces the pairs of parts that stand close may have together: with more it is a big design,
+#: and its parts are measured by their triangles (contact_mesh: 0.05 mm where faces are curved, but
+#: quick, and always with an answer), a pair only once its parts move against each other (Watcher.later)
 MANY = [4000]
 FEW = 12  # pairs of faces the kernel is asked about right away: with more, their turned boxes come first
-DEEP = 0.3  # mm: a corner this deep in another part is no touch any more
-# A design with that many faces (Watcher.later) may hold parts the kernel cannot measure while a hand
-# moves them. What one drag may spend, in seconds; what is not known by then stops nothing, and that is
-# said (left_text).
-CLOCK = [time.perf_counter]
-WAIT = [4.0]  # ... on finding out what is in the way when the parts begin to move, in all (as long
-#               again on the boxes that tell which others are far away)
-FIRST = [0.6]  # ... on one pair of parts then
 ON_THE_WAY = 0.1  # mm two parts may go against each other before they are looked at again (Bumpers.rough)
-MOVE = [0.5]  # ... on following what is known, each time the pointer moves
+NEAR_NET = 0.2  # mm: how near triangles are asked about to tell whether parts touch (Watcher.blocked)
+READING = "finding out which parts are in the way"
+CLOCK = [time.perf_counter]  # (it says when to give the hand back, never what is in the way)
 
 
 class NotYet(Exception):
-    """What is in the way is not known yet (Bumpers.slice): ask again, what was found is kept."""
+    """The parts are not all read as triangles yet (Watcher.read): ask for the same again."""
 
     def __init__(self, done, whole):
-        super().__init__("%d of %d pairs of parts" % (done, whole))
+        super().__init__("%d of %d parts" % (done, whole))
         self.done, self.whole = done, whole
-
-
-class _TooLong(Exception):
-    """One pair took all the time it may have."""
-
-
-class _Drawn(Exception):
-    """The two parts were drawn into each other: contact does not count between them."""
 
 
 class _Solid:
@@ -77,11 +63,10 @@ class _Solid:
         self.corners = [box.getPoint(i) for i in range(8)]
         self.thin = min(box.XLength, box.YLength, box.ZLength)
         self.still = still
-        self._boxes = self._turned = self._skin = self._spots = None
+        self._boxes = self._turned = self._skin = self._net = None
         # {another _Solid: (where this one stood from it, whether it was drawn into it)}
         self.drawn = weakref.WeakKeyDictionary()
-        # {another _Solid: what was seen of the two in earlier moves (_Bump.known)}
-        self.looked = weakref.WeakKeyDictionary()
+        self.drawn_net = weakref.WeakKeyDictionary()  # ... the same by their triangles (sort_out)
 
     def here(self, part):
         """The same solids where the part stands now."""
@@ -121,40 +106,13 @@ class _Solid:
         skin.part = self.part
         return skin
 
-    def spots(self):
-        """Its corners and a place on each face, in the part's own frame, (n, 3)."""
-        if self._spots is None:
-            import numpy as np
-
-            found = [tuple(v.Point) for v in self.still.Vertexes]
-            for face in self.still.Faces:
-                u0, u1, v0, v1 = face.ParameterRange
-                if face.isPartOfDomain(0.5 * (u0 + u1), 0.5 * (v0 + v1)):
-                    found.append(tuple(face.valueAt(0.5 * (u0 + u1), 0.5 * (v0 + v1))))
-            self._spots = np.array(found, dtype=float).reshape(-1, 3)
-        return self._spots
-
-    def deep_in(self, other, seen, plc):
-        """Whether a corner (or the middle of a face) of it lies deep in `other`, a _Solid that stands
-        where `plc` says; `seen`: this part from the other. Then the two share more than a touch, and
-        the kernel need not cut them, which takes seconds for sculpted parts."""
-        import numpy as np
-
-        least = max(1e-6, 1e-5 * min(self.volume, other.volume))
-        deep = max(DEEP, 1.3 * least ** (1.0 / 3.0))
-        m = _matrix(seen)
-        there = self.spots() @ m[:3, :3].T + m[:3, 3]
-        corners = np.array([tuple(c) for c in other.corners])
-        room = np.minimum(there - corners.min(axis=0), corners.max(axis=0) - there).min(axis=1)
-        order = np.argsort(-room, kind="stable")
-        order = order[room[order] > deep]
-        shape = other.at(plc)
-        for k in order[:: max(1, len(order) // 3)][:3]:  # (each takes the kernel 0.1 s in a sculpted part)
-            p = plc.multVec(App.Vector(*there[k]))
-            if any(o.isInside(p, TOUCH, False) for o in shape.Solids):
-                if Part.Vertex(p).distToShape(Part.makeCompound(shape.Shells))[0] > deep:
-                    return True
-        return False
+    def net(self):
+        """Its triangles (contact_mesh.Net), in the part's own frame."""
+        if self._net is None:
+            self._net = contact_mesh.Net.read(self.still)
+            #: a corner of each of its solids
+            self.tips = [tuple(x.Vertexes[0].Point) for x in self.still.Solids if x.Vertexes]
+        return self._net
 
     def inside(self, other):
         """Whether one of its solids lies in one of `other` (their faces are apart: a corner
@@ -225,22 +183,18 @@ class Watcher:
             self.pairs.append((a, b))
         #: pairs drawn into each other: contact cannot count between them (ignored_text)
         self.ignored = []
+        self.beside = set()  # ids of pairs that touched when it began, as far as triangles tell (sort_out)
         near = self._close(self.pairs)
         self.start = {n: joints.global_placement(s.part) for n, s in self.solids.items()}
         faces = [0 if s.empty else s.shape.countElement("Face") for s in self.solids.values()]
         faces = dict(zip(self.solids, faces))
-        #: True: whether a pair is drawn into each other is asked once its parts move against each other
+        #: True: a big design (MANY)
         self.later = sum(faces[a.Name] + faces[b.Name] for a, b in near) > MANY[0]
-        self.left_out = []  # pairs that take too long to measure (`later` only; left_text)
-        self.spent = 0.0  # s spent on what was in the way where the move began
-        self.took = {}  # {id(pair): s spent on measuring it since}
-        #: s of work after which `blocked` gives the hand back (NotYet: ask for the same again), and
-        #: what it did since it was set (begin)
+        #: s of reading parts after which the hand is given back (NotYet: ask for the same again), and
+        #: how long it was read since `begin`
         self.slice, self.fresh = None, 0.0
-        self.busy = 0.0  # s spent on measuring known pairs in this move (begin)
-        self.met = {}  # {(id(pair), how the two stand): what _meet said, the room} (`later` only)
+        self.stood = self.boxed = self.none = None  # (_blocked_nets: how the parts stood, their boxes)
         self.unsure = {id(p): p for p in near}
-        self.asks = len(near)
         if not self.later:
             for pair in near:
                 self.counts(pair)
@@ -265,17 +219,66 @@ class Watcher:
         self.pairs[:] = [p for p in self.pairs if p is not pair]
         return False
 
-    def begin(self, slice=None, again=False):
-        """A move is about to be looked at with `blocked` (`again`: the same as before NotYet)."""
+    def begin(self, slice=None):
+        """A move is about to be looked at."""
         self.slice, self.fresh = slice, 0.0
-        if not again:
-            self.busy = 0.0
 
-    def leave_out(self, pair):
-        """It cannot be measured in time: it stops nothing in this move (and that is said)."""
-        self.unsure.pop(id(pair), None)
-        self.left_out.append(pair)
-        self.pairs[:] = [p for p in self.pairs if p is not pair]
+    def read(self, names):
+        """The parts `names` as triangles, those that are not read yet a few at a time."""
+        new = [n for n in names if self.solids[n]._net is None]
+        for done, name in enumerate(new):
+            if self.slice is not None and self.fresh > self.slice:
+                raise NotYet(len(names) - len(new) + done, len(names))
+            busy.step(READING, len(names) - len(new) + done, len(names))
+            began = CLOCK[0]()
+            self.solids[name].net()
+            self.fresh += CLOCK[0]() - began
+
+    def spots(self, pairs, seen, near):
+        """contact_mesh.spots of some pairs of parts; `seen`: part 2 seen from part 1 of each."""
+        self.read(list(dict.fromkeys(p.Name for pair in pairs for p in pair)))
+        return contact_mesh.spots(
+            [
+                (self.solids[a.Name].net(), self.solids[b.Name].net(), m)
+                for (a, b), m in zip(pairs, seen)
+            ],
+            near,
+        )
+
+    def sort_out(self, pairs):
+        """`counts` for some pairs of a big design, by their triangles: a pair whose faces are deeper
+        in each other than triangles can be wrong, or one in the other, was drawn that way."""
+        asked = []
+        for pair in pairs:
+            if id(pair) not in self.unsure:
+                continue
+            a, b = (self.solids[p.Name] for p in pair)
+            seen = _matrix(self.start[a.part.Name].inverse() * self.start[b.part.Name])
+            known = None if a.empty or b.empty else a.drawn_net.get(b)
+            if known is None or abs(known[0] - seen).max() > 1e-9:
+                asked.append((pair, a, b, seen))
+        found = self.spots([x[0] for x in asked], [x[3] for x in asked], NEAR_NET) if asked else []
+        for (_pair, a, b, seen), (spots, _far) in zip(asked, found):
+            answer = any(_deep(x) for x in spots)
+            touch = any(x.room <= x.loose + HAIR for x in spots)
+            if not answer and not touch:
+                back = _back(seen[None])[0]
+                answer = any(a.net().holds(seen[:3, :3] @ x + seen[:3, 3]) for x in b.tips) or any(
+                    b.net().holds(back[:3, :3] @ x + back[:3, 3]) for x in a.tips
+                )
+            a.drawn_net[b] = (seen, answer, touch)
+        for pair in pairs:
+            if self.unsure.pop(id(pair), None) is None:
+                continue
+            a, b = (self.solids[p.Name] for p in pair)
+            if a.empty or b.empty:
+                continue
+            if a.drawn_net[b][1]:
+                self.ignored.append(pair)
+            elif a.drawn_net[b][2]:
+                self.beside.add(id(pair))
+        gone = {id(p) for p in self.ignored}
+        self.pairs[:] = [p for p in self.pairs if id(p) not in gone]
 
     def _close(self, pairs):
         """The pairs whose boxes meet where the parts stand now (of 10,000, all at once)."""
@@ -313,8 +316,6 @@ class Watcher:
         try:
             if max(a.gap(seen, b), b.gap(back, a)) > TOUCH:
                 answer = False
-            elif self.later and (a.deep_in(b, seen, pb) or b.deep_in(a, back, pa)):
-                answer = True
             elif (self._gaps(a, b, seen) > NEAR_BOX).all():
                 answer = a.inside(b.at(pb).Solids) or b.inside(a.at(pa).Solids)
             else:
@@ -405,97 +406,74 @@ class Watcher:
         those that are not where the document has them), or None."""
         self.hit = None
         self.room = float("inf")
-        waits = False
+        if self.later:
+            return self._blocked_nets(places or {})
         for pair in list(self.pairs):
-            if id(pair) in self.unsure:
-                if self._still(pair, places):
-                    waits = True
-                    continue
-                if self.later and self.spent > WAIT[0]:
-                    self.leave_out(pair)
-                    continue
-                self._give_back()
-                began = CLOCK[0]()
-                counted = self.counts(pair)
-                took = CLOCK[0]() - began
-                self.spent += took
-                self.fresh += took
-                if not counted:
-                    continue
-            meet = self._meet_later(pair, places) if self.later else self._meet(pair, places)
-            if meet:
+            if self._meet(pair, places):
                 # (the pair that touched is asked first next time: a held drag stays quick)
                 self.pairs[:] = [pair] + [p for p in self.pairs if p is not pair]
                 self.hit = pair
                 break
-        if waits:
-            self.room = 0.0  # (nothing is known of those)
         return self.hit
 
-    def _give_back(self):
-        if self.slice is not None and self.fresh > self.slice:
-            raise NotYet(self.asks - len(self.unsure), self.asks)
+    def _blocked_nets(self, places):
+        """`blocked` in a big design: all pairs at once, by their triangles. Those that stand to each
+        other as at the start are as free as they were there."""
+        import numpy as np
 
-    def _meet_later(self, pair, places):
-        """_meet in a design where it may take long: remembered (the same is asked for again after
-        NotYet), and given up for a pair that takes too long each time."""
-        now = [(places or {}).get(p.Name) or joints.global_placement(p) for p in pair]
-        key = id(pair), tuple(round(x, 9) for x in (now[0].inverse() * now[1]).toMatrix().A)
-        room = self.room
-        if key not in self.met:
-            self._give_back()
-            self.room, began = float("inf"), CLOCK[0]()
-            meet = self._meet(pair, places)
-            last = CLOCK[0]() - began
-            self.fresh += last
-            self.busy += last
-            took = self.took[id(pair)] = self.took.get(id(pair), 0.0) + last
-            if self.busy > 4.0 * MOVE[0] and took >= 0.5 * max(self.took.values()):
-                self.busy -= self.took.pop(id(pair))
-                self.leave_out(pair)
-                self.room = room
-                return False
-            if len(self.met) > 20000:
-                self.met.clear()
-            self.met[key] = meet, self.room
-        meet, self.room = self.met[key]
-        self.room = min(room, self.room)
-        return meet
+        if not self.pairs:
+            return None
+        order = {name: k for k, name in enumerate(self.solids)}
+        if self.stood is None:
+            self.stood = np.array([_matrix(self.start[n]) for n in order])
+            boxes = [s.corners or [App.Vector()] * 8 for s in self.solids.values()]
+            self.boxed = np.array([[tuple(c) for c in box] for box in boxes])
+            self.none = np.array([s.empty for s in self.solids.values()])
+        now = np.array(
+            [
+                _matrix(places.get(n) or joints.global_placement(s.part))
+                for n, s in self.solids.items()
+            ]
+        )
+        corners = self.boxed @ now[:, :3, :3].transpose(0, 2, 1) + now[:, None, :3, 3]
+        low, high = corners.min(axis=1), corners.max(axis=1)
+        one = np.array([order[a.Name] for a, _b in self.pairs], dtype=int)
+        other = np.array([order[b.Name] for _a, b in self.pairs], dtype=int)
+        seen, first = _back(now[one]) @ now[other], _back(self.stood[one]) @ self.stood[other]
+        went = np.abs(seen - first).max(axis=(1, 2)) > 1e-7
+        went &= ~(self.none[one] | self.none[other])
+        gaps = np.maximum(low[one] - high[other], low[other] - high[one]).max(axis=1)
+        self.room = float(gaps[went & (gaps > NEAR_NET)].min(initial=np.inf))
+        close = np.nonzero(went & (gaps <= NEAR_NET))[0]
+        if not len(close):
+            return None
+        pairs = [self.pairs[k] for k in close]
+        self.sort_out(pairs)
+        count = {id(p) for p in self.pairs}
+        some = [(p, seen[k]) for p, k in zip(pairs, close) if id(p) in count]
+        for (pair, _m), (spots, far) in zip(some, self.spots(*zip(*some), NEAR_NET) if some else ()):
+            self.room = min([self.room, far, *(max(0.0, x.room - x.loose) for x in spots)])
+            # (what was apart stops where it touches; a shaft in its hole turns all the same)
+            touched = id(pair) in self.beside
+            if self.hit is None and any(_deep(x, touched) for x in spots):
+                self.hit = pair
+        return self.hit
 
-    def _still(self, pair, places):
-        """Whether two parts stand to each other as at the start."""
-        now = [(places or {}).get(p.Name) or joints.global_placement(p) for p in pair]
-        was = [self.start[p.Name] for p in pair]
-        return joints.same_place(now[0].inverse() * now[1], was[0].inverse() * was[1], 1e-7)
+
+def _deep(spot, touched=True):
+    """Whether two faces are in each other, or, when they were apart, may be (Bumpers._kept)."""
+    return spot.lost or spot.room < (-0.5 if touched else 1.0) * spot.loose - HAIR
 
 
 def ignored_text(watch):
-    """What to say about parts that overlapped before anything moved, and about those that take too
-    long to measure (left_text); "" when there are none."""
-    if watch is None:
+    """What to say about parts that overlapped before anything moved; "" when there are none."""
+    if watch is None or not watch.ignored:
         return ""
-    if not watch.ignored:
-        return left_text(watch)
-    said = "%s already overlap%s, so contact does not count between them." % _pairs(watch.ignored)
-    return " ".join(t for t in (said, left_text(watch)) if t)
-
-
-def left_text(watch):
-    """What to say about pairs contact could not be worked out for in time; "" when there are none."""
-    if not watch.left_out:
-        return ""
-    return (
-        "%s have shapes that take too long to measure while they move%s: they do not stop where they"
-        " touch." % _pairs(watch.left_out)
-    )
-
-
-def _pairs(pairs):
-    """("the first two", " (and 3 more pairs)")."""
-    a, b = pairs[0]
-    more = len(pairs) - 1
-    return (
-        "%s and %s" % (a.Label, b.Label),
+    a, b = watch.ignored[0]
+    more = len(watch.ignored) - 1
+    return "%s and %s already overlap%s, so contact does not count between them." % (
+        a.Label,
+        b.Label,
         " (and %d more pair%s)" % (more, "" if more == 1 else "s") if more else "",
     )
 
@@ -658,13 +636,7 @@ class _Bump:
         self.seen = None  # (part 2 seen from part 1 when last looked at, what _look_at said)
         self.keep = {}  # (face, face) -> the room kept, less for faces that touched at first
         self.far = {}  # (face, face) -> (how far apart they were, part 2 seen from part 1 then)
-        self.took = None  # s the last look at it took
-        self.spent = 0.0  # s all looks at it took since Bumpers.begin
-        self.known = []  # the last places it was looked at, [(*seen, points)]
-
-    def guess(self):
-        """How long looking at it takes, against the others."""
-        return self.took or 1e-4 * (len(self.one.faces) + len(self.other.faces))
+        self.known = []  # the last places it was looked at in a big design, [(seen, points)]
 
 
 class Bumpers:
@@ -729,12 +701,7 @@ class Bumpers:
         self.room = 0.0  # how far things may go before any two that were far apart come near
         self.looks = 0
         self.far = 0.0  # (what _faces measured last)
-        #: s of work on pairs not looked at before after which the hand is given back (NotYet)
-        self.slice = None
-        self.fresh = self.used = 0.0  # s spent on new pairs, and on known ones, since `begin`
         self.rough = False  # on the way to the goal, in a big design (mechanism.Mechanism.go)
-        self.most = 0.0  # s one pair may take
-        self.late = None  # when one pair has taken too long (_TooLong)
         self.turn = 0  # (counts look and forget: what `rows` says changes with them)
 
     def __bool__(self):
@@ -835,14 +802,22 @@ class Bumpers:
         )
 
     def begin(self, slice=None):
-        """The parts are about to be moved to a new goal: what that may take is counted from here."""
-        self.slice, self.fresh, self.used = slice, 0.0, 0.0
-        for bump in self.bumps if self.watch.later else ():
-            bump.spent = 0.0
+        """The parts are about to be moved to a new goal (Watcher.begin)."""
+        self.watch.begin(slice)
 
-    def arrived(self):
-        """They came as near to the goal as they can."""
-        self.watch.spent = 0.8 * WAIT[0]  # (a few pairs more come near on the way)
+    def remember(self):
+        """What the moves so far left behind (go_back)."""
+        sleeping = {key: list(pairs) for key, pairs in self.sleeping.items()}
+        return self.asleep.copy(), self.out.copy(), sleeping, [dict(b.keep) for b in self.bumps]
+
+    def go_back(self, then):
+        """As it was at `remember`, so that the next move goes the very same way; what is known of
+        places is found again."""
+        self.forget()
+        self.last = [None] * len(self.skins)
+        self.asleep, self.out, self.sleeping = then[0].copy(), then[1].copy(), dict(then[2])
+        for bump, keep in zip(self.bumps, then[3]):
+            bump.keep = dict(keep)
 
     def look(self, poses):
         """Look at where the parts come near each other; True when none runs into another."""
@@ -870,7 +845,7 @@ class Bumpers:
         low, high = self.boxes
         one, other = self.first, self.second
         apart = np.maximum(low[one] - high[other], low[other] - high[one]).max(axis=1, initial=0.0)
-        later = self.watch.later and self.plane is None
+        later = self.watch.later
         if self.watch.later:  # (only of those whose boxes are near each other)
             since, left = np.zeros(len(self.bumps)), np.array(apart)
             which = np.nonzero((apart <= self.near) & ~(self.asleep | self.out))[0]
@@ -885,30 +860,36 @@ class Bumpers:
         near = np.nonzero(left <= self.near)[0]
         good, self.room = True, float(np.min(left, where=left > self.near, initial=np.inf))
         self.busy = []
-        if later:  # (the quick ones first)
-            near = sorted(near, key=lambda k: self.bumps[k].guess())
-        for done, k in enumerate(near):
+        new = {}
+        for k in near:
             bump = self.bumps[k]
-            pa, pb = places[bump.pair[0].Name], places[bump.pair[1].Name]
-            if bump.seen is None or moved[one[k]] or moved[other[k]]:
-                rel = pa.inverse() * pb
-                if later and self._still_known(bump, float(since[k])):
-                    self.busy.append(bump)
-                    left[k] = 0.0
-                    self.room = 0.0
-                    continue
-                if bump.seen is None or not joints.same_place(bump.seen[0], rel, 1e-9):
-                    if later:
-                        if bump.took is None and self.slice is not None and self.fresh > self.slice:
-                            raise NotYet(done, len(near))
-                        if not self._timed(bump, rel):
-                            self.out[k], left[k], bump.points = True, np.inf, []
-                            continue
-                    elif not self.watch.counts(bump.pair):
-                        self.out[k], left[k], bump.points = True, np.inf, []
-                        continue
-                    else:
-                        bump.seen = (rel, *self._look_at(bump, rel))
+            if bump.seen is not None and not (moved[one[k]] or moved[other[k]]):
+                continue
+            rel = places[bump.pair[0].Name].inverse() * places[bump.pair[1].Name]
+            if bump.seen is not None and joints.same_place(bump.seen[0], rel, 1e-9):
+                continue
+            if later:
+                known = self.plane is None and self._still_known(bump, float(since[k]))
+                if known or not self._remembered(bump, rel):
+                    new[k] = None if known else rel
+            elif not self.watch.counts(bump.pair):
+                self.out[k], left[k], bump.points = True, np.inf, []
+            else:
+                bump.seen = (rel, *self._look_at(bump, rel))
+        if later:
+            asked = {k: rel for k, rel in new.items() if rel is not None}
+            for k in self._look_nets(asked):
+                left[k] = np.inf
+            for bump in (self.bumps[k] for k in asked if not self.out[k]):
+                bump.known = [(bump.seen, bump.points), *bump.known[:3]]
+        for k in near:
+            bump = self.bumps[k]
+            if self.out[k]:
+                continue
+            if k in new and new[k] is None:  # (_still_known)
+                self.busy.append(bump)
+                left[k] = self.room = 0.0
+                continue
             _rel, fine, room = bump.seen
             good = good and fine
             self.room = min(self.room, room)
@@ -931,78 +912,60 @@ class Bumpers:
         least = min(p[3] for p in bump.points)
         return way <= max(0.25 * least, ON_THE_WAY if self.rough else 0.0)
 
-    def _timed(self, bump, rel):
-        """_look_at in a design where that may take long. False when the pair does not count, or
-        takes too long: then it is left out, and that is said."""
-        watch, clock = self.watch, CLOCK[0]
-        new = bump.took is None
-        if self._remembered(bump, rel, new):
-            return True
-        one, other = (watch.solids[p.Name] for p in bump.pair)
-        if new and watch.spent > 2.0 * WAIT[0]:
-            watch.leave_out(bump.pair)
-            return False
-        began = clock()
-        one.turned(), other.turned()  # (once for each part: not this pair's time)
-        if new:
-            most = max(0.0, min(FIRST[0], WAIT[0] - watch.spent))
-        else:
-            most = max(0.0, MOVE[0] - self.used)
-            if most <= 0.0:
-                # (one pair takes most of the time: where faces slide on each other it is asked for
-                # again and again)
-                if bump.spent >= 0.5 * max(b.spent for b in self.bumps):
-                    watch.leave_out(bump.pair)
-                    self.used -= bump.spent
-                    return False
-                most = MOVE[0]
-        try:
-            self.most = most
-            self.late = clock() + most
-            bump.seen = (rel, *self._look_at(bump, rel))
-            if new:
-                one.looked[other] = [(*bump.seen, bump.points)]
-            bump.known = [(*bump.seen, bump.points), *bump.known[:3]]
-            one.looked[other] = [*bump.known, one.looked[other][-1]]
-            return True
-        except _TooLong:
-            watch.leave_out(bump.pair)
-            return False
-        except _Drawn:  # (drawn into each other)
-            return False
-        finally:
-            self.late = None
-            bump.took = clock() - began
-            if new:
-                watch.spent += bump.took
-                self.fresh += bump.took
-            else:
-                self.used += bump.took
-                bump.spent += bump.took
-
-    def _remembered(self, bump, rel, new):
-        """Whether it was looked at there already, in this move or (`new`) an earlier one: a drag
-        mostly begins where the last one ended, or was taken back to."""
-        if new:
-            one, other = (self.watch.solids[p.Name] for p in bump.pair)
-            for there, good, room, points in one.looked.get(other, ()):
-                least = min([p[3] for p in points] or [0.0])
-                if not good or least <= TOUCH:
-                    continue
-                now, then = _matrix(rel), _matrix(there)
-                if contact_boxes.moved(bump.other.box[None], now, then)[0] > 0.25 * least:
-                    continue
-                # (they are apart, so they are not drawn into each other)
-                self.watch.unsure.pop(id(bump.pair), None)
-                bump.points = [(*p[:4], min(APART, p[3]), p[5]) for p in points]
-                bump.seen, bump.took = (there, good, room), 0.0
-                return True
-            return False
-        for there, *said, points in bump.known:
-            if joints.same_place(there, rel, 1e-9):
-                bump.seen, bump.points = (rel, *said), points
+    @staticmethod
+    def _remembered(bump, rel):
+        """Whether it was looked at there a moment ago (a step that did not work is taken back)."""
+        for seen, points in bump.known:
+            if joints.same_place(seen[0], rel, 1e-9):
+                bump.seen, bump.points = seen, points
                 return True
         return False
+
+    def _look_nets(self, asked):
+        """_look_at in a big design: all pairs `asked` ({number: part 2 seen from part 1}) at once, by
+        their triangles. Those that turn out not to count, which are left out."""
+        watch, gone = self.watch, []
+        watch.sort_out([self.bumps[k].pair for k in asked])
+        ignored = {id(p) for p in watch.ignored}
+        rows = []
+        for k, rel in asked.items():
+            bump = self.bumps[k]
+            if id(bump.pair) in ignored:
+                self.out[k], bump.points = True, []
+                gone.append(k)
+                continue
+            only = said = None
+            if self.plane is not None:  # (outlines tell more, where faces stand upright on the plane)
+                only = set()
+                said = self._look_flat(bump, rel, only)
+                if not only:
+                    bump.seen = (rel, *said)
+                    continue
+            rows.append((bump, rel, only, said))
+        if not rows:
+            return gone
+        found = watch.spots([r[0].pair for r in rows], [_matrix(r[1]) for r in rows], NEAR)
+        for (bump, rel, only, said), (spots, far) in zip(rows, found):
+            if only is None:
+                bump.points = []
+                good = True
+            else:
+                spots = [x for x in spots if (x.i, x.k) in only]
+                good, far = said[0], min(far, said[1])
+            self.looks += len(spots)
+            back = rel.inverse()
+            for x in spots:
+                if x.lost:
+                    good = False
+                    continue
+                keep = self._kept(bump, (x.i, x.k), x.room, x.loose)
+                good = good and x.room >= keep - HAIR
+                for p, q, way in x.points:
+                    q = tuple(back.multVec(App.Vector(*q)))
+                    bump.points.append((p, q, way, x.room, keep, x.room))
+            near = bool(spots) or (said is not None and said[1] <= 0.0)
+            bump.seen = (rel, good, 0.0 if near else far)
+        return gone
 
     def _start_stands(self, places):
         """Which bodies stand to each other as at the start is asked anew; those that do not any more
@@ -1056,17 +1019,11 @@ class Bumpers:
         bump.points = []
         good = True
         near = np.argwhere(gaps <= self.near)
-        if len(near) > (FEW if self.late is None else 0):
+        if len(near) > FEW:
             near, far = self._not_far(bump, near, m)
             if not len(near):
                 return True, min(far, float(gaps[gaps > self.near].min(initial=np.inf)))
-        if self.late is not None and CLOCK[0]() <= self.late:
-            if not self.watch.counts(bump.pair):
-                raise _Drawn
-            self.late = max(self.late, CLOCK[0]() + 0.5 * self.most)  # (asking that took its time)
         for i, k in near:
-            if self.late is not None and CLOCK[0]() > self.late:
-                raise _TooLong
             if not self._faces(bump, int(i), int(k), rel):
                 good = False
             if self.far > self.near:
@@ -1094,8 +1051,9 @@ class Bumpers:
         left = far > self.near
         return near[~left], float(far[left].min(initial=np.inf))
 
-    def _look_flat(self, bump, rel):
-        """_look_at for parts that move in one plane."""
+    def _look_flat(self, bump, rel, only=None):
+        """_look_at for parts that move in one plane; `only`: a set for the pairs of faces that have no
+        outline there and come near each other, which are looked at later."""
         import numpy as np
 
         from . import outline_core
@@ -1170,7 +1128,11 @@ class Bumpers:
                 continue
             gap = self._box_gap(one, i, other, k, rel)
             far = min(far, gap)
-            if gap <= self.near and not self._faces(bump, i, k, rel):
+            if gap > self.near:
+                continue
+            if only is not None:
+                only.add((i, k))
+            elif not self._faces(bump, i, k, rel):
                 good = False
         return (True, far) if far > self.near else (good, 0.0)
 
@@ -1183,11 +1145,14 @@ class Bumpers:
         )
 
     @staticmethod
-    def _kept(bump, key, room):
-        """The room kept between two faces: none yet for those that touched when it began."""
-        keep = bump.keep.setdefault(key, min(APART, max(0.0, room)))
-        if room > 2.0 * APART:
-            keep = bump.keep[key] = APART
+    def _kept(bump, key, room, loose=0.0):
+        """The room kept between two faces: none yet for those that touched when it began. `loose`:
+        what is said of them may be wrong by so much. Those that were apart stop that much before; those
+        that touched may seem to be in each other (half of it: the hollow one's triangles stand out, the
+        other's lie in it), so that a shaft turns in its hole."""
+        keep = bump.keep.setdefault(key, -0.5 * loose if loose else min(APART, max(0.0, room)))
+        if room > 2.0 * (loose + APART):
+            keep = bump.keep[key] = loose + APART
         return keep
 
     def _faces(self, bump, i, k, rel):

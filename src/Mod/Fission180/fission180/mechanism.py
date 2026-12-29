@@ -196,7 +196,6 @@ class Mechanism:
         made = self._anchors(chains, found, poses)
         self.apart = []
         self.has_locks = False
-        self.sure = None  # where it stood when parts were last looked at closely (_roughly)
         names_held = {j.Name for j in held if j is not None}
         for link in self.joints:
             a, b = self._body[joints.part1(link).Name], self._body[joints.part2(link).Name]
@@ -395,21 +394,21 @@ class Mechanism:
     def go(self, goal, watch=None, slice=None):
         """mechanism_core's go, stopped where the parts `watch` (contact.Watcher) minds run into
         each other. Returns the pair that touches there, or None. `slice`: contact.NotYet comes after
-        so many seconds of finding out what is in the way: they came as far as is known; ask again."""
+        so many seconds of reading the parts (a big design): nothing has moved then; ask again."""
         if self.bumpers:
             from . import contact
 
             self.bumpers.begin(slice)
+            later = self.watch.later
+            then = (self.core.remember(), self.bumpers.remember()) if later else None
             try:
-                if self.watch.later:  # (there first, then what may touch is looked at closely)
+                if later:  # (there first, then what may touch is looked at closely)
                     self._roughly(goal)
-                whole = 30 if self.watch.later else None
-                answer = self.core.go(goal, stride=self.bumpers.stride, whole=whole)
+                answer = self.core.go(goal, stride=self.bumpers.stride, whole=30 if later else None)
             except contact.NotYet:
-                self.core.state = self.core.reached  # (it goes on from there)
+                self.core.go_back(then[0])  # (asked again it goes the same way)
+                self.bumpers.go_back(then[1])
                 raise
-            self.sure = None
-            self.bumpers.arrived()
             return self.core.pressed[0] if answer != "there" and self.core.pressed else None
         touched = []
 
@@ -427,14 +426,13 @@ class Mechanism:
     def _roughly(self, goal):
         """go in a big design, looking less often at parts that hardly move against each other; where
         that ends they are looked at closely, and it was for nothing if they cannot be there."""
-        if self.sure is None:
-            self.sure = self.core.state
+        sure = self.core.state
         self.bumpers.rough, stuck = True, self.core.stuck
         try:
             self.core.go(goal, stride=self.bumpers.stride, whole=60)
             self.bumpers.rough = False
             if not self.core.settle_apart():
-                self.core.state = self.sure
+                self.core.state = sure
         finally:
             self.bumpers.rough, self.core.stuck = False, stuck
 
