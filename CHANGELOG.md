@@ -53,6 +53,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed
 
+- **`2` `5` typed for a distance could give 5 instead of 25:** on the VR number pad, while another of Fission 180's windows was in front, each
+  digit replaced the one before.
 - **Joints work again when the history marker goes back to the end.** With only joints or components after the marker they could stay switched
   off (no driving, no dragging) until something else in the design changed.
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
