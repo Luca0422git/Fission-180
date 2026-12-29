@@ -17,7 +17,7 @@ import json
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import appearance, bodies, commands, log, material, ui_icon, ui_icon_path, warn
+from . import appearance, bodies, commands, doc_epoch, log, material, ui_icon, ui_icon_path, warn
 from . import transactions
 from .browser_core import tree_items
 from .compat import QtCore, QtGui, QtWidgets
@@ -607,7 +607,7 @@ def _restore(name):
         if name not in App.listDocuments():
             return
         doc = App.getDocument(name)
-        if getattr(doc, "Restoring", False):
+        if getattr(doc, "Restoring", False) or doc_epoch.opening():
             QtCore.QTimer.singleShot(300, lambda: _restore(name))
             return
         if not any(getattr(b, material.USER_PROP, "") for b in bodies.list_bodies(doc)):
