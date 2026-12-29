@@ -101,9 +101,59 @@ class _Counted:
         return False
 
 
+def _numbers():
+    """change_log.number: which changes raise which of its three numbers."""
+    from fission180 import change_log, components, doc_epoch, joints
+
+    doc_epoch.install()
+    doc = App.newDocument("Numbers")
+    doc.UndoMode = 1
+    parts = []
+    for n in range(2):
+        parts.append(components.new_component(doc, "Part %d" % n))
+        body = components.new_body_in(doc, parts[-1])
+        body.newObject("PartDesign::AdditiveBox", "Box")
+        parts[-1].Placement.Base = V(20 * n, 0, 0)
+    doc.recompute()
+    joint = joints.create_as_built_joint(doc, "rigid", parts[1], parts[0])
+    change_log.number(doc)
+
+    def raised(act):
+        ask = lambda: [
+            change_log.number(doc),
+            change_log.number(doc, errors=False, eyes=False),
+            change_log.number(doc, errors=False, places=False),
+        ]
+        before = ask()
+        act()
+        return tuple(now != then for now, then in zip(ask(), before))
+
+    def said(what, act, expected):
+        got = raised(act)
+        _say(got == expected, "numbers: %s" % what, (got, expected))
+
+    everything, but_eyes, but_places = (True, True, True), (True, False, False), (True, True, False)
+    moved = App.Placement(V(1, 2, 3), App.Rotation())
+    said("nothing", lambda: None, (False, False, False))
+    said("a component moved", lambda: setattr(parts[1], "Placement", moved), but_places)
+    said("... and turned", lambda: setattr(parts[1], "Placement", App.Placement(V(), App.Rotation(10, 0, 0))), but_places)
+    said("a component hidden", lambda: setattr(parts[1], "Visibility", False), but_eyes)
+    said("a joint switched off", lambda: setattr(joint, "Suppressed", True), everything)
+    said("a joint of another kind", lambda: setattr(joint, joints.PROPS["fusion"], "slider"), everything)
+    said("a joint's offset", lambda: setattr(joint, joints.PROPS["offset"], "{}"), everything)
+    said("a joint's frame", lambda: setattr(joint, "Placement1", moved), everything)
+    said("a joint tied to something else", lambda: setattr(joint, "Reference2", joint.Reference1), everything)
+    said("a step's size", lambda: setattr(doc.getObject("Box"), "Length", 12), everything)
+    said("a name", lambda: setattr(parts[0], "Label", "Plate"), everything)
+    said("an object made", lambda: doc.addObject("App::FeaturePython", "New"), everything)
+    said("an object deleted", lambda: doc.removeObject("New"), everything)
+    said("a note of the design", lambda: setattr(doc, "Meta", {"Note": "1"}), everything)
+
+
 def main():
     try:
         _run()
+        _numbers()
     except Exception:
         _say(False, "ran", traceback.format_exc())
     print("\nchange log check done %d" % _count[0], flush=True)

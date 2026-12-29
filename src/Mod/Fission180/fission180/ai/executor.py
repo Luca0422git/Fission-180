@@ -1759,7 +1759,8 @@ def summary(doc, tl=None, meshes=True):
     own = person_units.unit(doc)
     unit, per = own
     names = _names(found)
-    for body in found:
+    for k, body in enumerate(found):
+        progress.look("measuring the bodies", k, len(found))  # (each solid once: half a minute, the first time)
         shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
         box = geometry_facts.placed_box(shape, _place_of(body))  # (in the design: a hinge's leaf)
         volume = geometry_facts.volume(shape)

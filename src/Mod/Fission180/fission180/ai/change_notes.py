@@ -9,6 +9,9 @@ import math
 
 import FreeCAD as App
 
+from .. import change_log
+from . import geometry_facts, progress
+
 MAX_CUTS = 24  # cuts looked at per change (each point asked costs a reading of the solid)
 MAX_FACES = 1500  # faces of a part beyond which its cuts are not looked at
 MAX_SKETCHES = 60  # sketches, and points of each, whose places are compared after a change
@@ -149,7 +152,9 @@ def through(doc):
     out, known, _ENDS = {}, _ENDS, {}
     try:
         cuts = [o for o in doc.Objects if o.TypeId in ("PartDesign::Pocket", "PartDesign::Hole")]
-        for cut in cuts[-MAX_CUTS:]:
+        cuts = cuts[-MAX_CUTS:]
+        for k, cut in enumerate(cuts):
+            progress.look("looking at the cuts", k, len(cuts))
             try:
                 base = getattr(cut, "BaseFeature", None)
                 tool = getattr(cut, "AddSubShape", None)
@@ -177,7 +182,8 @@ def through(doc):
                             break
                         beyond = point + normal * STEP
                         inside += box.isInside(beyond) and solid.isInside(beyond, 1e-6, False)
-                if solid.Volume - cut.Shape.Volume <= 1e-6 * tool.Volume:
+                # (kept per solid: what a cut leaves is what the next one of the body cuts)
+                if _volume(solid) - _volume(cut.Shape) <= 1e-6 * tool.Volume:
                     inside = BESIDE
                 out[cut.Name] = _ENDS[key] = inside
             except Exception:
@@ -185,6 +191,10 @@ def through(doc):
     except Exception:
         pass
     return out
+
+
+def _volume(shape):
+    return geometry_facts._kept(shape, "plain volume", lambda: shape.Volume)
 
 
 def _axis(cut):
@@ -307,8 +317,18 @@ def sketch_points(sketch):
     return rows
 
 
+_TOOLS = change_log.Kept(errors=False, eyes=False)  # body: its tools_at, until something it is made from changes
+
+
 def tools_at(body):
     """{step: the box of what it adds or takes away} of a body's steps, in its coordinates."""
+    kept = _TOOLS.values(body.Document)
+    if body.Name not in kept:
+        kept[body.Name] = _tools_at(body)
+    return kept[body.Name]
+
+
+def _tools_at(body):
     from .. import bodies, pattern
 
     out = {}
