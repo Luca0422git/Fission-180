@@ -26,9 +26,12 @@
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
 #include <Mod/TechDraw/App/Geometry.h>
+#include <Mod/TechDraw/App/LineFormat.h>
 #include <Mod/TechDraw/App/LineGenerator.h>
 
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include <QPainter>
 #include <QRectF>
@@ -84,6 +87,9 @@ public:
     virtual void drawAllFaces();
     virtual void drawAllEdges();
     virtual void drawAllVertexes();
+    /// FISSION180: draws only this edge, the last one. False when it is not the only change since the
+    /// view was drawn, then nothing is done (core-patches.md #60)
+    bool drawAddedEdge(int iEdge);
 
     bool showThisEdge(TechDraw::BaseGeomPtr geom);
 
@@ -138,6 +144,8 @@ protected:
     bool sceneEventFilter(QGraphicsItem *watched, QEvent *event) override;
     QPainterPath drawPainterPath(TechDraw::BaseGeomPtr baseGeom) const;
     void drawViewPart();
+    void drawDecorations();
+    void drawEdgesFrom(int first);
     QGIFace* drawFace(TechDraw::FacePtr f, int idx);
 
     QVariant itemChange(GraphicsItemChange change, const QVariant &value) override;
@@ -167,6 +175,19 @@ private:
     TechDraw::LineGenerator* m_dashedLineGenerator;
     QMetaObject::Connection m_selectionChangedConnection;
     std::optional<QRectF> m_rectWhileDrawing;  // FISSION180: core-patches.md #43
+
+    // FISSION180: what the lines, points and faces were made of when they were drawn (#60)
+    struct Drawn
+    {
+        TechDraw::BaseGeomPtrVector edges;
+        std::vector<TechDraw::VertexPtr> vertexes;
+        std::vector<TechDraw::FacePtr> faces;
+        // the look of each line that was added, and of each edge that has a look of its own
+        std::vector<std::pair<const void*, TechDraw::LineFormat>> looks;
+    };
+    static Drawn whatToDraw(TechDraw::DrawViewPart* viewPart);
+    static bool onlyOneAdded(const Drawn& before, const Drawn& now);
+    Drawn m_drawn;
 };
 
 } // namespace

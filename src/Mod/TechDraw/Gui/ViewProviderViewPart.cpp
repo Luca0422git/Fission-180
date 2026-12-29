@@ -232,6 +232,24 @@ void ViewProviderViewPart::attach(App::DocumentObject *pcFeat)
     }
 
     ViewProviderDrawingView::attach(pcFeat);
+
+    if (auto* part = dynamic_cast<TechDraw::DrawViewPart*>(pcFeat)) {
+        connectEdgeAdded = part->signalEdgeAdded.connect(
+            [this](const TechDraw::DrawViewPart* dvp, int iEdge) { onEdgeAdded(dvp, iEdge); });
+    }
+}
+
+// FISSION180: core-patches.md #60
+void ViewProviderViewPart::onEdgeAdded(const TechDraw::DrawViewPart* dvp, int iEdge)
+{
+    if (dvp == getViewObject() && !dvp->isRemoving() && !dvp->isRestoring()
+        && dvp->findAllParentPages().size() == 1) {
+        auto* item = dynamic_cast<QGIViewPart*>(getQView());
+        if (item && item->drawAddedEdge(iEdge)) {
+            return;
+        }
+    }
+    onGuiRepaint(dvp);
 }
 
 std::vector<App::DocumentObject*> ViewProviderViewPart::claimChildren() const

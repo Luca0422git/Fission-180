@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49, #52 and #55 to #59), on the running program; on a program built before them only
-the results are checked.
+#38, #43, #47, #48, #49, #52, #55 to #60), on the running program; on a program built before
+them only the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
   B  triangles that are right stay: drawn again, the view uses the ones the shape has; a thread drawn
@@ -11,7 +11,8 @@ the results are checked.
   E  another accuracy asked for: new triangles
   F  a hidden sketch: its areas are drawn when it is shown, as they are then
   G  the box around an object: measured when it is shown, and right then
-  H  a drawing sheet: a view of four times as many lines takes about four times as long
+  H  a drawing sheet: a view of four times as many lines takes about four times as long; a line added
+     to it is drawn alone, and the sheet looks as if all had been drawn again
   I  a design saved and opened: a body and its last step are one shape again, drawn alike, with the
      names, places and sizes the file has; opening is no change
   J  files in which a body is not quite its last step: each keeps the shape it was saved with
@@ -154,29 +155,33 @@ def a_look():
     h.check("A the body has its last step's faces", same or not built("2026/12/29"))
 
 
+def meshed(shape, asked, more, angle):
+    """Makes the triangles of a shape anew, `more` times as coarse as asked for: how many."""
+    import MeshPart
+
+    shape.tessellate(10 * asked, True)  # (far too coarse: all are made anew)
+    return MeshPart.meshFromShape(
+        Shape=shape, LinearDeflection=asked * more, AngularDeflection=angle, Relative=False
+    ).CountFacets
+
+
 def b_kept():
     """Triangles a little coarser than the view would make them: right for OpenCASCADE (within a tenth), but
     another number than fresh ones."""
-    import MeshPart
-
     tip = App.ActiveDocument.Hole2
     vp = tip.ViewObject
     fine = vp.Deviation
     box = tip.Shape.copy(False).BoundBox
     asked = (box.XLength + box.YLength + box.ZLength) / 300.0 * fine
     angle = math.radians(vp.AngularDeflection)
-
-    def make(shape, more):
-        shape.tessellate(10 * asked, True)  # (far too coarse: all are made anew)
-        return MeshPart.meshFromShape(
-            Shape=shape, LinearDeflection=asked * more, AngularDeflection=angle, Relative=False
-        ).CountFacets
-
-    counts = {more: make(tip.Shape.copy(), more) for more in (1.0, 1.02, 1.04, 1.06, 1.08)}
+    counts = {
+        more: meshed(tip.Shape.copy(), asked, more, angle) for more in (1.0, 1.02, 1.04, 1.06, 1.08)
+    }
     other = [more for more, n in counts.items() if n != counts[1.0]]
     if not other:
         return h.check("B an accuracy with another number of triangles", False, counts)
-    make(tip.Shape, other[-1])
+    st["coarser"] = (asked, other[-1], angle)
+    meshed(tip.Shape, *st["coarser"])
     vp.Deviation = fine * 1.001
     now = drawn(tip)
     h.check(
@@ -339,19 +344,28 @@ def h_sheet():
     page.ViewObject.doubleClicked()
 
 
-def groups():
-    """The graphics items of the two views, the one with fewer lines first."""
+def sheet():
+    """What is drawn on the sheet, as Qt's scene, or None."""
     import shiboken6
     import TechDrawGui
 
     page = App.ActiveDocument.Page
     scene = TechDrawGui.getSceneForPage(page) if page.ViewObject.isVisible() else None
-    if scene is None:
-        return []
-    if not isinstance(scene, QtWidgets.QGraphicsScene):
-        scene = shiboken6.wrapInstance(shiboken6.getCppPointer(scene)[0], QtWidgets.QGraphicsScene)
-    items = sorted((len(i.childItems()), n) for n, i in enumerate(scene.items()))
-    return [count for count, _n in items if count > 100]
+    if scene is None or isinstance(scene, QtWidgets.QGraphicsScene):
+        return scene
+    return shiboken6.wrapInstance(shiboken6.getCppPointer(scene)[0], QtWidgets.QGraphicsScene)
+
+
+def views():
+    """The graphics items of the two views, the one with fewer lines first."""
+    scene = sheet()
+    found = [(len(i.childItems()), n, i) for n, i in enumerate(scene.items() if scene else [])]
+    return [item for count, _n, item in sorted(found, key=lambda f: f[:2]) if count > 100]
+
+
+def groups():
+    """How many graphics items each of the two views has."""
+    return [len(item.childItems()) for item in views()]
 
 
 h_sheet.done = lambda: len(groups()) == 2
@@ -369,6 +383,47 @@ def h_look():
         times[1] / times[0] < 2.0 * many / few or not built("2026/12/29"),
         said,
     )
+
+
+def h_line():
+    """A line, a circle and an arc more: what was there stays, and it looks as if all was drawn again."""
+    view, item = App.ActiveDocument.View1, views()[1]
+    mark = 0x46180
+
+    def look():
+        place = item.sceneBoundingRect()
+        picture = QtGui.QImage(900, 900, QtGui.QImage.Format_RGB32)
+        picture.fill(QtGui.QColor("white"))
+        painter = QtGui.QPainter(picture)
+        item.scene().render(painter, QtCore.QRectF(0, 0, 900, 900), place)
+        painter.end()
+        levels = collections.Counter(round(child.zValue(), 3) for child in item.childItems())
+        return bytes(picture.constBits()), levels
+
+    before, tags = look()[0], []
+    red = (1.0, 0.0, 0.0, 1.0)
+    for what, make in (
+        ("line", lambda: view.makeCosmeticLine(V(-15, -20, 0), V(12, 18, 0), 1, 0.7, red)),
+        ("circle", lambda: view.makeCosmeticCircle(V(0, 0, 0), 9, 2, 0.5, red)),
+        ("arc", lambda: view.makeCosmeticCircleArc(V(3, 3, 0), 14, 20, 200, 1, 0.5, red)),
+    ):
+        children = item.childItems()
+        for child in children:
+            child.setData(mark, True)
+        tags.append(make())
+        left = sum(bool(child.data(mark)) for child in item.childItems())
+        said = "%d of %d are left" % (left, len(children))
+        h.check(
+            "H a %s more is drawn alone" % what,
+            left > 0.9 * len(children) or not built("2026/12/29 22:19"),
+            said,
+        )
+        now = look()
+        view.requestPaint()
+        h.check("H with the %s more: as if all was drawn again" % what, now == look())
+    h.check("H they are to be seen", now[0] != before)
+    for tag in tags:
+        view.removeCosmeticEdge(tag)  # (gone from the sheet with the next computing of the view)
 
 
 def i_save():
@@ -1081,7 +1136,7 @@ def windows():
 def p_labels():
     from pivy import coin
 
-    if not built("2026/12/29 20:55"):
+    if not built("2026/12/29 21:00"):
         return
     App.newDocument("Labels")
     view = Gui.ActiveDocument.ActiveView
@@ -1173,6 +1228,7 @@ h.run(
         g_box,
         h_sheet,
         h_look,
+        h_line,
         i_save,
         i_opened,
         j_save,

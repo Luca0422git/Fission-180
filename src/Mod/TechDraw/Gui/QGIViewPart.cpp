@@ -20,6 +20,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
 #include <QPainterPath>
 #include <QKeyEvent>
 #include <cstdio>
@@ -276,14 +277,19 @@ void QGIViewPart::draw()
     }
 
     drawViewPart();
+    drawDecorations();
+
+    prepareGeometryChange();
+}
+
+void QGIViewPart::drawDecorations()
+{
     drawAllHighlights();
     drawBreakLines();
     drawMatting();
     //this is old C/L
     drawCenterLines(true);//have to draw centerlines after border to get size correct.
     drawAllSectionLines();//same for section lines
-
-    prepareGeometryChange();
 }
 
 void QGIViewPart::drawViewPart()
@@ -408,11 +414,80 @@ void QGIViewPart::drawAllFaces(void)
 
 void QGIViewPart::drawAllEdges()
 {
+    drawEdgesFrom(0);
+}
+
+// FISSION180: core-patches.md #60
+QGIViewPart::Drawn QGIViewPart::whatToDraw(TechDraw::DrawViewPart* viewPart)
+{
+    Drawn now {viewPart->getEdgeGeometry(), viewPart->getVertexGeometry(), viewPart->getFaceGeometry(), {}};
+    for (const auto* format : viewPart->GeomFormats.getValues()) {
+        now.looks.emplace_back(format, format->m_format);
+    }
+    for (const auto* line : viewPart->CenterLines.getValues()) {
+        now.looks.emplace_back(line, line->m_format);
+    }
+    for (const auto* edge : viewPart->CosmeticEdges.getValues()) {
+        now.looks.emplace_back(edge, edge->m_format);
+    }
+    return now;
+}
+
+// The geometry is made anew when the view is computed, so the same edges, points and faces mean the
+// same view. How a line looks can be changed in place.
+bool QGIViewPart::onlyOneAdded(const Drawn& before, const Drawn& now)
+{
+    auto sameLook = [](const auto& one, const auto& other) {
+        const TechDraw::LineFormat& a = one.second;
+        const TechDraw::LineFormat& b = other.second;
+        return one.first == other.first && a.getStyle() == b.getStyle() && a.getWidth() == b.getWidth()
+            && a.getColor() == b.getColor() && a.getVisible() == b.getVisible()
+            && a.getLineNumber() == b.getLineNumber();
+    };
+    return !before.edges.empty() && now.edges.size() == before.edges.size() + 1
+        && std::equal(before.edges.begin(), before.edges.end(), now.edges.begin())
+        && now.vertexes == before.vertexes && now.faces == before.faces
+        && now.looks.size() == before.looks.size() + 1
+        && std::equal(before.looks.begin(), before.looks.end(), now.looks.begin(), sameLook);
+}
+
+bool QGIViewPart::drawAddedEdge(int iEdge)
+{
+    auto* viewPart(dynamic_cast<TechDraw::DrawViewPart*>(getViewObject()));
+    if (!viewPart || !viewPart->hasGeometry() || !getViewProvider(viewPart) || !isVisible() || !scene()) {
+        return false;
+    }
+    auto* doc = viewPart->getDocument();
+    if (!doc || doc->testStatus(App::Document::Status::Restoring)) {
+        return false;
+    }
+    const Drawn now = whatToDraw(viewPart);
+    if (now.edges.size() != size_t(iEdge) + 1 || !onlyOneAdded(m_drawn, now)) {
+        return false;
+    }
+
+    prepareGeometryChange();
+    removeDecorations();
+    {
+        m_rectWhileDrawing = boundingRect();
+        const auto drawn = qScopeGuard([this] { m_rectWhileDrawing.reset(); });
+        drawEdgesFrom(iEdge);
+    }
+    drawDecorations();
+    prepareGeometryChange();
+
+    QGIView::updateView(true);
+    return true;
+}
+
+void QGIViewPart::drawEdgesFrom(int first)
+{
     // dvp and vp already validated
     auto dvp(static_cast<TechDraw::DrawViewPart*>(getViewObject()));
     auto vp = static_cast<ViewProviderViewPart*>(getViewProvider(getViewObject()));
 
     const TechDraw::BaseGeomPtrVector& geoms = dvp->getEdgeGeometry();
+    m_drawn = whatToDraw(dvp);  // FISSION180: #60
     if (geoms.empty()) {
         return;
     }
@@ -430,9 +505,9 @@ void QGIViewPart::drawAllEdges()
         return *pen;
     };
 
-    auto itGeom = geoms.begin();
+    auto itGeom = geoms.begin() + first;
     QGIEdge* item{};
-    for (int iEdge = 0; itGeom != geoms.end(); itGeom++, iEdge++) {
+    for (int iEdge = first; itGeom != geoms.end(); itGeom++, iEdge++) {
         bool showItem = true;
         if (!showThisEdge(*itGeom)) {
             continue;
@@ -674,6 +749,7 @@ QGIFace* QGIViewPart::drawFace(TechDraw::FacePtr f, int idx)
 //note this triggers scene selectionChanged signal if vertex/edge/face is selected
 void QGIViewPart::removePrimitives()
 {
+    m_drawn = {};  // FISSION180: #60
     QList<QGraphicsItem*> children = childItems();
     MDIViewPage* mdi = getMDIViewPage();
     if (mdi) {
