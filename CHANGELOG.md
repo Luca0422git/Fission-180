@@ -39,6 +39,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
   the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
+- **On a design with many bodies** the Hole dialog shows sooner, and a Coil follows a typed value sooner.
 - **Showing or hiding a part, and Isolate,** no longer make the next step in an assembly slow.
 - **Opening a design with a step that cannot be built** no longer tries that step again each time, and `Ctrl+Z` after Finish Sketch builds nothing.
 - **Deleting a sketch or a step that much is built on** builds each step behind it once, not twice, and its Undo builds much less.
