@@ -43,7 +43,7 @@ tool's box gets them through the 3D view, as the pad's.
 """
 
 from . import vr_keypad_core as core
-from . import vr_look
+from . import vr_look, vr_paint
 from . import vr_panels as vp
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -76,6 +76,12 @@ _ROLES = {
     "equals": ("accent", 255),
     "text": ("panel_text", 255),
 }
+
+
+def _key_box(rect):
+    """A key's place in the picture (pixels), from its place in metres."""
+    x, y, w, h = rect
+    return QtCore.QRectF(x * PX_PER_M, y * PX_PER_M, w * PX_PER_M, h * PX_PER_M)
 
 
 def _colour(name):
@@ -482,14 +488,20 @@ class Layer:
     # -- the picture ------------------------------------------------------------------------------
     def _paint(self):
         text = field_text(self.field) if self.field is not None else ""
-        look = (text, self.lit, self.down)
-        if look == self._painted:
+        look = text
+        lit = {label: (label == self.lit, label == self.down) for label in (self.lit, self.down) if label is not None}
+        if (look, lit) == self._painted:
             return
-        self._painted = look
-        self.panel.paint(lambda painter, w, h: self._draw(painter, w, h, text))
+        places = None
+        if self._painted is not None and self._painted[0] == look:  # only the keys that light up or go out
+            changed = {label for label, _on in set(lit.items()) ^ set(self._painted[1].items())}
+            places = [_key_box(rect).adjusted(-2, -2, 2, 2) for label, rect in self._keys if label in changed]
+        self._painted = (look, lit)
+        self.panel.paint(lambda painter, w, h: self._draw(painter, w, h, text), places)
 
     def _draw(self, painter, w, h, text):
         s = PX_PER_M
+        wanted = vr_paint.in_clip(painter)
         painter.setPen(QtCore.Qt.NoPen)
         painter.setBrush(_colour("pad"))
         painter.drawRoundedRect(QtCore.QRectF(0, 0, w, h), 0.008 * s, 0.008 * s)
@@ -503,7 +515,9 @@ class Layer:
         shown = painter.fontMetrics().elidedText(text, QtCore.Qt.ElideLeft, int(dw - 16))
         painter.drawText(QtCore.QRectF(dx + 8, dy, dw - 16, dh), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignRight, shown)
         for label, (x, y, kw, kh) in self._keys:
-            rect = QtCore.QRectF(x * s, y * s, kw * s, kh * s)
+            rect = _key_box((x, y, kw, kh))
+            if not wanted(rect.adjusted(-2, -2, 2, 2)):
+                continue
             if label == core.ENTER:
                 colour = "equals"
             elif label == core.FORMULA:
