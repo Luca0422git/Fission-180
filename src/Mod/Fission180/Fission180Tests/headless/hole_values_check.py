@@ -125,8 +125,41 @@ def place():
     App.closeDocument(doc.Name)
 
 
+def met():
+    """Whether a hole meets the part is seen from its wall, without measuring the part (1.2 s of opening the dialog on a
+    big part); only where there is none to see is the part measured."""
+    from fission180 import shape_checks
+
+    asked, volume = [], shape_checks.volume
+    shape_checks.volume = lambda shape: asked.append(1) or volume(shape)
+    try:
+        for what, options, sees in (
+            ("simple", {"diameter": 6.0}, True),
+            ("counterbore", {"diameter": 6.0, "hole_type": "counterbore"}, True),
+            ("deeper than the part", {"diameter": 6.0, "extent": "all"}, True),
+        ):
+            doc, body, step = _drill(options)
+            del asked[:]
+            _print(not hole.misses(step) and bool(asked) != sees, "%s: it meets the part, %d measured" % (what, len(asked)))
+            # another hole beside it, over nothing, then in the first one (its wall is there: nothing is taken away)
+            top = "Face%d" % (max(range(len(step.Shape.Faces)), key=lambda i: step.Shape.Faces[i].CenterOfMass.z) + 1)
+            for place, there in ((V(45, 20, 20), False), (V(90, 20, 20), True), (V(30, 20, 20), True)):
+                more = hole.make_single(body, step, top, place, {"diameter": 6.0, "extent": "distance", "depth": 5.0})
+                doc.recompute()
+                hole.move_to(more, (place.x, place.y))  # (made beside the part, it starts at its rim)
+                doc.recompute()
+                _print(hole.misses(more) == there, "%s, one at X %d: misses %s" % (what, place.x, there))
+                for name in (more.Name, hole.profile_sketch(more).Name):
+                    doc.removeObject(name)
+                body.Tip = step
+                doc.recompute()
+            App.closeDocument(doc.Name)
+    finally:
+        shape_checks.volume = volume
+
+
 def main():
-    for part in (values, tapers, place):
+    for part in (values, tapers, place, met):
         try:
             part()
         except Exception as exc:

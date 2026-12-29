@@ -2003,12 +2003,42 @@ def formulas_of(hole, options):
     return found
 
 
+def _walls(faces):
+    """[(a point of its axis, the axis, radius)] of the round ones."""
+    found = [face.Surface for face in faces if face.Surface.TypeId == "Part::GeomCylinder"]
+    return [(wall.Center, wall.Axis, wall.Radius) for wall in found]
+
+
+def _wall_there(hole):
+    """True when the part has a new round wall around one of the hole's centres: the hole met it. (False says nothing.)"""
+    gone, new = shape_checks.changed_faces(hole.BaseFeature.Shape, hole.Shape)
+    old = _walls(gone)  # (a wall that was there and is another face now is none of the hole's)
+    walls = [w for w in _walls(new) if not any(abs(w[2] - o[2]) < 1e-6 and _off(o[0], w[0], w[1]) < 1e-6 for o in old)]
+    if not walls:
+        return False
+    body = owner_body(hole)
+    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    for centre, way in centres(hole):
+        for point, axis, _radius in walls:
+            point, axis = place.multVec(point), place.Rotation.multVec(axis)
+            if axis.cross(way).Length < 1e-6 and _off(centre, point, axis) < 1e-5:
+                return True
+    return False
+
+
+def _off(point, on, axis):
+    """How far `point` is from the line through `on` along `axis` (of length 1)."""
+    return (point - on).cross(axis).Length
+
+
 def misses(hole):
     """True when a computed hole takes nothing away from the part (it was moved off it)."""
     base = hole.BaseFeature
     try:
         if base is None or base.Shape.isNull() or hole.Shape.isNull():
             return False
+        if _wall_there(hole):
+            return False  # (measuring a big part twice took 1.2 s of opening the dialog, 0.6 s of each value typed)
         # (each shape's volume once: the part's stays the same while the dialog is open)
         before, grown = shape_checks.volume(base.Shape), shape_checks.grown(base.Shape, hole.Shape)
     except Exception:

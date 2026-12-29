@@ -5,7 +5,7 @@ takes the wrong turn at the touching point, and the solid has a fault in it: rig
 file fail on it. Such a step keeps its pieces instead. Looked at right after each compute of an Extrude of several
 areas, before the steps that stand on it are computed. No Qt."""
 
-from itertools import chain
+from . import shape_checks
 
 KINDS = ("PartDesign::Pad", "PartDesign::Pocket")
 _busy = set()
@@ -17,18 +17,8 @@ def _new_faces_sound(shape, base):
     first step, when a face has a fault, or when the faces leave a gap."""
     if base is None or base.Shape.isNull() or not all(shell.isClosed() for shell in shape.Shells):
         return False
-    old, new = base.Shape.Faces, []
-    kept, at = [False] * len(old), 0
-    # (Most faces are those of the step before, and in its order: only the others are measured. isPartner, not isSame:
-    # FreeCAD gives them another location object with each step, and whether a face is sound does not depend on it.)
-    for face in shape.Faces:
-        for i in chain(range(at, len(old)), range(at)):
-            if face.isPartner(old[i]):
-                kept[i], at = True, i + 1
-                break
-        else:
-            new.append(face)
-    before = {_look_of(face) for face, stays in zip(old, kept) if not stays} if new else ()
+    gone, new = shape_checks.changed_faces(base.Shape, shape)  # (only those are measured)
+    before = {_look_of(face) for face in gone} if new else ()
     return all(_look_of(face) in before or face.isValid() for face in new)
 
 
