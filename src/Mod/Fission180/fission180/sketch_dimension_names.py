@@ -226,10 +226,20 @@ def _others_top(sketch):
     return top
 
 
+def _all_kept(sketch):
+    """names(sketch) when every dimension has its name (the rest of the design has no say in it
+    then), or None. Each curve drawn asked for the names of all 274 sketches of a design."""
+    found, kept = _work_out(sketch)
+    return found if kept == (_stored(sketch) or {}) else None
+
+
 def names(sketch):
     """{constraint index: name} of the sketch's dimensions (named, kept, or the name each
     would be kept under now)."""
     try:
+        found = _all_kept(sketch)
+        if found is not None:
+            return found
         return doc_names(sketch.Document).get(sketch.Name, {})
     except Exception:
         return _work_out(sketch)[0]
@@ -248,6 +258,8 @@ def keep(sketch, old=False, top=None):
     design is not marked as changed by it. Never raises."""
     try:
         stored = _stored(sketch)
+        if stored is not None and _all_kept(sketch) is not None:
+            return False
         if top is None:
             top = _others_top(sketch)
         _out, wanted = _work_out(sketch, top, old)

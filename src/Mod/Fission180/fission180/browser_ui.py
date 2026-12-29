@@ -18,7 +18,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import body_visibility
+from . import body_visibility, busy
 from . import transactions
 from . import _remember, browser_core as core, direct_features_ui
 from . import commands, components, deleted_need, doc_epoch, hover_ghost, selectable, theme
@@ -1937,7 +1937,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             _follow_active(self._doc)
             sig = core.signature(tree)
             if key is not None:
-                self._gate.done(key)
+                self._gate.done(key, time.monotonic() - started)
             if sig != self._sig or force:
                 self._sig = sig
                 self._tree = tree
@@ -2407,6 +2407,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return None
         return self._doc.getObject(node["object"]) if self._doc and node["object"] else None
 
+    @busy.says(lambda self, node, visible, refresh=True: "Showing" if visible else "Hiding")
     def _set_visible(self, node, visible, refresh=True):
         node = _with_children(self._tree, node)  # (vex: a row's item keeps no children)
         if any(n["kind"] == "form_body" for n in core.walk(node)):  # (the open form's bodies)
@@ -2453,6 +2454,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             pass
         return bool(node["visible"])
 
+    @busy.says(lambda self, nodes, visible: "Showing" if visible else "Hiding")
     def _set_visible_rows(self, nodes, visible):
         """Show / Hide (or an eye) on several selected rows: each takes `visible`, the new
         state of the row clicked (Fusion). Rows already that way are left alone (a hidden
@@ -2636,6 +2638,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         components.activate_body(body)  # and its component
         self._refresh_soon()
 
+    @busy.says("Activating the component")
     def activate_component(self, component):
         """Make a component (None: the root) the active one: new work goes there."""
         if not commands.finish_open_dialog():  # a command keeps the component it started in
@@ -3381,6 +3384,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         components_ui.create_from_bodies(self._doc, bodies)
         self.refresh(force=True)
 
+    @busy.says("Isolating")
     def _isolate(self, obj, nodes=()):
         """Isolate the row's body or component, or every selected body and component when it
         is one of several selected: everything else hides (Exit Isolate shows it again)."""
@@ -3405,6 +3409,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             found = [obj]
         return found
 
+    @busy.says("Isolating")
     def _isolate_many(self, targets):
         """components_ui.isolate for several bodies / components at once: what none of them
         keeps (not one of them, above or inside one) hides."""
@@ -3430,6 +3435,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         components_ui.ISOLATE_TARGETS[doc.Name] = [t.Name for t in targets]
         log("%d isolated (%d hidden)" % (len(targets), len(hidden)))
 
+    @busy.says("Showing everything again")
     def _unisolate(self):
         from . import components_ui
 
@@ -3463,6 +3469,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         browser_more_ui.show_all_components(self._doc)
         self.refresh(force=True)
 
+    @busy.says(lambda self, kind, visible: "Showing" if visible else "Hiding")
     def _show_all(self, kind, visible):
         from . import components_ui
 

@@ -342,7 +342,7 @@ class Canvas:
         return chosen or render.picture_file(doc)
 
     def tick(self):
-        from . import render_ui
+        from . import orbit_ui, render_ui
 
         if self is not _NOW[0] and _NOW[0] is not None:
             return
@@ -374,20 +374,23 @@ class Canvas:
             return
         self.bar.show()
         camera, size, scene, place, key = self._asked(doc)
-        if place != self._place:  # (turning: the ordinary view shows, the processor is free)
+        turning = orbit_ui.turning()  # (held still too, until let go: the pivot's dot shows in that view)
+        if place != self._place or turning:  # (turning: the ordinary view shows, the processor is free)
             self._place = place
             self.picture.hide()
         if key != self._seen:
             if self._seen is not None:
                 self.live._stop_work()
             self._seen, self._since = key, now
+        if turning:
+            self._since = now
         if key != self._shown and now - self._since >= VIEW_REST:
             self._shown = key
             self.live.show(camera, size, scene, self.surroundings(doc))
         if self.touched is not None and now - self.touched >= DESIGN_REST:
             self.touched = None
             self.live.design_changed()
-        if key == self._shown and self.touched is None:
+        if key == self._shown and self.touched is None and not turning:
             if self.live.poll():
                 self.picture.show_pixels(self.live.pixels)
                 self.bar.raise_()

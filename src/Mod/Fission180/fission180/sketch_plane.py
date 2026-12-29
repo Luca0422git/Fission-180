@@ -75,8 +75,7 @@ def _place_for(sketch, target):
         own = _own_twin(body, target[0])
         target = (own, "") if own is not None else target
     point = sketch_ui._face_point(target)
-    shown = sketch_ui._earliest(target, point, same_outline=True)
-    hang = sketch_ui._earliest(target, point)
+    hang, shown = sketch_ui._earliest_both(target, point)
     if not _comes_before(sketch, hang[0]):
         raise PlaneRefused(
             "%s comes after %s in the timeline. Pick a plane or face that is there before the "

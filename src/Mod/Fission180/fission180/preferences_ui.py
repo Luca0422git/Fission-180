@@ -263,6 +263,10 @@ def _apply(kind):
 
             view_effects.try_again("samples")  # (chosen by hand)
             display_ui.apply_all()
+        elif kind == "working":  # the line that says what Fission 180 is doing
+            from . import busy
+
+            busy.install()
         elif kind == "components":  # Active component visibility (components-2)
             from . import component_look
 

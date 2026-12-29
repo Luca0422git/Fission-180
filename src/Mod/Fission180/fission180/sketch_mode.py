@@ -35,7 +35,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, theme, warn
+from . import busy, log, theme, warn
 from . import sketch_geometry, sketch_point_first, sketch_rings, sketch_solved
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
@@ -997,7 +997,8 @@ def _start(sketch):
 
         # the design as it is at the sketch's place, never the step it hangs on (a sketch
         # opened by FreeCAD's own commands still had "Show support" on)
-        sketch_ui.show_design_at(sketch)
+        if not sketch_ui.design_shown(sketch):
+            sketch_ui.show_design_at(sketch)
     except Exception as exc:
         warn("sketch mode: %s" % exc)
     try:
@@ -5217,6 +5218,7 @@ def _sides_label():
     return None
 
 
+@busy.says("Finishing the sketch")
 def finish_sketch():
     """Fusion's Finish Sketch: works with a drawing tool running or a value being typed
     (the typed value is kept). False when no sketch is open."""

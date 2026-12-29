@@ -39,7 +39,9 @@ at most every progress.PUMP_EVERY seconds, pump() lets the window live for a mom
 
 What it cannot do: one long OpenCASCADE call (a boolean, isValid() of 3,000 faces) is not
 Python and cannot be split: the window waits for it (Windows may show "Not responding" if it
-takes over 5 s). Re-entrancy checked (docs/fission180/sessions/ai-speed.md lists each one):
+takes over 5 s). The line is there all the same: busy.py's small program beside the window shows
+it from the call's first moment, and goes on counting over the bar when the bar stands still.
+Re-entrancy checked (docs/fission180/sessions/ai-speed.md lists each one):
 a pump never runs inside a pump, nor inside a recompute (progress.set_guard), nor while a
 modal question of the call is open (its own loop; no step() is called meanwhile); the
 bridge's pump and the chat's are timers (postponed) and refuse a second call anyway.
@@ -51,7 +53,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from .. import log, warn
+from .. import busy, busy_look, log, warn
 from ..compat import QtCore, QtGui, QtWidgets
 from . import progress
 
@@ -60,6 +62,7 @@ STOP_NAME = "Fission180AIWorkingStop"
 UNDO_ICON = "qa_undo"  # the icon of the Undo button in the bar at the top (ribbon_ui)
 PANEL_STOP_NAME = "Fission180AIActivityStop"
 PUMP_MS = 50  # at most this long in one look at the window
+RING_SHARE = 20  # the ring rests so many times as long as drawing it took
 REFUSED_SHOW_S = 2.5  # how long the line says a click was refused
 TEST_TICK = None  # tests: function(call) run at every pump, while input is filtered
 TRACE = bool(os.environ.get("FISSION180_ALIVE_TRACE"))  # log every input event's fate
@@ -70,6 +73,8 @@ _state = {
     "bar": None,
     "pumping": False,
     "call": None,
+    "ring_turned": False,  # since the window last lived
+    "ring_next": 0.0,  # when it may turn again
     "cursor": False,  # the busy cursor is ours to take back
     "refused_at": 0.0,  # when a click outside Stop was last dropped
     "stats": None,  # per call: paints, timers held, inputs dropped, pumps (tests read it)
@@ -375,6 +380,44 @@ def _defer_zero():
 
 
 # -- the working line ------------------------------------------------------------------------------
+def _back():
+    from .. import theme
+
+    return QtGui.QColor(theme.CHROME)
+
+
+class _Words(QtWidgets.QLabel):
+    """Opaque, as the ring: what changes in the line all the time must not make Qt draw what lies
+    under it, too. That is the 3D view, and it takes a second in a big design."""
+
+    def __init__(self):
+        super().__init__("")
+        self.setAttribute(QtCore.Qt.WA_OpaquePaintEvent, True)
+
+    def paintEvent(self, event):
+        painter = QtGui.QPainter(self)
+        painter.fillRect(self.rect(), _back())
+        painter.end()
+        super().paintEvent(event)
+
+
+class _Ring(QtWidgets.QWidget):
+    """The turning ring of every such line (busy_look.py)."""
+
+    def __init__(self):
+        super().__init__()
+        self.setAttribute(QtCore.Qt.WA_OpaquePaintEvent, True)
+        self.setFixedSize(busy_look.RING, busy_look.RING)
+
+    def paintEvent(self, _event):
+        from .. import theme
+
+        painter = QtGui.QPainter(self)
+        painter.fillRect(self.rect(), _back())
+        busy_look.ring(QtCore, QtGui, painter, theme.ACCENT, 0, 0, time.monotonic())
+        painter.end()
+
+
 class WorkingBar(QtWidgets.QFrame):
     """The working line over the 3D view, with Stop."""
 
@@ -383,9 +426,11 @@ class WorkingBar(QtWidgets.QFrame):
         self.setObjectName(BAR_NAME)
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         row = QtWidgets.QHBoxLayout(self)
-        row.setContentsMargins(12, 6, 6, 6)
-        row.setSpacing(10)
-        self.label = QtWidgets.QLabel("")
+        row.setContentsMargins(busy_look.LEFT, 6, 6, 6)
+        row.setSpacing(busy_look.GAP)
+        self.ring = _Ring()
+        row.addWidget(self.ring)
+        self.label = _Words()
         self.label.setObjectName("Fission180AIWorkingText")
         row.addWidget(self.label, 1)
         self.stop_button = QtWidgets.QPushButton("Stop")
@@ -476,6 +521,10 @@ def _show_line(status):
                 QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.BusyCursor)
                 _state["cursor"] = True
         bar.raise_()
+        if time.monotonic() >= _state["ring_next"]:
+            bar.ring.update()
+            _state["ring_turned"] = True
+        busy.refresh()
         if stats is not None and (not stats["lines"] or stats["lines"][-1] != text):
             stats["lines"].append(text)
             del stats["lines"][:-50]
@@ -496,6 +545,7 @@ def _hide_line():
         bar = _state["bar"]
         if bar is not None:
             bar.hide()
+        busy.refresh()
     except RuntimeError:
         pass
     if _state["cursor"]:
@@ -524,13 +574,18 @@ def pump(call):
         return
     if status["seconds"] >= progress.SHOW_AFTER or status.get("stopping"):
         _show_line(status)
+    busy.ai_line(status)  # (and that the window's thread lives: busy's own timer waits, too)
     _state["pumping"] = True
     try:
         stats = _state["stats"]
         if stats is not None:
             stats["pumps"] += 1
         flags = QtCore.QEventLoop.AllEvents | QtCore.QEventLoop.ExcludeSocketNotifiers
+        began = time.monotonic()
         QtWidgets.QApplication.processEvents(flags, PUMP_MS)
+        if _state["ring_turned"]:  # (where the window is slow to draw it turns less often: 5 % of the time)
+            now = time.monotonic()
+            _state.update(ring_turned=False, ring_next=now + RING_SHARE * (now - began))
         if TEST_TICK is not None:
             try:
                 TEST_TICK(call)

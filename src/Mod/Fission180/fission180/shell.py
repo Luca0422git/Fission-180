@@ -389,6 +389,8 @@ def _enable():
     _safely(lambda: __import__("fission180.dialog_fit").dialog_fit.enable())
     # Fission 180's own title bar: the window buttons in the top row (Preferences > Title bar).
     _safely(lambda: __import__("fission180.titlebar_ui").titlebar_ui.enable())
+    # "Opening Drone (12 s)": what Fission 180 is doing while its window cannot answer.
+    _safely(lambda: __import__("fission180.busy").busy.install())
     log("interface on")
 
 
@@ -407,6 +409,7 @@ def _disable():
         timeline_ui.off()
         return
     for step in (
+        lambda: __import__("fission180.busy").busy.uninstall(),
         lambda: __import__("fission180.titlebar_ui").titlebar_ui.disable(),
         lambda: __import__("fission180.dialog_fit").dialog_fit.disable(),
         lambda: __import__("fission180.home_ui").home_ui.disable(),

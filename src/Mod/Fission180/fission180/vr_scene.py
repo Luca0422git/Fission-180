@@ -732,10 +732,11 @@ class Scene:
                         shift.node.enableNotify(note)
                     continue
                 if isinstance(entry[0], _Band):
+                    from . import handle_look
+
                     band, note = entry
                     try:
-                        for field in band.fields:
-                            field.setIgnored(True)
+                        handle_look.band_off(band.fields)
                     finally:
                         band.node.enableNotify(note)
                     continue

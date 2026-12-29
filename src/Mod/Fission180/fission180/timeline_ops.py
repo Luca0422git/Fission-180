@@ -16,7 +16,7 @@ import re
 
 import FreeCAD as App
 
-from . import failed_steps, shape_id, step_makers
+from . import busy, failed_steps, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
 
@@ -210,6 +210,8 @@ def settle(doc):
             _clear_empty_bodies(doc)
             remember_references(doc)
             failed_steps.rest(red.values())  # (tried again when something about them changes)
+            for body in bodies(doc):
+                rest_empty_body(body)
         follow_mesh_steps(doc)  # after an undo, a step added or deleted: mesh steps' sides
     finally:
         _settling.discard(doc.Name)
@@ -540,21 +542,36 @@ def _passed_already(obj):
     it: a design with one red step stood still for that after every change of anything.)"""
     try:
         base, now = getattr(obj, "BaseFeature", None), obj.Shape
+        kept = _PASSED.get(obj.Document.Name, {}).get(obj.Name)
+        new = failed_steps.was_tried(obj) and not failed_steps.from_file(obj)
         if base is None or base.Shape.isNull():
-            return now.isNull()
+            return now.isNull() and not (new and kept is None)
         before = base.Shape
         if now.isNull():
             return False
-        kept = _PASSED.get(obj.Document.Name, {}).get(obj.Name)
-        if kept is not None and kept[0].isSame(before) and kept[1].isSame(now):
+        known = kept is not None and kept[0].isSame(before)
+        if known and kept[1].isSame(now):
             return True
         # (a design opened, an undo: other shapes for FreeCAD, the same geometry)
         if not _same_geometry(now, before):
+            return False
+        if new and not known:
+            # It failed now and gave itself the shape before it, as Fission 180's own steps do: what stands
+            # on it and the body still have what it made before (FreeCAD leaves them out, and unmarked)
             return False
         _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (before, now)
         return True
     except Exception:
         return False
+
+
+def _built(doc):
+    """What the steps that hold again were given while they were in error is forgotten."""
+    passed = _PASSED.get(doc.Name)
+    for name in list(passed or ()):
+        obj = doc.getObject(name)
+        if obj is None or "Invalid" not in obj.State:
+            del passed[name]
 
 
 def _pass_on(obj):
@@ -575,6 +592,7 @@ def _pass_on(obj):
             _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (base.Shape, obj.Shape)
         else:
             obj.Shape = Part.Shape()
+            _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (obj.Shape, obj.Shape)
     except Exception:
         pass
     _adds_nothing(obj)
@@ -663,13 +681,29 @@ def _pass_through_body(body, every, red):
     return waiting
 
 
+def _nothing_left(body):
+    """The last step of `body` has no solid: every step suppressed, or the first one in error."""
+    tip = getattr(body, "Tip", None)
+    return tip is not None and tip.Shape.isNull()
+
+
+def rest_empty_body(body):
+    """A body with nothing left has nothing to compute until its last step is computed again (FreeCAD
+    computes the body after it). Its last step at rest does not hold it back any more, so FreeCAD would
+    compute it with each recompute and tell the person "Tip shape is empty" each time."""
+    try:
+        if _to_do(body) and body.TypeId == "PartDesign::Body" and _nothing_left(body) and not _to_do(body.Tip):
+            body.purgeTouched()
+    except Exception:
+        pass
+
+
 def _clear_empty_bodies(doc):
     """A body whose last step has no solid (everything suppressed) fails in FreeCAD
     and keeps showing its old shape; Fusion shows nothing. Empty it."""
     for body in bodies(doc):
-        tip = getattr(body, "Tip", None)
         try:
-            if tip is not None and tip.Shape.isNull() and not body.Shape.isNull():
+            if _nothing_left(body) and not body.Shape.isNull():
                 import Part
 
                 body.Shape = Part.Shape()
@@ -699,7 +733,25 @@ class RecomputeGuard:
 
     def slotChangedObject(self, obj, prop):
         try:
+            if prop == "_GroupTouched":  # (something in it was hidden or shown)
+                rest_empty_body(obj)
+                return
             failed_steps.changed(obj, prop)
+        except Exception:
+            pass
+
+    def slotCommitTransaction(self, doc):
+        self._done(doc)
+
+    def slotUndoDocument(self, doc):
+        self._done(doc)
+
+    def slotRedoDocument(self, doc):
+        self._done(doc)
+
+    def _done(self, doc):
+        try:
+            failed_steps.done(doc)
         except Exception:
             pass
 
@@ -718,6 +770,7 @@ class RecomputeGuard:
     def slotRecomputedDocument(self, doc):
         try:
             failed_steps.recomputed(doc)
+            _built(doc)
         except Exception:
             pass
         try:
@@ -1104,14 +1157,19 @@ def steps(doc):
 
 
 def step_order(doc):
-    """Names of the timeline's steps in the timeline's order (timeline()'s merge, without
-    reading each step's state: cheap enough to run before every recompute)."""
+    """Names of the timeline's steps in the timeline's order."""
+    return [name for name, _body in placed(doc)]
+
+
+def placed(doc):
+    """[(step's name, its body's name or None)] in the timeline's order (timeline()'s merge,
+    without reading each step's state: cheap enough to run before every recompute)."""
     rows = []
     for obj, body in steps(doc):
         rows.append(
             {"name": obj.Name, "body": body.Name if body is not None else None, "key": _key(obj)}
         )
-    return [r["name"] for r in core.merge(rows)]
+    return [(r["name"], r["body"]) for r in core.merge(rows)]
 
 
 def _objects_in(value):
@@ -1540,7 +1598,7 @@ def _from_text(sketch, what):
     """The constraints (from 0) FreeCAD's saved reason names ("conflicting constraints:9\\n,
     13"): a design just opened has not been solved, so the solver's own lists are empty and
     its raw text, which counts from 1, was shown (2026-12-22)."""
-    found = re.search(what + r" constraints?:?\s*(\d[\d\s,]*)", str(sketch.getStatusString()))
+    found = re.search(what + r" constraints?:?\s*(\d[\d\s,]*)", str(failed_steps.why(sketch)))
     return _from_zero(re.findall(r"\d+", found.group(1))) if found else []
 
 
@@ -2620,6 +2678,7 @@ def _label(doc, name):
 
 
 # -- history marker --------------------------------------------------------------------
+@busy.says("Moving the timeline marker")
 def roll(doc, tips, title="Roll History Marker", before=None):
     """Set the bodies' Tips (the history marker), one undo step; ``before``: the step
     right after the marker when it stands before a sketch/plane."""
@@ -3229,6 +3288,7 @@ def _note_suppressed(obj, info):
         obj.purgeTouched()
 
 
+@busy.says("Suppressing or unsuppressing steps")
 @_picks_paused
 def suppress(doc, names):
     """Suppress steps and, like Fusion, the steps that depend on them, as one undo
@@ -3556,6 +3616,7 @@ def _attached_to(obj, gone):
     return any(o.Name in gone for o in _objects_in(support))
 
 
+@busy.says("Deleting")
 @_picks_paused
 def delete(doc, names):
     """Delete steps, one undo step. Later steps keep working where possible: the
@@ -3743,6 +3804,7 @@ def _columns_go(doc):
     configurations.forget_deleted(doc)
 
 
+@busy.says("Deleting")
 def delete_bodies(doc, names, transaction=True):
     """Delete bodies with everything in them (Fusion: Delete on a body). Sketches of
     other bodies that sat on their faces stay where they were, with a warning.
@@ -3889,6 +3951,7 @@ def plan(doc, name, slot):
     return core.plan_move(timeline(doc), name, slot)
 
 
+@busy.says("Moving a step in the timeline")
 @_picks_paused
 def move(doc, name, slot):
     """Move a step to ``slot`` of the timeline. Raises TimelineError with the reason
@@ -4028,6 +4091,7 @@ def plan_group(doc, gid, slot):
     return core.plan_group_move(timeline(doc), gid, slot)
 
 
+@busy.says("Moving a group in the timeline")
 @_picks_paused
 def move_group(doc, gid, slot):
     """Move a whole timeline group to ``slot`` (Fusion drags a collapsed group as one item):
@@ -4609,6 +4673,7 @@ def rename_group(doc, gid, text):
     return True
 
 
+@busy.says("Suppressing or unsuppressing steps")
 def suppress_many(doc, names, on):
     """Suppress/unsuppress several steps (a group) as one undo step."""
     names = [n for n in names if doc.getObject(n) is not None]

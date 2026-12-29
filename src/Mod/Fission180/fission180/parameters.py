@@ -2845,7 +2845,9 @@ def _problems(obj, signs=None, typed=None, empty=None):
     if "Invalid" in state or "Error" in state:
         if obj.TypeId == "Sketcher::SketchObject":
             try:
-                failed = "solving the sketch failed" in obj.getStatusString().lower()
+                from . import failed_steps
+
+                failed = "solving the sketch failed" in failed_steps.why(obj).lower()
             except Exception:
                 failed = False
             if failed:  # the solver found no solution (no conflict list to name)

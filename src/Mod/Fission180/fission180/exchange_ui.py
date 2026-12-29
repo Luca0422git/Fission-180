@@ -10,7 +10,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, components, log, ui_icon_path, warn
+from . import bodies, busy, commands, components, log, ui_icon_path, warn
 from . import exchange_core as core
 from .compat import QtCore, QtWidgets
 
@@ -88,6 +88,7 @@ def pick_open_file():
     return None
 
 
+@busy.says(lambda path: "Opening %s" % os.path.basename(str(path)))
 def open_file(path):
     """Open a design, or a STEP / IGES file as a new design with its components, or a KiCad / EAGLE design, or an STL /
     OBJ / 3MF file as a new design holding it as a mesh body (Fusion uploads such a file and
@@ -272,6 +273,7 @@ def insert_cad_file(path):
     return made[0]
 
 
+@busy.says(lambda paths, *_, **__: "Inserting %s" % (os.path.basename(paths[0]) if len(paths) == 1 else "%d files" % len(paths)))
 def insert_cad_files(paths, parent=None, place=True):
     """Insert several STEP / IGES files in one go (Fission 180: Fusion inserts one design at a
     time): one undo step, one component per file named after it (a file the design already

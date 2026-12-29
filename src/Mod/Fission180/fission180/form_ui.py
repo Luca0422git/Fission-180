@@ -12,7 +12,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import numpy as np
 
-from . import form_analysis
+from . import busy, form_analysis
 from . import bodies, commands, form, form_draft, form_look, form_mouse, form_pick, hole_common, log, taskui, warn
 from . import form_cage as fc
 from . import form_tools as ft
@@ -379,6 +379,7 @@ def edit_step(step):
     sync()
 
 
+@busy.says("Finishing the form")
 def finish_form():
     session = current()
     if session is None or not commands.finish_open_dialog():

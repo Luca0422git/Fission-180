@@ -89,6 +89,8 @@ Picking:
 12. Python only, unless there is no Python route. A change to FreeCAD's own files needs a
     `FISSION180:` comment, an entry in `docs/fission180/core-patches.md`, **and** a Python-side
     fallback/workaround: core patches only reach the user with a full rebuild.
+13. Work that can take longer than a second says what it is: `with busy.doing("Exporting %s" % name):` or `@busy.says("...")`
+    (`busy.step("writing bodies", 3, 20)` inside it). A command's name, a dialog's OK and its preview are said already.
 
 ## Tests you must add
 
