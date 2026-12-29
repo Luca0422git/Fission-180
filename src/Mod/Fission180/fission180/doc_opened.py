@@ -11,6 +11,9 @@ so a timer can fire in the middle of the reading: the work waits for Restoring t
 the end of App.openDocument (doc_epoch.opening).
 Revert (Std_Revert: App.ActiveDocument.restore()) reads the file into the same design: no
 new design, no activation; its objects are made with Restoring on.
+Copies too are made with Restoring on (doc.copyObject writes them out and reads them in): Importing is on as
+well then, and off while a file is read. (Every paste was taken for a Revert until 2026-12-29: undo_fast's
+ledger was gone, and each Ctrl+Z after it built the whole design again.)
 
     doc_opened.on_opened(callback)   callback(doc) once a design is opened or reverted:
                                      at its activation, and once more a moment later (what
@@ -18,6 +21,8 @@ new design, no activation; its objects are made with Restoring on.
                                      when it was active before its file was read (no other
                                      design was open), once, a moment after the reading ends.
                                      Exceptions are logged.
+    doc_opened.on_copied(callback)   callback(doc, objs) a moment after copies of objects were made in it (a
+                                     paste, an insert): what a design just opened needs, for the copies alone.
     doc_opened.at_work(doc)          is some of that still to come?
 
 Episode (when to call back) is plain Python, unit tested (test_doc_opened.py).
@@ -26,6 +31,7 @@ Episode (when to call back) is plain Python, unit tested (test_doc_opened.py).
 from . import doc_epoch
 
 _callbacks = []
+_copied = []  # (of on_copied)
 _observer = {"app": None}
 
 
@@ -69,10 +75,12 @@ class Episode:
         return True
 
 
-def _run(doc):
-    for callback in list(_callbacks):
+def _run(doc, copies=None):
+    """What was asked for after an opening; copies: after these objects were copied into `doc`."""
+    given = (doc,) if copies is None else (doc, copies)
+    for callback in list(_callbacks if copies is None else _copied):
         try:
-            callback(doc)
+            callback(*given)
         except Exception as exc:
             from . import warn
 
@@ -157,6 +165,12 @@ def _restoring(doc):
     return bool(getattr(doc, "Restoring", False))
 
 
+def copying(doc):
+    """True while FreeCAD makes copies of objects in `doc`: it reads them as it reads a file, and says so (Restoring),
+    but the design itself is not read again."""
+    return _restoring(doc) and bool(getattr(doc, "Importing", False))
+
+
 def _window():
     import FreeCAD as App
 
@@ -177,6 +191,7 @@ class _Watch:
     def __init__(self):
         self.episode = Episode()
         self.waits = set()  # designs with a call back still to come (at_work)
+        self.copies = {}  # design -> [names of the copies made in it] (on_copied)
 
     def _soon(self, name, fn):
         if _window():
@@ -193,13 +208,21 @@ class _Watch:
         try:
             self.episode.deleted(doc.Name)
             self.waits.discard(doc.Name)
+            self.copies.pop(doc.Name, None)
         except Exception:
             pass
 
     def slotCreatedObject(self, obj):
         try:
             doc = obj.Document
-            if self.episode.object_made(doc.Name, _restoring(doc)):
+            if copying(doc):
+                name = doc.Name
+                if name in self.copies:
+                    self.copies[name].append(obj.Name)
+                elif name not in self.episode.fresh:  # (one still being opened is looked at as a whole)
+                    self.copies[name] = [obj.Name]
+                    self._soon(name, lambda: self._copies_made(name))
+            elif self.episode.object_made(doc.Name, _restoring(doc)):
                 name = doc.Name
                 self._soon(name, lambda: self._reverted(name))
         except Exception:
@@ -221,7 +244,27 @@ class _Watch:
 
             warn("after a revert: %s" % exc)
         finally:
-            if name not in self.episode.reading:
+            if name not in self.episode.reading and name not in self.copies:
+                self.waits.discard(name)
+
+    def _copies_made(self, name):
+        try:
+            doc = _doc(name)
+            if doc is not None and (_restoring(doc) or getattr(doc, "Recomputing", False) or doc_epoch.opening()):
+                _later(lambda: self._copies_made(name))  # (events handled in the middle of the paste)
+                return
+            made = self.copies.pop(name, ())
+            if doc is not None:
+                here = [obj for obj in map(doc.getObject, made) if obj is not None]
+                _run(doc, here)
+                if any("Touched" in obj.State for obj in here):
+                    _compute_what_waits(doc)
+        except Exception as exc:
+            from . import warn
+
+            warn("after a copy: %s" % exc)
+        finally:
+            if name not in self.copies and name not in self.episode.reading:
                 self.waits.discard(name)
 
     def slotActivateDocument(self, doc):
@@ -244,7 +287,8 @@ class _Watch:
                         _run(found)
                         _run_untracked(found, _compute_what_waits)
                 finally:
-                    self.waits.discard(name)
+                    if name not in self.copies:
+                        self.waits.discard(name)
 
             self._soon(name, again)
         except Exception as exc:
@@ -262,9 +306,18 @@ def at_work(doc):
 def on_opened(callback):
     """callback(doc) after a design is opened or reverted (see the module text). Installs the
     watch the first time. Never raises."""
+    _add(_callbacks, callback)
+
+
+def on_copied(callback):
+    """callback(doc, objs) after copies of objects were made in a design. Never raises."""
+    _add(_copied, callback)
+
+
+def _add(callbacks, callback):
     try:
-        if callback not in _callbacks:
-            _callbacks.append(callback)
+        if callback not in callbacks:
+            callbacks.append(callback)
         if _observer["app"] is None:
             import FreeCAD as App
 

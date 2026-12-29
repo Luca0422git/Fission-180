@@ -859,5 +859,13 @@ def _run():
     App.closeDocument(doc.Name)
     doc = App.newDocument("Changes")
     doc.UndoMode = 1
-    _part(doc, components, extrude, 1)
+    comp = _part(doc, components, extrude, 1)[0]
     compare("another design of the same name")
+    # (FreeCAD says that the design is being read while it makes copies: nothing was heard of them, 2026-12-29)
+    change("a component copied", lambda: doc.copyObject(comp, True), None, None)
+    doc.undo()
+    compare("the copy undone")
+    doc.redo()
+    compare("the copy back")
+    doc.copyObject(comp, True)
+    compare("a copy that no undo step holds, nothing computed")

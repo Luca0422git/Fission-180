@@ -83,12 +83,13 @@ def same(kept, now):
 KEPT_IN = (("Fission180SimResult", "simulation"), ("Fission180SimMesh", "simulation"), ("Fission180CamResult", "manufacture"))
 
 
-def opened(doc):
+def opened(doc, among=None):
     """Results and toolpaths of an older version, right as the design is opened: kept as today's from now on. No step
     to undo, and the design does not count as changed."""
     from . import warn
 
-    has = {prop for obj in doc.Objects for prop in obj.PropertiesList if prop.startswith("Fission180")}
+    objs = doc.Objects if among is None else among  # (among: copies, of a design that was never open in the window)
+    has = {prop for obj in objs for prop in obj.PropertiesList if prop.startswith("Fission180")}
     owners = {name for prop, name in KEPT_IN if prop in has}
     if not owners:
         return
@@ -115,3 +116,4 @@ def install():
     from . import doc_opened
 
     doc_opened.on_opened(opened)
+    doc_opened.on_copied(opened)

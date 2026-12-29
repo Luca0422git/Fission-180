@@ -506,12 +506,13 @@ def _up_to_date(feature):
         return False
 
 
-def note_opened(doc):
+def note_opened(doc, among=None):
     """A design was opened: each copy in it that waits for nothing was built from what is there, as FreeCAD takes it
-    to be. (None of them knew: the first OK of a dialog built all the copies of the design again.)"""
+    to be. (None of them knew: the first OK of a dialog built all the copies of the design again.) among: only these
+    objects are looked at, copied in from elsewhere."""
     from .undo_fast import _up_to_date as _up_to_date_there
 
-    for part in components.of_type(doc, "App::Part"):
+    for part in components.of_type(doc, "App::Part") if among is None else among:
         if not is_instance(part):
             continue
         for feature, _body in copy_features(part):
@@ -1343,5 +1344,6 @@ def install_watch():
         from . import doc_opened
 
         doc_opened.on_opened(note_opened)
+        doc_opened.on_copied(note_opened)
         _WATCH["observer"] = _Watch()
         App.addDocumentObserver(_WATCH["observer"])

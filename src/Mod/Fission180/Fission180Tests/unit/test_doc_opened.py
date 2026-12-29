@@ -35,7 +35,7 @@ class Opening(unittest.TestCase):
         doc = SimpleNamespace(Name="A", Label="A", Restoring=False)
         patches = {
             "_doc": lambda name: doc,
-            "_run": lambda d: did["run"].append(d.Name),
+            "_run": lambda d, copies=None: did["run"].append(d.Name if copies is None else (d.Name, copies)),
             "_run_untracked": lambda d, work=None: did["run"].append((d.Name, work)),
             "_later": did["later"].append,
             "_window": lambda: True,
@@ -75,6 +75,32 @@ class Opening(unittest.TestCase):
         did["later"].pop()()
         self.assertEqual(len(did["run"]), 3)
         self.assertEqual((did["later"], watch.waits), ([], set()))
+
+    def test_copies_are_no_revert(self):
+        # (FreeCAD says of a design that it is being read while it makes copies in it: every paste was taken for a
+        # Revert, and each Ctrl+Z after it built the whole design again, 2026-12-29)
+        from types import SimpleNamespace
+
+        watch, doc, did = self._watch()
+        did["opening"] = False
+        made = {name: SimpleNamespace(Name=name, Document=doc, State=[]) for name in ("Box", "Box001", "Gone")}
+        doc.getObject = lambda name: made.get(name)
+        doc.Restoring = doc.Importing = True
+        for obj in made.values():
+            watch.slotCreatedObject(obj)
+        self.assertEqual((len(did["later"]), watch.waits), (1, {"A"}))
+        did["later"].pop()()  # (in the middle of it: the window is kept alive)
+        self.assertEqual(did["run"], [])
+        doc.Restoring = doc.Importing = False
+        del made["Gone"]
+        did["later"].pop()()
+        self.assertEqual(did["run"], [("A", [made["Box"], made["Box001"]])])  # once, and nothing as after opening
+        self.assertEqual((did["later"], watch.waits, watch.copies), ([], set(), {}))
+        doc.Restoring = True  # a Revert is one still
+        watch.slotCreatedObject(made["Box"])
+        doc.Restoring = False
+        did["later"].pop()()
+        self.assertEqual(did["run"][1], "A")
 
     def test_a_new_design_calls_back_once_too(self):
         e = Episode()

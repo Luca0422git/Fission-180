@@ -233,7 +233,14 @@ def opened(doc):
         warn("display detail: %s" % exc)
 
 
+def copied(doc, objs):
+    """Copies came from a design that may never have been open in a window: the same for them."""
+    if any(own(o) or (o.TypeId == "PartDesign::Body" and has_form(o)) for o in objs):
+        opened(doc)
+
+
 def install():
     from . import doc_opened
 
     doc_opened.on_opened(opened)
+    doc_opened.on_copied(copied)
