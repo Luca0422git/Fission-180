@@ -22,7 +22,7 @@ def _command():
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class PasteNewChecks(unittest.TestCase):
     def test_paste_new(self):
-        self._passes("paste_new_check", "paste new", 34)
+        self._passes("paste_new_check", "paste new", 45)
 
     def test_the_names_in_every_kind_of_copy(self):
         self._passes("copied_names_check", "copied names", 122)
