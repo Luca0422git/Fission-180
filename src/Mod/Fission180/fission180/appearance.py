@@ -1364,6 +1364,28 @@ def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old=
 _PUT = change_log.Kept(errors=False)
 
 
+def _follow(doc, body, put, default):
+    """The look of one body on its steps, worked out again if a change reached it (`put`: _PUT's of the design)."""
+    now = _see_through(body), default
+    known = put.get(body.Name)
+    if known is not None and known[0] == now and body.Name in _COLORED.get(doc.Name, ()):
+        try:
+            _as_before(doc, known[1])
+            return
+        except Exception:
+            pass  # (put on as a whole)
+    put[body.Name] = now, apply(body)
+    if put[body.Name][1] is None:
+        del put[body.Name]
+
+
+def follow(body):
+    """Something of `body` was shown or hidden, or another wrote on its steps: its look is on them again. (An Undo in a
+    large design shows and hides steps of many bodies: each look was worked out twice, by sync too, 2026-12-29.)"""
+    if App.GuiUp:
+        _follow(body.Document, body, _PUT.values(body.Document), edited_default(body.Document))
+
+
 def sync(doc, changed=False):
     """Looks on every step of every body; a body whose look was taken away (undo) gets
     FreeCAD's plain look back. changed: after a change of the design, which says itself which
@@ -1385,18 +1407,7 @@ def sync(doc, changed=False):
     put = _PUT.values(doc)
     for body in bodies.list_bodies(doc):
         if everyone or (PROP in body.PropertiesList and getattr(body, PROP)):
-            now = _see_through(body), default
-            known = put.get(body.Name)
-            if known is not None and known[0] == now and body.Name in _COLORED.get(doc.Name, ()):
-                try:
-                    _as_before(doc, known[1])
-                    colored.add(body.Name)
-                    continue
-                except Exception:
-                    pass  # (put on as a whole)
-            put[body.Name] = now, apply(body)
-            if put[body.Name][1] is None:
-                del put[body.Name]
+            _follow(doc, body, put, default)
             if body.Name in _COLORED.get(doc.Name, ()):
                 colored.add(body.Name)
     for name in _COLORED.get(doc.Name, set()) - colored:

@@ -1247,7 +1247,7 @@ class _Watch:
             for name in list(names):
                 body = doc.getObject(name)
                 if body is not None and bodies.alive(body):
-                    appearance.apply(body)
+                    appearance.follow(body)
         except Exception as exc:
             warn("appearance: %s" % exc)
 
