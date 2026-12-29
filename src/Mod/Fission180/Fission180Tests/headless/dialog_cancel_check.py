@@ -118,8 +118,29 @@ def _dialogs():
     _print(_closed(doc, lambda: doc.Good.touch())[0], "a step marked to be computed again is")
     made = _closed(doc, lambda: doc.addObject("Part::Box", "New"))
     _print(made[0] and not doc.New.Shape.isNull(), "a new object is computed")
+    mended_after_an_edit(doc)
     preview_unknown(doc)
     App.closeDocument(doc.Name)
+
+
+def mended_after_an_edit(doc):
+    """OK of an edit: the marker's way back computed everything before the held steps catch up. What the
+    edit broke is looked for all the same; after nothing was changed it is not."""
+    from fission180 import preview, timeline_ops
+
+    looked, mend = [], timeline_ops.mend_drafts
+    timeline_ops.mend_drafts = lambda which: looked.append(which.Name)
+    try:
+        for height in (None, 9):
+            preview.dialog_opened(doc)
+            preview._HELD[doc.Name] = {"Good"}
+            if height:
+                doc.Box.Height = height
+                timeline_ops.recompute(doc)  # (edit_rollback.restore)
+            preview.catch_up(doc)
+            _print(len(looked) == (1 if height else 0), "looked for a broken draft (height %s: %s)" % (height, looked))
+    finally:
+        timeline_ops.mend_drafts = mend
 
 
 def preview_unknown(doc):

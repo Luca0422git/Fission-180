@@ -80,7 +80,7 @@ def _twins(a, b):
 
 
 _FACE_BOXES = []  # [(key, shape, [(face, its bounding box)])], newest last
-_KEEP_FACES = 4
+_KEEP_FACES = 40  # (an assembly: the bodies an extrusion comes near)
 
 
 def face_boxes(shape):
@@ -99,6 +99,24 @@ def face_boxes(shape):
     _FACE_BOXES.append((key, shape, boxes))
     del _FACE_BOXES[:-_KEEP_FACES]
     return boxes
+
+
+_BOXES = {}  # {hashCode: (shape, its box)}, the oldest first
+_KEEP_BOXES = 1000
+
+
+def box(shape):
+    """shape.BoundBox, remembered. Shared: callers only read it."""
+    key = shape.hashCode()
+    held = _BOXES.get(key)
+    if held is not None and held[0].isSame(shape):
+        return held[1]
+    found = shape.BoundBox
+    _BOXES.pop(key, None)
+    while len(_BOXES) >= _KEEP_BOXES:
+        _BOXES.pop(next(iter(_BOXES)))
+    _BOXES[key] = (shape, found)
+    return found
 
 
 _VOLUMES = []  # [(key, shape, volume)], newest last

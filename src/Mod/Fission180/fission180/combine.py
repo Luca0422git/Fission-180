@@ -320,7 +320,9 @@ def resolve_all(doc):
     """resolve() for every Combine of `doc` (one timeline order for all); True when a link
     changed. Never raises."""
     try:
-        found = [o for o in doc.Objects if is_combine(o)]
+        from . import change_log
+
+        found = [o for o in change_log.typed(doc) if is_combine(o)]
     except Exception:
         return False
     if not found:

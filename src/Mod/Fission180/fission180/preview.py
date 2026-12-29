@@ -91,6 +91,8 @@ def end_transaction(doc, abort=False):
         _parameters_ended(doc, ok=True)  # (in this undo step)
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         catch_up(doc)  # the steps after the marker, in this undo step
+        if edit_rollback.give_up(doc):
+            return
         if _bakes(doc):
             return
     if abort:
@@ -146,8 +148,12 @@ def recompute(doc):
     dialog holds the steps after the history marker (hold()), those wait. In VR, when this
     design's last preview took long (Extrude on a detailed body), the headset first shows
     "Working…": its picture stands still meanwhile (vr_feedback.busy)."""
-    from . import vr_feedback
+    from . import edit_rollback, undo_fast, vr_feedback
 
+    if undo_fast.after_cancel(doc):
+        return  # (a dialog was cancelled, and what FreeCAD put back is right as it is)
+    if edit_rollback.built(doc, _waiting(doc)):
+        return  # (the dialog of an edit, with nothing changed in it)
     with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet(), keys_wait(doc):
         names = _waiting(doc)
         if names:
@@ -270,11 +276,16 @@ def catch_up(doc):
         name = doc.Name
     except Exception:
         return False  # the document was closed
+    from . import edit_rollback
+
+    if edit_rollback.given_up(doc):
+        return False  # (an edit that changed nothing: its undo step is given up)
     if _HELD.pop(name, None) is None:
         return False
-    if not recompute_changed(doc):
-        return False
-    from . import timeline_ops
+    from . import doc_epoch, timeline_ops
+
+    if not recompute_changed(doc) and not doc_epoch.changed_names():
+        return False  # (after an edit the way back of the marker computed it all: what it changed may need mending)
 
     if timeline_ops.mend_drafts(doc):  # a Draft the change broke: mended in this undo step
         recompute(doc)
@@ -1026,8 +1037,10 @@ def _nothing_left(obj):
         if not obj.isDerivedFrom("PartDesign::Feature"):
             return False
         base = getattr(obj, "BaseFeature", None)
-        if base is None or obj.Shape.Faces:  # (Unstitch leaves the solid's faces as surfaces)
+        # (counted, not listed: a list makes an object of each face, 2 ms for each step of a
+        # design of 480; Unstitch leaves the solid's faces as surfaces)
+        if base is None or obj.Shape.countElement("Face"):
             return False
-        return bool(base.Shape.Solids) and "Touched" not in obj.State
+        return bool(base.Shape.countElement("Solid")) and "Touched" not in obj.State
     except Exception:
         return False

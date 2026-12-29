@@ -19,6 +19,7 @@ import FreeCAD as App
 from . import busy, failed_steps, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
+from . import change_log
 
 # Console observers that show messages to the user (FreeCAD's Report view, its
 # notification pop-ups and the status bar).
@@ -269,22 +270,30 @@ def _face_place(sketch):
 
 def _remember_frames(doc):
     found = {}
+    kept = _FRAMES_READ.values(doc)
     for sketch in doc.findObjects("Sketcher::SketchObject"):
         try:
+            name = sketch.Name
             state = sketch.State
             if "Invalid" in state or "Touched" in state:  # (lost for now: where it lay)
-                old = _FRAMES.get(doc.Name, {}).get(sketch.Name)
+                old = _FRAMES.get(doc.Name, {}).get(name)
                 if old is not None:
-                    found[sketch.Name] = old
-            elif _on_a_face(sketch):
-                found[sketch.Name] = (
+                    found[name] = old
+                continue
+            if name not in kept:
+                kept[name] = _on_a_face(sketch) and (
                     App.Placement(sketch.Placement),
                     App.Placement(sketch.AttachmentOffset),
                     _face_place(sketch),
                 )
+            if kept[name]:
+                found[name] = kept[name]
         except Exception:
             continue
     _FRAMES[doc.Name] = found
+
+
+_FRAMES_READ = change_log.Kept(errors=False)  # (a face's middle and area)
 
 
 def frames(doc):
@@ -1154,22 +1163,40 @@ def _starts_a_body(obj):
 
 def steps(doc):
     """[(object, body or None)] in each body's own order, then the rest."""
+    return list(_STEP_LIST.ask(doc, lambda: _step_list(doc)))
+
+
+_STEP_LIST = change_log.Once(errors=False)
+
+
+def _step_list(doc):
     result = []
     inside = set()
+    kept = _ARE_STEPS.values(doc)
+
+    def is_step(obj, name):
+        yes = kept.get(name)
+        if yes is None:
+            yes = kept[name] = obj.TypeId not in ORIGIN_TYPES and bool(_is_step(obj))
+        return yes
+
     for body in bodies(doc):
         for obj in body.Group:
-            inside.add(obj.Name)
-            if _is_step(obj):
+            name = obj.Name
+            inside.add(name)
+            if is_step(obj, name):
                 result.append((obj, body))
     for obj in doc.Objects:
-        if obj.TypeId in ORIGIN_TYPES:
-            continue
-        if obj.Name in inside or not _is_step(obj):
+        name = obj.Name
+        if name in inside or not is_step(obj, name):
             continue
         if body_of(obj) is not None:
             continue  # in a body but not in its list (origin...)
         result.append((obj, None))
     return result
+
+
+_ARE_STEPS = change_log.Kept(errors=False)  # {object: is it a step of the timeline}
 
 
 def step_order(doc):
@@ -1923,23 +1950,27 @@ def display_names(doc, objs):
     """{name: what the timeline calls it ("Sketch 2", "Plane 1", or the name the user
     gave it)} for those of ``objs`` that are timeline steps: Fusion's browser and timeline
     show one name. Pass every object of the kinds wanted (steps are numbered per kind)."""
+    kept = _NAME_ROWS.values(doc)
     rows = []
     for obj in objs:
         try:
-            if not _is_step(obj):
-                continue
-            rows.append(
-                {
-                    "name": obj.Name,
+            name = obj.Name
+            if name not in kept:
+                kept[name] = _is_step(obj) and {
+                    "name": name,
                     "label": obj.Label,
                     "type_id": type_key(obj),
                     "key": _key(obj),
                     "created": float(obj.ID),
                 }
-            )
+            if kept[name]:
+                rows.append(kept[name])
         except Exception:
             continue
     return core.display_names(rows)
+
+
+_NAME_ROWS = change_log.Kept(errors=False)
 
 
 def _helper_problems(doc):
@@ -1950,8 +1981,10 @@ def _helper_problems(doc):
 
     found = {}
     for obj in doc.Objects:
+        if obj.isValid():
+            continue
         try:
-            if obj.isValid() or not getattr(obj, primitives.ROLE, ""):
+            if not getattr(obj, primitives.ROLE, ""):
                 continue
             reason = _friendly(obj, failed_steps.why(obj))
             for user in obj.InList:
@@ -1969,7 +2002,9 @@ def shown_label(obj):
     try:
         if obj.TypeId == "App::Point" and getattr(obj, "Role", "") == "Origin":
             return "Origin"
-        return display_names(obj.Document, obj.Document.Objects).get(obj.Name) or obj.Label
+        doc = obj.Document
+        names = _STEP_LIST.ask(doc, lambda: display_names(doc, doc.Objects), "names")
+        return names.get(obj.Name) or obj.Label
     except Exception:
         return getattr(obj, "Label", "")
 
@@ -1977,8 +2012,6 @@ def shown_label(obj):
 def snapshot(doc, deps=True):
     """(features, tips) for timeline_core.build(). ``deps`` (what each step uses) is
     only needed to reorder; the timeline's 0.4 s refresh leaves it out."""
-    from . import components
-
     # (the modules each step asks, imported once per read: 276 imports a read before; a
     # failed import of extrude_bodies leaves the followers' problems out, as it did)
     try:
@@ -1991,51 +2024,71 @@ def snapshot(doc, deps=True):
         modify_bodies = None
     explain = []  # sketch_explain, imported at the first sketch (as before)
     helped = _helper_problems(doc)
+    kept = _STEPS.values(doc)
     features = []
     for obj, body in steps(doc):
-        off = is_suppressed(obj)
-        component = is_component(obj)
-        # A suppressed step is off, not broken: FreeCAD's complaints about it (its face
-        # went with what was suppressed) are not shown, like Fusion.
-        kind, reason = ("", "") if (off or component) else problem(obj)
-        if not off and not kind and not component:
-            # A multi-body extrude is one step: a problem in another body shows on it.
-            kind, reason = _follower_problem(obj, extrude_bodies, modify_bodies)
-        if not off and not kind and obj.Name in helped:
-            kind, reason = "error", helped[obj.Name]
-        # (assembly context) the component whose timeline lists the step: the one active
-        # when it was made, also for a step on a body of another component
-        container = components.step_home(obj, body)
+        row = kept.get(obj.Name)
+        if row is None:
+            row = kept[obj.Name] = _read_step(obj, body, extrude_bodies, modify_bodies, explain)
+        error = row["error"]
+        if not row["suppressed"] and not error and not row["warning"]:
+            error = helped.get(obj.Name, "")
+        # Fusion's timeline knows which component each feature belongs to.
+        home = doc.getObject(row["component_name"]) if row["component_name"] else None
         features.append(
-            {
-                "name": obj.Name,
-                "label": _step_label(obj),
-                "type_id": "App::Part" if component else type_key(obj),
-                "body": body.Name if body is not None else None,
-                "key": _key(obj),
-                "created": float(obj.ID),
-                "suppressed": off,
-                "error": reason if kind == "error" else "",
-                "warning": reason if kind == "warning" else "",
-                "deps": sorted(uses(obj)) if (deps and not component) else [],
-                "group": getattr(obj, GROUP, "") or "",
-                "group_name": getattr(obj, GROUP_NAME, "") or "",
-                # Fusion's timeline knows which component each feature belongs to.
-                "component": container.Label if container is not None else "",
-                "component_name": container.Name if container is not None else "",
-                # A component step is called by the component's name (Component1, Bracket).
-                "own_label": component,
-                # Outside the bodies, these roll back with the marker (timeline_core.build).
-                "rolls": rolls_back(obj),
-                # Fusion's padlock on a fully constrained sketch (read, not solved)
-                "locked": _locked(obj, explain),
-            }
+            dict(
+                row,
+                error=error,
+                deps=sorted(uses(obj)) if (deps and not row["own_label"]) else [],
+                component=home.Label if home is not None else "",
+            )
         )
     tips = {}
     for body in bodies(doc):
         tip = _step_at_or_before(body, getattr(body, "Tip", None))
         tips[body.Name] = tip.Name if tip is not None else None
     return features, tips
+
+
+_STEPS = change_log.Kept()  # what each step says of itself (change_log: until a change reaches it)
+
+
+def _read_step(obj, body, extrude_bodies, modify_bodies, explain):
+    """One step for snapshot(), all but what the rest of the design tells: a helper of it in
+    error, what it uses, the name of its component."""
+    from . import components
+
+    off = is_suppressed(obj)
+    component = is_component(obj)
+    # A suppressed step is off, not broken: FreeCAD's complaints about it (its face
+    # went with what was suppressed) are not shown, like Fusion.
+    kind, reason = ("", "") if (off or component) else problem(obj)
+    if not off and not kind and not component:
+        # A multi-body extrude is one step: a problem in another body shows on it.
+        kind, reason = _follower_problem(obj, extrude_bodies, modify_bodies)
+    # (assembly context) the component whose timeline lists the step: the one active
+    # when it was made, also for a step on a body of another component
+    container = components.step_home(obj, body)
+    return {
+        "name": obj.Name,
+        "label": _step_label(obj),
+        "type_id": "App::Part" if component else type_key(obj),
+        "body": body.Name if body is not None else None,
+        "key": _key(obj),
+        "created": float(obj.ID),
+        "suppressed": off,
+        "error": reason if kind == "error" else "",
+        "warning": reason if kind == "warning" else "",
+        "group": getattr(obj, GROUP, "") or "",
+        "group_name": getattr(obj, GROUP_NAME, "") or "",
+        "component_name": container.Name if container is not None else "",
+        # A component step is called by the component's name (Component1, Bracket).
+        "own_label": component,
+        # Outside the bodies, these roll back with the marker (timeline_core.build).
+        "rolls": rolls_back(obj),
+        # Fusion's padlock on a fully constrained sketch (read, not solved)
+        "locked": _locked(obj, explain),
+    }
 
 
 def _locked(obj, explain=None):
@@ -2164,11 +2217,26 @@ def raise_follower_tips(doc, tips):
 def timeline(doc, deps=True):
     if _ONE_READ and doc.Name in _ONE_READ[-1]:
         return _ONE_READ[-1][doc.Name]
-    features, tips = snapshot(doc, deps or bool(_ONE_READ))
-    found = core.build(features, tips, marker_note(doc))
+    deps = deps or bool(_ONE_READ)
+
+    def read():
+        features, tips = snapshot(doc, deps)
+        return core.build(features, tips, marker_note(doc))
+
+    found = _TIMELINES.ask(doc, read, deps)
     if _ONE_READ:
         _ONE_READ[-1][doc.Name] = found
     return found
+
+
+_TIMELINES = change_log.Once()  # the timeline as last read (question: with deps)
+
+
+def look_again(doc, count=150):
+    """The panel's look every few seconds while nothing happens: a part of the steps is read anew
+    then, in case FreeCAD changed something without a word (change_log)."""
+    _TIMELINES.forget(doc.Name)
+    _STEPS.some_again(doc, count)
 
 
 _ONE_READ = []  # [{document name: its timeline}] of the one_read blocks running
@@ -2474,7 +2542,7 @@ def follow_mesh_steps(doc, tl=None):
     bodies.sync_consumed shows it again). Rolled forward, each is shown as it was. True when
     a step changed sides. Never raises."""
     try:
-        found = [o for o in doc.Objects if is_mesh_step(o)]
+        found = [o for o in change_log.typed(doc) if is_mesh_step(o)]
         if not found:
             return False
         tl = tl or timeline(doc, deps=False)
@@ -4460,6 +4528,7 @@ _REFS_HELD = []
 def forget(doc_name):
     """A closed document: its remembered references must not apply to the next
     document opened under the same name."""
+    _RECORDED.forget(doc_name)
     _REFS.pop(doc_name, None)
     _FRAMES.pop(doc_name, None)
     _PASSED.pop(doc_name, None)
@@ -4476,9 +4545,15 @@ def remember_references(doc):
     _remember_frames(doc)
     memo = _REFS.setdefault(doc.Name, {})
     alive = set()
+    recorded = _RECORDED.values(doc)
     for body in bodies(doc):
         for obj in body.Group:
+            if obj.Name in recorded:  # (nothing about it, or before it, changed since)
+                if recorded[obj.Name]:
+                    alive.add(obj.Name)
+                continue
             if not _is_solid_step(obj):
+                recorded[obj.Name] = False
                 continue
             alive.add(obj.Name)
             base = getattr(obj, "BaseFeature", None)
@@ -4487,6 +4562,7 @@ def remember_references(doc):
             state = list(getattr(obj, "State", []))
             if "Invalid" in state or "Error" in state or "Touched" in state:
                 continue
+            recorded[obj.Name] = True
             for prop in _ref_props(obj):
                 linked, subs = _own_ref(obj, prop) or (None, [])
                 if linked is None and prop not in REBASE_PROPS:
@@ -4510,6 +4586,9 @@ def remember_references(doc):
                 memo[(obj.Name, prop)] = (key, elements)
     for item in [i for i in memo if i[0] not in alive]:
         del memo[item]
+
+
+_RECORDED = change_log.Kept()  # {step or helper: True, or False for one that is no step of a body}
 
 
 def references_pending(doc):
