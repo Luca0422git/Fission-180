@@ -108,6 +108,7 @@ NOTHING_COMPUTED_EXTENSIONS = ("App::GroupExtension", "App::LinkBaseExtension")
 # (FullyConstrained: what the solver says of a sketch)
 NOT_GEOMETRY = {"Visibility", "_GroupTouched", "Label", "Label2", "Fission180DimensionNames",
                 "Fission180Formulas", "Fission180RolledHidden", "FullyConstrained"}
+AREA_NOTE = "Fission180AreaIds"  # on a step: what bounds the sketch areas it is made from (sketch_area_id)
 # What the solver of a sketch writes, also after the undo step that drew something is closed.
 SOLVED = ("Geometry", "Constraints")
 
@@ -451,6 +452,7 @@ _ledgers = {}
 _observer = {"app": None}
 _quiet = set()  # (document, object) whose changes are Fission 180's own refresh (not counted)
 _late = set()  # (document, object) that is computed now because a recompute had left it out (late)
+_alone = set()  # designs whose open sketch is being computed alone after an Undo / Redo (sketch_alone)
 _laid = set()  # designs whose sketches are being laid on their faces: a step's Profile is noted again then
 stats = {"skipped": 0, "rebuilt": 0}  # Undo / Redo settled without / with a rebuild (tests)
 
@@ -478,6 +480,18 @@ def uncounted(obj):
         yield
     finally:
         _quiet.discard(key)
+
+
+@contextlib.contextmanager
+def sketch_alone(sketch):
+    """The open `sketch` is computed in this block, from what an Undo / Redo put back; what is made from it waits."""
+    name = sketch.Document.Name
+    _alone.add(name)
+    try:
+        with uncounted(sketch):
+            yield
+    finally:
+        _alone.discard(name)
 
 
 def _joint(obj):
@@ -695,6 +709,9 @@ class _Watch:
                 ledger(doc.Name).component_change(obj.Name, prop == "_GroupTouched")
             if (doc.Name, obj.Name) in _quiet or doc.Name in _laid or derived(obj):
                 return
+            if prop == AREA_NOTE and doc.Name in _alone and not doc.HasPendingTransaction:
+                return  # (worked out from the sketch, as its shape is. An Undo that gives the sketch other values has
+                # it computed again, and the note with it, or puts back both: they changed in one transaction)
             if sketch_tolerance.mending(obj):
                 return  # (computed only to be exact again: the same sketch)
             if (doc.Name, obj.Name) in _late and not doc.HasPendingTransaction:
@@ -1029,6 +1046,11 @@ def _with_what_is_on_them(doc, names):
     return list(found.values())
 
 
+def _made_from(sketch):
+    """The names of `sketch` and of everything in its design that is built on it."""
+    return {sketch.Name} | {one.Name for one in sketch.InListRecursive if one.Document.Name == sketch.Document.Name}
+
+
 def _refresh(objs):
     """Recompute `objs` only (the shapes they depend on are up to date), document by
     document. Their own changes are not counted as outside changes: they feed no shape."""
@@ -1130,9 +1152,11 @@ def after_cancel(doc):
     return done
 
 
-def settle_without_rebuild(doc):
+def settle_without_rebuild(doc, sketch=None):
     """After an Undo / Redo: True (and the touched marks cleared) when every shape FreeCAD
-    put back is already the right one, so no recompute is needed; False to recompute."""
+    put back is already the right one, so no recompute is needed; False to recompute.
+    `sketch`: the one open for editing. What is made from it waits until it closes, as after anything drawn in
+    it: when nothing else is out of date it is False, and the sketch alone is to be computed."""
     if _observer["app"] is None:
         return False
     try:
@@ -1183,6 +1207,13 @@ def settle_without_rebuild(doc):
         try:
             if errors:
                 again |= _errors_right(doc, errors, wanted)
+            if sketch is not None and again and again <= _made_from(sketch):
+                # (computed here, each Ctrl+Z of a line with a constraint of its own built all that is made from the
+                # sketch: every step in an open sketch but the first starts with the sketch out of date)
+                for name in again:
+                    doc.getObject(name).touch()
+                led.settled_at = led.seq
+                return False
             again = _with_what_is_on_them(doc, again)
             # what depends on the shapes put back but computed something from them that the
             # Undo / Redo could not put back (a drawing view): recomputed, nothing else
