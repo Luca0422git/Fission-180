@@ -10,8 +10,8 @@ license). Nothing is uploaded.
 
 1. Workspace menu (top left, **DESIGN**) > **Render**. The ribbon shows one tab, RENDER.
 2. Turn and zoom the 3D view until it shows what the picture should show.
-3. **SETUP > Scene Settings**: the light, the background, the floor, the camera. A small picture in the dialog shows
-   each change after a moment. OK keeps the settings in the design (one Undo takes them back).
+3. **SETUP > Scene Settings**: the light, the background, the floor, the camera. **Generate Preview** makes a small
+   picture with them in the dialog. OK keeps the settings in the design (one Undo takes them back).
 4. **RENDER > Render**: size, quality and file, then OK. A bar moves; **Stop** gives up and leaves no file. The
    finished picture opens in a window of its own.
 
@@ -58,6 +58,12 @@ pictures that are finished. All rows are read before the first picture is begun;
 that time the pictures are stopped, later it no longer matters.
 
 ## Scene Settings
+
+The small picture at the top is made only when you click **Generate Preview** (the same in **Lamps**): never by itself, because
+a big design takes a while each time. While it is made the button says **Stop**, the line under it says what is being done and
+for how long, and you can go on changing settings. When you change something afterwards, or turn the 3D view, the picture
+turns pale and says that it is out of date; click the button again for a new one. Want to see every change at once? Start
+**In-canvas Render** first: the 3D view then shows the settings while the dialog is open.
 
 | Setting | What it does |
 |---|---|
@@ -121,7 +127,7 @@ was measured (0.3 million light paths per second for each processor core, with t
 | Final, 1920 x 1080 | 18 minutes | 9 minutes |
 
 The floor's shadow makes it about three times slower: turn **Ground Plane** off when you do not need it. Smooth, dull
-surfaces are done sooner than the table says, glass takes longest. You can work on in another design meanwhile, and even
+surfaces are done sooner than the table says, glass takes longest. A big design is read first, by a second program beside the window, which goes on answering. You can work on in another design meanwhile, and even
 close the design: once it was read, its picture is finished and shown. (Closing Fission 180 gives it up.)
 
 The picture is a PNG file, or a JPEG when its name ends in `.jpg` (no transparent background then). When it cannot be saved where you wanted it (the disk is full, a stick was pulled out), it goes into
