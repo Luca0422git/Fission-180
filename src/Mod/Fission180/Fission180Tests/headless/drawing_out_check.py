@@ -28,7 +28,7 @@ import FreeCAD as App
 
 from Fission180Tests.gui import drawing_fixtures as fx
 from Fission180Tests.headless.drawing_hunt3_check import line_edge, round_edge
-from fission180 import drawing
+from fission180 import drawing, drawing_sheets, turns
 
 _count = [0]
 
@@ -131,7 +131,12 @@ def main():
     drawing.set_scale(top, 0.5)
     doc.recompute()
     drawing.refresh(page)
+    ran = []
+    turns.soon(lambda: ran.append("dxf"), doc=doc.Name)
     drawing.export_dxf(page, path)
+    turns.soon(lambda: ran.append("sheets"), doc=doc.Name)
+    drawing_sheets.caught_up([page])
+    _print(ran == ["dxf", "sheets"], "what follows the last change of the design is done before a sheet goes to a file", ran)
     lines = [number(v, "10", "20", "11", "21") for k, v in entities(path) if k == "LINE"]
     texts = [v["1"] for k, v in entities(path) if k == "TEXT"]
     _print(

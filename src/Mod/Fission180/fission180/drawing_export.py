@@ -90,6 +90,9 @@ def export_csv(table, path):
     with accents right; LibreOffice and Python's csv module skip it)."""
     if not is_table(table):
         raise drawing.DrawingError("That is not a table of this drawing.")
+    from . import turns
+
+    turns.finish()
     if not path.lower().endswith(".csv"):
         path += ".csv"
     text = csv_text(table_cells(table))

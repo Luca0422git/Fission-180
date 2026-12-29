@@ -4669,8 +4669,9 @@ def delete_drawing(page):
 def export_pdf(page, path):
     """The sheet as a PDF with layers, searchable text, links and metadata
     (drawing_pdf_export.py; needs FreeCAD's GUI: TechDraw prints its own page view)."""
-    from . import drawing_pdf_export
+    from . import drawing_pdf_export, turns
 
+    turns.finish()  # (what follows the last change of the design)
     return drawing_pdf_export.export([page], path)
 
 
@@ -4690,6 +4691,9 @@ def print_pdf(page, path):
     """The sheet as TechDraw prints it (Qt's PDF writer), nothing added."""
     import TechDrawGui
 
+    from . import turns
+
+    turns.finish()
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)
@@ -4703,6 +4707,9 @@ def export_dxf(page, path, unit=None):
     """The sheet as a DXF (R12): frame and title block, every view (visible, hidden,
     centre lines on their own layers), dimensions, text, balloons and the parts list. Its
     numbers are in the drawing's units (Fusion: an inch drawing's DXF is in inches), or `unit`."""
+    from . import turns
+
+    turns.finish()
     dxf = core.DxfWriter(unit=unit or units_of(page))
     dxf.layer("SHEET", 7)
     dxf.layer("VISIBLE", 7)
