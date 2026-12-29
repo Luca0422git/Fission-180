@@ -112,6 +112,7 @@ class Run:
         self._read, self._ready = 0, []  # rows looked at; those with a job
         self._reading = None
         self._now = None
+        self._let_go = []  # stopped pictures whose thread was still at work
         self._variants = None
         self._cancel = False
         render._LIVE.append(self)
@@ -121,6 +122,16 @@ class Run:
         self._cancel = True
         if self._now is not None:
             self._now.job.cancel()
+
+    def let_go(self):
+        """Stopped now, without waiting for what a thread still does (render.Job.let_go)."""
+        self.cancel()
+        self.poll()
+
+    @property
+    def elsewhere(self):
+        """See render.Job."""
+        return self._reading is not None and self._reading.job.elsewhere
 
     @property
     def elapsed(self):
@@ -146,8 +157,10 @@ class Run:
                 self.cancel()
             if tick is not None:
                 tick(self)
-            if self.stage != "model":
+            if self.stage != "model" or self.elsewhere:
                 time.sleep(0.03)
+        for job in self._let_go:  # (until nothing of a stopped picture is left)
+            job.wait(10.0)
         return self.state
 
     def poll(self):
@@ -311,9 +324,9 @@ class Run:
         self.error = None if state == "done" else message
         for row in self.rows:
             job, row.job = row.job, None
-            if job is not None and not job.finished:
-                job.cancel()
-                job.wait(10.0)
+            if job is not None:
+                job.let_go()
+                self._let_go.append(job)
         self._ready, self._reading, self._now = [], None, None
         self._close()
         if self in render._LIVE:

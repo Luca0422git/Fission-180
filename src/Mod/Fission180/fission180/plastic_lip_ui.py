@@ -732,7 +732,7 @@ class LipPanel(Panel):
             self._timer.stop()
             self.cleanup()
             preview.end_transaction(self.doc, abort=True)
-            preview.recompute(self.doc)
+            preview.recompute_changed(self.doc)
             for body in bodies.solid_bodies(self.doc):
                 extrude.show_tip(body)
         except Exception as exc:

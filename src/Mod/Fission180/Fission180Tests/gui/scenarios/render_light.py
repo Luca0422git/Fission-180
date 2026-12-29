@@ -2,7 +2,7 @@
 """A person's own light in the RENDER workspace, with real input (track F2, docs/fission180/render.md).
 
 P  Scene Settings > Environment > Own Picture: the file dialog's answer, the strip shows the picture,
-   the small picture has its light; the strip dragged turns Rotation; OK keeps the picture in the
+   Generate Preview: the small picture has its light; the strip dragged turns Rotation; OK keeps the picture in the
    design; Undo takes it back. A choice without a file keeps the light from before.
 L  Lamps: Add Soft Box, a click on the design aims it, numbers typed; its lines lie over the view; a
    second lamp, a spot with other fields; Remove; OK; one Undo. In a design in inches: inches.
@@ -203,6 +203,10 @@ def in_inches():
     h.check("a design in inches has its lengths in inches", field("distance").suffix().strip() == "in", field("distance").suffix())
 
 
+def numbers_in_inches():
+    numbers()
+
+
 def cancel():
     h.check("Cancel is next: two lamps in the dialog", len(panel().lamps) == 2)
     h.task_button("Cancel")
@@ -225,28 +229,33 @@ def closed():
     return panel() is None
 
 
-def opened():
-    return panel() is not None and rests()
+def generated(what):
+    return waits(parts.generate(), rests, what)
 
 
 steps = [st.new_bracket(NAME)] + ws.leg("menu_render", lambda: ws.menu("render"), "render")
 if parts.render().problem() is None:
     steps += [
-        waits(write_sky, opened, "Scene Settings with its small picture"),
-        waits(nothing_chosen, rests, "a small picture with the new surroundings"),
-        waits(drag_strip, rests, "a small picture with the light turned"),
+        waits(write_sky, parts.no_picture, "Scene Settings, no picture made by itself"),
+        generated("Scene Settings with its small picture"),
+        waits(nothing_chosen, parts.out_of_date, "the small picture is out of date"),
+        generated("a small picture with the new surroundings"),
+        waits(drag_strip, parts.out_of_date, "the light turned: out of date"),
         waits(picture_ok, closed, "Scene Settings closed"),
         waits(picture_kept, lambda: scene()["environment"] == "studio", "undone"),
         picture_undone,
-        waits(lamps_open, opened, "Lamps"),
-        waits(lamps_empty, rests, "a small picture with the lamp"),
+        waits(lamps_open, parts.no_picture, "Lamps, no picture made by itself"),
+        generated("Lamps with its small picture"),
+        waits(lamps_empty, parts.out_of_date, "a lamp more: out of date"),
+        generated("a small picture with the lamp"),
         waits(aim, aimed, "aimed at the clicked point"),
-        waits(numbers, rests, "a small picture with both lamps"),
+        waits(numbers, parts.out_of_date, "two lamps: out of date"),
+        generated("a small picture with both lamps"),
         waits(two, closed, "Lamps closed"),
         waits(lamps_kept, lambda: not scene()["lamps"], "undone"),
-        waits(inches, opened, "Lamps in inches"),
+        waits(inches, parts.no_picture, "Lamps in inches"),
         in_inches,
-        waits(numbers, rests, "a small picture"),
+        numbers_in_inches,
         waits(cancel, closed, "Lamps closed by Cancel"),
         end,
     ]

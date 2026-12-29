@@ -23,6 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, parameters, parameters_complete, parameters_core as core, parameters_file, parameters_text
+from . import preview
 from . import ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -811,6 +812,7 @@ class ParametersDialog(QtWidgets.QDialog):
             model_names.keep_all(self.doc)
         except Exception as exc:
             log("parameters: dimension names not kept: %s" % exc)
+        preview.dialog_opened(self.doc)
         try:
             App.setActiveTransaction("Change Parameters", True)
         except Exception:
@@ -833,7 +835,7 @@ class ParametersDialog(QtWidgets.QDialog):
             self._stay = False
             return
         try:
-            self.doc.recompute()
+            preview.recompute_changed(self.doc)
             # (only refused changes, each put back: nothing for Undo to take back)
             self._close_step(not self._changed_any)
             log("parameters changed")
@@ -845,7 +847,7 @@ class ParametersDialog(QtWidgets.QDialog):
     def reject(self):
         try:
             self._close_step(True)
-            self.doc.recompute()
+            preview.recompute_changed(self.doc)  # (nothing changed: nothing is built again)
         except Exception as exc:
             warn("Change Parameters: %s" % exc)
         super().reject()
