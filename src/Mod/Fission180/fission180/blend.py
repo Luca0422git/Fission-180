@@ -413,6 +413,37 @@ def _edge_key(edge, digits=5):
     return (tuple(ends), tuple(round(c, digits) for c in (mid.x, mid.y, mid.z)))
 
 
+def same_element(obj, name, info):
+    """Name of the same edge/face in info's shape (picked on another feature's shape)."""
+    try:
+        item = obj.Shape.getElement(name)
+        number = int(name[4:])
+    except Exception:
+        return None
+    if name.startswith("Edge"):
+        key = _edge_key(item)
+        for i, edge in _that_first(info.edges, number):
+            if _edge_key(edge) == key:
+                return "Edge%d" % i
+    elif name.startswith("Face"):
+        area_of, middle_of = shape_read.of("Area", "Face"), shape_read.of("CenterOfMass", "Face")
+        area, middle = item.Area, item.CenterOfMass
+        for i, face in _that_first(info.faces, number):
+            if abs(area_of(face) - area) < 1e-6 * max(1.0, area) and (middle_of(face) - middle).Length < 1e-5:
+                return "Face%d" % i
+    return None
+
+
+def _that_first(items, number):
+    """(number, item) of all of them, `number`'s first: a face clicked on a body has the same number in the body's last
+    step (measuring all the others before it took a quarter of a second on a part of free-form faces)."""
+    if 0 < number <= len(items):
+        yield number, items[number - 1]
+    for i, item in enumerate(items, start=1):
+        if i != number:
+            yield i, item
+
+
 def feature_edges(feature, info):
     """Sharp edges of the shape in `info` that `feature` created (Fusion: picking a
     feature in the timeline rounds the edges it made). [] if none."""

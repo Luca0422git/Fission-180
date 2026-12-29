@@ -186,31 +186,10 @@ def picks_from_selection(body, info, base):
             if obj is None or not name:
                 continue
             if obj.Name != base.Name:
-                name = _match(obj, name, info)
+                name = blend.same_element(obj, name, info)
             if name and info.pickable(name) and name not in refs:
                 refs.append(name)
     return refs
-
-
-def _match(obj, name, info):
-    """Name of the same edge/face in info's shape (picked on another feature's shape)."""
-    try:
-        item = obj.Shape.getElement(name)
-    except Exception:
-        return None
-    if name.startswith("Edge"):
-        key = blend._edge_key(item)
-        for i, edge in enumerate(info.edges, start=1):
-            if blend._edge_key(edge) == key:
-                return "Edge%d" % i
-    elif name.startswith("Face"):
-        for i, face in enumerate(info.faces, start=1):
-            if (
-                abs(face.Area - item.Area) < 1e-6 * max(1.0, item.Area)
-                and (face.CenterOfMass - item.CenterOfMass).Length < 1e-5
-            ):
-                return "Face%d" % i
-    return None
 
 
 def _combo(items, current=0):

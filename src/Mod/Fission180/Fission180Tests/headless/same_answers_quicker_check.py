@@ -14,14 +14,17 @@ timed. The parts are made up here.
            check reads each solid once, passes a right result and refuses a wrong one.
   within   an Offset Face inside a sketch that covers a part of one of its faces does not join what all of them give, and
            its material is that of before, also where the sketch reaches the end of a face or two of them.
+  same     the face or edge clicked on a body is looked for in the body's last step at its own number first.
+  drawn    the triangles of a picture are about as near the shape as asked, far fewer than Part's own, and none stay in the
+           shape; the padded box of a drawn round face holds the round face, not only its triangles.
 
 Prints "[Fission 180] same answers OK|BAD <what>" per check, and "... done <n>"."""
 
 import FreeCAD as App
 import Part
 
-from fission180 import blend, boolean_guard, carried, inside_solid, lineage, merge_faces, presspull
-from fission180 import presspull_core, presspull_within, refind, shape_checks, shape_read
+from fission180 import blend, boolean_guard, carried, drawn_look, inside_solid, lineage, merge_faces, near_faces
+from fission180 import presspull, presspull_core, presspull_within, refind, shape_checks, shape_read
 
 V = App.Vector
 _checks = {"n": 0}
@@ -212,6 +215,10 @@ def _info():
 
 
 def _inside():
+    few = inside_solid.Inside(_plate(2).Solids[0])
+    few.holds(V(1, 1, 1), 1e-6, True)
+    _say(few._asked is False and "found" not in inside_solid._OCC, "inside: nothing read in for a part of few faces")
+    inside_solid.FEW[0] = 0
     ball = Part.makeSphere(7.0, V(5, 5, 5))
     for what, solid in (("a plate", _plate(3)), ("a ball less a box", ball.cut(Part.makeBox(9, 9, 9))), ("a torus", Part.makeTorus(9, 3))):
         solid = solid.Solids[0]
@@ -227,7 +234,7 @@ def _inside():
             for tol, on in ((1e-6, True), (2e-4, False), (2e-4, True))
             if held.holds(point, tol, on) != solid.isInside(point, tol, on)
         ]
-        _say(not wrong, "inside: %d points of %s, %d wrong" % (3 * len(points), what, len(wrong)))
+        _say(bool(held._asked) and not wrong, "inside: %d points of %s, %d wrong" % (3 * len(points), what, len(wrong)))
     made, real = [], inside_solid.Inside._made
     inside_solid.Inside._made = lambda self: made.append(self.solid) or real(self)
     try:
@@ -277,8 +284,67 @@ def _joined_volume(faces, distance, prism, piece):
     return abs(slabs[0].multiFuse(slabs[1:]).common(prism).Volume - piece.Volume) < 1e-6
 
 
+class _Asked:
+    """A list that counts what is taken out of it."""
+
+    def __init__(self, items):
+        self.items, self.taken = items, 0
+
+    def __len__(self):
+        return len(self.items)
+
+    def __getitem__(self, i):
+        self.taken += 1
+        return self.items[i]
+
+
+def _same():
+    plate = _plate(3)
+
+    class Clicked:
+        Shape = plate.copy()
+
+    class Info:
+        faces, edges = _Asked(plate.Faces), _Asked(plate.Edges)
+
+    last = "Face%d" % len(plate.Faces)
+    _say(blend.same_element(Clicked, last, Info) == last and Info.faces.taken == 1, "same: a face, its number first")
+    last = "Edge%d" % len(plate.Edges)
+    _say(blend.same_element(Clicked, last, Info) == last and Info.edges.taken == 1, "same: an edge, its number first")
+    Info.faces, Info.edges = _Asked(plate.Faces[::-1]), _Asked(plate.Edges[::-1])
+    for kind, there in (("Face", Info.faces), ("Edge", Info.edges)):
+        many = len(there)
+        found = [blend.same_element(Clicked, "%s%d" % (kind, i), Info) for i in range(1, many + 1)]
+        _say(found == ["%s%d" % (kind, many + 1 - i) for i in range(1, many + 1)], "same: %ss numbered otherwise" % kind)
+    Clicked.Shape = Part.makeBox(1, 2, 3)
+    _say(blend.same_element(Clicked, "Face1", Info) is None, "same: a face that is not there")
+
+
+def _drawn():
+    for what, shape in (("a plate", _plate(3)), ("a ball", Part.makeSphere(20.0))):
+        shape = shape.copy()
+        off = 0.002 * shape.BoundBox.DiagonalLength
+        points, triangles = drawn_look.triangles(shape, off)
+        own = shape.copy(False).tessellate(off)[1]
+        _say(len(triangles) < 0.5 * len(own), "drawn: %s, %d triangles, not %d" % (what, len(triangles), len(own)))
+        middles = [(points[a] + points[b] + points[c]) / 3 for a, b, c in triangles[:: 1 + len(triangles) // 50]]
+        far = max(Part.Vertex(p).distToShape(Part.Compound(shape.Faces))[0] for p in middles)
+        _say(far < 2 * off, "drawn: %s, %.3f off it (asked: %.3f)" % (what, far, off))
+        there = []
+        for face in shape.Faces:
+            try:
+                there += face.getUVNodes()
+            except Exception:
+                pass  # (a face without triangles has none to give)
+        _say(not there, "drawn: %s keeps no triangles" % what)
+    ball = Part.makeSphere(20.0)
+    ball.tessellate(5.0)
+    low = near_faces.padded(ball.Faces[0])
+    _say(max(low[:3]) <= -20.0 and min(low[3:]) >= 20.0, "drawn: the box of a drawn ball holds the ball")
+
+
 def main():
-    for check in (_read, _changed, _origins, _merge, _info, _inside, _within):
+    for check in (_read, _changed, _origins, _merge, _info, _inside, _within, _same, _drawn):
         try:
             check()
         except Exception as exc:

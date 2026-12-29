@@ -6,10 +6,11 @@ of the time it takes. Inside(solid) reads it once, with the same OpenCASCADE cla
 FreeCAD has), and answers as isInside does. Without pythonocc it asks isInside. No GUI code."""
 
 _OCC = {}
+FEW = [60]  # faces: below this isInside is quick, and pythonocc is not read in for it (a quarter of a second, once)
 
 
 def _occ():
-    """(the classifier's class, gp_Pnt, TopAbs_IN), or None. (Reading them in takes a quarter of a second, once.)"""
+    """(the classifier's class, gp_Pnt, TopAbs_IN), or None."""
     if "found" not in _OCC:
         try:
             from OCC.Core.BRepClass3d import BRepClass3d_SolidClassifier
@@ -42,10 +43,12 @@ class Inside:
             return self.solid.isInside(point, tol, on)
 
     def _made(self):
-        occ = _occ()
-        if occ is None:
-            return False
         try:
+            if "found" not in _OCC and self.solid.countElement("Face") < FEW[0]:
+                return False
+            occ = _occ()
+            if occ is None:
+                return False
             import Part
 
             return (occ[0](Part.__toPythonOCC__(self.solid)),) + occ[1:]

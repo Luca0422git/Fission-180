@@ -38,7 +38,7 @@ class SameAnswersQuicker(unittest.TestCase):
         for output in self.outputs:
             done = re.search(r"same answers done (\d+)", output)
             self.assertIsNotNone(done, output[-2000:])
-            self.assertGreaterEqual(int(done.group(1)), 61, output[-2000:])
+            self.assertGreaterEqual(int(done.group(1)), 74, output[-2000:])
 
     def test_every_check_passed(self):
         for output in self.outputs:
