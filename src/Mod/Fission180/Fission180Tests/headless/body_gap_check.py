@@ -13,7 +13,7 @@ import traceback
 import FreeCAD as App
 import Part
 
-from fission180 import analysis, bodies, body_gap
+from fission180 import analysis, bodies, body_gap, overlap_look
 from fission180 import simulation as sim
 from fission180.ai import assembly_facts
 from fission180.ai.actions import simulate_actions
@@ -437,9 +437,66 @@ def sixty_parts(doc):
     counted(doc, 19, 60, 105, 50)
     # the gaps check_design tells of the same parts
     found = bodies.solid_bodies(doc)
-    rows = assembly_facts.gaps([(b.Label, bodies.global_shape(b)) for b in found[:6]])
-    if not rows:
-        bad("check_design tells no gap")
+    gaps_told([(b.Label, bodies.global_shape(b)) for b in found[:6]])
+
+
+class Clock:
+    """Stands in for assembly_facts' `time`: goes on only when the test says so."""
+
+    now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+
+def gaps_told(named):
+    """The gaps of an answer: all of them on a quick computer; on a slow one (a clock the test drives) the
+    meshes take their time before the first pair, an answer cut short says so and the next one goes on; pairs
+    that cannot be measured are told, with one warning."""
+    clock, ends, gap = Clock(), overlap_look.Known.ends, body_gap.gap
+    warned, printed = [], App.Console.PrintWarning
+
+    def slow_ends(self, place):
+        clock.now += 60.0
+        return ends(self, place)
+
+    def slow_gap(*args):
+        clock.now += 60.0
+        return gap(*args)
+
+    def broken(*args):
+        raise RuntimeError("made up")
+
+    def told():
+        rows = assembly_facts.gaps(named)
+        return len(rows), "Not all pairs" in assembly_facts.gaps_text(rows)
+
+    real, assembly_facts.time = assembly_facts.time, clock
+    try:
+        overlap_look.forget()
+        whole, short = told()
+        if not whole or short:
+            bad("check_design tells no gap (%d, cut short: %s)" % (whole, short))
+        overlap_look.forget()
+        overlap_look.Known.ends = slow_ends
+        if told() != (whole, False):
+            overlap_look.forget()
+            bad("slow meshes: %s, there are %d gaps" % (told(), whole))
+        overlap_look.forget()
+        body_gap.gap = slow_gap
+        answers = [told() for _ in range(whole + 1)]
+        if answers[0] != (1, True) or answers[-1] != (whole, False):
+            bad("slow pairs: %s, there are %d gaps" % (answers, whole))
+        overlap_look.forget()
+        body_gap.gap = broken
+        App.Console.PrintWarning = warned.append
+        text = assembly_facts.gaps_text(assembly_facts.gaps(named))
+        if len(warned) != 1 or "could not be measured" not in text:
+            bad("pairs that fail: %s, %r" % (warned, text))
+    finally:
+        assembly_facts.time, overlap_look.Known.ends, body_gap.gap = real, ends, gap
+        App.Console.PrintWarning = printed
+        overlap_look.forget()
 
 
 @case

@@ -41,7 +41,10 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: Fission 180 closed by itself
 
-- **Shell:** on some parts a wall that could not be made properly closed the whole program. The dialog says now that this thickness does not work.
+- **Shell:** some walls closed the whole program or left it standing still, such as a thick wall in a rod with a slot or in a cone cut in half. The dialog
+  says now that this thickness does not fit, and which one does.
+- **Shell of a rod or cone cut exactly in half** could get a wall with pieces missing, in the picture and in a 3MF file. It is refused now, with the
+  advice that works: choose Shell Type Rounded. (A design that has such a wall shows this step in red once it is computed again.)
 
 ### Fixed: slow to start
 
@@ -66,6 +69,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time. An app
   that asks for something else while a long step is still being calculated is told how to wait for that step.
+- **AI apps:** on a slow or busy computer, Check Design and Interference could leave out gaps between bodies without saying so. They find them now, and say when
+  the time was up before all were measured.
 - **Inserting or deriving a design with many bodies** is quicker.
 - **Animating, driving or dragging a joint** in a big assembly runs smoother: a part that moves no longer makes Fission look through the design for
   decals, drawings and analyses.
@@ -74,6 +79,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Display Component Colors** switches at once in a big assembly, and a Section Analysis cuts the coloured faces too.
 - **`Ctrl+Z` and `Ctrl+Y` in an open sketch** no longer build every step made from the sketch, also for a line that snapped to something: about one and
   a half seconds in a big design, where it took up to half a minute. The first `Ctrl+Z` after Finish Sketch no longer does either.
+- **Finish Sketch** no longer builds the steps whose profiles you did not touch, such as after drawing something beside them (8 seconds became 1.4).
 - **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
   to from another one, nor after a sketch was only opened and closed. Undoing a step of many parts, and hiding a component, are quicker too.
 - **Undo and Redo after a paste:** once something was pasted, inserted or derived, every `Ctrl+Z` and `Ctrl+Y` until you closed the design computed
@@ -86,6 +92,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Deleting a step whose face another sketch was drawn on** no longer builds everything after it twice.
 - **The Hole dialog** in a design with many bodies: the window answers while the other bodies are worked out.
 - **Shell** looks for the thickest wall that fits beside the window: you can go on or cancel meanwhile. It does not find it sooner.
+- **Shell and Press Pull:** the picture you drag comes a little quicker on parts with many holes.
 - **Opening a STEP file** computes its parts once, shows how far it is and can be cancelled.
 - **Section views and the lines of a big drawing view** (details, dimensions, notes) are worked out much quicker.
 - **Picking a face of a coil or another curved part for a pattern or a mirror** no longer makes it heavier to draw.
