@@ -163,8 +163,8 @@ def runs():
 def stop():
     st.click_widget(field("stop"))
     h.check("Stop: it says so, the dialog stays", "Stopped" in panel().message.text(), panel().message.text())
-    # (the dialog does not wait for the program it stops)
-    h.wait_for(lambda: not parts.renderers() and not parts.render()._LIVE, "the stopped turntable to be gone")
+    # (the dialog does not wait for the program it stops; a new measuring of the time may run by then)
+    h.wait_for(lambda: not [j for j in parts.render()._LIVE if j.finished], "the stopped turntable to be gone")
     names = os.listdir(FOLDER)
     h.check("the pictures from before are there, nothing else", names == ["round"] and len(os.listdir(os.path.join(FOLDER, "round"))) == 4, names)
     bl.type_into(field("width"), "900\t")
