@@ -795,7 +795,7 @@ def _may_use_up(obj):
     return bool(getattr(obj, USED_UP, False)) or kind(obj) != ""
 
 
-_MAY_USE_UP = change_log.Chosen(_may_use_up)  # the few objects consumers() asks
+_MAY_USE_UP = change_log.Chosen(_may_use_up, shapes=False)  # the few objects consumers() asks
 
 
 def consumers(doc):

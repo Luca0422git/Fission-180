@@ -161,6 +161,28 @@ def _resolve_patterns(doc):
 
 
 def settle(doc):
+    """settle_now(), and whether it left the design as it was is known until something in it changes."""
+    from . import preview
+
+    _SETTLED.pop(doc.Name, None)
+    before = change_log.number(doc)
+    done = settle_now(doc)
+    # (not while a dialog holds the steps after the marker, or a timeline operation its references: more to do then)
+    if done and not preview.holding(doc) and doc.Name not in _REFS_HELD and change_log.number(doc) == before:
+        _SETTLED[doc.Name] = before
+
+
+_SETTLED = {}  # design -> change_log's number at the end of a settle() that changed nothing
+
+
+def _settled_already(doc):
+    """True when nothing in the design changed since a settle() that had nothing to do. (OK in a dialog settled it
+    with the marker's way back, and once more a moment later, for the recompute before that; 2026-12-29.)"""
+    now = change_log.number(doc)
+    return now is not None and _SETTLED.get(doc.Name) == now
+
+
+def settle_now(doc):
     """What Fusion shows after any recompute, whoever started it (a feature dialog, an
     undo, the timeline):
 
@@ -170,7 +192,9 @@ def settle(doc):
     - a step in error adds nothing and the steps after it build on what came before it;
     - a body with nothing left shows nothing;
     - a sketch's projected face shows the face as it is at the sketch's place
-      (sketch_auto_project.follow: a fillet before it suppressed or deleted)."""
+      (sketch_auto_project.follow: a fillet before it suppressed or deleted).
+
+    True when it came to its end (_settled_first: what comes after a step that fails now is settled later)."""
     _settling.add(doc.Name)
     try:
         with quiet():
@@ -224,6 +248,7 @@ def settle(doc):
             for body in bodies(doc):
                 rest_empty_body(body)
         follow_mesh_steps(doc)  # after an undo, a step added or deleted: mesh steps' sides
+        return True
     finally:
         _settling.discard(doc.Name)
 
@@ -967,7 +992,8 @@ class RecomputeGuard:
 
             if preview.holding(doc):
                 return  # a dialog's preview: the steps after the marker wait (settled after)
-            settle(doc)
+            if not _settled_already(doc):
+                settle(doc)
         except Exception as exc:
             from . import _remember
 
@@ -1329,7 +1355,7 @@ def steps(doc):
     return list(_STEP_LIST.ask(doc, lambda: _step_list(doc)))
 
 
-_STEP_LIST = change_log.Once(errors=False, eyes=False)
+_STEP_LIST = change_log.Once(errors=False, shapes=False)
 
 
 def _step_list(doc):
@@ -1359,7 +1385,7 @@ def _step_list(doc):
     return result
 
 
-_ARE_STEPS = change_log.Kept(errors=False, eyes=False)  # {object: is it a step of the timeline}
+_ARE_STEPS = change_log.Kept(errors=False, shapes=False)  # {object: is it a step of the timeline}
 
 
 def step_order(doc):
@@ -1370,6 +1396,10 @@ def step_order(doc):
 def placed(doc):
     """[(step's name, its body's name or None)] in the timeline's order (timeline()'s merge,
     without reading each step's state: cheap enough to run before every recompute)."""
+    return list(_STEP_LIST.ask(doc, lambda: _placed(doc), "placed"))
+
+
+def _placed(doc):
     rows = []
     for obj, body in steps(doc):
         rows.append(
@@ -2137,7 +2167,7 @@ def display_names(doc, objs):
     return core.display_names(rows)
 
 
-_NAME_ROWS = change_log.Kept(errors=False, eyes=False)
+_NAME_ROWS = change_log.Kept(errors=False, shapes=False)
 
 
 def _helper_problems(doc):
@@ -3075,7 +3105,7 @@ ONE_BY_ONE = 3  # so many steps that fail are switched off before what stands on
 def _failures_first(doc, off):
     """recompute(), and a step that fails now finds its faces and edges again, goes on without some or goes off (`off()`)
     before what stands on it is computed: FreeCAD leaves that out by itself, and it was computed on the shape before the
-    failed step, twice, and once more when the step was off (three times 95 steps in a real design, 2026-12-29)."""
+    failed step, twice, and once more when the step was off (2026-12-29)."""
     from . import picks
 
     first = _FIRST[doc.Name] = {"errors": _errors(doc), "waits": False}
@@ -4783,6 +4813,7 @@ def forget(doc_name):
     _REFS.pop(doc_name, None)
     _FRAMES.pop(doc_name, None)
     _PASSED.pop(doc_name, None)
+    _SETTLED.pop(doc_name, None)
     failed_steps.forget(doc_name)
     step_makers.forget(doc_name)
     _TRIED.pop(doc_name, None)
