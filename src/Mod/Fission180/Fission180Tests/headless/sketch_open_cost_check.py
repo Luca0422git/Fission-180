@@ -10,6 +10,8 @@ the first step on; its outline changes at the fourth, which sticks out over the 
 blocks beside it and a step that waits to be tried
 again at every recompute."""
 
+import math
+
 import FreeCAD as App
 import Part
 
@@ -302,6 +304,94 @@ def _holders():
     App.closeDocument(doc.Name)
 
 
+def _put_back():
+    """Ctrl+Z back to how the sketch opened: nothing has to wait, unless anything else changed meanwhile."""
+    from fission180 import sketch_put_back, sketch_ui
+
+    doc = App.newDocument("sketch_open_cost_put_back")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Below")
+    sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 5), False)
+    pad = body.newObject("PartDesign::Pad", "Post")
+    pad.Profile = sketch
+    pad.Length = 10
+    beside = doc.addObject("Part::Box", "Beside")
+    doc.recompute()
+
+    def drawn(times=1):
+        for k in range(times):
+            doc.openTransaction("Draw")
+            sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 2 + k), False)
+            doc.commitTransaction()
+
+    def back():
+        doc.undo()
+        sketch.touch()
+        sketch_ui.compute_alone(sketch, rest_waits=True)
+        return sorted(o.Name for o in doc.Objects if "Touched" in o.State)
+
+    def finished():
+        with Computed() as made:
+            doc.recompute()
+        return set(made.names)
+
+    def volume():
+        return round(pad.Shape.Volume / math.pi, 6)
+
+    sketch_put_back.watch(sketch)
+    drawn(2)
+    one = back()
+    _print("Post" in one, "one of two shapes taken back: the step made from it waits", one)
+    none = back()
+    _print(not none, "both taken back: nothing waits", none)
+    _print(not finished() and volume() == 250, "Finish Sketch computes nothing", volume())
+
+    drawn()
+    doc.undo()
+    doc.redo()
+    sketch.touch()
+    sketch_ui.compute_alone(sketch, rest_waits=True)
+    _print("Post" in finished() and volume() == 210, "put in again (Ctrl+Y): computed", volume())
+    doc.undo()
+    doc.recompute()
+
+    sketch_put_back.watch(sketch)
+    drawn()
+    pad.Length = 12
+    left = back()
+    _print("Post" in left, "the step itself changed meanwhile: it waits", left)
+    _print("Post" in finished() and volume() == 300, "and is computed", volume())
+
+    sketch_put_back.watch(sketch)
+    drawn()
+    sketch.touch()
+    doc.recompute()  # (the step has the ring now)
+    left = back()
+    _print("Post" in left, "it was computed meanwhile: it waits", left)
+    _print("Post" in finished() and volume() == 300, "and has its disc again", volume())
+
+    for what, change in (
+        ("another object changed", lambda: setattr(beside, "Length", beside.Length.Value + 1)),
+        ("an object made", lambda: doc.addObject("Part::Box", "New")),
+        ("an object deleted", lambda: doc.removeObject("New")),
+    ):
+        doc.recompute()
+        sketch_put_back.watch(sketch)
+        drawn()
+        doc.undo()
+        change()
+        sketch.touch()
+        sketch_ui.compute_alone(sketch, rest_waits=True)
+        _print("Touched" in pad.State, "%s meanwhile: no word about what waits" % what)
+    doc.recompute()
+    sketch.touch()
+    sketch_put_back.watch(sketch)
+    _print(not sketch_put_back._watched, "a sketch that waits itself is not watched")
+    App.closeDocument(doc.Name)
+    _print(not sketch_put_back._watched, "nor is anything of a design that closed")
+
+
 def _looked_at(doc):
     """FreeCAD's solve as a sketch opens is no change of it; a moved curve is one."""
     from fission180 import sketch_ui
@@ -368,6 +458,7 @@ def main():
     _looked_at(doc)
     _names(doc)
     _holders()
+    _put_back()
     from fission180 import bodies
 
     title = doc.Name
