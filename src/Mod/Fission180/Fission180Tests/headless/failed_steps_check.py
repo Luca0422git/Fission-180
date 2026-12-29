@@ -43,6 +43,17 @@ class Step:
         obj.Shape = base.fuse(Part.makeBox(2, 2, 30, V(obj.At, 2, 0)))
 
 
+class Polite(Step):
+    """The same, but it passes its base through by itself before it fails, as Fission 180's own steps do."""
+
+    def execute(self, obj):
+        try:
+            Step.execute(self, obj)
+        except ValueError:
+            obj.Shape = obj.BaseFeature.Shape
+            raise
+
+
 class First:
     """The first step of a body: a box, or in error while its Bend is over 90."""
 
@@ -130,6 +141,28 @@ def _all_there(doc, where):
     _print(not _red(doc.Leg), "%s: no step is red" % where)
     _print(_posts(doc.Body.Shape) == [11, 31], "%s: the step has its shape back" % where)
     _print(_posts(doc.Other.Shape) == [111, 131], "%s: so has the copy (%s)" % (where, _posts(doc.Other.Shape)))
+
+
+def _passes_by_itself(doc):
+    """The body and its copy follow a last step that failed and gave itself the shape before it."""
+    body = doc.addObject("PartDesign::Body", "Hooked")
+    box = body.newObject("PartDesign::AdditiveBox", "HookBox")
+    box.Length, box.Width, box.Height = 40, 10, 5
+    hook = body.newObject("PartDesign::FeaturePython", "Hook")
+    Polite(hook)
+    hook.At = 10
+    copy = doc.addObject("Part::FeaturePython", "HookedCopy")
+    Copy(copy)
+    copy.Source = body
+    _ran(doc, lambda: None)
+    _print(_posts(body.Shape) == [11] and _posts(copy.Shape) == [111], "a last step that holds")
+    _ran(doc, lambda: setattr(hook, "Bend", 120))
+    _print(_red(hook) and _posts(body.Shape) == [], "it failed: the body is without it")
+    _print(_posts(copy.Shape) == [], "and so is the copy of the body")
+    ran = _ran(doc, lambda: None, step=False)
+    _print(set(ran) == {"Hook"}, "a recompute: only the step is tried: %s" % ran)
+    _ran(doc, lambda: setattr(hook, "Bend", 10))
+    _print(_posts(body.Shape) == [11] and _posts(copy.Shape) == [111], "put right: both have it again")
 
 
 def _nothing_left(doc):
@@ -277,5 +310,6 @@ def _check(folder):
     _print(ran == {}, "and rest: %s" % ran)
     _ran(doc, lambda: setattr(doc.Box, "Height", 5))
     _all_there(doc, "the box put right")
+    _passes_by_itself(doc)
     _nothing_left(doc)
     App.closeDocument(doc.Name)

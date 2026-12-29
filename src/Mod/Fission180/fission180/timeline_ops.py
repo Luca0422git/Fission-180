@@ -651,7 +651,9 @@ def _pass_through_body(body, every, red):
                 red[obj.Name] = obj
                 _pass_on(obj)
             failed = True
-    if failed:
+    # (a last step that failed and passed its base through by itself: nothing to do for the step, but
+    # FreeCAD left the body out, which went on showing what the step had made before)
+    if failed or (red and not waiting and _to_do(body) and not _nothing_left(body)):
         every[body.Name] = body
         try:
             body.recompute()
