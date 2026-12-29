@@ -155,6 +155,46 @@ def main():
     print("\nedit roll done %d" % _count[0], flush=True)
 
 
+def _many_undone(doc, step, copies):
+    """More edits undone than a copy remembers what it was built from: the copies of parts that did not change were
+    built again by each OK from then on."""
+    from fission180 import instances, preview, undo_fast
+
+    before, times = _sizes(doc), instances.KNOWN + 3
+    for n in range(times):
+        _open(doc, step)
+        step.Length = 31 + n
+        preview.recompute(doc)
+        _ok(doc)
+    late = {}
+    for n in range(times):
+        doc.undo()
+        undo_fast.settle_without_rebuild(doc)
+        stale = [copy.Name for copy in copies.values() if not instances._up_to_date(copy)]
+        if stale:
+            late[n + 1] = stale
+    _print(not late, "many edits undone: no copy counts as out of date", late)
+    _print(_sizes(doc) == before, "... and all is as before them")
+    _open(doc, step)
+    step.Length = 45
+    preview.recompute(doc)
+    with _Computed() as made:
+        _ok(doc)
+    copied = [n for n in made.names if n.startswith("InstanceCopy")]
+    _print(len(copied) == 2, "... and the next OK builds only the copies that showed the earlier step", copied)
+    _from_scratch(doc, "... after that OK")
+    copy, told = next(iter(copies.values())), []
+    for waits in (copy, copy.Source, None):  # (what waits to be computed was not built from what is there)
+        copy.Proxy._known = []
+        if waits is not None:
+            waits.touch()
+        instances.note_put_back(doc, [copy.Name, copy.Source.Name])
+        told.append(instances._up_to_date(copy))
+        if waits is not None:
+            waits.purgeTouched()
+    _print(told == [False, False, True], "... a copy that waits, or whose part does, counts as out of date", told)
+
+
 def _check():
     from fission180 import bodies as bodies_module
     from fission180 import instances, timeline_ops, undo_fast
@@ -253,6 +293,7 @@ def _check():
     doc.redo()
     undo_fast.settle_without_rebuild(doc)
     _from_scratch(doc, "after Redo")
+    _many_undone(doc, step, copies)
 
     # (no copy of an opened design knew what it was built from: the first OK built all of them)
     folder = tempfile.mkdtemp()

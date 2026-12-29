@@ -524,6 +524,28 @@ def note_opened(doc):
                 continue
 
 
+def note_put_back(doc, names):
+    """An Undo or Redo put the shapes of the objects `names` back, and the design needs no computing (undo_fast): each
+    copy among them, or of a body among them, was built from what is there now. (It is kept only a few times what a
+    copy was built from. After more Undos than that no copy knew it any more, and each OK from then on built all the
+    copies whose part the marker had passed, though they had not changed; 2026-12-29.)"""
+    from .undo_fast import _up_to_date as _up_to_date_there
+
+    seen = set()
+    for obj in filter(None, map(doc.getObject, names)):
+        users = obj.InList if bodies.is_body(obj) else ()
+        for feature in [o for o in (obj, *users) if is_copy_feature(o) and o.Name not in seen]:
+            seen.add(feature.Name)
+            try:
+                if feature.Shape.isNull() or _up_to_date(feature) or not _up_to_date_there(doc, feature.Name):
+                    continue
+                inputs = _copy_inputs(feature)
+                if inputs is not None and _up_to_date_there(doc, feature.Source.Name):
+                    _note_built(feature, inputs)
+            except Exception:
+                continue  # (it counts as out of date: built again, as before)
+
+
 def _same_shape(a, b):
     """The very same shape at the same place. (Undo and Cancel put a body's shape back with its place told
     another way: isEqual says no, and every copy was built again.)"""
