@@ -228,7 +228,7 @@ def _others_top(sketch):
 
 def _all_kept(sketch):
     """names(sketch) when every dimension has its name (the rest of the design has no say in it
-    then), or None. Each curve drawn asked for the names of all 274 sketches of a design."""
+    then), or None. Each curve drawn asked for the names of all sketches of the design."""
     found, kept = _work_out(sketch)
     return found if kept == (_stored(sketch) or {}) else None
 
