@@ -8,6 +8,31 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.1
+
+**A faster engine.** This time the compiled part underneath, FreeCAD itself, was made quicker as well: what could not be reached with the small updates.
+
+### Fixed: slow in big designs
+
+- **Computing** a big design again takes a few seconds less: a shape is no longer kept and turned into triangles twice, and what is asked at every
+  step is asked once.
+- **Opening** a big design is quicker, and it needs less memory: a body and its last step are one shape again, and hidden sketches are drawn when you show
+  them.
+- **Moving the mouse** over a very big design costs about half the work it did.
+- **Paste New** of a big component is about three times as fast: its steps are no longer computed again.
+- **Sketches with hundreds of lines** are solved up to five times as fast.
+- **Drawings:** a sheet with many edges is laid out and drawn sooner.
+- Buttons and menus are no longer checked again and again while a design is being computed.
+
+### Fixed
+
+- A fillet or a sketch put on a brand-new edge or face no longer loses it when an earlier step is changed.
+
+### On the Quest
+
+- **The headset is asked for more processor speed**, and for its fastest while Fission computes. Until now Fission left it to the
+  headset. The battery may empty somewhat sooner. This could not be measured without a Quest: please say whether it feels smoother.
+
 ## 0.1.0-beta.7.0.5
 
 **Big designs, fourth round:** the headset, Undo and Redo while you sketch, assemblies, drawings and STEP files. Only Fission 180's own files changed.
