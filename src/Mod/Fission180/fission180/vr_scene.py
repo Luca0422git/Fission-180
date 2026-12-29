@@ -663,6 +663,13 @@ class Scene:
             used.extend(paths)
             return paths
 
+        if node.getChildren() is None:  # a single node: a search of it finds itself or nothing
+            if node.getName().getString() == handle_look_core.ON_TOP_NAME:
+                found[ON_TOP].append(((), node))
+            for question, kind in ((LABELS_SHOWN, self._label_type), (SHIFTS, self._shift_type)):
+                if not kind.isBad() and node.isOfType(kind):
+                    found[question].append(((), node))
+            return found
         try:
             if not self._kit_type.isBad():
                 for path in search(node, kind=self._kit_type):

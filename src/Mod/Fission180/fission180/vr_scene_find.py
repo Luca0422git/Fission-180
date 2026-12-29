@@ -50,7 +50,8 @@ class Finder:
             return old
         kind = _kind(node)
         if old is None or old.ids is None or kind is None:
-            self.searched += 1
+            if node.getChildren() is not None:  # (a single node, a part's place say, is asked in a moment)
+                self.searched += 1
             return self._note(node, key, node_id, kind, self.search(node))
         ids = self._children(node, kind)
         found = self._what_changed(node, ids, old)
