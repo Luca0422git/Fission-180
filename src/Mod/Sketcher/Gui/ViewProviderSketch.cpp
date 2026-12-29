@@ -3227,16 +3227,27 @@ void ViewProviderSketch::updateData(const App::Property* prop) {
     }
 
     if (prop == &getSketchObject()->InternalShape) {
-        const auto& shape = getSketchObject()->InternalShape.getValue();
-        setupCoinGeometry(shape,
-                pcSketchFaces,
-                Deviation.getValue(),
-                AngularDeflection.getValue());
+        drawSketchFaces();
     }
 
     if (prop != &getSketchObject()->Constraints) {
         signalElementsChanged();
     }
+}
+
+// FISSION180: the filled areas are drawn only while the sketch is shown: a hidden sketch keeps them behind
+// a switch that is off, so nobody sees them, and most sketches of a design are hidden (core-patches.md #47)
+void ViewProviderSketch::drawSketchFaces()
+{
+    sketchFacesTouched = !Visibility.getValue();
+    if (sketchFacesTouched) {
+        return;
+    }
+    const auto& shape = getSketchObject()->InternalShape.getValue();
+    setupCoinGeometry(shape,
+            pcSketchFaces,
+            Deviation.getValue(),
+            AngularDeflection.getValue());
 }
 
 void ViewProviderSketch::slotSolverUpdate()
@@ -3289,6 +3300,9 @@ void ViewProviderSketch::onChanged(const App::Property* prop)
     }
 
     if (prop == &Visibility) {
+        if (sketchFacesTouched && Visibility.getValue()) {
+            drawSketchFaces();  // FISSION180: core patch #47
+        }
         pcSketchFacesToggle->on = Visibility.getValue();
         return;
     }
@@ -3352,7 +3366,13 @@ void SketcherGui::ViewProviderSketch::finishRestoring()
     }
 
     if (getSketchObject()->MakeInternals.getValue()) {
-        updateVisual();
+        // FISSION180: a hidden sketch is drawn when it is shown (core-patches.md #47)
+        if (isUpdateForced() || Visibility.getValue()) {
+            updateVisual();
+        }
+        else {
+            VisualTouched = true;
+        }
     }
 }
 

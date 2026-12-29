@@ -1057,6 +1057,11 @@ def check_made_by():
     check("made_by faces lit", lit > 100, lit)
 
 
+def _box_of(points):
+    xs, ys, zs = zip(*((p[0], p[1], p[2]) for p in points))
+    return tuple(round(f(c), 3) for f in (min, max) for c in (xs, ys, zs))
+
+
 def _stored_triangles(shape):
     copy = shape.copy(True, True)  # keeps a stored mesh; a coarse request reuses a finer one
     return sum(len(f.tessellate(1000.0)[1]) for f in copy.Faces)
@@ -1068,6 +1073,10 @@ def check_hover_mesh_not_stored():
     import Part
     from pivy import coin
 
+    import MeshPart
+
+    from fission180 import hover_ghost
+    from fission180 import surface_analysis as sa
     from fission180 import timeline_hover as th
 
     doc = new_doc("SameHoverMesh")
@@ -1090,16 +1099,30 @@ def check_hover_mesh_not_stored():
         th.HoverLook._faces(coin, root, faces)
         check("hover mesh drawn", root.getNumChildren() == 3, root.getNumChildren())
         coords = root.getChild(1)
-        made = len(sum((f.copy(False).tessellate(0.1)[0] for f in faces), []))
+        made = len(sum((sa.drawn_mesh(f.copy(False), 0.1)[0] for f in faces), []))
         check("hover mesh points", coords.point.getNum() == made, (coords.point.getNum(), made))
         after = _stored_triangles(step.Shape)
         check("hover mesh not stored", after == before, (before, after))
-        # The same triangles as meshing the design's own (unmeshed) faces, as it did before
-        copies = [f.copy(False).tessellate(0.1) for f in faces]
-        own = [f.tessellate(0.1) for f in faces]
-        for i, (a, b) in enumerate(zip(copies, own)):
-            same = [tuple(v) for v in a[0]] == [tuple(v) for v in b[0]] and a[1] == b[1]
-            check("hover mesh same triangles %d" % i, same, (len(a[1]), len(b[1])))
+        # A part that is drawn is lit up, and its ghost made, with the triangles it is drawn with (a
+        # finer mesh of its own for each: seconds on a detailed part)
+        whole = step.Shape
+        MeshPart.meshFromShape(Shape=whole, LinearDeflection=1.0, AngularDeflection=0.5, Relative=False)
+        shown = sum(f.countTriangles() for f in whole.Faces)
+        root = coin.SoSeparator()
+        lit = th.made_by(_Step(whole, base))
+        th.HoverLook._faces(coin, root, lit)
+        count = root.getChild(2).coordIndex.getNum() // 4
+        check("hover: a drawn part's own triangles", count == sum(f.countTriangles() for f in lit), count)
+        points, triangles = hover_ghost._faces(whole.copy(False, True))
+        check("ghost: a drawn part's own triangles", len(triangles) == shown, (len(triangles), shown))
+        check("ghost: at its place", _box_of(points) == _box_of(sa.drawn_shape(whole, 1.0)[0]))
+        # one that is hidden and was never drawn: made as the view would, where it stands
+        far = Part.makeCylinder(10, 8, V(300, 0, 0))
+        points, triangles = sa.drawn_shape(far, 0.1)
+        box = _box_of(points)
+        check("ghost: of a part never drawn", triangles and box[0] > 289 and box[3] < 311, box)
+        finer = len(far.copy(False).tessellate(0.1)[1])  # (what it was made with before)
+        check("ghost: not finer than drawn", len(triangles) < 0.7 * finer, (len(triangles), finer))
     finally:
         close(doc)
 

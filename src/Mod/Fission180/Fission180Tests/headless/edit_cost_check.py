@@ -198,6 +198,37 @@ def recovery_waits(doc):
         versions_ui.WAIT_MOST = most
     _say(looks[-1] is False, "...but not for ever", looks)
 
+    class Box:
+        said = "1"
+
+        def text(self):
+            return Box.said
+
+    before = versions_ui._typed(Box())
+    Box.said = "12"
+    _say(versions_ui._typed(Box()) != before, "typing with the mouse at rest is work too", before)
+
+
+def threads_wait():
+    """While one design is computed the others are not looked through for threads to draw, again and again."""
+    import types
+
+    from fission180 import thread_ui
+
+    designs = {name: types.SimpleNamespace(Name=name, Recomputing=name == "Busy") for name in ("Busy", "Large")}
+    threads = thread_ui._CosmeticThreads()
+    looked, waits = [], []
+    threads.refresh, threads.schedule = lambda doc: looked.append(doc.Name), lambda: waits.append(1)
+    app, thread_ui.App = thread_ui.App, types.SimpleNamespace(listDocuments=lambda: designs, getDocument=designs.get)
+    try:
+        threads.refresh_all()
+        _say(not looked and len(waits) == 1, "threads: nobody is looked through while a design is computed", (looked, waits))
+        designs["Busy"].Recomputing = False
+        threads.refresh_all()
+        _say(sorted(looked) == ["Busy", "Large"], "threads: all are afterwards", looked)
+    finally:
+        thread_ui.App = app
+
 
 def names_of_sizes(doc, made):
     """After a new step only what changed is asked whether its sizes have their d-numbers."""
@@ -302,7 +333,7 @@ def main():
         on.AttachmentSupport, on.MapMode = [(fillet, "Face6")], "FlatFace"
     doc.recompute()
     for what in (lambda: after_a_recompute(doc, made), lambda: extrude_preview(doc, made), lambda: materials(doc, made),
-                 lambda: names_of_sizes(doc, made), lambda: recovery_waits(doc), lambda: cosmetic_threads(made), lambda: forms(doc), joints_left_alone, joints_found_at_opening):  # fmt: skip
+                 lambda: names_of_sizes(doc, made), lambda: recovery_waits(doc), lambda: cosmetic_threads(made), lambda: forms(doc), threads_wait, joints_left_alone, joints_found_at_opening):  # fmt: skip
         try:
             what()
         except Exception:

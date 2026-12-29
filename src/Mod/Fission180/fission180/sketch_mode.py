@@ -855,6 +855,24 @@ def _merge_recompute_step(doc, undo):
         return
     if go_on:
         _go_on(doc.Name, lambda name: _one_more_step(name, undo))
+    elif undo:
+        _back_as_opened(doc)
+
+
+def _back_as_opened(doc):
+    """An Undo of one step left the open sketch as it was when it opened: it is computed now, and Finish
+    Sketch has nothing to build (sketch_put_back). Else all of it waits for Finish Sketch, the sketch too."""
+    from . import sketch_put_back
+
+    if not sketch_put_back.watching(doc):
+        return
+
+    def look(name):
+        sketch = editing_sketch()
+        if sketch is not None and sketch.Document.Name == name and sketch_put_back.as_opened(sketch):
+            _up_to_date(sketch.Document)
+
+    _go_on(doc.Name, look)
 
 
 def _go_on(name, step, wait_ms=0):
