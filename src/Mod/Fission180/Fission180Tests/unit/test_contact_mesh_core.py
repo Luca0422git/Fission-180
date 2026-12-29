@@ -6,9 +6,12 @@ with their radii. Runs without FreeCAD."""
 import itertools
 import unittest
 
-import numpy as np
+try:
+    import numpy as np
 
-from fission180 import contact_mesh as cm
+    from fission180 import contact_mesh as cm
+except ImportError:  # (numpy comes with FreeCAD, not with every Python)
+    np = cm = None
 
 LONG, POST = (20.0, 8.0, 8.0), (6.0, 6.0, 30.0)
 
@@ -81,6 +84,7 @@ def said(one, other, m, near=0.3):
     return min([s.room for s in spots], default=near), any(s.lost for s in spots)
 
 
+@unittest.skipUnless(np, "numpy")
 class ContactMesh(unittest.TestCase):
     def test_boxes_every_way(self):
         rng = np.random.default_rng(5)

@@ -17,7 +17,8 @@ breaks after many changes, Undos and Redos. Only Fission 180's own files changed
 
 - **You see that Fission is working.** When something takes longer than a moment, a small line says what it is and for how long
   ("Opening Drone (12 s)", "step 14 of 120, Fillet3"). Preferences > General > **Show when Fission 180 is working** turns it off.
-- **The green dot while you turn the view** marks the point that you turn around, as in Fusion, and it is the point under the mouse.
+- **The green dot while you turn the view** marks the point that you turn around, as in Fusion: the middle of the design, what is in
+  front of you when you are zoomed in, or a point of your own (`Shift` + a click with the middle button on the model).
 - **Render pictures only when you ask:** Scene Settings and Lamps have a **Generate Preview** button. A preview can be stopped, and says when
   it is out of date.
 - **Partdown 3** files can be imported.
@@ -30,6 +31,8 @@ breaks after many changes, Undos and Redos. Only Fission 180's own files changed
   tried again when something about it changes.
 - **Copies of a component with a joint** are no longer emptied by editing a step, and designs with linked copies are no longer red after opening.
 - **Interference no longer says that nothing overlaps** when it had to leave out a step that failed: it names the body.
+- **Section Analysis, Center of Mass, Interference, decals and drawings** follow a body that has a failed step in it. They could keep
+  showing how the body was before your last change.
 - **Keyboard shortcuts wait** while a design is being computed (a new or closed design in the middle of it could end Fission 180).
 
 ### Fixed: slow in big designs
@@ -39,7 +42,7 @@ breaks after many changes, Undos and Redos. Only Fission 180's own files changed
 - **Sketches:** New Sketch, Finish Sketch, Undo and Redo in a sketch take a moment, not half a minute.
 - **Cancel, or OK with nothing changed,** computes nothing, in Appearance and in every other dialog. Opening an earlier step builds none of the
   steps after it.
-- **Undo and Redo** put back what was there, without building the design again.
+- **Undo and Redo** put back what was there, without building the design again, also in a design with a failed step.
 - **Joints:** a dragged part follows the mouse and letting go takes about a second. Drive Joints, Animate, motion studies, Ground, Capture
   Position and Edit Joint Limits are quicker too. **Select Other** is quick on parts with many faces.
 - **Appearance, Physical Material, Move and Render** open at once. A picture of a big design is prepared while you go on, and Stop answers

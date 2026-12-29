@@ -158,6 +158,53 @@ def red():
     App.closeDocument(doc.Name)
 
 
+def beside_red():
+    """A body with a step in error, and a cut and an Interference made of it. FreeCAD leaves those two out of the
+    recompute, so the timeline computes them once the undo step has ended: Undo and Redo compute them again,
+    and build nothing else (the first Ctrl+Z after an opening built a whole assembly again, 2026-12-29)."""
+    from fission180 import analysis, timeline_ops, undo_fast
+
+    doc = App.newDocument("BesideRed")
+    doc.UndoMode = 1
+    try:
+        body = doc.addObject("PartDesign::Body", "Cover")
+        block = body.newObject("PartDesign::AdditiveBox", "Block")
+        block.Length = block.Width = block.Height = 20
+        rounding = body.newObject("PartDesign::Fillet", "Rounding")
+        rounding.Base, rounding.Radius = (block, ["Edge1"]), 500.0
+        other = doc.addObject("Part::Box", "Other")
+        other.Length = other.Width = other.Height = 10
+        other.Placement.Base = App.Vector(15, 5, 5)
+        cut = doc.addObject("Part::Cut", "Cutaway")
+        cut.Base, cut.Tool = body, other
+        doc.recompute()
+        timeline_ops.settle(doc)
+        shared = analysis.make_interference(doc, [body, other])
+        doc.recompute()
+        timeline_ops.settle(doc)
+
+        def looks():
+            return _looks(doc), list(shared.Results)
+
+        seen = [looks()]
+        for length in (24, 28):
+            with step(doc, "longer"):
+                block.Length = length
+                doc.recompute()
+            timeline_ops.settle(doc)  # (as the window does, a moment later)
+            seen.append(looks())
+        _print("Invalid" in rounding.State, "the rounding is in error")
+        _print(len({one[0]["Cutaway", "size"] for one in seen}) == 3, "the cut follows its body", seen)
+        for go, want in ((doc.undo, 1), (doc.undo, 0), (doc.redo, 1), (doc.redo, 2), (doc.undo, 1)):
+            before = dict(undo_fast.stats)
+            go()
+            fast = undo_fast.settle_without_rebuild(doc)
+            _print(fast and undo_fast.stats["rebuilt"] == before["rebuilt"], "%s beside a step in error: no rebuild" % go.__name__)
+            _print(looks() == seen[want], "%s beside a step in error: all of it as it was" % go.__name__, (looks(), seen[want]))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def new_body():
     """The undo and the redo of a new body build nothing again."""
     from fission180 import undo_fast
@@ -416,6 +463,7 @@ def main():
         App.closeDocument(doc.Name)
     eyes()
     red()
+    beside_red()
     new_body()
     out_of_date_before()
     out_of_date_before(all_along=True)

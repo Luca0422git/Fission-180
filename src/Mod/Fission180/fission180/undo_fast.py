@@ -53,6 +53,8 @@ Ledger (the decisions) is pure Python and unit tested (test_undo_fast.py); insta
 the observer need FreeCAD.
 """
 
+import contextlib
+
 from . import sketch_tolerance
 
 PROBLEMS = ("Touched", "Invalid", "Error")
@@ -131,6 +133,12 @@ class Ledger:
         self.seq += 1
         self.restored = set()  # (an Undo / Redo is one block of changes)
 
+    def late_change(self, name):
+        """`name` was computed after the last transaction, as part of it (timeline_ops: FreeCAD had left it out
+        beside a step in error). No Undo or Redo puts that back: then it is computed again."""
+        if self.undo:
+            self.undo[-1].setdefault("late", set()).add(name)
+
     def component_change(self, name, only_eyes):
         """A component was marked as changed: `only_eyes`, something in it was shown or hidden; else a
         value of its own (where it stands)."""
@@ -157,6 +165,11 @@ class Ledger:
         self.stale_before = set(dirty)
         self.sketches = set()
         self.rested = {name for name in self.marked if up_to_date(name)}
+
+    def brought_back(self, name):
+        """The running Undo / Redo brought the object `name` back. It may be the first thing FreeCAD tells of,
+        and the object is there by then, marked as changed: it was not out of date before, it was not there."""
+        self.stale_before.discard(name)
 
     def transacting_change(self, sketch=None):
         """FreeCAD changed a property while it applies an Undo / Redo (or an abort).
@@ -270,7 +283,7 @@ class Ledger:
             why = "other steps were in error when it started"
         else:
             why = ""
-        return self._decided(why, restored, again)
+        return self._decided(why, restored, again | entry.get("late", set()))
 
     def _decided(self, why, restored, again):
         """The Undo / Redo judged, together with those made just before it that are not settled yet (one
@@ -308,7 +321,7 @@ class Ledger:
             why = "other steps were in error when it ended"
         else:
             why = ""
-        return self._decided(why, restored, again)
+        return self._decided(why, restored, again | entry.get("late", set()))
 
     def may_skip(self, touched):
         """True when the last Undo / Redo left the design as built: its decision holds, the
@@ -350,8 +363,20 @@ _DEBUG = bool(_os.environ.get("FISSION180_UNDO_DEBUG"))
 _ledgers = {}
 _observer = {"app": None}
 _quiet = set()  # (document, object) whose changes are Fission 180's own refresh (not counted)
+_late = set()  # (document, object) that is computed now because a recompute had left it out (late)
 _laid = set()  # designs whose sketches are being laid on their faces: a step's Profile is noted again then
 stats = {"skipped": 0, "rebuilt": 0}  # Undo / Redo settled without / with a rebuild (tests)
+
+
+@contextlib.contextmanager
+def late(*objs):
+    """`objs` are computed in this block because the recompute before had left them out."""
+    keys = {(obj.Document.Name, obj.Name) for obj in objs if obj is not None} - _late
+    _late.update(keys)
+    try:
+        yield
+    finally:
+        _late.difference_update(keys)
 
 
 def _joint(obj):
@@ -468,6 +493,9 @@ class _Watch:
                 return
             if sketch_tolerance.mending(obj):
                 return  # (computed only to be exact again: the same sketch)
+            if (doc.Name, obj.Name) in _late and not doc.HasPendingTransaction:
+                ledger(doc.Name).late_change(obj.Name)
+                return
             if prop in RESULTS and not obj.isValid() and obj.TypeId.startswith("PartDesign::"):
                 return  # (a failed step adds nothing: timeline_ops.settle takes it away, now or a moment later)
             if _joint(obj):
@@ -513,7 +541,9 @@ class _Watch:
                 # change is signalled for it and it is marked touched. Without this every
                 # Ctrl+Y of a new step built the step again (the book's 25 times knurl:
                 # 40 s for each Redo; wave 7, modify-c).
-                self._begins(doc).shape_restored(obj.Name)
+                led = self._begins(doc)
+                led.brought_back(obj.Name)
+                led.shape_restored(obj.Name)
         except Exception:
             pass
         self._structure(obj)

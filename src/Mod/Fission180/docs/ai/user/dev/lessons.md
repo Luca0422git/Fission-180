@@ -1425,6 +1425,11 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   shortcut to its command before an event filter sees the key: filter `QEvent.Shortcut` too, and it is not `spontaneous()`.
 - **What builds on a step in error is left out of a recompute, without a word:** it stays "Touched" and shows its old answer. Whoever
   reads a result after a recompute asks for that first (`analysis.left_out`).
+  What has a shape is computed again by `timeline_ops._what_uses_them`, what has none by `left_out.py`, both at the end of `settle`:
+  earlier the body still has the shape from before the change. `headless/red_step_users_check.py` compares each kind with the same
+  design without that step: put a new analysis or view in there.
+- **A check without a window starts what the window starts** (`ai.headless.HeadlessHost()` or `timeline_ops.install_guard()`): bare
+  FreeCAD misses sketch areas that `sketch_area_fill` makes, and shows red steps that no person can see.
 - **Do not use `Shape.tessellate` to draw thin curved faces:** 67,000 triangles for one a few millimetres long, 17,000 for the whole
   solid with `MeshPart.meshFromShape(LinearDeflection=, AngularDeflection=0.5)`.
 - **Measure long work in the real window too.** The comparison took the time that was measured headless; the window then stood still for
