@@ -26,6 +26,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **3D Print and Export Everything** make each body's triangles once instead of again for every count and file, and a long export can be
   cancelled.
 - **Drawings:** Automatic Views, and every later look at the sheet, do much less work. **MANUFACTURE:** so does New Setup.
+- **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
+  the first drag starts sooner.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
 
