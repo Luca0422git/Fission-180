@@ -7,7 +7,7 @@ The scenario counts the recomputes from the click that closes a dialog until it 
 
 D  Design: Appearance, then Cancel, Esc and OK; a look given, then Cancel (the old look is back) and OK (the
    new one is there, Undo takes it back); Physical Material, Fillet, Shell, Move and Hole, each Cancel.
-R  Render: Appearance, Cancel; Scene Settings, Cancel."""
+R  Render: Appearance, Cancel; Scene Settings, Cancel (skipped where no renderer is there: it is greyed then)."""
 
 import traceback
 
@@ -170,7 +170,12 @@ for name in OTHERS:
 steps += [weigh_in_pieces] + closes("Cancel", "Physical Material")
 steps += ws.leg("menu_render", lambda: ws.menu("render"), "render")
 steps += [opens("Appearance")] + closes("Cancel", "Appearance in Render")
-steps += [opens("Scene Settings")] + closes("Cancel", "Scene Settings")
+from fission180 import render  # noqa: E402
+
+if render.problem():
+    steps += [lambda: h.note("skipped", "Scene Settings (greyed: there is no renderer)")]
+else:
+    steps += [opens("Scene Settings")] + closes("Cancel", "Scene Settings")
 steps += [end]
 
 h.run("dialog_cancel", steps, paced_by="state")
