@@ -715,9 +715,8 @@ void DrawViewPart::onFacesFinished()
     showProgressMessage(getNameInDocument(), "has finished extracting faces");
 
     // Now we can recompute Dimensions and do other tasks possibly depending on Face extraction
+    // FISSION180: this ends with requestPaint(); a second one drew the whole view once more (core-patches.md #43)
     postFaceExtractionTasks();
-
-    requestPaint();
 }
 
 
