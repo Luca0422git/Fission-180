@@ -19,6 +19,10 @@ releases published under the old name (their tags are `sciforge-v...`).
   opening a set brings its tools in over a few frames. The ≡ menu, the keyboard and the number pad do the same. The tools of ASSEMBLE no longer
   look through the whole design twice a second.
 
+- **A big assembly made every picture in the headset late,** also on a PC. Each joint shows two small axes, and VR gave every one of them its
+  size anew for each picture: about 27 thousandths of a second with a few hundred of them, where the headset has 14 for the whole picture.
+  They share one size now, and the design moves smoothly. Pointing at the design with the laser holds the picture up less too.
+
 ### Fixed: slow in big designs
 
 - **Opening a step to edit it, and Cancel,** no longer build the parts, joints and copies around it. A typed value shows sooner, and so does
@@ -49,6 +53,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed
 
+- **Joints work again when the history marker goes back to the end.** With only joints or components after the marker they could stay switched
+  off (no driving, no dragging) until something else in the design changed.
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
 - **Copies of a component are really independent** (Paste New, Insert, Break Link, a paste into another design). A Combine in the copy was
   still cut with the first component's tool body, a Move changed in the copy moved the first component's bodies too, and switching a suppressed

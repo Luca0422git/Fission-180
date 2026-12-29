@@ -1490,3 +1490,8 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   (`PaletteUI._paint_changed`), and what is asked of many tools is asked a few per frame (`_ask`). The place of a part is its shape (`QRegion`),
   not the box round it: boxes round the pieces of a ring overlap, and eleven tools were painted for one. The check: the same picture, pixel for
   pixel, as painted in one go (`vr_menus`, C2).
+- **Measure the whole frame of the headset, drawing included, in a big design.** The menus were found by timing the app's part of a frame, while
+  `vr_scene.drawing()`, round the picture itself, took twice as long as a whole frame has: the small axes of a few hundred joints, sized one by
+  one from Python. What many things in the scene need for each picture goes into one node that they share (`vr_scene._Markers`: compiled code
+  works out what differs, Python sets the one number that is the same for all). `fake_xr` draws nothing: the size as drawn is checked with VR's
+  own OpenGL context and a framebuffer (scenario `vr_joint_origins`). Coin's own offscreen renderer has no context here and crashes.
