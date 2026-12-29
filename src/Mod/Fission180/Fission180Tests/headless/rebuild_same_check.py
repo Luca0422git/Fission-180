@@ -80,6 +80,11 @@ def holders(doc):
         asked = {o.Name for o in sketch_tolerance.before_compute(doc)}
         _say({"PlatePlan", "BlockPlan"} <= asked, "before a compute, the sketches of its steps are asked", asked)
         doc.recompute()
+        doc.PlatePlan.touch()
+        with sketch_tolerance.alone(doc.PlatePlan):  # (an open sketch, as Finish Sketch begins: sketch_put_back)
+            asked = sketch_tolerance.before_compute(doc)
+        _say(not asked, "a sketch computed alone: no other sketch is", [o.Name for o in asked])
+        doc.recompute()
     finally:
         sketch_tolerance.after_compute = after
     doc.Body.touch()
