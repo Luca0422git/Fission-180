@@ -1445,8 +1445,15 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Undo: measure the first one after opening a design**, not only a later one; what is computed after an undo step is closed is
   noted with it (`undo_fast.late`), or that Undo builds everything.
 - **A Redo that brings an object back tells of the object first**, already marked as changed (`undo_fast.brought_back`).
+- **`shape.BoundBox` of a drawn shape is too small.** Once a face has triangles, its box is the one of the triangles, and FreeCAD drops the
+  gap OCCT adds for that: up to 0.2 mm short on a roughly drawn ball. As a limit ("nothing reaches farther") take
+  `face.copy(False).BoundBox` (no triangles: exact for flat faces with lines and circles, cylinders, cones, balls and rings), or
+  leave room (`extrude_prism._bound`, `_sure_bound`).
+- **A design Luca sends is private, and this repository is public.** Commit messages, comments, tests, the changelog and MEMORY.md say "a big
+  design": no name, count, size or picture from it (three messages of 2026-12-29 told how many steps one had). Tests
+  use made-up designs. Look through `git log base..tip` and the diff for it before each push.
 - **`shape.tessellate(tolerance)` is a trap on a part of the design.** Part's own turns at most 6 degrees from one triangle to the next, however
-  coarse the tolerance: 86,000 corners for one side of a coil that is drawn with 1,900. An Extrude through All meshed every part this way to
+  coarse the tolerance: for one side of a coil that is forty times the corners it is drawn with. An Extrude through All meshed every part this way to
   know how far they reach: 24 s for each value typed. Ask the boxes first and mesh only the faces that can matter (`extrude_prism._ends_at`), or
   take what is drawn already (`surface_analysis.drawn_mesh`). `Surface.parameter(point)` on a free-form face costs 2 ms each: `getUVNodes()` has them.
 - **`isPartner`, not `isSame`,** tells whether a step left a face alone: it gets a new place each time.

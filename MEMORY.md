@@ -21,7 +21,7 @@ his own (never in this repository, nor its names, sizes or pictures): everything
 - Never tried: a real Windows PC, a real graphics card, a real headset. A first collision check of a hundred parts still takes minutes.
 - [x] **0.1.0-beta.7.0.2 is out** (2026-12-29 11:16 UTC, run 52499582877, tag and `Release` on a7dc7923de, seven files, checksums right). The first
   start failed on two tests that only passed where they were written (Python 3.11's `enterContext`, a pipe FreeCAD 1.1.4 cannot join).
-- [ ] **Speed, second round (Luca, 2026-12-29: "sweep the ENTIRE program using the goggles file [...] I want major optimization", "don't stop
+- [ ] **Speed, second round (Luca, 2026-12-29: "sweep the ENTIRE program using [my big design] and see what else is slow and fix it [...] I want major optimization", "don't stop
   working"):** a team of seven helpers, one area each, merged into the local branch `speed/all` by this session; goes out as 0.1.0-beta.7.0.3 and
   later patches; the compiled part (meshing for the view, Python's attribute lookup) as a full release. What was learned: "Quick, and
   still the same design" in `lessons.md`.
