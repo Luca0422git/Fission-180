@@ -4,6 +4,8 @@ shows itself only when that takes longer than a moment.
 
     with contact_progress.window():
         ...  # what measures; body_gap.Stopped when the person pressed Cancel
+
+`counted`: the window's line with how far it is ("Comparing the bodies: %d of %d pairs").
 """
 
 import contextlib
@@ -16,7 +18,7 @@ AFTER_MS = 1000
 
 
 @contextlib.contextmanager
-def window():
+def window(counted=None):
     if body_gap.STEP[0] is not None:
         yield  # (inside another one's work)
         return
@@ -26,6 +28,8 @@ def window():
 
     def step(done, whole):
         shown.set(done / max(whole, 1))
+        if counted:
+            shown.tell(counted % (done, whole))
         shown.pump()
         if shown.cancelled():
             raise body_gap.Stopped()

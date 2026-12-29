@@ -235,7 +235,7 @@ class InterferencePanel(bodypick.BodyPickPanel):
             analysis.set_bodies(self.target, self.picked)
             if bool(self.target.IncludeCoincident) != self.coincident.isChecked():
                 self.target.IncludeCoincident = self.coincident.isChecked()
-        with contact_progress.window():
+        with contact_progress.window("Comparing the bodies: %d of %d pairs done"):
             preview.recompute(self.doc)
         problem = analysis.problem(self.target) or preview.failure(self.target)
         if problem:

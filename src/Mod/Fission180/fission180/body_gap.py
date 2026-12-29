@@ -31,6 +31,13 @@ def looked_at(pairs):
         yield pair
 
 
+def safe_point():
+    """Between two long calls for one pair: the AI's Stop is heard here."""
+    from .ai import progress
+
+    progress.step()
+
+
 def reset_counts():
     for key in COUNTS:
         COUNTS[key] = 0

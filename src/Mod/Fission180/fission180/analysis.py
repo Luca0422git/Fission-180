@@ -67,6 +67,20 @@ def solid_of(obj):
     return shape
 
 
+def placed_solid(obj):
+    """solid_of for interference: the body as overlap_look knows it, and its place."""
+    from . import overlap_look
+
+    try:
+        found = overlap_look.of_body(obj)
+        solid = bool(found[0].shape.Solids)
+    except Exception:
+        solid = False
+    if not solid:
+        raise AnalysisError("%s has no solid." % getattr(obj, "Label", "?"))
+    return found
+
+
 def body_of(obj):
     """The body (or loose solid) a pick belongs to, or None."""
     if obj is None:
@@ -429,14 +443,15 @@ def watch_components():
 
 # -- Interference --------------------------------------------------------------------------------
 def _touching(a, b):
-    """Faces two solids share (they touch without overlapping), or None."""
+    """Faces two solids (body_gap.Measured) share (they touch without overlapping), or None."""
     from . import body_gap
 
     try:
-        if body_gap.gap(body_gap.Measured(a), body_gap.Measured(b), 1e-7) is None:
+        if body_gap.gap(a, b, 1e-7) is None:
             return None
     except Exception:
         return None
+    a, b = a.shape, b.shape
     try:
         import Part
 
@@ -451,14 +466,24 @@ SHIFTS = (1e-4, 1e-3)  # mm
 WAYS = ((0.36, 0.48, 0.8), (-0.8, 0.36, -0.48), (0.48, -0.8, 0.36))
 
 
-def _common(a, b):
+def _common(a, b, known=None):
     """The volume two solids share, checked. OpenCASCADE answers "nothing" (or a part of it) when
     two bodies lie almost exactly on each other: the same block twice, one of them a millionth
     of a millimetre aside as a move or a joint leaves it, "did not overlap" (2026-12-22).
     boolean_guard judges the answer by points inside the bodies and tries again; when no way
-    helps, one body is moved a hair aside so that no face lies on another."""
+    helps, one body is moved a hair aside so that no face lies on another. `known`: what is known of
+    the two (overlap_look._Both): most answers are seen to be good by that, in a tenth of the time."""
+    from . import body_gap
     from . import boolean_guard as guard
 
+    plain = None
+    if known is not None:
+        try:
+            plain = a.common(b)
+            if known.good(plain):
+                return plain
+        except Exception:
+            plain = None
     facts = guard._Facts(a, [b])
 
     def good(found):
@@ -477,8 +502,12 @@ def _common(a, b):
 
     first = None
     for fuzzy in (0.0,) + tuple(guard.FUZZY):
+        body_gap.safe_point()
         try:
-            found = a.common(b, fuzzy) if fuzzy else a.common(b)
+            if plain is not None and not fuzzy:
+                found = plain
+            else:
+                found = a.common(b, fuzzy) if fuzzy else a.common(b)
         except Exception:
             if first is None and fuzzy == guard.FUZZY[-1]:
                 raise
@@ -492,6 +521,7 @@ def _common(a, b):
             for side in (step, -step):
                 aside = b.translated(V(*way) * side)
                 for how in (lambda: a.common(aside), lambda: a.cut(a.cut(aside))):
+                    body_gap.safe_point()
                     try:
                         found = how()
                         if good(found):
@@ -501,7 +531,7 @@ def _common(a, b):
     return first
 
 
-def _threads_common(a, b):
+def _threads_common(a, b, so_far=None):
     """(volume, shape) that two bodies with threads share (a screw in its nut): counted along
     rays, because OpenCASCADE's answer for flanks that nearly coincide is often wrong (it said
     "nothing" for 490 mm3) and takes minutes to be checked and tried again. Its shape is taken
@@ -511,6 +541,8 @@ def _threads_common(a, b):
     volume, columns = overlap_rays.overlap(a, b)
     if columns is None:
         return 0.0, None
+    if so_far is not None:
+        so_far(volume, columns)
     try:
         exact = a.common(b)
         if abs(exact.Volume - volume) < 0.01 * volume + 0.5 and exact.isValid():
@@ -520,8 +552,9 @@ def _threads_common(a, b):
     return volume, columns
 
 
-def _overlap(a, b, threads=None):
-    """(volume, shape) two solids share; (0.0, None) when nothing. `threads`: whether their threads
+def _overlap(a, b, threads=None, known=None, so_far=None):
+    """(volume, shape) two solids share; (0.0, None) when nothing. known, so_far: see _common and
+    overlap_look.pair. `threads`: whether their threads
     overlap where they stand, when that is known (thread_mate.py): the kernel's answer is taken
     when it says the same, without the slower count along rays."""
     from . import overlap_rays
@@ -536,45 +569,24 @@ def _overlap(a, b, threads=None):
         except Exception as exc:
             log("interference: the kernel could not compare two threads (%s)" % exc)
     try:
-        if overlap_rays.two_threads(a, b):
-            return _threads_common(a, b)
+        if (known is None or known.threads) and overlap_rays.two_threads(a, b):
+            return _threads_common(a, b, so_far)
     except Exception as exc:  # (an open mesh: the kernel's own answer, checked)
         log("interference: the threads were not compared by rays (%s)" % exc)
-    common = _common(a, b)
+    common = _common(a, b, known)
     return mass_exact.volume(common), common  # (exact, as Measure gives it)
 
 
-def interference(named_shapes, include_coincident=False, threads=None):
+def interference(named_shapes, include_coincident=False, threads=None, wanted=None):
     """[(label 1, label 2, volume, shape)] for every pair of the shapes that overlap (and,
-    with include_coincident, that only touch: volume 0, shape = the shared faces). `threads`:
-    {(i, j): whether the threads of these two shapes overlap where they stand}, when known."""
-    found = []
-    # Each shape's box once (FreeCAD works a box out again on every read): n boxes, not n^2
-    from . import body_gap
+    with include_coincident, that only touch: volume 0, shape = the shared faces). A shape is a
+    solid in design coordinates, or a body as overlap_look.of_body gives it (then what is found is
+    remembered: the next check compares only the pairs that stand differently to each other).
+    `threads`: {(i, j): whether the threads of these two shapes overlap where they stand}, when
+    known; `wanted`: fn(i, j), only these pairs. The work itself: overlap_check.py."""
+    from . import overlap_check
 
-    measured = [body_gap.Measured(shape) for _label, shape in named_shapes]
-    boxes = [m.box for m in measured]
-    pairs = [
-        (i, j)
-        for i in range(len(named_shapes))
-        for j in range(i + 1, len(named_shapes))
-        if boxes[i].intersect(boxes[j])
-    ]
-    for i, j in body_gap.looked_at(pairs):
-        (la, a), (lb, b) = named_shapes[i], named_shapes[j]
-        try:
-            volume, common = 0.0, None
-            if body_gap.may_share(measured[i], measured[j], VOLUME_EPS):
-                volume, common = _overlap(a, b, (threads or {}).get((i, j)))
-        except Exception as exc:
-            raise AnalysisError("Could not compare %s and %s: %s" % (la, lb, exc))
-        if volume > VOLUME_EPS:
-            found.append((la, lb, volume, common))
-        elif include_coincident:
-            shared = _touching(a, b)
-            if shared is not None:
-                found.append((la, lb, 0.0, shared))
-    return found
+    return overlap_check.run(named_shapes, bool(include_coincident), threads or {}, wanted)
 
 
 TOO_FEW = "Pick at least two bodies to compare."
@@ -628,7 +640,7 @@ class InterferenceAnalysis:
         try:
             if len(picked) < 2:
                 raise AnalysisError(TOO_FEW)
-            named = [(_pair_name(o), solid_of(o)) for o in picked]
+            named = [(_pair_name(o), placed_solid(o)) for o in picked]
             found = interference(named, obj.IncludeCoincident)
         except (Exception, body_gap.Stopped) as exc:
             stopped = isinstance(exc, body_gap.Stopped)
@@ -677,7 +689,7 @@ def overlaps(obj):
     picked = [o for o in obj.Bodies if o is not None]
     if len(picked) < 2:
         raise AnalysisError(TOO_FEW)
-    named = [(_pair_name(o), solid_of(o)) for o in picked]
+    named = [(_pair_name(o), placed_solid(o)) for o in picked]
     return [entry for entry in interference(named, False) if entry[2] > VOLUME_EPS]
 
 

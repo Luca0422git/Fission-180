@@ -154,6 +154,8 @@ scenario `gaps_offset_plane_to.py`.
 | Pick 2+ bodies, Compute, list of interfering pairs with volumes | Same: a table (#, Body 1, Body 2, Volume); overlaps drawn red on top of the part. |
 | Include Coincident Faces | Same: touching bodies are listed with volume 0 and their shared faces drawn orange. |
 | Stored in the Analysis folder | Same (`Interference1`), results kept and shown again when edited. |
+| Large designs | Every pair is compared, and only what may really overlap is worked out exactly. Boxes and the display meshes rule pairs out first, with their rounding allowed for. The exact work runs in a few helper programs beside the window (one fewer than the processor has cores, six at most), so the window stays alive, the status bar says how far it is, and Cancel (or Esc) ends it. A pair that OpenCASCADE does not finish within a minute is counted along rays instead: its volume is then close, not exact. |
+| Computing again after something moved | Only pairs whose places relative to each other changed are compared again; a group that moved as a whole costs nothing. The results are remembered until the design is closed or a shape changes. |
 | Create bodies of the interferences | Create Body ticks and Create Bodies From Interferences (wave 5, see above). |
 
 ## Assumptions to confirm with Luca

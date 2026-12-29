@@ -4,9 +4,11 @@ it is, and the faces of either body that bound it (an overlap's volume alone doe
 move: a lid's round bend over a box's sharp corner took five guesses). Needs FreeCAD."""
 
 from . import geometry_facts as gf
+from . import progress
 
 MOST_PLACES = 4  # of a pair: the biggest ones (the answer says how many there are)
 MOST_FACES = 2  # of each body, at each place
+MOST_LOOKED = 40  # pairs whose places are worked out: the ones that share the most
 
 
 def _r(value, digits=4):
@@ -25,6 +27,7 @@ def _owners(piece, shape):
     near = [(i, f) for i, f in enumerate(shape.Faces, 1) if f.BoundBox.intersect(box)]
     share = {}
     for face in piece.Faces:
+        progress.step()
         point = _on(face)
         for i, own in near:
             try:
@@ -35,11 +38,6 @@ def _owners(piece, shape):
             except Exception:
                 continue
     return sorted(share, key=lambda name: -share[name])
-
-
-def has_thread_faces(shape):
-    """Whether the solid has faces that wind (a modeled thread, a spring): slow to measure."""
-    return any(f.Surface.TypeId == "Part::GeomBSplineSurface" for f in shape.Faces)
 
 
 def _on(face):
@@ -129,30 +127,32 @@ def among(a, b, pairs):
 
 def add(pairs, chosen, shapes, fine=()):
     """The rows of `pairs` (analysis.interference's: label, label, volume, shape) with their
-    places. chosen: the bodies compared, shapes: their solids, both in the order given. fine:
+    places. chosen: the bodies compared, shapes: overlap_look.of_body of each, in the same order. fine:
     pairs of labels that overlap as they should (a screw's thread): there is nothing to move, so
     their places are not worked out."""
-    from .. import log, overlap_rays
+    from .. import log, overlap_look, overlap_rays
 
     found = []
-    for a, b, volume, common in pairs:
+    clashing = sorted((-p[2], n) for n, p in enumerate(pairs) if p[2] > 0 and not among(p[0], p[1], fine))
+    looked = {n for _volume, n in clashing[:MOST_LOOKED]}
+    for n, (a, b, volume, common) in enumerate(pairs):
+        progress.step("finding where the bodies overlap", n, len(pairs))
         row = {"body1": a, "body2": b, "volume_mm3": round(float(volume), 6)}
         # (labels are what analysis works with; two bodies may share one: matched by touching)
         ones = [i for i, body in enumerate(chosen) if body.Label == a]
         others = [i for i, body in enumerate(chosen) if body.Label == b]
-        clash = volume > 0 and not among(a, b, fine)
-        if clash and common is not None and common.Solids and ones and others:
+        if n in looked and common is not None and common.Solids and ones and others:
             row["ids"] = [chosen[ones[0]].Name, chosen[others[-1]].Name]
             if len(ones) == 1 and len(others) == 1:
                 try:
                     i, j = ones[0], others[0]
                     # (two threads: one place; their faces took as long as the check itself, and
                     # a fit was looked for twelve times in 7 minutes: blind round 3)
-                    winds = has_thread_faces(shapes[i]) and has_thread_faces(shapes[j])
+                    winds = shapes[i][0].free_form_faces and shapes[j][0].free_form_faces
                     if winds or overlap_rays.is_columns(common):
                         row["count"], row["places"] = 1, [_place(common, volume)]
                     else:
-                        both = (shapes[i], shapes[j])
+                        both = [overlap_look.measured(*shapes[k]).shape for k in (i, j)]
                         row["count"] = len(common.Solids)
                         row["places"] = rows(both, common, (chosen[i], chosen[j]))
                 except Exception as exc:
@@ -161,6 +161,14 @@ def add(pairs, chosen, shapes, fine=()):
                 row.pop("ids")
         found.append(row)
     return found
+
+
+def not_looked(rows):
+    """" (Where ...)" when there were too many pairs to say it of each, or ""."""
+    if sum(1 for row in rows if row["volume_mm3"] > 0 and not row.get("thread")) <= MOST_LOOKED:
+        return ""
+    return (" (Where they overlap is worked out for the %d biggest overlaps; ask interference with "
+            "two bodies for another pair.)" % MOST_LOOKED)  # fmt: skip
 
 
 def words(row):

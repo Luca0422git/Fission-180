@@ -125,14 +125,17 @@ def compare(doc, name, search=1.0):
             far, told = sa.distToShape(sb)[0], body_gap.distance(measured[i], measured[j])
             if abs(far - told) > 1e-6 * max(1.0, far):
                 bad("%s: %s to %s is %s, not %s" % (name, a, b, told, far))
-    # Interference, with and without the look at whether they can share anything
+    # Interference, and every pair of it with the kernel
     named = [(labels[n], s) for n, s in shapes]
     quick = analysis.interference(named, True)
-    keep, body_gap.may_share = body_gap.may_share, lambda *_a: True
-    try:
-        slow = analysis.interference(named, True)
-    finally:
-        body_gap.may_share = keep
+    slow = []
+    for i, (a, sa) in enumerate(named):
+        for b, sb in named[i + 1 :]:
+            if sa.BoundBox.intersect(sb.BoundBox):
+                volume, common = analysis._overlap(sa, sb)
+                shared = analysis._touching(body_gap.Measured(sa), body_gap.Measured(sb))
+                if volume > analysis.VOLUME_EPS or shared is not None:
+                    slow.append((a, b, volume if volume > analysis.VOLUME_EPS else 0.0, common))
     same("%s, interference" % name, [r[:3] for r in slow], [r[:3] for r in quick])
     print("%s: %d touch, %d overlap, %d slightly, %d near" % ((name,) + tuple(map(len, wanted))), flush=True)
     return wanted
