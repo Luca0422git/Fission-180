@@ -14,6 +14,9 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: slow in a big design
 
+- **After a change of a big design Fission no longer stands still in one piece.** The timeline, the browser, the looks and the joints follow one after
+  the other, and the mouse, the keys and the picture in the headset come in between.
+- **The dialog of a step** opens in little more than half the time.
 - **After OK, Undo and Redo** the browser, the timeline and the looks of the bodies follow sooner. The first OK after an Undo is much quicker in a
   design with a step in error or a repeated component.
 - **A step that cannot be computed** is no longer tried again and again: changing something else, moving the history marker, suppressing and deleting do

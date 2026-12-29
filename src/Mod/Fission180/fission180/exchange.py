@@ -18,7 +18,7 @@ import os
 
 import FreeCAD as App
 
-from . import bodies, components, export, insert, instances, log, os_files, warn
+from . import bodies, components, export, insert, instances, log, os_files, turns, warn
 from . import exchange_core as core
 
 IGES_MODE = "write.iges.brep.mode"  # OpenCASCADE: 1 = solids (MSBO), 0 = faces only
@@ -312,6 +312,7 @@ def _name_bodies(path):
 def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
     """Write STEP (with the component structure), IGES (the solids, flat: IGES keeps no
     assemblies) or SAT (the same, flat faces only). Returns the path written."""
+    turns.finish()
     if kind not in core.CAD_KINDS:
         raise core.ExchangeError("Not a CAD type: %s" % kind)
     extension = {"step": ".step", "iges": ".igs", "sat": ".sat"}[kind]
@@ -365,6 +366,7 @@ def export_design(doc, path):
     its timeline, sketches, parameters and hidden bodies, that Fission 180 opens. The design
     itself stays as it is (its own file, its name, unsaved changes: the copy has them).
     Returns the path written."""
+    turns.finish()
     if not path.lower().endswith(core.DESIGN_EXTENSION):
         path = os.path.splitext(path)[0] + ".FCStd"
     tmp = path[: -len(".FCStd")] + ".part.FCStd"
@@ -523,6 +525,7 @@ def _set_insunits(path, code):
 def export_dxf(target, path):
     """Save a sketch or a flat face as DXF (FreeCAD's DXF writer: lines, circles, arcs,
     splines), in the design's units ($INSUNITS says which). Returns the path."""
+    turns.finish()
     if not path.lower().endswith(".dxf"):
         path += ".dxf"
     compound = flat_edges(target)

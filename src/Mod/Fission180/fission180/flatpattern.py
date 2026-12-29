@@ -25,7 +25,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import bodies, components, curves, log, warn
+from . import bodies, components, curves, log, turns, warn
 from .failed_steps import why
 from . import flatpattern_dxf as fdxf
 from . import sheetmetal, sheetmetal_flat, sheetmetal_pockets
@@ -665,6 +665,7 @@ def export_step(fp, path):
     millimetres) as a STEP file; returns the path written. Fusion's flat pattern STEP export
     (A[R36]) writes the flat body; the bend lines are the DXF's (they are not part of a
     solid)."""
+    turns.finish()
     if not path.lower().endswith((".step", ".stp")):
         path += ".step"
     solids = fp.Shape.Solids if fp is not None and not fp.Shape.isNull() else []
@@ -681,6 +682,7 @@ def export_step(fp, path):
 
 def export_dxf(fp, path, options=None):
     """Write the flat pattern as DXF in the design's units; returns the path written."""
+    turns.finish()
     if not path.lower().endswith(".dxf"):
         path += ".dxf"
     found = dxf_profiles(fp, options)
