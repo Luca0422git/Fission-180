@@ -237,6 +237,32 @@ function Remove-Leftovers($newRoot, $installed) {
     return $removed
 }
 
+function Remove-PythonCache($folder) {
+    # What Python compiled of the old version: it goes anyway, and is not wanted in the backup (65 MB).
+    foreach ($dir in @(Get-ChildItem -LiteralPath $folder -Recurse -Force -Directory -Filter "__pycache__")) {
+        try { Remove-Item -LiteralPath $dir.FullName -Recurse -Force } catch { }
+    }
+}
+
+function Compile-Python($root) {
+    # Python's bytecode for the new files, made while this may write here: started normally, Fission 180 may
+    # not write in C:\Program Files, and compiled a thousand files again at every start (5 seconds).
+    # Without it all works as before, so nothing that goes wrong here stops an update.
+    $python = Join-Path $root "bin\python.exe"
+    $tool = Join-Path $PSScriptRoot "compile_bundle.py"
+    if (-not ((Test-Path -LiteralPath $python) -and (Test-Path -LiteralPath $tool))) { return }
+    $folder = $root.TrimEnd('\', '/')  # (a \ before the closing quote would take the quote along)
+    $before = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"  # (Windows PowerShell 5.1 stops at a program's first error line)
+    try {
+        & $python -I $tool $folder 2>&1 | ForEach-Object { Write-Host "$_" }
+    } catch {
+        Write-Host "[Fission 180] the new files were not compiled ($($_.Exception.Message)): harmless"
+    } finally {
+        $ErrorActionPreference = $before
+    }
+}
+
 $accessHelp = ("Windows did not allow Fission 180's files to be changed. Try this: (1) close Fission 180 " +
     "(also check Task Manager for 'Fission180' or 'FreeCAD'), (2) close every File Explorer window " +
     "showing the Fission 180 folder, (3) right-click install_update.cmd > 'Run as administrator'. " +
@@ -372,6 +398,7 @@ try {
     }
 
     if (Test-Path -LiteralPath $current) {
+        Remove-PythonCache $current
         # Keep a copy of the old version (copying works even when renaming the folder is blocked).
         $backups = Join-Path $Target "Fission180-backups"
         if (-not (Test-Path -LiteralPath $backups)) { New-Item -ItemType Directory -Path $backups -Force | Out-Null }
@@ -415,6 +442,7 @@ try {
     $info = Join-Path $current "fission180\build_info.py"
     if (Test-Path -LiteralPath $info) { Get-Content -LiteralPath $info | Select-String "COMMIT|DATE" | ForEach-Object { Write-Host "[Fission 180] $_" } }
     Update-AppsList $Target (Join-Path $current "VERSION")
+    Compile-Python $Target
     if ($Restart -and -not $Elevated) {
         try {
             Start-Program $Target $program

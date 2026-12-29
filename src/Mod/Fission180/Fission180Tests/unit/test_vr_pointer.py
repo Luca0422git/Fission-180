@@ -1401,6 +1401,78 @@ class BlindLaser(unittest.TestCase):
         self.assertEqual(said, [])
 
 
+class DesignBox(unittest.TestCase):
+    """The shown solids' box of a design of thousands of steps is read a little in each picture."""
+
+    class Shape:
+        def __init__(self, at, solid=True, reads=None):
+            self.Solids, self.reads = [1] if solid else [], reads
+            self.at = at
+
+        def isNull(self):
+            return False
+
+        @property
+        def BoundBox(self):
+            self.reads.append(self.at)
+            return types.SimpleNamespace(XMin=self.at, YMin=0.0, ZMin=0.0, XMax=self.at + 1.0, YMax=1.0, ZMax=1.0)
+
+    class Gone:
+        @property
+        def Shape(self):
+            raise ReferenceError("Cannot access attribute 'Shape' of deleted object")
+
+    def test_a_little_in_each_picture(self):
+        reads, epoch = [], [7]
+        part = lambda at, shown, solid=True: types.SimpleNamespace(  # noqa: E731
+            Shape=self.Shape(at, solid, reads), ViewObject=types.SimpleNamespace(Visibility=shown))
+        parts = [types.SimpleNamespace() for _ in range(1000)] + [part(float(n), True) for n in range(12)]
+        parts += [part(500.0, False), part(600.0, True, solid=False), self.Gone(), types.SimpleNamespace(Shape=None)]
+        doc = types.SimpleNamespace(Name="big", Objects=parts)
+        watch = types.ModuleType("fission180.doc_epoch")
+        watch.installed, watch.value = lambda: True, lambda: epoch[0]
+        import fission180
+
+        with mock.patch.dict(sys.modules, {"FreeCAD": types.SimpleNamespace(ActiveDocument=doc),
+                                           "fission180.doc_epoch": watch}), \
+                mock.patch.object(fission180, "doc_epoch", watch, create=True), \
+                mock.patch.dict(vp._BOX, {"key": None, "box": None, "left": None}):
+            for want in ((0.0, 12.0), (0.0, 13.0)):
+                pictures, most = 0, 0
+                while True:
+                    before, box = len(reads), vp._design_box()
+                    pictures, most = pictures + 1, max(most, len(reads) - before)
+                    if box is not vp.WAIT:
+                        break
+                    self.assertLess(pictures, 100)
+                self.assertEqual((box[0], box[3]), want)
+                self.assertGreater(pictures, 8)
+                self.assertLessEqual(most, vp.BOX_STEP // vp.BOX_COST)
+                before = len(reads)
+                self.assertEqual(vp._design_box(), box)  # (nothing changed: nothing is read again)
+                self.assertEqual(len(reads), before)
+                parts.append(part(12.0, True))
+                epoch[0] += 1
+
+    def test_the_laser_waits_for_it(self):
+        asked = [0]
+
+        def box():
+            asked[0] += 1
+            return vp.WAIT if asked[0] % 5 else BlindLaser.BOX
+
+        drv = Driver()
+        drv.layer = vp.Layer(make_pointer=drv._make, popup=lambda: None, design_box=box)
+        said = []
+        with mock.patch.object(vp, "warn", said.append), mock.patch.object(vp, "blind_report", lambda *a: "report"):
+            drv.frame()
+            drv.pointer.hit_mm = drv.pointer.blind = None
+            for k in range(300):
+                drv.frame(aim=turned_aim(0.2 * (k % 7)))
+        self.assertEqual(len(said), 1, said)
+        self.assertLessEqual(asked[0], 5 * 6)  # (once it is known, once a second)
+
+
 class RayMeetsBox(unittest.TestCase):
     def test_through_and_beside(self):
         box = (0.0, 0.0, 0.0, 10.0, 10.0, 10.0)

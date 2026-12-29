@@ -130,24 +130,26 @@ class _DocWatch:
         if sa.analyses(doc):
             schedule(doc)
 
+    slotChangedObjectProperties = ("Visibility", "Placement")
+
     def slotChangedObject(self, obj, prop):
         try:
-            if prop == "Visibility" and obj.Document is not None and sa.analyses(obj.Document):
-                schedule(obj.Document)
-            elif prop == "Placement" and obj.TypeId in PLACES:
-                # a component moved without a recompute (a joint, a drag): the picture stayed
-                doc = obj.Document
-                if doc is not None and doc.Name not in _PENDING["docs"] and sa.analyses(doc):
-                    schedule(doc)
+            # (Placement: a component moved without a recompute, a joint, a drag: the picture stayed)
+            if prop == "Visibility" or (prop == "Placement" and obj.TypeId in PLACES):
+                self._changed(obj.Document)
         except Exception:
             pass
 
     def slotDeletedObject(self, obj):
         try:
-            if sa.analyses(obj.Document):
-                schedule(obj.Document)
+            self._changed(obj.Document)
         except Exception:
             pass
+
+    def _changed(self, doc):
+        # (an Undo that takes many objects out, or a component hidden, comes here for each of them)
+        if doc is not None and doc.Name not in _PENDING["docs"] and sa.analyses(doc):
+            schedule(doc)
 
     def slotUndoDocument(self, doc):
         schedule(doc)

@@ -779,6 +779,8 @@ class _Watch:
         except Exception as exc:
             warn("decals: %s" % exc)
 
+    slotChangedObjectProperties = ("Placement", "Group", "Visibility", "Moves", "Shape")
+
     def slotChangedObject(self, obj, prop):
         """A body or component moved (a joint, Component Drag, a component Move, an undo),
         shown or hidden, an instance's copy made or a pattern changed: the decals are drawn

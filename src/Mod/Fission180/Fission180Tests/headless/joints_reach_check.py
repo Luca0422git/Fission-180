@@ -295,6 +295,25 @@ def no_view_yet():
     check("a joint without its view provider is computed all the same", len(drawn) == 1, drawn)
 
 
+def marker_back_at_the_end():
+    """The history marker before the third of four joints, then at the end again, where only joints stand
+    after it: they work again (they stayed switched off until something else changed)."""
+    from fission180 import joints, timeline_ops
+
+    joints.install_delete_watch()
+    doc, made = linkage(100.0, 25.0, 90.0, 40.0, 30.0)
+    off = lambda: [joints.rolled_back(j) for j in made]
+    check("marker: at the end all joints work", off() == [False] * 4, off())
+    timeline_ops.roll(doc, {}, before=made[2].Name)
+    check("marker: before the third, two of them", off() == [False, False, True, True], off())
+    timeline_ops.roll(doc, {}, before=made[1].Name)
+    check("marker: before the second, one", off() == [False, True, True, True], off())
+    timeline_ops.roll_to_end(doc)
+    check("marker: at the end again, all", off() == [False] * 4 and len(joints.active_links(doc)) == 4, off())
+    joints.drive(made[0], angle=40.0)
+    check("marker: ... and the crank turns", abs(joints.value(made[0])[0] - 40.0) < 1e-3, joints.value(made[0]))
+
+
 def menus_ask():
     """What the ASSEMBLE menu asks of the design while it is open (twice a second in the headset): looked up once,
     and again at once after a part moved, a joint changed, came or went, an Undo, and with the design opened again."""
@@ -359,9 +378,102 @@ def menus_ask():
         joints.last_positions = was
 
 
+def ties_kept():
+    """Which joints work and what hangs on what (joints._TIED): worked out once while only places change (a drag,
+    an animation), and after each other change what a fresh look says."""
+    from fission180 import components, doc_epoch, joints, timeline_ops
+
+    doc_epoch.install()
+    joints.install_delete_watch()
+    doc, made = linkage(100.0, 25.0, 90.0, 40.0, 30.0)
+    bars = []
+    for bar_ in [o for o in doc.Objects if o.TypeId == "Part::Feature"]:
+        bars.append(components.new_component(doc, "With " + bar_.Label))
+        bars[-1].addObject(bar_)
+    doc.recompute()
+    looked = []
+    was = {name: getattr(joints, name) for name in ("_active_links", "_connected", "_downstream", "_graph_now", "is_part")}
+    for name, fn in was.items():
+        setattr(joints, name, lambda *args, _n=name, _f=fn: looked.append(_n) or _f(*args))
+
+    def graph(found):
+        return {k: sorted((other.Name, link.Name) for other, link in v) for k, v in found.items()}
+
+    def all_said(anew):
+        if anew:
+            joints._TIED.forget()
+        out = [[p.Name for p in joints.parts(doc)], [j.Name for j in joints.active_links(doc)], graph(joints._graph(doc))]
+        for joint in joints.joints(doc):
+            out.append((joint.Name, joints.in_loop(joint)))
+            for one in filter(None, (joints.part1(joint), joints.part2(joint))):
+                hangs = [p.Name for p in joints.downstream(one, joint)]
+                out.append((one.Name, joints.connected(one), joints.connected(one, joint), hangs))
+        return out
+
+    def same(what, change=None):
+        """The change, then what is said, again, and anew."""
+        before = all_said(False)
+        if change is not None:
+            change()
+        now = all_said(False)
+        del looked[:]
+        again, asked = all_said(False), len(looked)
+        check("ties: " + what, now == again == all_said(True) and not asked, (asked, now, all_said(True)))
+        return now != before
+
+    try:
+        crank = bars[1]
+        home = App.Placement(crank.Placement)
+        all_said(False)
+        del looked[:]
+        for n in range(20):
+            crank.Placement = App.Placement(V(0, 0, n), App.Rotation()).multiply(home)
+            all_said(False)
+        check("ties: twenty places of a part, nothing is worked out again", not looked, looked[:5])
+        crank.Placement = home
+        same("a part put back")
+        check("ties: a loop is there, and four parts that hang on each other", joints.in_loop(made[0]), all_said(True))
+        check("ties: a joint switched off is seen", same("one off", lambda: setattr(made[1], "Suppressed", True)))
+        check("ties: ... and on again", same("on again", lambda: setattr(made[1], "Suppressed", False)))
+        doc.openTransaction("Gone")
+        check("ties: a joint deleted", same("one deleted", lambda: doc.removeObject(made[2].Name)))
+        doc.commitTransaction()
+        check("ties: ... undone", same("undone", doc.undo))
+        check("ties: ... redone", same("redone", doc.redo))
+        doc.undo()
+        same("undone once more")
+        ground = joints.grounds(doc)[0]
+        there = ground.ObjectToGround
+        check("ties: the ground taken away", same("no ground", lambda: joints.unground(there)))
+        check("ties: ... and given back", same("grounded", lambda: joints.ground(there)))
+        middle = lambda: timeline_ops.roll(doc, {}, before=made[2].Name)
+        check("ties: the marker before the last joints", same("rolled back", middle))
+        check("ties: ... at the end again", same("rolled to the end", lambda: timeline_ops.roll_to_end(doc)))
+        inside = components.new_component(doc, "Around")
+        check(
+            "ties: a body into another component",
+            same("a body moved", lambda: inside.addObject(bars[2].Group[0])),
+        )
+        check("ties: a new component", same("one more", lambda: components.new_component(doc, "New")))
+        check("ties: a body at the top", same("a body", lambda: doc.addObject("PartDesign::Body", "Alone")))
+        for said in (joints.active_links(doc), joints.parts(doc)):
+            said.clear()
+        check("ties: the list is the asker's own", bool(joints.active_links(doc)) and bool(joints.parts(doc)))
+        name = doc.Name
+        App.closeDocument(name)
+        other = App.newDocument(name)
+        check("ties: another design under its name has none", joints.active_links(other) == [] and not joints._graph(other))
+        App.closeDocument(other.Name)
+    finally:
+        for name, fn in was.items():
+            setattr(joints, name, fn)
+
+
 CASES = (
     no_view_yet,
+    marker_back_at_the_end,
     menus_ask,
+    ties_kept,
     rocker_past_its_reach,
     there_and_back_one_way,
     parallelogram_goes_on,

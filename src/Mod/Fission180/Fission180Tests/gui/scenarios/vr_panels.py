@@ -700,16 +700,18 @@ def x_panel_opens():
     h.check("at most one picture grabbed per VR frame", vr_panels.STATE["grabs"] - before == 1,
             vr_panels.STATE["grabs"] - before)
     first, per_frame = s["panels"]._grabbed, []
-    for _ in range(12):
+
+    def another():
         before = vr_panels.STATE["grabs"]
         tick()
         per_frame.append(vr_panels.STATE["grabs"] - before)
-        if s["panels"]._grabbed != first:
-            break
+        return s["panels"]._grabbed != first
+
+    # (however long that takes: a busy machine had not come to it within 12 frames)
+    h.wait_for(another, "the other picture is made too")
     # (in its turn: a widget slow to grab waits a little longer between its pictures, and the
     # first grab may set a repaint going that marks its panel again; never two in one frame)
-    h.check("...the other one in its turn, one picture a frame at most",
-            s["panels"]._grabbed != first and max(per_frame) <= 1, (first, s["panels"]._grabbed, per_frame))
+    h.check("...the other one in its turn, one picture a frame at most", max(per_frame) <= 1, per_frame)
 
 
 def x_panel_select():
@@ -867,7 +869,9 @@ def home_screen():
 
     ctx = s["ctx"]
     area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
-    s["design_sub"] = area.activeSubWindow()
+    # (not area.activeSubWindow(): there is none while another window is the active one, and Home
+    # then stayed in front of the design for all that follows)
+    s["design_sub"] = next(sub for sub in area.subWindowList() if sub is not home_ui.subwindow())
     screens = s["panels"].windows.screens
     h.check("no Home screen while the design is in front", not screens.home.shown())
     home_ui.show()
@@ -899,6 +903,7 @@ def home_screen():
     area.setActiveSubWindow(s["design_sub"])
     h.wait_for(lambda: tick() or not screens.home.shown(), "the design's tab in front: the Home screen goes")
     h.check("...its panel is gone", panel.destroyed)
+    h.check("...and it is the design that is in front", s["design_sub"].isMaximized())
     tick()
 
 
@@ -1168,6 +1173,48 @@ def extrude_pad():
     h.wait_for(lambda: abs(h.solid_volume() - s["volume"] * 3.5) < 1e-6,
                "2 5 Enter on the pad extruded the 40 x 30 top 25 mm (40 x 30 x 35)")
     h.wait_for(lambda: tick() or not s["keypad"].visible(), "no box shown: the pad goes")
+
+
+def extrude_pad_behind():
+    """Another window of Fission's is the active one (a panel that floats, the AI's): the box never
+    gets the keyboard's focus, and each digit replaced the one before: 2 5 on the pad gave 5
+    (2026-12-29)."""
+    from fission180 import taskui
+
+    ctx = s["ctx"]
+    other = s["other"] = QtWidgets.QWidget()
+    other.setWindowTitle("Another window")
+    other.show()
+    ctx.view = Gui.ActiveDocument.ActiveView
+    tip = s["body"].Tip
+    top = max(range(len(tip.Shape.Faces)), key=lambda i: tip.Shape.Faces[i].CenterOfMass.z) + 1
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(App.ActiveDocument.Name, tip.Name, "Face%d" % top)
+    h.fit()
+    h.ribbon("Extrude")
+    h.wait_for(lambda: taskui.current() is not None and taskui.current().value_boxes.current() is not None,
+               "Extrude's dialog with the value box beside its arrow")
+    panel, box = taskui.current(), taskui.current().value_boxes.current()
+    other.activateWindow()
+    h.wait_for(lambda: QtWidgets.QApplication.activeWindow() is other, "the other window is the active one")
+    h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for Extrude's value box")
+    guard = panel.typing
+    type_on_pad(["2"])
+    h.wait_for(lambda: tick() or box.text() == "2", "2 on the pad goes into the arrow's box")
+    h.check("...which does not have the keyboard", not box.hasFocus())
+    guard.last = (guard.last[0], guard.last[1] - 2 * guard.BURST)  # (as after a while: the laser goes to the next key)
+    type_on_pad(["5"])
+    h.wait_for(lambda: tick() or (not guard.on_their_way and box.text() != "2"), "5 on the pad goes there too")
+    h.check("...after the 2: 25", box.text() == "25", box.text())
+    h.check("the next key typed on the view goes on with it", box.being_typed())
+    panel.distance.set_value(8.0)  # (the arrow was dragged since)
+    h.check("...unless the value came from elsewhere since: that one is replaced", not box.being_typed())
+    panel.reject()
+    h.wait_for(lambda: tick() or taskui.current() is None, "the dialog is closed")
+    other.close()
+    other.deleteLater()
+    Gui.getMainWindow().activateWindow()
+    h.wait_for(lambda: QtWidgets.QApplication.activeWindow() is Gui.getMainWindow(), "Fission's window is the active one again")
 
 
 def extrude_negative():
@@ -1869,7 +1916,7 @@ h.run(
     [setup, plain_panel, panel_in_tiles, picture_upright, nearest_wins, press_stays, mirror_buttons, old_picture, changed_dialog, x_panel_opens, x_panel_select,
      x_panel_expand, x_panel_closes, double_click_list, home_screen, message_box, dialogs_side_by_side, combo_list,
      menu_popup, menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box,
-     keypad_rename, keypad_password, keypad_parameters, extrude_pad, extrude_negative, sketch_pad_start, sketch_pad_plane,
+     keypad_rename, keypad_password, keypad_parameters, extrude_pad, extrude_pad_behind, extrude_negative, sketch_pad_start, sketch_pad_plane,
      sketch_pad_line, rectangle("active", False), rectangle("away", True), sketch_dimension_pad, close_vr],
     paced_by="state",
 )

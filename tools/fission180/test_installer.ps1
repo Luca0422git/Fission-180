@@ -65,6 +65,10 @@ try {
     Check ($code -eq 0 -and (Complete)) "a first install into $Dir (exit $code)"
     if (-not (Complete)) { throw "the first install did not work: nothing else can be checked" }
     $files = File-Count
+    # Python's bytecode came along and is valid where it was installed (its files' times were kept): without it every
+    # start compiles the program's code again (docs/fission180/core-patches.md #24)
+    $said = & "$Dir\bin\python.exe" -I "$PSScriptRoot\compile_bundle.py" --check $Dir 2>&1 | Out-String
+    Check ($LASTEXITCODE -eq 0) "Python's bytecode is installed: $($said.Trim())"
     # the RENDER workspace's renderer (docs/fission180/core-patches.md #37): what the folder the installer was
     # made from has, the installed program has too, and it starts there
     $bundle = Get-ChildItem -LiteralPath (Split-Path -Parent (Resolve-Path $Installer)) -Directory -Filter "Fission180_*" |
@@ -80,6 +84,23 @@ try {
     } else {
         Write-Host "     (no renderer beside this installer: not checked)"
     }
+
+    # -- "Update now" over it (install_update.ps1): the new module is compiled where it is installed, too
+    $payload = Join-Path (Split-Path -Parent $Dir) "payload"
+    New-Item -ItemType Directory -Path $payload | Out-Null
+    Copy-Item -LiteralPath "$Dir\Mod\Fission180" -Destination "$payload\Fission180" -Recurse
+    Get-ChildItem -LiteralPath "$payload\Fission180" -Recurse -Force -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+    Set-Content -LiteralPath "$payload\Fission180\fission180\from_the_update.py" -Value "NEW = True"
+    Copy-Item -LiteralPath "$PSScriptRoot\install_update.ps1" -Destination $payload
+    Copy-Item -LiteralPath "$PSScriptRoot\compile_bundle.py" -Destination $payload
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$payload\install_update.ps1" -Target $Dir -Quiet -NoDialog 2>&1 |
+        ForEach-Object { Write-Host "    | $_" }
+    Check ($LASTEXITCODE -eq 0) "the quick update over it finished (exit $LASTEXITCODE)"
+    Check (Test-Path "$Dir\Mod\Fission180\fission180\from_the_update.py") "the quick update's module is in"
+    $said = & "$Dir\bin\python.exe" -I "$PSScriptRoot\compile_bundle.py" --check $Dir 2>&1 | Out-String
+    Check ($LASTEXITCODE -eq 0) "Python's bytecode after the quick update: $($said.Trim())"
+    $backup = @(Get-ChildItem -LiteralPath "$Dir\Fission180-backups" -Recurse -Force -Directory -Filter "__pycache__").Count
+    Check ($backup -eq 0) "the backup of the old version holds no bytecode"
 
     # -- A: over a running AI connector
     Forget-Installed

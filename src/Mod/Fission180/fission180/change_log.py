@@ -19,7 +19,9 @@ components it is in, and what uses one of these directly. Whatever is computed f
 as it is computed, and as long as it is not (a dialog holds the steps after the marker) it reads as it did. With
 them reaching everything built on them, the marker going to an early step to edit it made both panels read
 hundreds of steps five times over (2026-12-29). An eye (EYES) says nothing of a step at all: readers that say
-`eyes=False` do not hear of it.
+`eyes=False` do not hear of it. What a step is called, its place in the order, the names of its sizes hang on no
+shape: readers that say `shapes=False` hear neither of an eye nor of a SHAPE. (The dialog of one step closed: few
+objects had another value, but the shapes and eyes the marker had changed there and back reached most of a design.)
 
 An error is a state FreeCAD sets without telling anyone: which objects are in error is looked
 up at each question. As a last safety a reader drops a part of what it keeps now and then
@@ -30,6 +32,8 @@ Kept holds a value per object and forgets those a change reached. Without the wa
 """
 
 import itertools
+import sys
+import time
 
 HOLDERS = ("App::Part", "PartDesign::Body", "App::Origin", "Assembly::AssemblyObject")
 # FreeCAD's mark on a component when something in it was shown or hidden: no one shows it
@@ -42,6 +46,8 @@ OWN = frozenset(
 EYES = frozenset(("Visibility", "Fission180RolledHidden", "Fission180RolledShown"))
 # These change nothing about what is built on the object until that is computed itself
 NEAR = EYES | {"Shape", "AddSubShape", "SuppressedShape", "PreviewShape", "_ElementMapVersion", "Tip"}
+# Those of them that are what was built, or which step a body ends with
+SHAPE = NEAR - EYES
 # Nor does a plain number of a step: a distance typed in a dialog, for each value typed
 NUMBERS = frozenset(
     "App::Property" + kind
@@ -66,26 +72,35 @@ class Log:
     def __init__(self):
         self.number = self.whole = next(_NUMBERS)  # whole: the last change that reached everything
         self.worked = self.number  # ... and the last one that was more than an eye
-        self.new, self.eyes = {}, {}  # {object: how far its change reaches} not spread yet; an eye alone
-        self.at, self.at_work = {}, {}  # {object: number of the last change that reached it; more than an eye}
+        self.built = self.number  # ... and more than where something stands (a Placement)
+        self.said = self.number  # ... and the last one that was more than an eye or a SHAPE
+        # {object: how far its change reaches} not spread yet; an eye alone; a SHAPE alone
+        self.new, self.eyes, self.shapes = {}, {}, {}
+        # {object: number of the last change that reached it; more than an eye; more than an eye or a SHAPE}
+        self.at, self.at_work, self.at_said = {}, {}, {}
         self.wrong = {}  # {the objects in error when last asked: what FreeCAD says of each}
         self.used = None  # {object: the objects it used when last looked at}; None: read them all
-        self.typed = None  # the objects with a Fission180Type (typed), until one comes or goes
+        self.lists = {}  # {question: objects} (listed), until an object comes or goes or gets its Fission180Type
         self.direct, self.ask_direct = None, True  # the design's switch as last asked; ask it again
         self.going = set()  # objects FreeCAD said it deletes: still there while it says so
 
-    def changed(self, name, far=_FAR, eye=False):
+    def changed(self, name, far=_FAR, eye=False, place=False, shape=False):
         self.number = next(_NUMBERS)
-        new = self.eyes if eye else self.new
+        new = self.eyes if eye else self.shapes if shape else self.new
         new[name] = max(far, new.get(name, _NEAR))
         if not eye:
             self.worked = self.number
+            if not place:
+                self.built = self.number
+            if not shape:
+                self.said = self.number
 
     def everything(self):
-        self.number = self.whole = self.worked = next(_NUMBERS)
-        for told in (self.new, self.eyes, self.at, self.at_work):
+        self.number = self.whole = self.worked = self.built = self.said = next(_NUMBERS)
+        for told in (self.new, self.eyes, self.shapes, self.at, self.at_work, self.at_said):
             told.clear()
-        self.used = self.typed = None
+        self.used = None
+        self.lists = {}
 
     def in_error(self, now):
         """now: {object in error: what FreeCAD says of it}. Those that were not before, are not
@@ -102,17 +117,22 @@ class Log:
         if self.new:
             new, self.new = self.new, {}
             for name in _reached(doc, new, self.used):
+                self.at[name], self.at_work[name], self.at_said[name] = self.number, self.worked, self.said
+        if self.shapes:
+            shapes, self.shapes = self.shapes, {}
+            for name in _reached(doc, shapes, self.used):
                 self.at[name], self.at_work[name] = self.number, self.worked
         if self.eyes:
             eyes, self.eyes = self.eyes, {}
             for name in _reached(doc, eyes, self.used):
                 self.at[name] = self.number
 
-    def since(self, number, eyes=True):
+    def since(self, number, eyes=True, shapes=True):
         """The objects a change after `number` reached, or None: all."""
         if number is None or number < self.whole:
             return None
-        return [name for name, at in (self.at if eyes else self.at_work).items() if at > number]
+        told = self.at_said if not shapes else self.at if eyes else self.at_work
+        return [name for name, at in told.items() if at > number]
 
 
 _LOGS = {}  # design -> Log
@@ -130,14 +150,14 @@ def changed(obj, prop=None):
         if prop in WIDE or (prop is None and obj.TypeId == WIDE_ON):
             _log(doc.Name).ask_direct = True
         if prop in (None, TYPE):  # (made, deleted, a property added or taken away)
-            _log(doc.Name).typed = None
+            _log(doc.Name).lists = {}
         if prop == "Visibility" and obj.TypeId == "App::Origin":
             far = _DEEP
         elif prop in NEAR or (prop is not None and _a_number(obj, prop)):
             far = _NEAR
         else:
             far = _FAR if prop in OWN else _DEEP
-        _log(doc.Name).changed(obj.Name, far, eye=prop in EYES)
+        _log(doc.Name).changed(obj.Name, far, eye=prop in EYES, place=prop == "Placement", shape=prop in SHAPE)
     except Exception:
         pass
 
@@ -190,7 +210,7 @@ _NOTES = "Meta"
 def document_changed(doc=None, prop=None):
     if prop == _NOTES and hasattr(doc, "Name"):
         log = _log(doc.Name)
-        log.number = log.worked = next(_NUMBERS)
+        log.number = log.worked = log.built = log.said = next(_NUMBERS)
     elif prop not in _NOT_SHOWN:
         everything(doc)
 
@@ -278,10 +298,12 @@ def _reached(doc, new, used):
 
 
 # -- asked by the readers ---------------------------------------------------------------------
-def number(doc, errors=True, eyes=True):
+def number(doc, errors=True, eyes=True, places=True, shapes=True):
     """The number of the design's last change; None without the watch, or while the design is
     being opened. errors: the objects in error looked up now (no signal tells of them). eyes False: of
-    the last change that was more than something shown or hidden."""
+    the last change that was more than something shown or hidden. places False: more than that and more
+    than where something stands (for what a drag or an animation does not change; no eyes either).
+    shapes False: more than an eye or a SHAPE."""
     from . import doc_epoch
 
     if not doc_epoch.installed() or doc.Restoring:
@@ -295,11 +317,15 @@ def number(doc, errors=True, eyes=True):
             log.everything()
     for name in list(log.going):  # (what was read while it was still there is read again)
         log.changed(name)
-        log.typed = None
+        log.lists = {}
         if doc.getObject(name) is None:
             log.going.discard(name)
     if errors:
         log.in_error({o.Name: o.getStatusString() for o in doc.Objects if not o.isValid()})
+    if not places:
+        return log.built
+    if not shapes:
+        return log.said
     return log.number if eyes else log.worked
 
 
@@ -321,36 +347,62 @@ def since(doc, number_then):
     return log.since(number_then)
 
 
+def listed(doc, question, look):
+    """look(): objects of the design, chosen by nothing but what they are (their class, their Fission180Type). Kept
+    until an object comes or goes or gets its type. (A watcher asks for such a list at each move of each component.)"""
+    if number(doc, errors=False) is None:
+        return look()
+    lists = _log(doc.Name).lists
+    if question not in lists:
+        lists[question] = look()
+    return list(lists[question])
+
+
 def typed(doc):
     """The objects with a Fission180Type, in the design's order: a look for "every combine",
     "every joint origin"... need not ask all the origins and planes of an assembly each time."""
-    if number(doc, errors=False) is None:
-        return [o for o in doc.Objects if getattr(o, TYPE, "")]
-    log = _log(doc.Name)
-    if log.typed is None:
-        log.typed = [o for o in doc.Objects if getattr(o, TYPE, "")]
-    return list(log.typed)
+    return listed(doc, TYPE, lambda: [o for o in doc.Objects if getattr(o, TYPE, "")])
+
+
+def of_kind(doc, kind, among="App::FeaturePython"):
+    """The objects of this Fission180Type (and of the class `among`), in the design's order."""
+    return listed(
+        doc, (among, kind), lambda: [o for o in doc.findObjects(among) if getattr(o, TYPE, "") == kind]
+    )
+
+
+LOOK_S = 0.002  # one look at a few of the kept values (Kept.look): not felt between two pictures
+
+
+def look_time():
+    """How long one look may take: half as long with the headset on or on Android, where 72 to 120 pictures a second
+    have to be ready in time."""
+    headset = sys.modules.get(__package__ + ".vr_view")  # (loaded with the first look through one)
+    held = hasattr(sys, "getandroidapilevel") or (headset is not None and headset.running())
+    return LOOK_S / 2 if held else LOOK_S
 
 
 class Kept:
     """What one reader keeps of each object: values(doc) is the dictionary {name: value} without
     those a change has reached since; the reader fills in what is missing. errors False: for
-    values that do not depend on whether a step failed; eyes False: nor on what is shown."""
+    values that do not depend on whether a step failed; eyes False: nor on what is shown; shapes False:
+    nor on any shape or a body's last step."""
 
-    def __init__(self, errors=True, eyes=True):
-        self.errors, self.eyes = errors, eyes
+    def __init__(self, errors=True, eyes=True, shapes=True):
+        self.errors, self.eyes, self.shapes = errors, eyes, shapes
         self._of = {}  # design -> [number, {name: value}, the longest kept first]
         _KEEPERS.append(self)
 
-    def values(self, doc):
-        now = number(doc, self.errors, self.eyes)
+    def values(self, doc, errors=None):
+        """errors False: as far as FreeCAD told of it (which objects are in error is not looked up now)."""
+        now = number(doc, self.errors if errors is None else errors, self.eyes, shapes=self.shapes)
         if now is None:
             return {}
         entry = self._of.setdefault(doc.Name, [None, {}])
         if entry[0] != now:
             log = _log(doc.Name)
             log.spread(doc)
-            names = log.since(entry[0], self.eyes)
+            names = log.since(entry[0], self.eyes, self.shapes)
             if names is None:
                 entry[1] = {}
             else:
@@ -367,14 +419,30 @@ class Kept:
             seen[obj.Name] = True
         return found
 
-    def some_again(self, doc, count):
-        """Read `count` of the objects anew the next time, whatever the log says: a few at every
-        look while nothing happens, so all of them in turn."""
-        entry = self._of.get(doc.Name)
-        if entry is None:
-            return
-        for name in list(entry[1])[:count]:  # (read again they go to the end)
-            del entry[1][name]
+    def look(self, doc, read, seconds=None, clock=time.perf_counter):
+        """Read a few of the objects again, whatever the log says, in case FreeCAD changed one without
+        a word: read(name), the longest kept first, for `seconds` (look_time). True when one of them says something
+        else now (it is put right here). Asked while nothing happens, all of them get their turn; a
+        long look every few seconds was a hitch in an orbit and in VR (2026-12-29). Which objects are in error is not
+        asked of all of them here, twice a second with the hands still: what is read again of a step says it of that
+        one, and the whole read that follows then asks them all."""
+        end, before = clock() + (look_time() if seconds is None else seconds), self._of.get(doc.Name, (None,))[0]
+        kept = self.values(doc, False)
+        # (another reader asked for the errors meanwhile: what that reached is no longer kept, and not shown yet)
+        other = before is not None and self._of[doc.Name][0] != before
+        for name in list(kept):
+            was = kept.pop(name)
+            try:
+                value = read(name)
+            except Exception:
+                value = None  # (read with the whole design, which knows what to do with it)
+            if value is not None:  # (None: no longer one of them)
+                kept[name] = value  # (at the end)
+            if value != was:
+                other = True
+            if clock() >= end:
+                break
+        return other
 
     def forget(self, doc_name=None, names=None):
         """Nothing kept any more: of `names` in a design, of the design, of all."""
@@ -408,16 +476,16 @@ class Same:
 
 
 class Once:
-    """What was worked out about a whole design, kept until anything in it changes (errors, eyes: as in
-    Kept). The answer is shared: who asks for it only reads it."""
+    """What was worked out about a whole design, kept until anything in it changes (errors, eyes, shapes: as
+    in Kept). The answer is shared: who asks for it only reads it."""
 
-    def __init__(self, errors=True, eyes=True):
-        self.errors, self.eyes = errors, eyes
+    def __init__(self, errors=True, eyes=True, shapes=True):
+        self.errors, self.eyes, self.shapes = errors, eyes, shapes
         self._of = {}  # design -> (number, {question: answer})
         _KEEPERS.append(self)
 
     def ask(self, doc, work, question=None):
-        now = number(doc, self.errors, self.eyes)
+        now = number(doc, self.errors, self.eyes, shapes=self.shapes)
         if now is None:
             return work()
         held = self._of.get(doc.Name)
@@ -425,7 +493,7 @@ class Once:
             held = self._of[doc.Name] = (now, {})
         if question not in held[1]:
             answer = work()
-            if number(doc, self.errors, self.eyes) != now:
+            if number(doc, self.errors, self.eyes, shapes=self.shapes) != now:
                 return answer  # (it changed the design itself: true now, not kept)
             held[1][question] = answer
         return held[1][question]
@@ -439,12 +507,12 @@ class Once:
 
 class Chosen:
     """The objects of a design a test says yes to, in the design's order; the test is asked
-    again only of those a change reached (it may not depend on whether a step failed)."""
+    again only of those a change reached (it may not depend on whether a step failed). shapes: as in Kept."""
 
-    def __init__(self, test):
+    def __init__(self, test, shapes=True):
         self.test = test
-        self._kept = Kept(errors=False)
-        self._list = Once(errors=False)
+        self._kept = Kept(errors=False, shapes=shapes)
+        self._list = Once(errors=False, shapes=shapes)
 
     def of(self, doc):
         return list(self._list.ask(doc, lambda: self._look(doc)))

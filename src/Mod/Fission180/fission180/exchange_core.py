@@ -60,6 +60,10 @@ class ExchangeError(ValueError):
     """Something the user has to change (a file Fission 180 cannot read, nothing to export)."""
 
 
+class Stopped(ExchangeError):
+    """The person pressed Cancel."""
+
+
 def node(name, kind, key=None, link=None, pieces=None, children=None, place=None):
     """A node of a file's structure (see the module's doc)."""
     return {

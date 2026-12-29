@@ -19,7 +19,7 @@ try:
 except ImportError:
     App = V = None
 
-from . import flat_faces, labels  # noqa: E402
+from . import change_log, flat_faces, labels  # noqa: E402
 
 KIND = "SectionAnalysis"
 COLOR_MODES = ["From Body", "Custom"]
@@ -37,7 +37,7 @@ def is_section(obj):
 
 
 def sections(doc):
-    return [o for o in doc.findObjects("App::FeaturePython") if is_section(o)]
+    return [o for o in change_log.of_kind(doc, KIND) if is_section(o)]
 
 
 def base_frame(ref, pivot=(0.0, 0.0)):

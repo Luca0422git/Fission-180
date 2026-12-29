@@ -480,6 +480,8 @@ class _Observer:
         except Exception:
             pass
 
+    slotChangedObjectProperties = ("Placement", "Label", "X", "Y")
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop == "Placement" and obj.TypeId == "App::Part":
@@ -1207,12 +1209,14 @@ def _tag_of(view, name):
 def _edges_of(view):
     """[(name, local edge)] of every edge of a view, as TechDraw names them (without the
     hatching Fission 180 draws)."""
+    from . import drawing_drawn
+
     found = []
-    hatching = drawing_cut.hatch_tags(view)
+    hatching, kept = drawing_cut.hatch_tags(view), drawing_drawn.edges(view)
     i = 0
     while i < 5000:
         try:
-            edge = drawing.view_edge(view, "Edge%d" % i)
+            edge = drawing.view_edge(view, "Edge%d" % i) if kept is None else kept[i][1]
         except Exception:
             break
         if edge is None:

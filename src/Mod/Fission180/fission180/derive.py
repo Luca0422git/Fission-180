@@ -33,7 +33,7 @@ import uuid
 
 import FreeCAD as App
 
-from . import bodies, log, taken_over, warn
+from . import bodies, change_log, log, taken_over, warn
 from . import derive_core as core
 from . import parameters_core, parameters_text, text_core
 
@@ -412,11 +412,8 @@ def is_derive(obj):
 
 
 def masters(doc):
-    # every Derive is an App::FeaturePython (make_master): only those are asked, not every
-    # object of the design (the same list, in the same document order)
-    if doc is None:
-        return []
-    return [o for o in doc.findObjects("App::FeaturePython") if is_derive(o)]
+    # (every Derive is an App::FeaturePython: make_master)
+    return change_log.of_kind(doc, TYPE) if doc is not None else []
 
 
 def derived_from(obj):
@@ -822,13 +819,16 @@ def build(master, data, keys, target_body=None, component=None):
     made = {}
     labels = list(master.ItemLabels)
     _comps, inside, flat = core.expand(keys, data["items"])
-    made_bodies = _build_components(master, data, keys, component, made)
-    for key in flat:
-        kind, _name = core.parse_item(key)
-        if kind == "body" and key in data["items"]:
-            body = _build_body(master, data["items"][key], component)
-            made[key] = body.Name
-            made_bodies.append(body)
+    from . import instances
+
+    with instances.several(doc):  # (the joints and the marker once, not for each body)
+        made_bodies = _build_components(master, data, keys, component, made)
+        for key in flat:
+            kind, _name = core.parse_item(key)
+            if kind == "body" and key in data["items"]:
+                body = _build_body(master, data["items"][key], component)
+                made[key] = body.Name
+                made_bodies.append(body)
     holder = None
     for key in flat:
         kind, _name = core.parse_item(key)
@@ -1012,7 +1012,10 @@ def update(master, data=None):
                 destination = components_parent(doc.getObject(made[key]))
                 break
         fresh = dict(made)
-        _build_components(master, data, master.Items, destination, fresh, skip=set(ever))
+        from . import instances
+
+        with instances.several(doc):
+            _build_components(master, data, master.Items, destination, fresh, skip=set(ever))
         mapping = core.result_map(master.Results)
         mapping.update({k: v for k, v in fresh.items() if k in new})
         master.Results = core.result_entries(mapping)

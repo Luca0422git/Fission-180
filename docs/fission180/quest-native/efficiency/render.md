@@ -244,6 +244,12 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
   - The report's "same picture" for its two experiments was not checked by the report itself
     (`e4_scenario.py` compares no pictures); checked now for the VBO path on desktop only. The ms
     figures are llvmpipe (vertex work on the CPU): indicative only; the counts are sound.
+- **Done (2026-12-29, cache half)**: `fission180/draw_cache.py` sets the root of each solid body ON, on the
+  Quest and on phones too (on the PC since 2026-12-23), up to 400,000 triangles in all. Measured through the
+  Quest's gl4es built for Linux, both eyes, for each 100,000 triangles: 8-9 ms of processor time point by
+  point, 0.3 ms kept, the pictures equal in every value, 21 MB more memory besides the driver's. A face lit or
+  picked in the biggest body: its list made anew costs less than was saved (4 of 27 ms, desktop OpenGL).
+  Checks: `android/gl4es_lists_check.py` step 6, scenario `draw_cache_pictures` step J.
 
 ### E4-02 The Quest throws away each eye's depth too late: depth and stencil likely written to memory every frame
 

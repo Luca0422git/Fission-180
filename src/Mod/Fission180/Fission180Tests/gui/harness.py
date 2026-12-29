@@ -835,6 +835,11 @@ def busy(since=None):
                 reasons.append("%s is recomputing" % doc.Name)
     except Exception:
         pass
+    # (a move with contact lets the window live meanwhile, its timers and this one's too: the parts
+    # were looked at before they had been moved, pushing_contact)
+    progress = sys.modules.get("fission180.contact_progress")
+    if progress is not None and progress._GOING[0] is not None:
+        reasons.append("parts are still being moved with contact")
     if BUSY:
         reasons.append("input still being played (%d)" % len(BUSY))
     if _searching():

@@ -1023,6 +1023,8 @@ _MOVED = {}  # document name -> names of parts whose Placement changed in the op
 class _Watch:
     """A part's component that is moved (Move, a drag, a joint) takes its footprint along, in the same undo step."""
 
+    slotChangedObjectProperties = ("Placement",)
+
     def slotChangedObject(self, obj, prop):
         if prop != "Placement":
             return

@@ -214,7 +214,7 @@ def is_part(obj):
 
 
 def parts(doc):
-    return [o for o in doc.Objects if is_part(o)]
+    return list(_TIED.ask(doc, "parts", lambda: [o for o in doc.Objects if is_part(o)]))
 
 
 def container_of(part):
@@ -2002,6 +2002,7 @@ def _add_props(joint):
 # parity report's bugs 11, 12 and 14). Now a rolled-back joint is left out of everything
 # (active_links, the solver, the checks) and says nothing in the Report view.
 ROLLS_PROP = "Fission180Rolls"  # timeline_ops.ROLLS: a step outside the bodies that rolls back
+MARKER_PROP = "MarkerBefore"  # timeline_ops.MARKER_PROP: the step right after the history marker
 _ROLLED = {}  # document name -> frozenset of the names of the rolled-back joint steps
 _SOLVER_HIDES = [0]  # > 0 while _only_active switches joints off for FreeCAD's solver
 
@@ -2813,9 +2814,51 @@ def _with_helpers(joint):
     return [] if joint is None else [joint] + helpers_of(joint)
 
 
+class _Tied:
+    """What ties the components of a design together (which joints work, what hangs on what), kept until
+    something changes but where a component stands: every frame of an animation, a drag or a driven
+    joint worked all of it out again, six times. Who gets an answer only reads it."""
+
+    def __init__(self):
+        self._of = {}  # design -> [change_log.number, {question: answer}]
+        change_log._KEEPERS.append(self)
+
+    def ask(self, doc, question, work, back=False):
+        """`back`: the work switches joints off and on again, so all is as it was when it is done."""
+        now = change_log.number(doc, errors=False, places=False)
+        if now is None:
+            return work()
+        held = self._of.get(doc.Name)
+        if held is None or held[0] != now:
+            held = self._of[doc.Name] = [now, {}]
+        if question not in held[1]:
+            answer = work()
+            then = change_log.number(doc, errors=False, places=False)
+            if then != now:
+                if not back:
+                    return answer
+                held[0], self._of[doc.Name] = then, held
+            held[1][question] = answer
+        return held[1][question]
+
+    def forget(self, doc_name=None):
+        if doc_name is None:
+            self._of.clear()
+        else:
+            self._of.pop(doc_name, None)
+
+
+_TIED = _Tied()
+
+
 def connected(part, excluding=None):
     """True when joints chain the part to a grounded part (excluding one joint and its
     helpers, if given)."""
+    question = "connected", part.Name, excluding.Name if excluding is not None else None
+    return _TIED.ask(part.Document, question, lambda: _connected(part, excluding), back=True)
+
+
+def _connected(part, excluding):
     asm = assembly(part.Document)
     if asm is None:
         return False
@@ -2859,6 +2902,11 @@ def _reachable(start, pairs):
 def downstream(part, joint):
     """The parts that hang on `part` through other joints and are not held by the ground
     themselves: they move with it (FreeCAD's getDownstreamParts, in Python)."""
+    question = "downstream", part.Name, joint.Name if joint is not None else None
+    return list(_TIED.ask(part.Document, question, lambda: _downstream(part, joint)))
+
+
+def _downstream(part, joint):
     doc = part.Document
     pairs = _joints_between(doc, excluding=joint)
     held = {}
@@ -3270,6 +3318,10 @@ def satisfied(joint, tol=1e-4, lean=1e-6):
 
 def active_links(doc):
     """The joints and helpers the solver works on (not suppressed, both sides there)."""
+    return list(_TIED.ask(doc, "links", lambda: _active_links(doc)))
+
+
+def _active_links(doc):
     out = []
     rolled = rolled_back_names(doc)
     for obj in _python_objects(doc):
@@ -3389,6 +3441,10 @@ def takes_part_in_assembly(part):
 def _graph(doc):
     """{part name: [(other part, link)]} over the active joints and rigid-group links (a
     Pin-Slot's slot helper rides with its joint)."""
+    return _TIED.ask(doc, "graph", lambda: _graph_now(doc))
+
+
+def _graph_now(doc):
     graph = {}
     for link in active_links(doc):
         if getattr(link, PROPS["role"], "") == HELPER_ROLE:
@@ -3637,13 +3693,16 @@ def in_loop(joint):
     """True when the joint's two components are also tied through other joints (a closed
     loop: a four-bar linkage)."""
     try:
-        p1, p2 = part1(joint), part2(joint)
-        if p1 is None or p2 is None:
-            return False
-        reached = _reach(_graph(joint.Document), p1, cut=joint)
-        return any(p is p2 for p in reached)
+        return _TIED.ask(joint.Document, ("loop", joint.Name), lambda: _in_loop(joint))
     except Exception:
         return False
+
+
+def _in_loop(joint):
+    p1, p2 = part1(joint), part2(joint)
+    if p1 is None or p2 is None:
+        return False
+    return any(p is p2 for p in _reach(_graph(joint.Document), p1, cut=joint))
 
 
 class _holding:
@@ -5981,7 +6040,7 @@ def reroot(doc):
     moves them. A joint whose two sides end up in one component is switched off (Fusion
     joints components, not bodies of one component). Returns the joints changed."""
     changed = []
-    for obj in doc.Objects:
+    for obj in _python_objects(doc):
         if not (is_joint(obj) or is_helper(obj)):
             continue
         for index, prop in enumerate(("Reference1", "Reference2")):
@@ -6081,9 +6140,11 @@ class _DeleteWatch:
         if prop == "Meta":
             forget_marker(doc)
 
+    slotChangedObjectProperties = ("Tip", "Group", ROLLS_PROP, "Fission180Timeline", MARKER_PROP)
+
     def slotChangedObject(self, obj, prop):
         try:
-            if prop in ("Tip", "Group", ROLLS_PROP, "Fission180Timeline"):
+            if prop in ("Tip", "Group", ROLLS_PROP, "Fission180Timeline", MARKER_PROP):
                 forget_marker(obj.Document)
             if prop != "Group" or obj.TypeId != "App::Part":
                 return

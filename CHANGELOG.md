@@ -8,6 +8,55 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.5
+
+**Big designs, fourth round:** the headset, Undo and Redo while you sketch, assemblies, drawings and STEP files. Only Fission 180's own files changed.
+
+### Fixed: Fission 180 closed by itself
+
+- **Shell:** on some parts a wall that could not be made properly closed the whole program. The dialog says now that this thickness does not work.
+
+### Fixed: slow to start
+
+- **Every start of an installed Fission 180 on Windows** (and of the AppImage after a patch release) prepared about a thousand of its files anew,
+  because it may not save them in `C:\Program Files`: 5 of the 8 seconds of computing a start takes. The installer and Update now bring them ready
+  made. The first start after this update is quicker already.
+
+### Fixed: slow in the headset (Quest and PC)
+
+- **Quest and phone: the parts of a design stay on the graphics chip.** Until now every triangle was sent to it again for each eye, in every picture
+  (the PC has kept them for some time). The bigger the design, the more this saves. It looks the same.
+- **A jerk every few seconds in a big design.** VR looked through the whole design for handles and sizes each time something in it had changed, a tenth of a
+  second on a fast PC. It looks only at what changed now. The browser and the timeline did much the same behind the scenes; they look at a few rows at
+  a time now, which helps on the desktop as well.
+- **Pointing at the design with the laser** costs about half as much in a design with many sketches.
+- **A big sketch open in the headset** costs less in each picture: its dimensions are looked at only when something changed.
+- **After a change to a big design** the headset's picture no longer jerks when the laser points past the parts.
+
+### Fixed: slow in big designs
+
+- **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time. An app
+  that asks for something else while a long step is still being calculated is told how to wait for that step.
+- **Inserting or deriving a design with many bodies** is quicker.
+- **Animating, driving or dragging a joint** in a big assembly runs smoother: a part that moves no longer makes Fission look through the design for
+  decals, drawings and analyses.
+- **With contact on,** the first drag, Drive Joints, Animate and motion studies in a big assembly start much sooner, show how far they are and can
+  be cancelled.
+- **Display Component Colors** switches at once in a big assembly, and a Section Analysis cuts the coloured faces too.
+- **`Ctrl+Z` and `Ctrl+Y` in an open sketch** no longer build every step made from the sketch, also for a line that snapped to something: about one and
+  a half seconds in a big design, where it took up to half a minute. The first `Ctrl+Z` after Finish Sketch no longer does either.
+- **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
+  to from another one, nor after a sketch was only opened and closed. Undoing a step of many parts, and hiding a component, are quicker too.
+- **Changing an early step** in a design with many sketches is computed quicker.
+- **The browser and the timeline** do less work after OK, Cancel and Undo, and while nothing happens. A step that fails without FreeCAD saying so
+  shows its error in the timeline now.
+- **Deleting a step whose face another sketch was drawn on** no longer builds everything after it twice.
+- **The Hole dialog** in a design with many bodies: the window answers while the other bodies are worked out.
+- **Shell** looks for the thickest wall that fits beside the window: you can go on or cancel meanwhile. It does not find it sooner.
+- **Opening a STEP file** computes its parts once, shows how far it is and can be cancelled.
+- **Section views and the lines of a big drawing view** (details, dimensions, notes) are worked out much quicker.
+- **Picking a face of a coil or another curved part for a pattern or a mirror** no longer makes it heavier to draw.
+
 ## 0.1.0-beta.7.0.4
 
 **Big designs, third round:** opening a dialog, typing in it, sketching and measuring. Only Fission 180's own files changed.
@@ -19,12 +68,17 @@ releases published under the old name (their tags are `sciforge-v...`).
   opening a set brings its tools in over a few frames. The ≡ menu, the keyboard and the number pad do the same. The tools of ASSEMBLE no longer
   look through the whole design twice a second.
 
+- **A big assembly made every picture in the headset late,** also on a PC. Each joint shows two small axes, and VR gave every one of them its
+  size anew for each picture: about 27 thousandths of a second with a few hundred of them, where the headset has 14 for the whole picture.
+  They share one size now, and the design moves smoothly. Pointing at the design with the laser holds the picture up less too.
+
 ### Fixed: slow in big designs
 
 - **Opening a step to edit it, and Cancel,** no longer build the parts, joints and copies around it. A typed value shows sooner, and so does
   the first OK in a design with linked copies. The dialogs that cut or join are open before every body in the way has been checked.
 - **`Ctrl+Z` in an open sketch** takes back what you drew without building everything that is made from the sketch: a second or two, not a
-  quarter of a minute. Drawing in a sketch with many curves is quicker, and Finish Sketch builds nothing when you took back all you changed.
+  quarter of a minute. (Not yet for a line that snapped to something, level with it or in line, as you drew it: that comes with the next
+  patch.) Drawing in a sketch with many curves is quicker, and Finish Sketch builds nothing when you took back all you changed.
 - **Pointing at a step in the timeline or a row in the browser** lights up detailed parts at once.
 - **Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
 - **Design Advice** no longer freezes the window: it shows how far it is, with Cancel.
@@ -49,6 +103,10 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed
 
+- **`2` `5` typed for a distance could give 5 instead of 25:** on the VR number pad, while another of Fission 180's windows was in front, each
+  digit replaced the one before.
+- **Joints work again when the history marker goes back to the end.** With only joints or components after the marker they could stay switched
+  off (no driving, no dragging) until something else in the design changed.
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
 - **Copies of a component are really independent** (Paste New, Insert, Break Link, a paste into another design). A Combine in the copy was
   still cut with the first component's tool body, a Move changed in the copy moved the first component's bodies too, and switching a suppressed

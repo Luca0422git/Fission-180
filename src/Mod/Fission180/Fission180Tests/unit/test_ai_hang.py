@@ -235,6 +235,15 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.answer(2), "Done: extrude.")
         self.assertEqual(self.slow.ran, ["extrude"])
 
+    def test_another_call_after_the_early_answer_hears_how_to_wait(self):
+        """It said "Ask again later", and an AI asked its other question again and again."""
+        self.begin()
+        self.ask(2, "inspect_design")
+        self.assertIn("Ask again later, or call undo", self.answer(2, 1.0))
+        self.assertIn("Not finished yet", self.answer(1))
+        self.ask(3, "inspect_design")
+        self.assertIn("Call extrude again with the same arguments to wait", self.answer(3, 1.0))
+
     def test_the_connection_closes(self):
         """What reads the documentation is still answered (a script that sent all it had), a
         change that waits is not run, the one that runs is ended."""

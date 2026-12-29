@@ -509,12 +509,14 @@ def _up_to_date(feature):
 def note_opened(doc):
     """A design was opened: each copy in it that waits for nothing was built from what is there, as FreeCAD takes it
     to be. (None of them knew: the first OK of a dialog built all the copies of the design again.)"""
+    from .undo_fast import _up_to_date as _up_to_date_there
+
     for part in components.of_type(doc, "App::Part"):
         if not is_instance(part):
             continue
         for feature, _body in copy_features(part):
             try:
-                if not getattr(feature.Proxy, "_known", None) and feature.State == ["Up-to-date"]:
+                if not getattr(feature.Proxy, "_known", None) and _up_to_date_there(doc, feature.Name):
                     inputs = _copy_inputs(feature) if not feature.Shape.isNull() else None
                     if inputs is not None:
                         _note_built(feature, inputs)
@@ -1265,6 +1267,8 @@ class _Watch:
 
     def slotRecomputedDocument(self, doc):
         self._later(doc)
+
+    slotChangedObjectProperties = ("Label",)
 
     def slotChangedObject(self, obj, prop):
         try:

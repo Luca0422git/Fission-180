@@ -470,17 +470,20 @@ def fill_owners(doc):
     return [o for o in _owners(doc) if o.Name not in analysed]
 
 
-def _drawn(coin, owner):
+def _drawn(coin, owner, lit=False):
     """[(group, faces, edges)] of what shows `owner`: a group that puts things where the body
     is and holds FreeCAD's own points of it, and the body's face set and edge set. All are the
     very nodes the body is drawn from, so nothing is worked out again (copying the triangles
     of 500 parts took two seconds after every change) and what is drawn with them follows the
-    body, live moves too."""
+    body, live moves too. `lit`: with its normals, and without the see-through look of what is
+    outside the active component."""
     from . import view_effects
 
     found = []
     try:
         around = view_effects.moves_of(owner)
+        if lit:
+            around = [n for n in around if n.isOfType(coin.SoTransform.getClassTypeId())]
         for shown in view_effects.shown_of(owner):
             places, points, faces, edges = _own_nodes(coin, shown.ViewObject.RootNode)
             if points is None:
@@ -491,6 +494,12 @@ def _drawn(coin, owner):
             cuts = [n for n in cuts if n.isOfType(coin.SoClipPlane.getClassTypeId())]
             for node in around + cuts + places + [points]:
                 group.addChild(node)
+            normals = _first(coin, root, "SoNormal") if lit else None
+            if normals is not None:
+                binding = coin.SoNormalBinding()
+                binding.value = coin.SoNormalBinding.PER_VERTEX_INDEXED
+                group.addChild(normals)
+                group.addChild(binding)
             found.append((group, faces, edges))
     except Exception as exc:
         warn("display of %s: %s" % (owner.Label, exc))
@@ -857,6 +866,8 @@ class _Watch:
             schedule(obj.Document)
         except Exception:
             pass
+
+    slotChangedObjectProperties = ("Visibility", "Placement")
 
     def slotChangedObject(self, obj, prop):
         try:

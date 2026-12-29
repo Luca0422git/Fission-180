@@ -21,7 +21,7 @@ except ImportError:
 import math  # noqa: E402
 
 from . import analysis_core as core  # noqa: E402
-from . import labels  # noqa: E402
+from . import change_log, labels  # noqa: E402
 
 ZEBRA = "ZebraAnalysis"
 DRAFT = "DraftAnalysis"
@@ -214,7 +214,8 @@ def is_analysis(obj, kind=None):
 
 
 def analyses(doc, kind=None):
-    return [o for o in doc.Objects if is_analysis(o, kind)]
+    # (a kept list: asked for every deleted object, a walk through a big design is long)
+    return [o for o in change_log.typed(doc) if is_analysis(o, kind)]
 
 
 def alive(obj):

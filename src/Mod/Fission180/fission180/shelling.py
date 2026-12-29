@@ -662,13 +662,14 @@ def misplaced(solid, kept, result, offset, hollow=False, openings=()):
     depth, side = abs(offset), 1.0 if offset > 0 else -1.0
     beyond = depth + max(1e-3, 0.01 * depth)
     shell = None
+    in_result, in_solid = inside_solid.Inside(result, many=True).holds, _reader(solid).holds
     for face in kept:
         for point, normal in _each_spot(face, places):
             far, near = point + normal * (side * beyond), point + normal * (side * depth / 2.0)
             # (is the wall's far side solid? inside a hollow body's inner solid it should be)
-            wrong = result.isInside(far, 1e-6, False) != (hollow and offset < 0)
+            wrong = in_result(far, 1e-6, False) != (hollow and offset < 0)
             if wrong:
-                if (offset < 0) != solid.isInside(far, 1e-6, False):
+                if (offset < 0) != in_solid(far, 1e-6, False):
                     continue  # (through the part and out again, or into another part of it)
                 if shell is None:
                     import Part
@@ -676,13 +677,23 @@ def misplaced(solid, kept, result, offset, hollow=False, openings=()):
                     shell = Part.Compound(list(kept))
                 if shell.distToShape(_vertex(far))[0] >= beyond - 1e-6 - face.Tolerance:
                     return far
-            if offset < 0 and result.isInside(near, 1e-6, False) == hollow:
-                if hollow or solid.isInside(near, 1e-6, False):
+            if offset < 0 and in_result(near, 1e-6, False) == hollow:
+                if hollow or in_solid(near, 1e-6, False):
                     return near
-            if offset > 0 and not result.isInside(near, 1e-6, False):
-                if not solid.isInside(near, 1e-6, True) and not _past_opening(near, openings, depth):
+            if offset > 0 and not in_result(near, 1e-6, False):
+                if not in_solid(near, 1e-6, True) and not _past_opening(near, openings, depth):
                     return near
     return None
+
+
+def _reader(solid):
+    """inside_solid.Inside of the part, kept: every wall tried asks about the same one."""
+    if not _READERS or not _READERS[0][0].isSame(solid):
+        _READERS[:] = [(solid, inside_solid.Inside(solid, many=True))]
+    return _READERS[0][1]
+
+
+_READERS = []  # [(the last part, its reader)]
 
 
 def _all_moved(solid, kept, result, depth, openings):
@@ -1230,10 +1241,7 @@ def _kernel_thick(solid, faces, offset, join, bake=True):
     part with those placements worked into the faces (_baked)."""
     if join == 2 and _meets_twice(solid):
         raise ShellError("not shelled as it is")  # (its sharp offset crashes FreeCAD)
-    try:
-        result = kernel_offset.thickness(solid, faces, offset, TOL, False, False, 0, join)
-    except Exception:
-        result = None
+    result = _as_it_is(solid, faces, offset, join, again=bake)
     if bake and (result is None or result.isNull() or not _sound(result, solid, offset)):
         baked = _baked(solid, faces)
         if baked is not None:
@@ -1246,6 +1254,26 @@ def _kernel_thick(solid, faces, offset, join, bake=True):
     if result is None or result.isNull():
         raise ShellError("no result")
     return result
+
+
+_THICK = []  # [(solid, faces, offset, join, what OpenCASCADE made of them)], newest first
+
+
+def _as_it_is(solid, faces, offset, join, again):
+    """OpenCASCADE's own answer, None when it gave up. `again` False: the last ones are remembered, for walls that are
+    only looked at (_native_breaks: can FreeCAD's own step make them). Not for walls to keep: a step's names and the
+    width of its edges (_lasting) are written into them."""
+    for part, gone, moved, corners, made in () if again else _THICK:
+        if (moved, corners, len(gone)) == (offset, join, len(faces)) and part.isSame(solid):
+            if all(a.isSame(b) for a, b in zip(gone, faces)):
+                return made
+    try:
+        made = kernel_offset.thickness(solid, faces, offset, TOL, False, False, 0, join)
+    except Exception:
+        made = None
+    _THICK.insert(0, (solid, list(faces), offset, join, made))
+    del _THICK[2:]
+    return made
 
 
 _BAKED = []  # [(solid, faces, what _bake made of them)]: the last ones
@@ -1323,7 +1351,11 @@ def _valid(shape):
     for known, answer in _VALID:
         if known.isSame(shape):
             return answer
-    answer = shape.isValid()
+    # A solid has one shell round it and the others round its hollows, turned inward. OpenCASCADE's wall sometimes has
+    # torn pieces beside the part, turned outward as it is: never valid, and its check of them crashed FreeCAD.
+    shells = shape.Shells
+    pieces = len(shells) > 1 and sum(shell.Volume > 0 for shell in shells) > len(shape.Solids)
+    answer = not pieces and shape.isValid()
     _VALID.insert(0, (shape, answer))
     del _VALID[3:]
     return answer
@@ -1567,10 +1599,10 @@ def _offset_kernel(solid, offset, join, what):
         raise ShellError(too_thick(what, abs(offset)))
     if result is None or result.isNull() or not result.Solids:
         raise ShellError(too_thick(what, abs(offset)))
-    if offset < 0 and not _plainly_within(result, solid, 0.0) and not _inside_box(_box(result), _box(solid), 0.0):
+    if offset < 0 and not _in_its_box(result, solid):
         # before isValid(): see _check()
         raise ShellError(too_thick(what, abs(offset)))
-    if not _closed(result) or not result.isValid() or result.Volume <= TOL:
+    if not _closed(result) or not _valid(result) or result.Volume <= TOL:
         raise ShellError(too_thick(what, abs(offset)))
     if _unchanged(solid, result):
         raise Unshelled(too_thick(what, abs(offset)))
@@ -1920,14 +1952,16 @@ def _box(shape):
     part has been drawn: a round part's box is then a little too small (a cylinder of
     radius 10 measured 9.997), and a 1 mm cup wall looked like "sticking out of the part"
     (it was refused as too thick). Remembered for the last shapes: measuring free-form faces takes
-    a second, and every try at a wall asks for the part's again."""
+    a second, and every try at a wall asks for the part's again. Where the exact one cannot be had (a round as large as
+    the wall is thick, moved in: OpenCASCADE finds no direction there, after a tenth of a second), FreeCAD's own is
+    remembered: it was looked for five times in one try."""
     for known, box in _BOXES:
         if known.isSame(shape):
             return box
     try:
         box = shape.optimalBoundingBox(False, False)
     except Exception:
-        return shape.BoundBox
+        box = shape.BoundBox
     _BOXES.insert(0, (shape, box))
     del _BOXES[4:]
     return box
@@ -1955,12 +1989,55 @@ def _within(result, solid, outside, solid_box=None):
     tapered part got an outside wall with sharp corners, at any thickness."""
     if _plainly_within(result, solid, outside):
         return True
-    box, around = _box(result), solid_box or _box(solid)
+    around = solid_box or _box(solid)
+    if _surely_within(result, solid, around, outside):
+        return True
+    box = _box(result)
     if _inside_box(box, around, outside) or _drawn_within(result, box, around, outside):
         return True
     # (half as much again: between curved faces a corner runs on further than the faces'
     # directions at the corner itself say, a horn left by a round bite: 2.65 mm for 2.50)
     return outside > 0 and _inside_box(box, around, outside * 1.5 * _corner_reach(solid))
+
+
+def _in_its_box(inner, solid):
+    """True when `inner`, the part moved in, lies in the part's box."""
+    if _plainly_within(inner, solid, 0.0):
+        return True
+    around = _box(solid)
+    return _surely_within(inner, solid, around, 0.0) or _inside_box(_box(inner), around, 0.0)
+
+
+def _surely_within(result, solid, around, grow):
+    """True when boxes sure to hold the result's new faces lie in the part's box `around`: then its exact box does
+    too, and the kernel need not measure it (it was asked to twice and more for each thickness that the search for
+    the thickest one tries). False says nothing."""
+    try:
+        old = _by_hash(solid.Faces)
+        new = [f for f in result.Faces if not _known(f, old)]
+        if not new or not all(map(_surely_boxed, new)):
+            return False
+        import Part
+
+        # (without their triangles: a drawn face's box is that of its triangles, smaller than a round face)
+        box = Part.Compound(new).copy(False).BoundBox
+        return box.isValid() and _inside_box(box, around, grow)
+    except Exception:
+        return False
+
+
+BOXED_FACES = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid", "BSplineSurface", "BezierSurface")
+
+
+def _surely_boxed(face):
+    """True when OpenCASCADE's quick box of `face` holds all of it: that of an offset surface or of one swept along
+    a curve is made from places on it, and may be a little small."""
+    kind = type(face.Surface).__name__
+    if kind not in BOXED_FACES:
+        return False
+    return kind != "Plane" or all(  # (a flat face's box is that of its edges)
+        edge_kind.curve_name(e) in edge_kind.KINDS or edge_kind.is_degenerate(e) for e in face.Edges
+    )
 
 
 def _plainly_within(result, solid, grow):
@@ -2152,6 +2229,30 @@ def known_sound(shape, inside, outside, volume):
     )
 
 
+_REFUSED = []  # [[build()'s key, the ShellError, the one that says why or None]], newest first: a dialog asks
+REFUSED_KEPT = 16  # again for the reason, and when its search ends
+
+
+def _refusal(refused, shape, names, opts, explain):
+    """The ShellError to raise for a wall that cannot be made."""
+    _key, said, why = refused
+    if explain and why is None:
+        try:
+            _look_into(said, shape, names, opts)
+            why = said
+        except ShellError as better:
+            why = _again(better)
+        refused[2] = why
+    return _again(why if explain else said)
+
+
+def _again(refusal):
+    """Another one like it: one that was raised holds the shapes of all it went through."""
+    out = type(refusal)(*refusal.args)
+    out.checked = getattr(refusal, "checked", False)
+    return out
+
+
 def build(shape, names, options, tags=None, explain=True):
     """The shelled shape of `shape` (not refined), with faces `names` taken away (none:
     hollow). Checked: raises ShellError with a plain-language reason. `tags`: see
@@ -2159,29 +2260,31 @@ def build(shape, names, options, tags=None, explain=True):
     refusal is not looked into (is it Rounded that works, does any thickness work: up to
     three more builds), for a caller that only asks whether the wall can be built. The walls
     accepted and refused are the same, only the words of a refusal differ."""
-    from . import shape_id
-
     opts = with_defaults(options)
     inside, outside = thicknesses(opts)
-    if inside > 0 and outside > 0:
-        tagged = tags  # (the walls joined carry the step's tags: _tagged)
-    else:
-        tagged = None
-    key = (shape_id.of(shape), shape.Tag, tuple(names), tuple(sorted(opts.items())), tagged)
+    # (two walls joined carry the step's tags: _tagged)
+    key = _key(shape, names, opts, tags if inside > 0 and outside > 0 else None)
     if key == _BUILT.get("key"):
         return _BUILT["walls"]
+    refused = _refused(key)
+    if refused is not None:
+        raise _refusal(refused, shape, names, opts, explain)
     _SAID["note"] = ""
     late = _after_form(shape)
     try:
-        walls = _built(shape, names, opts, inside, outside, tags, explain and not late)
+        walls = _built(shape, names, opts, inside, outside, tags)
     except FormFolds:
         raise
-    except ShellError:
+    except ShellError as exc:
         # (the reasons and the thickest wall were looked for for a minute, and the one thing that helps
         # was not said)
         if late and inside + outside > 0:
             raise FormFolds(FORM_LATE % " and ".join("%g mm" % t for t in (inside, outside) if t > 0))
-        raise
+        refused = [key, _again(exc), None]
+        if not late:
+            _REFUSED.insert(0, refused)
+            del _REFUSED[REFUSED_KEPT:]
+        raise _refusal(refused, shape, names, opts, explain and not late)
     _lasting(walls)
     _BUILT.update(key=key, walls=walls, note=_SAID["note"])
     return walls
@@ -2231,7 +2334,7 @@ _BUILT = {}
 _SAID = {"note": ""}  # what a person should know about the walls being made (form_shell: not quite even)
 
 
-def _built(shape, names, opts, inside, outside, tags, explain):
+def _built(shape, names, opts, inside, outside, tags):
     if opts["direction"] in ("inside", "both") and inside <= 0:
         raise ShellError("The inside thickness must be more than 0 mm.")
     if opts["direction"] in ("outside", "both") and outside <= 0:
@@ -2248,41 +2351,47 @@ def _built(shape, names, opts, inside, outside, tags, explain):
                 "The face %s no longer exists (an earlier step changed the part). "
                 "Pick the faces again." % name
             )
-    wound = _wound(solid, faces)
     try:
-        try:
-            walls = _walls(shape, solid, faces, names, opts, join, tags, explain and not wound)
-        except ShellError:
-            if wound:  # (no other try: each takes as long, and none of them can work)
-                raise ShellError(WOUND)
-            raise
-        _SOUND_WALLS.insert(0, (shape, inside, outside, shape_checks.volume(walls)))
-        del _SOUND_WALLS[SOUND_KEPT:]
-        return walls
-    except FormFolds:
+        walls = _walls(solid, faces, opts, join, tags)
+    except ShellError:
+        if _wound(solid, faces):  # (no other try: each takes as long, and none of them can work)
+            raise ShellError(WOUND)
         raise
-    except Unshelled:
-        if not explain:
-            raise
+    _SOUND_WALLS.insert(0, (shape, inside, outside, shape_checks.volume(walls)))
+    del _SOUND_WALLS[SOUND_KEPT:]
+    return walls
+
+
+def _more_to_say(refusal):
+    return (
+        getattr(refusal, "checked", False)
+        or isinstance(refusal, (Unshelled, KernelGaveUp))
+        or "run into each other" in str(refusal)
+    )
+
+
+def _look_into(refusal, shape, names, opts):
+    """Raises a better reason than `refusal` when there is one, after up to two more tries."""
+    if not _more_to_say(refusal):
+        return
+    checked, too_thick_here = getattr(refusal, "checked", False), "run into each other" in str(refusal)
+    solid, join = solid_of(shape), _join(opts)
+    faces = [shape.getElement(name.lstrip("?")) for name in names]
+    if checked:
+        _sharp_gives_up(shape, names, opts, join)
+    if isinstance(refusal, Unshelled):
         if join == 2 and _rounded_works(shape, names, opts):
             raise ShellError(SHARP_UNSHELLED)
-        _no_thickness_works(shape, solid, faces, names, opts, join)
-        raise
-    except KernelGaveUp:
+    elif isinstance(refusal, KernelGaveUp):
         # "Try a thinner wall" is wrong when no thinner sharp wall is built either but the
         # rounded one is (an outside wall on a box with rounded top edges, open at the
         # bottom): say what works.
-        if not explain:
-            raise
         _sharp_gives_up(shape, names, opts, join)
-        _no_thickness_works(shape, solid, faces, names, opts, join)
-        raise
-    except ShellError as exc:
-        if explain and "run into each other" in str(exc):
-            if not faces:
-                _sharp_gives_up(shape, names, opts, join)
-            _no_thickness_works(shape, solid, faces, names, opts, join)
-        raise
+    elif not too_thick_here:
+        return
+    elif not faces:
+        _sharp_gives_up(shape, names, opts, join)
+    _no_thickness_works(shape, solid, faces, names, opts, join)
 
 
 WOUND = (
@@ -2348,7 +2457,7 @@ def _no_thickness_works(shape, solid, faces, names, opts, join):
     cannot = _PROBED.get(key)
     if cannot is None:
         try:
-            _walls(shape, solid, faces, names, probe, join, None, False)
+            _walls(solid, faces, probe, join, None)
             cannot = False
         except ShellError:
             cannot = True
@@ -2417,14 +2526,14 @@ def _not_folded(walls):
     return walls
 
 
-def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
+def _walls(solid, faces, opts, join, tags):
     """The shell. A finished form that OpenCASCADE does not offset gets walls made from its own cage."""
     plan = _form_plan(solid, faces, opts)
     if plan is None:
-        return _cut_walls(shape, solid, faces, names, opts, join, tags, explain)
+        return _cut_walls(solid, faces, opts, join, tags)
     if not plan.fades:
         try:
-            return _not_folded(_cut_walls(shape, solid, faces, names, opts, join, tags, False, True))
+            return _not_folded(_cut_walls(solid, faces, opts, join, tags, True))
         except ShellError:
             pass
     why = plan.folds()
@@ -2439,7 +2548,7 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
         except (ShellError, ValueError) as exc:
             why = plan.stuck or str(exc)
         try:  # (the ways round about, as for any other part)
-            return _not_folded(_cut_walls(shape, solid, faces, names, opts, join, tags, False))
+            return _not_folded(_cut_walls(solid, faces, opts, join, tags))
         except ShellError:
             raise FormFolds(why)
     try:
@@ -2451,8 +2560,9 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
     return made
 
 
-def _cut_walls(shape, solid, faces, names, opts, join, tags, explain=True, first=False):
-    """The shell from OpenCASCADE's offset. first: only its own two ways, not the ones round about."""
+def _cut_walls(solid, faces, opts, join, tags, first=False):
+    """The shell from OpenCASCADE's offset. first: only its own two ways, not the ones round about. A refusal says
+    `checked` when walls were made and found wrong (see _look_into)."""
     inside, outside = thicknesses(opts)
     kept = None  # the faces that stay, when the result's wall thickness is still to be measured
     solid_box = None
@@ -2473,9 +2583,8 @@ def _cut_walls(shape, solid, faces, names, opts, join, tags, explain=True, first
             try:
                 _check(solid, walls[0], inside, 0.0, kept, faces, solid_box)
                 _check(solid, walls[1], 0.0, outside, kept, faces, solid_box)
-            except ShellError:
-                if explain:
-                    _sharp_gives_up(shape, names, opts, join)
+            except ShellError as exc:
+                exc.checked = True
                 raise
             kept = None
             _tagged(walls, tags)
@@ -2486,8 +2595,7 @@ def _cut_walls(shape, solid, faces, names, opts, join, tags, explain=True, first
     else:
         inner = _offset(solid, -inside, join, "inside", first) if inside > 0 else solid
         outer = _offset(solid, outside, join, "outside", first) if outside > 0 else solid
-        plainly = inside > 0 and _plainly_within(inner, solid, 0.0)
-        if inside > 0 and not plainly and not _inside_box(_box(inner), _box(solid), 0.0):
+        if inside > 0 and not _in_its_box(inner, solid):
             raise ShellError(too_thick("inside", inside))
         if inside > 0 and outside > 0:
             _tagged((outer, inner), tags)
@@ -2500,9 +2608,8 @@ def _cut_walls(shape, solid, faces, names, opts, join, tags, explain=True, first
             raise ShellError("The hollow part could not be made with these walls.")
     try:
         _check(solid, result, inside, outside, kept, faces, solid_box)
-    except ShellError:
-        if faces and explain:
-            _sharp_gives_up(shape, names, opts, join)
+    except ShellError as exc:
+        exc.checked = bool(faces)
         raise
     return result
 
@@ -2563,6 +2670,77 @@ def trial(shape, names, options, explain=True):
     """Build and check without touching the document (the dialog calls this before it
     changes the feature). Returns the shape or raises ShellError. `explain`: see build()."""
     return build(shape, names, options, explain=explain)
+
+
+def fits(shapes, picks, options):
+    """Raises when one of the shapes cannot have these walls (tries_outside: asked in a program beside this one)."""
+    for shape, names in zip(shapes, picks):
+        trial(shape, names, options, explain=False)
+
+
+def looked_into(shapes, picks, options):
+    """The same, with the reason a person reads (up to two more tries)."""
+    for shape, names in zip(shapes, picks):
+        trial(shape, names, options)
+
+
+def look_into(shapes, picks, options, said):
+    """Raises that reason for a refusal already known: `said`, as refusal() gives it."""
+    kind, words, checked = said
+    found = {"Unshelled": Unshelled, "KernelGaveUp": KernelGaveUp}.get(kind, ShellError)(words)
+    found.checked = checked
+    _look_into(found, shapes[0], picks[0], with_defaults(options))
+    raise found
+
+
+def _key(shape, names, opts, tags=None):
+    from . import shape_id
+
+    return (shape_id.of(shape), shape.Tag, tuple(names), tuple(sorted(opts.items())), tags)
+
+
+def _refused(key):
+    return next((entry for entry in _REFUSED if entry[0] == key), None)
+
+
+def refusal(shape, names, options):
+    """What build() said of walls it refused: (kind, words, checked)."""
+    said = _refused(_key(shape, names, with_defaults(options)))[1]
+    return [type(said).__name__, str(said), bool(getattr(said, "checked", False))]
+
+
+def answer_known(shape, names, options, why):
+    """build() needs no try for these walls; `why`: nor for the reason of their refusal."""
+    key = _key(shape, names, with_defaults(options))
+    entry = _refused(key)
+    if entry is None:
+        return key == _BUILT.get("key")
+    return not why or entry[2] is not None or not _more_to_say(entry[1])
+
+
+def reason_heard(shape, names, options, words):
+    """These walls were refused in another program, for this reason ("": it did not come back from them)."""
+    opts = with_defaults(options)
+    key = _key(shape, names, opts)
+    entry = _refused(key)
+    if not words:
+        inside, outside = thicknesses(opts)
+        what = "inside" if inside >= outside else "outside"
+        words = str(entry[1]) if entry is not None else too_thick(what, max(inside, outside))
+    if entry is None:
+        entry = [key, ShellError(words), None]
+        _REFUSED.insert(0, entry)
+        del _REFUSED[REFUSED_KEPT:]
+    entry[2] = ShellError(words)
+
+
+def asked_outside(shape, names, options):
+    """Can another program answer for this part? (Not for a finished form: its walls are made from its step's cage.)"""
+    try:
+        faces = [shape.getElement(name.lstrip("?")) for name in names]
+        return _form_plan(solid_of(shape), faces, with_defaults(options)) is None and not _after_form(shape)
+    except Exception:
+        return False
 
 
 def max_thickness(shape, names, options, which, upper, budget=0.6):

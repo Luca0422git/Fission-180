@@ -28,7 +28,7 @@ class PasteNewChecks(unittest.TestCase):
         self._passes("copied_names_check", "copied names", 122)
 
     def test_a_copy_of_many_bodies_is_looked_at_once(self):
-        self._passes("copies_once_check", "copies once", 9)
+        self._passes("copies_once_check", "copies once", 13)
 
     def _passes(self, module, word, least):
         code = (

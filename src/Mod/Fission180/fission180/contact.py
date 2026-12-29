@@ -43,7 +43,10 @@ class NotYet(Exception):
 
 
 class CalledOff(NotYet):
-    """... and it is not wanted any more (Esc)."""
+    """... and it is not wanted any more (Esc, Cancel): nothing moved."""
+
+    def __str__(self):
+        return "Stopped: the parts stay where they were."
 
 
 class _Solid:
@@ -70,13 +73,14 @@ class _Solid:
         self.corners = [box.getPoint(i) for i in range(8)]
         self.thin = min(box.XLength, box.YLength, box.ZLength)
         self.still = still
-        self._boxes = self._turned = self._skin = self._net = None
+        self._boxes = self._turned = self._skin = self._net = self._nets = None
         # {another _Solid: (where this one stood from it, whether it was drawn into it)}
         self.drawn = weakref.WeakKeyDictionary()
         self.looked = weakref.WeakKeyDictionary()  # {other: [(near, 4 x 4, what was found)]} (spots)
         # {other: {(face, face): the room they may have, for faces that touched where a drag began}}
         self.touched = weakref.WeakKeyDictionary()
         self.drawn_net = weakref.WeakKeyDictionary()  # ... the same by their triangles (sort_out)
+        self.ready = weakref.WeakKeyDictionary()  # {other: (4 x 4, surely drawn into it, spots)} (contact_ahead)
 
     @property
     def volume(self):
@@ -127,10 +131,37 @@ class _Solid:
         if self._net is None:
             from . import contact_mesh  # (it loads numpy: only when it is needed)
 
-            self._net = contact_mesh.Net.read(self.still, breathe)
-            #: a corner of each of its solids
-            self.tips = [tuple(x.Vertexes[0].Point) for x in self.still.Solids if x.Vertexes]
+            contact_mesh.run(self.reading(), breathe)
         return self._net
+
+    def reading(self):
+        """`net`, piece by piece (contact_mesh.run): it goes on where it was left, by whomever."""
+        from . import contact_mesh
+
+        while self._net is None:
+            if self._nets is None:
+                self._nets = contact_mesh.Net.reading(self.still)
+            try:
+                next(self._nets)
+            except StopIteration as end:
+                #: a corner of each of its solids
+                self.tips = [tuple(x.Vertexes[0].Point) for x in self.still.Solids if x.Vertexes]
+                self._net, self._nets = end.value, None
+            except Exception:
+                self._nets = None  # (asked again it starts anew, and says the same)
+                raise
+            else:
+                yield
+
+    def known_from(self, other, seen):
+        """What sort_out found of the two, when `other` stood there then (`seen`: from this one); or None."""
+        known = self.drawn_net.get(other)
+        return None if known is None or abs(known[0] - seen).max() > 1e-9 else known
+
+    def ready_from(self, other, seen):
+        """The same of what contact_ahead found: only for the very same place."""
+        found = self.ready.get(other)
+        return found if found is not None and (found[0] == seen).all() else None
 
     def inside(self, other):
         """Whether one of its solids lies in one of `other` (their faces are apart: a corner
@@ -300,7 +331,11 @@ class Watcher:
             else:
                 kept = a.looked.setdefault(b, [])
                 out[n] = next((x[2] for x in kept if x[0] == near and abs(x[1] - m).max() <= 1e-9), None)
-                if out[n] is None:
+                ready = a.ready_from(b, m) if out[n] is None and near == NEAR_NET else None
+                if ready is not None and ready[2] is not None:
+                    out[n] = ready[2]
+                    kept[:] = [(near, m, out[n]), *kept[: LOOKED - 1]]
+                elif out[n] is None:
                     asked.append((n, a.net(), b.net(), m, kept))
         for k, (n, a, b, m, kept) in enumerate(asked):
             said = LOOKING, self.looks, self.looks + len(asked) - k
@@ -309,6 +344,10 @@ class Watcher:
             kept[:] = [(near, m, out[n]), *kept[: LOOKED - 1]]
             self.looks += 1
         return out
+
+    def stand(self, a, b):
+        """Where part b stood from part a (two _Solid) when the move began: 4 x 4."""
+        return _matrix(self.start[a.part.Name].inverse() * self.start[b.part.Name])
 
     def sort_out(self, pairs):
         """`counts` for some pairs of a big design, by their triangles: a pair whose faces are deeper
@@ -320,16 +359,18 @@ class Watcher:
             if id(pair) not in self.unsure:
                 continue
             a, b = (self.solids[p.Name] for p in pair)
-            seen = _matrix(self.start[a.part.Name].inverse() * self.start[b.part.Name])
-            known = None if a.empty or b.empty else a.drawn_net.get(b)
-            if known is None or abs(known[0] - seen).max() > 1e-9:
+            seen = self.stand(a, b)
+            if a.empty or b.empty or a.known_from(b, seen) is None:
                 asked.append((pair, a, b, seen))
         self.read(list(dict.fromkeys(p.Name for x in asked for p in x[0])))
         left = []
         for k, (pair, a, b, seen) in enumerate(asked):  # (deep in each other: known at a glance)
             said = LOOKING, k, len(asked)
             self.pause(*said)
-            if contact_mesh.drawn(a.net(), b.net(), seen, lambda said=said: self.breath(said)):
+            ready = a.ready_from(b, seen)
+            if ready[1] if ready is not None else contact_mesh.drawn(
+                a.net(), b.net(), seen, lambda said=said: self.breath(said)
+            ):
                 a.drawn_net[b] = (seen, True, True, None)
             else:
                 left.append((pair, a, b, seen))
@@ -889,15 +930,14 @@ class Bumpers:
             self.packed = (self.turn, self._pack())
         if self.packed[1] is None:
             return [], [], [], [], [], [], [], []
-        ones, others, on1, on2, way, room, keep, which, pairs = self.packed[1]
+        names, one, other, bodies_, on1, on2, way, room, keep, which, pairs = self.packed[1]
         places = self.places(poses)
-        used = {name: _matrix(places[name]) for name in {*ones, *others}}
-        a, b = np.array([used[n] for n in ones]), np.array([used[n] for n in others])
+        used = np.array([_matrix(places[name]) for name in names])
+        a, b = used[one], used[other]
         p = np.einsum("kij,kj->ki", a[:, :3, :3], on1) + a[:, :3, 3]
         q = np.einsum("kij,kj->ki", b[:, :3, :3], on2) + b[:, :3, 3]
         n = np.einsum("kij,kj->ki", a[:, :3, :3], way)
         left = room + np.einsum("ki,ki->k", q - p, n)
-        bodies_ = [[self.body_of(name) for name in names] for names in (ones, others)]
         return left, *bodies_, p, n, keep, which, pairs
 
     def _pack(self):
@@ -907,9 +947,13 @@ class Bumpers:
         found = [(k, bump, p) for k, bump in enumerate(self.busy) for p in bump.points]
         if not found:
             return None
+        ends = [[bump.pair[i].Name for _k, bump, _p in found] for i in (0, 1)]
+        order = {name: k for k, name in enumerate(dict.fromkeys(ends[0] + ends[1]))}
+        body = {name: self.body_of(name) for name in order}
         return (
-            [bump.pair[0].Name for _k, bump, _p in found],
-            [bump.pair[1].Name for _k, bump, _p in found],
+            list(order),
+            *(np.array([order[name] for name in names]) for names in ends),
+            [[body[name] for name in names] for names in ends],
             *(np.array([tuple(p[i]) for _k, _b, p in found]) for i in range(3)),
             # (p[5]: how far apart the two points were along the way when looked at)
             np.array([p[3] - p[5] for _k, _b, p in found]),
@@ -1438,6 +1482,7 @@ class StudyRun:
         self.hit_step = None  # the first step where a joint is held back, once met
         self.paths = []
         self.done = []  # where everything stands at step 0, 1, 2...: (places, states, hit)
+        self.lost = False  # what the parts are near is to be looked at again (called off half way)
         if joints.contact_mode(doc) != "off":
             joints.apply_placements(doc, start)
             self._read()
@@ -1454,38 +1499,55 @@ class StudyRun:
             left = [j for j in left if j not in mine]
         if not any(path.mech.bumpers for path, _names in self.paths):
             self.paths = []  # (nothing to run into: as without contact)
+        self.begun = self._standing(None)
 
     def pose(self, step):
-        """Everything where the study has it at `step`. Returns the solver's code."""
+        """Everything where the study has it at `step`. Returns the solver's code. CalledOff: everything
+        stands where it was, and the steps found so far are kept."""
         step = max(0.0, float(step))
-        self.hit = None
+        was, self.hit = self.hit, None
         if not self.paths:
             joints.apply_placements(self.doc, self.start)
             return joints.study_pose(self.doc, self.data, step)
-        whole = int(step)
-        while len(self.done) <= whole:
-            if self.done:
-                self._stand(self.done[-1])
-            hit = self._go(float(len(self.done)))
-            if hit is not None and self.hit_step is None:
-                self.hit_step = len(self.done)
-            states = [path.mech.core.state for path, _names in self.paths]
-            self.done.append((joints.placements(self.doc), states, hit))
-        self._stand(self.done[whole])
-        self.hit = self.done[whole][2]
-        if step > whole:
-            self.hit = self._go(step)
+        from . import contact_progress
+
+        stood = self._standing(was)
+        whole, first = int(step), len(self.done)
+        try:
+            with contact_progress.moving(*(path.mech.watch for path, _names in self.paths)) as going:
+                while len(self.done) <= whole:
+                    going.step("step", len(self.done) - first, whole + 1 - first)
+                    self._stand(self.done[-1] if self.done else self.begun)
+                    hit = self._go(float(len(self.done)))
+                    if hit is not None and self.hit_step is None:
+                        self.hit_step = len(self.done)
+                    self.done.append(self._standing(hit))
+                self._stand(self.done[whole])
+                self.hit = self.done[whole][2]
+                if step > whole:
+                    self.hit = self._go(step)
+        except CalledOff:  # (at once: what looks at the parts there comes with the next step asked for)
+            self.lost, self.hit = True, was
+            joints.apply_placements(self.doc, stood[0])
+            for (path, _names), state in zip(self.paths, stood[1]):
+                path.mech.core.state = state
+            raise
         return 0
+
+    def _standing(self, hit):
+        states = [path.mech.core.state for path, _names in self.paths]
+        return joints.placements(self.doc), states, hit
 
     def _stand(self, then):
         places, states, _hit = then
         joints.apply_placements(self.doc, places)
         for (path, _names), state in zip(self.paths, states):
-            if path.mech.core.state is not state:
+            if path.mech.core.state is not state or self.lost:
                 path.mech.core.state = state
                 if path.mech.bumpers:
                     path.mech.bumpers.forget()
                     path.mech.bumpers.look(path.mech.core.poses())
+        self.lost = False
 
     def _go(self, step):
         """From where everything stands to the study's values at `step`, as far as the parts

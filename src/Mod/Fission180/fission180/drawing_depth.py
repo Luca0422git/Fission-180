@@ -34,13 +34,15 @@ first look would mark a design as changed just by opening its drawing): after op
 the first look works them out again, and writes nothing when they are the same.
 """
 
+import contextlib
 import itertools
 import json
+import math
 
 import FreeCAD as App
 
 from . import drawing
-from . import kept_shape, log, seam_edges, shape_box, shape_print, warn
+from . import kept_shape, log, seam_edges, shape_box, shape_print, shape_read, warn
 
 V = App.Vector
 TOLERANCE = 0.05  # mm (unscaled) a line of the section may lie off a line of the copy
@@ -63,14 +65,8 @@ def _sources(section):
 def _whole(sources):
     import Part
 
-    from . import bodies
-
     shapes = []
-    for src in sources:
-        try:
-            shape = bodies.global_shape(src)
-        except Exception:
-            shape = src.Shape.copy()
+    for shape in map(shape_of, sources):
         if not shape.isNull():
             shapes.append(shape)
     return Part.makeCompound(shapes) if shapes else None
@@ -159,16 +155,72 @@ def _walls(tool):
 
 
 def _lies(solid, walls):
-    """Where a part lies as to a tool's walls, by its box alone: "in", "out" or None (it has to be cut)."""
+    """Where a part lies as to a tool's walls, by its box alone: "in", "out" or the walls that may go through it."""
     box = shape_box.plain(solid)  # (without triangles, so never too small)
     corners = [box.getPoint(i) for i in range(8)]
-    inside = True
+    through = []
     for at, out in walls:
         off = [(corner - at).dot(out) for corner in corners]
         if min(off) > CLEAR:
             return "out"
-        inside = inside and max(off) < -CLEAR
-    return "in" if inside else None
+        if max(off) > -CLEAR:
+            through.append((at, out))
+    return through or "in"
+
+
+_LOOK = {"shapes": None, "cuts": None, "spans": None}  # what was made, cut and measured, while one section is looked at
+
+
+@contextlib.contextmanager
+def one_look():
+    """While a section is looked at, its parts are cut once and measured once: its depth, its hatching and the parts
+    left whole each asked for the same again."""
+    if _LOOK["cuts"] is not None:
+        yield
+        return
+    _LOOK.update(shapes={}, cuts={}, spans=[])
+    try:
+        yield
+    finally:
+        _LOOK.update(shapes=None, cuts=None, spans=None)
+
+
+def shape_of(source):
+    """A part's shape where it stands in the design. (One made afresh is another shape to every "is it the same?".)"""
+    from . import bodies
+
+    known = _LOOK["shapes"]
+    if known is not None and source.Name in known:
+        return known[source.Name]
+    try:
+        shape = bodies.global_shape(source)
+    except Exception:
+        shape = source.Shape.copy()
+    if known is not None:
+        known[source.Name] = shape
+    return shape
+
+
+def _place_of(solid):
+    return tuple(round(v, 9) for v in solid.Placement.Matrix.A[:12])
+
+
+def _cut(solid, tool, walls):
+    """The solids of a part within a tool. Where one wall alone goes through the part, any tool with that wall there
+    cuts it the same, and what was cut in this look is taken again."""
+    known = None
+    if _LOOK["cuts"] is not None and walls and len(walls) == 1:
+        at, out = walls[0]
+        key = _place_of(solid), round(out.x, 9), round(out.y, 9), round(out.z, 9), round(at.dot(out), 9)
+        known = _LOOK["cuts"].setdefault(key, [])
+        for same, parts in known:
+            if same.isPartner(solid):
+                return parts
+    part = solid.common(tool)
+    parts = [] if part.isNull() else part.Solids
+    if known is not None:
+        known.append((solid, parts))
+    return parts
 
 
 def _common(whole, tool):
@@ -179,15 +231,46 @@ def _common(whole, tool):
         lies = _lies(solid, walls) if walls else None
         if lies == "in":
             solids.append(solid)
-        if lies is not None:
+        if lies in ("in", "out"):
             continue
         try:
-            part = solid.common(tool)
-            if not part.isNull():
-                solids += part.Solids
+            solids += _cut(solid, tool, lies)
         except Exception as exc:
             warn("section depth: %s" % exc)
     return Part.makeCompound(solids) if solids else None
+
+
+def meets(solid, normal, at):
+    """False when a part's box lies clear of the plane `at` mm along `normal`: nothing to slice there."""
+    box = shape_box.plain(solid)
+    off = [box.getPoint(i).dot(normal) - at for i in range(8)]
+    return min(off) < CLEAR and max(off) > -CLEAR
+
+
+def spans(solids, ways):
+    """[(lowest, highest)] of solids along two or three ways square to each other (exact, as TechDraw's AddOptimal)."""
+    import Part
+
+    ways = [V(*way) for way in ways]
+    marks = [_place_of(s) for s in solids]
+    for others, marked, frame, found in _LOOK["spans"] or ():
+        if marked == marks and all(a.isPartner(b) for a, b in zip(others, solids)):
+            told = []
+            for way in ways:
+                for own, (low, high) in zip(frame, found):
+                    if abs(abs(own.dot(way)) - 1.0) < 1e-12:
+                        told.append((low, high) if own.dot(way) > 0 else (-high, -low))
+                        break
+            if len(told) == len(ways):
+                return told
+    frame = [*ways[:2], ways[0].cross(ways[1])]
+    rows = [(way.x, way.y, way.z, 0) for way in frame]
+    turned = Part.makeCompound(solids).transformed(App.Matrix(*rows[0], *rows[1], *rows[2], 0, 0, 0, 1), True)
+    box = turned.optimalBoundingBox(True, False)
+    found = [(box.XMin, box.XMax), (box.YMin, box.YMax), (box.ZMin, box.ZMax)]
+    if _LOOK["spans"] is not None:
+        _LOOK["spans"].append((solids, marks, frame, found))
+    return found[: len(ways)]
 
 
 class _Frame:
@@ -195,16 +278,17 @@ class _Frame:
     the section on (the box of what lies behind the cut, seen its way)."""
 
     def __init__(self, section, behind):
-        x, y, d = drawing.axes_of(section)
+        x, y, d = axes = drawing.axes_of(section)
         self.d = d
         self.matrix = App.Matrix(
             x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, d[0], d[1], d[2], 0, 0, 0, 0, 1
         )
-        box = behind.transformed(self.matrix, True).optimalBoundingBox(True, False)
-        self.middle = ((box.XMin + box.XMax) / 2.0, (box.YMin + box.YMax) / 2.0)
-        self.depth = (box.ZMin + box.ZMax) / 2.0
+        across, height, deep = [(low + high) / 2.0 for low, high in spans(behind.Solids, axes)]
+        self.middle = (across, height)
+        self.depth = deep
         self.move = App.Matrix()
         self.move.move(V(-self.middle[0], -self.middle[1], 0))
+        self.to_paper = self.move.multiply(self.matrix)
 
     def shape(self, shape):
         return shape.transformed(self.matrix, True).transformed(self.move, True)
@@ -304,7 +388,7 @@ def _same_cylinder(a, b):
         return False
 
 
-def _smooth_join(shape, face, edge):
+def _smooth_join(solid, face, edge):
     """True when the round face goes on across this straight edge: its seam, or the join
     with another piece of the same cylinder (a boolean leaves such joins)."""
     import Part
@@ -312,7 +396,7 @@ def _smooth_join(shape, face, edge):
     if seam_edges.is_seam(edge, face):
         return True
     try:
-        faces = shape.ancestorsOfType(edge, Part.Face)
+        faces = solid.ancestorsOfType(edge, Part.Face)
     except Exception:
         return False
     for other in faces:
@@ -325,27 +409,45 @@ def _smooth_join(shape, face, edge):
 
 def _flat_edges(edges, frame):
     """Edges seen straight along the section (no hidden-line removal), as polylines in
-    the section's coordinates."""
-    import Part
+    the section's coordinates: an array of their pieces, each (x, y, 0, x, y, 0)."""
+    import numpy
 
-    found = []
-    for edge in edges:
+    curve, points_of = shape_read.of("Curve", "Edge"), shape_read.of("discretize", "Edge")
+    points, line = [], []  # all points in a row, and which line each belongs to
+    for n, edge in enumerate(edges):
         try:
-            points = [frame.point(p) for p in edge.discretize(Number=24)]
+            straight = type(curve(edge)).__name__ in ("Line", "LineSegment")
+            own = points_of(edge, Number=2 if straight else 24)
         except Exception:
             continue
-        clean = [points[0]]
-        for p in points[1:]:
-            if (p - clean[-1]).Length > 1e-7:
-                clean.append(p)
-        if len(clean) >= 2:
-            found.append(Part.makePolygon(clean))
-    return Part.makeCompound(found)
+        points += map(tuple, own)
+        line += [n] * len(own)
+    if not points:
+        return numpy.zeros((0, 6))
+    a = frame.to_paper.A
+    across, up = numpy.array([a[0:3], a[4:7]]), (a[3], a[7])
+    flat, line = numpy.array(points) @ across.T + up, numpy.array(line)
+    # (points that fall on the one before are left out: an edge seen from its end is no line)
+    step = numpy.hypot(*(flat[1:] - flat[:-1]).T)
+    short = (step <= 1e-7) & (line[1:] == line[:-1])
+    keep = numpy.ones(len(flat), bool)
+    for first, end in numpy.searchsorted(line, [(n, n + 1) for n in numpy.unique(line[1:][short])]):
+        last = first
+        for i in range(first + 1, end):
+            if math.hypot(flat[i, 0] - flat[last, 0], flat[i, 1] - flat[last, 1]) <= 1e-7:
+                keep[i] = False
+            else:
+                last = i
+    flat, line = flat[keep], line[keep]
+    joined = line[1:] == line[:-1]
+    found = numpy.zeros((int(joined.sum()), 6))
+    found[:, 0:2], found[:, 3:5] = flat[:-1][joined], flat[1:][joined]
+    return found
 
 
-def seam_lines(behind, frame):
-    """(seams, others): what lies behind the cut seen along the section, as compounds in
-    its coordinates: the straight seams and joins of round faces that do not stand at
+def seam_lines(solids, frame):
+    """(seams, others): what lies behind the cut seen along the section, in its coordinates
+    (_flat_edges): the straight seams and joins of round faces that do not stand at
     the face's outline (those make TechDraw's line across a cut hole), and every other
     edge of the parts."""
     import Part
@@ -354,11 +456,12 @@ def seam_lines(behind, frame):
     others = []
     seen = set()
     d = V(*frame.d)
-    for face in behind.Faces:
-        surface = face.Surface
+    surface_of, edges_of, code = shape_read.of("Surface", "Face"), shape_read.of("Edges"), shape_read.of("hashCode")
+    for solid, face in ((solid, face) for solid in solids for face in solid.Faces):
+        surface = surface_of(face)
         round_face = isinstance(surface, Part.Cylinder)
-        for edge in face.Edges:
-            key = edge.hashCode()
+        for edge in edges_of(face):
+            key = code(edge)
             if key in seen:
                 continue
             seen.add(key)
@@ -366,7 +469,7 @@ def seam_lines(behind, frame):
             if (
                 round_face
                 and isinstance(edge.Curve, Part.Line)
-                and _smooth_join(behind, face, edge)
+                and _smooth_join(solid, face, edge)
             ):
                 m = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
                 axis = V(surface.Axis)
@@ -384,18 +487,25 @@ def seam_lines(behind, frame):
 def section_lines(section):
     """[(index, edge)] of the section's own lines (its cosmetic lines left out), as
     getEdgeByIndex gives them (unscaled, from the section's middle)."""
-    found = []
-    i = 0
-    # (a turned section's edges come turned, drawing.unturned: none was within the depth)
-    while i < MAX_LINES + 1:
-        try:
-            edge = section.getEdgeByIndex(i)
-        except Exception:
-            break
-        if edge is None:
-            break
-        found.append((i, drawing.unturned(section, edge)))
-        i += 1
+    from . import drawing_drawn
+
+    def work():
+        found = []
+        i = 0
+        # (a turned section's edges come turned, drawing.unturned: none was within the depth)
+        while i < MAX_LINES + 1:
+            try:
+                edge = section.getEdgeByIndex(i)
+            except Exception:
+                break
+            if edge is None:
+                break
+            found.append((i, drawing.unturned(section, edge)))
+            i += 1
+        return found
+
+    drawn = drawing_drawn.of(section)
+    found = work() if drawn is None else list(drawn.keep("by index", work))
     # TechDraw lists the lines added to a view after its own, and goes on listing those taken off
     # (or taken back by an undo) until it has drawn the view again: they looked like lines of
     # the part meanwhile, and the depth and the hatching were worked out from them.
@@ -419,8 +529,16 @@ def take_off(view, tags):
 def draw_again(view, gone):
     """Have TechDraw draw a view whose added lines changed. gone: some were taken off; it shows
     them until it has drawn the view, and drops a recompute that comes while it is still drawing,
-    so with the window drawing_ui asks until it did (recompute_stale)."""
-    if gone and App.GuiUp:
+    so with the window drawing_ui asks until it did (recompute_stale). Lines that were only added
+    are in the view's drawing already (TechDraw's makeCosmeticLine): finding all its other lines
+    once more would change nothing, and takes most of a minute for a big design. A change of the
+    view that is not drawn yet (another scale, hidden lines switched on) is drawn now all the same."""
+    from . import drawing_drawn
+
+    if not gone and not drawing_drawn.waits(view):
+        drawing_drawn.nothing_to_draw(view)
+        return
+    if App.GuiUp:
         from . import drawing_exploded
 
         drawing_exploded.STALE.add((view.Document.Name, view.Name))
@@ -447,81 +565,85 @@ def _middle(edge):
 
 
 class _Near:
-    """The edges of a compound sorted into a grid of cells by their boxes (grown by
-    TOLERANCE): a point is measured to the edges of its cell only, a straight one by plain
-    sums. (Wave 8, ai-drawing: a point measured against the whole compound with
-    distToShape took about 20 ms, so a section with a few hundred lines took seconds and
-    one of a big assembly many minutes, the window stopped all that time.)"""
+    """Lines sorted into a grid of cells by their boxes (grown by TOLERANCE): a point is measured to
+    those of its cell only, a straight one by plain sums. `compound`: edges; `pieces`: arrays of straight
+    ones (_flat_edges). (Wave 8, ai-drawing: a point measured against the whole compound with
+    distToShape took about 20 ms, so a section with a few hundred lines took seconds and one of a big
+    assembly many minutes. Read out of FreeCAD's edges one by one the pieces of a big design took a
+    minute; as numbers they take a moment.)"""
 
-    def __init__(self, compound):
-        import Part
+    CELLS = 64
 
-        self.Edges = list(compound.Edges) if compound is not None else []
-        self.cells = {}
-        boxes = []
-        for edge in self.Edges:
-            b = edge.BoundBox
-            line = None
-            if isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
-                a, z = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
-                line = (a.x, a.y, a.z, z.x, z.y, z.z)
-            boxes.append((b.XMin - TOLERANCE, b.YMin - TOLERANCE, b.XMax + TOLERANCE,
-                          b.YMax + TOLERANCE, edge, line))  # fmt: skip
-        if not boxes:
+    def __init__(self, compound=None, pieces=()):
+        import numpy
+
+        edges = list(compound.Edges) if compound is not None else []
+        curve, ends = shape_read.of("Curve", "Edge"), shape_read.of("Vertexes")
+        straight, self.curved = [], []
+        for edge in edges:
+            if type(curve(edge)).__name__ in ("Line", "LineSegment"):
+                corners = ends(edge)
+                straight.append((*corners[0].Point, *corners[-1].Point))
+            else:
+                self.curved.append(edge)
+        lines = numpy.concatenate([numpy.array(straight).reshape(-1, 6), *pieces])
+        self.lines, self.any = lines, bool(len(lines) or self.curved)
+        if not self.any:
             return
-        x0 = min(b[0] for b in boxes)
-        y0 = min(b[1] for b in boxes)
-        x1 = max(b[2] for b in boxes)
-        y1 = max(b[3] for b in boxes)
-        self.size = max((x1 - x0) / 64.0, (y1 - y0) / 64.0, 4.0 * TOLERANCE)
-        self.origin = (x0, y0)
-        for box in boxes:
-            for i in range(self._cell(box[0], 0), self._cell(box[2], 0) + 1):
-                for j in range(self._cell(box[1], 1), self._cell(box[3], 1) + 1):
-                    self.cells.setdefault((i, j), []).append(box)
-
-    def _cell(self, value, axis):
-        return int((value - self.origin[axis]) // self.size)
+        boxes = [edge.BoundBox for edge in self.curved]
+        boxes = numpy.array([(b.XMin, b.YMin, b.XMax, b.YMax) for b in boxes]).reshape(-1, 4)
+        low = numpy.concatenate([numpy.minimum(lines[:, 0:2], lines[:, 3:5]), boxes[:, 0:2]]) - TOLERANCE
+        high = numpy.concatenate([numpy.maximum(lines[:, 0:2], lines[:, 3:5]), boxes[:, 2:4]]) + TOLERANCE
+        self.low, self.high, self.origin = low, high, low.min(0)
+        self.size = max(*((high.max(0) - self.origin) / self.CELLS), 4.0 * TOLERANCE)
+        first = ((low - self.origin) // self.size).astype(int)
+        wide = ((high - self.origin) // self.size).astype(int) - first + 1
+        count = wide.prod(1)
+        which = numpy.repeat(numpy.arange(len(low)), count)
+        step = numpy.arange(len(which)) - numpy.repeat(count.cumsum() - count, count)
+        tall = wide[which, 1]
+        cell = (first[which, 0] + step // tall) * (self.CELLS + 2) + first[which, 1] + step % tall
+        order = numpy.argsort(cell, kind="stable")
+        self.cell, self.which = cell[order], which[order]
 
     def gap(self, x, y):
-        """The distance from the point (x, y, 0) to the nearest edge near it (inf: none)."""
+        """The distance from the point (x, y, 0) to the nearest line near it (inf: none)."""
         import Part
+        import numpy
 
         best = float("inf")
-        for x0, y0, x1, y1, edge, line in self.cells.get((self._cell(x, 0), self._cell(y, 1)), ()):
-            if not (x0 <= x <= x1 and y0 <= y <= y1):
-                continue
-            if line is not None:
-                ax, ay, az, bx, by, bz = line
-                dx, dy, dz = bx - ax, by - ay, bz - az
-                length = dx * dx + dy * dy + dz * dz
-                t = 0.0 if length < 1e-24 else ((x - ax) * dx + (y - ay) * dy - az * dz) / length
-                t = max(0.0, min(1.0, t))
-                px, py, pz = ax + t * dx - x, ay + t * dy - y, az + t * dz
-                d = (px * px + py * py + pz * pz) ** 0.5
-            else:
-                d = Part.Vertex(V(x, y, 0)).distToShape(edge)[0]
-            best = min(best, d)
+        if not self.any:
+            return best
+        i, j = int((x - self.origin[0]) // self.size), int((y - self.origin[1]) // self.size)
+        if not (0 <= i <= self.CELLS + 1 and 0 <= j <= self.CELLS + 1):
+            return best
+        cell = i * (self.CELLS + 2) + j
+        near = self.which[slice(*numpy.searchsorted(self.cell, (cell, cell + 1)))]
+        at = numpy.array((x, y))
+        near = near[((self.low[near] <= at) & (at <= self.high[near])).all(1)]
+        straight = self.lines[near[near < len(self.lines)]]
+        if len(straight):
+            a, way = straight[:, :3], straight[:, 3:] - straight[:, :3]
+            off = numpy.array((x, y, 0.0)) - a
+            length = (way * way).sum(1)
+            t = numpy.where(length < 1e-24, 0.0, (off * way).sum(1) / numpy.maximum(length, 1e-24)).clip(0.0, 1.0)
+            best = float(numpy.sqrt(((off - way * t[:, None]) ** 2).sum(1).min()))
+        for n in near[near >= len(self.lines)]:
             if best <= TOLERANCE:
                 break
+            best = min(best, Part.Vertex(V(x, y, 0)).distToShape(self.curved[n - len(self.lines)])[0])
         return best
 
 
 def _covered(edge, lines, flip):
-    """True when `lines` (a compound, or the _Near of one) runs along the whole of
-    `edge`."""
-    import Part
-
-    if lines is None or not lines.Edges:
+    """True when `lines` (a _Near) run along the whole of `edge`."""
+    if lines is None or not lines.any:
         return False
     first, last = edge.FirstParameter, edge.LastParameter
     for t in SAMPLES:
         p = edge.valueAt(first + (last - first) * t)
         try:
-            if isinstance(lines, _Near):
-                gap = lines.gap(p.x, flip * p.y)
-            else:
-                gap = Part.Vertex(V(p.x, flip * p.y, 0)).distToShape(lines)[0]
+            gap = lines.gap(p.x, flip * p.y)
         except Exception:
             return True
         if gap > TOLERANCE:
@@ -532,7 +654,7 @@ def _covered(edge, lines, flip):
 def _flip(lines, reference):
     """Which way up the section's lines come (+1: as the parts' lines, -1: mirrored):
     the way that more of them are covered (tried on the first 40)."""
-    if reference is None or not reference.Edges:
+    if reference is None or not reference.any:
         return 1.0
     probe = lines[:40]
     return min(
@@ -543,16 +665,15 @@ def _flip(lines, reference):
 def hidden_lines(section, lines, whole, mode, value):
     """{index: edge} of the section's lines to switch off: deeper than its depth, or only
     on a cut hole's seam."""
-    import Part
-
     size = max(whole.BoundBox.DiagonalLength * 2.0, 10.0)
     behind = _common(whole, _slab(section, size, size, FRONT))
     if behind is None:
         return {}
     frame = _Frame(section, behind)
-    seams, others = seam_lines(behind, frame)
-    flip = _flip(lines, _Near(Part.makeCompound(others.Edges + seams.Edges)))
-    seams, others = _Near(seams), _Near(others)
+    seams, others = seam_lines(behind.Solids, frame)
+    flip = _flip(lines, _Near(pieces=(others, seams)))
+    seams = _Near(pieces=(seams,))
+    others = _Near(pieces=(others,)) if seams.any else None  # (asked only about lines on a seam)
     hidden = {}
     if mode != "Full":
         kept = _Near(kept_lines(section, whole, frame, mode, value))
@@ -562,7 +683,7 @@ def hidden_lines(section, lines, whole, mode, value):
             warn("section depth of %s: no line lies within the depth" % section.Label)
         else:
             hidden.update(deeper)
-    if seams.Edges:
+    if seams.any:
         for i, e in lines:
             if i not in hidden and _covered(e, seams, flip) and not _covered(e, others, flip):
                 hidden[i] = e

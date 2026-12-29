@@ -501,6 +501,9 @@ _CHANGED = {}  # document name -> names of sketches whose curves changed in the 
 
 
 class _Watch:
+
+    slotChangedObjectProperties = ("Geometry",)
+
     def slotChangedObject(self, obj, prop):
         if prop != "Geometry":
             return

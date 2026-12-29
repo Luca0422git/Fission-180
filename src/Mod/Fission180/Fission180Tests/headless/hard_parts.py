@@ -1328,13 +1328,13 @@ def machined(p):
 
 
 MACHINED = Part(
-    "machined", machined, {"post": 52, "tall": 9, "saw": 70, "t": 2},
+    "machined", machined, {"post": 52, "tall": 9, "saw": 70, "t": 1.8},
     {"post": size("s0", post_x="post"), "tall": deep("e0", "tall"),
      "t": edit("sf_shell_edit", "sh", inside="t"), "saw": size("s9", saw_x="saw")},
     [
         ("tall", {"tall": 25}), ("low", {"tall": 4}), ("post_away", {"post": 47}),
         ("post_far", {"post": 54, "saw": 71}), ("saw_less", {"saw": 72}), ("saw_more", {"saw": 68}),
-        ("thin", {"t": 1.2}), ("thick", {"t": 2.04}), ("no_post", {"off": ("cb",)}),
+        ("thin", {"t": 1.2}), ("thick", {"t": 1.98}), ("no_post", {"off": ("cb",)}),
         ("no_saw", {"off": ("sp",)}), ("no_shell", {"off": ("sh",)}),
         ("all", {"tall": 14, "post": 50, "saw": 69, "t": 1.5}),
         ("saw_early", {"moved": (("s9", "before", "s0"), ("sp", "after", "s9"))}),
