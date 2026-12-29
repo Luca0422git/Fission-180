@@ -63,9 +63,12 @@ def set_bodies(feature, participants):
         return False
     if have is not None and {b.Name for b in have} == {b.Name for b in wanted}:
         return False
+    waits = feature.MustExecute or "Touched" in feature.State
     extrude_bodies.sync_followers(
         feature, sorted(wanted, key=lambda b: b.ID), {"operation": "cut"}
     )
+    if not waits:
+        feature.purgeTouched()  # (only the list was written into it: the hole, its body and their copies stay as they are)
     return True
 
 
@@ -84,13 +87,20 @@ def cut(feature, wanted="auto"):
 
 
 def make_row(panel, form, field):
+    from . import extrude_bodies
     from .bodies_row_ui import BodiesRow
+
+    def _same(some, others):
+        return some is not None and len(some) == len(others) and all(
+            a is b and one.isSame(other) for (a, one), (b, other) in zip(some, others)
+        )
 
     class HoleRow(BodiesRow):
         """The Hole dialog's Bodies to Cut row: only there while the hole meets another body."""
 
         def __init__(self):
             super().__init__(_Side(panel), form, field, "hole")
+            self.told_of = None  # the bodies pieces() looked at
 
         def measure(self):
             """Which bodies the hole meets now; False when it cannot be told."""
@@ -100,10 +110,29 @@ def make_row(panel, form, field):
             self.update(lambda: tool(target, reach_of(target)), target)
             return self.way is not None
 
-        def refresh(self):
-            """After a build: True when the hole's steps in other bodies changed (the design
-            must be worked out again)."""
+        def pieces(self):
+            """measure(), and what is left of each other body the hole goes through, worked out in the pieces of
+            this generator: the dialog takes one at a time between two events. refresh(told=True) goes on from there."""
             if not self.measure():
+                return
+            target = panel.target
+            home, seen = hole.owner_body(target), extrude_bodies.candidate_bodies(panel.doc, target)
+            yield
+            for _body in self.way.one_by_one():
+                yield
+            for name in self.way[0]:
+                body = panel.doc.getObject(name)
+                if body is not home and name not in self.excluded:
+                    extrude_bodies.work_ahead(target, body)
+                    yield
+            self.told_of = seen
+
+        def refresh(self, told=False):
+            """After a build: True when the hole's steps in other bodies changed (the design must be worked out
+            again). told: pieces() has gone through, and nothing changed since."""
+            told = told and _same(self.told_of, extrude_bodies.candidate_bodies(panel.doc, panel.target))
+            self.told_of = None
+            if not told and not self.measure():
                 return False
             target = panel.target
             names = [n for n in self.way[0] if n not in self.excluded]
