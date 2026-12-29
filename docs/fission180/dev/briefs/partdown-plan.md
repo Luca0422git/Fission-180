@@ -74,7 +74,7 @@ one. A design of one part file has `"assemblies": []`.
   `of` is a TREE. `corner` is NUM or a list of NUM.
 - `path`: `pieces`, all points absolute, each `{"id": "seg[0]", "kind": "line", "from": POINT, "to": POINT}`,
   `arc` (also `center`, `radius`, `ccw`, and what the file gave: `through`, `way`) or `spline` (`points` with the first
-  one, `smooth`: null; a spline with `smooth:` is a `stop` finding, since the language does not say by which rule). `given` on an
+  one, `smooth`: null, "start", "end" or "both": it takes the direction of the curve beside it there, see point 10 of partdown.md). `given` on an
   arc says which of `through center radius` the file states; the others are worked out. Always closed: a last line that the file leaves out is there with `"closing": true`.
 - **TREE**: `"rim"` (an id of `shapes`, or of `names`), `{"+": [TREE, ...]}`, `{"-": [TREE, TREE]}`, `{"&": [TREE, TREE]}`.
   `names`: the named shapes that are more than one shape: `{"whole": TREE}`. `area`: the TREE the sketch covers.

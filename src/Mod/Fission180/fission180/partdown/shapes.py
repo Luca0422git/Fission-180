@@ -142,9 +142,10 @@ def _cross(o, a, b):
 # ---- splines
 
 
-def slopes(points, closed=False):
+def slopes(points, closed=False, ends=None):
     """(parameters, the curve's derivative at each point) of the spline through the points: spaced
-    by the square root of the distances; closed, or with "not-a-knot" ends (ai/spline_fit.py)."""
+    by the square root of the distances; closed, or with "not-a-knot" ends (ai/spline_fit.py), or
+    with the directions `ends` there."""
     points = [tuple(float(v) for v in p) for p in points]
     try:
         if closed:
@@ -152,10 +153,7 @@ def slopes(points, closed=False):
             found = spline_fit._slopes_closed(points, u)
             return u, found + found[:1]
         u = spline_fit.spaced(points)
-        if len(points) == 2:
-            slope = [(b - a) / u[1] for a, b in zip(*points)]
-            return u, [slope, list(slope)]
-        return u, spline_fit._slopes_open(points, u)
+        return u, spline_fit._slopes_open(points, u, ends)
     except spline_fit.FitError as error:
         raise Trouble("%s." % str(error).capitalize())
 
@@ -167,10 +165,58 @@ def spline(points, closed=False):
     return {"parameters": u, "start": list(found[0]), "end": list(found[-1])}
 
 
-def cubics(points, closed=False):
+def way(curve, end):
+    """The direction (a unit vector) of a Line, an Arc or a Cubic at its start (0) or end (1); None: it has none."""
+    if isinstance(curve, Line):
+        dx, dy = curve.b[0] - curve.a[0], curve.b[1] - curve.a[1]
+    elif isinstance(curve, Arc):
+        p, s = (curve.b if end else curve.a), math.copysign(1.0, curve.sweep)
+        dx, dy = -(p[1] - curve.c[1]) * s, (p[0] - curve.c[0]) * s
+    else:
+        (ax, ay), (bx, by) = (curve.poles[2:] if end else curve.poles[:2])
+        dx, dy = bx - ax, by - ay
+    size = math.hypot(dx, dy)
+    return None if size < 1e-12 else (dx / size, dy / size)
+
+
+NO_WAY = "smooth: has no direction to follow here: %s. Leave smooth: out at one of the two."
+
+
+def smooth_ends(row, closed):
+    """For each curve of a run, the directions a spline has to take at its ends because of `smooth:`: None, or (start,
+    end), each None where it is free. row: a Line, an Arc or a Cubic, or a tuple (the points of a spline, "start",
+    "end", "both" or None) for each. closed: the last curve goes on into the first one."""
+    n, out, busy = len(row), [None] * len(row), set()
+
+    def ends(k):
+        if out[k] is None:
+            if k in busy:
+                raise Trouble(NO_WAY % "two splines that meet both follow each other")
+            busy.add(k)
+            told, found = row[k][1], [None, None]
+            for i, word, other in ((0, "start", k - 1), (1, "end", k + 1)):
+                if told in (word, "both") and (closed or 0 <= other < n):
+                    found[i] = at(other % n, 1 - i)
+            busy.discard(k)
+            out[k] = tuple(found)
+        return out[k]
+
+    def at(k, end):
+        curve = row[k]
+        if isinstance(curve, tuple):
+            curve = cubics(curve[0], ends=ends(k))[-1 if end else 0]
+        found = way(curve, end)
+        if found is None:
+            raise Trouble(NO_WAY % "the curve beside it stands still")
+        return found
+
+    return [ends(k) if isinstance(one, tuple) and one[1] else None for k, one in enumerate(row)]
+
+
+def cubics(points, closed=False, ends=None):
     """The spline as cubic pieces, one between each two points."""
     points = [tuple(float(v) for v in p) for p in points]
-    u, found = slopes(points, closed)
+    u, found = slopes(points, closed, ends)
     ring = points + points[:1] if closed else points
     out = []
     for i in range(len(ring) - 1):
@@ -188,15 +234,22 @@ def _flat(point):
 
 
 def _path(shape):
-    out = []
+    return [curve for row in rows(shape) for curve in row]
+
+
+def rows(shape):
+    """The curves of a path or a stroke, piece by piece: [[Line | Arc | Cubic, ...]]."""
+    row = []
     for piece in shape["pieces"]:
         if piece["kind"] == "spline":
-            out += cubics([_flat(p) for p in piece["points"]])
+            row.append(([_flat(p) for p in piece["points"]], piece.get("smooth")))
         elif piece["kind"] == "line":
-            out.append(Line(_flat(piece["from"]), _flat(piece["to"])))
+            row.append(Line(_flat(piece["from"]), _flat(piece["to"])))
         else:
-            out.append(arc_between(_flat(piece["center"]), _flat(piece["from"]), _flat(piece["to"]), piece["ccw"]))
-    return out
+            ends = _flat(piece["from"]), _flat(piece["to"])
+            row.append(arc_between(_flat(piece["center"]), *ends, piece["ccw"]))
+    ends = smooth_ends(row, shape["kind"] != "stroke")
+    return [cubics(one[0], ends=e) if isinstance(one, tuple) else [one] for one, e in zip(row, ends)]
 
 
 def arc_between(c, a, b, ccw):

@@ -7,7 +7,7 @@ its file, line and reason, and the part stops before that line."""
 
 import re
 
-from . import files, grammar, rims, sets, step_parts, values
+from . import files, grammar, rims, sets, step_parts, units, values
 from .evaluate import Entry, Reader, called_name, word_of
 from .files import DRAWINGS
 from .sketching import Sketch, fields
@@ -86,6 +86,7 @@ class _Design:
         self.drawn = set()  # those of them that a sketch uses
         self.files, self.parts, self.assemblies = {}, [], []
         self.made, self.chain, self.findings = {}, [], []
+        self.dims = {}  # (part, param): all the units in it (units.py), in files of version 3
         self.reached, self.spent = set(), [0]
         self.placed = {}  # an assembly's id: how many parts stand in it
         self.solids = {}  # of STEP files that are used part by part: the materials that each solid has (step_parts.py)
@@ -257,11 +258,12 @@ class _Maker:
         self.design, self.file, self.id = design, file, given_id
         self.placed = 0  # parts that its uses bring in
         later = {s.name: s.line for s in reversed(file.statements) if s.name}
-        self.reader = Reader(later, self.source, self.param_of, design.spent)
+        self.reader = Reader(later, self.source, self.param_of, design.spent, file.version != "2")
         self.reader.drawing = lambda name, line: design.drawing(name, file.name, line)
         self.out = {"id": given_id, "file": file.name, "title": file.title, "note": file.note}
         self.out.update({"given": {}, "params": [], "uses": [], "findings": [], "sayings": []})
         self.given = {}
+        self.known = set()  # `let`s whose kind the file itself says
 
     # ---- the frame of it
 
@@ -295,6 +297,7 @@ class _Maker:
                 saying = {"word": word, "id": statement.name, "text": statement.text, "line": statement.line}
                 self.out["sayings"].append(saying)
                 return
+            self.reader.placed, self.reader.placing = [], statement.name
             self.do(statement)
         except Trouble as trouble:
             self.failed(statement, trouble.at(statement.line))
@@ -346,6 +349,14 @@ class _Maker:
             out["off"] = True
         return out
 
+    def own_frames(self, statement):
+        """The frames that a line writes out in place of a name, as steps of their own above it."""
+        for k, place in enumerate(self.reader.placed, start=1):
+            out = self.step(statement, "frame")
+            out["id"] = self.reader.no_name % (statement.name, k)
+            out.update(key="%s#%s" % (self.id, out["id"]), title="Place of " + out["title"], note=None, **place)
+            self.out["steps"].append(out)
+
     def keep(self, statement, kind, value=None, op=None):
         """What a name means from now on."""
         if statement.name:
@@ -354,6 +365,9 @@ class _Maker:
     # ---- params and lets
 
     def do_param(self, statement):
+        if self.reader.strict:
+            self.param_by_its_unit(statement)
+            return
         name, kind = statement.name, statement.more["kind"]
         if kind not in KINDS:
             raise unknown("kind of param", kind, KINDS, statement.line)
@@ -380,6 +394,53 @@ class _Maker:
                 )
         self.out["params"].append(out)
         self.keep(statement, "number", values.named(name, found.value, kind))
+
+    def param_by_its_unit(self, statement):
+        """A param of version 3: its number says what it is, but for the kinds that share their unit (WORDED)."""
+        name, more = statement.name, statement.more
+        found, dims = self.reader.number(statement.value), None
+        kind = more.get("kind")
+        if kind is not None and kind not in KINDS:
+            raise unknown("kind of param", kind, KINDS, statement.line)
+        if kind is not None:
+            dims = units.dims_of_kind(kind, KINDS[kind][0])
+        dims = found.dims if dims is None else dims
+        if not found.nothing and found.dims not in (None, dims):
+            raise Trouble("%s is a %s, and this is %s." % (name, kind, values.unit_words(found)), statement.line)
+        kind = kind or units.KINDS.get(dims, "ratio")
+        if kind == "temperatureChange" and statement.value.kind == "num" and statement.value.named:
+            told = units.unit(statement.value.named)  # (18 degF warmer is 10 K, not -7.8 degC)
+            found = Quantity(float("%.12g" % (found.value - told.value(0))), found.deg, found.gram, dims=found.dims)
+        own, line = found, statement.line
+        if name in self.given:
+            found = self.given[name]
+            if not found.nothing and found.dims not in (None, dims):
+                raise Trouble("%s is %s here, and %s where %s is used." % (
+                    name, units.words(dims), values.unit_words(found), self.file.name), line)  # fmt: skip
+        found = values.Quantity(found.value, *units.old(dims)[:2], found.tree, found.guess, found.size, dims)
+        if kind == "temperature" and _in_kelvin(statement.value) and name not in self.given:
+            found = values.total([("+", found), ("+", values.Quantity(units.ZERO_K, dims=dims))])
+            if found.fixed:
+                found = Quantity(float("%.12g" % found.value), found.deg, found.gram, dims=found.dims)
+        if kind == "count" and found.value != int(found.value):
+            raise Trouble("A count is a whole number, not %g." % found.value, line)
+        out = {"id": name, "key": "%s#%s" % (self.id, name), "line": line, "note": statement.note}
+        out.update(kind=kind, unit=KINDS[kind][0], let=False, given=name in self.given, label=more.get("label"))
+        if name in self.given:
+            out["own"], found = num(own), values.Quantity(found.value, found.deg, found.gram, dims=dims)
+        made = num(found)
+        out["value"], out["formula"], out["min"], out["max"] = number(made), values.formula(made), None, None
+        if "range" in more:
+            out["min"], out["max"] = self.reader.read_range(more["range"], bool(units.old(dims)[0] == 1 and kind == "angle"))
+            if not number(out["min"]) <= found.value <= number(out["max"]):
+                self.tell(statement, "%s is %g, outside its own range %g to %g."
+                          % (name, found.value, number(out["min"]), number(out["max"])))  # fmt: skip
+        if kind == "ratio" and dims != units.NONE:
+            self.tell(statement, "%s is %s. Fission has no such unit: it is kept as the bare number %g."
+                      % (name, units.words(dims), found.value))  # fmt: skip
+        self.out["params"].append(out)
+        self.design.dims[self.id, name] = dims
+        self.keep(statement, "number", values.named(name, found.value, kind, dims))
 
     def in_kind(self, found, deg, gram, statement):
         """A plain number is read in the param's own unit."""
@@ -416,19 +477,22 @@ class _Maker:
 
     def let_number(self, statement, found):
         kind = {(1, 0): "angle", (0, 1): "mass", (0, 0): "length"}.get((found.deg, found.gram), "ratio")
+        if found.dims is not None:  # (version 3 knows)
+            kind = units.KINDS.get(found.dims, "ratio")
+            self.known.add(statement.name)
         made = num(found)
         out = {"id": statement.name, "key": "%s#%s" % (self.id, statement.name), "line": statement.line}
         out.update(note=statement.note, kind=kind, unit=KINDS[kind][0], let=True, given=False, label=None)
         out.update(value=number(made), formula=values.formula(made), min=None, max=None)
         self.out["params"].append(out)
         tree = ("name", statement.name)
-        self.keep(statement, "number", Quantity(found.value, found.deg, found.gram, tree))
+        self.keep(statement, "number", Quantity(found.value, found.deg, found.gram, tree, dims=found.dims))
 
     def kinds_of_lets(self):
         """A `let` has no kind of its own: it is told from what it is made of, or used for."""
         units = {p["id"]: p["unit"] for p in self.out["params"]}
         for let in self.out["params"]:
-            if not let["let"] or let["kind"] != "length":
+            if not let["let"] or let["kind"] != "length" or let["id"] in self.known:
                 continue
             if let["formula"] is None:
                 kind = "count" if let["id"] in self.reader.counted else "length"
@@ -474,7 +538,8 @@ class _Maker:
         for param in part["params"]:
             if param["id"] == name:
                 _unit, deg, gram = KINDS[param["kind"]]
-                return Quantity(float(param["value"]), deg, gram, ("name", "%s.%s" % (use, name)))
+                dims = self.design.dims.get((part["id"], name))
+                return Quantity(float(param["value"]), deg, gram, ("name", "%s.%s" % (use, name)), dims=dims)
         known = [p["id"] for p in part["params"]]
         raise unknown("param of %s:" % part["file"], name, known, line)
 
@@ -574,6 +639,7 @@ class _Maker:
 class _Part(_Maker):
     def __init__(self, design, file, given_id):
         _Maker.__init__(self, design, file, given_id)
+        self.called = None
         self.out.update(
             {"role": "used", "material": None, "color": None, "face_colors": [], "made": [], "bought": False}
         )
@@ -625,17 +691,34 @@ class _Part(_Maker):
     def do_made(self, statement):
         out = {"by": statement.value, "label": statement.more.get("label")}
         out["material"] = statement.more.get("material")
+        if "with" in statement.more:  # (how it is printed, what to look out for)
+            self.out["sayings"].append(
+                {"word": "made by", "id": statement.name, "text": statement.text, "line": statement.line}
+            )
         self.out["made"].append(out)
 
     do_or = do_made
 
     def do_designation(self, statement):
+        self.called = statement  # (it may use a param that stands below it)
+
+    def end(self):
+        if self.called is not None:
+            try:
+                self.designation(self.called)
+            except Trouble as trouble:
+                self.failed(self.called, trouble.at(self.called.line))
+        _Maker.end(self)
+
+    def designation(self, statement):
         def filled(match):
             name, _colon, unit = match.group(1).partition(":")
             found = self.reader.entry(name.strip(), statement.line)
             if found.kind != "number":
                 raise Trouble('"%s" is no number.' % name, statement.line)
-            value = found.value.value / (25.4 if unit.strip() == "inch" else 1.0)
+            told = units.unit(unit.strip()) if self.reader.strict and unit.strip() else None
+            times = told.times if told else 25.4 if unit.strip() == "inch" else 1.0
+            value = found.value.value / times + (told.zero if told else 0.0)
             return "%.6g" % value
 
         self.out["designation"] = re.sub(r"\{([^{}]*)\}", filled, statement.value)
@@ -656,6 +739,7 @@ class _Part(_Maker):
         if plane["on"] != "face" and rims.asked(out):
             line = next(shape["line"] for shape in out["shapes"] if shape["kind"] == "outline")
             raise Trouble("outline() is the edge of a face: this sketch is not on a face.", line)
+        self.own_frames(statement)
         self.out["steps"].append(out)
         if not statement.off:
             self.keep(statement, "sketch", statement.name)
@@ -681,6 +765,7 @@ class _Part(_Maker):
         check = getattr(self, "check_" + name, None)
         if check is not None:
             check(out, statement)
+        self.own_frames(statement)
         if self.out["stop_at"] is None:
             rims.moved_to_use(self.out["steps"], out)
         self.out["steps"].append(out)
@@ -909,6 +994,15 @@ class _Assembly(_Maker):
             out[word] = word_of(node)
         elif word == "follows":
             out[word] = _dotted(node)
+        elif word == "ratio" and reader.strict:
+            found = reader.number(node)
+            turn = Quantity(360.0, 1, dims=units.dims_of("deg"))
+            if found.dims == units.dims_of("mm/deg"):  # (a slide that follows a turn)
+                out["per_turn"] = num(values.product([("*", found), ("*", turn)]))
+            elif found.dims == units.dims_of("deg/mm"):
+                out["per_turn"] = num(values.product([("*", turn), ("/", found)]))
+            else:
+                out[word] = num(reader.is_plain(found, node, "A ratio"))
         else:
             out[word] = reader.read(kind, node)
 
@@ -949,6 +1043,10 @@ class _Assembly(_Maker):
         if len(names) > 2:
             out["path"] = names[1:-1]
         return out
+
+
+def _in_kelvin(node):
+    return node.kind == "num" and node.named == "K"
 
 
 def _dotted(node):

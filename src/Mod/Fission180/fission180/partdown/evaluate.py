@@ -6,7 +6,7 @@ A name means what the file has said above the line; nothing else can be reached 
 is counted (Reader.pay), over all files of a design together, so that a formula which doubles
 itself a thousand times is refused in seconds instead of filling the memory."""
 
-from . import values
+from . import units, values
 from .text import UNITS, Trouble, unknown
 from .values import MAX_COUNT, Quantity, num, plain
 from .vocabulary import EDGE_WORDS, FACE_WORDS, PLANES, SIDES, WITH_PIECE, X_OF_FACE
@@ -50,9 +50,11 @@ class Reader:
 
     later: {name: line} of everything the file defines, for "is used above its line";
     source(file, node): finds an imported file; param(use, name): a param of a used part;
-    spent: [the work done so far], one list for all files of a design."""
+    spent: [the work done so far], one list for all files of a design; strict: a file of version 3 (or later), where
+    every number has its unit."""
 
-    def __init__(self, later=None, source=None, param=None, spent=None):
+    def __init__(self, later=None, source=None, param=None, spent=None, strict=False):
+        self.strict = strict
         self.names, self.local, self.later = {}, {}, later or {}
         self.sketch = None  # the Sketch that is being read
         self.source, self.param = source, param
@@ -60,6 +62,7 @@ class Reader:
         self.spent, self.deep = [0] if spent is None else spent, 0
         self.remarks = []  # (line, sentence): worth telling, stops nothing
         self.layout = None  # how the last read_spots() was made
+        self.placed, self.placing = [], ""  # frames written into the line of `placing` itself
         self.counted = set()  # lets that something counts with
 
     def pay(self, much=1):
@@ -136,7 +139,8 @@ class Reader:
         self.pay()
         kind = node.kind
         if kind == "num":
-            return Quantity(node.value, node.items[0], node.items[1])
+            deg, gram, *dims = node.items
+            return Quantity(node.value, deg, gram, dims=dims[0] if dims else None)
         if kind == "list":
             if node.named:
                 raise Trouble("This list has names in it, where only values belong.", node.line)
@@ -153,7 +157,7 @@ class Reader:
                 return values.minus(self.number(node.items[0]))
             if kind == "guess":
                 found = self.number(node.items[0])
-                return Quantity(found.value, found.deg, found.gram, found.tree, True)
+                return Quantity(found.value, found.deg, found.gram, found.tree, True, dims=found.dims)
             if kind == "index":
                 return self.indexed(node)
             if kind == "call":
@@ -171,7 +175,11 @@ class Reader:
         if name in self.local:
             return self.local[name]
         if name == "pi" and name not in self.names:
-            return Quantity(3.141592653589793, 0, 0, values.PI)
+            return Quantity(3.141592653589793, 0, 0, values.PI, dims=units.NONE)
+        if self.strict and name in units.CONSTANTS and name not in self.names:
+            value, unit = units.CONSTANTS[name]
+            deg, gram, dims = units.old(units.dims_of(unit))
+            return Quantity(value, deg, gram, dims=dims)
         found = self.entry(name, node.line)
         if found.kind in ("number", "list", "text"):
             return found.value
@@ -252,7 +260,8 @@ class Reader:
 
     def count(self, node, least=1):
         found = self.number(node)
-        if found.deg or found.gram or found.value != int(found.value):
+        self.is_plain(found, node, "A count")
+        if found.value != int(found.value):
             raise Trouble("A count is a whole number, not %g." % found.value, node.line)
         if found.value < least:
             raise Trouble("This count is %g; %d is the least." % (found.value, least), node.line)
@@ -276,8 +285,15 @@ class Reader:
         return found
 
     def is_length(self, quantity, node):
-        if quantity.deg or quantity.gram:
-            raise Trouble("Here a length should stand, not %s." % values.unit_words(quantity), node.line)
+        other = quantity.dims not in (None, units.dims_of("mm")) and not quantity.nothing
+        if quantity.deg or quantity.gram or other:
+            more = ": write its unit, such as 5 mm" if quantity.dims == units.NONE else ""
+            raise Trouble("Here a length should stand, not %s%s." % (values.unit_words(quantity), more), node.line)
+        return quantity
+
+    def is_plain(self, quantity, node, what="This"):
+        if quantity.deg or quantity.gram or quantity.dims not in (None, units.NONE):
+            raise Trouble("%s is a number without a unit, not %s." % (what, values.unit_words(quantity)), node.line)
         return quantity
 
     def list_row(self, node):
@@ -334,9 +350,9 @@ class Reader:
         options = self.options(node, [], ["center", "d", "r", "count", "start", "step"])
         center = self.spot(options["center"], (2,)) if "center" in options else [plain(0), plain(0)]
         if "d" in options:
-            radius = values.product([("*", self.number(options["d"])), ("/", plain(2))])
+            radius = values.product([("*", self.is_length(self.number(options["d"]), node)), ("/", plain(2))])
         else:
-            radius = self.number(self.need(options, "r", node))
+            radius = self.is_length(self.number(self.need(options, "r", node)), node)
         count = self.count(self.need(options, "count", node))
         start = self.angle(options["start"]) if "start" in options else None
         if "step" in options:
@@ -366,24 +382,42 @@ class Reader:
         if name is None:
             raise Trouble("plot() begins with the name that its formula counts with.", node.line)
         low, high = (self.number(self.need(options, k, node)) for k in ("from", "to"))
+        values.total([("+", low), ("-", high)])  # (they are of one kind)
+        kind = high if low.nothing or low.dims is None else low
         count, body = self.count(self.need(options, "count", node), 2), self.need(options, "at", node)
         out = Points()
         for i in range(int(count.value)):
-            share = Quantity(low.value + (high.value - low.value) * i / (count.value - 1), low.deg, low.gram)
+            share = Quantity(low.value + (high.value - low.value) * i / (count.value - 1), kind.deg, kind.gram, dims=kind.dims)
             out.append(self.inside(dict(self.local, **{name: share}), lambda: self.value(body)))
         return out
 
     def list_mirrored(self, node):
         options = self.options(node, ["points"], ["across"])
         points = [self.point_in(p, node) for p in self.value(self.need(options, "points", node))]
-        across = word_of(self.need(options, "across", node))
+        across = word_of(self.need(options, "across", node)) or called_name(options["across"])
+        if across in PLANES and across not in self.names:
+            return self.mirrored_in_space(points, options["across"], node)
         if across not in ("x", "y", "both"):
-            raise Trouble("mirrored() across %s is not converted: only across x, y or both." % across, node.line)
+            raise Trouble("mirrored() goes across x, y or both, or a plane such as yz or yz(10 mm).", node.line)
         out = Points(Points(p) for p in points)
         if across in ("y", "both"):
             out.extend([Points([values.minus(p[0])] + p[1:]) for p in out])
         if across in ("x", "both"):
             out.extend([Points([p[0], values.minus(p[1])] + p[2:]) for p in out])
+        return out
+
+    def mirrored_in_space(self, points, across, node):
+        """The points and their mirror images on the other side of a plane; one that lies on it stays alone."""
+        plane = self.read_plane(across)
+        k, at = [abs(v) for v in plane["z"]].index(1), values.quantity(plane["at"])
+        at = values.times(at, plane["z"][k])
+        if any(len(p) != 3 for p in points):
+            raise Trouble("Points that are mirrored across a plane have three numbers each.", node.line)
+        out = Points(Points(p) for p in points)
+        for p in reversed(points):
+            other = values.total([("+", values.times(at, 2)), ("-", p[k])]) if at.value or not at.fixed else values.minus(p[k])
+            if abs(other.value - p[k].value) > 1e-9:
+                out.append(Points(p[:k] + [other] + p[k + 1 :]))
         return out
 
     def point_in(self, found, node):
@@ -468,9 +502,9 @@ class Reader:
 
     def angle(self, node):
         found = self.number(node)
-        if found.deg == 1 and not found.gram:
+        if found.deg == 1 and not found.gram and found.dims in (None, units.dims_of("deg")):
             return found
-        if found.deg or found.gram:
+        if found.deg or found.gram or (found.dims is not None and not found.nothing):
             raise Trouble("Here an angle should stand, not %s." % values.unit_words(found), node.line)
         if found.value:
             self.remark(node.line, "An angle has no unit here; it is read as degrees.")
@@ -494,6 +528,56 @@ class Reader:
         if not isinstance(found, Quantity):
             raise Trouble("Here one number should stand, not %s." % _what(found), node.line)
         return found
+
+    def read_ratio(self, node):
+        found = self.number(node)
+        return num(self.is_plain(found, node) if found.dims is not None else self.is_length(found, node))
+
+    def read_ratios(self, node):
+        """One number without a unit, or several."""
+        found = self.value(node)
+        if isinstance(found, Quantity):
+            return self.read_ratio(node)
+        if isinstance(found, str):
+            raise Trouble("Here a number should stand.", node.line)
+        return [num(self.is_plain(self.one(q, node), node)) for q in found]
+
+    def lead(self, found, node):
+        """A pitch: a length for each turn, also when it is written so (3 mm/rev)."""
+        if found.dims == units.dims_of("mm/rev"):
+            turn = values.product([("*", found), ("*", Quantity(360.0, 1, dims=units.dims_of("deg")))])
+            # (a bare number without the dust of a 360th: 6, not 6.00000000000012)
+            return Quantity(float("%.12g" % turn.value), dims=turn.dims) if turn.fixed else turn
+        return self.is_length(found, node)
+
+    def read_pitch(self, node):
+        return num(self.lead(self.number(node), node))
+
+    def read_pitches(self, node):
+        found = self.value(node)
+        if isinstance(found, Quantity):
+            return num(self.lead(found, node))
+        if isinstance(found, str):
+            raise Trouble("Here a number should stand.", node.line)
+        return [num(self.lead(self.one(q, node), node)) for q in found]
+
+    def way(self, node, sizes):
+        """A direction: numbers without a unit, or all of them lengths."""
+        found = self.value(node)
+        if isinstance(found, (Quantity, str)) or not all(isinstance(q, Quantity) for q in found) or len(found) not in sizes:
+            raise Trouble("Here a direction such as %s should stand." % ("[0, 1]" if sizes == (2,) else "[0, 0, 1]"), node.line)
+        if any(q.dims not in (None, units.NONE) for q in found):
+            for quantity in found:
+                self.is_length(quantity, node)
+        elif any(q.deg or q.gram for q in found):
+            raise Trouble("Here a direction should stand, not %s." % values.unit_words(found[0]), node.line)
+        return _nums(found)
+
+    def read_way(self, node):
+        return self.way(node, (3,))
+
+    def read_flat_way(self, node):
+        return self.way(node, (2,))
 
     def read_angles(self, node):
         if node.kind == "list":
@@ -549,13 +633,16 @@ class Reader:
         found = self.value(node)
         if isinstance(found, (Quantity, str)) or not all(isinstance(c, list) for c in found):
             raise Trouble("Here a list of curves should stand, each a list of points.", node.line)
-        return [[_nums(self.point_in(p, node)) for p in curve] for curve in found]
+        return [[_nums(self.place_in(p, node)) for p in curve] for curve in found]
 
     def read_surfaces(self, node):
         if node.kind == "list" and not node.named:
             return [self.read_curves(n) for n in node.items]
         found = self.value(node)
-        return [[[_nums(self.point_in(p, node)) for p in c] for c in surface] for surface in found]
+        return [[[_nums(self.place_in(p, node)) for p in c] for c in surface] for surface in found]
+
+    def place_in(self, found, node):
+        return [self.is_length(q, node) for q in self.point_in(found, node)]
 
     def read_yes(self, node):
         if word_of(node) in ("true", "false"):
@@ -590,7 +677,7 @@ class Reader:
     def read_direction(self, node):
         if word_of(node) in ("tangent", "curvature"):
             return node.value
-        return self.read_point(node)
+        return self.read_way(node)
 
     def read_nothing(self, node):
         raise Trouble("This option is not converted yet.", node.line)
@@ -753,6 +840,8 @@ class Reader:
 
     # ---- planes and places
 
+    no_name = "%s.place%d"
+
     def read_plane(self, node):
         name = word_of(node) or called_name(node)
         if name in PLANES and name not in self.names:
@@ -771,6 +860,9 @@ class Reader:
             return {"on": "mid", "faces": [self.read("faces", n) for n in node.items[1:]]}
         if node.kind == "name" and name in self.names and self.names[name].kind == "frame":
             return {"on": "frame", "frame": name}
+        if node.kind == "call" and name in ("place", "axis") and name not in self.names:
+            self.placed.append(self.read_place(node))  # (a frame without a name of its own: plan.py gives it one)
+            return {"on": "frame", "frame": self.no_name % (self.placing, len(self.placed))}
         if node.kind == "name" and name not in self.names and name not in self.later:
             raise unknown("plane or face", name, list(PLANES) + list(self.names), node.line)
         return {"on": "face", "face": self.read("faces", node)}
@@ -818,14 +910,14 @@ class Reader:
         if len(node.items) == 1:
             options = self.options(node, [], ["origin", "z", "x"])
             origin = self.read_point(self.need(options, "origin", node))
-            z = self.read_point(self.need(options, "z", node))
-            x = self.read_point(options["x"]) if "x" in options else None
+            z = self.read_way(self.need(options, "z", node))
+            x = self.read_way(options["x"]) if "x" in options else None
             return {"place": self.directions(origin, z, x, node)}
         options = self.options(node, ["face"], ["at", "x"])
         out = {"face": self.read("faces", options["face"])}
         out["at"] = _nums(self.spot(options["at"])) if "at" in options else [0, 0]
         if "x" in options:
-            out["x"] = self.read_point(options["x"])
+            out["x"] = self.read_way(options["x"])
         return out
 
     def place_axis(self, node):
@@ -834,7 +926,7 @@ class Reader:
         if "at" in options:
             out["at"] = self.read("faces", options["at"])
         if "x" in options:
-            out["x"] = self.read_point(options["x"])
+            out["x"] = self.read_way(options["x"])
         return out
 
     def directions(self, origin, z, x, node):
@@ -860,8 +952,8 @@ class Reader:
             return {"spline": self.read_points(node.items[1])}
         if name == "helix":
             options = self.options(node, [], ["d", "pitch", "turns", "about", "hand"])
-            out = {"pitch": self.read_nums(self.need(options, "pitch", node))}
-            out["turns"] = self.read_nums(self.need(options, "turns", node))
+            out = {"pitch": self.read_pitches(self.need(options, "pitch", node))}
+            out["turns"] = self.read_ratios(self.need(options, "turns", node))
             if "d" in options:
                 out["d"] = self.read_num(options["d"])
             out["about"] = self.read_axis(options["about"]) if "about" in options else "z"
@@ -893,15 +985,23 @@ class Reader:
         low, high = node.items
         read = self.angle if angle else self.number
         ends = [read(low) if _has_unit(low) or not _has_unit(high) else self.same_unit(low, high), read(high)]
+        if not angle:
+            values.total([("+", ends[0]), ("-", ends[1])])  # (they are of one kind)
         if ends[0].value > ends[1].value:
             raise Trouble("The first end of this range is larger than the second.", node.line)
         return [num(q) for q in ends]
 
     def same_unit(self, low, high):
         """The first end in the unit of the second one."""
-        first, unit = self.number(low), UNITS[_unit(high)]
-        if first.deg or first.gram:
+        first = self.number(low)
+        if first.deg or first.gram or first.dims not in (None, units.NONE):
             return first
+        if self.strict:
+            unit = units.unit(_unit(high))
+            value = first.value if unit.times == 1.0 and not unit.zero else float("%.14g" % unit.value(first.value))
+            deg, gram, dims = units.old(unit.dims)
+            return Quantity(value, deg, gram, None if first.fixed else first.tree, dims=dims)
+        unit = UNITS[_unit(high)]
         value = first.value if unit[1] == 1 else float("%.14g" % (first.value * unit[1]))
         return Quantity(value, unit[2], unit[3], None if first.fixed else first.tree)
 

@@ -10,6 +10,8 @@ this one with "fit": "centripetal" (ops/core.py); without it they stay as they w
 
 - open: the cubic spline with "not-a-knot" ends: the first two stretches are one polynomial, and so
   are the last two. Through 3 points that is one parabola, through 2 a line.
+- open with a direction at an end (ends=): it leaves (or arrives) that way, as fast as it would
+  have without, and keeps its "not-a-knot" at the other end.
 - closed: periodic: it runs through its first point as smoothly as through the others.
 
 through() gives the curve's definition as spline_def.py reads it. Every point is a knot of the
@@ -24,9 +26,10 @@ class FitError(ValueError):
     pass
 
 
-def through(points, closed=False):
+def through(points, closed=False, ends=None):
     """The control_spline definition (spline_def.py) of the curve through `points` ([x, y] or [x,
-    y, z]). closed: the first point is not given again at the end (when it is, that is dropped)."""
+    y, z]). closed: the first point is not given again at the end (when it is, that is dropped).
+    ends: (the direction it starts in, the one it ends in) of an open one, None where it is free."""
     points = [tuple(float(v) for v in p) for p in points]
     if closed and len(points) > 1 and _apart(points[0], points[-1]) <= NEAR:
         points = points[:-1]
@@ -35,7 +38,7 @@ def through(points, closed=False):
             "a closed spline needs at least 3 points" if closed else "a spline needs at least 2 points"
         )
     knots = spaced(points + points[:1] if closed else points)
-    return _periodic(points, knots) if closed else _open(points, knots)
+    return _periodic(points, knots) if closed else _open(points, knots, ends)
 
 
 def spaced(points):
@@ -53,11 +56,11 @@ def _apart(a, b):
     return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
 
 
-def _open(points, u):
+def _open(points, u, ends=None):
     n = len(points)
-    if n == 2:
+    if n == 2 and not _any(ends):
         return _definition(points, [0.0, u[1]], [2, 2], 1, False)
-    slopes = _slopes_open(points, u)
+    slopes = _slopes_open(points, u, ends)
     if n == 3:  # (one parabola: written as a cubic with a knot at the middle point)
         pass
     poles = [_blossom(points, slopes, u, 0, (u[0], u[0], u[0]))]
@@ -121,12 +124,31 @@ def _blossom(points, slopes, u, i, three):
     return tuple(out)
 
 
-def _slopes_open(points, u):
-    """The curve's derivative at each point: smooth to the second derivative, not-a-knot ends."""
+def _any(ends):
+    return bool(ends) and any(e is not None for e in ends)
+
+
+def _slopes_open(points, u, ends=None):
+    """The curve's derivative at each point: smooth to the second derivative, not-a-knot ends
+    but where a direction is given (ends)."""
     n, dims = len(points), len(points[0])
+    if _any(ends):
+        free = _slopes_open(points, u)
+        ends = [None if e is None else _turned(free[k], e) for k, e in zip((0, -1), ends)]
+    else:
+        ends = None
+    if n == 2:
+        flat = [(b - a) / (u[1] - u[0]) for a, b in zip(*points)]
+        if ends is None:
+            return [flat, list(flat)]
+        # one direction alone: a parabola
+        return [
+            own if own is not None else [2.0 * f - o for f, o in zip(flat, other)]
+            for own, other in (ends, ends[::-1])
+        ]
     h = [u[i + 1] - u[i] for i in range(n - 1)]
     d = [[(points[i + 1][k] - points[i][k]) / h[i] for k in range(dims)] for i in range(n - 1)]
-    if n == 3:  # the parabola through the three
+    if n == 3 and ends is None:  # the parabola through the three
         out = []
         bend = [(d[1][k] - d[0][k]) / (h[0] + h[1]) for k in range(dims)]
         for t in u:
@@ -147,7 +169,20 @@ def _slopes_open(points, u):
     for k in range(dims):
         right[0][k] = ((a + 2.0 * (a + b)) * b * d[0][k] + a * a * d[1][k]) / (a + b)
         right[-1][k] = ((c + 2.0 * (c + e)) * e * d[-1][k] + c * c * d[-2][k]) / (c + e)
+    if ends and ends[0] is not None:
+        mid[0], up[0], right[0] = 1.0, 0.0, list(ends[0])
+    if ends and ends[1] is not None:
+        mid[-1], low[-1], right[-1] = 1.0, 0.0, list(ends[1])
     return _three_wide(low, mid, up, right)
+
+
+def _turned(slope, way):
+    """A slope as long as `slope`, in the direction `way`."""
+    size = math.sqrt(sum(v * v for v in way))
+    if size <= 1e-12:
+        raise FitError("a direction at the end of a spline has no length")
+    long = math.sqrt(sum(v * v for v in slope))
+    return [v * long / size for v in way]
 
 
 def _slopes_closed(points, u):

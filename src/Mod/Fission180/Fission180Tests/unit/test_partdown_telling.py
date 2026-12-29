@@ -71,7 +71,7 @@ class Before(unittest.TestCase):
         self.assertEqual(len(telling.cannot(result["findings"])), 1)
 
     def test_why_nothing_can_be_built(self):
-        _source, result = made({"peg.part": (PEG % "").replace("partdown 2", "partdown 3")})
+        _source, result = made({"peg.part": (PEG % "").replace("partdown 2", "partdown 4")})
         self.assertIn("peg.part", telling.why_nothing(result))
         self.assertIn("3", telling.why_nothing(result))
         _source, result = made({"peg.part": 'partdown 2\npart "Peg" {\n}\n'})
