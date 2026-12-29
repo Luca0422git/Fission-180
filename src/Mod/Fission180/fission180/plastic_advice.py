@@ -16,6 +16,7 @@ plastic_advice_ui.py colours the faces from the results kept in "Results" (JSON)
 Saved documents store "fission180.plastic_advice.DesignAdvice": keep the name stable.
 """
 
+import contextlib
 import json
 import math
 import os
@@ -166,11 +167,23 @@ def signature(obj):
     out = []
     for body in targets(obj):
         try:
-            shape = body.Shape
-            out.append([body.Name, shape.Volume, shape.Area, len(shape.Faces)])
+            out.append([body.Name, *_sizes(body)])
         except Exception:
             out.append([body.Name, 0.0, 0.0, 0])
     return json.dumps(out)
+
+
+_SIZES = {}  # {(document, body): (its shape, that one's volume, area, number of faces)}
+
+
+def _sizes(body):
+    """(volume, area, number of faces) of the body, worked out once for a shape: they are asked for after every check
+    and every Undo, a second for all bodies of a big design."""
+    shape, where = body.Shape, _where(body)
+    kept = _SIZES.get(where)
+    if kept is None or not kept[0].isSame(shape):
+        kept = _SIZES[where] = (shape, shape.Volume, shape.Area, shape.countElement("Face"))
+    return kept[1:]
 
 
 def _same_shapes(a, b, tol=1e-6):
@@ -313,11 +326,32 @@ LIMIT_S = 900.0
 def _outside(asked, checks):
     """measure_like's `known`, with the bodies in it that have to be measured anew: done by up to four command-line
     programs while the window lives and Cancel works. Empty when it is not worth it: measure_like does it here."""
-    known, jobs = {}, []
-    if not (App.GuiUp or OUTSIDE[0] == 0):
-        return known
-    faces = 0
+    if not (App.GuiUp or OUTSIDE[0] == 0) or sum(one[1].countElement("Face") for one in asked) < OUTSIDE[0]:
+        return {}
+    from . import kernel_limit
+
+    # (it shows after a moment: to see which bodies changed takes seconds too on a big design)
+    window = kernel_limit.window("Looking which bodies have changed.")
+    try:
+        return _given_out(asked, checks, window)
+    except kernel_limit.Cancelled:
+        raise AdviceError("Cancelled: the bodies were not checked. Change a setting to check them.")
+    finally:
+        if window is not None:
+            window.close()
+
+
+def _given_out(asked, checks, window):
+    from . import kernel_limit
+
+    known, jobs, faces = {}, [], 0
     for body, shape, rule, pull in asked:
+        if window is not None:
+            window.pump()
+            if window.cancelled():
+                raise kernel_limit.Cancelled()
+        with contextlib.suppress(Exception):
+            _sizes(body)  # (signature() asks for them at the end)
         if _last(body, _asked_key(shape, rule, pull, checks)) is not None:
             continue
         like = _like_key(shape, rule, pull, checks)
@@ -328,8 +362,6 @@ def _outside(asked, checks):
         jobs.append((like[0], like[1], many, shape, {"rule": rule, "pull": [pull.x, pull.y, pull.z]}))
     if not jobs or faces < OUTSIDE[0]:
         return known
-    from . import kernel_limit
-
     most = max(1, min(4, (os.cpu_count() or 2) - 1, len(jobs)))
     shares = [[] for _ in range(most)]
     for job in sorted(jobs, key=lambda job: -job[2]):  # (each to the one with the fewest faces so far)
@@ -342,9 +374,8 @@ def _outside(asked, checks):
             lambda _done: words,
             LIMIT_S,
             most=most,
+            shown=window,
         )
-    except kernel_limit.Cancelled:
-        raise AdviceError("Cancelled: the bodies were not checked. Change a setting to check them.")
     except (kernel_limit.TooLong, kernel_limit.Refused) as exc:
         log("design advice: checked here, not in another program (%s)" % type(exc).__name__)
         return known
@@ -500,11 +531,9 @@ def measure_like(shape, rule, pull, checks, known):
 
 def forget(doc=None):
     """Drop the kept results (of one document, or all)."""
-    if doc is None:
-        _LAST.clear()
-        return
-    for where in [w for w in _LAST if w[0] == doc.Name]:
-        _LAST.pop(where, None)
+    for kept in (_LAST, _SIZES):
+        for where in [w for w in kept if doc is None or w is None or w[0] == doc.Name]:
+            kept.pop(where, None)
 
 
 # -- measuring one body ---------------------------------------------------------------------------
