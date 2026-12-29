@@ -22,7 +22,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Turning a design with many hidden steps** costs less: what is hidden is no longer walked through for every picture.
 - **Paste New** of a big component is about three times as fast: its steps are no longer computed again.
 - **Sketches with hundreds of lines** are solved up to five times as fast.
-- **Drawings:** a sheet with many edges is laid out and drawn sooner.
+- **Drawings:** a sheet with many edges is laid out and drawn sooner. Lines added by a command or a program are drawn alone, not the whole
+  view again for each.
 - Buttons and menus are no longer checked again and again while a design is being computed.
 
 ### Fixed: Fission 180 closed by itself
