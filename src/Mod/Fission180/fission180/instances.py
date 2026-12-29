@@ -1208,7 +1208,7 @@ def paste_new(source, parent=components.KEEP, placement=None):
     from . import electronics_carry
 
     electronics_carry.carry([(source, copy)])
-    if joints_carry.needs(source):
+    if joints_carry.needs(source, copy):
         doc.recompute()
         joints_carry.carry_inside(source, copy)
     log("independent copy %s of %s made" % (copy.Label, source.Label))
