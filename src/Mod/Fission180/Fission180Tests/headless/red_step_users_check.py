@@ -303,6 +303,71 @@ def across():
     return got, volumes()
 
 
+def once(crossed):
+    """A step in error, and behind it steps made from a sketch that stands outside their body and follows that step:
+    each is computed once, after the sketch. (They were computed on the sketch as it was, and once more after it.)
+    `crossed`: two bodies, each with such a sketch the other
+    follows, so that neither can go first as a whole. Returns what was computed more than once, what was left out,
+    and the volumes now and with everything computed."""
+    from fission180 import timeline_ops
+
+    doc = App.newDocument("Once")
+    made = []
+    for number in range(2 if crossed else 1):
+        body = doc.addObject("PartDesign::Body", "Cover%d" % number)
+        body.Placement.Base = V(0, 60 * number, 0)
+        block = body.newObject("PartDesign::AdditiveBox", "Block%d" % number)
+        block.Length, block.Width, block.Height = 20, 20, 20
+        rounding = body.newObject("PartDesign::Fillet", "Rounding%d" % number)
+        rounding.Base, rounding.Radius = (block, ["Edge1"]), 1.0
+        made.append((body, block, rounding))
+    doc.recompute()
+    steps = []
+    for number, (body, _block, _rounding) in enumerate(made):
+        block, rounding = made[-1 - number][1:]
+        sketch = doc.addObject("Sketcher::SketchObject", "Outside%d" % number)  # (beside the bodies)
+        ring(sketch, 10, 10, 4)
+        sketch.setExpression("Placement.Base.z", "%s.Height + 0 * %s.Radius" % (block.Name, rounding.Name))
+        doc.recompute()
+        post = body.newObject("PartDesign::Pad", "Post%d" % number)
+        post.Profile, post.Length = sketch, 6
+        doc.recompute()
+        knob = body.newObject("PartDesign::AdditiveBox", "Knob%d" % number)
+        knob.Length = knob.Width = knob.Height = 3
+        steps += [sketch, post, knob]
+    doc.recompute()
+    timeline_ops.settle(doc)
+    real, count, walk, walks = timeline_ops._computed_again, {}, timeline_ops._ToCome.changed, []
+
+    def counted(obj):
+        count[obj.Name] = count.get(obj.Name, 0) + 1
+        return real(obj)
+
+    timeline_ops._computed_again = counted
+    timeline_ops._ToCome.changed = lambda self, obj: walks.append(obj.Name) or walk(self, obj)
+    try:
+        for _body, block, rounding in made:
+            block.Height, rounding.Radius = 25, 1000.0
+        timeline_ops.recompute(doc)
+    finally:
+        timeline_ops._computed_again, timeline_ops._ToCome.changed = real, walk
+    if len(walks) > len(made):
+        bad("the way behind a step in error is walked more than once: %s" % walks)
+
+    def volumes():
+        return [round(one.Shape.Volume, 2) for one in steps[1::3] + steps[2::3] + [m[0] for m in made]]
+
+    got = volumes()
+    left = [o.Name for o in doc.Objects if "Touched" in o.State and "Invalid" not in o.State]
+    if any("Invalid" not in m[2].State for m in made) or not any(name.startswith("Post") for name in count):
+        bad("no step stands behind one in error: %s" % count)
+    for one in doc.Objects:
+        one.touch()
+    doc.recompute()
+    timeline_ops.settle(doc)
+    return {name: n for name, n in count.items() if n > 1}, left, got, volumes()
+
+
 def compare(later=lambda doc: None):
     """[what differs]."""
     doc, made = design("Red")
@@ -362,6 +427,11 @@ def main():
         print("\nfrom another body: %s, should be %s" % (there, meant), flush=True)
         if there != meant:
             bad("a step made from another body's sketch stays out of date: %s, should be %s" % (there, meant))
+        for crossed in (False, True):
+            twice, left, there, meant = once(crossed)
+            print("\nbehind a sketch outside: %s, should be %s" % (there, meant), flush=True)
+            if twice or left or there != meant:
+                bad("computed more than once %s, left out %s, %s should be %s" % (twice, left, there, meant))
         print("\nred step users done %d" % 1, flush=True)
     except Exception:
         bad(traceback.format_exc())
