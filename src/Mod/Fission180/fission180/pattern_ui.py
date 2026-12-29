@@ -2770,7 +2770,7 @@ class PatternPanel(Panel):
                     edited.purgeTouched()
             except Exception as exc:
                 warn("%s: %s" % (self.title, exc))
-        preview.recompute(self.doc)
+        preview.recompute_changed(self.doc)
         self._close()
         if body is not None and pattern.alive(body):
             pattern.show_tip(body)

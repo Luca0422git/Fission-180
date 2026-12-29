@@ -790,6 +790,7 @@ def create_sketch(body, target):
     point = _face_point(target)
     target, shown = _earliest_both(target, point)
     doc = body.Document
+    current = _up_to_date(doc)
     doc.openTransaction("Create Sketch")
     try:
         if _for_a_sketch_body(body, target):
@@ -807,12 +808,38 @@ def create_sketch(body, target):
             _set_upright(sketch, body, compute)
         if sketch_auto_project.enabled():
             sketch_auto_project.auto_project(sketch, shown, at=point, compute=compute)
+        if "Touched" in sketch.State:  # (the edges Auto project took)
+            compute()
+        _holders_rest(sketch, current)
         doc.recompute()
     except Exception:
         transactions.close(doc, abort=True)
         raise
     transactions.close(doc)
     return sketch
+
+
+def _up_to_date(doc):
+    """Names of the design's objects that have nothing to compute."""
+    return {o.Name for o in doc.Objects if "Touched" not in o.State and "Invalid" not in o.State}
+
+
+def _holders(sketch):
+    """The body `sketch` is in and the components round it."""
+    out, holder = [], sketch.getParentGeoFeatureGroup()
+    while holder is not None and holder not in out:
+        out.append(holder)
+        holder = holder.getParentGeoFeatureGroup()
+    return out
+
+
+def _holders_rest(sketch, current):
+    """What holds `sketch` has nothing to compute for it: a body has the shape of its last step. FreeCAD
+    marks it all the same, and copied the body's shape again and moved every joint on it for each new
+    sketch (1 to 2 s on a detailed part). `current`: what was up to date before."""
+    for holder in _holders(sketch):
+        if holder.Name in current and "Invalid" not in holder.State:
+            holder.purgeTouched()
 
 
 def _set_upright(sketch, body, compute=None):

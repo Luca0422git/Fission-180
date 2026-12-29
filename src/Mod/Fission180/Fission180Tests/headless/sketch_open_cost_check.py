@@ -207,6 +207,50 @@ def _place(doc, body, sketch):
     _print(asked.n <= 1, "what later steps use up is read once, not per hidden body", asked.n)
 
 
+class Computed:
+    """The names of what is computed while the block runs."""
+
+    def __enter__(self):
+        self.names = []
+        App.addDocumentObserver(self)
+        return self
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+    def __exit__(self, *_error):
+        App.removeDocumentObserver(self)
+
+
+def _holders():
+    """A new sketch computes neither the body it is in nor what stands on that body."""
+    from fission180 import sketch_ui
+
+    doc = App.newDocument("sketch_open_cost_holders")
+    doc.UndoMode = 1
+    part = doc.addObject("App::Part", "Part")
+    body = part.newObject("PartDesign::Body", "Held")
+    box = body.newObject("PartDesign::AdditiveBox", "HeldBox")
+    follower = doc.addObject("App::FeaturePython", "Follower")
+    follower.addProperty("App::PropertyLinkGlobal", "Of")
+    Waits(follower)
+    follower.Of = body
+    doc.recompute()
+    before = body.Shape.Volume
+    with Computed() as made:
+        sketch = sketch_ui.create_sketch(body, (box, "Face6"))
+    _print(set(made.names) <= {sketch.Name}, "a new sketch: only itself is computed", made.names)
+    _print(not [o.Name for o in doc.Objects if "Touched" in o.State], "and nothing waits")
+    _print(body.Shape.Volume == before and body.Tip is box, "the body is as it was")
+
+    box.Length = 20
+    with Computed() as made:
+        sketch_ui.create_sketch(body, (box, "Face6"))
+    _print({"HeldBox", "Held", "Follower"} <= set(made.names), "what waited is computed", made.names)
+    _print(abs(body.Shape.BoundBox.XMax - 20) < 1e-6, "and the body follows it")
+    App.closeDocument(doc.Name)
+
+
 def _looked_at(doc):
     """FreeCAD's solve as a sketch opens is no change of it; a moved curve is one."""
     from fission180 import sketch_ui
@@ -272,6 +316,7 @@ def main():
     _place(doc, body, sketch)
     _looked_at(doc)
     _names(doc)
+    _holders()
     from fission180 import bodies
 
     title = doc.Name

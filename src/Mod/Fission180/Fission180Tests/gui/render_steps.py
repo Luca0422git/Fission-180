@@ -5,6 +5,8 @@ draws, as FreeCAD itself draws it."""
 import os
 
 import FreeCAD as App
+from PySide import QtCore
+from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
 
@@ -52,3 +54,34 @@ def view_mask(path, size):
     data = np.frombuffer(image.constBits(), dtype=np.uint8)
     data = data.reshape(image.height(), image.bytesPerLine())[:, : 4 * image.width()]
     return data.reshape(image.height(), image.width(), 4)[..., 3].astype(float) / 255.0
+
+
+def panel():
+    """Scene Settings or Lamps, when it is open."""
+    from fission180 import render_panels
+
+    return render_panels.current_panel(render_panels.ScenePanel)
+
+
+def no_picture():
+    """The dialog is open and made no small picture by itself."""
+    p = panel()
+    return p is not None and p.shown is None and p.job is None and p.generate.text() == "Generate Preview"
+
+
+def out_of_date():
+    """The small picture shows, and says that something was changed since; none is being made."""
+    p = panel()
+    return p is not None and p.job is None and p.old and "Out of date" in p.preview_words.text()
+
+
+def generate():
+    """A step: the person clicks Generate Preview in the open Scene Settings or Lamps dialog."""
+
+    def generate_preview():
+        p = panel()
+        h.check("no small picture was made by itself", no_picture() or out_of_date(), (p.shown, p.preview_words.text()))
+        QtTest.QTest.mouseClick(p.generate, QtCore.Qt.LeftButton)
+        h.check("one is being made, the button stops it", p.job is not None and p.generate.text() == "Stop", p.generate.text())
+
+    return generate_preview
