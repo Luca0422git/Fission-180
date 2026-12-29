@@ -12,6 +12,13 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 **Big designs, third round:** opening a dialog, typing in it, sketching and measuring. Only Fission 180's own files changed.
 
+### Fixed: slow on the Quest
+
+- **Everything got choppy while a long set of tools was open** (CREATE, MODIFY). The whole picture of the tools was painted again for each one you
+  pointed at, and the headset waited for it. Only the tool you leave and the one you come to are painted now (about nine times less work), and
+  opening a set brings its tools in over a few frames. The ≡ menu, the keyboard and the number pad do the same. The tools of ASSEMBLE no longer
+  look through the whole design twice a second.
+
 ### Fixed: slow in big designs
 
 - **Opening a step to edit it, and Cancel,** no longer build the parts, joints and copies around it. A typed value shows sooner, and so does
@@ -32,10 +39,12 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
   the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
+- **On a design with many bodies** the Hole dialog shows sooner, and a Coil follows a typed value sooner.
 - **Showing or hiding a part, and Isolate,** no longer make the next step in an assembly slow.
 - **Opening a design with a step that cannot be built** no longer tries that step again each time, and `Ctrl+Z` after Finish Sketch builds nothing.
 - **Deleting a sketch or a step that much is built on** builds each step behind it once, not twice, and its Undo builds much less.
 - **Changing to another configuration** takes a moment, not six seconds.
+- **Pasting a component of many bodies, component patterns and Duplicate With Joints** look at the design's joints once, not for each body.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
 
 ### Fixed
@@ -45,6 +54,8 @@ releases published under the old name (their tags are `sciforge-v...`).
   still cut with the first component's tool body, a Move changed in the copy moved the first component's bodies too, and switching a suppressed
   step on in the copy switched the first one's on. A Combine that an earlier version pasted this way stays as it is, and its step in the
   timeline has a yellow mark that says what to pick.
+- **A component pasted with Paste New** has its steps in the right order in the timeline. A Move, or another step of several bodies, stood before the
+  bodies it moves and could not be edited ("has nothing to move yet"). In copies pasted before this version the order stays, and their Moves can be edited too.
 - **Save Copy As** works for a component with a pattern of bodies, or a sketch of its own, in it.
 - **Deleting a body or a component that cut another part** (Combine) leaves that cut as it is. It could change without a word.
 - **Closing a design while a sketch is open** finishes the sketch first. The file could keep the part as it was before your last change.
