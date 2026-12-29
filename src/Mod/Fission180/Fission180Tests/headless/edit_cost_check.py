@@ -4,7 +4,7 @@ FreeCAD, no window; run by Fission180Tests/unit/test_edit_cost_freecad.py). Prin
 <what>" for every failed check and "edit cost check done <n>" at the end.
 
 Counted, not timed: how many steps are recorded again, bodies looked at, shapes copied, materials read. In
-a design of 105 bodies all of these ran for every body after every change, and each value typed
+a large assembly all of these ran for every body after every change, and each value typed
 in Extrude took seconds (found 2026-12-28)."""
 
 import traceback

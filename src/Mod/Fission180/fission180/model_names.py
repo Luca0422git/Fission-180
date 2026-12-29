@@ -118,7 +118,7 @@ def keep_all(doc, opening=False):
         was = bool(gdoc.Modified) if gdoc is not None else True
         written = 0
         # (only what changed since the last look can have got a size without a name: it runs after
-        # every step made, 0.6 s in a design of 2500 objects, 2026-12-28)
+        # every step made, 0.6 s in a large design, 2026-12-28)
         due = _LOOKED.due(doc, doc.Objects)
         sketches = [o for o in due if o.TypeId.startswith("Sketcher::SketchObject")]
         # the highest number in use, worked out once (each sketch's keep would look at all)
