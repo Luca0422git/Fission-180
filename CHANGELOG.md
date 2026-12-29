@@ -25,9 +25,13 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: slow in big designs
 
-- **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time.
+- **AI apps** get their answers quicker in a big design, and the window stays alive while the bodies are measured the first time. An app
+  that asks for something else while a long step is still being calculated is told how to wait for that step.
 - **Inserting or deriving a design with many bodies** is quicker.
 - **Animating, driving or dragging a joint** in a big assembly runs smoother.
+- **With contact on,** the first drag, Drive Joints, Animate and motion studies in a big assembly start much sooner, show how far they are and can
+  be cancelled.
+- **Display Component Colors** switches at once in a big assembly, and a Section Analysis cuts the coloured faces too.
 - **`Ctrl+Z` and `Ctrl+Y` in an open sketch** no longer build every step made from the sketch, also for a line that snapped to something: about one and
   a half seconds in a big design, where it took up to half a minute. The first `Ctrl+Z` after Finish Sketch can still be slow.
 - **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
