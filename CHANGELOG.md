@@ -31,6 +31,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   stay exactly where they are.
 - **Dragging a big group of joined parts** follows the mouse more smoothly.
 - **Moving the history marker after a joint** was made, undone or redone is as quick as before it.
+- **Dragging the plane of a Section Analysis** no longer freezes the window.
 - **Adding a detail view to a drawing of a big design** is quicker.
 
 ### Fixed

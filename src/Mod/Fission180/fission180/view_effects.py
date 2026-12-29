@@ -724,7 +724,10 @@ def all_off():
 def in_pictures(view):
     """Inside it view.saveImage() draws the view with its lights and effects: FreeCAD makes a
     saved picture from the design's scene with its own lamps, so ours are put into that scene
-    for as long as it takes."""
+    for as long as it takes. A section that is still being cut is cut to the end first."""
+    from . import section_ui
+
+    section_ui.complete()
     look = look_of(view, make=False)
     added, dimmed, helper = [], [], None
     scene = None
