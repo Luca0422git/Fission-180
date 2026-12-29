@@ -27,16 +27,23 @@ MANY = [4000]
 FEW = 12  # pairs of faces the kernel is asked about right away: with more, their turned boxes come first
 ON_THE_WAY = 0.1  # mm two parts may go against each other before they are looked at again (Bumpers.rough)
 NEAR_NET = 0.3  # mm: how near triangles are asked about (wide faces side by side have very many)
-READING = "finding out which parts are in the way"
+READING = "reading the shapes of the parts"
+LOOKING = "finding out which parts are in the way"
+LOOKED = 4  # of how many places two parts keep what was found there, for the next moves and drags
 CLOCK = [time.perf_counter]  # (it says when to give the hand back, never what is in the way)
 
 
 class NotYet(Exception):
-    """The parts are not all read as triangles yet (Watcher.read): ask for the same again."""
+    """What the move needs is not all known yet (Watcher.pause): ask for the same again. `said`: for
+    busy.step (what is done, how much, of how much)."""
 
-    def __init__(self, done, whole):
-        super().__init__("%d of %d parts" % (done, whole))
-        self.done, self.whole = done, whole
+    def __init__(self, *said):
+        super().__init__("%s: %d of %d" % said)
+        self.said = said
+
+
+class CalledOff(NotYet):
+    """... and it is not wanted any more (Esc)."""
 
 
 class _Solid:
@@ -66,6 +73,7 @@ class _Solid:
         self._boxes = self._turned = self._skin = self._net = None
         # {another _Solid: (where this one stood from it, whether it was drawn into it)}
         self.drawn = weakref.WeakKeyDictionary()
+        self.looked = weakref.WeakKeyDictionary()  # {other: [(near, 4 x 4, what was found)]} (spots)
         self.drawn_net = weakref.WeakKeyDictionary()  # ... the same by their triangles (sort_out)
 
     def here(self, part):
@@ -192,9 +200,10 @@ class Watcher:
         faces = dict(zip(self.solids, faces))
         #: True: a big design (MANY)
         self.later = sum(faces[a.Name] + faces[b.Name] for a, b in near) > MANY[0]
-        #: s of reading parts after which the hand is given back (NotYet: ask for the same again), and
-        #: how long it was read since `begin`
-        self.slice, self.fresh = None, 0.0
+        #: s of work after which the hand is given back, since when it was not, and how: `pump` is
+        #: called there (the window's events), None: NotYet comes, and the same is asked again
+        self.slice, self.fresh, self.pump = None, 0.0, None
+        self.looks = 0  # pairs measured since `begin`
         self.stood = self.boxed = self.none = None  # (_blocked_nets: how the parts stood, their boxes)
         self.unsure = {id(p): p for p in near}
         if not self.later:
@@ -223,18 +232,25 @@ class Watcher:
 
     def begin(self, slice=None):
         """A move is about to be looked at."""
-        self.slice, self.fresh = slice, 0.0
+        self.slice, self.fresh, self.looks = slice, CLOCK[0](), 0
+
+    def pause(self, *said):
+        """Now and then in long work: gives the hand back when it was long enough. When that is
+        changes nothing in what is found."""
+        busy.step(*said)
+        if self.slice is None or CLOCK[0]() - self.fresh <= self.slice:
+            return
+        if self.pump is None:
+            raise NotYet(*said)
+        self.pump(*said)
+        self.fresh = CLOCK[0]()
 
     def read(self, names):
         """The parts `names` as triangles, those that are not read yet a few at a time."""
         new = [n for n in names if self.solids[n]._net is None]
         for done, name in enumerate(new):
-            if self.slice is not None and self.fresh > self.slice:
-                raise NotYet(len(names) - len(new) + done, len(names))
-            busy.step(READING, len(names) - len(new) + done, len(names))
-            began = CLOCK[0]()
+            self.pause(READING, len(names) - len(new) + done, len(names))
             self.solids[name].net()
-            self.fresh += CLOCK[0]() - began
 
     def spots(self, pairs, seen, near=NEAR_NET):
         """contact_mesh.spots of some pairs of parts; `seen`: part 2 seen from part 1 of each."""
@@ -249,10 +265,16 @@ class Watcher:
             if known is not None and known[3] is not None and abs(known[0] - m).max() <= 1e-9:
                 out[n] = known[3]
             else:
-                asked.append((n, (a.net(), b.net(), m)))
-        found = contact_mesh.spots([x for _n, x in asked], near) if asked else []
-        for (n, _x), said in zip(asked, found):
-            out[n] = said
+                kept = a.looked.setdefault(b, [])
+                out[n] = next((x[2] for x in kept if x[0] == near and abs(x[1] - m).max() <= 1e-9), None)
+                if out[n] is None:
+                    asked.append((n, a.net(), b.net(), m, kept))
+        for k, (n, a, b, m, kept) in enumerate(asked):
+            said = LOOKING, self.looks, self.looks + len(asked) - k
+            self.pause(*said)
+            out[n] = contact_mesh.spots([(a, b, m)], near, lambda said=said: self.pause(*said))[0]
+            kept[:] = [(near, m, out[n]), *kept[: LOOKED - 1]]
+            self.looks += 1
         return out
 
     def sort_out(self, pairs):
@@ -271,7 +293,8 @@ class Watcher:
                 asked.append((pair, a, b, seen))
         self.read(list(dict.fromkeys(p.Name for x in asked for p in x[0])))
         left = []
-        for pair, a, b, seen in asked:  # (deep in each other: known at a glance)
+        for k, (pair, a, b, seen) in enumerate(asked):  # (deep in each other: known at a glance)
+            self.pause(LOOKING, k, len(asked))
             if contact_mesh.drawn(a.net(), b.net(), seen):
                 a.drawn_net[b] = (seen, True, True, None)
             else:

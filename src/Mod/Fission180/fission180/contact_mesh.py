@@ -22,7 +22,7 @@ FAR = 1e18
 TIE = 1e-6  # mm: places as near as the nearest one count too (a block lies on more than one corner)
 SPOTS = 4  # ... at most so many for two faces
 SHORT = 1e-4  # mm: boxes are kept in short numbers
-CHUNK = 200000  # pairs of triangles measured at once
+CHUNK = 20000  # pairs of triangles measured at once (a few hundredths of a second)
 
 
 class Net:
@@ -162,12 +162,13 @@ class Spot:
         self.points, self.lost = points, lost
 
 
-def spots(asked, near):
+def spots(asked, near, breathe=None):
     """For each (net 1, net 2, 4 x 4: part 2 seen from part 1) of `asked`: ([Spot of the faces nearer
-    than `near`], how far apart (mm, at least) everything else is)."""
+    than `near`], how far apart (mm, at least) everything else is). `breathe` is called now and then
+    (the window's events)."""
     out, rows = [], []
     for n, (a, b, m) in enumerate(asked):
-        one, other, gaps, rest = _close(a, b, m, near)
+        one, other, gaps, rest = _close(a, b, m, near, breathe=breathe)
         if len(one):
             ways1, ways2 = a.ways[one], b.ways[other] @ m[:3, :3].T
             # (those that look the same way never push each other: an edge's other face does)
@@ -210,7 +211,7 @@ def spots(asked, near):
     group[first] = 1
     group = np.cumsum(group) - 1
     whose, i_of, k_of = which[first], key[1, first], key[2, first]
-    far, got, p, q, _mine, _theirs = _nearest(corners, gaps, group, len(first))
+    far, got, p, q, _mine, _theirs = _nearest(corners, gaps, group, len(first), breathe)
     crossed = np.unique(whose[far <= 1e-7]).tolist()
     found = {n: [] for n in np.unique(whose).tolist()}
     for g in range(len(first)):
@@ -238,7 +239,7 @@ def spots(asked, near):
         some = np.nonzero(np.isin(which, crossed))[0]
         groups, again = np.unique(group[some], return_inverse=True)
         far, got, p, q, mine, theirs = _nearest(
-            lambda c: corners(some[c], "inner"), np.zeros(len(again)), again.reshape(-1), len(groups)
+            lambda c: corners(some[c], "inner"), np.zeros(len(again)), again.reshape(-1), len(groups), breathe
         )
         got = [some[x] for x in got]
         for n in crossed:
@@ -375,7 +376,7 @@ def _share(one, other, seen, points):
     return any(one.holds(x, True) and other.holds((x - move) @ turn, True) for x in tries)
 
 
-def _close(one, other, seen, near, most=None):
+def _close(one, other, seen, near, most=None, breathe=None):
     """(triangles of part 1, those of part 2, how far apart each two are at least) of all that may be
     nearer than `near`, and how far apart the others are at least. `most`: only so many at a time, from
     all over the parts."""
@@ -397,6 +398,8 @@ def _close(one, other, seen, near, most=None):
         return go
 
     while len(a):
+        if breathe is not None:
+            breathe()
         half1, half2 = one.half.take(a, axis=1), other.half.take(b, axis=1)
         between = turn @ other.middle.take(b, axis=1)
         between += move[:, None]
@@ -442,6 +445,8 @@ def _close(one, other, seen, near, most=None):
         return *none, rest
     turn, move, found = seen[:3, :3], seen[:3, 3], []
     for s in range(0, len(a), CHUNK):
+        if breathe is not None:
+            breathe()
         x, y = a[s : s + CHUNK], b[s : s + CHUNK]
         p, q = one.corners[x], other.corners[y] @ turn.T + move
         (low1, high1), (low2, high2) = _ends(p.transpose(1, 2, 0)), _ends(q.transpose(1, 2, 0))
@@ -469,7 +474,7 @@ def _ends(v):
     return np.minimum(low, v[2]), np.maximum(high, v[2])
 
 
-def _nearest(corners, gaps, group, many):
+def _nearest(corners, gaps, group, many, breathe=None):
     """Of each of `many` groups of pairs of triangles (sorted by group, then by `gaps`: how far apart at
     least): how far apart; and for each group which pairs are that near, the places on both, and where
     they are on their triangles (shares of the corners). `corners(rows)`: the triangles of some."""
@@ -483,6 +488,8 @@ def _nearest(corners, gaps, group, many):
         some = np.nonzero(~done & (rank < upto) & (gaps <= best[group] + TIE))[0]
         done |= rank < upto
         for s in range(0, len(some), CHUNK):
+            if breathe is not None:
+                breathe()
             c = some[s : s + CHUNK]
             c = c[gaps[c] <= best[group[c]] + TIE]
             if not len(c):
