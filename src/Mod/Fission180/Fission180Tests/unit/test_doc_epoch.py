@@ -3,8 +3,10 @@
 design only when something may have changed, and at least every few seconds. Runs without
 FreeCAD."""
 
+import gc
 import os
 import sys
+import types
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -112,6 +114,43 @@ class GateTest(unittest.TestCase):
             count, rest = both()
             watch.slotChangedObject("object", prop)
             self.assertEqual(both(), (count + 1, rest + other), prop)
+
+    def test_the_panels_wait_while_components_move(self):
+        """A drag or an animation holds the browser's and the timeline's polls, also between two
+        frames, and until the components have stood still for a moment; a drag that got lost
+        without ending holds nothing."""
+
+        class Drag:
+            pass
+
+        class Part:
+            TypeId = "App::Part"
+
+        clock = Clock()
+        was, doc_epoch.time = doc_epoch.time, types.SimpleNamespace(monotonic=clock)
+        moved, doc_epoch._moved[0] = doc_epoch._moved[0], None
+        try:
+            self.assertFalse(doc_epoch.moving())
+            drag, other = Drag(), Drag()
+            doc_epoch.in_motion(drag, True)
+            doc_epoch.in_motion(other, True)
+            self.assertTrue(doc_epoch.busy())
+            doc_epoch.in_motion(drag, False)
+            self.assertTrue(doc_epoch.moving())
+            del other
+            gc.collect()
+            self.assertFalse(doc_epoch.moving())
+            doc_epoch.in_motion(drag, False)  # (told twice: fine)
+            watch = doc_epoch._watcher(doc_epoch._APP_SLOTS)
+            clock.now = 100.0
+            watch.slotChangedObject(Part(), "Label")
+            self.assertFalse(doc_epoch.moving())
+            watch.slotChangedObject(Part(), "Placement")
+            self.assertTrue(doc_epoch.busy())
+            clock.now += doc_epoch.STILL_AFTER + 0.01
+            self.assertFalse(doc_epoch.busy())
+        finally:
+            doc_epoch.time, doc_epoch._moved[0] = was, moved
 
     def test_without_freecad(self):
         """Outside FreeCAD the key is None (every poll reads, as before) and nothing raises."""

@@ -291,7 +291,7 @@ def _remember_frames(doc):
     _FRAMES[doc.Name] = found
 
 
-_FRAMES_READ = change_log.Kept(errors=False)  # (a face's middle and area: 274 sketches, 25 ms)
+_FRAMES_READ = change_log.Kept(errors=False)  # (a face's middle and area)
 
 
 def frames(doc):

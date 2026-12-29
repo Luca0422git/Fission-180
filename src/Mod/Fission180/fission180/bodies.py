@@ -463,7 +463,7 @@ def global_shape(obj, copy=True):
 
 def placed_shape(obj):
     """global_shape for a caller that only reads it and draws nothing with it: the same faces put
-    at their place, nothing copied. (The copy of each of the 105 bodies of an assembly took 0.3 s,
+    at their place, nothing copied. (The copy of each body of a large assembly took 0.3 s,
     three times at each value typed for an Extrude; and as every copy is another shape, nothing
     worked out about a body could be kept.) The same body at the same place gives the same shape
     (isSame) again."""

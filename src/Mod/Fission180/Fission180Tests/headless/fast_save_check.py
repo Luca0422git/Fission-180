@@ -3,7 +3,7 @@
 same (real FreeCAD, no window; run by Fission180Tests/unit/test_fast_save_freecad.py). Prints "fast save
 check BAD <what>" for every failed check and "fast save check done <n>" at the end.
 
-Written as text, a big assembly held the window for 14 s at every save and every recovery
+Written as text, a large assembly held the window for 14 s at every save and every recovery
 copy (found 2026-12-28)."""
 
 import os

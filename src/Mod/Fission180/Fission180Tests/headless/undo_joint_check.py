@@ -10,6 +10,7 @@ in it is shown or hidden (FreeCAD does it): nothing is to be built for that eith
 """
 
 import FreeCAD as App
+import Part
 
 from Fission180Tests.headless.assembly_hunt_check import boxes, joined, step
 
@@ -138,14 +139,18 @@ def red():
     edit("the fillet too large", lambda: setattr(fillet, "Radius", 60))
     _print("Invalid" in fillet.State, "the fillet is in error", fillet.State)
     edit("the plate longer", lambda: setattr(box, "Length", 25))
+    fillet.AddSubShape = Part.Shape()  # (the failed step is settled a moment after the change)
+    fillet.purgeTouched()
     back("undo", "beside a step in error", True)
     _print(box.Length.Value == 10 and abs(good.Shape.Volume - 1000) < 1e-6, "...and the plate is as it was")
     _print("Invalid" in fillet.State, "...and the fillet is still in error")
     back("redo", "beside a step in error", True)
     _print(abs(good.Shape.Volume - 2500) < 1e-6, "...and the plate is longer again")
     edit("the knob under the fillet longer", lambda: setattr(knob, "Length", 25))
-    back("undo", "under a step in error", False)
-    back("undo", "older than one that was built again", False)
+    back("undo", "under a step in error", True)  # (it failed on this knob before: it does again)
+    _print(knob.Length.Value == 10 and abs(knob.Shape.Volume - 1000) < 1e-6, "...the knob is as it was", knob.Shape.Volume)
+    _print("Invalid" in fillet.State, "...and the fillet is still in error", fillet.State)
+    back("undo", "older than that one", True)
     back("undo", "what broke the fillet", False)
     _print("Invalid" not in fillet.State and fillet.Radius.Value == 2, "...and the fillet is right again", fillet.State)
     back("redo", "what broke the fillet", False)

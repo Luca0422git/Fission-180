@@ -25,6 +25,8 @@ twice, nor again once its parameter is gone.
 Never raises from keep_all / watch; rename() raises ParameterError with the reason.
 """
 
+import contextlib
+
 from . import change_log
 from . import sketch_dimension_names as sdn
 
@@ -118,7 +120,7 @@ def keep_all(doc, opening=False):
         was = bool(gdoc.Modified) if gdoc is not None else True
         written = 0
         # (only what changed since the last look can have got a size without a name: it runs after
-        # every step made, 0.6 s in a design of 2500 objects, 2026-12-28)
+        # every step made, 0.6 s in a large design, 2026-12-28)
         due = _LOOKED.due(doc, doc.Objects)
         sketches = [o for o in due if o.TypeId.startswith("Sketcher::SketchObject")]
         # the highest number in use, worked out once (each sketch's keep would look at all)
@@ -222,7 +224,7 @@ class _Watch:
     gui = False
 
     def slotCommitTransaction(self, doc):
-        if not self.gui:
+        if not self.gui or _SAME_SIZES[0]:
             return
         try:
             name = doc.Name
@@ -241,6 +243,20 @@ class _Watch:
                 sdn.bump(obj.Document, max(numbers))
         except Exception:
             pass
+
+
+_SAME_SIZES = [0]
+
+
+@contextlib.contextmanager
+def same_sizes():
+    """In this block an undo step ends that made and changed no size (components moved): the names of
+    all sizes of the design are not read for it."""
+    _SAME_SIZES[0] += 1
+    try:
+        yield
+    finally:
+        _SAME_SIZES[0] -= 1
 
 
 def _keep_later(doc_name):

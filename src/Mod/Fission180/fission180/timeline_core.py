@@ -310,7 +310,7 @@ def is_solid(kind):
     return kind not in NON_SOLID_KINDS
 
 
-# (a design's names are asked at every read of the browser and the timeline: 700 steps, 60 ms)
+# (a design's names are asked at every read of the browser and the timeline)
 @functools.lru_cache(maxsize=20000)
 def _strip(text):
     return re.sub(r"[\s_]*\d+$", "", text or "").strip().lower()

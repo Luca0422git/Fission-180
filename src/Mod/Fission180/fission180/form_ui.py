@@ -281,7 +281,7 @@ def sync():
         _show_tab(inside)
         if inside or _WATCH.get("inside") is not False:
             # (every undo and every other tab comes here: without a form, now and the last time,
-            # the two show what they showed; 1.2 s in an assembly of 2500 objects)
+            # the two show what they showed; 1.2 s in a large assembly)
             _refresh_browser()
             _refresh_timeline()
         _WATCH["inside"] = inside

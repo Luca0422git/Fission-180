@@ -2,7 +2,7 @@
 """Which objects of a design may read differently now than they did a moment ago.
 
 The browser, the timeline, the cosmetic threads... each show something of every object. After
-any change they read the whole design again: 0.3 s each on an assembly of 2500 objects, five
+any change they read the whole design again: 0.3 s each on a large assembly, five
 to ten times after each click, though one body had changed (2026-12-28). With this log they
 keep what they read of each object and read again only what the change can reach.
 

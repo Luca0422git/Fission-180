@@ -25,6 +25,7 @@ The pure part (Gate: the decision) has no FreeCAD in it and is unit tested
 
 import contextlib
 import time
+import weakref
 
 from . import change_log
 
@@ -34,6 +35,8 @@ LONGEST = 60.0  # ... but never longer than this
 
 _count = [0]
 _eyes = [0]  # how many of them were only something shown or hidden
+_moved = [None]  # when a component last moved (monotonic)
+_movers = weakref.WeakSet()  # what moves components now, frame by frame (in_motion)
 _undos = [0]  # how many of them were an Undo or a Redo
 _observers = {"app": None, "gui": None}
 
@@ -54,7 +57,21 @@ def _changed_object(obj=None, prop=None):
     _count[0] += 1
     if prop in _EYES:
         _eyes[0] += 1
+    elif prop == "Placement" and getattr(obj, "TypeId", "") == "App::Part":
+        _moved[0] = time.monotonic()
     change_log.changed(obj, prop)
+
+
+# FreeCAD keeps the shape it put together for a component (reading a component's Shape does it) in a
+# hidden property that it adds then: a look at the design, no change of it. (The pointer moving along
+# the timeline of many components had both panels read the whole design at every icon.)
+_KEPT = ("_Part_ShapeCache",)
+
+
+def _property(obj=None, prop=None):
+    if prop not in _KEPT:
+        _count[0] += 1
+        change_log.changed(obj, prop)
 
 
 def _telling(told):
@@ -75,18 +92,6 @@ def _document(doc=None, prop=None):
 def _new_or_closed(doc=None, *_args):
     _count[0] += 1
     change_log.closed(doc)
-
-
-# FreeCAD keeps the shape it put together for a component (reading a component's Shape does it) in a
-# hidden property that it adds then: a look at the design, no change of it. (The pointer moving along
-# the timeline of many components had both panels read the whole design at every icon.)
-_KEPT = ("_Part_ShapeCache",)
-
-
-def _property(obj=None, prop=None):
-    if prop not in _KEPT:
-        _count[0] += 1
-        change_log.changed(obj)
 
 
 def _undone(*_args):
@@ -262,13 +267,38 @@ def held(again):
     return True
 
 
+STILL_AFTER = 0.5  # seconds without a move after which the components stand still again
+
+
+def in_motion(mover, on):
+    """`mover` (a drag, an animation) moves components from now on, or no more. (Kept weakly: one
+    that is lost on the way holds nothing up.)"""
+    if on:
+        _movers.add(mover)
+    else:
+        _movers.discard(mover)
+
+
+def playing():
+    """True while something moves components frame by frame, also between two frames."""
+    return len(_movers) > 0
+
+
+def moving():
+    """True while components move (a drag held still, too). Nothing the browser or the timeline
+    shows depends on where a component stands, but each move counted as a change: in a design of
+    2500 objects they read it again and again under a drag, half a second each time (2026-12-28).
+    They look once it stands."""
+    return playing() or (_moved[0] is not None and time.monotonic() - _moved[0] < STILL_AFTER)
+
+
 def busy():
-    """True while a document recomputes or is being opened. FreeCAD keeps the window alive
+    """True while components move, a document recomputes or is being opened. FreeCAD keeps the window alive
     during a long recompute (and while reading a file) by running Qt's events from inside
     it, so the panels' polls came in the middle of one and read a half-built design every
     tick (33 browser and 35 timeline reads, 4 s of a 20 s edit of a 120-step design; 30 reads
     while opening it); they wait for the end instead."""
-    if _HELD[0]:
+    if _HELD[0] or moving():
         return True
     try:
         import FreeCAD as App
