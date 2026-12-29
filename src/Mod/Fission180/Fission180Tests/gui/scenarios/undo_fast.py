@@ -11,7 +11,9 @@ Path B, Fillet 1 edited from the timeline (R3), OK; Undo and Redo from the quick
         the same.
 Path C, an edit, then a change made outside any transaction (a script moving the hole's
         sketch): the next Ctrl+Z cannot vouch for the shapes and rebuilds, and the part is
-        rebuilt with the moved hole, as a recompute would.
+        rebuilt with the moved hole, as a recompute would. Ctrl+Y, Ctrl+Z, Ctrl+Y after it: that rebuild
+        is no change of its own (each of them rebuilt the design until 2026-12-29), and Ctrl+Y does not
+        bring back the hole where it was before the script.
 Path D, two edits, two Ctrl+Z in a row: neither rebuilds, the part is the original one.
 Path E (integration, 2026-10-22), Fillet 1 edited with 50 typed: the dialog holds it at the
         largest radius that fits (value_limits), OK; Ctrl+Z and Ctrl+Y: nothing rebuilt, right.
@@ -34,6 +36,8 @@ Path I (review of the merged branches, X1), a new step made as a dialog's OK mak
         (FreeCAD left the Body touched, so the next transaction started "not up to date");
         then Extrude 1 edited (14), OK, Ctrl+Z: still nothing rebuilt. (Runs before G and H,
         which leave Extrude 1 driven by a parameter.)
+Path K, the only step the others stand on suppressed (Extrude 1: the body is empty, which FreeCAD
+        calls an error), Ctrl+Z, Ctrl+Y, Ctrl+Z: nothing rebuilt, though what is in error is not put back.
 Path J (X1), the AI's new step: an AI fillet, Ctrl+Z: nothing rebuilt; an AI fillet again,
         the AI's undo: nothing rebuilt either (it agrees with Ctrl+Z).
 """
@@ -220,11 +224,21 @@ def c_moved():
     h.check("C: the hole follows the moved sketch", centres and abs(centres[0] - 21) < 1e-6, centres)
 
 
+def c_rebuilt():
+    h.check("C Ctrl+Z after an outside change: rebuilt", stats()["rebuilt"] > S["stats"]["rebuilt"], (S["stats"], stats()))
+
+
 def c_outside():
     # a script moves the hole's sketch outside any transaction, and leaves it waiting
     sketch = t.obj("Sketch 2")
     sketch.AttachmentOffset = App.Placement(App.Vector(1, 0, 0), App.Rotation())
     S["stats"] = stats()
+
+
+def c_redone():
+    c_moved()
+    top = h.body().Tip.Shape.BoundBox.ZMax
+    h.check("C Ctrl+Y: the edit is back", abs(top - 12) < 1e-6, top)
 
 
 # -- Path D: two edits, two undos ----------------------------------------------------------------
@@ -405,7 +419,7 @@ def fast_since(what, label):
             after["skipped"] > before["skipped"] and after["rebuilt"] == before["rebuilt"],
             (before, after),
         )
-        left = undo_fast.touched(App.ActiveDocument)
+        left = [one for one in undo_fast.touched(App.ActiveDocument) if one != S.get("error_" + label)]
         h.check("%s: nothing left touched (the Body neither)" % what, not left, left)
         h.check("%s: the design is as before" % what, shapes() == S[label], (shapes(), S[label]))
         S["stats"] = stats()
@@ -422,6 +436,21 @@ def j_start():
 def j_ai_fillet():
     answer = ai("fillet", {"edges": dict(TOP_EDGES, count=2), "radius": 1})
     h.check("J: the AI fillet is done", not answer["is_error"], answer["text"][:300])
+    S["stats"] = stats()
+
+
+def k_suppress():
+    from fission180 import timeline_ops
+
+    S["before_k"] = shapes()
+    timeline_ops.suppress(App.ActiveDocument, [t.obj("Extrude 1").Name])
+
+
+def k_empty():
+    h.check("K: nothing is left of the body", not shapes(), shapes())
+    S["empty_k"] = {}
+    S["error_empty_k"] = ("Body", True, True)  # (in error: FreeCAD's "Tip shape is empty")
+    h.check("K: the empty body rests", "Touched" not in h.body().State, h.body().State)
     S["stats"] = stats()
 
 
@@ -561,8 +590,11 @@ h.run(
         a_edit, a_type("12"), a_ok, h.idle_step(), remember("ignored"),
         c_outside,
         a_undo, h.idle_step(),
-        expect(None, False, "C Ctrl+Z after an outside change"),
-        c_moved,
+        c_rebuilt, c_moved, remember("undone_c"),
+        a_redo, h.idle_step(), c_redone, remember("redone_c"),
+        a_undo, h.idle_step(), fast_since("C Ctrl+Z once more", "undone_c"),
+        a_redo, h.idle_step(), expect("redone_c", True, "C Ctrl+Y"), c_redone,
+        a_undo, h.idle_step(), c_moved,
         # D: two edits, two Ctrl+Z
         d_start,
         a_edit, a_type("16"), a_ok, h.idle_step(),
@@ -614,6 +646,12 @@ h.run(
         j_ai_fillet, h.idle_step(),
         f_undo("undo"), h.idle_step(),
         fast_since("J AI undo of an AI step", "before_j"),
+        ij_rebuilt_same,
+        # K: a body with nothing left
+        k_suppress, h.idle_step(), k_empty,
+        a_undo, h.idle_step(), fast_since("K Ctrl+Z", "before_k"),
+        a_redo, h.idle_step(), fast_since("K Ctrl+Y", "empty_k"),
+        a_undo, h.idle_step(), fast_since("K Ctrl+Z again", "before_k"),
         ij_rebuilt_same,
         # G: a sketch dimension in Change Parameters, Ctrl+Z / Ctrl+Y
         g_start,

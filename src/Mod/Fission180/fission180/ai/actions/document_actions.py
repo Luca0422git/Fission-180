@@ -88,9 +88,11 @@ def _settle_after_undo(doc):
         undo_links.relink(doc)
         stale = bool(undo_fast.touched(doc))  # (the objects timeline_ui.after_undo looks at)
         settled = not stale or undo_fast.settle_without_rebuild(doc)
-        if settled and not picks.waiting(doc):
-            return
-        timeline_ops.recompute_kept(doc)
+        if not settled:
+            with undo_fast.rebuilding(doc):
+                timeline_ops.recompute_kept(doc)
+        elif picks.waiting(doc):
+            timeline_ops.recompute_kept(doc)
     except Exception as exc:
         warn("AI undo: %s" % exc)
         doc.recompute()
