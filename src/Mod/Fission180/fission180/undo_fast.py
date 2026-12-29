@@ -91,6 +91,10 @@ NOT_GEOMETRY = {"Visibility", "_GroupTouched", "Label", "Label2", "Fission180Dim
                 "Fission180Formulas", "Fission180RolledHidden"}
 
 
+# What a step computes besides its shape.
+RESULTS = ("AddSubShape", "SuppressedShape", "Placement")
+
+
 class Ledger:
     """One document's bookkeeping. Transactions are kept as a stack mirroring FreeCAD's undo
     stack (and one for redo); `count` arguments are FreeCAD's UndoCount after the event, to
@@ -346,6 +350,12 @@ _laid = set()  # designs whose sketches are being laid on their faces: a step's 
 stats = {"skipped": 0, "rebuilt": 0}  # Undo / Redo settled without / with a rebuild (tests)
 
 
+def _joint(obj):
+    """True for a joint between components. No shape is built from it: the parts it moves tell their own
+    move, and after an Undo it finds its faces again as after any change (joints_ui's watch)."""
+    return obj.TypeId == "App::FeaturePython" and "JointType" in obj.PropertiesList
+
+
 def only_values(obj):
     """True for an object that holds values and builds nothing (VALUE_ONLY, VALUE_ONLY_TYPES)."""
     if obj.TypeId in VALUE_ONLY or getattr(obj, "Fission180Type", "") in VALUE_ONLY_TYPES:
@@ -452,8 +462,10 @@ class _Watch:
                 return
             if sketch_tolerance.mending(obj):
                 return  # (computed only to be exact again: the same sketch)
-            if prop == "AddSubShape" and not obj.isValid():
-                return  # (timeline_ops.settle takes from a failed step what it would add, now or a moment later)
+            if prop in RESULTS and not obj.isValid() and obj.TypeId.startswith("PartDesign::"):
+                return  # (a failed step adds nothing: timeline_ops.settle takes it away, now or a moment later)
+            if _joint(obj):
+                return
             if not doc.HasPendingTransaction and prop not in NOT_GEOMETRY:
                 ledger(doc.Name).outside_change(obj.isDerivedFrom("Sketcher::SketchObject"))
                 if _DEBUG:
