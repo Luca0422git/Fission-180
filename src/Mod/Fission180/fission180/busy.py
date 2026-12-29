@@ -522,6 +522,7 @@ def _bar_class():
             super().__init__(parent)
             self.setObjectName("Fission180BusyLine")
             self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, True)
+            self.setAttribute(QtCore.Qt.WA_OpaquePaintEvent, True)  # (or Qt draws the 3D view under it each time)
             self.words, self.look = "", busy_look.DARK
 
         def tell(self, facts, words):
@@ -536,6 +537,7 @@ def _bar_class():
         def paintEvent(self, _event):
             painter = QtGui.QPainter(self)
             size = self.width(), self.height()
+            painter.fillRect(self.rect(), QtGui.QColor(self.look["back"]))
             busy_look.paint(QtCore, QtGui, painter, self.look, *size, self.words, time.monotonic())
             painter.end()
 

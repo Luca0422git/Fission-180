@@ -12,6 +12,7 @@ B  A freeze nobody announced says "Fission 180 is working".
 C  A window with Cancel (ProgressWindow) says it alone: the line goes while it is up.
 D  The program is killed: it comes back. Fission 180's end of the pipe closes: the program ends.
 E  Where there is no such program the same line is drawn in the window, at the points where it can be.
+   The AI's line turns and counts without the 3D view under it being drawn anew each time.
 F  Preferences > Show when Fission 180 is working, off: no program, no line."""
 
 import os
@@ -275,6 +276,44 @@ def in_the_window():
         busy_core.SHOW_S = before
 
 
+class Paints(QtCore.QObject):
+    """How often the 3D view is drawn."""
+
+    count = 0
+
+    def eventFilter(self, _obj, event):
+        self.count += event.type() == QtCore.QEvent.Paint
+        return False
+
+
+def the_view_is_not_drawn():
+    """The AI's line turns and counts over the 3D view without Qt drawing that anew each time: in a
+    big design that takes a second."""
+    from fission180.ai import alive
+
+    main = Gui.getMainWindow()
+    bar = alive.WorkingBar(main)
+    paints, view = Paints(), h.gl_widget()
+    try:
+        bar.label.setText("AI: working on a loft (10 s)")
+        bar.place()
+        bar.show()
+        bar.raise_()
+        h.settle()
+        over = QtCore.QRect(view.mapToGlobal(QtCore.QPoint(0, 0)), view.size())
+        h.check("the AI's line lies over the 3D view", over.contains(bar.mapToGlobal(bar.rect().center())))
+        view.installEventFilter(paints)
+        for seconds in range(11, 19):
+            bar.ring.update()
+            bar.label.setText("AI: working on a loft (%d s)" % seconds)
+            QtWidgets.QApplication.processEvents()
+        h.check("the 3D view under the AI's line is not drawn again", paints.count <= 1, paints.count)
+    finally:
+        view.removeEventFilter(paints)
+        bar.hide()
+        bar.deleteLater()
+
+
 def switched_off():
     from fission180 import busy, preferences_ui, prefs_core
 
@@ -300,6 +339,6 @@ if sys.platform.startswith("linux") and QtGui.QGuiApplication.platformName() != 
 h.run(
     "busy_line",
     [i.new_design("Busy"), start, slow_design, the_order, compute_all, on_the_screen, unannounced, with_cancel, kill_it,
-     ends_with_us, in_the_window, switched_off],
+     ends_with_us, in_the_window, the_view_is_not_drawn, switched_off],
     paced_by="state",
 )
