@@ -312,8 +312,96 @@ def near_lines():
     ok("lines: none at all", not depth._Near(pieces=(pieces[:0],)).any and not depth._covered(edges[0], depth._Near(), 1.0))
 
 
+def read_once(doc):
+    """The lines of a view are read once for each drawing of it; the edge of a part a line shows is looked for only where
+    it can be."""
+    from fission180 import components, drawing, drawing_annot, drawing_drawn, drawing_rounds
+    from fission180 import drawing_track as track
+
+    plate = Part.makeBox(40, 30, 6)
+    for x in (8, 20, 32):
+        plate = plate.cut(Part.makeCylinder(3, 6, V(x, 15, 0)))
+    arm = components.new_component(doc, "Turned")
+    bodies_ = [body_of(doc, plate, "Plate"), body_of(doc, Part.makeCylinder(4, 12, V(60, 5, 0)), "Peg", arm)]
+    bodies_ += [body_of(doc, Part.makeBox(5, 5, 5, V(9 * i, 60, 0)), "Far%d" % i) for i in range(5)]
+    arm.Placement = App.Placement(V(3, 4, 0), App.Rotation(V(0, 0, 1), 25))
+    page = drawing.create_drawing(doc, bodies_, label="Read")
+    for hidden, turn in ((True, 0.0), (False, 30.0)):
+        view = drawing.add_base_view(page, bodies_, 150, 150, orientation="Front" if hidden else "Top", scale=0.5)
+        view.HardHidden, view.Rotation = hidden, turn
+        doc.recompute()
+        if hidden:
+            drawing.cosmetic_line(view, V(-5, -5, 0), V(5, 5, 0), 1, 0.35)
+        what = "read: a view with hidden lines" if hidden else "read: a turned view"
+        ok(what + " has them", bool(view.getHiddenEdges(False)) is hidden, len(view.getHiddenEdges(False)))
+        by_name = [("Edge%d" % i, drawing.edge_info(view, "Edge%d" % i)) for i in range(len(list(drawing_annot._lines_by_name(view))))]
+        told = [e for e in drawing_annot.elements(view) if e[0].startswith("Edge")]
+        ok(what + ": the same as one by one", _near(told, by_name), (told[:3], by_name[:3]))
+        looks, work = [], drawing_annot._elements
+        drawing_annot._elements = lambda *a: looks.append(1) or work(*a)
+        try:
+            again = drawing_annot.elements(view)
+            again[0][1]["kind"] = "changed by who asked"
+            ok(what + ": not read again", not looks and drawing_annot.elements(view)[0][1]["kind"] != "changed by who asked")
+            view.Scale = 0.25
+            doc.recompute()
+            drawing_annot.elements(view)
+            ok(what + ": but once it is drawn again", len(looks) == 1, looks)
+        finally:
+            drawing_annot._elements = work
+        edges = drawing_drawn.edges(view)
+        if turn:
+            ok(what + ": a turned view's edges are asked one by one", edges is None)
+        else:
+            ends = lambda edge: [round(c, 6) for v in edge.Vertexes for c in v.Point]  # noqa: E731
+            alike = [ends(edge) == ends(drawing.view_edge(view, name)) for name, edge in edges]
+            ok(what + ": its edges too", len(alike) == len(by_name) and all(alike), alike)
+        asked, real = [], track.projected
+        track.projected = lambda *a: asked.append(1) or real(*a)
+        may, short = track._may_be, []
+        try:
+            for quick in (True, False):
+                if not quick:
+                    track._may_be = lambda _view, obj, info, _centre: range(len(obj.Shape.Vertexes if info["kind"] == "vertex" else obj.Shape.Edges))
+                del asked[:]
+                found = {name: track.source_of(view, name) for name, _info in drawing_annot.elements(view)}
+                short.append((found, len(asked)))
+        finally:
+            track.projected, track._may_be = real, may
+        (quickly, few), (slowly, many) = short
+        ok(what + ": the same edges of the parts found", quickly == slowly and any(quickly.values()), (quickly, slowly))
+        ok(what + ": with a tenth of the looks", few * 10 < many, (few, many))
+    rounds, work = [], drawing_rounds._RADII.work
+    drawing_rounds._RADII.work = lambda shape: rounds.append(1) or work(shape)
+    try:
+        drawing_rounds._RADII.forget()
+        for _again in range(3):
+            for source in bodies_:
+                drawing_rounds._RADII.of(source)
+        ok("read: each part's rounds are looked for once", len(rounds) == len(bodies_), len(rounds))
+    finally:
+        drawing_rounds._RADII.work = work
+
+
+def _near(some, others):
+    def flat(value):
+        return [x for v in value for x in flat(v)] if isinstance(value, (tuple, list)) else [value]
+
+    if [n for n, _i in some] != [n for n, _i in others]:
+        return False
+    for (_n, a), (_m, b) in zip(some, others):
+        a = {k: v for k, v in a.items() if k not in ("a0", "a1", "am")}
+        if a.keys() != b.keys() or a["kind"] != b["kind"]:
+            return False
+        for key in a:
+            for x, y in zip(flat(a[key]), flat(b[key])):
+                if x != y and not (isinstance(x, float) and abs(x - y) < 1e-9):
+                    return False
+    return True
+
+
 def main():
-    for part in (keeping, halves, boxes, setups, lists, sections):
+    for part in (keeping, halves, boxes, setups, lists, sections, read_once):
         doc = App.newDocument("Parts")
         try:
             part(doc)

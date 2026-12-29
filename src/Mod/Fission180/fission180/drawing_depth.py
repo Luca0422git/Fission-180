@@ -487,18 +487,25 @@ def seam_lines(solids, frame):
 def section_lines(section):
     """[(index, edge)] of the section's own lines (its cosmetic lines left out), as
     getEdgeByIndex gives them (unscaled, from the section's middle)."""
-    found = []
-    i = 0
-    # (a turned section's edges come turned, drawing.unturned: none was within the depth)
-    while i < MAX_LINES + 1:
-        try:
-            edge = section.getEdgeByIndex(i)
-        except Exception:
-            break
-        if edge is None:
-            break
-        found.append((i, drawing.unturned(section, edge)))
-        i += 1
+    from . import drawing_drawn
+
+    def work():
+        found = []
+        i = 0
+        # (a turned section's edges come turned, drawing.unturned: none was within the depth)
+        while i < MAX_LINES + 1:
+            try:
+                edge = section.getEdgeByIndex(i)
+            except Exception:
+                break
+            if edge is None:
+                break
+            found.append((i, drawing.unturned(section, edge)))
+            i += 1
+        return found
+
+    drawn = drawing_drawn.of(section)
+    found = work() if drawn is None else list(drawn.keep("by index", work))
     # TechDraw lists the lines added to a view after its own, and goes on listing those taken off
     # (or taken back by an undo) until it has drawn the view again: they looked like lines of
     # the part meanwhile, and the depth and the hatching were worked out from them.

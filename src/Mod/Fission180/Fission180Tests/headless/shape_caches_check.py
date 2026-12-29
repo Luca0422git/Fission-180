@@ -107,8 +107,9 @@ def drawing_caches(doc):
 
     obj = doc.addObject("Part::Feature", "Drawn")
     obj.Shape = plate()
-    drawing_rounds._radii(obj.Shape)
-    check(holds(drawing_rounds._KNOWN, obj.Shape), "drawing: a part's radii")
+    drawing_rounds._RADII.of(obj)
+    held = drawing_rounds._RADII._of[obj.Document.Name][obj.Name][0]
+    check(held.isPartner(obj.Shape), "drawing: a part's radii")
 
     def cut():
         return drawing_cut._made_from(Stand(TypeId="Section"), None, "")
@@ -135,7 +136,7 @@ def drawing_answers(doc):
     for i in range(300):
         radius = 1 + (i % 37) * 0.05
         obj.Shape = free.cut(Part.makeCylinder(radius, 20, V(5, 14, 0)))
-        wrong += not any(abs(r - radius) < 1e-6 for r in drawing_rounds._radii(obj.Shape) or [])
+        wrong += not any(abs(r - radius) < 1e-6 for r in drawing_rounds._RADII.of(obj) or [])
     check(not wrong, "drawing: 300 parts' own radii", "%d were another part's" % wrong)
 
 
