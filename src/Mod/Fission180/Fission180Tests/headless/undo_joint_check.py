@@ -222,6 +222,8 @@ def out_of_date_before(all_along=False):
     try:
         for tool, volume in (("undo", 1000), ("redo", 2500), ("undo", 1000)):
             before = undo_fast.stats["skipped"]
+            if all_along:
+                part.touch()  # (marked, with no value changed)
             del built.names[:]
             getattr(doc, tool)()
             fast = undo_fast.settle_without_rebuild(doc)
@@ -260,25 +262,39 @@ def lying():
     with step(doc, "higher"):
         made[2][0].Height = 25
         doc.recompute()
-    asked = []
+    asked, placed = [], []
 
     class Quiet(set):
         def add(self, key):
-            asked.append(key[1])
+            placed.append(key[1])
             set.add(self, key)
 
-    was, undo_fast._quiet = undo_fast._quiet, Quiet()
+    lies = undo_fast._lies
+
+    def looked(sketch):
+        asked.append(sketch.Name)
+        return lies(sketch)
+
+    was, undo_fast._quiet, undo_fast._lies = undo_fast._quiet, Quiet(), looked
     try:
         doc.undo()
-        _print(set(asked) == {"On2"}, "only the sketch on the part that changed is placed again", asked)
+        _print(set(asked) == {"On2"}, "only the sketch on the part that changed is looked at", asked)
         _print(abs(made[2][1].Placement.Base.z - 10) < 1e-9, "...and it lies on its face", made[2][1].Placement)
         del asked[:]
         doc.undo()
         _print(set(asked) == {"On0"} and abs(made[0][1].Placement.Base.z - 10) < 1e-9, "the undo before that: its own sketch", asked)
         doc.redo()
         _print(abs(made[0][1].Placement.Base.z - 14) < 1e-9, "a redo: the sketch lies on its face", made[0][1].Placement)
+        # (placed again where it is, a sketch lost steps' links to its areas)
+        del asked[:], placed[:]
+        undo_fast._LAY.clear()
+        undo_fast.lie_on_support(doc)
+        _print(len(asked) == 6 and not placed, "a sketch that lies right is left alone", (asked, placed))
+        made[0][1].Placement = App.Placement()
+        undo_fast.lie_on_support(doc)
+        _print(placed == ["On0"] and abs(made[0][1].Placement.Base.z - 14) < 1e-9, "one that does not is placed", placed)
     finally:
-        undo_fast._quiet = was
+        undo_fast._quiet, undo_fast._lies = was, lies
         App.closeDocument(doc.Name)
 
 

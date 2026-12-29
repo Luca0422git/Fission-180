@@ -53,6 +53,8 @@ Ledger (the decisions) is pure Python and unit tested (test_undo_fast.py); insta
 the observer need FreeCAD.
 """
 
+from . import sketch_tolerance
+
 PROBLEMS = ("Touched", "Invalid", "Error")
 SHAPES = ("Shape", "Mesh")  # the property that holds what a step built
 # Objects that hold only values (no shape, nothing computed): an Undo / Redo that puts their
@@ -100,8 +102,10 @@ class Ledger:
         self.undo = []  # entries, oldest first
         self.redo = []  # entries undone, the next to redo last
         self.restored = set()  # objects whose Shape the running Undo / Redo put back
+        self.stale_before = set()  # those out of date when it began
         self.noted, self.valued_now = set(), set()  # ... those with a change in NOT_GEOMETRY / another one
-        self.decision = None  # {"ok", "seq", "restored"} of the last Undo / Redo
+        self.decision = None  # {"ok", "seq", "restored"} of the last Undo / Redo, until it is settled
+        self.settled_at = None  # the counter when it was, and nothing had to be built again
         # FreeCAD applies an Undo / Redo, then lets some objects finish it before it signals
         # the Undo / Redo (SketchObject::onUndoRedoFinished solves the sketch again), with
         # its "undoing" flag already cleared: those changes are part of the Undo / Redo.
@@ -141,10 +145,12 @@ class Ledger:
         """The running Undo / Redo changed a property of `name`; `builds`: one a shape can depend on."""
         (self.valued_now if builds else self.noted).add(name)
 
-    def begins(self, up_to_date):
+    def begins(self, up_to_date, dirty=()):
         """An Undo / Redo (or an abort) is about to be applied. `up_to_date(name)`: asked
-        for the sketches earlier cancelled commands left marked."""
+        for the sketches earlier cancelled commands left marked. `dirty`: the names of the objects
+        out of date now: they still are after it, and are computed then."""
         self.noted, self.valued_now = set(), set()
+        self.stale_before = set(dirty)
         self.sketches = set()
         self.rested = {name for name in self.marked if up_to_date(name)}
 
@@ -177,6 +183,7 @@ class Ledger:
         """A transaction started; `clean`: the design was up to date then, `dirty`: the names
         of the objects that were not (see created), `failed`: the names of those in error."""
         self._end_applying(False)
+        self.decision = None  # (one not settled: what it left out of date is in `dirty`)
         self.pending = {
             "start": self.seq, "clean_start": bool(clean), "dirty": set(dirty), "failed_start": set(failed)
         }  # fmt: skip
@@ -250,10 +257,19 @@ class Ledger:
         return self._decided(why, restored, again)
 
     def _decided(self, why, restored, again):
+        """The Undo / Redo judged, together with those made just before it that are not settled yet (one
+        Ctrl+Z of a sketch's change is two undos: FreeCAD's compute at Finish Sketch, then the change)."""
+        before, noted, valued = self.stale_before, self.noted, self.valued_now
+        first = self.decision
+        if first:
+            before = first["before"] | (before - first["restored"] - first["changed"])
+            restored = restored | first["restored"]
+            noted, valued = noted | first["noted"], valued | (first["changed"] - first["noted"])
         self.decision = {
-            "ok": not why, "seq": self.seq, "restored": restored, "why": why, "again": again,
-            "noted": self.noted - self.valued_now,
+            "ok": not why, "seq": self.seq, "restored": restored, "why": why, "again": again | before,
+            "before": before, "noted": noted - valued, "changed": noted | valued,
         }  # fmt: skip
+        self.settled_at = None
         return self.decision
 
     def redone(self, count, failed=()):
@@ -288,6 +304,8 @@ class Ledger:
         """Why the design must be rebuilt after the last Undo / Redo ("" when it need not)."""
         d = self.decision
         if not d:
+            if self.settled_at == self.seq and all(broken for _name, _shape, broken in touched):
+                return ""  # (settled already: only steps in error, as before)
             return "no Undo / Redo seen"
         if not d["ok"]:
             return d.get("why") or "cannot vouch for the shapes"
@@ -395,6 +413,7 @@ def _dirty(doc):
             obj.Name
             for obj in found
             if not derived(obj) and not _only_shown(obj) and obj.TypeId not in JOINTS_KEPT_IN
+            and not sketch_tolerance.mending(obj)
         ]
     except Exception:
         return None
@@ -421,12 +440,22 @@ class _Watch:
                 ledger(doc.Name).component_change(obj.Name, prop == "_GroupTouched")
             if (doc.Name, obj.Name) in _quiet or doc.Name in _laid or derived(obj):
                 return
+            if sketch_tolerance.mending(obj):
+                return  # (computed only to be exact again: the same sketch)
             if prop == "AddSubShape" and not obj.isValid():
                 return  # (timeline_ops.settle takes from a failed step what it would add, now or a moment later)
             if not doc.HasPendingTransaction and prop not in NOT_GEOMETRY:
                 ledger(doc.Name).outside_change(obj.isDerivedFrom("Sketcher::SketchObject"))
                 if _DEBUG:
                     print("[Fission 180] undo ledger: outside change %s.%s" % (obj.Name, prop), flush=True)
+        except Exception:
+            pass
+
+    def slotBeforeChangeObject(self, obj, _prop):
+        try:
+            doc = obj.Document
+            if doc.Transacting and not doc.Restoring:
+                self._begins(doc).applying = True  # (before anything is marked as changed)
         except Exception:
             pass
 
@@ -441,7 +470,7 @@ class _Watch:
     def _begins(doc):
         led = ledger(doc.Name)
         if not led.applying:
-            led.begins(lambda name: _up_to_date(doc, name))
+            led.begins(lambda name: _up_to_date(doc, name), _dirty(doc) or ())
         return led
 
     def slotCreatedObject(self, obj):
@@ -538,6 +567,26 @@ class _Watch:
             pass
 
 
+def _lies(obj):
+    """True for a sketch or plane that is where its face has it. (Placed there once more, FreeCAD
+    also reads the steps' links to the sketch's areas again and can lose some: the step was
+    computed again after each Redo, and all that is built on it.)"""
+    try:
+        import Part
+
+        engine = Part.AttachEngine(_ENGINES[obj.AttacherEngine])
+        engine.References, engine.Mode = obj.AttachmentSupport, obj.MapMode
+        engine.Reverse, engine.Parameter = obj.MapReversed, obj.MapPathParameter
+        engine.AttachmentOffset = obj.AttachmentOffset
+        return engine.calculateAttachedPlacement(obj.Placement).isSame(obj.Placement, 1e-9)
+    except Exception:
+        return False  # (not known: placed by FreeCAD as ever)
+
+
+_ENGINES = {"Engine 3D": "Attacher::AttachEngine3D", "Engine Plane": "Attacher::AttachEnginePlane",
+            "Engine Line": "Attacher::AttachEngineLine", "Engine Point": "Attacher::AttachEnginePoint"}  # fmt: skip
+
+
 def lie_on_support(doc):
     """After an Undo / Redo: every sketch and plane lies on the face it is on. FreeCAD places one when
     its face is put back, on the part as it is at that moment: before the part itself is put back, the
@@ -552,7 +601,7 @@ def lie_on_support(doc):
         if not getattr(obj, "AttachmentSupport", None) or getattr(obj, "MapMode", "") == "Deactivated":
             continue
         state = obj.State
-        if "Invalid" in state:
+        if "Invalid" in state or _lies(obj):
             continue
         key = (doc.Name, obj.Name)
         _quiet.add(key)
@@ -717,6 +766,9 @@ def _compute_again(doc, dependents, again, in_error):
     _quiet.update(keys)
     try:
         _refresh(dependents)
+        for obj in again:  # (computing the parts in a component marks the component once more)
+            if obj.State == ["Touched"]:
+                obj.purgeTouched()
         if again and not preview.holding(doc):
             _quiet.update(keys)  # (_refresh ended it for those it computed)
             timeline_ops.settle(doc)
@@ -755,7 +807,11 @@ def settle_without_rebuild(doc):
         # (the ledger agrees only when the steps in error are those that were in error then, `still`:
         # they are made from what they were made from then, and fail the same way)
         why = "no ledger" if led is None else led.why_not(stale)
+        if not why and led.decision is None:
+            return True  # (settled a moment ago)
         if why:
+            if led is not None:
+                led.decision = None
             stats["rebuilt"] += 1
             _info("after Undo / Redo, %s rebuilt: %s" % (doc.Label, why))
             return False
@@ -791,6 +847,7 @@ def settle_without_rebuild(doc):
                     obj.touch()  # (the caller's recompute rebuilds the design as before)
             stats["rebuilt"] += 1
             return False
+        led.settled_at = led.seq
         stats["skipped"] += 1
         return True
     except Exception:

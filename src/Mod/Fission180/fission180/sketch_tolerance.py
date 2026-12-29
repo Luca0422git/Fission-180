@@ -14,10 +14,14 @@ is known once it has been computed.
 FreeCAD tells of a compute that is about to begin only with a window (Gui::Document sets the hook). Without one (an AI
 app, a command line) the sketches are put right just after the compute that made them looser. No Qt."""
 
-import FreeCAD as App
+try:
+    import FreeCAD as App
+except ImportError:  # (undo_fast's ledger is tested without FreeCAD)
+    App = None
 
 EXACT = 1e-6
 _own = {}  # {(document, sketch): how loose its own compute left it}
+_mending = {}  # design -> names of the sketches before_compute had computed too, until that compute ends
 _observer = {"app": None}
 
 
@@ -77,12 +81,20 @@ def loosened_under(doc, objs):
 
 def before_compute(doc):
     """Have the loosened sketches of the steps about to be computed computed too; returns them."""
+    _mending.pop(doc.Name, None)
     computed = to_compute(doc)
     edited = _edited(doc) if computed else None
     out = [s for s in loosened_under(doc, computed.values()) if s.Name not in computed and s.Name != edited]
     for sketch in out:
+        _mending.setdefault(doc.Name, set()).add(sketch.Name)
         sketch.touch()
     return out
+
+
+def mending(obj):
+    """True for a sketch that is computed only to be exact again: nothing about it changed."""
+    names = _mending.get(obj.Document.Name)
+    return bool(names) and obj.Name in names
 
 
 def after_compute(doc, names):
@@ -113,12 +125,14 @@ class _Watch:
         try:
             if obj.isDerivedFrom("Sketcher::SketchObject"):
                 _own[obj.Document.Name, obj.Name] = looseness(obj)
+                _mending.get(obj.Document.Name, set()).discard(obj.Name)
             elif not App.GuiUp:
                 self.computed.setdefault(obj.Document.Name, set()).add(obj.Name)
         except Exception:
             pass
 
     def slotRecomputedDocument(self, doc):
+        _mending.pop(doc.Name, None)
         try:
             names = self.computed.pop(doc.Name, None)
             if names:
@@ -132,6 +146,7 @@ class _Watch:
         for key in [k for k in _own if k[0] == doc.Name]:
             del _own[key]
         self.computed.pop(doc.Name, None)
+        _mending.pop(doc.Name, None)
 
 
 def install():
