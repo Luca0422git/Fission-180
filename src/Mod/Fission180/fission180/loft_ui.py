@@ -148,6 +148,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
+        self._solid = bodies_row_ui.TestSolid()  # what the change is tested with
         self.active = "profiles"
         self.picker = None
         self.overlay = None
@@ -505,13 +506,18 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self._show_bodies_row()
         self._sync_dots()
 
+    def _tool(self):
+        picks = list(self.profiles), list(self.rails), self.centerline
+        return self._solid.of(
+            picks,
+            self.options,
+            lambda: loft.tool_shape(self.profiles, self.rails, self.centerline, self.options),
+        )
+
     def _test_bodies(self):
         """The Objects To Cut row: which bodies the loft's solid is in."""
         if self.options.get("operation") in ("join", "cut", "intersect"):
-            self.bodies_row.update(
-                lambda: loft.tool_shape(self.profiles, self.rails, self.centerline, self.options),
-                self.target,
-            )
+            self.bodies_row.update(self._tool, self.target)
 
     def _show_bodies_row(self):
         if getattr(self, "bodies_row", None) is None:
@@ -551,7 +557,8 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self.activate("profiles")
         self._refresh_picks()
         self._collect()
-        self._auto_operation()
+        if len(self.profiles) < 2:
+            self._auto_operation()  # (else the preview asks, right below)
         if len(self.profiles) >= 2:
             self._picks_changed()
             self._timer.stop()
@@ -990,7 +997,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
             return
         else:
             try:
-                tool = loft.tool_shape(self.profiles, self.rails, self.centerline, self.options)
+                tool = self._tool()
             except Exception:
                 return
             wanted = extrude_bodies.auto_into(self.doc, tool, self.target)[0]
@@ -1003,7 +1010,8 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
     def _changed(self):
         self._update_visibility()
         self._collect()
-        self._auto_operation()
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, _apply, so the
+        # digits of a typed value and the moves of a drag do not each wait for it; as in Extrude)
         self.dirty = True
         self.schedule()
 
@@ -1021,6 +1029,12 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
             self.message.setText("⚠ %s" % exc)
 
     def _apply(self):
+        """The change worked in: the operation proposed for it, then the step."""
+        with self._solid:
+            self._auto_operation()
+            self._apply_now()
+
+    def _apply_now(self):
         if self._waiting_for():
             return
         try:
@@ -1072,7 +1086,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             return "There is no part to %s yet." % self.options["operation"]
         try:
-            tool = loft.tool_shape(self.profiles, self.rails, self.centerline, self.options)
+            tool = self._tool()
             inside = curves.to_global(base.Shape, base).common(tool).Volume
         except Exception:
             return ""

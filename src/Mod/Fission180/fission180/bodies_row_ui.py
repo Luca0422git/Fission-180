@@ -66,6 +66,31 @@ def hidden_work_body(panel, body, operation, tool_fn=None):
         return operation, "", ""
 
 
+class TestSolid:
+    """The solid a change is tested with, for the operation proposed and for the bodies in its way: built once for
+    both while the change is worked in (`with`), its triangles too (reach_look keeps them by the solid)."""
+
+    def __init__(self):
+        self._open, self._of, self._solid = False, None, None
+
+    def __enter__(self):
+        self._open, self._of, self._solid = True, None, None
+        return self
+
+    def __exit__(self, *_exc):
+        self._open, self._of, self._solid = False, None, None
+
+    def of(self, picks, options, build):
+        """The solid of these picks and options (it does not depend on the operation); build() makes it."""
+        if not self._open:
+            return build()
+        made_of = picks, {k: v for k, v in options.items() if k not in ("operation", "into", "bodies")}
+        if self._solid is None or made_of != self._of:
+            self._solid = build()
+            self._of = made_of
+        return self._solid
+
+
 class BodiesRow:
     """One dialog's Objects To Cut row. `field` is the dialog's selection box named
     "bodies" (it calls panel.activate("bodies") / panel.clear_field("bodies")); `what`
