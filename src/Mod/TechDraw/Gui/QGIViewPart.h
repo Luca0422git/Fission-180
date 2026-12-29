@@ -28,7 +28,10 @@
 #include <Mod/TechDraw/App/Geometry.h>
 #include <Mod/TechDraw/App/LineGenerator.h>
 
+#include <optional>
+
 #include <QPainter>
+#include <QRectF>
 #include <QStyleOptionGraphicsItem>
 
 #include "QGIView.h"
@@ -163,7 +166,7 @@ private:
     PathBuilder* m_pathBuilder;
     TechDraw::LineGenerator* m_dashedLineGenerator;
     QMetaObject::Connection m_selectionChangedConnection;
-
+    std::optional<QRectF> m_rectWhileDrawing;  // FISSION180: core-patches.md #43
 };
 
 } // namespace
