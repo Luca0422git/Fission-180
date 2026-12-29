@@ -15,6 +15,10 @@
 //                                             info()["passthrough"], an alpha under 1 shows the
 //                                             real room there (the Quest's cameras run only then)
 //   haptic(hand, seconds, amplitude) -> bool  a buzz (hand 0 left, 1 right)
+//   performance(domain, level) -> bool        the Quest: how fast its "cpu" or "gpu" should run:
+//                                             "savings", "low", "high", "boost" (for a short while)
+//   declare_thread(kind) -> bool              the Quest: what the calling thread does: "main",
+//                                             "worker", "renderer", "renderer worker"
 //   info() -> dict                            runtime, eye size, blend, passthrough (the real room
 //                                             can show: bool), hand tracking, floor
 //   stop()
@@ -296,6 +300,40 @@ PyObject* xr_haptic(PyObject*, PyObject* args, PyObject* kwargs)
     return boolean(ok);
 }
 
+PyObject* xr_performance(PyObject*, PyObject* args, PyObject* kwargs)
+{
+    static const char* names[] = {"domain", "level", nullptr};
+    const char* domain = nullptr;
+    const char* level = nullptr;
+    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "ss", const_cast<char**>(names), &domain, &level)) {
+        return nullptr;
+    }
+    bool ok = false;
+    try {
+        ok = view()->performance(domain, level);
+    }
+    catch (...) {
+        ok = false;
+    }
+    return boolean(ok);
+}
+
+PyObject* xr_declare_thread(PyObject*, PyObject* args)
+{
+    const char* kind = nullptr;
+    if (!PyArg_ParseTuple(args, "s", &kind)) {
+        return nullptr;
+    }
+    bool ok = false;
+    try {
+        ok = view()->declareThread(kind);
+    }
+    catch (...) {
+        ok = false;
+    }
+    return boolean(ok);
+}
+
 PyObject* xr_info(PyObject*, PyObject*)
 {
     SessionInfo info;
@@ -396,6 +434,12 @@ PyMethodDef methods[] = {
      "real room there while info()['passthrough']"},
     {"haptic", keywords(xr_haptic), METH_VARARGS | METH_KEYWORDS,
      "haptic(hand, seconds, amplitude) -> bool: a buzz on a controller (0 left, 1 right)"},
+    {"performance", keywords(xr_performance), METH_VARARGS | METH_KEYWORDS,
+     "performance(domain, level) -> bool: how fast the Quest's 'cpu' or 'gpu' should run: 'savings', "
+     "'low', 'high' or 'boost' (for a short while); False where there is no such setting"},
+    {"declare_thread", xr_declare_thread, METH_VARARGS,
+     "declare_thread(kind) -> bool: tells the Quest what the calling thread does: 'main', 'worker', "
+     "'renderer' or 'renderer worker'; False where there is no such setting"},
     {"info", xr_info, METH_NOARGS, "info() -> dict: runtime, eye, blend, passthrough, hand_tracking, floor ({} when not running)"},
     {"stop", xr_stop, METH_NOARGS, "stop(): end the VR session"},
     {"status", xr_status, METH_NOARGS, "status() -> str: runtime, eye size, frames shown, late frames"},

@@ -62,8 +62,8 @@ import time
 
 import FreeCADGui as Gui
 
-from . import log, warn
-from . import vr_app_core, vr_home_core, vr_input, vr_look, vr_scene, vr_settings, vr_settings_core
+from . import busy, log, warn
+from . import vr_app_core, vr_home_core, vr_input, vr_look, vr_scene, vr_settings, vr_settings_core, vr_speed
 from . import vr_math as m
 from .compat import QtCore, QtWidgets
 
@@ -119,6 +119,7 @@ STATE = {
     "showing": False,  # show_now() is drawing a frame
     "shown_now": 0,  # frames show_now() showed (tests)
     "begun": None,  # the frame the module has begun and not ended yet (_Begun), or None
+    "speed": None,  # how fast the Quest runs (vr_speed.Speed)
 }
 
 
@@ -743,6 +744,7 @@ def _tick():
     try:
         if begun:
             STATE["frames"] += 1
+            STATE["speed"].frame()
             _status(ctx)
             ctx.follow_headset()
         elif alive and timer.interval() != IDLE_MS:  # no frame yet (the headset wakes up)
@@ -1077,6 +1079,11 @@ def start(view=None):
         except Exception as exc:
             warn("VR: %s" % exc)
         _hook_quit()
+        STATE["speed"] = vr_speed.Speed(xr)
+        STATE["speed"].start()
+        busy.TELL.append(STATE["speed"].working)
+        if busy.jobs():
+            STATE["speed"].working(True)
         timer = QtCore.QTimer()
         timer.setInterval(0)  # every frame waits in wait() for the headset's timing
         timer.timeout.connect(_tick)
@@ -1179,6 +1186,9 @@ def stop(now=False):
         vr_grid.leave()  # (an open sketch's grid and axis lines are the desktop's again)
     except Exception:
         pass
+    speed, STATE["speed"] = STATE.get("speed"), None
+    if speed is not None:
+        busy.TELL.remove(speed.working)
     xr = STATE.get("xr")
     if xr is not None:
         try:

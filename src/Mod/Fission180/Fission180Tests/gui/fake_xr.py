@@ -52,6 +52,8 @@ class FakeXR:
         self.resolution_scale = None
         self.background = (0.02, 0.02, 0.03, 1.0)
         self.haptics = []  # (hand, seconds, amplitude)
+        self.speeds = []  # ("cpu" or "gpu", level) asked of the headset, in order
+        self.kinds = []  # what declare_thread() was told
         self.calls = []  # (name, time.monotonic()) of every call (the last 200)
         self.starts = self.stops = 0
         self.waits = 0  # every wait()
@@ -136,6 +138,16 @@ class FakeXR:
     def haptic(self, hand, seconds, amplitude):
         self._note("haptic")
         self.haptics.append((int(hand), float(seconds), float(amplitude)))
+        return True
+
+    def performance(self, domain, level):
+        self._note("performance")
+        self.speeds.append((str(domain), str(level)))
+        return True
+
+    def declare_thread(self, kind):
+        self._note("declare_thread")
+        self.kinds.append(str(kind))
         return True
 
     def info(self):
