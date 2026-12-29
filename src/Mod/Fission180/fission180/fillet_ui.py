@@ -543,6 +543,10 @@ class BlendPanel(Panel):
         self.target = feature
         self.created = feature is None
         self.body = feature.getParentGeoFeatureGroup() if feature else commands.find_body()
+        if feature is None and info is not None and solid_base(self.body) is None:
+            # (the component in use has no solid: the one start() found, until the first click says
+            # which body it is, _follow_other_body; without one no click was ever taken)
+            self.body = info[0].getParentGeoFeatureGroup()
         self.base = None
         self.info = None
         # The selection box: one row (selection set) per entry of spec["sets"], its picks in
