@@ -270,5 +270,54 @@ class SelectOtherTests(unittest.TestCase):
         self.assertEqual(core.depth_tolerance(0.0), 1e-4)
 
 
+class _Piece:
+    """A face as a shape hands it out: a new object each time, the same face."""
+
+    def __init__(self, code, number):
+        self.code, self.number = code, number
+
+    def hashCode(self):
+        return self.code
+
+    def isSame(self, other):
+        return self.number == other.number
+
+
+class _Big:
+    """A shape of `count` faces; EdgeN lies between face N and N + 1. It counts how often it is asked
+    for all of its faces."""
+
+    def __init__(self, count):
+        self.count, self.asked = count, 0
+
+    @property
+    def Faces(self):
+        self.asked += 1
+        return [_Piece(i % 7, i) for i in range(1, self.count + 1)]  # (codes are not unique)
+
+    def getElement(self, name):
+        return int(name[4:])
+
+    def ancestorsOfType(self, edge, kind):
+        assert kind is _Piece
+        return [_Piece(i % 7, i) for i in (edge, edge + 1) if i <= self.count]
+
+
+class FacesBesideEdges(unittest.TestCase):
+    """Holding the button on a big part opened Select Other after 5 s (2026-12-28): each of the
+    edges under the pointer asked the part for all of its faces, once for each face beside it."""
+
+    def test_a_hundred_edges_ask_for_the_faces_once(self):
+        shape = _Big(400)
+        beside = core.FacesBeside(shape)
+        for n in range(1, 101):
+            self.assertEqual(beside.of("Edge%d" % n), ["Face%d" % n, "Face%d" % (n + 1)])
+        self.assertEqual(shape.asked, 1)
+
+    def test_the_last_edge_and_a_wire(self):
+        self.assertEqual(core.FacesBeside(_Big(5)).of("Edge5"), ["Face5"])
+        self.assertEqual(core.FacesBeside(_Big(0)).of("Edge1"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
