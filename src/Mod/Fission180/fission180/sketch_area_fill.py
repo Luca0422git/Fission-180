@@ -87,13 +87,20 @@ def _enclosed(sketch):
 
     from . import sketch_regions, sketch_ui
 
-    drawn = hashlib.sha256()
-    for prop in ("Geometry", "ExternalGeo"):  # (which are construction, and which projected ones count, is in these)
-        content = sketch_ui._content(sketch, prop)
-        drawn.update(b"%d " % len(content) + content)
-    key, drawn = (sketch.Document.Name, sketch.Name), drawn.digest()
+    try:
+        drawn = hashlib.sha256()
+        for prop in ("Geometry", "ExternalGeo"):  # (which are construction, and which projected ones count, is in these)
+            content = sketch_ui._content(sketch, prop)
+            drawn.update(b"%d " % len(content) + content)
+        drawn = drawn.digest()
+    except Exception as exc:
+        from . import warn
+
+        warn("the areas of %s are not kept: %s" % (sketch.Label, exc))
+        drawn = None  # (then they are looked for each time)
+    key = sketch.Document.Name, sketch.Name
     kept = _FOUND.get(key)
-    if kept is None or kept[0] != drawn:
+    if kept is None or drawn is None or kept[0] != drawn:
         edges = sketch_regions.sketch_edges(sketch)
         found = None
         if edges and len(edges) <= MAX_EDGES:
@@ -260,7 +267,12 @@ class Filler:
                 if "Fission180PartdownSketch" in obj.PropertiesList:
                     from .partdown import follow
 
-                    follow.refresh(obj)  # (its splines and offsets follow the parameters: before its areas)
+                    try:
+                        follow.refresh(obj)  # (its splines and offsets follow the parameters: before its areas)
+                    except Exception as exc:  # (a note that cannot be read: the sketch has its areas all the same)
+                        from . import warn
+
+                        warn("%s does not follow the parameters: %s" % (obj.Label, exc))
                 own = own_areas(obj)  # (then it makes all of them on every compute: no word)
                 added = complete(obj)
                 if added and not own:
