@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48 and #49), on the running program; on a program built before them only the results are
+#38, #43, #47, #48, #49 and #52), on the running program; on a program built before them only the results are
 checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
@@ -14,7 +14,8 @@ checked.
   H  a drawing sheet: a view of four times as many lines takes about four times as long
   I  a design saved and opened: a body and its last step are one shape again, drawn alike, with the
      names, places and sizes the file has; opening is no change
-  J  files in which a body is not quite its last step: each keeps the shape it was saved with"""
+  J  files in which a body is not quite its last step: each keeps the shape it was saved with
+  K  buttons and menus are judged after a recompute, not in the middle, also when a step fails"""
 
 import collections
 import math
@@ -23,8 +24,9 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
-from PySide import QtWidgets
+from PySide import QtCore, QtWidgets
 
+from fission180 import commands
 from Fission180Tests.gui import harness as h
 from Fission180Tests.headless.core_patches_check import _least, built
 
@@ -540,6 +542,97 @@ def j_opened():
     App.closeDocument(doc.Name)
 
 
+class Judged:
+    """Counts how often our commands are asked whether they can be used now: those that have a button
+    or menu entry of FreeCAD's (the others are never asked)."""
+
+    asked = 0
+    own = {}
+
+    @classmethod
+    def begin(cls):
+        known = commands.FORGE_COMMANDS
+        shown = [n for n in known if Gui.Command.get(n) and Gui.Command.get(n).getAction()]
+        h.check("K commands of ours have buttons", shown, sorted(known))
+        for name in shown:
+            command = known[name]
+            cls.own[command] = vars(command).get("IsActive")
+            command.IsActive = cls.counted(command.IsActive)
+
+    @classmethod
+    def counted(cls, original):
+        def is_active(command):
+            cls.asked += 1
+            return original(command)
+
+        return is_active
+
+    @classmethod
+    def end(cls):
+        for command, own in cls.own.items():
+            del command.IsActive
+            if own:
+                command.IsActive = own
+        cls.own.clear()
+
+
+class Long:
+    """A step that lets the window work on, until the time for judging the buttons has come twice."""
+
+    fails = False
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        came = []
+        timer = Gui.getMainWindow().findChild(QtCore.QTimer, "activityTimer")
+        note = lambda: came.append(1)
+        Gui.Command.update()  # (something changed: the buttons are to be judged soon)
+        timer.timeout.connect(note)
+        before = Judged.asked
+        give_up = QtCore.QDeadlineTimer(20000)
+        while len(came) < 2 and Judged.asked == before and not give_up.hasExpired():
+            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
+        timer.timeout.disconnect(note)
+        st["came"], st["during"], st["asked"] = len(came), Judged.asked - before, Judged.asked
+        if Long.fails:
+            raise ValueError("this step fails (on purpose)")
+
+
+def k_counts():
+    Judged.begin()
+    doc = App.newDocument("Long")
+    Long(doc.addObject("App::FeaturePython", "Step"))
+    Gui.Command.update()
+    h.wait_for(lambda: Judged.asked > 0, "K the buttons are judged")
+
+
+def k_long():
+    App.ActiveDocument.recompute()
+    check_long("K a recompute")
+
+
+def check_long(what):
+    patched = built("2026/12/29 17:30")
+    h.check(what + ": the time came", st["came"] >= (2 if patched else 1), st["came"])
+    none = st["during"] == 0
+    h.check(what + ": no button judged in the middle", none or not patched, st["during"])
+    h.wait_for(lambda: Judged.asked > st["asked"], what + " is over: the buttons are judged")
+
+
+def k_fails():
+    doc = App.ActiveDocument
+    Long.fails = True
+    doc.Step.touch()
+    doc.recompute()
+    h.check("K the step failed", not doc.Step.isValid())
+    check_long("K a recompute that fails")
+    h.new_errors()  # (its message)
+    Judged.end()
+    App.closeDocument(doc.Name)
+
+
 h.run(
     "core_patches_view",
     [
@@ -561,6 +654,9 @@ h.run(
         i_opened,
         j_save,
         j_opened,
+        k_counts,
+        k_long,
+        k_fails,
     ],
     paced_by="state",
 )
