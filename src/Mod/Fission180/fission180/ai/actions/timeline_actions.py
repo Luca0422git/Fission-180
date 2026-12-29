@@ -8,7 +8,7 @@ later steps keep their faces and edges (follow.py)."""
 
 import time
 
-from ... import warn
+from ... import change_log, warn
 from .. import bridge_core, change_notes, executor, out_of_date, person_units, reply, step_words
 from .. import progress, value_fit
 from .. import where_words
@@ -23,8 +23,16 @@ def _round(value):
         return value
 
 
+_VALUES = change_log.Once(errors=False, eyes=False)
+
+
 def _values_of(doc):
-    """{object name: {label: value}} of every step's main values (model parameters)."""
+    """{object name: {label: value}} of every step's main values (model parameters); kept until the design changes
+    (a look at one step read them all, and the next call's record of the design again). Only to be read."""
+    return _VALUES.ask(doc, lambda: _read_values(doc))
+
+
+def _read_values(doc):
     from ... import parameters, thread
     from .. import thread_facts
 

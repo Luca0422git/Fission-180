@@ -289,6 +289,27 @@ class Words(unittest.TestCase):
             "AI: working on check_design (1 min 15 s)",
         )
 
+    def test_a_look_never_stops(self):
+        """The change is made, its answer is worked out: Stop pressed then ends no call half way, but the call's
+        next safe point has it."""
+        token = progress.begin("undo")
+        looked = []
+        progress.set_pump(lambda call: looked.append(call["what"]))
+        try:
+            progress._state["call"]["next_pump"] = 0
+            progress.look("measuring the bodies", 0, 3)
+            progress.request_stop("the person")
+            progress._state["call"]["next_pump"] = 0
+            progress.look("measuring the bodies", 1, 3)
+            self.assertEqual(looked, ["measuring the bodies"] * 2)  # (the window lives on after Stop, too)
+            self.assertFalse(progress._state["call"]["stopped"])
+            with self.assertRaises(progress.Stopped):
+                progress.step("the next thing")
+        finally:
+            progress.set_pump(None)
+            progress.end(token)
+        progress.look("outside a call")
+
     def test_doing_words(self):
         self.assertEqual(progress.doing_words("faces", 3), "faces 3")
         self.assertEqual(progress.doing_words("", 2, 5), "2 of 5")

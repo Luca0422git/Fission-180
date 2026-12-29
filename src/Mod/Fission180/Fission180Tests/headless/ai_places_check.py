@@ -11,6 +11,7 @@ reading     get_design and get_sketch of an opened design leave nothing to build
             undo puts the shapes back without building them again; what it leaves is right
 shell       a shell is worked out once for a change, not three times
 said        an answer says each fact once: a body's size, where a sketch lies, a step's edges
+once        a change to one body has only that one looked at again for the answer
 """
 
 import json
@@ -312,7 +313,50 @@ def said():
     )
 
 
-CASES = (curves, starts, undo, reading, shell, said)
+def once():
+    """What each answer looks up of the bodies and the steps' values is kept until a change reaches it."""
+    from fission180 import doc_epoch
+    from fission180.ai import change_notes
+    from fission180.ai.actions import timeline_actions
+
+    doc_epoch.install()
+    do("new_design", {"name": "Once"})
+    for k in range(4):
+        block = {"kind": "box", "x": 40 * k, "length": 20, "width": 20, "height": 10}
+        do("primitive", dict(block, operation="new_body", name="Block%d" % k))
+        do("create_sketch", {"plane": "XY", "geometry": [{"circle": [40 * k, 0, 3]}]})
+        do("extrude", {"profile": "Sketch%d" % (k + 1), "distance": 4, "operation": "cut", "name": "Pocket%d" % k})
+    doc = App.ActiveDocument
+    blocks = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"]
+    read, values = [], []
+    was, were = change_notes._tools_at, timeline_actions._read_values
+    change_notes._tools_at = lambda body: read.append(body.Name) or was(body)
+    timeline_actions._read_values = lambda one: values.append(1) or were(one)
+
+    def told(what, bodies, times, tool, args=None):
+        del read[:], values[:]
+        text = do(tool, args)
+        check(len(set(read)) == len(read) == bodies, "%s: %d bodies looked at %s" % (what, bodies, read))
+        check(len(values) <= times, "%s: the values read %d times, at most %d" % (what, len(values), times))
+        right = [change_notes.tools_at(b) == was(b) for b in blocks] + [timeline_actions._values_of(doc) == were(doc)]
+        check(all(right), "%s: what is kept is what there is %s" % (what, right))
+        return text
+
+    try:
+        do("rename", {"target": blocks[0].Name, "name": "First"})
+        told("a step read", 0, 1, "get_step", {"step": "Pocket1"})
+        told("the timeline", 0, 0, "get_timeline")
+        text = told("one cut deeper", 1, 2, "edit_step", {"step": "Pocket2", "set": {"distance": 6}})
+        check("mm3" in text, "... and that is said: %s" % text)
+        told("undone", 1, 2, "undo")
+        told("a block moved", 1, 2, "move_copy", {"bodies": [blocks[3].Name], "dy": 30, "copy": False})
+        told("a step switched off", 1, 2, "suppress_step", {"steps": ["Pocket0"]})
+        told("... and on", 1, 2, "suppress_step", {"steps": ["Pocket0"], "suppress": False})
+    finally:
+        change_notes._tools_at, timeline_actions._read_values = was, were
+
+
+CASES = (curves, starts, undo, reading, shell, said, once)
 
 
 def main():
