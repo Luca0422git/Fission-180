@@ -32,6 +32,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
   the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
+- **Showing or hiding a part, and Isolate,** no longer make the next step in an assembly slow.
 - **Changing to another configuration** takes a moment, not six seconds.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
 
