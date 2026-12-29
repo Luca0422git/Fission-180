@@ -416,6 +416,28 @@ def quick_reject(points, poly):
 # -- Select Other -----------------------------------------------------------------------------
 
 
+class FacesBeside:
+    """The faces an edge of a shape bounds, for many edges of it: a big shape hands out its hundreds
+    of faces slowly, so they are asked for once (Select Other over a hundred edges took 5 s)."""
+
+    def __init__(self, shape):
+        self.shape = shape
+        self.faces = shape.Faces
+        self.numbers = {}  # {hash code: where in `faces`}
+        for i, face in enumerate(self.faces):
+            self.numbers.setdefault(face.hashCode(), []).append(i)
+
+    def of(self, edge):
+        """["Face3", ...] beside "Edge7"."""
+        if not self.faces:
+            return []
+        found = self.shape.ancestorsOfType(self.shape.getElement(edge), type(self.faces[0]))
+        same = [
+            [i for i in self.numbers.get(f.hashCode(), ()) if self.faces[i].isSame(f)] for f in found
+        ]
+        return ["Face%d" % (numbers[0] + 1) for numbers in same if numbers]
+
+
 def dedupe(items):
     """Keep the first of equal (object, element) entries; items are (key, payload)."""
     seen = set()

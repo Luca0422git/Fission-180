@@ -2189,20 +2189,14 @@ def _with_adjacent_faces(items):
     on them too; a ray through the very edge may miss one of them)."""
     extra = []
     keys = {key for key, _ in items}
+    beside = {}  # {object: core.FacesBeside}
     for (obj_name, short), (row, point) in items:
         if row.kind != "edges" or not filters().allows("faces"):
             continue
         try:
-            shape = row.feature.Shape
-            edge = shape.getElement(short)
-            faces = shape.ancestorsOfType(edge, type(shape.Faces[0]))
-            for face in faces:
-                for i, candidate in enumerate(shape.Faces, start=1):
-                    if candidate.isSame(face):
-                        face_short = "Face%d" % i
-                        break
-                else:
-                    continue
+            if obj_name not in beside:
+                beside[obj_name] = core.FacesBeside(row.feature.Shape)
+            for face_short in beside[obj_name].of(short):
                 if (obj_name, face_short) in keys:
                     continue
                 keys.add((obj_name, face_short))

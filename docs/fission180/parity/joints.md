@@ -583,6 +583,7 @@ The repair also runs while another dialog is open (its own joint is left to it).
 | With contact on, a component that is driven into another moves it when its joints allow it | **Guess**: no source found for how Fusion pushes (its forum advice found is to use motion links and motion studies) | Same, in drags, Drive Joints, animations that play more than the joint alone and motion studies. A part no joint lets go further stops the move, and the dialog says which parts touch |
 | A cam's follower comes back | **Guess** | A joint with a Rest value acts as a spring while contact is on: it goes back as far as what it touches lets it |
 | Parts drawn into each other | **Guess** | Contact cannot count between them: the move says so once ("... already overlap, so contact does not count between them") instead of showing a wrong motion |
+| A big design (its close parts have thousands of faces) | **Guess** | Contact goes by triangles there: each part is read once as triangles no more than 0.025 mm from its faces, and every pair is measured by them, so every pair counts (but those already drawn into each other, which the move names). Parts stop up to 0.054 mm before they touch, never in each other. The same drag ends at the same place, whether the button is held or let go early and however busy the computer is: no clock has a say in it. The first drag after opening the design reads the shapes, told in the busy line ("Moving the parts: finding out which parts are in the way 12 of 90"); the parts come after the pointer when that is done, and let go before that, it is finished first. Drive Joints and studies find it out at their first step |
 
 How (`contact.Bumpers`, asked by `mechanism_core`): where two parts are near each other, the
 places of nearest approach and the way between them are kept as limits that push but never pull;
@@ -591,8 +592,14 @@ Geneva drives, ratchets, cams on parallel axes) the parts' outlines are compared
 (`outline_core.py`: lines and arcs, exact), which takes milliseconds; otherwise the geometry
 kernel measures face against face. Parts that push stand within about 0.01 mm of each other. It is
 shape only: no weight, no friction, no bounce; a part that is pushed stays where it was pushed to.
-Checks: `headless/pushing_check.py` (a pushed block, a Geneva drive's quarter turn for each turn of its crank, a ratchet both
-ways, a cam against its lift, a study), scenario `pushing_contact`.
+In a big design (`Watcher.later`, more than `contact.MANY` faces in parts that stand close) the kernel
+is not asked at all, since nobody can say beforehand how long it takes for two sculpted faces
+(`contact_mesh.py`). A tree of boxes over each part's triangles says which triangles are near each
+other, those are measured, and the way out and how deep parts are in each other come from a skin
+0.15 mm inside each part. Which way a design goes follows from its faces alone.
+Checks: `headless/pushing_check.py` (the same places in a design taken for a big one, the same end
+however the button is held, and a pushed block, a Geneva drive's quarter turn for each turn of its crank, a ratchet both
+ways, a cam against its lift, a study), `unit/test_contact_mesh_core.py`, scenario `pushing_contact`.
 
 ### Motion Link > Link with Same Joint
 
