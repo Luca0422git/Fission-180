@@ -244,6 +244,10 @@ SOURCE_GROUP("Features" FILES ${Features_SRCS})
 SET(Properties_SRCS
     SameShape.cpp  # FISSION180: core-patches.md #49
     SameShape.h
+    InsideOut.cpp  # FISSION180: core-patches.md #51
+    InsideOut.h
+    CopyNames.cpp  # FISSION180: core-patches.md #53
+    CopyNames.h
     PropertyTopoShape.cpp
     PropertyTopoShape.h
     PropertyGeometryList.cpp

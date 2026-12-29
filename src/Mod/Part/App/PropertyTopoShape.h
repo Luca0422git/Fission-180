@@ -67,6 +67,10 @@ public:
      * so nobody is told. Returns whether the two share their shape now.
      */
     bool shareShapeOf(const PropertyPartShape& source);
+    /** FISSION180: the names of the faces, edges and corners of this shape are those of `named` from now on,
+     * which is the same shape (core-patches.md #53). The value does not change, so nobody is told.
+     */
+    void takeNames(const TopoShape& named);
     //@}
 
     /** @name Modification */

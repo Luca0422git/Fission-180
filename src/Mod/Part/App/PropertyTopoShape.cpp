@@ -556,6 +556,12 @@ bool PropertyPartShape::shareShapeOf(const PropertyPartShape& source)
     return true;
 }
 
+void PropertyPartShape::takeNames(const TopoShape& named)
+{
+    _Shape = named;
+    _Ver.clear();  // (named by this program)
+}
+
 void PropertyPartShape::afterRestore()
 {
     if (_Shape.isRestoreFailed()) {
