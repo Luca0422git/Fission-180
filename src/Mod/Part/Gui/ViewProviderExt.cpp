@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <Bnd_Box.hxx>
+#include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <BRepTools.hxx>
 #include <BRepBndLib.hxx>
@@ -30,11 +31,13 @@
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <gp_Trsf.hxx>
+#include <NCollection_DataMap.hxx>
 #include <Precision.hxx>
 #include <Poly_Array1OfTriangle.hxx>
 #include <Poly_Polygon3D.hxx>
 #include <Poly_PolygonOnTriangulation.hxx>
 #include <Poly_Triangulation.hxx>
+#include <Poly_TriangulationParameters.hxx>
 #include <Standard_Version.hxx>
 #include <TColgp_Array1OfDir.hxx>
 #include <TColgp_Array1OfPnt.hxx>
@@ -42,6 +45,7 @@
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
+#include <TopoDS_Compound.hxx>
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Shape.hxx>
@@ -50,7 +54,12 @@
 
 #include <QAction>
 #include <QMenu>
+#include <algorithm>
+#include <cmath>
 #include <sstream>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 #include <Inventor/SoPickedPoint.h>
 #include <Inventor/details/SoFaceDetail.h>
@@ -1043,6 +1052,151 @@ void ViewProviderPartExt::unsetEdit(int ModNum)
     }
 }
 
+// FISSION180: triangles that are there and right are kept (docs/fission180/core-patches.md #38). Every
+// drawing of a shape threw all its triangles away and made them again: for a body right after its tip,
+// for a shape put back by Undo, for all the faces that a step did not touch.
+namespace
+{
+
+struct FaceTriangles
+{
+    TopoDS_Face face;
+    bool good = false;
+};
+
+// for each edge the faces it bounds
+using FacesOfEdges = NCollection_DataMap<const Standard_Transient*, std::vector<std::size_t>>;
+
+// Are these the triangles that BRepMesh would make? The angle must be the one asked for, and the deflection
+// within a tenth of it: OpenCASCADE's own rule (BRepMesh_Deflection::IsConsistent). It is measured on the
+// shape's box, and that differs a little between a shape with and without triangles.
+bool isMeshedFor(const Handle(Poly_Triangulation) & mesh, const IMeshTools_Parameters& params)
+{
+    if (mesh.IsNull() || !mesh->HasGeometry()) {
+        return false;
+    }
+    const Handle(Poly_TriangulationParameters)& made = mesh->Parameters();
+    return !made.IsNull() && made->HasDeflection() && made->HasAngle()
+        && std::abs(made->Angle() - params.Angle) < Precision::Angular()
+        && made->Deflection() < 1.1 * params.Deflection
+        && made->Deflection() > 0.9 * params.Deflection;
+}
+
+// Looks which faces of the shape can be drawn with the triangles they have: right for the parameters (when
+// there are any: triangles just made are right), with a line of points on each edge, and as many points there
+// as the face on the other side has (else there would be a gap). False for a shape with edges that belong to
+// no face.
+bool checkTriangles(
+    const TopoDS_Shape& shape,
+    const IMeshTools_Parameters* params,
+    std::vector<FaceTriangles>& faces,
+    FacesOfEdges& facesOfEdges
+)
+{
+    faces.clear();
+    facesOfEdges.Clear();
+    if (TopExp_Explorer(shape, TopAbs_EDGE, TopAbs_FACE).More()) {
+        return false;
+    }
+    std::unordered_set<const Standard_Transient*> seen;
+    std::vector<std::size_t> gaps;
+    NCollection_DataMap<const Standard_Transient*, std::pair<int, std::size_t>> points;
+    for (TopExp_Explorer xpFace(shape, TopAbs_FACE); xpFace.More(); xpFace.Next()) {
+        FaceTriangles item;
+        item.face = TopoDS::Face(xpFace.Current());
+        if (!seen.insert(item.face.TShape().get()).second) {
+            continue;
+        }
+        TopLoc_Location loc;
+        const Handle(Poly_Triangulation) mesh = BRep_Tool::Triangulation(item.face, loc);
+        item.good = params && BRep_Tool::IsGeometric(item.face) ? isMeshedFor(mesh, *params)
+                                                                : !mesh.IsNull();
+        const std::size_t index = faces.size();
+        for (TopExp_Explorer xpEdge(item.face, TopAbs_EDGE); xpEdge.More(); xpEdge.Next()) {
+            const TopoDS_Edge& edge = TopoDS::Edge(xpEdge.Current());
+            const Standard_Transient* key = edge.TShape().get();
+            std::vector<std::size_t>* list = facesOfEdges.ChangeSeek(key);
+            if (!list) {
+                list = facesOfEdges.Bound(key, std::vector<std::size_t>());
+            }
+            if (list->empty() || list->back() != index) {
+                list->push_back(index);
+            }
+            if (!item.good || edge.Orientation() == TopAbs_EXTERNAL) {
+                continue;
+            }
+            const Handle(Poly_PolygonOnTriangulation)& line
+                = BRep_Tool::PolygonOnTriangulation(edge, mesh, loc);
+            if (line.IsNull()) {
+                item.good = false;
+                continue;
+            }
+            if (const std::pair<int, std::size_t>* other = points.Seek(key)) {
+                if (other->first != line->NbNodes()) {
+                    item.good = false;
+                    gaps.push_back(other->second);
+                }
+            }
+            else {
+                points.Bind(key, std::make_pair(line->NbNodes(), index));
+            }
+        }
+        faces.push_back(item);
+    }
+    for (std::size_t index : gaps) {
+        faces[index].good = false;
+    }
+    return true;
+}
+
+// Triangles for the faces that have none or others than asked for. False when all are to be made.
+bool meshWhatIsMissing(const TopoDS_Shape& shape, const IMeshTools_Parameters& params)
+{
+    std::vector<FaceTriangles> faces;
+    FacesOfEdges facesOfEdges;
+    if (!checkTriangles(shape, &params, faces, facesOfEdges)) {
+        return false;
+    }
+    BRep_Builder builder;
+    TopoDS_Compound missing;
+    TopoDS_Compound around;
+    builder.MakeCompound(missing);
+    builder.MakeCompound(around);
+    std::vector<bool> isAround(faces.size(), false);
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < faces.size(); ++i) {
+        if (faces[i].good) {
+            continue;
+        }
+        ++count;
+        builder.Add(missing, faces[i].face);
+        isAround[i] = true;
+        for (TopExp_Explorer xp(faces[i].face, TopAbs_EDGE); xp.More(); xp.Next()) {
+            for (std::size_t other : facesOfEdges.Find(xp.Current().TShape().get())) {
+                isAround[other] = true;
+            }
+        }
+    }
+    if (count == 0) {
+        return true;
+    }
+    if (2 * count >= faces.size()) {
+        return false;
+    }
+    // with the faces beside them, whose points along the shared edges are taken over
+    for (std::size_t i = 0; i < faces.size(); ++i) {
+        if (isAround[i]) {
+            builder.Add(around, faces[i].face);
+        }
+    }
+    BRepTools::Clean(missing);
+    BRepMesh_IncrementalMesh(around, params);
+    checkTriangles(shape, nullptr, faces, facesOfEdges);
+    return std::all_of(faces.begin(), faces.end(), [](const FaceTriangles& item) { return item.good; });
+}
+
+}  // namespace
+
 void ViewProviderPartExt::setupCoinGeometry(
     TopoDS_Shape shape,
     SoCoordinate3* coords,
@@ -1099,14 +1253,17 @@ void ViewProviderPartExt::setupCoinGeometry(
     meshParams.InParallel = Standard_True;
     meshParams.AllowQualityDecrease = Standard_True;
 
-    // Clear triangulation and PCurves from geometry which can slow down the process
+    // FISSION180: only what is missing, when some of the triangles are there (core-patches.md #38)
+    if (!meshWhatIsMissing(shape, meshParams)) {
+        // Clear triangulation and PCurves from geometry which can slow down the process
 #if OCC_VERSION_HEX < 0x070600
-    BRepTools::Clean(shape);
+        BRepTools::Clean(shape);
 #else
-    BRepTools::Clean(shape, Standard_True);
+        BRepTools::Clean(shape, Standard_True);
 #endif
 
-    BRepMesh_IncrementalMesh(shape, meshParams);
+        BRepMesh_IncrementalMesh(shape, meshParams);
+    }
 
     // We must reset the location here because the transformation data
     // are set in the placement property

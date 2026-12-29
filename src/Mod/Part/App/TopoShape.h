@@ -1704,6 +1704,12 @@ public:
     /** FISSION180: the sub-shapes taken from now on get their names anew: to be called after names were
      * added to a shape whose sub-shapes may have been taken before (core-patches.md #41) */
     void forgetSubShapeNames();
+    /** FISSION180: the sub-shapes taken from now on get their names from this shape's map, also after the
+     * cache was cleared (core-patches.md #41) */
+    void shareNamesWithSubShapes();
+    /** FISSION180: to be called before a shape gets other names: the shape it was taken from, and copies of
+     * it, keep theirs (core-patches.md #41) */
+    void keepNamesToItself();
 
     std::vector<Data::IndexedName> getHigherElements(
         const char* element,

@@ -172,6 +172,24 @@ void TopoShape::forgetSubShapeNames()
     }
 }
 
+void TopoShape::keepNamesToItself()
+{
+    forgetSubShapeNames();
+    flushElementMap();
+    initCache(1);
+    shareNamesWithSubShapes();
+}
+
+void TopoShape::shareNamesWithSubShapes()
+{
+    const auto& names = elementMap(false);
+    if (names && _cache && _cache->cachedElementMap != names) {
+        forgetSubShapeNames();
+        _cache->cachedElementMap = names;
+        _cache->subLocation.Identity();
+    }
+}
+
 void TopoShape::flushElementMap() const
 {
     initCache();
