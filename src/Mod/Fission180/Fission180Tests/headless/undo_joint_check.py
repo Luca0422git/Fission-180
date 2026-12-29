@@ -183,8 +183,9 @@ def new_body():
     App.closeDocument(doc.Name)
 
 
-def out_of_date_before():
-    """Something was out of date before the change (a file saved so): its undo computes only that again."""
+def out_of_date_before(all_along=False):
+    """Something was out of date before the change (a file saved so): its undo computes only that again.
+    `all_along`: it still is after the change, and the change noted on a body that it was hidden."""
     from fission180 import undo_fast
 
     doc = App.newDocument("Stale")
@@ -192,13 +193,23 @@ def out_of_date_before():
     made = []
     for name in ("Plate", "Knob"):
         body = doc.addObject("PartDesign::Body", name)
+        body.addProperty("App::PropertyBool", "Fission180RolledHidden")
         made.append((body, body.newObject("PartDesign::AdditiveBox", name + "Box")))
+    part = doc.addObject("App::Part", "Lid")
+    joints = doc.addObject("Assembly::AssemblyObject", "Assembly")
     doc.recompute()
+    joints.purgeTouched()
     (plate, box), (knob, knob_box) = made
     knob_box.Length = 30  # (not computed)
     with step(doc, "the plate longer"):
         box.Length = 25
-        doc.recompute()
+        if all_along:
+            knob.Fission180RolledHidden = True
+            part.Label2 = "seen"
+            doc.recompute([box, plate])
+            joints.touch()
+        else:
+            doc.recompute()
 
     class Built:
         names = []
@@ -214,7 +225,8 @@ def out_of_date_before():
             del built.names[:]
             getattr(doc, tool)()
             fast = undo_fast.settle_without_rebuild(doc)
-            _print(fast and undo_fast.stats["skipped"] == before + 1, "%s, something was out of date: no rebuild" % tool)
+            _print(fast and undo_fast.stats["skipped"] == before + 1, "%s, something was out of date: no rebuild" % tool,
+                   undo_fast.ledger(doc.Name).decision)
             _print(not {"Plate", "PlateBox"} & set(built.names), "...the plate is not built again", built.names)
             _print(abs(plate.Shape.Volume - volume) < 1e-6, "...it is as it was", plate.Shape.Volume)
             _print(abs(knob.Shape.Volume - 3000) < 1e-6, "...and what was out of date is right", knob.Shape.Volume)
@@ -317,5 +329,6 @@ def main():
     red()
     new_body()
     out_of_date_before()
+    out_of_date_before(all_along=True)
     lying()
     print("\nundo joint check done %d" % _count[0], flush=True)

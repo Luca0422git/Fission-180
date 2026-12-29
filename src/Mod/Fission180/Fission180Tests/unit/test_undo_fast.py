@@ -94,6 +94,26 @@ class LedgerTest(unittest.TestCase):
         redo(led)
         self.assertIn("not up to date when the transaction ended", led.why_not(TOUCHED))
 
+    def test_what_was_out_of_date_at_the_end_is_computed_after_the_redo(self):
+        led = Ledger()
+        led.opened(True)
+        led.committed(False, 1, dirty=["Lid"])
+        undo(led)
+        led.restored = {"Pad", "Fillet", "Body"}
+        self.assertEqual(led.redone(1)["again"], {"Lid"})
+        self.assertEqual(led.why_not(TOUCHED + [("Lid", False, False)]), "")
+
+    def test_a_note_about_an_object_needs_no_shape_put_back(self):
+        led = Ledger()
+        edit(led)
+        led.begins(lambda name: True)
+        led.put_back("Sketch", False)  # (that it was hidden)
+        led.put_back("Box", False)
+        led.put_back("Box", True)
+        undo(led)
+        self.assertEqual(led.why_not(TOUCHED + [("Sketch", True, False)]), "")
+        self.assertIn("Box was not put back", led.why_not(TOUCHED + [("Box", True, False)]))
+
     def test_a_touched_object_whose_shape_was_not_put_back(self):
         led = Ledger()
         edit(led)
