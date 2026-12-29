@@ -7,6 +7,7 @@ import math
 import random
 
 import FreeCAD as App
+import Mesh
 import Part
 
 DONE = [0]
@@ -146,6 +147,107 @@ def _nearest_faces():
     check("one body inside the other: 0", inside["distance"] < 1e-9, inside)
 
 
+def _printing():
+    """check_print: the kernel is not asked whether each edge of a ceiling is held, and a wall is measured
+    against the triangles near it, with the same answers."""
+    import numpy as np
+
+    from fission180.ai import print_facts
+
+    # a block with slots of many widths cut into its side, holes and a ledge: ceilings held on two sides or on one
+    block = Part.makeBox(80, 30, 40)
+    cuts = [Part.makeBox(4 + 3 * k, 30, 4, V(-1 if k == 3 else 6 + 18 * k, 0, 6 + 7 * k)) for k in range(4)]
+    cuts += [Part.makeCylinder(3, 12, V(12 + 14 * k, 15, 40), V(0, 0, -1)) for k in range(4)]
+    cuts.append(Part.makeBox(30, 30, 0.6, V(40, 0, 38.8)))  # (leaves a wall of 0.6 mm over it)
+    body = block.cut(cuts).Solids[0]
+    up = V(0, 0, 1)
+    skin = print_facts.Skin(body)
+    wrong, places, asked = [], 0, []
+
+    class Counted:
+        def isInside(self, *args):
+            asked.append(args)
+            return body.isInside(*args)
+
+    skin.shape = Counted()
+    for i, face in enumerate(skin.faces, start=1):
+        if face.Surface.TypeId != "Part::GeomPlane" or face.normalAt(0, 0).z > -0.99:
+            continue
+        for edge in face.OuterWire.OrderedEdges:
+            t = sum(edge.ParameterRange) / 2
+            out = edge.tangentAt(t).cross(up).normalize() * (1 if edge.Orientation == "Reversed" else -1)
+            point = edge.valueAt(t)
+            places += 1
+            if skin._held(i, up, point, out, edge, t) != body.isInside(point + out * 0.05 - up * 0.05, 1e-6, True):
+                wrong.append((i, tuple(point)))
+    check("what holds a ceiling is told by the faces beside it", places > 20 and not wrong, (places, wrong))
+    check("... without asking the kernel", not asked, len(asked))
+    asked.clear()
+    for way in print_facts.WAYS * 2:
+        skin.supports(way[1], 45.0)
+    check("... six ways up, twice", len(asked) < 6, len(asked))
+    skin.supports((0, 0, 1), 45.0)
+    check("... the slots print as bridges", len(skin.bridges) >= 3, skin.bridges)
+    found = skin.thin(0.8)
+    check("the thin wall is found", found and abs(found[0] - 0.6) < 0.002, found)
+    check("... a wall as thick as asked is not thin", skin.thin(0.6) is None, skin.thin(0.6))
+
+    dice = np.random.default_rng(3)
+    corners = dice.uniform(-10, 10, (400, 1, 3)) + dice.uniform(-3, 3, (400, 3, 3))
+    starts, ways = dice.uniform(-10, 10, (300, 3)), dice.normal(size=(300, 3))
+    ways /= np.linalg.norm(ways, axis=1)[:, None]
+    together, print_facts.TOGETHER = print_facts.TOGETHER, 50
+    try:
+        far, met = print_facts.nearest(starts, ways, corners, 6.0)
+    finally:
+        print_facts.TOGETHER = together
+    whole, _met = print_facts.nearest(starts, ways, corners, 6.0)
+    hits = np.isfinite(far)
+    mesh = Mesh.Mesh([[tuple(p) for p in tri] for tri in corners])
+    off = 0
+    for n in range(len(starts)):
+        seen = mesh.foraminate(tuple(starts[n]), tuple(ways[n]))
+        along = [float((np.array(hit) - starts[n]) @ ways[n]) for hit in seen.values()]
+        along = [x for x in along if print_facts.SKIN < x <= 6.0]
+        off += abs(min(along, default=99.0) - (far[n] if hits[n] else 99.0)) > 1e-4
+    check("rays meet the nearest triangle", hits.sum() > 50 and not off, (int(hits.sum()), off))
+    check("... in small groups as all at once", np.array_equal(far, whole))
+
+
+def _places_of_steps():
+    """where_words.spot: where a step went is worked out once, and again when something it is built on changes."""
+    from fission180 import doc_epoch
+    from fission180.ai import where_words
+
+    doc_epoch.install()
+    doc = App.newDocument("Spots")
+    boxes = []
+    for k in range(4):
+        if k in (0, 2):
+            body = doc.addObject("PartDesign::Body", "Body")
+        box = doc.addObject("PartDesign::AdditiveBox" if k < 3 else "PartDesign::SubtractiveBox", "Box%d" % k)
+        body.addObject(box)
+        box.Length, box.Width, box.Height = 20 + k, 20 - k, 10
+        boxes.append(box)
+    doc.recompute()
+    spot, asked = where_words._spot, []
+    where_words._spot = lambda obj: asked.append(obj.Name) or spot(obj)
+    try:
+        first = [where_words.spot(b) for b in boxes]
+        again = [where_words.spot(b) for b in boxes]
+        check("where a step went is worked out once", asked == [b.Name for b in boxes] and first == again, asked)
+        asked.clear()
+        boxes[1].Length = 50
+        doc.recompute()
+        now = [where_words.spot(b) for b in boxes]
+        check("... again after a change", boxes[1].Name in asked and now[1] != first[1] and "50" in now[1], (asked, now))
+        check("... of the steps it can reach", not {boxes[2].Name, boxes[3].Name} & set(asked), asked)
+        check("... and always right", now == [where_words.person_units.sentences(spot(b), ("mm", 1.0)) for b in boxes], now)
+    finally:
+        where_words._spot = spot
+        App.closeDocument(doc.Name)
+
+
 def _readout():
     """The read-out at the corner of the view measures only what it shows, a piece at a time."""
     from fission180 import mass_exact, measure, measure_outside
@@ -198,7 +300,7 @@ def _readout():
 
 
 def main():
-    for part in (_outline_of_many_places, _nearest_faces, _readout):
+    for part in (_outline_of_many_places, _nearest_faces, _printing, _places_of_steps, _readout):
         try:
             part()
         except Exception as exc:
