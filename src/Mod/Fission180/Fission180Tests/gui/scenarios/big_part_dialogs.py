@@ -12,6 +12,7 @@ hunt of 2026-12-21). What is checked is the work done, not seconds.
      200 were, 3 s before the dialog opened); a look further down gets its picture when it is
      scrolled to.
   D  a click on the plate remembers its corners: the next click does not read them again.
+  E  Unstitch of a part of a dozen faces: they become bodies at OK too, not while the dialog opens; Undo.
 """
 
 import FreeCAD as App
@@ -145,8 +146,41 @@ def d_clicks():
     h.check("D: idle again", QtWidgets.QApplication.activeModalWidget() is None)
 
 
+def e_small_part():
+    from Fission180Tests.golden.builder import Builder
+
+    b = S["b"] = Builder(App.newDocument("Small"))
+    b.run({"op": "sketch", "id": "s1", "plane": "XY",
+           "geometry": [{"rect": [0, 0, 40, 20]}] + [{"circle": [5 + 5 * i, 10, 1]} for i in range(6)]})
+    b.run({"op": "extrude", "id": "e1", "profile": "s1", "distance": 8})
+    S["faces"] = len(b.body.Tip.Shape.Faces)
+    h.check("E: a part of 12 faces", S["faces"] == 12, S["faces"])
+    h.fit()
+    open_unstitch()
+
+
+def e_not_yet():
+    p = panel()
+    h.check("E: every face is picked", len(p.picks["faces"]) == 12, len(p.picks["faces"]))
+    h.check("E: no body made yet", len(bodies()) == 1, len(bodies()))
+    text = p.info.text()
+    h.check("E: the dialog says so, and not that it takes minutes", "12 faces" in text and "minutes" not in text, text)
+    h.task_button("OK")
+
+
+e_not_yet.done = lambda: panel() is None
+
+
+def e_made():
+    h.check("E: OK makes them", len([b for b in bodies() if b.Shape.Faces]) >= 12, len(bodies()))
+    Gui.runCommand("Std_Undo")
+    h.settle("Undo")
+    h.check("E: one Undo takes them back", len(bodies()) == 1, len(bodies()))
+
+
 h.run(
     "big_part_dialogs",
-    [setup, open_unstitch, a_all_faces, a_after, open_unstitch, b_one_face, b_undo, c_appearance, d_clicks],
+    [setup, open_unstitch, a_all_faces, a_after, open_unstitch, b_one_face, b_undo, c_appearance, d_clicks]
+    + [e_small_part, e_not_yet, e_made],
     paced_by="state",
 )

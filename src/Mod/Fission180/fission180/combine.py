@@ -190,7 +190,7 @@ class CombineFeature:
 
 def combine_shapes(base, tools, operation):
     """The solids of target `base` combined with the `tools` (all in design coordinates)."""
-    from . import boolean_guard
+    from . import boolean_guard, shape_checks
 
     if operation not in OPERATIONS:
         raise CombineError("Unknown operation %r." % operation)
@@ -210,7 +210,7 @@ def combine_shapes(base, tools, operation):
                 "that overlap the target body."
             )
         raise CombineError("Cut would leave nothing of the target body.")
-    if not result.isValid():
+    if not shape_checks.is_valid(result):  # (the guard may just have asked)
         try:
             result.fix(1e-7, 1e-7, 1e-7)
         except Exception:

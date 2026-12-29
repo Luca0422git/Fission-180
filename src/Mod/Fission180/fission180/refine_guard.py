@@ -5,7 +5,7 @@ takes the wrong turn at the touching point, and the solid has a fault in it: rig
 file fail on it. Such a step keeps its pieces instead. Looked at right after each compute of an Extrude of several
 areas, before the steps that stand on it are computed. No Qt."""
 
-from . import shape_checks
+from . import shape_checks, shape_read
 
 KINDS = ("PartDesign::Pad", "PartDesign::Pocket")
 _busy = set()
@@ -24,9 +24,9 @@ def _new_faces_sound(shape, base):
 
 def _look_of(face):
     """The same for a face the step left alone: its box, the length and number of its edges."""
-    box = face.BoundBox
-    sizes = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax, face.Length)
-    return tuple(round(size, 5) for size in sizes) + (face.countElement("Edge"),)
+    box = shape_read.of("BoundBox")(face)
+    sizes = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax, shape_read.of("Length", "Face")(face))
+    return tuple(round(size, 5) for size in sizes) + (shape_read.of("countElement")(face, "Edge"),)
 
 
 def _several_areas(obj):

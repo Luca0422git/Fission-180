@@ -16,7 +16,7 @@ import time
 
 import FreeCAD as App
 
-from . import profile_pick, warn
+from . import drawn_look, profile_pick, warn
 from .compat import QtCore
 from .neon_scene_core import Live
 
@@ -31,7 +31,7 @@ def tessellate(shape, fine=0.004):
     """(points, triangles as index triples) of a shape's faces."""
     try:
         size = max(shape.BoundBox.DiagonalLength, 1.0)
-        points, facets = shape.tessellate(size * fine)
+        points, facets = drawn_look.triangles(shape, size * fine)
         return [App.Vector(p) for p in points], [tuple(f) for f in facets]
     except Exception:
         return [], []

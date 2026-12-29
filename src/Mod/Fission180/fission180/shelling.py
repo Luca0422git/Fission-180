@@ -45,7 +45,7 @@ import numpy as np
 from . import kernel_offset
 from . import edge_faces, edge_kind
 from . import flat_faces
-from . import face_facts, merge_faces, near_faces, shape_checks
+from . import face_facts, inside_solid, merge_faces, near_faces, shape_checks
 
 NATIVE = "PartDesign::Thickness"
 FP_TYPE = "PartDesign::FeaturePython"
@@ -621,9 +621,10 @@ def _each_spot(face, places=FILL_SPOTS):
     edges takes the kernel a millisecond)."""
     try:
         u0, u1, v0, v1 = face.ParameterRange
+        domain = inside_solid.Domain(face)
         for a, b in places:
             u, v = u0 + (u1 - u0) * a, v0 + (v1 - v0) * b
-            if face.isPartOfDomain(u, v):
+            if domain.holds(u, v):
                 normal = face.normalAt(u, v)
                 if normal.Length > 0.5:
                     yield face.valueAt(u, v), normal.normalize()

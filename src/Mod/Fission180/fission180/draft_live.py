@@ -25,7 +25,7 @@ Pull's, Shell's and Extrude's too (live_shapes.py).
 import math
 
 from . import draft_live_core as core
-from . import edge_kind, live_stop
+from . import drawn_look, edge_kind, live_stop
 
 try:  # FreeCAD ships numpy; the plain loop is the fallback
     import numpy as _np
@@ -278,7 +278,7 @@ class Picture:
                 if length < 1e-9 or abs(core.dot(core.scale(d, 1.0 / length), self.pull)) < 1e-6:
                     continue  # a top / bottom edge: nothing beside it moves across
                 sides.append((a, core.scale(d, 1.0 / length), length, others))
-            points, triangles = face.tessellate(self.deflection)
+            points, triangles = drawn_look.triangles(face, self.deflection)
             base = len(self.points)
             heights = []
             for q in points:

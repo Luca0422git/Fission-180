@@ -220,13 +220,23 @@ def hidden():
     h.settle("Design Advice to follow the last input")
     h.check("the eye hides it", not s["analysis"].ViewObject.Visibility)
     h.check("nothing drawn", not s["analysis"].ViewObject.Proxy.drawn)
+    from fission180 import plastic_advice_ui as ui
+
+    # drawn a moment's work at a time (here: one face), so that a big design does not hold the window
+    s["draw"], ui.DRAW_S, s["turns"] = ui.DRAW_S, -1.0, []
+    s["on"] = on = ui.ViewProviderDesignAdvice._draw_on
+    ui.ViewProviderDesignAdvice._draw_on = lambda *args: s["turns"].append(1) or on(*args)
     ps.click_eye("Design Advice1")
 
 
 def shown_again():
     h.settle("Design Advice to follow the last input")
+    from fission180 import plastic_advice_ui as ui
+
+    ui.DRAW_S, ui.ViewProviderDesignAdvice._draw_on = s["draw"], s["on"]
     h.check("the eye shows it again", s["analysis"].ViewObject.Visibility)
     h.check("drawn again", len(s["analysis"].ViewObject.Proxy.drawn) == 2)
+    h.check("in small pieces", len(s["turns"]) > 10, len(s["turns"]))
     ps.tl.double_click_row("Design Advice1")
 
 

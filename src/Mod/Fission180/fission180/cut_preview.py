@@ -11,6 +11,7 @@ nothing can stay behind after OK or Cancel. Mouse clicks go through them (they c
 picked).
 """
 import FreeCADGui as Gui
+from . import drawn_look
 from .neon_scene_core import Live
 
 NAME = "Fission180CutPreview"
@@ -58,7 +59,7 @@ def _mesh_node(coin, shape, name, color, glow, transparency, edge, shared=None):
         coords, faces, outline = shared["coords"], shared["faces"], shared["outline"]
     else:
         size = max(shape.BoundBox.DiagonalLength, 1e-3)
-        points, triangles = shape.tessellate(max(0.002 * size, 0.005))
+        points, triangles = drawn_look.triangles(shape, max(0.002 * size, 0.005))
         coords = coin.SoCoordinate3()
         coords.point.setValues(0, len(points), [(p.x, p.y, p.z) for p in points])
         faces = coin.SoIndexedFaceSet()
