@@ -27,7 +27,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, sketch_panel_buttons, text, theme, ui_icon_path, warn
+from . import change_log, commands, log, sketch_panel_buttons, text, theme, ui_icon_path, warn
 from . import transactions
 from . import text_core as core
 from .compat import QtCore, QtWidgets
@@ -1927,8 +1927,7 @@ class _AppObserver:
     def slotDeletedObject(self, obj):
         try:
             if obj.TypeId == "Sketcher::SketchObject":
-                doc = obj.Document.Name
-                QtCore.QTimer.singleShot(0, lambda: remove_orphans(doc))
+                _orphans_soon(obj.Document.Name)
         except Exception:
             pass
         self._texts_changed()
@@ -2035,6 +2034,23 @@ def sync_all():
         pass
 
 
+_orphans_due = set()  # designs that are looked through for texts without a sketch in a moment
+
+
+def _orphans_soon(doc_name):
+    """remove_orphans in a moment, once for all sketches deleted together (the Undo of a paste
+    takes away hundreds)."""
+    if doc_name in _orphans_due:
+        return
+    _orphans_due.add(doc_name)
+
+    def look():
+        _orphans_due.discard(doc_name)
+        remove_orphans(doc_name)
+
+    QtCore.QTimer.singleShot(0, look)
+
+
 def remove_orphans(doc_name, tries=0):
     """Texts whose sketch was deleted (by FreeCAD's own Delete; Fission 180's takes them along)
     go too, as their own undo step, like the copies of a deleted pattern."""
@@ -2049,7 +2065,8 @@ def remove_orphans(doc_name, tries=0):
             if tries < 50:
                 QtCore.QTimer.singleShot(100, lambda: remove_orphans(doc_name, tries + 1))
             return
-        lost = [o for o in doc.Objects if text.is_text(o) and o.Sketch is None]
+        texts = change_log.of_kind(doc, text.KIND, text.TYPE)
+        lost = [o for o in texts if text.is_text(o) and o.Sketch is None]
         if not lost:
             return
         doc.openTransaction("Delete texts of a deleted sketch")
