@@ -77,6 +77,12 @@ def _fission180_startup():
         menu_leftovers.install()
     except Exception as exc:
         FreeCAD.Console.PrintWarning("[Fission 180] old menus: %s\n" % exc)
+    try:  # each step as text into the Python console only while that panel is open
+        from fission180 import console_echo
+
+        console_echo.install()
+    except Exception as exc:
+        FreeCAD.Console.PrintWarning("[Fission 180] the Python console's text: %s\n" % exc)
 
 
 # Python's garbage collector on the window's thread only: run on a worker thread it could
