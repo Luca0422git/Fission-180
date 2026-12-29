@@ -289,9 +289,8 @@ def _elsewhere(doc):
 
 def _walk(name, build, count, way=None):
     """One design taken along the way: its facts after each step, and more about each."""
-    from fission180 import configurations
+    from fission180 import configurations, edit_marker, joints, undo_fast
     from fission180 import timeline_ops as ops
-    from fission180 import undo_fast
 
     doc = build(name)
     other = _elsewhere(doc)
@@ -299,10 +298,12 @@ def _walk(name, build, count, way=None):
     rows = len(configurations.load(doc)["rows"]) if configurations.is_configured(doc) else 0
     way = way or _way(count, len(ops.timeline(doc, deps=False).items), rows)
     for step in way:
+        waited = bool(edit_marker._to_compute(doc))
         with _Computed() as made:
             still = _go(doc, step)
+        told.append((still, made.names, undo_fast._dirty(doc), waited))
+        joints.after_rebuild(doc)  # (as the window does a moment later: a joint finds its face again, parts follow)
         facts.append(_facts(doc))
-        told.append((still, made.names, undo_fast._dirty(doc)))
         if other is not None:  # (FreeCAD marks what shows a part in another design; the person computes that one)
             other.recompute()
             facts[-1].update({("elsewhere",) + key: fact for key, fact in _facts(other).items()})
@@ -326,7 +327,9 @@ def _check_both_ways(build, count, red, less):
     _print(not built, "Undo and Redo build nothing that they did not build before", built)
     waits = [(n, way[n], told[n][2]) for n in range(len(way)) if way[n][0] == "roll" and told[n][2]]
     _print(not waits, "the marker leaves nothing to compute", waits)
-    rolls = [n for n in range(len(way)) if way[n][0] == "roll"]
+    # (all of it is computed as before when something waited before the marker moved)
+    rolls = [n for n in range(len(way)) if way[n][0] == "roll" and not told[n][3] and not told_whole[n][3]]
+    print("rolls with nothing waiting: %d of %d" % (len(rolls), sum(step[0] == "roll" for step in way)))
     if any(key[0] == "elsewhere" for key in quick[-1]):
         _print(len({str(of.get(("elsewhere", "Taken", "Shape"))) for of in quick[1:]}) > 2, "the other design followed", 0)
     made = [sum(len(of[n][1]) for n in rolls) for of in (told, told_whole)]
