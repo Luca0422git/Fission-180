@@ -15,6 +15,7 @@ poles lie within 1e-12 mm of one plane, so a B-spline face is judged by its pole
   surface(face)    plane_of(face) for a flat face, else face.Surface
   kind(face)       "Plane" for a flat face, else the surface's class name
   type_id(face)    "Part::GeomPlane" for a flat face, else the surface's TypeId
+  near_number(...) the flat face at a point, looked for from the number it has in another step
 
 A Plane made for a B-spline face has its own parameters: read a point's (u, v) on the face
 with face.Surface.parameter, not with this plane's.
@@ -174,3 +175,40 @@ def as_planes(shape):
         if (a.CenterOfMass - b.CenterOfMass).Length > 1e-6:
             return None
     return out
+
+
+NEAR = 24  # so many numbers on either side: a step before has a few faces less, or other ones in between
+EDGE = 1e-4  # mm: what hole.base_face_at counts as on a face
+
+
+def near_number(shape, name, point, normal):
+    """"FaceN" of `shape`: the flat face that holds `point` and looks along `normal`, looked for from the number in
+    `name` outwards: the one hole.base_face_at finds. None says nothing: not near that number, or not beyond doubt (at
+    an edge of the face, the rim of a hole in it too, a neighbour holds the point as well): search then. Asking all
+    faces of every step before took 0.7 s of the first Create Sketch in a big design."""
+    try:
+        return _near_number(shape, int(name[4:]), point, normal)
+    except Exception:
+        return None
+
+
+def _near_number(shape, start, point, normal):
+    import Part
+
+    count, vertex = shape.countElement("Face"), Part.Vertex(point)
+    for away in range(NEAR + 1):
+        for number in sorted({start - away, start + away}):
+            if not 1 <= number <= count:
+                continue
+            face = shape.getElement("Face%d" % number)
+            plane = plane_of(face)
+            if plane is None or abs((point - plane.Position).dot(plane.Axis)) > FLAT:
+                continue
+            if abs(plane.Axis.dot(normal)) < 1.0 - 1e-9 or face.distToShape(vertex)[0] > FLAT:
+                continue
+            u, v = face.Surface.parameter(point)
+            if face.normalAt(u, v).dot(normal) < 1.0 - 1e-9:
+                continue
+            inside = Part.Compound(face.Wires).distToShape(vertex)[0] > EDGE
+            return "Face%d" % number if inside else None
+    return None
