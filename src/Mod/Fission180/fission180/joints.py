@@ -25,7 +25,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges
+from . import bodies, change_log, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges
 from . import taken_over, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
@@ -5421,8 +5421,17 @@ def forget_places(doc, name):
         _set_json(obj, prop, stored)
 
 
+# What the menus ask of a design again and again (which of their tools are grey): kept until something in it
+# changes. A part that moves is such a change.
+_ASKED = change_log.Once(errors=False, eyes=False)
+
+
 def positions_dirty(doc, tol=1e-6):
     """True when a part stands elsewhere than the last capture / the joints put it."""
+    return _ASKED.ask(doc, lambda: _moved_since(doc, tol), ("moved", tol))
+
+
+def _moved_since(doc, tol):
     stored = last_positions(doc)
     if not stored:
         return False
@@ -5430,11 +5439,41 @@ def positions_dirty(doc, tol=1e-6):
         if name == ANGLES_KEY:
             continue
         obj = doc.getObject(name)
-        if obj is None or not is_part(obj):
+        if obj is None or obj.Placement.isSame(_plc_from_list(values), tol):
             continue
-        if not obj.Placement.isSame(_plc_from_list(values), tol):
+        if is_part(obj):
             return True
     return False
+
+
+def have_motion(doc, at_least=1):
+    """True when the design has so many joints with a motion (Revolute, Slider...), counted only that far."""
+
+    def count():
+        found = 0
+        for obj in _python_objects(doc):
+            if is_joint(obj) and fusion_type(obj) != "rigid":
+                found += 1
+                if found >= at_least:
+                    return True
+        return False
+
+    return _ASKED.ask(doc, count, ("motion", at_least))
+
+
+def have_parts(doc, at_least):
+    """True when the design has so many parts, counted only that far."""
+
+    def count():
+        found = 0
+        for obj in doc.Objects:
+            if is_part(obj):
+                found += 1
+                if found >= at_least:
+                    return True
+        return False
+
+    return _ASKED.ask(doc, count, ("parts", at_least))
 
 
 class PositionProxy:
