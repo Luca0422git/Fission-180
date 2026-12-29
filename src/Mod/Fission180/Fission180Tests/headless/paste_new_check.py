@@ -1,0 +1,203 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Paste New makes a component of its own, in real FreeCAD without a window (2026-12-29).
+
+    freecadcmd -c "from Fission180Tests.headless import paste_new_check as c; c.main()"
+
+  independent  a component whose Combine cuts with another body of it, and whose pattern copies two of its
+               bodies: nothing in the copy names or uses the first one, and what is done to the first one
+               leaves the copy as it is
+  outside      a Combine that cuts with a body of another component: the copy cuts with that body too
+  origins      a joint origin sits on the copy's own body, with joints in the design and without
+  once         the copy's steps are computed once, not again by what looks after a recompute
+
+Prints "paste new ok|BAD <what>", then "paste new done <n>"."""
+
+import FreeCAD as App
+
+V = App.Vector
+_count = [0]
+TEXTS = ("App::PropertyString", "App::PropertyStringList", "App::PropertyMap")
+
+
+def check(ok, what, detail=""):
+    _count[0] += 1
+    print("paste new %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True)
+
+
+def near(a, b):
+    return abs(a - b) < 1e-6 * max(1.0, abs(b))
+
+
+def _box(doc, comp, label, size, at):
+    from fission180 import components
+
+    body = components.new_body_in(doc, comp, label)
+    box = body.newObject("PartDesign::AdditiveBox", label + "Box")
+    box.Length, box.Width, box.Height = size
+    body.Placement.Base = V(*at)
+    return body
+
+
+def _rig(doc, tool_in=None):
+    """A plate cut by a pin (kept), and the pin and a peg copied beside it."""
+    from fission180 import combine, components, pattern
+
+    rig = components.new_component(doc, "Rig")
+    plate = _box(doc, rig, "Plate", (30, 20, 5), (0, 0, 0))
+    pin = _box(doc, rig if tool_in is None else tool_in, "Pin", (4, 4, 20), (5, 5, -5))
+    peg = _box(doc, rig, "Peg", (3, 3, 3), (0, 40, 0))
+    doc.recompute()
+    cut = combine.build({"target": plate, "tools": [pin], "operation": "cut", "keep_tools": True})
+    doc.recompute()
+    if tool_in is None:
+        along = [f for f in peg.Origin.OriginFeatures if f.Role == "X_Axis"][0]
+        options = {"pattern_type": "bodies", "objects": [(pin, ""), (peg, "")], "direction": (along, "")}
+        pattern.build("rectangular", dict(options, quantity=2, distance=50.0, distribution="spacing"))
+        doc.recompute()
+    return rig, plate, pin, cut
+
+
+def _volumes(doc, comp):
+    """The plate, the pin, the peg and their copies."""
+    from fission180 import components
+
+    return [round(b.Shape.Volume, 6) for b in components.bodies_in(doc, comp, True)]
+
+
+def _names_of(first, copy_objects):
+    """[(step, property)] of the copies whose text names something of the first component."""
+    import re
+
+    found = []
+    for obj in copy_objects:
+        for prop in obj.PropertiesList:
+            if obj.getTypeIdOfProperty(prop) not in TEXTS or prop in ("Label", "Label2", "Fission180StepOwner"):
+                continue
+            words = set(re.findall(r"[A-Za-z_]\w*", str(getattr(obj, prop))))
+            if words & first:
+                found.append((obj.Name, prop, sorted(words & first)))
+    return found
+
+
+def _paste(doc, rig):
+    from fission180 import instances
+
+    before = {o.Name for o in doc.Objects}
+    copy = instances.paste_new(rig)
+    doc.recompute()
+    return copy, [o for o in doc.Objects if o.Name not in before]
+
+
+def independent():
+    from fission180 import bodies, components, timeline_ops
+
+    doc = App.newDocument("Independent")
+    _rig(doc)  # (so that no name in the next one is an everyday word)
+    rig, plate, pin, _cut = _rig(doc)
+    timeline_ops.settle(doc)
+    wanted = _volumes(doc, rig)
+    check(near(wanted[0], 3000 - 80), "the plate is cut", wanted)
+    first = {o.Name for o in rig.OutListRecursive if o.TypeId.startswith("PartDesign::") or "Fission180Type" in o.PropertiesList}
+    copy, made = _paste(doc, rig)
+    timeline_ops.settle(doc)
+    check(_volumes(doc, copy) == wanted, "the copy is as big", (_volumes(doc, copy), wanted))
+    said = _names_of(first, made)
+    check(not said, "nothing in the copy names the first one", said[:8])
+    combined = [o for o in made if getattr(o, "Fission180Type", "") == "Combine"]
+    tools = [bodies.body_of(t) for c in combined for t in c.Tools]
+    check(tools and all(t in components.bodies_in(doc, copy) for t in tools), "the copy cuts with its own pin", [t.Name for t in tools])
+    pin.Group[-1].Height = 2  # (it ends below the plate now)
+    doc.recompute()
+    timeline_ops.settle(doc)
+    check(near(plate.Shape.Volume, 3000), "the first pin shortened: the first plate is whole", plate.Shape.Volume)
+    check(_volumes(doc, copy) == wanted, "... and the copy as it was", (_volumes(doc, copy), wanted))
+
+
+def outside():
+    from fission180 import bodies, components, timeline_ops
+
+    doc = App.newDocument("Outside")
+    other = components.new_component(doc, "Tools")
+    rig, _plate, pin, _cut = _rig(doc, other)
+    timeline_ops.settle(doc)
+    copy, made = _paste(doc, rig)
+    timeline_ops.settle(doc)
+    combined = [o for o in made if getattr(o, "Fission180Type", "") == "Combine"]
+    tools = [bodies.body_of(t) for c in combined for t in c.Tools]
+    check(tools == [pin], "a pin of another component cuts the copy too", [getattr(t, "Name", None) for t in tools])
+    check(near(_volumes(doc, copy)[0], 3000 - 80), "... as deep", _volumes(doc, copy))
+
+
+def origins():
+    from fission180 import bodies, components, joints
+
+    for joined in (False, True):
+        doc = App.newDocument("Origins")
+        rig, plate, _pin, _cut = _rig(doc)
+        origin = plate.newObject("PartDesign::CoordinateSystem", "JointOrigin")
+        bodies.mark(origin, "JointOrigin")
+        bodies.add_prop(origin, "App::PropertyString", "Fission180On", "Fission180")
+        origin.Fission180On = plate.Name
+        if joined:
+            pair = [components.new_component(doc, name) for name in ("Base", "Arm")]
+            for part in pair:
+                _box(doc, part, part.Name + "Block", (10, 10, 10), (0, 0, 0))
+            joints.create_rigid_group(doc, pair, True)
+        doc.recompute()
+        counter, computed = _count_computed(doc)
+        copy, made = _paste(doc, rig)
+        App.removeDocumentObserver(counter)
+        what = "something joined elsewhere" if joined else "nothing joined"
+        on = [o.Fission180On for o in made if "Fission180On" in o.PropertiesList]
+        own = components.bodies_in(doc, copy, True)[0].Name
+        check(on == [own], "%s: the joint origin sits on its own plate" % what, (on, own))
+        twice = [name for name, times in computed.items() if times > 1]
+        check(computed and not twice, "%s: every step is computed once" % what, twice)
+
+
+def _count_computed(doc):
+    """(an observer, {step: how often it is computed from now on})"""
+    computed = {}
+
+    class Counter:
+        def slotRecomputedObject(self, obj):
+            if obj.Document is doc and obj.TypeId.startswith("PartDesign::"):
+                computed[obj.Name] = computed.get(obj.Name, 0) + 1
+
+    counter = Counter()
+    App.addDocumentObserver(counter)
+    return counter, computed
+
+
+def texts():
+    from fission180 import design_sync
+
+    names = {"Body": "Body009"}
+    for prop, said, wanted in (
+        ("ToolBodies", "Body", "Body009"),
+        ("ToolBodies", "Body001", "Body001"),
+        ("Frames", "Body|Face3|0.0|1.0", "Body009|Face3|0.0|1.0"),
+        ("Results", "body:Body=Body", "body:Body=Body009"),
+        ("Results", "Body|Body|12.5", "Body|Body|12.5"),
+        ("Results", '{"body": "Body", "note": "a=Body"}', '{"body": "Body009", "note": "a=Body"}'),
+        ("Meta", '{"body": "Body", "name": "Body"}', '{"body": "Body009", "name": "Body"}'),
+        ("Note", "Body", "Body"),
+    ):
+        got = design_sync.rename_text(prop, said, names)
+        check(got == wanted, "%s: %s" % (prop, said), got)
+
+
+CASES = (independent, outside, origins, texts)
+
+
+def main():
+    for case in CASES:
+        try:
+            case()
+        except Exception:
+            import traceback
+
+            check(False, case.__name__, traceback.format_exc())
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+    print("paste new done %d" % _count[0], flush=True)

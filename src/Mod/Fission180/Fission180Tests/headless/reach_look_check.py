@@ -120,19 +120,22 @@ class _Body:
         self.Name = self.Label = name
 
 
-def _old_lists(candidates, tool):
+def _by_the_kernel(shape, tool):
+    """(goes through, touches, shares any volume): each body's boolean, on copies without triangles. Through: more
+    than a millionth of the new solid, or of the body where that is less and what they share is no rounding."""
+    shape, tool = shape.copy(True, False), tool.copy(True, False)
+    both = shape.common(tool)
+    share = both.Volume
+    through = share > max(eb.VOLUME_TOL, tool.Volume * 1e-6)
+    if not through and share > max(eb.VOLUME_TOL, shape.Volume * 1e-6):
+        through = 2.0 * share / both.Area > 1e-4
+    return through, through or share > eb.VOLUME_TOL or eb._face_contact(shape, tool), share > eb.VOLUME_TOL
+
+
+def _lists_of_the_kernel(candidates, tool):
     """(through, touching, any volume shared) as every body's boolean gives them."""
-    enough = max(eb.VOLUME_TOL, tool.Volume * 1e-6)
-    through, touching, sharing = [], [], []
-    for body, shape in candidates:
-        share = shape.common(tool).Volume
-        if share > enough:
-            through.append(body.Name)
-        if share > enough or share > eb.VOLUME_TOL or eb._face_contact(shape, tool):
-            touching.append(body.Name)
-        if share > eb.VOLUME_TOL:
-            sharing.append(body.Name)
-    return through, touching, sharing
+    told = [(body.Name, _by_the_kernel(shape, tool)) for body, shape in candidates]
+    return tuple([name for name, answer in told if answer[k]] for k in range(3))
 
 
 def many_bodies():
@@ -153,7 +156,7 @@ def many_bodies():
         return common(shape, tool)
 
     for name, tool in (("a bar", slim), ("a beam", wide)):
-        through, touching, sharing = _old_lists(candidates, tool)
+        through, touching, sharing = _lists_of_the_kernel(candidates, tool)
         calls[0], shape_checks.common_volume = 0, counted
         try:
             way = eb.Way(candidates, tool, lists=2)
@@ -179,14 +182,6 @@ def _drawn(shape, how):
         linear, angle = (6.0, 1.3) if how == "roughly" else (0.005, 0.1)
         MeshPart.meshFromShape(Shape=shape, LinearDeflection=linear, AngularDeflection=angle, Relative=False)
     return shape
-
-
-def _by_the_kernel(shape, tool):
-    """(goes through, touches): each body's boolean, on copies without triangles, by the rule there was before."""
-    shape, tool = shape.copy(True, False), tool.copy(True, False)
-    share = shape.common(tool).Volume
-    through = share > max(eb.VOLUME_TOL, tool.Volume * 1e-6)
-    return through, through or share > eb.VOLUME_TOL or eb._face_contact(shape, tool)
 
 
 def round_and_near():
@@ -231,7 +226,7 @@ def round_and_near():
     ]
     look = [0, 0, 0]
     for name, body, tool in cases:
-        want = _by_the_kernel(body, tool)
+        want = _by_the_kernel(body, tool)[:2]
         for how in ("roughly", "finely", "not at all"):
             here = _drawn(body, how)
             shape_checks._COMMONS[:] = []
@@ -249,6 +244,72 @@ def round_and_near():
     print("reach check told in, apart, left to the kernel: %s of %d" % (look, 3 * len(cases)), flush=True)
 
 
+def a_small_washer():
+    """A thin washer in the way of a cut of a metre: all of it is less than a millionth of what the cut takes, and it
+    stayed whole without a word. A body that is only touched, or as deep as a rounding, still does not count."""
+    long = Part.makeBox(40, 40, 1000, V(-20, -20, -500))
+    washer = Part.makeCylinder(1.5, 0.3).cut(Part.makeCylinder(0.8, 0.3))
+    least = long.Volume * eb.SLIVER
+    _print(washer.Volume < least, "the washer (%.3g) is less than a millionth of the cut (%.3g)" % (washer.Volume, least))
+    beside = Part.makeBox(30, 30, 0.3)
+    for name, body, want in (
+        ("the washer in it", washer, True),
+        ("half of the washer in it", washer.translated(V(20, 0, 0)), True),
+        ("the washer against it", washer.translated(V(21.5, 0, 0)), False),
+        ("the washer beside it", washer.translated(V(22, 0, 0)), False),
+        ("the washer a rounding deep in it", washer.translated(V(21.5 - 2e-5, 0, 0)), False),
+        ("a sheet against it", beside.translated(V(20, -15, 0)), False),
+        ("a sheet a rounding deep in it", beside.translated(V(20 - 5e-5, -15, 0)), False),
+        ("a sheet a hundredth deep in it", beside.translated(V(20 - 0.01, -15, 0)), True),
+        ("a big block a rounding deep in it", Part.makeBox(90, 90, 900, V(20 - 5e-5, -45, -450)), True),  # (as ever)
+        ("a big block against it", Part.makeBox(90, 90, 900, V(20, -45, -450)), False),
+    ):
+        for how in ("roughly", "finely", "not at all"):
+            shape_checks._COMMONS[:] = []
+            found = eb.Names(eb.Way([(_Body("It"), _drawn(body, how))], long.copy(), lists=2))
+            _print((found[0] == ["It"]) == want, "%s, drawn %s: cut %s" % (name, how, found[0] == ["It"]))
+            again = eb.Names(eb.Way([(_Body("It"), _drawn(body, how))], long.copy(), lists=2))
+            again[1]  # (asked the other way round: whether it is touched comes first)
+            _print((again[0] == ["It"]) == want, "%s, drawn %s: the same after the other list" % (name, how))
+
+
+def a_washer_is_cut():
+    """The same with a real Extrude: the block's cut of a metre takes its half of the washer above the block."""
+    from fission180 import extrude
+
+    doc = App.newDocument("washer")
+    try:
+        made = []
+        for name, shape in (
+            ("Block", Part.makeBox(60, 60, 10, V(-30, -30, 0))),
+            ("Washer", Part.makeCylinder(1.5, 0.3, V(20, 0, 100)).cut(Part.makeCylinder(0.8, 0.3, V(20, 0, 100)))),
+            ("Beside", Part.makeBox(30, 10, 0.3, V(20, 5, 200))),
+            ("Bar", Part.makeBox(40, 10, 30, V(0, 5, 300))),
+        ):
+            body = doc.addObject("PartDesign::Body", name)
+            held = doc.addObject("Part::Feature", name + "Shape")
+            held.Shape = shape
+            body.BaseFeature = held
+            made.append((body, shape.Volume))
+        doc.recompute()
+        block, washer, beside, bar = made
+        sketch = block[0].newObject("Sketcher::SketchObject", "Sketch")
+        corners = [V(-20, -20, 0), V(20, -20, 0), V(20, 20, 0), V(-20, 20, 0)]
+        for i in range(4):
+            sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]), False)
+        doc.recompute()
+        options = {"operation": "cut", "direction": "symmetric", "measurement": "whole", "distance": 1000.0}
+        options["bodies"] = "auto"  # (what the dialog and the AI ask for; without it only the block is cut)
+        extrude.make(block[0], sketch, options)
+        doc.recompute()
+        _print(abs(block[0].Shape.Volume - (block[1] - 16000.0)) < 1e-3, "the block is cut: %.6g" % block[0].Shape.Volume)
+        _print(abs(washer[0].Shape.Volume - washer[1] / 2.0) < 1e-4, "half the washer is left: %.4g" % washer[0].Shape.Volume)
+        _print(abs(bar[0].Shape.Volume - bar[1] / 2.0) < 1e-6, "half the bar is left: %.6g" % bar[0].Shape.Volume)
+        _print(abs(beside[0].Shape.Volume - beside[1]) < 1e-9, "the sheet against it is whole: %.6g" % beside[0].Shape.Volume)
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def an_edited_step():
     """An edited step's dialog starts from its saved bodies and asks about the others a few at a time
     (extrude_bodies.Saved); what it left out is what every body's boolean says."""
@@ -256,7 +317,7 @@ def an_edited_step():
     row += [(_Body("Touched%d" % i), Part.makeBox(8, 8, 8, V(10 * i, 8, 0))) for i in range(12)]
     row += [(_Body("Over"), Part.makeBox(8, 8, 8, V(0, 0, 20)))]
     tool = Part.makeBox(118, 6, 4, V(0, 2, 2))
-    through, touching, _sharing = _old_lists(row, tool)
+    through, touching, _sharing = _lists_of_the_kernel(row, tool)
     calls, kernel = [0], shape_checks.common_volume
 
     def counted(a, b):
@@ -295,7 +356,7 @@ def an_edited_step():
         out = saved.left_out()
     finally:
         shape_checks.common_volume = kernel
-    _print(out == {"Coil"} == set(_old_lists([(_Body("Coil"), body)], pin)[0]), "but told: %s" % out)
+    _print(out == {"Coil"} == set(_lists_of_the_kernel([(_Body("Coil"), body)], pin)[0]), "but told: %s" % out)
 
 
 def points():
@@ -316,7 +377,7 @@ def points():
 
 
 def main():
-    for check in (the_hard_ones, against_the_kernel, round_and_near, many_bodies, an_edited_step, points):
+    for check in (the_hard_ones, against_the_kernel, round_and_near, many_bodies, a_small_washer, a_washer_is_cut, an_edited_step, points):
         try:
             check()
         except Exception as exc:
