@@ -2125,9 +2125,9 @@ def lost_joints(doc):
 
 
 class _only_active:
-    """While entered, FreeCAD's own code (the solver, isPartConnected) does not see the
-    joints Fission 180 leaves out: rolled back by the history marker, or with a lost
-    reference. FreeCAD skips a joint that is Suppressed; they are, for that moment."""
+    """While entered, FreeCAD's solver does not see the joints Fission 180 leaves out: rolled
+    back by the history marker, or with a lost reference. FreeCAD skips a joint that is
+    Suppressed; they are, for that moment, and are not left marked to be computed for it."""
 
     def __init__(self, doc):
         self.off = []
@@ -2143,6 +2143,7 @@ class _only_active:
 
     def __enter__(self):
         _SOLVER_HIDES[0] += 1
+        self.clean = [obj for obj in self.off if "Touched" not in obj.State]
         for obj in self.off:
             try:
                 obj.Suppressed = True
@@ -2154,6 +2155,8 @@ class _only_active:
         for obj in self.off:
             try:
                 obj.Suppressed = False
+                if any(obj is c for c in self.clean):
+                    obj.purgeTouched()
             except Exception:
                 pass
         _SOLVER_HIDES[0] -= 1
@@ -2841,8 +2844,7 @@ class _Tied:
         self._of = {}  # design -> [change_log.number, {question: answer}]
         change_log._KEEPERS.append(self)
 
-    def ask(self, doc, question, work, back=False):
-        """`back`: the work switches joints off and on again, so all is as it was when it is done."""
+    def ask(self, doc, question, work):
         now = change_log.number(doc, errors=False, places=False)
         if now is None:
             return work()
@@ -2851,11 +2853,8 @@ class _Tied:
             held = self._of[doc.Name] = [now, {}]
         if question not in held[1]:
             answer = work()
-            then = change_log.number(doc, errors=False, places=False)
-            if then != now:
-                if not back:
-                    return answer
-                held[0], self._of[doc.Name] = then, held
+            if change_log.number(doc, errors=False, places=False) != now:
+                return answer
             held[1][question] = answer
         return held[1][question]
 
@@ -2870,26 +2869,26 @@ _TIED = _Tied()
 
 
 def connected(part, excluding=None):
-    """True when joints chain the part to a grounded part (excluding one joint and its
-    helpers, if given)."""
-    question = "connected", part.Name, excluding.Name if excluding is not None else None
-    return _TIED.ask(part.Document, question, lambda: _connected(part, excluding), back=True)
+    """True when joints chain the part to a grounded part (excluding one joint and its helpers, if
+    given). FreeCAD's isPartConnected says the same, but a joint is left out there only by suppressing
+    it for that moment: a question changed the design, and left the joint marked to be computed."""
+    return part.Name in _held(part.Document, excluding)
 
 
-def _connected(part, excluding):
-    asm = assembly(part.Document)
-    if asm is None:
-        return False
-    skipped = _with_helpers(excluding)
-    was = [bool(getattr(j, "Suppressed", False)) for j in skipped]
-    with _only_active(part.Document):
-        for j in skipped:
-            j.Suppressed = True
-        try:
-            return bool(asm.isPartConnected(part))
-        finally:
-            for j, state in zip(skipped, was):
-                j.Suppressed = state
+def _held(doc, excluding=None):
+    """{name: part} of the grounded parts and all that joints chain to them (see connected)."""
+    question = "held", excluding.Name if excluding is not None else None
+    return _TIED.ask(doc, question, lambda: _held_now(doc, excluding))
+
+
+def _held_now(doc, excluding):
+    if assembly(doc) is None:
+        return {}
+    pairs, held = _joints_between(doc, excluding=excluding), {}
+    for g in grounds(doc):
+        if g.ObjectToGround is not None and g.ObjectToGround.Name not in held:
+            held.update(_reachable(g.ObjectToGround, pairs))
+    return held
 
 
 def _joints_between(doc, excluding=None):
@@ -2926,12 +2925,8 @@ def downstream(part, joint):
 
 def _downstream(part, joint):
     doc = part.Document
-    pairs = _joints_between(doc, excluding=joint)
-    held = {}
-    for g in grounds(doc):
-        if g.ObjectToGround is not None:
-            held.update(_reachable(g.ObjectToGround, pairs))
-    hanging = _reachable(part, pairs)
+    held = _held(doc, joint)
+    hanging = _reachable(part, _joints_between(doc, excluding=joint))
     return [p for name, p in hanging.items() if name not in held and p is not part]
 
 

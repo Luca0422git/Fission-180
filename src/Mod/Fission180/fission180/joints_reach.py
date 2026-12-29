@@ -19,7 +19,7 @@ Spec: docs/fission180/parity/joints.md, "Driving"."""
 
 import math
 
-from . import joints, log, motion_core
+from . import joints, log, motion_core, warn
 
 STEP_ANGLE = 10.0  # degrees the driven joint turns in one step at most
 TURN = 15.0  # degrees any component may turn in one step; more is halved, or a flip
@@ -110,6 +110,16 @@ def _heading(doc, was, now, ratio):
         )
 
 
+def _stiff(joint):
+    from . import mechanism
+
+    try:
+        return mechanism.stiff(joint)
+    except Exception as exc:
+        warn("%s: %s" % (joint.Label, exc))
+        return False
+
+
 def go(doc, targets, keep=None, pairs=(), place=None, arrived=None, before=None):
     """Drive joints of closed loops to their values together, as far as the loops let them:
     `targets` [(joint, angle or None, slide or None)], inside their limits. `pairs`: contact
@@ -125,6 +135,11 @@ def go(doc, targets, keep=None, pairs=(), place=None, arrived=None, before=None)
     ways = []
     for (joint, angle, slide), (a0, s0) in zip(targets, starts):
         ways.append((0.0 if angle is None else angle - a0, 0.0 if slide is None else slide - s0))
+    for (joint, _angle, _slide), (a, s) in zip(targets, ways):
+        # (FreeCAD's solver was asked a dozen times for a step so small that it could be made: slow in a
+        # big design, and again for each frame of an animation)
+        if max(abs(a), abs(s)) > SAME and _stiff(joint):
+            return 0.0, None
     far_turn = max([abs(a) for a, _s in ways] or [0.0])
     far_slide = max([abs(s) for _a, s in ways] or [0.0])
     cap = 1.0 if far_turn <= STEP_ANGLE else STEP_ANGLE / far_turn
