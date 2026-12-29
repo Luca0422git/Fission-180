@@ -523,6 +523,8 @@ def _panel_rows():
         def _hover_soon(self):
             pass
 
+        _hover_out = _hover_soon
+
         def shows(self):
             found = []
             for item in browser_core.tree_items(self):
