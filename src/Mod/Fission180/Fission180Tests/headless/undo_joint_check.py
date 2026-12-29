@@ -101,6 +101,98 @@ def eyes():
     App.closeDocument(doc.Name)
 
 
+class _Computed:
+    """The names of the objects computed while it watches."""
+
+    def __init__(self):
+        self.names = []
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+    def of(self, work):
+        self.names = []
+        App.addDocumentObserver(self)
+        try:
+            work()
+        finally:
+            App.removeDocumentObserver(self)
+        return sorted(self.names)
+
+
+def eyes_at_rest():
+    """An eye or Isolate, then the next step: FreeCAD computed the component with everything on it (a joint moves
+    the next component, and so on). What takes a whole component as one shape still follows its eyes."""
+    from fission180 import components, joints, undo_fast
+
+    doc, (foot,) = boxes(1)
+    outer = components.new_component(doc, "Outer")
+    lid = components.new_component(doc, "Lid", parent=outer)
+    bodies = [components.new_body_in(doc, lid, name) for name in ("Plate", "Knob")]
+    box, knob = (body.newObject("PartDesign::AdditiveBox", body.Name + "Box") for body in bodies)
+    doc.recompute()
+    first = joints.create_as_built_joint(doc, "rigid", lid, foot)
+    doc.recompute()
+    joints.solve(doc)
+    doc.recompute()
+    count = _Computed()
+
+    def compute():  # (FreeCAD says that a recompute begins only where there is a window)
+        undo_fast._observer["app"].slotBeforeRecomputeDocument(doc)
+        doc.recompute()
+
+    def longer(size):
+        box.Length = size
+        compute()
+
+    def click(shown):
+        bodies[1].Visibility = shown
+        _print("Touched" in lid.State, "FreeCAD marks the component for an eye", lid.State)
+
+    alone = count.of(lambda: longer(20))
+    _print(first.Name in alone, "a longer part has its joint computed", alone)
+    click(False)
+    found = count.of(compute)
+    _print(not found, "nothing is computed for an eye alone", found)
+    _print(not [o.Name for o in doc.Objects if "Touched" in o.State], "...and nothing is left to compute")
+    click(True)
+    found = count.of(lambda: longer(30))
+    _print(found == alone, "the next step computes what it does without the eye", (found, alone))
+    # moved as well, or left waiting: computed as ever
+    click(False)
+    lid.Placement.Base = App.Vector(0, 0, 3)
+    found = count.of(compute)
+    _print(lid.Name in found and first.Name in found, "a component moved as well is computed, with its joint", found)
+    undo_fast.ledger(doc.Name).waiting = {lid.Name}
+    click(True)
+    found = count.of(compute)
+    _print(lid.Name in found and first.Name in found, "a component a stopped recompute left is computed", found)
+    _print(not undo_fast.ledger(doc.Name).waiting, "...and waits no more")
+    # the shape FreeCAD keeps of a component around it
+    size = Part.getShape(outer).Volume
+    click(False)
+    compute()
+    small = Part.getShape(outer).Volume
+    without = abs(size - small - knob.Shape.Volume) < 1e-6
+    _print(without, "the shape of the component around it is without it", (size, small))
+    click(True)
+    compute()
+    _print(abs(Part.getShape(outer).Volume - size) < 1e-6, "...and with it again", Part.getShape(outer).Volume)
+    # something made from the whole component around it follows
+    whole = doc.addObject("PartDesign::SubShapeBinder", "Whole")
+    whole.Support = [(outer, ("",))]
+    compute()
+    size = whole.Shape.Volume
+    click(False)
+    found = count.of(compute)
+    _print(whole.Name in found and abs(size - whole.Shape.Volume - knob.Shape.Volume) < 1e-6,
+           "what is made from a whole component follows its eyes", (found, size, whole.Shape.Volume))  # fmt: skip
+    click(True)
+    compute()
+    _print(abs(whole.Shape.Volume - size) < 1e-6, "...and back", whole.Shape.Volume)
+    App.closeDocument(doc.Name)
+
+
 def red():
     """A design with a step in error: an undo beside it builds nothing, one under it does."""
     from fission180 import components, undo_fast
@@ -552,6 +644,7 @@ def main():
     finally:
         App.closeDocument(doc.Name)
     eyes()
+    eyes_at_rest()
     red()
     beside_red()
     holders()
