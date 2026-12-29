@@ -991,6 +991,7 @@ class RecomputeGuard:
 
     def slotDeletedDocument(self, doc):
         try:
+            self._pending.discard(doc.Name)
             forget(doc.Name)
         except Exception:
             pass

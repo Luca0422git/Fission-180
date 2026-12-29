@@ -24,7 +24,7 @@ import FreeCADGui as Gui
 
 from . import _remember, busy, components, deleted_need, display_detail, doc_epoch, hidden_helpers, opened_look
 from . import picks, plain_tip, plane_resize, plane_size
-from . import timeline_core as core, undo_fast, undo_groups
+from . import timeline_core as core, turns, undo_fast, undo_groups
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
@@ -197,15 +197,12 @@ def _tell(msg):
 
 
 def _defer(fn, ms=0):
-    """Run document work after FreeCAD's signal/event has finished (never inside it)."""
-
-    def run():
-        try:
-            fn()
-        except Exception as exc:
-            warn("timeline: %s" % exc)
-
-    QtCore.QTimer.singleShot(ms, run)
+    """Run document work after FreeCAD's signal/event has finished (never inside it): before all that follows a
+    change (turns)."""
+    if not ms:
+        turns.soon(fn, first=True)
+    else:
+        QtCore.QTimer.singleShot(ms, lambda: turns.soon(fn, first=True))
 
 
 def _command_open():
@@ -531,7 +528,7 @@ class _UndoWatcher:
 
     def _later(self, doc):
         undo_fast.expect_settling(doc.Name)
-        QtCore.QTimer.singleShot(0, self.timeline.after_undo)
+        turns.soon(self.timeline.after_undo, first=True)
 
     slotUndoDocument = slotRedoDocument = _later
 
@@ -851,7 +848,7 @@ class TimelineWidget(QtWidgets.QWidget):
 
         self._timer = QtCore.QTimer(self)
         self._timer.setInterval(400)
-        self._timer.timeout.connect(self._poll)
+        self._timer.timeout.connect(self._tick)
         self._gate = doc_epoch.Gate(pause=doc_epoch.LOOK_PAUSE)  # the poll reads the design only after a change
         self._play_timer = QtCore.QTimer(self)
         self._play_timer.setInterval(450)
@@ -983,7 +980,7 @@ class TimelineWidget(QtWidgets.QWidget):
             ops.remember_references(doc)  # (nothing was rebuilt: what the next edit starts from)
             ops.show_marker_state(doc)  # sketches/planes drawn as the marker says
             if self._timer.isActive():  # (away: read when it comes back)
-                self.refresh(force=True)
+                turns.soon(lambda: self.refresh(force=True), (self, "undo"), shows=True)
         except Exception as exc:
             warn("timeline after undo: %s" % exc)
         finally:
@@ -991,12 +988,15 @@ class TimelineWidget(QtWidgets.QWidget):
                 undo_fast.settled()
 
     # -- reading the design --------------------------------------------------------
+    def _tick(self):
+        turns.soon(self._poll, self, shows=True)
+
     def _poll(self):
         """The timer's tick: reads the design only when something may have changed since
         the last read (doc_epoch: on a long design the read took 30 ms every 400 ms while
         nothing happened, a hitch in an orbit)."""
         try:
-            if doc_epoch.busy():
+            if doc_epoch.busy() or not self._gate.calm():
                 return  # a long recompute runs the timers from inside it: read it once done
             key = doc_epoch.key(eyes=False)
             if self._resting:

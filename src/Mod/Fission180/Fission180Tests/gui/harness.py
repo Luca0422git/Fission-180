@@ -854,6 +854,9 @@ def busy(since=None):
     due = _posted.due()
     if due:
         reasons.append("work posted for a moment later: %s" % ", ".join(due[:6]))
+    turns = sys.modules.get("fission180.turns")
+    if turns is not None and turns.waiting():
+        reasons.append("what follows a change of the design waits for its turn")
     if _pointer.expected is not None:
         reasons.append("a pointer move Qt has not been told about")
     for name in _panels_behind():

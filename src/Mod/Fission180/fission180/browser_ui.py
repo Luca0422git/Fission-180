@@ -19,7 +19,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import body_visibility, busy, change_log
-from . import transactions
+from . import transactions, turns
 from . import _remember, browser_core as core, direct_features_ui
 from . import commands, components, deleted_need, doc_epoch, hover_ghost, selectable, theme
 from . import timeline_ops as ops
@@ -1717,7 +1717,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self.customContextMenuRequested.connect(self._menu)
         self._timer = QtCore.QTimer(self)
         self._timer.setInterval(500)
-        self._timer.timeout.connect(self._poll)
+        self._timer.timeout.connect(self._tick)
         self._gate = doc_epoch.Gate(pause=doc_epoch.LOOK_PAUSE)  # the poll reads the design only after a change
         self._observer = None
         self._read_cost = 0.0  # how long the last read took (s), and when it ended
@@ -1972,12 +1972,15 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._as_built = True
         return _BUILT.ask(doc, what, lambda: core.build(*what))
 
+    def _tick(self):
+        turns.soon(self._poll, self, shows=True)
+
     def _poll(self):
         """The timer's tick: reads the design only when something may have changed since
         the last read (doc_epoch: on a design of 160 objects the read took 55 ms every
         500 ms while nothing happened)."""
         try:
-            if doc_epoch.busy():
+            if doc_epoch.busy() or not self._gate.calm():
                 return  # a long recompute runs the timers from inside it: read it once done
             key = doc_epoch.key()
             if self._resting:

@@ -17,7 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, log, ui_icon_path, warn
-from . import transactions
+from . import transactions, turns
 from .compat import QtCore
 
 ICONS = {
@@ -117,7 +117,6 @@ class Watch:
     callbacks)."""
 
     def __init__(self):
-        self._pending = set()
         self._orphans = set()
         self._hiding = set()  # documents where a body was just shown (keep_used_up_hidden)
 
@@ -128,10 +127,7 @@ class Watch:
             return
         if orphans:
             self._orphans.add(name)
-        if name in self._pending:
-            return
-        self._pending.add(name)
-        QtCore.QTimer.singleShot(0, lambda: self._run(name))
+        turns.soon(lambda: self._run(name), (self, name), doc=name)
 
     def slotRecomputedDocument(self, doc):
         self._later(doc)
@@ -223,6 +219,7 @@ class Watch:
 
     def slotDeletedDocument(self, doc):
         try:
+            self._orphans.discard(doc.Name)
             bodies.forget(doc.Name)
             from . import components, components_ui
 
@@ -253,7 +250,6 @@ class Watch:
                 pass
 
     def _run(self, name):
-        self._pending.discard(name)
         try:
             if name not in App.listDocuments():
                 self._orphans.discard(name)
