@@ -178,6 +178,22 @@ def _passes_by_itself(doc):
     ran = _ran(doc, lambda: setattr(doc.MoreBox3, "Length", 28))
     _print(ran == {}, "and it rests: %s" % ran)
 
+    # tried in an undo step of something else, which holds what that trial made: undone and redone it rests
+    for what, back in (("undone", doc.undo), ("redone", doc.redo)):
+        if back == doc.undo:
+            ran = _ran(doc, lambda: (setattr(doc.MoreBox3, "Length", 29), hook.touch()))
+            _print(ran.get("Hook", 0) >= 1, "tried in another undo step: %s" % ran)
+        back()
+        _print(_red(hook) and "Touched" not in hook.State, "%s, it is at rest: %s" % (what, hook.State))
+        ran = _ran(doc, lambda: None, step=False)
+        _print("Hook" not in ran, "%s, it is not tried again: %s" % (what, ran))
+    _ran(doc, lambda: setattr(box, "Width", 15))
+    doc.undo()
+    ran = _ran(doc, lambda: None, step=False)
+    _print(ran.get("Hook", 0) >= 1, "it is, where the step before it was put back: %s" % ran)
+    wide = [round(o.Shape.BoundBox.YMax) for o in (hook, last, body, copy)]
+    _print(wide == [14, 14, 14, 14], "and all of it is as it was: %s" % wide)
+
 
 def _nothing_left(doc):
     """A body whose only step fails has nothing left, which is no fault of the body: FreeCAD does not try

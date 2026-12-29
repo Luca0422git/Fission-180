@@ -775,14 +775,14 @@ class RecomputeGuard:
         self._done(doc)
 
     def slotUndoDocument(self, doc):
-        self._done(doc)
+        self._done(doc, failed_steps.undone)
 
     def slotRedoDocument(self, doc):
-        self._done(doc)
+        self._done(doc, failed_steps.undone)
 
-    def _done(self, doc):
+    def _done(self, doc, how=failed_steps.done):
         try:
-            failed_steps.done(doc)
+            how(doc)
         except Exception:
             pass
 
