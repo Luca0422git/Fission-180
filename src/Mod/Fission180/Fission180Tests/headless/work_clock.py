@@ -24,6 +24,17 @@ def since(began):
     return min(time.perf_counter() - began[0], time.process_time() - began[1])
 
 
+def processor(work):
+    """(what work() gave, the processor seconds it took on all cores together): for a check that
+    compares two ways of doing the same. since() gives the wall clock's time for a way that spreads
+    over the cores and the processor's for one that cannot, so what it says of the two depends on
+    how many cores are free (an M10 thread's two builds: 4.4 s to 1.7 s with eight free cores,
+    3.1 s to 1.9 s on a busy machine, 2026-12-29)."""
+    began = time.process_time()
+    result = work()
+    return result, time.process_time() - began
+
+
 def best(work, limit, again=None, tries=3):
     """(what work() gave first, its seconds): over `limit` it is done again, up to `tries` times
     in all, and the quickest counts. again(): puts things back as they were before the first

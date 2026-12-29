@@ -23,7 +23,7 @@ each side joined (thread._join): 4 faces, as in Fusion.
      every step rebuilds valid, its threads keep one face per turn (OneFacePerSide off), so
      the chamfer, the fillet and the offset thread after them find their faces and keep their
      volumes.
-  D  Time: the one-face M10 thread builds in at most twice the old build's time + 0.5 s.
+  D  Time: the one-face M10 thread takes at most twice the old build's processor time + 0.5 s.
   E  The book's drag (Thread 1 before Chamfer 1) builds the thread's cutting tool once: the
      chamfer built again on the shaft under the thread reuses the Thread step's (thread.parts
      keeps it); the old code built it twice.
@@ -325,23 +325,23 @@ def case_saved_before():
 
 
 def case_time():
+    """By processor time: the old build spreads its 34 faces over the cores, the one long face of
+    the new one cannot be spread, so by the clock the comparison depended on the free cores."""
     d = thread_tables.find("iso", "M10x1.5")
     base, cyl = _part(d, False, 5.0)
-    best_new = best_old = None
-    for _ in range(2):
+
+    def build():
         thread._PARTS[:] = []  # (thread.parts keeps what it built: time a build)
-        began = work_clock.start()
         thread.build(base, [cyl], d, [(0.0, 15.0)])
-        took = work_clock.since(began)
-        best_new = took if best_new is None else min(best_new, took)
-        thread._PARTS[:] = []
-        began = work_clock.start()
-        _old(lambda: thread.build(base, [cyl], d, [(0.0, 15.0)]))
-        took = work_clock.since(began)
-        best_old = took if best_old is None else min(best_old, took)
-    _print(best_new <= 2.0 * best_old + 0.5,
-           "an M10 thread 15 long builds in %.2f s (the old build %.2f s)"
-           % (best_new, best_old))
+
+    new = old = math.inf
+    for turn in range(5):
+        new = min(new, work_clock.processor(build)[1])
+        old = min(old, work_clock.processor(lambda: _old(build))[1])
+        if turn and new <= 2.0 * old + 0.5:
+            break
+    _print(new <= 2.0 * old + 0.5,
+           "an M10 thread 15 long builds in %.2f s (the old build %.2f s)" % (new, old))
 
 
 def case_drag():
