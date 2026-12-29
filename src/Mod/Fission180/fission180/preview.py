@@ -282,10 +282,9 @@ def catch_up(doc):
         return False  # (an edit that changed nothing: its undo step is given up)
     if _HELD.pop(name, None) is None:
         return False
-    from . import doc_epoch, timeline_ops
-
-    if not recompute_changed(doc) and not doc_epoch.changed_names():
-        return False  # (after an edit the way back of the marker computed it all: what it changed may need mending)
+    if not recompute_changed(doc):
+        return False
+    from . import timeline_ops
 
     if timeline_ops.mend_drafts(doc):  # a Draft the change broke: mended in this undo step
         recompute(doc)
