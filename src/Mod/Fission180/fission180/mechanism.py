@@ -196,6 +196,7 @@ class Mechanism:
         made = self._anchors(chains, found, poses)
         self.apart = []
         self.has_locks = False
+        self.sure = None  # where it stood when parts were last looked at closely (_roughly)
         names_held = {j.Name for j in held if j is not None}
         for link in self.joints:
             a, b = self._body[joints.part1(link).Name], self._body[joints.part2(link).Name]
@@ -391,11 +392,24 @@ class Mechanism:
         """{part name: its rigid body} of the parts that can move (contact.pairs_between)."""
         return {name: body for name, (_p, body, _seen) in self.parts.items()}
 
-    def go(self, goal, watch=None):
+    def go(self, goal, watch=None, slice=None):
         """mechanism_core's go, stopped where the parts `watch` (contact.Watcher) minds run into
-        each other. Returns the pair that touches there, or None."""
+        each other. Returns the pair that touches there, or None. `slice`: contact.NotYet comes after
+        so many seconds of finding out what is in the way: they came as far as is known; ask again."""
         if self.bumpers:
-            answer = self.core.go(goal, stride=self.bumpers.stride)
+            from . import contact
+
+            self.bumpers.begin(slice)
+            try:
+                if self.watch.later:  # (there first, then what may touch is looked at closely)
+                    self._roughly(goal)
+                whole = 30 if self.watch.later else None
+                answer = self.core.go(goal, stride=self.bumpers.stride, whole=whole)
+            except contact.NotYet:
+                self.core.state = self.core.reached  # (it goes on from there)
+                raise
+            self.sure = None
+            self.bumpers.arrived()
             return self.core.pressed[0] if answer != "there" and self.core.pressed else None
         touched = []
 
@@ -410,10 +424,25 @@ class Mechanism:
         )
         return touched[0] if answer == "blocked" and touched else None
 
+    def _roughly(self, goal):
+        """go in a big design, looking less often at parts that hardly move against each other; where
+        that ends they are looked at closely, and it was for nothing if they cannot be there."""
+        if self.sure is None:
+            self.sure = self.core.state
+        self.bumpers.rough, stuck = True, self.core.stuck
+        try:
+            self.core.go(goal, stride=self.bumpers.stride, whole=60)
+            self.bumpers.rough = False
+            if not self.core.settle_apart():
+                self.core.state = self.sure
+        finally:
+            self.bumpers.rough, self.core.stuck = False, stuck
+
     def let_go(self):
         """Nothing pulls any more: the joints with a Rest value go back to it, pushing what is in
         their way, as far as the parts let them."""
         self.core.let_go()
+        self.bumpers.begin()
         for _ in range(40):
             before = self.core.state.q.copy()
             self.core.go(self.core.nothing(), stride=self.bumpers.stride)

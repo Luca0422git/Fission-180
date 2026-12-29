@@ -156,6 +156,8 @@ class Mechanism:
         self.links = list(links)
         self.contacts = list(contacts)
         self.bumpers = bumpers
+        self.reached = None  # how far `go` came (when what it asks for was called off)
+        self.cut = False  # whether the last step was cut short (_try)
         self.pressed = []  # the pairs of parts that held the last step back
         self.size = float(size or self._measure())
         self.tree, self.closing, self.n = [], [], 0
@@ -622,6 +624,16 @@ class Mechanism:
         out = max([abs(b[2]) for b in self._at_bounds(state) if b[1] * b[2] < 0.0] or [0.0])
         return max(worst, out) <= enough, state
 
+    def _wakes(self, state, step):
+        """Whether a step moves parts against each other that did not move so far, and may touch."""
+        if not float(np.abs(step).max()) > 1e-9 * self.size:
+            return False
+        going = state.twists @ step
+        if not self.bumpers.wake({body: going[k] for body, k in self.index.items()}):
+            return False
+        self.bumpers.look(self.poses(state))
+        return True
+
     def _apart(self, state):
         """_correct, and no part run into another: what was looked at and found too close is
         pushed out of the way, as far as its joints let it."""
@@ -635,6 +647,14 @@ class Mechanism:
                 return True, state
             ok, state = self._correct(state)
         return False, state
+
+    def settle_apart(self):
+        """Look closely at where it stands, and push apart what runs into each other there; False
+        when that cannot be done."""
+        ok, state = self._apart(self.state)
+        if ok:
+            self.state = state
+        return ok
 
     def _ways(self, state, held=()):
         """The directions (columns) it can move in with every closure kept; `held`: rows of
@@ -654,18 +674,19 @@ class Mechanism:
         return ways
 
     # -- moving ------------------------------------------------------------------------------------
-    def go(self, goal, free=None, most=120, stride=None):
+    def go(self, goal, free=None, most=120, stride=None, whole=None):
         """Move towards `goal`, a callable(state) -> (residuals in mm, their change per unknown),
         as near as the mechanism can come. `free(poses)`: False where it must not go (parts
         that run into each other): the way ends there; it is asked at least every `stride` mm
-        (with bumpers: a callable that says it for the next step).
+        (with bumpers: a callable that says it for the next step). `whole`: how many steps that were
+        not cut short by `stride` are enough (it creeps nearer without end).
         Returns "there", "end" (it comes no
-        nearer) or "blocked"."""
+        nearer) or "blocked". (contact.NotYet: nothing has moved, ask again.)"""
         if self.n == 0:
             return "end"
         if stride is not None:
             most = max(most, 600)
-        state = came = self.state
+        state = came = self.reached = self.state
         e, jac = goal(state)
         cost = float(e @ e)
         tiny = (1e-7 * self.size) ** 2
@@ -678,6 +699,8 @@ class Mechanism:
         answer = "end"
         for _ in range(most):
             step, primary = self._step(state, e, jac, damping, settle)
+            while self.bumpers is not None and self._wakes(state, step):
+                step, primary = self._step(state, e, jac, damping, settle)
             size = float(np.abs(step).max())
             if size <= small or (cost <= tiny and size <= 1e-5 * self.size):
                 if cost <= tiny:
@@ -694,6 +717,10 @@ class Mechanism:
                 following = found
             else:
                 ok, following = self._try(state, step, stride)
+                if whole is not None and not self.cut:
+                    whole -= 1
+                    if whole < 0:
+                        break
                 if not ok:
                     damping = max(damping * 8.0, 1e-3)
                     if damping > 1e9:
@@ -728,6 +755,7 @@ class Mechanism:
                     state = following
                     break
             state, e, jac, cost = following, e2, jac2, cost2
+            self.reached = state
         if answer == "end":
             state = self._back_off(state, came, goal, cost)
         if answer == "end" and self.bumpers is not None:
@@ -821,6 +849,7 @@ class Mechanism:
         share = min(share, 0.5 * self.size / far if far > 0 else 1.0)
         if stride is not None and far > 0:
             share = min(share, self._short_enough(state, step, stride))
+        self.cut = share < 1.0
         # not past the first limit on the way: it is stood on, then the rest goes on
         ahead = state.q + step * share
         for i in range(self.n):
@@ -861,15 +890,10 @@ class Mechanism:
         """The part of a step in which nothing goes further than `stride` mm."""
         if self.bumpers is None:
             return stride / float(np.abs(step).max())
-        balls, first, second = self.bumpers.balls(self.poses(state))
         going = state.twists @ step
-        gone = np.zeros(len(balls))
-        for k, (body, middle, reach) in enumerate(balls):
-            if body in self.index:
-                g = going[self.index[body]]
-                way = g[3:] + cross(g[:3], middle)
-                gone[k] = math.sqrt(way @ way) + math.sqrt(g[:3] @ g[:3]) * reach
-        return stride() / max(1e-12, float((gone[first] + gone[second]).max()))
+        return self.bumpers.share(
+            self.poses(state), {body: going[k] for body, k in self.index.items()}
+        )
 
     def _still_stuck(self, state, e):
         """Whether it stands where it found no way on the last time (between parts it cannot push,
