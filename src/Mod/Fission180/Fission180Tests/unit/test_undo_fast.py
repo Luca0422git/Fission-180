@@ -442,6 +442,93 @@ class LedgerTest(unittest.TestCase):
         led.redone(len(led.undo) + 1)
         self.assertEqual(led.why_not([("Body", True, False)]), "")
 
+    # A tool of FreeCAD's own closes its undo step, then solves the sketch: what the solver writes then is part of
+    # what was drawn (Ctrl+Z after Finish Sketch built everything on the sketch again, 2026-12-29)
+    def drawn(self, led):
+        """The tool: what is drawn, the constraints added to it, the solver after both."""
+        led.opened(True)
+        led.sketch_change("Sketch", "Geometry")
+        led.sketch_change("Sketch", "Constraints")
+        led.committed(False, len(led.undo) + 1, dirty=["Sketch"])
+        led.opened(False, ["Sketch"])
+        led.sketch_change("Sketch", "Constraints")
+        led.committed(False, len(led.undo) + 1, dirty=["Sketch"])
+
+    def solved(self, led, name="Sketch", prop="Geometry"):
+        before = led.seq
+        led.outside_change(sketch=True, solved=(name, prop))
+        return led.seq == before
+
+    def finished(self, led):
+        led.opened(False, ["Sketch"])
+        for name in ("Sketch", "Pad", "Fillet", "Body"):
+            led.shape_changed(name, True)
+        led.committed(True, len(led.undo) + 1)
+
+    def test_what_the_solver_writes_after_the_step_is_part_of_it(self):
+        led = Ledger()
+        edit(led)
+        self.drawn(led)
+        self.assertTrue(self.solved(led, prop="Constraints"))
+        self.assertTrue(self.solved(led))  # (the step before the newest one drew it)
+        self.finished(led)
+        touched = TOUCHED + [("Sketch", True, False)]
+        for _again in range(2):
+            for _step in range(3):  # (Ctrl+Z takes them back together)
+                undo(led, ("Sketch", "Pad", "Fillet", "Body") if _step == 0 else ())
+            self.assertEqual(led.why_not(touched), "")
+            self.assertNotIn("Sketch", led.decision["again"])
+            led.decision = None
+            for _step in range(3):
+                redo(led, ("Sketch", "Pad", "Fillet", "Body") if _step == 2 else ())
+            self.assertEqual(led.why_not(touched), "")
+            led.decision = None
+
+    def test_the_sketch_is_out_of_date_after_the_redo_of_such_a_step(self):
+        led = Ledger()
+        led.opened(True)
+        led.sketch_change("Sketch", "Geometry")
+        led.committed(True, 1)  # (up to date as it was closed, solved only then)
+        self.assertTrue(self.solved(led))
+        undo(led)
+        led.decision = None
+        redo(led)
+        self.assertEqual(led.decision["again"], {"Sketch"})
+
+    def test_what_no_step_holds_still_counts(self):
+        led = Ledger()
+        self.assertFalse(self.solved(led), "no undo step at all")
+        self.drawn(led)
+        self.assertFalse(self.solved(led, name="Other"), "another sketch")
+        led = Ledger()
+        led.opened(True)
+        led.sketch_change("Sketch", "Constraints")
+        led.committed(False, 1, dirty=["Sketch"])
+        self.assertFalse(self.solved(led), "a property the step did not change")
+        led = Ledger()
+        self.drawn(led)
+        led.outside_change()
+        self.assertFalse(self.solved(led), "after a change that was counted")
+        led = Ledger()
+        self.drawn(led)
+        self.finished(led)
+        undo(led)
+        led.decision = None
+        self.assertFalse(self.solved(led), "with something to redo, which would not have it")
+        led = Ledger()
+        led.opened(True)
+        led.sketch_change("Sketch", "Geometry")
+        led.committed(True, 1)
+        undo(led)
+        led.decision = None
+        redo(led)
+        self.assertFalse(self.solved(led), "after a Redo that is not settled")
+        led = Ledger()
+        self.drawn(led)
+        self.finished(led)
+        edit(led)  # (the sketch was up to date as this began, so its Undo leaves it as solved now)
+        self.assertFalse(self.solved(led), "a step that began with the sketch up to date")
+
     def test_sketch_change_outside_an_undo_counts(self):
         led = Ledger()
         edit(led)

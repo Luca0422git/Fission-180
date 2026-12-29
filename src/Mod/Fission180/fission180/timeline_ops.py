@@ -1530,6 +1530,10 @@ def problem(obj, broken_before=None):
             text = ""
         return "error", _repeats_failed(obj) or _more_in_profile(obj) or _friendly(obj, text)
     note = getattr(obj, WARNING, "")
+    if not note and getattr(obj, "ToolBodies", None):
+        from . import stray_tools
+
+        note = stray_tools.words(obj)  # (a copy an earlier version made: it cuts with the first one's body)
     if note:
         return "warning", note
     if sketch:

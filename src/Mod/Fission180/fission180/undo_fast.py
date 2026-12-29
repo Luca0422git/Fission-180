@@ -57,6 +57,11 @@ built is what the values say (rebuilding). It was counted, and once one Ctrl+Z h
 each one after it did. And each Redo writes down the values and shapes as they are then, so its Undo
 starts from there (redone).
 
+A tool of FreeCAD's own in an open sketch solves the sketch after its undo step is closed, and what the solver
+writes then (SOLVED) was counted as a change outside a transaction: Ctrl+Z after Finish Sketch built everything
+on the sketch again. It belongs to the step that drew: its Undo puts back what was there before the step, its Redo
+what was there when it was undone (Ledger._solved_after; found 2026-12-29).
+
 A mesh body has a Mesh where a solid has a Shape: the same holds for it (SHAPES; Ctrl+Y of a
 Reduce of a million triangles reduced it again, 25 s, 2026-12-22).
 
@@ -100,8 +105,11 @@ NOTHING_COMPUTED_EXTENSIONS = ("App::GroupExtension", "App::LinkBaseExtension")
 # written after each command outside its undo step, sketch_dimension_names / model_names;
 # a name builds no shape. Counted, every Ctrl+Z after a command rebuilt the design: CI
 # undo_fast and book_modifyc_knurl, 2026-12-18)
+# (FullyConstrained: what the solver says of a sketch)
 NOT_GEOMETRY = {"Visibility", "_GroupTouched", "Label", "Label2", "Fission180DimensionNames",
-                "Fission180Formulas", "Fission180RolledHidden"}
+                "Fission180Formulas", "Fission180RolledHidden", "FullyConstrained"}
+# What the solver of a sketch writes, also after the undo step that drew something is closed.
+SOLVED = ("Geometry", "Constraints")
 
 
 # What a step computes besides its shape.
@@ -137,14 +145,44 @@ class Ledger:
         self.began = None  # how the design was when the running Undo / Redo began (begins)
 
     # -- recording
-    def outside_change(self, sketch=False):
+    def outside_change(self, sketch=False, solved=None):
         """A change made outside a transaction. `sketch`: a sketch's own change, which right
-        after an Undo / Redo was applied is FreeCAD finishing it (the sketch solved again)."""
+        after an Undo / Redo was applied is FreeCAD finishing it (the sketch solved again).
+        `solved`: (sketch, property) where the solver writes that one (SOLVED)."""
         if sketch and self.applying:
             self.follow_up += 1
             return
+        if solved and self._solved_after(*solved):
+            return
         self.seq += 1
         self.restored = set()  # (an Undo / Redo is one block of changes)
+
+    def sketch_change(self, name, prop):
+        """The transaction being recorded holds what `prop` of the sketch `name` was before it."""
+        if self.pending is not None:
+            self.pending["drawn"].add((name, prop))
+
+    def _solved_after(self, name, prop):
+        """True when the change of `prop` of the sketch `name`, made after the newest transaction, belongs to it or
+        to one before it: that one holds the property as it was, nothing was counted since, and in all those after
+        it (the constraints added to what was drawn) the sketch waited to be computed from the start, as it is after
+        their Undo. It waits to be computed now, and after the Redo of each of them."""
+        if self.pending is not None or self.redo or self.decision is not None:
+            return False
+        at, passed = self.seq, []
+        for entry in reversed(self.undo):
+            if entry["end"] != at:
+                return False
+            passed.append(entry)
+            if (name, prop) in entry["drawn"]:
+                for one in passed:
+                    one["clean_end"] = False
+                    one["dirty_end"].add(name)
+                return True
+            if name not in entry["dirty"]:
+                return False
+            at = entry["start"]
+        return False
 
     def late_change(self, name):
         """`name` was computed after the last transaction, as part of it (timeline_ops: FreeCAD had left it out
@@ -225,7 +263,7 @@ class Ledger:
         self.decision = None  # (one not settled: what it left out of date is in `dirty`)
         self.pending = {
             "start": self.seq, "clean_start": bool(clean), "dirty": set(dirty), "failed_start": set(failed),
-            "shaped": set(),
+            "shaped": set(), "drawn": set(),
         }  # fmt: skip
         self.restored = set()
 
@@ -250,6 +288,7 @@ class Ledger:
             self.forget()  # a transaction it did not see start
             return
         entry["clean_end"], entry["failed_end"], entry["dirty_end"] = bool(clean), set(failed), set(dirty)
+        entry["end"] = self.seq
         self.undo.append(entry)
         if count is not None:
             if len(self.undo) < count:
@@ -593,11 +632,21 @@ def _dirty(doc):
 class _Watch:
     """Document observer feeding the ledgers. Never raises."""
 
+    def __init__(self):
+        self.set_now = set()  # (design, object, property) FreeCAD said it is about to change (TOLD)
+
+    TOLD = ("Shape",) + SOLVED
+
     def slotChangedObject(self, obj, prop):
         try:
             doc = obj.Document
             if doc.Restoring:
                 return
+            sets = True
+            if prop in self.TOLD:
+                key = (doc.Name, obj.Name, prop)
+                sets = key in self.set_now  # (else FreeCAD only marked it: it keeps no value of it for the Undo)
+                self.set_now.discard(key)
             if doc.Transacting:
                 led = self._begins(doc)
                 sketch = obj.Name if obj.isDerivedFrom("Sketcher::SketchObject") else None
@@ -607,6 +656,8 @@ class _Watch:
                 if sketch or prop not in SHAPES:
                     led.transacting_change(sketch)
                 return
+            if prop == "Shape" and not sets:
+                return  # (FreeCAD marks the shape before it computes a new one: the same shape still)
             if prop in SHAPES:
                 ledger(doc.Name).shape_changed(obj.Name, doc.HasPendingTransaction)
             if obj.TypeId == "App::Part" and (prop == "_GroupTouched" or prop not in NOT_GEOMETRY):
@@ -623,17 +674,25 @@ class _Watch:
             if _joint(obj):
                 ledger(doc.Name).shape_changed(obj.Name, doc.HasPendingTransaction)  # (its values are its shape)
                 return
-            if not doc.HasPendingTransaction and prop not in NOT_GEOMETRY:
-                ledger(doc.Name).outside_change(obj.isDerivedFrom("Sketcher::SketchObject"))
+            if doc.HasPendingTransaction:
+                if prop in SOLVED and sets:
+                    ledger(doc.Name).sketch_change(obj.Name, prop)
+            elif prop not in NOT_GEOMETRY:
+                solved = (obj.Name, prop) if prop in SOLVED and sets else None
+                ledger(doc.Name).outside_change(obj.isDerivedFrom("Sketcher::SketchObject"), solved)
                 if _DEBUG:
                     print("[Fission 180] undo ledger: outside change %s.%s" % (obj.Name, prop), flush=True)
         except Exception:
             pass
 
-    def slotBeforeChangeObject(self, obj, _prop):
+    def slotBeforeChangeObject(self, obj, prop):
         try:
             doc = obj.Document
-            if doc.Transacting and not doc.Restoring:
+            if doc.Restoring:
+                return
+            if prop in self.TOLD:
+                self.set_now.add((doc.Name, obj.Name, prop))
+            if doc.Transacting:
                 self._begins(doc).applying = True  # (before anything is marked as changed)
         except Exception:
             pass
@@ -715,6 +774,7 @@ class _Watch:
             pass
 
     def slotCommitTransaction(self, doc):
+        self.set_now.clear()
         try:
             dirty = _dirty(doc)
             if _DEBUG:

@@ -434,7 +434,7 @@ class Saved:
         self.which = 1 if operation == "join" else 0
         self.stored = set(stored)
         self._skipped = set()  # ids of the bodies left for when the answer is needed
-        self.near = self.way.near
+        self.near = getattr(self.way, "near", [])  # (no body there before the step: plain empty lists, no Way)
         if self.which:  # (_touching)
             from . import components
 
