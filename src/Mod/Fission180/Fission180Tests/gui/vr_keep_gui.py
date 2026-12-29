@@ -114,7 +114,11 @@ frames_more.done_what = "5 frames shown as always"
 # -- B --------------------------------------------------------------------------------------------
 def b_between():
     _went_on("B 3 s between two frames", _away(3.0))
-    from fission180 import vr_settings
+    from fission180 import quest_gl, vr_settings
+
+    # (Fission's own look at OpenGL through VR's context, while the second thread has it)
+    strings = quest_gl.vr_gl_strings(quest_gl._strings)
+    h.check("B ... OpenGL's strings are read through VR's context at once then", bool(strings), strings)
 
     h.check("B ... VR runs on", vv().running())
     S["marker"] = vr_settings.keep_moving_marker()
