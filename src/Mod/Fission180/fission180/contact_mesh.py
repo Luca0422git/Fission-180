@@ -426,6 +426,8 @@ def _close(one, other, seen, near, most=None):
     a, b = (a[:, None] * LEAF + i).reshape(-1), (b[:, None] * LEAF + k).reshape(-1)
     real = (a < len(one)) & (b < len(other))
     a, b = a[real], b[real]
+    if not len(a):
+        return *none, rest
     turn, move, found = seen[:3, :3], seen[:3, 3], []
     for s in range(0, len(a), CHUNK):
         x, y = a[s : s + CHUNK], b[s : s + CHUNK]

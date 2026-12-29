@@ -353,6 +353,7 @@ class DragSession:
             self.moved = True
             self._later(pos, wait)
         except Exception as exc:
+            self.waits = None  # (or _go_on would ask for the same for ever)
             warn("Component Drag: %s" % exc)
 
     def _place(self, joint, angle, slide):

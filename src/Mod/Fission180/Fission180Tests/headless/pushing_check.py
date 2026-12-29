@@ -520,6 +520,21 @@ def big_a_little_at_a_time():
             drag.session.cancel()
             drag.session._go_on()
             check("bit by bit: Esc calls it off", abs(finger.Placement.Base.x) < 1e-6)
+            contact._READ.clear()
+            drag = Drag(finger, V(5, 3, 6))
+            drag.to(V(30, 3, 6))
+            asked, look = [], drag.session.whole.go
+
+            def fails(*args, **kw):
+                asked.append(1)
+                raise ValueError("a test: this look goes wrong")
+
+            waits, drag.session.whole.go = drag.session.waits is not None, fails
+            for _ in range(5):
+                drag.session._go_on()
+            drag.session.whole.go = look
+            check("bit by bit: what goes wrong is not asked for ever", waits and len(asked) == 1, asked)
+            drag.session.cancel()
     finally:
         joints_drag.SLICE = slice_
 
