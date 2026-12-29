@@ -2956,8 +2956,10 @@ PyObject* TopoShapePy::mapSubElement(PyObject* args)
     }
     PY_TRY
     {
-        getTopoShapePtr()->mapSubElement(getPyShapes(sh), op);
-        getTopoShapePtr()->forgetSubShapeNames();  // FISSION180: core patch #41
+        const auto others = getPyShapes(sh);
+        getTopoShapePtr()->keepNamesToItself();  // FISSION180: core patch #41
+        getTopoShapePtr()->mapSubElement(others, op);
+        getTopoShapePtr()->forgetSubShapeNames();
         return IncRef();
     }
     PY_CATCH_OCC
@@ -2975,6 +2977,7 @@ PyObject* TopoShapePy::getCustomAttributes(const char* attr) const
         const bool own = _PyType_Lookup(Py_TYPE(const_cast<TopoShapePy*>(this)), name) != nullptr;
         Py_DECREF(name);
         if (own) {
+            getTopoShapePtr()->shareNamesWithSubShapes();
             return nullptr;
         }
     }
@@ -2992,7 +2995,10 @@ PyObject* TopoShapePy::getCustomAttributes(const char* attr) const
     return nullptr;
 }
 
-int TopoShapePy::setCustomAttributes(const char*, PyObject*)
+int TopoShapePy::setCustomAttributes(const char* attr, PyObject* /*obj*/)
 {
+    if (attr && strcmp(attr, "ElementMap") == 0) {
+        getTopoShapePtr()->keepNamesToItself();  // FISSION180: core patch #41
+    }
     return 0;
 }

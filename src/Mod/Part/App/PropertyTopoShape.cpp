@@ -68,7 +68,9 @@ void PropertyPartShape::setValue(const TopoShape& sh)
     _Shape = sh;
     auto obj = freecad_cast<App::DocumentObject*>(getContainer());
     if (obj) {
-        if (_Shape.getElementMap().size() != sh.getElementMap().size()) {
+        // FISSION180: only counted. All names were written out, twice, for every shape that is computed, and
+        // nearly always both have the same map (docs/fission180/core-patches.md #45)
+        if (_Shape.getElementMapSize() != sh.getElementMapSize()) {
             TopoShape res(obj->getID(), sh.Hasher, _Shape.getShape());
             res.mapSubElement(_Shape);
             _Shape = res;

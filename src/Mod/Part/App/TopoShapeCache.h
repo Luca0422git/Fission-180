@@ -33,6 +33,8 @@
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopTools_ListIteratorOfListOfShape.hxx>
+#include <array>
+#include <memory>
 #include <utility>
 
 #include <App/ElementMap.h>
@@ -99,11 +101,16 @@ public:
         ///     Cache::shapeAncestryCache[TopAbs_FACE].ancestors[TopAbs_EDGE]
         /// stores an OCCT TopTools_IndexedDataMapOfShapeListOfShape that can return a list of
         /// faces containing a given edge.
-        std::array<AncestorInfo, TopAbs_SHAPE + 1> ancestors;
+        /// FISSION180: made when asked for. Each cache made and destroyed 81 of these maps (4 kB), and a cache
+        /// is made for every sub-shape that is taken (docs/fission180/core-patches.md #46)
+        std::array<std::unique_ptr<AncestorInfo>, TopAbs_SHAPE + 1> ancestors;
 
         TopoShape _getTopoShape(const TopoShape& parent, int index);
 
     public:
+        Ancestry() = default;
+        Ancestry(const Ancestry&) = delete;
+        Ancestry& operator=(const Ancestry&) = delete;
         void clear();
         TopoShape getTopoShape(const TopoShape& parent, int index);
         std::vector<TopoShape> getTopoShapes(const TopoShape& parent);
