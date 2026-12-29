@@ -3,7 +3,8 @@
 fails is tried then and not again by each dialog (2026-12-29: on a design of 2,500 objects every dialog computed
 14 objects and tried one pipe in vain, and every Cancel put them back and computed them again: 3 s a click).
 
-The made-up design is headless/failed_steps_check.py's: its steps count how often they are computed."""
+The made-up design is headless/failed_steps_check.py's: its steps count how often they are computed.
+"""
 
 import os
 import tempfile
@@ -49,7 +50,11 @@ def looked():
     h.check("what waited was computed", size == 33, size)
     h.check("the step in error is red", made._red(doc.Leg), doc.Leg.State)
     h.check("it was tried", 1 <= made.runs.get("Leg", 0) <= 3, made.runs)
-    h.check("what stands after it is right", made._posts(doc.Other.Shape) == [131], made._posts(doc.Other.Shape))
+    h.check(
+        "what stands after it is right",
+        made._posts(doc.Other.Shape) == [131],
+        made._posts(doc.Other.Shape),
+    )
     h.check("there is nothing to undo", not doc.UndoNames, doc.UndoNames)
     h.check("the design is as it was saved", not Gui.ActiveDocument.Modified)
     made.runs.clear()
@@ -89,4 +94,20 @@ def there():
     App.closeDocument(App.ActiveDocument.Name)
 
 
-h.run("open_waiting_steps", [saved, opened, looked, plane, cancelled, compared, plane, cancelled, compared, put_right, there], paced_by="state")
+h.run(
+    "open_waiting_steps",
+    [
+        saved,
+        opened,
+        looked,
+        plane,
+        cancelled,
+        compared,
+        plane,
+        cancelled,
+        compared,
+        put_right,
+        there,
+    ],
+    paced_by="state",
+)

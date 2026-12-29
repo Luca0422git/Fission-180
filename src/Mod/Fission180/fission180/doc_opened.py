@@ -79,7 +79,8 @@ MANY = 100  # objects
 def _compute_what_waits(doc):
     """What still waited to be computed when the design was saved is computed as the last of its opening, not in the
     first thing done in it: each dialog that was cancelled computed it, put it back and computed it again
-    (3 s for a click on Cancel). Left as it is where that is much of the design (one of an older FreeCAD)."""
+    (3 s for a click on Cancel). Left as it is where that is much of the design (one of an older FreeCAD).
+    """
     waiting = {o.Name: o for o in doc.Objects if "Touched" in o.State}
     if not waiting or doc.RecomputesFrozen or doc.HasPendingTransaction:
         return

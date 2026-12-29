@@ -165,7 +165,9 @@ def _suppressed_once():
     try:
         ops.suppress(doc, ["Boss"])
         off = {o.Name for o in doc.Objects if ops.is_suppressed(o)}
-        _print(off == {"Boss", "Rounded"}, "the boss and its fillet are off, nothing else: %s" % off)
+        _print(
+            off == {"Boss", "Rounded"}, "the boss and its fillet are off, nothing else: %s" % off
+        )
         times = [count.of.get(step.Name, 0) for step in later]
         _print(max(times) == 1, "each of the 8 steps behind them is computed once: %s" % times)
         want = 100 * 40 * 5 + 8 * 125
