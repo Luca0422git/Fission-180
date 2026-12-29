@@ -62,6 +62,11 @@ writes then (SOLVED) was counted as a change outside a transaction: Ctrl+Z after
 on the sketch again. It belongs to the step that drew: its Undo puts back what was there before the step, its Redo
 what was there when it was undone (Ledger._solved_after; found 2026-12-29).
 
+After a Ctrl+Z in an open sketch the sketch is computed alone, outside any undo step, so no later Undo or Redo
+holds its shape. It puts back what the sketch is drawn from, and that is all its shape is made of: the sketch is
+computed by itself (Ledger.lost), and the steps on it have the shapes that were put back. The first Ctrl+Z after
+Finish Sketch built all of them again (found 2026-12-29).
+
 A mesh body has a Mesh where a solid has a Shape: the same holds for it (SHAPES; Ctrl+Y of a
 Reduce of a million triangles reduced it again, 25 s, 2026-12-22).
 
@@ -415,8 +420,18 @@ class Ledger:
         error) had its Shape put back."""
         return not self.why_not(touched)
 
-    def why_not(self, touched):
-        """Why the design must be rebuilt after the last Undo / Redo ("" when it need not)."""
+    def lost(self, touched):
+        """Of the objects `touched` (as in may_skip), the names of those whose values the last Undo / Redo put
+        back and whose shape it did not: that was computed outside any transaction since."""
+        d = self.decision
+        if not d or not d["ok"] or d.get("cancel"):
+            return set()
+        names = {name for name, has_shape, broken in touched if has_shape and not broken}
+        return (names & d["shaped"]) - d["restored"] - d["errors"] - d["again"] - d["noted"]
+
+    def why_not(self, touched, by_itself=()):
+        """Why the design must be rebuilt after the last Undo / Redo ("" when it need not). `by_itself`: the names
+        of those whose shape is made of their own values alone and is computed again when it is lost."""
         d = self.decision
         if not d:
             if self.settled_at == self.seq and all(broken for _name, _shape, broken in touched):
@@ -437,7 +452,7 @@ class Ledger:
                 continue  # (marked for a note about it, a name or that it is hidden: nothing to build)
             if not has_shape:
                 return "%s has no shape to put back" % name
-            if name not in d["restored"] and name in d["shaped"] and not d.get("cancel"):
+            if name not in d["restored"] and name in d["shaped"] and name not in by_itself and not d.get("cancel"):
                 return "the shape of %s was not put back" % name
             # (a cancelled dialog: nothing was put back because nothing changed it, as with a step after the
             # marker, which only waits. It is right as it was at the start; what was not is in `again`)
@@ -1119,6 +1134,25 @@ def _errors_right(doc, names, wanted):
     return out
 
 
+def _sketches_again(doc, names):
+    """Each of the sketches `names` computed by itself, from what an Undo / Redo put back; what is made from it was
+    built from just this and stays as it is. Raises when that is not so after all: then the design is built."""
+    from . import timeline_ops
+
+    led = ledger(doc.Name)
+    waiting = {obj.Name for obj in doc.Objects if "Touched" in obj.State}
+    for sketch in sorted(map(doc.getObject, names), key=lambda o: len(o.OutListRecursive)):
+        counted = led.seq
+        with sketch_alone(sketch), timeline_ops.quiet():
+            sketch.recompute()
+        if not sketch.isValid() or led.seq != counted:  # (a step on it had to look for its area again)
+            raise RuntimeError("%s is not as it was" % sketch.Label)
+        sketch.purgeTouched()
+        for obj in sketch.InListRecursive:  # (told of the new shape, or given its note of the areas)
+            if obj.Document is doc and obj.Name not in waiting and _only_touched(obj):
+                obj.purgeTouched()
+
+
 def _same_shape(a, b):
     from . import timeline_ops
 
@@ -1184,7 +1218,8 @@ def settle_without_rebuild(doc, sketch=None):
             (shown if obj is not None and derived(obj) and not entry[2] else stale).append(entry)
         # (the ledger agrees only when the steps in error are those that were in error then, `still`:
         # they are made from what they were made from then, and fail the same way)
-        why = "no ledger" if led is None else led.why_not(stale)
+        drawn = {name for name, _shape, _broken in stale if doc.getObject(name).isDerivedFrom("Sketcher::SketchObject")}
+        why = "no ledger" if led is None else led.why_not(stale, drawn)
         if not why and led.decision is None:
             return True  # (settled a moment ago)
         if why:
@@ -1196,6 +1231,9 @@ def settle_without_rebuild(doc, sketch=None):
         restored = set(led.decision.get("restored") or ())
         again = set(led.decision.get("again") or ())
         errors, wanted = led.decision["errors"] - again, led.decision["failed"]
+        lost = led.lost(stale)
+        for obj in map(doc.getObject, lost):  # (what is made from it and was computed since as well is built again)
+            again |= (_made_from(obj) & led.decision["shaped"]) - restored - lost
         for name, _has_shape, _broken in stale:
             restored.add(name)
             obj = doc.getObject(name)
@@ -1207,14 +1245,15 @@ def settle_without_rebuild(doc, sketch=None):
         try:
             if errors:
                 again |= _errors_right(doc, errors, wanted)
-            if sketch is not None and again and again <= _made_from(sketch):
+            if sketch is not None and (again or lost) and again | lost <= _made_from(sketch):
                 # (computed here, each Ctrl+Z of a line with a constraint of its own built all that is made from the
                 # sketch: every step in an open sketch but the first starts with the sketch out of date)
-                for name in again:
+                for name in again | lost:
                     doc.getObject(name).touch()
                 led.settled_at = led.seq
                 return False
             again = _with_what_is_on_them(doc, again)
+            _sketches_again(doc, lost - {obj.Name for obj in again})
             # what depends on the shapes put back but computed something from them that the
             # Undo / Redo could not put back (a drawing view): recomputed, nothing else
             dependents = stale_dependents(doc, restored)
