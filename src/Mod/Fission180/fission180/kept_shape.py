@@ -8,7 +8,10 @@ For answers that take a look at every face of a part and are asked for again and
 big assembly asked for each of its views which of the parts have a modeled thread. The answer goes by the shape
 itself (isPartner): moving a part, or the component it stands in, leaves it as it is, and a step that made the same
 shape object again too. So `work` gets the shape at its own origin and what it gives is in those coordinates; `place(obj)`
-says where they stand in the design. One shape is held for each object; a closed design's go (change_log.closed)."""
+says where they stand in the design. One shape is held for each object; a closed design's go (change_log.closed).
+
+`alike(old shape, new shape)`: asked when an object has another shape; True keeps the answer (a step was computed again
+and gave the same part)."""
 
 import FreeCAD as App
 
@@ -16,8 +19,8 @@ from . import change_log
 
 
 class Kept:
-    def __init__(self, work):
-        self.work = work
+    def __init__(self, work, alike=None):
+        self.work, self.alike = work, alike
         self._of = {}  # design -> {name: (shape, answer)}
         change_log._KEEPERS.append(self)
 
@@ -31,7 +34,8 @@ class Kept:
         if known is not None and known[0].isPartner(shape) and known[0].Orientation == shape.Orientation:
             return known[1]
         own = _bare(shape)
-        answer = self.work(own)
+        same = known is not None and self.alike is not None and self.alike(known[0], own)
+        answer = known[1] if same else self.work(own)
         held[obj.Name] = (own, answer)
         return answer
 

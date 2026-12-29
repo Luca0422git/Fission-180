@@ -153,13 +153,13 @@ def setups(doc):
 
 def lists(doc):
     """The studies, setups and NC programs of a design are not looked for among all its objects at each click."""
-    from fission180 import doc_epoch, manufacture, simulation
+    from fission180 import doc_epoch, generative, manufacture, simulation
 
     doc_epoch.install()
     parts = [body_of(doc, Part.makeBox(5, 5, 5, V(9 * i, 0, 0)), "Box%d" % i) for i in range(12)]
     doc.recompute()
     asked = []
-    for chosen in (manufacture._SETUPS, manufacture._NC_PROGRAMS, simulation._STUDIES):
+    for chosen in (manufacture._SETUPS, manufacture._NC_PROGRAMS, simulation._STUDIES, simulation._ITEMS, generative._OUTCOMES):
         test = chosen.test
         chosen.test = lambda obj, test=test: asked.append(obj.Name) or test(obj)
     ok("none", not manufacture.setups(doc) and not manufacture.nc_programs(doc) and not simulation.studies(doc))
@@ -170,14 +170,94 @@ def lists(doc):
     study = simulation.create_study(doc)
     ok("a new one is there", manufacture.setups(doc) == [setup] and simulation.studies(doc) == [study])
     ok("only what is new was asked", not {b.Name for b in parts} & set(asked), asked)
+    held = simulation.add_item(study, "constraint", "fixed", [(parts[0], "Face1")])
+    there = simulation.items(study)
+    ok("a study's constraint is there", there == [held] and not generative.outcomes(study), there)
+    del asked[:]
+    ok("and found again without a look", simulation.items(study) == [held] and not generative.outcomes(study) and not asked, asked)
+    doc.removeObject(held.Name)
+    ok("deleted, it is not there", simulation.items(study) == [])
     second = manufacture.create_setup(doc, {}, parts[1:2])
     ok("in their order", manufacture.setups(doc) == [setup, second])
     doc.removeObject(setup.Name)
     ok("one that is gone is not there", manufacture.setups(doc) == [second])
 
 
+def sections(doc):
+    """What a section asks of its parts: a part's shape is measured when it is a new one, and only a part the cut may
+    touch is cut."""
+    from fission180 import drawing_depth as depth
+
+    arm = doc.addObject("App::Part", "SectionArm")
+    made = [body_of(doc, Part.makeBox(10, 10, 10 + i), "S%d" % i, arm) for i in range(4)]
+    doc.recompute()
+    measured, work = [], depth._fingerprint
+
+    def once_more(shape):
+        measured.append(shape)
+        return work(shape)
+
+    depth._fingerprint = once_more
+    try:
+        first = depth._parts_mark(made)
+        ok("section: the first look measures nothing", first and depth._parts_mark(made) == first and not measured, measured)
+        made[1].Tip.Shape = Part.makeBox(10, 10, 11)
+        doc.recompute()
+        ok("section: the same part computed again is no change", depth._parts_mark(made) == first, first)
+        ok("section: and only that part is measured", len(measured) == 2, len(measured))
+        made[1].Tip.Shape = Part.makeBox(10, 10, 11.5)
+        doc.recompute()
+        second = depth._parts_mark(made)
+        ok("section: another size is one", second != first and depth._parts_mark(made) == second, second)
+        del measured[:]
+        arm.Placement = App.Placement(V(0, 0, 0.01), App.Rotation())
+        moved = depth._parts_mark(made)
+        ok("section: a moved component is one, nothing measured", moved != second and not measured, moved)
+        arm.Placement = App.Placement(V(0, 0, 0.01), App.Rotation(V(0, 1, 0), 0.01))
+        ok("section: a turned one too", depth._parts_mark(made) != moved)
+        ok("section: no parts, nothing to say", depth._parts_mark([]) == "")
+    finally:
+        depth._fingerprint = work
+
+    turn = App.Placement(V(3, 4, 5), App.Rotation(V(1, 2, 3), 40))
+    tool = Part.makeBox(200, 200, 100, V(-100, -100, 0))
+    shapes = [
+        Part.makeCylinder(5, 20, V(0, 0, 20)),  # behind the cut
+        Part.makeCylinder(5, 20, V(30, 0, -40)),  # in front of it
+        Part.makeCylinder(5, 20, V(0, 30, -8)),  # cut
+        Part.makeBox(5, 5, 5, V(30, 30, 0)),  # lies in the cut: is cut, as before
+        Part.makeSphere(6, V(-40, -40, 7)),
+    ]
+    whole = Part.makeCompound(shapes)
+    for shape in (whole, tool):
+        shape.transformShape(turn.toMatrix(), True)
+    said, lies = [], depth._lies
+
+    def look(solid, walls):
+        said.append(lies(solid, walls))
+        return said[-1]
+
+    depth._lies = look
+    try:
+        quick = depth._common(whole, tool)
+        ok("section: only what the cut may touch is cut", said.count("in") >= 1 and said.count("out") >= 1 and None in said, said)
+        walls, depth._walls = depth._walls, lambda _tool: None
+        try:
+            slow = depth._common(whole, tool)
+        finally:
+            depth._walls = walls
+    finally:
+        depth._lies = lies
+
+    def facts(shape):
+        return sorted((round(s.Volume, 6), len(s.Faces), len(s.Edges), tuple(round(v, 6) for v in s.CenterOfMass)) for s in shape.Solids)
+
+    ok("section: the same parts as with every part cut", facts(quick) == facts(slow), (facts(quick), facts(slow)))
+    ok("section: a tool that is no box is used as it is", depth._walls(Part.makeCylinder(5, 5)) is None)
+
+
 def main():
-    for part in (keeping, halves, boxes, setups, lists):
+    for part in (keeping, halves, boxes, setups, lists, sections):
         doc = App.newDocument("Parts")
         try:
             part(doc)
