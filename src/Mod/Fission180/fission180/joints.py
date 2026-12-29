@@ -2965,6 +2965,34 @@ def move_parts(targets, transform):
         set_global_placement(part, stood)
 
 
+def riding(doc, targets):
+    """[(part, the turned round place of what it is in, where it stands)] when `targets` can move as one block and
+    leave every joint as it is: all that is jointed to one of them is among them. () when something else has a say:
+    a joint to another part or one that does not hold, a tangent relationship."""
+    from . import tangent
+
+    movers = top_movers(targets)
+    if not movers or tangent.tangents(doc) or _held_inside(movers, targets) or not _all_exact(doc):
+        return ()
+    names = {part.Name for part in movers}
+
+    def goes(part):
+        return part.Name in names or any(a.Name in names for a in ancestors(part))
+
+    if any(goes(part1(link)) != goes(part2(link)) for link in active_links(doc)):
+        return ()
+    return [(part, parent_global(part).inverse(), global_placement(part)) for part in movers]
+
+
+def ride(block, transform):
+    """The parts of riding() moved by `transform` from where they stood then: each is put there once. A drag of a big
+    group set every part back first and asked every joint of the design after it, for each move of the mouse."""
+    for part, back, stood in block:
+        place = back * (transform * stood)
+        if not same_place(part.Placement, place):
+            part.Placement = place
+
+
 def _held_inside(movers, targets):
     """[(part, its place)] of the parts inside `movers` that do not go along: jointed only to
     parts that stay. A mirrored finger made into a component inside the finger it came from, on
