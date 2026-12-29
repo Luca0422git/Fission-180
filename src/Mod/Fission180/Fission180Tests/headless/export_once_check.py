@@ -135,6 +135,7 @@ class _Window:
 
 
 def stopped(doc, folder):
+    export.PUMP_S = 0.0  # (every look counts here)
     _arm, made = _bodies(doc)
     calls, work = _counted()
     window = _Window()
