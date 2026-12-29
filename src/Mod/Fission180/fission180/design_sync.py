@@ -170,6 +170,8 @@ def copy_all(doc, sources):
     names = {one.Name: copied.Name for one, copied in zip(everything, made)}
     aim_notes(made, names)
     own_ids(doc, made)
+    if everything:
+        _same_order(everything, made, everything[0].Document)
     return [doc.getObject(names[one.Name]) for one in sources], names
 
 
@@ -419,7 +421,8 @@ def copy_in(other, component):
 
 def _same_order(sources, copies, other):
     """The copies come in the timeline as their originals do there (FreeCAD copies what is used
-    first: the order of the steps of several bodies was lost)."""
+    first: the order of the steps of several bodies was lost, and a Move of two bodies pasted as new
+    stood before the second body was made: "Box2 has nothing to move yet", it could not be edited)."""
     from . import timeline_ops
 
     twin = {s.Name: c for s, c in zip(sources, copies)}

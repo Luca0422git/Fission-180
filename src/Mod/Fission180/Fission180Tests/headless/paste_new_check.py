@@ -9,6 +9,8 @@
   outside      a Combine that cuts with a body of another component: the copy cuts with that body too
   origins      a joint origin sits on the copy's own body, with joints in the design and without
   once         the copy's steps are computed once, not again by what looks after a recompute
+  in_order     the copy's steps come after everything there is, in the order of the first one's: a Move of two
+               bodies after both were made (it stood between them, and could not be edited)
 
 Prints "paste new ok|BAD <what>", then "paste new done <n>"."""
 
@@ -187,7 +189,40 @@ def texts():
         check(got == wanted, "%s: %s" % (prop, said), got)
 
 
-CASES = (independent, outside, origins, texts)
+def in_order():
+    from fission180 import components, design_paste, move, timeline_ops
+
+    for moved_up in (False, True):
+        doc = App.newDocument("InOrder")
+        pair = components.new_component(doc, "Pair")
+        made = [_box(doc, pair, "Box%d" % (i + 1), (10, 10, 10), (20 * i, 0, 0)) for i in range(2)]
+        doc.recompute()
+        move.build({"bodies": made, "dx": 5.0})
+        doc.recompute()
+        if moved_up:  # (the second box was dragged before the first one)
+            for body, rank in zip(made, (made[1].Group[0].ID + 0.25, made[0].Group[0].ID + 0.0)):
+                timeline_ops._add_prop(body.Group[0], "App::PropertyFloat", timeline_ops.RANK, "Order")
+                setattr(body.Group[0], timeline_ops.RANK, rank)
+        first = timeline_ops.step_order(doc)
+        kinds = [doc.getObject(n).Label.rstrip("0123456789") for n in first]
+        wanted = ["Pair", "Box2Box", "Box1Box"] if moved_up else ["Pair", "Box1Box", "Box2Box"]
+        check(kinds == wanted + ["Move", "Move"], "the design of it, %s" % moved_up, kinds)
+        there = App.newDocument("Elsewhere")
+        for target, paste in ((doc, lambda: _paste(doc, pair)), (there, lambda: design_paste.paste(there, [pair]))):
+            paste()
+            target.recompute()
+            order = timeline_ops.step_order(target)
+            got = [timeline_ops._key(target.getObject(n)) and target.getObject(n).Label.rstrip("0123456789 ()") for n in order]
+            what = "%s, %s" % (target.Name.rstrip("0123456789"), "one dragged up" if moved_up else "as made")
+            told = [doc.getObject(n).Label.rstrip("0123456789 ()") for n in first]
+            check(got == (told * 2 if target is doc else told), "the copy's steps in the same order: " + what, got)
+            check(target is there or order[: len(first)] == first, "... after all there is: " + what, order)
+            steps = [o for o in target.Objects if move.is_move(o)][-1]
+            options, both = move.read(steps)
+            check(len(both) == 2 and len(options["bodies"]) == 2, "... one Move of both: " + what, options["bodies"])
+
+
+CASES = (independent, outside, origins, texts, in_order)
 
 
 def main():

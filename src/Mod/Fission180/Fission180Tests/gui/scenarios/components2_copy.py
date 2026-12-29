@@ -428,7 +428,7 @@ def h_ok():
 
 
 def h_edit():
-    b.timeline_double_click(h_moves("Pair (1)")[0].Label)
+    b.timeline_double_click("Move 3")  # (Pair's are 1 and 2: one of each body)
 
 
 def h_type():
