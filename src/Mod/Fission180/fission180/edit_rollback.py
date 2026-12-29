@@ -134,6 +134,8 @@ def roll_forward(obj):
     opens, outside any undo step (a sketch is opened as it is at that point); back_later()
     puts the marker back. Returns back_later()'s arguments, or None."""
     try:
+        if ops._marker_surely_at_end(obj.Document):
+            return None  # (told without reading every step of the design)
         item = ops.timeline(obj.Document, deps=False).find(obj.Name)
     except Exception:
         return None

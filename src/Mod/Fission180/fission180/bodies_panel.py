@@ -266,11 +266,15 @@ class BodyPanel(Panel):
             if self.dirty:
                 self.dirty = False
                 self._apply()
-            preview.recompute(self.doc)
+            self.rebuild()
             self.after_recompute()
             self.show_status()
         except Exception as exc:
             self.message.setText("⚠ %s" % exc)
+
+    def rebuild(self):
+        """The design as it is with what the dialog changed in it."""
+        preview.recompute(self.doc)
 
     def _apply(self):
         self.error = ""
@@ -333,7 +337,8 @@ class BodyPanel(Panel):
             if self.error:
                 self.message.setText("⚠ " + self.error)
                 return False
-            preview.recompute_changed(self.doc)
+            if not preview.nothing_changed(self.doc):
+                self.rebuild()
             text = self.failure()
             if text:
                 self.message.setText("⚠ " + text)
@@ -358,7 +363,8 @@ class BodyPanel(Panel):
             self.before_close(ok=False)
             self.cleanup()
             preview.end_transaction(self.doc, abort=True)
-            preview.recompute_changed(self.doc)
+            if not preview.nothing_changed(self.doc):
+                self.rebuild()
             self._close()
             self.after_close(ok=False)
         except Exception as exc:

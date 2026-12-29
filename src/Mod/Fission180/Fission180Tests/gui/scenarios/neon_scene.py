@@ -145,9 +145,9 @@ def _changed_pixels(around, reach, change, undo):
     return out
 
 
-def _node_pixels(node, around, reach=70):
+def _node_pixels(node, around, reach=70, root=None):
     """The pixels a plain node (no dragger in it) draws: the view without it."""
-    root = h.view().getSceneGraph()
+    root = root if root is not None else h.view().getSceneGraph()
     box = {}
 
     def change():
@@ -219,8 +219,11 @@ def _dot_node():
 
 
 def _dot_pixels():
+    from fission180 import orbit_ui
+
     node = _dot_node()
-    return _node_pixels(node, PIVOT, reach=14) if node is not None else {}
+    # (beside the design's scene, not in it: orbit_ui._outer_scene)
+    return _node_pixels(node, PIVOT, reach=14, root=orbit_ui._outer_scene(h.view())) if node is not None else {}
 
 
 def _hidden_node():
@@ -515,13 +518,14 @@ def _arrow_follows(label):
 
 
 def _extras_follow(label):
-    """The orbit-centre dot and the hidden edges, drawn before the change, in the new colours."""
-    from fission180 import neon_scene_core
+    """The orbit-centre dot and the hidden edges, drawn before the change: the dot stays green, the edges take the
+    new colours."""
+    from fission180 import neon_scene_core, orbit
 
     roles = neon_scene_core.roles3d(_palette())
     dot = _common(_dot_pixels())
-    want = tuple(int(round(c * 255)) for c in roles["marker"])
-    h.check("%s: the orbit-centre dot shows the marker colour" % label, dot is not None and _off(dot, want) <= 1,
+    want = tuple(int(round(c * 255)) for c in orbit.MARKER_COLOUR)
+    h.check("%s: the orbit-centre dot stays green" % label, dot is not None and _off(dot, want) <= 1,
             (dot, want))
     hidden = _common(_hidden_pixels())
     want = tuple(int(round(c * 255)) for c in roles["hidden_edge"])

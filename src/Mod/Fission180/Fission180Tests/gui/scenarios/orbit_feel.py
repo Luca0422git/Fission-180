@@ -2,8 +2,8 @@
 """Fusion's mouse details and the orbit choice (plan A2, A3), all with real input.
 
 A block 40 x 30 x 10, isometric view, Fission 180 on. Checked:
-  * Fission 180's defaults: constrained orbit (OrbitStyle 2), the orbit about the window's
-    middle (RotationMode 0), FreeCAD's red orbit dot off; the Orbit button of the
+  * Fission 180's defaults: constrained orbit (OrbitStyle 2), FreeCAD's orbit about the
+    window's middle (RotationMode 0; orbit_ui makes the pivot the design's middle), FreeCAD's red orbit dot off; the Orbit button of the
     navigation bar has a drop-down with Constrained Orbit (ticked) and Free Orbit.
   * Zoomed in so the block spills out of the view, a double-click of the middle button
     fits it (the camera's height changes, every corner is on screen again).
@@ -18,7 +18,7 @@ A block 40 x 30 x 10, isometric view, Fission 180 on. Checked:
     move. A Shift + middle-drag then turns about it: the dot stays on the same pixel while
     the point that was in the middle of the window moves; no roll.
   * Reset Orbit Center in the right-click menu removes the centre and the dot; the same
-    drag then turns about the window's middle (FreeCAD's orbit), about as much and the same
+    drag then turns about the block's middle (in the window's after a Fit), about as much and the same
     way round as the orbit about the dot.
   * Set Orbit Center in the right-click menu: the next click on the block sets the centre
     (and selects nothing); the Reset command removes it.
@@ -26,7 +26,7 @@ A block 40 x 30 x 10, isometric view, Fission 180 on. Checked:
     and applied again by theme.apply() (a new session); a diagonal Shift + middle-drag now
     rolls. The ViewCube's drag follows the choice. Constrained Orbit: back to 2, no roll.
   * A design closed with a centre set, then a new design with the same name: no centre,
-    no dot, the orbit turns about the window's middle.
+    no dot, the orbit turns about the block's middle.
   * Fission 180 off (Part Design): FreeCAD's OrbitStyle, RotationMode and ShowRotationCenter
     are exactly as before Fission 180, the dot is gone and Shift + middle click sets nothing.
     Back in Fission 180: the constrained orbit again."""
@@ -308,7 +308,7 @@ def defaults():
     h.check("orbit_ui is there", module is not None)
     values = freecad_values()
     h.check("constrained orbit (FreeCAD's Free Turntable, 2)", values["OrbitStyle"] == 2, values)
-    h.check("the orbit turns about the window's middle", values["RotationMode"] == 0, values)
+    h.check("FreeCAD's orbit is the one about the window's middle", values["RotationMode"] == 0, values)
     h.check("FreeCAD's red orbit dot is off", values["ShowRotationCenter"] is False, values)
     h.check(
         "the remembered mode is Constrained", module is not None and module.mode() == "constrained"
@@ -555,7 +555,7 @@ def closed_design_done():
     st["centre_3d"] = centre_point_3d()
     orbit_drag()
     moved = (h.screen_point(st["centre_3d"]) - centre()).manhattanLength()
-    h.check("its orbit turns about the window's middle again", moved <= 2, moved)
+    h.check("its orbit turns about the block's middle again", moved <= 2, moved)
     h.fit()
     middle_click(h.screen_point(PIVOT_POINT), SHIFT)
 

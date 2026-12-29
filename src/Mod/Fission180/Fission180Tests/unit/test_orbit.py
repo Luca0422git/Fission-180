@@ -43,6 +43,24 @@ class ModeTests(unittest.TestCase):
         self.assertGreater(orbit.degrees_per_pixel(0, 0)[0], 0)
 
 
+class PlaceTests(unittest.TestCase):
+    def test_camera_position_keeps_the_pivot_in_its_place(self):
+        """Whatever way the camera was turned, about whatever point: the pivot is seen where it was."""
+        rng = random.Random(3)
+        eye, pivot = (120.0, -80.0, 60.0), (30.0, 12.0, -7.0)
+        seen = orbit.in_camera(eye, ISO, pivot)
+        q = ISO
+        for _ in range(50):
+            q = orbit.turn(q, rng.uniform(-90, 90), rng.uniform(-90, 90), "free", 0.3, 0.5)
+            there = orbit.camera_position(q, pivot, seen)
+            self.assertTrue(close(orbit.in_camera(there, q, pivot), seen, 1e-9))
+
+    def test_the_same_place_as_the_whole_orbit(self):
+        eye, pivot = (120.0, -80.0, 60.0), (30.0, 12.0, -7.0)
+        there, q = orbit.orbit_camera(eye, ISO, pivot, 40, -25)
+        self.assertTrue(close(orbit.camera_position(q, pivot, orbit.in_camera(eye, ISO, pivot)), there, 1e-9))
+
+
 class TurnTests(unittest.TestCase):
     def test_no_move_no_turn(self):
         for mode in orbit.MODES:

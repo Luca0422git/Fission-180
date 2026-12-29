@@ -25,6 +25,8 @@ twice, nor again once its parameter is gone.
 Never raises from keep_all / watch; rename() raises ParameterError with the reason.
 """
 
+import contextlib
+
 from . import sketch_dimension_names as sdn
 
 PROP = sdn.PROP
@@ -196,7 +198,7 @@ class _Watch:
     gui = False
 
     def slotCommitTransaction(self, doc):
-        if not self.gui:
+        if not self.gui or _SAME_SIZES[0]:
             return
         try:
             name = doc.Name
@@ -215,6 +217,20 @@ class _Watch:
                 sdn.bump(obj.Document, max(numbers))
         except Exception:
             pass
+
+
+_SAME_SIZES = [0]
+
+
+@contextlib.contextmanager
+def same_sizes():
+    """In this block an undo step ends that made and changed no size (components moved): the names of
+    all sizes of the design are not read for it."""
+    _SAME_SIZES[0] += 1
+    try:
+        yield
+    finally:
+        _SAME_SIZES[0] -= 1
 
 
 def _keep_later(doc_name):
