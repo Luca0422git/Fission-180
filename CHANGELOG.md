@@ -49,6 +49,10 @@ releases published under the old name (their tags are `sciforge-v...`).
   a half seconds in a big design, where it took up to half a minute. The first `Ctrl+Z` after Finish Sketch no longer does either.
 - **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
   to from another one, nor after a sketch was only opened and closed. Undoing a step of many parts, and hiding a component, are quicker too.
+- **Undo and Redo after a paste:** once something was pasted, inserted or derived, every `Ctrl+Z` and `Ctrl+Y` until you closed the design computed
+  all of it again. They stay quick now.
+- **OK in a long session:** after a number of undone edits, every OK built linked copies of parts that had not changed. Not any more.
+- **Combine, and an Extrude that joins or cuts,** no longer checks finished forms before it needs to.
 - **Changing an early step** in a design with many sketches is computed quicker.
 - **The browser and the timeline** do less work after OK, Cancel and Undo, and while nothing happens. A step that fails without FreeCAD saying so
   shows its error in the timeline now.
