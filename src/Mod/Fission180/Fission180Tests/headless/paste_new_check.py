@@ -13,6 +13,11 @@
                bodies after both were made (it stood between them, and could not be edited)
   old_copies   a copy whose steps are not in that order (made before 2026-12-29) can be edited all the same
   marker_as_before  in a design in order the marker stands right after the step that opens
+  kept         the copy's steps keep the shapes they are copied with: they are those that computing them
+               gives, names of faces and edges included (on a FreeCAD that can write these names on a copy)
+  worked_on    the copy that kept its shapes takes a fillet, its Undo and Redo and a changed size as one that was
+               computed
+  not_kept     a step of the first one that waits to be computed or is in error is computed in the copy
 
 Prints "paste new ok|BAD <what>", then "paste new done <n>"."""
 
@@ -134,7 +139,7 @@ def outside():
 
 
 def origins():
-    from fission180 import bodies, components, joints
+    from fission180 import bodies, components, joints, kept_copies
 
     for joined in (False, True):
         doc = App.newDocument("Origins")
@@ -157,7 +162,7 @@ def origins():
         own = components.bodies_in(doc, copy, True)[0].Name
         check(on == [own], "%s: the joint origin sits on its own plate" % what, (on, own))
         twice = [name for name, times in computed.items() if times > 1]
-        check(computed and not twice, "%s: every step is computed once" % what, twice)
+        check((computed or kept_copies.STATE["kept"]) and not twice, "%s: every step is computed once" % what, twice)
 
 
 def _count_computed(doc):
@@ -288,6 +293,146 @@ def marker_as_before():
         doc.recompute()
 
 
+def _state(made):
+    """{copy: (its size, the names of its faces, edges and corners)}"""
+    found = {}
+    for obj in made:
+        if "Shape" in obj.PropertiesList and not obj.Shape.isNull():
+            shape = obj.Shape
+            size = [round(x, 7) for x in (shape.Volume if shape.Solids else 0, shape.Area, shape.Length)]
+            found[obj.Name] = (size, len(shape.Faces), shape.ElementMap)
+    return found
+
+
+def kept():
+    from fission180 import kept_copies, timeline_ops
+
+    from . import copied_names_check
+
+    can = hasattr(Part, "copyElementNames")
+    if not can:
+        print("paste new: this FreeCAD cannot name the faces of a copy, so every step is computed", flush=True)
+    doc = App.newDocument("Kept")
+    rig = copied_names_check.rig(doc)
+    timeline_ops.settle(doc)
+    done = set()
+
+    class Counter:
+        def slotRecomputedObject(self, obj):
+            done.add(obj.Name)
+
+    counter = Counter()
+    App.addDocumentObserver(counter)
+    copy, made = _paste(doc, rig)
+    App.removeDocumentObserver(counter)
+    steps = [o for o in made if o.isDerivedFrom("PartDesign::Feature") or o.isDerivedFrom("Part::FeaturePython")]
+    again = [o.Label for o in steps if o.Name in done]
+    check(len(steps) > 8, "the copy has steps enough", len(steps))
+    check(again == [] if can else len(again) == len(steps), "steps computed for the copy: %d" % len(again), again)
+    check(can == bool(kept_copies.STATE["kept"]), "kept: %d" % kept_copies.STATE["kept"])
+    check(not [o.Label for o in made if not o.isValid()], "nothing of the copy is red")
+    given = _state(made)
+    for obj in made:
+        obj.touch()
+    doc.recompute()
+    computed = _state(made)
+    check(set(given) == set(computed), "the same things have a shape")
+    for name, (size, faces, names) in given.items():
+        label = doc.getObject(name).Label
+        check((size, faces) == computed[name][:2], "%s: as big as when it is computed" % label, (size, computed[name][:2]))
+        if can:
+            check(names == computed[name][2], "%s: its faces and edges have the names that computing it gives" % label)
+
+
+def _edges(shape):
+    return [i for i, e in enumerate(shape.Edges, 1) if len(e.Vertexes) == 2 and abs(e.tangentAt(0).z) > 0.99]
+
+
+def worked_on():
+    """The same work on a copy that kept its shapes and on one that was computed as before."""
+    from fission180 import instances, kept_copies, timeline_ops
+
+    from . import copied_names_check
+
+    keep, told = kept_copies.keep, {}
+    for how in ("kept", "computed"):
+        kept_copies.STATE["kept"] = 0
+        doc = App.newDocument("WorkedOn")
+        doc.UndoMode = 1
+        rig = copied_names_check.rig(doc)
+        timeline_ops.settle(doc)
+        said = told[how] = []
+
+        def note(what, made):
+            wrong = [o.Label for o in doc.Objects if not o.isValid() or "Touched" in o.State]
+            said.append((what, wrong, {n: x[:2] for n, x in _state([o for o in made if o in doc.Objects]).items()}))
+
+        before = {o.Name for o in doc.Objects}
+        kept_copies.keep = keep if how == "kept" else lambda pairs: set()
+        try:
+            doc.openTransaction("Paste New")
+            copy = instances.paste_new(rig)
+            doc.recompute()
+            doc.commitTransaction()
+        finally:
+            kept_copies.keep = keep
+        made = [o for o in doc.Objects if o.Name not in before]
+        note("pasted", made)
+        plate = copied_names_check.plate_of(copied_names_check._bodies(doc, copy))
+        doc.openTransaction("Fillet")
+        fillet = plate.newObject("PartDesign::Fillet", "Round")
+        was = [o for o in plate.Group if o is not fillet and o.isDerivedFrom("PartDesign::Feature")][-1]
+        fillet.Base = (was, ["Edge%d" % i for i in _edges(was.Shape)[:3]])
+        fillet.Radius = 0.5
+        doc.recompute()
+        doc.commitTransaction()
+        note("a fillet", made + [fillet])
+        for turn in range(2):
+            doc.undo()
+            note("undone", made)
+            doc.redo()
+            note("done again", made + [fillet])
+        box = [o for o in plate.Group if o.isDerivedFrom("PartDesign::Feature")][0]
+        for size in (33, 41):
+            box.Length = size
+            doc.recompute()
+            timeline_ops.settle(doc)
+            note("%d long" % size, made + [fillet])
+        for _turn in range(2):
+            doc.undo()
+        note("the paste undone", made)
+        doc.redo()
+        note("... and there again", made)
+        doc.recompute()
+        note("... and computed", made)
+    # (Undo and Redo leave marks in FreeCAD by themselves: compared below)
+    waits = [x[:2] for x in told["kept"] if x[1] and ("undone" not in x[0] and "again" not in x[0])]
+    check(not waits, "nothing waits or is red after the paste, the fillet and the changes", waits)
+    for one, other in zip(told["kept"], told["computed"]):
+        check(one == other, "%s: the same on the copy that kept its shapes" % one[0], (one, other))
+
+
+def not_kept():
+    from fission180 import components
+
+    doc = App.newDocument("NotKept")
+    rig, _plate, pin, _cut = _rig(doc)
+    pin.Group[-1].Height = 2  # (not computed yet: it does not reach the plate then)
+    copy, _made = _paste(doc, rig)
+    volumes = _volumes(doc, copy)
+    check(near(volumes[0], 3000) and near(volumes[1], 32), "a step that waits is computed in the copy", volumes)
+    check(volumes == _volumes(doc, rig), "... as in the first one", _volumes(doc, rig))
+    round_edge = pin.newObject("PartDesign::Fillet", "TooRound")
+    round_edge.Base = (pin.Group[0], ["Edge1"])
+    round_edge.Radius = 50
+    doc.recompute()
+    check(not round_edge.isValid(), "a round of 50 mm on a pin of 4 mm is an error")
+    copy, made = _paste(doc, rig)
+    red = [o.TypeId for o in made if not o.isValid()]
+    check(red == ["PartDesign::Fillet"], "... and in the copy too", red)
+    check(len(components.bodies_in(doc, copy)) == len(components.bodies_in(doc, rig)), "... with all its bodies")
+
+
 def _at_the_end(doc):
     from fission180 import timeline_core, timeline_ops
 
@@ -295,7 +440,7 @@ def _at_the_end(doc):
     return timeline_core.marker_for_slot(tl, len(tl.items))
 
 
-CASES = (independent, outside, origins, texts, in_order, old_copies, marker_as_before)
+CASES = (independent, outside, origins, texts, in_order, old_copies, marker_as_before, kept, worked_on, not_kept)
 
 
 def main():
