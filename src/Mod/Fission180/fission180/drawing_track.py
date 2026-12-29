@@ -1072,6 +1072,9 @@ def hide_gone(doc, body=None):
 
 
 class _UndoObserver:
+
+    slotChangedObjectProperties = ("Shape",)
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop != "Shape" or obj.TypeId != "PartDesign::Body":
@@ -1081,6 +1084,8 @@ class _UndoObserver:
                 hide_gone(doc, obj)
         except Exception as exc:
             log("dimensions of %s: %s" % (getattr(obj, "Label", "?"), exc))
+
+    slotBeforeChangeObjectProperties = ("References2D",)
 
     def slotBeforeChangeObject(self, obj, prop):
         try:

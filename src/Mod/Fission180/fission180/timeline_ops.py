@@ -1100,6 +1100,8 @@ class MarkerInserts:
     def slotDeletedDocument(self, doc):
         self.slotRecomputedDocument(doc)
 
+    slotBeforeChangeObjectProperties = ("Group",)
+
     def slotBeforeChangeObject(self, obj, prop):
         if prop != "Group" or not self._fresh:
             return
@@ -1108,6 +1110,8 @@ class MarkerInserts:
                 self._before[(obj.Document.Name, obj.Name)] = [o.Name for o in obj.Group]
         except Exception:
             pass
+
+    slotChangedObjectProperties = ("Group",)
 
     def slotChangedObject(self, obj, prop):
         if prop != "Group" or not self._before:

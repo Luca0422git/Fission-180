@@ -412,6 +412,9 @@ def touch_placed_by(moved):
 
 
 class _MoveWatch:
+
+    slotChangedObjectProperties = _MOVES
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop not in _MOVES or obj.TypeId == "PartDesign::Body":

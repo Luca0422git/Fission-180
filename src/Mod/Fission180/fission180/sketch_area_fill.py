@@ -225,6 +225,8 @@ class Filler:
     before the steps that use them are computed; a sketch whose lines lie over each other
     gets its areas from Fission 180 before FreeCAD tries (overlapping_lines)."""
 
+    slotChangedObjectProperties = ("Geometry",)
+
     def slotChangedObject(self, obj, prop):
         if prop != "Geometry":
             return

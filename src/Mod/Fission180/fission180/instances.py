@@ -1266,6 +1266,8 @@ class _Watch:
     def slotRecomputedDocument(self, doc):
         self._later(doc)
 
+    slotChangedObjectProperties = ("Label",)
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop == "Label" and components.is_component(obj) and not is_instance(obj):

@@ -1199,6 +1199,8 @@ class _Watch:
     def __init__(self):
         self.pending = {}  # document name -> names of the bodies to look at
 
+    slotChangedObjectProperties = ("ShapeMaterial", "Visibility")
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop not in ("ShapeMaterial", "Visibility"):

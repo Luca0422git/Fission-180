@@ -26,6 +26,8 @@ class _Observer:
         self.eyes = {}  # {design: {object: shown}} as last turned outside an Undo or Redo
         self.turned = {}  # {design: names of the objects the running Undo or Redo turned}
 
+    slotChangedObjectProperties = ("Visibility",)
+
     def slotChangedObject(self, obj, prop):
         if prop != "Visibility":
             return

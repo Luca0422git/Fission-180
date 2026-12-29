@@ -163,6 +163,8 @@ class Watch:
 
         QtCore.QTimer.singleShot(0, run)
 
+    slotChangedObjectProperties = ("Visibility",)
+
     def slotChangedObject(self, obj, prop):
         """A body (or a mesh body) shown: one a Combine used up is hidden again a moment later
         (keep_used_up_hidden): it is not in the design, as in Fusion, whatever showed it (the

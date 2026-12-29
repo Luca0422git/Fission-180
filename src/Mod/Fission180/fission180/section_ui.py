@@ -87,6 +87,8 @@ class _DocWatch:
         if section.sections(doc):
             schedule(doc)
 
+    slotChangedObjectProperties = ("Visibility", "Placement", appearance.PROP)
+
     def slotChangedObject(self, obj, prop):
         try:
             if prop == "Visibility" and obj.Document is not None:
