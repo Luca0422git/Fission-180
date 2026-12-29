@@ -115,8 +115,9 @@ class Net:
         self.high = np.concatenate([level[1] for level in reversed(levels)])
         self.leaf = leaves - 1
         empty = self.low[:, :1] > self.high[:, :1]
-        self.middle = np.where(empty, 1e9, 0.5 * (self.low + self.high)).astype(np.float32)
-        self.half = np.where(empty, 0.0, 0.5 * (self.high - self.low)).astype(np.float32)
+        # (x, y and z one after the other: many times faster to go through than a row for each)
+        self.middle = np.where(empty, 1e9, 0.5 * (self.low + self.high)).T.astype(np.float32, order="C")
+        self.half = np.where(empty, 0.0, 0.5 * (self.high - self.low)).T.astype(np.float32, order="C")
 
     def holds(self, point, sure=False):
         """Whether a place is inside (how much of the sky round it the triangles fill); `sure`: not when
@@ -386,26 +387,37 @@ def _close(one, other, seen, near, most=None):
     rest = FAR
     a, b = np.zeros(1, dtype=int), np.zeros(1, dtype=int)  # (nodes of each tree)
     ends = []
+
+    def drop(gap):
+        """Which are near, by how far apart they are at least; what is not counts for `rest`."""
+        nonlocal rest
+        go = np.flatnonzero(gap <= near)
+        if len(go) < len(gap):
+            rest = min(rest, float(gap.min(where=gap > near, initial=FAR)))
+        return go
+
     while len(a):
-        half1, half2 = one.half.take(a, axis=0), other.half.take(b, axis=0)
-        between = other.middle.take(b, axis=0) @ turn.T
-        between += move
-        between -= one.middle.take(a, axis=0)
-        gap = (np.abs(between) - half1 - half2 @ size.T).max(axis=1)
-        np.maximum(gap, (np.abs(between @ turn) - half2 - half1 @ size).max(axis=1), out=gap)
-        gap -= SHORT
-        go = gap <= near
-        rest = min(rest, float(gap[~go].min(initial=FAR)))
-        if most is not None and len(go) > most:
-            go &= np.arange(len(go)) * 0.6180339887498949 % 1.0 < most / len(go)
+        half1, half2 = one.half.take(a, axis=1), other.half.take(b, axis=1)
+        between = turn @ other.middle.take(b, axis=1)
+        between += move[:, None]
+        between -= one.middle.take(a, axis=1)
+        gap = _most(np.abs(between) - half1 - size @ half2) - SHORT
+        go = drop(gap)
+        if len(go) < 0.7 * len(gap):  # (most: the rest of the work is for fewer)
+            a, b, gap = a[go], b[go], gap[go]
+            between, half1, half2 = (x.take(go, axis=1) for x in (between, half1, half2))
+        np.maximum(gap, _most(np.abs(turn.T @ between) - half2 - size.T @ half1) - SHORT, out=gap)
+        go = drop(gap)
+        if most is not None and len(gap) > most:
+            go = go[go * 0.6180339887498949 % 1.0 < most / len(gap)]
         a, b = a[go], b[go]
         low1, low2 = a >= one.leaf, b >= other.leaf
-        end = low1 & low2
-        if end.any():
+        if (low1 & low2).any():
+            end = low1 & low2
             ends.append((a[end] - one.leaf, b[end] - other.leaf))
         parts = []
         for some, down1, down2 in (
-            (~low1 & ~low2, (1, 2), (1, 2)),
+            (~(low1 | low2), (1, 2), (1, 2)),
             (~low1 & low2, (1, 2), (None,)),
             (low1 & ~low2, (None,), (1, 2)),
         ):
@@ -432,15 +444,29 @@ def _close(one, other, seen, near, most=None):
     for s in range(0, len(a), CHUNK):
         x, y = a[s : s + CHUNK], b[s : s + CHUNK]
         p, q = one.corners[x], other.corners[y] @ turn.T + move
-        gap = np.maximum(p.min(axis=1) - q.max(axis=1), q.min(axis=1) - p.max(axis=1)).max(axis=1)
+        (low1, high1), (low2, high2) = _ends(p.transpose(1, 2, 0)), _ends(q.transpose(1, 2, 0))
+        gap = _most(np.maximum(low1 - high2, low2 - high1))
         # ... and along each triangle's own way out, which tells most of two that lie side by side
-        for way, mine, theirs in ((one.ways[x], p, q), (other.ways[y] @ turn.T, q, p)):
-            high = ((theirs - mine[:, :1]) @ way[:, :, None])[..., 0]
-            gap = np.maximum(gap, np.maximum(high.min(axis=1), -high.max(axis=1)))
-        go = gap <= near
-        rest = min(rest, float(gap[~go].min(initial=FAR)))
+        for first in (True, False):
+            go = drop(gap)
+            x, y, p, q, gap = x[go], y[go], p[go], q[go], gap[go]
+            way, mine, theirs = (one.ways[x], p, q) if first else (other.ways[y] @ turn.T, q, p)
+            low, high = _ends(np.einsum("kci,ki->ck", theirs - mine[:, :1], way))
+            gap = np.maximum(gap, np.maximum(low, -high))
+        go = drop(gap)
         found.append((x[go], y[go], gap[go]))
     return *(np.concatenate(c) for c in zip(*found)), rest
+
+
+def _most(v):
+    """The greatest of three rows."""
+    return np.maximum(np.maximum(v[0], v[1]), v[2])
+
+
+def _ends(v):
+    """The least and the greatest of three rows."""
+    low, high = np.minimum(v[0], v[1]), np.maximum(v[0], v[1])
+    return np.minimum(low, v[2]), np.maximum(high, v[2])
 
 
 def _nearest(corners, gaps, group, many):
