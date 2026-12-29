@@ -152,6 +152,61 @@ def c_cycled():
     )
 
 
+# -- the faces of a body are made again only when it changed (each change took 4 s in a big design) ------
+def _width_drawn(component):
+    from pivy import coin
+
+    from fission180 import components
+
+    body = components.bodies_in(doc(), component, recursive=True)[0]
+    look = coin.SoGetBoundingBoxAction(coin.SbViewportRegion(400, 400))
+    look.apply(cc()._DRAWN[doc().Name][body.Name][2])
+    box = look.getBoundingBox()  # (held: what getMin gives is a part of it)
+    return round(box.getMin().getValue()[0], 3), round(box.getMax().getValue()[0], 3)
+
+
+def c_change():
+    from fission180 import surface_analysis as sa
+
+    S["made"], S["mesh"] = [], sa.mesh
+
+    def counted(owner, *args, **kwargs):
+        S["made"].append(owner.Name)
+        return S["mesh"](owner, *args, **kwargs)
+
+    sa.mesh = counted
+    doc().openTransaction("Wider")
+    doc().BaseBodyBox.Length = 30
+    doc().commitTransaction()
+    doc().recompute()
+
+
+c_change.done = lambda: _width_drawn(S["base"]) == (40.0, 70.0)
+c_change.done_what = "Base is drawn as wide as it is now"
+
+
+def c_changed():
+    made = set(S["made"])
+    h.check("C the changed body's faces are made again, Arm's are not", made & {"ArmBody", "BaseBody"} == {"BaseBody"}, made)
+    del S["made"][:]
+    doc().openTransaction("Along")
+    S["base"].Placement.Base = App.Vector(5, 0, 0)
+    doc().commitTransaction()
+    doc().recompute()
+
+
+c_changed.done = lambda: _width_drawn(S["base"]) == (45.0, 75.0)
+c_changed.done_what = "Base is drawn where it was moved to"
+
+
+def c_moved():
+    from fission180 import surface_analysis as sa
+
+    sa.mesh = S["mesh"]
+    h.check("C and when it was moved", set(S["made"]) == {"BaseBody"}, S["made"])
+    S["made"] = None
+
+
 # -- D --------------------------------------------------------------------------------------------
 def d_delete():
     """Another component goes: the ones made after it keep their colours (they moved on)."""
@@ -172,7 +227,7 @@ def d_delete():
 
 h.run(
     "component_color_copies",
-    [setup, a_colors, a_check, b_cycle, b_cycled, b_undone, b_redone, c_cycle, c_cycled]
+    [setup, a_colors, a_check, b_cycle, b_cycled, b_undone, b_redone, c_cycle, c_cycled, c_change, c_changed, c_moved]
     + [d_delete],
     paced_by="state",
 )

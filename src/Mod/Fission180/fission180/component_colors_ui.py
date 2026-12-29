@@ -195,8 +195,40 @@ def _detach(doc_name):
     node.unref()
 
 
+_DRAWN = {}  # design -> {body: (its shape, where and how it is drawn, its Coin group)}
+
+
+def _group(coin, doc, owner, kept):
+    """The coloured faces of `owner`; the ones made before (`kept`) while its shape, its place and its
+    colour are the same: each change of anything in a design made those of every body anew (4 s)."""
+    from . import surface_analysis_ui as ui
+
+    shape, color = owner.Shape, color_of(doc, owner)
+    look = (tuple(sa.parent_placement(owner).toMatrix().A), color, sa.display_tolerance(owner))
+    before = kept.get(owner.Name)
+    if before is not None and before[0].isSame(shape) and before[1] == look:
+        return before
+    m = sa.mesh(owner, (), coarse=True)
+    group = None
+    if m.triangles:
+        group = ui.group_for(coin, owner)
+        group.ref()
+        ui.colored_into(coin, group, m, [color] * len(m.points), 0.0)
+    return (shape, look, group)
+
+
+def _keep(doc_name, drawn):
+    """`drawn` instead of what was kept of the design."""
+    old = _DRAWN.pop(doc_name, {})
+    for name, entry in old.items():
+        if entry[2] is not None and drawn.get(name) is not entry:
+            entry[2].unref()
+    if drawn:
+        _DRAWN[doc_name] = drawn
+
+
 def draw(doc):
-    """Put the colours of `doc` in order (drawn again from its bodies now)."""
+    """Put the colours of `doc` in order (as its bodies are now)."""
     from pivy import coin
 
     from . import surface_analysis_ui as ui
@@ -211,19 +243,17 @@ def draw(doc):
     pick.style = coin.SoPickStyle.UNPICKABLE
     node.addChild(pick)
     analysed = ui.analysed_owners(doc)  # an analysis shows on those
+    kept, drawn = _DRAWN.get(doc.Name, {}), {}
     for owner in owners(doc):
         if owner.Name in analysed:
             continue
         try:
-            m = sa.mesh(owner, (), coarse=True)
-            if not m.triangles:
-                continue
-            group = ui.group_for(coin, owner)
-            color = color_of(doc, owner)
-            ui.colored_into(coin, group, m, [color] * len(m.points), 0.0)
-            node.addChild(group)
+            entry = drawn[owner.Name] = _group(coin, doc, owner, kept)
+            if entry[2] is not None:
+                node.addChild(entry[2])
         except Exception as exc:
             warn("component colours of %s: %s" % (owner.Label, exc))
+    _keep(doc.Name, drawn)
     _STATE["nodes"][doc.Name] = node
     for view in _views(doc):
         try:
@@ -267,6 +297,7 @@ def _run():
         except Exception:
             _STATE["on"].discard(name)
             _detach(name)
+            _keep(name, {})
             continue
         try:
             if doc.Recomputing:
@@ -300,6 +331,7 @@ class _Watch:
         try:
             _STATE["on"].discard(doc.Name)
             _STATE["nodes"].pop(doc.Name, None)
+            _keep(doc.Name, {})
         except Exception:
             pass
 
@@ -332,6 +364,7 @@ def toggle(doc=None):
     if doc.Name in _STATE["on"]:
         _STATE["on"].discard(doc.Name)
         _detach(doc.Name)
+        _keep(doc.Name, {})
         _cover(doc)
         log("component colours off")
     else:
