@@ -936,23 +936,28 @@ def put_back(doc):
     deleted or suppressed again, a sketch on a side face the hole never touched lost the face
     and stayed red for good. Picks that are another element now go back too (_put_right). True
     when a pick changed (the caller recomputes)."""
-    before = (_DURING.get(doc.Name) or ({},))[0]
     changed = False
     for obj in _steps_of_bodies(doc):
-        try:
-            own = _own(obj) and not _off(obj)
-            for prop, records in before.get(obj.Name, {}).items() if own or watched(obj) else ():
-                if prop != "ExternalGeometry":  # (read-only: refind projects it again)
-                    changed = _put_right(obj, prop, records) or changed
-            if watched(obj):
-                changed = some_picks.bring_back(obj) or changed
-            changed = refind(obj, exact=True) or changed
-            changed = _link_again(obj) or changed
-            changed = sketch_kept.back(obj) or changed
-            if curves.is_sketch(obj) and watched(obj):
-                changed = projected_curves.check(obj) or changed
-        except Exception as exc:
-            log("%s: its picks stay as they are: %s" % (obj.Label, exc))
+        changed = _put_back(obj) or changed
+    return changed
+
+
+def _put_back(obj):
+    before, changed = (_DURING.get(obj.Document.Name) or ({},))[0], False
+    try:
+        own = _own(obj) and not _off(obj)
+        for prop, records in before.get(obj.Name, {}).items() if own or watched(obj) else ():
+            if prop != "ExternalGeometry":  # (read-only: refind projects it again)
+                changed = _put_right(obj, prop, records) or changed
+        if watched(obj):
+            changed = some_picks.bring_back(obj) or changed
+        changed = refind(obj, exact=True) or changed
+        changed = _link_again(obj) or changed
+        changed = sketch_kept.back(obj) or changed
+        if curves.is_sketch(obj) and watched(obj):
+            changed = projected_curves.check(obj) or changed
+    except Exception as exc:
+        log("%s: its picks stay as they are: %s" % (obj.Label, exc))
     return changed
 
 
@@ -1091,17 +1096,42 @@ def go_on_without(doc):
     """After a timeline operation: steps that lost some of their picks go on with the others."""
     changed = False
     for obj in _steps_of_bodies(doc):
-        if watched(obj) and curves.is_sketch(obj):
-            changed = sketch_kept.keep(obj) or changed
-            changed = projected_curves.check(obj, drop=True) or changed
-        if some_picks.handles(obj) and watched(obj):
-            prop = some_picks.prop(obj)
-            before = ((_DURING.get(doc.Name) or ({},))[0].get(obj.Name) or {}).get(prop)
-            records = _records(obj, each=True).get(prop)
-            if not records or not all(records):
-                records = before
-            changed = some_picks.go_on_without(obj, records) or changed
+        changed = _go_on_without(obj) or changed
     return changed
+
+
+def _go_on_without(obj):
+    changed = False
+    if watched(obj) and curves.is_sketch(obj):
+        changed = sketch_kept.keep(obj)
+        changed = projected_curves.check(obj, drop=True) or changed
+    if some_picks.handles(obj) and watched(obj):
+        prop = some_picks.prop(obj)
+        before = ((_DURING.get(obj.Document.Name) or ({},))[0].get(obj.Name) or {}).get(prop)
+        records = _records(obj, each=True).get(prop)
+        if not records or not all(records):
+            records = before
+        changed = some_picks.go_on_without(obj, records) or changed
+    return changed
+
+
+def failed_behind(obj):
+    """put_back and go_on_without for one step, or sketch, that stands behind a step in error and failed too, before
+    what is built on it is computed. True when its picks changed (the caller computes it again). FreeCAD had left it
+    out, so it fails only when all of the design is computed without that step: a sketch on a face of a deleted boss
+    kept its plane only after that, and all behind it was computed a second time."""
+    if not (_in_body(obj) or _stands_outside(obj)):
+        return False
+    passes = obj.Document.Name in _PASSING
+    _PASSING.discard(obj.Document.Name)  # (a pick written here is no doing of FreeCAD's: computing())
+    try:
+        return _put_back(obj) or _go_on_without(obj)
+    except Exception as exc:
+        log("%s: its picks stay as they are: %s" % (obj.Label, exc))
+        return False
+    finally:
+        if passes:
+            _PASSING.add(obj.Document.Name)
 
 
 def follow_copies(obj):
