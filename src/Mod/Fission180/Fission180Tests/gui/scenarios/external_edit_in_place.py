@@ -102,14 +102,14 @@ def file_volume():
     best = 0.0
     with zipfile.ZipFile(s["wheel"]) as z:
         for name in z.namelist():
-            if not (name.endswith(".brp") or name.endswith(".brep")):
+            if not name.endswith((".brp", ".bin")):
                 continue
-            tmp = os.path.join(s["scratch"], "s.brp")
+            tmp = os.path.join(s["scratch"], "s" + name[-4:])
             with open(tmp, "wb") as f:
                 f.write(z.read(name))
             shape = Part.Shape()
             try:
-                shape.read(tmp)
+                shape.importBinary(tmp) if name.endswith(".bin") else shape.read(tmp)
                 best = max(best, shape.Volume)
             except Exception:
                 pass

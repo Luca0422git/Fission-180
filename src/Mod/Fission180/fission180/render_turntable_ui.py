@@ -153,8 +153,7 @@ class TurntablePanel(render_panels.RenderPanel):
     def _end_measuring(self):
         timing, self.timing = self.timing, None
         if timing is not None:
-            timing.cancel()
-            timing.wait(10.0)
+            timing.let_go()
 
     # -- making it
     def accept(self):

@@ -1665,7 +1665,9 @@ def _failed(obj):
 def _status(obj):
     """FreeCAD's error text of a failed step ('' when it gives none: Draft often does)."""
     try:
-        return obj.getStatusString() or ""
+        from . import failed_steps
+
+        return failed_steps.why(obj) or ""
     except Exception:
         return ""
 

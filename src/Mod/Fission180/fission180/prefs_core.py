@@ -252,6 +252,20 @@ OPTIONS = [
         "on top of the system's own display scaling. Shows when Fission 180 starts again.",
         restart=True,
     ),
+    _option(
+        "show_working",
+        "general",
+        "Show when Fission 180 is working",
+        "bool",
+        True,
+        (PREFS, "Bool", "ShowWorking"),
+        group="Appearance",
+        tip="On: whenever something takes longer than about a second, a line over the 3D view says "
+        "what it is and for how long (\"Opening Drone (12 s)\"), with a ring that turns, also while the "
+        "window itself cannot answer. Off: no such line. (The windows with a Cancel button and the "
+        "AI's line with Stop are always shown.)",
+        apply="working",
+    ),
     # (wave 8, tips-ui) Fusion's Preferences > General > Show Tooltips, with the expanded
     # tooltip's delay (docs/fission180/parity/tooltips.md)
     _option(

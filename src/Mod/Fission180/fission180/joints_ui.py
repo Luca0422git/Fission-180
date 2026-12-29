@@ -981,10 +981,6 @@ class _JointsPanel(BodyPanel):
         if not self.changes.settle(more=True):
             super().rebuild()
 
-    def after_close(self, ok):
-        self.changes.drop()
-        super().after_close(ok)
-
     def refuse(self, text):
         """Show why a click was refused; it stays until the next good pick."""
         self.notice = text
@@ -1270,7 +1266,7 @@ class _JointsPanel(BodyPanel):
         try:
             from . import edit_rollback
 
-            edit_rollback.restore(self.doc)
+            edit_rollback.restore(self.doc, always=True)
             preview.catch_up(self.doc)
             joints.forget_marker(self.doc)
             joints.repair_references(self.doc)
@@ -1315,6 +1311,7 @@ class _JointsPanel(BodyPanel):
             self.gate = None
 
     def after_close(self, ok):
+        self.changes.drop()
         super().after_close(ok)
         try:
             attach_views(self.doc)

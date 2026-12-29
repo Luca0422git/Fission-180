@@ -183,8 +183,9 @@ def new_body():
     App.closeDocument(doc.Name)
 
 
-def out_of_date_before():
-    """Something was out of date before the change (a file saved so): its undo computes only that again."""
+def out_of_date_before(all_along=False):
+    """Something was out of date before the change (a file saved so): its undo computes only that again.
+    `all_along`: it still is after the change, and the change noted on a body that it was hidden."""
     from fission180 import undo_fast
 
     doc = App.newDocument("Stale")
@@ -192,13 +193,23 @@ def out_of_date_before():
     made = []
     for name in ("Plate", "Knob"):
         body = doc.addObject("PartDesign::Body", name)
+        body.addProperty("App::PropertyBool", "Fission180RolledHidden")
         made.append((body, body.newObject("PartDesign::AdditiveBox", name + "Box")))
+    part = doc.addObject("App::Part", "Lid")
+    joints = doc.addObject("Assembly::AssemblyObject", "Assembly")
     doc.recompute()
+    joints.purgeTouched()
     (plate, box), (knob, knob_box) = made
     knob_box.Length = 30  # (not computed)
     with step(doc, "the plate longer"):
         box.Length = 25
-        doc.recompute()
+        if all_along:
+            knob.Fission180RolledHidden = True
+            part.Label2 = "seen"
+            doc.recompute([box, plate])
+            joints.touch()
+        else:
+            doc.recompute()
 
     class Built:
         names = []
@@ -211,10 +222,13 @@ def out_of_date_before():
     try:
         for tool, volume in (("undo", 1000), ("redo", 2500), ("undo", 1000)):
             before = undo_fast.stats["skipped"]
+            if all_along:
+                part.touch()  # (marked, with no value changed)
             del built.names[:]
             getattr(doc, tool)()
             fast = undo_fast.settle_without_rebuild(doc)
-            _print(fast and undo_fast.stats["skipped"] == before + 1, "%s, something was out of date: no rebuild" % tool)
+            _print(fast and undo_fast.stats["skipped"] == before + 1, "%s, something was out of date: no rebuild" % tool,
+                   undo_fast.ledger(doc.Name).decision)
             _print(not {"Plate", "PlateBox"} & set(built.names), "...the plate is not built again", built.names)
             _print(abs(plate.Shape.Volume - volume) < 1e-6, "...it is as it was", plate.Shape.Volume)
             _print(abs(knob.Shape.Volume - 3000) < 1e-6, "...and what was out of date is right", knob.Shape.Volume)
@@ -248,25 +262,39 @@ def lying():
     with step(doc, "higher"):
         made[2][0].Height = 25
         doc.recompute()
-    asked = []
+    asked, placed = [], []
 
     class Quiet(set):
         def add(self, key):
-            asked.append(key[1])
+            placed.append(key[1])
             set.add(self, key)
 
-    was, undo_fast._quiet = undo_fast._quiet, Quiet()
+    lies = undo_fast._lies
+
+    def looked(sketch):
+        asked.append(sketch.Name)
+        return lies(sketch)
+
+    was, undo_fast._quiet, undo_fast._lies = undo_fast._quiet, Quiet(), looked
     try:
         doc.undo()
-        _print(set(asked) == {"On2"}, "only the sketch on the part that changed is placed again", asked)
+        _print(set(asked) == {"On2"}, "only the sketch on the part that changed is looked at", asked)
         _print(abs(made[2][1].Placement.Base.z - 10) < 1e-9, "...and it lies on its face", made[2][1].Placement)
         del asked[:]
         doc.undo()
         _print(set(asked) == {"On0"} and abs(made[0][1].Placement.Base.z - 10) < 1e-9, "the undo before that: its own sketch", asked)
         doc.redo()
         _print(abs(made[0][1].Placement.Base.z - 14) < 1e-9, "a redo: the sketch lies on its face", made[0][1].Placement)
+        # (placed again where it is, a sketch lost steps' links to its areas)
+        del asked[:], placed[:]
+        undo_fast._LAY.clear()
+        undo_fast.lie_on_support(doc)
+        _print(len(asked) == 6 and not placed, "a sketch that lies right is left alone", (asked, placed))
+        made[0][1].Placement = App.Placement()
+        undo_fast.lie_on_support(doc)
+        _print(placed == ["On0"] and abs(made[0][1].Placement.Base.z - 14) < 1e-9, "one that does not is placed", placed)
     finally:
-        undo_fast._quiet = was
+        undo_fast._quiet, undo_fast._lies = was, lies
         App.closeDocument(doc.Name)
 
 
@@ -311,11 +339,16 @@ def main():
             joints.solve(doc)
         _print(_looks(doc) == looks[1], "the same change again gives the same", _differ(_looks(doc), looks[1]))
         _print(undo_fast.stats["skipped"] >= 4, "the fast way was taken", undo_fast.stats)
+        # (joints_ui's watch, a moment after the step: the joint finds its faces again, outside the step)
+        first.Reference1 = first.Reference1
+        first.Placement1 = first.Placement1
+        _go(doc, "undo", looks[0], "a part made higher, whose joint was looked after since")
     finally:
         App.closeDocument(doc.Name)
     eyes()
     red()
     new_body()
     out_of_date_before()
+    out_of_date_before(all_along=True)
     lying()
     print("\nundo joint check done %d" % _count[0], flush=True)

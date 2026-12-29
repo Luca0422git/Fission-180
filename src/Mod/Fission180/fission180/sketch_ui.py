@@ -18,7 +18,7 @@ import re
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import body_visibility, commands, flat_faces, log, pointer, taskui, ui_icon, warn
+from . import body_visibility, busy, commands, flat_faces, log, pointer, taskui, ui_icon, warn
 from . import transactions
 from .compat import QtCore, QtWidgets
 
@@ -748,6 +748,7 @@ def sketch_target(selection=None):
     return None
 
 
+@busy.says("Creating the sketch")
 def create_sketch(body, target):
     """New sketch in `body` attached flat to `target` = (plane or feature, "" or "FaceN").
 
@@ -789,6 +790,7 @@ def create_sketch(body, target):
     point = _face_point(target)
     target, shown = _earliest_both(target, point)
     doc = body.Document
+    current = _up_to_date(doc)
     doc.openTransaction("Create Sketch")
     try:
         if _for_a_sketch_body(body, target):
@@ -806,12 +808,38 @@ def create_sketch(body, target):
             _set_upright(sketch, body, compute)
         if sketch_auto_project.enabled():
             sketch_auto_project.auto_project(sketch, shown, at=point, compute=compute)
+        if "Touched" in sketch.State:  # (the edges Auto project took)
+            compute()
+        _holders_rest(sketch, current)
         doc.recompute()
     except Exception:
         transactions.close(doc, abort=True)
         raise
     transactions.close(doc)
     return sketch
+
+
+def _up_to_date(doc):
+    """Names of the design's objects that have nothing to compute."""
+    return {o.Name for o in doc.Objects if "Touched" not in o.State and "Invalid" not in o.State}
+
+
+def _holders(sketch):
+    """The body `sketch` is in and the components round it."""
+    out, holder = [], sketch.getParentGeoFeatureGroup()
+    while holder is not None and holder not in out:
+        out.append(holder)
+        holder = holder.getParentGeoFeatureGroup()
+    return out
+
+
+def _holders_rest(sketch, current):
+    """What holds `sketch` has nothing to compute for it: a body has the shape of its last step. FreeCAD
+    marks it all the same, and copied the body's shape again and moved every joint on it for each new
+    sketch (1 to 2 s on a detailed part). `current`: what was up to date before."""
+    for holder in _holders(sketch):
+        if holder.Name in current and "Invalid" not in holder.State:
+            holder.purgeTouched()
 
 
 def _set_upright(sketch, body, compute=None):
@@ -987,6 +1015,7 @@ def _point_on(face):
     return None
 
 
+@busy.says(lambda sketch: "Opening %s" % sketch.Label)
 def open_sketch(sketch):
     Gui.Selection.clearSelection()
     try:  # (FreeCAD hides the sketch while it is open: sketch_mode._show_finished)
@@ -1372,6 +1401,7 @@ def shown_before_edit(doc_name, name):
     return _SHOWN_BEFORE.pop((doc_name, name), None)
 
 
+@busy.says(lambda sketch: "Opening %s" % sketch.Label)
 def edit_sketch(sketch):
     """Fusion: double-click a sketch in the browser or timeline to edit it. Its body is
     made active first (a sketch of another body would otherwise open in the wrong one)."""
@@ -1544,6 +1574,7 @@ def _then(then, sketch):
         warn("after Create Sketch: %s" % exc)
 
 
+@busy.says("Create Sketch")
 def start(then=None, title="Create Sketch"):
     """Create Sketch: on the selected plane/face at once, else let the user click one.
     `then(sketch)` runs once the sketch is open."""

@@ -91,6 +91,8 @@ def end_transaction(doc, abort=False):
         _parameters_ended(doc, ok=True)  # (in this undo step)
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         catch_up(doc)  # the steps after the marker, in this undo step
+        if edit_rollback.give_up(doc):
+            return
         if _bakes(doc):
             return
     if abort:
@@ -146,8 +148,12 @@ def recompute(doc):
     dialog holds the steps after the history marker (hold()), those wait. In VR, when this
     design's last preview took long (Extrude on a detailed body), the headset first shows
     "Working…": its picture stands still meanwhile (vr_feedback.busy)."""
-    from . import vr_feedback
+    from . import edit_rollback, undo_fast, vr_feedback
 
+    if undo_fast.after_cancel(doc):
+        return  # (a dialog was cancelled, and what FreeCAD put back is right as it is)
+    if edit_rollback.built(doc, _waiting(doc)):
+        return  # (the dialog of an edit, with nothing changed in it)
     with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet(), keys_wait(doc):
         names = _waiting(doc)
         if names:
@@ -155,6 +161,69 @@ def recompute(doc):
             _refresh_bodies(doc, names)
         else:
             doc.recompute()
+
+
+# -- a dialog that changed nothing ---------------------------------------------------------------
+# doc.recompute() is never free, also when nothing changed: FreeCAD tries every step in error (and all that is
+# built on it) once more, and what follows a recompute reads the whole design again. On an assembly of 2500
+# objects a click on Cancel in a dialog where nothing had been done took minutes (2026-12-28).
+_AT_OPEN = {}  # document name -> the names of the objects that were to be computed again when its dialog opened
+
+
+def _to_compute(doc):
+    """The names of the objects FreeCAD's next recompute would work on."""
+    found = set()
+    for obj in doc.Objects:
+        if obj.MustExecute or "Touched" in obj.State:
+            found.add(obj.Name)
+    return found
+
+
+def dialog_opened(doc, in_step=False):
+    """A dialog opens: from now on it is known what it changes (nothing_changed). in_step: it opens in an
+    undo step with changes in it, which go with its Cancel: always computed again."""
+    from . import doc_epoch
+
+    try:
+        if in_step:
+            _AT_OPEN.pop(doc.Name, None)
+            return
+        doc_epoch.install()
+        doc_epoch.name_changes()
+        _AT_OPEN[doc.Name] = _to_compute(doc)
+    except Exception as exc:
+        from . import warn
+
+        _AT_OPEN.pop(getattr(doc, "Name", None), None)
+        warn("what the dialog changes is not known: %s" % exc)
+
+
+def nothing_changed(doc):
+    """True when a recompute could only do again what FreeCAD tried before the dialog opened: every
+    object that waits to be computed waited then already, and nothing in it has changed since."""
+    from . import doc_epoch
+
+    try:
+        before, changed = _AT_OPEN.get(doc.Name), doc_epoch.changed_names()
+        if before is None or changed is None:
+            return False
+        waiting = _to_compute(doc)
+        if waiting - before and not waiting & changed:
+            # (Cancel wakes the steps in error: with nothing changed they would only fail again)
+            failed_steps.rest_again(doc)
+            waiting = _to_compute(doc)
+        return waiting <= before and not waiting & changed
+    except Exception:
+        return False
+
+
+def recompute_changed(doc):
+    """recompute(), left out when the dialog changed nothing that a step is computed from (Cancel, or OK
+    with nothing done, a look given to a body). True: it was computed."""
+    if nothing_changed(doc):
+        return False
+    recompute(doc)
+    return True
 
 
 def _refresh_bodies(doc, names):
@@ -207,10 +276,16 @@ def catch_up(doc):
         name = doc.Name
     except Exception:
         return False  # the document was closed
+    from . import edit_rollback
+
+    if edit_rollback.given_up(doc):
+        return False  # (an edit that changed nothing: its undo step is given up)
     if _HELD.pop(name, None) is None:
         return False
-    recompute(doc)
-    from . import timeline_ops
+    from . import doc_epoch, timeline_ops
+
+    if not recompute_changed(doc) and not doc_epoch.changed_names():
+        return False  # (after an edit the way back of the marker computed it all: what it changed may need mending)
 
     if timeline_ops.mend_drafts(doc):  # a Draft the change broke: mended in this undo step
         recompute(doc)

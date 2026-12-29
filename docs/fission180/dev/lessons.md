@@ -1401,3 +1401,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   needs `slotRecomputedDocument`, or a call from the command.
 - **After an Undo nobody may recompute before the timeline has looked** (`undo_fast.unsettled`): FreeCAD leaves what it put back marked
   as changed, and any other watcher's recompute builds all of it again though every shape is right.
+- **While the window's thread is in one long call nothing in the program can draw,** on any thread: OpenCASCADE's calls hold Python's
+  lock. What has to move then is drawn by a second program (`busy_box.py`, started with the build's own Python; words and a heartbeat in
+  shared memory; it ends when the pipe it holds closes). Say what new work does with `with busy.doing("Exporting %s" % name):`.
+- **Windows-only code can be run here:** the published Windows zip's `bin/python.exe` works under Wine 9, PySide6 windows too
+  (`env -i HOME=... WINEPREFIX=... DISPLAY=:77 /usr/lib/wine/wine64 .../bin/python.exe script.py`, its input from a pipe, its output
+  through `cat`; the session's own environment makes it crash). It shows what user32 answers; it is not a real Windows.

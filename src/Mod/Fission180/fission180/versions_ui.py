@@ -37,7 +37,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, design_save, dialog_enter, log, os_files, theme, ui_icon, unread, warn
+from . import busy, commands, design_save, dialog_enter, log, os_files, theme, ui_icon, unread, warn
 from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -879,6 +879,7 @@ def must_ask(doc):
 
 
 # -- saving ----
+@busy.says(lambda doc, after=None: "Saving %s" % doc.Label)
 def save_design(doc, after=None):
     """Fusion's Save for `doc`: Name + Location for a design without a file, the Version
     Description for a saved one; every save records a version. `after()` runs once the
@@ -937,6 +938,7 @@ def save_design(doc, after=None):
         _save_version(name, "", after)
 
 
+@busy.says(lambda doc, after=None: "Saving %s" % doc.Label)
 def save_design_as(doc, after=None):
     """Save As: a new design (v1) in the chosen folder; the open design becomes that file."""
     if doc is None:
@@ -1020,11 +1022,12 @@ def _write_design(doc, path=None, note=None):
         big = os.path.getsize(doc.FileName) > save_progress.BIG
     except OSError:
         big = False
-    text = "Saving %s to %s" % (core.design_name(target), folder)
+    line = "Saving %s" % core.design_name(target)
+    text = "%s to %s" % (line, folder)
     changed = is_modified(doc)
     if os.path.isfile(target):
         _keep_what_is_there(target, remote)
-    with vr_feedback.busy(note), save_progress.Window(text, big) as window:
+    with vr_feedback.busy(note), save_progress.Window(text, big, line=line) as window:
 
         def runner(work):
             set_modified(doc, False)  # (what is being saved now has every change)
@@ -3273,6 +3276,7 @@ def _to_front(name):
         warn("could not bring %s to the front: %s" % (name, exc))
 
 
+@busy.says(lambda path: "Opening %s" % core.design_name(path))
 def open_design(path):
     """Open a design from the Data Panel (bring it to the front if it is open already). A
     STEP / IGES file opens as a new design with its components (Fusion opens an uploaded
@@ -3297,7 +3301,7 @@ def open_design(path):
         if not os.path.isfile(path):
             commands.tell("%s is not there any more." % os.path.basename(path or "The design"))
             return None
-        from . import save_progress
+        from . import save_progress, vr_feedback
 
         try:
             big = os.path.getsize(path) > save_progress.BIG
@@ -3305,7 +3309,8 @@ def open_design(path):
             big = False
         # (FreeCAD reads it on the window's own thread: a big design on a network drive took
         # minutes in which nothing was seen to happen)
-        with save_progress.Window("Opening %s" % core.design_name(path), big, stop=False):
+        words = "Opening %s" % core.design_name(path)
+        with vr_feedback.busy(words + "\u2026"), save_progress.Window(words, big, stop=False):
             doc = App.openDocument(path)
         try:
             Gui.SendMsgToActiveView("ViewFit")

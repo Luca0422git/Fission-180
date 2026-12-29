@@ -5,7 +5,7 @@ ribbon_config.py; this module only turns that data into Qt widgets."""
 
 import FreeCADGui as Gui
 
-from . import log, neon_shell_paint as neon_paint, registry, ribbon_config as cfg, ui_icon, warn
+from . import busy, log, neon_shell_paint as neon_paint, registry, ribbon_config as cfg, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 
@@ -104,6 +104,7 @@ def refused(name):
         return "It could not be loaded."
 
 
+@busy.says(lambda name: "Opening %s" % name.capitalize())
 def switch_workspace(name):
     """The workspace menu's choice `name` (WORKSPACES): its steps, each on its own (one that
     fails is reported and the others still run, as the menu always did)."""
@@ -144,10 +145,11 @@ def run(resolved, label):
         warn("'%s': %s" % (label, exc))
     recent.record(name, label, index)
     try:
-        if index is None:
-            Gui.runCommand(name)
-        else:
-            Gui.runCommand(name, index)
+        with busy.command(label):
+            if index is None:
+                Gui.runCommand(name)
+            else:
+                Gui.runCommand(name, index)
     except Exception as exc:
         warn("'%s' (%s) failed: %s" % (label, name, exc))
 

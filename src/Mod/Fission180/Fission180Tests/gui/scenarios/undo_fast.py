@@ -602,7 +602,7 @@ h.run(
         i_add, h.idle_step(),
         a_undo, h.idle_step(),
         fast_since("I Ctrl+Z of a new step", "before_i"),
-        a_edit, a_type("14"), a_ok, h.idle_step(), remember("edited_i"),
+        a_edit, a_type("15"), a_ok, h.idle_step(), remember("edited_i"),  # (14 already: no change, no step)
         a_undo, h.idle_step(),
         fast_since("I Ctrl+Z of the edit after it", "before_i"),
         ij_rebuilt_same,
