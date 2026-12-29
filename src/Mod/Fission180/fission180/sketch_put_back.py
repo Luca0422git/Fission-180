@@ -149,8 +149,10 @@ def as_opened(sketch):
     try:
         if not _is_watched(sketch):
             return False
-        was, now = _watched[sketch.Document.Name].made_of, _made_of(sketch)
-        return now.keys() == was.keys() and all(sketch_ui._same_but_noise(was[p], now[p]) for p in was)
+        was = _watched[sketch.Document.Name].made_of
+        there = [p for p in COMPARED if p in sketch.PropertiesList]
+        # (one after the other: the first that differs says it)
+        return there == list(was) and all(sketch_ui._same_but_noise(was[p], sketch_ui._content(sketch, p)) for p in there)
     except Exception as exc:
         warn("sketch: %s" % exc)
         return False
