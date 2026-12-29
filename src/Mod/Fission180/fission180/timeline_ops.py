@@ -2641,6 +2641,7 @@ def _transaction(doc, title):
         return
     if not doc.UndoMode:
         doc.UndoMode = 1  # headless documents: a refused move must be able to roll back
+    failed_steps.rest_beside(doc, None)  # (each of these settles in its own undo step, where none comes to rest)
     doc.openTransaction(transaction_title(title))
 
 

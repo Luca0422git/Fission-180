@@ -190,9 +190,9 @@ def rest(objs):
 
 
 def rest_beside(doc, step):
-    """A dialog opens for `step` (None: a new one), before its undo step: the steps that failed in an earlier one,
-    with all they hold now, wait for a change, but for `step` and what it is built on. (An OK that changed something
-    under one tried it, and the next OK, of another part, tried it again.)"""
+    """A dialog opens for `step` (None: a new one, or an operation of the timeline), before its undo step: the steps
+    that failed in an earlier one, with all they hold now, wait for a change, but for `step` and what it is built on.
+    (An OK that changed something under one tried it, and the next OK, of another part, tried it again.)"""
     own = set() if step is None else {step.Name} | {obj.Name for obj in step.OutListRecursive}
     for name, since in _since.get(doc.Name, {}).items():
         obj = doc.getObject(name)
