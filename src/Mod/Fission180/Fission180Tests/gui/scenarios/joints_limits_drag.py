@@ -131,6 +131,36 @@ def ghost_count():
     return d.ghost_count() if d is not None else 0
 
 
+def count_triangles():
+    """From now on: how often a ghost's triangles were made."""
+    from fission180 import hover_ghost
+
+    if "made" not in state:
+        made, was = state.setdefault("made", []), hover_ghost._triangles
+
+        def counted(*args, **kwargs):
+            made.append(1)
+            return was(*args, **kwargs)
+
+        hover_ghost._triangles = counted
+
+
+def ghost_off_block(index):
+    """How far (mm) the ghost's box is from the block's (which stands at that limit)."""
+    from pivy import coin
+
+    _view, node = drag().ghosts[index]
+    action = coin.SoGetBoundingBoxAction(coin.SbViewportRegion(400, 400))
+    action.apply(node)
+    found = action.getBoundingBox()
+    low, high = found.getMin().getValue(), found.getMax().getValue()
+    from fission180 import bodies
+
+    box = bodies.global_shape(j.block()).BoundBox
+    real = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+    return max(abs(a - b) for a, b in zip(tuple(low) + tuple(high), real))
+
+
 def in_view_names():
     root = Gui.ActiveDocument.ActiveView.getSceneGraph()
     return [root.getChild(i).getName().getString() for i in range(root.getNumChildren())]
@@ -184,6 +214,7 @@ def a_max_current():
 
 
 def a_drag():
+    count_triangles()
     turn_to(90.0)
 
 
@@ -195,6 +226,7 @@ def a_dragged():
     d = drag()
     h.check("A: the block turned with it", abs(a - value) < 1.0, (a, value, d and d.trace[-6:]))
     h.check("A: a ghost at the maximum", ghost_count() == 1, ghost_count())
+    h.check("A: the ghost stands there", ghost_off_block(0) < 0.5, ghost_off_block(0))
     h.shot("A-max")
 
 
@@ -212,6 +244,8 @@ def b_dragged():
     value = p.angle_limits.rows["min"][1].value()
     h.check("B: Minimum follows the drag (about -45)", abs(value + 45.0) < 4.0, value)
     h.check("B: two ghosts", ghost_count() == 2, ghost_count())
+    h.check("B: one stands at the minimum", ghost_off_block(0) < 0.5, ghost_off_block(0))
+    h.check("B: the block's triangles made once", len(state["made"]) <= 1, state["made"])
     state["min"], state["max"] = value, p.angle_limits.rows["max"][1].value()
     h.shot("B-min")
 

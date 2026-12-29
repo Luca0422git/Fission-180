@@ -1393,3 +1393,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Two runs of one private check at a time need two names:** a short run wrote over the log of a long one.
 - **Before a push to the public repository compare what the branch adds with the private files** (runs of words, names, numbers), and
   the comments too: example names slip into docstrings.
+- **While the window's thread is in one long call nothing in the program can draw,** on any thread: OpenCASCADE's calls hold Python's
+  lock. What has to move then is drawn by a second program (`busy_box.py`, started with the build's own Python; words and a heartbeat in
+  shared memory; it ends when the pipe it holds closes). Say what new work does with `with busy.doing("Exporting %s" % name):`.
+- **Windows-only code can be run here:** the published Windows zip's `bin/python.exe` works under Wine 9, PySide6 windows too
+  (`env -i HOME=... WINEPREFIX=... DISPLAY=:77 /usr/lib/wine/wine64 .../bin/python.exe script.py`, its input from a pipe, its output
+  through `cat`; the session's own environment makes it crash). It shows what user32 answers; it is not a real Windows.

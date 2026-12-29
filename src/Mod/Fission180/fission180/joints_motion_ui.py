@@ -20,7 +20,7 @@ import time
 
 import FreeCAD as App
 
-from . import design_units
+from . import design_units, doc_epoch
 from . import commands, contact, hole_common, joints, joints_drag, joints_ui, log, motion_core
 from . import preview, ui_icon_path, warn
 from .bodies_panel import edit as _edit, start as _start
@@ -1190,7 +1190,13 @@ class MotionStudyPanel(_JointsPanel):
         elif self.run.paths:
             said = [contact.ignored_text(path.mech.watch) for path, _names in self.run.paths]
             self.note.setText(" ".join(t for t in said if t))
-        _copies_follow(self.doc)
+        self._copies_follow()
+
+    def _copies_follow(self):
+        """The copies of a moved subassembly (a pattern of fingers) follow it at once: those in
+        which something moved (every copy was computed for each picture of the study)."""
+        if not self.changes.settle(more=True):
+            _copies_follow(self.doc)
 
     def _scrub(self, value):
         self.graph.set_playhead(value)
@@ -1199,6 +1205,7 @@ class MotionStudyPanel(_JointsPanel):
         self._pose(float(value))
 
     def _play(self, on):
+        doc_epoch.in_motion(self, False)
         if not on:
             self.playing = False
             self.timer.stop()
@@ -1215,6 +1222,7 @@ class MotionStudyPanel(_JointsPanel):
         self.playing = True
         self.play.setText("Stop")
         self.play_started = time.perf_counter()
+        doc_epoch.in_motion(self, True)
         self.timer.start()
 
     def _tick(self):
@@ -1324,7 +1332,7 @@ class MotionStudyPanel(_JointsPanel):
         try:
             joints.apply_placements(self.doc, self.start_places)
             joints.solve(self.doc)
-            _copies_follow(self.doc)
+            self._copies_follow()
         except Exception as exc:
             warn("Motion Study: %s" % exc)
 

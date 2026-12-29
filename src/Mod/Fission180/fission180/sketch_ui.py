@@ -18,7 +18,7 @@ import re
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import body_visibility, commands, flat_faces, log, pointer, taskui, ui_icon, warn
+from . import body_visibility, busy, commands, flat_faces, log, pointer, taskui, ui_icon, warn
 from . import transactions
 from .compat import QtCore, QtWidgets
 
@@ -748,6 +748,7 @@ def sketch_target(selection=None):
     return None
 
 
+@busy.says("Creating the sketch")
 def create_sketch(body, target):
     """New sketch in `body` attached flat to `target` = (plane or feature, "" or "FaceN").
 
@@ -987,6 +988,7 @@ def _point_on(face):
     return None
 
 
+@busy.says(lambda sketch: "Opening %s" % sketch.Label)
 def open_sketch(sketch):
     Gui.Selection.clearSelection()
     try:  # (FreeCAD hides the sketch while it is open: sketch_mode._show_finished)
@@ -1372,6 +1374,7 @@ def shown_before_edit(doc_name, name):
     return _SHOWN_BEFORE.pop((doc_name, name), None)
 
 
+@busy.says(lambda sketch: "Opening %s" % sketch.Label)
 def edit_sketch(sketch):
     """Fusion: double-click a sketch in the browser or timeline to edit it. Its body is
     made active first (a sketch of another body would otherwise open in the wrong one)."""
@@ -1544,6 +1547,7 @@ def _then(then, sketch):
         warn("after Create Sketch: %s" % exc)
 
 
+@busy.says("Create Sketch")
 def start(then=None, title="Create Sketch"):
     """Create Sketch: on the selected plane/face at once, else let the user click one.
     `then(sketch)` runs once the sketch is open."""

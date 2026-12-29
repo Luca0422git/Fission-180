@@ -873,6 +873,8 @@ def _panels_behind():
     try:
         from fission180 import browser_ui, doc_epoch, timeline_ui
 
+        if doc_epoch.playing():
+            return found  # (they wait until what moves the components has ended)
         for name, panel, holds, key in (
             ("browser", browser_ui.widget(), ("_busy", "_renaming"), doc_epoch.key()),
             # (the timeline does not look again when something is only shown or hidden)

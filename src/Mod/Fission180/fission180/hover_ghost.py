@@ -95,7 +95,8 @@ def _placed(obj, copied=True, big=True):
     key = ("shape", obj.Name, shape_id.of(shape), tuple(place.toMatrix().A))
     if not copied:
         return None, key
-    copy = shape.copy()
+    # (with the triangles it is drawn by: made again, they took 0.26 s for each body)
+    copy = shape.copy(False, True)
     copy.Placement = place
     return copy, key
 
@@ -138,24 +139,93 @@ def _pieces(obj):
     return [obj]
 
 
-def _faces(placed):
-    """(points, triangles) of a shape or mesh."""
+def _faces(placed, least=0.01):
+    """(points, triangles) of a shape or mesh; `least`: no finer than this (mm)."""
     if hasattr(placed, "Topology") and hasattr(placed, "CountFacets"):
         points, facets = placed.Topology
         return points, facets
     size = max(placed.BoundBox.DiagonalLength, 1e-3)
-    return placed.tessellate(max(size * DEFLECTION, 0.01))
+    return placed.tessellate(max(size * DEFLECTION, least))
 
 
-def placed_pieces(obj):
-    """[shape or mesh in design coordinates] of what a ghost of `obj` shows (other ghosts
-    use them too: a joint's limits, joints_limit_drag)."""
+def local_pieces(obj, kept):
+    """[(where it stands, Coin node in its own coordinates)] of what a ghost of `obj` shows, to
+    draw the same parts at several places or again and again (a joint's limits: joints_limit_drag;
+    triangles made for each ghost took a minute for a subassembly of 100 bodies). `kept`: the
+    caller's {name: (key, node)}, a node is made again only when its shape changed; `drop`
+    gives them back. Bodies that are hidden have no ghost beside ones that show."""
     out = []
-    for piece in _pieces(obj):
-        shape, _key = _placed(piece, big=False)
-        if shape is not None:
-            out.append(shape)
+    least = None
+    pieces = _pieces(obj)
+    for piece in [p for p in pieces if _visible(p)] or pieces:
+        _none, key = _placed(piece, copied=False)
+        if key is None:
+            continue
+        found = kept.get(piece.Name)
+        if found is None or not _same_but_place(found[0], key):
+            shape, _key = _placed(piece)
+            if shape is None:
+                continue
+            if isinstance(shape, _BigMesh):
+                node = shape.node
+            else:
+                shape.Placement = App.Placement()
+                if least is None:  # (a small ball in a big subassembly needs no 240,000)
+                    least = max(0.01, 0.25 * DEFLECTION * _biggest(obj))
+                node = _triangles(shape, least)[0]
+                if node is None:
+                    continue
+            node.ref()
+            if found is not None:
+                found[1].unref()
+            found = kept[piece.Name] = (key, node)
+        try:
+            place = piece.getGlobalPlacement()
+        except Exception:
+            place = App.Placement()
+        out.append((place, found[1]))
     return out
+
+
+def _same_but_place(one, other):
+    """Whether two keys of _placed mean the same shape, wherever it stands (a body that was moved
+    by itself has the place in its shape too)."""
+    if one[:2] != other[:2]:
+        return False
+    if one[0] == "shape":
+        return bool(one[2].shape.isPartner(other[2].shape))
+    return one[2] == other[2]
+
+
+def _biggest(obj):
+    """The size (mm) of the biggest part `obj` shows."""
+    sizes = [0.0]
+    for piece in _pieces(obj):
+        try:
+            sizes.append(piece.Shape.BoundBox.DiagonalLength)
+        except Exception:
+            pass
+    return max(size for size in sizes if size < 1e9)
+
+
+def drop(kept):
+    """Let go of local_pieces' nodes."""
+    for _key, node in kept.values():
+        try:
+            node.unref()
+        except Exception:
+            pass
+    kept.clear()
+
+
+def build_local(pieces, colour=COLOUR, transparency=TRANSPARENCY):
+    """A ghost of local_pieces' [(place, node)], or None."""
+    if not pieces:
+        return None
+    sep = _empty(colour, transparency)
+    for place, node in pieces:
+        sep.addChild(_moved(place, node))
+    return sep
 
 
 def build(pieces, colour=COLOUR, transparency=TRANSPARENCY):
@@ -168,8 +238,8 @@ def _build(pieces, colour=COLOUR, transparency=TRANSPARENCY):
     return _build_counted(pieces, colour, transparency)[0]
 
 
-def _build_counted(pieces, colour=COLOUR, transparency=TRANSPARENCY):
-    """(_build's node or None, how many face indices it holds)."""
+def _empty(colour, transparency):
+    """A ghost's node with its look and nothing in it yet."""
     from pivy import coin
 
     sep = coin.SoSeparator()
@@ -186,33 +256,54 @@ def _build_counted(pieces, colour=COLOUR, transparency=TRANSPARENCY):
     material.emissiveColor.setValue(*(c * 0.35 for c in colour))
     material.transparency.setValue(transparency)
     sep.addChild(material)
+    return sep
+
+
+def _moved(place, node):
+    """`node`, drawn at `place`."""
+    from pivy import coin
+
+    group = coin.SoSeparator()
+    move = coin.SoMatrixTransform()
+    a = place.toMatrix().A
+    move.matrix.setValue(*[a[4 * column + row] for row in range(4) for column in range(4)])
+    group.addChild(move)
+    group.addChild(node)
+    return group
+
+
+def _triangles(placed, least=0.01):
+    """(the Coin node of a shape's or mesh's triangles or None, how many face indices)."""
+    from pivy import coin
+
+    points, triangles = _faces(placed, least)
+    if not points or not triangles:
+        return None, 0
+    coords = coin.SoCoordinate3()
+    coords.point.setValues(0, len(points), [(p.x, p.y, p.z) for p in points])
+    index = [i for tri in triangles for i in (int(tri[0]), int(tri[1]), int(tri[2]), -1)]
+    faces = coin.SoIndexedFaceSet()
+    faces.coordIndex.setValues(0, len(index), index)
+    group = coin.SoSeparator()
+    group.addChild(coords)
+    group.addChild(faces)
+    return group, len(index)
+
+
+def _build_counted(pieces, colour=COLOUR, transparency=TRANSPARENCY):
+    """(_build's node or None, how many face indices it holds)."""
+    sep = _empty(colour, transparency)
     drawn = size = 0
     for placed in pieces:
         if isinstance(placed, _BigMesh):
-            group = coin.SoSeparator()
-            move = coin.SoMatrixTransform()
-            a = placed.place.toMatrix().A
-            move.matrix.setValue(*[a[4 * column + row] for row in range(4) for column in range(4)])
-            group.addChild(move)
-            group.addChild(placed.node)
-            sep.addChild(group)
-            drawn += 1
-            size += 4 * placed.count
-            continue
-        points, triangles = _faces(placed)
-        if not points or not triangles:
-            continue
-        coords = coin.SoCoordinate3()
-        coords.point.setValues(0, len(points), [(p.x, p.y, p.z) for p in points])
-        index = [i for tri in triangles for i in (int(tri[0]), int(tri[1]), int(tri[2]), -1)]
-        faces = coin.SoIndexedFaceSet()
-        faces.coordIndex.setValues(0, len(index), index)
-        group = coin.SoSeparator()
-        group.addChild(coords)
-        group.addChild(faces)
+            group, count = _moved(placed.place, placed.node), 4 * placed.count
+        else:
+            group, count = _triangles(placed)
+            if group is None:
+                continue
         sep.addChild(group)
         drawn += 1
-        size += len(index)
+        size += count
     return (sep, size) if drawn else (None, 0)
 
 

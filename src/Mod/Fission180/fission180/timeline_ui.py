@@ -17,10 +17,12 @@ Steps in error are red, steps with a warning yellow, with the reason when you
 hover them; suppressed steps are struck through. The document work is done by
 timeline_ops.py, the layout logic by timeline_core.py."""
 
+import time
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import _remember, components, deleted_need, display_detail, doc_epoch, hidden_helpers, opened_look
+from . import _remember, busy, components, deleted_need, display_detail, doc_epoch, hidden_helpers, opened_look
 from . import picks, plain_tip, plane_resize, plane_size
 from . import timeline_core as core, undo_fast, undo_groups
 from . import timeline_ops as ops
@@ -135,6 +137,7 @@ def _note(text, timeout_ms=0):
         pass
 
 
+@busy.says(lambda what, _work: "Moving %s in the timeline" % what)
 def _moving(what, work):
     """work() (a timeline move of `what`: the step's name as the timeline shows it), with a
     wait cursor and a status-bar note while it runs."""
@@ -1004,6 +1007,7 @@ class TimelineWidget(QtWidgets.QWidget):
             self._rest_read(doc_epoch.key(eyes=False), force)
             return
         key = doc_epoch.key(eyes=False)  # (before reading: a change during the read is read again)
+        started = time.monotonic()
         self._follow_history_mode()
         try:
             doc = _doc()
@@ -1020,7 +1024,7 @@ class TimelineWidget(QtWidgets.QWidget):
             _remember("info", "timeline refresh skipped: %s" % exc)
             return
         if key is not None:
-            self._gate.done(key)
+            self._gate.done(key, time.monotonic() - started)
         self._sync_selection()
         if sig == self._sig and not force:
             return

@@ -131,6 +131,7 @@ class _Filter(QtCore.QObject):
             else:  # cancelled: as if lifted, without its click (a mouse drag is let go of)
                 self._do(self.tracker.cancel(now))
                 _tick_off()
+            self._end_turn()
             event.accept()
             return True
         except Exception as exc:
@@ -154,6 +155,13 @@ class _Filter(QtCore.QObject):
         return _mouse_like()
 
     # -- doing what the fingers mean -----------------------------------------------------
+    def _end_turn(self):
+        """The finger that turned the view is up, or a second one came: its dot goes."""
+        if self.tracker.state != core.DRAG:
+            from . import orbit_ui
+
+            orbit_ui.end_turn()
+
     def _do(self, actions):
         if not actions or self.widget is None:
             return
@@ -169,7 +177,9 @@ class _Filter(QtCore.QObject):
 
                 # (as much per pixel as FreeCAD's own mouse orbit on a view this size)
                 deg_x, deg_y = orbit.degrees_per_pixel(gl.width(), gl.height(), orbit_ui._sensitivity())
-                orbit_ui.drag_camera(view, action[1], action[2], deg_x, deg_y)
+                start = self.tracker.start
+                at = QtCore.QPointF(*start) if start is not None else None
+                orbit_ui.drag_camera(view, action[1], action[2], deg_x, deg_y, gl, at)
             elif what == "pan":
                 from . import navigate_ui
 

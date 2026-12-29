@@ -57,7 +57,8 @@ _state = {
     "warned": False,
     "sig": None,
     "at": 0.0,
-    "face_areas": False,  # a visible sketch has an area only a face's edges bound
+    "face_areas": (),  # the visible sketches with an area only a face's edges bound
+    "zoomed": False,  # (a wheel's update is on its way)
 }
 
 
@@ -234,9 +235,13 @@ def update(force=True, pointer=None):
         sig = (gdoc.Document.Name, now, turned)
         moment = time.monotonic()
         recent = sig == _state["sig"] and moment - _state["at"] < FULL_EVERY_S
-        if not force and recent and not (at is not None and _state["face_areas"]):
-            return  # (with a face's own area shown, every move looks where the pointer is)
-        _state["sig"], _state["at"] = sig, moment
+        own = None  # (the sketches to look at; None: all)
+        if not force and recent:
+            if at is None or not _state["face_areas"]:
+                return
+            own = _state["face_areas"]  # with a face's own area shown, every move looks where the pointer is
+        else:
+            _state["sig"], _state["at"] = sig, moment
         camera = None
         if direction is not None:
             try:
@@ -245,14 +250,21 @@ def update(force=True, pointer=None):
             except Exception:
                 direction = None
         through = now == OTHER
-        face_areas = False
+        face_areas = []
         from pivy import coin  # noqa: F401  (FreeCAD hands out Coin nodes once pivy is loaded)
 
-        for sketch in gdoc.Document.findObjects("Sketcher::SketchObject"):
+        if own is None:
+            sketches = gdoc.Document.findObjects("Sketcher::SketchObject")
+        else:
+            sketches = [found for found in map(gdoc.Document.getObject, own) if found is not None]
+        for sketch in sketches:
             vobj = sketch.ViewObject
             if vobj is None:
                 continue
-            # (a hidden sketch is kept up to date too: a dialog may show it again)
+            # (a click looks at the hidden sketches too, a dialog may show one again; the pointer that only
+            # moves does not: a design of many sketches took 10 ms of every move, 2026-12-28)
+            if not force and not vobj.Visibility:
+                continue
             entry = _nodes(sketch, vobj, make=vobj.Visibility)
             if entry is None:
                 continue
@@ -271,7 +283,8 @@ def update(force=True, pointer=None):
             over = None
             if at is not None and vobj.Visibility:
                 over = _over_face_area(view or gdoc.ActiveView, sketch, at, placement)
-                face_areas = face_areas or over is not None
+                if over is not None:
+                    face_areas.append(sketch.Name)
             if over:
                 shift, through_here = 0.0, True  # the face's own area: the face's click
                 if entry.shift != shift:
@@ -280,7 +293,7 @@ def update(force=True, pointer=None):
             if entry.pick is not None and entry.through != through_here:
                 entry.pick.style.setIgnored(not through_here)
                 entry.through = through_here
-        if at is not None:
+        if at is not None and own is None:
             _state["face_areas"] = face_areas
     except Exception as exc:
         if not _state["warned"]:
@@ -386,14 +399,18 @@ class _MouseFilter(QtCore.QObject):
                 update(pointer=(obj, event.position()))
             elif kind == QtCore.QEvent.Wheel:
                 # the zoom happens after this event: the shift follows the new distance
-                QtCore.QTimer.singleShot(0, _update_now)
+                if not _state["zoomed"]:  # (once for the turns that come together)
+                    _state["zoomed"] = True
+                    QtCore.QTimer.singleShot(0, _update_now)
         except Exception:
             pass
         return False
 
 
 def _update_now():
-    update()
+    _state["zoomed"] = False
+    _state["sig"] = None  # (every sketch that shows)
+    update(force=False)
 
 
 _POINTER_EVENTS = (
@@ -430,7 +447,7 @@ def enable():
 def disable():
     if not _state["on"]:
         return
-    _state["on"] = False
+    _state["on"] = _state["zoomed"] = False
     filt, _state["filter"] = _state["filter"], None
     if filt is not None:
         try:

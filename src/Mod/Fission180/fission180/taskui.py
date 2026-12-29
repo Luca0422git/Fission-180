@@ -27,7 +27,7 @@ import weakref
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import drag_guard, failed_steps, increments, log, warn
+from . import busy, drag_guard, failed_steps, increments, log, warn
 from .shown_names import fit_names, shown_name  # noqa: F401  (taskui.shown_name)
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -211,6 +211,7 @@ def type_key(obj):
     return "Fission180::" + kind if kind else obj.TypeId
 
 
+@busy.says(lambda obj: "Opening %s" % getattr(obj, "Label", "the step"))
 def edit_object(obj):
     """Open the right dialog for an existing feature (Fusion: double-click in the
     timeline). Finishes whatever is open first."""
@@ -841,7 +842,8 @@ def _with_refused_values(accept):
         held = _held_note(self) if not running else None
         running.append(accept)
         try:
-            done = accept(self, *args, **kwargs)
+            with busy.doing(_words_for(self, "working out the shape")):
+                done = accept(self, *args, **kwargs)
         finally:
             running.remove(accept)
         if held is not None:
@@ -851,6 +853,11 @@ def _with_refused_values(accept):
         return done
 
     return wrapped
+
+
+def _words_for(dialog, what):
+    """What the "it is working" line says while the dialog computes: "Extrude: working out the shape"."""
+    return "%s: %s" % (getattr(dialog, "title", "") or "The step", what)
 
 
 def _held_note(dialog):
@@ -2855,7 +2862,8 @@ class Panel:
         held = button_held()
         started = time.perf_counter()
         try:
-            self._recompute()
+            with busy.doing(_words_for(self, "working out the preview")):
+                self._recompute()
         except Exception as exc:
             warn("preview: %s" % exc)
         try:  # the words about a typed value that is none stay through the rebuild
@@ -2939,6 +2947,7 @@ class Panel:
         log("%s done" % self.title)
         return True
 
+    @busy.says(lambda self: _words_for(self, "putting the design back"))
     def reject(self):
         self._timer.stop()
         self.cleanup()
