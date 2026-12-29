@@ -29,18 +29,21 @@ class Net:
     """One part's triangles, in its own frame."""
 
     @classmethod
-    def read(cls, shape):
-        """Of a Part shape. Its faces are meshed together, so that they have their edges in common."""
+    def read(cls, shape, breathe=None):
+        """Of a Part shape. Its faces are meshed one by one (one large part takes seconds; `breathe` is
+        called in between): they are of one shape, so they have their edges in common all the same."""
         import MeshPart
 
         shape = shape.copy()
         # (tessellate alone also asks for 10 degrees at most from one triangle to the next, which makes
         # nine times as many of them and takes ten times as long for a coil or a cord)
-        MeshPart.meshFromShape(
-            Shape=shape, LinearDeflection=FINE, AngularDeflection=ANGLE, Relative=False
-        )
         corners, faces, flat, straight = [], [], [], []
         for index, face in enumerate(shape.Faces):
+            if breathe is not None:
+                breathe()
+            MeshPart.meshFromShape(
+                Shape=face, LinearDeflection=FINE, AngularDeflection=ANGLE, Relative=False
+            )
             points, triangles = face.tessellate(FINE)  # (what is there already)
             flat.append(face.Surface.TypeId == "Part::GeomPlane")
             straight.append(
@@ -231,7 +234,7 @@ def spots(asked, near, breathe=None):
         # past each other a little, all along)
         beside(n, far[g])
         if far[g] <= INNER and ((out1 < -0.5) & (out2 > 0.5)).any():
-            if _share(*asked[n], 0.5 * (p[g] + q[g])):
+            if _share(*asked[n], 0.5 * (p[g] + q[g]), breathe):
                 crossed.append(n)
     if crossed:
         # they touch or cross: with both skins drawn in they stand apart, and the places that are nearest
@@ -366,14 +369,19 @@ def _loose(one, other, seen, i, k, way):
     return out
 
 
-def _share(one, other, seen, points):
+def _share(one, other, seen, points, breathe=None):
     """Whether a place among some (or halfway between two, or in their middle) lies in both parts:
     without one two faces that seem to be past each other only touch at an edge."""
     if len(points) > 40:
         points = points[:: len(points) // 40 + 1]
     tries = [points.mean(axis=0), *points, *(0.5 * (points[1:] + points[:-1]))]
     turn, move = seen[:3, :3], seen[:3, 3]
-    return any(one.holds(x, True) and other.holds((x - move) @ turn, True) for x in tries)
+    for x in tries:
+        if breathe is not None:
+            breathe()
+        if one.holds(x, True) and other.holds((x - move) @ turn, True):
+            return True
+    return False
 
 
 def _close(one, other, seen, near, most=None, breathe=None):

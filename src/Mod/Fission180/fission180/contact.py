@@ -74,6 +74,8 @@ class _Solid:
         # {another _Solid: (where this one stood from it, whether it was drawn into it)}
         self.drawn = weakref.WeakKeyDictionary()
         self.looked = weakref.WeakKeyDictionary()  # {other: [(near, 4 x 4, what was found)]} (spots)
+        # {other: {(face, face): the room they may have, for faces that touched where a drag began}}
+        self.touched = weakref.WeakKeyDictionary()
         self.drawn_net = weakref.WeakKeyDictionary()  # ... the same by their triangles (sort_out)
 
     def here(self, part):
@@ -114,12 +116,12 @@ class _Solid:
         skin.part = self.part
         return skin
 
-    def net(self):
+    def net(self, breathe=None):
         """Its triangles (contact_mesh.Net), in the part's own frame."""
         if self._net is None:
             from . import contact_mesh  # (it loads numpy: only when it is needed)
 
-            self._net = contact_mesh.Net.read(self.still)
+            self._net = contact_mesh.Net.read(self.still, breathe)
             #: a corner of each of its solids
             self.tips = [tuple(x.Vertexes[0].Point) for x in self.still.Solids if x.Vertexes]
         return self._net
@@ -158,6 +160,21 @@ class _Solid:
 _READ = {}  # {(design, part): (joints.part_stamp, its _Solid)}: every drag asks for them again
 
 
+def _same_solids(one, other):
+    """Whether two joints.part_stamp are of the same solids at the same place in the part. (same_stamp
+    also says no when a body that is a part by itself was only moved.)"""
+    return len(one) == len(other) and all(
+        a[0] == b[0]
+        and (
+            a[1].isNull() and b[1].isNull()
+            or a[1].isPartner(b[1])
+            and a[1].Orientation == b[1].Orientation
+            and joints.same_place(a[2] * a[1].Placement, b[2] * b[1].Placement, 1e-9)
+        )
+        for a, b in zip(one, other)
+    )  # fmt: skip
+
+
 def _solid(part):
     """The part's _Solid, read again only when a body of it changed."""
     for key in [k for k in _READ if k[0] not in App.listDocuments()]:
@@ -168,7 +185,7 @@ def _solid(part):
     except Exception:
         return _Solid(part)
     kept = _READ.get(key)
-    if kept is not None and joints.same_stamp(kept[0], stamp):
+    if kept is not None and _same_solids(kept[0], stamp):
         if not kept[1].empty:
             kept[1].here(part)
         return kept[1]
@@ -249,8 +266,9 @@ class Watcher:
         """The parts `names` as triangles, those that are not read yet a few at a time."""
         new = [n for n in names if self.solids[n]._net is None]
         for done, name in enumerate(new):
-            self.pause(READING, len(names) - len(new) + done, len(names))
-            self.solids[name].net()
+            said = READING, len(names) - len(new) + done, len(names)
+            self.pause(*said)
+            self.solids[name].net(lambda said=said: self.pause(*said))
 
     def spots(self, pairs, seen, near=NEAR_NET):
         """contact_mesh.spots of some pairs of parts; `seen`: part 2 seen from part 1 of each."""
@@ -300,7 +318,8 @@ class Watcher:
             else:
                 left.append((pair, a, b, seen))
         found = self.spots([x[0] for x in left], [x[3] for x in left]) if left else []
-        for (_pair, a, b, seen), (spots, far) in zip(left, found):
+        for k, ((_pair, a, b, seen), (spots, far)) in enumerate(zip(left, found)):
+            self.pause(LOOKING, k, len(left))
             answer = any(_deep(x) for x in spots)
             touch = any(x.room <= x.loose + HAIR for x in spots)
             if not answer and not touch:
@@ -309,6 +328,10 @@ class Watcher:
                     b.net().holds(back[:3, :3] @ x + back[:3, 3]) for x in a.tips
                 )
             a.drawn_net[b] = (seen, answer, touch, None if answer else (spots, far))
+            if touch and not answer:
+                for x in spots:
+                    if x.room <= x.loose + HAIR:
+                        a.touched.setdefault(b, {})[x.i, x.k] = -0.5 * x.loose
         for pair in pairs:
             if self.unsure.pop(id(pair), None) is None:
                 continue
@@ -998,11 +1021,16 @@ class Bumpers:
                 good, far = said[0], min(far, said[1])
             self.looks += len(spots)
             back = rel.inverse()
+            one, other = (watch.solids[p.Name] for p in bump.pair)
+            touched = one.touched.get(other, {})
             for x in spots:
                 if x.lost:
                     good = False
                     continue
-                keep = self._kept(bump, (x.i, x.k), x.room, x.loose)
+                # (faces drawn touching may always come back to that, in later drags too)
+                keep = touched.get((x.i, x.k))
+                if keep is None:
+                    keep = self._kept(bump, (x.i, x.k), x.room, x.loose)
                 good = good and x.room >= keep - HAIR
                 for p, q, way in x.points:
                     q = tuple(back.multVec(App.Vector(*q)))

@@ -609,6 +609,49 @@ def big_again():
         contact_mesh.spots = spots
 
 
+def big_there_and_back():
+    """A finger drawn touching a stop behind it is pushed on to a block, let go there, and dragged back:
+    it comes home to where it touched the stop, and without looking for long."""
+    from fission180 import contact_mesh, joints_drag
+
+    joints = J()
+    doc, base = design()
+    # (the stop is round where it touches: what triangles say of it may be wrong a little)
+    finger = solid(doc, "Finger", Part.makeBox(20, 6, 6), V(0, 0, 0))
+    stop = solid(doc, "Stop", Part.makeCylinder(5, 6), V(-5, 3, 0))
+    block = solid(doc, "Block", Part.makeBox(10, 20, 6), V(20.6, -7, 0))
+    joints.ground(stop)
+    joints.ground(block)
+    rail(doc, finger, base, "x")
+    joints.solve(doc)
+    joints.set_contact_mode(doc, "all")
+    measured, spots = [], contact_mesh.spots
+
+    def counted(asked, near, breathe=None):
+        measured.append(len(asked))
+        return spots(asked, near, breathe)
+
+    contact_mesh.spots = counted
+    slice_, joints_drag.SLICE = joints_drag.SLICE, 1e9
+    try:
+        with big():
+            for turn in range(2):
+                drag = Drag(finger, V(5, 3, 6))
+                drag.to(V(9, 3, 6))
+                drag.drop()
+                x = finger.Placement.Base.x
+                check("there and back: it goes to the block", 0.55 < x < 0.6, (turn, x))
+                measured.clear()
+                drag = Drag(finger, V(5 + x, 3, 6))
+                drag.to(V(3, 3, 6))
+                drag.drop()
+                x = finger.Placement.Base.x
+                check("there and back: it comes home to the stop", abs(x) < 0.02, (turn, x))
+                check("there and back: it does not look for long", len(measured) < 60, len(measured))
+    finally:
+        contact_mesh.spots, joints_drag.SLICE = spots, slice_
+
+
 def big_alone():
     """A part no joint holds, dragged between others in a big design: it stops where it touches, and
     what is in its way is found out a little at a time too."""
@@ -713,7 +756,8 @@ def big_same_place():
 
 CASES = (pushed_block, flush_block, corner_on_corner, geneva_turns, cam_and_spring, ratchet)
 CASES += (study_of_a_geneva, springs_come_back, across_two_planes, drawn_into_each_other)
-BIG = (big_only_what_moves, big_a_little_at_a_time, big_again, big_alone, big_same_place)
+BIG = (big_only_what_moves, big_a_little_at_a_time, big_again, big_there_and_back)
+BIG += (big_alone, big_same_place)
 
 
 def main(only=None):
