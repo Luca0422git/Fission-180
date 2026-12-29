@@ -223,7 +223,7 @@ class Computed:
 
 
 def _holders():
-    """A new sketch computes neither the body it is in nor what stands on that body."""
+    """A new sketch, and an Undo in one, computes neither the body it is in nor what stands on that body."""
     from fission180 import sketch_ui
 
     doc = App.newDocument("sketch_open_cost_holders")
@@ -243,6 +243,31 @@ def _holders():
     _print(not [o.Name for o in doc.Objects if "Touched" in o.State], "and nothing waits")
     _print(body.Shape.Volume == before and body.Tip is box, "the body is as it was")
 
+    projected = len(sketch.Shape.Edges)  # (the face's four)
+    doc.openTransaction("Draw")
+    for a, b in (((0, 0), (4, 0)), ((4, 0), (4, 3)), ((4, 3), (0, 0))):
+        sketch.addGeometry(Part.LineSegment(V(*a, 0), V(*b, 0)), False)
+    doc.commitTransaction()
+    doc.recompute()
+    drawn = len(sketch.Shape.Edges)
+    doc.undo()
+    with Computed() as made:
+        alone = sketch_ui.compute_alone(sketch)
+    _print(alone and set(made.names) == {sketch.Name}, "after an Undo in it: only the sketch", made.names)
+    left = len(sketch.Shape.Edges)
+    _print(drawn == projected + 3 and left == projected, "what was drawn is gone", (projected, drawn, left))
+    _print(not [o.Name for o in doc.Objects if "Touched" in o.State], "nothing waits after it")
+
+    doc.redo()
+    doc.recompute()
+    pad = body.newObject("PartDesign::Pad", "Raised")
+    pad.Profile = sketch
+    pad.Length = 2
+    doc.recompute()
+    sketch.touch()
+    _print(not sketch_ui.compute_alone(sketch), "a sketch a step is made from: the design's recompute")
+    _print("Touched" in sketch.State, "for which it waits")
+    doc.recompute()
     box.Length = 20
     with Computed() as made:
         sketch_ui.create_sketch(body, (box, "Face6"))
