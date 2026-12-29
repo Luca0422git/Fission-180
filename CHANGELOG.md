@@ -27,6 +27,9 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Hole:** after a click on a face the hole shows in less than half the time.
 - **Undo after pasting or deleting a component with many sketches** is quicker.
 - **Copies of a detailed part** are drawn sooner after a change.
+- **Choosing the motion of a second joint between two parts**, and Animate on a joint that rigid joints hold, no longer freeze a big assembly. The parts
+  stay exactly where they are.
+- **Moving the history marker after a joint** was made, undone or redone is as quick as before it.
 - **Adding a detail view to a drawing of a big design** is quicker.
 
 ### Fixed
@@ -36,6 +39,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **A milling contour keeps its edge** when the sketch of the part is changed, also in designs made earlier. It could say that its edge was gone.
 - **Activate Configuration:** the copies of a component (Mirror, patterns) go along at once when a joint moves that component in the other configuration.
 - **Copies of a component** made across a plane or around an axis of another part go along when that part moves.
+- **When a change of a size moves a part by its joint**, its mirrored and patterned copies go along at once, also with Undo.
 - **A component used as one shape**, in a measurement or a projection, kept its old shape after an Undo or while a dialog was open.
 - **A part that is shown again** has its appearance, not grey, when its opacity was changed while it was hidden.
 
