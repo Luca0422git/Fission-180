@@ -426,8 +426,10 @@ def _names(doc):
     """The names of a sketch's dimensions, without those of every other sketch."""
     import Sketcher
 
+    from fission180 import doc_epoch
     from fission180 import sketch_dimension_names as sdn
 
+    doc_epoch.install()  # (as in the program: it tells what changed)
     sketches = [doc.addObject("Sketcher::SketchObject", "Named%d" % i) for i in range(3)]
     for sketch in sketches:
         sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 5), False)
@@ -438,7 +440,7 @@ def _names(doc):
         sdn.keep(sketch)
     whole = {s.Name: sdn.doc_names(doc)[s.Name] for s in sketches}
     _print(len({n for w in whole.values() for n in w.values()}) == 3, "each has its own", whole)
-    with Counted(sdn, "doc_names") as every, Counted(sdn, "feature_numbers") as steps:
+    with Counted(sdn, "_each_named") as every, Counted(sdn, "_design_top") as steps:
         again = {s.Name: sdn.names(s) for s in sketches}
         kept = [sdn.keep(s) for s in sketches]
     _print(every.n == 0 and steps.n == 0, "asked again: no other sketch is read", (every.n, steps.n))
@@ -447,6 +449,19 @@ def _names(doc):
     one.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 0, 3, 0.0))
     _print(sdn.names(one) == sdn.doc_names(doc)[one.Name], "a new dimension: the design's next number")
     _print(sdn.keep(one) and len(set(sdn.names(one).values())) == 2, "kept", sdn.names(one))
+    sdn.doc_names(doc)
+    one.addGeometry(Part.Circle(V(9, 0, 0), V(0, 0, 1), 2), False)
+    one.addConstraint(Sketcher.Constraint("Radius", 1, 2))
+    with Counted(sdn, "_stored") as reads:
+        found = sdn.names(one)
+        sdn.keep(one)
+    _print(reads.n <= 12, "one more dimension: the other objects are not read again", reads.n)
+    numbers = sorted(int(n[1:]) for w in sdn.doc_names(doc).values() for n in w.values())
+    _print(len(set(numbers)) == len(numbers) and int(found[2][1:]) == numbers[-1], "the next number", found)
+    other = sketches[2]
+    setattr(other, sdn.PROP, {k: "d70" for k in getattr(other, sdn.PROP)})
+    one.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 1, 3, 9.0))
+    _print(sdn.names(one)[3] == "d71", "after another sketch's number changed", sdn.names(one))
 
 
 def main():

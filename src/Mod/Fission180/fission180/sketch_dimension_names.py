@@ -37,6 +37,8 @@ Never raises; without FreeCAD's window too.
 
 import re
 
+from . import change_log
+
 PROP = "Fission180DimensionNames"
 DIMENSION_TYPES = {"Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle"}
 _NUMBERED = re.compile(r"^d(\d+)$")
@@ -174,17 +176,42 @@ def bump(doc, top):
         pass
 
 
-def feature_numbers(doc):
-    """The d-numbers kept on the design's steps (model_names: an Extrude's distance...)."""
-    out = []
-    try:
-        for obj in doc.Objects:
-            if obj.TypeId.startswith("Sketcher::SketchObject") or PROP not in obj.PropertiesList:
-                continue
-            out.extend(_number(n) for n in dict(getattr(obj, PROP)).values())
-    except Exception:
-        pass
+# What an object says by itself: (the highest d-number kept with it, its names where all of them are
+# kept, else None), read again only when it changed: each dimension placed asked every sketch of the
+# design for the names of its dimensions, twice (0.2 s in a design of 270 sketches).
+_said = change_log.Kept(errors=False)
+
+
+def _say(doc, objects):
+    """{object's name: (top, names)} of these objects of `doc`."""
+    said = _said.values(doc)
+    out = {}
+    for obj in objects:
+        name = obj.Name
+        found = said.get(name)
+        if found is None:
+            if obj.TypeId.startswith("Sketcher::SketchObject"):
+                names, kept = _work_out(obj)
+                stored = _stored(obj) or {}
+                found = (_top(stored), names if kept == stored else None)
+            else:
+                found = (_top(_stored(obj) or {}), None)
+            said[name] = found
+        out[name] = found
     return out
+
+
+def _top(names):
+    return max([0] + [_number(n) for n in names.values()])
+
+
+def _design_top(doc, but=None):
+    """The highest d-number the design gave out or an object of it keeps (`but`: not this one)."""
+    try:
+        objects = [o for o in doc.Objects if o is not but]
+        return max([counter(doc)] + [top for top, _names in _say(doc, objects).values()])
+    except Exception:
+        return counter(doc)
 
 
 def _reserved(doc):
@@ -201,29 +228,20 @@ def doc_names(doc):
     """{sketch name: {constraint index: name}} for every sketch of the design: the names
     kept, and for dimensions not kept yet the numbers they will be kept under (the next ones
     of the design, in the timeline's order)."""
+    return dict(_each_named(doc))
+
+
+def _each_named(doc):
+    """(sketch name, {constraint index: name}) of the design's sketches, one after the other: each one's
+    new numbers go on from those before it."""
     sketches = _sketches(doc)
-    top = max([counter(doc)] + feature_numbers(doc))
+    top = _design_top(doc)
+    said = _say(doc, sketches)
     for sketch in sketches:
-        top = max([top] + [_number(n) for n in (_stored(sketch) or {}).values()])
-    out = {}
-    for sketch in sketches:
-        found = _work_out(sketch, top)[0]
-        out[sketch.Name] = found
-        top = max([top] + [_number(n) for n in found.values()])
-    return out
-
-
-def _others_top(sketch):
-    """The highest d-number the design gave out, or its other sketches and its steps keep."""
-    top = 0
-    try:
-        top = max([counter(sketch.Document)] + feature_numbers(sketch.Document))
-        for other in _sketches(sketch.Document):
-            if other is not sketch:
-                top = max([top] + [_number(n) for n in (_stored(other) or {}).values()])
-    except Exception:
-        pass
-    return top
+        found = said[sketch.Name][1]
+        found = _work_out(sketch, top)[0] if found is None else dict(found)
+        yield sketch.Name, found
+        top = max(top, _top(found))
 
 
 def _all_kept(sketch):
@@ -240,7 +258,10 @@ def names(sketch):
         found = _all_kept(sketch)
         if found is not None:
             return found
-        return doc_names(sketch.Document).get(sketch.Name, {})
+        for name, found in _each_named(sketch.Document):
+            if name == sketch.Name:
+                return found
+        return {}
     except Exception:
         return _work_out(sketch)[0]
 
@@ -254,14 +275,14 @@ def keep(sketch, old=False, top=None):
     """Keep the names of the dimensions that have none kept yet (see the module's text).
     `old`: the sketch was in the design as it was opened (model_names.keep_all): never kept,
     its dimensions keep the names they showed. `top`: the highest d-number of the rest of
-    the design when the caller knows it (_others_top). True when something was written. The
+    the design when the caller knows it (_design_top). True when something was written. The
     design is not marked as changed by it. Never raises."""
     try:
         stored = _stored(sketch)
         if stored is not None and _all_kept(sketch) is not None:
             return False
         if top is None:
-            top = _others_top(sketch)
+            top = _design_top(sketch.Document, but=sketch)
         _out, wanted = _work_out(sketch, top, old)
         if stored is not None and wanted == stored:
             return False
