@@ -10,6 +10,7 @@ in it is shown or hidden (FreeCAD does it): nothing is to be built for that eith
 """
 
 import FreeCAD as App
+import Part
 
 from Fission180Tests.headless.assembly_hunt_check import boxes, joined, step
 
@@ -138,6 +139,8 @@ def red():
     edit("the fillet too large", lambda: setattr(fillet, "Radius", 60))
     _print("Invalid" in fillet.State, "the fillet is in error", fillet.State)
     edit("the plate longer", lambda: setattr(box, "Length", 25))
+    fillet.AddSubShape = Part.Shape()  # (the failed step is settled a moment after the change)
+    fillet.purgeTouched()
     back("undo", "beside a step in error", True)
     _print(box.Length.Value == 10 and abs(good.Shape.Volume - 1000) < 1e-6, "...and the plate is as it was")
     _print("Invalid" in fillet.State, "...and the fillet is still in error")

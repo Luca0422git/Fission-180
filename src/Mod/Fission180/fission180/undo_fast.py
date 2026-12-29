@@ -420,6 +420,8 @@ class _Watch:
                 ledger(doc.Name).component_change(obj.Name, prop == "_GroupTouched")
             if (doc.Name, obj.Name) in _quiet or derived(obj):
                 return
+            if prop == "AddSubShape" and not obj.isValid():
+                return  # (timeline_ops.settle takes from a failed step what it would add, now or a moment later)
             if not doc.HasPendingTransaction and prop not in NOT_GEOMETRY:
                 ledger(doc.Name).outside_change(obj.isDerivedFrom("Sketcher::SketchObject"))
                 if _DEBUG:
