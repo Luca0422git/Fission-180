@@ -13,8 +13,11 @@ new design, no activation; its objects are made with Restoring on.
 
     doc_opened.on_opened(callback)   callback(doc) once a design is opened or reverted:
                                      at its activation, and once more a moment later (what
-                                     FreeCAD's window side does after); after a Revert, a
-                                     moment after the reading ends. Exceptions are logged.
+                                     FreeCAD's window side does after); after a Revert, or
+                                     when it was active before its file was read (no other
+                                     design was open), once, a moment after the reading ends.
+                                     Exceptions are logged.
+    doc_opened.at_work(doc)          is some of that still to come?
 
 Episode (when to call back) is plain Python, unit tested (test_doc_opened.py).
 """
@@ -76,11 +79,23 @@ def _run(doc):
 MANY = 100  # objects
 
 
+def _waiting(doc):
+    """{name: object} still to be computed. Not a drawing's own objects: its page, title block and dimensions are
+    computed with the sheet when that is opened. (Computed before its views had their lines, they marked a design as
+    changed that had only been opened, 2026-12-29.)"""
+    return {
+        o.Name: o
+        for o in doc.Objects
+        if "Touched" in o.State and not o.TypeId.startswith("TechDraw::")
+    }
+
+
 def _compute_what_waits(doc):
     """What still waited to be computed when the design was saved is computed as the last of its opening, not in the
     first thing done in it: each dialog that was cancelled computed it, put it back and computed it again
-    (3 s for a click on Cancel). Left as it is where that is much of the design (one of an older FreeCAD)."""
-    waiting = {o.Name: o for o in doc.Objects if "Touched" in o.State}
+    (3 s for a click on Cancel). Left as it is where that is much of the design (one of an older FreeCAD).
+    """
+    waiting = _waiting(doc)
     if not waiting or doc.RecomputesFrozen or doc.HasPendingTransaction:
         return
     for obj in list(waiting.values()):
@@ -98,7 +113,7 @@ def _compute_what_waits(doc):
     for _round in range(3):  # (what stands beside a step that fails again waits for the next)
         timeline_ops.recompute(doc)
         timeline_ops.settle(doc)
-        left = {o.Name for o in doc.Objects if "Touched" in o.State}
+        left = set(_waiting(doc))
         if not left or left == set(waiting):
             break
         waiting = left
@@ -158,6 +173,12 @@ def _later(fn):
 class _Watch:
     def __init__(self):
         self.episode = Episode()
+        self.waits = set()  # designs with a call back still to come (at_work)
+
+    def _soon(self, name, fn):
+        if _window():
+            self.waits.add(name)
+        _later(fn)
 
     def slotCreatedDocument(self, doc):
         try:
@@ -168,6 +189,7 @@ class _Watch:
     def slotDeletedDocument(self, doc):
         try:
             self.episode.deleted(doc.Name)
+            self.waits.discard(doc.Name)
         except Exception:
             pass
 
@@ -176,7 +198,7 @@ class _Watch:
             doc = obj.Document
             if self.episode.object_made(doc.Name, _restoring(doc)):
                 name = doc.Name
-                _later(lambda: self._reverted(name))
+                self._soon(name, lambda: self._reverted(name))
         except Exception:
             pass
 
@@ -195,6 +217,9 @@ class _Watch:
             from . import warn
 
             warn("after a revert: %s" % exc)
+        finally:
+            if name not in self.episode.reading:
+                self.waits.discard(name)
 
     def slotActivateDocument(self, doc):
         try:
@@ -206,15 +231,26 @@ class _Watch:
             def again():
                 found = _doc(name)
                 # (activated before its file was read, and read since: _reverted calls back)
-                if found is not None and not _restoring(found) and name not in self.episode.reading:
-                    _run(found)
-                    _run_untracked(found, _compute_what_waits)
+                if name in self.episode.reading:
+                    return
+                try:
+                    if found is not None and not _restoring(found):
+                        _run(found)
+                        _run_untracked(found, _compute_what_waits)
+                finally:
+                    self.waits.discard(name)
 
-            _later(again)
+            self._soon(name, again)
         except Exception as exc:
             from . import warn
 
             warn("after opening: %s" % exc)
+
+
+def at_work(doc):
+    """True while some of the work after the opening of `doc` is still to come."""
+    watch = _observer["app"]
+    return watch is not None and doc.Name in watch.waits
 
 
 def on_opened(callback):

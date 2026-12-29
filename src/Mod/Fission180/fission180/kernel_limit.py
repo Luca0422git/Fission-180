@@ -116,7 +116,8 @@ def winding_neighbours(shape, faces):
     return out
 
 
-def _window(words):
+def window(words):
+    """The progress window (it shows when the work has taken a moment), or None without a GUI."""
     if not App.GuiUp:
         return None
     try:
@@ -131,85 +132,134 @@ def _window(words):
         return None
 
 
+class _Job:
+    """One command-line FreeCAD at work (kernel_worker.py) on `shapes`."""
+
+    def __init__(self, command, op, shapes, params):
+        import Part
+
+        from . import kernel_outside
+
+        self.op, self.process, self.out = op, None, None
+        self.folder = tempfile.mkdtemp(prefix="fission180_kernel_")
+        try:
+            Part.makeCompound(list(shapes)).exportBinary(os.path.join(self.folder, "a.bin"))
+            with open(os.path.join(self.folder, "job.json"), "w", encoding="utf-8") as handle:
+                json.dump(dict(params, op=op), handle)
+            env = dict(os.environ)
+            env["FISSION180_KERNEL_JOB"] = self.folder
+            self.out = open(os.path.join(self.folder, "worker.log"), "w")
+            self.process = subprocess.Popen(
+                [command, kernel_outside._worker_file()],
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=self.out,
+                stderr=subprocess.STDOUT,
+                cwd=self.folder,
+                **os_files.no_window(),
+            )
+        except Exception:
+            self.end()
+            raise
+        STATE["runs"] += 1
+
+    def ready(self):
+        """True when its answer is there. Raises Refused when it ended without one."""
+        done = os.path.join(self.folder, "done.json")
+        if os.path.isfile(done):
+            return True
+        if self.process.poll() is not None and not os.path.isfile(done):
+            log("kernel limit: the other program ended without an answer (%s)" % self.op)
+            raise Refused("")  # (the kernel crashed there: it would have crashed here)
+        return False
+
+    def answer(self):
+        """(answer dict, [result shapes]). Raises Refused."""
+        import Part
+
+        with open(os.path.join(self.folder, "done.json"), "r", encoding="utf-8") as handle:
+            said = json.load(handle)
+        if not said.get("ok"):
+            raise Refused(said.get("error") if said.get("plain") else "")
+        with open(os.path.join(self.folder, "answer.json"), "r", encoding="utf-8") as handle:
+            answer = json.load(handle)
+        found = os.path.join(self.folder, "result.bin")
+        if not os.path.isfile(found):  # (an answer in numbers only)
+            return answer, []
+        result = Part.Shape()
+        result.importBinary(found)
+        return answer, result.SubShapes
+
+    def end(self):
+        if self.process is not None and self.process.poll() is None:
+            try:
+                self.process.kill()
+                self.process.wait(5)
+            except Exception:
+                pass
+        if self.out is not None:
+            try:
+                self.out.close()
+            except Exception:
+                pass
+        os_files.drop_folder(self.folder)
+
+
 def run(op, shapes, params, words, limit=None):
     """The job `op` of kernel_worker.py on `shapes` (one compound: faces of a solid stay its
     faces) with a time limit: (answer dict, [result shapes]). None when no command-line FreeCAD
     could be started (the caller does the job here). Raises TooLong, Cancelled or Refused.
     `words`: what the progress window says."""
-    import Part
+    limit = LIMIT_S[0] if limit is None else limit
+    stops = " (it stops by itself after %d s)" % limit
+    found = run_all(op, [(shapes, params)], lambda done: words, limit, stops)
+    return None if found is None else found[0]
 
+
+def run_all(op, jobs, words, limit, stops="", most=1, shown=None):
+    """run() for several jobs [(shapes, params)], `most` at a time: their answers in that order, or None when one could
+    not be done outside. words(how many are done): what the progress window says; limit: seconds for each; shown: the
+    window(), when the caller has one already (it stays the caller's to close)."""
     from . import kernel_outside
 
-    limit = LIMIT_S[0] if limit is None else limit
     command = kernel_outside._command()
     if command is None:
         log("kernel limit: no command-line program found; %s runs here" % op)
         return None
-    folder = tempfile.mkdtemp(prefix="fission180_kernel_")
-    process = window = out = None
-    started = time.time()
+    waiting, going, answers = list(enumerate(jobs)), {}, {}  # going: number -> (job, when it began)
+    progress, started = shown, time.time()
     try:
-        Part.makeCompound(list(shapes)).exportBinary(os.path.join(folder, "a.bin"))
-        with open(os.path.join(folder, "job.json"), "w", encoding="utf-8") as handle:
-            json.dump(dict(params, op=op), handle)
-        env = dict(os.environ)
-        env["FISSION180_KERNEL_JOB"] = folder
-        out = open(os.path.join(folder, "worker.log"), "w")
-        process = subprocess.Popen(
-            [command, kernel_outside._worker_file()],
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=out,
-            stderr=subprocess.STDOUT,
-            cwd=folder,
-            **os_files.no_window(),
-        )
-        STATE["runs"] += 1
-        window = STATE["open"] = _window(words)
-        done = os.path.join(folder, "done.json")
-        while not os.path.isfile(done):
-            if process.poll() is not None and not os.path.isfile(done):
-                log("kernel limit: the other program ended without an answer (%s)" % op)
-                raise Refused("")  # (the kernel crashed there: it would have crashed here)
-            if time.time() - started > limit:
-                STATE["too_long"] += 1
-                raise TooLong()
-            if window is not None:
+        progress = STATE["open"] = shown or window(words(0))
+        while waiting or going:
+            while waiting and len(going) < max(1, most):
+                n, (shapes, params) = waiting.pop(0)
+                going[n] = (_Job(command, op, shapes, params), time.time())
+            for n, (job, began) in list(going.items()):
+                if job.ready():
+                    answers[n] = job.answer()
+                    going.pop(n)[0].end()
+                elif time.time() - began > limit:
+                    STATE["too_long"] += 1
+                    raise TooLong()
+            if progress is not None:
                 seconds = int(time.time() - started)
-                window.tell("%s\n%d s (it stops by itself after %d s)" % (words, seconds, limit))
-                window.pump()
-                if window.cancelled():
+                progress.tell("%s\n%d s%s" % (words(len(answers)), seconds, stops))
+                progress.pump()
+                if progress.cancelled():
                     STATE["cancelled"] += 1
                     raise Cancelled()
-            time.sleep(0.02)  # on purpose: the pace of looking whether the other program is done
-        with open(done, "r", encoding="utf-8") as handle:
-            said = json.load(handle)
-        if not said.get("ok"):
-            raise Refused(said.get("error") if said.get("plain") else "")
-        with open(os.path.join(folder, "answer.json"), "r", encoding="utf-8") as handle:
-            answer = json.load(handle)
-        result = Part.Shape()
-        result.importBinary(os.path.join(folder, "result.bin"))
+            if going:
+                time.sleep(0.02)  # on purpose: the pace of looking whether the other program is done
         STATE["last_s"] = time.time() - started
-        return answer, result.SubShapes
+        return [answers[n] for n in range(len(jobs))]
     except (TooLong, Cancelled, Refused):
         raise
     except Exception as exc:
         log("kernel limit: could not run %s outside (%s)" % (op, exc))
         return None
     finally:
-        if process is not None and process.poll() is None:
-            try:
-                process.kill()
-                process.wait(5)
-            except Exception:
-                pass
-        if window is not None:
-            window.close()
+        for job, _began in going.values():
+            job.end()
+        if progress is not None and shown is None:
+            progress.close()
         STATE["open"] = None
-        if out is not None:
-            try:
-                out.close()
-            except Exception:
-                pass
-        os_files.drop_folder(folder)

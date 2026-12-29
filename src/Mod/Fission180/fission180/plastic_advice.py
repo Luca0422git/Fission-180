@@ -16,13 +16,15 @@ plastic_advice_ui.py colours the faces from the results kept in "Results" (JSON)
 Saved documents store "fission180.plastic_advice.DesignAdvice": keep the name stable.
 """
 
+import contextlib
 import json
 import math
+import os
 import time
 
 import FreeCAD as App
 
-from . import bodies, labels, log, plastic
+from . import bodies, labels, log, plastic, shape_read
 from . import plastic_advice_core as core
 
 V = App.Vector
@@ -165,11 +167,23 @@ def signature(obj):
     out = []
     for body in targets(obj):
         try:
-            shape = body.Shape
-            out.append([body.Name, shape.Volume, shape.Area, len(shape.Faces)])
+            out.append([body.Name, *_sizes(body)])
         except Exception:
             out.append([body.Name, 0.0, 0.0, 0])
     return json.dumps(out)
+
+
+_SIZES = {}  # {(document, body): (its shape, that one's volume, area, number of faces)}
+
+
+def _sizes(body):
+    """(volume, area, number of faces) of the body, worked out once for a shape: they are asked for after every check
+    and every Undo, a second for all bodies of a big design."""
+    shape, where = body.Shape, _where(body)
+    kept = _SIZES.get(where)
+    if kept is None or not kept[0].isSame(shape):
+        kept = _SIZES[where] = (shape, shape.Volume, shape.Area, shape.countElement("Face"))
+    return kept[1:]
 
 
 def _same_shapes(a, b, tol=1e-6):
@@ -283,19 +297,92 @@ def measure(obj):
     checks = checks_of(obj)
     out = {"bodies": []}
     start = time.time()
-    known = {}
-    for body in owners:
-        rule = plastic.rule_for_body(body)
-        data = measure_cached(
-            body, bodies.global_shape(body), rule, pull_for(obj, body, pull), checks, known
-        )
-        data.update({"name": body.Name, "label": body_title(body), "rule": rule["name"]})
-        out["bodies"].append(data)
+    asked = [
+        (body, bodies.global_shape(body), plastic.rule_for_body(body), pull_for(obj, body, pull))
+        for body in owners
+    ]
+    _KEYS[0] = {}  # (`asked` keeps the shapes: an id stays theirs)
+    try:
+        known = _outside(asked, checks)
+        for body, shape, rule, way in asked:
+            data = measure_cached(body, shape, rule, way, checks, known)
+            data.update({"name": body.Name, "label": body_title(body), "rule": rule["name"]})
+            out["bodies"].append(data)
+    finally:
+        _KEYS[0] = None
     log(
         "design advice '%s': %d bod%s checked in %.1f s"
         % (obj.Label, len(owners), "y" if len(owners) == 1 else "ies", time.time() - start)
     )
     return out
+
+
+# -- a long check in other programs --------------------------------------------------------------
+OUTSIDE = [200]  # faces to check from which they do it (all bodies of a big design took more than half a minute, and
+# the window stood still; [0] in a test: always)
+LIMIT_S = 900.0
+
+
+def _outside(asked, checks):
+    """measure_like's `known`, with the bodies in it that have to be measured anew: done by up to four command-line
+    programs while the window lives and Cancel works. Empty when it is not worth it: measure_like does it here."""
+    if not (App.GuiUp or OUTSIDE[0] == 0) or sum(one[1].countElement("Face") for one in asked) < OUTSIDE[0]:
+        return {}
+    from . import kernel_limit
+
+    # (it shows after a moment: to see which bodies changed takes seconds too on a big design)
+    window = kernel_limit.window("Looking which bodies have changed.")
+    try:
+        return _given_out(asked, checks, window)
+    except kernel_limit.Cancelled:
+        raise AdviceError("Cancelled: the bodies were not checked. Change a setting to check them.")
+    finally:
+        if window is not None:
+            window.close()
+
+
+def _given_out(asked, checks, window):
+    from . import kernel_limit
+
+    known, jobs, faces = {}, [], 0
+    for body, shape, rule, pull in asked:
+        if window is not None:
+            window.pump()
+            if window.cancelled():
+                raise kernel_limit.Cancelled()
+        with contextlib.suppress(Exception):
+            _sizes(body)  # (signature() asks for them at the end)
+        if _last(body, _asked_key(shape, rule, pull, checks)) is not None:
+            continue
+        like = _like_key(shape, rule, pull, checks)
+        if like is None or any(like[0] == job[0] for job in jobs):
+            continue
+        many = shape.countElement("Face")
+        faces += many
+        jobs.append((like[0], like[1], many, shape, {"rule": rule, "pull": [pull.x, pull.y, pull.z]}))
+    if not jobs or faces < OUTSIDE[0]:
+        return known
+    most = max(1, min(4, (os.cpu_count() or 2) - 1, len(jobs)))
+    shares = [[] for _ in range(most)]
+    for job in sorted(jobs, key=lambda job: -job[2]):  # (each to the one with the fewest faces so far)
+        min(shares, key=lambda share: sum(j[2] for j in share)).append(job)
+    words = "Checking %d %s against the plastic rules." % (len(jobs), "body" if len(jobs) == 1 else "bodies")
+    try:
+        found = kernel_limit.run_all(
+            "design_advice",
+            [([j[3] for j in share], {"bodies": [j[4] for j in share], "checks": list(checks)}) for share in shares],
+            lambda _done: words,
+            LIMIT_S,
+            most=most,
+            shown=window,
+        )
+    except (kernel_limit.TooLong, kernel_limit.Refused) as exc:
+        log("design advice: checked here, not in another program (%s)" % type(exc).__name__)
+        return known
+    for share, answer in zip(shares, found or []):
+        for job, data in zip(share, answer[0]["bodies"]):
+            known[job[0]] = (json.dumps(data), job[1])
+    return known
 
 
 # -- checking only what changed ------------------------------------------------------------------
@@ -305,12 +392,32 @@ def measure(obj):
 _LAST = {}
 
 
+_KEYS = [None]  # {(which key, id of the shape): the key} while measure() goes on, which asks for each twice
+
+
+def _once(make):
+    """`make(shape)`, once for each shape of a measure()."""
+
+    def key(shape):
+        kept, name = _KEYS[0], (make.__name__, id(shape))
+        if kept is None:
+            return make(shape)
+        if name not in kept:
+            kept[name] = make(shape)
+        return kept[name]
+
+    key.__name__, key.__doc__ = make.__name__, make.__doc__
+    return key
+
+
+@_once
 def shape_key(shape):
     """A short description of a solid's geometry that changes with any edit of it: counts,
     volume, area, box and every vertex (rounded)."""
     try:
         bb = shape.BoundBox
-        points = tuple((round(v.X, 6), round(v.Y, 6), round(v.Z, 6)) for v in shape.Vertexes)
+        point = shape_read.of("Point", "Vertex")
+        points = tuple((round(p.x, 6), round(p.y, 6), round(p.z, 6)) for p in map(point, shape.Vertexes))
         return (
             len(shape.Faces),
             len(shape.Edges),
@@ -323,26 +430,39 @@ def shape_key(shape):
         return None
 
 
+def _asked_key(shape, rule, pull, checks):
+    """What a body's results depend on, or None."""
+    geometry = shape_key(shape)
+    if geometry is None:
+        return None
+    return (
+        geometry,
+        json.dumps(rule, sort_keys=True, default=str),
+        (round(pull.x, 9), round(pull.y, 9), round(pull.z, 9)),
+        tuple(sorted(checks)),
+    )
+
+
+def _where(body):
+    try:
+        return (body.Document.Name, body.Name)
+    except Exception:
+        return None
+
+
+def _last(body, key):
+    """The body's last results (JSON) when they are those for `key`, or None."""
+    last = _LAST.get(_where(body)) if key is not None else None
+    return last[1] if last is not None and last[0] == key else None
+
+
 def measure_cached(body, shape, rule, pull, checks, known=None):
     """measure_shape, or the body's last results when nothing they depend on changed. `known`:
     measure_like's, for several bodies in one go."""
-    geometry = shape_key(shape)
-    key = None
-    if geometry is not None:
-        key = (
-            geometry,
-            json.dumps(rule, sort_keys=True, default=str),
-            (round(pull.x, 9), round(pull.y, 9), round(pull.z, 9)),
-            tuple(sorted(checks)),
-        )
-    try:
-        where = (body.Document.Name, body.Name)
-    except Exception:
-        where = None
-    if key is not None and where is not None:
-        last = _LAST.get(where)
-        if last is not None and last[0] == key:
-            return json.loads(last[1])
+    key, where = _asked_key(shape, rule, pull, checks), _where(body)
+    last = _last(body, key)
+    if last is not None:
+        return json.loads(last)
     if known is None:
         data = measure_shape(shape, rule, pull, checks)
     else:
@@ -352,9 +472,13 @@ def measure_cached(body, shape, rule, pull, checks, known=None):
     return data
 
 
+@_once
 def alike_key(shape):
     """(what a solid is like wherever it stands: the kinds, sizes and places of its faces, edges
     and corners from the low corner of its box; that corner), or None."""
+    surface, area, middle = (shape_read.of(n, "Face") for n in ("Surface", "Area", "CenterOfMass"))
+    length, centre = (shape_read.of(n, "Edge") for n in ("Length", "CenterOfMass"))
+    point, turned = shape_read.of("Point", "Vertex"), shape_read.of("Orientation")
     try:
         low = shape.BoundBox
         corner = V(low.XMin, low.YMin, low.ZMin)
@@ -363,32 +487,40 @@ def alike_key(shape):
             return (round(p.x - corner.x, 5), round(p.y - corner.y, 5), round(p.z - corner.z, 5))
 
         faces = tuple(
-            (type(f.Surface).__name__, f.Orientation, round(f.Area, 5)) + at(f.CenterOfMass)
+            (type(surface(f)).__name__, turned(f), round(area(f), 5)) + at(middle(f))
             for f in shape.Faces
         )
-        edges = tuple((round(e.Length, 5),) + at(e.CenterOfMass) for e in shape.Edges)
-        corners = tuple(at(v.Point) for v in shape.Vertexes)
+        edges = tuple((round(length(e), 5),) + at(centre(e)) for e in shape.Edges)
+        corners = tuple(at(point(v)) for v in shape.Vertexes)
         return (faces, edges, corners, round(shape.Volume, 5)), corner
     except Exception:
         return None
+
+
+def _like_key(shape, rule, pull, checks):
+    """(alike_key's with what is asked of the body, the low corner), or None."""
+    like = alike_key(shape)
+    if like is None:
+        return None
+    key = (like[0], json.dumps(rule, sort_keys=True, default=str))
+    return key + ((pull.x, pull.y, pull.z), tuple(sorted(checks))), like[1]
 
 
 def measure_like(shape, rule, pull, checks, known):
     """measure_shape for one of several bodies: one that is another of them moved along (a
     pattern's or a component's copies) takes that one's results, its readings moved with it.
     100 equal pins took 6 s. `known`: {} for the first body, the same dict for the next."""
-    like = alike_key(shape)
+    like = _like_key(shape, rule, pull, checks)
     if like is None:
         return measure_shape(shape, rule, pull, checks)
-    key = (like[0], json.dumps(rule, sort_keys=True, default=str))
-    key += ((pull.x, pull.y, pull.z), tuple(sorted(checks)))
+    key, here = like
     if key not in known:
         data = measure_shape(shape, rule, pull, checks)
-        known[key] = (json.dumps(data), like[1])
+        known[key] = (json.dumps(data), here)
         return data
     text, corner = known[key]
     data = json.loads(text)
-    by = like[1] - corner
+    by = here - corner
     for entry in data["faces"].values():
         entry["samples"] = [
             [round(x + by.x, 4), round(y + by.y, 4), round(z + by.z, 4), t]
@@ -399,11 +531,9 @@ def measure_like(shape, rule, pull, checks, known):
 
 def forget(doc=None):
     """Drop the kept results (of one document, or all)."""
-    if doc is None:
-        _LAST.clear()
-        return
-    for where in [w for w in _LAST if w[0] == doc.Name]:
-        _LAST.pop(where, None)
+    for kept in (_LAST, _SIZES):
+        for where in [w for w in kept if doc is None or w is None or w[0] == doc.Name]:
+            kept.pop(where, None)
 
 
 # -- measuring one body ---------------------------------------------------------------------------

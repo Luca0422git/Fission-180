@@ -899,11 +899,12 @@ def _up_to_date(doc):
 
 
 def _computed_alone(doc):
-    """The open sketch alone was computed (sketch_ui.compute_alone)."""
+    """The open sketch alone was computed (sketch_ui.compute_alone); what is made from it waits for
+    Finish Sketch."""
     from . import sketch_ui
 
     sketch = editing_sketch()
-    return sketch is not None and sketch.Document is doc and sketch_ui.compute_alone(sketch)
+    return sketch is not None and sketch.Document is doc and sketch_ui.compute_alone(sketch, rest_waits=True)
 
 
 def _one_more_step(doc_name, undo):
@@ -2061,9 +2062,9 @@ class SketchSession:
             name = "Vertical"
         else:
             return
-        index = sketch.addConstraint(Sketcher.Constraint(name, major))
+        index = sketch_solved.add(sketch, Sketcher.Constraint(name, major))
         if sketch.solve() < 0 or sketch.RedundantConstraints or sketch.ConflictingConstraints:
-            sketch.delConstraint(index)
+            sketch.delConstraint(index, True)
             sketch.solve()
 
     def _close_editor_after_undo(self):
@@ -3991,7 +3992,7 @@ def _delete_rest(sketch, names):
     picks = _picks(sketch, names)
     for index in sorted(picks.constraints, reverse=True):
         if index < len(sketch.Constraints):
-            sketch.delConstraint(index)
+            sketch.delConstraint(index, True)  # (the caller solves)
     for point in picks.points:
         if _joined(sketch, point):
             sketch.delConstraintOnPoint(*point)

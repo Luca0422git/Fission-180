@@ -644,7 +644,8 @@ class _Places:
     """The surface parameters of a free-form face's drawn points. The surface's own parameter() looks for each
     point over the whole surface again: 2 ms a point, minutes for the coils of a few springs. The face's
     triangles know the parameters of their corners already, but not in the order of tessellate(), and
-    a corner on an edge lies on the edge's curve, a hair beside the surface: found by where they are."""
+    a corner on an edge lies on the edge's curve, a hair beside the surface: found by where they are.
+    """
 
     def __init__(self, face, points, count):
         self.surface = face.Surface
@@ -692,7 +693,10 @@ class _Places:
             try:
                 if i < self.count:
                     place = self._near(p)
-                elif None not in (self.found[parents[i - self.count][0]], self.found[parents[i - self.count][1]]):
+                elif None not in (
+                    self.found[parents[i - self.count][0]],
+                    self.found[parents[i - self.count][1]],
+                ):
                     place = self._between(p, parents[i - self.count])
                 if place is None:
                     place = self.surface.parameter(V(*p))
@@ -722,7 +726,8 @@ def drawn_mesh(face, tolerance):
     """(points, triangles) of `face`: the triangles it has already, else made as the 3D view makes them (its
     angle, 28.6 degrees). Never face.tessellate(tolerance) on a part of the design: Part's own turns 6 degrees at
     most from one triangle to the next, less for a small tolerance: 86,000 corners for each side of a coil that is
-    drawn with 1,900, ten seconds for one spring, and they stay on the part for everything that reads it next."""
+    drawn with 1,900, ten seconds for one spring, and they stay on the part for everything that reads it next.
+    """
     try:
         there = face.getUVNodes()
     except Exception:  # (it has none yet)

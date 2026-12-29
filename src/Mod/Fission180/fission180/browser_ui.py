@@ -599,6 +599,7 @@ def _selection_set_row(row, obj):
 
 
 _ROWS = change_log.Kept()  # what each object's row says (change_log: read again once a change reaches it)
+_BUILT = change_log.Same()  # the tree as last built: most changes change nothing a row says
 _NO_ROW = "none"
 FEW = 100  # so many rows to read: worth looking at every Origin once first (_origin_index)
 
@@ -1626,6 +1627,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._building = False
         self._syncing = False
         self._tree = None
+        self._as_built, self._read = False, (None, None)  # the tree last read, its signature
         self._expanded = {
             "document",
             "bodies",
@@ -1906,6 +1908,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
     def tree(self):
         doc = App.ActiveDocument
         self._doc = doc
+        self._as_built = False  # (True: nobody writes into this tree after it was built)
         if doc is None:
             return core._node("document", "(no design open)", "document", "document")
         sim = _simulation_tree(doc)  # SIMULATION workspace: the study tree (beta 3, sim-ui)
@@ -1915,16 +1918,20 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         component = components.active_component(doc)
         from . import form_browser_ui
 
-        tree = form_browser_ui.with_form(doc, core.build(
+        what = (
             doc.Label,
             _objects(doc),
             units(doc),
             body.Name if body is not None else None,
             saved_views(doc),
-            active_component=component.Name if component is not None else None,
-            settings_extra=_settings_rows(doc) + _plastic_rows(doc),
-        ))
-        return _electronics_call("with_electronics", doc, tree) or tree
+            component.Name if component is not None else None,
+            _settings_rows(doc) + _plastic_rows(doc),
+        )
+        if form_browser_ui.adds(doc) or _electronics_call("adds", doc):  # (they write their rows into the tree)
+            tree = form_browser_ui.with_form(doc, core.build(*what))
+            return _electronics_call("with_electronics", doc, tree) or tree
+        self._as_built = True
+        return _BUILT.ask(doc, what, lambda: core.build(*what))
 
     def _poll(self):
         """The timer's tick: reads the design only when something may have changed since
@@ -1962,7 +1969,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             started = time.monotonic()
             tree = self.tree()
             _follow_active(self._doc)
-            sig = core.signature(tree)
+            if not self._as_built or self._read[0] is not tree:  # (the very same one: no row says anything new)
+                self._read = (tree, core.signature(tree))
+            sig = self._read[1]
             if key is not None:
                 self._gate.done(key, time.monotonic() - started)
             if sig != self._sig or force:

@@ -27,7 +27,10 @@ def _box(x, y, z, size=10.0):
 
 def reach():
     """How far an extrude through All goes: to the last point of the parts that way. Only the faces that can hold
-    that point are meshed (every face of every part was, 20 s for one value typed in an assembly)."""
+    that point are meshed (every face of every part was, 20 s for one value typed in an assembly).
+    """
+    import MeshPart
+
     from fission180 import extrude_prism as ep
 
     plate = Part.makeBox(60, 60, 5)
@@ -52,11 +55,33 @@ def reach():
             before = ep.WORK["meshed"]
             far = ep.farthest(shapes, V(0, 0, 0), way, keep)
             meshed = ep.WORK["meshed"] - before
-            _print(want - 0.05 <= far <= want + 1e-6, "%s reaches %.3f, not %.3f" % (name, far, want))
+            _print(
+                want - 0.05 <= far <= want + 1e-6, "%s reaches %.3f, not %.3f" % (name, far, want)
+            )
             _print(meshed <= most, "%s: %d faces meshed, at most %d" % (name, meshed, most))
         _print(meshed == 0, "%s, measured again: nothing is meshed" % name)
     _print(abs(ep.farthest([plate], V(0, 0, 3), V(0, 0, 1)) - 2.0) < 1e-6, "from inside the plate")
-    _print(ep.farthest([plate], V(0, 0, 9), V(0, 0, 1)) == 0.0, "from above the plate: it does not go on")
+    # (drawn roughly, a round part's box is smaller than the part: it must not be taken for its end)
+    for name, shape in (("ball", ball), ("lying cylinder", lying)):
+        shape.rotate(shape.CenterOfMass, V(1, 0.02, 0), 25)
+        before = ep.farthest([shape.copy()], V(0, 0, 0), V(0, 0, 1))
+        rough = shape.copy()
+        MeshPart.meshFromShape(
+            Shape=rough, LinearDeflection=2.0, AngularDeflection=1.0, Relative=False
+        )
+        _print(rough.BoundBox.ZMax < before - 1e-3, "%s drawn roughly: its box is too small" % name)
+        after = ep.farthest([rough], V(0, 0, 0), V(0, 0, 1))
+        beside = ep.farthest(
+            [Part.makeBox(1, 1, rough.BoundBox.ZMax), rough], V(0, 0, 0), V(0, 0, 1)
+        )
+        _print(
+            abs(before - after) < 1e-9 and abs(beside - after) < 1e-9,
+            "%s: as far as before it was drawn (%s, %s, %s)" % (name, before, after, beside),
+        )
+    _print(
+        ep.farthest([plate], V(0, 0, 9), V(0, 0, 1)) == 0.0,
+        "from above the plate: it does not go on",
+    )
 
 
 def main():
@@ -141,12 +166,14 @@ def platter():
     test of a letter's wall 1 ms). The answers stay right, the costly tests are few (counted in
     eb.WORK: the same on every machine), and a check that would need more stops at its budget
     with the answer it gives most designs."""
-    
+
     plate, top = _platter()
     prism = top.extrude(V(0, 0, 5))
     edges = list(top.Edges)
-    _print(len(plate.Faces) > 300 and len(top.Wires) > 60, "platter: %d faces, top face %d wires"
-           % (len(plate.Faces), len(top.Wires)))
+    _print(
+        len(plate.Faces) > 300 and len(top.Wires) > 60,
+        "platter: %d faces, top face %d wires" % (len(plate.Faces), len(top.Wires)),
+    )
     for name, run, want, inside, domain in (
         ("face contact", lambda: eb._face_contact(plate, prism), True, 0, 300),
         ("curve contact", lambda: eb._curve_contact(plate, prism, edges), True, 12, 300),
@@ -158,9 +185,11 @@ def platter():
         took = work_clock.since(start)
         spent = {k: eb.WORK[k] - before.get(k, 0) for k in eb.WORK}
         _print(got == want, "platter, %s: %s" % (name, want))
-        _print(spent["inside"] <= inside and spent["domain"] <= domain,
-               "platter, %s: %d point-in-solid tests (at most %d), %d point-in-face tests (at most %d)"
-               % (name, spent["inside"], inside, spent["domain"], domain))
+        _print(
+            spent["inside"] <= inside and spent["domain"] <= domain,
+            "platter, %s: %d point-in-solid tests (at most %d), %d point-in-face tests (at most %d)"
+            % (name, spent["inside"], inside, spent["domain"], domain),
+        )
         _print(took < 8.0, "platter, %s: %.2f s (under 8 s; minutes before)" % (name, took))
     # the turntable's base around the platter: its box holds the extrusion's foot, which is
     # in the air over its recess (no costly test for points on none of its faces)
@@ -173,8 +202,11 @@ def platter():
         got = run()
         spent = eb.WORK["inside"] - before["inside"]
         _print(got == want, "base around the platter, %s: %s" % (name, want))
-        _print(spent <= inside, "base around the platter, %s: %d point-in-solid tests (at most %d)"
-               % (name, spent, inside))
+        _print(
+            spent <= inside,
+            "base around the platter, %s: %d point-in-solid tests (at most %d)"
+            % (name, spent, inside),
+        )
     # out of budget: the answer most designs get, at once, no exception
     saved = dict(eb.BUDGET)
     try:
@@ -205,8 +237,12 @@ def _points(shape):
     box = shape.BoundBox
     box.enlarge(1)
     found = [
-        V(*(pick.uniform(*ends) for ends in (
-            (box.XMin, box.XMax), (box.YMin, box.YMax), (box.ZMin, box.ZMax))))
+        V(
+            *(
+                pick.uniform(*ends)
+                for ends in ((box.XMin, box.XMax), (box.YMin, box.YMax), (box.ZMin, box.ZMax))
+            )
+        )
         for _ in range(120)
     ]
     for face in pick.sample(shape.Faces, 25):
@@ -243,12 +279,17 @@ def ribs():
             if mine is None:
                 continue
             told += 1
-            want = "in" if shape.isInside(p, 1e-7, False) else (
-                "on" if shape.isInside(p, 1e-7, True) else "out")
+            want = (
+                "in"
+                if shape.isInside(p, 1e-7, False)
+                else ("on" if shape.isInside(p, 1e-7, True) else "out")
+            )
             if mine != want:
                 wrong.append((tuple(p), mine, want))
         _print(not wrong, "points of %s: told as the kernel does %s" % (name, wrong[:3]))
-        _print(told >= least * len(points), "points of %s: %d of %d told" % (name, told, len(points)))
+        _print(
+            told >= least * len(points), "points of %s: %d of %d told" % (name, told, len(points))
+        )
     rib = Part.makeBox(3, 10, 6, V(11.2, 20, 10))  # (in the gap between two ribs)
     inside = Part.makeBox(3, 10, 6, V(11.2, 20, 2))
     before = dict(eb.WORK)

@@ -27,6 +27,8 @@ with its result, and the part it was asked about is often still in use.
 UnifySameDomain first.
 """
 
+from . import shape_read
+
 ON = 1e-5  # mm: a crease's middle lies on a merged edge within this (or the edge's tolerance)
 DIGITS = 6  # a crease kept as it was has the same middle to this many decimals
 MICRO = 1e-3  # mm: a merge that makes a new edge shorter than this is not kept
@@ -50,8 +52,8 @@ def _degenerated(edge):
 
 
 def _middle(edge):
-    first, last = edge.FirstParameter, edge.LastParameter
-    return edge.valueAt((first + last) / 2.0)
+    first, last = shape_read.of("FirstParameter", "Edge")(edge), shape_read.of("LastParameter", "Edge")(edge)
+    return shape_read.of("valueAt", "Edge")(edge, (first + last) / 2.0)
 
 
 def _point_key(point):
@@ -102,9 +104,10 @@ def _creases_among(shape, edges):
     wanted = {}
     for edge in edges:
         wanted.setdefault(edge.hashCode(), []).append([edge, []])
+    edges_of, code = shape_read.of("Edges"), shape_read.of("hashCode")
     for face in shape.Faces:
-        for edge in face.Edges:
-            for entry in wanted.get(edge.hashCode(), ()):
+        for edge in edges_of(face):
+            for entry in wanted.get(code(edge), ()):
                 if entry[0].isSame(edge) and not any(f.isSame(face) for f in entry[1]):
                     entry[1].append(face)
     found = []
@@ -295,6 +298,24 @@ def splitter(shape):
     return shape.copy(False).removeSplitter()
 
 
+_LAST = {"untouched": None}  # what refined() gave back last, when nothing in it was merged
+
+
+def untouched(shape):
+    """True when `shape` is what the last refined() gave back and it holds the very solids it was given (a copy's):
+    a caller that had checked those need not check it again."""
+    return shape is not None and _LAST["untouched"] is shape
+
+
+def _all_partners(before, after):
+    return len(before) == len(after) and all(map(shape_read.of("isPartner"), before, after))
+
+
+def _merged_nothing(before, after):
+    """removeSplitter had nothing to merge: it gives back the very shells it was given. Half of all merges are that."""
+    return len(before.Solids) == len(after.Solids) and _all_partners(before.Shells, after.Shells)
+
+
 def _unify(shape):
     import Part
 
@@ -315,14 +336,19 @@ def refined(shape, order=("splitter", "unify"), what=""):
     except Exception:
         return shape
     why = []
+    _LAST["untouched"] = None
     for how in order:
         if why and how == "unify":
             break  # (_bad_seam: UnifySameDomain can hang on such a part)
         try:
-            merged = splitter(shape) if how == "splitter" else _unify(shape)
+            given = shape.copy(False) if how == "splitter" else shape  # (a copy: splitter() says why)
+            merged = given.removeSplitter() if how == "splitter" else _unify(shape)
+            same = how == "splitter" and bool(merged.Shells) and _merged_nothing(given, merged)
         except Exception:
             continue
-        if _kept(shape, merged, why):
+        if same or _kept(shape, merged, why):
+            if same and merged.Solids and _all_partners(given.Solids, merged.Solids):
+                _LAST["untouched"] = merged
             _COUNTS["first" if how == order[0] else "second"] += 1
             if how != order[0]:
                 _log("refine%s: %s merged faces wrongly, %s used" % (_what(what), order[0], how))
