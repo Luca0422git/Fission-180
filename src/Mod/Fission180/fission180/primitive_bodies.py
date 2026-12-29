@@ -74,8 +74,8 @@ def participants(feature, doc, options, tool_fn, prop):
     if isinstance(wanted, str):
         if tool_fn is None:
             return None  # (a coil: its dialog gives the list; no solid to test here)
-        through, touching = extrude_bodies.bodies_in_way(doc, tool_fn(), lead=feature)
-        wanted = touching if operation == "join" else through
+        way = extrude_bodies.bodies_in_way(doc, tool_fn(), lead=feature)
+        wanted = way[1] if operation == "join" else way[0]
     result = []
     for body in wanted:
         if bodies.alive(body) and body.TypeId == "PartDesign::Body" and body not in result:

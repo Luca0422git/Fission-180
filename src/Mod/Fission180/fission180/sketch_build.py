@@ -18,6 +18,7 @@ import FreeCAD as App
 
 from . import sketch_draw_core as core
 from . import sketch_equal_sides
+from . import sketch_solved
 from . import sketch_split
 from . import sketch_trim_core as tcore
 
@@ -272,10 +273,12 @@ def add_conic(sketch, start, end, apex, rho, construction=False):
     apex_pole = poles[1]
     # FreeCAD ties the poles' weights with Equal / Weight constraints as it found them:
     # the apex gets its own Weight (rho), the end poles keep theirs
-    for i in reversed(range(len(sketch.Constraints))):
-        c = sketch.Constraints[i]
-        if c.Type in ("Equal", "Weight") and apex_pole in (c.First, c.Second):
-            sketch.delConstraint(i)
+    ties = [
+        i
+        for i, c in enumerate(sketch.Constraints)
+        if c.Type in ("Equal", "Weight") and apex_pole in (c.First, c.Second)
+    ]
+    sketch_solved.take_out(sketch, ties)
     weight = sketch.addConstraint(_con("Weight", apex_pole, w))
     g1, g2 = _add(sketch, [_line(start, apex), _line(apex, end)], True)
     sketch.addConstraint(
@@ -764,15 +767,15 @@ def _break_curve(sketch, geo, point):
         # joined where they were cut: both cuts joined, the centres free (with the
         # centres tied as well, the second join would be half redundant)
         a, b = geo, sketch.GeometryCount - 1
-        for i in reversed(range(len(sketch.Constraints))):
-            c = sketch.Constraints[i]
-            if (
-                c.Type == "Coincident"
-                and {c.First, c.Second} == {a, b}
-                and c.FirstPos == CENTRE
-                and c.SecondPos == CENTRE
-            ):
-                sketch.delConstraint(i)
+        centres = [
+            i
+            for i, c in enumerate(sketch.Constraints)
+            if c.Type == "Coincident"
+            and {c.First, c.Second} == {a, b}
+            and c.FirstPos == CENTRE
+            and c.SecondPos == CENTRE
+        ]
+        sketch_solved.take_out(sketch, centres)
         sketch.addConstraint(_con("Coincident", b, END, a, START))
         return 2
     count = 0

@@ -516,9 +516,9 @@ def add_clean(sketch, constraints):
     sketch_solved.solve(sketch)
     dropped = []
     for c in constraints:
-        index = sketch.addConstraint(c)
+        index = sketch_solved.add(sketch, c)
         if not clean(sketch_solved.solve(sketch)):
-            sketch.delConstraint(index)
+            sketch.delConstraint(index, True)
             sketch_solved.solve(sketch)
             dropped.append(c.Type)
     if dropped:

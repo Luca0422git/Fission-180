@@ -280,7 +280,7 @@ def solid_volume(shape):
 
 
 _EXACT = {}  # {(what, print of the shape): number}, the newest last
-EXACT_KEEP = 64
+EXACT_KEEP = 2000  # (numbers; at 64 a design of more bodies measured each of them anew every time)
 SEEN = 3000  # edges: up to here those nobody sees are left out of the count (counts)
 MANY = 40  # faces: from here on the exact box takes longer than telling twins apart
 

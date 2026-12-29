@@ -37,8 +37,7 @@ def _without_angles(sketch, geo, change):
     held = [(i, c, engine.get(".Constraints[%d]" % i)) for i, c in held]
     line = sketch.Geometry[geo].TypeId == "Part::GeomLineSegment"
     before = _direction(sketch, geo)
-    for index, _c, _expr in reversed(held):
-        sketch.delConstraint(index)
+    sketch.delConstraints([index for index, _c, _expr in held])  # (at once: one solve)
     try:
         return change()
     finally:
@@ -66,10 +65,10 @@ def _direction(sketch, geo):
 def _put_back(sketch, c, expr, parameters):
     sketch_solved.solve(sketch)
     bad = len(sketch.ConflictingConstraints) + len(sketch.RedundantConstraints)
-    index = sketch.addConstraint(c)
+    index = sketch_solved.add(sketch, c)
     sketch_solved.solve(sketch)
     if len(sketch.ConflictingConstraints) + len(sketch.RedundantConstraints) > bad:
-        sketch.delConstraint(index)
+        sketch.delConstraint(index, True)
         sketch_solved.solve(sketch)
         log("sketch: %s is said by the other constraints now" % (c.Name or "an angle"))
         return

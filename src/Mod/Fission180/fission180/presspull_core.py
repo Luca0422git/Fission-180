@@ -668,15 +668,16 @@ def _keep_inside_neighbours(base, result, faces, smooth, refine=True):
     larger ball bulging past the cylinder). The material added next to each such neighbour is
     kept on the neighbour's side of its surface."""
     size = 2.0 * max(1.0, result.BoundBox.DiagonalLength)
+    sides = [(moved, _inside_of(neighbour, size)) for moved, neighbour in smooth]
+    sides = [(moved, inside) for moved, inside in sides if inside is not None]
+    if not sides:
+        return result  # (a second of cutting on a big part, for nothing)
     try:
         added = result.cut(base)
     except Exception:
         return result
     over = []
-    for moved, neighbour in smooth:
-        inside = _inside_of(neighbour, size)
-        if inside is None:
-            continue
+    for moved, inside in sides:
         for piece in added.Solids:
             if piece.distToShape(moved)[0] > 1e-4:
                 continue  # material added at another face

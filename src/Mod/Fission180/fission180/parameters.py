@@ -2028,15 +2028,16 @@ def carry_names(sketch, before):
     the height of a deleted or broken side on what is left) keeps its name: Height stays
     Height, not a new number. `before`: dimension_uses(sketch) before the change. Returns
     how many names were carried. Never raises."""
+    if not before:
+        return 0
     from . import sketch_dimension_names
 
     try:
-        names = sketch_dimension_names.names(sketch)
-        present = set(names.values())
-        keys = dict(sketch_dimension_names._keys(sketch))
         mapping = sketch_dimension_names._stored(sketch)
-        if mapping is None or not before:
+        if mapping is None:
             return 0
+        present = set(sketch_dimension_names.names(sketch).values())
+        keys = dict(sketch_dimension_names._keys(sketch))
         carried = 0
         for name, use in before.items():
             if name in present:

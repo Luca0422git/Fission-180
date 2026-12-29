@@ -17,7 +17,7 @@ import struct
 import tempfile
 import zipfile
 
-from . import log, os_files, warn
+from . import change_log, log, os_files, warn
 
 
 class _LazyBodies:
@@ -289,9 +289,8 @@ def coloured_mesh(body, surface=None, normal=None, level=DEFAULT_REFINEMENT):
             colours.append(colour)
         of_face.append(colours.index(colour))
     if len(colours) > 1 and not is_mesh_body(body):
-        shape = shape_of(body)
-        if len(shape.Faces) == len(looks):
-            mesh = mesh_of(shape, surface, normal, level, segments=True)
+        if len(body.Shape.Faces) == len(looks):
+            mesh = body_mesh(body, surface, normal, level, segments=True)
             if mesh.countSegments() == len(looks):
                 which = np.zeros(mesh.CountFacets, dtype=np.int64)
                 for index, colour in enumerate(of_face):
@@ -300,18 +299,123 @@ def coloured_mesh(body, surface=None, normal=None, level=DEFAULT_REFINEMENT):
     return body_mesh(body, surface, normal, level), colours[:1], None
 
 
-def body_mesh(body, surface=None, normal=None, level=DEFAULT_REFINEMENT):
+def body_mesh(body, surface=None, normal=None, level=DEFAULT_REFINEMENT, segments=False):
     """The triangles a body is exported as: a solid meshed at the refinement, a mesh body's
-    own triangles as they are (where it stands in the design)."""
+    own triangles as they are (where it stands in the design). Only to be read: see Meshes."""
     if is_mesh_body(body):
         from . import mesh
 
         return mesh.global_mesh(body)
-    return mesh_of(shape_of(body), surface, normal, level)
+    if MESHES.holders:
+        return MESHES.of(body, surface, normal, level, segments)
+    return mesh_of(shape_of(body), surface, normal, level, segments)
+
+
+class Meshes:
+    """The triangles of the bodies, made once while somebody holds them (`held()`, `hold()`): the 3D Print dialog
+    counts them, its button writes them; Export Everything writes the same ones to three files (a big design
+    was turned into triangles four times). An answer goes by the body's shape and where it stands."""
+
+    def __init__(self):
+        self.holders = 0
+        self._made = {}  # (design, body, refinement, faces apart) -> (shape, place, mesh)
+
+    def hold(self):
+        self.holders += 1
+
+    def let_go(self):
+        self.holders = max(0, self.holders - 1)
+        if not self.holders:
+            self._made.clear()
+
+    @contextlib.contextmanager
+    def held(self):
+        self.hold()
+        try:
+            yield self
+        finally:
+            self.let_go()
+
+    def forget(self, doc_name=None, names=None):
+        """Of a design that is closed (change_log.closed); one that changes is seen by the shapes."""
+        for key in [k for k in self._made if doc_name in (None, k[0]) and (names is None or k[1] in names)]:
+            del self._made[key]
+
+    def known(self, body, surface, normal, level, segments=False):
+        """The body's triangles when they are there, or None."""
+        fineness = refinement_values(level, surface, normal)
+        for apart in (True,) if segments else (False, True):  # (the same triangles, and which face each is on)
+            found = self._made.get((body.Document.Name, body.Name) + tuple(fineness) + (apart,))
+            if found is not None and found[0].isSame(body.Shape) and found[1] == _stands(body):
+                return found[2]
+        return None
+
+    def of(self, body, surface, normal, level, segments=False):
+        mesh = self.known(body, surface, normal, level, segments)
+        if mesh is None:
+            mesh = mesh_of(shape_of(body), surface, normal, level, segments)
+            key = (body.Document.Name, body.Name) + tuple(refinement_values(level, surface, normal)) + (bool(segments),)
+            self._made[key] = (body.Shape, _stands(body), mesh)
+        return mesh
+
+
+MESHES = Meshes()
+change_log._KEEPERS.append(MESHES)
+held_meshes = MESHES.held
+
+
+def _stands(body):
+    parent = body.getParentGeoFeatureGroup()
+    return tuple(parent.getGlobalPlacement().toMatrix().A) if parent is not None else None
 
 
 def body_triangles(body_list, level=DEFAULT_REFINEMENT, surface=None, normal=None):
     return sum(body_mesh(b, surface, normal, level).CountFacets for b in body_list)
+
+
+class Steps:
+    """How far a long export is: a window with Cancel once it takes a moment, `busy`'s line before that. One inside
+    another shares the outer one's window. Cancel raises ExportError at the next step."""
+
+    _open = []
+
+    def __init__(self, text):
+        self.text = text
+        self.window = None
+
+    def __enter__(self):
+        import FreeCAD as App
+
+        if App.GuiUp and not Steps._open:
+            try:
+                from .progress_window import ProgressWindow
+
+                self.window = ProgressWindow(self.text, name="Fission180ExportProgress", after_ms=500, width=380)
+            except Exception as exc:
+                log("export: no progress window (%s)" % exc)
+        Steps._open.append(self)
+        return self
+
+    def __exit__(self, *_exc):
+        Steps._open.remove(self)
+        if self.window is not None:
+            self.window.close()
+        return False
+
+    @staticmethod
+    def step(what, done=None, total=None):
+        from . import busy
+
+        busy.step(what, done, total)
+        window = Steps._open[0].window if Steps._open else None
+        if window is None:
+            return
+        window.tell("%s: %s" % (Steps._open[0].text, what))
+        if total:
+            window.set(done / total)
+        window.pump()
+        if window.cancelled():
+            raise ExportError("The export was stopped.")
 
 
 # -- meshes --------------------------------------------------------------------------------
@@ -556,7 +660,7 @@ def _write_big(named_meshes, path, kind, unit, scale):
         else:
             big.write_obj(path, bodies, scale, run)
     except Cancelled as exc:
-        raise ExportError("The export was stopped. Nothing was saved.") from exc
+        raise ExportError("The export was stopped.") from exc
     finally:
         if run is not None:
             run.close()
@@ -627,19 +731,22 @@ def export_mesh_files(
             doc, body_list, path, level, surface, normal, per_body, inverse, kind, unit
         )
     colours = [] if kind == "3mf" and has_colours(body_list) else None
-    for body in body_list:
-        if colours is None:
-            mesh = body_mesh(body, surface, normal, level)
-        else:
-            mesh, own, which = coloured_mesh(body, surface, normal, level)
-            colours.append((own, which))
-        if inverse is not None:
-            mesh = mesh.copy()
-            mesh.transform(inverse)
-        if not _closed(mesh):
-            # said in the export message too (export_report: "not closed"), so no warning
-            log("%s: the mesh is not watertight (open edges); a slicer may complain" % body.Label)
-        meshes.append((body.Label, mesh))
+    with Steps("Exporting %s" % os.path.basename(path)) as steps:
+        for index, body in enumerate(body_list):
+            steps.step("triangles of %s" % body.Label, index, len(body_list))
+            if colours is None:
+                mesh = body_mesh(body, surface, normal, level)
+            else:
+                mesh, own, which = coloured_mesh(body, surface, normal, level)
+                colours.append((own, which))
+            if inverse is not None:
+                mesh = mesh.copy()
+                mesh.transform(inverse)
+            if not _closed(mesh):
+                # said in the export message too (export_report: "not closed"), so no warning
+                log("%s: the mesh is not watertight (open edges); a slicer may complain" % body.Label)
+            meshes.append((body.Label, mesh))
+        steps.step("writing the file", len(body_list), len(body_list))
     written = []
     if per_body and len(meshes) > 1:
         folder = os.path.dirname(path)
@@ -819,11 +926,13 @@ def _export_scene(
     extension = "." + kind
     name = os.path.splitext(os.path.basename(path))[0]
     per = []
-    for body in body_list:
-        parts = usd_parts(body, surface, normal, level, inverse)
-        if kind == "usdz":  # (the others hold no pictures: export_report says so)
-            parts += print_parts(body, inverse)
-        per.append((body.Label, parts))
+    with Steps("Exporting %s" % os.path.basename(path)) as steps:
+        for index, body in enumerate(body_list):
+            steps.step("triangles of %s" % body.Label, index, len(body_list))
+            parts = usd_parts(body, surface, normal, level, inverse)
+            if kind == "usdz":  # (the others hold no pictures: export_report says so)
+                parts += print_parts(body, inverse)
+            per.append((body.Label, parts))
     written = []
     try:
         if per_body and len(per) > 1:
@@ -912,12 +1021,14 @@ def export_everything(doc, folder, body_list=None, screenshot=None, base=None):
     os.makedirs(folder, exist_ok=True)
     files = export_everything_plan(folder, base)
     written = {}
-    if solid_bodies(body_list):  # mesh bodies have no STEP form
-        export_step(body_list, files["step"])
-        written["step"] = files["step"]
-    for key, fmt in (("stl", "STL (Binary)"), ("3mf", "3MF"), ("obj", "OBJ")):
-        export_mesh_files(doc, body_list, fmt, files[key])
-        written[key] = files[key]
+    with Steps("Exporting everything") as steps, held_meshes():  # (one set of triangles for all three)
+        if solid_bodies(body_list):  # mesh bodies have no STEP form
+            steps.step("the exact solids (STEP)")
+            export_step(body_list, files["step"])
+            written["step"] = files["step"]
+        for key, fmt in (("stl", "STL (Binary)"), ("3mf", "3MF"), ("obj", "OBJ")):
+            export_mesh_files(doc, body_list, fmt, files[key])
+            written[key] = files[key]
     if screenshot is not None:
         try:
             screenshot(files["png"])

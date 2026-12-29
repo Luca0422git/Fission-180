@@ -209,7 +209,11 @@ def surface_block():
     ball = dots()[40]
     at = ball.point_at(ball.value())
     s["snext"] = V(-at.y, at.x, 40)
+    # so quick that the ball sees one move only, the last: it was compared with itself, and the loft stayed as it was
+    ball._timer.stop()
     h.drag(h.screen_point(at), h.screen_point(s["snext"]))
+    ball._timer.start()
+    h.wait_for(lambda: not ball.moving(), "the ball to say where it was put")
     h.caught_up(p)
 
 

@@ -441,7 +441,7 @@ class MeshPanel(insert_ui._InsertPanel):
             bodies.sync_consumed(self.doc)
         except Exception:
             pass
-        _refresh_browser()
+        insert_ui._refresh_browser()
         return True
 
     def reject(self):
@@ -461,7 +461,7 @@ class MeshPanel(insert_ui._InsertPanel):
             obj = self.doc.getObject(name)
             if obj is not None:
                 bodies.set_shown(obj, was)
-        _refresh_browser()
+        insert_ui._refresh_browser()
         return result
 
     def _drop_step(self):

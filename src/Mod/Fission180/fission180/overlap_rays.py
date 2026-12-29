@@ -17,6 +17,7 @@ are no different from others. The volume agrees with the kernel's, where that is
 import FreeCAD as App
 
 FINE = 0.01  # mm: how far the meshes may lie off the surfaces
+ANGLE = 0.25  # radians from one triangle to the next, at most
 DEEP = 0.03  # mm along the ray: less is the meshes' roughness, no overlap
 RAYS = 350  # along the longer side of the box both solids are in
 COLUMNS = 60  # the same for the shape that shows where they overlap
@@ -48,9 +49,15 @@ def is_columns(shape):
 
 
 def _triangles(shape, fine):
+    """(tessellate alone asks for 3 degrees at most from one triangle to the next here: a long screw in its nut did
+    not come back in minutes, 2026-12-29. OpenCASCADE's mesher keeps to the distance only at the places it looks at,
+    so it is told a third of it.)"""
+    import MeshPart
     import numpy as np
 
-    points, faces = shape.tessellate(fine)
+    shape = shape.copy()
+    MeshPart.meshFromShape(Shape=shape, LinearDeflection=0.3 * fine, AngularDeflection=ANGLE, Relative=False)
+    points, faces = shape.tessellate(fine)  # (what is there now)
     points = np.array([(p.x, p.y, p.z) for p in points], dtype=float)
     return points[np.array(faces, dtype=int)]
 

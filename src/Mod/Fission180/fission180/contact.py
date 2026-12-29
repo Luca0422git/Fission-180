@@ -566,6 +566,36 @@ DRAWN = 0.25  # mm: how deep parts may have run into each other and still find t
 HAIR = 1e-3  # mm: a hair nearer than nothing is no harm, the next step takes it back
 
 
+class _Faces:
+    """A part's faces, each on its own, read when they are asked for first: a big design goes by triangles
+    and never does (reading them all held up the press of the mouse button for seconds, 2026-12-29)."""
+
+    def __init__(self, still):
+        self.still = still  # (in the part's own frame)
+        self._faces = self._ways = None
+
+    @property
+    def faces(self):
+        """[(the face, where it stands)]"""
+        if self._faces is None:
+            own = [face.copy() for face in self.still.Faces]
+            self._faces = [(face, App.Placement(face.Placement)) for face in own]
+        return self._faces
+
+    @property
+    def ways(self):
+        """A flat face's outside (nothing for the others)."""
+        if self._ways is None:
+            import numpy as np
+
+            ways = []
+            for face in self.still.Faces:
+                flat = face.Surface.TypeId == "Part::GeomPlane"
+                ways.append(tuple(face.normalAt(0, 0)) if flat else (0.0, 0.0, 0.0))
+            self._ways = np.array(ways, dtype=float).reshape(-1, 3)
+        return self._ways
+
+
 class _Skin:
     """One part's faces, each on its own, for Bumpers."""
 
@@ -573,15 +603,11 @@ class _Skin:
         import numpy as np
 
         self.part = solid.part
-        self.faces, corners, ways = [], [], []
-        for face in solid.still.Faces:  # (in the part's own frame)
-            face = face.copy()
+        self.own = _Faces(solid.still)  # (the skins of one part share it, see _Solid.skin)
+        corners = []
+        for face in solid.still.Faces:  # (no triangles in it: the box is that of the face itself)
             box = face.BoundBox
-            self.faces.append((face, App.Placement(face.Placement)))
             corners.append([tuple(box.getPoint(k)) for k in range(8)])
-            flat = face.Surface.TypeId == "Part::GeomPlane"
-            ways.append(tuple(face.normalAt(0, 0)) if flat else (0.0, 0.0, 0.0))
-        self.ways = np.array(ways, dtype=float).reshape(-1, 3)  # (a flat face's outside)
         self.corners = np.array(corners, dtype=float).reshape(-1, 8, 3)
         self.low, self.high = self.corners.min(axis=1), self.corners.max(axis=1)
         self.size = float(np.abs(self.corners).max()) * 1.7321 if len(corners) else 0.0
@@ -593,6 +619,14 @@ class _Skin:
         middle = 0.5 * (self.corners.min(axis=(0, 1)) + self.corners.max(axis=(0, 1)))
         self.middle = App.Vector(*[float(c) for c in middle])
         self.radius = float(np.linalg.norm(self.corners - middle, axis=2).max())
+
+    @property
+    def faces(self):
+        return self.own.faces
+
+    @property
+    def ways(self):
+        return self.own.ways
 
     def seen_along(self, plane):
         """The part's upright faces as outlines in the plane (outline_core), for a part that only

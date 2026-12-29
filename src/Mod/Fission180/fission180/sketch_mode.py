@@ -855,6 +855,24 @@ def _merge_recompute_step(doc, undo):
         return
     if go_on:
         _go_on(doc.Name, lambda name: _one_more_step(name, undo))
+    elif undo:
+        _back_as_opened(doc)
+
+
+def _back_as_opened(doc):
+    """An Undo of one step left the open sketch as it was when it opened: it is computed now, and Finish
+    Sketch has nothing to build (sketch_put_back). Else all of it waits for Finish Sketch, the sketch too."""
+    from . import sketch_put_back
+
+    if not sketch_put_back.watching(doc):
+        return
+
+    def look(name):
+        sketch = editing_sketch()
+        if sketch is not None and sketch.Document.Name == name and sketch_put_back.as_opened(sketch):
+            _up_to_date(sketch.Document)
+
+    _go_on(doc.Name, look)
 
 
 def _go_on(name, step, wait_ms=0):
@@ -899,11 +917,12 @@ def _up_to_date(doc):
 
 
 def _computed_alone(doc):
-    """The open sketch alone was computed (sketch_ui.compute_alone)."""
+    """The open sketch alone was computed (sketch_ui.compute_alone); what is made from it waits for
+    Finish Sketch."""
     from . import sketch_ui
 
     sketch = editing_sketch()
-    return sketch is not None and sketch.Document is doc and sketch_ui.compute_alone(sketch)
+    return sketch is not None and sketch.Document is doc and sketch_ui.compute_alone(sketch, rest_waits=True)
 
 
 def _one_more_step(doc_name, undo):
@@ -2061,9 +2080,9 @@ class SketchSession:
             name = "Vertical"
         else:
             return
-        index = sketch.addConstraint(Sketcher.Constraint(name, major))
+        index = sketch_solved.add(sketch, Sketcher.Constraint(name, major))
         if sketch.solve() < 0 or sketch.RedundantConstraints or sketch.ConflictingConstraints:
-            sketch.delConstraint(index)
+            sketch.delConstraint(index, True)
             sketch.solve()
 
     def _close_editor_after_undo(self):
@@ -3991,7 +4010,7 @@ def _delete_rest(sketch, names):
     picks = _picks(sketch, names)
     for index in sorted(picks.constraints, reverse=True):
         if index < len(sketch.Constraints):
-            sketch.delConstraint(index)
+            sketch.delConstraint(index, True)  # (the caller solves)
     for point in picks.points:
         if _joined(sketch, point):
             sketch.delConstraintOnPoint(*point)

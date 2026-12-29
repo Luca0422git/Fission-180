@@ -116,7 +116,8 @@ def winding_neighbours(shape, faces):
     return out
 
 
-def _window(words):
+def window(words):
+    """The progress window (it shows when the work has taken a moment), or None without a GUI."""
     if not App.GuiUp:
         return None
     try:
@@ -215,9 +216,10 @@ def run(op, shapes, params, words, limit=None):
     return None if found is None else found[0]
 
 
-def run_all(op, jobs, words, limit, stops="", most=1):
+def run_all(op, jobs, words, limit, stops="", most=1, shown=None):
     """run() for several jobs [(shapes, params)], `most` at a time: their answers in that order, or None when one could
-    not be done outside. words(how many are done): what the progress window says; limit: seconds for each."""
+    not be done outside. words(how many are done): what the progress window says; limit: seconds for each; shown: the
+    window(), when the caller has one already (it stays the caller's to close)."""
     from . import kernel_outside
 
     command = kernel_outside._command()
@@ -225,9 +227,9 @@ def run_all(op, jobs, words, limit, stops="", most=1):
         log("kernel limit: no command-line program found; %s runs here" % op)
         return None
     waiting, going, answers = list(enumerate(jobs)), {}, {}  # going: number -> (job, when it began)
-    window, started = None, time.time()
+    progress, started = shown, time.time()
     try:
-        window = STATE["open"] = _window(words(0))
+        progress = STATE["open"] = shown or window(words(0))
         while waiting or going:
             while waiting and len(going) < max(1, most):
                 n, (shapes, params) = waiting.pop(0)
@@ -239,11 +241,11 @@ def run_all(op, jobs, words, limit, stops="", most=1):
                 elif time.time() - began > limit:
                     STATE["too_long"] += 1
                     raise TooLong()
-            if window is not None:
+            if progress is not None:
                 seconds = int(time.time() - started)
-                window.tell("%s\n%d s%s" % (words(len(answers)), seconds, stops))
-                window.pump()
-                if window.cancelled():
+                progress.tell("%s\n%d s%s" % (words(len(answers)), seconds, stops))
+                progress.pump()
+                if progress.cancelled():
                     STATE["cancelled"] += 1
                     raise Cancelled()
             if going:
@@ -258,6 +260,6 @@ def run_all(op, jobs, words, limit, stops="", most=1):
     finally:
         for job, _began in going.values():
             job.end()
-        if window is not None:
-            window.close()
+        if progress is not None and shown is None:
+            progress.close()
         STATE["open"] = None
