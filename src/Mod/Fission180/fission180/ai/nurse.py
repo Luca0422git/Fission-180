@@ -186,6 +186,8 @@ class Nurse:
         words = bridge_core.person_text(facts, call.get("covered"))
         if self.box is None:
             self.box = _box(words, self._stop if call.get("covered") else None)
+            if not isinstance(self.box, _NoBox):  # (busy.py's line goes: one of them at a time)
+                write(self.folder, "telling", {"at": time.time()})
         else:
             self.box.tell(words)
 
@@ -196,6 +198,7 @@ class Nurse:
         if self.box is not None:
             self.box.close()
             self.box = None
+            forget(self.folder, "telling")
 
     def pause(self):
         if self.box is not None:

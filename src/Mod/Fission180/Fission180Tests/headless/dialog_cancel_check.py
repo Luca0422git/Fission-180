@@ -100,6 +100,11 @@ def _dialogs():
     _print(appearance.get(body).get("body") is None, "Undo takes the look away")
     doc.redo()
     _print(appearance.get(body).get("body") == look, "Redo gives it back")
+    for height in (6, 7):  # (computed twice with the step in error at rest: it is not tried in these)
+        _closed(doc, lambda: setattr(doc.Box, "Height", height))
+    told = _closed(doc, lambda: appearance.set_body(body, other), abort=True)
+    _print(told == (False, {}), "Cancel computes nothing, however long the step rests (%s)" % (told,))
+    _print("Invalid" in doc.Leg.State and "Touched" not in doc.Leg.State, "and the step in error rests again")
 
     computed, ran = _closed(doc, lambda: setattr(doc.Box, "Height", 8))
     _print(computed and ran.get("Leg"), "a changed size is computed (%s)" % ran)

@@ -12,7 +12,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, decal, design_units, insert_ui, log, preview, taskui
+from . import bodies, commands, decal, design_units, failed_steps, insert_ui, log, preview, taskui
 from . import ui_icon_path, warn
 from . import decal_core as core
 from .compat import QtCore, QtGui, QtWidgets, allow_big_pictures
@@ -574,7 +574,7 @@ class DecalPanel(insert_ui._InsertPanel):
             return
         state = list(obj.State)
         if "Invalid" in state or "Error" in state:
-            self.message.setText("⚠ " + insert_ui._plain(obj.getStatusString()))
+            self.message.setText("⚠ " + insert_ui._plain(failed_steps.why(obj)))
         else:
             self.message.setText("")
 

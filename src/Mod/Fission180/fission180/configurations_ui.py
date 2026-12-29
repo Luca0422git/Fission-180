@@ -12,7 +12,7 @@ import json
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import appearance, commands, components, doc_epoch, layout_items, material
+from . import appearance, busy, commands, components, doc_epoch, layout_items, material
 from . import configurations as conf
 from . import configurations_core as core
 from . import configurations_more as more
@@ -709,7 +709,8 @@ class ConfigurationTable(QtWidgets.QDialog):
                 # (a design of 40 steps takes seconds to become another configuration)
                 QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
                 try:
-                    result = change()
+                    with busy.doing("Changing the configuration"):
+                        result = change()
                 finally:
                     QtWidgets.QApplication.restoreOverrideCursor()
                 self.say("")

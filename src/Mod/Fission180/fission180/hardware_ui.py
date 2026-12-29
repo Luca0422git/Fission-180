@@ -32,7 +32,7 @@ to change it later (its holes follow).
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, components, hardware, hardware_place, hardware_preview, hole, log, preview
+from . import commands, components, failed_steps, hardware, hardware_place, hardware_preview, hole, log, preview
 from . import hardware_core as core
 from . import hole_common as common
 from . import ui_icon_path, warn
@@ -1006,7 +1006,7 @@ class HardwarePanel(Panel):
                 continue
             state = list(getattr(obj, "State", []))
             if "Invalid" in state or "Error" in state:
-                return "%s: %s" % (obj.Label, obj.getStatusString())
+                return "%s: %s" % (obj.Label, failed_steps.why(obj))
         for own in self._own_holes():
             if hole.misses(own):
                 return "The hole misses the part: click a face of the part."

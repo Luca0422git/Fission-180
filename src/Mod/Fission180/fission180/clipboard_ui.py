@@ -29,7 +29,7 @@ step; the move after it is its own.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, components, instances, log, ui_icon_path, warn
+from . import busy, commands, components, instances, log, ui_icon_path, warn
 from . import transactions
 from .compat import QtCore
 
@@ -165,6 +165,7 @@ def _target(doc, source, into):
     return target
 
 
+@busy.says("Pasting")
 def paste(into=None, new=False):
     """Paste (or Paste New) what was copied; then Move/Copy opens on it. What was cut moves."""
     doc = App.ActiveDocument

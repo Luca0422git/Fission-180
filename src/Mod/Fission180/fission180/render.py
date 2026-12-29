@@ -29,7 +29,7 @@ import time
 
 import FreeCAD as App
 
-from . import appearance, bodies, log, os_files, warn
+from . import appearance, bodies, busy, log, os_files, warn
 from . import render_core as core
 from . import render_images as images
 
@@ -206,6 +206,7 @@ def _exr_of_any_kind(path, folder):
                 os.remove(name)
 
 
+@busy.says("Changing the scene")
 def change_scene(doc, changes, step="Scene Settings", picture=None):
     """Change Scene Settings in one undo step (step None: the caller has one open). picture: the
     file read_picture made, to be kept in the design (changes then has its "picture"). Returns
@@ -1307,6 +1308,7 @@ class Job:
     def _file(self, name):
         return os.path.join(self.folder, name)
 
+    @busy.says("Getting the design ready to render")
     def _write_scene(self):
         if not self._fill():
             return
