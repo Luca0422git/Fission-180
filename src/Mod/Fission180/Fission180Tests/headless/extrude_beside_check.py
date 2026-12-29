@@ -25,7 +25,42 @@ def _box(x, y, z, size=10.0):
     return Part.makeBox(size, size, size, V(x, y, z))
 
 
+def reach():
+    """How far an extrude through All goes: to the last point of the parts that way. Only the faces that can hold
+    that point are meshed (every face of every part was, 20 s for one value typed in an assembly)."""
+    from fission180 import extrude_prism as ep
+
+    plate = Part.makeBox(60, 60, 5)
+    for i in range(6):
+        for j in range(6):
+            plate = plate.cut(Part.makeCylinder(2, 5, V(6 + 9 * i, 6 + 9 * j, 0)))
+    ball, cone = Part.makeSphere(8, V(30, 30, 20)), Part.makeCone(6, 0, 12, V(-20, 0, 0))
+    lying = Part.makeCylinder(4, 30, V(0, 0, 9), V(1, 0, 0))
+    slant = V(1, 2, 2).normalize()
+    for name, shapes, way, want, most in (
+        ("a plate with 36 holes", [plate], V(0, 0, 1), 5.0, 0),
+        ("the plate from below", [plate], V(0, 0, -1), 0.0, 0),
+        ("the plate along a slant", [plate], slant, V(60, 60, 5).dot(slant), 0),
+        ("a ball", [ball], V(0, 0, 1), 28.0, 1),
+        ("a ball along a slant", [ball], slant, V(30, 30, 20).dot(slant) + 8, 1),
+        ("a cylinder on its side", [lying], V(0, 0, 1), 13.0, 1),
+        ("a cone's tip", [cone], V(0, 0, 1), 12.0, 0),
+        ("the plate, a ball above it and more", [ball, plate, cone, lying], V(0, 0, 1), 28.0, 1),
+        ("nothing", [None, Part.Shape()], V(0, 0, 1), 0.0, 0),
+    ):
+        for keep in (False, True, True):
+            before = ep.WORK["meshed"]
+            far = ep.farthest(shapes, V(0, 0, 0), way, keep)
+            meshed = ep.WORK["meshed"] - before
+            _print(want - 0.05 <= far <= want + 1e-6, "%s reaches %.3f, not %.3f" % (name, far, want))
+            _print(meshed <= most, "%s: %d faces meshed, at most %d" % (name, meshed, most))
+        _print(meshed == 0, "%s, measured again: nothing is meshed" % name)
+    _print(abs(ep.farthest([plate], V(0, 0, 3), V(0, 0, 1)) - 2.0) < 1e-6, "from inside the plate")
+    _print(ep.farthest([plate], V(0, 0, 9), V(0, 0, 1)) == 0.0, "from above the plate: it does not go on")
+
+
 def main():
+    reach()
     base = _box(0, 0, 0)
     cases = (
         ("only an edge in common", _box(10, 10, 0), True),
