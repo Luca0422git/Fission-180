@@ -1476,3 +1476,19 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Holding the 3D view still during a recompute gains nothing worth it** (tried, taken out).
 - **A check's whole output is read, not its last lines:** `grep -aE "BAD|done"` without `tail`. Two failures were missed that way.
 - **A release's tests run on our own built program with Python 3.10;** a new headless check is tried there first (`enterContext` is 3.11).
+- **A handle that is dragged very quickly gets one move, not many.** What compares "the move now" with "the first move" sees no difference
+  then, and the drag is lost. It turned up as a flaky test (`loft_start_points`): compare with where the handle stood (`loft_dots_ui.Dots.stood`).
+- **Numbers rounded for a list sit on an edge.** 206.595 became .59 on one machine and .60 on another: a test takes the numbers as numbers and
+  allows the last digit.
+- **Deleting is the hardest case:** look at the busiest sketch of a design, not at three in the middle. "None computed twice" was true for those
+  three, and 99 of 172 were for the next one.
+- **A script that several helpers share refuses a missing name.** One without its argument removed the running folders of all of them.
+- **The full build tests more than the regular tests:** its Linux part runs on the home server, whose image has no `pytest`. Beta 7's Electronics
+  tests need it, and the first full build after them stopped there (`tools/fission180/get_pytest.sh`). After adding a tool that the tests
+  need, start a trial build before the day of a release.
+- **A picture shown in the headset is paid for by the frame that waits for it.** The palette with a long set of tools open was painted whole for
+  each tool the laser came over: 17 ms on a PC, where a frame has 14, and several times that on the Quest. `Panel.paint(fn, only=[places])` paints
+  only what changed, big pictures go to the graphics card in tiles (`tile_px`), a new picture comes in a few parts per frame
+  (`PaletteUI._paint_changed`), and what is asked of many tools is asked a few per frame (`_ask`). The place of a part is its shape (`QRegion`),
+  not the box round it: boxes round the pieces of a ring overlap, and eleven tools were painted for one. The check: the same picture, pixel for
+  pixel, as painted in one go (`vr_menus`, C2).

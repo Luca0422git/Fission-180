@@ -1376,10 +1376,6 @@ class _Command:
             warn("%s could not start: %s" % (self.text, exc))
 
 
-def _moving_joints(doc):
-    return [j for j in joints.joints(doc) if joints.fusion_type(j) != "rigid"]
-
-
 class MotionLinkCommand(_Command):
     text = "Motion Link"
     tip = (
@@ -1390,11 +1386,11 @@ class MotionLinkCommand(_Command):
 
     def IsActive(self):
         doc = App.ActiveDocument
-        return doc is not None and len(_moving_joints(doc)) >= 2
+        return doc is not None and joints.have_motion(doc, 2)
 
     def run(self):
         doc = App.ActiveDocument
-        if doc is None or len(_moving_joints(doc)) < 2:
+        if doc is None or not joints.have_motion(doc, 2):
             commands.tell("A motion link needs two joints with a motion (Revolute, Slider...).")
             return
         _start(MotionLinkPanel)
@@ -1451,11 +1447,11 @@ class MotionStudyCommand(_Command):
 
     def IsActive(self):
         doc = App.ActiveDocument
-        return doc is not None and bool(_moving_joints(doc))
+        return doc is not None and joints.have_motion(doc)
 
     def run(self):
         doc = App.ActiveDocument
-        if doc is None or not _moving_joints(doc):
+        if doc is None or not joints.have_motion(doc):
             commands.tell("Make a joint with a motion (Revolute, Slider...) first.")
             return
         _start(MotionStudyPanel)

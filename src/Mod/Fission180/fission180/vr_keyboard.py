@@ -37,7 +37,7 @@ exception out: one log line, VR goes on.
 
 from . import main_window, pointer
 from . import vr_keyboard_core as core
-from . import vr_look
+from . import vr_look, vr_paint
 from . import vr_panels as vp
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -71,6 +71,12 @@ _ROLES = {
 }
 _TEXT_BOXES = (QtWidgets.QPlainTextEdit, QtWidgets.QTextEdit)
 _UNSEEN = object()  # a window not looked at before (its focus widget is not a move)
+
+
+def _key_box(rect):
+    """A key's place in the picture (pixels), from its place in metres."""
+    x, y, w, h = rect
+    return QtCore.QRectF(x * PX_PER_M, y * PX_PER_M, w * PX_PER_M, h * PX_PER_M)
 
 
 def _colour(name):
@@ -408,14 +414,20 @@ class Layer:
         else:
             line = ("", "")
         keys = self._keys_now()
-        look = (line, self.lit, self.down, self.typing.page, self.typing.shift, self.typing.caps)
-        if look == self._painted:
+        look = (line, self.typing.page, self.typing.shift, self.typing.caps)
+        lit = {label: (label == self.lit, label == self.down) for label in (self.lit, self.down) if label is not None}
+        if (look, lit) == self._painted:
             return
-        self._painted = look
-        self.panel.paint(lambda painter, w, h: self._draw(painter, w, h, line, keys))
+        places = None
+        if self._painted is not None and self._painted[0] == look:  # only the keys that light up or go out
+            changed = {label for label, _on in set(lit.items()) ^ set(self._painted[1].items())}
+            places = [_key_box(rect).adjusted(-2, -2, 2, 2) for label, rect in keys if label in changed]
+        self._painted = (look, lit)
+        self.panel.paint(lambda painter, w, h: self._draw(painter, w, h, line, keys), places)
 
     def _draw(self, painter, w, h, line, keys):
         s = PX_PER_M
+        wanted = vr_paint.in_clip(painter)
         painter.setPen(QtCore.Qt.NoPen)
         painter.setBrush(_colour("pad"))
         painter.drawRoundedRect(QtCore.QRectF(0, 0, w, h), 0.008 * s, 0.008 * s)
@@ -440,7 +452,9 @@ class Layer:
         painter.setPen(QtGui.QPen(_colour("caret"), 2))
         painter.drawLine(QtCore.QPointF(caret_x, dy + dh * 0.2), QtCore.QPointF(caret_x, dy + dh * 0.8))
         for label, (x, y, kw, kh) in keys:
-            rect = QtCore.QRectF(x * s, y * s, kw * s, kh * s)
+            rect = _key_box((x, y, kw, kh))
+            if not wanted(rect.adjusted(-2, -2, 2, 2)):
+                continue
             if label == core.ENTER:
                 colour = "enter"
             elif label == core.SHIFT and (self.typing.shift or self.typing.caps):

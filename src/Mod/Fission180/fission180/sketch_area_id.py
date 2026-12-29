@@ -29,6 +29,7 @@ Parameters' trial rebuild included).
 
 import json
 import math
+import re
 
 import FreeCAD as App
 
@@ -36,6 +37,7 @@ from . import sketch_area_id_core as core
 
 PROP = "Fission180AreaIds"
 PREFIX = "InternalFace"
+TURNED = re.compile(r"(edge|vertex)\d+$")  # (FreeCAD's own spelling, see _turned)
 # JSON notes of the feature kinds that list their profiles as [[object name, sub], ...]
 METAS = ("Fission180Extrude", "Fission180Revolve", "Fission180Sweep", "Fission180Loft")
 TOL = 1e-6
@@ -479,6 +481,23 @@ def _area_subs(pairs):
     return found
 
 
+def _turned(pairs, entries):
+    """`pairs` with the areas FreeCAD wrote as "edge1" named as lost ones again. After an Undo and a Redo of a line
+    drawn in a sketch whose areas Fission 180 completes, FreeCAD looked for the area by its shape, found a line of the
+    sketch and linked that: a body made from the area of another body's sketch had no profile any more (2026-12-29).
+    `entries`: the link's notes, which say how many areas it had. Nobody picks "edge1": a picked line is "Edge1"."""
+    if len(_area_subs(pairs)) >= len(entries):
+        return pairs
+    fixed = [[t, ["?" + PREFIX + "0" if is_sketch(t) and TURNED.match(str(s)) else s for s in subs]] for t, subs in pairs]
+    flat = _area_subs(fixed)
+    if len(flat) != len(entries) or any(e[0] != t.Name for e, (_i, _j, t, _n, _m) in zip(entries, flat)):
+        return pairs
+    for entry, (i, j, _target, _name, _missing) in zip(entries, flat):
+        if TURNED.match(str(pairs[i][1][j])):
+            fixed[i][1][j] = "?" + entry[1]
+    return fixed
+
+
 def area_links(obj):
     """{property: pairs} for the link properties of `obj` that point at areas of a sketch
     ("InternalFaceN")."""
@@ -706,7 +725,7 @@ def follow(sketch):
         for prop, entries in list(data.items()):
             if prop not in obj.PropertiesList:
                 continue
-            pairs = _pairs(getattr(obj, prop))
+            pairs = _turned(_pairs(getattr(obj, prop)), entries)
             flat = _area_subs(pairs)
             if len(flat) != len(entries):
                 continue  # the link changed without a note (never seen): left alone

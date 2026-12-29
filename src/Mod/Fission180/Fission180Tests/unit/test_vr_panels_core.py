@@ -331,6 +331,21 @@ class Seen(unittest.TestCase):
         self.assertFalse(core.seen_near(lambda _u, _v: 0, 0.5, 0.5, 0.2, 0.3))
 
 
+class Tiles(unittest.TestCase):
+    def test_small_stays_whole(self):
+        self.assertEqual(core.tiles(280, 200, 288), [None])
+        self.assertEqual(core.tiles(5000, 200, None), [None])
+
+    def test_they_cover_it_once(self):
+        for width, height, side in ((560, 1120, 288), (360, 720, 288), (289, 100, 288), (1000, 7, 200)):
+            cut = core.tiles(width, height, side)
+            self.assertEqual(sum((r - l) * (b - t) for l, t, r, b in cut), width * height)
+            self.assertEqual((min(c[0] for c in cut), min(c[1] for c in cut)), (0, 0))
+            self.assertEqual((max(c[2] for c in cut), max(c[3] for c in cut)), (width, height))
+            for l, t, r, b in cut:
+                self.assertTrue(0 < r - l <= side * 1.25 + 1 and 0 < b - t <= side * 1.25 + 1, (l, t, r, b))
+
+
 class Typing(unittest.TestCase):
     def test_note(self):
         self.assertTrue(core.needs_typed_name("save_file"))

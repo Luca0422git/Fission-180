@@ -41,6 +41,8 @@ def twins(source, copied):
 
     kinds = (components.PART, components.BODY)
     found = [(source, copied)]
+    if "Group" not in source.PropertiesList:  # (a pattern of bodies, a sketch: they stand in a component too)
+        return found
     for pick in (
         lambda o: o.TypeId in kinds,
         lambda o: o.TypeId not in kinds and joints.is_joint_origin(o),

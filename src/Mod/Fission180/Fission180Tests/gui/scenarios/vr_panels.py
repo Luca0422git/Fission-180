@@ -311,6 +311,78 @@ def plain_panel():
     h.check("and the laser is not claimed", ctx.laser.claimed is None, ctx.laser.claimed)
 
 
+def panel_in_tiles():
+    """A big picture that changes in places (tile_px, the palette with a long list open): cut into tiles that
+    show, put together, exactly the picture; a change in one place sends only the tiles it touches."""
+    from fission180 import vr_panels
+
+    sent = {}
+    send = vr_panels.Panel._send
+
+    def kept(panel, tile, image, fill):
+        sent[tile] = (image.copy(), fill)
+        return send(panel, tile, image, fill)
+
+    def seen(panel):
+        """What the tiles show together (the part of each texture that its face takes)."""
+        whole = QtGui.QImage(panel.w_px, panel.h_px, QtGui.QImage.Format_ARGB32_Premultiplied)
+        whole.fill(QtCore.Qt.transparent)
+        p = QtGui.QPainter(whole)
+        p.setCompositionMode(QtGui.QPainter.CompositionMode_Source)
+        for tile in panel._tiles:
+            image = pictures[tile][0]
+            s0, t0, s1, t1 = tile.fill
+            corners = [tuple(point.getValue()) for point in tile.coords.point.getValues(0)]
+            left = (corners[0][0] / panel.width_m + 0.5) * panel.w_px
+            top = (0.5 - corners[2][1] / panel.height_m) * panel.h_px
+            w, h_ = image.width(), image.height()
+            p.drawImage(QtCore.QPoint(round(left), round(top)), image,
+                        QtCore.QRect(round(s0 * w), round((1.0 - t1) * h_), round((s1 - s0) * w), round((t1 - t0) * h_)))
+        p.end()
+        return whole
+
+    def draw(p, w, h_):
+        for k in range(12):
+            p.setBrush(QtGui.QColor.fromHsv(k * 30, 200, 230, 180))
+            p.drawEllipse(QtCore.QPointF(w * (k % 3 + 0.5) / 3.0, h_ * (k // 3 + 0.5) / 4.0), 70, 60 + spot[0] * (k == 4))
+
+    spot, pictures = [0], {}
+    vr_panels.Panel._send = kept
+    try:
+        panel = vr_panels.Panel("tiles", 0.35, 0.45, s["ctx"].room.overlay, tile_px=200)
+        h.check("a picture in tiles", len(panel._tiles) > 4 and panel.paint(draw), len(panel._tiles))
+        pictures.update(sent)
+        h.check("the tiles together are the picture", seen(panel) == panel.image)
+        sent.clear()
+        spot[0] = 15
+        w, h_ = panel.size_px
+        place = QtCore.QRectF(w / 2.0 - 75, h_ * 3 / 8.0 - 80, 150, 160)
+        h.check("painted again in one place", panel.paint(draw, only=[place]))
+        h.check("...only the tiles there are sent again", 0 < len(sent) < len(panel._tiles), len(sent))
+        pictures.update(sent)
+        again = panel.image.copy()
+        h.check("...and together they are the new picture", seen(panel) == again)
+        panel.paint(draw)
+        h.check("...which is the one painted in one go", again == panel.image)
+    finally:
+        vr_panels.Panel._send = send
+    h.check("the laser finds what is solid in it", panel.takes_laser(1 / 6.0, 1 / 8.0) and not panel.takes_laser(0.001, 0.001))
+    panel.destroy()
+
+
+def lit_keys(layer, labels, what):
+    """The laser over keys of the number pad or the keyboard: only the keys it leaves and comes to are painted
+    again, and the picture is the one painted in one go."""
+    for label in labels:
+        layer._hover(*layer.key_pixel(label))
+    was = layer.panel.image.copy()
+    layer._painted = None
+    layer._paint()
+    h.check("%s: the lit keys painted alone are the picture painted in one go" % what, was == layer.panel.image)
+    layer._leave()
+    layer._paint()
+
+
 def picture_upright():
     """The panel's picture is the right way up and not mirrored (Qt's rows go down, OpenGL's go
     up): a panel of four colours put in the 3D view's own scene, seen from the top."""
@@ -1457,6 +1529,7 @@ def keypad_line():
     h.check("after Enter the pad steps aside", not s["keypad"].visible())
     click(aim_widget(panel, edit))
     h.wait_for(lambda: tick() or s["keypad"].visible(), "a new click on the field brings the pad back")
+    lit_keys(s["keypad"], ("1", "2", "Enter", "."), "the number pad")
     type_on_pad(["−", "3"])
     h.wait_for(lambda: tick() or edit.text() == "-3", "− first on the pad: a negative number (-3)")
     type_on_pad(["Next"])
@@ -1614,6 +1687,7 @@ def keypad_rename():
     h.check("it sits on the left controller", keyboard.panel.parent == s["ctx"].room.left)
     h.check("its keys are at least 10 mm (%.1f mm)" % (vr_keyboard_core.KEY_M * 1000), vr_keyboard_core.KEY_M >= 0.010)
     picture("keyboard", (0.09, -0.17))
+    lit_keys(keyboard, ("q", "w", "space", "p", "g"), "VR's keyboard")
     type_on_keyboard(["⇧", "b", "r", "a", "c", "k", "e", "t"])
     h.wait_for(lambda: tick() or field.text() == "Bracket", "⇧ b r a c k e t on VR's keyboard: the field reads Bracket")
     type_on_keyboard(["Enter"])
@@ -1792,7 +1866,7 @@ def close_vr():
 
 h.run(
     "vr_panels",
-    [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, old_picture, changed_dialog, x_panel_opens, x_panel_select,
+    [setup, plain_panel, panel_in_tiles, picture_upright, nearest_wins, press_stays, mirror_buttons, old_picture, changed_dialog, x_panel_opens, x_panel_select,
      x_panel_expand, x_panel_closes, double_click_list, home_screen, message_box, dialogs_side_by_side, combo_list,
      menu_popup, menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box,
      keypad_rename, keypad_password, keypad_parameters, extrude_pad, extrude_negative, sketch_pad_start, sketch_pad_plane,
