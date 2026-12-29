@@ -471,12 +471,21 @@ def _copy_inputs(obj):
 KNOWN = 4  # so many times it is kept what a copy was built from
 
 
-def _note_built(feature, inputs):
-    """The shape `feature` has is the copy of `inputs`. Kept with that shape, and the ones before too: Undo and Redo put
-    the shape back, and what it was built from. (Only the last inputs were kept: after an Undo 35 of the copies of a
-    large design counted as out of date, and were built again by the next OK.)"""
+def _note_built(feature, inputs, given=None):
+    """The shape `feature` has is the copy of `inputs`; `given`: the shape it was given for that (the property changes
+    the names of its faces). Kept, and the ones before too: Undo and Redo put the shape back, and what it was built
+    from, and the marker comes back to where it was. (Only the last inputs were kept: after an Undo 35 of the copies of
+    a large design counted as out of date, and were built again by the next OK.)"""
     known = getattr(feature.Proxy, "_known", None) or []
-    feature.Proxy._known = [(feature.Shape, inputs)] + known[: KNOWN - 1]
+    feature.Proxy._known = [(feature.Shape, inputs, given)] + known[: KNOWN - 1]
+
+
+def _known_from(feature, inputs):
+    """What the copy built from exactly `inputs` was, among the last ones: (its shape, inputs, the shape given), or None."""
+    for found in getattr(feature.Proxy, "_known", None) or ():
+        if inputs[1] == found[1][1] and _same_shape(inputs[0], found[1][0]):
+            return found
+    return None
 
 
 def _up_to_date(feature):
@@ -488,7 +497,8 @@ def _up_to_date(feature):
             return False
         own = feature.Shape
         return any(
-            now[1] == built[1] and _same_shape(own, shape) and _same_shape(now[0], built[0]) for shape, built in known
+            now[1] == built[1] and _same_shape(own, shape) and _same_shape(now[0], built[0])
+            for shape, built, _given in known
         )
     except Exception:
         return False
@@ -772,8 +782,13 @@ class InstanceCopy:
             return  # the source body was deleted: the copy keeps its last shape
         if source.Shape.isNull() or not source.Shape.Solids:
             return  # nothing to copy yet (a body that is rolled back): keep the last shape
-        shape = bodies.global_shape(source)
         pattern = obj.Pattern
+        known = _known_from(obj, inputs) if inputs is not None and pattern is None else None
+        if known is not None and known[2] is not None:
+            obj.Shape = known[2]  # (the body is what it was a moment ago: the marker went there and came back)
+            _note_built(obj, inputs, known[2])
+            return
+        shape = bodies.global_shape(source)
         if pattern is not None:
             try:  # the definition moved to another occurrence: as it stood for the pattern
                 from . import component_pattern
@@ -813,7 +828,7 @@ class InstanceCopy:
         if across is not None:
             shape = shape.mirror(App.Vector(), across)
         obj.Shape = shape
-        _note_built(obj, inputs)
+        _note_built(obj, inputs, shape)
 
     def dumps(self):
         return None

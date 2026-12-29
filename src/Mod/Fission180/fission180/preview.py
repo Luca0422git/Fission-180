@@ -289,8 +289,20 @@ def hold(doc):
         names = set()
     if names:
         _HELD[doc.Name] = frozenset(names)
+        _bodies_are_right(doc, names)
     else:
         _HELD.pop(doc.Name, None)
+
+
+def _bodies_are_right(doc, names):
+    """The bodies that wait for nothing as the dialog opens show their last step (_refresh_bodies made each of them
+    again for the first value typed, and every copy of it counted as out of date)."""
+    for body in filter(None, map(doc.getObject, names)):
+        try:
+            if body.TypeId == "PartDesign::Body" and body.State == ["Up-to-date"] == body.Tip.State:
+                shows_its_tip(body)
+        except Exception:
+            continue  # (no last step)
 
 
 def catch_up(doc):

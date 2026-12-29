@@ -41,7 +41,7 @@ def _keep_known(doc, new):
     from . import instances
 
     for left in (_LEFT.pop(doc.Name, None) or {}).values():
-        for name, (_shape, _built, known) in left[4].items() if left is not None else ():
+        for name, (_shape, _built, _given, known) in left[4].items() if left is not None else ():
             copy = doc.getObject(name)
             if copy is not None and copy.Proxy._known is not known:
                 copy.Proxy._known = (copy.Proxy._known[:new] + known)[: instances.KNOWN]
@@ -175,15 +175,19 @@ def _copies(body):
 
 def _left(body):
     """What tells later that `body` has the same shape again: its last step with its shape, where it is; and its
-    copies that are up to date, each with its shape, what that was built from and what is known of the ones before."""
+    copies that are up to date, each with its shape, what that was built from, the shape it was given
+    and what is known of the ones before."""
     from . import instances
 
     tip = body.Tip
     if tip is None:
         return None
-    copies = {
-        c.Name: (c.Shape, instances._copy_inputs(c), c.Proxy._known) for c in _copies(body) if instances._up_to_date(c)
-    }
+    copies = {}
+    for copy in _copies(body):
+        if instances._up_to_date(copy):
+            inputs = instances._copy_inputs(copy)
+            found = instances._known_from(copy, inputs)
+            copies[copy.Name] = copy.Shape, inputs, found[2], copy.Proxy._known
     return tip.Name, tip.Shape, str(tip.Placement), str(body.Placement), copies
 
 
@@ -202,11 +206,12 @@ def _copies_alone(body, behind):
         if feature.Name in behind or instances._up_to_date(feature):
             continue
         if same and feature.Name in left[4]:
-            # (built from this shape before the dialog opened, and not since: the body only took it from its step anew)
-            now, (shape, built, _known) = instances._copy_inputs(feature), left[4][feature.Name]
-            if now is not None and now[1] == built[1] and instances._same_shape(feature.Shape, shape):
-                instances._note_built(feature, now)
-                continue
+            # (built from this shape before the dialog opened: the body only took it from its step anew)
+            now, (shape, built, given, _known) = instances._copy_inputs(feature), left[4][feature.Name]
+            if now is not None and now[1] == built[1]:
+                feature.Proxy._known = [(shape, now, given)] + feature.Proxy._known
+                if instances._same_shape(feature.Shape, shape):
+                    continue  # (else its recompute gives it that shape)
         copy = instances.copy_body(feature)
         for step in [feature] + [s for s in (copy.Group if copy is not None else ()) if _computes(s)]:
             step.recompute()
