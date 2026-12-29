@@ -10,6 +10,8 @@ edges once and answers each edge from that.
 
 import bisect
 
+from . import shape_read
+
 
 class EdgeFaces:
     """faces(edge) -> the shape's faces bounded by `edge` (each once, as shape.Faces gives
@@ -19,10 +21,11 @@ class EdgeFaces:
         self.shape = shape
         self._by_hash = {}
         self._numbers = {}
+        edges, code = shape_read.of("Edges"), shape_read.of("hashCode")
         for number, face in enumerate(shape.Faces, start=1):
-            self._numbers.setdefault(face.hashCode(), []).append((number, face))
-            for edge in face.Edges:
-                self._by_hash.setdefault(edge.hashCode(), []).append((edge, face))
+            self._numbers.setdefault(code(face), []).append((number, face))
+            for edge in edges(face):
+                self._by_hash.setdefault(code(edge), []).append((edge, face))
 
     def faces(self, edge):
         found = []
@@ -89,12 +92,13 @@ class _Around:
         found = self.maps.get((small, big))
         if found is None:
             found = self.maps[(small, big)] = {}
+            parts, code, same = shape_read.of(small), shape_read.of("hashCode"), shape_read.of("isSame")
             for owner in getattr(self.shape, big):
-                for element in getattr(owner, small):
-                    bucket = found.setdefault(element.hashCode(), [])
+                for element in parts(owner):
+                    bucket = found.setdefault(code(element), [])
                     for known, owners in bucket:
-                        if known.isSame(element):
-                            if not any(owner.isSame(o) for o in owners):
+                        if same(known, element):
+                            if not any(same(owner, o) for o in owners):
                                 owners.append(owner)
                             break
                     else:

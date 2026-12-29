@@ -90,7 +90,12 @@ def _of_source(maker, index):
 
 
 def _by_number(doc, number):
-    return next((o for o in doc.Objects if o.ID == number), None)
+    """The object with this number (its ID), or None. (FreeCAD finds it itself: looked for among the objects of a
+    design of 2,500, each of the hundreds a recompute asks for took a millisecond.)"""
+    try:
+        return doc.getObject(number)
+    except (OverflowError, TypeError):  # (no number an object can have)
+        return None
 
 
 def _step(step):
@@ -158,6 +163,10 @@ class _Step:
             return False
         return before is None if self.before is None else before is not None and self.before.isSame(before)
 
+    def _tails(self):
+        """What was read of the names already in this recompute, or for this one shape's faces."""
+        return lineage.tails_of(self.step.Document) or lineage.Tails()
+
     def called(self, began):
         """The number of the face that later steps' names call `began`, or 0. Only of a step that
         numbers its faces anew."""
@@ -167,9 +176,10 @@ class _Step:
             if self.shape.ElementMapSize == 0 or not self.shape.getElementMappedName("Face1"):
                 self._names = {"Face%d" % i: i for i in range(1, count + 1)}
             else:
-                twice = set()
+                twice, tails = set(), self._tails()
                 for i in range(1, count + 1):
-                    steps, text = lineage.history(self.shape, "Face%d" % i)
+                    # (one step back tells it: faces with a long history were read to its end, one by one)
+                    steps, text = lineage.history(self.shape, "Face%d" % i, tails, most=1)
                     if len(steps) > 1 or not lineage._ANEW.match(text):
                         continue
                     if text in self._names:
@@ -182,9 +192,9 @@ class _Step:
     def under(self, steps, began):
         """The number of the one face with this history here, or 0."""
         if self._unders is None:
-            self._unders = {}
+            self._unders, tails = {}, self._tails()
             for i in range(1, self.shape.countElement("Face") + 1):
-                older, text = lineage.history(self.shape, "Face%d" % i)
+                older, text = lineage.history(self.shape, "Face%d" % i, tails)
                 key = (tuple(older), text)
                 self._unders[key] = 0 if key in self._unders else i
         return self._unders.get((steps, began), 0)
