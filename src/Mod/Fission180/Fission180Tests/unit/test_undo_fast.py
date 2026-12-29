@@ -169,6 +169,34 @@ class LedgerTest(unittest.TestCase):
         undo(led)
         self.assertIn("Lid was not put back", led.why_not(TOUCHED + [("Lid", True, False)]))
 
+    def test_a_step_brought_back_was_not_out_of_date_before(self):
+        """FreeCAD's first word of a Redo of a new step can be the step itself, there again and marked as
+        changed: it was computed again though it is back as it was built (a knurl: 36 s)."""
+        led = Ledger()
+        edit(led)
+        undo(led)
+        led.decision = None
+        led.begins(lambda name: True, ["Pattern", "Lid"])
+        led.brought_back("Pattern")
+        redo(led, ("Pattern", "Body"))
+        self.assertEqual(led.decision["again"], {"Lid"})
+
+    def test_what_was_computed_a_moment_after_an_edit_is_computed_after_its_undo(self):
+        """Beside a step in error FreeCAD leaves out what the timeline then computes, outside the undo step."""
+        led = Ledger()
+        led.late_change("Copy")  # (nothing to undo yet: nothing to note)
+        edit(led)
+        edit(led)
+        led.late_change("Copy")
+        for way in (undo, redo, undo):
+            way(led)
+            self.assertEqual(led.decision["again"], {"Copy"})
+            self.assertEqual(led.why_not(TOUCHED + [("Copy", True, False)]), "")
+            led.decision = None
+        undo(led)  # the edit before it: Copy was right then
+        self.assertEqual(led.decision["again"], set())
+        self.assertEqual(led.why_not(TOUCHED), "")
+
     def test_a_note_about_an_object_needs_no_shape_put_back(self):
         led = Ledger()
         edit(led)

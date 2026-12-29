@@ -38,6 +38,7 @@ def catch_up(doc, red, changed):
     if not found:
         return []
     order = {o.Name: i for i, o in enumerate(doc.TopologicalSortedObjects)}
+    from . import undo_fast
     from .timeline_ops import _users_first
 
     found.sort(key=lambda o: order.get(o.Name, 0), reverse=_users_first(doc, list(order)))
@@ -48,7 +49,8 @@ def catch_up(doc, red, changed):
                 views.append(obj)
                 if App.GuiUp:
                     continue  # (drawn in TechDraw's own time)
-            obj.recompute()
+            with undo_fast.late(obj):
+                obj.recompute()
             obj.purgeTouched()
             done.append(obj.Label)
         except Exception as exc:

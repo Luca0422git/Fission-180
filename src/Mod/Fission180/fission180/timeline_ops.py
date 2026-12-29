@@ -510,10 +510,13 @@ def _computed_again(obj):
     """Compute `obj` now. True when that worked. (FreeCAD leaves the mark "to be computed" on an
     object computed by itself: with it, it was computed again after every recompute, and what
     stands on it waited for it for ever.)"""
+    from . import undo_fast
+
     WORK["computed"] += 1
     try:
-        obj.touch()
-        obj.recompute()
+        with undo_fast.late(obj):
+            obj.touch()
+            obj.recompute()
     except Exception:
         pass
     if "Invalid" in list(obj.State):
@@ -593,7 +596,7 @@ def _pass_on(obj):
     changed the step."""
     import Part
 
-    from . import picks
+    from . import picks, undo_fast
 
     if _passed_already(obj):
         _adds_nothing(obj)
@@ -601,12 +604,13 @@ def _pass_on(obj):
     WORK["passed"] += 1
     base = getattr(obj, "BaseFeature", None)
     try:
-        if base is not None and not base.Shape.isNull():
-            obj.Shape = shape_at(base.Shape, obj.Placement)
-            _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (base.Shape, obj.Shape)
-        else:
-            obj.Shape = Part.Shape()
-            _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (obj.Shape, obj.Shape)
+        with undo_fast.late(obj, body_of(obj)):  # (the body takes the shape of its last step)
+            if base is not None and not base.Shape.isNull():
+                obj.Shape = shape_at(base.Shape, obj.Placement)
+                _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (base.Shape, obj.Shape)
+            else:
+                obj.Shape = Part.Shape()
+                _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (obj.Shape, obj.Shape)
     except Exception:
         pass
     _adds_nothing(obj)
@@ -683,14 +687,15 @@ def _pass_through_body(body, every, red):
             failed = True
     if failed:
         every[body.Name] = body
+        from . import flatpattern, undo_fast
+
         try:
-            body.recompute()
+            with undo_fast.late(body):
+                body.recompute()
             if "Invalid" not in list(body.State):
                 body.purgeTouched()
         except Exception:
             pass
-        from . import flatpattern
-
         flatpattern.follow(body)  # (FreeCAD leaves it as it was before the failure)
     return waiting
 
