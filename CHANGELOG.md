@@ -41,6 +41,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Undo and Redo** no longer build the design again after Compute All when it has a step that cannot be built, nor in a new design you come back
   to from another one, nor after a sketch was only opened and closed. Undoing a step of many parts, and hiding a component, are quicker too.
 - **Changing an early step** in a design with many sketches is computed quicker.
+- **The browser and the timeline** do less work after OK, Cancel and Undo, and while nothing happens. A step that fails without FreeCAD saying so
+  shows its error in the timeline now.
 - **Deleting a step whose face another sketch was drawn on** no longer builds everything after it twice.
 - **The Hole dialog** in a design with many bodies: the window answers while the other bodies are worked out.
 - **Shell** looks for the thickest wall that fits beside the window: you can go on or cancel meanwhile. It does not find it sooner.
