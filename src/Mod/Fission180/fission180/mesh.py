@@ -21,7 +21,7 @@ mesh_core (pure Python) where it has not.
 
 import math
 
-from . import log, memory_back, warn
+from . import change_log, log, memory_back, warn
 from . import mesh_core as core
 from . import mesh_edit_core as edit_core
 from .mesh_core import MeshError
@@ -138,8 +138,11 @@ def mesh_bodies(doc, include_hidden=True):
     step uses up (shown or not) and that exists at the history marker."""
     if doc is None:
         return []
+    meshes = change_log.listed(doc, "meshes", lambda: [obj for obj in doc.Objects if is_mesh(obj)])
+    if not meshes:
+        return []
     used = bodies.consumed(doc)
-    ends = [obj for obj in doc.Objects if is_mesh(obj) and obj.Name not in used
+    ends = [obj for obj in meshes if obj.Name not in used
             and not rolled_back(obj) and not empty_piece(obj)]
     if any(kind(obj) == LINKED_COPY for obj in ends):
         ends = _with_original(ends)

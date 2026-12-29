@@ -18,7 +18,7 @@ import tempfile
 import time
 import zipfile
 
-from . import change_log, log, os_files, warn
+from . import change_log, log, os_files, turns, warn
 
 
 class _LazyBodies:
@@ -725,6 +725,7 @@ def export_mesh_files(
     `frame`: a placement whose coordinates the file is in (Fusion's Save As Mesh of a
     component: "the selected component defines the coordinate system"); None: the design's.
     Returns [(path, triangles)]."""
+    turns.finish()
     if not body_list:
         raise ExportError("Pick at least one body to export.")
     extension = extension_of(fmt)
@@ -985,6 +986,7 @@ def export_step(body_list, path):
     """STEP of the bodies (exact solids, names, colours when the GUI is up)."""
     import FreeCAD as App
 
+    turns.finish()
     if not body_list:
         raise ExportError("Pick at least one body to export.")
     given, body_list = body_list, solid_bodies(body_list)
