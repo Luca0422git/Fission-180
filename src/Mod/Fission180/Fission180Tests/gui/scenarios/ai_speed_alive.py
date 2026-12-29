@@ -270,7 +270,9 @@ def start():
     preferences_ui.save({"allow_ai": True})
     h.check("AI control is on", bridge.running())
     command, args = ai_ui.server_command()
-    s["mcp"] = Mcp(command, args, ai_ui.server_env())
+    # (its answer "still working on it", after 50 s, is no refusal: on a busy computer P6 took its plate for
+    # finished, and check_design was told that the hole was still being made)
+    s["mcp"] = Mcp(command, args, dict(ai_ui.server_env(), FISSION180_AI_EARLY="300"))
     init = s["mcp"].request(
         "initialize",
         {"protocolVersion": "2025-11-25", "capabilities": {},
