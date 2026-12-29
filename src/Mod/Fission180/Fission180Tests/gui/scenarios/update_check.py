@@ -176,7 +176,9 @@ def auto_check():
 def manual_check():
     """Help > Check for Updates: the menu entry itself, then the answer."""
     bar = Gui.getMainWindow().menuBar()
+    s["menus"] = "there were: "  # (once, in hundreds of runs, the entry was not found: 2026-12-29)
     for top in bar.actions():
+        s["menus"] += "%s %s; " % (top.text(), [a.text() for a in top.menu().actions()] if top.menu() is not None else top.menu())
         if top.text().replace("&", "") == "Help" and top.menu() is not None:
             for entry in top.menu().actions():
                 if entry.text() == "Check for Updates...":
@@ -601,7 +603,7 @@ def p6_offline():
     h.check("P6 (a newer version is known: the line shows)", line_text() == "Fission 180 0.1.0-beta.2 is available.", line_text())
     s["fake"].stop()
     close_answer()
-    h.check("P6 the manual check says so", manual_check())
+    h.check("P6 the manual check says so", manual_check(), s.get("menus"))
     box = answer()
     h.check("P6 a box answers", box is not None)
     if box is not None:
