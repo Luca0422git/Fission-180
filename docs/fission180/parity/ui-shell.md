@@ -488,7 +488,7 @@ earlier decision); the layout grid is drawn where the view looks, six view heigh
 endless, as Fusion's looks); "Scale entire sketch at first dimension" (a sketch preference,
 not shell's).
 
-## The program says what it is doing (goggle round, 2026-12-28)
+## The program says what it is doing (2026-12-28)
 
 | Fusion | Source | Fission 180 |
 |---|---|---|
@@ -498,7 +498,7 @@ not shell's).
 
 It shows for: opening and saving, a rebuild after OK, previews, the start and the finish of a sketch, Undo and Redo, the
 timeline, the browser's eye and activating, switching workspaces, insert and export, Compute All, dragging a joint, getting a render ready,
-Interference, and an AI's call from its first moment. A freeze nobody announced says "Fission 180 is working". It takes no
+Interference, Measure (also when another program measures two selected things), and an AI's call from its first moment. A freeze nobody announced says "Fission 180 is working". It takes no
 click, no key and no focus, hides while another program is in front, and ends with Fission 180, also after a crash.
 On the Quest and on Linux with Wayland there is no such second program: the line is a part of the window and moves only between two steps.
 
