@@ -105,6 +105,7 @@ def _part_feature(tmp, label, body_list, frame):
     placement in the design), with their colours."""
     import Part
 
+    export.Steps.step(label)
     inverse = frame.inverse()
     shapes, colours = [], []
     for body in body_list:
@@ -207,6 +208,8 @@ def _mirror_document(doc, scope, target, chosen, shown_only=True, frame=None):
     try:
         from . import insert
 
+        if active and App.GuiUp:
+            App.setActiveDocument(active)  # (the window lives between the parts: it goes on showing the design)
         insert.same_units(tmp, doc)  # (FreeCAD carries a hidden document's units over)
         tops = []
         mirror = None
@@ -324,19 +327,22 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
             frame = component_frame(target)
         scope = "bodies"
     del NAMES[:]
-    with same_names():
-        tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
-    try:
-        with export.whole(path, core.ExchangeError) as part:
-            if kind == "iges":
-                _write_iges(tops, part)
-            elif kind == "sat":
-                _write_sat(tops, part)
-            else:
-                _writer().export(tops, part)
-                _name_bodies(part)
-    finally:
-        _close(tmp, active)
+    with export.Steps("Exporting %s" % os.path.basename(path)) as steps:
+        with same_names():
+            tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
+        try:
+            steps.step("writing the file")
+            with export.whole(path, core.ExchangeError) as part:
+                if kind == "iges":
+                    _write_iges(tops, part)
+                elif kind == "sat":
+                    _write_sat(tops, part)
+                else:
+                    _writer().export(tops, part)
+                    steps.step("the names of the bodies")
+                    _name_bodies(part)
+        finally:
+            _close(tmp, active)
     if not os.path.isfile(path):
         raise core.ExchangeError("The file could not be written: %s" % path)
     log("export: %s (%s)" % (path, kind.upper()))

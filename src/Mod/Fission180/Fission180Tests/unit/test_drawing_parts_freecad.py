@@ -37,7 +37,7 @@ class DrawingParts(unittest.TestCase):
         last = re.search(r"parts done (\d+) checks, (\d+) bad", out)
         self.assertEqual(bad, [], out[-3000:])
         self.assertIsNotNone(last, out[-3000:])
-        self.assertGreaterEqual(int(last.group(1)), 31, out[-3000:])
+        self.assertGreaterEqual(int(last.group(1)), 44, out[-3000:])
 
 
 if __name__ == "__main__":

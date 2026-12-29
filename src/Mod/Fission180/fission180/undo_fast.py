@@ -24,8 +24,10 @@ ledger per document, from FreeCAD's document signals:
 An Undo may skip the rebuild when the transaction it undoes started on an up-to-date design
 and the counter has not moved since it started; a Redo, when the transaction ended on an
 up-to-date design and the counter has not moved since it was undone. And, in both cases,
-every object left touched had its Shape put back by that Undo / Redo (an object without a
-Shape, a spreadsheet, a component: rebuilt as before), and none is in error. Anything the
+every object left touched had its Shape put back by that Undo / Redo, or has the one it had all
+along (shaped: a linked copy only lost its link as its source was deleted, and the Undo of that built
+the whole design; found 2026-12-29), and none is in error (an object without a Shape, a spreadsheet,
+a component: rebuilt as before). Anything the
 ledger cannot vouch for (a transaction it did not see start, its stack out of step with
 FreeCAD's) is rebuilt as before. The touched marks are then cleared (the design is up to
 date: nothing for the next recompute to redo).
@@ -149,6 +151,14 @@ class Ledger:
         if self.undo:
             self.undo[-1].setdefault("late", set()).add(name)
 
+    def shape_changed(self, name, inside):
+        """The shape of `name` changed, `inside` the transaction being recorded or after the last one, however it came
+        about. (An Undo that puts back no shape of an object is right only where there was none to put back.)"""
+        for entry in [self.pending] if inside and self.pending is not None else self.undo + self.redo:
+            entry["shaped"].add(name)
+        if self.decision:  # (an Undo / Redo not settled yet)
+            self.decision.setdefault("shaped", set()).add(name)
+
     def component_change(self, name, only_eyes):
         """A component was marked as changed: `only_eyes`, something in it was shown or hidden; else a
         value of its own (where it stands)."""
@@ -213,7 +223,8 @@ class Ledger:
         self._end_applying(False)
         self.decision = None  # (one not settled: what it left out of date is in `dirty`)
         self.pending = {
-            "start": self.seq, "clean_start": bool(clean), "dirty": set(dirty), "failed_start": set(failed)
+            "start": self.seq, "clean_start": bool(clean), "dirty": set(dirty), "failed_start": set(failed),
+            "shaped": set(),
         }  # fmt: skip
         self.restored = set()
 
@@ -297,22 +308,23 @@ class Ledger:
         else:
             why = ""
         errors = entry.get("failed_start", set()), set(failed)
-        return self._decided(why, restored, again | entry.get("late", set()), errors)
+        return self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
 
-    def _decided(self, why, restored, again, errors):
+    def _decided(self, why, restored, again, errors, shaped):
         """The Undo / Redo judged, together with those made just before it that are not settled yet (one
         Ctrl+Z of a sketch's change is two undos: FreeCAD's compute at Finish Sketch, then the change).
-        `errors`: the names of the steps in error in the design as it was put back, and of those now."""
+        `errors`: the names of the steps in error in the design as it was put back, and of those now;
+        `shaped`: of the objects whose shape changed in it or since."""
         before, noted, valued = self.stale_before, self.noted, self.valued_now
         first = self.decision
         if first:
             before = first["before"] | (before - first["restored"] - first["changed"])
-            restored = restored | first["restored"]
+            restored, shaped = restored | first["restored"], shaped | first["shaped"]
             noted, valued = noted | first["noted"], valued | (first["changed"] - first["noted"])
         self.decision = {
             "ok": not why, "seq": self.seq, "restored": restored, "why": why, "again": again | before,
             "before": before, "noted": noted - valued, "changed": noted | valued,
-            "failed": errors[0], "errors": errors[0] ^ errors[1],
+            "failed": errors[0], "errors": errors[0] ^ errors[1], "shaped": set(shaped),
         }  # fmt: skip
         self.settled_at = None
         return self.decision
@@ -340,7 +352,7 @@ class Ledger:
             entry["start"], entry["failed_start"] = self.seq, began["failed"]
         self.stale_before = self.stale_before | entry.pop("waited", set())
         errors = entry.get("failed_end", set()), set(failed)
-        return self._decided(why, restored, again | entry.get("late", set()), errors)
+        return self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
 
     def built_again(self, seq, undo, redo):
         """The design was built after an Undo / Redo that began with the counter at `seq` and so many entries
@@ -377,7 +389,7 @@ class Ledger:
                 continue  # (marked for a note about it, a name or that it is hidden: nothing to build)
             if not has_shape:
                 return "%s has no shape to put back" % name
-            if name not in d["restored"] and not d.get("cancel"):
+            if name not in d["restored"] and name in d["shaped"] and not d.get("cancel"):
                 return "the shape of %s was not put back" % name
             # (a cancelled dialog: nothing was put back because nothing changed it, as with a step after the
             # marker, which only waits. It is right as it was at the start; what was not is in `again`)
@@ -550,6 +562,8 @@ class _Watch:
                 if sketch or prop not in SHAPES:
                     led.transacting_change(sketch)
                 return
+            if prop in SHAPES:
+                ledger(doc.Name).shape_changed(obj.Name, doc.HasPendingTransaction)
             if obj.TypeId == "App::Part" and (prop == "_GroupTouched" or prop not in NOT_GEOMETRY):
                 ledger(doc.Name).component_change(obj.Name, prop == "_GroupTouched")
             if (doc.Name, obj.Name) in _quiet or doc.Name in _laid or derived(obj):
@@ -562,6 +576,7 @@ class _Watch:
             if prop in RESULTS and not obj.isValid() and obj.TypeId.startswith("PartDesign::"):
                 return  # (a failed step adds nothing: timeline_ops.settle takes it away, now or a moment later)
             if _joint(obj):
+                ledger(doc.Name).shape_changed(obj.Name, doc.HasPendingTransaction)  # (its values are its shape)
                 return
             if not doc.HasPendingTransaction and prop not in NOT_GEOMETRY:
                 ledger(doc.Name).outside_change(obj.isDerivedFrom("Sketcher::SketchObject"))

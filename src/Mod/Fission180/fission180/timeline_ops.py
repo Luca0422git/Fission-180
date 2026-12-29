@@ -2247,6 +2247,8 @@ def raise_follower_tips(doc, tips):
 
 
 def timeline(doc, deps=True):
+    """The design's timeline (timeline_core). `deps`: with what each step uses, to move one; without it, it is
+    mostly the one the panel has just read, at no cost."""
     if _ONE_READ and doc.Name in _ONE_READ[-1]:
         return _ONE_READ[-1][doc.Name]
     deps = deps or bool(_ONE_READ)
@@ -2800,7 +2802,7 @@ def _cut_nothing(doc):
 
 
 def _label(doc, name):
-    tl = timeline(doc)
+    tl = timeline(doc, deps=False)
     item = tl.find(name)
     return item.display if item is not None else name
 
@@ -2838,7 +2840,7 @@ def roll(doc, tips, title="Roll History Marker", before=None):
 
 
 def roll_to_end(doc):
-    tl = timeline(doc)
+    tl = timeline(doc, deps=False)
     return roll(doc, core.tips_for_step(tl, "end"), "Roll History Marker to End")
 
 
@@ -3839,7 +3841,7 @@ def delete(doc, names):
     except Exception as exc:
         App.Console.PrintLog("[Fission 180] timeline delete: stand-ins (%s)\n" % exc)
     gone = set(names)
-    tl = timeline(doc)
+    tl = timeline(doc, deps=False)
     at_end = tl.at_end
     rolling = [doc.getObject(n) for n in names if rolls_back(doc.getObject(n))]
     _transaction(doc, "Delete %s" % title)
@@ -3891,7 +3893,7 @@ def delete(doc, names):
                 body.removeObject(obj)
             doc.removeObject(obj.Name)
         if at_end:
-            after = timeline(doc)
+            after = timeline(doc, deps=False)
             _set_marker_note(doc, None)
             _set_tips(doc, core.tips_for_count(after, len(after.items)))
         # Deleting a body's last step makes FreeCAD move its Tip back by itself, so
@@ -4011,6 +4013,9 @@ def delete_bodies(doc, names, transaction=True):
     if transaction:
         _transaction(doc, "Delete %s" % ", ".join(b.Label for b in targets[:3]))
     try:
+        # (while the bodies are whole and in their places: once a tool body's last step was out of it, the window's
+        # watch kept that step alone, where it stands without its body, and without a window nothing was kept)
+        _reroute_combines(doc, gone)
         for name in stray:
             obj = doc.getObject(name)
             body = body_of(obj) if obj is not None else None
@@ -4176,7 +4181,7 @@ def move(doc, name, slot):
         names = {i.group: i.group_name for i in tl.items if i.group}
         for n, gid in core.groups_after_move(tl, p).items():
             _set_group(doc.getObject(n), gid, names.get(gid, ""))
-        after = timeline(doc)
+        after = timeline(doc, deps=False)
         if p.marker_at_end:
             _set_marker_note(doc, None)
             tips = core.tips_for_count(after, len(after.items))
@@ -4191,7 +4196,7 @@ def move(doc, name, slot):
         newly = _errors(doc) - broken_before
         if newly:
             name = sorted(newly)[0]
-            item = timeline(doc).find(name)
+            item = timeline(doc, deps=False).find(name)
             what = item.display if item is not None else name
             raise TimelineError(_fails_there(doc, name, what))
         # (wave 7, the book replay: the Metric Bolt's Thread dragged before its Chamfer) the
@@ -4318,7 +4323,7 @@ def move_group(doc, gid, slot):
             _add_prop(obj, "App::PropertyFloat", RANK, "Place in the design timeline")
             setattr(obj, RANK, float(key))
         _place_followers(doc, places)
-        after = timeline(doc)
+        after = timeline(doc, deps=False)
         if p.marker_at_end:
             _set_marker_note(doc, None)
             tips = core.tips_for_count(after, len(after.items))
@@ -4333,7 +4338,7 @@ def move_group(doc, gid, slot):
         newly = _errors(doc) - broken_before
         if newly:
             name = sorted(newly)[0]
-            item = timeline(doc).find(name)
+            item = timeline(doc, deps=False).find(name)
             what = item.display if item is not None else name
             raise TimelineError(_fails_there(doc, name, what))
     except Exception:

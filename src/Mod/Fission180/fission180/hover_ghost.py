@@ -144,8 +144,10 @@ def _faces(placed, least=0.01):
     if hasattr(placed, "Topology") and hasattr(placed, "CountFacets"):
         points, facets = placed.Topology
         return points, facets
+    from . import surface_analysis
+
     size = max(placed.BoundBox.DiagonalLength, 1e-3)
-    return placed.tessellate(max(size * DEFLECTION, least))
+    return surface_analysis.drawn_shape(placed, max(size * DEFLECTION, least))
 
 
 def local_pieces(obj, kept):

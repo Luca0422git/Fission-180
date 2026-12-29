@@ -249,6 +249,52 @@ def beside_red():
         App.closeDocument(doc.Name)
 
 
+def copies_without_their_original():
+    """The body a linked copy repeats is deleted: the copy loses its link and keeps its shape. Undo and Redo of that
+    build nothing again (the whole design was built, for a few copies beside what was deleted; 2026-12-29)."""
+    from fission180 import components, instances, timeline_ops, undo_fast
+
+    doc = App.newDocument("Copies")
+    doc.UndoMode = 1
+    try:
+        arm = components.new_component(doc, "Arm")
+        bodies = [components.new_body_in(doc, arm, name) for name in ("Plate", "Knob")]
+        for body in bodies:
+            body.newObject("PartDesign::AdditiveBox", "Box")
+        doc.recompute()
+        copy = instances.make_instance(arm, placement=App.Placement(App.Vector(0, 50, 0), App.Rotation()))
+        doc.recompute()
+        feature = next(f for f, _body in instances.copy_features(copy) if f.Source is bodies[0])
+        first, plate = _looks(doc), bodies[0].Name
+        with step(doc, "Delete"):
+            timeline_ops.delete_bodies(doc, [plate], transaction=False)
+            doc.recompute()
+        second = _looks(doc)
+        _print(doc.getObject(plate) is None and feature.Source is None and abs(feature.Shape.Volume - 1000) < 1e-6,
+               "the original is gone, its copy is not")  # fmt: skip
+        for go, want in ((doc.undo, first), (doc.redo, second), (doc.undo, first)):
+            before = undo_fast.stats["rebuilt"]
+            go()
+            _print("Touched" in feature.State, "%s: FreeCAD marks the copy" % go.__name__, feature.State)
+            fast = undo_fast.settle_without_rebuild(doc)
+            what = "%s of the original's deletion" % go.__name__
+            _print(fast and undo_fast.stats["rebuilt"] == before, what + ": nothing built again")
+            _print(_looks(doc) == want, what + ": all as it was", _differ(_looks(doc), want))
+        _print(feature.Source is not None and instances._up_to_date(feature), "...and the copy follows its original again")
+        # a copy given another shape since, however quietly: no Undo of what was before has the old one
+        doc.redo()
+        undo_fast.settle_without_rebuild(doc)
+        with undo_fast.uncounted(feature):
+            feature.Shape = Part.makeBox(1, 1, 1)
+        feature.purgeTouched()
+        doc.undo()
+        _print(not undo_fast.settle_without_rebuild(doc), "a copy with another shape since is built again")
+        doc.recompute()
+        _print(_looks(doc) == first, "...and is right", _differ(_looks(doc), first))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def new_body():
     """The undo and the redo of a new body build nothing again."""
     from fission180 import undo_fast
@@ -510,6 +556,7 @@ def main():
     beside_red()
     holders()
     new_body()
+    copies_without_their_original()
     out_of_date_before()
     out_of_date_before(all_along=True)
     lying()

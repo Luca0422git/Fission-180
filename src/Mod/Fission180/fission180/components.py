@@ -994,8 +994,6 @@ def _copies_stay(doc, names):
     built every body again that had begun as a copy of something in it, 2026-12-29.)"""
     for obj in filter(None, map(doc.getObject, names)):
         if obj.Source is None and _WAITS & set(obj.State) == {"Touched"} and not obj.Shape.isNull():
-            if hasattr(obj.Proxy, "_built_from"):
-                obj.Proxy._built_from = None  # (as InstanceCopy.execute notes it)
             obj.purgeTouched()
 
 

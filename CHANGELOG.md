@@ -17,20 +17,27 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Opening a step to edit it, and Cancel,** no longer build the parts, joints and copies around it. A typed value shows sooner, and so does
   the first OK in a design with linked copies. The dialogs that cut or join are open before every body in the way has been checked.
 - **`Ctrl+Z` in an open sketch** takes back what you drew without building everything that is made from the sketch: a second or two, not a
-  quarter of a minute. Drawing in a sketch with many curves is quicker.
+  quarter of a minute. Drawing in a sketch with many curves is quicker, and Finish Sketch builds nothing when you took back all you changed.
+- **Pointing at a step in the timeline or a row in the browser** lights up detailed parts at once.
 - **Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
 - **Design Advice** no longer freezes the window: it shows how far it is, with Cancel.
 - **Measuring between two bodies, Center of Mass, the check for 3D printing** and the AI tools that read the design take a second or two, not up
   to half a minute.
-- **3D Print and Export Everything** make each body's triangles once instead of again for every count and file, and a long export can be
-  cancelled.
-- **Drawings:** Automatic Views, and every later look at the sheet, do much less work. **MANUFACTURE:** so does New Setup.
+- **3D Print and Export Everything** make each body's triangles once instead of again for every count and file. These exports, and those to
+  STEP, IGES and SAT, say how far they are and can be cancelled.
+- **Drawings:** Automatic Views, section views and every later look at the sheet do much less work. So do New Setup in **MANUFACTURE**, and
+  solving and looking at results in **SIMULATION**.
+- **The recovery copy** of a big design also waits while you are typing.
+- **Undoing the deletion of a component** no longer builds the whole design again, and closing or undoing an edit builds no linked copies again.
+- **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
+  the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
 
 ### Fixed
 
 - **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
+- **Deleting a body or a component that cut another part** (Combine) leaves that cut as it is. It could change without a word.
 - **Closing a design while a sketch is open** finishes the sketch first. The file could keep the part as it was before your last change.
 - **Interference** no longer gets stuck on a screw in its nut.
 - **Undo in a design with a step in error** no longer makes the next command try that step again.

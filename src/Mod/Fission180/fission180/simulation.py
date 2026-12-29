@@ -192,6 +192,9 @@ def is_item(obj):
     return _type(obj) == ITEM
 
 
+_ITEMS = change_log.Chosen(is_item)  # (asked for some hundred times while one study is solved)
+
+
 def is_simulation_object(obj):
     """Anything a study made (study, item, run, model, FreeCAD's FEM objects inside a run):
     never a body, a step or a design folder entry."""
@@ -225,8 +228,8 @@ def items(study, category=None, case=None):
     if case == "active":
         case = active_case(study)
     found = []
-    for o in study.Document.Objects:
-        if is_item(o) and getattr(o, "SimStudy", None) is study:
+    for o in _ITEMS.of(study.Document):
+        if getattr(o, "SimStudy", None) is study:
             data = item_data(o)
             if category is None and data.get("category") == "simplify":
                 continue
@@ -4305,6 +4308,20 @@ def _inject(path, cards):
 HELD_SET = "SFRHELD"  # the node set of every held node (its forces are printed node by node)
 
 
+def _load_for_results():
+    """On the thread that reads the results: the parts of matplotlib that FreeCAD loads with its first result object, for
+    a dialog of its own (a second of the window's time). Its pyplot, which chooses a window system, stays where it was."""
+    if not App.GuiUp:
+        return
+    try:
+        import matplotlib.figure
+        import matplotlib.projections
+        import matplotlib.style
+        import matplotlib.widgets  # noqa: F401
+    except Exception as exc:
+        log("matplotlib: %s" % exc)
+
+
 def _held_reactions(
     inp_path, dat_path, held, project=(), steps=1, connectors=None, nodes=None
 ):
@@ -5207,6 +5224,7 @@ class Job:
                 for force in forces.values()
             )
             self._bolts_now = extras.read_bolts(connectors, dat, steps)
+            _load_for_results()
             sets = sio.last_sets(data)
             if steps > 1:
                 sets = [sio.add_sets((data.get("Results") or [])[-steps:])]

@@ -24,6 +24,7 @@ test_seam_edges_freecad.py. Prints "seam edges ok|BAD <what>" per check and
      seam line (the kernel drops it), the mirrored and patterned copies' seams are found;
   I. outline(): the edges Project brings in for one of the Saturn V's two half cones are the
      whole cone's circles, not the joins (P projected each half with its join);
+  L. the throw-away design a file is read into, which nobody sees, is not looked through for seams;
   F. Coin itself (the 3D view's picking) on a line list collapse() made: a line after a hidden
      one keeps its number, the hidden one is not hit in its middle. (A line of ONE point is
      not counted by Coin: every later edge was named one too low, and the Saturn V's top
@@ -68,6 +69,25 @@ def _build(steps, name):
 def _model(name):
     with open(os.path.join(MODELS, name + ".json"), encoding="utf-8") as handle:
         return json.load(handle)["steps"]
+
+
+def throw_away():
+    import FreeCAD as App
+
+    from fission180 import seam_view
+
+    state = seam_view._STATE
+    was = {"pending": set(state["pending"]), "armed": state["armed"]}
+    state["armed"] = True  # (no timer: there is no window here)
+    try:
+        for hidden, name in ((True, "SeamScratch"), (False, "SeamShown")):
+            doc = App.newDocument(name, name, hidden, hidden)
+            seam_view.schedule(doc)
+            waits = doc.Name in state["pending"]
+            _print(waits != hidden, "L: a %s design's seams are %slooked for" % (name, "not " if hidden else ""))
+            App.closeDocument(doc.Name)
+    finally:
+        state.update(was)
 
 
 def _close(doc):
@@ -489,6 +509,7 @@ def main():
         free_form,
         body_steps,
         outline_of_half_cone,
+        throw_away,
     ):
         try:
             part()

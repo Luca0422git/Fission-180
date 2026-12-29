@@ -26,7 +26,7 @@ import zlib
 
 import FreeCAD as App
 
-from . import bodies, log, merge_faces, transactions, warn
+from . import bodies, change_log, log, merge_faces, transactions, warn
 from . import generative_core as core
 from . import shape_study_core
 
@@ -1336,11 +1336,14 @@ def _material_key(row):
 
 
 # -- outcomes --------------------------------------------------------------------------------------
+_OUTCOMES = change_log.Chosen(lambda obj: bodies.kind(obj) == OUTCOME)  # (asked for at every look at the workspace)
+
+
 def outcomes(study):
     """The outcome objects of a study, in the order they were made."""
     if study is None:
         return []
-    found = [o for o in study.Document.Objects if bodies.kind(o) == OUTCOME and getattr(o, STUDY_LINK, None) is study]
+    found = [o for o in _OUTCOMES.of(study.Document) if getattr(o, STUDY_LINK, None) is study]
     return sorted(found, key=lambda o: row_number(o))
 
 

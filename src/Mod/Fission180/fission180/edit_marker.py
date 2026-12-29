@@ -27,16 +27,24 @@ def back(doc, tips, before=None, computed=()):
     try:
         return _roll(doc, tips, before, set(computed), True)
     finally:
-        _LEFT.pop(doc.Name, None)
+        _keep_known(doc, 1)
 
 
 def forget(doc):
-    """The dialog was cancelled: its undo step took all back, and each copy is the one it was."""
+    """The dialog was cancelled: its undo step took all back."""
+    _keep_known(doc, 0)
+
+
+def _keep_known(doc, new):
+    """What each copy was built from before the dialog opened stays known, for Undo, however many values were typed;
+    after the `new` (0 or 1) last ones."""
+    from . import instances
+
     for left in (_LEFT.pop(doc.Name, None) or {}).values():
-        for name, built_from in left[4].items() if left is not None else ():
+        for name, (_shape, _built, _given, known) in left[4].items() if left is not None else ():
             copy = doc.getObject(name)
-            if copy is not None:
-                copy.Proxy._built_from = built_from
+            if copy is not None and copy.Proxy._known is not known:
+                copy.Proxy._known = (copy.Proxy._known[:new] + known)[: instances.KNOWN]
 
 
 def _roll(doc, tips, before, computed, back):
@@ -167,13 +175,19 @@ def _copies(body):
 
 def _left(body):
     """What tells later that `body` has the same shape again: its last step with its shape, where it is; and its
-    copies that are up to date with what each was built from."""
+    copies that are up to date, each with its shape, what that was built from, the shape it was given
+    and what is known of the ones before."""
     from . import instances
 
     tip = body.Tip
     if tip is None:
         return None
-    copies = {copy.Name: copy.Proxy._built_from for copy in _copies(body) if instances._up_to_date(copy)}
+    copies = {}
+    for copy in _copies(body):
+        if instances._up_to_date(copy):
+            inputs = instances._copy_inputs(copy)
+            found = instances._known_from(copy, inputs)
+            copies[copy.Name] = copy.Shape, inputs, found[2], copy.Proxy._known
     return tip.Name, tip.Shape, str(tip.Placement), str(body.Placement), copies
 
 
@@ -191,12 +205,13 @@ def _copies_alone(body, behind):
     for feature in _copies(body):
         if feature.Name in behind or instances._up_to_date(feature):
             continue
-        if same and left[4].get(feature.Name) is not None and feature.Proxy._built_from is left[4][feature.Name]:
-            # (built from this shape before the dialog opened, and not since: the body only took it from its step anew)
-            now = instances._copy_inputs(feature)
-            if now is not None and now[1] == left[4][feature.Name][1]:
-                feature.Proxy._built_from = now
-                continue
+        if same and feature.Name in left[4]:
+            # (built from this shape before the dialog opened: the body only took it from its step anew)
+            now, (shape, built, given, _known) = instances._copy_inputs(feature), left[4][feature.Name]
+            if now is not None and now[1] == built[1]:
+                feature.Proxy._known = [(shape, now, given)] + feature.Proxy._known
+                if instances._same_shape(feature.Shape, shape):
+                    continue  # (else its recompute gives it that shape)
         copy = instances.copy_body(feature)
         for step in [feature] + [s for s in (copy.Group if copy is not None else ()) if _computes(s)]:
             step.recompute()

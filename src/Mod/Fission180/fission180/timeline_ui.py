@@ -792,6 +792,7 @@ class TimelineWidget(QtWidgets.QWidget):
         self._timeline = core.build([], {})
         self._items = []
         self._buttons = []
+        self._aside, self._aside_doc = {}, None  # buttons of steps not shown now (_put_aside), and their design
         self._row_plan = None  # (_row_shows)
         self._read = (None, None, None)  # the timeline last read, where, their signature
         self._selected = []
@@ -1172,8 +1173,28 @@ class TimelineWidget(QtWidgets.QWidget):
             self._row.invalidate()
             self._row.activate()
             spare, self._spare = self._spare, {}
-            for widget in spare.values():
-                self._drop(widget)
+            self._put_aside(spare)
+
+    def _put_aside(self, spare):
+        """The buttons that left the row (name of the step -> button): those of steps that are still there and only
+        not shown (another component is active, their group is closed) wait for them, the others go. (Every button
+        of a large design was made again each time the design itself was activated; 2026-12-29.)"""
+        there = {item.name for item in self._items} if self._doc_name is not None else set()
+        kept, same = self._aside, self._aside_doc == self._doc_name
+        self._aside, self._aside_doc = {}, self._doc_name
+        shown = {button.item.name for button in self._buttons}
+        for name, widget in list(kept.items()) + list(spare.items()):
+            try:
+                if same and name in there and name not in shown and name not in self._aside:
+                    if widget.hasFocus():
+                        widget.clearFocus()  # (see _drop)
+                    widget.hide()
+                    widget.setObjectName("Fission180StepAside")  # (not found as a step of the row)
+                    self._aside[name] = widget
+                else:
+                    self._drop(widget)
+            except RuntimeError:
+                pass  # (deleted meanwhile)
 
     def _row_shows(self):
         """What the row shows from left to right, but for the marker."""
@@ -1396,8 +1417,11 @@ class TimelineWidget(QtWidgets.QWidget):
     def _item_button(self, item):
         look = self._look(item)
         old = getattr(self, "_spare", {}).pop(item.name, None)
+        if old is None and self._aside_doc == self._doc_name:
+            old = self._aside.pop(item.name, None)
         if old is not None:
             try:
+                old.setObjectName("Fission180Step_" + item.name)
                 self._dress(old, item, look)
                 old.item = item  # (the new reading of the same step)
                 old._press = None  # a press on the old row does not carry over
@@ -1406,6 +1430,7 @@ class TimelineWidget(QtWidgets.QWidget):
             except RuntimeError:
                 pass  # deleted meanwhile
         button = _ItemButton(self, item)
+        button.setProperty("selected", "false")  # (else each new one is styled a second time: _update_selection_look)
         self._dress(button, item, look)
         button.doubleClicked.connect(lambda n=item.name: self.edit(n))
         button.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
