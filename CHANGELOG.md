@@ -14,6 +14,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: slow in a big design
 
+- **Hole:** after a click on a face the hole shows in less than half the time.
 - **Undo after pasting or deleting a component with many sketches** is quicker.
 - **Adding a detail view to a drawing of a big design** is quicker.
 
