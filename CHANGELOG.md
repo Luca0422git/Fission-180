@@ -23,9 +23,11 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Design Advice** no longer freezes the window: it shows how far it is, with Cancel.
 - **Measuring between two bodies, Center of Mass, the check for 3D printing** and the AI tools that read the design take a second or two, not up
   to half a minute.
-- **3D Print and Export Everything** make each body's triangles once instead of again for every count and file, and a long export can be
-  cancelled.
-- **Drawings:** Automatic Views, and every later look at the sheet, do much less work. **MANUFACTURE:** so does New Setup.
+- **3D Print and Export Everything** make each body's triangles once instead of again for every count and file. These exports, and those to
+  STEP, IGES and SAT, say how far they are and can be cancelled.
+- **Drawings:** Automatic Views, section views and every later look at the sheet do much less work. So do New Setup in **MANUFACTURE**, and
+  solving and looking at results in **SIMULATION**.
+- **The recovery copy** of a big design also waits while you are typing.
 - **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
   the first drag starts sooner.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
