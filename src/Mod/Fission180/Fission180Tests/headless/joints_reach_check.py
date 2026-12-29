@@ -295,6 +295,25 @@ def no_view_yet():
     check("a joint without its view provider is computed all the same", len(drawn) == 1, drawn)
 
 
+def marker_back_at_the_end():
+    """The history marker before the third of four joints, then at the end again, where only joints stand
+    after it: they work again (they stayed switched off until something else changed)."""
+    from fission180 import joints, timeline_ops
+
+    joints.install_delete_watch()
+    doc, made = linkage(100.0, 25.0, 90.0, 40.0, 30.0)
+    off = lambda: [joints.rolled_back(j) for j in made]
+    check("marker: at the end all joints work", off() == [False] * 4, off())
+    timeline_ops.roll(doc, {}, before=made[2].Name)
+    check("marker: before the third, two of them", off() == [False, False, True, True], off())
+    timeline_ops.roll(doc, {}, before=made[1].Name)
+    check("marker: before the second, one", off() == [False, True, True, True], off())
+    timeline_ops.roll_to_end(doc)
+    check("marker: at the end again, all", off() == [False] * 4 and len(joints.active_links(doc)) == 4, off())
+    joints.drive(made[0], angle=40.0)
+    check("marker: ... and the crank turns", abs(joints.value(made[0])[0] - 40.0) < 1e-3, joints.value(made[0]))
+
+
 def menus_ask():
     """What the ASSEMBLE menu asks of the design while it is open (twice a second in the headset): looked up once,
     and again at once after a part moved, a joint changed, came or went, an Undo, and with the design opened again."""
@@ -361,6 +380,7 @@ def menus_ask():
 
 CASES = (
     no_view_yet,
+    marker_back_at_the_end,
     menus_ask,
     rocker_past_its_reach,
     there_and_back_one_way,
