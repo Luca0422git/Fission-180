@@ -68,10 +68,35 @@ class CompileBundle(unittest.TestCase):
         self.write("Mod/Fission180/InitGui.py", "x = 22\n")  # (another size: a newer module over the old one)
         code, said = self.run_it("--check")
         self.assertEqual(code, 1)
-        self.assertIn("1 of 2 of its files", said)
+        self.assertIn("5 of 6 of the files a start needs", said)
         self.assertIn("InitGui.py", said)
         self.assertEqual(self.run_it()[0], 0)
         self.assertEqual(self.run_it("--check")[0], 0)
+
+    def test_it_survives_the_windows_installer(self):
+        """NSIS keeps a file's time only in steps of two seconds, rounded down: 462 of 1523 files came out older than
+        their bytecode says, so Python compiled them at every start (seen on 2026-12-29)"""
+        names = ["Mod/Fission180/InitGui.py", "Mod/Draft/Draft.py", "bin/Lib/os.py", "Ext/freecad/__init__.py"]
+        for name, when in zip(names, (1767038401.0, 1767038403.9, 1767038400.7, 1767038402.0)):
+            os.utime(self.path(name), (when, when))
+        self.assertEqual(self.run_it()[0], 0)
+        for here, _folders, files in os.walk(self.root):
+            for name in files:
+                path = os.path.join(here, name)
+                there = os.stat(path).st_mtime // 2 * 2
+                os.utime(path, (there, there))
+        code, said = self.run_it("--check")
+        self.assertEqual(code, 0, said)
+
+    def test_the_check_looks_at_all_a_start_imports(self):
+        self.write("bin/Lib/later.py", "match x:\n  nothing\n")
+        self.run_it()
+        code, said = self.run_it("--check")
+        self.assertEqual(code, 0, "a file that cannot be compiled is none that is missing: " + said)
+        self.write("bin/Lib/os.py", "x = 333\n")
+        code, said = self.run_it("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("os.py", said)
 
     def test_a_file_that_does_not_compile(self):
         self.write("bin/Lib/later.py", "match x:\n  nothing\n")
