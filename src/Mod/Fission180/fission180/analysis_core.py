@@ -454,11 +454,12 @@ def min_radius_color(radius, minimum, tool):
 
 
 # -- mesh helpers ------------------------------------------------------------------------------
-def subdivide(points, triangles, max_edge):
+def subdivide(points, triangles, max_edge, parents=None):
     """Split the triangles whose longest side is longer than `max_edge` into four, again and
     again (shared midpoints), so values worked out per point are drawn finely enough. The
     new points lie in the old triangles: the model's own surface is not moved.
-    points: [(x, y, z)], triangles: [(i, j, k)] -> (points, triangles)."""
+    points: [(x, y, z)], triangles: [(i, j, k)] -> (points, triangles). parents: a list that gets,
+    for each new point, the two points it lies between."""
     points = list(points)
     tris = list(triangles)
     if max_edge <= 0:
@@ -477,6 +478,8 @@ def subdivide(points, triangles, max_edge):
                 points.append(((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0))
                 found = len(points) - 1
                 cache[key] = found
+                if parents is not None:
+                    parents.append((i, j))
             return found
 
         for i, j, k in tris:
@@ -485,18 +488,29 @@ def subdivide(points, triangles, max_edge):
             x, y, z = ax - bx, ay - by, az - bz
             u, v, w = bx - cx, by - cy, bz - cz
             p, q, r = cx - ax, cy - ay, cz - az
-            if (
-                x * x + y * y + z * z <= limit
-                and u * u + v * v + w * w <= limit
-                and p * p + q * q + r * r <= limit
-            ):
+            # Only the long sides are halved: the narrow strips of a long cylinder, cut in four
+            # each time, were 137,000 points for one hole. The triangle on the other side of
+            # a side halves it too, so none keeps a point half way along a side.
+            ij_long = x * x + y * y + z * z > limit
+            jk_long = u * u + v * v + w * w > limit
+            ki_long = p * p + q * q + r * r > limit
+            if not (ij_long or jk_long or ki_long):
                 out.append((i, j, k))
                 continue
             split_any = True
-            ij, jk, ki = midpoint(i, j), midpoint(j, k), midpoint(k, i)
-            out += [(i, ij, ki), (ij, j, jk), (ki, jk, k), (ij, jk, ki)]
-        # A neighbour that was not split keeps a long side with a midpoint on it (a
-        # T-junction): harmless for colours, the surface stays the same plane.
+            if ij_long and jk_long and ki_long:
+                ij, jk, ki = midpoint(i, j), midpoint(j, k), midpoint(k, i)
+                out += [(i, ij, ki), (ij, j, jk), (ki, jk, k), (ij, jk, ki)]
+                continue
+            # (turned until the sides to halve come first; the winding stays)
+            while not ij_long or (ki_long and not jk_long):
+                i, j, k, ij_long, jk_long, ki_long = j, k, i, jk_long, ki_long, ij_long
+            ij = midpoint(i, j)
+            if jk_long:
+                jk = midpoint(j, k)
+                out += [(ij, j, jk), (i, ij, jk), (i, jk, k)]
+            else:
+                out += [(i, ij, k), (ij, j, k)]
         tris = out
         if not split_any or len(points) > 400000:
             break

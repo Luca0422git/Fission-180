@@ -254,7 +254,7 @@ class MeshTest(unittest.TestCase):
         self.assertEqual(len(t), 4)
         self.assertEqual(len(p), 6)
         p, t = c.subdivide(pts, [(0, 1, 2)], 3)
-        self.assertEqual(len(t), 64)
+        self.assertEqual(len(t), 32)  # (the sloping sides once more than the straight ones)
         # every new point lies in the old triangle (z = 0, x, y >= 0, x + y <= 10)
         for x, y, z in p:
             self.assertEqual(z, 0)
@@ -269,6 +269,31 @@ class MeshTest(unittest.TestCase):
             [(0, 0, 0), (10, 0, 0), (0, 10, 0), (10, 10, 0)], [(0, 1, 2), (1, 3, 2)], 8
         )
         self.assertEqual(len(p), 9)
+
+    def test_subdivide_a_narrow_strip(self):
+        # a side of a long thin hole: two triangles 100 x 1. Cut in four each time it became 16,000
+        between = []
+        corners = [(0, 0, 0), (100, 0, 0), (100, 1, 0), (0, 1, 0)]
+        p, t = c.subdivide(corners, [(0, 1, 2), (0, 2, 3)], 2.5, between)
+        self.assertLess(len(t), 2000)
+        self.assertEqual(len(between), len(p) - 4)
+        for n, (i, j) in enumerate(between):
+            for axis in range(3):
+                self.assertTrue(close(p[4 + n][axis], (p[i][axis] + p[j][axis]) / 2.0, 1e-9))
+        area, sides = 0.0, {}
+        for i, j, k in t:
+            n = c.cross(c.sub(p[j], p[i]), c.sub(p[k], p[i]))
+            self.assertGreater(n[2], 0)  # (none turned over)
+            area += n[2] / 2
+            for side in ((i, j), (j, k), (k, i)):
+                self.assertLessEqual(c.length(c.sub(p[side[0]], p[side[1]])), 2.5 + 1e-9)
+                key = tuple(sorted(side))
+                sides[key] = sides.get(key, 0) + 1
+        self.assertTrue(close(area, 100.0, 1e-9))
+        # each side inside has a triangle on both sides: no corner half way along a side
+        alone = [k for k, n in sides.items() if n == 1]
+        self.assertTrue(close(sum(c.length(c.sub(p[a], p[b])) for a, b in alone), 202.0, 1e-9))
+        self.assertEqual(max(sides.values()), 2)
 
     def test_ramp(self):
         self.assertEqual(c.ramp([c.RED], 0.5), c.RED)
