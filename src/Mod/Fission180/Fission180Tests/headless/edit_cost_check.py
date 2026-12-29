@@ -162,9 +162,10 @@ def forms(doc):
 
     form_ui._WATCH.pop("inside", None)
     with _Calls(form_ui, "_refresh_browser", "_refresh_timeline") as calls:
-        form_ui.sync()
+        form_ui.sync()  # (the first design of the day)
         first = dict(calls.count)
         form_ui.sync()
+    _say(not any(first.values()), "a design without a form is opened: nothing is read once more", first)
     _say(calls.count == first, "no form: nothing is read again", (first, calls.count))
 
 

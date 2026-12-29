@@ -43,11 +43,18 @@ class DeleteError(ValueError):
 
 # -- what the selection means --------------------------------------------------------------------
 def plan(entries):
-    """{"bodies": [...], "steps": [...], "faces": {feature: [FaceN]}, "curves": {sketch: [i]},
+    """{"components": [...], "bodies": [...], "steps": [...], "faces": {feature: [FaceN]}, "curves": {sketch: [i]},
     "refused": "why"} for selection entries [(object, short element name)]."""
-    found = {"bodies": [], "steps": [], "faces": {}, "curves": {}, "refused": ""}
+    from . import components
+
+    found = {"components": [], "bodies": [], "steps": [], "faces": {}, "curves": {}, "refused": ""}
+    whole = [o for o, short in entries if o is not None and not short and components.is_component(o)]
     for obj, short in entries:
-        if obj is None:
+        if obj is None or _goes_with(obj, whole):
+            continue
+        if obj in whole:
+            if obj not in found["components"]:
+                found["components"].append(obj)
             continue
         if obj.TypeId in STEP_TYPES_NOT_DELETABLE or getattr(obj, "Role", None):
             found["refused"] = "The origin and its planes and axes cannot be deleted."
@@ -103,6 +110,16 @@ def plan(entries):
     return found
 
 
+def _goes_with(obj, parts):
+    """True for what is in one of the components `parts`: it goes with it."""
+    from . import components
+
+    at = components.container_of(bodies.body_of(obj) or obj) if parts else None
+    while at is not None and at not in parts:
+        at = components.container_of(at)
+    return at is not None
+
+
 def _plain_solid(obj):
     try:
         from . import direct
@@ -139,7 +156,7 @@ def _in_bodies(obj, names):
 
 
 def is_empty(found):
-    return not (found["bodies"] or found["steps"] or found["faces"] or found["curves"])
+    return not any(found.get(kind) for kind in ("components", "bodies", "steps", "faces", "curves"))
 
 
 # -- the deleting ---------------------------------------------------------------------------------
@@ -414,6 +431,21 @@ def delete_bodies(doc, targets):
                 pass
 
 
+def delete_components(doc, parts):
+    """Delete components with everything in them, as the browser does (no transaction of its own)."""
+    from . import components, timeline_ops
+
+    with timeline_ops.inside(doc):
+        if App.GuiUp:
+            from . import components_ui
+
+            components_ui.delete_components(doc, parts)
+            return
+        for part in parts:
+            if bodies.alive(part):
+                components.remove(doc, part)
+
+
 def _reroute_users(doc, step, gone):
     """A Combine that used the deleted step as a tool, or a copy made from it, uses the
     step before it instead (the tool body as it was just before that step)."""
@@ -508,6 +540,8 @@ def _run(doc, found, title, heal):
             from . import components
 
             components.keep_root_origin(doc)  # (the root's last body was deleted)
+        if found.get("components"):
+            delete_components(doc, found["components"])
         timeline_ops.recompute(doc)
         for step in made:
             if bodies.alive(step) and "Invalid" in list(step.State):

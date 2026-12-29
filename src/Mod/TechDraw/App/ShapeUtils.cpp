@@ -23,7 +23,13 @@
 //! a class to contain useful shape manipulations. these methods were originally
 //  in GeometryObject.
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <limits>
+#include <numeric>
+#include <optional>
+#include <vector>
 
 #include <BRepAlgo_NormalProjection.hxx>
 #include <BRepBndLib.hxx>
@@ -45,6 +51,7 @@
 #include <HLRBRep_HLRToShape.hxx>
 #include <HLRBRep_PolyAlgo.hxx>
 #include <HLRBRep_PolyHLRToShape.hxx>
+#include <Precision.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
@@ -158,12 +165,77 @@ gp_Ax2 ShapeUtils::legacyViewAxis1(const Base::Vector3d origin, const Base::Vect
     return viewAxis;
 }
 
+// FISSION180: the box of BRepBndLib::AddOptimal(shape, box, true, false), but only the faces that can reach a
+// side of it are measured exactly, the furthest first. That is slow for each curved face, and a view of an
+// assembly measured them all, on the window's thread, at every update (core-patches.md #44).
+static Bnd_Box optimalBox(const TopoDS_Shape& shape)
+{
+    // how far something reaches to each of the six sides
+    using Reach = std::array<double, 6>;
+    constexpr double nowhere = -std::numeric_limits<double>::infinity();
+    auto reachOf = [](const Bnd_Box& box, double more) -> Reach {
+        if (box.IsVoid()) {
+            return {nowhere, nowhere, nowhere, nowhere, nowhere, nowhere};
+        }
+        Standard_Real xMin, yMin, zMin, xMax, yMax, zMax;
+        box.Get(xMin, yMin, zMin, xMax, yMax, zMax);
+        return {more - xMin, more - yMin, more - zMin, xMax + more, yMax + more, zMax + more};
+    };
+
+    std::vector<TopoDS_Shape> parts;
+    for (TopExp_Explorer xp(shape, TopAbs_FACE); xp.More(); xp.Next()) {
+        parts.push_back(xp.Current());
+    }
+    for (TopExp_Explorer xp(shape, TopAbs_EDGE, TopAbs_FACE); xp.More(); xp.Next()) {
+        parts.push_back(xp.Current());
+    }
+    for (TopExp_Explorer xp(shape, TopAbs_VERTEX, TopAbs_EDGE); xp.More(); xp.Next()) {
+        parts.push_back(xp.Current());
+    }
+
+    // the quick boxes are around the exact ones; some room for curves that are only sampled
+    std::vector<Reach> rough;
+    rough.reserve(parts.size());
+    for (const auto& part : parts) {
+        Bnd_Box box;
+        BRepBndLib::Add(part, box, true);
+        const double room = box.IsVoid() ? 0.0 : 0.02 * std::sqrt(box.SquareExtent()) + Precision::Confusion();
+        rough.push_back(reachOf(box, room));
+    }
+
+    std::vector<std::optional<Reach>> exact(parts.size());
+    Reach furthest {nowhere, nowhere, nowhere, nowhere, nowhere, nowhere};
+    std::vector<size_t> order(parts.size());
+    std::iota(order.begin(), order.end(), size_t(0));
+    for (size_t side = 0; side < furthest.size(); ++side) {
+        std::sort(order.begin(), order.end(), [&rough, side](size_t one, size_t two) {
+            return rough[one][side] > rough[two][side];
+        });
+        for (size_t index : order) {
+            if (rough[index][side] <= furthest[side]) {
+                break;
+            }
+            if (!exact[index]) {
+                Bnd_Box box;
+                BRepBndLib::AddOptimal(parts[index], box, true, false);
+                exact[index] = reachOf(box, 0.0);
+            }
+            furthest[side] = std::max(furthest[side], (*exact[index])[side]);
+        }
+    }
+
+    Bnd_Box result;
+    result.SetGap(0.0);
+    if (furthest[0] > nowhere) {
+        result.Update(-furthest[0], -furthest[1], -furthest[2], furthest[3], furthest[4], furthest[5]);
+    }
+    return result;
+}
+
 //! Returns the centroid of shape based on R3
 gp_Pnt ShapeUtils::findCentroid(const TopoDS_Shape& shape)
 {
-    Bnd_Box tBounds;
-    tBounds.SetGap(0.0);
-    BRepBndLib::AddOptimal(shape, tBounds, true, false);
+    Bnd_Box tBounds = optimalBox(shape);
 
     Standard_Real xMin, yMin, zMin, xMax, yMax, zMax;
     tBounds.Get(xMin, yMin, zMin, xMax, yMax, zMax);
@@ -191,9 +263,7 @@ gp_Pnt ShapeUtils::findCentroid(const TopoDS_Shape& shape, const gp_Ax2& viewAxi
     tempTransform.SetTransformation(viewAxis);
     BRepBuilderAPI_Transform builder(shape, tempTransform);
 
-    Bnd_Box tBounds;
-    tBounds.SetGap(0.0);
-    BRepBndLib::AddOptimal(builder.Shape(), tBounds, true, false);
+    Bnd_Box tBounds = optimalBox(builder.Shape());
 
     Standard_Real xMin, yMin, zMin, xMax, yMax, zMax;
     tBounds.Get(xMin, yMin, zMin, xMax, yMax, zMax);

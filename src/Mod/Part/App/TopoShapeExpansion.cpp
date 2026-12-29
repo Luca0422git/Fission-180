@@ -163,6 +163,33 @@ Data::ElementMapPtr TopoShape::resetElementMap(Data::ElementMapPtr elementMap)
     return Data::ComplexGeoData::resetElementMap(elementMap);
 }
 
+void TopoShape::forgetSubShapeNames()
+{
+    if (_cache) {
+        for (auto& info : _cache->shapeAncestryCache) {
+            info.clear();
+        }
+    }
+}
+
+void TopoShape::keepNamesToItself()
+{
+    forgetSubShapeNames();
+    flushElementMap();
+    initCache(1);
+    shareNamesWithSubShapes();
+}
+
+void TopoShape::shareNamesWithSubShapes()
+{
+    const auto& names = elementMap(false);
+    if (names && _cache && _cache->cachedElementMap != names) {
+        forgetSubShapeNames();
+        _cache->cachedElementMap = names;
+        _cache->subLocation.Identity();
+    }
+}
+
 void TopoShape::flushElementMap() const
 {
     initCache();

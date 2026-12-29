@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #40), in
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #46), in
 real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -22,6 +22,10 @@ _checks = {"n": 0}
 LIMIT_35 = 14.0  # (5.6 with the patch, 32 without)
 LIMIT_39 = 2.5  # (1.4 with the patch, 4.4 without)
 LIMIT_40 = 30.0  # (15 with the patch, 62 without)
+LIMIT_41 = 1.6  # (1.1 with the patch, 2.5 without)
+LIMIT_42 = 4.0  # (1.2 with the patch, 25 without)
+LIMIT_44 = 0.6  # (0.26 with the patch, 1 without)
+LIMIT_46 = 4000.0  # bytes for each sub-shape taken (2100 with the patch, 6000 without)
 
 
 def _print(ok, what):
@@ -42,6 +46,18 @@ def patched():
 def built(day):
     """True when the running program was built from sources of this day ("2026/12/29") or later."""
     return str(App.Version()[5])[:10] >= day
+
+
+def _least(call, times=5):
+    """The least time a call takes, in seconds of this process."""
+    import time
+
+    best = 1e9
+    for _again in range(times):
+        start = time.process_time()
+        call()
+        best = min(best, time.process_time() - start)
+    return best
 
 
 def near(a, b, tol=1e-6):
@@ -395,6 +411,62 @@ def labels_painted_once():
     del app
 
 
+# -- 38 ------------------------------------------------------------------------------------------
+def bodies_have_their_tip():
+    """A body has the faces of its last step themselves, not a copy of their geometry: half the
+    memory, and the 3D view makes their triangles once. A step or a body that is moved is where it was
+    before, and Undo gives the old shape to both."""
+    doc = App.newDocument("Bodies")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    corners = [V(0, 0), V(30, 0), V(30, 20), V(0, 20)]
+    lines = [Part.LineSegment(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+    sketch.addGeometry(lines, False)
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sketch
+    pad.Length = 10
+    doc.recompute()
+
+    def shared():
+        return all(a.isPartner(b) for a, b in zip(pad.Shape.Faces, body.Shape.Faces))
+
+    def middle(shape):
+        return tuple(round(x, 6) + 0.0 for x in shape.CenterOfMass)
+
+    want = shared() or not built("2026/12/29")
+    _print(want, "#38 the faces of the body are those of its last step")
+    names = set(body.Shape.ElementMap.values()) == set(pad.Shape.ElementMap.values())
+    _print(names and body.Shape.ElementMapSize > 0, "#38 every element of the body has its name")
+    body.Placement = App.Placement(V(5, 0, 0), App.Rotation(V(0, 0, 1), 90))
+    doc.recompute()
+    _print(
+        middle(body.Shape) == (-5, 15, 5) and middle(pad.Shape) == (15, 10, 5),
+        "#38 the body moved, its last step not: %s %s" % (middle(body.Shape), middle(pad.Shape)),
+    )
+    doc.openTransaction("longer")
+    pad.Length = 30
+    doc.recompute()
+    doc.commitTransaction()
+    longer = body.Shape.Volume, pad.Shape.Volume
+    doc.undo()
+    _print(
+        near(longer[0], 18000)
+        and near(longer[1], 18000)
+        and near(body.Shape.Volume, 6000)
+        and near(pad.Shape.Volume, 6000),
+        "#38 longer, and undone: %s %s" % (longer, (body.Shape.Volume, pad.Shape.Volume)),
+    )
+    sketch.Placement = App.Placement(V(0, 0, 7), App.Rotation(V(1, 0, 0), 90))
+    body.Placement = App.Placement()
+    doc.recompute()
+    _print(
+        middle(body.Shape) == middle(pad.Shape) and near(body.Shape.Volume, 6000),
+        "#38 a step with a place of its own: %s %s" % (middle(body.Shape), middle(pad.Shape)),
+    )
+    App.closeDocument(doc.Name)
+
+
 # -- 39 ------------------------------------------------------------------------------------------
 class _Answers:
     """The Python half of a made-up feature: a method and a value of its own."""
@@ -410,8 +482,6 @@ class _Answers:
 def names_of_objects():
     """Reading a name of an object: what an extension gives is still found, what nobody has still
     raises, and the extensions no longer make an exception each for every name that is not theirs."""
-    import time
-
     doc = App.newDocument("Names")
     body = doc.addObject("PartDesign::Body", "Body")
     pad = body.newObject("PartDesign::Pad", "Pad")
@@ -446,16 +516,11 @@ def names_of_objects():
                 raised += 1
     _print(raised == 24, "#39 names that nobody has raise AttributeError: %d of 24" % raised)
 
-    def cost(obj):
-        best = 1e9
-        for _again in range(7):
-            start = time.process_time()
-            for _once in range(20000):
-                obj.Name
-            best = min(best, time.process_time() - start)
-        return best
+    def read(obj):
+        for _once in range(20000):
+            obj.Name
 
-    times = cost(pad) / cost(doc)
+    times = _least(lambda: read(pad), 7) / _least(lambda: read(doc), 7)
     _print(
         times < LIMIT_39 or not built("2026/12/29"),
         "#39 a feature's name takes %.1f times what the document's takes" % times,
@@ -488,8 +553,6 @@ def solver_without_zeros():
     """The sketch solver says the same of a sketch (solved, free, one rule too many, two rules
     against each other), and no longer calculates with all the zeros of its matrix: a sketch four
     times as big took 60 times as long."""
-    import time
-
     import Sketcher
 
     doc = App.newDocument("Solver")
@@ -516,21 +579,184 @@ def solver_without_zeros():
         "#40 without its height the second rectangle is free, and only that: %s" % (free,),
     )
 
-    def cost(sketch):
-        best = 1e9
-        for _again in range(5):
-            start = time.process_time()
-            sketch.solve()
-            best = min(best, time.process_time() - start)
-        return best
-
     small, big = _boxes(doc, 12), _boxes(doc, 48)
-    times = cost(big) / cost(small)
+    times = _least(big.solve) / _least(small.solve)
     _print(
         times < LIMIT_40 or not built("2026/12/29"),
         "#40 four times as many rectangles take %.0f times as long" % times,
     )
     App.closeDocument(doc.Name)
+
+
+# -- 41 ------------------------------------------------------------------------------------------
+def names_of_shapes():
+    """Reading what a shape has ("Orientation") no longer makes the names of all its elements first; a
+    sub-shape by its name is still found, and names given later reach the sub-shapes taken later."""
+    doc = App.newDocument("Shapes")
+    cut = doc.addObject("Part::Feature", "Plate")
+    pins = [Part.makeCylinder(1, 9, V(3 + 5 * i, 3 + 5 * j, -2)) for i in range(8) for j in range(8)]
+    cut.Shape = Part.makeBox(50, 50, 5).cut(Part.makeCompound(pins))
+    shape = cut.Shape
+    face, edge = shape.Faces[2], shape.Edges[4]
+    _print(
+        shape.Face3.isSame(face)
+        and shape.Edge5.isSame(edge)
+        and not hasattr(shape, "Face999")
+        and not hasattr(shape, "Nothing")
+        and face.Vertex1.isSame(face.Vertexes[0]),
+        "#41 a face, an edge and a corner are found by their names, a wrong name is not",
+    )
+    plain = Part.makeBox(1, 2, 3)
+    before = [list(one.ElementMap) for one in plain.Faces]
+    plain.ElementMap = {"front": "Face1", "side": "Edge2"}
+    named = [name for name, element in plain.Faces[0].ElementMap.items() if element == "Face1"]
+    _print(
+        named == ["front"] and before[0] == [],
+        "#41 names given to a shape reach the faces taken after that: %s %s" % (before[0], named),
+    )
+    # names that change after a face was taken, and after the shape forgot what it had looked up
+    plain.setElementName("Face1", "back", overwrite=True)
+    renamed = [name for name, element in plain.Faces[0].ElementMap.items() if element == "Face1"]
+    many = plain.ElementMapSize
+    plain.clearCache()
+    again = [name for name, element in plain.Faces[0].ElementMap.items() if element == "Face1"]
+    _print(
+        "back" in renamed and again == renamed and many == 2,
+        "#41 a face renamed has its new name: %s, after clearCache %s" % (renamed, again),
+    )
+
+    def read():
+        for one in shape.Faces:
+            one.Orientation
+
+    times = _least(lambda: read()) / _least(lambda: shape.Faces)
+    _print(
+        times < LIMIT_41 or not built("2026/12/29"),
+        "#41 reading one value of each face takes %.1f times what the faces alone take" % times,
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- 42 ------------------------------------------------------------------------------------------
+def settings_by_path():
+    """A group of settings asked for again is not searched among all the groups beside it."""
+    root = "User parameter:BaseApp/Fission180CheckOfGroups"
+    top = App.ParamGet(root)
+    top.GetGroup("Kept").SetInt("one", 1)
+    kept = top.GetGroup("Kept")
+    top.RemGroup("Kept")
+    gone = top.GetGroups() == []
+    kept.SetInt("two", 2)
+    again = App.ParamGet(root + "/Kept")
+    _print(
+        gone
+        and (again.GetInt("one", -1), again.GetInt("two", -1)) == (-1, 2)
+        and top.GetGroups() == ["Kept"],
+        "#42 a group taken away and asked for again is there again, empty but for what is new",
+    )
+    top.Clear()
+    _print(
+        top.GetGroups() == [] and App.ParamGet(root + "/Kept").GetInt("two", -1) == -1,
+        "#42 a group cleared has nothing left",
+    )
+    for number in range(400):
+        App.ParamGet("%s/Many/Group%d" % (root, number))
+
+    def ask(name):
+        for _again in range(2000):
+            App.ParamGet(name)
+
+    last, alone = root + "/Many/Group399", root + "/Kept"
+    times = _least(lambda: ask(last)) / _least(lambda: ask(alone))
+    App.ParamGet("User parameter:BaseApp").RemGroup("Fission180CheckOfGroups")
+    _print(
+        times < LIMIT_42 or not built("2026/12/29"),
+        "#42 the last of 400 groups takes %.1f times what a group alone takes" % times,
+    )
+
+
+# -- 46 ------------------------------------------------------------------------------------------
+def sub_shapes_are_light():
+    """A face, edge or corner taken from a shape comes with a store for what is looked up on it later.
+    The store is made empty: 81 maps in each took 4 kB, and most of the time of taking it."""
+
+    def memory():
+        try:
+            with open("/proc/self/statm") as file:
+                return int(file.read().split()[1]) * 4096
+        except OSError:
+            return 0  # (this system does not tell it)
+
+    pins = [
+        Part.makeCylinder(1, 9, V(3 + 5 * i, 3 + 5 * j, -2)) for i in range(8) for j in range(8)
+    ]
+    plate = Part.makeBox(50, 50, 5).cut(Part.makeCompound(pins))
+    plates = [plate.copy() for _ in range(25)]
+    before = memory()
+    taken = [(one.Faces, one.Edges, one.Vertexes) for one in plates]
+    many = sum(len(some) for lists in taken for some in lists)
+    each = (memory() - before) / many
+    _print(
+        each < LIMIT_46 or not built("2026/12/29"),
+        "#46 a face, edge or corner taken from a shape takes %.1f kB (%d taken)"
+        % (each / 1000, many),
+    )
+    face, edge = plate.Faces[5], plate.Faces[5].Edges[0]
+    around = plate.ancestorsOfType(edge, Part.Face)
+    _print(
+        len(around) == 2 and any(one.isSame(face) for one in around),
+        "#46 what an edge belongs to is still found: %d faces" % len(around),
+    )
+
+
+# -- 44 ------------------------------------------------------------------------------------------
+def middle_of_a_view():
+    """The middle of what a drawing shows: measured on the parts that reach furthest only, and the
+    same as with each part measured."""
+    import TechDraw
+
+    parts = []
+    for number in range(90):
+        kind = number % 3
+        shape = (
+            Part.makeSphere(4 + number % 5)
+            if kind == 0
+            else (
+                Part.makeTorus(9, 2 + number % 4)
+                if kind == 1
+                else Part.makeCone(2, 5 + number % 3, 9)
+            )
+        )
+        turned = App.Rotation(V(1, number % 7, 2), 37 * number)
+        shape.Placement = App.Placement(
+            V(17 * number % 97, 23 * number % 89, 11 * number % 83), turned
+        )
+        parts.append(shape)
+    whole = Part.makeCompound(parts)
+    off = 0
+    for direction in (V(0, 0, 1), V(0, -1, 0), V(1, 2, 3)):
+        found = TechDraw.findCentroid(whole, direction)
+        turn = App.Rotation(V(0, 0, 1), direction)
+        # the middle of the box of all parts, each measured by itself
+        axes = [turn.multVec(a) for a in (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1))]
+        depth = axes[2]
+        reach = [part.optimalBoundingBox(False, False) for part in _turned(parts, turn.inverted())]
+        middle = (min(b.ZMin for b in reach) + max(b.ZMax for b in reach)) / 2
+        off = max(off, abs(found.dot(depth) - middle))
+    _print(off < 1e-5, "#44 the middle of 90 parts is that of the parts one by one: %.1e" % off)
+    alone = _least(lambda: [part.optimalBoundingBox(False, False) for part in parts], 3)
+    times = _least(lambda: TechDraw.findCentroid(whole, V(0, 0, 1)), 3) / alone
+    _print(
+        times < LIMIT_44 or not built("2026/12/29"),
+        "#44 it takes %.2f times what measuring each part takes" % times,
+    )
+
+
+def _turned(parts, turn):
+    for part in parts:
+        copy = part.copy()
+        copy.Placement = App.Placement(V(), turn).multiply(copy.Placement)
+        yield copy
 
 
 CASES = (
@@ -540,8 +766,13 @@ CASES = (
     thickness,
     cache_after_undo,
     drawing_of_curves,
+    bodies_have_their_tip,
     names_of_objects,
     solver_without_zeros,
+    names_of_shapes,
+    settings_by_path,
+    middle_of_a_view,
+    sub_shapes_are_light,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

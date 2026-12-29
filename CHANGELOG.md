@@ -8,6 +8,34 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.4
+
+**Big designs, third round:** opening a dialog, typing in it, sketching and measuring. Only Fission 180's own files changed.
+
+### Fixed: slow in big designs
+
+- **Opening a step to edit it, and Cancel,** no longer build the parts, joints and copies around it. A typed value shows sooner, and so does
+  the first OK in a design with linked copies.
+- **`Ctrl+Z` in an open sketch** takes back what you drew without building everything that is made from the sketch: a second or two, not a
+  quarter of a minute. Drawing in a sketch with many curves is quicker.
+- **Press Pull, Offset Face, Scale, Shell, Fillet, Unstitch, Rest and Physical Material** open much sooner.
+- **Design Advice** no longer freezes the window: it shows how far it is, with Cancel.
+- **Measuring between two bodies, Center of Mass, the check for 3D printing** and the AI tools that read the design take a second or two, not up
+  to half a minute.
+- **3D Print and Export Everything** make each body's triangles once instead of again for every count and file, and a long export can be
+  cancelled.
+- **Drawings:** Automatic Views, and every later look at the sheet, do much less work. **MANUFACTURE:** so does New Setup.
+- **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
+- **Every step** is built with less looking around: picked faces and edges are found again with less work.
+
+### Fixed
+
+- **Delete on a component** removes everything in it. From the ribbon, or with `Del` in the view, its bodies stayed behind.
+- **Closing a design while a sketch is open** finishes the sketch first. The file could keep the part as it was before your last change.
+- **Interference** no longer gets stuck on a screw in its nut.
+- **Undo in a design with a step in error** no longer makes the next command try that step again.
+- **Loft:** a ball at the start of a profile that is dragged quickly moves the loft. Such a quick drag was lost.
+
 ## 0.1.0-beta.7.0.3
 
 **Big designs, second round:** the everyday things that were still slow after 0.1.0-beta.7.0.2. Only Fission 180's own files changed.
