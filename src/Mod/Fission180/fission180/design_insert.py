@@ -314,8 +314,11 @@ def insert_linked(doc, other, parent=None, label=None, configuration=None):
     _set_stamp(comp, stamp(other.FileName))
     bodies.add_prop(comp, "App::PropertyBool", LINKED_TREE, "Fission180", "", False)
     setattr(comp, LINKED_TREE, True)
-    for source in sources:
-        _add_copy(doc, comp, source)
+    from . import instances
+
+    with instances.several(doc):  # (the joints and the marker once, not for each body)
+        for source in sources:
+            _add_copy(doc, comp, source)
     if parts is not None:
         _set_configuration(comp, configuration, row_name)
         _take_parts(comp, other, parts)
@@ -797,11 +800,14 @@ def sync_bodies(component, other):
         log("%s: %s is no longer in %s" % (component.Label, label, design_name(other.FileName)))
         changed = True
     have = {f.Source.Name for f in copy_features(component)}
-    for source in now:
-        if source.Name not in have:
-            _add_copy(doc, component, source)
-            log("%s: %s came in" % (component.Label, source.Label))
-            changed = True
+    from . import instances
+
+    with instances.several(doc):
+        for source in now:
+            if source.Name not in have:
+                _add_copy(doc, component, source)
+                log("%s: %s came in" % (component.Label, source.Label))
+                changed = True
     return _drop_empty_rows(component) or changed
 
 
@@ -1707,18 +1713,19 @@ def insert_copy(doc, other, parent=None, label=None):
         n += 1
         unique = "%s (%d)" % (name, n)
     comp = components.new_component(doc, unique, parent)
-    from . import design_paste
+    from . import design_paste, instances
 
     names = {}
-    copies = design_paste.copy_between(doc, sources, names)
-    for source, copied in zip(sources, copies):
-        current = components.container_of(copied)
-        if current is not None and current is not comp:
-            current.removeObject(copied)
-        if components.container_of(copied) is not comp:
-            comp.addObject(copied)
-        if components.is_component(copied):
-            components.mark(copied)
+    with instances.several(doc):
+        copies = design_paste.copy_between(doc, sources, names)
+        for source, copied in zip(sources, copies):
+            current = components.container_of(copied)
+            if current is not None and current is not comp:
+                current.removeObject(copied)
+            if components.container_of(copied) is not comp:
+                comp.addObject(copied)
+            if components.is_component(copied):
+                components.mark(copied)
     _component_step_first(comp)
     doc.recompute()
     _carry_joints(other, doc, zip(sources, copies), names)
@@ -1802,7 +1809,7 @@ def _break_link(component, sources):
             "Some bodies of %s are not found in its design %s: Get Latest first."
             % (component.Label, getattr(component, LINKED_FILE))
         )
-    from . import animation, appearance, design_paste, handover, joints_carry
+    from . import animation, appearance, design_paste, handover, instances, joints_carry
 
     other = sources[0].Document
     if getattr(other, "Partial", False):
@@ -1813,17 +1820,18 @@ def _break_link(component, sources):
     rows = linked_rows(component)
     tops = top_level(other)
     names = {}
-    copies = design_paste.copy_between(doc, tops, names)
     twins = {}  # an object of the other design (its name) -> its copy here
-    for top, copied in zip(tops, copies):
-        twins.update({a.Name: b for a, b in joints_carry.twins(top, copied)})
-        current = components.container_of(copied)
-        if current is not None and current is not component:
-            current.removeObject(copied)
-        if components.container_of(copied) is not component:
-            component.addObject(copied)
-        if components.is_component(copied):
-            components.mark(copied)
+    with instances.several(doc):
+        copies = design_paste.copy_between(doc, tops, names)
+        for top, copied in zip(tops, copies):
+            twins.update({a.Name: b for a, b in joints_carry.twins(top, copied)})
+            current = components.container_of(copied)
+            if current is not None and current is not component:
+                current.removeObject(copied)
+            if components.container_of(copied) is not component:
+                component.addObject(copied)
+            if components.is_component(copied):
+                components.mark(copied)
     made = []
     mapping = {}  # the name of what goes -> what stands for it from now on
     for feature, source in zip(features, sources):
@@ -1861,19 +1869,20 @@ def _break_link(component, sources):
     ties = handover.plan_ties(doc, mapping, {component.Name} | {r.Name for r in rows})
     handover.retie(doc, ties, mapping)
     handover.relink(doc, mapping, skip=going | {component.Name} | {b.Name for b in made})
-    for feature in features:
-        old = copy_body(feature)
-        if old is not None:
-            bodies.remove_body(old)
-        try:
-            doc.removeObject(feature.Name)
-        except Exception:
-            pass
-    for row in rows:  # deepest first
-        for left in list(row.Group):  # (anything put in a row goes on standing in the component)
-            row.removeObject(left)
-            component.addObject(left)
-        doc.removeObject(row.Name)
+    with instances.several(doc):
+        for feature in features:
+            old = copy_body(feature)
+            if old is not None:
+                bodies.remove_body(old)
+            try:
+                doc.removeObject(feature.Name)
+            except Exception:
+                pass
+        for row in rows:  # deepest first
+            for left in list(row.Group):  # (anything put in a row goes on standing in the component)
+                row.removeObject(left)
+                component.addObject(left)
+            doc.removeObject(row.Name)
     for prop in (LINKED_FILE, LINKED_STAMP, LINKED_TREE):
         if prop in component.PropertiesList:
             component.removeProperty(prop)

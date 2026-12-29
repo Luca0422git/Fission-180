@@ -6,6 +6,7 @@ check and "reach check done <n>" at the end."""
 
 import math
 import random
+import re
 
 import FreeCAD as App
 import Part
@@ -244,6 +245,41 @@ def round_and_near():
     print("reach check told in, apart, left to the kernel: %s of %d" % (look, 3 * len(cases)), flush=True)
 
 
+def a_coil_against_a_wall():
+    """Which points of a coil's middle line lie in a body: as the kernel says it, asked for a few points only. (Lying
+    against a wall, all are too near for the triangles: each cost a question, again for every value typed.)"""
+    from fission180 import coil
+
+    count, kernel = [0], coil._in
+
+    def counted(shape, point):
+        count[0] += 1
+        return kernel(shape, point)
+
+    room = Part.makeBox(40, 40, 20, V(-20, -20, 0)).cut(Part.makeCylinder(10.3, 16, V(0, 0, 2)))
+    round_ways = [2 * math.pi * i / 24.0 for i in range(121)]
+    for name, radius, bottom, most in (
+        ("against the wall", 10.0, 3.0, 1),
+        ("in the middle of the room", 5.0, 4.0, 1),
+        ("half a wire deep in the wall", 10.4, 3.0, 1),
+        ("all in the wall", 14.0, 3.0, 1),
+        ("on the wall's face", 10.3, 3.0, 121),
+        ("out of the room, over its edge", 11.0, 15.0, 121),
+    ):
+        points = [V(radius * math.cos(a), radius * math.sin(a), bottom + 0.3 * a) for a in round_ways]
+        line = Part.makePolygon(points)
+        want = sum(1 for p in points if room.isInside(p, 1e-6, True))
+        for how in ("roughly", "finely", "not at all"):
+            count[0], coil._in = 0, counted
+            try:
+                inside, gap = coil._points_in(_drawn(room, how), points, line)
+            finally:
+                coil._in = kernel
+            _print(inside == want, "a coil %s, drawn %s: %d points in, not %d" % (name, how, inside, want))
+            _print(gap is None or abs(gap - room.distToShape(line)[0]) < 1e-9, "a coil %s: its distance" % name)
+            _print(count[0] <= most, "a coil %s, drawn %s: %d asked, at most %d" % (name, how, count[0], most))
+
+
 def a_small_washer():
     """A thin washer in the way of a cut of a metre: all of it is less than a millionth of what the cut takes, and it
     stayed whole without a word. A body that is only touched, or as deep as a rounding, still does not count."""
@@ -275,7 +311,7 @@ def a_small_washer():
 
 def a_washer_is_cut():
     """The same with a real Extrude: the block's cut of a metre takes its half of the washer above the block."""
-    from fission180 import extrude
+    from fission180 import bodies, extrude
 
     doc = App.newDocument("washer")
     try:
@@ -306,6 +342,16 @@ def a_washer_is_cut():
         _print(abs(washer[0].Shape.Volume - washer[1] / 2.0) < 1e-4, "half the washer is left: %.4g" % washer[0].Shape.Volume)
         _print(abs(bar[0].Shape.Volume - bar[1] / 2.0) < 1e-6, "half the bar is left: %.6g" % bar[0].Shape.Volume)
         _print(abs(beside[0].Shape.Volume - beside[1]) < 1e-9, "the sheet against it is whole: %.6g" % beside[0].Shape.Volume)
+        # Moved out of the way, a body stays as it was and its step says so: flat, round and free-form ones.
+        note = lambda body: str(getattr(body.Tip, eb.WARNING, ""))
+        _print(not any(note(body) for body, _volume in (washer, bar)), "cut: nothing to say")
+        for k, shape in enumerate((Part.makeBox(5, 5, 5), Part.makeSphere(4), Part.makeSphere(4).toNurbs())):
+            bar[0].BaseFeature.Shape = bodies.baked(shape.translated(V(100, 0, 300)))
+            doc.recompute()
+            _print("no longer reaches" in note(bar[0]), "beside the cut, body %d: %r" % (k, note(bar[0])))
+            bar[0].BaseFeature.Shape = bodies.baked(shape.translated(V(18, 0, 300)))
+            doc.recompute()
+            _print(not note(bar[0]), "in the cut again, body %d: %r" % (k, note(bar[0])))
     finally:
         App.closeDocument(doc.Name)
 
@@ -359,6 +405,108 @@ def an_edited_step():
     _print(out == {"Coil"} == set(_lists_of_the_kernel([(_Body("Coil"), body)], pin)[0]), "but told: %s" % out)
 
 
+def the_only_step():
+    """The only Extrude of a design, edited: no body is there before it. (The dialog refused every new value.)"""
+    from fission180 import extrude
+
+    doc = App.newDocument("only")
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        corners = [V(0, 0, 0), V(20, 0, 0), V(20, 10, 0), V(0, 10, 0)]
+        for i in range(4):
+            sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]), False)
+        doc.recompute()
+        step = extrude.make(body, sketch, {"operation": "new_body", "distance": 10.0})
+        doc.recompute()
+        profiles, options = extrude.read(step)
+        for name, way in (
+            ("an Extrude", eb.in_the_way(profiles, dict(options, distance=12.0), lead=step)),
+            ("a solid that cannot be built", eb.bodies_in_way(doc, Part.Shape(), step)),
+            ("a Revolve's solid", eb.bodies_in_way(doc, Part.makeBox(5, 5, 5), step)),
+        ):
+            for operation in ("join", "cut", "intersect"):
+                saved = eb.Saved(eb.Names(way), operation, [body.Name])
+                got = saved.advance(1.0), saved.listed(), saved.left_out()
+                _print(got == (True, [], set()), "%s, the only step, %s: %s" % (name, operation, got))
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def spelled(shape, first):
+    """{element: its name written out}: without the running numbers of the design's table of texts, and the objects
+    counted from the design's first (`first`: its number)."""
+    table = shape.Hasher
+
+    def text(name, deep=0):
+        if deep > 40:
+            return name
+        name = re.sub("#([0-9a-f]+)(?::[0-9a-f]+)?", lambda m: "<%s>" % text(table.getID(int(m.group(1), 16)).Data, deep + 1), name)
+        return re.sub(":H(-?)([0-9a-f]+)", lambda m: ":H%s(%d)" % (m.group(1), int(m.group(2), 16) - first), name)
+
+    return {element: text(name) for name, element in shape.ElementMap.items()}
+
+
+def a_cut_ahead():
+    """A hole through three more bodies: the cuts a dialog works out before the steps are there are the ones the steps
+    make themselves, face for face and name for name; a body that changed meanwhile is cut as it is now."""
+    from fission180 import hole, hole_bodies
+
+    kinds = [Part.makeBox(40, 40, 8), Part.makeSphere(12), bent()]
+    plain = eb._cut_or_kept
+    cuts = [0]
+
+    def counted(*args):
+        cuts[0] += 1
+        return plain(*args)
+
+    def drilled(ahead, changed=False):
+        doc = App.newDocument("ahead")
+        try:
+            made = []
+            for k, shape in enumerate([Part.makeBox(40, 40, 10)] + kinds):
+                held = doc.addObject("Part::Feature", "Held")
+                held.Shape = shape.translated(V(-20 if shape.isPartner(kinds[0]) or not k else 0, -20 if not k else 0, -40.0 * k))
+                body = doc.addObject("PartDesign::Body", "Body")
+                body.BaseFeature = held
+                made.append(body)
+            doc.recompute()
+            home, others = made[0], made[1:]
+            top = max(range(6), key=lambda i: home.Shape.Faces[i].CenterOfMass.z)
+            step = hole.make_single(home, home.Tip, "Face%d" % (top + 1), V(3, 4, 10), {"diameter": 5.0, "extent": "all"})
+            doc.recompute()
+            if ahead:
+                for body in others:
+                    eb.work_ahead(step, body)
+            if changed:
+                others[0].BaseFeature.Shape = Part.makeBox(40, 40, 3, V(-20, 0, -40))
+                doc.recompute()
+            before = cuts[0]
+            hole_bodies.cut(step, others)
+            doc.recompute()
+            eb.forget_ahead()
+            shapes = [body.Tip.Shape for body in others]
+            named = [(x.exportBrepToString(), spelled(x, doc.Objects[0].ID)) for x in shapes]
+            return cuts[0] - before, named, [x.Volume for x in shapes]
+        finally:
+            App.closeDocument(doc.Name)
+
+    eb._cut_or_kept = counted
+    try:
+        for changed in (False, True):
+            word = "one body changed meanwhile" if changed else "as they were"
+            took, now, volumes = drilled(False, changed)
+            again, ahead, _volumes = drilled(True, changed)
+            _print((took, again) == (3, int(changed)), "%s: %d cuts by the steps, %d with the ahead ones" % (word, took, again))
+            _print([a[0] for a in now] == [a[0] for a in ahead], "%s: the same shapes" % word)
+            _print([a[1] for a in now] == [a[1] for a in ahead] and all(a[1] for a in now), "%s: the same names: %d" % (word, sum(len(a[1]) for a in now)))
+            whole = 40.0 * 40.0 * (3 if changed else 8)
+            _print(abs(volumes[0] - (whole - math.pi * 6.25 * (3 if changed else 8))) < 1e-6, "%s: %.6g" % (word, volumes[0]))
+    finally:
+        eb._cut_or_kept = plain
+        eb.forget_ahead()
+
+
 def points():
     """How many points of a coil's middle lie in a body: as the kernel counts them."""
     line = [V(9 * math.cos(k / 6.0), 9 * math.sin(k / 6.0), k / 4.0) for k in range(120)]
@@ -377,7 +525,7 @@ def points():
 
 
 def main():
-    for check in (the_hard_ones, against_the_kernel, round_and_near, many_bodies, a_small_washer, a_washer_is_cut, an_edited_step, points):
+    for check in (the_hard_ones, against_the_kernel, round_and_near, many_bodies, a_coil_against_a_wall, a_small_washer, a_washer_is_cut, an_edited_step, the_only_step, a_cut_ahead, points):
         try:
             check()
         except Exception as exc:

@@ -88,9 +88,7 @@ def _section_anchor(view, parent):
         return None
     ux, uy = (x2 - x1) / length, (y2 - y1) / length
     best = None
-    for name, info in drawing_annot.elements(parent):
-        if info["kind"] != "circle":
-            continue
+    for name, info in drawing_annot.elements(parent, "circle"):
         dx, dy = info["center"][0] - x1, info["center"][1] - y1
         along, off = dx * ux + dy * uy, abs(dx * uy - dy * ux)
         if off < NEAR and 0.0 <= along <= length and (best is None or along < best[0]):
@@ -140,7 +138,7 @@ def _bent_anchors(view, parent):
     from . import drawing_annot
 
     points = drawing.section_points(view)
-    rounds = [(n, i["center"]) for n, i in drawing_annot.elements(parent) if i["kind"] == "circle"]
+    rounds = [(n, i["center"]) for n, i in drawing_annot.elements(parent, "circle")]
     found = []
     if drawing.section_kind_of(view) == "Aligned":
         bend = points[len(points) // 2]

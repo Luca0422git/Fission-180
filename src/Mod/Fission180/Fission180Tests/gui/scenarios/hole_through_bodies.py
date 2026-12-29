@@ -9,9 +9,19 @@ C  Edited: the middle one is still left out; a click takes it back. Undo, redo.
 D  Rectangular Pattern: the second hole goes through all three too.
 E  The middle plate hidden: a new hole leaves it alone.
 F  Undone to before the holes: whole plates, nothing in error.
+G  Started from a picked face in a design with many bodies (the limit is lowered): the hole in its own
+   plate is there with the dialog, the other plates are looked at once it is open, one after the other between
+   what the person does; OK cuts all three.
+H  A value typed while that goes on ends it, and all three follow the value.
+I  OK while that goes on: all three are cut.
 """
 
 import math
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtWidgets
+from PySide6 import QtTest
 
 from Fission180Tests.gui import beginner_input as b
 from Fission180Tests.gui import exercise_input as e
@@ -150,11 +160,128 @@ def f_undone():
     b.undo(3)
     cut("F before the holes", 0, 0, 0)
     b.say_nothing_wrong("F")
+
+
+
+
+class Watched:
+    """The Hole dialog in a design with "many" bodies (3): what it does, and `meanwhile(panel)` done before
+    piece `at` of the other bodies."""
+
+    def __init__(self, meanwhile=None, at=2):
+        self.meanwhile, self.at = meanwhile, at
+        self.pieces, self.cuts, self.holes, self.asked = 0, 0, 0, []
+
+    def slotRecomputedObject(self, obj):
+        self.holes += obj.TypeId == "PartDesign::Hole"
+
+    def __enter__(self):
+        from fission180 import extrude_bodies, hole_ui
+
+        panel = hole_ui.HolePanel
+        self.was = hole_ui.MANY_BODIES, panel._next_piece, panel._other_bodies, extrude_bodies._cut_or_kept
+
+        def piece(this):
+            self.pieces += 1
+            if self.pieces == self.at and self.meanwhile is not None:
+                self.meanwhile(this)
+            return self.was[1](this)
+
+        def others(this, *told):
+            made = this.target is not None and this.target.isValid() and not this.target.Shape.isNull()
+            self.asked.append((bool(Gui.Control.activeDialog()), made))
+            return self.was[2](this, *told)
+
+        def one_cut(*args):
+            self.cuts += 1
+            return self.was[3](*args)
+
+        hole_ui.MANY_BODIES, panel._next_piece, panel._other_bodies = 2, piece, others
+        extrude_bodies._cut_or_kept = one_cut
+        App.addDocumentObserver(self)
+        return self
+
+    def __exit__(self, *_):
+        from fission180 import extrude_bodies, hole_ui
+
+        App.removeDocumentObserver(self)
+        panel = hole_ui.HolePanel
+        hole_ui.MANY_BODIES, panel._next_piece, panel._other_bodies, extrude_bodies._cut_or_kept = self.was
+
+
+def on_the_top():
+    b.on_part(0, 10, 10)
+    h.settle()
+    b.key("h")
+    h.settle()
+
+
+def g_from_a_face():
+    with Watched() as seen:
+        on_the_top()
+        h.check("G the others once the dialog is open", seen.asked[:1] == [(True, True)], seen.asked)
+        h.check("G in pieces: which bodies, each of the three, a cut in each of two", seen.pieces == 7, seen.pieces)
+        h.check("G each other plate is cut once, not again by its step", seen.cuts == 2, seen.cuts)
+        h.check("G the hole itself is computed once", seen.holes == 1, seen.holes)
+        h.check("G the row names three", e.row("Bodies to Cut").text() == "3 bodies", b.said())
+        cut("G all three in the preview", 1, 1, 1)
+        e.ok()
+
+
+def g_done():
+    cut("G all three are cut", 1, 1, 1)
+    b.undo(1)
+    cut("G undone", 0, 0, 0)
+
+
+def h_typed_meanwhile():
+    def typed(panel):
+        edit = panel.diameter.widget.findChild(QtWidgets.QLineEdit) or panel.diameter.widget
+        edit.selectAll()
+        QtTest.QTest.keyClicks(edit, "6.0")
+
+    def smaller(panel):
+        typed(panel)
+        s["left"] = panel
+
+    with Watched(smaller) as seen:
+        on_the_top()
+        h.check("H a value typed ends the pieces", seen.pieces == 2, seen.pieces)
+        h.check("H it was typed into this dialog", s.get("left") is b.panel() is not None)
+        cut("H all three with the value typed", 1, 1, 1)
+        e.ok()
+    b.undo(1)
+
+
+def i_ok_meanwhile():
+    with Watched(lambda panel: h.check("I OK closes it", panel.accept() is True)) as seen:
+        on_the_top()
+        h.check("I OK ends the pieces", seen.pieces == 2 and b.panel() is None, seen.pieces)
+    cut("I all three are cut", 1, 1, 1)
+    b.undo(1)
+    cut("I undone", 0, 0, 0)
+
+
+def j_cancelled_meanwhile():
+    from fission180 import extrude_bodies
+
+    def cancel(panel):
+        s["ahead"] = len(extrude_bodies._AHEAD)
+        panel.reject()
+
+    with Watched(cancel, at=6) as seen:  # (after the first of the two cuts)
+        on_the_top()
+        h.check("J one cut was there already", s.get("ahead") == 1 and seen.cuts == 1, (s.get("ahead"), seen.cuts))
+        h.check("J Cancel ends the pieces", seen.pieces == 6 and b.panel() is None, seen.pieces)
+        h.check("J and lets go of what was worked out", not extrude_bodies._AHEAD, len(extrude_bodies._AHEAD))
+    cut("J nothing is cut", 0, 0, 0)
+    b.say_nothing_wrong("J")
     h.shot("end")
 
 
 h.run(
     "hole_through_bodies",
-    [a_first, a_others, a_hole, b_leave_out, c_edit, c_back, d_pattern, e_hidden, f_undone],
+    [a_first, a_others, a_hole, b_leave_out, c_edit, c_back, d_pattern, e_hidden, f_undone, g_from_a_face, g_done, h_typed_meanwhile,
+     i_ok_meanwhile, j_cancelled_meanwhile],
     paced_by="state",
 )

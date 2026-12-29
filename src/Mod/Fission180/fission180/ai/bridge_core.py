@@ -103,11 +103,12 @@ def person_text(facts, stops):
 
 def calculating_text(tool, facts):
     """(The MCP server) A call that came while another one runs: what runs, and what can be
-    done."""
-    return (
-        "%s was not done: %s, and Fission 180 does one thing at a time. Ask again later, or call "
-        "undo: it stops %s%s." % (tool, _runs(facts), facts["tool"], _undo_then(facts))
-    )
+    done. `told`: that one was answered "not finished yet", so asking for it again waits for it."""
+    then = "Ask again later"
+    if facts.get("told"):
+        then = "Call %s again with the same arguments to wait for its result first" % facts["tool"]
+    return "%s was not done: %s, and Fission 180 does one thing at a time. %s, or call undo: it stops %s%s." % (
+        tool, _runs(facts), then, facts["tool"], _undo_then(facts))  # fmt: skip
 
 
 def _undo_then(facts):

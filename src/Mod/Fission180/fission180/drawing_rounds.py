@@ -13,25 +13,21 @@ no radius.
 
 import FreeCAD as App
 
-from . import shape_id
+from . import kept_shape
 
 NEAR = 1e-3  # mm: the same radius (and 1e-5 of it)
 PLACES = 37  # looked at along a curve: no wave repeats 37 times by chance
 MOST = 3000  # edges: a bigger part (a scan) is taken as it is
 ROUND_FACES = ("Cylinder", "Sphere", "Toroid", "Cone")
 FREE_FACES = ("BSplineSurface", "BezierSurface", "OffsetSurface", "SurfaceOfExtrusion", "SurfaceOfRevolution")
-_KNOWN = {}  # shape (shape_id), edges and size -> the radii of its rounds, or None: every circle is one
 
 
 def real(view, name, radius):
     try:
-        if name and _drawn_by_us(view, name):
-            return True
-        for source in _sources(view):
-            radii = _radii(source)
+        for radii in map(_RADII.of, _sources(view)):
             if radii is None or any(abs(radius - r) < NEAR + 1e-5 * r for r in radii):
                 return True
-        return False
+        return bool(name and _drawn_by_us(view, name))
     except Exception:
         return True
 
@@ -44,24 +40,8 @@ def _drawn_by_us(view, name):
 
 
 def _sources(view):
-    from . import bodies
-
-    found = []
-    for obj in list(getattr(view, "Source", []) or []) + list(getattr(view, "XSource", []) or []):
-        shape = getattr(obj, "Shape", None)
-        if shape is None or shape.isNull():
-            shape = bodies.global_shape(obj)
-        found.append(shape)
-    return found or [App.Base]  # (nothing known: _radii fails, and the circle is believed)
-
-
-def _radii(shape):
-    key = (shape_id.of(shape), shape.countElement("Edge"), round(shape.BoundBox.DiagonalLength, 6))
-    if key not in _KNOWN:
-        if len(_KNOWN) > 64:
-            _KNOWN.clear()
-        _KNOWN[key] = _read(shape)
-    return _KNOWN[key]
+    found = [*(getattr(view, "Source", None) or []), *(getattr(view, "XSource", None) or [])]
+    return found or [App.Base]  # (nothing known: _RADII fails, and the circle is believed)
 
 
 def _read(shape):
@@ -94,6 +74,9 @@ def _read(shape):
             if found is not None:
                 radii.add(found)
     return radii
+
+
+_RADII = kept_shape.Kept(_read)  # the radii of a part's rounds, or None: every circle is one
 
 
 def circle_of(edge):

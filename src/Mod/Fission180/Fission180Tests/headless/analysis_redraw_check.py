@@ -441,7 +441,36 @@ def check_inputs_listed():
     _out("colour options: every one read is in the key", not missing, missing)
 
 
+def check_many_changes_ask_once():
+    """Many things taken out at once (an Undo) look for the design's analyses once, not once each."""
+    from fission180 import surface_analysis as sa
+    from fission180 import surface_analysis_ui as ui
+
+    doc = App.newDocument("analysis_many_changes")
+    asked, was, timer = [], sa.analyses, ui.QtCore.QTimer
+    waiting = ui._PENDING["docs"]
+    watch = ui._DocWatch()
+    try:
+        box = doc.addObject("Part::Box", "Box")
+        doc.recompute()
+        analysis = _analysis(doc, "DraftAnalysis", box)
+        doc.addObject("App::DocumentObjectGroup", "Other")
+        _out("the analyses of a design", [o.Name for o in sa.analyses(doc)] == [analysis.Name], sa.analyses(doc))
+        sa.analyses = lambda d, kind=None: asked.append(1) or was(d, kind)
+        ui.QtCore.QTimer = types.SimpleNamespace(singleShot=lambda *_a: None)  # (the drawing itself is not asked for)
+        for _i in range(5):
+            watch.slotDeletedObject(box)
+            watch.slotChangedObject(box, "Visibility")
+        _out("many changes look once for the analyses", len(asked) == 1 and doc.Name in waiting, asked)
+    finally:
+        sa.analyses, ui.QtCore.QTimer = was, timer
+        waiting.discard(doc.Name)
+        ui._PENDING["armed"] = False
+        App.closeDocument(doc.Name)
+
+
 CHECKS = [
+    check_many_changes_ask_once,
     check_inputs_listed,
     check_draft,
     check_accessibility,

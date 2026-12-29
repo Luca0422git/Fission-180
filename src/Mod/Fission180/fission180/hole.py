@@ -231,12 +231,9 @@ def display_name(hole):
     try:
         from . import timeline_ops
 
-        for item in timeline_ops.timeline(hole.Document, deps=False).items:
-            if item.name == hole.Name:
-                return item.display
+        return timeline_ops.shown_label(hole)  # (the timeline itself reads the state of every step for it)
     except Exception:
-        pass
-    return hole.Label
+        return hole.Label
 
 
 def helper_label(hole):

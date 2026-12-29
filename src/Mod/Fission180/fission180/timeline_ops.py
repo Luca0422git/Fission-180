@@ -214,11 +214,13 @@ def settle(doc):
             red = _pass_through_failures(doc)
             _clear_empty_bodies(doc)
             if red:
-                from . import left_out
+                from . import left_out, undo_fast
 
                 left_out.catch_up(doc, red, sum(WORK.values()) != before)
             remember_references(doc)
             failed_steps.rest(red.values())  # (tried again when something about them changes)
+            if red:
+                undo_fast.let_left_out_rest(doc, red.values())
             for body in bodies(doc):
                 rest_empty_body(body)
         follow_mesh_steps(doc)  # after an undo, a step added or deleted: mesh steps' sides
@@ -1571,6 +1573,10 @@ def problem(obj, broken_before=None):
             text = ""
         return "error", _repeats_failed(obj) or _more_in_profile(obj) or _friendly(obj, text)
     note = getattr(obj, WARNING, "")
+    if not note and getattr(obj, "ToolBodies", None):
+        from . import stray_tools
+
+        note = stray_tools.words(obj)  # (a copy an earlier version made: it cuts with the first one's body)
     if note:
         return "warning", note
     if sketch:
@@ -2396,11 +2402,27 @@ _TIMELINES = change_log.Once(eyes=False)  # the timeline as last read (question:
 _BUILT = change_log.Same()  # ... and as last built: most changes change nothing a step says
 
 
-def look_again(doc, count=150):
-    """The panel's look every few seconds while nothing happens: a part of the steps is read anew
-    then, in case FreeCAD changed something without a word (change_log)."""
+def look_again(doc):
+    """The panel's look while nothing happens: a few of the steps are read again, in case FreeCAD
+    changed something without a word (change_log). True when one did: the timeline is read anew."""
+    from . import extrude_bodies, modify_bodies
+
+    now = {obj.Name: (obj, body) for obj, body in steps(doc)}
+    explain = []
+
+    def read(name):
+        found = now.get(name)
+        return _read_step(*found, extrude_bodies, modify_bodies, explain) if found is not None else None
+
+    other = _STEPS.look(doc, read)
+    if other:
+        _TIMELINES.forget(doc.Name)
+    return other
+
+
+def read_whole(doc):
+    """The next timeline is put together anew, the steps as they are kept (once a minute)."""
     _TIMELINES.forget(doc.Name)
-    _STEPS.some_again(doc, count)
 
 
 _ONE_READ = []  # [{document name: its timeline}] of the one_read blocks running

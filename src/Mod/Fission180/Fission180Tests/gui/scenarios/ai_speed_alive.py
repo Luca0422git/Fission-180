@@ -270,7 +270,9 @@ def start():
     preferences_ui.save({"allow_ai": True})
     h.check("AI control is on", bridge.running())
     command, args = ai_ui.server_command()
-    s["mcp"] = Mcp(command, args, ai_ui.server_env())
+    # (its answer "still working on it", after 50 s, is no refusal: on a busy computer P6 took its plate for
+    # finished, and check_design was told that the hole was still being made)
+    s["mcp"] = Mcp(command, args, dict(ai_ui.server_env(), FISSION180_AI_EARLY="300"))
     init = s["mcp"].request(
         "initialize",
         {"protocolVersion": "2025-11-25", "capabilities": {},
@@ -444,8 +446,11 @@ def p1_long_read_only_call():
     mine = [m for m in notes if m["params"].get("progressToken") == "p1"]
     h.check(
         "P1 the AI app got progress notifications with what Fission 180 does",
-        len(mine) >= 1
-        and "Fission 180 is working on inspect_design" in mine[-1]["params"].get("message", ""),
+        # (the last one says "is stopping" when Stop and the question what it does fall together)
+        any(
+            "Fission 180 is working on inspect_design" in m["params"].get("message", "")
+            for m in mine
+        ),
         mine[-2:],
     )
     h.check(

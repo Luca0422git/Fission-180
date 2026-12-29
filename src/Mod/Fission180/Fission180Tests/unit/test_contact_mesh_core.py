@@ -135,6 +135,16 @@ class ContactMesh(unittest.TestCase):
             _p, _q, way = spots[0].points[0]
             self.assertGreater(0.6 * way[0] + 0.8 * way[2], 0.99)
 
+    def test_the_room_of_parts_that_are_not_near(self):
+        """It was hardly more than was asked for, and they were looked at again at each small step."""
+        one = ball(1.0)
+        for gap in (0.35, 0.6, 1.5, 5.0):
+            found, room = cm.spots([(one, one, at((0.6 * (2 + gap), 0, 0.8 * (2 + gap))))], 0.3)[0]
+            self.assertEqual(found, [])
+            self.assertGreaterEqual(room, min(gap, 2.0) - 1e-3, gap)
+            if gap < 2.0:
+                self.assertLessEqual(room, gap + 2 * cm.FINE)
+
     def test_many_at_once_say_what_each_says_alone(self):
         one, other = box(LONG), box(POST)
         asked = [(one, other, at((3, 1, 8 + g))) for g in (0.1, -0.05, 3.0)]

@@ -4,10 +4,12 @@ shape FreeCAD put back is the one built from the values it restored. Runs withou
 
 import os
 import sys
+import types
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from fission180 import undo_fast  # noqa: E402
 from fission180.undo_fast import Ledger  # noqa: E402
 
 TOUCHED = [("Pad", True, False), ("Fillet", True, False), ("Body", True, False)]
@@ -314,6 +316,27 @@ class LedgerTest(unittest.TestCase):
             redo(led)
             self.assertIn("Copy was not put back", led.why_not(TOUCHED + copy))
 
+    def test_a_sketch_computed_outside_the_undo_steps_is_computed_by_itself(self):
+        """After a Ctrl+Z in the open sketch: an Undo puts back what it is drawn from, but not its shape."""
+        led = Ledger()
+        edit(led, shaped=("Sketch", "Pad"))
+        led.shape_changed("Sketch", False)
+        both = TOUCHED + [("Sketch", True, False)]
+        for step in (undo, redo):
+            led.decision = None
+            step(led)
+            self.assertEqual(led.lost(both), {"Sketch"})
+            self.assertIn("Sketch was not put back", led.why_not(both))
+            self.assertEqual(led.why_not(both, {"Sketch"}), "")
+            self.assertIn("Copy was not put back", self._also_lost(led, both))
+        led.outside_change()  # (and nothing is vouched for once something else changed)
+        self.assertIn("changed outside", led.why_not(both, {"Sketch"}))
+
+    @staticmethod
+    def _also_lost(led, both):
+        led.decision["shaped"].add("Copy")
+        return led.why_not(both + [("Copy", True, False)], {"Sketch"})
+
     def test_a_shape_changed_after_the_undo_nobody_looked_at(self):
         led = Ledger()
         edit(led)
@@ -382,13 +405,41 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("out of step", led.why_not(TOUCHED))
         self.assertEqual(led.undo, [])
 
-    def test_unseen_start_forgets(self):
+    def test_a_step_it_did_not_see_begin_is_vouched_for_by_nobody(self):
         led = Ledger()
         edit(led)
         led.committed(True, 2)  # a commit whose start it did not see
-        self.assertEqual(led.undo, [])
-        undo_decision = led.undone(0)
-        self.assertFalse(undo_decision["ok"])
+        edit(led)
+        undo(led)
+        self.assertTrue(led.may_skip(TOUCHED))  # the one after it
+        led.decision = None  # (settled)
+        undo(led)
+        self.assertFalse(led.may_skip(TOUCHED))  # that one: all is built
+        led.decision = None
+        redo(led)
+        self.assertFalse(led.may_skip(TOUCHED))  # nor its Redo
+
+    def test_a_ledger_out_of_step_counts_again_from_the_next_step_on(self):
+        led = Ledger()  # (FreeCAD has three steps by now, nobody recorded them)
+        led.opened(True)
+        led.shape_changed("Pad", True)
+        led.committed(True, 4)
+        self.assertEqual(len(led.undo), 4)
+        undo(led)
+        self.assertTrue(led.may_skip(TOUCHED))
+        led.decision = None
+        undo(led)
+        self.assertFalse(led.may_skip(TOUCHED))
+
+    def test_what_was_recorded_before_it_was_out_of_step_does_not_stand_for_another(self):
+        led = Ledger()
+        edit(led)  # FreeCAD's first of three: the second was missed
+        led.opened(True)
+        led.committed(True, 3)
+        undo(led)
+        led.decision = None
+        undo(led)  # the missed one
+        self.assertFalse(led.may_skip(TOUCHED))
 
     def test_freecad_forgets_its_oldest(self):
         led = Ledger()
@@ -441,6 +492,93 @@ class LedgerTest(unittest.TestCase):
         led.outside_change(sketch=True)
         led.redone(len(led.undo) + 1)
         self.assertEqual(led.why_not([("Body", True, False)]), "")
+
+    # A tool of FreeCAD's own closes its undo step, then solves the sketch: what the solver writes then is part of
+    # what was drawn (Ctrl+Z after Finish Sketch built everything on the sketch again, 2026-12-29)
+    def drawn(self, led):
+        """The tool: what is drawn, the constraints added to it, the solver after both."""
+        led.opened(True)
+        led.sketch_change("Sketch", "Geometry")
+        led.sketch_change("Sketch", "Constraints")
+        led.committed(False, len(led.undo) + 1, dirty=["Sketch"])
+        led.opened(False, ["Sketch"])
+        led.sketch_change("Sketch", "Constraints")
+        led.committed(False, len(led.undo) + 1, dirty=["Sketch"])
+
+    def solved(self, led, name="Sketch", prop="Geometry"):
+        before = led.seq
+        led.outside_change(sketch=True, solved=(name, prop))
+        return led.seq == before
+
+    def finished(self, led):
+        led.opened(False, ["Sketch"])
+        for name in ("Sketch", "Pad", "Fillet", "Body"):
+            led.shape_changed(name, True)
+        led.committed(True, len(led.undo) + 1)
+
+    def test_what_the_solver_writes_after_the_step_is_part_of_it(self):
+        led = Ledger()
+        edit(led)
+        self.drawn(led)
+        self.assertTrue(self.solved(led, prop="Constraints"))
+        self.assertTrue(self.solved(led))  # (the step before the newest one drew it)
+        self.finished(led)
+        touched = TOUCHED + [("Sketch", True, False)]
+        for _again in range(2):
+            for _step in range(3):  # (Ctrl+Z takes them back together)
+                undo(led, ("Sketch", "Pad", "Fillet", "Body") if _step == 0 else ())
+            self.assertEqual(led.why_not(touched), "")
+            self.assertNotIn("Sketch", led.decision["again"])
+            led.decision = None
+            for _step in range(3):
+                redo(led, ("Sketch", "Pad", "Fillet", "Body") if _step == 2 else ())
+            self.assertEqual(led.why_not(touched), "")
+            led.decision = None
+
+    def test_the_sketch_is_out_of_date_after_the_redo_of_such_a_step(self):
+        led = Ledger()
+        led.opened(True)
+        led.sketch_change("Sketch", "Geometry")
+        led.committed(True, 1)  # (up to date as it was closed, solved only then)
+        self.assertTrue(self.solved(led))
+        undo(led)
+        led.decision = None
+        redo(led)
+        self.assertEqual(led.decision["again"], {"Sketch"})
+
+    def test_what_no_step_holds_still_counts(self):
+        led = Ledger()
+        self.assertFalse(self.solved(led), "no undo step at all")
+        self.drawn(led)
+        self.assertFalse(self.solved(led, name="Other"), "another sketch")
+        led = Ledger()
+        led.opened(True)
+        led.sketch_change("Sketch", "Constraints")
+        led.committed(False, 1, dirty=["Sketch"])
+        self.assertFalse(self.solved(led), "a property the step did not change")
+        led = Ledger()
+        self.drawn(led)
+        led.outside_change()
+        self.assertFalse(self.solved(led), "after a change that was counted")
+        led = Ledger()
+        self.drawn(led)
+        self.finished(led)
+        undo(led)
+        led.decision = None
+        self.assertFalse(self.solved(led), "with something to redo, which would not have it")
+        led = Ledger()
+        led.opened(True)
+        led.sketch_change("Sketch", "Geometry")
+        led.committed(True, 1)
+        undo(led)
+        led.decision = None
+        redo(led)
+        self.assertFalse(self.solved(led), "after a Redo that is not settled")
+        led = Ledger()
+        self.drawn(led)
+        self.finished(led)
+        edit(led)  # (the sketch was up to date as this began, so its Undo leaves it as solved now)
+        self.assertFalse(self.solved(led), "a step that began with the sketch up to date")
 
     def test_sketch_change_outside_an_undo_counts(self):
         led = Ledger()
@@ -553,6 +691,46 @@ class LedgerTest(unittest.TestCase):
 
     def test_no_undo_seen(self):
         self.assertIn("no Undo", Ledger().why_not(TOUCHED))
+
+
+
+class StateTest(unittest.TestCase):
+    def test_an_object_open_in_the_tree_waits_like_any_other(self):
+        for state, waits in (
+            (["Touched"], True), (["Touched", "Expanded"], True), (["Up-to-date", "Expanded"], False),
+            (["Touched", "Invalid"], False), (["Touched", "Error"], False),
+        ):  # fmt: skip
+            self.assertEqual(undo_fast._only_touched(types.SimpleNamespace(State=state)), waits, state)
+
+    def test_an_object_open_in_the_tree_is_up_to_date_like_any_other(self):
+        for state, right in ((["Up-to-date", "Expanded"], True), (["Touched", "Expanded"], False)):
+            doc = types.SimpleNamespace(getObject=lambda name, state=state: types.SimpleNamespace(State=state))
+            self.assertEqual(undo_fast._up_to_date(doc, "Body"), right, state)
+
+
+class OpenedTest(unittest.TestCase):
+    """A design is taken for opened a second time: a new one, when one comes back to it from another design."""
+
+    def setUp(self):
+        self.addCleanup(undo_fast._ledgers.pop, "Design", None)
+        self.led = undo_fast.ledger("Design")
+        edit(self.led)
+        edit(self.led)
+
+    def opened(self, undo, redo):
+        undo_fast._opened(types.SimpleNamespace(Name="Design", UndoCount=undo, RedoCount=redo))
+        return undo_fast.ledger("Design")
+
+    def test_its_steps_can_still_be_undone(self):
+        self.assertIs(self.opened(2, 0), self.led)
+        undo(self.led)
+        self.assertIs(self.opened(1, 1), self.led)
+
+    def test_a_file_that_was_read_starts_afresh(self):
+        self.assertIsNot(self.opened(0, 0), self.led)  # (FreeCAD's list is empty then)
+
+    def test_a_ledger_out_of_step_is_not_kept(self):
+        self.assertIsNot(self.opened(3, 0), self.led)
 
 
 if __name__ == "__main__":

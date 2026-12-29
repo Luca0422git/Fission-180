@@ -58,6 +58,7 @@ _state = {
     "sig": None,
     "at": 0.0,
     "face_areas": (),  # the visible sketches with an area only a face's edges bound
+    "shown": (None, 0.0, (), None),  # (design, when, the names of the sketches that showed, its last change): _shown
     "zoomed": False,  # (a wheel's update is on its way)
 }
 
@@ -254,7 +255,7 @@ def update(force=True, pointer=None):
         from pivy import coin  # noqa: F401  (FreeCAD hands out Coin nodes once pivy is loaded)
 
         if own is None:
-            sketches = gdoc.Document.findObjects("Sketcher::SketchObject")
+            sketches = _shown(gdoc.Document, moment, force)
         else:
             sketches = [found for found in map(gdoc.Document.getObject, own) if found is not None]
         for sketch in sketches:
@@ -299,6 +300,25 @@ def update(force=True, pointer=None):
         if not _state["warned"]:
             _state["warned"] = True
             warn("sketch areas: %s" % exc)
+
+
+def _shown(doc, moment, force):
+    """The sketches to look at: all of them for a click; for a pointer that only moves those that
+    showed a moment ago (FULL_EVERY_S), or longer ago when the design has not changed since. In
+    VR every move looks from another direction, so each looked at every sketch again: 6 ms of
+    every move in a design of many sketches, and then every seventh of a second."""
+    if not force:
+        from . import change_log
+
+        name, when, shown, then = _state["shown"]
+        change = change_log.number(doc, errors=False)
+        if name == doc.Name and (0.0 <= moment - when < FULL_EVERY_S or (change is not None and change == then)):
+            return [found for found in map(doc.getObject, shown) if found is not None]
+    sketches = doc.findObjects("Sketcher::SketchObject")
+    if not force:
+        sketches = [sketch for sketch in sketches if sketch.ViewObject is not None and sketch.ViewObject.Visibility]
+        _state["shown"] = (doc.Name, moment, tuple(sketch.Name for sketch in sketches), change)
+    return sketches
 
 
 def _faces_wanted():
@@ -409,7 +429,7 @@ class _MouseFilter(QtCore.QObject):
 
 def _update_now():
     _state["zoomed"] = False
-    _state["sig"] = None  # (every sketch that shows)
+    _state["sig"], _state["shown"] = None, (None, 0.0, (), None)  # (every sketch that shows)
     update(force=False)
 
 

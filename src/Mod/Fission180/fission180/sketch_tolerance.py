@@ -14,6 +14,8 @@ is known once it has been computed.
 FreeCAD tells of a compute that is about to begin only with a window (Gui::Document sets the hook). Without one (an AI
 app, a command line) the sketches are put right just after the compute that made them looser. No Qt."""
 
+import contextlib
+
 try:
     import FreeCAD as App
 except ImportError:  # (undo_fast's ledger is tested without FreeCAD)
@@ -21,6 +23,7 @@ except ImportError:  # (undo_fast's ledger is tested without FreeCAD)
 
 EXACT = 1e-6
 _own = {}  # {(document, sketch): how loose its own compute left it}
+_alone = []  # the sketches being computed without what is made from them (alone)
 _mending = {}  # design -> names of the sketches before_compute had computed too, until that compute ends
 _observer = {"app": None}
 
@@ -40,9 +43,22 @@ def loosened(sketch):
     return looseness(sketch) > max(EXACT, own * 1.01)
 
 
+@contextlib.contextmanager
+def alone(sketch):
+    """A compute in this block is of `sketch` and nothing made from it: whatever else those steps are made from
+    is looked at when they are computed. (Touched already then, those sketches had their steps built again too.)"""
+    _alone.append(sketch)
+    try:
+        yield
+    finally:
+        _alone.pop()
+
+
 def to_compute(doc):
     """The design's objects that a recompute would compute now."""
-    found = {}
+    found = {s.Name: s for s in _alone if s.Document is doc}
+    if found:
+        return found
     for obj in doc.Objects:
         if "Touched" in obj.State and obj.Name not in found:
             for one in [obj] + list(obj.InListRecursive):

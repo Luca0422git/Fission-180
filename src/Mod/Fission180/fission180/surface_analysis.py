@@ -214,7 +214,8 @@ def is_analysis(obj, kind=None):
 
 
 def analyses(doc, kind=None):
-    return [o for o in doc.Objects if is_analysis(o, kind)]
+    # (FreeCAD's own filter: asked for every deleted object, a walk through a big design is long)
+    return [o for o in doc.findObjects("App::FeaturePython") if is_analysis(o, kind)]
 
 
 def alive(obj):

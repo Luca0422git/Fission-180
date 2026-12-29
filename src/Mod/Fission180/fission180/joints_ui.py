@@ -48,6 +48,7 @@ PICK_PIXELS = 14.0
 HOVER_MS = 30
 ANIMATION_MS = 40
 ANIMATION_SECONDS = 1.8
+STANDS_S = 0.5  # s: a picture that takes longer (contact in a big design, once) holds the playing up
 AXIS_KEYS = {"Rotate": "rotate", "Slide": "slide", "Normal": "rotate"}
 # steps drawn with bodies_gui.StepViewProvider (icon, double-click edits)
 STEP_TYPES = ("Position", "Tangent", "MotionLink", "ContactSet", "MotionStudy")
@@ -753,8 +754,10 @@ class Animator:
         return True
 
     def _tick(self):
+        from . import contact, contact_progress
+
         try:
-            if not self.running:
+            if not self.running or contact_progress.busy():
                 return  # stopped: a tick that was already on its way moves nothing
             if self.joint.Document is None:
                 self.stop()
@@ -764,6 +767,7 @@ class Animator:
             if elapsed >= ANIMATION_SECONDS and not self.loop:
                 self.stop()
                 return
+            now = self.clock()
             joints.apply_placements(self.doc, self.start_places)
             kind = joints.fusion_type(self.joint)
             lim = joints.limits(self.joint) if self.alone else joints.reach_limits(self.joint)
@@ -785,6 +789,10 @@ class Animator:
                     joints.drive_alone(self.joint, angle=angle, slide=slide)
                 else:
                     self._drive(angle, slide)
+            if self.clock() - now > STANDS_S:  # (it goes on from here, not where it would be by now)
+                self.started += self.clock() - now
+        except contact.CalledOff:
+            self.stop()
         except Exception as exc:
             warn("joint animation: %s" % exc)
             self.stop()
@@ -2956,12 +2964,21 @@ class DrivePanel(_JointsPanel):
         kind = joints.fusion_type(self.joint)
         angle = self.angle.value() if kind in core.HAS_ANGLE else None
         slide = self.slide.value() if kind in core.HAS_DISTANCE else None
+        from . import contact
+
         # with contact sets on, the parts stop where they touch (Fusion)
         if self.path is None:
             self.path = joints.loop_path(self.joint)  # (a closed loop: one way there and back)
-        got_angle, got_slide, hit = joints.drive_until_contact(
-            self.joint, angle=angle, slide=slide, path=self.path
-        )
+        called_off = ""
+        try:
+            got_angle, got_slide, hit = joints.drive_until_contact(
+                self.joint, angle=angle, slide=slide, path=self.path
+            )
+        except contact.CalledOff as exc:  # (Cancel: the boxes show where the joint stands)
+            (got_angle, got_slide), hit, called_off = joints.value(self.joint), None, str(exc)
+            angle, slide = got_angle if angle is not None else None, got_slide if slide is not None else None
+            self.angle.set_value(round(got_angle, 6))
+            self.slide.set_value(round(got_slide, 6))
         self.contact = hit
         self._quiet = True
         try:
@@ -2988,10 +3005,8 @@ class DrivePanel(_JointsPanel):
             said = joints.past_limits(self.joint, angle, slide, got)
             mech = getattr(self.path, "mech", None)
             if not said and mech is not None:
-                from . import contact
-
                 said = contact.ignored_text(mech.watch)
-            self.note.setText(said)
+            self.note.setText(called_off or said)
 
     def _fit_slider(self, slider, value, scale):
         """The slider shows `value`, its range widened when the value goes past it (a joint
@@ -3579,13 +3594,7 @@ def has_parts(doc, at_least):
     far: the ASSEMBLE commands ask this to grey themselves when their menu opens, and the VR
     palette twice a second, and listing every part of a 6,000-object design took ~20 ms a
     command (S07-05). The answer is the same."""
-    found = 0
-    for obj in doc.Objects:
-        if joints.is_part(obj):
-            found += 1
-            if found >= at_least:
-                return True
-    return False
+    return joints.have_parts(doc, at_least)
 
 
 class _Command:
@@ -3684,11 +3693,11 @@ class DriveJointsCommand(_Command):
 
     def IsActive(self):
         doc = App.ActiveDocument
-        return doc is not None and any(joints.fusion_type(j) != "rigid" for j in joints.joints(doc))
+        return doc is not None and joints.have_motion(doc)
 
     def run(self):
         doc = App.ActiveDocument
-        if doc is None or not any(joints.fusion_type(j) != "rigid" for j in joints.joints(doc)):
+        if doc is None or not joints.have_motion(doc):
             commands.tell("Make a joint with a motion (Revolute, Slider...) first.")
             return
         _start(DrivePanel)

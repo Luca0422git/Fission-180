@@ -20,6 +20,9 @@ Setup: a 40 x 30 x 10 box made into the component "Bracket"; a body "Free" (150.
      Distance 30, OK: a second body at x 180..200, Free stays.
   G  Save, close, reopen: Bracket:2 is still an instance; Extrude 1 back to 10: both
      follow (12000).
+  H  A new design with a component "Pair" of two boxes that one Move shifted by 5: Paste New, OK;
+     the copy's Move opened in the timeline, X Distance 25, OK: the two boxes of the copy move,
+     Pair stays (until 2026-12-29 the first component's bodies moved with them).
 """
 
 import os
@@ -370,6 +373,81 @@ def g_follows():
     h.check("the instance follows after reopening", c.close(c.volume(copy), 12000))
 
 
+# -- H --------------------------------------------------------------------------------------------
+def h_design():
+    from fission180 import bodies, components, move
+
+    s.new_design("Components2Pair")()
+    pair = components.new_component(c.doc(), "Pair")
+    made = []
+    for i in range(2):
+        body = components.new_body_in(c.doc(), pair, "Box%d" % (i + 1))
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 10, 10, 10
+        box.Placement.Base = V(20 * i, 0, 0)
+        made.append(body)
+    c.doc().recompute()
+    move.build({"bodies": made, "dx": 5.0})
+    c.doc().recompute()
+    h.fit()
+    h.check("two bodies, one Move", len(bodies.solid_bodies(c.doc())) == 2 and len(h_moves("Pair")) == 2)
+
+
+def h_bodies(label):
+    from fission180 import components
+
+    return components.bodies_in(c.doc(), c.part(label))
+
+
+def h_moves(label):
+    """The Move's steps in the bodies of this component."""
+    from fission180 import move
+
+    return [step for body in h_bodies(label) for step in body.Group if move.is_move(step)]
+
+
+def h_select():
+    h.click_empty()
+    t.click_row("Pair")
+
+
+def h_copy():
+    h.press(QtCore.Qt.Key_C, QtCore.Qt.ControlModifier)
+
+
+def h_paste():
+    t.row_menu("Pair", "Paste New")
+
+
+def h_pasted():
+    c.box_is("the copy where Pair is", c.part("Pair (1)"), [5, 0, 0, 35, 10, 10])
+
+
+def h_ok():
+    h.task_button("OK")
+
+
+def h_edit():
+    b.timeline_double_click("Move 3")  # (Pair's are 1 and 2: one of each body)
+
+
+def h_type():
+    p = c.panel()
+    if h.check("the copy's Move opens", getattr(p, "object_type", "") == "bodies", p):
+        h.check("... with the copy's two bodies", p.options["bodies"] == h_bodies("Pair (1)"), p.options["bodies"])
+        c.type_value(p, "dx", "25")
+
+
+def h_ok2():
+    h.task_button("OK")
+
+
+def h_only_the_copy():
+    c.box_is("the copy's boxes moved on by 20", c.part("Pair (1)"), [25, 0, 0, 55, 10, 10])
+    c.box_is("Pair stays where it is", c.part("Pair"), [5, 0, 0, 35, 10, 10])
+    h.shot("H-only-the-copy")
+
+
 h.run(
     "components2_copy",
     t.watched(
@@ -427,6 +505,16 @@ h.run(
             g_type,
             g_ok,
             g_follows,
+            h_design,
+            h_select,
+            h_copy,
+            h_paste,
+            h_pasted,
+            h_ok,
+            h_edit,
+            h_type,
+            h_ok2,
+            h_only_the_copy,
         ]
     ),
     paced_by="state",

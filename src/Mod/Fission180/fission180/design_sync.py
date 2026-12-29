@@ -53,21 +53,50 @@ NAME_KEYS = set(
     "bodies body copy_of created_body curves extent_object extent_object2 feature helpers joint obj "
     "object of part path profiles ref refs screw source start_object step target".split()
 )
+# ... and under these only in the notes of one kind of step ("axis" is "X" or a role in others)
+NAME_KEYS_OF = {
+    "Fission180Hole": {"face", "to", "to_helper", "on_face"},
+    "Fission180Revolve": {"axis", "to"},
+    "Fission180Combine": {"created_component"},
+    "Fission180Hardware": {"hole"},
+}
 LINKED_FILE = "Fission180LinkedFile"  # design_insert.LINKED_FILE
 # the whole text is an object's name, or each text of a list is
 NAME_PROPS = {
     components.OWNER, "Fission180On", "SourceBody", "OtherSourceBodies", "ToolBodies", "FrozenBodies", "Fission180EyeShown",
+    "Fission180FrameOf", "Fission180AutoProjectedOn", "Fission180KeptUnder", "Fission180Derive", "TargetName",
 }  # fmt: skip
+# notes in which every text and every key that is a name is one, "Sketch1.g1/FAC" too: what a step picked and
+# where that was, what went off with a suppressed step and what it was tied to
+ALL_NAMES = {
+    "Fission180AreaIds", "Fission180WholeAreas", "Fission180Picks", "Fission180PickedCurves", "Fission180LinkMemory",
+    "Fission180SuppressInfo", "Fission180SuppressLinks",
+}  # fmt: skip
+# what steps that belong together have in common: the bodies of one Move or Align, the two sides of a boss, a
+# timeline group, the bodies of one base feature. Those of a copy belong together, not with the first ones
+ID_PROPS = ("MoveId", "AlignId", "BossGroup", "Fission180Group", "Fission180BaseId")
+IN_PLACE_MARK = "#"  # ... and while a design is edited in place: the id it has there, "#" and the component's name
 
 
 # -- names, from one design to the other ---------------------------------------------------------
-def _in_json(value, names, named=False):
+def _in_json(value, names, named=False, keys=NAME_KEYS):
     if isinstance(value, str):
         return names.get(value, value) if named else value
     if isinstance(value, list):
-        return [_in_json(v, names, named) for v in value]
+        return [_in_json(v, names, named, keys) for v in value]
     if isinstance(value, dict):
-        return {k: _in_json(v, names, named or k in NAME_KEYS) for k, v in value.items()}
+        return {k: _in_json(v, names, named or k in keys, keys) for k, v in value.items()}
+    return value
+
+
+def _all_names(value, names):
+    if isinstance(value, str):
+        told = (part.partition(".") for part in value.split("|"))  # ("Sketch1.g6/GXTR|Sketch2.g3/GXTR")
+        return "|".join(names.get(head, head) + dot + rest for head, dot, rest in told)
+    if isinstance(value, list):
+        return [_all_names(v, names) for v in value]
+    if isinstance(value, dict):
+        return {_all_names(k, names): _all_names(v, names) for k, v in value.items()}
     return value
 
 
@@ -75,6 +104,8 @@ def rename_text(prop, text, names):
     """The text of a property with the objects it names by their names in the other design."""
     if prop in NAME_PROPS:
         return names.get(text, text)
+    if prop in ID_PROPS:
+        return text.partition(IN_PLACE_MARK)[0]
     if prop == "Frames":  # sketch_places: "Body|Face3|where it stood"
         name, bar, rest = text.partition("|")
         return names.get(name, name) + bar + rest
@@ -87,8 +118,35 @@ def rename_text(prop, text, names):
         data = json.loads(text)
     except ValueError:
         return text
-    new = _in_json(data, names)
+    if prop in ALL_NAMES:
+        new = _all_names(data, names)
+    else:
+        new = _in_json(data, names, keys=NAME_KEYS | NAME_KEYS_OF.get(prop, set()))
     return text if new == data else json.dumps(new, sort_keys=True)
+
+
+def own_ids(doc, made, mark=""):
+    """The copies `made` belong together as their originals do, and not with those: a Move of two bodies in a
+    pasted component moved the first component's two as well when it was edited. An id nothing else here has
+    stays. `mark`: what a new id gets behind the old one (else "@2", the first number nothing has)."""
+    copied = {obj.Name for obj in made}
+    taken, wanted = {prop: set() for prop in ID_PROPS}, []
+    for obj in doc.Objects:
+        for prop in ID_PROPS:
+            text = getattr(obj, prop, "")
+            if isinstance(text, str) and text:
+                taken[prop].add(text) if obj.Name not in copied else wanted.append((obj, prop, text))
+    new = {}
+    for obj, prop, text in wanted:
+        if text not in taken[prop]:
+            continue
+        if (prop, text) not in new:
+            first, number = text.partition("@")[0], 2
+            while not mark and "%s@%d" % (first, number) in taken[prop]:
+                number += 1
+            new[prop, text] = text + mark if mark else "%s@%d" % (first, number)
+            taken[prop].add(new[prop, text])
+        setattr(obj, prop, new[prop, text])
 
 
 def _aimed(obj, prop, names):
@@ -111,6 +169,9 @@ def copy_all(doc, sources):
         raise RuntimeError("its steps could not all be copied")
     names = {one.Name: copied.Name for one, copied in zip(everything, made)}
     aim_notes(made, names)
+    own_ids(doc, made)
+    if everything:
+        _same_order(everything, made, everything[0].Document)
     return [doc.getObject(names[one.Name]) for one in sources], names
 
 
@@ -353,13 +414,15 @@ def copy_in(other, component):
                 outer.removeObject(copied)
             if outer is not component:
                 component.addObject(copied)
+    own_ids(doc, copies, IN_PLACE_MARK + component.Name)
     _same_order(sources, copies, other)
     return names
 
 
 def _same_order(sources, copies, other):
     """The copies come in the timeline as their originals do there (FreeCAD copies what is used
-    first: the order of the steps of several bodies was lost)."""
+    first: the order of the steps of several bodies was lost, and a Move of two bodies pasted as new
+    stood before the second body was made: "Box2 has nothing to move yet", it could not be edited)."""
     from . import timeline_ops
 
     twin = {s.Name: c for s, c in zip(sources, copies)}

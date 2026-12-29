@@ -6,6 +6,9 @@ A plate (60 x 20 x 5). Its sketch opened from the timeline, 60 becomes 80, Finis
 A  Ctrl+Z: 60 again and the plate in view (FreeCAD kept "show the part again" inside the undo
    step it makes as a sketch closes: the plate vanished, its eye closed in the browser).
 B  Ctrl+Y, Ctrl+Z, Ctrl+Y, Ctrl+Z: in view every time.
+F  A rectangle drawn in that sketch with FreeCAD's own tool, Finish Sketch, Ctrl+Z, Ctrl+Y, Ctrl+Z: the
+   sketch follows, and nothing is computed for it (the tool solves the sketch after its undo step is
+   closed: everything on the sketch was built again, 2026-12-29).
 C  A second body made after it, the first sketch edited again: both bodies in view after Ctrl+Z.
 D  The plate hidden with its eye first: the edit and its Ctrl+Z leave it hidden.
 E  A sketch nothing uses yet: Ctrl+Z after Finish Sketch takes the shape back, the sketch stays
@@ -64,6 +67,60 @@ def b_again():
                 (b.volume(), b.in_view()))
 
 
+class Computed:
+    names = []
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+
+def f_draw():
+    b.step("Sketch 1", twice=True)
+    h.settle()
+    b.key("r")
+    h.settle()
+    b.at(-10, -5)
+    h.settle()
+    b.at(5, 4)
+    h.settle()
+    b.button("Finish Sketch")
+    h.settle()
+
+
+def _lines():
+    return App.ActiveDocument.getObject("Sketch").GeometryCount
+
+
+def _made():
+    """The size of every shape in the design."""
+    out = {}
+    for obj in App.ActiveDocument.Objects:
+        shape = getattr(obj, "Shape", None)
+        if shape is not None and not shape.isNull():
+            out[obj.Name] = (round(shape.Volume, 6), round(shape.Length, 6), len(shape.Faces))
+    return out
+
+
+def f_undo():
+    drawn = _lines()  # (how many lines depends on what the clicks snapped to)
+    h.check("F the rectangle is drawn", drawn > 4, drawn)
+    watch, made = Computed(), {drawn: _made()}
+    App.addDocumentObserver(watch)
+    try:
+        for what, act, lines in (("Ctrl+Z", b.undo, 4), ("Ctrl+Y", b.redo, drawn), ("Ctrl+Z again", b.undo, 4)):
+            del Computed.names[:]
+            act()
+            h.check("F %s: the sketch follows" % what, _lines() == lines, _lines())
+            h.check("F %s: nothing is computed" % what, not Computed.names, Computed.names)
+            h.check("F %s: as it was" % what, _made() == made.setdefault(lines, _made()), (_made(), made[lines]))
+    finally:
+        App.removeDocumentObserver(watch)
+    for obj in App.ActiveDocument.Objects:
+        obj.touch()
+    App.ActiveDocument.recompute()
+    h.check("F computed again, everything is the same", _made() == made[4], (_made(), made[4]))
+
+
 def c_second_body():
     b.plane("XY")
     b.key("c")
@@ -120,6 +177,6 @@ def e_undo():
 
 h.run(
     "sketch_undo_keeps_part",
-    [plate, a_edit, a_undo, b_again, c_second_body, c_edit, d_hidden, e_fresh, e_undo],
+    [plate, a_edit, a_undo, b_again, f_draw, f_undo, c_second_body, c_edit, d_hidden, e_fresh, e_undo],
     paced_by="state",
 )

@@ -35,6 +35,8 @@ Paste New copies the source component with every object in it (``doc.copyObject`
 independent component named "<source> (1)".
 """
 
+import contextlib
+
 import FreeCAD as App
 
 from . import bodies, components, log, made_bodies, warn
@@ -507,12 +509,14 @@ def _up_to_date(feature):
 def note_opened(doc):
     """A design was opened: each copy in it that waits for nothing was built from what is there, as FreeCAD takes it
     to be. (None of them knew: the first OK of a dialog built all the copies of the design again.)"""
+    from .undo_fast import _up_to_date as _up_to_date_there
+
     for part in components.of_type(doc, "App::Part"):
         if not is_instance(part):
             continue
         for feature, _body in copy_features(part):
             try:
-                if not getattr(feature.Proxy, "_known", None) and feature.State == ["Up-to-date"]:
+                if not getattr(feature.Proxy, "_known", None) and _up_to_date_there(doc, feature.Name):
                     inputs = _copy_inputs(feature) if not feature.Shape.isNull() else None
                     if inputs is not None:
                         _note_built(feature, inputs)
@@ -905,25 +909,36 @@ def make_instance(source, parent=components.KEEP, placement=None, pattern=None, 
         where = components.container_of(source)  # never an instance inside itself
     if components.made_from(source, where):
         raise ValueError(components.MADE_FROM % (source.Label, where.Label))
-    n = core.next_instance_number(_labels_in_use(source))
-    part = components.new_component(doc, core.instance_label(source.Label, n), where)
-    _mark_instance(part, source, pattern, index)
-    if mirror is not None:
-        bodies.add_prop(part, "App::PropertyVector", ACROSS, "Fission180")
-        setattr(part, ACROSS, App.Vector(mirror).normalize())
-    if is_mirrored(part):
-        part.Label = core.mirror_label(source.Label, _labels_but(part))
-    # (wave 7, components-2) the copy of a subassembly keeps its nested components
-    bodies.add_prop(part, "App::PropertyBool", NESTED, "Fission180")
-    setattr(part, NESTED, True)
-    if pattern is None:
-        wanted = placement if placement is not None else global_placement(source)
-        outer = components._container_placement(where)
-        part.Placement = outer.inverse().multiply(wanted)
-    for body in source_bodies(source):
-        _add_copy(part, body, source, pattern, index)
+    with several(doc):
+        n = core.next_instance_number(_labels_in_use(source))
+        part = components.new_component(doc, core.instance_label(source.Label, n), where)
+        _mark_instance(part, source, pattern, index)
+        if mirror is not None:
+            bodies.add_prop(part, "App::PropertyVector", ACROSS, "Fission180")
+            setattr(part, ACROSS, App.Vector(mirror).normalize())
+        if is_mirrored(part):
+            part.Label = core.mirror_label(source.Label, _labels_but(part))
+        # (wave 7, components-2) the copy of a subassembly keeps its nested components
+        bodies.add_prop(part, "App::PropertyBool", NESTED, "Fission180")
+        setattr(part, NESTED, True)
+        if pattern is None:
+            wanted = placement if placement is not None else global_placement(source)
+            outer = components._container_placement(where)
+            part.Placement = outer.inverse().multiply(wanted)
+        for body in source_bodies(source):
+            _add_copy(part, body, source, pattern, index)
     log("instance %s of %s made" % (part.Label, source.Label))
     return part
+
+
+@contextlib.contextmanager
+def several(doc):
+    """Copies are made in this block, of many bodies perhaps: where the history marker stands and which
+    joints follow their bodies is looked at once, not for each body."""
+    from . import joints, timeline_ops
+
+    with timeline_ops.adding(doc), joints.follow_once(doc):
+        yield
 
 
 def _add_copy(part, body, source, pattern=None, index=0):

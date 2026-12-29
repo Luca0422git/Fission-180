@@ -245,7 +245,11 @@ class LimitDrag:
         if self.path is None or self.path.joint is not joint:
             self.path = joints.loop_path(joint)
         if self.path is not None:
-            self.path.go(angle, slide)  # a closed loop: as far as it reaches
+            from . import contact_progress
+
+            watch = getattr(getattr(self.path, "mech", None), "watch", None)
+            with contact_progress.moving(watch, cancel=False):  # (the mouse button is held)
+                self.path.go(angle, slide)  # a closed loop: as far as it reaches
             return
         part, side = joints.driven_part(joint)
         joints.place_joint(joint, angle, slide, side, part)

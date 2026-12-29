@@ -21,7 +21,7 @@ import time
 import FreeCAD as App
 
 from . import design_units, doc_epoch
-from . import commands, contact, hole_common, joints, joints_drag, joints_ui, log, motion_core
+from . import commands, contact, contact_ahead, contact_progress, hole_common, joints, joints_drag, joints_ui, log, motion_core
 from . import preview, ui_icon_path, warn
 from .bodies_panel import edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
@@ -29,6 +29,7 @@ from .joints_ui import NeedsPick, _JointsPanel, attach_views
 from .taskui import DistanceField
 from .number_box import NumberBox, WholeBox
 
+STANDS_S = 0.5  # a step that takes longer (contact in a big design, once) holds the playing up
 PLAY_MS = 40
 # Save Video: the file chosen (a test answers here instead of Qt's file dialog:
 # SAVE_PICKER[0] = lambda start: path)
@@ -811,6 +812,7 @@ def set_contact(mode):
         return False
     joints_ui._close_step(doc)  # (also when the mode was that already: no name left pending)
     log("contact: %s" % labels[mode])
+    contact_ahead.wake()
     joints_ui._refresh_browser()
     return True
 
@@ -846,7 +848,8 @@ def _study_video_job():
             if not self._alive():
                 raise RuntimeError("the Motion Study was closed")
             # (the view's saveImage renders the scene as the pose left it: nothing to wait for)
-            self.panel._pose(float(step))
+            if not self.panel._pose(float(step)):
+                raise RuntimeError("it was cancelled")
 
         def _restore_view(self):
             if not self._alive():
@@ -881,6 +884,7 @@ class MotionStudyPanel(_JointsPanel):
         self.playing = False
         self.play_started = 0.0
         self.run = self.run_of = None  # contact.StudyRun, and the points it was made for
+        self.posed = 0.0  # the step the parts stand at
         super().__init__(
             doc, "Motion Study" if feature is None else "Edit Motion Study", feature is not None
         )
@@ -1181,7 +1185,15 @@ class MotionStudyPanel(_JointsPanel):
         if self.run is None or self.run_of != key:  # (other points: from the start again)
             self.run = contact.StudyRun(self.doc, json.loads(json.dumps(self.data)), self.start_places)
             self.run_of = key
-        self.run.pose(step)
+        try:
+            self.run.pose(step)
+        except contact.CalledOff as exc:  # (Cancel, while it was found out what is in the way)
+            self._play(False)
+            self._show_step(self.posed)
+            self.note.setText(str(exc))
+            self._copies_follow()
+            return False
+        self.posed = step
         if self.run.hit is not None:
             self.note.setText(
                 "%s and %s touch: the motion stops there (contact is on)."
@@ -1191,6 +1203,14 @@ class MotionStudyPanel(_JointsPanel):
             said = [contact.ignored_text(path.mech.watch) for path, _names in self.run.paths]
             self.note.setText(" ".join(t for t in said if t))
         self._copies_follow()
+        return True
+
+    def _show_step(self, step):
+        self._quiet = True
+        try:
+            self.slider.setValue(int(round(step)))
+        finally:
+            self._quiet = False
 
     def _copies_follow(self):
         """The copies of a moved subassembly (a pattern of fingers) follow it at once: those in
@@ -1230,16 +1250,19 @@ class MotionStudyPanel(_JointsPanel):
             if not self.playing or self._closed:
                 self.timer.stop()
                 return
+            if contact_progress.busy():  # (this timer runs inside the step before it, too)
+                return
             seconds = time.perf_counter() - self.play_started
             step, done = motion_core.study_step(
                 seconds, motion_core.STUDY_STEPS, self.data.get("speed", 1.0), self.data["mode"]
             )
-            self._pose(step)
-            self._quiet = True
-            try:
-                self.slider.setValue(int(round(step)))
-            finally:
-                self._quiet = False
+            began = time.perf_counter()
+            if not self._pose(step):
+                return
+            took = time.perf_counter() - began
+            if took > STANDS_S:  # (it goes on from here, not where it would be by now)
+                self.play_started += took
+            self._show_step(step)
             if done:
                 self._play(False)
         except Exception as exc:
@@ -1376,10 +1399,6 @@ class _Command:
             warn("%s could not start: %s" % (self.text, exc))
 
 
-def _moving_joints(doc):
-    return [j for j in joints.joints(doc) if joints.fusion_type(j) != "rigid"]
-
-
 class MotionLinkCommand(_Command):
     text = "Motion Link"
     tip = (
@@ -1390,11 +1409,11 @@ class MotionLinkCommand(_Command):
 
     def IsActive(self):
         doc = App.ActiveDocument
-        return doc is not None and len(_moving_joints(doc)) >= 2
+        return doc is not None and joints.have_motion(doc, 2)
 
     def run(self):
         doc = App.ActiveDocument
-        if doc is None or len(_moving_joints(doc)) < 2:
+        if doc is None or not joints.have_motion(doc, 2):
             commands.tell("A motion link needs two joints with a motion (Revolute, Slider...).")
             return
         _start(MotionLinkPanel)
@@ -1451,11 +1470,11 @@ class MotionStudyCommand(_Command):
 
     def IsActive(self):
         doc = App.ActiveDocument
-        return doc is not None and bool(_moving_joints(doc))
+        return doc is not None and joints.have_motion(doc)
 
     def run(self):
         doc = App.ActiveDocument
-        if doc is None or not _moving_joints(doc):
+        if doc is None or not joints.have_motion(doc):
             commands.tell("Make a joint with a motion (Revolute, Slider...) first.")
             return
         _start(MotionStudyPanel)

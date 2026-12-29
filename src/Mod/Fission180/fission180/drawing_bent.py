@@ -49,6 +49,10 @@ class _Piece:
         self.matrix = None
         self.d = (-b.x, -b.y, -b.z)  # (seam_lines: the way it is looked at)
 
+    @property
+    def to_paper(self):
+        return self.matrix
+
     def point(self, p):
         q = self.matrix.multVec(V(p))
         return V(q.x, q.y, 0)
@@ -193,29 +197,13 @@ def _place(piece, along, up, shift, lift):
     piece.shift, piece.lift = shift, lift
 
 
-def _box(solids, way):
-    """(lowest, highest) of solids along a way (exact, as TechDraw's AddOptimal)."""
-    import Part
-
-    side = way.cross(V(0, 0, 1) if abs(way.z) < 0.9 else V(1, 0, 0))
-    side.normalize()
-    third = way.cross(side)
-    matrix = App.Matrix(
-        way.x, way.y, way.z, 0, side.x, side.y, side.z, 0, third.x, third.y, third.z, 0, 0, 0, 0, 1
-    )
-    turned = Part.makeCompound(solids).transformed(matrix, True)
-    box = turned.optimalBoundingBox(True, False)
-    return box.XMin, box.XMax
-
-
 def _lay_out(section, pieces, lines):
     """Gives every piece its place in the section's coordinates (as getEdgeByIndex)."""
     along, up = _paper(section, pieces)
     solids = [s for piece in pieces for s in piece.solids]
-    low, high = _box(solids, pieces[0].p)
+    (low, high), (left, right) = depth.spans(solids, (pieces[0].p, pieces[0].t))
     lift = -(low + high) / 2.0
     if not _is_aligned(section):
-        left, right = _box(solids, pieces[0].t)
         for piece in pieces:
             _place(piece, along, up, -(left + right) / 2.0, lift)
         return along, up
@@ -233,7 +221,7 @@ def _lay_out(section, pieces, lines):
         if not piece.solids:
             starts.append(None)
             continue
-        left, right = _box(piece.solids, piece.t)
+        ((left, right), _heights) = depth.spans(piece.solids, (piece.t, piece.p))
         starts.append(cursor - left)
         cursor += right - left
     for piece, start in zip(pieces, starts):
@@ -266,7 +254,7 @@ def cut_faces(section):
         if piece.uncut:
             continue
         for solid in piece.solids:
-            wires = solid.slice(piece.b, piece.n0 + EPS)
+            wires = depth.meets(solid, piece.b, piece.n0 + EPS) and solid.slice(piece.b, piece.n0 + EPS)
             if wires:
                 face = Part.makeFace(wires, "Part::FaceMakerBullseye")
                 faces.extend(piece.shape(face).Faces)
@@ -368,10 +356,10 @@ def hidden_lines(section, lines, whole, mode, value):
     seams, others = [], []
     for piece in pieces:
         if piece.solids:
-            a, b = depth.seam_lines(Part.makeCompound(piece.solids), piece)
-            seams += a.Edges
-            others += b.Edges
-    seams, others = depth._Near(Part.makeCompound(seams)), depth._Near(Part.makeCompound(others))
+            a, b = depth.seam_lines(piece.solids, piece)
+            seams.append(a)
+            others.append(b)
+    seams, others = depth._Near(pieces=seams), depth._Near(pieces=others)
     # (step: how much nearer to one face the second run of a jog lies; a fold lays both flat)
     joints = [
         (a, b, 0.0 if _is_aligned(section) else b.n0 - a.n0)

@@ -143,6 +143,100 @@ def _all_there(doc, where):
     _print(_posts(doc.Other.Shape) == [111, 131], "%s: so has the copy (%s)" % (where, _posts(doc.Other.Shape)))
 
 
+def _kept_in_the_file(folder):
+    """A compiled step that failed with all it holds is not built again at the next opening: it would only fail
+    again. It is tried where it could come out otherwise, and by Compute All."""
+    from fission180 import failed_steps, timeline_ops
+
+    doc = App.newDocument("kept_in_the_file")
+    doc.UndoMode = 1
+    for part in ("", "More"):
+        body = doc.addObject("PartDesign::Body", "%sBody" % part)
+        box = body.newObject("PartDesign::AdditiveBox", "%sBox" % part)
+        box.Length, box.Width, box.Height = 40, 10, 5
+    doc.recompute()
+    fillet = doc.Body.newObject("PartDesign::Fillet", "Round")
+    fillet.Base, fillet.Radius = (doc.Box, ["Edge1"]), 1
+    fillet.recompute()
+    _print(not _red(fillet), "a fillet that fits")
+    tries = []
+    note = failed_steps._note
+
+    def counted(obj):
+        tries.append(obj.Name)
+        note(obj)
+
+    def saved(change=None, computed=True, by=None):
+        """The design changed, saved and opened again; the steps tried while something else in it changes."""
+        nonlocal doc
+        if change is not None:
+            change(doc)
+        if computed:
+            timeline_ops.recompute(doc)
+        path = os.path.join(folder, "kept%d.FCStd" % len(os.listdir(folder)))
+        maker = failed_steps._maker
+        if by:
+            failed_steps._maker = lambda: by
+        try:
+            doc.saveAs(path)
+        finally:
+            failed_steps._maker = maker
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        doc.UndoMode = 1
+
+    def tried(act=None):
+        del tries[:]
+        _ran(doc, act or (lambda: setattr(doc.MoreBox, "Length", float(doc.MoreBox.Length) + 1)))
+        return list(tries)
+
+    def stands(where):
+        said = timeline_ops.problem(doc.Round)
+        _print(_red(doc.Round) and said[0] == "error" and bool(said[1]), "%s: red, with its reason: %s" % (where, said))
+        _print(abs(doc.Body.Shape.Volume - doc.Box.Shape.Volume) < 1e-6, "%s: it adds nothing" % where)
+
+    failed_steps._note = counted
+    try:
+        saved(lambda d: setattr(d.Round, "Radius", 30))
+        _print("Touched" not in doc.Round.State, "opened, it does not wait to be computed: %s" % doc.Round.State)
+        _print(tried() == [], "opened, it is not tried for something else: %s" % tries)
+        stands("opened")
+        saved()
+        _print(tried() == [], "nor after another opening: %s" % tries)
+        stands("opened twice")
+        ran = tried(lambda: [obj.touch() for obj in doc.Objects])
+        _print("Round" in ran, "Compute All tries it: %s" % ran)
+
+        saved()
+        ran = tried(lambda: setattr(doc.Box, "Width", 11))
+        _print("Round" in ran, "it is tried when the step before it changes: %s" % ran)
+        stands("after that")
+        saved(lambda d: setattr(d.Box, "Width", 12), computed=False)
+        ran = tried()
+        _print("Round" in ran, "and where that was saved before it was computed: %s" % ran)
+        saved(lambda d: setattr(d.Round, "Radius", 31), computed=False)
+        ran = tried()
+        _print("Round" in ran, "so for a value of its own: %s" % ran)
+
+        saved()
+        doc.Round.Radius = 32  # (between the two calls that every opening makes)
+        failed_steps.opened(doc)
+        ran = tried()
+        _print("Round" in ran, "a value changed right after the opening counts: %s" % ran)
+        saved(by="another version")
+        _print("Round" in tried(), "a file of another version: it is tried: %s" % tries)
+
+        saved()
+        tried(lambda: setattr(doc.Round, "Radius", 1))
+        _print(not _red(doc.Round), "put right after an opening: no step is red")
+        _print(doc.Body.Shape.Volume < doc.Box.Shape.Volume - 0.1, "and the fillet is there")
+        saved()
+        _print(failed_steps.TRIED not in doc.Meta, "nothing about it is left in the file: %s" % sorted(doc.Meta))
+    finally:
+        failed_steps._note = note
+    App.closeDocument(doc.Name)
+
+
 def _passes_by_itself(doc):
     """The body and its copy follow a last step that failed and gave itself the shape before it."""
     body = doc.addObject("PartDesign::Body", "Hooked")
@@ -354,3 +448,4 @@ def _check(folder):
     _passes_by_itself(doc)
     _nothing_left(doc)
     App.closeDocument(doc.Name)
+    _kept_in_the_file(folder)

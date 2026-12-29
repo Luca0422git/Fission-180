@@ -180,13 +180,22 @@ def _line_sig(info):
     return [info["p1"][0], info["p1"][1], info["p2"][0], info["p2"][1]]
 
 
-def elements(view):
+def elements(view, only=None):
     """[(name, info)] of every edge and vertex of a view (drawing.edge_info), unscaled
-    view coordinates."""
-    from . import drawing_cut
+    view coordinates; only: of one kind ("circle"). They are read once for each drawing TechDraw makes of
+    the view (drawing_drawn): a view of a big design has thousands, and who asks for them asks at every look."""
+    from . import drawing_cut, drawing_drawn
 
-    hatching = drawing_cut.hatch_tags(view)
-    found = []
+    hatching, clip = frozenset(drawing_cut.hatch_tags(view)), drawing.detail_clip(view)
+    drawn = drawing_drawn.of(view)
+    if drawn is None:
+        found = _elements(view, hatching, clip, None)
+    else:
+        found = drawn.keep(("elements", hatching, repr(clip)), lambda: _elements(view, hatching, clip, drawn))
+    return [(name, dict(info)) for name, info in found if only in (None, info["kind"])]
+
+
+def _lines_by_name(view):
     i = 0
     while i < 5000:
         try:
@@ -195,24 +204,37 @@ def elements(view):
             break
         if edge is None:
             break
-        info = drawing.edge_info(view, "Edge%d" % i)
-        if info is not None and hatching:
-            cosmetic = drawing.cosmetic_of(view, "Edge%d" % i)
-            if cosmetic is not None and str(cosmetic.Tag) in hatching:
-                info = None  # (a hatch line is no line of the part)
-        if info is not None and drawing.is_detail_rim(view, edge):
-            info = None  # (a detail's cut rim, under its matting: no line of the part)
-        if info is not None:
-            if info["kind"] == "arc":
-                a = edge.valueAt(edge.FirstParameter)
-                b = edge.valueAt(edge.LastParameter)
-                c = info["center"]
-                info["a0"] = math.degrees(math.atan2(a.y - c[1], a.x - c[0]))
-                info["a1"] = math.degrees(math.atan2(b.y - c[1], b.x - c[0]))
-                m = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
-                info["am"] = math.degrees(math.atan2(m.y - c[1], m.x - c[0]))
-            found.append(("Edge%d" % i, info))
+        yield edge
         i += 1
+
+
+def _elements(view, hatching, clip, drawn):
+    from . import drawing_drawn
+
+    raw = drawing_drawn.lines(view, drawn) if drawn is not None and clip is None else None
+    if raw is None:
+        (to_view, size), edges = (drawing._flat_point, 1.0), _lines_by_name(view)
+    else:
+        (to_view, size), edges = drawing_drawn.seen(drawn), raw[:5000]
+    found = []
+    for i, edge in enumerate(edges):
+        name = "Edge%d" % i
+        try:
+            info = drawing.line_info(view, name, edge, to_view, size)
+        except Exception:
+            continue
+        if hatching:
+            cosmetic = drawing.cosmetic_of(view, name)
+            if cosmetic is not None and str(cosmetic.Tag) in hatching:
+                continue  # (a hatch line is no line of the part)
+        if clip is not None and drawing._on_rim(edge, clip):
+            continue  # (a detail's cut rim, under its matting: no line of the part)
+        if info["kind"] == "arc":
+            first, last, c = edge.FirstParameter, edge.LastParameter, info["center"]
+            for key, at in (("a0", first), ("a1", last), ("am", (first + last) / 2.0)):
+                x, y = to_view(edge.valueAt(at))
+                info[key] = math.degrees(math.atan2(y - c[1], x - c[0]))
+        found.append((name, info))
     i = 0
     while i < 5000:
         try:

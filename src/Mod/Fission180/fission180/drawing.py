@@ -1983,10 +1983,11 @@ def refresh_depth(view):
         return drawing_cut.refresh(view)
     if not is_section(view):
         return False
-    from . import drawing_cut, drawing_depth
+    from . import drawing_cut, drawing_depth, drawing_drawn
 
-    changed = drawing_depth.refresh(view)
-    return drawing_cut.refresh(view) or changed  # (its hatching, its parts left whole)
+    with drawing_drawn.looked_at([view]), drawing_depth.one_look():
+        changed = drawing_depth.refresh(view)
+        return drawing_cut.refresh(view) or changed  # (its hatching, its parts left whole)
 
 
 def _hatch(section):
@@ -2228,11 +2229,9 @@ def _set_shown(view, shown):
 
 
 # ------------------------------------------------------------------ geometry of picks
-def edge_info(view, name):
+def edge_info(view, name, edge=None):
     """What a picked view element is, in view coordinates (unscaled, y up), for
-    drawing_core.infer_dimension: a line, circle, arc, vertex or other curve."""
-    import Part
-
+    drawing_core.infer_dimension: a line, circle, arc, vertex or other curve. edge: view_edge(view, name), when known."""
     try:
         if name.startswith("Vertex"):
             vertex = view_vertex(view, name)
@@ -2240,52 +2239,68 @@ def edge_info(view, name):
             return {"kind": "vertex", "point": (p.x, p.y), "name": name}
         if not name.startswith("Edge"):
             return None
-        edge = view_edge(view, name)
+        edge = view_edge(view, name) if edge is None else edge
     except Exception:
         return None
-    curve = edge.Curve
+    return line_info(view, name, edge, _flat_point, 1.0)
+
+
+def _flat_point(p):
+    return p.x, p.y
+
+
+def line_info(view, name, edge, to_view, size):
+    """edge_info of a line of a view; to_view, size: where its points are in the view and how long 1 mm of it
+    is there (drawing_drawn.seen)."""
+    import Part
+
+    from . import shape_read
+
+    curve = shape_read.of("Curve", "Edge")(edge)
     if isinstance(curve, (Part.Line, Part.LineSegment)) or curve.__class__.__name__ == "Line":
-        a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
-        return {"kind": "line", "p1": (a.x, a.y), "p2": (b.x, b.y), "name": name}
+        corners = shape_read.of("Vertexes")(edge)
+        return {"kind": "line", "p1": to_view(corners[0].Point), "p2": to_view(corners[-1].Point), "name": name}
     if isinstance(curve, Part.Circle):
-        c = curve.Center
         from . import drawing_rounds
 
-        if not drawing_rounds.real(view, name, curve.Radius):
+        radius = curve.Radius * size
+        if not drawing_rounds.real(view, name, radius):
             return {"kind": "curve", "name": name}  # (a free curve TechDraw took for a circle)
-        full = edge.isClosed() or abs(edge.Length - 2 * math.pi * curve.Radius) < 1e-6
+        full = edge.isClosed() or abs(edge.Length * size - 2 * math.pi * radius) < 1e-6
         return {
             "kind": "circle" if full else "arc",
-            "center": (c.x, c.y),
-            "radius": curve.Radius,
+            "center": to_view(curve.Center),
+            "radius": radius,
             "name": name,
         }
-    ends = _straight_ends(edge)
+    ends = _straight_ends(edge, size)
     if ends is not None:
-        return {"kind": "line", "p1": ends[0], "p2": ends[1], "name": name}
+        return {"kind": "line", "p1": to_view(ends[0]), "p2": to_view(ends[1]), "name": name}
     return {"kind": "curve", "name": name}
 
 
-def _straight_ends(edge):
-    """((x, y), (x, y)) of a spline that is a straight line, or None. A circle seen from the side
+def _straight_ends(edge, size=1.0):
+    """The two ends of a spline that is a straight line, or None (size: how long 1 mm of it is in the view). A circle seen from the side
     (every end face of a turned part, a hole's rim in a section) comes from TechDraw as such a
     spline; TechDraw itself measures it as a line, but here it was a "curve" that nothing could
     be dimensioned to (parity round, the drawing of a bearing housing, 2026-12-22)."""
     try:
-        if len(edge.Vertexes) < 2:
+        corners = edge.Vertexes
+        if len(corners) < 2:
             return None
-        a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+        a, b = corners[0].Point, corners[-1].Point
         chord = b - a
-        if chord.Length < 1e-6 or abs(edge.Length - chord.Length) > 1e-5 * max(1.0, chord.Length):
+        long = chord.Length * size
+        if long < 1e-6 or abs(edge.Length * size - long) > 1e-5 * max(1.0, long):
             return None
         first, last = edge.FirstParameter, edge.LastParameter
         for k in (0.2, 0.4, 0.6, 0.8):
             off = edge.valueAt(first + (last - first) * k) - a
-            if off.cross(chord).Length > 1e-4 * chord.Length:
+            if off.cross(chord).Length * size > 1e-4 * chord.Length:
                 return None
     except Exception:
         return None
-    return (a.x, a.y), (b.x, b.y)
+    return a, b
 
 
 def center_vertex(view, center, tol=1e-4):
@@ -4373,6 +4388,13 @@ def _refresh_configurations(page):
 def refresh(page):
     """After the design changed: the bodies a Full Assembly drawing shows, title block,
     parts list, centre marks. True when anything changed."""
+    from . import drawing_drawn
+
+    with drawing_drawn.looked_at(all_views(page)):
+        return _refresh(page)
+
+
+def _refresh(page):
     changed = False
     try:
         changed |= follow_assembly(page)
@@ -4952,8 +4974,14 @@ def is_detail_rim(view, edge, scaled=False, tol=1e-3):
     hidden under its white matting on the sheet: not a line of the part. It was offered
     to clicks and to centre marks (a centre mark of 9.09 on a detail of 9, a dimension
     of 18.18)."""
+    clip = detail_clip(view, scaled)
+    return clip is not None and _on_rim(edge, clip, tol)
+
+
+def detail_clip(view, scaled=False):
+    """The boundary TechDraw cuts a detail view at, for _on_rim; None for any other view."""
     if getattr(view, "TypeId", "") != DETAIL:
-        return False
+        return None
     try:
         r = _value(view.Radius) * ((scale_of(view) or 1.0) if scaled else 1.0)
         square = (
@@ -4963,8 +4991,8 @@ def is_detail_rim(view, edge, scaled=False, tol=1e-3):
             != 0
         )
     except Exception:
-        return False
-    return _on_rim(edge, {"r": r, "square": square}, tol)
+        return None
+    return {"r": r, "square": square}
 
 
 def _on_rim(edge, clip, tol=1e-3):

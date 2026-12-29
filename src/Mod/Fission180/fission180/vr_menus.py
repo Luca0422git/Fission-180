@@ -79,7 +79,7 @@ of a frame or a callback: it is reported once, VR keeps running.
 
 import time
 
-from . import log, ribbon_config as cfg, vr_menus_core as core, warn
+from . import log, ribbon_config as cfg, vr_menus_core as core, vr_paint, warn
 from .compat import QtCore, QtGui
 
 PANELS = None  # tests: a module with a Panel class (contract C5); None: fission180.vr_panels
@@ -90,6 +90,13 @@ PIN_MENU = "vr palette pin"
 MENU = "vr menu"
 REFRESH_S = 0.5  # how often an open menu re-reads what is greyed / ticked / open
 PAINT_EVERY_S = 0.04  # a panel is painted again at most this often (a stick or a drag moving)
+# The headset's frame waits while a picture is painted, and a whole palette with a long drop-down open takes
+# longer than a frame (17 ms on a PC, on the Quest several frames): only what changed is painted again, and a
+# picture that is new comes in over a few frames (Luca, 2026-12-29: "Everything gets choppy when those drop
+# downs are open").
+NEW_A_FRAME = 4  # tools (or groups) painted per frame while a new picture comes in
+ASK_A_FRAME = 4  # tools asked per frame whether they are greyed or ticked (REFRESH_S)
+TILE_PX = 288  # the palette's pictures go to the graphics card in pieces of about this size
 APPLY_EVERY_S = 0.05  # a slider being dragged: VR reads its settings again at most this often
 _WARNED = set()
 # QUEST HOOKS (fission180/quest_shell.py sets them on the Quest; a PC keeps these): the quick-
@@ -100,6 +107,7 @@ QUICK = core.QUICK
 LEAVE_OUT = None
 # QUEST HOOK (as LEAVE_OUT): what the View page leaves out (what only moves the 3D view's camera)
 LEAVE_OUT_VIEW = None
+POINTER, CAPTION = ("pointer",), ("caption",)  # the palette's passing parts (PaletteUI._parts)
 VIEW_CLASS = "Gui::View3DInventor"  # (a tab VR can show: a design's 3D view)
 
 
@@ -296,13 +304,6 @@ def _flags(*flags):
     return out
 
 
-def _clear(painter, w, h):
-    painter.save()
-    painter.setCompositionMode(QtGui.QPainter.CompositionMode_Source)
-    painter.fillRect(QtCore.QRectF(0, 0, w, h), QtCore.Qt.transparent)
-    painter.restore()
-
-
 class _Command:
     """A ribbon entry and what it runs: resolved as the ribbon resolves it."""
 
@@ -401,7 +402,8 @@ class MenusLayer:
         if look != self.look:
             # the look or the green-screen colour changed: painted again in the new colours
             self.look = look
-            self.palette.dirty = self.menu.dirty = True
+            self.palette.new_colours()
+            self.menu.dirty = True
         which = _safely("which panel is open", _open_name, ctx)
         _safely("palette", self.palette.update, ctx, which == "y")
         _safely("menu", self.menu.update, ctx, which == "menu")
@@ -448,9 +450,17 @@ class PaletteUI:
         self.frame = core.PALETTE_FRAME  # fixed in the left controller's space
         self.hover = None
         self.pressed = None
-        self.dirty = True
+        self.dirty = True  # something on it may look otherwise than its picture (_paint_changed finds what)
         self.checked_at = 0.0
         self.painted_at = None
+        # per panel's name: what its picture shows, {part: (how it looks, its place)}; no entry: nothing painted yet
+        self.drawn = {}
+        self.fan_of = None  # the group the fan's picture is of
+        self.coming_in = False  # a new picture is not complete yet: some more of it every frame
+        self.old_colours = set()  # the panels whose whole picture has to be painted again at once
+        self.places = {}  # {part: its place} (_place)
+        self.asking = []  # the tools still to be asked whether they are greyed (_ask)
+        self.busy = False  # (a command was running when they were begun)
 
     # -- building --
     def _read_tab(self):
@@ -517,7 +527,7 @@ class PaletteUI:
     def _panel(self, module, name, parent, radius):
         """A panel for the arcs out to radius (their centre: the middle of its left edge)."""
         w, h = core.panel_size(radius)
-        panel = module.Panel(name, w, h, parent, core.PX_PER_M)
+        panel = module.Panel(name, w, h, parent, core.PX_PER_M, tile_px=TILE_PX)
         panel.visible = False
         panel.on_hover = lambda x, y: _safely("palette", self._hover, h, x, y)
         panel.on_press = lambda b, x, y: _safely("palette", self._press, h, b, x, y)
@@ -547,6 +557,15 @@ class PaletteUI:
         self.palette = None
         self.signature = None
         self.shown = False
+        self.drawn, self.places, self.asking = {}, {}, []
+        self.old_colours = set()
+        self.fan_of = None
+        self.coming_in = False
+
+    def new_colours(self):
+        """The look changed: its pictures are painted again, each in one go when it shows next."""
+        self.old_colours = set(self.drawn)
+        self.dirty = True
 
     # -- every frame --
     def update(self, ctx, want):
@@ -585,7 +604,9 @@ class PaletteUI:
                 self._hide()
                 self._open(ctx)
                 return
-            self._refresh_states()
+            self.busy = _busy()
+            self.asking = self._shown_commands()
+        self._ask()
         self._show(_now(ctx))
 
     def _open(self, ctx):
@@ -601,7 +622,9 @@ class PaletteUI:
         self.fan.set_pose(core.palette_panel_pose(self.frame, self.palette.max_radius()))
         self.shown = True
         self.checked_at = time.monotonic()
-        self._refresh_states()
+        self.busy = _busy()
+        self.asking = self._shown_commands()
+        self._ask(len(self.asking))
         self.dirty = True
         self.painted_at = None
         self._show(_now(ctx))
@@ -611,6 +634,7 @@ class PaletteUI:
         self.laser_on.clear()
         self.right_pressed = None
         self.shown = False
+        self.asking = []
         for panel in (self.base, self.fan):
             if panel is not None:
                 panel.visible = False
@@ -620,35 +644,39 @@ class PaletteUI:
             self.palette.pointer = None
         self.hover = self.pressed = None
 
-    def _refresh_states(self):
-        busy = _busy()
-        changed = False
-        for command in self.tools:
-            changed = command.refresh(busy) or changed
-        if self.palette.fanned is not None:
-            for command in self.items[self.palette.fanned]:
-                changed = command.refresh(busy) or changed
-        if changed:
-            self.dirty = True
+    def _shown_commands(self):
+        fanned = self.palette.fanned
+        return self.tools + (self.items[fanned] if fanned is not None else [])
+
+    def _ask(self, count=ASK_A_FRAME):
+        """The next few tools: greyed? ticked? (All of them at once took a frame of its own.)"""
+        now, self.asking = self.asking[:count], self.asking[count:]
+        for command in now:
+            if command.refresh(self.busy):
+                self.dirty = True
+
+    def settled(self):
+        """Its picture is complete and says how the tools are now (tests)."""
+        return not (self.shown and (self.dirty or self.asking))
 
     def _show(self, now=None):
-        """The panel for now (with or without a group fanned out) shown, and painted again when
-        anything on it changed: at most every PAINT_EVERY_S while the stick moves (a picture is
-        a few milliseconds), at once when the other panel shows."""
+        """The panel for now (with or without a group fanned out) shown, and painted again where
+        anything on it changed: at most every PAINT_EVERY_S while the stick moves, at once when the
+        other panel shows, and every frame until a new picture is complete."""
         fanned = self.palette.fanned is not None
         visible, hidden = (self.fan, self.base) if fanned else (self.base, self.fan)
         if hidden.visible:
             hidden.visible = False
-        swapped = not visible.visible
+        swapped = not visible.visible or (fanned and self.fan_of != self.palette.fanned)
         if swapped:
             visible.visible = True
             self.dirty = True
         now = time.monotonic() if now is None else now
-        due = swapped or self.painted_at is None or not (0.0 <= now - self.painted_at < PAINT_EVERY_S)
+        due = (swapped or self.coming_in or self.painted_at is None
+               or not (0.0 <= now - self.painted_at < PAINT_EVERY_S))
         if self.dirty and due:
-            self.dirty = False
             self.painted_at = now
-            visible.paint(self._paint)
+            self.coming_in = self.dirty = self._paint_changed(visible)
 
     # -- the laser --
     def _target(self, height, x, y):
@@ -883,6 +911,7 @@ class PaletteUI:
                 busy = _busy()
                 for command in self.items[self.palette.fanned]:
                     command.refresh(busy)
+            self.asking = []
             self.dirty = True
             _buzz(ctx, 0.4)
             return
@@ -901,9 +930,131 @@ class PaletteUI:
         _later(command.label, command.run)
 
     # -- painting --
-    def _paint(self, painter, w, h):
-        """The arcs (the centre: the middle of the picture's left edge)."""
-        _clear(painter, w, h)
+    def _parts(self):
+        """What the palette shows now, in the order it is drawn: [(part, how it looks)]. A part that looks
+        the same is the same pixels (in the look's colours: new_colours)."""
+        layout, highlight, fanned = self.palette.layout, self.palette.highlight, self.palette.fanned
+        out = []
+        for slot in layout.tools.slots:
+            command, part = self.tools[slot.index], ("tool", slot.index)
+            out.append((part, (highlight == part, command.enabled, command.checked)))
+        for slot in layout.groups.slots:
+            part = ("group", slot.index)
+            out.append((part, (fanned == slot.index, highlight == part)))
+        if fanned is not None:
+            for slot in self.palette.fan().slots:
+                if slot.kind == "item":
+                    command, part = self.items[fanned][slot.index], ("item", fanned, slot.index)
+                    out.append((part, (highlight == part, command.enabled, command.checked)))
+        if self.palette.pointer is not None:  # where the stick points
+            ring = self.palette.pointer_ring()
+            inside = layout.groups.r1 if ring is not layout.tools else 0.0
+            out.append((POINTER, (self.palette.pointer, ring.r0, inside)))
+        name = self.palette.label(highlight) if highlight else ""
+        if name:  # the name of what is highlighted, in the middle
+            out.append((CAPTION, name))
+        return out
+
+    def _slot(self, part):
+        """(the ring, the slot) of a tool, a group or a fanned-out tool."""
+        layout = self.palette.layout
+        ring = {"tool": layout.tools, "group": layout.groups}.get(part[0]) or self.palette.fans[part[1]]
+        return ring, self.palette.slot(part)
+
+    def _place(self, part, look, h):
+        """The pixels (QRegion, of a picture h high) the part is drawn in: its shape with a little round it, not
+        the box round that, which its neighbours reach into (they would be painted again with it)."""
+        s, cy = core.PX_PER_M, h / 2.0
+        if part == POINTER:
+            box = _pointer_path(s, cy, look[1], look[2], look[0]).boundingRect().adjusted(-3, -3, 3, 3)
+            return QtGui.QRegion(box.toAlignedRect())
+        if part == CAPTION:
+            box = _caption_box(s, cy, self.palette.layout.tools.r0, look)
+            return QtGui.QRegion() if box is None else QtGui.QRegion(box[1].adjusted(-3, -3, 3, 3).toAlignedRect())
+        place = self.places.get((part, h))
+        if place is None:
+            ring, slot = self._slot(part)
+            room = 2.0 / s  # (its line is drawn thick when it is lit: 1.75 pixels beyond its edge, and that lies
+            turn = room / ring.r0  # 1 mm within r0 and r1)
+            path = _sector_path(s, cy, ring.r0 - room, ring.r1 + room, slot.lo - turn, slot.hi + turn)
+            place = QtGui.QRegion(path.toFillPolygon().toPolygon())
+            if part[0] != "group":
+                x, y = core.at(ring.mid, slot.centre)
+                half = core.ICON_M * s * 0.65 + 1.0  # (the icon and its tick's dot)
+                box = QtCore.QRectF(x * s - half, cy - y * s - half, 2 * half, 2 * half)
+                place = place.united(QtGui.QRegion(box.toAlignedRect()))
+            if part[0] == "item":
+                for lit in (False, True):
+                    place = place.united(_radial_region(s, cy, ring.r1 + 0.004, slot.centre, self.command(part), lit))
+            self.places[(part, h)] = place
+        return place
+
+    def _paint_changed(self, panel):
+        """The parts that look otherwise than in the panel's picture painted again, a few per frame: what
+        is lit now first (what was lit goes out a frame later), then those new to it. True when there are more."""
+        height = panel.size_px[1]
+        parts = self._parts()
+        whole, under = False, None
+        if panel is self.fan and self.fan_of != self.palette.fanned:
+            # another group fanned out: it begins as the picture without, which is what was seen till now
+            self.fan_of = self.palette.fanned
+            self.old_colours.discard(panel.name)  # (nothing of its last picture is kept)
+            under, lift = self.base.image, (height - self.base.size_px[1]) // 2
+            before = self.drawn.get(self.base.name, {}) if under is not None else {}
+            drawn = {part: (look, place.translated(0, lift)) for part, (look, place) in before.items()}
+            whole = True
+            if self.base.name in self.old_colours:
+                drawn, under = {}, None
+        else:
+            drawn = self.drawn.get(panel.name)
+            if drawn is None or panel.image is None:
+                drawn, whole = {}, True
+        at_once = panel.name in self.old_colours
+        if at_once:
+            self.old_colours.discard(panel.name)
+            drawn, whole, under = {}, True, None
+        now, places = {}, []
+        changed = [(part, look) for part, look in parts if part not in drawn or drawn[part][0] != look]
+        passing = [entry for entry in changed if entry[0] in (POINTER, CAPTION)]
+        others = [entry for entry in changed if entry[0] not in (POINTER, CAPTION)]
+        others.sort(key=lambda entry: (entry[0] != self.palette.highlight, entry[0] not in drawn))
+        count = len(others)
+        if not at_once:
+            # (a new picture comes in by several at once, else one a frame: that is what the laser waits for)
+            count = NEW_A_FRAME if any(part not in drawn for part, _look in others) else 1
+        for part, look in others[:count] + passing:
+            was = drawn.get(part)
+            now[part] = (look, self._place(part, look, height))
+            places.append(now[part][1])
+            if was is not None:
+                places.append(was[1])
+        shown = {part for part, _look in parts}
+        places += [place for part, (_look, place) in drawn.items() if part not in shown]
+        after = {part: now.get(part) or drawn[part] for part, _look in parts if part in now or part in drawn}
+
+        def paint(painter, w, h):
+            if whole:
+                vr_paint.clear(painter, w, h)
+                if under is not None:
+                    painter.drawImage(0, lift, under)
+                painter.setClipRegion(vr_paint.region_of(places, w, h))
+                vr_paint.clear(painter, w, h)
+            self._paint(painter, h, after)
+
+        more = len(others) > count
+        if not (whole or places):
+            return more
+        done = panel.paint(paint) if whole else panel.paint(paint, places)
+        if done is False:
+            self.drawn.pop(panel.name, None)
+            return False
+        self.drawn[panel.name] = after
+        return more
+
+    def _paint(self, painter, h, parts):
+        """The parts {part: (how it looks, its place)} where the painter's clip lets something of them
+        through (the arcs' centre: the middle of the picture's left edge)."""
+        wanted = vr_paint.in_clip(painter)
         painter.save()
         try:
             painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
@@ -911,46 +1062,33 @@ class PaletteUI:
             s = core.PX_PER_M
             cy = h / 2.0
             c = _colours()
-            layout = self.palette.layout
-            highlight = self.palette.highlight
-            fanned = self.palette.fanned
-            # the tools
-            for slot in layout.tools.slots:
-                command = self.tools[slot.index]
-                lit = highlight == ("tool", slot.index)
-                _sector(painter, s, cy, layout.tools.r0, layout.tools.r1, slot, c, lit)
-                _icon_at(painter, s, cy, layout.tools.mid, slot.centre, command)
-            # the groups
-            for slot in layout.groups.slots:
-                lit = fanned == slot.index or highlight == ("group", slot.index)
-                fill = _alpha(c["accent"], 0.85) if fanned == slot.index else None
-                _sector(painter, s, cy, layout.groups.r0, layout.groups.r1, slot, c, lit, fill=fill,
-                        base=c.get("header", c["chrome"]))
-                _arc_text(painter, s, cy, layout.groups.mid, slot, slot.label, c["text"])
-            # the group fanned out
-            if fanned is not None:
-                fan = self.palette.fan()
-                for slot in fan.slots:
-                    if slot.kind != "item":
-                        continue
-                    command = self.items[fanned][slot.index]
-                    lit = highlight == ("item", fanned, slot.index)
-                    _sector(painter, s, cy, fan.r0, fan.r1, slot, c, lit)
-                    _icon_at(painter, s, cy, fan.mid, slot.centre, command)
-                    _radial_text(painter, s, cy, fan.r1 + 0.004, slot.centre, command, c, lit)
-            # where the stick points: a marker just inside the ring it walks
-            if self.palette.pointer is not None:
-                ring = self.palette.pointer_ring()
-                inside = layout.groups.r1 if ring is not layout.tools else 0.0
-                _pointer(painter, s, cy, ring.r0, inside, self.palette.pointer, c)
-            # the name of what is highlighted, in the middle
-            _caption(painter, s, cy, layout.tools.r0, self.palette.label(highlight) if highlight else "", c)
+            for part, (look, place) in parts.items():
+                if not wanted(place):
+                    continue
+                if part == POINTER:
+                    _pointer(painter, _pointer_path(s, cy, look[1], look[2], look[0]), c)
+                    continue
+                if part == CAPTION:
+                    _caption(painter, _caption_box(s, cy, self.palette.layout.tools.r0, look), look, c)
+                    continue
+                ring, slot = self._slot(part)
+                if part[0] == "group":
+                    fill = _alpha(c["accent"], 0.85) if look[0] else None
+                    _sector(painter, s, cy, ring.r0, ring.r1, slot, c, look[0] or look[1], fill=fill,
+                            base=c.get("header", c["chrome"]))
+                    _arc_text(painter, s, cy, ring.mid, slot, slot.label, c["text"])
+                    continue
+                command, lit = self.command(part), look[0]
+                _sector(painter, s, cy, ring.r0, ring.r1, slot, c, lit)
+                _icon_at(painter, s, cy, ring.mid, slot.centre, command)
+                if part[0] == "item":
+                    _radial_text(painter, s, cy, ring.r1 + 0.004, slot.centre, command, c, lit)
         finally:
             painter.restore()
 
     def _paint_pin(self, painter, w, h):
         """The pin menu: its one button on the menus' ground (as the ≡ menu's)."""
-        _clear(painter, w, h)
+        vr_paint.clear(painter, w, h)
         painter.save()
         try:
             painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
@@ -1046,7 +1184,7 @@ def _mix(a, b, t):
                         int(a.blue() + (b.blue() - a.blue()) * t))
 
 
-def _pointer(painter, s, cy, ring_r0, inside_r, angle, c):
+def _pointer_path(s, cy, ring_r0, inside_r, angle):
     """Where the stick points: a small triangle just inside the ring it walks, its tip at the
     ring (Luca: "There has to be some sort of indication where the thumbstick is pointing")."""
     import math
@@ -1067,6 +1205,10 @@ def _pointer(painter, s, cy, ring_r0, inside_r, angle, c):
     path.lineTo(point(base, half))
     path.lineTo(point(base, -half))
     path.closeSubpath()
+    return path
+
+
+def _pointer(painter, path, c):
     painter.save()
     painter.setBrush(c["accent"])
     painter.setPen(QtGui.QPen(c.get("text", QtGui.QColor("#ffffff")), 1.5))
@@ -1151,19 +1293,44 @@ def _name_lines(metrics, name, width):
     return [metrics.elidedText(line, QtCore.Qt.ElideRight, width) for line in lines]
 
 
+_LABELS = {}  # (_radial_label: as many as there are tools, in one or two fonts)
+
+
+def _radial_label(s, command, lit):
+    """A fanned-out tool's name: (its font, the metrics, its lines, the step between them, its box round
+    the spot it is written from, before it is turned)."""
+    font = _font(core.SMALL_TEXT_PX, bold=lit)
+    key = (command.label, font.key(), s)
+    found = _LABELS.get(key)
+    if found is None:
+        metrics = QtGui.QFontMetricsF(font)
+        lines = _name_lines(metrics, command.label, core.FAN_LABEL_M * s - 8)
+        step = metrics.height() * 0.95
+        tall = metrics.height() + step * (len(lines) - 1) + 4
+        box = QtCore.QRectF(-2, -tall / 2.0, max(metrics.horizontalAdvance(line) for line in lines) + 10, tall)
+        found = _LABELS[key] = (font, metrics, lines, step, box)
+    return found
+
+
+def _radial_region(s, cy, radius, angle, command, lit):
+    """The pixels its name lies in (_radial_text), a little more."""
+    import math
+
+    turned = QtGui.QTransform()
+    turned.translate(radius * s * math.cos(angle), cy - radius * s * math.sin(angle))
+    turned.rotate(-math.degrees(angle))
+    box = _radial_label(s, command, lit)[4].adjusted(-2, -2, 2, 2)
+    return QtGui.QRegion(turned.map(QtGui.QPolygonF(box)).toPolygon())
+
+
 def _radial_text(painter, s, cy, radius, angle, command, c, lit):
     """A fanned-out tool's name, written outwards from its icon (a long one in two lines)."""
     import math
 
-    font = _font(core.SMALL_TEXT_PX, bold=lit)
-    metrics = QtGui.QFontMetricsF(font)
-    lines = _name_lines(metrics, command.label, core.FAN_LABEL_M * s - 8)
-    step = metrics.height() * 0.95
+    font, metrics, lines, step, box = _radial_label(s, command, lit)
     painter.save()
     painter.translate(radius * s * math.cos(angle), cy - radius * s * math.sin(angle))
     painter.rotate(-math.degrees(angle))
-    tall = metrics.height() + step * (len(lines) - 1) + 4
-    box = QtCore.QRectF(-2, -tall / 2.0, max(metrics.horizontalAdvance(line) for line in lines) + 10, tall)
     painter.setPen(QtCore.Qt.NoPen)
     painter.setBrush(_alpha(c["hover"] if lit else c["chrome"], 0.85))
     painter.drawRoundedRect(box, 4, 4)
@@ -1173,23 +1340,29 @@ def _radial_text(painter, s, cy, radius, angle, command, c, lit):
         painter.drawText(QtCore.QPointF(3, box.top() + 2 + metrics.ascent() + step * i), line)
     painter.restore()
 
-def _caption(painter, s, cy, inner_radius, text, c):
-    """The highlighted thing's name in the hole of the arcs, right of the controller."""
-    if not text:
-        return
+
+def _caption_box(s, cy, inner_radius, text):
+    """(the rectangle the name is written in, its box round it, the font, the flags), None: no room."""
     left = 0.035 * s
     right = (inner_radius - 0.008) * s
     if right - left < 40:
-        return
+        return None
     rect = QtCore.QRectF(left, cy - 0.03 * s, right - left, 0.06 * s)
     font = _font(core.TEXT_PX + 2, bold=True)
+    flags = _flags(QtCore.Qt.AlignCenter, QtCore.Qt.TextWordWrap)
+    return rect, QtGui.QFontMetricsF(font).boundingRect(rect, flags, text).adjusted(-8, -5, 8, 5), font, flags
+
+
+def _caption(painter, box, text, c):
+    """The highlighted thing's name in the hole of the arcs, right of the controller."""
+    if box is None:
+        return
+    rect, bound, font, flags = box
     painter.save()
     painter.setFont(font)
-    flags = _flags(QtCore.Qt.AlignCenter, QtCore.Qt.TextWordWrap)
-    bound = painter.boundingRect(rect, flags, text)
     painter.setPen(QtCore.Qt.NoPen)
     painter.setBrush(_alpha(c["chrome"], 0.9))
-    painter.drawRoundedRect(bound.adjusted(-8, -5, 8, 5), 6, 6)
+    painter.drawRoundedRect(bound, 6, 6)
     painter.setPen(c["text"])
     painter.drawText(rect, flags, text)
     painter.restore()
@@ -1232,7 +1405,8 @@ class MenuUI:
         self.applied_at = None
         self.read_at = 0.0
         self.painted_at = None
-        self.dirty = True
+        self.dirty = True  # anything on it may have changed: painted again as a whole
+        self.touched = []  # only these places changed (QRectF: the button the laser left and the one it is on)
 
     def destroy(self):
         self._drop_panel()
@@ -1531,7 +1705,7 @@ class MenuUI:
         if self.panel is not None and self.panel_size == size:
             return
         self._drop_panel()
-        self.panel = _panels().Panel(MENU, size[0], size[1], ctx.room.left, core.PX_PER_M)
+        self.panel = _panels().Panel(MENU, size[0], size[1], ctx.room.left, core.PX_PER_M, tile_px=TILE_PX)
         self.panel_size = size
         self.panel.on_hover = lambda x, y: _safely("menu", self._hover, x, y)
         self.panel.on_press = lambda b, x, y: _safely("menu", self._press, b, x, y)
@@ -1563,13 +1737,14 @@ class MenuUI:
     def _paint_now(self, now):
         """Painted again when anything on it changed, at most every PAINT_EVERY_S (a slider being
         dragged changes it every frame; the picture is a few milliseconds)."""
-        if not self.dirty or self.panel is None:
+        if not (self.dirty or self.touched) or self.panel is None:
             return
         if self.painted_at is not None and 0.0 <= now - self.painted_at < PAINT_EVERY_S:
             return
-        self.dirty = False
+        places = None if self.dirty else self.touched
+        self.dirty, self.touched = False, []
         self.painted_at = now
-        self.panel.paint(self._paint)
+        self.panel.paint(self._paint, places)
 
     def _stick(self, ctx):
         """The VR page: the left stick left / right nudges the slider the laser last touched."""
@@ -1622,16 +1797,26 @@ class MenuUI:
             return
         button = self._button(x, y)
         action = button.action if button is not None else None
-        if action != self.hover:
-            self.hover = action
-            self.dirty = True
+        self._light(action)
         if button is not None and button.kind == "slider":
             self._focus(button.action[1])
 
+    def _light(self, action):
+        """The button the laser is on (None: none): it and the one before are painted again."""
+        if action == self.hover:
+            return
+        for button in self.model.buttons if self.model is not None else ():
+            if button.action in (self.hover, action):
+                self.touched.append(self._button_box(button).adjusted(-3, -3, 3, 3))
+        self.hover = action
+
+    def _button_box(self, button):
+        x, y, w, h = button.rect
+        s = core.PX_PER_M
+        return QtCore.QRectF(x * s, y * s, w * s, h * s)
+
     def _leave(self):
-        if self.hover is not None:
-            self.hover = None
-            self.dirty = True
+        self._light(None)
         self.pressed = None
         self.dragging = None
 
@@ -1838,12 +2023,13 @@ class MenuUI:
 
     # -- painting --
     def _paint(self, painter, w, h):
-        _clear(painter, w, h)
+        vr_paint.clear(painter, w, h)
         painter.save()
         try:
             painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
             painter.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
             s = w / float(self.model.width)
+            wanted = vr_paint.in_clip(painter)
             c = _colours()
             painter.setPen(QtGui.QPen(c["line"], 1.5))
             painter.setBrush(_alpha(c.get("menu", c["chrome"]), 0.96))
@@ -1858,7 +2044,8 @@ class MenuUI:
                 painter.drawText(QtCore.QRectF(x * s + 4, y * s, bw * s - 4, bh * s),
                                  QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
             for button in self.model.buttons:
-                _menu_button(painter, s, button, c, button.action == self.hover, self._icon_for(button))
+                if wanted(self._button_box(button).adjusted(-3, -3, 3, 3)):
+                    _menu_button(painter, s, button, c, button.action == self.hover, self._icon_for(button))
             if self.model.scroll_limit and isinstance(self.model, core.Menu):
                 _scroll_marks(painter, s, self.model, c)
             if isinstance(self.model, core.VrMenu):

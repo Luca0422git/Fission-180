@@ -418,8 +418,9 @@ def build(kind, options, feature=None, name=None):
     made = copies(feature)
     for part in made[count:]:
         components.remove(doc, part, _top=False)
-    for index in range(len(made), count):
-        instances.make_instance(source, pattern=feature, index=index)
+    with instances.several(doc):
+        for index in range(len(made), count):
+            instances.make_instance(source, pattern=feature, index=index)
     if kind == "mirror":
         _set_plane(feature, options)
     log("%s of %s: %d copies" % (pattern.TITLES[kind], source.Label, count))
@@ -520,8 +521,9 @@ def match_copies(obj):
         return False
     for part in made[count:]:
         components.remove(doc, part, _top=False)
-    for index in range(len(made), count):
-        instances.make_instance(source, pattern=obj, index=index)
+    with instances.several(doc):
+        for index in range(len(made), count):
+            instances.make_instance(source, pattern=obj, index=index)
     log("%s of %s follows its quantity: %d copies" % (obj.Label, source.Label, count))
     return True
 

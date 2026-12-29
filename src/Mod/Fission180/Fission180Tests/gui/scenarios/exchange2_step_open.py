@@ -21,6 +21,9 @@ P5  An IGES file (written by Fission 180's IGES export of two boxes): the solids
 P6  A SAT file: refused, (it has a cylinder) the message says why and to save STEP; no
     design is made.
 P7  A broken STEP file: refused with the reason; no design is left behind.
+P7b robot.step while its window says how far it is (the time it waits before it shows is over at
+    once here): a click on Cancel at the next part: it is said, no design and no window is left, the
+    title and the tabs are as before; Ctrl+O again opens all of it, the same bodies as in P1.
 P8  The Data Panel: Upload robot.step (it is copied into the project folder and listed as
     "robot.step"); double-click it: a new design with the robot's components; right-click
     it > Insert into Current Design: the robot comes in as one component "robot" (the
@@ -31,12 +34,13 @@ import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 
 from Fission180Tests.gui import exchange_steps as x
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import insert_steps as i
 from Fission180Tests.gui import timeline_input as t
+from Fission180Tests.gui import widget_input as wi
 
 s = {}
 
@@ -68,6 +72,7 @@ def p1_check():
     h.check("P1 it is named after the file", doc is not None and doc.Label == "robot", doc.Label)
     h.check("P1 it is not saved yet (Ctrl+S asks where)", doc is not None and not doc.FileName)
     x.check_robot("P1")
+    s["bodies"] = _bodies(doc)
     for label, colour in (("Base", x.BLUE), ("Wheel", x.RED), ("Wheel:2", x.RED)):
         body = x.body_of(label)
         h.check(
@@ -260,6 +265,72 @@ def p7_check():
     h.new_errors()
 
 
+# -- P7b
+def _bodies(doc):
+    """The solid bodies of a design: how many, and their volumes."""
+    return sorted(round(o.Shape.Volume, 3) for o in doc.Objects if o.TypeId == "PartDesign::Body")
+
+
+def _front():
+    """What the window shows: its title, the tabs, the design in front."""
+    main = Gui.getMainWindow()
+    tabs = [w.windowTitle() for w in main.findChild(QtWidgets.QMdiArea).subWindowList()]
+    return main.windowTitle(), tabs, App.ActiveDocument and App.ActiveDocument.Name
+
+
+def p7b_open():
+    from fission180 import export, progress_window
+
+    s["seen"], s["real"] = [], (progress_window.ProgressWindow.tell, export.PUMP_S)
+
+    def tell(window, text):
+        s["real"][0](window, text)
+        window.show_at = 0.0  # (it takes a moment to show: that is over)
+        button = window.dialog.findChild(QtWidgets.QPushButton)
+        s["seen"].append((text, window.dialog.isVisible()))
+        if window.dialog.isVisible() and not window.dialog.wasCanceled():
+            wi.click(button)
+
+    progress_window.ProgressWindow.tell, export.PUMP_S = tell, 0.0
+    s["docs"], s["front"] = set(App.listDocuments()), _front()
+    x.use_open_file(s["robot"])
+    ctrl_o()
+
+
+p7b_open.done = lambda: any(up for _text, up in s["seen"]) and not _working()
+p7b_open.done_what = "the import to stop"
+
+
+def _working():
+    from fission180 import progress_window
+
+    return progress_window.working()
+
+
+def p7b_stopped():
+    from fission180 import export, progress_window
+
+    progress_window.ProgressWindow.tell, export.PUMP_S = s["real"]
+    h.check("P7b the window said what is done", all(t.startswith("Opening robot: ") for t, _up in s["seen"]), s["seen"])
+    h.check("P7b it stopped at the click", [up for _t, up in s["seen"]] == [False, True], s["seen"])
+    h.check("P7b no design left behind", set(App.listDocuments()) == s["docs"], App.listDocuments())
+    h.check("P7b the title, the tabs and the design in front as before", _front() == s["front"], (_front(), s["front"]))
+    h.check("P7b Fission 180 says so", "Stopped: the file was not opened." in x.told(), x.told())
+    h.check("P7b no window left", not h.popups(), h.popups())
+    ctrl_o()
+
+
+def p7b_again():
+    doc = App.ActiveDocument
+    h.check("P7b opened again: a new design", len(set(App.listDocuments()) - s["docs"]) == 1, App.listDocuments())
+    x.check_robot("P7b")
+    h.check("P7b the same bodies as the first time", _bodies(doc) == s["bodies"] != [], (_bodies(doc), s["bodies"]))
+    Gui.getDocument(doc.Name).Modified = False
+    App.closeDocument(doc.Name)
+    x.use_open_file(None)
+    h.new_errors()
+
+
 # -- P8 ----------------------------------------------------------------------------------------
 FILES = "User parameter:BaseApp/Preferences/Mod/Fission180/Files"
 
@@ -368,6 +439,9 @@ h.run(
         p6_sat,
         p6_check,
         p7_check,
+        p7b_open,
+        p7b_stopped,
+        p7b_again,
         p8_upload,
         p8_click_upload,
         p8_open,

@@ -29,7 +29,7 @@ step; the move after it is its own.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import busy, commands, components, instances, log, ui_icon_path, warn
+from . import busy, commands, components, doc_opened, instances, log, stray_tools, ui_icon_path, warn
 from . import transactions
 from .compat import QtCore
 
@@ -532,5 +532,6 @@ COMMANDS = {
 
 try:
     instances.install_watch()
+    doc_opened.on_opened(stray_tools.tell)
 except Exception as _exc:  # never let an import fail the commands
     warn("instances watch unavailable: %s" % _exc)
