@@ -21,6 +21,7 @@ ELSEWHERE = {
     "femsolver": "Simulation is left out", "feminout": "Simulation is left out",
     "scipy": "Simulation is left out (Injection Molding, Shape Optimization, Electronics Cooling), and Generative Design",
     "vtk": "only Shape Optimization and Generative Design ask it, and they are left out (see scipy)",
+    "matplotlib": "tried, where a study's results are read: Simulation is left out",
     "Path": "Manufacture is left out", "PathScripts": "Manufacture is left out", "ocl": "Manufacture is left out",
     "opencamlib": "Manufacture is left out",
     "PIL": "the simulation report's pictures", "OCC": "tried first, else FreeCAD's Part",
