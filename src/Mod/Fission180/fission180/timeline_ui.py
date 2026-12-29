@@ -1442,12 +1442,16 @@ class TimelineWidget(QtWidgets.QWidget):
 
     def _dress(self, button, item, look=None):
         """The button of a step looks as the step is now."""
+        icon = ui_icon(item.icon)
+        drawn = getattr(button, "_drawn", None)
+        if drawn is not None and drawn[1] is icon and drawn[0] == item:
+            return  # (the step reads as it did: its look need not be put together; every step, after each change)
         look = look or self._look(item)
+        button._drawn = item, icon
         before = getattr(button, "_look", None)
         if before == look:
             return
         button._look = look
-        icon = ui_icon(item.icon)
         if item.state == "rolled_back" or item.suppressed:
             # Greyed-out icon, like steps after Fusion's marker or switched off.
             icon = QtGui.QIcon(icon.pixmap(ICON, ICON, QtGui.QIcon.Disabled))

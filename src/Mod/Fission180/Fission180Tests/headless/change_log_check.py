@@ -551,6 +551,53 @@ def _panel_rows():
     del app
 
 
+def _step_buttons():
+    """A step's button is dressed again only when the step says something else or the icons are others."""
+    import dataclasses
+    import types
+
+    from fission180 import timeline_core, timeline_ui
+    from fission180.compat import QtGui, QtWidgets
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    real = next(c for c in vars(timeline_ui).values() if isinstance(c, type) and "_dress_row" in vars(c))
+    asked, icons, was = [], {}, timeline_ui.ui_icon
+    bar = types.SimpleNamespace(_look=lambda item: asked.append(item.name) or real._look(item))
+
+    def icon(name):
+        if name not in icons:
+            picture = QtGui.QPixmap(8, 8)
+            picture.fill(QtGui.QColor("red"))
+            icons[name] = QtGui.QIcon(picture)
+        return icons[name]
+
+    item = timeline_core.Item(
+        0, "Pad", "Pad", "PartDesign::Pad", "extrude", "Extrude 1", "Extrude 1", None, True, "done"
+    )  # fmt: skip
+    button = QtWidgets.QToolButton()
+
+    def dressed(what, step, want, state="done", tip="Extrude 1"):
+        asked.clear()
+        real._dress(bar, button, step)
+        shown = button.property("state"), button.toolTip().split("\n")[0]
+        _say((len(asked), shown) == (want, (state, tip)), "a step's button: " + what, (asked, shown))
+
+    timeline_ui.ui_icon = icon
+    try:
+        dressed("new", item, 1)
+        dressed("read again, the same", dataclasses.replace(item), 0)
+        dressed("after the marker", dataclasses.replace(item, state="rolled_back"), 1, "rolled_back")
+        dressed("... and before it again", dataclasses.replace(item), 1)
+        foot = dataclasses.replace(item, display="Foot", title="Foot")
+        dressed("another name", foot, 1, tip="Foot")
+        icons.clear()
+        dressed("other icons", foot, 1, tip="Foot")
+        _say(button.icon().cacheKey() == icon(item.icon).cacheKey(), "... are shown")
+    finally:
+        timeline_ui.ui_icon = was
+    del app
+
+
 def _follows_selection(rows, tree, kinds):
     """The rows chosen are those of what the 3D view has selected, whoever chose it and whatever became of the rows;
     a tick with nothing new asks no row at all."""
@@ -614,6 +661,7 @@ def main():
     try:
         _looks()
         _panel_rows()
+        _step_buttons()
         _run()
         _numbers()
         _after_ok()
