@@ -32,10 +32,13 @@ class FailedSteps(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"failed steps done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 45, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 78, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"failed steps BAD (.*)", self.output), [])
+
+    def test_an_empty_body_is_no_error(self):
+        self.assertNotIn("Tip shape is empty", self.output)
 
 
 if __name__ == "__main__":

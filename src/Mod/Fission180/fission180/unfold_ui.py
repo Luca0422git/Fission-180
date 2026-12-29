@@ -16,7 +16,7 @@ Metal) and the view provider they share.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, log, sheetmetal, sheetmetal_flat, taskui, ui_icon_path, warn
+from . import bodies, commands, failed_steps, log, sheetmetal, sheetmetal_flat, taskui, ui_icon_path, warn
 from . import sheetmetal_unfold as unfolder
 from .compat import QtWidgets
 from .unfold_panel import SheetPanel, bend_face, planar_face
@@ -171,7 +171,7 @@ class UnfoldPanel(SheetPanel):
         self.show_preview(True)
         state = list(self.target.State)
         if "Invalid" in state or "Error" in state:
-            self.say("⚠ " + self.target.getStatusString())
+            self.say("⚠ " + failed_steps.why(self.target))
         else:
             self.say("")
             self.info.setText(unfolder.bends_text(self.target.BendCount) + " laid flat.")

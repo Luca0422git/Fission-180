@@ -237,6 +237,33 @@ def _looked_at(doc):
     _print(not same(text % b"2.5", (text % b"2.5").replace(b"on", b"off")), "a word that changed")
 
 
+def _names(doc):
+    """The names of a sketch's dimensions, without those of every other sketch."""
+    import Sketcher
+
+    from fission180 import sketch_dimension_names as sdn
+
+    sketches = [doc.addObject("Sketcher::SketchObject", "Named%d" % i) for i in range(3)]
+    for sketch in sketches:
+        sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 5), False)
+        sketch.addConstraint(Sketcher.Constraint("Radius", 0, 5))
+    whole = {s.Name: sdn.doc_names(doc)[s.Name] for s in sketches}
+    _print([sdn.names(s) for s in sketches] == [whole[s.Name] for s in sketches], "before any is kept")
+    for sketch in sketches:
+        sdn.keep(sketch)
+    whole = {s.Name: sdn.doc_names(doc)[s.Name] for s in sketches}
+    _print(len({n for w in whole.values() for n in w.values()}) == 3, "each has its own", whole)
+    with Counted(sdn, "doc_names") as every, Counted(sdn, "feature_numbers") as steps:
+        again = {s.Name: sdn.names(s) for s in sketches}
+        kept = [sdn.keep(s) for s in sketches]
+    _print(every.n == 0 and steps.n == 0, "asked again: no other sketch is read", (every.n, steps.n))
+    _print(again == whole and not any(kept), "the same names")
+    one = sketches[1]
+    one.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 0, 3, 0.0))
+    _print(sdn.names(one) == sdn.doc_names(doc)[one.Name], "a new dimension: the design's next number")
+    _print(sdn.keep(one) and len(set(sdn.names(one).values())) == 2, "kept", sdn.names(one))
+
+
 def main():
     doc, body = _design()
     name = _faces(body)
@@ -244,6 +271,7 @@ def main():
     sketch = _create(doc, body, name)
     _place(doc, body, sketch)
     _looked_at(doc)
+    _names(doc)
     from fission180 import bodies
 
     title = doc.Name
