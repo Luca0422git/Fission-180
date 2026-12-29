@@ -100,6 +100,171 @@ def eyes():
     App.closeDocument(doc.Name)
 
 
+def red():
+    """A design with a step in error: an undo beside it builds nothing, one under it does."""
+    from fission180 import components, undo_fast
+
+    doc = App.newDocument("Red")
+    doc.UndoMode = 1
+    root = components.new_component(doc, "Lid")
+    good, bad = (components.new_body_in(doc, root, name) for name in ("Plate", "Knob"))
+    box = good.newObject("PartDesign::AdditiveBox", "Box")
+    knob = bad.newObject("PartDesign::AdditiveBox", "KnobBox")
+    doc.recompute()
+    fillet = bad.newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base = (knob, ["Edge1"])
+    fillet.Radius = 2
+
+    def settled():
+        doc.recompute()
+        for obj in doc.Objects:  # (as timeline_ops.settle leaves it: the step in error waits for a change)
+            obj.purgeTouched()
+
+    def edit(what, change):
+        with step(doc, what):
+            change()
+            settled()
+
+    def back(tool, what, fast):
+        before = dict(undo_fast.stats)
+        getattr(doc, tool)()
+        took = undo_fast.settle_without_rebuild(doc)
+        _print(took == fast and undo_fast.stats["skipped"] - before["skipped"] == int(fast),
+               "%s %s: %s" % (tool, what, "nothing built again" if fast else "built again"), took)  # fmt: skip
+        if not took:
+            settled()
+
+    settled()
+    edit("the fillet too large", lambda: setattr(fillet, "Radius", 60))
+    _print("Invalid" in fillet.State, "the fillet is in error", fillet.State)
+    edit("the plate longer", lambda: setattr(box, "Length", 25))
+    back("undo", "beside a step in error", True)
+    _print(box.Length.Value == 10 and abs(good.Shape.Volume - 1000) < 1e-6, "...and the plate is as it was")
+    _print("Invalid" in fillet.State, "...and the fillet is still in error")
+    back("redo", "beside a step in error", True)
+    _print(abs(good.Shape.Volume - 2500) < 1e-6, "...and the plate is longer again")
+    edit("the knob under the fillet longer", lambda: setattr(knob, "Length", 25))
+    back("undo", "under a step in error", False)
+    back("undo", "older than one that was built again", False)
+    back("undo", "what broke the fillet", False)
+    _print("Invalid" not in fillet.State and fillet.Radius.Value == 2, "...and the fillet is right again", fillet.State)
+    back("redo", "what broke the fillet", False)
+    _print("Invalid" in fillet.State, "...and it is in error again", fillet.State)
+    App.closeDocument(doc.Name)
+
+
+def new_body():
+    """The undo and the redo of a new body build nothing again."""
+    from fission180 import undo_fast
+
+    doc = App.newDocument("NewBody")
+    doc.UndoMode = 1
+    old = doc.addObject("PartDesign::Body", "Old")
+    old.newObject("PartDesign::AdditiveBox", "OldBox")
+    assembly = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    doc.recompute()
+    assembly.touch()  # (FreeCAD leaves what holds the joints marked as changed at times)
+    with step(doc, "new body"):
+        body = doc.addObject("PartDesign::Body", "New")
+        body.newObject("PartDesign::AdditiveBox", "NewBox")
+        doc.recompute()
+    want = _looks(doc)
+    for tool in ("undo", "redo", "undo", "redo"):
+        before = undo_fast.stats["skipped"]
+        getattr(doc, tool)()
+        fast = undo_fast.settle_without_rebuild(doc)
+        _print(fast and undo_fast.stats["skipped"] == before + 1, "%s a new body: nothing built again" % tool, undo_fast.touched(doc))
+    _print(_looks(doc) == want, "...and it is as it was", _differ(_looks(doc), want))
+    App.closeDocument(doc.Name)
+
+
+def out_of_date_before():
+    """Something was out of date before the change (a file saved so): its undo computes only that again."""
+    from fission180 import undo_fast
+
+    doc = App.newDocument("Stale")
+    doc.UndoMode = 1
+    made = []
+    for name in ("Plate", "Knob"):
+        body = doc.addObject("PartDesign::Body", name)
+        made.append((body, body.newObject("PartDesign::AdditiveBox", name + "Box")))
+    doc.recompute()
+    (plate, box), (knob, knob_box) = made
+    knob_box.Length = 30  # (not computed)
+    with step(doc, "the plate longer"):
+        box.Length = 25
+        doc.recompute()
+
+    class Built:
+        names = []
+
+        def slotRecomputedObject(self, obj):
+            self.names.append(obj.Name)
+
+    built = Built()
+    App.addDocumentObserver(built)
+    try:
+        for tool, volume in (("undo", 1000), ("redo", 2500), ("undo", 1000)):
+            before = undo_fast.stats["skipped"]
+            del built.names[:]
+            getattr(doc, tool)()
+            fast = undo_fast.settle_without_rebuild(doc)
+            _print(fast and undo_fast.stats["skipped"] == before + 1, "%s, something was out of date: no rebuild" % tool)
+            _print(not {"Plate", "PlateBox"} & set(built.names), "...the plate is not built again", built.names)
+            _print(abs(plate.Shape.Volume - volume) < 1e-6, "...it is as it was", plate.Shape.Volume)
+            _print(abs(knob.Shape.Volume - 3000) < 1e-6, "...and what was out of date is right", knob.Shape.Volume)
+            left = [o.Name for o in doc.Objects if "Touched" in o.State or "Invalid" in o.State]
+            _print(not left, "...and nothing is left to compute", left)
+    finally:
+        App.removeDocumentObserver(built)
+        App.closeDocument(doc.Name)
+
+
+def lying():
+    """An undo asks only the sketches and planes it can have reached to lie on their faces again."""
+    from fission180 import undo_fast
+
+    doc = App.newDocument("Lying")
+    doc.UndoMode = 1
+    made = []
+    for i in range(6):
+        body = doc.addObject("PartDesign::Body", "Part%d" % i)
+        box = body.newObject("PartDesign::AdditiveBox", "Box%d" % i)
+        doc.recompute()
+        sketch = body.newObject("Sketcher::SketchObject", "On%d" % i)
+        sketch.AttachmentSupport = [(box, "Face6")]
+        sketch.MapMode = "FlatFace"
+        made.append((box, sketch))
+    doc.recompute()
+
+    with step(doc, "first"):
+        made[0][0].Height = 14
+        doc.recompute()
+    with step(doc, "higher"):
+        made[2][0].Height = 25
+        doc.recompute()
+    asked = []
+
+    class Quiet(set):
+        def add(self, key):
+            asked.append(key[1])
+            set.add(self, key)
+
+    was, undo_fast._quiet = undo_fast._quiet, Quiet()
+    try:
+        doc.undo()
+        _print(set(asked) == {"On2"}, "only the sketch on the part that changed is placed again", asked)
+        _print(abs(made[2][1].Placement.Base.z - 10) < 1e-9, "...and it lies on its face", made[2][1].Placement)
+        del asked[:]
+        doc.undo()
+        _print(set(asked) == {"On0"} and abs(made[0][1].Placement.Base.z - 10) < 1e-9, "the undo before that: its own sketch", asked)
+        doc.redo()
+        _print(abs(made[0][1].Placement.Base.z - 14) < 1e-9, "a redo: the sketch lies on its face", made[0][1].Placement)
+    finally:
+        undo_fast._quiet = was
+        App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import joints, undo_fast
     from fission180.ai import headless
@@ -144,4 +309,8 @@ def main():
     finally:
         App.closeDocument(doc.Name)
     eyes()
+    red()
+    new_body()
+    out_of_date_before()
+    lying()
     print("\nundo joint check done %d" % _count[0], flush=True)

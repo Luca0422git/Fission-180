@@ -277,9 +277,14 @@ def sync():
                 ft.load(warn)
                 SESSIONS[doc.Name] = Session(draft)
                 log("Form workspace open in %s" % doc.Label)
-        _show_tab(doc is not None and doc.Name in SESSIONS)
-        _refresh_browser()
-        _refresh_timeline()
+        inside = doc is not None and doc.Name in SESSIONS
+        _show_tab(inside)
+        if inside or _WATCH.get("inside") is not False:
+            # (every undo and every other tab comes here: without a form, now and the last time,
+            # the two show what they showed; 1.2 s in an assembly of 2500 objects)
+            _refresh_browser()
+            _refresh_timeline()
+        _WATCH["inside"] = inside
     except Exception as exc:
         warn("Form workspace: %s" % exc)
 

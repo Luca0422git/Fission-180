@@ -1997,6 +1997,12 @@ def _compared(first, second):
 
 # -- recovery copies ----
 RETRY_MS = 10000  # a recovery copy put off because a command runs is tried again after this
+# A big design's copy holds the window for seconds: it waits until the person has not moved the mouse or
+# changed anything for PAUSE_MS, WAIT_MOST seconds at the most (2026-12-28: it came in the middle of an Undo).
+PAUSE_MS = 2500
+WAIT_MOST = 120.0
+SLOW = 0.4  # seconds
+BIG = 500  # objects: a design whose copy is taken to be slow before one was written
 
 
 class Recovery:
@@ -2017,6 +2023,8 @@ class Recovery:
         self.written = 0  # copies written this session (tests read it)
         self._copied = {}  # design name -> self._epoch() when its last copy was written
         self._own_moves = 0  # doc_epoch moves made by writing the copies themselves
+        self._took = {}  # design name -> how long its last copy took
+        self._waits = None  # (since when a copy waits for a pause, what _hands() was then)
         self.kept = False  # this session's copies stay for the next start (keep_copies)
 
     def start(self):
@@ -2056,8 +2064,32 @@ class Recovery:
             return False
         return False
 
+    def _hands(self):
+        """What moves while a person works: the pointer, the mouse buttons, the designs."""
+        from . import doc_epoch
+
+        at = QtGui.QCursor.pos()
+        return at.x(), at.y(), QtWidgets.QApplication.mouseButtons(), doc_epoch.value()
+
+    def _waits_for_pause(self):
+        """True: a slow copy is put off for a moment, the person is at work."""
+        slow = any(
+            self._took.get(name, SLOW if len(doc.Objects) > BIG else 0.0) >= SLOW
+            for name, doc in App.listDocuments().items()
+        )
+        now, hands = time.monotonic(), self._hands()
+        since, before = self._waits or (now, None)
+        if not slow or hands == before or now - since >= WAIT_MOST:
+            self._waits = None
+            return False
+        self._waits = (since, hands)
+        self.again.start(PAUSE_MS)
+        return True
+
     def tick(self):
         try:
+            if self.timer.isActive() and self._waits_for_pause():
+                return
             if self.save_all(forced=False) == -1 and self.timer.isActive():
                 self.again.start(min(RETRY_MS, self.timer.interval()))
         except Exception as exc:
@@ -2140,12 +2172,13 @@ class Recovery:
             os.makedirs(self.folder, exist_ok=True)
             from . import doc_epoch
 
-            before = doc_epoch.value()
+            before, began = doc_epoch.value(), time.monotonic()
             try:
                 design_save.write_copy(doc, tmp, doc.FileName)  # (whole, or it raises)
             finally:
                 # (nothing in a design changes while FreeCAD writes it: only its save signals)
                 self._own_moves += doc_epoch.value() - before
+                self._took[doc.Name] = time.monotonic() - began
             os_files.replace_file(tmp, copy)
             self._sidecar(key, doc)
             self.written += 1

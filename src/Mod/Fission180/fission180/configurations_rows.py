@@ -20,7 +20,7 @@ import tempfile
 
 import FreeCAD as App
 
-from . import bodies, configurations as conf, export, log, material, os_files, warn
+from . import bodies, configurations as conf, design_save, export, log, material, os_files, warn
 from . import configurations_core as core
 
 HERE = [False]  # (tests: True never starts a second program)
@@ -135,7 +135,7 @@ class Check:
         for folder in (where, self._folder):
             self._copy = derive_core.copy_name(folder, os.path.basename(self._folder)[-8:])
             try:
-                doc.saveCopy(self._copy)
+                design_save.save_copy(doc, self._copy)
             except Exception:  # (a folder that cannot be written)
                 pass
             if os.path.isfile(self._copy):

@@ -960,8 +960,10 @@ def _nothing_left(obj):
         if not obj.isDerivedFrom("PartDesign::Feature"):
             return False
         base = getattr(obj, "BaseFeature", None)
-        if base is None or obj.Shape.Faces:  # (Unstitch leaves the solid's faces as surfaces)
+        # (counted, not listed: a list makes an object of each face, 2 ms for each step of a
+        # design of 480; Unstitch leaves the solid's faces as surfaces)
+        if base is None or obj.Shape.countElement("Face"):
             return False
-        return bool(base.Shape.Solids) and "Touched" not in obj.State
+        return bool(base.Shape.countElement("Solid")) and "Touched" not in obj.State
     except Exception:
         return False

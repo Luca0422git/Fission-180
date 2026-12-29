@@ -16,8 +16,9 @@ property); a sensor on it puts ours back before the redraw. The light look keeps
 dark lines. Never lets an exception out.
 """
 
-from . import warn
+from . import change_log, warn
 
+_PAINTED = change_log.Kept(errors=False)  # the sketches that have their colour since they last changed
 NODES = ("LineMaterial", "PointMaterial")
 DARK = 0.3  # brightest channel of a line colour that cannot be seen on the dark view
 _STATE = {"on": False, "observer": None, "gui_observer": None, "sensors": {}, "pending": set(), "armed": False}
@@ -159,7 +160,8 @@ def _run():
             if getattr(doc, "Restoring", False) or getattr(doc, "Recomputing", False):
                 schedule(doc)
                 continue
-            for sketch in doc.findObjects("Sketcher::SketchObject"):
+            # (a colour FreeCAD writes over ours is put right by the sensor: _changed)
+            for sketch in _PAINTED.due(doc, doc.findObjects("Sketcher::SketchObject")):
                 paint(sketch)
     except Exception as exc:
         warn("sketch lines: %s" % exc)
@@ -168,6 +170,7 @@ def _run():
 def repaint_all():
     """Every sketch of every design again, at once (the look was switched; or a save in Neon
     Lights draws its preview picture in the Dark colours right after this)."""
+    _PAINTED.forget()
     _STATE["pending"].update(_open_names())
     armed, _STATE["armed"] = _STATE["armed"], True
     _run()
@@ -219,6 +222,7 @@ class _GuiWatch:
     def slotResetEdit(self, vobj):
         """Finish Sketch: FreeCAD shows the finished sketch's own display again."""
         try:
+            _PAINTED.forget(vobj.Object.Document.Name, [vobj.Object.Name])
             schedule(vobj.Object.Document)
         except Exception:
             pass

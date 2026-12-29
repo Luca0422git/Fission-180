@@ -992,6 +992,8 @@ class TimelineWidget(QtWidgets.QWidget):
             if key is not None and not self._gate.ready(key):
                 self._sync_selection()
                 return
+            if key is not None and key == self._gate.key and _doc() is not None:
+                ops.look_again(_doc())  # (nothing was told: only the look every few seconds)
             self.refresh()
         except Exception as exc:
             _remember("info", "timeline poll: %s" % exc)

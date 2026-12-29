@@ -1319,7 +1319,7 @@ def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old=
         appearance_draw.update(step, [], "")
         return
     groups, text = _patterns(whole, per_face, mapped, see_through, old)
-    appearance_draw.update(step, groups, (shape_id.of(shape), len(shape.Faces), text))
+    appearance_draw.update(step, groups, (shape_id.of(shape), shape.countElement("Face"), text))
 
 
 def sync(doc):

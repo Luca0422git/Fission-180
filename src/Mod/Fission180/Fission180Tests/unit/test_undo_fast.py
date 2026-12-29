@@ -47,6 +47,25 @@ class LedgerTest(unittest.TestCase):
         undo(led)
         self.assertIn("outside a transaction", led.why_not(TOUCHED))
 
+    def test_a_step_in_error_all_along_is_no_reason(self):
+        led = Ledger()
+        led.opened(True, failed=["Pipe"])
+        led.committed(True, 1, ["Pipe"])
+        self.assertTrue(led.undone(0, ["Pipe"])["ok"])
+        self.assertTrue(led.redone(1, ["Pipe"])["ok"])
+
+    def test_a_step_in_error_only_now_or_only_then_is(self):
+        for start, end, now in (([], ["Pipe"], ["Pipe"]), (["Pipe"], [], [])):
+            led = Ledger()
+            led.opened(True, failed=start)
+            led.committed(True, 1, end)
+            self.assertIn("other steps were in error", led.undone(0, now)["why"])
+        led = Ledger()
+        led.opened(True)
+        led.committed(True, 1, ["Pipe"])
+        led.undone(0)
+        self.assertFalse(led.redone(1)["ok"])
+
     def test_outside_change_after_the_undo_blocks_the_redo(self):
         led = Ledger()
         edit(led)
@@ -237,7 +256,7 @@ class LedgerTest(unittest.TestCase):
         led.created("Body001")  # (not touched at the start: changes nothing)
         led.committed(True, 1)
         undo(led)
-        self.assertIn("not up to date when the transaction started", led.why_not(TOUCHED))
+        self.assertEqual(led.decision["again"], {"Body"})  # (it alone is computed again)
 
     def test_created_without_the_names_changes_nothing(self):
         led = Ledger()

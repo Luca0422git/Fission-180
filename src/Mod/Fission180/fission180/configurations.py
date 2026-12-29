@@ -24,7 +24,7 @@ from . import appearance, bodies, body_visibility, components, log, material, pa
 from . import configurations_core as core, configurations_more as more
 from . import configurations_original as original
 from . import parameters_core, parameters_text, primitive_sizes, taken_over, text_core
-from . import timeline_ops, warn
+from . import design_save, timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
@@ -1565,7 +1565,7 @@ def _open_copy(doc):
     class OpenCopy(derive._Copy):
         def _write(self, target):
             try:
-                doc.saveCopy(target)
+                design_save.save_copy(doc, target)
             except Exception as exc:  # (a folder that cannot be written: derive's own way out)
                 raise OSError(str(exc))
             if not os.path.isfile(target):
