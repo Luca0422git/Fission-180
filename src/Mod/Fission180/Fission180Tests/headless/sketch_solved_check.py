@@ -9,6 +9,9 @@ Fission180Tests/unit/test_sketch_solved_freecad.py. Prints "solved OK|BAD <what>
   and redundant constraints and the places of all curves are those of a second FreeCAD solve.
 2 It does spare solves: asked again about a sketch that did not change it does not solve.
 3 A small sketch is always solved.
+4 Constraints put in and taken out by Fission 180's own steps (what a drawn rectangle snapped to, a
+  used up corner, a conic) cost a few solves, not one or two for each constraint, and leave the
+  sketch as one by one did, names and formulas too.
 """
 
 import random
@@ -137,8 +140,117 @@ def section_3():
     App.closeDocument(doc.Name)
 
 
+class Counting:
+    """A sketch that counts what makes FreeCAD solve it while it is open: solve(), a constraint
+    added alone, constraints deleted without saying that the caller solves."""
+
+    def __init__(self, sketch):
+        self.__dict__.update(_sk=sketch, solves=0)
+
+    def __getattr__(self, name):
+        return getattr(self._sk, name)
+
+    def __setattr__(self, name, value):
+        if name == "solves":
+            self.__dict__[name] = value
+        else:
+            setattr(self._sk, name, value)
+
+    def solve(self):
+        self.solves += 1
+        return self._sk.solve()
+
+    def addConstraint(self, given):
+        if not isinstance(given, (list, tuple)):
+            self.solves += 1
+        return self._sk.addConstraint(given)
+
+    def delConstraint(self, index, no_solve=False):
+        self.solves += not no_solve
+        return self._sk.delConstraint(index, no_solve)
+
+    def delConstraints(self, indices, update=True, no_solve=False):
+        self.solves += not no_solve
+        return self._sk.delConstraints(indices, update, no_solve)
+
+
+def said(sk):
+    return [(c.Type, c.First, c.FirstPos, c.Second, c.SecondPos, c.Name) for c in sk.Constraints]
+
+
+def section_4():
+    from fission180 import sketch_infer, sketch_solved
+
+    # constraints out of the middle: the others keep their names, values and formulas
+    doc = App.newDocument("Fewer")
+    doc.UndoMode = 1
+    sk = rectangles(doc, 2)
+    names = ("Wide", "", "High", "")
+    for geo, name in zip((0, 4, 1, 5), names):
+        i = sketch_solved.add(sk, Sketcher.Constraint("Distance", geo, sk.Geometry[geo].length()))
+        if name:
+            sk.renameConstraint(i, name)
+    sk.setExpression("Constraints[17]", "Constraints.Wide * 1")
+    sk.setExpression("Constraints.High", "Constraints.Wide * 0.7")
+    first = len(sk.Constraints)
+    before = said(sk)
+    doc.openTransaction("Held")
+    sk.addConstraint([Sketcher.Constraint("Block", 0), Sketcher.Constraint("Block", 1)])
+    sketch_solved.take_out(sk, (first, first + 1, first))
+    doc.commitTransaction()
+    _print(said(sk) == before, "4 what was held a moment is gone, the rest stays", said(sk)[-5:])
+    sketch_solved.take_out(sk, [1, 3])  # (two sides of the first rectangle: no longer level / upright)
+    engine = {path.lstrip("."): text.lstrip(".") for path, text in sk.ExpressionEngine}
+    _print(
+        engine == {"Constraints[15]": "Constraints.Wide * 1", "Constraints.High": "Constraints.Wide * 0.7"},
+        "4 the formulas follow their dimensions",
+        engine,
+    )
+    _print([c for i, c in enumerate(before) if i not in (1, 3)] == said(sk), "4 the right ones went")
+    sketch_solved.take_out(sk, [])
+    App.closeDocument(doc.Name)
+
+    # a rectangle put exactly on two grid crossings: its corners move, its constraints come
+    doc = App.newDocument("Snapped")
+    doc.UndoMode = 1
+    sk = doc.addObject("Sketcher::SketchObject", "S")
+    p = [V(0.03, 0.02, 0), V(40.02, 0.02, 0), V(40.02, 24.96, 0), V(0.03, 24.96, 0)]
+    sk.addGeometry([Part.LineSegment(p[i], p[(i + 1) % 4]) for i in range(4)], False)
+    sk.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 4, 1) for i in range(4)])
+    sk.addConstraint([Sketcher.Constraint("Horizontal", 0), Sketcher.Constraint("Horizontal", 2)])
+    sk.addConstraint([Sketcher.Constraint("Vertical", 1), Sketcher.Constraint("Vertical", 3)])
+    middle = sk.addGeometry(Part.Point(V(20.025, 12.49, 0)), True)
+    sk.addConstraint([Sketcher.Constraint("Symmetric", 0, 1, 2, 1, middle, 1)])
+    other = sk.addGeometry(Part.LineSegment(V(60, 0, 0), V(60, 30, 0)), False)
+    doc.recompute()
+    kept = said(sk)
+
+    class Session:
+        pass
+
+    session = Session()
+    session.sketch, session.doc = Counting(sk), doc
+    infer = sketch_infer.Inference.__new__(sketch_infer.Inference)
+    infer.session = session
+    # (the middle first: the corners then no longer stand where they were put)
+    moves = [((middle, 1), (20.0, 12.5)), ((0, 1), (0.0, 0.0)), ((2, 1), (40.0, 25.0))]
+    got = infer._transaction(
+        "Rectangle", moves, [Sketcher.Constraint("Coincident", 0, 1, -1, 1)], pinned=(other,)
+    )
+    _print(got == ["Coincident"], "4 the corner sits on the origin", got)
+    _print(said(sk)[:-1] == kept and said(sk)[-1][0] == "Coincident", "4 nothing else is left behind")
+    _print(
+        (sk.getPoint(2, 1) - V(40, 25, 0)).Length < 1e-7
+        and (sk.getPoint(middle, 1) - V(20, 12.5, 0)).Length < 1e-7,
+        "4 the rectangle is on its crossings",
+        (sk.getPoint(2, 1), sk.getPoint(middle, 1)),
+    )
+    _print(session.sketch.solves <= 6, "4 one solve for each point held, not five", session.sketch.solves)
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for section in (section_1, section_3):
+    for section in (section_1, section_3, section_4):
         try:
             section()
         except Exception as exc:

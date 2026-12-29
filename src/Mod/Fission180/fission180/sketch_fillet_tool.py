@@ -76,7 +76,7 @@ import math
 
 import FreeCAD as App
 
-from . import handle_look_core, log, sketch_equal_sides, sketch_used_up, value_limits, warn
+from . import handle_look_core, log, sketch_equal_sides, sketch_solved, sketch_used_up, value_limits, warn
 from . import sketch_draw as draw
 from . import sketch_fillet_core as core
 from .sketch_draw import LENGTH, Field
@@ -237,7 +237,7 @@ def give_back(sketch, picks, whole, joint, targets, originals, corner_point=None
                 and c.Second == geo
             )
             if (geo, cut) in refs or on_corner:
-                sketch.delConstraint(index)  # the tie at the cut end; the corner on it
+                sketch.delConstraint(index, True)  # the tie at the cut end; the corner on it
     changes = {}
     at = {}  # joint end -> where it goes
     for geo in picks:
@@ -453,7 +453,7 @@ def settle(sketch, picks, arc, touches, centre, radius, originals):
     for index in range(len(sketch.Constraints) - 1, -1, -1):  # FreeCAD's ties, the other way
         c = sketch.Constraints[index]
         if c.Type == "Tangent" and arc in (c.First, c.Second) and {c.First, c.Second} & set(picks):
-            sketch.delConstraint(index)
+            sketch.delConstraint(index, True)
     sketch.addConstraint(
         [Sketcher.Constraint("Tangent", geo, ends[geo][0], arc, want[geo]) for geo in picks]
     )
@@ -598,7 +598,7 @@ def hold_corner_dimensions(sketch, picks, on_corner):
         if spec is None:
             continue  # (FreeCAD's fillet drops it, as before)
         expression = cut_tools._expression(sketch, index, c.Name)
-        sketch.delConstraint(index)
+        sketch.delConstraint(index, True)
         if spec[0] in TIES and any(same_tie(spec, s) for _o, s, _e in kept):
             continue  # (the other end's tie to the same thing: one is enough)
         kept.append((c, spec, expression))
@@ -644,7 +644,7 @@ def hold_end_angles(sketch, lines, corner):
         if end_angle(c) and set(_point_refs(c)) & ends:
             spec = (c.Type, c.First, int(c.FirstPos), c.Second, int(c.SecondPos))
             kept.append((c, spec, cut_tools._expression(sketch, index, c.Name)))
-            sketch.delConstraint(index)
+            sketch.delConstraint(index, True)
     kept.reverse()
     return kept
 
@@ -675,7 +675,7 @@ def drop_repeated_ties(sketch, point):
         else:
             seen.append(spec)
     for index in reversed(repeats):
-        sketch.delConstraint(index)
+        sketch.delConstraint(index, True)
     return len(repeats)
 
 
@@ -1415,10 +1415,9 @@ class SketchFillet(draw.DrawTool):
             arcs = [follow(a)[0] for a in arcs]
             points = [q[0] for q in (follow(p, 1) for p in points) if q is not None]
             stayed = list(getattr(follow, "stayed", []))
-        index = sketch.addConstraint(Sketcher.Constraint("Radius", arcs[0], r))
-        equal = []
-        for arc in arcs[1:]:
-            equal.append(sketch.addConstraint(Sketcher.Constraint("Equal", arcs[0], arc)))
+        index = sketch_solved.add(sketch, Sketcher.Constraint("Radius", arcs[0], r))
+        equal = [sketch_solved.add(sketch, Sketcher.Constraint("Equal", arcs[0], arc)) for arc in arcs[1:]]
+        sketch_solved.solve(sketch)
         # the radius asked for drives: a dimension it now makes redundant (a used-up side's
         # length, a tab's height) becomes a reference (2026-12-16: R2 on a 4 mm tab's four
         # corners left the radius redundant). A radius held at the largest that fits (more
@@ -1480,7 +1479,7 @@ class SketchFillet(draw.DrawTool):
             flagged_equal = [i for i in equal if i + 1 in bad]
             if flagged_equal:
                 i = flagged_equal[-1]
-                sketch.delConstraint(i)
+                sketch.delConstraint(i, True)
                 equal.remove(i)
                 equal = [j - 1 if j > i else j for j in equal]
                 continue

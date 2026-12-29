@@ -224,7 +224,7 @@ class Computed:
 
 def _holders():
     """A new sketch, and an Undo in one, computes neither the body it is in nor what stands on that body."""
-    from fission180 import sketch_ui
+    from fission180 import sketch_ui, timeline_ops
 
     doc = App.newDocument("sketch_open_cost_holders")
     doc.UndoMode = 1
@@ -268,6 +268,32 @@ def _holders():
     _print(not sketch_ui.compute_alone(sketch), "a sketch a step is made from: the design's recompute")
     _print("Touched" in sketch.State, "for which it waits")
     doc.recompute()
+
+    # Undo in the open sketch: what is made from it waits for Finish Sketch, as after a line drawn
+    doc.openTransaction("Draw")
+    sketch.addGeometry(Part.Circle(V(2, 1, 0), V(0, 0, 1), 0.4), False)
+    doc.commitTransaction()
+    doc.undo()
+    sketch.touch()
+    later = []
+    guard = timeline_ops.RecomputeGuard(lambda work, *_ms: later.append(work))  # (as in the program)
+    App.addDocumentObserver(guard)
+    try:
+        with Computed() as made:
+            alone = sketch_ui.compute_alone(sketch, rest_waits=True)
+            while later:
+                later.pop(0)()
+        only = alone and set(made.names) == {sketch.Name}
+        _print(only, "an Undo in a sketch with steps: only it", made.names)
+        _print("Touched" in pad.State, "the step made from it waits")
+        with Computed() as made:
+            doc.recompute()
+        _print("Raised" in made.names, "and is computed as the sketch closes", made.names)
+        _print(len(later) == 1, "and the timeline settles the design then", len(later))
+        while later:
+            later.pop(0)()
+    finally:
+        App.removeDocumentObserver(guard)
     box.Length = 20
     with Computed() as made:
         sketch_ui.create_sketch(body, (box, "Face6"))
