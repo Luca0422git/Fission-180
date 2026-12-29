@@ -32,6 +32,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
   the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
+- **Changing to another configuration** takes a moment, not six seconds.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
 
 ### Fixed
@@ -42,7 +43,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Interference** no longer gets stuck on a screw in its nut.
 - **Undo in a design with a step in error** no longer makes the next command try that step again.
 - **Loft:** a ball at the start of a profile that is dragged quickly moves the loft. Such a quick drag was lost.
-- **Extrude, Revolve and Hole** cut a round body also when they go into it only very slightly (0.02 mm). Some were left whole.
+- **Extrude, Revolve and Hole** cut every body in their way: a thin washer in a very long cut, and a round body that they only just reach
+  (0.02 mm), could stay whole without a word. Steps that are in your designs already keep the bodies they were made with.
 
 ## 0.1.0-beta.7.0.3
 
