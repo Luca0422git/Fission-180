@@ -1129,6 +1129,9 @@ class _CosmeticThreads:
             return
         try:
             names = set(App.listDocuments())
+            if any(App.getDocument(name).Recomputing for name in names):
+                self.schedule()  # (once for all: the other designs were looked through each time meanwhile)
+                return
             for name in list(self.nodes):
                 if name not in names:
                     self.forget(name)
