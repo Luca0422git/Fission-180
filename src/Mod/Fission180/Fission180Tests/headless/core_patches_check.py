@@ -13,6 +13,9 @@ Prints "core patches OK|BAD|SKIP <what>" per check, "core patches start <what>" 
 """
 
 import math
+import os
+import sys
+import tempfile
 
 import FreeCAD as App
 import Part
@@ -754,6 +757,22 @@ def middle_of_a_view():
     )
 
 
+def _said(call):
+    """(what call() returns, what the program wrote to its error output meanwhile)."""
+    sys.stderr.flush()
+    kept = os.dup(2)
+    with tempfile.TemporaryFile() as told:
+        os.dup2(told.fileno(), 2)
+        try:
+            result = call()
+        finally:
+            sys.stderr.flush()
+            os.dup2(kept, 2)
+            os.close(kept)
+        told.seek(0)
+        return result, told.read().decode(errors="replace")
+
+
 def copies_are_exact():
     """#50: a copy (Paste New, Duplicate) went through text, 16 digits of each number: its shapes were
     nearly the same. As they are in memory, they are the same to the last bit, and quicker."""
@@ -771,8 +790,9 @@ def copies_are_exact():
     body.BaseFeature = doc.Rounded
     doc.recompute()
     originals = [doc.Empty, doc.Rounded, doc.Several, body, body.Tip]
-    copies = doc.copyObject(originals, False)
+    copies, told = _said(lambda: doc.copyObject(originals, False))
     _print(len(copies) == len(originals), "copies: as many as asked for")
+    _print("failed" not in told.lower(), "copies: an empty shape is no error (%s)" % " ".join(told.split())[:200])
     _print(copies[0].Shape.isNull(), "copies: an object without a shape")
     _print(
         copies[3].Tip == copies[4] and copies[4].BaseFeature == copies[1],
