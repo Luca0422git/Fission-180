@@ -1701,6 +1701,9 @@ public:
     void flushElementMap() const override;
 
     Data::ElementMapPtr resetElementMap(Data::ElementMapPtr elementMap = Data::ElementMapPtr()) override;
+    /** FISSION180: the sub-shapes taken from now on get their names anew: to be called after names were
+     * added to a shape whose sub-shapes may have been taken before (core-patches.md #41) */
+    void forgetSubShapeNames();
 
     std::vector<Data::IndexedName> getHigherElements(
         const char* element,

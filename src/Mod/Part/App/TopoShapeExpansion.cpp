@@ -163,6 +163,15 @@ Data::ElementMapPtr TopoShape::resetElementMap(Data::ElementMapPtr elementMap)
     return Data::ComplexGeoData::resetElementMap(elementMap);
 }
 
+void TopoShape::forgetSubShapeNames()
+{
+    if (_cache) {
+        for (auto& info : _cache->shapeAncestryCache) {
+            info.clear();
+        }
+    }
+}
+
 void TopoShape::flushElementMap() const
 {
     initCache();

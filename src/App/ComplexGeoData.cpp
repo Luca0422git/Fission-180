@@ -344,11 +344,13 @@ void ComplexGeoData::flushElementMap() const
 
 void ComplexGeoData::setElementMap(const std::vector<MappedElement>& map)
 {
-    _elementMap = std::make_shared<Data::ElementMap>();  // Get rid of the old one, if any, but make
-                                                         // sure the memory exists for the new data.
+    // FISSION180: handed over with resetElementMap(), so that a shape forgets the names of the sub-shapes
+    // taken from it before. Any attribute read of the shape did that by chance (core-patches.md #41).
+    auto names = std::make_shared<Data::ElementMap>();
     for (auto& element : map) {
-        _elementMap->setElementName(element.index, element.name, Tag);
+        names->setElementName(element.index, element.name, Tag);
     }
+    resetElementMap(names);  // Get rid of the old one, if any
 }
 
 char ComplexGeoData::elementType(const Data::MappedName& name) const
