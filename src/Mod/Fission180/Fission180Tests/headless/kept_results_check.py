@@ -59,12 +59,17 @@ def _box_body(doc, name, size, at, parent=None):
     return body, box
 
 
-def _fresh(obj):
-    """What measure_com gave before it kept anything: every body copied and measured."""
+def _fresh(obj, copy=False):
+    """What measure_com gives when it keeps nothing: every body measured. `copy`: of a copy of each, as it
+    was read until 2026-12-29 (its places come out of other sums: the last digit differs)."""
     targets = analysis._targets(obj)
     return analysis.center_of_mass(
-        [analysis.solid_of(o) for o in targets], [analysis.density_of(o) for o in targets]
+        [analysis.solid_of(o, copy) for o in targets], [analysis.density_of(o) for o in targets]
     )
+
+
+def _near(centre, volume, other, other_volume):
+    return (centre - other).Length < 1e-9 and abs(volume - other_volume) < 1e-9 * abs(other_volume)
 
 
 def _same(obj, what):
@@ -76,6 +81,11 @@ def _same(obj, what):
     _print(
         ok,
         "com %s: %r %r == %r %r" % (what, _vec(centre), volume, _vec(fresh_centre), fresh_volume),
+    )
+    copied = _fresh(obj, copy=True)
+    _print(
+        _near(centre, volume, *copied),
+        "com %s, of copies: %r %r == %r %r" % (what, _vec(centre), volume, _vec(copied[0]), copied[1]),
     )
     analysis.measure_com(obj)  # (kept again for the next step)
 

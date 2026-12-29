@@ -775,14 +775,14 @@ class RecomputeGuard:
         self._done(doc)
 
     def slotUndoDocument(self, doc):
-        self._done(doc)
+        self._done(doc, failed_steps.undone)
 
     def slotRedoDocument(self, doc):
-        self._done(doc)
+        self._done(doc, failed_steps.undone)
 
-    def _done(self, doc):
+    def _done(self, doc, how=failed_steps.done):
         try:
-            failed_steps.done(doc)
+            how(doc)
         except Exception:
             pass
 
@@ -1198,7 +1198,7 @@ def steps(doc):
     return list(_STEP_LIST.ask(doc, lambda: _step_list(doc)))
 
 
-_STEP_LIST = change_log.Once(errors=False)
+_STEP_LIST = change_log.Once(errors=False, eyes=False)
 
 
 def _step_list(doc):
@@ -1228,7 +1228,7 @@ def _step_list(doc):
     return result
 
 
-_ARE_STEPS = change_log.Kept(errors=False)  # {object: is it a step of the timeline}
+_ARE_STEPS = change_log.Kept(errors=False, eyes=False)  # {object: is it a step of the timeline}
 
 
 def step_order(doc):
@@ -2002,7 +2002,7 @@ def display_names(doc, objs):
     return core.display_names(rows)
 
 
-_NAME_ROWS = change_log.Kept(errors=False)
+_NAME_ROWS = change_log.Kept(errors=False, eyes=False)
 
 
 def _helper_problems(doc):
@@ -2082,7 +2082,7 @@ def snapshot(doc, deps=True):
     return features, tips
 
 
-_STEPS = change_log.Kept()  # what each step says of itself (change_log: until a change reaches it)
+_STEPS = change_log.Kept(eyes=False)  # what each step says of itself (change_log: until a change reaches it)
 
 
 def _read_step(obj, body, extrude_bodies, modify_bodies, explain):
@@ -2252,8 +2252,8 @@ def timeline(doc, deps=True):
     deps = deps or bool(_ONE_READ)
 
     def read():
-        features, tips = snapshot(doc, deps)
-        return core.build(features, tips, marker_note(doc))
+        what = snapshot(doc, deps) + (marker_note(doc),)
+        return _BUILT.ask(doc, what, lambda: core.build(*what), deps)
 
     found = _TIMELINES.ask(doc, read, deps)
     if _ONE_READ:
@@ -2261,7 +2261,8 @@ def timeline(doc, deps=True):
     return found
 
 
-_TIMELINES = change_log.Once()  # the timeline as last read (question: with deps)
+_TIMELINES = change_log.Once(eyes=False)  # the timeline as last read (question: with deps)
+_BUILT = change_log.Same()  # ... and as last built: most changes change nothing a step says
 
 
 def look_again(doc, count=150):
@@ -2279,6 +2280,17 @@ def one_read():
     """In this block, which changes nothing in the design, its timeline is read once (an AI
     connector call asked for it two and three times in a row, 25 ms each at 80 steps)."""
     _ONE_READ.append({})
+    try:
+        yield
+    finally:
+        _ONE_READ.pop()
+
+
+@contextlib.contextmanager
+def marker_stays(doc):
+    """In this block, which moves no marker, the timeline (without deps) is the one it is now: each joint on a body
+    that is made asks which steps are after the marker, and read all of it."""
+    _ONE_READ.append({doc.Name: timeline(doc, deps=False)})
     try:
         yield
     finally:
@@ -2920,7 +2932,9 @@ def _failures_first(doc, off):
         while first["waits"]:
             with quiet():
                 changed = picks.put_back(doc) or picks.go_on_without(doc)
-            now = picks.state_of(doc) if changed else None
+            # (with the steps that fail: a chamfer that lost its edge and has it back has the picks it had when the
+            # fillet before it was put right, and went off without having been tried)
+            now = (picks.state_of(doc), frozenset(_errors(doc))) if changed else None
             if changed and now not in seen:
                 seen.add(now)
             elif off is not None and times < ONE_BY_ONE and off():

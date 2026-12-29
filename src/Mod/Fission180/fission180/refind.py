@@ -47,7 +47,7 @@ import itertools
 import re
 import math
 
-from . import log
+from . import log, shape_read
 
 TOL = 1e-7
 SAME_WAY = math.cos(math.radians(30.0))
@@ -113,12 +113,14 @@ def _shape_part(element, kind):
         return rec
     try:
         if kind == "Edge":
-            curve = element.Curve
+            curve = shape_read.of("Curve", "Edge")(element)
             rec["t"] = curve.TypeId
             if curve.TypeId in SPLINE_TYPES and _straight(curve):
                 rec["t"] = LINE_TYPES[0]  # a tapered extrude's corners are B-splines
             if rec["t"] in LINE_TYPES:
-                d = element.Vertexes[-1].Point - element.Vertexes[0].Point
+                ends = shape_read.of("Vertexes")(element)
+                point = shape_read.of("Point", "Vertex")
+                d = point(ends[-1]) - point(ends[0])
                 if d.Length > TOL:
                     d.normalize()
                     rec["d"] = _vec(d)
@@ -126,7 +128,7 @@ def _shape_part(element, kind):
                 rec["d"] = _vec(curve.Axis)
                 rec["r"] = float(curve.Radius)
             return rec
-        surface = element.Surface
+        surface = shape_read.of("Surface", "Face")(element)
         rec["t"] = surface.TypeId
         if rec["t"] != PLANE and _flat(element):
             rec["t"] = PLANE  # a tapered extrude's flat sides are B-splines
@@ -257,9 +259,10 @@ class Pool:
         """{hash of an edge: the indices of its faces}"""
         if self._edge_faces is None:
             faces = {}
+            edges, code = shape_read.of("Edges"), shape_read.of("hashCode")
             for f, face in enumerate(self.items("Face"), start=1):
-                for edge in face.Edges:
-                    faces.setdefault(edge.hashCode(), []).append(f)
+                for edge in edges(face):
+                    faces.setdefault(code(edge), []).append(f)
             self._edge_faces = faces
         return self._edge_faces
 

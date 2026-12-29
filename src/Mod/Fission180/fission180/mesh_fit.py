@@ -23,7 +23,8 @@ from . import log
 
 # progress(fraction) -> False to stop: given by the caller, else the window's own (below)
 PROGRESS = None
-PROGRESS_FROM = 8000  # triangles: a mesh this big shows the progress window with Cancel
+PROGRESS_FROM = 300  # triangles: a mesh this big is fitted beside the window, which stays alive (a scan of 800 took
+# 3 seconds); the progress window with Cancel shows itself when it takes longer than a moment
 STATE = {"last": None, "windows": 0, "cancelled": False}  # what the tests look at
 MAX_REBUILDS = 10  # times a solid is built again with the regions that spoiled it as triangles
 BIG_SHARE = 0.1  # of the part's area: a region this big is not given back to its triangles

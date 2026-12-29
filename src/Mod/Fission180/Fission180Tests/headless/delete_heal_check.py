@@ -198,8 +198,59 @@ def check_loft():
     )
 
 
+def check_component():
+    """A component deleted takes what is in it along (its body stayed behind, in no component, 2026-12-29)."""
+    from fission180 import bodies, components
+
+    doc = App.newDocument("Component")
+    doc.UndoMode = 1
+    stays = bodies.new_body(doc)
+    outer = components.new_component(doc)
+    inner = components.new_component(doc, parent=outer)
+    body = bodies.new_body(doc)
+    inner.addObject(body)
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    doc.recompute()
+    names = [o.Name for o in (outer, inner, body, box)]
+    before = {o.Name for o in doc.Objects}
+    found = delete.plan([(outer, ""), (body, ""), (box, "Face1"), (inner, "")])
+    _print(found["components"] == [outer], "the component alone is deleted, what is in it goes with it")
+    _print(not found["bodies"] and not found["steps"] and not found["faces"], "nothing of it is deleted twice")
+    delete.run(doc, found)
+    left = [n for n in names if doc.getObject(n) is not None]
+    _print(not left, "nothing of it stays behind %s" % left)
+    _print(bodies.alive(stays), "another body stays")
+    doc.undo()
+    _print({o.Name for o in doc.Objects} == before, "one Undo brings all of it back")
+    App.closeDocument(doc.Name)
+
+
+def check_reads():
+    """What a deletion leaves broken is said from the timeline as its own panel reads it: once before, once after."""
+    from fission180 import bodies, deleted_need, doc_epoch, timeline_ops
+
+    doc_epoch.install()
+    doc = App.newDocument("Reads")
+    body = bodies.new_body(doc)
+    first = body.newObject("PartDesign::AdditiveBox", "First")
+    body.newObject("PartDesign::AdditiveCylinder", "Second")
+    doc.recompute()
+    real, reads = timeline_ops.snapshot, []
+    timeline_ops.snapshot = lambda *a, **k: reads.append(1) or real(*a, **k)
+    try:
+        timeline_ops.timeline(doc, deps=False)  # (the panel)
+        with deleted_need.watch(doc):
+            delete.delete_steps(doc, [first])
+            doc.recompute()
+        timeline_ops.timeline(doc, deps=False)
+        _print(len(reads) == 2, "the timeline is read once before a deletion and once after (%d)" % len(reads))
+    finally:
+        timeline_ops.snapshot = real
+    App.closeDocument(doc.Name)
+
+
 def main(timing=False):
-    for check in (check_memo, check_run, check_half, check_loft) + ((time_them,) if timing else ()):
+    for check in (check_memo, check_run, check_half, check_loft, check_component, check_reads) + ((time_them,) if timing else ()):
         try:
             check()
         except Exception as exc:

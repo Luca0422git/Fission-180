@@ -56,13 +56,14 @@ def bodies(doc):
     return section.clipped_objects(doc)
 
 
-def solid_of(obj):
+def solid_of(obj, copy=True):
     """The solid shape of a body or loose solid in global coordinates (a body in a moved
-    component where it shows: its Shape alone leaves the component's placement out)."""
+    component where it shows: its Shape alone leaves the component's placement out). copy False: for a
+    caller that only measures it (what is known of its faces counts for it then, nothing is copied)."""
     try:
         from . import bodies
 
-        shape = bodies.global_shape(obj)
+        shape = bodies.global_shape(obj) if copy else bodies.placed_shape(obj)
     except Exception:
         shape = None
     if shape is None or shape.isNull() or not shape.Solids:
@@ -278,7 +279,7 @@ def measure_com(obj):
     kept = getattr(proxy, "_measured", None) or {}
     keys = [_measure_key(o) for o in targets]
     parts = [_kept_parts(kept, key) for key in keys]
-    solids = [solid_of(o) if p is None else None for o, p in zip(targets, parts)]
+    solids = [solid_of(o, copy=False) if p is None else None for o, p in zip(targets, parts)]
     densities = [density_of(o) for o in targets]
     for i, solid in enumerate(solids):
         if solid is not None:

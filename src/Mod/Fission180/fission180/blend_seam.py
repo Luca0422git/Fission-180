@@ -16,6 +16,8 @@ the shape's text (BREP): nothing in FreeCAD's Python replaces the curves of an e
 
 import math
 
+from . import shape_read
+
 TURN = 2.0 * math.pi
 ROUND = ("Cylinder", "Cone", "Toroid", "Sphere")  # their first number is an angle
 OVER = 1e-3  # (radians) a face that reaches further around than a turn and this is one of them
@@ -32,9 +34,10 @@ def _angles(face):
 def _suspects(shape):
     """The numbers of the faces that reach around more than a whole turn: no face does."""
     out = []
+    surface = shape_read.of("Surface", "Face")
     for i, face in enumerate(shape.Faces):
         try:
-            if type(face.Surface).__name__ in ROUND:
+            if type(surface(face)).__name__ in ROUND:
                 low, high = _angles(face)
                 if high - low > TURN + OVER:
                     out.append(i)

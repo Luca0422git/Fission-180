@@ -16,6 +16,8 @@ Part: box 0..40 x 0..30 x 10 (12000), a through hole r 5 at (20, 15) cut with Ex
   F  a second body (New Body): click it in the browser, Modify > Delete: one body left;
      Ctrl+Z brings it back.
   G  Delete Face edited from the timeline (double-click): its dialog opens; Cancel.
+  H  a component with a body in it selected, Del in the view: both go (the body stayed behind);
+     one Ctrl+Z brings both back.
 """
 import math
 
@@ -246,6 +248,45 @@ def g_cancelled():
     h.check("still closed: 12000 + 45 pi", s.close(vol(), 12000 + BOSS), vol())
 
 
+def h_select_component():
+    import FreeCADGui as Gui
+
+    from fission180 import bodies, components
+
+    doc = App.ActiveDocument
+    doc.openTransaction("made")
+    part = components.new_component(doc, "Lid")
+    body_in = bodies.new_body(doc)
+    part.addObject(body_in)
+    body_in.newObject("PartDesign::AdditiveBox", "Box")
+    doc.recompute()
+    doc.commitTransaction()
+    state["lid"] = (part.Name, body_in.Name)
+    h.settle("a component")
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(part)
+
+
+def lid():
+    return [n for n in state["lid"] if App.ActiveDocument.getObject(n) is not None]
+
+
+def h_delete():
+    h.press(QtCore.Qt.Key_Delete)
+
+
+def h_deleted():
+    h.check("the component went, and its body with it", lid() == [], lid())
+
+
+def h_undo():
+    s.undo()
+
+
+def h_undone():
+    h.check("one Ctrl+Z brings both back", len(lid()) == 2, lid())
+
+
 h.run(
     "bodies_delete",
     [s.new_design("Delete")]
@@ -291,6 +332,11 @@ h.run(
         g_dialog,
         g_cancel,
         g_cancelled,
+        h_select_component,
+        h_delete,
+        h_deleted,
+        h_undo,
+        h_undone,
     ],
     paced_by="state",
 )

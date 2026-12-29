@@ -207,11 +207,15 @@ def apply_looks(page):
                 _lay_out(obj, "Level" if level(page) else "Aligned")
             size = now["text"] * (BALLOON if obj.TypeId == drawing.BALLOON else 1.0)
             _set(obj, "Fontsize", size)
+    for view in drawing.all_views(page):
+        apply_line_widths(view, now)
+
+
+def apply_line_widths(view, now):
     if now["line"]:
-        for view in drawing.all_views(page):
-            _set(view, "LineWidth", now["line"])
-            for prop in ("HiddenWidth", "IsoWidth"):
-                _set(view, prop, now["line"] / 2.0)
+        _set(view, "LineWidth", now["line"])
+        for prop in ("HiddenWidth", "IsoWidth"):
+            _set(view, prop, now["line"] / 2.0)
 
 
 def _beside(dim):

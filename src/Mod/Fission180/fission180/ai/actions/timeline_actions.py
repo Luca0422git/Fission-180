@@ -10,7 +10,7 @@ import time
 
 from ... import warn
 from .. import bridge_core, change_notes, executor, out_of_date, person_units, reply, step_words
-from .. import value_fit
+from .. import progress, value_fit
 from .. import where_words
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
@@ -72,7 +72,8 @@ def get_timeline(ctx, args):
     rows = []
     start = int(args.get("start", 0))
     shown, _left = reply.page(tl.items, args.get("limit", reply.STEPS), start)
-    for item in shown:
+    for k, item in enumerate(shown):
+        progress.step("reading the steps", k, len(shown))
         obj = doc.getObject(item.name)
         row = {
             "index": item.index,

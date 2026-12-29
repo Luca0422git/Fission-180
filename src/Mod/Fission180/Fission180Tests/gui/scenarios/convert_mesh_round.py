@@ -6,7 +6,7 @@ Fixtures written at the start (FreeCAD makes the parts, MeshPart exports them as
   turned.stl  a turned part: a shaft (radius 10) with a 45-degree chamfer, a step (radius 6)
               with a round fillet (1.5) in its corner, a cone to the tip, a bore (radius 2)
   plate.stl   a plate 80 x 60 x 5 with a 10 x 8 grid of 3 mm holes, meshed finely (over
-              8,000 triangles: the conversion shows its progress window)
+              8,000 triangles: the conversion takes long enough to show its progress window)
 
 A  INSERT > Insert Mesh with turned.stl, OK: a mesh body.
 B  MESH > Convert Mesh, click the mesh body: a solid of 9 faces: 3 flat, 3 cylinders of
@@ -109,10 +109,18 @@ def b_convert():
 
 
 def b_click():
+    from fission180 import mesh_fit
+
+    state["windows"] = mesh_fit.STATE["windows"]
+    count = mesh("turned").Mesh.CountFacets
+    h.check("a mesh of a few triangles", 300 <= count < 8000, count)
     h.click(i.mesh_click_point(mesh("turned")))
 
 
 def b_check():
+    from fission180 import mesh_fit
+
+    h.check("the window stays alive meanwhile", mesh_fit.STATE["windows"] > state["windows"], mesh_fit.STATE["windows"])
     found = body()
     h.check("a solid body", found is not None, s.bodies())
     if found is None:

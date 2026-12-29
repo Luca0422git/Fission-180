@@ -234,11 +234,18 @@ def _made_of(body):
     return (tip.Name, tip.Shape.hashCode(), body.Shape.hashCode(), str(body.Placement)) if tip is not None else None
 
 
+def shows_its_tip(body):
+    """`body` was made of its last step just now (_refresh_bodies)."""
+    _SHOWN.setdefault(body.Document.Name, {})[body.Name] = _made_of(body)
+
+
 def _refresh_bodies(doc, names):
     """A body waits with the steps after the marker (it depends on all its steps), but its
     shape is only its Tip's: rebuilt alone (not its steps), so body.Shape is the design as
     it is at the marker, as Fusion shows it while a step is edited. Not when it is that already: each value
     typed made all the bodies with a step after the marker again (37 in a large assembly)."""
+    from . import edit_marker
+
     shown = _SHOWN.setdefault(doc.Name, {})
     for name in names:
         body = doc.getObject(name)
@@ -249,9 +256,12 @@ def _refresh_bodies(doc, names):
             continue
         try:
             made_of = _made_of(body)
-            if made_of is None or shown.get(name) != made_of:
-                body.recompute()  # this object only
-                shown[name] = _made_of(body)
+            if made_of is None:
+                right = body.Shape.isNull()  # (no step of it before the marker)
+            else:
+                right = shown.get(name) == made_of
+            if not right:
+                edit_marker.body_alone(body)
         except Exception:
             pass
 

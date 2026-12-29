@@ -475,9 +475,31 @@ def _up_to_date(feature):
         if built is None:
             return False
         now = _copy_inputs(feature)
-        return now is not None and now[1] == built[1] and now[0].isEqual(built[0])
+        return now is not None and now[1] == built[1] and _same_shape(now[0], built[0])
     except Exception:
         return False
+
+
+def note_built(doc):
+    """A design was opened: each copy in it that waits for nothing was built from what is there, as FreeCAD takes it
+    to be. (None of them knew: the first OK of a dialog built all the copies of the design again.)"""
+    for part in components.of_type(doc, "App::Part"):
+        if not is_instance(part):
+            continue
+        for feature, _body in copy_features(part):
+            try:
+                if getattr(feature.Proxy, "_built_from", None) is None and feature.State == ["Up-to-date"]:
+                    feature.Proxy._built_from = _copy_inputs(feature) if not feature.Shape.isNull() else None
+            except Exception:
+                continue
+
+
+def _same_shape(a, b):
+    """The very same shape at the same place. (Undo and Cancel put a body's shape back with its place told
+    another way: isEqual says no, and every copy was built again.)"""
+    if a.isEqual(b):
+        return True
+    return a.isPartner(b) and a.Orientation == b.Orientation and _matrix(a.Placement) == _matrix(b.Placement)
 
 
 def is_nested_holder(part):
@@ -1249,5 +1271,8 @@ _WATCH = {"observer": None}
 
 def install_watch():
     if _WATCH["observer"] is None:
+        from . import doc_opened
+
+        doc_opened.on_opened(note_built)
         _WATCH["observer"] = _Watch()
         App.addDocumentObserver(_WATCH["observer"])
