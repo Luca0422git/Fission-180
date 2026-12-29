@@ -315,7 +315,7 @@ def near_lines():
 def read_once(doc):
     """The lines of a view are read once for each drawing of it; the edge of a part a line shows is looked for only where
     it can be."""
-    from fission180 import components, drawing, drawing_annot, drawing_drawn, drawing_rounds
+    from fission180 import components, drawing, drawing_annot, drawing_check, drawing_drawn, drawing_rounds
     from fission180 import drawing_track as track
 
     plate = Part.makeBox(40, 30, 6)
@@ -337,6 +337,27 @@ def read_once(doc):
         by_name = [("Edge%d" % i, drawing.edge_info(view, "Edge%d" % i)) for i in range(len(list(drawing_annot._lines_by_name(view))))]
         told = [e for e in drawing_annot.elements(view) if e[0].startswith("Edge")]
         ok(what + ": the same as one by one", _near(told, by_name), (told[:3], by_name[:3]))
+        corners = drawing_drawn._one_by_one(view, 5000)
+        ok(what + ": its corners the same as one by one", _near([("", {"kind": "", "p": p}) for p in drawing_drawn.points(view)],
+                                                                [("", {"kind": "", "p": p}) for p in corners]) and corners)  # fmt: skip
+        strokes = drawing_check._edges(view)
+        real, drawing_drawn.lines = drawing_drawn.lines, lambda _view, _drawn: None
+        try:
+            by_names = drawing_check._strokes(view)
+        finally:
+            drawing_drawn.lines = real
+        by_names = [(a, b) for s in by_names for a, b in zip(*([drawing.local_to_page(view, p) for p in s][k:] for k in (0, 1)))]
+        ok(what + ": and what the letters keep clear of", len(strokes) == len(by_names) > 20 and all(
+            math.dist(a, c) + math.dist(b, d) < 1e-6 for (a, b), (c, d) in zip(strokes, by_names)), len(by_names))  # fmt: skip
+        asked, one = [], drawing.view_vertex
+        drawing.view_vertex = lambda *a: asked.append(1) or one(*a)
+        try:
+            for _again in range(3):
+                drawing_annot.elements(view)
+                drawing._all_vertexes(view)
+            ok(what + ": a corner is not asked for by its name again", not asked, len(asked))
+        finally:
+            drawing.view_vertex = one
         looks, work = [], drawing_annot._elements
         drawing_annot._elements = lambda *a: looks.append(1) or work(*a)
         try:

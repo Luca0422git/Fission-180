@@ -2317,21 +2317,9 @@ def center_vertex(view, center, tol=1e-4):
 
 def _all_vertexes(view):
     """Every vertex of a view by index (unscaled, y up), as selection names count them."""
-    found = []
-    i = 0
-    while True:
-        try:
-            vertex = view_vertex(view, "Vertex%d" % i)
-        except Exception:
-            break
-        if vertex is None:
-            break
-        p = vertex.Point
-        found.append((p.x, p.y))
-        i += 1
-        if i > 5000:
-            break
-    return found
+    from . import drawing_drawn
+
+    return drawing_drawn.points(view)
 
 
 # ------------------------------------------------------------------ dimensions

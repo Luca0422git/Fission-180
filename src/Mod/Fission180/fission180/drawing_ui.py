@@ -1229,18 +1229,9 @@ def _edges_of(view):
 
 
 def _vertexes_of(view):
-    found = []
-    i = 0
-    while i < 5000:
-        try:
-            vertex = drawing.view_vertex(view, "Vertex%d" % i)
-        except Exception:
-            break
-        if vertex is None:
-            break
-        found.append(("Vertex%d" % i, vertex.Point))
-        i += 1
-    return found
+    from . import drawing_drawn
+
+    return [("Vertex%d" % i, App.Vector(x, y, 0.0)) for i, (x, y) in enumerate(drawing_drawn.points(view))]
 
 
 def _out_of_reach(edge, x, y, reach):
