@@ -8,7 +8,8 @@ A  Compute All with a step that takes long: the line is really on the screen (a 
    screen, taken while the window's thread is held), with its words and the step, over the 3D view,
    and takes neither the focus nor the active window. It goes when the work ends.
    "step 3 of 9, Fillet3" is what FreeCAD then works out, in its order.
-B  A freeze nobody announced says "Fission 180 is working".
+B  A freeze nobody announced says "Fission 180 is working". Work another program does is said while the
+   window lives (busy.aside).
 C  A window with Cancel (ProgressWindow) says it alone: the line goes while it is up.
 D  The program is killed: it comes back. Fission 180's end of the pipe closes: the program ends.
 E  Where there is no such program the same line is drawn in the window, at the points where it can be.
@@ -205,14 +206,37 @@ def unannounced():
     seen["words"] = shown()[1]
 
 
+    h.check("a freeze nobody announced is said", "Fission 180 is working" in seen["words"], seen["words"])
+
+
 unannounced.done = lambda: not shown()[1]
 unannounced.done_what = "the line to go"
+
+
+def beside():
+    """Work another program does while the window lives: said too, until it has ended."""
+    from fission180 import busy
+
+    seen["aside"] = busy.aside("Measuring")
+
+
+beside.done = lambda: shown()[1].startswith("Measuring (")
+beside.done_what = "the line for work beside the window"
+
+
+def beside_ended():
+    from fission180 import busy
+
+    busy.end(seen["aside"])
+
+
+beside_ended.done = lambda: not shown()[1]
+beside_ended.done_what = "the line to go"
 
 
 def with_cancel():
     from fission180.progress_window import ProgressWindow
 
-    h.check("a freeze nobody announced is said", "Fission 180 is working" in seen["words"], seen["words"])
     window = ProgressWindow("Making the pattern...", after_ms=int(LIMIT_S * 1000))
     try:
         h.check("the line first", hold(lambda words: words.startswith("Making the pattern (")), shown())
@@ -365,8 +389,7 @@ if sys.platform.startswith("linux") and QtGui.QGuiApplication.platformName() != 
 
 h.run(
     "busy_line",
-    [i.new_design("Busy"), start, slow_design, the_order, compute_all, on_the_screen, unannounced, with_cancel, kill_it,
-     ends_with_us, in_the_window, the_view_is_not_drawn, hands_off,
-     switched_off],
+    [i.new_design("Busy"), start, slow_design, the_order, compute_all, on_the_screen, unannounced, beside, beside_ended,
+     with_cancel, kill_it, ends_with_us, in_the_window, the_view_is_not_drawn, hands_off, switched_off],
     paced_by="state",
 )

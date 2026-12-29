@@ -14,9 +14,9 @@ what moves in joints.drag_plan. Spec: docs/fission180/parity/joints.md, "Draggin
 """
 
 import FreeCAD as App
-import FreeCADGui as Gui
 
-from . import busy, contact, joints, joints_reach, log, mechanism, motion_core, preview, tangent, warn
+from . import busy, contact, doc_epoch, joints, joints_reach, log, mechanism, model_names
+from . import motion_core, moved_parts, preview, tangent, warn
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY = "ComponentDrag"
@@ -199,6 +199,7 @@ class DragSession:
     """One press-move-release on a component: everything starts from where the parts stood
     at the press, so nothing drifts; release keeps it (one undo step), Esc puts it back."""
 
+    @busy.says("Getting the parts ready to move")
     def __init__(self, doc, view, gl, part, grab):
         self.doc = doc
         self.view = view
@@ -214,6 +215,7 @@ class DragSession:
         self.values = None  # (angle, slide) the joint reads now
         self.told = False
         self.joint = None
+        self.step = None  # moved_parts.Step: whether anything is to be computed at the end
         if self.kind == "held":
             self._tell(self.plan["why"])
             log("Component Drag: %s" % self.plan["why"])
@@ -225,6 +227,19 @@ class DragSession:
                 "why": self.plan["why"],
             }
             return
+        self.step = moved_parts.Step(doc)
+        moved_parts.watch_history()
+        doc_epoch.in_motion(self, True)
+        try:
+            self._begin()
+        except Exception:
+            _close_step(doc, abort=True)
+            self._let_go()
+            raise
+
+    def _begin(self):
+        """The drag moves something: its undo step, where everything stands, what moves along."""
+        doc, part, view = self.doc, self.part, self.view
         doc.openTransaction("Drag %s" % part.Label)
         movers = self.plan.get("movers") or [part]
         joints.remember_places(doc, movers)
@@ -493,13 +508,18 @@ class DragSession:
                 if back:
                     self.rested = [j.Name for j in back]
             moved = self.moved and self._changed()
-            _close_step(self.doc, abort=not moved)
-            if moved:
+            # (nothing to compute unless something is built from where the components stand)
+            settled = self.step.settle(more=not moved)
+            with model_names.same_sizes():
+                _close_step(self.doc, abort=not moved)
+            if not moved:
+                self.step.settle()  # (taken back: nothing is left to compute)
+            elif not settled:
                 preview.recompute(self.doc)
             self._report(moved)
         except Exception as exc:
             warn("Component Drag: %s" % exc)
-        self._refresh()
+        self._let_go()
 
     def cancel(self):
         """Esc while dragging: everything goes back where it was."""
@@ -513,11 +533,19 @@ class DragSession:
             self._restore()
             joints.solve(self.doc)
             _close_step(self.doc, abort=True)
-            preview.recompute(self.doc)
+            if not self.step.settle():
+                preview.recompute(self.doc)
             self._report(False)
             log("Component Drag cancelled")
         except Exception as exc:
             warn("Component Drag: %s" % exc)
+        self._let_go()
+
+    def _let_go(self):
+        """No more moves come: the browser and the timeline look at the design again (on their
+        next tick)."""
+        doc_epoch.in_motion(self, False)
+        self.step.drop()
 
     def _changed(self):
         now = joints.placements(self.doc)
@@ -555,14 +583,3 @@ class DragSession:
                     ),
                 )
             )
-
-    def _refresh(self):
-        if not App.GuiUp:
-            return
-        try:
-            from . import joints_ui
-
-            joints_ui._refresh_browser()
-            Gui.updateGui()
-        except Exception:
-            pass

@@ -64,6 +64,7 @@ GONE_S = 20.0  # how long one start may take
 
 _main = threading.get_ident()
 _jobs = []  # what is going on, the outermost first
+_asides = []  # ... beside the window, which lives meanwhile: work in another program
 _state = {
     "on": False, "memory": None, "process": None, "starts": 0, "begun": 0.0, "number": 0, "last": None, "timer": None,
     "observer": None, "bar": None, "hint": "", "area": None, "sequencer": None, "path": "", "own": False,
@@ -146,7 +147,23 @@ def begin(text):
     return _begin(_plain(text))
 
 
+def aside(text):
+    """For work another program does for the person while the window lives: end(aside("Measuring")).
+    It is said while nothing else is going on."""
+    job = _Job(text=text, detail="", since=time.monotonic(), loose=None, long=False)
+    _asides.append(job)
+    _changed()
+    return job
+
+
 def end(job):
+    for i, other in enumerate(_asides):
+        if other is job:
+            del _asides[i]
+            if not (_jobs or _asides):
+                _hide_bar()
+            _changed()
+            return
     _end(job)
 
 
@@ -270,7 +287,7 @@ def _hold_class():
 
 # -- told to the other program -----------------------------------------------------------------------
 def _facts():
-    text, detail, since = core.words_of(_jobs)
+    text, detail, since = core.words_of(_jobs or _asides[-1:])
     facts = dict(_state["area"] or {}, text=text, detail=detail, since=since, hint=_state["hint"], **_others())
     if _jobs and _jobs[-1].get("then"):
         facts.update(then=_jobs[-1]["then"], said=_jobs[-1]["said"])
@@ -292,7 +309,7 @@ def _others():
         found["bar"] = [corner.x(), corner.y(), bar.width(), bar.height(), stop]
     if _jobs and _jobs[0]["loose"] == "ai":
         found["nurse"] = _nurse_file()
-    if _jobs and _level() > _jobs[-1]["level"]:
+    if _level() > _jobs[-1]["level"] if _jobs else _asides:
         from .compat import QtWidgets
 
         app = QtWidgets.QApplication
@@ -373,7 +390,7 @@ def _tick():
             _drop_loose()
         _state["hint"] = ""
         _look_round()
-        _changed(point=bool(_jobs))
+        _changed(point=bool(_jobs or _asides))
         _keep_it_there(now)
     except Exception as exc:
         _trouble("the working line: %s" % exc)
@@ -549,7 +566,7 @@ def _draw_here(facts):
     if box_there() or (_state["process"] is not None and time.monotonic() - _state["begun"] < 1.0):
         _hide_bar()
         return
-    if not _jobs or facts["window"] or facts["bar"] or facts["asks"] or not facts.get("place"):
+    if not (_jobs or _asides) or facts["window"] or facts["bar"] or facts["asks"] or not facts.get("place"):
         _hide_bar()
         return
     waited = time.monotonic() - facts["since"]
@@ -785,7 +802,7 @@ def uninstall():
     from .ai import progress
 
     _state["on"] = False
-    del _jobs[:]
+    del _jobs[:], _asides[:]
     for step_ in (
         _state["timer"].stop,
         lambda: App.removeDocumentObserver(_state["observer"]),

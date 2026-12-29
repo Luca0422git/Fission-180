@@ -997,7 +997,8 @@ def _start(sketch):
 
         # the design as it is at the sketch's place, never the step it hangs on (a sketch
         # opened by FreeCAD's own commands still had "Show support" on)
-        sketch_ui.show_design_at(sketch)
+        if not sketch_ui.design_shown(sketch):
+            sketch_ui.show_design_at(sketch)
     except Exception as exc:
         warn("sketch mode: %s" % exc)
     try:

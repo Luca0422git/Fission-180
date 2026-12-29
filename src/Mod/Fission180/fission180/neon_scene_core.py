@@ -53,7 +53,7 @@ _RECIPES = {
     "preview": ("primary", WHITE, 0.3),  # text or shapes being placed
     "measure": "primary_hot",  # Measure's line and dots
     "snap": ("secondary", "background", 0.35),  # a snap point that is not the nearest
-    "marker": "primary",  # the orbit centre dot, the origin dot
+    "marker": "primary",  # the origin dot (the orbit centre dot stays green)
     "marker_rim": ("primary", "background", 0.6),
     "ghost_glow": ("text_dim", "background", 0.75),
     "bright": ("text", WHITE, 0.3),  # fully constrained curves, white labels

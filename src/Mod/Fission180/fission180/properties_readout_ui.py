@@ -9,23 +9,37 @@ A small label over the corner of the 3D view, never in the way of a click (the m
 through it), in the design's units. It shows while something is selected and no command
 dialog is open (a dialog takes the clicks as its picks). Nothing in the design changes. The
 texts are properties_core.readout(); this module installs itself when it is loaded.
+
+Selecting is looking: it must never stop the window. A box round a big assembly measured the
+exact volume of each (32 s with the window frozen), to say only how many are selected; one body with a free-form
+wall took 7 s. So only what is shown is measured, a small piece at a time between which the window lives
+(_steps, _go_on), and another click ends it.
 """
+
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import warn
+from . import busy, warn
 from . import properties_core as core
 from .compat import QtCore, QtWidgets
 
 NAME = "Fission180SelectionReadout"
 MANY = 200  # more things than this selected: only counted
+AT_ONCE_S = 0.08  # measured at once, before the first look at the window (most selections: all of it)
+SLICE_S = 0.03  # ... then so long at a time
+WAIT_MS = 100  # ... and not while a mouse button is held (an orbit)
+WAIT = "wait"  # what _steps yields while another program measures
+ASK_AFTER_S = 0.4  # two things selected for so long: that program is started
 _STATE = {
     "label": None,
     "observer": None,
     "timer": None,
     "rows": [],
     "filter": None,
+    "whole": False,  # (measure(): to the end at once)
+    "job": None,  # (the generator _steps, its rows once done): a selection still being measured
     "measured": [],  # [((document, body, shape hash), item)], newest first (_body_item)
 }
 
@@ -54,29 +68,46 @@ def _unit(doc):
         return "mm"
 
 
-def _body_item(target, shape):
-    """{"kind": "body", volume, area} of a body's solid, measured once per shape: every step
+def _known_body(target, shape):
+    """(key, the kept item or None) of a body's solid, measured once per shape: every step
     of a body selected in the timeline is the same body (the Geocache's 14 steps measured it
     28 times, a second or more each since its modeled thread has fewer faces, and the app did
     not answer for over 30 s, 2026-12-18)."""
-    from . import mass_exact, shape_id
+    from . import shape_id
 
     try:
         key = (target.Document.Name, target.Name, shape_id.of(shape))
     except Exception:
-        key = None
+        return None, None
     for known, item in _STATE["measured"]:
-        if key is not None and known == key:
-            return dict(item)
-    item = {"kind": "body", "volume": mass_exact.volume(shape), "area": mass_exact.area(shape)}
+        if known == key:
+            return key, dict(item)
+    return key, None
+
+
+def _body_item(target, shape):
+    """{"kind": "body", volume, area} of a body's solid."""
+    return _to_the_end(_body_steps(target, shape))
+
+
+def _body_steps(target, shape):
+    from . import mass_exact
+
+    key, item = _known_body(target, shape)
+    if item is not None:
+        return item
+    yield from mass_exact.read_ahead(shape)
+    item = {"kind": "body", "volume": mass_exact.volume(shape)}
+    yield
+    item["area"] = mass_exact.area(shape)
     if key is not None:
         _STATE["measured"] = ([(key, item)] + _STATE["measured"])[:8]
     return dict(item)
 
 
-def _item(obj, short):
-    """(item for properties_core.readout, the shape in design coordinates) of one selected
-    thing, or (None, None)."""
+def _found(obj, short):
+    """(what it is: "body", "face", "edge" or "vertex", its shape in design coordinates, the body) of one
+    selected thing, or None."""
     from . import bodies, hole_common
 
     if not short:
@@ -85,63 +116,121 @@ def _item(obj, short):
         try:
             shape = bodies.global_shape(target, copy=False)
             if shape.isNull() or not shape.Solids:
-                return None, None
-            return _body_item(target, shape), shape
+                return None
+            return "body", shape, target
         except Exception:
-            return None, None
-    shape = hole_common.global_shape(obj, short, copy=False)
-    if shape is None:
-        return None, None
+            return None
+    kind = next((k for k in ("Face", "Edge", "Vertex") if short.startswith(k)), None)
+    shape = hole_common.global_shape(obj, short, copy=False) if kind is not None else None
+    return (kind.lower(), shape, None) if shape is not None else None
+
+
+def _numbers(kind, shape, target):
+    """The item for properties_core.readout of one thing, or None (a generator, as _steps)."""
+    if kind == "body":
+        try:
+            return (yield from _body_steps(target, shape))
+        except Exception:
+            return None
     try:
-        if short.startswith("Face"):
+        if kind == "face":
             from . import mass_exact, measure as rules
 
             # (Measure's own rule: the line where a round side closes on itself is no outline;
             # a shaft of radius 5 and height 10 read 82.832 here and 62.832 in Measure)
             loop = rules.perimeter(shape) if shape.Wires else 0.0
 
-            return {"kind": "face", "area": mass_exact.area(shape), "loop": loop}, shape
-        if short.startswith("Edge"):
+            return {"kind": "face", "area": mass_exact.area(shape), "loop": loop}
+        if kind == "edge":
             item = {"kind": "edge", "length": shape.Length}
             if shape.Curve.TypeId == "Part::GeomCircle":
                 item["radius"] = float(shape.Curve.Radius)
-            return item, shape
-        if short.startswith("Vertex"):
-            p = shape.Point
-            return {"kind": "vertex", "point": (p.x, p.y, p.z)}, shape
+            return item
+        p = shape.Point
+        return {"kind": "vertex", "point": (p.x, p.y, p.z)}
     except Exception:
-        return None, None
-    return None, None
+        return None
+
+
+def _steps(picks, doc):
+    """measure(), a piece at a time: yields between two pieces, returns the rows."""
+    if len(picks) > MANY:
+        return [("Selected", "%d" % len(picks))]
+    unit = _unit(doc)
+    found = []
+    for obj, short in picks:
+        one = _found(obj, short)
+        if one is not None:
+            found.append(one)
+        yield
+    if len(found) == 2:
+        from . import measure as rules
+
+        # the same answers as the Measure command's
+        pair = [rules.Entity("point" if kind == "vertex" else kind, shape=shape) for kind, shape, _t in found]
+        told = yield from _apart(pair)
+        if told is not None:
+            angle = told["angle"] if told["angle"] is not None and told["angle"] > 1e-6 else None
+            return core.readout([{"kind": kind} for kind, _s, _t in found], unit, told["distance"], angle)
+    kinds = {kind for kind, _s, _t in found}
+    items = []
+    for kind, shape, target in found:
+        # (more things than one: only what is added up is worth measuring)
+        if len(found) == 1 or kinds in ({"face"}, {"edge"}):
+            item = yield from _numbers(kind, shape, target)
+        else:
+            item = {"kind": kind}
+        if item is not None:
+            items.append(item)
+        yield
+    return core.readout(items, unit)
+
+
+def _apart(pair):
+    """measure.relation of two entities, or None. What takes long is asked of a FreeCAD beside this one, once
+    the selection has been left alone for a moment (another click drops the question)."""
+    from . import measure as rules, measure_outside
+
+    try:
+        if _STATE["whole"] or measure_outside.light(pair):
+            return rules.relation(*pair)
+        if not measure_outside.possible():
+            return None
+        end = time.monotonic() + ASK_AFTER_S
+        while time.monotonic() < end:
+            yield WAIT
+        asked = measure_outside.Asked(pair)
+        said = busy.aside("Measuring between the two selected")
+        try:
+            while not asked.done:
+                yield WAIT
+            return asked.answer
+        finally:
+            busy.end(said)
+            asked.drop()
+    except Exception:
+        return None
+
+
+def _to_the_end(steps):
+    _STATE["whole"] = True  # (nobody waits at a window: all of it here)
+    try:
+        return _all_of(steps)
+    finally:
+        _STATE["whole"] = False
+
+
+def _all_of(steps):
+    while True:
+        try:
+            next(steps)
+        except StopIteration as end:
+            return end.value
 
 
 def measure(picks, doc):
     """[(name, text)] for a selection [(object, short element name), ...]."""
-    if len(picks) > MANY:
-        return [("Selected", "%d" % len(picks))]
-    items, shapes = [], []
-    for obj, short in picks:
-        item, shape = _item(obj, short)
-        if item is None:
-            continue
-        items.append(item)
-        shapes.append(shape)
-    distance = angle = None
-    if len(items) == 2:
-        from . import measure as rules
-
-        # the same answers as the Measure command's
-        pair = [
-            rules.Entity("point" if item["kind"] == "vertex" else item["kind"], shape=shape)
-            for item, shape in zip(items, shapes)
-        ]
-        try:
-            found = rules.relation(*pair)
-            distance = found["distance"]
-            if found["angle"] is not None and found["angle"] > 1e-6:
-                angle = found["angle"]
-        except Exception:
-            distance = None
-    return core.readout(items, _unit(doc), distance, angle)
+    return _to_the_end(_steps(picks, doc))
 
 
 def _picks():
@@ -215,31 +304,81 @@ def _place(label):
 
 def update():
     """Show what is selected now (or hide)."""
+    _stop()  # (what was measured before is of no use now)
     try:
-        label = _label()
-        found = []
         if not _dialog_open():
             doc, picks = _picks()
             if doc is not None and picks:
-                found = measure(picks, doc)
-        _STATE["rows"] = found
-        if not found:
-            label.hide()
-            return
-        label.setText(
-            "&nbsp;&nbsp;&nbsp;".join("<b>%s</b>&nbsp;%s" % (n, core.pretty(t)) for n, t in found)
-        )
-        _place(label)
-        label.show()
-        label.raise_()
+                _STATE["job"] = _steps(picks, doc)
+                _go_on(_STATE["job"], AT_ONCE_S)
+                return
+        _show([])
     except Exception as exc:
         warn("selection read-out: %s" % exc)
+
+
+def _stop():
+    """The selection changed: what is still being measured is of no use."""
+    job, _STATE["job"] = _STATE["job"], None
+    if job is not None:
+        try:
+            job.close()  # (_apart drops its question)
+        except Exception:  # (this very job is running: it changed the selection. It ends by itself)
+            pass
+
+
+def _go_on(job, seconds=SLICE_S):
+    """Measures for a moment; the rest later, once the window had its turn."""
+    if job is not _STATE["job"]:
+        return  # (something else is selected by now)
+    try:
+        if seconds != AT_ONCE_S and _button_held():
+            QtCore.QTimer.singleShot(WAIT_MS, lambda: _go_on(job))
+            return
+        end = time.monotonic() + seconds
+        pause = 0
+        while time.monotonic() < end:
+            if next(job) is WAIT:
+                pause = WAIT_MS
+                break
+        _show([], working=True)
+        QtCore.QTimer.singleShot(pause, lambda: _go_on(job))
+    except StopIteration as done:
+        _STATE["job"] = None
+        _show(done.value or [])
+    except Exception as exc:
+        _STATE["job"] = None
+        warn("selection read-out: %s" % exc)
+
+
+def _button_held():
+    from . import pointer
+
+    return pointer.buttons() != QtCore.Qt.NoButton
+
+
+def _show(found, working=False):
+    label = _label()
+    _STATE["rows"] = found
+    if not found and not working:
+        label.hide()
+        return
+    text = "Measuring..."
+    if found:
+        text = "&nbsp;&nbsp;&nbsp;".join("<b>%s</b>&nbsp;%s" % (n, core.pretty(t)) for n, t in found)
+    if working and label.isVisible() and label.text() == text:
+        return
+    label.setText(text)
+    _place(label)
+    label.show()
+    label.raise_()
 
 
 class _Observer:
     """Every slot only schedules the look (nothing is measured inside FreeCAD's callbacks)."""
 
     def _later(self):
+        _stop()
         timer = _STATE.get("timer")
         if timer is not None:
             timer.start()

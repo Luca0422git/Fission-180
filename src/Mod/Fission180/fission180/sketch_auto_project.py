@@ -27,7 +27,7 @@ def enabled():
         return True
 
 
-def auto_project(sketch, target, at=None):
+def auto_project(sketch, target, at=None, compute=None):
     """A sketch on a flat face gets the face's edges as projected (purple) curves that make
     profiles, like Fusion's "Auto project geometry on active sketch plane". One external
     reference to the whole face (FreeCAD projects every edge of a face it is given).
@@ -39,13 +39,14 @@ def auto_project(sketch, target, at=None):
     2026-10-23). `at`: a point of the face (body coordinates), kept so that follow() finds
     the face again when the steps before the sketch change. Never raises: a face that
     cannot be projected (another body's) leaves the sketch without, with a note in the
-    log. Returns the number of curves projected."""
+    log. `compute`: instead of the recompute of the design. Returns the number of curves
+    projected."""
     if not target[1].startswith("Face"):
         return 0
     before = len(sketch.ExternalGeo)
     try:
         sketch.addExternal(target[0].Name, target[1], True, False)
-        sketch.Document.recompute()
+        (compute or sketch.Document.recompute)()
     except Exception as exc:
         log("sketch: the face's edges were not projected (%s: %s)" % (target[1], exc))
         return 0

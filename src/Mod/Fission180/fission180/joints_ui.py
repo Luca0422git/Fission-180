@@ -23,7 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_gui, commands, hole_common, joints, joints_core as core, joints_drag, log
-from . import design_units, preview, ui_icon_path, warn
+from . import design_units, doc_epoch, moved_parts, preview, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField
@@ -748,6 +748,7 @@ class Animator:
             return False
         self.running = True
         self.started = self.clock()
+        doc_epoch.in_motion(self, True)
         self.timer.start()
         return True
 
@@ -820,6 +821,7 @@ class Animator:
     def stop(self):
         was = self.running
         self.running = False
+        doc_epoch.in_motion(self, False)
         try:
             self.timer.stop()
         except Exception:
@@ -922,6 +924,8 @@ class _JointsPanel(BodyPanel):
         self.animator = None
         self.notice = ""  # a refusal to show until the next good pick
         self.transaction_name = transaction
+        self.changes = moved_parts.Step(doc)  # what the dialog changes: mostly only places and joints
+        moved_parts.watch_history()
         super().__init__(doc, transaction, editing)
         stop_animation()
         try:
@@ -969,7 +973,17 @@ class _JointsPanel(BodyPanel):
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
         self.doc.openTransaction(self.transaction_name)
-        preview.recompute(self.doc)
+        self.rebuild()
+
+    def rebuild(self):
+        """Nothing is computed when a component moves or a joint is made (moved_parts), as in
+        Fusion: in a design of 90 components each step of Drive Joints' slider took a second."""
+        if not self.changes.settle(more=True):
+            super().rebuild()
+
+    def after_close(self, ok):
+        self.changes.drop()
+        super().after_close(ok)
 
     def refuse(self, text):
         """Show why a click was refused; it stays until the next good pick."""
@@ -3011,13 +3025,13 @@ def toggle_ground(obj):
     grounded = joints.is_grounded(part)
     doc.openTransaction("Unground %s" % part.Label if grounded else "Ground %s" % part.Label)
     try:
-        if grounded:
-            joints.unground(part)
-        else:
-            joints.ground(part)
-            attach_views(doc)
-        joints.solve(doc)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            if grounded:
+                joints.unground(part)
+            else:
+                joints.ground(part)
+                attach_views(doc)
+            joints.solve(doc)
     except Exception as exc:
         _close_step(doc, abort=True)
         warn("Ground: %s" % exc)
@@ -3041,10 +3055,10 @@ def toggle_pin(obj):
     on = not joints.is_pinned(part)
     doc.openTransaction("%s %s" % ("Pin" if on else "Unpin", part.Label))
     try:
-        joints.pin(part, on)
-        attach_views(doc)
-        joints.solve(doc)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            joints.pin(part, on)
+            attach_views(doc)
+            joints.solve(doc)
     except Exception as exc:
         _close_step(doc, abort=True)
         warn("Pin: %s" % exc)
@@ -3106,11 +3120,11 @@ def capture_position(doc):
         return None
     doc.openTransaction("Capture Position")
     try:
-        since = _last_id(doc)
-        obj = joints.capture_position(doc)
-        attach_views(doc)
-        _claim_for_active(doc, since)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            since = _last_id(doc)
+            obj = joints.capture_position(doc)
+            attach_views(doc)
+            _claim_for_active(doc, since)
     except Exception as exc:
         _close_step(doc, abort=True)
         commands.tell(str(exc))
@@ -3128,8 +3142,8 @@ def revert_position(doc):
         return False
     doc.openTransaction("Revert Position")
     try:
-        joints.revert_position(doc)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            joints.revert_position(doc)
     except Exception as exc:
         _close_step(doc, abort=True)
         commands.tell(str(exc))
@@ -3468,6 +3482,12 @@ def _say_lost(doc, lost):
         warn("joints watch: %s" % exc)
 
 
+def look_again(doc):
+    """Components moved without a recompute: the joint origins on them go along, a moment later."""
+    if _WATCH["observer"] is not None:
+        _WATCH["observer"]._later(doc)
+
+
 def install():
     if _WATCH["observer"] is None:
         _WATCH["observer"] = Watch()
@@ -3693,9 +3713,9 @@ def edit_position(feature):
         return
     doc.openTransaction("Go to %s" % feature.Label)
     try:
-        joints.apply_placements(doc, joints._json(feature, joints.PROPS["placements"]))
-        joints.solve(doc)
-        preview.recompute(doc)
+        with moved_parts.recomputed(doc):
+            joints.apply_placements(doc, joints._json(feature, joints.PROPS["placements"]))
+            joints.solve(doc)
     except Exception as exc:
         _close_step(doc, abort=True)
         warn("Position: %s" % exc)
