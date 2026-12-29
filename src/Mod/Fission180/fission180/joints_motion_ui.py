@@ -21,7 +21,7 @@ import time
 import FreeCAD as App
 
 from . import design_units, doc_epoch
-from . import commands, contact, hole_common, joints, joints_drag, joints_ui, log, motion_core
+from . import commands, contact, contact_ahead, hole_common, joints, joints_drag, joints_ui, log, motion_core
 from . import preview, ui_icon_path, warn
 from .bodies_panel import edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
@@ -811,6 +811,7 @@ def set_contact(mode):
         return False
     joints_ui._close_step(doc)  # (also when the mode was that already: no name left pending)
     log("contact: %s" % labels[mode])
+    contact_ahead.wake()
     joints_ui._refresh_browser()
     return True
 

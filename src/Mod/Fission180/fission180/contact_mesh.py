@@ -33,8 +33,13 @@ class Net:
 
     @classmethod
     def read(cls, shape, breathe=None):
-        """Of a Part shape. Its faces are meshed one by one (one large part takes seconds; `breathe` is
-        called in between): they are of one shape, so they have their edges in common all the same."""
+        """Of a Part shape. One large part takes seconds: `breathe` is called in between."""
+        return run(cls.reading(shape), breathe)
+
+    @classmethod
+    def reading(cls, shape):
+        """`read`, piece by piece (run). Its faces are meshed one by one: they are of one shape, so they
+        have their edges in common all the same."""
         import MeshPart
 
         shape = shape.copy()
@@ -42,8 +47,7 @@ class Net:
         # nine times as many of them and takes ten times as long for a coil or a cord)
         corners, faces, flat, straight = [], [], [], []
         for index, face in enumerate(shape.Faces):
-            if breathe is not None:
-                breathe()
+            yield
             MeshPart.meshFromShape(
                 Shape=face, LinearDeflection=FINE, AngularDeflection=ANGLE, Relative=False
             )
@@ -175,13 +179,29 @@ class Spot:
         self.points, self.lost = points, lost
 
 
+def run(steps, breathe=None):
+    """What work written as a generator comes to. `breathe` is called at each of its stops (the window's
+    events); contact_ahead does it a few stops at a time instead."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as end:
+            return end.value
+        if breathe is not None:
+            breathe()
+
+
 def spots(asked, near, breathe=None):
     """For each (net 1, net 2, 4 x 4: part 2 seen from part 1) of `asked`: ([Spot of the faces nearer
-    than `near`], how far apart (mm, at least) everything else is). `breathe` is called now and then
-    (the window's events)."""
+    than `near`], how far apart (mm, at least) everything else is)."""
+    return run(looking(asked, near), breathe)
+
+
+def looking(asked, near):
+    """`spots`, piece by piece (run)."""
     out, rows = [], []
     for n, (a, b, m) in enumerate(asked):
-        one, other, gaps, rest = _close(a, b, m, near, breathe=breathe)
+        one, other, gaps, rest = yield from _close(a, b, m, near)
         if len(one):
             ways1, ways2 = a.ways[one], b.ways[other] @ m[:3, :3].T
             # (those that look the same way never push each other: an edge's other face does)
@@ -224,12 +244,11 @@ def spots(asked, near, breathe=None):
     group[first] = 1
     group = np.cumsum(group) - 1
     whose, i_of, k_of = which[first], key[1, first], key[2, first]
-    far, got, p, q, _mine, _theirs = _nearest(corners, gaps, group, len(first), breathe)
+    far, got, p, q, _mine, _theirs = yield from _nearest(corners, gaps, group, len(first))
     crossed = np.unique(whose[far <= 1e-7]).tolist()
     found = {n: [] for n in np.unique(whose).tolist()}
     for g in range(len(first)):
-        if breathe is not None:
-            breathe()
+        yield
         n = int(whose[g])
         if n in crossed:
             continue
@@ -246,22 +265,21 @@ def spots(asked, near, breathe=None):
         # past each other a little, all along)
         beside(n, far[g])
         if far[g] <= INNER and ((out1 < -0.5) & (out2 > 0.5)).any():
-            if _share(*asked[n], 0.5 * (p[g] + q[g]), breathe):
+            if (yield from _share(*asked[n], 0.5 * (p[g] + q[g]))):
                 crossed.append(n)
     if crossed:
         # they touch or cross: with both skins drawn in they stand apart, and the places that are nearest
         # then tell the way out, and how deep they really are in each other along it
         some = np.nonzero(np.isin(which, crossed))[0]
         groups, again = np.unique(group[some], return_inverse=True)
-        far, got, p, q, mine, theirs = _nearest(
-            lambda c: corners(some[c], "inner"), np.zeros(len(again)), again.reshape(-1), len(groups), breathe
+        far, got, p, q, mine, theirs = yield from _nearest(
+            lambda c: corners(some[c], "inner"), np.zeros(len(again)), again.reshape(-1), len(groups)
         )
         got = [some[x] for x in got]
         for n in crossed:
             found[n] = []
         for x, g in enumerate(groups):
-            if breathe is not None:
-                breathe()
+            yield
             n = int(whose[g])
             if far[x] <= 1e-7:
                 found[n].append((-FAR, None, None, None, g, None))
@@ -285,11 +303,10 @@ def spots(asked, near, breathe=None):
             a, b = (at - half)[push][least], (at + half)[push][least]
             found[n].append((float(rooms[push].min()), a, b, ways[push][least], g, tri1, tri2, *looks, at))
         for n in crossed:
-            found[n] = _best_ways(found[n], breathe)
+            found[n] = yield from _best_ways(found[n])
     for n, those in found.items():
         for room, ps, qs, ways, g in those:
-            if breathe is not None:
-                breathe()
+            yield
             i, k = int(i_of[g]), int(k_of[g])
             if ps is None:
                 out[n][0].append(Spot(i, k, room, 0.0, [], True))
@@ -308,11 +325,11 @@ def nearest_faces(one, other):
     some = [p[:: len(p) // 1000 + 1] for p in points]
     near = math.sqrt(min(((some[1] - at) ** 2).sum(axis=1).min() for at in some[0]))
     for _again in range(3):  # (a few triangles of those nearer than that bring it down)
-        a, b, _gaps, _rest = _close(one, other, stand, near, 2000)
+        a, b, _gaps, _rest = run(_close(one, other, stand, near, 2000))
         if len(a):
             near = min(near, float(_measure(one.corners[a], other.corners[b])[0].min()))
     more = 8.0 * FINE  # (each of four faces up to FINE off, and as much again to be sure)
-    a, b, gaps, _rest = _close(one, other, stand, near + more)
+    a, b, gaps, _rest = run(_close(one, other, stand, near + more))
     order = np.argsort(gaps, kind="stable")
     a, b, gaps, far = a[order], b[order], gaps[order], np.full(len(a), FAR)
     for start in range(0, len(a), CHUNK):
@@ -325,7 +342,7 @@ def nearest_faces(one, other):
     return near, np.unique(one.faces[a[keep]]).tolist(), np.unique(other.faces[b[keep]]).tolist()
 
 
-def _best_ways(found, breathe=None):
+def _best_ways(found):
     """Where corners or edges of two parts meet, the way between the nearest places is not always the one
     they are the least deep in each other along (two blocks side by side whose edges pass each other
     only touch): one that a face there looks may tell them apart better. `found`: [room, places on 1,
@@ -339,8 +356,7 @@ def _best_ways(found, breathe=None):
         if ps is None or room > -TIE:
             out.append((room, ps, qs, ways, g))
             continue
-        if breathe is not None:
-            breathe()
+        yield
         at = np.linalg.norm(places - mids[n][:1], axis=1) < 0.1 * INNER
         tries = np.unique(np.round(np.concatenate([look1[at], -look2[at]]), 9), axis=0)
         rooms = (tri2[at].reshape(-1, 3) @ tries.T).min(axis=0)
@@ -357,17 +373,21 @@ def _best_ways(found, breathe=None):
 def drawn(one, other, seen, breathe=None):
     """Whether two parts are surely deep in each other: their skins cross even drawn in. False does not
     say that they are not."""
+    return run(crossing(one, other, seen), breathe)
+
+
+def crossing(one, other, seen):
+    """`drawn`, piece by piece (run)."""
     if not len(one) or not len(other):
         return False
-    a, b, _gaps, _rest = _close(one, other, seen, 0.0, 3000, breathe)
+    a, b, _gaps, _rest = yield from _close(one, other, seen, 0.0, 3000)
     # (from all over them: where they lie in each other most of it crosses)
     order = np.argsort(np.arange(len(a)) * 0.6180339887498949 % 1.0, kind="stable")
     for start, size in ((0, 500), (500, 5000), (5500, 50000)):
         some = order[start : start + size]
         if not len(some):
             break
-        if breathe is not None:
-            breathe()
+        yield
         q = other.inner[b[some]] @ seen[:3, :3].T + seen[:3, 3]
         if (_measure(one.inner[a[some]], q)[0] <= 1e-7).any():
             return True
@@ -409,7 +429,7 @@ def _loose(one, other, seen, i, k, way):
     return out
 
 
-def _share(one, other, seen, points, breathe=None):
+def _share(one, other, seen, points):
     """Whether a place among some (or halfway between two, or in their middle) lies in both parts:
     without one two faces that seem to be past each other only touch at an edge."""
     if len(points) > 40:
@@ -417,14 +437,13 @@ def _share(one, other, seen, points, breathe=None):
     tries = [points.mean(axis=0), *points, *(0.5 * (points[1:] + points[:-1]))]
     turn, move = seen[:3, :3], seen[:3, 3]
     for x in tries:
-        if breathe is not None:
-            breathe()
+        yield
         if one.holds(x, True) and other.holds((x - move) @ turn, True):
             return True
     return False
 
 
-def _close(one, other, seen, near, most=None, breathe=None):
+def _close(one, other, seen, near, most=None):
     """(triangles of part 1, those of part 2, how far apart each two are at least) of all that may be
     nearer than `near`, and how far apart the others are at least. `most`: only so many at a time, from
     all over the parts."""
@@ -446,8 +465,7 @@ def _close(one, other, seen, near, most=None, breathe=None):
         return go
 
     while todo:
-        if breathe is not None:
-            breathe()
+        yield
         a, b = todo.pop()
         if most is None and len(a) > WIDE:  # (wide faces side by side: a second and more at once)
             todo += [(a[s : s + WIDE], b[s : s + WIDE]) for s in range(0, len(a), WIDE)]
@@ -492,8 +510,7 @@ def _close(one, other, seen, near, most=None, breathe=None):
     turn, move, found = seen[:3, :3], seen[:3, 3], []
     some = CHUNK // (LEAF * LEAF)
     for s in range(0, len(a), some):
-        if breathe is not None:
-            breathe()
+        yield
         x = (a[s : s + some, None] * LEAF + i).reshape(-1)
         y = (b[s : s + some, None] * LEAF + k).reshape(-1)
         real = (x < len(one)) & (y < len(other))
@@ -524,7 +541,7 @@ def _ends(v):
     return np.minimum(low, v[2]), np.maximum(high, v[2])
 
 
-def _nearest(corners, gaps, group, many, breathe=None):
+def _nearest(corners, gaps, group, many):
     """Of each of `many` groups of pairs of triangles (sorted by group, then by `gaps`: how far apart at
     least): how far apart; and for each group which pairs are that near, the places on both, and where
     they are on their triangles (shares of the corners). `corners(rows)`: the triangles of some."""
@@ -538,8 +555,7 @@ def _nearest(corners, gaps, group, many, breathe=None):
         some = np.nonzero(~done & (rank < upto) & (gaps <= best[group] + TIE))[0]
         done |= rank < upto
         for s in range(0, len(some), CHUNK):
-            if breathe is not None:
-                breathe()
+            yield
             c = some[s : s + CHUNK]
             c = c[gaps[c] <= best[group[c]] + TIE]
             if not len(c):

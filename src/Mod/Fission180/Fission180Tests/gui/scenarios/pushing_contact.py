@@ -7,6 +7,8 @@ pushes"): two blocks of 20 mm that slide on one wall along X, 20 mm between them
      after 20 mm and takes it along, face on face; one undo step.
   C  Dragged back: the second block stays where it was pushed to. Ctrl+Z twice: as it was.
   D  Drive Joints of the first block, 45 mm: the second goes 25 mm along; Cancel puts both back.
+  E  As in a big design: with no hand on the mouse the parts are read for the next drag
+     (contact_ahead), and with Disable Contact nothing looks for them any more.
 """
 
 import FreeCAD as App
@@ -132,7 +134,33 @@ def d_cancelled():
     stand("Cancel puts both back", 0, 40, 1e-6)
 
 
+# -- E -------------------------------------------------------------------------------------------
+def e_ahead():
+    from fission180 import contact, contact_ahead
+
+    S["many"], contact.MANY[0] = contact.MANY[0], 0
+    contact._READ.clear()
+    contact_ahead._STATE["done"] = None
+    parts = {(bj.doc().Name, p.Name) for p in jm().parts(bj.doc())}
+
+    def ready():
+        read = {key for key, (_stamp, solid) in contact._READ.items() if solid._net is not None}
+        return parts <= read and contact_ahead._STATE["done"]
+
+    try:
+        h.wait_for(ready, "the parts are read for the next drag")
+    finally:
+        contact.MANY[0] = S["many"]
+    j.menu("Disable Contact")
+
+
+def e_off():
+    from fission180 import contact_ahead
+
+    h.wait_for(lambda: not contact_ahead._STATE["timer"].isActive(), "nothing looks for them any more")
+
+
 steps = [setup, a_drag, a_through, b_on, b_drag, b_pushed, c_back, c_stays, c_undo]
-steps += [d_open, d_type, d_driven, d_cancelled]
+steps += [d_open, d_type, d_driven, d_cancelled, e_ahead, e_off]
 
 h.run("pushing_contact", steps, paced_by="state")

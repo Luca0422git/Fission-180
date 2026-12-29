@@ -1045,7 +1045,7 @@ def motion_link(ctx, args):
 
 @action("contact")
 def contact(ctx, args):
-    from ... import joints
+    from ... import contact_ahead, joints
 
     doc = ctx.need_doc()
     parts = _parts(ctx, args["new_set"], "new_set") if args.get("new_set") else []
@@ -1059,6 +1059,7 @@ def contact(ctx, args):
         return made
 
     made = ctx.change(work)
+    contact_ahead.wake()
     mode = joints.contact_mode(doc)
     words = {
         "off": "off (components pass through each other)",
