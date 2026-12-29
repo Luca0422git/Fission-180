@@ -1189,11 +1189,13 @@ def paste_new(source, parent=components.KEEP, placement=None):
     doc = source.Document
     labels = [o.Label for o in components.list_components(doc)]
     before = {o.Name for o in doc.Objects}
-    from . import design_paste, design_sync
+    from . import design_paste, design_sync, kept_copies
 
-    copy = design_sync.copy_all(doc, [source])[0][0]
+    (copy,), names = design_sync.copy_all(doc, [source])
     # (FreeCAD copies the set of user parameters too: the copy followed that hidden second set, not Change Parameters)
     design_paste.merge_parameters(doc, doc, [o for o in doc.Objects if o.Name not in before])
+    pairs = [(doc.getObject(one), doc.getObject(made)) for one, made in names.items()]
+    kept_copies.keep([pair for pair in pairs if None not in pair])
     copy.Label = core.paste_new_label(source.Label, labels)
     components.mark(copy)
     where = components.container_of(source) if parent is components.KEEP else parent
