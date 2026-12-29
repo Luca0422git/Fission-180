@@ -207,6 +207,50 @@ def _place(doc, body, sketch):
     _print(asked.n <= 1, "what later steps use up is read once, not per hidden body", asked.n)
 
 
+class Computed:
+    """The names of what is computed while the block runs."""
+
+    def __enter__(self):
+        self.names = []
+        App.addDocumentObserver(self)
+        return self
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+    def __exit__(self, *_error):
+        App.removeDocumentObserver(self)
+
+
+def _holders():
+    """A new sketch computes neither the body it is in nor what stands on that body."""
+    from fission180 import sketch_ui
+
+    doc = App.newDocument("sketch_open_cost_holders")
+    doc.UndoMode = 1
+    part = doc.addObject("App::Part", "Part")
+    body = part.newObject("PartDesign::Body", "Held")
+    box = body.newObject("PartDesign::AdditiveBox", "HeldBox")
+    follower = doc.addObject("App::FeaturePython", "Follower")
+    follower.addProperty("App::PropertyLinkGlobal", "Of")
+    Waits(follower)
+    follower.Of = body
+    doc.recompute()
+    before = body.Shape.Volume
+    with Computed() as made:
+        sketch = sketch_ui.create_sketch(body, (box, "Face6"))
+    _print(set(made.names) <= {sketch.Name}, "a new sketch: only itself is computed", made.names)
+    _print(not [o.Name for o in doc.Objects if "Touched" in o.State], "and nothing waits")
+    _print(body.Shape.Volume == before and body.Tip is box, "the body is as it was")
+
+    box.Length = 20
+    with Computed() as made:
+        sketch_ui.create_sketch(body, (box, "Face6"))
+    _print({"HeldBox", "Held", "Follower"} <= set(made.names), "what waited is computed", made.names)
+    _print(abs(body.Shape.BoundBox.XMax - 20) < 1e-6, "and the body follows it")
+    App.closeDocument(doc.Name)
+
+
 def _looked_at(doc):
     """FreeCAD's solve as a sketch opens is no change of it; a moved curve is one."""
     from fission180 import sketch_ui
@@ -237,6 +281,33 @@ def _looked_at(doc):
     _print(not same(text % b"2.5", (text % b"2.5").replace(b"on", b"off")), "a word that changed")
 
 
+def _names(doc):
+    """The names of a sketch's dimensions, without those of every other sketch."""
+    import Sketcher
+
+    from fission180 import sketch_dimension_names as sdn
+
+    sketches = [doc.addObject("Sketcher::SketchObject", "Named%d" % i) for i in range(3)]
+    for sketch in sketches:
+        sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 5), False)
+        sketch.addConstraint(Sketcher.Constraint("Radius", 0, 5))
+    whole = {s.Name: sdn.doc_names(doc)[s.Name] for s in sketches}
+    _print([sdn.names(s) for s in sketches] == [whole[s.Name] for s in sketches], "before any is kept")
+    for sketch in sketches:
+        sdn.keep(sketch)
+    whole = {s.Name: sdn.doc_names(doc)[s.Name] for s in sketches}
+    _print(len({n for w in whole.values() for n in w.values()}) == 3, "each has its own", whole)
+    with Counted(sdn, "doc_names") as every, Counted(sdn, "feature_numbers") as steps:
+        again = {s.Name: sdn.names(s) for s in sketches}
+        kept = [sdn.keep(s) for s in sketches]
+    _print(every.n == 0 and steps.n == 0, "asked again: no other sketch is read", (every.n, steps.n))
+    _print(again == whole and not any(kept), "the same names")
+    one = sketches[1]
+    one.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 0, 3, 0.0))
+    _print(sdn.names(one) == sdn.doc_names(doc)[one.Name], "a new dimension: the design's next number")
+    _print(sdn.keep(one) and len(set(sdn.names(one).values())) == 2, "kept", sdn.names(one))
+
+
 def main():
     doc, body = _design()
     name = _faces(body)
@@ -244,6 +315,8 @@ def main():
     sketch = _create(doc, body, name)
     _place(doc, body, sketch)
     _looked_at(doc)
+    _names(doc)
+    _holders()
     from fission180 import bodies
 
     title = doc.Name

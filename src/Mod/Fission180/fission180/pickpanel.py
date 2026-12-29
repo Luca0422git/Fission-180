@@ -601,7 +601,7 @@ class PickPanel(Panel):
         self._timer.stop()
         self.cleanup()
         preview.end_transaction(self.doc, abort=True)
-        preview.recompute(self.doc)
+        preview.recompute_changed(self.doc)
         self._close()
         show_tip(self.body)
         return True

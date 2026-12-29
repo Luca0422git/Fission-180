@@ -5,7 +5,7 @@ import re
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import config, icon_path, log, registry, warn
+from . import busy, config, icon_path, log, registry, warn
 from . import design_units
 from . import pointer
 from . import vr_beta  # (pure: its texts; FreeCAD and Qt only inside its functions)
@@ -1121,6 +1121,21 @@ def _feature_commands():
     return found
 
 
+def _said(command):
+    """command.Activated, with its name on the "it is working" line while it runs (busy.py)."""
+    run = command.Activated
+
+    def activated(*args):
+        try:
+            title = getattr(command, "title", "") or command.GetResources().get("MenuText", "")
+        except Exception:
+            title = ""
+        with busy.command(title):
+            return run(*args)
+
+    return activated
+
+
 def register_all():
     commands = dict(FORGE_COMMANDS)
     try:
@@ -1129,7 +1144,9 @@ def register_all():
         warn("could not load feature commands: %s" % exc)
     for name, cls in commands.items():
         try:
-            Gui.addCommand(name, cls())
+            command = cls()
+            command.Activated = _said(command)  # (also from a menu, a key or the marking menu)
+            Gui.addCommand(name, command)
         except Exception as exc:
             warn("could not register %s: %s" % (name, exc))
 

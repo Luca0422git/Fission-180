@@ -17,7 +17,7 @@ import weakref
 import FreeCAD as App
 import Part
 
-from . import contact_boxes, joints, warn
+from . import busy, contact_boxes, joints, warn
 
 TOUCH = 1e-3  # mm: nearer than this is touching, and touching is allowed
 NEAR_BOX = 0.05  # mm: faces whose boxes are further apart than this never touch
@@ -1340,6 +1340,7 @@ class StudyRun:
     before it, also when the playhead is dragged past, and a joint held back goes on once its
     line leads away again."""
 
+    @busy.says("Looking which parts can run into each other")
     def __init__(self, doc, data, start):
         self.doc = doc
         self.data = data

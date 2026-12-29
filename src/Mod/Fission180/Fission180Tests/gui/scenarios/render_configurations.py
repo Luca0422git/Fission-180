@@ -268,6 +268,7 @@ def d_stop():
     p = panel()
     h.check("D: Stop: the dialog stays and says so", p is not None and p.job is None and "Stopped" in p.message.text(),
             p.message.text())  # fmt: skip
+    h.wait_for(lambda: left() == [], "the stopped renderer to be gone")  # (the dialog does not wait for it)
     h.check("D: no file, no program", not glob.glob(os.path.join(FOLDER, "big*")) and left() == [], left())
     h.check("D: the choice stays", field("configurations").currentText() == "2 of 3..." and field("scale").isEnabled())
     h.task_button("OK")
@@ -281,7 +282,7 @@ def d_escape():
     h.press(QtCore.Qt.Key_Escape)
 
 
-d_escape.done = lambda: panel() is None
+d_escape.done = lambda: panel() is None and left() == []
 d_escape.done_what = "Esc closed the dialog"
 
 

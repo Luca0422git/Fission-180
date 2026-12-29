@@ -906,7 +906,7 @@ class ThreadPanel(Panel):
         body = self.body
         self.cleanup()
         preview.end_transaction(self.doc, abort=True)
-        preview.recompute(self.doc)
+        preview.recompute_changed(self.doc)
         thread.show_tip(body)
         self._close()
         CosmeticThreads.schedule()
@@ -1034,11 +1034,12 @@ def cosmetic_spots(doc):
             continue
         place = body.getGlobalPlacement()
         for obj in _active_features(body):
-            if not (thread.is_thread(obj) or hole.is_hole(obj)):
-                continue  # (before the look at its State: that one is slow in a big design)
+            drawn = thread.is_thread(obj) and not obj.Modeled
+            if not (drawn or hole.is_hole(obj) or getattr(obj, OWN_SPOTS, "")):
+                continue  # (first: whether a step failed is dear to ask of every step)
             if _suppressed(obj) or preview.failure(obj):
                 continue
-            if thread.is_thread(obj) and not obj.Modeled:
+            if drawn:
                 record = thread.computed(obj)
                 for t in record.get("threads", []):
                     axis = App.Vector(*t["axis"])

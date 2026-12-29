@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The design changes under the RENDER workspace's pictures, with real input (track F2).
 
-S  Scene Settings open, a body hidden: the small picture loses it; shown: it is back.
+S  Scene Settings open, a body hidden: the small picture says it is out of date, the next loses it; shown: it is back.
 C  A Section Analysis that shows cuts the picture in the 3D view; hidden again, the bodies are whole.
 Z  Ctrl+Z while Render makes a picture: the dialog goes, the picture is finished and shown, the design's
    last step is still there.
@@ -207,9 +207,12 @@ def skipped():
 steps = [make] + ws.leg("menu_render", lambda: ws.menu("render"), "render")
 if parts.render().problem() is None:
     steps += [
-        waits(scene_open, rests, "Scene Settings with its small picture"),
-        waits(hide, gone, "a small picture without the hidden body"),
-        waits(show, back, "the body in it again"),
+        waits(scene_open, parts.no_picture, "Scene Settings, no picture made by itself"),
+        waits(parts.generate(), rests, "Scene Settings with its small picture"),
+        waits(hide, parts.out_of_date, "a body hidden: out of date"),
+        waits(parts.generate(), gone, "a small picture without the hidden body"),
+        waits(show, parts.out_of_date, "the body back: out of date"),
+        waits(parts.generate(), back, "the body in it again"),
         waits(cancel, lambda: panel() is None, "Scene Settings closed"),
         waits(canvas_on, ready, "the picture in the 3D view"),
         waits(section, is_cut, "the cut picture"),

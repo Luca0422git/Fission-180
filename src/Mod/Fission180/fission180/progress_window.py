@@ -14,7 +14,7 @@ later than FreeCAD's, so it is asked first.
 
 import time
 
-from . import log
+from . import busy, log
 from .compat import QtCore, QtWidgets
 
 
@@ -112,11 +112,14 @@ class ProgressWindow:
         self.dialog = dialog
         self.stops = _Stops(dialog, self.can_cancel)
         _UP.append(self)
+        self.job = busy.begin(text)  # (busy's line says it until this window shows, and never with it)
         if not after_ms:
             dialog.show()
+            busy.refresh()
 
     def tell(self, text):
         self.dialog.setLabelText(text)
+        busy.reword(self.job, text)
 
     def set(self, fraction):
         """How far the work is, 0..1."""
@@ -128,6 +131,7 @@ class ProgressWindow:
         """The window drawn, its clicks and keys taken (at most 50 ms)."""
         if self.dialog.isHidden() and time.monotonic() >= self.show_at and not self.dialog.wasCanceled():
             self.dialog.show()
+            busy.refresh()
         # (before it shows nothing holds clicks and keys back: they wait in the queue)
         kinds = QtCore.QEventLoop.ExcludeUserInputEvents if self.dialog.isHidden() else QtCore.QEventLoop.AllEvents
         QtWidgets.QApplication.processEvents(kinds, 50)
@@ -145,6 +149,7 @@ class ProgressWindow:
             self.dialog.deleteLater()
         except Exception:
             pass
+        busy.end(self.job)
         try:
             # the main window takes the keys again (without this the next Ctrl+Z went nowhere
             # where no window manager hands the focus back)
