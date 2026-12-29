@@ -67,7 +67,7 @@ def _anew(doc, work=_read):
     held = [getattr(module, name) for module, name in keepers]
     try:
         for (module, name), old in zip(keepers, held):
-            setattr(module, name, type(old)(old.errors))
+            setattr(module, name, type(old)(old.errors, old.eyes))
         return work(doc)
     finally:
         for (module, name), old in zip(keepers, held):
@@ -110,7 +110,7 @@ def main():
 
 
 def _run():
-    from fission180 import bodies, components, doc_epoch, extrude, timeline_ops
+    from fission180 import bodies, components, direct, doc_epoch, extrude, timeline_ops
 
     doc_epoch.install()
     doc = App.newDocument("Changes")
@@ -160,6 +160,29 @@ def _run():
     change("a component moved", lambda: setattr(comp, "Placement", App.Placement(V(5, 5, 5), App.Rotation())))
     change("a body hidden", value(body, "Visibility", False))
     change("a body shown", value(body, "Visibility", True))
+    chain = [body]
+
+    def built_on():
+        for n in range(12):
+            chain.append(doc.addObject("Part::Compound", "Built"))
+            chain[-1].Links = [chain[-2]]
+
+    change("a chain built on a body", built_on, None, None)
+    # (what is built on it says the same until it is computed itself: with the marker rolled to an early step all
+    # that follows was read again, five times for each step opened)
+    change("a body hidden that much is built on", value(body, "Visibility", False), 1, 8)
+    change("and shown", value(body, "Visibility", True), 1, 8)
+    change("a distance that the chain follows", value(pad, "Length", 8), None, None)
+    change("the chain deleted", lambda: [doc.removeObject(o.Name) for o in reversed(chain[1:])], None, None)
+    # (the marker's note makes the design's settings object: every step and every row was read again)
+    before_it = other[3].Name
+    change("the note of the marker", lambda: timeline_ops._set_marker_note(doc, before_it), 1, 1)
+    doc.undo()
+    compare("the note taken back", 1, 1)
+    off = lambda: setattr(direct.settings(doc, create=True), "CaptureHistory", False)
+    change("history is not captured", off, None, None)
+    doc.undo()
+    compare("history is captured again")
     change("a line more in a sketch", lambda: sketch.addGeometry(Part.LineSegment(V(5, 2), V(8, 2)), True))
     change("a step that fails", value(pad, "Length", 0))
     _say(any(i.status == "error" for i in _steps(doc).items), "the failed step is red")
