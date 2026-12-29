@@ -673,15 +673,37 @@ def _rest(led, parts):
     for obj in parts:  # (computed, each would tell the ones around it to forget the shape FreeCAD keeps of them)
         around.update((up.Name, up) for up in obj.InListRecursive if "_Part_ShapeCache" in up.PropertiesList)
     for name in set(around) - {obj.Name for obj in parts}:
-        up, stood = around[name], "Touched" in around[name].State
-        up.touch("_GroupTouched")
-        if not stood:
-            up.purgeTouched()
-            led.shown.discard(name)
+        _forget_kept_shape(led, around[name])
     for obj in parts:
         obj.purgeTouched()
         led.component_computed(obj.Name)
     return len(parts)
+
+
+def _forget_kept_shape(led, up):
+    """FreeCAD puts the shape together anew that it keeps of the component `up`, or of a link to one, when it is asked
+    for next. `up` is as up to date as it was."""
+    stood, shown = "Touched" in up.State, up.Name in led.shown
+    up.touch("_GroupTouched" if "_GroupTouched" in up.PropertiesList else "_LinkTouched")
+    if not stood:
+        up.purgeTouched()
+    if not shown:
+        led.shown.discard(up.Name)
+
+
+def forget_whole_shapes(objs):
+    """The bodies `objs` have another shape and the components they are in are not computed for it: made alone
+    (edit_marker), put back by an Undo. FreeCAD keeps the shape a component has as a whole, once it was asked for,
+    until something in it is computed, hidden or shown: a binder on the component was made from the old solid."""
+    seen, todo = set(), list(objs)
+    while todo:
+        for up in todo.pop().InList:
+            if up.Name in seen or not (up.TypeId == "App::Part" or up.hasExtension("App::LinkBaseExtension")):
+                continue
+            seen.add(up.Name)
+            todo.append(up)
+            if "_Part_ShapeCache" in up.PropertiesList:
+                _forget_kept_shape(ledger(up.Document.Name), up)
 
 
 def _up_to_date(doc, name):
@@ -1313,6 +1335,8 @@ def settle_without_rebuild(doc, sketch=None):
             failed_steps.stood(doc.getObject(name), reason)
             if passed:
                 timeline_ops.passed_then(doc.getObject(name))
+        put_back = [obj for obj in map(doc.getObject, restored) if obj is not None and obj.TypeId == "PartDesign::Body"]
+        forget_whole_shapes(put_back)
         instances.note_put_back(doc, restored)
         let_eyes_rest(doc)  # (what the Undo hides or shows again marked the components around it: nothing is computed
         led.settled_at = led.seq  # now that would take the marks away. A linked copy stayed so, 2026-12-29)

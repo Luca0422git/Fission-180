@@ -229,6 +229,13 @@ def _check_red_step():
     _Fails.tried = 0
     _ok(doc)
     _print(_Fails.tried == 1, "... and what it is built on changed after all that: tried", _Fails.tried)
+    tries = []
+    for name, off in (("Holds2", True), ("Beside2", True), ("Beside2", False), ("Beside2", True), ("Holds2", False)):
+        _Fails.tried = 0
+        timeline_ops.suppress_many(doc, [name], off)
+        tries.append(_Fails.tried)
+    _print(tries[0] and tries[-1], "the step before it suppressed, and back: tried", tries)
+    _print(tries[1:-1] == [0, 0, 0], "... not as one of another part is suppressed, and back", tries)
     _from_scratch(doc, "with a step in error")
     App.closeDocument(doc.Name)
 
@@ -268,12 +275,71 @@ def _check_repeated():
     App.closeDocument(doc.Name)
 
 
+def _check_component_shape():
+    """FreeCAD keeps the shape a component has as a whole. What takes a component as one shape has the new one after
+    OK, and the old one again after a Cancel, also when it was asked for while the marker was at the step."""
+    import Part
+
+    from fission180 import components, preview, undo_fast
+
+    doc = App.newDocument("EditRollWhole")
+    doc.UndoMode = 1
+    outer = components.new_component(doc, "Outer")
+    part = components.new_component(doc, "Inner")
+    outer.addObject(part)
+    body = components.new_body_in(doc, part)
+    for n in (1, 2):
+        box = body.newObject("PartDesign::AdditiveBox", "Whole%d" % n)
+        box.Length, box.Width, box.Height = 20, 20, 5 * n
+    doc.recompute()
+    high = lambda: [round(Part.getShape(taken).BoundBox.ZLength) for taken in (part, outer)]
+    for close in (_cancel, _ok):  # (nobody asked for it before)
+        _open(doc, doc.Whole1)
+        there = high()
+        doc.Whole1.Length = 20 if close is _cancel else 21
+        close(doc)
+        _print((there, high()) == ([5, 5], [10, 10]), "a component's shape, asked for in a dialog first", (there, high()))
+    doc.undo()
+    undo_fast.settle_without_rebuild(doc)
+    taker = components.new_body_in(doc, components.new_component(doc, "Taker"))
+    binder = taker.newObject("PartDesign::SubShapeBinder", "Binder")
+    binder.Support = [(outer, "")]
+    doc.recompute()
+
+    def asked():
+        boxes = [Part.getShape(taken).BoundBox for taken in (part, outer, binder)]
+        return [(round(box.XLength), round(box.ZLength)) for box in boxes]
+
+    _print(asked() == [(20, 10)] * 3, "a component taken as one shape", asked())
+    now = old = 20
+    for size, close in ((25, _cancel), (30, _ok), (35, _ok)):
+        _open(doc, doc.Whole1)
+        there = asked()[:2]
+        doc.Whole1.Length = size
+        preview.recompute(doc)
+        typed = asked()[:2]
+        close(doc)
+        now = now if close is _cancel else size
+        what = "... %d typed in the dialog of its step, %s" % (size, close.__name__[1:])
+        _print(asked() == [(now, 10)] * 3, what, asked())
+        _print((there, typed) == ([(old, 5)] * 2, [(size, 5)] * 2), "... at the marker as it is there", (there, typed))
+        old = now
+    for go, size in ((doc.undo, 30), (doc.undo, 20), (doc.redo, 30)):
+        go()
+        fast = undo_fast.settle_without_rebuild(doc)
+        _print(fast and asked() == [(size, 10)] * 3, "... %s" % go.__name__, (fast, asked()))
+    _print(not _waits(doc), "... nothing waits", _waits(doc))
+    _from_scratch(doc, "with a component taken as one shape")
+    App.closeDocument(doc.Name)
+
+
 def main():
     try:
         _check()
         _check_body_that_stays()
         _check_red_step()
         _check_repeated()
+        _check_component_shape()
     except Exception as exc:
         import traceback
 
