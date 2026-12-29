@@ -786,7 +786,7 @@ class RecomputeGuard:
 
     def slotAbortTransaction(self, doc):
         try:
-            failed_steps.wake(doc)
+            failed_steps.cancelled(doc)
         except Exception:
             pass
 

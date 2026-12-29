@@ -325,6 +325,24 @@ def _after_marker(doc):
     return names
 
 
+def dialog_steps(doc):
+    """The names of the open dialog's own step(s) and what they are built on; None with no dialog."""
+    from . import taskui
+
+    # the dialog being built or open (taskui.current() would forget a dialog that is
+    # not shown yet: its first preview runs before Gui.Control.showDialog)
+    panel = taskui._OPEN.get("dialog")
+    if panel is None or getattr(panel, "_closed", False):
+        return None
+    own = [panel.feature()] + [getattr(m, "target", None) for m in getattr(panel, "members", [])]
+    keep = set()
+    for obj in own:
+        if obj is not None and obj.Document is doc:
+            keep.add(obj.Name)
+            keep.update(o.Name for o in obj.OutListRecursive)
+    return keep
+
+
 def _waiting(doc):
     """The objects that wait now: the held ones, except the open dialog's own step(s) and
     what they are built on (a dialog may open on a step that is after the marker)."""
@@ -335,21 +353,7 @@ def _waiting(doc):
     if not names:
         return None
     try:
-        from . import taskui
-
-        # the dialog being built or open (taskui.current() would forget a dialog that is
-        # not shown yet: its first preview runs before Gui.Control.showDialog)
-        panel = taskui._OPEN.get("dialog")
-        if panel is not None and getattr(panel, "_closed", False):
-            panel = None
-        own = [panel.feature()] if panel is not None else []
-        own += [getattr(m, "target", None) for m in getattr(panel, "members", [])]
-        keep = set()
-        for obj in own:
-            if obj is None or obj.Document is not doc:
-                continue
-            keep.add(obj.Name)
-            keep.update(o.Name for o in obj.OutListRecursive)
+        keep = dialog_steps(doc) or set()
         if keep & names:
             names = names - keep
     except Exception:

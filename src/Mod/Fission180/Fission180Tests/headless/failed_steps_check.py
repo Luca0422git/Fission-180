@@ -311,9 +311,19 @@ def _check(folder):
     doc.MoreBox1.Length = 24
     doc.abortTransaction()
     ran = _ran(doc, lambda: None, step=False)
-    _print(set(ran) == {"Leg"}, "after a Cancel it is tried once: %s" % ran)
-    ran = _ran(doc, lambda: None, step=False)
-    _print(ran == {}, "and rests again: %s" % ran)
+    _print(ran == {}, "after a Cancel of something else it is not tried: %s" % ran)
+    for how, computed in (("computed", True), ("not computed", False)):
+        doc.openTransaction("Cancelled")
+        doc.Box.Width = 16
+        if computed:
+            timeline_ops.recompute(doc)
+        doc.abortTransaction()
+        ran = _ran(doc, lambda: None, step=False)
+        _print(ran.get("Leg", 0) >= 1, "it is, where the step before it was changed (%s): %s" % (how, ran))
+        _passed_over(doc, "after that Cancel")
+        _ran(doc, lambda: setattr(doc.MoreBox1, "Length", 25))
+        ran = _ran(doc, lambda: setattr(doc.MoreBox1, "Length", 26))
+        _print(ran == {}, "and rests again: %s" % ran)
     _ran(doc, lambda: setattr(doc.Leg, "Bend", 5))
     _all_there(doc, "put right after opening")
 

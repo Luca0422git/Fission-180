@@ -73,8 +73,41 @@ def _run(doc):
             warn("after opening %s: %s" % (getattr(doc, "Label", "?"), exc))
 
 
-def _run_untracked(doc):
-    """_run on a design at the end of its opening: none of it is a step to undo. (It joined the undo step that was
+MANY = 100  # objects
+
+
+def _compute_what_waits(doc):
+    """What still waited to be computed when the design was saved is computed as the last of its opening, not in the
+    first thing done in it: each dialog that was cancelled computed it, put it back and computed it again
+    (3 s for a click on Cancel). Left as it is where that is much of the design (one of an older FreeCAD)."""
+    waiting = {o.Name: o for o in doc.Objects if "Touched" in o.State}
+    if not waiting or doc.RecomputesFrozen or doc.HasPendingTransaction:
+        return
+    for obj in list(waiting.values()):
+        waiting.update((user.Name, user) for user in obj.InListRecursive)
+        if len(waiting) > MANY:
+            return
+    import FreeCADGui as Gui
+
+    from . import timeline_ops
+
+    if Gui.Control.activeDialog():
+        return
+    gui_doc = Gui.getDocument(doc.Name)
+    modified = gui_doc.Modified
+    for _round in range(3):  # (what stands beside a step that fails again waits for the next)
+        timeline_ops.recompute(doc)
+        timeline_ops.settle(doc)
+        left = {o.Name for o in doc.Objects if "Touched" in o.State}
+        if not left or left == set(waiting):
+            break
+        waiting = left
+    if not modified:
+        gui_doc.Modified = False  # (nothing in it was changed)
+
+
+def _run_untracked(doc, work=_run):
+    """`work` on a design at the end of its opening: none of it is a step to undo. (It joined the undo step that was
     open: a source read in the background for Update Derive was given its root Origin, and closing that copy ended
     the step of the design in front: nothing could be undone, 2026-12-23.) Switching Undo off empties the list, so
     only where it is empty: a NEW design is activated for the first time when one comes back to it from another
@@ -87,7 +120,7 @@ def _run_untracked(doc):
     except Exception:
         undo = None
     try:
-        _run(doc)
+        work(doc)
     finally:
         if undo is not None and _doc(doc.Name) is not None:
             doc.UndoMode = undo
@@ -155,6 +188,7 @@ class _Watch:
                 return
             if self.episode.read(name, _restoring(doc)):
                 _run(doc)
+                _run_untracked(doc, _compute_what_waits)
             elif name in self.episode.reading:
                 _later(lambda: self._reverted(name))  # still reading the file
         except Exception as exc:
@@ -171,8 +205,10 @@ class _Watch:
 
             def again():
                 found = _doc(name)
-                if found is not None and not _restoring(found):
+                # (activated before its file was read, and read since: _reverted calls back)
+                if found is not None and not _restoring(found) and name not in self.episode.reading:
                     _run(found)
+                    _run_untracked(found, _compute_what_waits)
 
             _later(again)
         except Exception as exc:
