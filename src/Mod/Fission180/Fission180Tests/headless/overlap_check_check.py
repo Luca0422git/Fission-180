@@ -307,6 +307,30 @@ def only_some_pairs():
         bad("only the first body's pairs: %s" % some)
 
 
+@case
+def made_anew():
+    """Compute All and Undo make every body anew: equal ones are not compared again, others are."""
+    outside(False)
+    look.forget()
+    named = design()[:11]
+    before = told(named)
+    kept = list(UNIT)
+    try:
+        UNIT[:] = unit()
+        look.reset_counts()
+        again = design()[:11]
+        if any(a.isPartner(b) for (_n, a), (_m, b) in zip(named, again)):
+            bad("the shapes are not new")
+        if told(again) != before or look.COUNTS["kernel"] or look.COUNTS["apart"] or look.COUNTS["inside"]:
+            bad("equal bodies were compared again: %s" % look.COUNTS)
+        one, _place = look.known(Part.makeBox(5, 5, 5))
+        other, _place = look.known(Part.makeBox(5, 5, 5.000001))
+        if one is other or look.known(Part.makeBox(5, 5, 5))[0] is not one:
+            bad("a body a hair higher is taken for the same one")
+    finally:
+        UNIT[:] = kept
+
+
 def main():
     done = 0
     only = os.environ.get("OVERLAPS_ONLY", "").split()

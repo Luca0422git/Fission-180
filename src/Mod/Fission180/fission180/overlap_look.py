@@ -16,6 +16,7 @@ inside it, is it sound) was worked out again for every pair it is in. Now:
 COUNTS says what was done (tests count it: seconds differ from computer to computer). No Qt."""
 
 import collections
+import hashlib
 
 import FreeCAD as App
 
@@ -31,6 +32,7 @@ KEEP_WAYS = 60  # places of one pair (the steps of a motion study)
 SAME_PLACE = 1e-9  # mm, and for the turning
 COUNTS = {"kept": 0, "apart": 0, "inside": 0, "kernel": 0, "meshes": 0}
 _SHAPES = collections.OrderedDict()  # _Itself -> Known
+_WRITTEN = collections.OrderedDict()  # what a shape is written as (hashed) -> Known
 _MEASURED = collections.OrderedDict()  # (Known's number, its place) -> body_gap.Measured
 _PAIRS = collections.OrderedDict()  # (Known's number, Known's number) -> [(matrix, options, result)]
 
@@ -42,6 +44,7 @@ def reset_counts():
 
 def forget():
     _SHAPES.clear()
+    _WRITTEN.clear()
     _MEASURED.clear()
     _PAIRS.clear()
     HARD.clear()
@@ -194,12 +197,32 @@ def known(shape):
     key = _Itself(own)
     found = _SHAPES.get(key)
     if found is None:
-        found = _SHAPES[key] = Known(own)
+        found = _SHAPES[key] = _written(own)
         while len(_SHAPES) > KEEP_SHAPES:
             _SHAPES.popitem(last=False)
     else:
         _SHAPES.move_to_end(key)
     return found, place
+
+
+def _written(own):
+    """The Known of a new shape: that of an equal one, when there was one. (Compute All and Undo make every body
+    anew; most come out as they were, to the last digit, and all their pairs were compared again.)"""
+    try:
+        text = own.copy(False, False).exportBrepToString()
+        key = hashlib.sha256(text.encode("utf-8", "replace")).digest() if text else None
+    except Exception:
+        key = None
+    if key is None:
+        return Known(own)
+    found = _WRITTEN.get(key)
+    if found is None:
+        found = _WRITTEN[key] = Known(own)
+        while len(_WRITTEN) > KEEP_SHAPES:
+            _WRITTEN.popitem(last=False)
+    else:
+        _WRITTEN.move_to_end(key)
+    return found
 
 
 def of_body(obj):
