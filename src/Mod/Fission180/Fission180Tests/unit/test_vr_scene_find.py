@@ -54,6 +54,9 @@ class Node:
     def getChild(self, i):
         return self.children[i]
 
+    def getChildren(self):  # (Coin's nodes that hold others have a list of them, the single ones None)
+        return self.children or None
+
     def touch(self):
         self.id = next(IDS)
         for one in list(self.above):

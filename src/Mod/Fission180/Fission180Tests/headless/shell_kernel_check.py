@@ -57,8 +57,54 @@ def _refusal(shape, names, options):
         return str(exc)
 
 
+def torn():
+    """Pieces beside the part in OpenCASCADE's wall, turned outward as the part is: refused without its own check of
+    them, which crashed FreeCAD on the pieces it had torn itself. A hollow is no such piece."""
+    from OCC.Core.BRep import BRep_Builder
+    from OCC.Core.TopoDS import TopoDS_Solid
+
+    from fission180 import shelling
+
+    class Asked:
+        """A solid that counts how often OpenCASCADE's check is asked."""
+
+        def __init__(self, solid):
+            self.solid, self.Shells, self.Solids, self.asked = solid, solid.Shells, solid.Solids, 0
+
+        def isSame(self, other):
+            return other is self
+
+        def isValid(self):
+            self.asked += 1
+            return self.solid.isValid()
+
+    def solid_of_shells(*shells):
+        made, build = TopoDS_Solid(), BRep_Builder()
+        build.MakeSolid(made)
+        for shell in shells:
+            build.Add(made, Part.__toPythonOCC__(shell))
+        return Part.__fromPythonOCC__(made).Solids[0]
+
+    block = Part.makeBox(20, 20, 20)
+    small = Part.makeBox(5, 5, 5, V(5, 5, 5))
+    away = Part.makeBox(5, 5, 5, V(50, 5, 5))
+    for what, solid, valid in (
+        ("a block with a hollow", block.cut(small).Solids[0], True),
+        ("a block with a piece inside", solid_of_shells(block.Shells[0], small.Shells[0]), False),
+        ("a block with a piece beside it", solid_of_shells(block.Shells[0], away.Shells[0]), False),
+    ):
+        shelling._VALID[:] = []
+        asked = Asked(solid)
+        answer = shelling._valid(asked)
+        _print(answer is valid and solid.isValid() is valid, "%s: valid %s" % (what, answer))
+        _print(asked.asked == int(valid), "%s: OpenCASCADE's check asked %d times" % (what, asked.asked))
+    shelling._VALID[:] = []
+
+
 def main():
     from fission180 import shelling, surface_geom, value_limits
+
+    torn()
 
     part = _cut_cylinder()
     _print(part.isValid() and len(part.Faces) == 4, "the cut cylinder: a valid part of 4 faces")

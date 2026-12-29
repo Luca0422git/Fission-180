@@ -240,7 +240,7 @@ def sections(doc):
     depth._lies = look
     try:
         quick = depth._common(whole, tool)
-        ok("section: only what the cut may touch is cut", said.count("in") >= 1 and said.count("out") >= 1 and None in said, said)
+        ok("section: only what the cut may touch is cut", said.count("in") >= 1 and said.count("out") >= 1 and any(isinstance(s, list) for s in said), said)
         walls, depth._walls = depth._walls, lambda _tool: None
         try:
             slow = depth._common(whole, tool)
@@ -254,10 +254,154 @@ def sections(doc):
 
     ok("section: the same parts as with every part cut", facts(quick) == facts(slow), (facts(quick), facts(slow)))
     ok("section: a tool that is no box is used as it is", depth._walls(Part.makeCylinder(5, 5)) is None)
+    one_look(doc, whole, tool, turn, facts)
+    near_lines()
+
+
+def one_look(doc, whole, tool, turn, facts):
+    """While one section is looked at, a part is made, cut and measured once."""
+    from fission180 import drawing_depth as depth
+
+    source = body_of(doc, Part.makeBox(5, 5, 5), "Looked")
+    deeper = Part.makeBox(300, 300, 150, V(-150, -150, 0))  # (the same wall in front, the others elsewhere)
+    deeper.transformShape(turn.toMatrix(), True)
+
+    def known(found, before):
+        return all(any(a.isPartner(b) for b in before.Solids) for a in found.Solids)
+
+    with depth.one_look():
+        ok("look: a part's shape is made once", depth.shape_of(source).isSame(depth.shape_of(source)))
+        first = depth._common(whole, tool)
+        again = depth._common(whole, deeper)
+        ok("look: a part cut by the same wall is not cut again", known(again, first))
+        ok("look: and is the same", facts(again) == facts(first), (facts(again), facts(first)))
+        across, up = V(1, 0, 0), V(0, 0.6, 0.8)
+        told = depth.spans(first.Solids, (across, up))
+        other = depth.spans(first.Solids, (-up, across))
+        ok("look: measured once", len(depth._LOOK["spans"]) == 1)
+        ok("look: the other way round is the same", other == [(-told[1][1], -told[1][0]), told[0]], (told, other))
+    ok("look: nothing is kept afterwards", not any(depth._LOOK.values()), depth._LOOK)
+    ok("look: cut again then", not known(depth._common(whole, tool), first))
+
+
+def near_lines():
+    """Lines as numbers: the same distances as FreeCAD measures, for a line, a circle and one seen from its end."""
+    from fission180 import drawing_depth as depth
+
+    class Frame:
+        to_paper = App.Placement(V(1, 2, 3), App.Rotation(V(1, 1, 0), 30)).toMatrix()
+
+    way = App.Placement(Frame.to_paper).inverse().Rotation.multVec(V(0, 0, 1))
+    edges = [Part.makeLine(V(0, 0, 0), V(30, 5, 0)), Part.makeCircle(8, V(10, 0, 4)).Edges[0], Part.makeLine(V(5, 5, 5), V(5, 5, 5) + way * 20)]
+    pieces = depth._flat_edges(edges, Frame)
+    ok("lines: one piece of a line, 23 of a circle, none of one seen from its end", len(pieces) == 24, len(pieces))
+    flat = Part.makeCompound([Part.makeLine(V(*row[:3]), V(*row[3:])) for row in pieces])
+    asked, worst = depth._Near(pieces=(pieces,)), 0.0
+    found = 0
+    for n in range(24):
+        for off in (0.0, 0.03, 0.2):
+            x, y = pieces[n][:2] + (pieces[n][3:5] - pieces[n][:2]) * 0.4 + off
+            true, told = Part.Vertex(V(x, y, 0)).distToShape(flat)[0], asked.gap(x, y)
+            if true <= depth.TOLERANCE:
+                found += 1
+                worst = max(worst, abs(true - told))
+            else:
+                worst = max(worst, 0.0 if told > depth.TOLERANCE else 1.0)
+    ok("lines: as near as FreeCAD says", worst < 1e-9 and found >= 40, (worst, found))
+    ok("lines: nothing far away", depth._Near(pieces=(pieces,)).gap(1e6, -1e6) == float("inf"))
+    ok("lines: none at all", not depth._Near(pieces=(pieces[:0],)).any and not depth._covered(edges[0], depth._Near(), 1.0))
+
+
+def read_once(doc):
+    """The lines of a view are read once for each drawing of it; the edge of a part a line shows is looked for only where
+    it can be."""
+    from fission180 import components, drawing, drawing_annot, drawing_drawn, drawing_rounds
+    from fission180 import drawing_track as track
+
+    plate = Part.makeBox(40, 30, 6)
+    for x in (8, 20, 32):
+        plate = plate.cut(Part.makeCylinder(3, 6, V(x, 15, 0)))
+    arm = components.new_component(doc, "Turned")
+    bodies_ = [body_of(doc, plate, "Plate"), body_of(doc, Part.makeCylinder(4, 12, V(60, 5, 0)), "Peg", arm)]
+    bodies_ += [body_of(doc, Part.makeBox(5, 5, 5, V(9 * i, 60, 0)), "Far%d" % i) for i in range(5)]
+    arm.Placement = App.Placement(V(3, 4, 0), App.Rotation(V(0, 0, 1), 25))
+    page = drawing.create_drawing(doc, bodies_, label="Read")
+    for hidden, turn in ((True, 0.0), (False, 30.0)):
+        view = drawing.add_base_view(page, bodies_, 150, 150, orientation="Front" if hidden else "Top", scale=0.5)
+        view.HardHidden, view.Rotation = hidden, turn
+        doc.recompute()
+        if hidden:
+            drawing.cosmetic_line(view, V(-5, -5, 0), V(5, 5, 0), 1, 0.35)
+        what = "read: a view with hidden lines" if hidden else "read: a turned view"
+        ok(what + " has them", bool(view.getHiddenEdges(False)) is hidden, len(view.getHiddenEdges(False)))
+        by_name = [("Edge%d" % i, drawing.edge_info(view, "Edge%d" % i)) for i in range(len(list(drawing_annot._lines_by_name(view))))]
+        told = [e for e in drawing_annot.elements(view) if e[0].startswith("Edge")]
+        ok(what + ": the same as one by one", _near(told, by_name), (told[:3], by_name[:3]))
+        looks, work = [], drawing_annot._elements
+        drawing_annot._elements = lambda *a: looks.append(1) or work(*a)
+        try:
+            again = drawing_annot.elements(view)
+            again[0][1]["kind"] = "changed by who asked"
+            ok(what + ": not read again", not looks and drawing_annot.elements(view)[0][1]["kind"] != "changed by who asked")
+            view.Scale = 0.25
+            doc.recompute()
+            drawing_annot.elements(view)
+            ok(what + ": but once it is drawn again", len(looks) == 1, looks)
+        finally:
+            drawing_annot._elements = work
+        edges = drawing_drawn.edges(view)
+        if turn:
+            ok(what + ": a turned view's edges are asked one by one", edges is None)
+        else:
+            ends = lambda edge: [round(c, 6) for v in edge.Vertexes for c in v.Point]  # noqa: E731
+            alike = [ends(edge) == ends(drawing.view_edge(view, name)) for name, edge in edges]
+            ok(what + ": its edges too", len(alike) == len(by_name) and all(alike), alike)
+        asked, real = [], track.projected
+        track.projected = lambda *a: asked.append(1) or real(*a)
+        may, short = track._may_be, []
+        try:
+            for quick in (True, False):
+                if not quick:
+                    track._may_be = lambda _view, obj, info, _centre: range(len(obj.Shape.Vertexes if info["kind"] == "vertex" else obj.Shape.Edges))
+                del asked[:]
+                found = {name: track.source_of(view, name) for name, _info in drawing_annot.elements(view)}
+                short.append((found, len(asked)))
+        finally:
+            track.projected, track._may_be = real, may
+        (quickly, few), (slowly, many) = short
+        ok(what + ": the same edges of the parts found", quickly == slowly and any(quickly.values()), (quickly, slowly))
+        ok(what + ": with a tenth of the looks", few * 10 < many, (few, many))
+    rounds, work = [], drawing_rounds._RADII.work
+    drawing_rounds._RADII.work = lambda shape: rounds.append(1) or work(shape)
+    try:
+        drawing_rounds._RADII.forget()
+        for _again in range(3):
+            for source in bodies_:
+                drawing_rounds._RADII.of(source)
+        ok("read: each part's rounds are looked for once", len(rounds) == len(bodies_), len(rounds))
+    finally:
+        drawing_rounds._RADII.work = work
+
+
+def _near(some, others):
+    def flat(value):
+        return [x for v in value for x in flat(v)] if isinstance(value, (tuple, list)) else [value]
+
+    if [n for n, _i in some] != [n for n, _i in others]:
+        return False
+    for (_n, a), (_m, b) in zip(some, others):
+        a = {k: v for k, v in a.items() if k not in ("a0", "a1", "am")}
+        if a.keys() != b.keys() or a["kind"] != b["kind"]:
+            return False
+        for key in a:
+            for x, y in zip(flat(a[key]), flat(b[key])):
+                if x != y and not (isinstance(x, float) and abs(x - y) < 1e-9):
+                    return False
+    return True
 
 
 def main():
-    for part in (keeping, halves, boxes, setups, lists, sections):
+    for part in (keeping, halves, boxes, setups, lists, sections, read_once):
         doc = App.newDocument("Parts")
         try:
             part(doc)

@@ -392,7 +392,7 @@ def ties_kept():
         bars[-1].addObject(bar_)
     doc.recompute()
     looked = []
-    was = {name: getattr(joints, name) for name in ("_active_links", "_connected", "_downstream", "_graph_now")}
+    was = {name: getattr(joints, name) for name in ("_active_links", "_connected", "_downstream", "_graph_now", "is_part")}
     for name, fn in was.items():
         setattr(joints, name, lambda *args, _n=name, _f=fn: looked.append(_n) or _f(*args))
 
@@ -402,7 +402,7 @@ def ties_kept():
     def all_said(anew):
         if anew:
             joints._TIED.forget()
-        out = [[j.Name for j in joints.active_links(doc)], graph(joints._graph(doc))]
+        out = [[p.Name for p in joints.parts(doc)], [j.Name for j in joints.active_links(doc)], graph(joints._graph(doc))]
         for joint in joints.joints(doc):
             out.append((joint.Name, joints.in_loop(joint)))
             for one in filter(None, (joints.part1(joint), joints.part2(joint))):
@@ -454,9 +454,11 @@ def ties_kept():
             "ties: a body into another component",
             same("a body moved", lambda: inside.addObject(bars[2].Group[0])),
         )
-        said = joints.active_links(doc)
-        said.clear()
-        check("ties: the list is the asker's own", bool(joints.active_links(doc)))
+        check("ties: a new component", same("one more", lambda: components.new_component(doc, "New")))
+        check("ties: a body at the top", same("a body", lambda: doc.addObject("PartDesign::Body", "Alone")))
+        for said in (joints.active_links(doc), joints.parts(doc)):
+            said.clear()
+        check("ties: the list is the asker's own", bool(joints.active_links(doc)) and bool(joints.parts(doc)))
         name = doc.Name
         App.closeDocument(name)
         other = App.newDocument(name)

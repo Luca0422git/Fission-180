@@ -12,6 +12,8 @@ occurrence) is turned into a plain node with its solids in the file's coordinate
 throw-away document is closed and Fission 180's components and bodies are made from the nodes.
 """
 
+import contextlib
+
 import FreeCAD as App
 
 from . import bodies, components, insert, instances, log, warn
@@ -358,7 +360,10 @@ def _import_file(
     `finish` False: no recompute and no colours yet (several files in one go: the caller
     recomputes once, then calls finish_made for each). No undo step of its own (the
     caller's). Returns a Made."""
+    from . import export
+
     made = Made()
+    made.path = path
     if mode == core.INSERT and reuse and label is None:
         source = inserted_from(doc, path)
         if source is not None:
@@ -368,34 +373,22 @@ def _import_file(
                 made.top = inst
                 made.instances.append(inst)
                 made.occurrence = True
-                made.path = path
                 if finish:
                     doc.recompute()
                 log("inserted %s again: another occurrence, %s" % (source.Label, inst.Label))
                 return made
             except Exception as exc:
                 warn("insert: %s comes in as its own copy (%s)" % (core.base_name(path), exc))
-    if tree is not None:
-        tops, made.notes = tree
-    else:
-        tops = read_tree(path, made.notes)
     name = label or core.base_name(path)
-    level = core.plan(tops, mode, name)
-    container = parent
-    if level["component"]:
-        container = components.new_component(doc, _component_label(doc, name), parent)
-        made.top = container
-        made.components.append(container)
-        _remember_file(container, path)
-    origin = components._container_placement(container)
-    top = level["top"]
-    at_root = container is None
-    part_name = level["part_name"] if at_root else (top and top["name"])
-    _bodies(doc, container, level["pieces"], App.Placement(), at_root, part_name, made)
-    for child in level["children"]:
-        _component(doc, child, container, App.Placement(), origin, made)
-    made.path = path
-    made.name = name
+    # (Cancel while the file is read and a new design is built. In an insert's undo step nobody else gets a turn.)
+    steps = export.Steps("Opening %s" % name, core.Stopped("Stopped: the file was not opened."))
+    with steps if mode == core.OPEN else contextlib.nullcontext():
+        if tree is not None:
+            tops, made.notes = tree
+        else:
+            export.Steps.step("reading the file")
+            tops = read_tree(path, made.notes)
+        _build(doc, tops, mode, name, parent, made)
     if finish:
         doc.recompute()
         finish_made(made)
@@ -412,6 +405,25 @@ def _import_file(
         )
     )
     return made
+
+
+def _build(doc, tops, mode, name, parent, made):
+    """The components and bodies of the file's tree, not computed yet."""
+    level = core.plan(tops, mode, name)
+    container = parent
+    if level["component"]:
+        container = components.new_component(doc, _component_label(doc, name), parent)
+        made.top = container
+        made.components.append(container)
+        _remember_file(container, made.path)
+    origin = components._container_placement(container)
+    top = level["top"]
+    at_root = container is None
+    part_name = level["part_name"] if at_root else (top and top["name"])
+    _bodies(doc, container, level["pieces"], App.Placement(), at_root, part_name, made)
+    for child in level["children"]:
+        _component(doc, child, container, App.Placement(), origin, made)
+    made.name = name
 
 
 def finish_made(made):
@@ -436,6 +448,9 @@ def _component_label(doc, name):
 def _component(doc, n, container, parent_place, origin, made):
     """One node as a component in `container`; parent_place: the container's placement in
     the file; origin: the level's placement in the design (for copies)."""
+    from . import export
+
+    export.Steps.step(n["name"] or "Component")
     key = n.get("link")
     if key and key in made.built:
         source = made.built[key]
@@ -472,7 +487,10 @@ def _bodies(doc, container, pieces, frame, at_root, part_name, made):
         if at_root:
             label = insert._unique_label(doc, label, taken)
         body = components.new_body_in(doc, container, label)
-        made.bodies.append((body, colours, base_of(doc, container, body, local)))
+        base = base_of(doc, container, body, local)
+        if body.Tip is not None:  # (now: a mark set once it is computed has it computed again)
+            mark_step(body.Tip, made.path)
+        made.bodies.append((body, colours, base))
 
 
 def base_of(doc, container, body, shape):
@@ -508,7 +526,7 @@ def mark_step(tip, path):
 def _finish_bodies(made, path):
     for body, colours, base in made.bodies:
         tip = body.Tip
-        if tip is not None:
+        if tip is not None and getattr(tip, SOURCE, None) != path:
             mark_step(tip, path)
         insert._colour_body(body, colours)
         try:

@@ -1323,7 +1323,11 @@ def _valid(shape):
     for known, answer in _VALID:
         if known.isSame(shape):
             return answer
-    answer = shape.isValid()
+    # A solid has one shell round it and the others round its hollows, turned inward. OpenCASCADE's wall sometimes has
+    # torn pieces beside the part, turned outward as it is: never valid, and its check of them crashed FreeCAD.
+    shells = shape.Shells
+    pieces = len(shells) > 1 and sum(shell.Volume > 0 for shell in shells) > len(shape.Solids)
+    answer = not pieces and shape.isValid()
     _VALID.insert(0, (shape, answer))
     del _VALID[3:]
     return answer
@@ -1570,7 +1574,7 @@ def _offset_kernel(solid, offset, join, what):
     if offset < 0 and not _plainly_within(result, solid, 0.0) and not _inside_box(_box(result), _box(solid), 0.0):
         # before isValid(): see _check()
         raise ShellError(too_thick(what, abs(offset)))
-    if not _closed(result) or not result.isValid() or result.Volume <= TOL:
+    if not _closed(result) or not _valid(result) or result.Volume <= TOL:
         raise ShellError(too_thick(what, abs(offset)))
     if _unchanged(solid, result):
         raise Unshelled(too_thick(what, abs(offset)))

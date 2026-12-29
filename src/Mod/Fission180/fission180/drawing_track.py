@@ -13,7 +13,7 @@ Never lets an exception out of follow_page / follow_anchor (warn() and carry on)
 
 import FreeCAD as App
 
-from . import log, warn
+from . import kept_shape, log, shape_read, warn
 from . import drawing_track_core as core
 
 PROP = "Fission180Sources3D"
@@ -136,12 +136,6 @@ def _from_the_side(view, centre, edge):
     }
 
 
-def _elements_of(shape, kind):
-    if kind == "vertex":
-        return [("Vertex%d" % (i + 1), v) for i, v in enumerate(shape.Vertexes)]
-    return [("Edge%d" % (i + 1), e) for i, e in enumerate(shape.Edges)]
-
-
 def _seen(view, name):
     from . import drawing
 
@@ -157,25 +151,74 @@ def _seen(view, name):
     return info
 
 
-_SEEN_AS = []  # [(document and view, its way, shape, kind, centre, [(name, sub, seen as)])]
+def _reaches(shape):
+    """Boxes (low and high corner) round every edge and every corner of a part, in its own coordinates: never too small
+    (an edge's own box is that of its points on the screen; a round one goes past them by less than 0.3 of its size)."""
+    import numpy
+
+    box_of, curve_of = shape_read.of("BoundBox"), shape_read.of("Curve", "Edge")
+    boxes = []
+    for edge in shape.Edges:
+        box = box_of(edge)
+        try:
+            straight = type(curve_of(edge)).__name__ in ("Line", "LineSegment")
+        except Exception:  # (a pole)
+            straight = True
+        more = 1e-6 if straight else 1e-3 + 0.3 * box.DiagonalLength
+        boxes.append((box.XMin - more, box.YMin - more, box.ZMin - more, box.XMax + more, box.YMax + more, box.ZMax + more))
+    corners = [(*p, *p) for p in (tuple(v.Point) for v in shape.Vertexes)]
+    return {
+        "edge": numpy.array(boxes).reshape(-1, 6),
+        "vertex": numpy.array(corners).reshape(-1, 6),
+    }
 
 
-def _projections(view, shape, kind, centre):
-    """[(name, element, how the view shows it)] of a placed part's elements of a kind."""
-    kind = "vertex" if kind == "vertex" else "edge"
-    way = (view.Document.Name, view.Name, tuple(view.Direction), tuple(view.XDirection))
-    at = tuple(centre)
-    for kept_way, kept_shape, kept_kind, kept_at, found in _SEEN_AS:
-        if kept_way == way and kept_shape is shape and kept_kind == kind and kept_at == at:
-            return found
-    found = []
-    for element, sub in _elements_of(shape, kind):
-        seen = projected(view, sub, centre)
-        if seen is not None and not core.degenerate(seen):
-            found.append((element, sub, seen))
-    _SEEN_AS.append((way, shape, kind, at, found))
-    del _SEEN_AS[:-KEPT]
-    return found
+_REACHES = kept_shape.Kept(_reaches)
+
+
+def _spots(info):
+    """Points of the view a thing described so goes through (none: it may be anywhere)."""
+    kind = info["kind"]
+    if kind == "vertex":
+        return [info["point"]]
+    if kind == "line":
+        return [info["p1"], info["p2"]]
+    if kind == "circle":
+        (x, y), r = info["center"], info["radius"]
+        return [(x - r, y), (x + r, y), (x, y - r), (x, y + r)]
+    return list(info.get("ends") or [])
+
+
+def _may_be(view, obj, info, centre):
+    """The numbers of the edges (of the corners) of a part that a line (a corner) of the view may be, by their boxes: all
+    others lie elsewhere in the view. (Each edge of each part of a big design was projected for one line, 2 s.)"""
+    import numpy
+
+    from . import drawing_box
+
+    part = drawing_box._PARTS.of(obj)
+    spots = numpy.array(_spots(info)).reshape(-1, 2)
+    if part is None:
+        return []
+    kind = "vertex" if info["kind"] == "vertex" else "edge"
+    if not len(spots) or getattr(view, "Perspective", False):
+        return range(len(_REACHES.of(obj)[kind]))
+    m = kept_shape.place(obj).toMatrix().A
+    turn, move = numpy.array([m[0:3], m[4:7], m[8:11]]), numpy.array([m[3], m[7], m[11]]) - numpy.array(tuple(centre))
+    # (projectPoint is a linear map: what it does to the three axes says it all)
+    flat = numpy.array([_xy(view, App.Vector(), App.Vector(*axis)) for axis in numpy.eye(3)]).T
+    onto = flat @ turn
+
+    def round_them(boxes):
+        middle = (boxes[:, :3] + boxes[:, 3:]) / 2.0 @ onto.T + flat @ move
+        reach = (boxes[:, 3:] - boxes[:, :3]) / 2.0 @ abs(onto).T + 2.0 * core.TOL
+        inside = (middle - reach <= spots.min(0)) & (middle + reach >= spots.max(0))
+        return numpy.flatnonzero(inside.all(1)).tolist()
+
+    box = part["loose"]
+    if not round_them(numpy.array([(box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)])):
+        return []
+    return round_them(_REACHES.of(obj)[kind])
 
 
 def source_of(view, name):
@@ -184,13 +227,20 @@ def source_of(view, name):
     if info is None or view.TypeId == "TechDraw::DrawBrokenView":
         return ""  # (a broken view's points are not where the part has them)
     centre = _centre(view)
+    kind = "Vertex" if info["kind"] == "vertex" else "Edge"
     for obj in _sources(view):
         try:
+            numbers = _may_be(view, obj, info, centre)
+            if not numbers:
+                continue
             shape = _global_shape(obj)
+            subs = shape.Vertexes if kind == "Vertex" else shape.Edges
         except Exception:
             continue
-        for element, sub, seen in _projections(view, shape, info["kind"], centre):
-            if not core.same(info, seen):
+        for number in numbers:
+            element, sub = "%s%d" % (kind, number + 1), subs[number]
+            seen = projected(view, sub, centre)
+            if seen is None or core.degenerate(seen) or not core.same(info, seen):
                 continue
             size = sub.Length if sub.ShapeType == "Edge" else None
             flip = core.flipped(info, seen)

@@ -19,7 +19,7 @@ No Qt and no document here but the Ghosts' drawing.
 
 import FreeCAD as App
 
-from . import shape_id, warn
+from . import shape_id, surface_analysis, warn
 from .neon_scene_core import Live
 
 # What a copy of a face costs the kernel, roughly: a flat or round face 1, a swept or
@@ -139,7 +139,7 @@ class Ghosts:
         key = shape_id.of(face)
         if key not in self._cache:
             try:
-                self._cache[key] = face.tessellate(0.1)
+                self._cache[key] = surface_analysis.drawn_mesh(face, 0.1)
             except Exception:
                 self._cache[key] = ([], [])
         return self._cache[key]
