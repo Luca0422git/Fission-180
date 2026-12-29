@@ -14,7 +14,10 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: Fission 180 closed by itself
 
-- **Shell:** on some parts a wall that could not be made properly closed the whole program. The dialog says now that this thickness does not work.
+- **Shell:** some walls closed the whole program or left it standing still, such as a thick wall in a rod with a slot or in a cone cut in half. The dialog
+  says now that this thickness does not fit, and which one does.
+- **Shell of a rod or cone cut exactly in half** could get a wall with pieces missing, in the picture and in a 3MF file. It is refused now, with the
+  advice that works: choose Shell Type Rounded. (A design that has such a wall shows this step in red once it is computed again.)
 
 ### Fixed: slow to start
 
