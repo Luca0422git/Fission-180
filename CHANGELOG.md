@@ -36,6 +36,9 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed
 
+- **A round or bevel that ends at a corner**, three quarters round a boss for example, is built along its whole edge. A piece at its end could be missing,
+  and nothing said so.
+- **A fillet exactly as big as the round boss it runs around** no longer closes Fission on Linux.
 - **Emboss opens at the top of an assembly too:** click the sketch and then a face of any part, and it goes on that part. It said that the part had to
   be made first.
 - **A milling contour keeps its edge** when the sketch of the part is changed, also in designs made earlier. It could say that its edge was gone.
