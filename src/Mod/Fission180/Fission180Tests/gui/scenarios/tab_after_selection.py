@@ -4,14 +4,14 @@
 FreeCAD's own model tree lives on, hidden behind Fission 180's browser. Its Sync View brought the
 design with the selection back to the front 0.1 s after every change of the selection (a timer of
 its own; exchange_get_latest's Open failed so on GitHub, once in many runs). Here the other tab
-is asked for in the same moment as the selection; the step ends when that timer has run: the
-hidden tree has marked its own row by then.
+is asked for in the same moment as the selection; the step ends when that timer has run.
 
 A  A body selected in One, then Two opened as the Data Panel, a linked component's Open and a
    drawing's Open do it: Two is in front and has the keyboard.
 B  The same with a click on Two's tab.
 C  The same with the Home tab.
-D  Fission 180 off: FreeCAD's Sync View is as the user had it (on, and off when he had it off).
+D  Fission 180 off: FreeCAD's Sync View is as the user had it (on, and off when he had it off), and its tree marks what
+   is selected; hidden behind the browser it marks nothing (3 s of Select All in a design of 2,500 objects).
 """
 
 import os
@@ -19,7 +19,7 @@ import tempfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtWidgets
+from PySide import QtCore, QtWidgets
 
 from Fission180Tests.gui import blend_steps as bl
 from Fission180Tests.gui import harness as h
@@ -39,14 +39,20 @@ def sync_view():
     return "SyncView" in group.GetBools(), group.GetBool("SyncView", True)
 
 
-def tree_marked():
-    """FreeCAD's hidden tree has marked the row of the selected box: its timer has run."""
+def tree():
     from fission180 import browser_ui
 
     old = browser_ui._state["original"]
-    trees = [old] if isinstance(old, QtWidgets.QTreeWidget) else []
-    trees += old.findChildren(QtWidgets.QTreeWidget)
-    return any(item.text(0) == s["box"].Label for t in trees for item in t.selectedItems())
+    return old if isinstance(old, QtWidgets.QTreeWidget) else old.findChildren(QtWidgets.QTreeWidget)[0]
+
+
+def tree_looked():
+    """FreeCAD's tree has seen what is selected: the timer it starts with each selection has run."""
+    return not any(t.isActive() for t in tree().findChildren(QtCore.QTimer) if t.isSingleShot())
+
+
+def marked():
+    return [item.text(0) for item in tree().selectedItems()]
 
 
 def setup():
@@ -71,7 +77,7 @@ def to_one():
 
 
 def one_ready():
-    return tab() == "One" and not tree_marked()
+    return tab() == "One" and tree_looked()
 
 
 def leave(how):
@@ -82,7 +88,7 @@ def leave(how):
         how()
 
     step.__name__ = "leave_" + how.__name__
-    step.done = tree_marked
+    step.done = tree_looked
     step.done_what = "FreeCAD's own tree has seen the selection"
     return step
 
@@ -109,6 +115,7 @@ def stays(label, what):
             focus = QtWidgets.QApplication.focusWidget()
             area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea).activeSubWindow()
             h.check("%s: its view has the keyboard" % what, focus is not None and area.isAncestorOf(focus), focus)
+        h.check("%s: the hidden tree marks no rows" % what, marked() == [], marked())
 
     step.__name__ = "stays_" + label.lower()
     return step
@@ -123,8 +130,17 @@ d_off.done = lambda: sync_view() != (True, False)
 d_off.done_what = "FreeCAD's own setting back"
 
 
-def d_given_back():
+def d_select():
     h.check("D Fission 180 off: not set, as before", sync_view()[0] is False, sync_view())
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(s["One"].Name, "Box")
+
+
+d_select.done = lambda: marked() == [s["box"].Label]
+d_select.done_what = "FreeCAD's tree marks what is selected"
+
+
+def d_given_back():
     App.ParamGet(TREE).SetBool("SyncView", False)  # (a user who has it off)
     Gui.activateWorkbench("Fission180Workbench")
     Gui.activateWorkbench("PartWorkbench")
@@ -138,4 +154,4 @@ to_one.done_what = "One in front, nothing selected"
 steps = [setup]
 for how, label, what in ((open_two, "Two", "A Open"), (click_two, "Two", "B a click on its tab"), (click_home, "Home", "C the Home tab")):
     steps += [to_one, leave(how), stays(label, what)]
-h.run("tab_after_selection", steps + [d_off, d_given_back], paced_by="state")
+h.run("tab_after_selection", steps + [d_off, d_select, d_given_back], paced_by="state")
