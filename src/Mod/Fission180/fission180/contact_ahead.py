@@ -12,7 +12,7 @@ Watcher.sort_out takes it instead of working it out, only for parts that stand t
 as they did here.
 
 steps(doc) is the work (no window needed); the rest is when to do it: not while a mouse button is held,
-a dialog or a sketch is open, components move, the headset shows the design or anything else is at work.
+a dialog or a sketch is open, components or the view move, the headset shows the design or anything else is at work.
 """
 
 import sys
@@ -26,7 +26,7 @@ SLICE_S = 0.03  # so long at a time ...
 PAUSE_MS = 20  # ... and so long the window has for itself in between ...
 WAIT_MS = 150  # ... more while the pointer moves or something else is going on
 LOOK_MS = 2000  # all is ready: how often it is asked whether anything changed since
-_STATE = {"timer": None, "job": None, "at": None, "done": None, "pointer": None, "said": None}
+_STATE = {"timer": None, "job": None, "at": None, "done": None, "looks": None, "said": None}
 
 
 def _bodies(doc):
@@ -154,6 +154,10 @@ def _work(doc):
     at = doc.Name, change_log.number(doc, errors=False, eyes=False)
     if at[1] is None or at == _STATE["done"]:
         return LOOK_MS
+    looks = QtGui.QCursor.pos(), _camera(doc)
+    still, _STATE["looks"] = looks == _STATE["looks"], looks
+    if not still:  # (the pointer goes somewhere, or the view still turns after a click on the ViewCube)
+        return WAIT_MS
     if at != _STATE["at"]:  # (it just changed: once it stays as it is)
         _drop()
         _STATE["at"] = at
@@ -167,9 +171,19 @@ def _work(doc):
     except StopIteration:
         _STATE["job"], _STATE["done"] = None, at
         return LOOK_MS
-    spot = QtGui.QCursor.pos()
-    still, _STATE["pointer"] = spot == _STATE["pointer"], spot
-    return PAUSE_MS if still else WAIT_MS
+    return PAUSE_MS
+
+
+def _camera(doc):
+    """Where the design is looked at from."""
+    import FreeCADGui as Gui
+
+    try:
+        camera = Gui.getDocument(doc.Name).ActiveView.getCameraNode()
+        zoom = camera.height.getValue() if hasattr(camera, "height") else 0.0  # (no perspective)
+        return camera.position.getValue().getValue(), camera.orientation.getValue().getValue(), zoom
+    except Exception:  # (another kind of window: a drawing)
+        return None
 
 
 def _drop():

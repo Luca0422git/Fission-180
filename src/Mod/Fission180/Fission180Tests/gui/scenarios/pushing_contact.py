@@ -141,10 +141,18 @@ def d_cancelled():
 def e_ahead():
     from fission180 import contact, contact_ahead
 
-    S["many"], contact.MANY[0] = contact.MANY[0], 0
+    S["many"], contact.MANY[0] = contact.MANY[0], -1  # (the parts are not even near each other)
     contact._READ.clear()
     contact_ahead._STATE["done"] = None
     parts = {(bj.doc().Name, p.Name) for p in jm().parts(bj.doc())}
+    # a view that still turns (a click on the ViewCube) is not held up
+    camera, waits = h.view().getCameraNode(), []
+    home = camera.position.getValue().getValue()
+    for n in range(1, 4):
+        camera.position = home[0] + n, home[1], home[2]
+        waits.append((contact_ahead._work(bj.doc()), contact_ahead._STATE["job"] is None))
+    camera.position = home
+    h.check("while the view turns nothing is read", waits == [(contact_ahead.WAIT_MS, True)] * 3, waits)
 
     def ready():
         read = {key for key, (_stamp, solid) in contact._READ.items() if solid._net is not None}
