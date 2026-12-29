@@ -141,15 +141,31 @@ PyObject* ExtensionContainerPy::getCustomAttributes(const char* attr) const
     // Py_FindMethod is successful then a PyCFunction_New instance is returned
     // with the PyObject pointer of the extension to make sure the method will
     // be called for the correct instance.
+    //
+    // FISSION180: nearly every name asked for is a property, a method or an attribute of the object
+    // itself, and none of the extensions knows it. That is asked of the extension's type now
+    // (Python remembers the answer) before the attribute is read: PyObject_GenericGetAttr() made
+    // an exception with its text for each extension, only to throw it away again
+    // (docs/fission180/core-patches.md #39).
+    PyObject* nameobj = PyUnicode_InternFromString(attr);
+    if (!nameobj) {
+        PyErr_Clear();
+        return nullptr;
+    }
     PyObject* func = nullptr;
     ExtensionContainer::ExtensionIterator it = this->getExtensionContainerPtr()->extensionBegin();
     for (; it != this->getExtensionContainerPtr()->extensionEnd(); ++it) {
+        // what the extension before gave was not a method of it
+        Py_CLEAR(func);
         // The PyTypeObject is shared by all instances of this type and therefore
         // we have to add new methods only once.
         PyObject* obj = (*it).second->getExtensionPyObject();
-        PyObject* nameobj = PyUnicode_FromString(attr);
+        PyTypeObject* type = Py_TYPE(obj);
+        if (type->tp_dict && type->tp_dictoffset == 0 && !_PyType_Lookup(type, nameobj)) {
+            Py_DECREF(obj);
+            continue;
+        }
         func = PyObject_GenericGetAttr(obj, nameobj);
-        Py_DECREF(nameobj);
         Py_DECREF(obj);
         if (func && PyCFunction_Check(func)) {
             PyCFunctionObject* cfunc = reinterpret_cast<PyCFunctionObject*>(func);
@@ -164,6 +180,7 @@ PyObject* ExtensionContainerPy::getCustomAttributes(const char* attr) const
         }
         PyErr_Clear();  // clear the error set inside Py_FindMethod
     }
+    Py_DECREF(nameobj);
 
     return func;
 }
