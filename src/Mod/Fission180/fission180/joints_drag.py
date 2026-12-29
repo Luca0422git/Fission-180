@@ -20,7 +20,8 @@ from . import motion_core, moved_parts, preview, tangent, warn
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY = "ComponentDrag"
-SLICE = 0.2  # s of reading parts at a time while the button is held (DragSession._later)
+SLICE = 0.1  # s of finding out what is in the way until the window lives for a moment (DragSession._later)
+WINDOW_MS = 400  # let go while that still goes on: the window with Cancel comes after so long
 _STATE = {"session": None, "last": None}
 
 
@@ -217,6 +218,11 @@ class DragSession:
         self.told = False
         self.joint = None
         self.waits = None  # the pointer's place while what is in the way is found out (_later)
+        self.after = None  # ... where it went meanwhile
+        self.works = False  # ... it is being found out, and the window lives now and then (_breathe)
+        self.off = False  # ... Esc came
+        self.window = None  # ... the button came up: the ProgressWindow
+        self.stood = None  # where the parts are shown while they are tried elsewhere (_follow)
         self.line = None  # ... what busy.py says meanwhile
         self.heard = 0  # how many pairs contact does not count for were told so far
         self.step = None  # moved_parts.Step: whether anything is to be computed at the end
@@ -330,9 +336,15 @@ class DragSession:
     @busy.says("Moving the parts")
     def follow(self, pos, at_once=False):
         """The pointer is at widget pixel `pos`: put the parts where the drag says. In a big design
-        the parts are read a few at a time first (_later), or `at_once`: they end at the same place."""
+        that may take a while: it goes on later (_later), or `at_once`. They end at the same place."""
         if self.done or self.kind == "held":
             return
+        if self.works or (self.waits is not None and pos is not self.waits):
+            self.after = pos  # (one place after the other: none would ever be done)
+            return
+        self._follow(pos, at_once)
+
+    def _follow(self, pos, at_once=False):
         slice = None if at_once else SLICE
         try:
             origin, direction = ray(self.view, self.gl, pos)
@@ -341,14 +353,24 @@ class DragSession:
                 self._along_mechanism(o, d, slice)
             else:
                 self.contact.begin(slice)
-                if self.kind == "free":
-                    self._free(o, d)
-                else:
-                    self._along_joint(o, d)
+                if self.contact.later:
+                    self.stood = joints.placements(self.doc)
+                try:
+                    if self.kind == "free":
+                        self._free(o, d)
+                    else:
+                        self._along_joint(o, d)
+                except contact.NotYet:
+                    joints.apply_placements(self.doc, self.stood)
+                    raise
+                finally:
+                    self.stood = None
             self.moved = True
             self.waits = None
             if self.whole is not None or self.contact.later:
                 self._tell_ignored()
+        except contact.CalledOff:
+            self.waits = None
         except contact.NotYet as wait:
             self.moved = True
             self._later(pos, wait)
@@ -373,19 +395,16 @@ class DragSession:
             self.values = joints.value(self.joint)
 
     def _later(self, pos, wait):
-        """The parts of a big design that may be in the way are not all read yet: it goes on a little
-        at a time while the button is held, then the parts come after the pointer."""
+        """What may be in the way in a big design takes a while to find out: the mouse move ends, and it
+        goes on from a timer (_go_on). The parts come after the pointer when it is known."""
         from .compat import QtCore
 
-        self.waits, self.known = pos, (wait.done, wait.whole)
+        self.waits = pos
         if self.line is None:
             self.line = busy.begin("Moving the parts")
-            self._say_known()
-            if App.GuiUp:  # (without a window nothing would ever run it)
-                QtCore.QTimer.singleShot(0, self._go_on)
-
-    def _say_known(self):
-        busy.step(contact.READING, *self.known)
+        busy.step(*wait.said)
+        if App.GuiUp:  # (without a window nothing would ever run it)
+            QtCore.QTimer.singleShot(0, self._go_on)
 
     def _line_off(self):
         if self.line is not None:
@@ -393,21 +412,65 @@ class DragSession:
             self.line = None
 
     def _go_on(self):
-        from .compat import QtCore
-
+        """The rest of it, with the window alive all along: the mouse, Esc and the button that comes up
+        are heard in between (_breathe) and heeded here."""
+        if self.done or self.works or self.waits is None:
+            return
+        watch = self.whole.watch if self.whole is not None else self.contact
+        self.works, watch.pump = True, self._breathe
         try:
-            if self.done or self.waits is None:
-                return
-            self.follow(self.waits)
-            if self.waits is not None and not self.done:
-                self._say_known()
-                if App.GuiUp:
-                    QtCore.QTimer.singleShot(0, self._go_on)
+            while self.waits is not None and not self.off:
+                self._follow(self.waits)
+                if self.after is not None:
+                    self.waits, self.after = self.after, None
         except Exception as exc:
             warn("Component Drag: %s" % exc)
-        finally:
-            if self.waits is None or self.done:
-                self._line_off()
+        self.works, watch.pump, self.waits = False, None, None
+        ended, self.window = self.window, None
+        if ended is not None:
+            ended.close()
+        self._line_off()
+        if self.off:
+            self.cancel()
+        elif ended is not None:
+            self.finish()
+
+    def _breathe(self, what, done, whole):
+        """The window's events, in the middle of finding out what is in the way: the parts are shown
+        where they were, and nothing but this drag may change them."""
+        tried = None
+        if self.stood is not None:
+            tried = joints.placements(self.doc)
+            joints.apply_placements(self.doc, self.stood)
+        if self.window is not None:
+            self.window.set(done / float(max(whole, 1)))
+            self.window.pump()
+            self.off = self.off or self.window.cancelled()
+        else:
+            self._events()
+        if self.off:
+            raise contact.CalledOff(what, done, whole)
+        if tried is not None:
+            joints.apply_placements(self.doc, tried)
+
+    @staticmethod
+    def _events():
+        from .compat import QtCore, QtWidgets
+
+        if App.GuiUp:
+            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 20)
+
+    def _end_later(self):
+        """The button came up before it was known what is in the way: True when _go_on ends the drag,
+        behind a window with Cancel (nothing else can be done to the design until then)."""
+        if self.waits is None or not (App.GuiUp or self.works):
+            return False
+        if self.window is None and not self.off:
+            from . import progress_window
+
+            self._line_off()
+            self.window = progress_window.ProgressWindow("Moving the parts", after_ms=WINDOW_MS)
+        return True
 
     def _free(self, o, d):
         move = motion_core.free_move_from_ray(_t(self.grab), _t(self.view_dir), o, d)
@@ -520,7 +583,6 @@ class DragSession:
         if not self.contact:
             put(1.0)
             return
-        stood = joints.placements(self.doc) if self.contact.later else None
         # (how far the parts go: a ball turns them, everything else moves them all alike)
         put(0.0)
         reach = 2.0 * self.contact.reach(self.center) if turned else 0.0
@@ -541,11 +603,7 @@ class DragSession:
             return self.contact.room / max(way, 1e-9)
 
         pieces = motion_core.pieces_for(way, self.contact.thin)
-        try:
-            fraction = motion_core.first_touch(blocked, pieces, room=room if self.contact.later else None)
-        except contact.NotYet:
-            joints.apply_placements(self.doc, stood)
-            raise
+        fraction = motion_core.first_touch(blocked, pieces, room=room if self.contact.later else None)
         self.blocked_by = touched[0] if fraction < 1.0 and touched else None
         put(fraction)
 
@@ -553,7 +611,7 @@ class DragSession:
     @busy.says("Moving the parts")
     def finish(self):
         """The button came up: keep where the parts are (one undo step)."""
-        if self.done:
+        if self.done or self._end_later():
             return
         self.done = True
         _STATE["session"] = None
@@ -562,9 +620,10 @@ class DragSession:
         try:
             self._line_off()
             if self.waits is not None:  # (let go before it was known what is in the way)
-                self.done = False
-                self.follow(self.waits, at_once=True)
-                self.done, self.waits = True, None
+                for pos in (self.waits, self.after):
+                    if pos is not None:
+                        self._follow(pos, at_once=True)
+                self.waits = self.after = None
             if self.moved and self.whole is not None:
                 self.whole.count_turns()
                 if joints.needs_solve(self.doc):  # (never seen: the joints hold as they are)
@@ -596,6 +655,9 @@ class DragSession:
     def cancel(self):
         """Esc while dragging: everything goes back where it was."""
         if self.done:
+            return
+        if self.works:  # (_go_on does it, as soon as it hears of it)
+            self.off = True
             return
         self.done = True
         _STATE["session"] = None

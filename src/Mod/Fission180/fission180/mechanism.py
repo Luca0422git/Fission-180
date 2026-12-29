@@ -26,6 +26,7 @@ except Exception as _exc:  # pragma: no cover (numpy comes with every FreeCAD bu
     warn("mechanisms are dragged one joint at a time: %s" % _exc)
 
 WORLD = ""  # the fixed body's name
+AGAIN = 4  # times at most a move that came up against a part goes on from there (Mechanism.go)
 
 
 def to_matrix(plc):
@@ -402,9 +403,17 @@ class Mechanism:
             later = self.watch.later
             then = (self.core.remember(), self.bumpers.remember()) if later else None
             try:
-                if later:  # (there first, then what may touch is looked at closely)
-                    self._roughly(goal)
-                answer = self.core.go(goal, stride=self.bumpers.stride, whole=30 if later else None)
+                for _ in range(AGAIN):
+                    stood = self.core.state.q
+                    if later:  # (there first, then what may touch is looked at closely)
+                        self._roughly(goal)
+                    answer = self.core.go(goal, stride=self.bumpers.stride, whole=30 if later else None)
+                    # (it came up against a part: what a pointer that goes there step by step would push
+                    # is pushed too when it is there at once, or was not followed for a while)
+                    if answer == "there" or not self.core.pressed:
+                        break
+                    if float(abs(self.core.state.q - stood).max(initial=0.0)) <= 1e-6 * self.core.size:
+                        break
             except contact.NotYet:
                 self.core.go_back(then[0])  # (asked again it goes the same way)
                 self.bumpers.go_back(then[1])

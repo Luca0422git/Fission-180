@@ -368,13 +368,21 @@ def across_two_planes():
     swing = joints.create_as_built_joint(doc, "revolute", lever, axle, pick, snap)
     contact_on(doc, bar, lever)
     drag = Drag(bar, V(55, 0, 8))
-    for angle in (5, 10, 15, 20, 25, 30, 35, 40):
-        t = math.radians(angle)
-        drag.to(V(55 * math.cos(t), 55 * math.sin(t), 8))
-    check("two planes: the bar goes with the mouse", abs(turned(bar) - 40) < 0.05, turned(bar))
-    check("two planes: the lever is pushed aside", abs(joints.value(swing)[0]) > 5)
-    check("two planes: nothing overlaps", apart(bar, lever) < 1e-3, apart(bar, lever))
-    check("two planes: a move takes less than 1 s", drag.slowest < 1.0, drag.slowest)
+    ends = []
+    for way in ((5, 10, 15, 20, 25, 30, 35, 40), (40,)):  # (the pointer may also be there at once)
+        for angle in way:
+            t = math.radians(angle)
+            drag.to(V(55 * math.cos(t), 55 * math.sin(t), 8))
+        check("two planes: the bar goes with the mouse", abs(turned(bar) - 40) < 0.05, (way, turned(bar)))
+        check("two planes: the lever is pushed aside", abs(joints.value(swing)[0]) > 5, way)
+        check("two planes: nothing overlaps", apart(bar, lever) < 1e-3, apart(bar, lever))
+        ends.append(joints.value(swing)[0])
+        if len(way) > 1:
+            slowest = drag.slowest
+            drag.session.cancel()
+            drag = Drag(bar, V(55, 0, 8))
+    check("two planes: at once or step by step, the same", abs(ends[0] - ends[1]) < 0.05, ends)
+    check("two planes: a move takes less than 1 s", slowest < 1.0, slowest)
 
 
 def drawn_into_each_other():
@@ -486,9 +494,23 @@ def big_only_what_moves():
         drag.drop()
 
 
+def lives(session, *does):
+    """What the window hears while `session` finds out what is in the way: does[n]() the n-th time.
+    -> the times it was asked."""
+    heard = []
+
+    def events():
+        heard.append(session.waits is not None)
+        if len(heard) <= len(does):
+            does[len(heard) - 1]()
+
+    session._events = events
+    return heard
+
+
 def big_a_little_at_a_time():
-    """What is in the way is found out a little at a time while the button is held; the parts come to
-    the pointer then, or when the button comes up."""
+    """What is in the way is found out with the window alive: the parts come to the pointer then, also
+    when the button comes up before; Esc calls it off."""
     from fission180 import contact, joints_drag
 
     slice_, joints_drag.SLICE = joints_drag.SLICE, 0.0
@@ -499,11 +521,11 @@ def big_a_little_at_a_time():
             drag.to(V(30, 3, 6))
             waits = drag.session.waits is not None and finger.Placement.Base.x == 0
             check("bit by bit: it waits, and nothing went anywhere unseen", waits, finger.Placement.Base.x)
-            for tries in range(60):
-                if drag.session.waits is None:
-                    break
-                drag.session._go_on()
-            check("bit by bit: ...it takes several times", 1 <= tries < 59, tries)
+            places = []
+            heard = lives(drag.session, *[lambda: places.append(finger.Placement.Base.x)] * 5)
+            drag.session._go_on()
+            check("bit by bit: ...the window lives meanwhile", len(heard) > 5 and all(heard), len(heard))
+            check("bit by bit: ...and shows no place before it is known", not any(places), places)
             check("bit by bit: ...then they are where the pointer is", *right(finger, block))
             drag.drop()
             doc.undo()
@@ -515,11 +537,31 @@ def big_a_little_at_a_time():
             good, seen = right(finger, block)
             check("bit by bit: let go before, they go there too", waits and good, (waits, seen))
             doc.undo()
+
+            contact._READ.clear()  # the pointer goes on meanwhile: one after the other
+            drag = Drag(finger, V(5, 3, 6))
+            drag.to(V(18, 3, 6))
+            lives(drag.session, lambda: drag.to(V(20, 3, 6)), lambda: drag.to(V(30, 3, 6)))
+            drag.session._go_on()
+            check("bit by bit: they come after a pointer that moves on", *right(finger, block))
+            drag.drop()
+            doc.undo()
+
             drag = Drag(finger, V(5, 3, 6))
             drag.to(V(30, 3, 6))
             drag.session.cancel()
             drag.session._go_on()
             check("bit by bit: Esc calls it off", abs(finger.Placement.Base.x) < 1e-6)
+
+            contact._READ.clear()
+            drag = Drag(finger, V(5, 3, 6))
+            drag.to(V(30, 3, 6))
+            heard = lives(drag.session, lambda: None, drag.session.cancel, drag.session.finish)
+            drag.session._go_on()
+            ended = drag.session.done and joints_drag.active() is None and not doc.HasPendingTransaction
+            check("bit by bit: Esc in the middle, nothing more is looked at", len(heard) == 2, len(heard))
+            check("bit by bit: ...and all is as before", ended and abs(finger.Placement.Base.x) < 1e-6)
+
             contact._READ.clear()
             drag = Drag(finger, V(5, 3, 6))
             drag.to(V(30, 3, 6))
@@ -537,6 +579,77 @@ def big_a_little_at_a_time():
             drag.session.cancel()
     finally:
         joints_drag.SLICE = slice_
+
+
+def big_again():
+    """What was found of two parts is kept from one drag to the next: only parts that stand to each
+    other as they never did before are measured."""
+    from fission180 import contact_mesh
+
+    doc, finger, block = finger_and_block()
+    measured, spots = [], contact_mesh.spots
+
+    def counted(asked, near, breathe=None):
+        measured.append(len(asked))
+        return spots(asked, near, breathe)
+
+    contact_mesh.spots = counted
+    try:
+        with big():
+            many = []
+            for _ in range(2):
+                drag = Drag(finger, V(5, 3, 6))
+                drag.to(V(20, 3, 6))
+                drag.drop()
+                check("again: it goes there", abs(finger.Placement.Base.x - 15) < 1e-6)
+                doc.undo()
+                many.append(len(measured))
+            check("again: the same drag once more measures nothing", many[0] == many[1] > 0, many)
+    finally:
+        contact_mesh.spots = spots
+
+
+def big_there_and_back():
+    """A finger drawn touching a stop behind it is pushed on to a block, let go there, and dragged back:
+    it comes home to where it touched the stop, and without looking for long."""
+    from fission180 import contact_mesh, joints_drag
+
+    joints = J()
+    doc, base = design()
+    # (the stop is round where it touches: what triangles say of it may be wrong a little)
+    finger = solid(doc, "Finger", Part.makeBox(20, 6, 6), V(0, 0, 0))
+    stop = solid(doc, "Stop", Part.makeCylinder(5, 6), V(-5, 3, 0))
+    block = solid(doc, "Block", Part.makeBox(10, 20, 6), V(20.6, -7, 0))
+    joints.ground(stop)
+    joints.ground(block)
+    rail(doc, finger, base, "x")
+    joints.solve(doc)
+    joints.set_contact_mode(doc, "all")
+    measured, spots = [], contact_mesh.spots
+
+    def counted(asked, near, breathe=None):
+        measured.append(len(asked))
+        return spots(asked, near, breathe)
+
+    contact_mesh.spots = counted
+    slice_, joints_drag.SLICE = joints_drag.SLICE, 1e9
+    try:
+        with big():
+            for turn in range(2):
+                drag = Drag(finger, V(5, 3, 6))
+                drag.to(V(9, 3, 6))
+                drag.drop()
+                x = finger.Placement.Base.x
+                check("there and back: it goes to the block", 0.55 < x < 0.6, (turn, x))
+                measured.clear()
+                drag = Drag(finger, V(5 + x, 3, 6))
+                drag.to(V(3, 3, 6))
+                drag.drop()
+                x = finger.Placement.Base.x
+                check("there and back: it comes home to the stop", abs(x) < 0.02, (turn, x))
+                check("there and back: it does not look for long", len(measured) < 60, len(measured))
+    finally:
+        contact_mesh.spots, joints_drag.SLICE = spots, slice_
 
 
 def big_alone():
@@ -560,10 +673,10 @@ def big_alone():
             drag.to(V(60, 5, 6))
             waits = drag.session.waits is not None and abs(block.Placement.Base.x) < 1e-6
             check("alone: it waits where it was", waits, block.Placement.Base.x)
-            for _ in range(200):
-                if drag.session.waits is None:
-                    break
-                drag.session._go_on()
+            places = []
+            lives(drag.session, *[lambda: places.append(block.Placement.Base.x)] * 9)
+            drag.session._go_on()
+            check("alone: it is not shown where it only tries", places and max(places) < 1e-6, places)
             x = block.Placement.Base.x
             check("alone: it stops at the wall", abs(x - 30) < 0.02, x)
             check("alone: what it was drawn into is said", len(drag.session.contact.ignored) == 1)
@@ -622,9 +735,7 @@ def big_same_place():
                     drag = Drag(finger, V(0, 0, 5))
                     for k in range(many):
                         drag.to(V(60.0 * (k + 1) / many, 0, 5))
-                        for _ in range(50 if wait else 0):
-                            if drag.session.waits is None:
-                                break
+                        if wait:
                             drag.session._go_on()
                     drag.drop()
                     check("same place: the kernel is not asked", not seen.kernel, seen.kernel[:5])
@@ -645,10 +756,14 @@ def big_same_place():
 
 CASES = (pushed_block, flush_block, corner_on_corner, geneva_turns, cam_and_spring, ratchet)
 CASES += (study_of_a_geneva, springs_come_back, across_two_planes, drawn_into_each_other)
-BIG = (big_only_what_moves, big_a_little_at_a_time, big_alone, big_same_place)
+BIG = (big_only_what_moves, big_a_little_at_a_time, big_again, big_there_and_back)
+BIG += (big_alone, big_same_place)
 
 
 def main(only=None):
+    from fission180 import joints_drag
+
+    slice_ = joints_drag.SLICE
     runs = [(case, None) for case in CASES + BIG]
     # (the same places in a big design, where parts are looked at as they begin to move)
     runs += [(case, False) for case in CASES]
@@ -657,6 +772,7 @@ def main(only=None):
         if only and case.__name__ not in only:
             continue
         began = time.time()
+        joints_drag.SLICE = 1e9  # (no timer comes here, and no clock decides; some set their own)
         if space is not None:
             print("pushing as in a big design%s" % (", in space" if space else ""), flush=True)
         try:
@@ -668,7 +784,7 @@ def main(only=None):
                     case()
         except Exception:
             check(case.__name__ + " ran", False, traceback.format_exc())
-        LOOSE[0], TIMES[0] = 0.0, 1.0
+        LOOSE[0], TIMES[0], joints_drag.SLICE = 0.0, 1.0, slice_
         print("pushing time %s %.1f s" % (case.__name__, time.time() - began), flush=True)
         for name in list(App.listDocuments()):
             App.closeDocument(name)
