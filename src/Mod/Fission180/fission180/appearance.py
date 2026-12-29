@@ -41,7 +41,7 @@ import json
 
 import FreeCAD as App
 
-from . import appearance_library, bodies
+from . import appearance_library, bodies, change_log
 
 PROP = "Fission180Appearance"
 STORE = "Fission180Looks"  # the hidden object's name (saved in designs: keep it)
@@ -1246,9 +1246,10 @@ def apply(body, force=False, patterns=True):
     compared with the stored looks each time, so colours anything else wrote are put right;
     force: written again even when they look right (a look dropped on the body again).
     patterns=False: only the colours (a pattern only changes with the solid, the look or
-    the eye)."""
+    the eye). Returns what _as_before needs to do it again while nothing about the body
+    changes, None when it cannot."""
     if not App.GuiUp or not bodies.alive(body):
-        return
+        return None
     doc = body.Document
     data = get(body)
     whole = data.get("body") or data.get("material") or edited_default(doc)
@@ -1256,7 +1257,7 @@ def apply(body, force=False, patterns=True):
         if body.Name in _COLORED.get(doc.Name, ()):
             _COLORED[doc.Name].discard(body.Name)
             reset_view(body)
-        return
+        return None
     _COLORED.setdefault(doc.Name, set()).add(body.Name)
     base = material_of(whole) if whole else _default_material()
     see_through = _see_through(body)
@@ -1272,6 +1273,8 @@ def apply(body, force=False, patterns=True):
             warn("appearance of the faces of %s: %s" % (body.Name, exc))
     mapped = data.get("map") or None
     old = legacy(data)
+    # (the look of a face is looked for where the body stands: that hangs on more than the body)
+    put = [] if patterns and not data["faces"] else None
     for step in body.Group:
         if not step.isDerivedFrom("PartDesign::Feature"):
             continue
@@ -1301,14 +1304,31 @@ def apply(body, force=False, patterns=True):
                 wanted = [_cleared(m, see_through) for m in wanted]
             if force or not _same_materials(list(vobj.ShapeAppearance), wanted):
                 _write(vobj, wanted)
-            if patterns:
-                _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old)
+            drawn = patterns and _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old)
+            if put is not None:
+                put.append((step.Name, wanted, drawn))
         except (ReferenceError, RuntimeError):
+            put = None
             continue  # (a step going away under us: the next sync has the design as it is)
         except Exception as exc:
             from . import warn
 
+            put = None
             warn("appearance of %s: %s" % (step.Name, exc))
+    return put
+
+
+def _as_before(doc, put):
+    """apply() for a body nothing changed about: its steps are to have the colours and patterns they had (`put`).
+    What is on the screen is compared all the same: others write there without a word."""
+    from . import appearance_draw
+
+    for name, wanted, drawn in put:
+        step = doc.getObject(name)
+        if not _same_materials(list(step.ViewObject.ShapeAppearance), wanted):
+            _write(step.ViewObject, wanted)
+        if drawn:
+            appearance_draw.update(step, *drawn)
 
 
 def _cleared(material, transparency):
@@ -1333,14 +1353,22 @@ def _draw_patterns(step, vobj, shape, whole, per_face, mapped, see_through, old=
         shown = False
     if not shown:  # a hidden step keeps no pattern: it is drawn when the step shows again
         appearance_draw.update(step, [], "")
-        return
+        return None
     groups, text = _patterns(whole, per_face, mapped, see_through, old)
-    appearance_draw.update(step, groups, (shape_id.of(shape), shape.countElement("Face"), text))
+    stamp = shape_id.of(shape), shape.countElement("Face"), text
+    appearance_draw.update(step, groups, stamp)
+    return (groups, stamp) if groups else None
 
 
-def sync(doc):
+# {body: ((what of its look is not in the design's objects), what apply() put on its steps)}
+_PUT = change_log.Kept(errors=False)
+
+
+def sync(doc, changed=False):
     """Looks on every step of every body; a body whose look was taken away (undo) gets
-    FreeCAD's plain look back."""
+    FreeCAD's plain look back. changed: after a change of the design, which says itself which
+    bodies it reached; the look of the others is not worked out again (25 ms after each OK and
+    each Ctrl+Z of a large design, 2026-12-29)."""
     if not App.GuiUp:
         return
     try:
@@ -1350,10 +1378,25 @@ def sync(doc):
 
         warn("appearance of mesh bodies: %s" % exc)
     colored = set()
-    everyone = edited_default(doc) is not None
+    default = edited_default(doc)
+    everyone = default is not None
+    if not changed:
+        _PUT.forget(doc.Name)
+    put = _PUT.values(doc)
     for body in bodies.list_bodies(doc):
         if everyone or (PROP in body.PropertiesList and getattr(body, PROP)):
-            apply(body)
+            now = _see_through(body), default
+            known = put.get(body.Name)
+            if known is not None and known[0] == now and body.Name in _COLORED.get(doc.Name, ()):
+                try:
+                    _as_before(doc, known[1])
+                    colored.add(body.Name)
+                    continue
+                except Exception:
+                    pass  # (put on as a whole)
+            put[body.Name] = now, apply(body)
+            if put[body.Name][1] is None:
+                del put[body.Name]
             if body.Name in _COLORED.get(doc.Name, ()):
                 colored.add(body.Name)
     for name in _COLORED.get(doc.Name, set()) - colored:

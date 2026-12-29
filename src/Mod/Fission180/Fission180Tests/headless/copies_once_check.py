@@ -225,8 +225,66 @@ def failed():
     check(not joints._LATER and doc.Name not in timeline_ops._ADDING, "... and nothing waits any more")
 
 
+def _triangles(shape):
+    """How many faces of `shape` have the triangles they are drawn with."""
+    count = 0
+    for face in shape.Faces:
+        try:
+            face.getUVNodes()
+            count += 1
+        except RuntimeError:
+            pass  # ("Face has no triangulation")
+    return count
+
+
+def drawn():
+    """A linked copy has the triangles its body is drawn with, not to be made again for it; and its faces and their
+    names are those of one built through the design's own place (as the copy of a body that was moved is)."""
+    from fission180 import components, instances
+
+    doc = App.newDocument("Drawn")
+    doc.UndoMode = 1
+    part = components.new_component(doc, "Part")
+    plate = _box(doc, part, "Plate", (20, 10, 5), (0, 0, 0))
+    pin = plate.newObject("PartDesign::AdditiveCylinder", "Pin")
+    pin.Radius, pin.Height = 3, 30
+    moved = _box(doc, part, "Moved", (5, 5, 5), (0, 60, 0))
+    part.Placement = App.Placement(App.Vector(1, 2, 3), App.Rotation(App.Vector(1, 1, 0), 33))
+    doc.recompute()
+    inst = instances.make_instance(part, placement=App.Placement(App.Vector(0, 100, 0), App.Rotation()))
+    doc.recompute()
+    place = lambda shape: tuple(round(c, 6) for c in shape.CenterOfMass)
+    copy, other = (next(c for c, *_ in instances.copy_features(inst) if c.Source is body) for body in (plate, moved))
+
+    def build():
+        for feature in (copy, other):
+            feature.Proxy._known = []
+            feature.Source.Shape.tessellate(0.1)
+            feature.touch()
+        doc.recompute()
+        steps = (copy, instances.copy_body(copy).Tip)
+        faces = [[(round(f.Area, 6), f.Orientation) + place(f) for f in obj.Shape.Faces] for obj in steps]
+        return (faces, [obj.Shape.ElementMap for obj in steps]), [_triangles(obj.Shape) for obj in steps]
+
+    (now, triangles), stands = build(), instances._stands_in
+    there = [place(obj.Shape) for obj in (other, instances.copy_body(other).Tip, instances.copy_body(other))]
+    check(there == [(2.5, 62.5, 2.5)] * 3 and other.Placement.isIdentity(), "the copy of a moved body is there", there)
+    instances._stands_in = lambda *args: False
+    try:
+        before, without = build()
+    finally:
+        instances._stands_in = stands
+    many = len(copy.Shape.Faces)
+    check((triangles, without) == ([many] * 2, [0] * 2), "a copy has the triangles of its body", (triangles, without))
+    check(now == before and all(now[1]), "... and the same faces and names", (now, before))
+    pin.Height = 40
+    doc.recompute()
+    high = copy.Shape.BoundBox.ZLength, _triangles(copy.Shape)
+    check(high == (40, 0), "... of another size: made anew", high)
+
+
 def main():
-    for case in (once, same, from_file, failed):
+    for case in (once, same, from_file, failed, drawn):
         try:
             case()
         except Exception:

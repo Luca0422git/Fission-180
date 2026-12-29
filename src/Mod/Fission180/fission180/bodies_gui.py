@@ -265,7 +265,7 @@ class Watch:
             if name in self._orphans and not doc.HasPendingTransaction:
                 self._orphans.discard(name)
                 remove_orphans(doc)
-            sync(doc)
+            sync(doc, changed=True)
         except Exception as exc:
             warn("body tools: %s" % exc)
 
@@ -399,14 +399,14 @@ def remove_orphans(doc):
     return True
 
 
-def sync(doc):
+def sync(doc, changed=False):
     """Bring the view in line with the design: used-up bodies hidden (and shown again when
-    free), appearances on every step, opacities, Selectable/Unselectable."""
+    free), appearances on every step, opacities, Selectable/Unselectable. changed: as in appearance.sync."""
     bodies.sync_consumed(doc)
     try:
         from . import appearance
 
-        appearance.sync(doc)
+        appearance.sync(doc, changed)
     except Exception as exc:
         warn("appearance: %s" % exc)
     try:  # after the looks: Opacity Control makes them see-through

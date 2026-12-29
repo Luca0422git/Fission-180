@@ -151,7 +151,7 @@ def _bodies_alone(doc, rolled, waited, computed):
 def body_alone(body):
     """`body` takes the shape of its last step, without the steps and what is built on the body. It waits to be
     computed afterwards only if it did before (FreeCAD marks what is computed by itself)."""
-    from . import preview
+    from . import preview, undo_fast
 
     waited = "Touched" in body.State
     if ops._nothing_left(body):  # (FreeCAD would say "Tip shape is empty")
@@ -163,6 +163,7 @@ def body_alone(body):
         body.recompute()
     if not waited and body.isValid():
         body.purgeTouched()
+    undo_fast.forget_whole_shapes([body])
     preview.shows_its_tip(body)
 
 

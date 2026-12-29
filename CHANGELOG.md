@@ -14,9 +14,21 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: slow in a big design
 
+- **After OK, Undo and Redo** the browser, the timeline and the looks of the bodies follow sooner. The first OK after an Undo is much quicker in a
+  design with a step in error or a repeated component.
+- **A step that cannot be computed** is no longer tried again and again: changing something else, moving the history marker, suppressing and deleting do
+  not wait for it any more. After an Undo it says why it failed, as before.
+- **Drawing in a sketch:** each click answers sooner, also in an early sketch that much is built on. So does Create Sketch on a face.
 - **Hole:** after a click on a face the hole shows in less than half the time.
 - **Undo after pasting or deleting a component with many sketches** is quicker.
+- **Copies of a detailed part** are drawn sooner after a change.
 - **Adding a detail view to a drawing of a big design** is quicker.
+
+### Fixed
+
+- **Activate Configuration:** the copies of a component (Mirror, patterns) go along at once when a joint moves that component in the other configuration.
+- **A component used as one shape**, in a measurement or a projection, kept its old shape after an Undo or while a dialog was open.
+- **A part that is shown again** has its appearance, not grey, when its opacity was changed while it was hidden.
 
 ## 0.1.0-beta.7.0.5
 

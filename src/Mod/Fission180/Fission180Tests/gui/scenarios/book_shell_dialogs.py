@@ -28,6 +28,7 @@ Seven components, each a 10 mm box, two of them with "&" in their names.
 """
 
 import os
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -489,20 +490,66 @@ def _units_open():
     return False
 
 
+class _Told(QtCore.QObject):
+    """What the browser is told of the mouse, for the message of a check that fails (it did so on GitHub on 2026-12-29
+    in both runs, and here once in 150)."""
+
+    KINDS = {
+        getattr(QtCore.QEvent, n): n for n in ("HoverEnter", "HoverMove", "HoverLeave", "Enter", "Leave", "MouseMove")
+    }
+
+    def __init__(self, tree):
+        super().__init__()
+        self.began, self.said, self.tree = time.monotonic(), [], tree
+        tree.viewport().installEventFilter(self)
+        tree.model().rowsRemoved.connect(self.rows_gone)
+        tree.model().modelReset.connect(self.rows_gone)
+
+    def end(self):
+        self.tree.viewport().removeEventFilter(self)
+        self.tree.model().rowsRemoved.disconnect(self.rows_gone)
+        self.tree.model().modelReset.disconnect(self.rows_gone)
+
+    def rows_gone(self, *_args):
+        self.say("rows went")
+
+    def say(self, what):
+        self.said.append("%.2f %s" % (time.monotonic() - self.began, what))
+
+    def eventFilter(self, _obj, event):
+        try:
+            name = self.KINDS.get(event.type())
+            if name:
+                at = event.position().toPoint() if hasattr(event, "position") else None
+                self.say("%s %s" % (name, (at.x(), at.y()) if at is not None else ""))
+        except Exception as exc:
+            self.said.append(str(exc))
+        return False
+
+
 def e_hover():
     tree, item = units_item()
     if not h.check("E the Units row", item is not None, tree.labels()):
         return
     tree.scrollToItem(item)
-    rect = tree.visualRect(tree.indexFromItem(item, 1))
-    button = tree.delegate.units_rect(rect)
-    s["units_button"] = button
-    away = tree.viewport().grab(button).toImage()
-    h.pointer_to(tree.viewport(), rect.center())
-    h.view_drawn()
-    QtWidgets.QApplication.processEvents()
-    over = tree.viewport().grab(button).toImage()
-    h.check("E a button shows on the Units row under the mouse", away != over)
+    told = _Told(tree)
+    try:
+        # (from another row of the browser: where the mouse was left, a row may have come under it since)
+        below = tree.itemBelow(item)
+        h.pointer_to(tree.viewport(), tree.visualRect(tree.indexFromItem(below, 1)).center())
+        rect = tree.visualRect(tree.indexFromItem(item, 1))
+        button = tree.delegate.units_rect(rect)
+        s["units_button"] = button
+        away = tree.viewport().grab(button).toImage()
+        told.say("the picture without")
+        h.pointer_to(tree.viewport(), rect.center())
+        h.view_drawn()
+        QtWidgets.QApplication.processEvents()
+        over = tree.viewport().grab(button).toImage()
+        told.say("the picture with, Units at %s" % (tree.visualRect(tree.indexFromItem(item, 1)).getRect(),))
+    finally:
+        told.end()
+    h.check("E a button shows on the Units row under the mouse", away != over, "; ".join(told.said))
     w.click(tree.viewport(), button.center())
 
 

@@ -799,13 +799,13 @@ def _in_place_row(part):
 def _never_a_row(obj, origins=None):
     """Objects the browser never lists, passed over before their row is read (speed: a VEX
     robot of 300 parts has 6000 objects, most of them its occurrences' origins and copy
-    steps; browser_core drops these rows anyway): a body's first step (FeatureBase), an
+    steps; browser_core drops these rows anyway): a body's steps that change its solid, an
     occurrence's copy step, the origin planes / axes of a body inside a component (the
     component's own origin is listed, the root's shows a body's). `origins`:
     _origin_index (the answer for origin planes without asking FreeCAD for each)."""
     tid = obj.TypeId
-    if tid == "PartDesign::FeatureBase":
-        return True
+    if tid == "PartDesign::FeatureBase" or core.only_in_the_timeline(tid, getattr(obj, "Fission180Type", "")):
+        return True  # (most of what a dialog's OK shows, hides and computes: hundreds were read each time)
     if tid == "PartDesign::Body" and _in_place_copy(obj):
         return True  # (the copy a component edited in place shows otherwise: hidden)
     if tid == "App::Part" and _in_place_row(obj):
@@ -1682,6 +1682,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._doc = None
         self._renaming = None
         self._hover = None
+        self._hover_again = False  # the mouse may be on a row whose hover was put out: its next move lights it again
         self._view_hover = None  # row lit by a hover in the 3D view (its key)
         self._hover_due = False
         self._rows = {}  # key -> item, rebuilt with the tree
@@ -2028,8 +2029,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         row of a big design anew, twice, for the few that had changed (2026-12-29). `force`: every icon is looked at
         (another look of the program) and every row opened or closed as it should be."""
         # the design changed: a hovered row's ghost would show it as it was
-        hover_ghost.hide()
-        self._hover = None
+        self._hover_out()
         self._building = True
         name = self._doc.Name if self._doc is not None else None
         try:
@@ -2241,6 +2241,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         except Exception as exc:
             warn("browser: %s" % exc)
         super().mouseMoveEvent(event)
+        if self._hover_again and event.buttons() == QtCore.Qt.NoButton:
+            self._hover_again = False
+            item = self.itemAt(event.position().toPoint())
+            if item is not None:
+                self._entered(item, 1)
 
     def mouseReleaseEvent(self, event):
         dragging, press, key = self._dragging, self._press, self._drop_key
@@ -2487,6 +2492,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             warn("browser: %s" % exc)
         finally:
             self._syncing = False
+
+    def _hover_out(self):
+        """The ghost goes. The row under the mouse stays the same one after most changes, and of such a row Qt does
+        not say again that the mouse came to it (itemEntered): the mouse's next move asks."""
+        hover_ghost.hide()
+        self._hover, self._hover_again = None, True
 
     def _entered(self, item, column):
         """Hover: light the object up in the 3D view, like Fusion; a hidden body, component
@@ -2737,8 +2748,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
     def _clicked(self, item, column):
         node = item.data(1, ROLE_NODE)
-        hover_ghost.hide()  # the click acts on the row: the ghost has done its job
-        self._hover = None
+        self._hover_out()  # the click acts on the row: the ghost has done its job
         try:
             if column == 0 and node["visible"] is not None:
                 self._set_visible(node, not node["visible"])

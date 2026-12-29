@@ -29,7 +29,7 @@ Never lets an exception out (warn() and carry on).
 
 import FreeCAD as App
 
-from . import log, warn
+from . import change_log, log, warn
 from . import sketch_infer_core as icore
 
 PARAM = ("User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference", "ProjectOnReference")
@@ -53,6 +53,25 @@ AIM = [(0, 0)] + [
 ]
 
 
+def _kinds_near(session, point):
+    """"Edge" and "Vertex" as far as one pick finds any that is not a sketch's, hidden ones too, in all the reach the
+    picks of AIM have together. None: not known. (In a big design each pick took 2 ms, 17 of them at every click.)"""
+    try:
+        ratio = session.gl.devicePixelRatioF() or 1.0
+        reach = session.view.getViewer().getPickRadius() + ratio * max(abs(x) + abs(y) for x, y in AIM) + 1.0
+        spot = (point.x() * ratio, (session.gl.height() - point.y()) * ratio)
+        kinds = set()
+        for info in session.view.getObjectsInfo(spot, reach) or ():
+            obj = session.doc.getObject(str(info.get("Object", "")))
+            if getattr(obj, "TypeId", "") == "Sketcher::SketchObject":
+                continue
+            for name in (str(info.get("Component", "")), str(info.get("SubName", "") or "").rsplit(".", 1)[-1]):
+                kinds.add(name.rstrip("0123456789"))
+        return kinds & {"Edge", "Vertex"}
+    except Exception:
+        return None
+
+
 def element_under(session, pos, corners_only=False):
     """(object, "EdgeN" / "VertexN") of the model at widget pixel `pos` (or a few pixels
     from it), or None: an edge or a corner that is not sketch geometry (a face is nothing
@@ -66,7 +85,9 @@ def element_under(session, pos, corners_only=False):
     except Exception:
         return None
     edge = None
-    for dx, dy in AIM:
+    near = _kinds_near(session, point)
+    corners = near is None or "Vertex" in near
+    for dx, dy in AIM if corners or ("Edge" in near and not corners_only) else ():
         try:
             found = sketch_project_across.element_at(
                 session.view, session.gl, QtCore.QPoint(point.x() + dx, point.y() + dy)
@@ -84,6 +105,8 @@ def element_under(session, pos, corners_only=False):
             return obj, sub
         if sub.startswith("Edge") and edge is None and not corners_only:
             edge = (obj, sub)
+            if not corners:
+                break  # (no corner anywhere near that would come before it)
             if (dx, dy) == (0, 0):
                 # (an edge right under the pointer: only a corner 2 pixels away beats it)
                 continue
@@ -119,13 +142,9 @@ def _place_of(obj):
     return obj.getGlobalPlacement().multiply(obj.Placement.inverse())
 
 
-def _centre_of(session, point, obj, edges, facing=None):
-    """The edge of `edges` (round ones only count) whose centre shows at widget pixel
-    `point`, or None. `facing`: only circles lying parallel to the sketch (a direction)."""
-    place = _place_of(obj)
-    ratio = session.gl.devicePixelRatioF() or 1.0
-    height = session.gl.height()
-    round_ones, centres = [], []
+def _round_ones(edges):
+    """[(edge, centre, axis)] of the round ones (a circle, an arc of one) of `edges`."""
+    found = []
     for edge in edges:
         try:
             # (a loft's or a sweep's edge can have no curve OCC can name: reading .Curve
@@ -133,17 +152,54 @@ def _centre_of(session, point, obj, edges, facing=None):
             curve = edge.Curve
         except Exception:
             continue
-        if curve is None or curve.TypeId != "Part::GeomCircle":
+        if curve is not None and curve.TypeId == "Part::GeomCircle":
+            found.append((edge, curve.Center, curve.Axis))
+    return found
+
+
+_KEPT = change_log.Kept(errors=False, eyes=False)  # step -> _Solid
+
+
+class _Solid:
+    """What a click asks of a step's shape, worked out once: the box round it, and its round edges by name (only
+    asked for with the pointer over the box). Every click worked out the box of every body of the design again."""
+
+    def __init__(self, shape):
+        self.box = None if shape.isNull() else shape.BoundBox
+        if self.box is not None:
+            self.box.enlarge(1e-3)
+        self._round = None
+
+    def round_ones(self, shape):
+        if self._round is None:
+            edges = shape.Edges
+            names = {} if len(edges) > MANY_EDGES else {"Edge%d" % n: e for n, e in enumerate(edges, 1)}
+            self._round = [(name, c, axis) for name, e in names.items() for _e, c, axis in _round_ones([e])]
+        return self._round
+
+
+def _solid(obj):
+    kept = _KEPT.values(obj.Document)
+    if obj.Name not in kept:
+        kept[obj.Name] = _Solid(obj.Shape)
+    return kept[obj.Name]
+
+
+def _centre_of(session, point, obj, round_ones, facing=None):
+    """What the one of `round_ones` (what, centre, axis) is whose centre shows at widget pixel
+    `point`, or None. `facing`: only circles lying parallel to the sketch (a direction)."""
+    place = _place_of(obj)
+    ratio = session.gl.devicePixelRatioF() or 1.0
+    height = session.gl.height()
+    found, centres = [], []
+    for what, centre, axis in round_ones:
+        if facing is not None and abs(abs(place.Rotation.multVec(axis).dot(facing)) - 1.0) > 1e-6:
             continue
-        if facing is not None:
-            axis = place.Rotation.multVec(curve.Axis)
-            if abs(abs(axis.dot(facing)) - 1.0) > 1e-6:
-                continue
-        x, y = session.view.getPointOnViewport(place.multVec(curve.Center))
-        round_ones.append(edge)
+        x, y = session.view.getPointOnViewport(place.multVec(centre))
+        found.append(what)
         centres.append((x / ratio, height - y / ratio))
     i = icore.nearest_within((point.x(), point.y()), centres, CENTRE_PIXELS)
-    return round_ones[i] if i is not None else None
+    return found[i] if i is not None else None
 
 
 def _name_of(shape, edge):
@@ -169,7 +225,7 @@ def round_centre_under(session, point):
             if usable and getattr(obj, "TypeId", "") != "Sketcher::SketchObject":
                 if sub.startswith("Face"):
                     shape = obj.Shape
-                    edge = _centre_of(session, point, obj, shape.getElement(sub).Edges)
+                    edge = _centre_of(session, point, obj, _round_ones(shape.getElement(sub).Edges))
                     if edge is not None:
                         name = _name_of(shape, edge)
                         if name:
@@ -185,23 +241,17 @@ def round_centre_under(session, point):
             obj = getattr(body, "Tip", None)
             if obj is None or obj is session.sketch:
                 continue
-            shape = obj.Shape
-            if shape.isNull():
+            solid = _solid(obj)
+            if solid.box is None:
                 continue
             # only a solid the pointer is over (its box): a design of 300 parts is not
             # searched edge by edge at every click
             back = _place_of(obj).inverse()
-            box = shape.BoundBox
-            box.enlarge(1e-3)
-            if not box.intersect(back.multVec(eye), back.Rotation.multVec(look)):
+            if not solid.box.intersect(back.multVec(eye), back.Rotation.multVec(look)):
                 continue
-            if len(shape.Edges) > MANY_EDGES:
-                continue
-            edge = _centre_of(session, point, obj, shape.Edges, facing=normal)
-            if edge is not None:
-                name = _name_of(shape, edge)
-                if name:
-                    return Centre((obj, name))
+            name = _centre_of(session, point, obj, solid.round_ones(obj.Shape), facing=normal)
+            if name is not None:
+                return Centre((obj, name))
     except Exception as exc:
         warn("the centre of a round edge under the pointer: %s" % exc)
     return None

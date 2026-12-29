@@ -111,13 +111,19 @@ def _top(step, point):
 
 
 def _faces(body):
-    from fission180 import hole
+    from fission180 import flat_faces, hole
 
     point = V(30, 30, 5)
     name = _top(body.Tip, point)
-    with Counted(hole, "base_face_at") as looked:
+    with Counted(hole, "base_face_at") as searched, Counted(flat_faces, "near_number") as looked:
         made, alike = hole.earliest_faces(body.Tip, name, point)
     _print(looked.n == 6, "both answers from one walk through the history", looked.n)
+    _print(searched.n == 0, "no step's faces are all gone through", searched.n)
+    near, flat_faces.near_number = flat_faces.near_number, lambda *_args: None
+    try:
+        _print(hole.earliest_faces(body.Tip, name, point) == (made, alike), "going through them all gives the same")
+    finally:
+        flat_faces.near_number = near
     _print(made[0].Name == "First", "the step that made the face", made[0].Name)
     _print(alike[0].Name == "Post3", "the earliest with this outline", alike[0].Name)
     _print(made[1] == _top(made[0], point), "its face there", made[1])
@@ -128,6 +134,54 @@ def _faces(body):
         "asked alone with the outline: the same step",
     )
     return name
+
+
+class _Step:
+    """A step of a body for hole.base_face_at: its shape."""
+
+    def __init__(self, shape):
+        self.Shape = shape
+
+
+def _by_number():
+    """The face looked for from the number it had is the one a search through all faces finds, or none is named."""
+    from fission180 import flat_faces, hole
+
+    plate = Part.makeBox(60, 40, 10)
+    drilled = plate.cut(Part.makeCylinder(5, 20, V(15, 20, -5)))
+    slotted = drilled.cut(Part.makeBox(4, 40, 3, V(40, 0, 7))).cut(Part.makeBox(60, 4, 3, V(0, 30, 0)))
+    bossed = slotted.fuse(Part.makeBox(8, 8, 6, V(45, 5, 10)))
+    split = plate.fuse(Part.makeBox(20, 40, 10, V(60, 0, 0)))  # (the top in two faces, side by side)
+    up, high = V(0, 0, 1), 10.0
+    points = {"the middle": V(28, 12, high), "5e-5 from an outer edge": V(28, 5e-5, high),
+              "5e-5 from a hole's rim": V(20 + 5e-5, 20, high), "in the hole": V(15, 20, high),
+              "2e-4 from the rim": V(20 + 2e-4, 20, high), "5e-5 above": V(28, 12, high + 5e-5),
+              "in the slot": V(42, 12, high), "on the boss": V(48, 8, 16.0), "where two faces meet": V(60, 12, high),
+              "next to that": V(60 - 5e-5, 12, high), "on the second": V(70, 12, high), "outside": V(28, 60, high)}
+    named = wrong = 0
+    for shape in (plate, drilled, slotted, bossed, split):
+        for what, point in points.items():
+            for normal in (up, V(0, 0, -1), V(1, 0, 0)):
+                found = hole.base_face_at(_Step(shape), point, normal_hint=normal, loose=0.0)
+                for number in range(1, len(shape.Faces) + 3):  # (any face's number, also ones it does not have)
+                    near = flat_faces.near_number(shape, "Face%d" % number, point, normal)
+                    named += near is not None
+                    if near is not None and near != found:
+                        wrong += 1
+                        _print(False, "the face at %s from Face%d on" % (what, number), (near, found))
+    _print(named > 100 and not wrong, "a face looked for from any number is the one a search finds", (named, wrong))
+
+    def near(shape, what, number=1):
+        return flat_faces.near_number(shape, "Face%d" % number, points[what], up)
+
+    _print(all(near(s, "the middle", n) for s in (plate, drilled, slotted, bossed) for n in range(1, len(s.Faces) + 1)),
+           "in the middle of a face it is found from every other's number")
+    edges = [w for w in ("5e-5 from an outer edge", "5e-5 from a hole's rim", "in the hole", "5e-5 above")
+             if near(drilled, w)] + [w for w in ("where two faces meet", "next to that") if near(split, w)]
+    _print(not edges, "at an edge, a rim, or off the face it leaves the answer to the search", edges)
+    _print(near(drilled, "2e-4 from the rim") is not None, "a little further in it answers")
+    _print(near(slotted, "on the boss") is None and near(bossed, "on the boss") is not None, "a face not made yet")
+    _print(flat_faces.near_number(plate, "", points["the middle"], up) is None, "what it cannot read: search")
 
 
 def _boxes(doc, body):
@@ -964,6 +1018,7 @@ def _names(doc):
 def main():
     doc, body = _design()
     name = _faces(body)
+    _by_number()
     _boxes(doc, body)
     sketch = _create(doc, body, name)
     _place(doc, body, sketch)
