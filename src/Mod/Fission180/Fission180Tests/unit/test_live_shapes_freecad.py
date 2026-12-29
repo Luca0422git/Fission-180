@@ -52,6 +52,10 @@ class LivePicturesOnExactSolids(unittest.TestCase):
         bad = [(label, float(w)) for label, w, n in found if float(w) > TOL or int(n) == 0]
         self.assertEqual(bad, [])
 
+    def test_freecad_is_not_asked_again_for_each_point(self):
+        self.assertEqual(re.findall(r"live asked BAD ([^\n]+)", self.output), [])
+        self.assertEqual(len(re.findall(r"live asked OK", self.output)), 4, self.output[-2000:])
+
 
 if __name__ == "__main__":
     unittest.main()
