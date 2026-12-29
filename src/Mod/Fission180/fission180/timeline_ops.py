@@ -3066,9 +3066,6 @@ def roll(doc, tips, title="Roll History Marker", before=None):
         end_transaction(doc, abort=True)
         raise
     end_transaction(doc)
-    # (a step in error rests when something was done since it failed, and never in an open undo step: each move of the
-    # marker tried it again, a second for one that OpenCASCADE cannot make)
-    failed_steps.rest(map(doc.getObject, _errors(doc)))
     return True
 
 

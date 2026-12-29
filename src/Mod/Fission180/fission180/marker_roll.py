@@ -29,7 +29,6 @@ def only_what_changes(doc):
     from . import edit_marker, joints
     from . import timeline_ops as ops
 
-    stood = {o.Name for o in doc.Objects if "Touched" in o.State}
     waited = {o.Name for o in edit_marker._to_compute(doc)}
     was, rolled_back = ops.current_tips(doc), joints.rolled_back_names(doc)
     left = {}
@@ -46,7 +45,7 @@ def only_what_changes(doc):
         to_compute += [obj.Name for obj in marked]
         return  # (the marker moved a component, a captured position; or what waited can move anything)
     _remember(doc, left)
-    _follow(doc, rolled, marked, stood, rolled_back)
+    _follow(doc, rolled, marked, rolled_back)
     to_compute += [obj.Name for obj in edit_marker._to_compute(doc)]
 
 
@@ -62,7 +61,7 @@ def _known(doc, body):
     return next((left[key] for left in _BEFORE[doc.Name] if left.get(key)), None)
 
 
-def _follow(doc, rolled, marked, stood, rolled_back):
+def _follow(doc, rolled, marked, rolled_back):
     """Make the bodies `rolled` and what stands on them; `marked`: what the marker's move marked as changed."""
     from . import edit_marker, joints
     from . import timeline_ops as ops
@@ -82,7 +81,6 @@ def _follow(doc, rolled, marked, stood, rolled_back):
         else:
             edit_marker._LEFT[doc.Name] = open_dialog
     changed = [obj for obj in map(doc.getObject, names | made.names) if obj is not None and obj.Name not in behind]
-    _forget_whole_shapes(changed, stood)
     on, others = _users(changed)
     _on, readers = _users([obj for obj in marked if obj.TypeId == "App::Part"])
     now_back = joints.rolled_back_names(doc)
@@ -139,38 +137,27 @@ def _users(objs):
             if user.Document.Name != used.Document.Name:
                 others[user.Document.Name, user.Name] = user  # (another design that shows it: marked, as FreeCAD does)
                 continue
-            if user.Name in seen:
-                continue
+            if user.Name in seen or instances.is_copy_feature(user) or _asks_its_place(user, used):
+                continue  # (not seen: it may be built on another one of them)
             seen.add(user.Name)
             if user.TypeId in HOLDERS:
                 ways.append(user)
             elif undo_fast._joint(user):
                 on[user.Name] = user
-            elif not (instances.is_copy_feature(user) or _asks_its_place(user, used)):
+            else:
                 others[user.Name] = user
     return on, others
 
 
 def _asks_its_place(user, part):
     """True when `user` only asks where the component `part` stands: a ground, a pattern of it (the bodies of its
-    copies are copies of the bodies in it), and not for an edge or a face in it."""
-    from . import component_pattern
+    copies are copies of the bodies in it), and not for an edge or a face in it, nor for its middle (on a path)."""
+    from . import component_pattern, pattern
 
     if "ObjectToGround" in user.PropertiesList:
         return True
     if not component_pattern.is_component_pattern(user) or component_pattern.source_of(user) is not part:
         return False
+    if pattern.kind_of(user) == "path":
+        return False
     return not any(link and link[0] is part for link in (getattr(user, p[0], None) for p in component_pattern.PROPS))
-
-
-def _forget_whole_shapes(changed, stood):
-    """FreeCAD keeps the shape a component has as a whole until something in the component is computed or hidden."""
-    from . import undo_fast
-
-    around = {up.Name: up for obj in changed if obj.TypeId == "PartDesign::Body" for up in obj.InListRecursive
-              if "_Part_ShapeCache" in up.PropertiesList}  # fmt: skip
-    for up in around.values():
-        up.touch("_GroupTouched")
-        if up.Name not in stood:
-            up.purgeTouched()
-            undo_fast.ledger(up.Document.Name).shown.discard(up.Name)

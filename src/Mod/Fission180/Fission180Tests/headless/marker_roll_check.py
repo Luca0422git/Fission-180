@@ -6,14 +6,18 @@ Fission180Tests/unit/test_marker_roll_freecad.py. Prints "marker roll BAD <what>
 
 Two designs are made the same way and go the same way: in one the marker's move makes only what it changes, in the
 other FreeCAD computes all that hangs on the bodies, as it did before 2026-12-29. After each step of the way every
-shape, the names of its faces, every place and every joint has to be the same in both."""
+shape, the names of its faces, every place and every joint has to be the same in both. Four designs go that way: one
+with all kinds of copies and joints, one whose components the marker moves, one with configurations (another one of
+them is activated right after the marker moved), and one of which another open design shows a part."""
 
 import contextlib
+import math
 import os
 import random
 import tempfile
 
 import FreeCAD as App
+import Part
 
 V = App.Vector
 _count = [0]
@@ -210,8 +214,9 @@ def _go(doc, step):
 
 
 def _another(name):
-    """A component moved by a captured move, with a joint on it, a binder on its body and a Mirror of it; a body
-    with a step that fails between two others."""
+    """A component moved by a captured move, with a joint on it, a binder on its body and a Mirror of it; copies of
+    another along an arc, which start next to the middle of its shape; a body with a step that fails between two
+    others."""
     from fission180 import component_move, component_pattern, components, instances, joints, move, timeline_ops
 
     doc = App.newDocument(name)
@@ -235,6 +240,14 @@ def _another(name):
     doc.recompute()
     across = {f.Role: f for f in parts[0].Origin.OriginFeatures}["YZ_Plane"]
     component_pattern.build("mirror", {"pattern_type": "components", "objects": [(parts[1], "")], "plane": (across, "")})
+    rail = taker.newObject("Sketcher::SketchObject", "Rail")
+    rail.Placement = App.Placement(V(), App.Rotation(V(1, 0, 0), 90))
+    rail.addGeometry(Part.ArcOfCircle(Part.Circle(V(), V(0, 0, 1), 50), 0.0, math.pi / 2))
+    doc.recompute()
+    component_pattern.build("path", {
+        "pattern_type": "components", "objects": [(parts[0], "")], "path": (rail, "Edge1"), "quantity": 3,
+        "distance": 10.0, "distribution": "spacing", "orientation": "identical",
+    })  # fmt: skip
     doc.recompute()
     wrong = bodies[2].newObject("PartDesign::Fillet", "Wrong")
     wrong.Base = (doc.First2, ["Edge1"])
@@ -337,9 +350,10 @@ def _check_both_ways(build, count, red, less):
 
 
 def main():
-    from fission180 import doc_epoch, instances, timeline_ops, undo_fast
+    from fission180 import doc_epoch, instances, joints, timeline_ops, undo_fast
 
     try:
+        joints.own_solver_off()  # (as the window has it: FreeCAD's solver moves parts in the middle of a recompute)
         doc_epoch.install()
         timeline_ops.install_guard()
         undo_fast.install()
