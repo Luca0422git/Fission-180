@@ -19,6 +19,12 @@ Handle = a root body 40 x 30 x 10; Bracket = a component with a body 40 x 30 x 1
      on again (the dialog says so). A look dragged onto the Bracket's row of the browser
      goes to the Bracket's body.
   H  save, close, reopen: brown.
+  I  the Bracket gets taller, twice (a script; the first change after opening looks at them all): its look is worked
+     out again, the Handle's is not. A script writes grey on the Handle, and the Bracket gets taller again: the Handle
+     has its look all the same.
+  J  a Configuration that gives the Handle Brass, and back. Then the Bracket component hidden, its body see-through
+     and taller meanwhile, Undo, shown again. After each of them the looks, and which bodies the graphics card keeps
+     (draw_cache), are what they are when all of them are worked out afresh.
 """
 
 import os
@@ -384,6 +390,160 @@ def h_back():
     h.shot("H-reopened")
 
 
+# -- I ---------------------------------------------------------------------------------------------
+def taller(size):
+    doc, bracket = App.ActiveDocument, s.bodies()[1]
+    doc.openTransaction("Taller")
+    bracket.Tip.Length = size
+    doc.recompute()
+    doc.commitTransaction()
+
+
+def i_first():
+    taller(10.5)
+
+
+def i_taller():
+    from fission180 import appearance
+
+    worked, real = [], appearance.apply
+    state["worked"], state["apply"] = worked, real
+    appearance.apply = lambda body, *more, **named: worked.append(body.Name) or real(body, *more, **named)
+    taller(11)
+
+
+def i_right():
+    from fission180 import appearance
+
+    appearance.apply = state["apply"]
+    worked = state["worked"]
+    h.check("the Bracket's look is worked out again", s.bodies()[1].Name in worked, worked)
+    h.check("the Handle's is not", handle().Name not in worked, worked)
+    cols = k.shown_colors(s.bodies()[1].Tip)
+    h.check("the Bracket is still brass", bool(cols) and k.same(cols[0], (0.78, 0.62, 0.30)), cols[:1])
+
+
+def i_grey():
+    handle().Tip.ViewObject.ShapeAppearance = [App.Material(DiffuseColor=(0.8, 0.8, 0.8))]
+    taller(12)
+
+
+def i_brown():
+    brown("I after another wrote on it")
+
+
+# -- J ---------------------------------------------------------------------------------------------
+def on_screen():
+    """Per solid step: its colours, whether a pattern lies on it, whether the graphics card keeps it; and what shows."""
+    from fission180 import appearance_draw, view_effects
+
+    found = {}
+    for body in s.bodies():
+        for step in body.Group:
+            if step.isDerivedFrom("PartDesign::Feature"):
+                looks = [(m.DiffuseColor, round(m.Transparency, 3)) for m in step.ViewObject.ShapeAppearance]
+                drawn = (step.Document.Name, step.Name) in appearance_draw._DRAWN
+                found[step.Name] = looks, drawn, step.ViewObject.RootNode.renderCaching.getValue()
+        found[body.Name] = [step.Name for step in view_effects.shown_of(body)]
+    return found
+
+
+def as_afresh(where):
+    """What is on the screen now is what comes out when nothing is remembered."""
+    from fission180 import appearance, draw_cache
+
+    doc, now = App.ActiveDocument, on_screen()
+    appearance.sync(doc)
+    draw_cache.set_roots(doc)
+    fresh = on_screen()
+    h.check("%s: the looks are those worked out afresh" % where, now == fresh, (now, fresh))
+
+
+def j_table():
+    from fission180 import appearance, configurations
+
+    doc = App.ActiveDocument
+    configurations.create(doc)
+    (look,) = configurations.add_columns(doc, [configurations.aspect_for(doc, "appearance", handle())])
+    first = configurations.load(doc)["rows"][0]["id"]
+    (other,) = configurations.add_rows(doc)
+    table = configurations.load(doc)
+    theme = table["themes"][0]
+    row = configurations.add_theme_row(doc, theme["id"])
+    brass = appearance.get(s.bodies()[1])["body"]["key"]
+    configurations.set_cell(doc, row, look, brass)
+    head = configurations.core.theme_column(table, theme["id"])["id"]
+    configurations.set_cells(doc, [(other, head, row)])
+    state["rows"] = first, other
+
+
+def j_other():
+    from fission180 import configurations
+
+    configurations.activate(App.ActiveDocument, state["rows"][1])
+
+
+def j_brass():
+    cols = k.shown_colors(handle().Tip)
+    h.check("the other configuration's Handle is brass", bool(cols) and k.same(cols[0], (0.78, 0.62, 0.30)), cols[:1])
+    as_afresh("J the other configuration")
+
+
+def j_first():
+    from fission180 import configurations
+
+    configurations.activate(App.ActiveDocument, state["rows"][0])
+
+
+def j_wood():
+    h.check("the first configuration's Handle has its look", k.body_look_label(handle()) == LOOK)
+    brown("J the first configuration again")
+    as_afresh("J the first configuration again")
+
+
+def j_eye():
+    t.click_eye("Bracket")
+
+
+def j_hidden():
+    from fission180 import body_visibility
+
+    h.check("the Bracket is hidden", not body_visibility.drawn(s.bodies()[1]))
+    as_afresh("J the component hidden")
+
+
+def j_change():
+    from fission180 import opacity
+
+    opacity.set_opacity([s.bodies()[1]], 40)  # (an undo step of its own)
+    taller(14)
+
+
+def j_changed():
+    as_afresh("J changed while it is hidden")
+
+
+def j_undo():
+    s.undo()
+
+
+def j_undone():
+    from fission180 import opacity
+
+    h.check("the Bracket has its height again", abs(s.bodies()[1].Tip.Length.Value - 12) < 1e-9)
+    h.check("and is solid again", opacity.get(s.bodies()[1]) == 100, opacity.get(s.bodies()[1]))
+    as_afresh("J undone while it is hidden")
+
+
+def j_shown():
+    from fission180 import body_visibility
+
+    h.check("the Bracket shows again", body_visibility.drawn(s.bodies()[1]))
+    as_afresh("J the component shown again")
+    cols = k.shown_colors(s.bodies()[1].Tip)
+    h.check("in brass", bool(cols) and k.same(cols[0], (0.78, 0.62, 0.30)), cols[:1])
+
+
 h.run(
     "book_looks_kept",
     [s.new_design("LooksKept")]
@@ -446,6 +606,25 @@ h.run(
         h_save,
         h_reopen,
         h_back,
+        i_first,
+        i_taller,
+        i_right,
+        i_grey,
+        i_brown,
+        j_table,
+        j_other,
+        j_brass,
+        j_first,
+        j_wood,
+        j_eye,
+        j_hidden,
+        j_change,
+        j_changed,
+        j_undo,
+        j_undo,
+        j_undone,
+        j_eye,
+        j_shown,
     ],
     paced_by="state",
 )

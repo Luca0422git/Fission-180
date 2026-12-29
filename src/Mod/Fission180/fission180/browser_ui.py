@@ -799,13 +799,13 @@ def _in_place_row(part):
 def _never_a_row(obj, origins=None):
     """Objects the browser never lists, passed over before their row is read (speed: a VEX
     robot of 300 parts has 6000 objects, most of them its occurrences' origins and copy
-    steps; browser_core drops these rows anyway): a body's first step (FeatureBase), an
+    steps; browser_core drops these rows anyway): a body's steps that change its solid, an
     occurrence's copy step, the origin planes / axes of a body inside a component (the
     component's own origin is listed, the root's shows a body's). `origins`:
     _origin_index (the answer for origin planes without asking FreeCAD for each)."""
     tid = obj.TypeId
-    if tid == "PartDesign::FeatureBase":
-        return True
+    if tid == "PartDesign::FeatureBase" or core.only_in_the_timeline(tid, getattr(obj, "Fission180Type", "")):
+        return True  # (most of what a dialog's OK shows, hides and computes: hundreds were read each time)
     if tid == "PartDesign::Body" and _in_place_copy(obj):
         return True  # (the copy a component edited in place shows otherwise: hidden)
     if tid == "App::Part" and _in_place_row(obj):

@@ -139,9 +139,9 @@ def _switch(obj, on):
 
 
 def _meshes(doc):
-    from . import mesh
+    from . import opacity
 
-    return [o for o in doc.Objects if mesh.is_mesh(o)]
+    return opacity._meshes(doc)  # (from FreeCAD's own filter)
 
 
 def apply(doc):

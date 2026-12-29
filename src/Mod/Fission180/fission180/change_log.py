@@ -14,9 +14,10 @@ change reaches:
 - what it uses directly, now and when last looked at (a row that names what uses it);
 - with a component, a body or an origin: everything in it (which component a thing is in).
 
-A new shape, a body's other last step, an eye or a number (NEAR) reaches less: the object, what it uses, the bodies and
-components it is in, and what uses one of these directly. Whatever is computed from the new shape says so itself
-as it is computed, and as long as it is not (a dialog holds the steps after the marker) it reads as it did. With
+A new shape, a body's other last step, an eye, a number or a sketch's curve (NEAR) reaches less: the object, what it
+uses, the bodies and components it is in, and what uses one of these directly. Whatever is computed from the new
+shape says so itself as it is computed, and as long as it is not (a dialog holds the steps after the marker, a sketch
+is open) it reads as it did. With
 them reaching everything built on them, the marker going to an early step to edit it made both panels read
 hundreds of steps five times over (2026-12-29). An eye (EYES) says nothing of a step at all: readers that say
 `eyes=False` do not hear of it. What a step is called, its place in the order, the names of its sizes hang on no
@@ -48,6 +49,9 @@ EYES = frozenset(("Visibility", "Fission180RolledHidden", "Fission180RolledShown
 NEAR = EYES | {"Shape", "AddSubShape", "SuppressedShape", "PreviewShape", "_ElementMapVersion", "Tip"}
 # Those of them that are what was built, or which step a body ends with
 SHAPE = NEAR - EYES
+# Nor do the curves and the constraints of a sketch, drawn or solved (of its links, the External Geometry, all that is
+# built on it hears): a click with the Line tool in an early sketch made both panels read each step built on it
+CURVES = frozenset(("Geometry", "Constraints", "ExternalGeo", "FullyConstrained", "InternalShape"))
 # Nor does a plain number of a step: a distance typed in a dialog, for each value typed
 NUMBERS = frozenset(
     "App::Property" + kind
@@ -153,13 +157,17 @@ def changed(obj, prop=None):
             _log(doc.Name).lists = {}
         if prop == "Visibility" and obj.TypeId == "App::Origin":
             far = _DEEP
-        elif prop in NEAR or (prop is not None and _a_number(obj, prop)):
+        elif prop in NEAR or (prop is not None and (_a_curve(obj, prop) or _a_number(obj, prop))):
             far = _NEAR
         else:
             far = _FAR if prop in OWN else _DEEP
         _log(doc.Name).changed(obj.Name, far, eye=prop in EYES, place=prop == "Placement", shape=prop in SHAPE)
     except Exception:
         pass
+
+
+def _a_curve(obj, prop):
+    return prop in CURVES and obj.isDerivedFrom("Sketcher::SketchObject")
 
 
 def _a_number(obj, prop):
@@ -519,12 +527,9 @@ class Chosen:
 
     def _look(self, doc):
         kept = self._kept.values(doc)
-        found = []
-        for obj in doc.Objects:
-            name = obj.Name
-            yes = kept.get(name)
-            if yes is None:
-                yes = kept[name] = bool(self.test(obj))
-            if yes:
-                found.append(obj)
-        return found
+        # (the names, not the objects: each is a new Python object, one list asked again took 10 ms on a large design)
+        names = listed(doc, "names", lambda: [o.Name for o in doc.Objects])
+        for name in names:
+            if name not in kept:
+                kept[name] = bool(self.test(doc.getObject(name)))
+        return [doc.getObject(name) for name in names if kept[name]]
