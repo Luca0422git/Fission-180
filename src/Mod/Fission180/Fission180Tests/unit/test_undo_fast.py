@@ -4,10 +4,12 @@ shape FreeCAD put back is the one built from the values it restored. Runs withou
 
 import os
 import sys
+import types
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from fission180 import undo_fast  # noqa: E402
 from fission180.undo_fast import Ledger  # noqa: E402
 
 TOUCHED = [("Pad", True, False), ("Fillet", True, False), ("Body", True, False)]
@@ -382,13 +384,41 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("out of step", led.why_not(TOUCHED))
         self.assertEqual(led.undo, [])
 
-    def test_unseen_start_forgets(self):
+    def test_a_step_it_did_not_see_begin_is_vouched_for_by_nobody(self):
         led = Ledger()
         edit(led)
         led.committed(True, 2)  # a commit whose start it did not see
-        self.assertEqual(led.undo, [])
-        undo_decision = led.undone(0)
-        self.assertFalse(undo_decision["ok"])
+        edit(led)
+        undo(led)
+        self.assertTrue(led.may_skip(TOUCHED))  # the one after it
+        led.decision = None  # (settled)
+        undo(led)
+        self.assertFalse(led.may_skip(TOUCHED))  # that one: all is built
+        led.decision = None
+        redo(led)
+        self.assertFalse(led.may_skip(TOUCHED))  # nor its Redo
+
+    def test_a_ledger_out_of_step_counts_again_from_the_next_step_on(self):
+        led = Ledger()  # (FreeCAD has three steps by now, nobody recorded them)
+        led.opened(True)
+        led.shape_changed("Pad", True)
+        led.committed(True, 4)
+        self.assertEqual(len(led.undo), 4)
+        undo(led)
+        self.assertTrue(led.may_skip(TOUCHED))
+        led.decision = None
+        undo(led)
+        self.assertFalse(led.may_skip(TOUCHED))
+
+    def test_what_was_recorded_before_it_was_out_of_step_does_not_stand_for_another(self):
+        led = Ledger()
+        edit(led)  # FreeCAD's first of three: the second was missed
+        led.opened(True)
+        led.committed(True, 3)
+        undo(led)
+        led.decision = None
+        undo(led)  # the missed one
+        self.assertFalse(led.may_skip(TOUCHED))
 
     def test_freecad_forgets_its_oldest(self):
         led = Ledger()
@@ -640,6 +670,46 @@ class LedgerTest(unittest.TestCase):
 
     def test_no_undo_seen(self):
         self.assertIn("no Undo", Ledger().why_not(TOUCHED))
+
+
+
+class StateTest(unittest.TestCase):
+    def test_an_object_open_in_the_tree_waits_like_any_other(self):
+        for state, waits in (
+            (["Touched"], True), (["Touched", "Expanded"], True), (["Up-to-date", "Expanded"], False),
+            (["Touched", "Invalid"], False), (["Touched", "Error"], False),
+        ):  # fmt: skip
+            self.assertEqual(undo_fast._only_touched(types.SimpleNamespace(State=state)), waits, state)
+
+    def test_an_object_open_in_the_tree_is_up_to_date_like_any_other(self):
+        for state, right in ((["Up-to-date", "Expanded"], True), (["Touched", "Expanded"], False)):
+            doc = types.SimpleNamespace(getObject=lambda name, state=state: types.SimpleNamespace(State=state))
+            self.assertEqual(undo_fast._up_to_date(doc, "Body"), right, state)
+
+
+class OpenedTest(unittest.TestCase):
+    """A design is taken for opened a second time: a new one, when one comes back to it from another design."""
+
+    def setUp(self):
+        self.addCleanup(undo_fast._ledgers.pop, "Design", None)
+        self.led = undo_fast.ledger("Design")
+        edit(self.led)
+        edit(self.led)
+
+    def opened(self, undo, redo):
+        undo_fast._opened(types.SimpleNamespace(Name="Design", UndoCount=undo, RedoCount=redo))
+        return undo_fast.ledger("Design")
+
+    def test_its_steps_can_still_be_undone(self):
+        self.assertIs(self.opened(2, 0), self.led)
+        undo(self.led)
+        self.assertIs(self.opened(1, 1), self.led)
+
+    def test_a_file_that_was_read_starts_afresh(self):
+        self.assertIsNot(self.opened(0, 0), self.led)  # (FreeCAD's list is empty then)
+
+    def test_a_ledger_out_of_step_is_not_kept(self):
+        self.assertIsNot(self.opened(3, 0), self.led)
 
 
 if __name__ == "__main__":

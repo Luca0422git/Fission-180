@@ -108,6 +108,7 @@ NOTHING_COMPUTED_EXTENSIONS = ("App::GroupExtension", "App::LinkBaseExtension")
 # (FullyConstrained: what the solver says of a sketch)
 NOT_GEOMETRY = {"Visibility", "_GroupTouched", "Label", "Label2", "Fission180DimensionNames",
                 "Fission180Formulas", "Fission180RolledHidden", "FullyConstrained"}
+AREA_NOTE = "Fission180AreaIds"  # on a step: what bounds the sketch areas it is made from (sketch_area_id)
 # What the solver of a sketch writes, also after the undo step that drew something is closed.
 SOLVED = ("Geometry", "Constraints")
 
@@ -284,17 +285,24 @@ class Ledger:
         self._end_applying(False)
         entry, self.pending = self.pending, None
         self.redo = []  # FreeCAD drops its redo stack on a new transaction
-        if entry is None:
-            self.forget()  # a transaction it did not see start
-            return
+        if entry is None:  # (it did not see it start)
+            entry, clean, dirty = self._unseen(), False, ()
         entry["clean_end"], entry["failed_end"], entry["dirty_end"] = bool(clean), set(failed), set(dirty)
         entry["end"] = self.seq
         self.undo.append(entry)
         if count is not None:
-            if len(self.undo) < count:
-                self.forget()  # out of step: from here on, nothing is vouched for
+            if len(self.undo) < count:  # (out of step: nothing is vouched for but this one and those that follow)
+                self.undo = [self._unseen() for _ in range(count - 1)] + [entry]
             else:
                 del self.undo[: len(self.undo) - count]  # FreeCAD forgot its oldest
+
+    def _unseen(self):
+        """A transaction in FreeCAD's list that nobody recorded: not up to date at its start nor at its end, without a
+        word of what was not, so its Undo and its Redo build the design. It keeps the newer ones in their places."""
+        return {
+            "start": self.seq, "clean_start": False, "dirty": set(), "failed_start": set(), "shaped": set(),
+            "drawn": set(), "end": self.seq, "clean_end": False, "dirty_end": set(), "failed_end": set(),
+        }  # fmt: skip
 
     def aborted(self, failed=()):
         """The transaction was given up and what it changed put back: the same as its Undo."""
@@ -444,6 +452,7 @@ _ledgers = {}
 _observer = {"app": None}
 _quiet = set()  # (document, object) whose changes are Fission 180's own refresh (not counted)
 _late = set()  # (document, object) that is computed now because a recompute had left it out (late)
+_alone = set()  # designs whose open sketch is being computed alone after an Undo / Redo (sketch_alone)
 _laid = set()  # designs whose sketches are being laid on their faces: a step's Profile is noted again then
 stats = {"skipped": 0, "rebuilt": 0}  # Undo / Redo settled without / with a rebuild (tests)
 
@@ -471,6 +480,18 @@ def uncounted(obj):
         yield
     finally:
         _quiet.discard(key)
+
+
+@contextlib.contextmanager
+def sketch_alone(sketch):
+    """The open `sketch` is computed in this block, from what an Undo / Redo put back; what is made from it waits."""
+    name = sketch.Document.Name
+    _alone.add(name)
+    try:
+        with uncounted(sketch):
+            yield
+    finally:
+        _alone.discard(name)
 
 
 def _joint(obj):
@@ -555,6 +576,12 @@ def unsettled(doc_name):
     return doc_name in _unsettled
 
 
+def _only_touched(obj):
+    """Marked as changed and not in error. (`State` also says "Expanded" while the object is open in FreeCAD's tree.)"""
+    state = obj.State
+    return "Touched" in state and not any(s in state for s in ("Invalid", "Error"))
+
+
 def _only_shown(obj):
     """True for a component marked as changed only because something in it was shown or hidden."""
     led = _ledgers.get(obj.Document.Name)
@@ -591,7 +618,25 @@ def let_eyes_rest(doc, but=()):
         return 0
     parts = [doc.getObject(name) for name in led.shown - led.waiting - set(but)]
     parts = [obj for obj in parts if obj is not None and "Touched" in obj.State and _only_shown(obj)]
+    return _rest(led, [obj for obj in parts if not _read_whole(obj)])
+
+
+def let_left_out_rest(doc, red):
+    """The components around the steps in error `red`, once these and all that FreeCAD left out behind them are
+    settled: it leaves the components out as well, and they stayed marked as changed for good. Each recompute then
+    computed all that hangs on them once more, and an Undo did so too, as each step began in a design not up to date.
+    Their steps, bodies and copies are marked themselves where they wait, and a joint follows its parts; one that was
+    moved, or that something takes as one shape, stays marked: what hangs on it waits for it. How many."""
+    led = ledger(doc.Name)
+    around = {up.Name: up for obj in red for up in obj.InListRecursive if up.TypeId == "App::Part"}
+    parts = [obj for obj in around.values() if _only_touched(obj) and obj.Name not in led.valued]
     parts = [obj for obj in parts if not _read_whole(obj)]
+    led.waiting -= {obj.Name for obj in parts}
+    return _rest(led, parts)
+
+
+def _rest(led, parts):
+    """The components `parts` are up to date as they are. How many."""
     around = {obj.Name: obj for obj in parts}
     for obj in parts:  # (computed, each would tell the ones around it to forget the shape FreeCAD keeps of them)
         around.update((up.Name, up) for up in obj.InListRecursive if "_Part_ShapeCache" in up.PropertiesList)
@@ -664,6 +709,9 @@ class _Watch:
                 ledger(doc.Name).component_change(obj.Name, prop == "_GroupTouched")
             if (doc.Name, obj.Name) in _quiet or doc.Name in _laid or derived(obj):
                 return
+            if prop == AREA_NOTE and doc.Name in _alone and not doc.HasPendingTransaction:
+                return  # (worked out from the sketch, as its shape is. An Undo that gives the sketch other values has
+                # it computed again, and the note with it, or puts back both: they changed in one transaction)
             if sketch_tolerance.mending(obj):
                 return  # (computed only to be exact again: the same sketch)
             if (doc.Name, obj.Name) in _late and not doc.HasPendingTransaction:
@@ -890,6 +938,9 @@ def _lying(doc):
 def _opened(doc):
     # (it comes twice, and the helpers of a design are hidden again before the second time)
     old, new = _ledgers.get(doc.Name), Ledger()
+    if old is not None and old.undo and (len(old.undo), len(old.redo)) == (doc.UndoCount, doc.RedoCount):
+        return  # (a new design one comes back to from another one: no file was read, its steps can be undone. With an
+        # empty ledger every Undo in it built the whole design, until it was closed)
     if old is not None:
         new.shown, new.valued = old.shown, old.valued
     _ledgers[doc.Name] = new
@@ -995,6 +1046,11 @@ def _with_what_is_on_them(doc, names):
     return list(found.values())
 
 
+def _made_from(sketch):
+    """The names of `sketch` and of everything in its design that is built on it."""
+    return {sketch.Name} | {one.Name for one in sketch.InListRecursive if one.Document.Name == sketch.Document.Name}
+
+
 def _refresh(objs):
     """Recompute `objs` only (the shapes they depend on are up to date), document by
     document. Their own changes are not counted as outside changes: they feed no shape."""
@@ -1024,7 +1080,7 @@ def _compute_again(doc, dependents, again, in_error):
     try:
         _refresh(dependents)
         for obj in again:  # (computing the parts in a component marks the component once more)
-            if obj.State == ["Touched"]:
+            if _only_touched(obj):
                 obj.purgeTouched()
         if again and not preview.holding(doc):
             _quiet.update(keys)  # (_refresh ended it for those it computed)
@@ -1096,9 +1152,11 @@ def after_cancel(doc):
     return done
 
 
-def settle_without_rebuild(doc):
+def settle_without_rebuild(doc, sketch=None):
     """After an Undo / Redo: True (and the touched marks cleared) when every shape FreeCAD
-    put back is already the right one, so no recompute is needed; False to recompute."""
+    put back is already the right one, so no recompute is needed; False to recompute.
+    `sketch`: the one open for editing. What is made from it waits until it closes, as after anything drawn in
+    it: when nothing else is out of date it is False, and the sketch alone is to be computed."""
     if _observer["app"] is None:
         return False
     try:
@@ -1149,6 +1207,13 @@ def settle_without_rebuild(doc):
         try:
             if errors:
                 again |= _errors_right(doc, errors, wanted)
+            if sketch is not None and again and again <= _made_from(sketch):
+                # (computed here, each Ctrl+Z of a line with a constraint of its own built all that is made from the
+                # sketch: every step in an open sketch but the first starts with the sketch out of date)
+                for name in again:
+                    doc.getObject(name).touch()
+                led.settled_at = led.seq
+                return False
             again = _with_what_is_on_them(doc, again)
             # what depends on the shapes put back but computed something from them that the
             # Undo / Redo could not put back (a drawing view): recomputed, nothing else

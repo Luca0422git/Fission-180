@@ -294,6 +294,77 @@ def holders():
     App.closeDocument(doc.Name)
 
 
+def around_red():
+    """A step in error in a component with a joint: FreeCAD leaves the component out of the recompute, and it stayed
+    marked as changed for good. Every later step and every Undo then computed it with all that hangs on it."""
+    from fission180 import components, joints, timeline_ops, undo_fast
+
+    doc, (foot, aside) = boxes(2)
+    lid = components.new_component(doc, "Lid")
+    cover, plate = (components.new_body_in(doc, lid, name) for name in ("Cover", "Plate"))
+    block, slab = (body.newObject("PartDesign::AdditiveBox", body.Name + "Box") for body in (cover, plate))
+    doc.recompute()
+    tie = joints.create_as_built_joint(doc, "rigid", lid, foot)
+    rounding = cover.newObject("PartDesign::Fillet", "Rounding")
+    rounding.Base, rounding.Radius = (block, ["Edge1"]), 500.0
+    count = _Computed()
+
+    def edit(change):
+        with step(doc, "an edit"):
+            change()
+            timeline_ops.recompute(doc)
+        timeline_ops.settle(doc)  # (as the window does, a moment later)
+
+    def longer(obj, size):
+        edit(lambda: setattr(obj, "Length", size))
+
+    def marked():
+        return [o.Name for o in doc.Objects if "Touched" in o.State]
+
+    edit(lambda: [obj.touch() for obj in doc.Objects])
+    _print("Invalid" in rounding.State, "the rounding is in error", rounding.State)
+    _print("Touched" not in lid.State, "Compute All leaves no mark on the component around a step in error", lid.State)
+    longer(aside, 31)  # (the step in error is tried a last time, and rests)
+    longer(aside, 32)  # (what FreeCAD left out behind it is computed)
+    _print(not marked(), "nothing waits any more", marked())
+    found = count.of(lambda: longer(aside, 33))
+    _print(set(found) == {aside.Name}, "a part beside it is computed alone", found)
+
+    def back():
+        doc.undo()
+        _print(undo_fast.settle_without_rebuild(doc), "its Undo builds nothing again")
+
+    found = count.of(back)
+    _print(not found and aside.Length.Value == 32, "...and computes nothing", found)
+    # another body of that component
+    longer(slab, 25)
+    size = Part.getShape(lid).Volume
+    _print("Touched" not in lid.State and abs(size - plate.Shape.Volume - cover.Shape.Volume) < 1e-6,
+           "a longer body beside the step in error is in the shape of its component", (lid.State, size))  # fmt: skip
+
+    # moved in the same step: its joint waits for it, so it stays marked
+    def moved():
+        lid.Placement.Base = lid.Placement.Base + App.Vector(0, 0, 3)
+        block.Length = 26
+
+    edit(moved)
+    _print("Touched" in lid.State, "a component moved as well stays marked", lid.State)
+    longer(aside, 34)
+    found = count.of(lambda: longer(aside, 35))
+    _print(tie.Name in found and "Touched" not in lid.State, "...until its joint is computed", (found, lid.State))
+    # something made from the whole component
+    whole = doc.addObject("PartDesign::SubShapeBinder", "Whole")
+    whole.Support = [(lid, ("",))]
+    for size in (27, 28):
+        edit(lambda: [setattr(block, "Length", size), setattr(slab, "Length", size)])
+        _print("Touched" in lid.State, "a component that something takes as one shape stays marked", lid.State)
+        longer(aside, size)
+        longer(aside, size + 0.5)
+        want = Part.getShape(lid).Volume
+        _print(abs(whole.Shape.Volume - want) < 1e-6, "...and that follows it", (whole.Shape.Volume, want))
+    App.closeDocument(doc.Name)
+
+
 def beside_red():
     """A body with a step in error, and a cut and an Interference made of it. FreeCAD leaves those two out of the
     recompute, so the timeline computes them once the undo step has ended: Undo and Redo compute them again,
@@ -718,6 +789,7 @@ def main():
     eyes()
     eyes_at_rest()
     red()
+    around_red()
     beside_red()
     holders()
     a_corner_gone()
