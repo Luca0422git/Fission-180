@@ -25,17 +25,16 @@ def computing():
 def _filter():
     from .compat import QtCore, QtWidgets
 
-    shortcut, close = QtCore.QEvent.Shortcut, QtCore.QEvent.Close
-
     class Filter(QtCore.QObject):
         def eventFilter(self, _obj, event):
             try:
                 kind = event.type()
-                if kind != shortcut and not (kind == close and event.spontaneous()):
+                close = kind == QtCore.QEvent.Close
+                if kind != QtCore.QEvent.Shortcut and not (close and event.spontaneous()):
                     return False
                 if QtWidgets.QApplication.activeModalWidget() is not None or not computing():
                     return False
-                if kind == close:
+                if close:
                     event.ignore()
                 _tell()
                 return True
