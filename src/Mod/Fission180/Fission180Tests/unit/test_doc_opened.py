@@ -24,6 +24,58 @@ class Opening(unittest.TestCase):
         self.assertTrue(e.activated("A", False))
         self.assertFalse(e.activated("A", False))  # once: switching back to it is no opening
 
+    def _watch(self):
+        """A watch that has a design being read, and what it does instead of the real work."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from fission180 import doc_opened
+
+        did = {"run": [], "later": [], "opening": True}
+        doc = SimpleNamespace(Name="A", Label="A", Restoring=False)
+        patches = {
+            "_doc": lambda name: doc,
+            "_run": lambda d: did["run"].append(d.Name),
+            "_run_untracked": lambda d, work=None: did["run"].append((d.Name, work)),
+            "_later": did["later"].append,
+            "_window": lambda: True,
+        }
+        for name, instead in patches.items():
+            patch = mock.patch.object(doc_opened, name, instead)
+            patch.start()
+            self.addCleanup(patch.stop)
+        patch = mock.patch.object(doc_opened.doc_epoch, "opening", lambda: did["opening"])
+        patch.start()
+        self.addCleanup(patch.stop)
+        return doc_opened._Watch(), doc, did
+
+    def test_the_work_after_opening_waits_for_the_end_of_it(self):
+        # (FreeCAD handles events once more after Restoring went off and before the file is open: steps were computed)
+        watch, doc, did = self._watch()
+        watch.episode.reading.add("A")
+        watch.waits.add("A")
+        watch._reverted("A")
+        self.assertEqual(did["run"], [])
+        self.assertIn("A", watch.waits)
+        did["opening"] = False
+        did["later"].pop()()
+        self.assertEqual(len(did["run"]), 2)
+        self.assertEqual((did["later"], watch.waits), ([], set()))
+
+    def test_a_design_opened_with_others_is_not_forgotten(self):
+        # (its turn came while the next file was read: what waited in it was never computed)
+        watch, doc, did = self._watch()
+        watch.episode.created("A")
+        watch.slotActivateDocument(doc)
+        self.assertEqual(did["run"], [("A", None)])  # at its activation
+        did["later"].pop()()
+        self.assertEqual(len(did["run"]), 1)
+        self.assertIn("A", watch.waits)
+        did["opening"] = False
+        did["later"].pop()()
+        self.assertEqual(len(did["run"]), 3)
+        self.assertEqual((did["later"], watch.waits), ([], set()))
+
     def test_a_new_design_calls_back_once_too(self):
         e = Episode()
         e.created("New")

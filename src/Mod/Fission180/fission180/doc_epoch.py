@@ -312,13 +312,25 @@ def moving():
     return playing() or (_moved[0] is not None and time.monotonic() - _moved[0] < STILL_AFTER)
 
 
+def opening():
+    """True until FreeCAD has opened a file for good. A design's own Restoring goes off earlier: FreeCAD handles
+    events once more before it makes the design the active one, and a step computed there is not computed as ever
+    (FreeCAD and the joints take no change for one while a file is opened; 2026-12-29)."""
+    try:
+        import FreeCAD as App
+
+        return bool(App.isRestoring())
+    except Exception:
+        return False
+
+
 def busy():
     """True while components move, a document recomputes or is being opened. FreeCAD keeps the window alive
     during a long recompute (and while reading a file) by running Qt's events from inside
     it, so the panels' polls came in the middle of one and read a half-built design every
     tick (33 browser and 35 timeline reads, 4 s of a 20 s edit of a 120-step design; 30 reads
     while opening it); they wait for the end instead."""
-    if _HELD[0] or moving():
+    if _HELD[0] or moving() or opening():
         return True
     try:
         import FreeCAD as App
