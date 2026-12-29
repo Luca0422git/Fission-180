@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #35), in
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #40), in
 real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
 ... stock program": two of them would end or freeze it. Which program this is, is asked without any
 danger: a shape put back where it was is the same shape again only with #29 (they are all in the
-same full build).
+same full build). The newer ones (#39 on) also run on a release from before them: their answers are
+checked there too, only the speed is not (built() asks the program for the day of its sources).
 
 Prints "core patches OK|BAD|SKIP <what>" per check, "core patches start <what>" before each,
 "core patches done <n>" at the end.
@@ -19,6 +20,8 @@ import Part
 V = App.Vector
 _checks = {"n": 0}
 LIMIT_35 = 14.0  # (5.6 with the patch, 32 without)
+LIMIT_39 = 2.5  # (1.4 with the patch, 4.4 without)
+LIMIT_40 = 30.0  # (15 with the patch, 62 without)
 
 
 def _print(ok, what):
@@ -34,6 +37,11 @@ def patched():
     other.Placement = App.Placement(V(5, 0, 0), App.Rotation())
     other.Placement = App.Placement()
     return other.isSame(one)
+
+
+def built(day):
+    """True when the running program was built from sources of this day ("2026/12/29") or later."""
+    return str(App.Version()[5])[:10] >= day
 
 
 def near(a, b, tol=1e-6):
@@ -387,6 +395,144 @@ def labels_painted_once():
     del app
 
 
+# -- 39 ------------------------------------------------------------------------------------------
+class _Answers:
+    """The Python half of a made-up feature: a method and a value of its own."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+        self.kept = 7
+
+    def execute(self, obj):
+        pass
+
+
+def names_of_objects():
+    """Reading a name of an object: what an extension gives is still found, what nobody has still
+    raises, and the extensions no longer make an exception each for every name that is not theirs."""
+    import time
+
+    doc = App.newDocument("Names")
+    body = doc.addObject("PartDesign::Body", "Body")
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    group = doc.addObject("App::DocumentObjectGroup", "Group")
+    link = doc.addObject("App::Link", "Link")
+    made = doc.addObject("Part::FeaturePython", "Made")
+    made.addExtension("Part::AttachExtensionPython")
+    made.addProperty("App::PropertyInteger", "Count").Count = 3
+    _Answers(made)
+    group.addObject(made)
+    link.LinkedObject = body
+    _print(
+        group.getObject("Made") is made
+        and body.hasObject(pad)
+        and body.getObject("Pad").Name == "Pad"
+        and link.getLinkExtProperty("LinkedObject") == body
+        and callable(made.changeAttacherType)
+        and made.positionBySupport() is False,
+        "#39 the methods that extensions give are found, each with its own object",
+    )
+    _print(
+        (made.Count, made.Label, made.Proxy.kept, pad.TypeId) == (3, "Made", 7, "PartDesign::Pad")
+        and set(dir(body)) >= {"Tip", "Group", "addObject", "newObject", "Origin"},
+        "#39 properties, texts and Python's own part are read as before",
+    )
+    raised = 0
+    for obj in (body, pad, group, link, made, pad):
+        for name in ("Nothing", "addobject", "LinkedObjekt", "\xe4"):
+            try:
+                getattr(obj, name)
+            except AttributeError:
+                raised += 1
+    _print(raised == 24, "#39 names that nobody has raise AttributeError: %d of 24" % raised)
+
+    def cost(obj):
+        best = 1e9
+        for _again in range(7):
+            start = time.process_time()
+            for _once in range(20000):
+                obj.Name
+            best = min(best, time.process_time() - start)
+        return best
+
+    times = cost(pad) / cost(doc)
+    _print(
+        times < LIMIT_39 or not built("2026/12/29"),
+        "#39 a feature's name takes %.1f times what the document's takes" % times,
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- 40 ------------------------------------------------------------------------------------------
+def _boxes(doc, count):
+    """A sketch of rectangles, each with its sides and its place given."""
+    import Sketcher
+
+    rule = Sketcher.Constraint
+    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+    rules = []
+    for k in range(count):
+        x, y, n = 5 + (k % 10) * 30.0, 5 + (k // 10) * 30.0, 4 * k
+        ends = [V(x, y), V(x + 20, y), V(x + 20, y + 10), V(x, y + 10)]
+        sketch.addGeometry([Part.LineSegment(ends[i], ends[(i + 1) % 4]) for i in range(4)], False)
+        rules += [rule("Coincident", n + i, 2, n + (i + 1) % 4, 1) for i in range(4)]
+        rules += [rule("Horizontal", n), rule("Horizontal", n + 2)]
+        rules += [rule("Vertical", n + 1), rule("Vertical", n + 3)]
+        rules += [rule("DistanceX", n, 1, n, 2, 20.0), rule("DistanceY", n + 1, 1, n + 1, 2, 10.0)]
+        rules += [rule("DistanceX", -1, 1, n, 1, x), rule("DistanceY", -1, 1, n, 1, y)]
+    sketch.addConstraint(rules)
+    return sketch
+
+
+def solver_without_zeros():
+    """The sketch solver says the same of a sketch (solved, free, one rule too many, two rules
+    against each other), and no longer calculates with all the zeros of its matrix: a sketch four
+    times as big took 60 times as long."""
+    import time
+
+    import Sketcher
+
+    doc = App.newDocument("Solver")
+    sketch = _boxes(doc, 3)
+    solved = sketch.solve(), sketch.FullyConstrained, sketch.solve()
+    _print(solved == (0, True, 0), "#40 three rectangles are fully defined: %s" % (solved,))
+    count = sketch.ConstraintCount
+    sketch.addConstraint(Sketcher.Constraint("Parallel", 0, 2))
+    said = sketch.solve(), sketch.RedundantConstraints, sketch.ConflictingConstraints
+    _print(said == (-2, [count + 1], []), "#40 one rule too many is named: %s" % (said,))
+    sketch.delConstraint(count)
+    sketch.addConstraint(Sketcher.Constraint("DistanceX", 4, 1, 4, 2, 25.0))
+    said = sketch.solve(), sketch.RedundantConstraints, sketch.ConflictingConstraints
+    _print(
+        said[0] == -4 and count + 1 in said[2] and len(said[2]) == 2 and not said[1],
+        "#40 two lengths for one side are against each other: %s" % (said,),
+    )
+    sketch.delConstraint(count)
+    place = next(i for i, c in enumerate(sketch.Constraints) if c.Type == "DistanceY" and c.First == 5)
+    sketch.delConstraint(place)
+    free = sketch.solve(), sketch.FullyConstrained, sketch.getGeometryWithDependentParameters()
+    _print(
+        free[:2] == (0, False) and {geo for geo, _end in free[2]} >= {5, 6, 7},
+        "#40 without its height the second rectangle is free, and only that: %s" % (free,),
+    )
+
+    def cost(sketch):
+        best = 1e9
+        for _again in range(5):
+            start = time.process_time()
+            sketch.solve()
+            best = min(best, time.process_time() - start)
+        return best
+
+    small, big = _boxes(doc, 12), _boxes(doc, 48)
+    times = cost(big) / cost(small)
+    _print(
+        times < LIMIT_40 or not built("2026/12/29"),
+        "#40 four times as many rectangles take %.0f times as long" % times,
+    )
+    App.closeDocument(doc.Name)
+
+
 CASES = (
     identity,
     straight_splines,
@@ -394,6 +540,8 @@ CASES = (
     thickness,
     cache_after_undo,
     drawing_of_curves,
+    names_of_objects,
+    solver_without_zeros,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
