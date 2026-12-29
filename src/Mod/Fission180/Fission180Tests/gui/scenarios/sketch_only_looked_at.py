@@ -8,7 +8,8 @@ the components hidden meanwhile, and copies of those were built again too.
 
 The made-up design: a round post (a sketch with a radius, an Extrude), a component made after
 it, and a copy of that component; steps are counted as they are computed. Looked at: none is
-computed, and what was shown is shown again. The radius changed from 5 to 6: the post follows
+computed, and what was shown is shown again; Ctrl+Z then takes back the step before the look (a box
+made longer) and computes none either. The radius changed from 5 to 6: the post follows
 (volume pi*36*10). Undo: 5 again (pi*25*10)."""
 import math
 
@@ -65,6 +66,10 @@ def setup():
     Copy(s["copy"])
     s["copy"].Root = part
     doc.recompute()
+    doc.openTransaction("Longer")
+    box.Length = 5
+    doc.recompute()
+    doc.commitTransaction()
     doc.recompute()
     h.check("the design is up to date", not waiting(), waiting())
     h.fit()
@@ -116,6 +121,22 @@ def nothing_computed():
     h.check("the post as it was", near(s["post"].Shape.Volume, 25), s["post"].Shape.Volume)
 
 
+def undone_after_a_look():
+    from fission180 import undo_fast
+
+    box = s["later"][2]
+    h.check("Ctrl+Z after a look: the box as it was", near_box(box, 4), box.Shape.Volume)
+    ledger = undo_fast.ledger(App.ActiveDocument.Name)
+    h.check("Ctrl+Z after a look computes no step", not computed, (computed, ledger.decision))
+
+
+undone_after_a_look.ready = lambda: near_box(s["later"][2], 4)
+
+
+def near_box(box, length):
+    return box.Length.Value == length and abs(box.Shape.Volume - length * 16) < 1e-6
+
+
 def near(volume, r2):
     return abs(volume - math.pi * r2 * 10) < 1e-6
 
@@ -146,7 +167,7 @@ def back():
 
 h.run(
     "sketch_only_looked_at",
-    [setup, open_it, opened, finish, nothing_computed]
+    [setup, open_it, opened, finish, nothing_computed, undo, undone_after_a_look]
     + [open_it, change, finish, followed, undo, back],
     paced_by="state",
 )
