@@ -255,6 +255,16 @@ void ViewProviderBody::updateData(const App::Property* prop)
     PartGui::ViewProviderPart::updateData(prop);
 }
 
+// FISSION180: the shapes are all read, and nothing is drawn yet: what is one shape is meshed once
+// (core-patches.md #49)
+void ViewProviderBody::Restore(Base::XMLReader& reader)
+{
+    if (auto body = getObject<PartDesign::Body>()) {
+        body->shareShapeOfTip();
+    }
+    PartGui::ViewProviderPart::Restore(reader);
+}
+
 void ViewProviderBody::onChanged(const App::Property* prop)
 {
 

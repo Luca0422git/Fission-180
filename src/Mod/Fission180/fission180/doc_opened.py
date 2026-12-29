@@ -7,7 +7,8 @@ joints' history-marker cache, Neon Lights, the design change counter) never ran 
 happen: an opened design is made (slotCreatedDocument, still empty), filled from its file
 (objects made with the document's Restoring flag on), then made the active design at the end
 of App.openDocument (slotActivateDocument). FreeCAD runs Qt's events while it reads a file,
-so a timer can fire in the middle of the reading: the work waits for Restoring to be off.
+so a timer can fire in the middle of the reading: the work waits for Restoring to be off, and for
+the end of App.openDocument (doc_epoch.opening).
 Revert (Std_Revert: App.ActiveDocument.restore()) reads the file into the same design: no
 new design, no activation; its objects are made with Restoring on.
 
@@ -21,6 +22,8 @@ new design, no activation; its objects are made with Restoring on.
 
 Episode (when to call back) is plain Python, unit tested (test_doc_opened.py).
 """
+
+from . import doc_epoch
 
 _callbacks = []
 _observer = {"app": None}
@@ -208,7 +211,7 @@ class _Watch:
             if doc is None:
                 self.episode.deleted(name)
                 return
-            if self.episode.read(name, _restoring(doc)):
+            if self.episode.read(name, _restoring(doc) or doc_epoch.opening()):
                 _run(doc)
                 _run_untracked(doc, _compute_what_waits)
             elif name in self.episode.reading:
@@ -232,6 +235,9 @@ class _Watch:
                 found = _doc(name)
                 # (activated before its file was read, and read since: _reverted calls back)
                 if name in self.episode.reading:
+                    return
+                if found is not None and doc_epoch.opening():
+                    _later(again)  # (another file of the same Open is read, or a design this one takes from)
                     return
                 try:
                     if found is not None and not _restoring(found):

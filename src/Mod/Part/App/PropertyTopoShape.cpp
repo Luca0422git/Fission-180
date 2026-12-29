@@ -48,6 +48,7 @@
 #include "PartFeature.h"
 #include "PartPyCXX.h"
 #include "PropertyTopoShape.h"
+#include "SameShape.h"
 #include "TopoShapePy.h"
 #include "PartFeature.h"
 
@@ -531,6 +532,28 @@ void PropertyPartShape::Restore(Base::XMLReader& reader)
         _Shape.setShape(shape.getShape(), false);
         hasSetValue();
     }
+}
+
+// FISSION180: a file holds each object's shape by itself, so what was one shape in memory when it was
+// computed (a body and its last step) came back as two, each with its own geometry and triangles
+// (core-patches.md #49)
+bool PropertyPartShape::shareShapeOf(const PropertyPartShape& source)
+{
+    const TopoDS_Shape& own = _Shape.getShape();
+    const TopoDS_Shape& other = source._Shape.getShape();
+    if (own.IsNull() || other.IsNull()) {
+        return false;
+    }
+    if (own.IsPartner(other)) {
+        return true;
+    }
+    if (!isSameShape(own, other)) {
+        return false;
+    }
+    TopoDS_Shape shared = other;
+    shared.Location(own.Location());
+    _Shape.setShape(shared, false);
+    return true;
 }
 
 void PropertyPartShape::afterRestore()

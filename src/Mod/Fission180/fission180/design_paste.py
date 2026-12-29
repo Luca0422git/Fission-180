@@ -465,7 +465,7 @@ def paste(doc, sources, parent=None):
             if copied.Label in labels:
                 copied.Label = core.paste_new_label(copied.Label, labels)
             instances._step_before_its_features(copied)
-            if turned is None and joints_carry.needs(real):  # (a Mirror has no joints either)
+            if turned is None and joints_carry.needs(real, copied):  # (a Mirror has no joints either)
                 doc.recompute()
                 joints_carry.carry_inside(real, copied, names)
             if turned is None:
