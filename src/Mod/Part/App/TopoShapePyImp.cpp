@@ -96,6 +96,9 @@
 #include "OCCError.h"
 #include "PartPyCXX.h"
 #include "ShapeMapHasher.h"
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include "KernelGuard.h"
 #include "TopoShapeMapper.h"
 
 
@@ -1243,7 +1246,7 @@ PyObject* TopoShapePy::makeFillet(PyObject* args) const
                     }
                 }
             }
-            return new TopoShapePy(new TopoShape(mkFillet.Shape()));
+            return new TopoShapePy(new TopoShape(kernelCall([&] { return mkFillet.Shape(); })));
         }
         catch (Standard_Failure& e) {
             PyErr_SetString(PartExceptionOCCError, e.GetMessageString());
@@ -1311,7 +1314,7 @@ PyObject* TopoShapePy::makeChamfer(PyObject* args) const
                     }
                 }
             }
-            return new TopoShapePy(new TopoShape(mkChamfer.Shape()));
+            return new TopoShapePy(new TopoShape(kernelCall([&] { return mkChamfer.Shape(); })));
         }
         catch (Standard_Failure& e) {
             PyErr_SetString(PartExceptionOCCError, e.GetMessageString());
@@ -2377,7 +2380,7 @@ PyObject* TopoShapePy::distToShape(PyObject* args) const
     extss.LoadS1(s1);
     extss.LoadS2(s2);
     try {
-        extss.Perform();
+        kernelCall([&] { extss.Perform(); });
     }
     catch (const Standard_Failure& e) {
         PyErr_SetString(PyExc_RuntimeError, e.GetMessageString());

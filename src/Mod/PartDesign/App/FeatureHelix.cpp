@@ -49,6 +49,9 @@
 
 #include <Mod/Part/App/TopoShape.h>
 #include <Mod/Part/App/FaceMakerCheese.h>
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include <Mod/Part/App/KernelGuard.h>
 
 #include "FeatureHelix.h"
 
@@ -383,7 +386,7 @@ App::DocumentObjectExecReturn* Helix::execute()
 
         BRepOffsetAPI_MakePipe
             mkPS(TopoDS::Wire(path), face, GeomFill_Trihedron::GeomFill_IsFrenet, Standard_False);
-        result = mkPS.Shape();
+        result = Part::kernelCall([&] { return mkPS.Shape(); });
 
         BRepClass3d_SolidClassifier SC(result);
         SC.PerformInfinitePoint(Precision::Confusion());
