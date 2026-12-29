@@ -2932,7 +2932,9 @@ def _failures_first(doc, off):
         while first["waits"]:
             with quiet():
                 changed = picks.put_back(doc) or picks.go_on_without(doc)
-            now = picks.state_of(doc) if changed else None
+            # (with the steps that fail: a chamfer that lost its edge and has it back has the picks it had when the
+            # fillet before it was put right, and went off without having been tried)
+            now = (picks.state_of(doc), frozenset(_errors(doc))) if changed else None
             if changed and now not in seen:
                 seen.add(now)
             elif off is not None and times < ONE_BY_ONE and off():
