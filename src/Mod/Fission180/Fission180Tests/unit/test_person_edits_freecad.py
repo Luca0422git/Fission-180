@@ -20,7 +20,9 @@ RUNS = [  # (the check, what it is told)
     ("linked_edits", {"FISSION180_LINKED": "shelf_bracket", "FISSION180_LINKED_EDITS": "corner_gone"}),
     ("linked_edits", {"FISSION180_LINKED": "motor_mount"}),
     ("hanging_check", {"FISSION180_HANGING": "enclosure", "FISSION180_HANGING_EDITS": "arc"}),
-    ("hanging_check", {"FISSION180_HANGING": "shelf_bracket", "FISSION180_HANGING_EDITS": "hole"}),
+    ("hanging_check", {"FISSION180_HANGING": "shelf_bracket", "FISSION180_HANGING_EDITS": "hole,drag,drag_top,middle"}),
+    ("hanging_check", {"FISSION180_HANGING": "shelf_bracket", "FISSION180_HANGING_EDITS": "drag",
+                       "FISSION180_HANGING_OLD": "1"}),
     ("hanging_check", {"FISSION180_HANGING": "motor_mount", "FISSION180_HANGING_EDITS": "drag"}),
 ]
 
