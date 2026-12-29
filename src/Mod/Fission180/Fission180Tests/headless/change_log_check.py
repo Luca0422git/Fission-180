@@ -771,6 +771,7 @@ def _kept_lists():
     doc.commitTransaction()
     doc.undo()
     same("undo", 1)
+    _chosen(doc, box)
     doc.undo()
     same("undo of its making", 0)
     doc.redo()
@@ -781,6 +782,32 @@ def _kept_lists():
     doc.removeObject(pages[0].Name)
     _say(drawing.all_pages(doc) == pages[1:], "one sheet left", len(drawing.all_pages(doc)))
     App.closeDocument(doc.Name)
+
+
+def _chosen(doc, box):
+    """What a test says yes to: it is asked again only of what a change reached, and the list keeps the order."""
+    from fission180 import change_log
+
+    asked = []
+    chosen = change_log.Chosen(lambda o: asked.append(o.Name) or o.Label.startswith("Box"))
+
+    def right(when, most):
+        asked.clear()
+        found = chosen.of(doc)
+        _say(found == [o for o in doc.Objects if o.Label.startswith("Box")], "chosen, %s" % when, found)
+        _say(len(asked) <= most, "... asked of %d" % most, asked)
+
+    for n in range(5):
+        doc.addObject("Part::Box", "Box")
+    right("the first time", len(doc.Objects))
+    box.Label = "Case"
+    right("one renamed", 1)
+    box.Label = "Box again"
+    right("and back", 1)
+    more = doc.addObject("Part::Box", "Box")
+    right("one more", 1)
+    doc.removeObject(more.Name)
+    right("one less", 0)
 
 
 def main():
@@ -875,6 +902,16 @@ def _run():
     _say(now is was, "a value typed: the timeline is the one it was")
     doc.recompute()
     compare("the value computed")
+    # (a click in the open sketch: what is built on it waits until it is closed)
+    line = Part.LineSegment(V(5, 2), V(8, 2))
+    level = lambda: Sketcher.Constraint("Horizontal", sketch.GeometryCount - 1)
+    clicks = [("a line drawn", lambda: sketch.addGeometry(line, True))]
+    clicks += [("a constraint put", lambda: sketch.addConstraint(level()))]
+    for what, click in clicks:
+        click()
+        compare("%s in the open sketch" % what, 4, 8)
+    doc.recompute()
+    compare("the sketch closed")
     change("a distance that the chain follows", value(pad, "Length", 8), None, None)
     change("the chain deleted", lambda: [doc.removeObject(o.Name) for o in reversed(chain[1:])], None, None)
     # (the marker's note makes the design's settings object: every step and every row was read again)
