@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A step opened for editing, cancelled, changed: what is computed for it (edit_rollback, edit_marker), in real
+FreeCAD without a window; run by Fission180Tests/unit/test_edit_roll_freecad.py. Prints "edit roll BAD <what>"
+for every failed check and "edit roll done <n>" at the end.
+
+The timeline goes back to a step while its dialog is open. No step changes by that, only each body whose last step is
+another one then. FreeCAD's recompute computed all that uses these bodies as well: the components, the joints, the
+copies of a component, 200 to 330 objects of a large design for every step opened and closed again (2026-12-29)."""
+
+import os
+import shutil
+import tempfile
+
+import FreeCAD as App
+
+_count = [0]
+
+
+def _print(ok, what, detail=""):
+    _count[0] += 1
+    print("\nedit roll %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True)
+
+
+class _Computed:
+    """Names of what is computed in the block, in order."""
+
+    def __enter__(self):
+        self.names = []
+        App.addDocumentObserver(self)
+        return self
+
+    def __exit__(self, *_exc):
+        App.removeDocumentObserver(self)
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+
+def _design():
+    """Four components of one body with two steps each, made in turn: all the first steps, then all the second ones; a
+    linked copy of each; a joint between the first two; a body cut with another component's body."""
+    from fission180 import components, instances
+
+    doc = App.newDocument("EditRoll")
+    doc.UndoMode = 1
+    parts, first = [], []
+    for i in range(4):
+        part = components.new_component(doc, "Part%d" % i)
+        body = components.new_body_in(doc, part, "Plate%d" % i)
+        box = body.newObject("PartDesign::AdditiveBox", "First%d" % i)
+        box.Length, box.Width, box.Height = 20, 20, 5
+        parts.append(part)
+        first.append(box)
+        doc.recompute()
+    for i, part in enumerate(parts):
+        post = first[i].getParentGeoFeatureGroup().newObject("PartDesign::AdditiveBox", "Second%d" % i)
+        post.Length, post.Width, post.Height = 5, 5, 10 + i
+        doc.recompute()
+    for part in parts:
+        instances.make_instance(part, placement=App.Placement(App.Vector(0, 100, 0), App.Rotation()))
+    doc.recompute()
+    return doc
+
+
+def _sizes(doc):
+    return {
+        o.Name: (round(o.Shape.Volume, 6), len(o.Shape.Faces), [round(x, 6) for x in o.Shape.CenterOfGravity])
+        for o in doc.Objects
+        if "Shape" in o.PropertiesList and not o.Shape.isNull() and o.Shape.Solids
+    }
+
+
+def _open(doc, obj):
+    """As a dialog of ours opens on an existing step (taskui.edit_object, Panel)."""
+    from fission180 import edit_rollback, preview
+
+    edit_rollback.request(obj)
+    preview.dialog_opened(doc)
+    doc.openTransaction("Edit")
+    edit_rollback.take(doc)
+    preview.hold(doc)
+
+
+def _cancel(doc):
+    from fission180 import preview, undo_fast
+
+    preview.end_transaction(doc, abort=True)
+    if not undo_fast.after_cancel(doc) and not preview.nothing_changed(doc):
+        doc.recompute()
+
+
+def _ok(doc):
+    from fission180 import preview
+
+    preview.recompute_changed(doc)
+    preview.end_transaction(doc)
+
+
+def _waits(doc):
+    return [o.Name for o in doc.Objects if "Touched" in o.State or "Invalid" in o.State]
+
+
+_APP = []
+
+
+def _a_moment():
+    """What waits for the next moment is done (doc_opened, instances): left to the end of the program it crashed."""
+    from fission180.compat import QtCore
+
+    if not _APP:  # (without a window there is none)
+        _APP.append(QtCore.QCoreApplication.instance() or QtCore.QCoreApplication([]))
+    _APP[0].processEvents()
+
+
+def _from_scratch(doc, what):
+    quick = _sizes(doc)
+    for obj in doc.Objects:
+        obj.touch()
+    doc.recompute()
+    whole = _sizes(doc)
+    _print(quick == whole, "%s: as computed from scratch" % what, [k for k in whole if quick.get(k) != whole[k]])
+
+
+def main():
+    try:
+        _check()
+    except Exception as exc:
+        import traceback
+
+        traceback.print_exc()
+        _print(False, "raised", exc)
+    print("\nedit roll done %d" % _count[0], flush=True)
+
+
+def _check():
+    from fission180 import instances, timeline_ops, undo_fast
+
+    timeline_ops.install_guard()
+    undo_fast.install()
+    instances.install_watch()
+    _a_moment()
+    doc = _design()
+    before = _sizes(doc)
+    step = doc.First1
+    solids = [o for o in doc.Objects if o.TypeId == "PartDesign::Body" and o.Tip is not None]
+    plates = {o.Name for o in solids if o.Tip.Name.startswith("Second")}
+    _print(len(plates) == 4 and len(before) >= 12, "the design", (plates, sorted(before)))
+
+    with _Computed() as made:
+        _open(doc, step)
+    tips = {name: doc.getObject(name).Tip for name in plates}
+    copies = {o.Source.Name: o for o in doc.Objects if o.Name.startswith("InstanceCopy")}
+    bodies_of = {name: instances.copy_body(copy) for name, copy in copies.items()}
+    may = plates | {o.Name for name in copies for o in (copies[name], bodies_of[name], bodies_of[name].Tip)}
+    twice = [n for n in made.names if made.names.count(n) > 1]
+    _print(set(made.names) <= may and not twice, "opened: only bodies and their copies are made, each once", made.names)
+    last = {t.Name if t else None for t in tips.values()}
+    _print(last == {"First0", "First1", None}, "the marker is at the step", tips)
+    shapes = {name: (tip.Shape.Volume if tip else 0) for name, tip in tips.items()}
+    now = {name: (0 if doc.getObject(name).Shape.isNull() else doc.getObject(name).Shape.Volume) for name in plates}
+    _print(all(abs(now[n] - shapes[n]) < 1e-6 for n in plates), "each body is its last step before the marker", now)
+    shown = {name: bodies_of[name].Shape.Volume for name, size in now.items() if size}
+    _print(
+        len(shown) == 2 and all(abs(shown[n] - now[n]) < 1e-6 for n in shown),
+        "a linked copy shows what its original shows", (shown, now),
+    )  # fmt: skip
+    _print(not _waits(doc), "nothing waits to be computed", _waits(doc))
+
+    with _Computed() as made:
+        _cancel(doc)
+    _print(made.names == [], "cancelled: nothing is computed", made.names)
+    _print(_sizes(doc) == before and not _waits(doc), "and all is as it was", _waits(doc))
+    stale = [copy.Name for copy in copies.values() if not instances._up_to_date(copy)]
+    _print(not stale, "no copy counts as out of date", stale)
+
+    _open(doc, step)
+    step.Length = 25
+    from fission180 import preview
+
+    with _Computed() as made:
+        preview.recompute(doc)
+    _print("Second0" not in made.names and "Second1" not in made.names, "a value typed: no later step", made.names)
+    with _Computed() as made:
+        _ok(doc)
+    others = [n for n in made.names if n.startswith(("First", "Second")) and n != "Second1"]
+    _print(others == [], "OK: of the steps only the one behind it", made.names)
+    _print(all(made.names.count(n) <= 1 for n in plates), "OK: each body once", made.names)
+    copied = [n for n in made.names if n.startswith("InstanceCopy")]
+    _print(len(copied) == 2 and len(set(copied)) == 2, "OK: only the copies that showed the earlier step", made.names)
+    _print(abs(doc.getObject([p for p in plates if doc.getObject(p).Tip is doc.Second1][0]).Shape.Volume
+               - (25 * 20 * 5 + 5 * 5 * 6)) < 1e-6, "the part has the new size", _sizes(doc))  # fmt: skip
+    _print(not _waits(doc), "nothing waits", _waits(doc))
+    changed = _sizes(doc)
+
+    doc.undo()
+    fast = undo_fast.settle_without_rebuild(doc)
+    _print(fast and _sizes(doc) == before, "Undo: as before, nothing built", fast)
+    doc.redo()
+    fast = undo_fast.settle_without_rebuild(doc)
+    _print(fast and _sizes(doc) == changed, "Redo: as after OK, nothing built", fast)
+    _from_scratch(doc, "after Redo")
+
+    # (no copy of an opened design knew what it was built from: the first OK built all of them)
+    folder = tempfile.mkdtemp()
+    doc.saveAs(os.path.join(folder, "roll.FCStd"))
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(os.path.join(folder, "roll.FCStd"))
+    _a_moment()
+    doc.UndoMode = 1
+    _open(doc, doc.First1)
+    doc.First1.Length = 22
+    preview.recompute(doc)
+    with _Computed() as made:
+        _ok(doc)
+    copied = [n for n in made.names if n.startswith("InstanceCopy")]
+    _print(len(copied) == 2 and len(set(copied)) == 2, "opened from its file: as few copies are built", made.names)
+    _from_scratch(doc, "after opening it from its file")
+    App.closeDocument(doc.Name)
+    _a_moment()
+    shutil.rmtree(folder, ignore_errors=True)

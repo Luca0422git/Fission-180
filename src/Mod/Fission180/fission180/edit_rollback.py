@@ -15,6 +15,7 @@ the step it edits (Fillet becoming a selection-set fillet, Draft switching kinds
 marker in the step, and Ctrl+Z left the design rolled back to the edited step.
 """
 
+from . import edit_marker
 from . import timeline_core as core
 from . import timeline_ops as ops
 from . import warn
@@ -50,7 +51,7 @@ def take(doc):
     obj = doc.getObject(name) if name else None
     if obj is None:
         return
-    back = roll_to(obj)
+    back = roll_to(obj, for_dialog=True)
     if back is not None:
         _ACTIVE[doc.Name] = back[0]
         _stop_watching(doc.Name)
@@ -68,6 +69,7 @@ class _Changes:
         self.old = {}  # (object, property) -> its value then
         self.other = False  # something was made or deleted
         self.tried = False  # a preview computed other values
+        self.computed = set()  # what the previews computed
         self.waited = {obj.Name for obj in doc.Objects if "Touched" in obj.State}
         App.addDocumentObserver(self)
 
@@ -78,6 +80,13 @@ class _Changes:
             self.old[obj.Name, prop] = getattr(obj, prop)
         except Exception:
             self.other = True
+
+    def slotRecomputedObject(self, obj):
+        try:
+            if obj.Document.Name == self.name:
+                self.computed.add(obj.Name)
+        except Exception:
+            pass
 
     @staticmethod
     def _computed(obj, prop):
@@ -158,6 +167,7 @@ def give_up(doc):
     from . import preview
 
     preview.end_transaction(doc, abort=True)
+    edit_marker.forget(doc)
     preview.recompute(doc)
     return True
 
@@ -179,7 +189,8 @@ def restore(doc, always=False):
     try:
         timeline = ops.timeline(doc, deps=False)
         count, note = before
-        ops.set_marker_untracked(doc, core.tips_for_count(timeline, count), note)
+        computed = watch.computed if watch is not None else ()
+        edit_marker.back(doc, core.tips_for_count(timeline, count), note, computed)
     except Exception as exc:
         warn("could not roll the timeline back after the edit: %s" % exc)
 
@@ -190,13 +201,15 @@ def drop(doc):
         _stop_watching(doc.Name)
         _GIVEN_UP.discard(doc.Name)
         _ACTIVE.pop(doc.Name, None)
+        edit_marker.forget(doc)
     except Exception:
         pass
 
 
-def roll_to(obj):
+def roll_to(obj, for_dialog=False):
     """Put the marker right after ``obj`` (a step of the timeline). Returns ((marker
-    before), (marker now)), or None when the marker stays."""
+    before), (marker now)), or None when the marker stays. for_dialog: for as long as a dialog of ours is
+    open, whose previews compute nothing after the marker."""
     try:
         doc = obj.Document
         timeline = ops.timeline(doc, deps=False)
@@ -212,7 +225,7 @@ def roll_to(obj):
         if tips is None and (note or "") == (timeline.before or ""):
             return None  # the marker is there already
         before = (core.active_count(timeline), timeline.before)
-        ops.set_marker_untracked(doc, tips, note)
+        (edit_marker.go if for_dialog else ops.set_marker_untracked)(doc, tips, note)
         now = ops.timeline(doc, deps=False)
         return before, (core.active_count(now), now.before)
     except Exception as exc:

@@ -3,7 +3,7 @@
 
 Started as `freecadcmd kernel_worker.py` with the job's folder in FISSION180_KERNEL_JOB. The
 folder holds job.json ({"op": "is_valid" | "general_fuse", "fuzzy": float}) and the shapes
-(a.brep, b.brep). With a time limit (kernel_limit.py): {"op": "press_pull" | "delete_faces", ...}
+(a.brep, b.brep). With a time limit (kernel_limit.py): {"op": "press_pull" | "delete_faces" | "design_advice", ...}
 and one compound of the shapes (a.bin); the answer's shapes are in result.bin. It writes its
 answer (answer.json, and result.brep for general_fuse) and then done.json ({"ok": true} or
 {"ok": false, "error": "..."}); done.json comes last, so an answer is whole when it is there.
@@ -61,6 +61,26 @@ def _delete_faces(folder, job):
     return {}
 
 
+def _design_advice(folder, job):
+    """plastic_advice.measure_shape of each shape of a.bin."""
+    import FreeCAD
+    import Part
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from fission180 import plastic_advice
+
+    given = Part.Shape()
+    given.importBinary(os.path.join(folder, "a.bin"))
+    return {
+        "bodies": [
+            plastic_advice.measure_shape(shape, one["rule"], FreeCAD.Vector(*one["pull"]), job["checks"])
+            for shape, one in zip(given.SubShapes, job["bodies"])
+        ]
+    }
+
+
 def run(folder):
     with open(os.path.join(folder, "job.json"), "r", encoding="utf-8") as handle:
         job = json.load(handle)
@@ -78,6 +98,8 @@ def run(folder):
         answer = _press_pull(folder, job)
     elif op == "delete_faces":
         answer = _delete_faces(folder, job)
+    elif op == "design_advice":
+        answer = _design_advice(folder, job)
     else:
         raise ValueError("unknown job %r" % op)
     with open(os.path.join(folder, "answer.json"), "w", encoding="utf-8") as handle:

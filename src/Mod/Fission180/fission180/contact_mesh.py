@@ -12,6 +12,8 @@ the shapes and where they stand alone, never from a clock.
 
 Only numpy: no FreeCAD in here but in Net.read."""
 
+import math
+
 import numpy as np
 
 FINE = 0.025  # mm between a curved face and its triangles
@@ -73,14 +75,21 @@ class Net:
             corners, ways = corners[:, ::-1], -ways  # (it was inside out)
         order = _along_a_curve(corners.mean(axis=1)) if len(corners) else np.zeros(0, dtype=int)
         self.corners, self.faces, self.ways = corners[order], faces[order], ways[order]
-        self.inner = self._drawn_in()
+        self._inner = None
         self._plant()
 
     def __len__(self):
         return len(self.corners)
 
+    @property
+    def inner(self):
+        """The corners moved INNER into the part, worked out when two parts that cross first ask."""
+        if self._inner is None:
+            self._inner = self._drawn_in()
+        return self._inner
+
     def _drawn_in(self):
-        """The corners moved INNER into the part: each so that every face there goes in by as much."""
+        """`inner`: each corner so that every face there goes in by as much."""
         n = len(self.corners)
         if not n:
             return self.corners
@@ -290,6 +299,30 @@ def spots(asked, near, breathe=None):
             loose = _loose(*asked[n], i, k, ways[pick[0]])
             out[n][0].append(Spot(i, k, room, loose, points))
     return out
+
+
+def nearest_faces(one, other):
+    """(how far apart two parts are that stand in one frame, the faces of `one`, those of `other` that can hold
+    their nearest places), by their triangles: nothing nearer is left out, how far may be 2 * FINE wrong."""
+    stand, points = np.eye(4), [net.corners.reshape(-1, 3) for net in (one, other)]
+    some = [p[:: len(p) // 1000 + 1] for p in points]
+    near = math.sqrt(min(((some[1] - at) ** 2).sum(axis=1).min() for at in some[0]))
+    for _again in range(3):  # (a few triangles of those nearer than that bring it down)
+        a, b, _gaps, _rest = _close(one, other, stand, near, 2000)
+        if len(a):
+            near = min(near, float(_measure(one.corners[a], other.corners[b])[0].min()))
+    more = 8.0 * FINE  # (each of four faces up to FINE off, and as much again to be sure)
+    a, b, gaps, _rest = _close(one, other, stand, near + more)
+    order = np.argsort(gaps, kind="stable")
+    a, b, gaps, far = a[order], b[order], gaps[order], np.full(len(a), FAR)
+    for start in range(0, len(a), CHUNK):
+        if gaps[start] > near + more:
+            break
+        part = slice(start, start + CHUNK)
+        far[part] = _measure(one.corners[a[part]], other.corners[b[part]])[0]
+        near = min(near, float(far[part].min()))
+    keep = far <= near + more
+    return near, np.unique(one.faces[a[keep]]).tolist(), np.unique(other.faces[b[keep]]).tolist()
 
 
 def _best_ways(found, breathe=None):

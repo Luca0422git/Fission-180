@@ -85,8 +85,9 @@ class Near:
 
 
 def padded(face):
-    """A box sure to hold the face: FreeCAD's own, which is never too small, and a hair."""
-    box = face.BoundBox
+    """A box sure to hold the face: FreeCAD's own of the face without its triangles, which is never too small, and a
+    hair. (That of a drawn face is its triangles': smaller than a round face.)"""
+    box = face.copy(False).BoundBox
     if not box.isValid():
         return (-np.inf,) * 3 + (np.inf,) * 3
     more = 1e-6 + 1e-9 * box.DiagonalLength

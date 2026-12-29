@@ -124,17 +124,30 @@ def box(shape):
 def changed_faces(before, after):
     """(the faces of `before` that `after` has not, those of `after` that `before` has not), without measuring any:
     what a step leaves alone is the very face of the step before, and mostly in its order. isPartner, not isSame:
-    FreeCAD gives a shape another location object with each step."""
-    old, new = before.Faces, []
-    kept, at = [False] * len(old), 0
-    for face in after.Faces:
-        for i in chain(range(at, len(old)), range(at)):
-            if face.isPartner(old[i]):
-                kept[i], at = True, i + 1
-                break
-        else:
-            new.append(face)
-    return [face for face, stays in zip(old, kept) if not stays], new
+    FreeCAD gives a shape another location object with each step. Each face of the one belongs to one of the other.
+
+    In three rounds: every face is held against the few that come next in the step before, those not found against
+    more, and only what is left then against all that is left. (Each new face used to be held against every old one:
+    a second for thirty steps of a part.)"""
+    from . import shape_read
+
+    partner = shape_read.of("isPartner")
+    old, new = before.Faces, after.Faces
+    for ahead in (4, 64, len(old)):
+        at, found, missed = 0, set(), []
+        for face in new:
+            near = range(at, min(at + ahead, len(old)))
+            for i in chain(near, range(at)) if ahead >= len(old) else near:
+                if i not in found and partner(face, old[i]):
+                    found.add(i)
+                    at = i + 1
+                    break
+            else:
+                missed.append(face)
+        old, new = [face for i, face in enumerate(old) if i not in found], missed
+        if not old or not new:
+            break
+    return old, new
 
 
 _VOLUMES = []  # [(key, shape, volume)], newest last

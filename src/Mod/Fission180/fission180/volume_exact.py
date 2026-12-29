@@ -598,11 +598,15 @@ class _Patch:
 
     def _grid(self, u, v):
         """What is summed at every u with every v."""
-        bu, bv = basis(*self.knots[0][:2], u), basis(*self.knots[1][:2], v)
+        first_u, bu = near_basis(*self.knots[0][:2], u)
+        first_v, bv = near_basis(*self.knots[1][:2], v)
+        rows = first_u[:, None] + np.arange(bu[0].shape[1])
+        columns = first_v[:, None] + np.arange(bv[0].shape[1])
 
         def on(poles, ways):
-            along = [np.einsum("yj,ij...->iy...", b, poles) for b in bv]
-            return [np.einsum("xi,iy...->xy...", bu[i], along[j]) for i, j in ways]
+            few = poles[:, columns]
+            along = [np.einsum("yj,iyj...->iy...", b, few) for b in bv]
+            return [np.einsum("xi,xiy...->xy...", bu[i], along[j][rows]) for i, j in ways]
 
         return self._sums(*on(self.poles, self._ways()), w=self._weights(on))
 
@@ -746,28 +750,3 @@ def near_basis(knots, degree, x):
     first = slopes(levels[-2], degree)
     second = slopes(slopes(levels[-3], degree - 1), degree) if degree > 1 else np.zeros_like(first)
     return span - degree, (levels[-1], first, second)
-
-
-def basis(knots, degree, x):
-    """(the B-spline functions at the places x, their slopes, how those change): three arrays, a row for
-    each place."""
-    span = _spans(knots, degree, x)
-    b = np.zeros((len(x), len(knots) - 1))
-    b[np.arange(len(x)), span] = 1.0
-
-    def widths(d):
-        both = knots[d:-1] - knots[: -d - 1], knots[d + 1 :] - knots[1:-d]
-        return (np.where(s > 0, s, np.inf) for s in both)
-
-    def slopes(lower, d):  # of the functions of degree d, from those of the degree below
-        low, high = widths(d)
-        return d * (lower[:, :-1] / low - lower[:, 1:] / high)
-
-    all_ = [b]
-    for d in range(1, degree + 1):
-        low, high = widths(d)
-        b = (x[:, None] - knots[: -d - 1]) / low * b[:, :-1] + (knots[d + 1 :] - x[:, None]) / high * b[:, 1:]
-        all_.append(b)
-    first = slopes(all_[-2], degree)
-    second = slopes(slopes(all_[-3], degree - 1), degree) if degree > 1 else np.zeros_like(b)
-    return b, first, second

@@ -835,7 +835,7 @@ def add_checked(sketch, constraints):
         return clean()
 
     def try_add(c):
-        sketch.addConstraint(c)
+        sketch_solved.add(sketch, c)
         present.append(c)
         if clean():
             return True
@@ -852,7 +852,7 @@ def add_checked(sketch, constraints):
         before = len(conflicting | redundant)
 
         def no_worse(c):
-            index = sketch.addConstraint(c)
+            index = sketch_solved.add(sketch, c)
             present.append(c)
             code = sketch_solved.solve(sketch)
             state["collapsed"] = bool(_collapsed_among(sketch, touched) - flat_before)

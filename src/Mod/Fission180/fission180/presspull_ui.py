@@ -195,6 +195,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             )
         self.snap = None  # drag_snap.DragSnap of the arrow
         self._arrow_moved = False  # dragged once: a click snaps the face (_snap_click)
+        self._moved = ""  # the new step that had a distance (_not_moved_yet)
         self.offset_type_label = QtWidgets.QLabel("Offset Type")
         self.layout.addRow(self.offset_type_label, self.offset_type)
         self._modify = None  # (feature, property, sign, value before) for Modify Existing
@@ -1171,9 +1172,22 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             self.live_hide()  # the exact solid is there (or the value was refused)
             self.live_soon()
 
+    def _not_moved_yet(self):
+        """A new step whose distance has been 0 since it was made: the part is as it was, and OK does not take it."""
+        new = self.mode == "faces" and self._modify is None and not self.editing and self.target is not None
+        if new and abs(self.target.Distance.Value) < 1e-9 and self._moved != self.target.Name:
+            return True
+        self._moved = self.target.Name if new else ""
+        return False
+
     def _recompute_exact(self):
         try:
-            preview.recompute(self.doc)
+            if self._not_moved_yet():
+                # Only the step itself: what comes after the body is as it was, and to compute it made the
+                # dialog take seconds to open on a big design. (It all waits for the first distance.)
+                self.target.recompute()
+            else:
+                preview.recompute(self.doc)
             held = None
             # held at the furthest value that works, the step is built again; if the step
             # refuses that value too, it is held a step below and built again (a few times:

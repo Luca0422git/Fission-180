@@ -211,9 +211,10 @@ class RestPanel(Panel):
         self.observer = Observer()
         Gui.Selection.addObserver(self.observer)
         try:
-            sketches = []
-            for body in pr.bodies.list_bodies(self.doc):
-                sketches += profile_pick.candidate_sketches(body)
+            # (asked for one body: with its own first, every shown sketch of the design is among them. Asked
+            # for each body, a big design was read once for each: seconds before the dialog opened)
+            some = pr.bodies.list_bodies(self.doc)[:1]
+            sketches = profile_pick.candidate_sketches(some[0]) if some else []
             extra = [o for o, _ in self.refs if extrude.is_sketch(o)]
             seen, unique = set(), []
             for s in sketches + extra:

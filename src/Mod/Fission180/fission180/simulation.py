@@ -54,7 +54,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, body_gap, log, warn
+from . import bodies, body_gap, change_log, log, warn
 from . import shape_box, shape_id, shape_print
 from . import simulation_balance
 from . import simulation_core as core
@@ -185,6 +185,9 @@ def is_study(obj):
     return _type(obj) == STUDY
 
 
+_STUDIES = change_log.Chosen(is_study)  # (asked for at every click in the workspace)
+
+
 def is_item(obj):
     return _type(obj) == ITEM
 
@@ -207,7 +210,7 @@ def studies(doc, every=False):
     """The design's simulation studies; every: Generative Design's too (generative.py)."""
     if doc is None:
         return []
-    found = (o for o in doc.Objects if is_study(o) and (every or not hasattr(o, "Fission180Generative")))
+    found = (o for o in _STUDIES.of(doc) if every or not hasattr(o, "Fission180Generative"))
     return sorted(found, key=lambda o: o.ID)
 
 

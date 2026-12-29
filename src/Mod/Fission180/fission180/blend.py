@@ -26,7 +26,7 @@ import contextlib
 import math
 import time
 
-from . import edge_faces, edge_kind, shape_checks
+from . import edge_faces, edge_kind, shape_checks, shape_read
 
 FILLET = "PartDesign::Fillet"
 CHAMFER = "PartDesign::Chamfer"
@@ -214,7 +214,7 @@ def is_sharp(shape, edge):
 
 def _hash(shape):
     try:
-        return shape.hashCode()
+        return shape_read.of("hashCode")(shape)
     except Exception:
         return 0
 
@@ -239,8 +239,9 @@ class ShapeInfo:
             self._edge_index = {}
             for i, candidate in enumerate(self.edges, start=1):
                 self._edge_index.setdefault(_hash(candidate), []).append(i)
+        same = shape_read.of("isSame")
         for i in self._edge_index.get(_hash(edge), []):
-            if self.edges[i - 1].isSame(edge):
+            if same(self.edges[i - 1], edge):
                 return "Edge%d" % i
         return edge_name(self.shape, edge)
 
@@ -249,12 +250,13 @@ class ShapeInfo:
         OpenCASCADE per edge re-maps the shape each time: slow on big parts)."""
         if self._edge_faces is None:
             self._edge_faces = {}
+            edges, way = shape_read.of("Edges"), shape_read.of("Orientation")
             for face in self.faces:
-                for edge in face.Edges:
+                for edge in edges(face):
                     key = self.edge_name(edge)
                     found = self._edge_faces.setdefault(key, [])
                     if not any(face.isSame(f) for f, _o in found):
-                        found.append((face, edge.Orientation))
+                        found.append((face, way(edge)))
         return [face for face, _o in self._edge_faces.get(name, [])]
 
     def faces_at(self, vertex):
@@ -311,6 +313,23 @@ class ShapeInfo:
         if name not in self._chain:
             self._chain[name] = tangent_chain(self, name)
         return self._chain[name]
+
+
+_INFOS = []  # the ShapeInfo of the last parts asked about, newest first
+_INFOS_KEPT = 3
+
+
+def info_of(shape):
+    """The ShapeInfo of `shape`, one for all who ask about the same part: a value typed in the Fillet dialog blends the
+    same part again, and which edges are sharp and which faces lie beside them was worked out anew each time."""
+    for i, info in enumerate(_INFOS):
+        if info.shape.isSame(shape) and info.shape.Orientation == shape.Orientation:
+            _INFOS.insert(0, _INFOS.pop(i))
+            return info
+    info = ShapeInfo(shape)
+    _INFOS.insert(0, info)
+    del _INFOS[_INFOS_KEPT:]
+    return info
 
 
 def _end_tangent(edge, vertex):
@@ -392,6 +411,37 @@ def _edge_key(edge, digits=5):
     ends = sorted(tuple(round(c, digits) for c in (p.x, p.y, p.z)) for p in pts)
     mid = edge.valueAt((t0 + t1) / 2.0)
     return (tuple(ends), tuple(round(c, digits) for c in (mid.x, mid.y, mid.z)))
+
+
+def same_element(obj, name, info):
+    """Name of the same edge/face in info's shape (picked on another feature's shape)."""
+    try:
+        item = obj.Shape.getElement(name)
+        number = int(name[4:])
+    except Exception:
+        return None
+    if name.startswith("Edge"):
+        key = _edge_key(item)
+        for i, edge in _that_first(info.edges, number):
+            if _edge_key(edge) == key:
+                return "Edge%d" % i
+    elif name.startswith("Face"):
+        area_of, middle_of = shape_read.of("Area", "Face"), shape_read.of("CenterOfMass", "Face")
+        area, middle = item.Area, item.CenterOfMass
+        for i, face in _that_first(info.faces, number):
+            if abs(area_of(face) - area) < 1e-6 * max(1.0, area) and (middle_of(face) - middle).Length < 1e-5:
+                return "Face%d" % i
+    return None
+
+
+def _that_first(items, number):
+    """(number, item) of all of them, `number`'s first: a face clicked on a body has the same number in the body's last
+    step (measuring all the others before it took a quarter of a second on a part of free-form faces)."""
+    if 0 < number <= len(items):
+        yield number, items[number - 1]
+    for i, item in enumerate(items, start=1):
+        if i != number:
+            yield i, item
 
 
 def feature_edges(feature, info):

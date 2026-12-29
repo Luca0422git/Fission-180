@@ -5,7 +5,8 @@ crown. PLASTIC tab > Rest with nothing picked (the dialog waits), click inside t
 rectangle: the preview makes a flat 20 x 12 face at z 22 on a pedestal (volume by hand in
 plastic_steps.rest_volume), type a thicker wall, Flip (the profile then lies over nothing:
 said in the dialog, OK waits), flip back, OK, Ctrl+Z / Ctrl+Y, edit by double-clicking the
-timeline and Esc, save and reopen."""
+timeline and Esc, save and reopen. With more bodies in the design the dialog offers the shown sketches of
+all of them, and reads the design for them once, not once for each body."""
 
 import math
 import os
@@ -260,6 +261,30 @@ def reopened():
     h.check("reopened: the rest step valid", len(steps) == 1 and "Invalid" not in steps[0].State)
 
 
+def more_bodies():
+    from fission180 import bodies, profile_pick
+
+    doc = App.ActiveDocument
+    for n in range(3):
+        aside = bodies.new_body(doc, "Aside%d" % n)
+        ps.rect_sketch(aside, 40 + 5 * n, 0, 0, 8, 8, "Shown%d" % n)
+    doc.recompute()
+    s["asked"], s["real"] = [], profile_pick.candidate_sketches
+    profile_pick.candidate_sketches = lambda *a, **k: s["asked"].append(1) or s["real"](*a, **k)
+    start()
+
+
+def offered_once():
+    from fission180 import profile_pick
+
+    profile_pick.candidate_sketches = s["real"]
+    p = ps.rest_panel()
+    offered = {r[0].Name for r in p.picker.regions} if p is not None and p.picker is not None else set()
+    h.check("the shown sketches of every body are offered", {"Shown0", "Shown1", "Shown2"} <= offered, offered)
+    h.check("the design was read for them once", len(s["asked"]) == 1, len(s["asked"]))
+    ps.esc()
+
+
 h.run(
     "plastic_rest",
     [
@@ -293,6 +318,8 @@ h.run(
         save,
         reopen,
         reopened,
+        more_bodies,
+        offered_once,
     ],
     paced_by="state",
 )
