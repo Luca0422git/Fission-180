@@ -28,8 +28,9 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Drawings:** Automatic Views, section views and every later look at the sheet do much less work. So do New Setup in **MANUFACTURE**, and
   solving and looking at results in **SIMULATION**.
 - **The recovery copy** of a big design also waits while you are typing.
+- **Undoing the deletion of a component** no longer builds the whole design again, and closing or undoing an edit builds no linked copies again.
 - **Assemblies:** deleting a component builds no copies of it again, OK in a joint that you did not change leaves no undo step, and with contact on
-  the first drag starts sooner.
+  the first drag starts sooner. Going back to the whole design from a component is quicker.
 - **Convert Mesh and Clay Analysis** hold the window up less, and the mesh dialogs close at once.
 - **Every step** is built with less looking around: picked faces and edges are found again with less work.
 
