@@ -214,6 +214,9 @@ public:
     /// FISSION180: no node below this one does anything with an event (docs/fission180/core-patches.md #55)
     bool nobodyListens();
 
+    /// FISSION180: no node below this one draws anything as things stand (core-patches.md #57)
+    bool drawsNothing();
+
     void doAction(SoAction* action) override;
     void pick(SoPickAction* action) override;
     void rayPick(SoRayPickAction* action) override;
@@ -425,6 +428,8 @@ protected:
     static SoFCSelectionRoot* ShapeColorNode;
     SbUniqueId askedAt = 0;  // FISSION180: the node's id when nobodyListens() was last answered
     bool listens = true;
+    SbUniqueId lookedAt = 0;  // FISSION180: the same for drawsNothing()
+    bool draws = true;
     bool overrideColor = false;
     SbColor colorOverride;
     float transOverride = 0.0f;

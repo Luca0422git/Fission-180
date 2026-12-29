@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49, #52, #55 and #56), on the running program; on a program built before them only
+#38, #43, #47, #48, #49, #52 and #55 to #57), on the running program; on a program built before them only
 the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
@@ -18,7 +18,8 @@ the results are checked.
   K  buttons and menus are judged after a recompute, not in the middle, also when a step fails
   L  an event passes the parts of the scene where nobody listens; whoever listens there later, or is
      shown later, gets it
-  M  a pick meets the same faces and edges, at the same places, as Coin's own shapes"""
+  M  a pick meets the same faces and edges, at the same places, as Coin's own shapes
+  N  an object that shows nothing is passed by the drawing, and drawn once it shows something"""
 
 import collections
 import math
@@ -27,7 +28,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 from fission180 import commands
 from Fission180Tests.gui import harness as h
@@ -35,6 +36,7 @@ from Fission180Tests.headless.core_patches_check import _least, built
 
 V = App.Vector
 LIMIT_56 = 0.8  # (a miss: part of the time Coin's own shapes take)
+LIMIT_57 = 2.0  # (a picture with 160,000 hidden parts, times one with none)
 st = {}
 
 
@@ -643,14 +645,14 @@ def of_type(name):
     return coin.SoType.fromName(coin.SbName(name)).createInstance()
 
 
-def crowd(root):
-    """Many nodes below root that do nothing with events."""
+def crowd(root, shown=True):
+    """Many nodes below root that do nothing with events, and are drawn or not."""
     from pivy import coin
 
     for _number in range(400):
         branch = coin.SoSeparator()
         choice = coin.SoSwitch()
-        choice.whichChild = coin.SO_SWITCH_ALL
+        choice.whichChild = coin.SO_SWITCH_ALL if shown else coin.SO_SWITCH_NONE
         for node in (coin.SoMaterial(), coin.SoTransform(), coin.SoDrawStyle(), coin.SoCube()):
             choice.addChild(node)
         branch.addChild(choice)
@@ -810,6 +812,160 @@ def m_pick():
     App.closeDocument(doc.Name)
 
 
+class Picture:
+    """Draws `root` in a picture of its own, outside the view, and says whether anything is in it."""
+
+    def __init__(self, root):
+        from pivy import coin
+
+        self.top = coin.SoSeparator()
+        self.top.renderCaching = coin.SoSeparator.OFF  # (each picture is drawn from the nodes)
+        self.camera = coin.SoOrthographicCamera()
+        light = coin.SoLightModel()
+        light.model = coin.SoLightModel.BASE_COLOR
+        for node in (self.camera, light, root):
+            self.top.addChild(node)
+        self.renderer = None
+        self.camera.viewAll(self.top, coin.SbViewportRegion(60, 60))
+
+    def draw(self):
+        """The colours of its points, None when nothing could be drawn."""
+        path = os.path.join(h.OUT_DIR, "core_patches_view-picture.png")
+        # (a new one each time: the second picture of a renderer has leftovers of the memory in it)
+        self.renderer = Gui.SoQtOffscreenRenderer(60, 60)
+        self.renderer.setBackgroundColor(0.0, 0.0, 0.0)
+        if not self.renderer.render(self.top):
+            return None
+        self.renderer.writeToImage(path)
+        image = QtGui.QImage(path)
+        os.remove(path)
+        size = range(min(image.width(), image.height()))
+        return [image.pixel(x, y) & 0xFFFFFF for x in size for y in size] or None
+
+    def expect(self, what, something):
+        drawn = self.draw()
+        full = 0 if drawn is None else sum(1 for colour in drawn if colour)
+        h.check("N " + what, drawn is not None and (full > 0) == something, full)
+        return drawn
+
+
+def n_nothing():
+    from pivy import coin
+
+    root, inner = of_type("SoFCSelectionRoot"), of_type("SoFCSelectionRoot")
+    crowd(root, shown=False)
+    root.addChild(inner)
+    picture = Picture(root)
+    picture.camera.height = 4
+
+    def shows(what, something=True):
+        return picture.expect(what, something)
+
+    shows("all is hidden", False)
+    part = root.getChild(5).getChild(0)
+    part.whichChild = coin.SO_SWITCH_ALL
+    shows("one part is shown")
+    part.whichChild = coin.SO_SWITCH_NONE
+    shows("and hidden", False)
+    part.whichChild = 3
+    shows("only its shape is shown")
+    part.whichChild = 0
+    shows("only its material", False)
+
+    deep = coin.SoSwitch()
+    inner.addChild(deep)
+    shows("an empty switch is added", False)
+    deep.addChild(coin.SoCube())
+    shows("a shape in it, hidden", False)
+    deep.whichChild = 0
+    shows("the switch is turned on")
+    deep.removeChild(0)
+    shows("the shape is taken out", False)
+    deep.addChild(coin.SoCube())
+    shows("and put back")
+    leader = coin.SoSwitch()
+    deep.whichChild.connectFrom(leader.whichChild)
+    shows("the switch follows another one that is off", False)
+    leader.whichChild = 0
+    shows("which is turned on")
+    leader.whichChild = coin.SO_SWITCH_NONE
+    shows("and off", False)
+
+    twice, holder = coin.SoSwitch(), coin.SoSeparator()
+    for node in (holder, coin.SoSeparator(), holder):
+        twice.addChild(node)
+    twice.whichChild = 2
+    inner.addChild(twice)
+    shows("an empty part that is in a switch twice", False)
+    holder.addChild(coin.SoCube())
+    shows("a shape in it")
+    inner.removeChild(twice)
+    shows("it is taken out", False)
+
+    called = []
+    own = coin.SoCallback()
+    own.setCallback(lambda *_args: called.append(1), None)
+    inner.addChild(own)
+    shows("a node that does something of its own", False)
+    h.check(
+        "N it is called for each picture", called and picture.draw() and len(called) > 1, called
+    )
+
+
+def n_passed():
+    """What an object that shows nothing costs in a picture, against an empty one."""
+    from pivy import coin
+
+    branch, many, all_of_them = coin.SoSeparator(), coin.SoGroup(), coin.SoGroup()
+    hidden = coin.SoSwitch()  # (it shows none)
+    hidden.addChild(coin.SoCube())
+    for node in (coin.SoMaterial(), coin.SoTransform(), hidden):
+        branch.addChild(node)
+    for _time in range(400):
+        many.addChild(branch)
+    for _time in range(400):
+        all_of_them.addChild(many)
+    root = of_type("SoFCSelectionRoot")
+    root.addChild(all_of_them)
+    full, empty = Picture(root), Picture(of_type("SoFCSelectionRoot"))
+    empty.expect("an object without anything in it", False)
+    full.expect("160,000 hidden parts", False)
+    ratio = _least(lambda: full.renderer.render(full.top)) / _least(
+        lambda: empty.renderer.render(empty.top)
+    )
+    limit = LIMIT_57 if built("2026/12/29 19:00") else 1e9
+    h.check("N they cost nothing in the next picture", ratio < limit, "%.1f times" % ratio)
+
+
+def n_object():
+    doc = App.newDocument("Shown")
+    block = doc.addObject("Part::Box", "Block")
+    doc.recompute()
+    vp = block.ViewObject
+    picture = Picture(vp.RootNode)
+    first = picture.expect("an object", True)
+    vp.Visibility = False
+    picture.expect("the object is hidden", False)
+    block.Length = 4
+    doc.recompute()
+    picture.expect("changed while hidden", False)
+    vp.Visibility = True
+    h.check("N shown again: as it is now", picture.expect("shown again", True) != first)
+    vp.Visibility = False
+    block.Length = 10
+    doc.recompute()
+    vp.Visibility = True
+    h.check("N as at first: the same picture", picture.expect("and once more", True) == first)
+    vp.Visibility = False
+    Gui.Selection.addSelection(block)
+    picture.expect("selected while hidden", False)
+    vp.Visibility = True
+    h.check("N shown: drawn as selected", picture.expect("a selected object", True) != first)
+    Gui.Selection.clearSelection()
+    h.check("N no longer selected", picture.expect("the selection is cleared", True) == first)
+    App.closeDocument(doc.Name)
+
+
 h.run(
     "core_patches_view",
     [
@@ -837,6 +993,9 @@ h.run(
         l_listeners,
         m_ring,
         m_pick,
+        n_nothing,
+        n_object,
+        n_passed,
     ],
     paced_by="state",
 )
