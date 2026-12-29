@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49, #52, #55 to #60), on the running program; on a program built before
+#38, #43, #47, #48, #49, #52, #55 to #60 and #62), on the running program; on a program built before
 them only the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
   B  triangles that are right stay: drawn again, the view uses the ones the shape has; a thread drawn
-     twice gets the same ones
+     twice gets the same ones; a copy is drawn with the triangles that were copied with it
   C  a hole more: the drawing is closed again, so new and old triangles meet
   D  Undo and Redo: the drawing of each shape
   E  another accuracy asked for: new triangles
@@ -192,6 +192,24 @@ def b_kept():
     h.check("B and the drawing is closed", now[2] == 0, now)
     tip.Shape.tessellate(10 * asked, True)  # (the view's own again for the steps that follow)
     vp.Deviation = fine
+
+
+def b_copy():
+    """A copy that is made with the triangles of a drawn shape (each linked copy of a part is one): the view
+    uses them, a number that fresh ones do not have."""
+    doc = App.ActiveDocument
+    shape = doc.Hole2.Shape.copy()
+    count = meshed(shape, *st["coarser"])
+    for geometry in (True, False):
+        copied = doc.addObject("Part::Feature", "Copied")
+        copied.ViewObject.Deviation = doc.Hole2.ViewObject.Deviation
+        copied.ViewObject.AngularDeflection = doc.Hole2.ViewObject.AngularDeflection
+        copied.Shape = shape.copy(geometry, True)
+        now = drawn(copied)
+        kept = now[1] == count or not built("2026/12/29 23:02")
+        h.check("B a copy brings its triangles", kept, (geometry, now, count))
+        h.check("B and its drawing is closed", now[2] == 0, now)
+        doc.removeObject(copied.Name)
 
 
 def b_twice():
@@ -1217,6 +1235,7 @@ h.run(
         a_body,
         a_look,
         b_kept,
+        b_copy,
         b_twice,
         c_hole,
         c_look,
