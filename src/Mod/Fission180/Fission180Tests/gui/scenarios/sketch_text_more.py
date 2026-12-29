@@ -9,6 +9,8 @@ X2  Q first, then a click on a text: the same; dragging the distance into the pa
 X3  the text's height is a model parameter (Change Parameters lists it); a new value
     there makes the letters bigger and the cut follows.
 X4  deleting a sketch deletes its text with it, in one undo step; Ctrl+Z brings both.
+X5  many sketches deleted at once by FreeCAD itself, one of them with a text: the text goes
+    too, and the design is looked through once, not once per sketch.
 """
 
 import FreeCAD as App
@@ -222,6 +224,52 @@ def x4_back():
     h.check("X4 the part as before", near(h.solid_volume(), BLOCK - area(s["b"]) * 0.6))
 
 
+# -- X5 -----------------------------------------------------------------------------------------
+def x5_delete():
+    from fission180 import text, text_ui
+
+    d = doc()
+    d.openTransaction("Many sketches")
+    many = [d.addObject("Sketcher::SketchObject", "Plain") for _i in range(12)]
+    many.append(d.addObject("Sketcher::SketchObject", "Written"))
+    spec = text.default_spec()
+    spec.update(text="E", height=5.0, corner=(200.0, 0.0), width=20.0, frame_height=10.0)
+    spec["font"] = text.default_family()
+    s["e"] = text.make(many[-1], spec).Name
+    d.recompute()
+    d.commitTransaction()
+    s["looks"], s["asked"], s["was"] = [], [], (text_ui.remove_orphans, text.is_text)
+
+    def looked(*args):
+        s["looks"].append(args)
+        kept = text.is_text
+        text.is_text = lambda obj: s["asked"].append(1) or kept(obj)
+        try:
+            return s["was"][0](*args)
+        finally:
+            text.is_text = kept
+
+    text_ui.remove_orphans = looked
+    d.openTransaction("Delete sketches")
+    for sketch in many:
+        d.removeObject(sketch.Name)
+    d.commitTransaction()
+
+
+def x5_gone():
+    from fission180 import text, text_ui
+
+    text_ui.remove_orphans = s["was"][0]
+    d = doc()
+    left = [o.Name for o in d.Objects if text.is_text(o)]
+    h.check("X5 the text of a deleted sketch is gone", s["e"] not in left, left)
+    h.check("X5 the texts of the other sketches stay", len(left) == 2, left)
+    h.check("X5 looked through once for 13 deleted sketches", len(s["looks"]) == 1, s["looks"])
+    asked = (len(s["asked"]), len(d.Objects))
+    h.check("X5 only the texts are asked, not each object", 0 < asked[0] < 10 < asked[1], asked)
+    h.check("X5 its own undo step", d.UndoNames[0] == "Delete texts of a deleted sketch", d.UndoNames[:3])
+
+
 h.run(
     "sketch_text_more",
     [
@@ -240,6 +288,8 @@ h.run(
         x4_delete,
         x4_deleted,
         x4_back,
+        x5_delete,
+        x5_gone,
     ],
     paced_by="state",
 )

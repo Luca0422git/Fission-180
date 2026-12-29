@@ -60,12 +60,15 @@ def _read(doc):
 
 
 def _said(doc):
-    """What hangs on no shape: the steps in their order, what they are called, the names of their sizes."""
+    """What hangs on no shape: the steps in their order, what they are called, the names of their sizes. And what
+    each step is made from."""
     from fission180 import bodies, model_names, timeline_ops
 
     names = {o.Name: timeline_ops.shown_label(o) for o in doc.Objects}
     given = {name: dict(enumerate(found)) for name, found in model_names._given(doc).items() if doc.getObject(name)}
-    return timeline_ops.placed(doc), names, given, [o.Name for o in bodies._MAY_USE_UP.of(doc)]
+    used = timeline_ops._uses_read(doc)
+    used = {obj.Name: set(used(obj)) for obj, _body in timeline_ops.steps(doc)}
+    return timeline_ops.placed(doc), names, given, [o.Name for o in bodies._MAY_USE_UP.of(doc)], used
 
 
 def _anew(doc, work=_read):
@@ -74,12 +77,16 @@ def _anew(doc, work=_read):
 
     keepers = [(bodies, "_MAY_USE_UP"), (browser_ui, "_NAMES"), (model_names, "_GIVEN")]
     keepers += [(browser_ui, "_ROWS"), (split_face, "_LOOKED"), (profile_pick, "_USES")]
-    keepers += [(timeline_ops, n) for n in ("_STEPS", "_ARE_STEPS", "_TIMELINES", "_STEP_LIST", "_NAME_ROWS")]
+    keepers += [(timeline_ops, n) for n in ("_STEPS", "_USES", "_ARE_STEPS", "_TIMELINES", "_STEP_LIST", "_NAME_ROWS")]
+    keepers += [(timeline_ops, n) for n in ("_LISTED", "_GIVEN", "_BUILT")]
     keepers += [(browser_ui, n) for n in ("_ROLLED", "_NAMED", "_COPIES")]
     held = [getattr(module, name) for module, name in keepers]
     try:
         for (module, name), old in zip(keepers, held):
-            again = (old.test,) if isinstance(old, change_log.Chosen) else (old.errors, old.eyes)
+            if isinstance(old, change_log.Same):
+                again = ()
+            else:
+                again = (old.test,) if hasattr(old, "test") else (old.errors, old.eyes)
             setattr(module, name, type(old)(*again))
         return work(doc)
     finally:
@@ -93,8 +100,8 @@ class _Counted:
     def __enter__(self):
         from fission180 import browser_ui, timeline_ops
 
-        self.steps = self.rows = 0
-        self.real = timeline_ops._read_step, browser_ui._object_row
+        self.steps = self.rows = self.uses = 0
+        self.real = timeline_ops._read_step, browser_ui._object_row, timeline_ops.uses
 
         def step(*args):
             self.steps += 1
@@ -104,13 +111,17 @@ class _Counted:
             self.rows += 1
             return self.real[1](*args)
 
-        timeline_ops._read_step, browser_ui._object_row = step, row
+        def uses(obj):
+            self.uses += 1
+            return self.real[2](obj)
+
+        timeline_ops._read_step, browser_ui._object_row, timeline_ops.uses = step, row, uses
         return self
 
     def __exit__(self, *_exc):
         from fission180 import browser_ui, timeline_ops
 
-        timeline_ops._read_step, browser_ui._object_row = self.real
+        timeline_ops._read_step, browser_ui._object_row, timeline_ops.uses = self.real
         return False
 
 
@@ -336,10 +347,61 @@ def _idle_looks(doc, made):
             sys.modules[name] = was
 
 
+def _drawn_again():
+    """Which bodies draw_cache looks at: after an Undo those it reached, for a component's eye those in it."""
+    from fission180 import components, doc_epoch, draw_cache, extrude
+
+    doc_epoch.install()
+    doc = App.newDocument("Drawn")
+    doc.UndoMode = 1
+    made = [_part(doc, components, extrude, n) for n in range(4)]
+    outer = components.new_component(doc, "Outer")
+    outer.addObject(made[3][0])
+    doc.recompute()
+    held = draw_cache.set_roots, draw_cache._rules, draw_cache._arm, dict(draw_cache._STATE)
+    looked, rules, watch = [], [(True, set())], draw_cache._Watch()
+    draw_cache.set_roots = lambda doc, names=None: looked.append(names)
+    draw_cache._rules, draw_cache._arm = lambda doc: rules[0], lambda: None
+    draw_cache._STATE.update(on=True, pending={})
+    App.addDocumentObserver(watch)
+    bodies = {body.Name for _comp, body, _sketch, _pad in made}
+
+    def now():
+        looked.clear()
+        draw_cache._run()
+        return looked[0] & bodies if looked and looked[0] is not None else (looked or ["nothing"])[0]
+
+    try:
+        draw_cache.schedule(doc)
+        _say(now() is None, "the graphics card: every body as the design opens", looked)
+        body, pad = made[1][1], made[1][3]
+        doc.openTransaction("Longer")
+        pad.Length = 9
+        doc.recompute()
+        doc.commitTransaction()
+        doc.undo()
+        _say(now() == {body.Name}, "... after an Undo the one it changed", looked)
+        doc.redo()
+        _say(now() == {body.Name}, "... after its Redo too", looked)
+        rules[0] = (False, set())
+        doc.undo()
+        _say(now() is None, "... and all when what holds for all is another", looked)
+        doc.redo()
+        _say(now() == {body.Name}, "... once", looked)
+        outer.Visibility = not outer.Visibility
+        _say(now() == {made[3][1].Name}, "a component shown again: the bodies in the components in it", looked)
+    finally:
+        App.removeDocumentObserver(watch)
+        draw_cache.set_roots, draw_cache._rules, draw_cache._arm = held[:3]
+        draw_cache._STATE.update(held[3])
+        draw_cache._LOOKED.pop(doc.Name, None)
+    App.closeDocument(doc.Name)
+
+
 def _after_ok():
     """What follows a compute: the design is settled once, and the names of the sizes are asked of what has other
     values, not of all that a new shape reaches."""
-    from fission180 import components, doc_epoch, extrude, model_names, timeline_ops
+    from fission180 import components, doc_epoch, extrude, model_names, parameters, preview, timeline_ops
 
     doc_epoch.install()
     doc = App.newDocument("AfterOK")
@@ -349,10 +411,9 @@ def _after_ok():
     for _once in range(2):  # (the names it writes are a change as well)
         model_names.keep_all(doc)
 
-    asked, real = [], model_names.names
-    model_names.names = lambda doc, rows, **more: asked.append(len({row["object"] for row in rows})) or real(
-        doc, rows, **more
-    )
+    asked, whole, real = [], [], (parameters.feature_rows, model_names._given)
+    parameters.feature_rows = lambda doc, objs=None: asked.append(len(real[0](doc, objs))) or real[0](doc, objs)
+    model_names._given = lambda doc: whole.append(1) or real[1](doc)
     try:
         for tip in (None, pad):  # (the marker goes there and back as a dialog opens and closes)
             for _comp, one, _sketch, step in made:
@@ -364,9 +425,15 @@ def _after_ok():
         pad.Length = 8
         doc.recompute()
         model_names.keep_all(doc)
-        _say(asked[1:] == [1], "... after a new distance: of its step", asked)
+        _say(len(asked) == 2 and 0 < asked[1] < 4, "... after a new distance: of its step", asked)
+        _say(not whole, "... and as each size has its name, those of the design are not read", whole)
+        setattr(pad, model_names.PROP, {})
+        had = {n for found in real[1](doc).values() for part in found for n in part}
+        _say(model_names.keep_all(doc) == 1 and whole, "a size without a name gets one", whole)
+        new = set(model_names.stored(pad).values())
+        _say(new and not new & had, "... that no other size has", (new, had))
     finally:
-        model_names.names = real
+        parameters.feature_rows, model_names._given = real
 
     later, settled, now = [], [], timeline_ops.settle_now
     guard = timeline_ops.RecomputeGuard(lambda work, *_wait: later.append(work))
@@ -388,6 +455,18 @@ def _after_ok():
         doc.recompute()
         timeline_ops.recompute(doc)
         _say(run() == 1, "settled with the marker's way back: not once more")
+        pad.Length = 10.5
+        preview._HELD[doc.Name] = frozenset((pad.Name,))  # (the dialog that rolls it back still holds what waits)
+        doc.recompute()
+        timeline_ops.recompute(doc)
+        preview.release(doc)
+        _say(run() == 1, "... nor when the dialog had not let go yet")
+        preview._HELD[doc.Name] = frozenset((pad.Name,))
+        timeline_ops.recompute(doc)
+        preview.release(doc)
+        pad.touch()
+        doc.recompute()
+        _say(run() == 2, "... but when what waited was computed after it")
         doc.recompute()
         timeline_ops.recompute(doc)
         pad.Length = 11
@@ -447,6 +526,8 @@ def _panel_rows():
 
         def _hover_soon(self):
             pass
+
+        _hover_out = _hover_soon
 
         def shows(self):
             found = []
@@ -696,7 +777,10 @@ def _kept_lists():
     doc.commitTransaction()
     doc.undo()
     same("undo", 1)
-    doc.undo()
+    _waits(doc, box)
+    _chosen(doc, box)
+    while decal.decals(doc):
+        doc.undo()
     same("undo of its making", 0)
     doc.redo()
     same("redo", 1)
@@ -708,15 +792,215 @@ def _kept_lists():
     App.closeDocument(doc.Name)
 
 
+def _waits(doc, box):
+    """Which steps go on without a pick (asked after every Undo), and formulas that lost their link."""
+    from fission180 import picks, some_picks, undo_links
+
+    asked, real = [], picks._WAITS.test
+
+    def right(when, waits, most):
+        asked.clear()
+        _say(picks.waiting(doc) is waits, "a pick is waited for, %s: %s" % (when, waits))
+        _say(len(asked) <= most, "... asked of %d" % most, asked)
+
+    picks._WAITS.test = lambda obj: asked.append(obj.Name) or real(obj)
+    try:
+        right("at first", False, len(doc.Objects))
+        box.addProperty("App::PropertyString", some_picks.MISSING)
+        right("none yet", False, 1)
+        doc.openTransaction("lost")
+        setattr(box, some_picks.MISSING, "Edge1")
+        doc.commitTransaction()
+        right("one lost", True, 1)
+        doc.undo()
+        right("undone", False, 1)
+        doc.redo()
+        right("and again", True, 1)
+        setattr(box, some_picks.MISSING, "")
+        right("found", False, 1)
+    finally:
+        picks._WAITS.test = real
+    other = doc.addObject("Part::Box", "Other")
+    box.setExpression("Length", "%s.Width" % other.Name)
+    _say(undo_links.broken(box) == [] and undo_links.broken(other) == [], "a formula that is linked")
+    box.setExpression("Length", None)
+    doc.removeObject(other.Name)
+
+
+def _chosen(doc, box):
+    """What a test says yes to: it is asked again only of what a change reached, and the list keeps the order."""
+    from fission180 import change_log
+
+    asked = []
+    chosen = change_log.Chosen(lambda o: asked.append(o.Name) or o.Label.startswith("Box"))
+
+    def right(when, most):
+        asked.clear()
+        found = chosen.of(doc)
+        _say(found == [o for o in doc.Objects if o.Label.startswith("Box")], "chosen, %s" % when, found)
+        _say(len(asked) <= most, "... asked of %d" % most, asked)
+
+    for n in range(5):
+        doc.addObject("Part::Box", "Box")
+    right("the first time", len(doc.Objects))
+    box.Label = "Case"
+    right("one renamed", 1)
+    box.Label = "Box again"
+    right("and back", 1)
+    more = doc.addObject("Part::Box", "Box")
+    right("one more", 1)
+    doc.removeObject(more.Name)
+    right("one less", 0)
+
+
+class _Bends:
+    """A step in error while its Bend is over 90."""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyAngle", "Bend")
+        obj.Proxy = self
+
+    def execute(self, obj):
+        if float(obj.Bend) > 90:
+            raise ValueError("cannot be bent by %d" % float(obj.Bend))
+
+
+def _errors():
+    """Which steps are in error is looked up after something was computed, and only then: no signal of FreeCAD names
+    one that failed. What a reader kept of it is as if it had been looked up each time."""
+    from fission180 import change_log
+
+    doc = App.newDocument("Errors")
+    doc.UndoMode = 1
+    one, two = [doc.addObject("Part::FeaturePython", name) for name in ("One", "Two")]
+    for obj in (one, two):
+        _Bends(obj)
+    doc.recompute()
+    real, looks = change_log.Log.in_error, []
+    kept = change_log.Kept()
+
+    def right(when, most, who=""):
+        looks.clear()
+        for _reader in range(3):
+            seen = kept.values(doc)
+            for obj in doc.Objects:
+                seen.setdefault(obj.Name, obj.getStatusString())
+        _say(seen == {o.Name: o.getStatusString() for o in doc.Objects}, "%s: what each says" % when, seen)
+        wrong = change_log._LOGS[doc.Name].wrong
+        now = {o.Name: o.getStatusString() for o in doc.Objects if not o.isValid()}
+        _say(wrong == now and " ".join(sorted(now)) == who, "%s: in error %s" % (when, who or "none"), (wrong, now))
+        _say(len(looks) <= most, "... looked up %d times" % most, len(looks))
+
+    def bend(obj, by, compute=doc.recompute):
+        doc.openTransaction("bend")
+        obj.Bend = by
+        compute()
+        doc.commitTransaction()
+
+    change_log.Log.in_error = lambda log, now: looks.append(1) or real(log, now)
+    try:
+        right("made", 1)
+        for x in range(3):
+            one.Placement.Base.x = x
+            one.Visibility = bool(x % 2)
+        right("moved, hidden", 0)
+        bend(one, 100)
+        right("one fails", 1, "One")
+        bend(one, 110)
+        right("it says something else", 1, "One")
+        two.Label = "Second"
+        right("the other renamed", 0, "One")
+        bend(two, 120, two.recompute)
+        right("the other computed alone, and fails", 1, "One Two")
+        bend(one, 80, one.recompute)
+        right("the first is right again", 1, "Two")
+        doc.undo()
+        doc.undo()
+        right("two Undos", 1, "Two")  # (FreeCAD takes no step out of its error for that)
+        doc.recompute()
+        right("computed after them", 1, "One")
+        doc.openTransaction("gone")
+        doc.removeObject("One")
+        doc.commitTransaction()
+        right("deleted", 1)
+        doc.undo()
+        right("and back", 1, " ".join(o.Name for o in doc.Objects if not o.isValid()))
+    finally:
+        change_log.Log.in_error = real
+        App.closeDocument(doc.Name)
+
+
+def _order_kept():
+    """The steps' order is worked out again when a step comes, goes or moves, not when one says something else."""
+    from fission180 import components, timeline_core, timeline_ops
+
+    timeline_ops.install_marker_inserts()
+    doc = App.newDocument("Order")
+    doc.UndoMode = 1
+    body = components.new_body_in(doc, components.new_component(doc, "Part"))
+    boxes = [body.newObject("PartDesign::AdditiveBox", "Box") for _ in range(4)]
+    doc.recompute()
+    read = lambda doc: (timeline_ops.steps(doc), timeline_ops.timeline(doc, deps=False), timeline_ops.placed(doc))
+    worked, real = [], (timeline_ops._put_together, timeline_core.merge, timeline_core.Item)
+
+    def right(when, lists, merges, items):
+        worked.clear()
+        steps, tl, placed = read(doc)
+        did = tuple(worked.count(word) for word in ("list", "merge", "item"))
+        _say(did <= (lists, merges, items) and all(a <= b for a, b in zip(did, (lists, merges, items))),
+             "%s: put together %d, merged %d, %d steps" % (when, lists, merges, items), did)
+        now = _anew(doc, read)
+        _say((steps, tl, placed) == now, "... as worked out anew", (tl, now[1]))
+
+    timeline_ops._put_together = lambda *args: worked.append("list") or real[0](*args)
+    timeline_core.merge = lambda *args: worked.append("merge") or real[1](*args)
+    timeline_core.Item = lambda *args, **said: worked.append("item") or real[2](*args, **said)
+    try:
+        right("the first time", 1, 2, 5)
+        boxes[0].Length = 20
+        doc.recompute()
+        right("a size", 0, 0, 1)
+        timeline_ops.roll(doc, {body.Name: boxes[1].Name})
+        right("the marker goes back", 0, 0, 5)
+        boxes[1].Label = "Mine"
+        right("a new name", 0, 1, 2)
+        timeline_ops.roll_to_end(doc)
+        right("the marker at the end", 0, 0, 5)
+        timeline_ops.suppress(doc, [boxes[3].Name])
+        right("one suppressed", 0, 0, 1)
+        doc.openTransaction("one more")
+        body.newObject("PartDesign::AdditiveBox", "Box")
+        doc.commitTransaction()
+        doc.recompute()
+        right("one more", 1, 2, 6)
+        doc.undo()
+        right("undo", 1, 2, 6)
+        last = body.newObject("Sketcher::SketchObject", "Sketch")  # (the last step: the marker goes before it)
+        doc.recompute()
+        timeline_ops.roll(doc, {body.Name: boxes[3].Name}, before=last.Name)
+        doc.openTransaction("one at the marker")
+        new = body.newObject("Sketcher::SketchObject", "Sketch")
+        doc.commitTransaction()
+        names = [obj.Name for obj, _body in timeline_ops.steps(doc) if _body is not None]
+        _say(names[-2:] == [new.Name, last.Name] and timeline_ops.steps(doc) == _anew(doc, timeline_ops.steps),
+             "a sketch made at the marker goes in there", names)
+    finally:
+        timeline_ops._put_together, timeline_core.merge, timeline_core.Item = real
+        App.closeDocument(doc.Name)
+
+
 def main():
     try:
         _looks()
         _kept_lists()
+        _errors()
+        _order_kept()
         _panel_rows()
         _step_buttons()
         _run()
         _numbers()
         _after_ok()
+        _drawn_again()
     except Exception:
         _say(False, "ran", traceback.format_exc())
     print("\nchange log check done %d" % _count[0], flush=True)
@@ -731,7 +1015,7 @@ def _run():
     made = [_part(doc, components, extrude, n) for n in range(PARTS)]
     comp, body, sketch, pad = made[4]
     other = made[7]
-    _rows(doc), _steps(doc)
+    _read(doc)
 
     with _Counted() as calls:
         _rows(doc), _steps(doc)
@@ -761,6 +1045,7 @@ def _run():
         _say(kept[1] == anew[1], "%s: the timeline" % what, wrong or (kept[1].marker, anew[1].marker))
         if steps is not None:
             _say(calls.steps <= steps, "%s: steps read" % what, calls.steps)
+            _say(calls.uses <= steps, "%s: steps asked what they are made from" % what, calls.uses)
         if rows is not None:
             _say(calls.rows <= rows, "%s: rows read" % what, calls.rows)
 
@@ -798,6 +1083,16 @@ def _run():
     _say(now is was, "a value typed: the timeline is the one it was")
     doc.recompute()
     compare("the value computed")
+    # (a click in the open sketch: what is built on it waits until it is closed)
+    line = Part.LineSegment(V(5, 2), V(8, 2))
+    level = lambda: Sketcher.Constraint("Horizontal", sketch.GeometryCount - 1)
+    clicks = [("a line drawn", lambda: sketch.addGeometry(line, True))]
+    clicks += [("a constraint put", lambda: sketch.addConstraint(level()))]
+    for what, click in clicks:
+        click()
+        compare("%s in the open sketch" % what, 4, 8)
+    doc.recompute()
+    compare("the sketch closed")
     change("a distance that the chain follows", value(pad, "Length", 8), None, None)
     change("the chain deleted", lambda: [doc.removeObject(o.Name) for o in reversed(chain[1:])], None, None)
     # (the marker's note makes the design's settings object: every step and every row was read again)
@@ -809,6 +1104,17 @@ def _run():
     change("history is not captured", off, None, None)
     doc.undo()
     compare("history is captured again")
+    # (what a step is made from: a size that follows another step's, and a face of another body)
+    used = lambda name: name in timeline_ops._uses_read(doc)(pad)
+    change("a size follows another step", lambda: pad.setExpression("Length", other[3].Name + ".Length"), 8, 40)
+    _say(used(other[3].Name), "it is made from that step now")
+    change("it follows no more", lambda: pad.setExpression("Length", None), 8, 40)
+    _say(not used(other[3].Name), "it is not made from it any more")
+    change("up to a face of another body", lambda: setattr(pad, "UpToFace", (made[2][3], ["Face6"])))
+    _say(used(made[2][3].Name), "it is made from that body's step")
+    doc.undo()
+    compare("the face taken back")
+    _say(not used(made[2][3].Name), "and not made from it again")
     change("a line more in a sketch", lambda: sketch.addGeometry(Part.LineSegment(V(5, 2), V(8, 2)), True))
     change("a step that fails", value(pad, "Length", 0))
     _say(any(i.status == "error" for i in _steps(doc).items), "the failed step is red")

@@ -161,14 +161,14 @@ def _resolve_patterns(doc):
 
 
 def settle(doc):
-    """settle_now(), and whether it left the design as it was is known until something in it changes."""
-    from . import preview
-
+    """settle_now(), and whether it left the design as it was is known until something in it changes. (The way back of
+    the marker after OK settles it while the dialog still holds the steps after the marker: those that wait are
+    computed next and say so.)"""
     _SETTLED.pop(doc.Name, None)
     before = change_log.number(doc)
     done = settle_now(doc)
-    # (not while a dialog holds the steps after the marker, or a timeline operation its references: more to do then)
-    if done and not preview.holding(doc) and doc.Name not in _REFS_HELD and change_log.number(doc) == before:
+    # (not while a timeline operation holds its references: more to do then)
+    if done and doc.Name not in _REFS_HELD and change_log.number(doc) == before:
         _SETTLED[doc.Name] = before
 
 
@@ -733,6 +733,26 @@ def _passed_already(obj):
         return False
 
 
+def passed_on(obj):
+    """True when the step in error `obj` has the shape before it, and what stands on it was computed on that: known
+    without comparing anything."""
+    try:
+        kept = _PASSED.get(obj.Document.Name, {}).get(obj.Name)
+        return kept is not None and kept[0].isSame(obj.BaseFeature.Shape) and kept[1].isSame(obj.Shape)
+    except Exception:
+        return False
+
+
+def passed_then(obj):
+    """An Undo, a Redo or a Cancel put `obj`, the step before it and all that stands on it back as they were when
+    passed_on() was true of it. (FreeCAD has other shapes for the same thing then: the next OK of another part gave it
+    the shape before it anew and computed all that stands on it, 3 s in a large design, 2026-12-29.)"""
+    try:
+        _PASSED.setdefault(obj.Document.Name, {})[obj.Name] = (obj.BaseFeature.Shape, obj.Shape)
+    except Exception:
+        pass  # (it is compared, as in a design that was opened)
+
+
 def _built(doc):
     """What the steps that hold again were given while they were in error is forgotten."""
     passed = _PASSED.get(doc.Name)
@@ -971,6 +991,7 @@ class RecomputeGuard:
 
     def slotDeletedDocument(self, doc):
         try:
+            self._pending.discard(doc.Name)
             forget(doc.Name)
         except Exception:
             pass
@@ -1139,6 +1160,9 @@ class MarkerInserts:
             if order is not None:
                 by_name = {o.Name: o for o in group}
                 obj.Group = [by_name[n] for n in order]
+                # (FreeCAD tells nobody of a value set while it tells of that property: Property.h, signalCounter;
+                # and the marker was just asked for with the step where FreeCAD had put it)
+                change_log.changed(obj, "Group")
             if after:
                 rank_before(doc, doc.getObject(added[0]), after[0])
         except Exception as exc:
@@ -1360,36 +1384,38 @@ def steps(doc):
 
 
 _STEP_LIST = change_log.Once(errors=False, shapes=False)
+_LISTED = change_log.Same()
 
 
 def _step_list(doc):
+    answers, number = _ARE_STEPS.of(doc)
+    arranged = change_log.arranged(doc)
+    if arranged is None:
+        return _put_together(doc, answers)
+    # (most changes make no other object a step and put none elsewhere)
+    return _LISTED.ask(doc, (number, arranged), lambda: _put_together(doc, answers))
+
+
+def _put_together(doc, is_step):
     result = []
     inside = set()
-    kept = _ARE_STEPS.values(doc)
-
-    def is_step(obj, name):
-        yes = kept.get(name)
-        if yes is None:
-            yes = kept[name] = obj.TypeId not in ORIGIN_TYPES and bool(_is_step(obj))
-        return yes
-
     for body in bodies(doc):
         for obj in body.Group:
-            name = obj.Name
-            inside.add(name)
-            if is_step(obj, name):
+            inside.add(obj.Name)
+            if is_step.get(obj.Name):
                 result.append((obj, body))
-    for obj in doc.Objects:
-        name = obj.Name
-        if name in inside or not is_step(obj, name):
+    for name, yes in is_step.items():
+        if not yes or name in inside:
             continue
+        obj = doc.getObject(name)
         if body_of(obj) is not None:
             continue  # in a body but not in its list (origin...)
         result.append((obj, None))
     return result
 
 
-_ARE_STEPS = change_log.Kept(errors=False, shapes=False)  # {object: is it a step of the timeline}
+# is it a step of the timeline
+_ARE_STEPS = change_log.Answers(lambda obj: obj.TypeId not in ORIGIN_TYPES and bool(_is_step(obj)), shapes=False)
 
 
 def step_order(doc):
@@ -1409,7 +1435,8 @@ def _placed(doc):
         rows.append(
             {"name": obj.Name, "body": body.Name if body is not None else None, "key": _key(obj)}
         )
-    return [(r["name"], r["body"]) for r in core.merge(rows)]
+    what = [tuple(row.values()) for row in rows]
+    return _LISTED.ask(doc, what, lambda: [(r["name"], r["body"]) for r in core.merge(rows)], "placed")
 
 
 def _objects_in(value):
@@ -1504,6 +1531,24 @@ def uses(obj):
     names |= made_bodies.makers_used(obj, [obj.Document.getObject(n) for n in names])
     names.discard(obj.Name)
     return names
+
+
+_USES = change_log.Kept(errors=False, eyes=False)  # {step: uses() of it}
+
+
+def _uses_read(doc):
+    """uses() for asking many steps of `doc` one after the other, while nothing in it changes: read again only of
+    those a change reached since. (All of a large design's steps were read twice for each step suppressed or
+    deleted, a quarter of a second each time; 2026-12-29.)"""
+    kept = _USES.values(doc)
+
+    def read(obj):
+        found = kept.get(obj.Name)
+        if found is None:
+            found = kept[obj.Name] = frozenset(uses(obj))
+        return found
+
+    return read
 
 
 def _own_sketches(obj):
@@ -2225,8 +2270,8 @@ def snapshot(doc, deps=True):
         modify_bodies = None
     explain = []  # sketch_explain, imported at the first sketch (as before)
     helped = _helper_problems(doc)
-    kept = _STEPS.values(doc)
-    features = []
+    kept, used = _STEPS.values(doc), _uses_read(doc) if deps else None
+    given, features = _GIVEN.ask(doc, None, dict, ("rows", deps)), []
     for obj, body in steps(doc):
         row = kept.get(obj.Name)
         if row is None:
@@ -2236,14 +2281,18 @@ def snapshot(doc, deps=True):
             error = helped.get(obj.Name, "")
         # Fusion's timeline knows which component each feature belongs to.
         home = doc.getObject(row["component_name"]) if row["component_name"] else None
-        features.append(
-            dict(
-                row,
-                error=error,
-                deps=sorted(uses(obj)) if (deps and not row["own_label"]) else [],
-                component=home.Label if home is not None else "",
+        component = home.Label if home is not None else ""
+        needs = sorted(used(obj)) if (deps and not row["own_label"]) else []
+        # (the very same row again while it says the same: timeline_core.Last)
+        before = given.get(row["name"])
+        if before is None or before[1:4] != (error, component, needs) or before[0] != row:
+            before = given[row["name"]] = (
+                row, error, component, needs, dict(row, error=error, deps=needs, component=component)
             )
-        )
+        features.append(before[4])
+    if len(given) > len(features):  # (steps that went)
+        for name in set(given) - {row["name"] for row in features}:
+            del given[name]
     tips = {}
     for body in bodies(doc):
         tip = _step_at_or_before(body, getattr(body, "Tip", None))
@@ -2251,6 +2300,7 @@ def snapshot(doc, deps=True):
     return features, tips
 
 
+_GIVEN = change_log.Same()  # each step's row as last given out
 _STEPS = change_log.Kept(eyes=False)  # what each step says of itself (change_log: until a change reaches it)
 
 
@@ -2424,7 +2474,8 @@ def timeline(doc, deps=True):
 
     def read():
         what = snapshot(doc, deps) + (marker_note(doc),)
-        return _BUILT.ask(doc, what, lambda: core.build(*what), deps)
+        last = _GIVEN.ask(doc, None, core.Last, ("last", deps))
+        return _BUILT.ask(doc, what, lambda: core.build(*what, last=last), deps)
 
     found = _TIMELINES.ask(doc, read, deps)
     if _ONE_READ:
@@ -2603,6 +2654,7 @@ def _transaction(doc, title):
         return
     if not doc.UndoMode:
         doc.UndoMode = 1  # headless documents: a refused move must be able to roll back
+    failed_steps.rest_beside(doc, None)  # (each of these settles in its own undo step, where none comes to rest)
     doc.openTransaction(transaction_title(title))
 
 
@@ -2997,16 +3049,21 @@ def _label(doc, name):
 def roll(doc, tips, title="Roll History Marker", before=None):
     """Set the bodies' Tips (the history marker), one undo step; ``before``: the step
     right after the marker when it stands before a sketch/plane."""
+    from . import marker_roll
+
     install_marker_inserts()
     if not tips:
         if (before or "") == marker_note(doc):
             return False
-        # only sketches, planes or components change sides: no recompute, but an undo step
+        # only sketches, planes or components change sides: nothing is built from these, but an undo step
         # like any marker drag (it had none: Ctrl+Z then undid the step before it)
         _transaction(doc, title)
         try:
-            _set_marker_note(doc, before)
-            show_marker_state(doc)
+            with marker_roll.only_what_changes(doc) as left:
+                _set_marker_note(doc, before)
+                show_marker_state(doc)
+            if left:  # (a component's captured position, what takes a component as one shape)
+                recompute(doc)
         except Exception:
             end_transaction(doc, abort=True)
             raise
@@ -3014,8 +3071,9 @@ def roll(doc, tips, title="Roll History Marker", before=None):
         return True
     _transaction(doc, title)
     try:
-        _set_marker_note(doc, before)
-        _set_tips(doc, tips)
+        with marker_roll.only_what_changes(doc):
+            _set_marker_note(doc, before)
+            _set_tips(doc, tips)
         recompute(doc)
     except Exception:
         end_transaction(doc, abort=True)
@@ -3164,9 +3222,9 @@ def recompute_kept(doc, off=None):
 def dependents(doc, names, soft=()):
     """Steps that use any of ``names``, directly or through each other. ``soft``: (user,
     used) links left out (a sketch's projected face that follows the design)."""
-    users = {}
+    users, used = {}, _uses_read(doc)
     for obj, _body in steps(doc):
-        for dep in uses(obj):
+        for dep in used(obj):
             if (obj.Name, dep) not in soft:
                 users.setdefault(dep, set()).add(obj.Name)
     found = set()
@@ -3204,8 +3262,9 @@ class StandsOn:
             for one in _inside_components(doc, [name]):
                 inside.setdefault(one, set()).add(name)
         before = {}  # {body: the steps so far in it that make a solid by themselves}
+        used = _uses_read(doc)
         for obj, body in steps(doc):
-            needs = {n for n in uses(obj) if (obj.Name, n) not in soft} | inside.get(obj.Name, set())
+            needs = {n for n in used(obj) if (obj.Name, n) not in soft} | inside.get(obj.Name, set())
             base = getattr(obj, "BaseFeature", None)
             kept = _own_links(obj) if is_suppressed(obj) else {}
             for prop, _kind in _link_props(obj) if base is not None and not kept else ():
@@ -3430,11 +3489,11 @@ def _only_carried(doc, off):
     from . import carried
 
     placed = {n for n in off if doc.getObject(n) and carried.only_placed(doc.getObject(n))}
-    found = set()
+    found, used = set(), _uses_read(doc)
     for obj, _body in steps(doc) if placed else ():
         if obj.Name in off:
             continue
-        for name in uses(obj) & placed:
+        for name in used(obj) & placed:
             picked = [
                 prop
                 for prop, kind in _link_props(obj)

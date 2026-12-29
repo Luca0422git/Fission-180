@@ -25,7 +25,7 @@ import time
 import FreeCAD as App
 import Part
 
-from fission180 import components, drawing, undo_fast
+from fission180 import components, doc_epoch, drawing, undo_fast
 
 _count = [0]
 V = App.Vector
@@ -122,8 +122,36 @@ def _undo_redo(doc, page, name, before, after):
     del stats
 
 
+def _found_once(doc, page):
+    """What an Undo cannot put back is looked for among all objects once, and again when one came or went."""
+    asked, real = [], undo_fast._computes_outside_properties
+    names = [o.Name for o in doc.Objects]
+
+    def right(when, most):
+        asked.clear()
+        found = [o.Name for o in undo_fast.stale_dependents(doc, names)]
+        now = [o.Name for o in doc.Objects if real(o) and any(dep.Name in names for dep in o.OutListRecursive)]
+        _print(found == now and found, "%s: the drawing's views" % when, (found, now))
+        _print(len(asked) <= most, "... %d objects asked" % most, len(asked))
+
+    undo_fast._computes_outside_properties = lambda obj: asked.append(obj.Name) or real(obj)
+    try:
+        right("at first", len(names))
+        doc.getObject(names[-1]).Label = "Called so"
+        right("a new name", 0)
+        view = drawing.add_base_view(page, drawing.design_bodies(doc), 60.0, 60.0, orientation="Front", scale=1.0)
+        _print(view.Name in [o.Name for o in undo_fast.stale_dependents(doc, names)], "one more view: it is found")
+        doc.recompute()
+        right("one more view", 0)
+        doc.removeObject(view.Name)
+        right("and gone", len(names))
+    finally:
+        undo_fast._computes_outside_properties = real
+
+
 def main():
     undo_fast.install()
+    doc_epoch.install()
     doc = App.newDocument("UndoDrawing")
     doc.UndoMode = 1
     plate = components.new_component(doc, "Plate")
@@ -174,6 +202,7 @@ def main():
     before, after = _edit(doc, page, "Hole", move_hole)
     _print(before != after, "3 the hole moved: its centre mark follows", (before, after))
     _undo_redo(doc, page, "3 the hole moved", before, after)
+    _found_once(doc, page)
     App.closeDocument(doc.Name)
     print("undo drawing check done %d" % _count[0], flush=True)
 

@@ -38,7 +38,7 @@ import uuid
 import zipfile
 import zlib
 
-from . import crashlog_core
+from . import crashlog_core, turns
 
 SUFFIX = ".FCStd"
 STAGE_PREFIX = ".fission180-save-"
@@ -200,6 +200,7 @@ def fast_writing(packed=True):
 
 def save_copy(doc, target):
     """doc.saveCopy(target), the fast way."""
+    turns.finish()
     try:
         with fast_writing(packed=False):
             doc.saveCopy(target)
@@ -741,6 +742,7 @@ def save(
     Raises SaveError with the design on disk, its name and its file name as they were."""
     if saving():
         raise SaveError("another save is still running")
+    turns.finish()
     design = str(path or doc.FileName or "")
     if not design:
         raise SaveError("the design has no file yet")

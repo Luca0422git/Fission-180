@@ -51,7 +51,7 @@ import re
 
 import FreeCAD as App
 
-from . import curves, failed_steps, lineage, log, params_recompute, pattern_copies, projected_curves
+from . import change_log, curves, failed_steps, lineage, log, params_recompute, pattern_copies, projected_curves
 from . import revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
 
 PICKS = "Fission180Picks"
@@ -1085,11 +1085,12 @@ def waiting(doc):
     """A step goes on without a face or edge it lost: after an Undo / Redo that is looked for again
     even when nothing is left to compute (put_back)."""
     try:
-        return any(
-            sketch_kept.kept(obj) or getattr(obj, some_picks.MISSING, "") for obj in doc.Objects
-        )
+        return bool(_WAITS.of(doc))
     except Exception:
         return False
+
+
+_WAITS = change_log.Chosen(lambda obj: sketch_kept.kept(obj) or getattr(obj, some_picks.MISSING, ""), shapes=False)
 
 
 def go_on_without(doc):

@@ -619,6 +619,58 @@ def joints_of_a_body_that_comes_and_goes():
     check(resting(doc) == [], "Break Link: nothing left to come back", resting(doc))
 
 
+def copies_of_a_jointed_part():
+    """An arm stands on a plate, rigidly joined to its top; a Mirror and a row of copies of the arm. A configuration
+    with a thicker plate lifts the arm, and its copies go along at once (they stayed where they were until something
+    else was computed)."""
+    from fission180 import component_pattern, edit_marker, joints
+
+    joints.own_solver_off()  # (as in Fission itself: red in a fresh profile, where FreeCAD's own solve is still on)
+    doc = App.newDocument("Arms")
+    doc.UndoMode = 1
+    parameters.add_user(doc, "thick", "mm", "5 mm")
+    parts, made = [], []
+    for name, size, place in (("Plate", (60, 20, 5), (0, 0, 0)), ("Arm", (4, 4, 10), (10, 5, 5))):
+        parts.append(components.new_component(doc, name))
+        made.append(components.new_body_in(doc, parts[-1], name + "Body"))
+        box = made[-1].newObject("PartDesign::AdditiveBox", name + "Box")
+        box.Length, box.Width, box.Height = size
+        parts[-1].Placement.Base = V(*place)
+        doc.recompute()
+    plate, arm = parts
+    doc.PlateBox.setExpression("Height", "Parameters.thick")
+    doc.recompute()
+    joints.ground(plate)
+    sides = [joints.Pick(made[1], arm, "Face5"), joints.Pick(made[0], plate, "Face6")]
+    joints.create_joint(doc, "rigid", *[x for side in sides for x in (side, joints.snap_candidates(side)[0])])
+    doc.recompute()
+    lines = {f.Role: f for f in plate.Origin.OriginFeatures}
+    component_pattern.build("mirror", {"pattern_type": "components", "objects": [(arm, "")], "plane": (lines["YZ_Plane"], "")})
+    row = {"pattern_type": "components", "objects": [(arm, "")], "direction": (lines["X_Axis"], ""), "quantity": 3}
+    component_pattern.build("rectangular", dict(row, distance=30.0, distribution="extent"))
+    doc.recompute()
+    conf.create(doc)
+    thick = conf.add_columns(doc, [conf.aspect_for(doc, "parameter", name="thick")])[0]
+    first = rows(doc)[0]["id"]
+    (heavy,) = conf.add_rows(doc)
+    conf.set_cell(doc, heavy, thick, "8 mm")
+
+    def feet():
+        found = [b for b in bodies.present_bodies(doc) if b is not made[0]]
+        return sorted(round(bodies.global_shape(b).BoundBox.ZMin, 6) + 0.0 for b in found)
+
+    check(feet() == [5.0] * 4, "the arm and its three copies stand on the plate", feet())
+    for row, foot in ((heavy, 8.0), (first, 5.0), (heavy, 8.0)):
+        conf.activate(doc, row)
+        check(feet() == [foot] * 4, "the plate %g thick: they all stand on it" % foot, feet())
+        waiting = [o.Name for o in edit_marker._to_compute(doc)]
+        check(not waiting, "and nothing is left to compute", waiting)
+    doc.undo()
+    check(feet() == [5.0] * 4, "Undo: all of them down again", feet())
+    doc.redo()
+    check(feet() == [8.0] * 4, "Redo: and up", feet())
+
+
 def material_of_a_component():
     """A Physical Material column for a component: every body in it, but one with its own column."""
     doc = App.newDocument("Box")
@@ -1247,7 +1299,7 @@ def tabulated():
 
 
 def main():
-    for part in (table_and_sizes, what_fails_is_told_once, each_step_is_looked_at_once, one_object_configured, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, linked_material, material_of_a_component, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
+    for part in (table_and_sizes, what_fails_is_told_once, each_step_is_looked_at_once, one_object_configured, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, copies_of_a_jointed_part, linked_material, material_of_a_component, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
         try:
             part()
         except Exception as exc:

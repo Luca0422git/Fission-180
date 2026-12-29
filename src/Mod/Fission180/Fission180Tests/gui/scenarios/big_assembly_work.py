@@ -24,6 +24,7 @@ import tempfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from PySide import QtCore
 
 from Fission180Tests.gui import harness as h
@@ -304,6 +305,48 @@ def h_pointer():
     h.check("H a move looks at the one sketch that shows", st["sketches"] == 1, st["sketches"])
     sketch_area_pick.update()
     h.check("H a click looks at them all", st["sketches"] == 31, st["sketches"])
+
+    def looked(_what, change=lambda: None, force=True):
+        st["sketches"] = 0
+        change()
+        sketch_area_pick.update(force)
+        return st["sketches"]
+
+    def let_through():
+        """The areas that let a click through, of the sketches that show."""
+        nodes = sketch_area_pick._state["nodes"]
+        return [n for n in shown if not nodes[(doc.Name, n)].pick.style.isIgnored()]
+
+    view = Gui.ActiveDocument.ActiveView
+    camera = view.getCamera()
+    drawn, other = doc.getObject("Drawn07"), doc.getObject("Drawn03")
+    front = sketch_area_pick._state["nodes"][(doc.Name, "Drawn07")].front.translation
+    h.check("H the same click again looks at none", looked("again") == 0, st["sketches"])
+    before = front.getValue()[2]
+    turned = App.Rotation(V(1, 0, 0), 20) * view.getCameraOrientation()
+    looked("another view", lambda: view.setCameraOrientation(turned), force=False)
+    h.check("H a move after a turn of the view looks at the one", st["sketches"] == 1, st["sketches"])
+    n = looked("turned back", lambda: view.setCamera(camera))
+    h.check("H turned back: a click looks at all, and the sketch stands as before",
+            n == 30 and abs(front.getValue()[2] - before) < 1e-9, (n, before, front.getValue()[2]))
+    n = looked("one shows", lambda: setattr(other.ViewObject, "Visibility", True))
+    shown = ["Drawn03", "Drawn07"]
+    h.check("H another one shows: looked at", n == 30 and not let_through(), (n, let_through()))
+    was = sketch_area_pick.mode
+    sketch_area_pick.mode = lambda gdoc=None: sketch_area_pick.OTHER  # (as while a sketch is open)
+    try:
+        n = looked("a sketch open")
+        h.check("H in a sketch: the areas let clicks through", n == 30 and let_through() == shown, (n, let_through()))
+        n = looked("a line drawn", lambda: drawn.addGeometry(Part.LineSegment(V(0, 0, 0), V(5, 0, 0)), False))
+        h.check("H a line drawn: only what it changed is looked at", 1 <= n <= 3, n)
+        n = looked("a third shows", lambda: setattr(doc.getObject("Drawn11").ViewObject, "Visibility", True))
+        shown.append("Drawn11")
+        h.check("H one that shows meanwhile lets clicks through too",
+                1 <= n <= 3 and let_through() == shown, (n, let_through()))
+    finally:
+        sketch_area_pick.mode = was
+    n = looked("closed")
+    h.check("H the sketch closed: the areas take clicks again", n == 30 and not let_through(), (n, let_through()))
     mend()
 
 

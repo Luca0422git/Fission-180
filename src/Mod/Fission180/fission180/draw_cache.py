@@ -25,12 +25,14 @@ Display only: a field of the body's Coin node, nothing of the design.
 
 import FreeCAD as App
 
-from . import doc_epoch, warn
+from . import change_log, doc_epoch, warn
 
 MOST = 400000  # triangles: a bigger body is not kept twice over in the card's memory
 ALL = 400000  # triangles of all bodies on a headset or phone: what comes after so many is not kept
 _STATE = {"on": False, "observer": None, "pending": {}, "armed": False}
 _KEPT = {}  # on a headset or phone: {design: {object: its triangles}} of what is kept
+_UNDONE = object()  # in _STATE["pending"]: an Undo or a Redo, whatever it put back
+_LOOKED = {}  # design -> (change_log.mark, _rules) as all its bodies were last looked at
 
 
 def _coin():
@@ -128,18 +130,58 @@ def drawn(doc, names=None):
     return found
 
 
+def _rules(doc):
+    """What says for all bodies at once whether they are kept: (any of them, the components drawn dimmed)."""
+    from . import component_look, neon_view, section_ui, theme
+
+    allowed = _STATE["on"] and not section_ui.visible_sections(doc)
+    if allowed and theme.is_neon() and neon_view.hologram():
+        allowed = False  # (every body is glass)
+    return allowed, component_look.ghosted(doc)
+
+
+def _undone(doc, names):
+    """`names` and what the Undos and Redos since all bodies were looked at can have reached; None: any body. (All
+    of a large design was looked at after each Ctrl+Z, 2026-12-29.)"""
+    mark, rules = _LOOKED.get(doc.Name, (None, None))
+    reached = change_log.since(doc, mark) if mark is not None and rules == _rules(doc) else None
+    return None if reached is None else (names - {_UNDONE}).union(reached)
+
+
+def _inside(part):
+    """The names of what is in a component and in the components in it."""
+    found, todo = set(), [part]
+    while todo:
+        for obj in getattr(todo.pop(), "Group", ()):
+            if obj.Name not in found:
+                found.add(obj.Name)
+                if obj.TypeId == "App::Part":
+                    todo.append(obj)
+    return found
+
+
+def _look(doc, names):
+    """set_roots for what schedule() noted (None: every body)."""
+    for part in [n for n in names or () if isinstance(n, tuple)]:  # (its eye: the bodies in it show or not)
+        names = names - {part}
+        names |= _inside(doc.getObject(part[0]))
+    whole = names is None or _UNDONE in names  # (all that changed since the last time is looked at)
+    if names is not None and _UNDONE in names:
+        names = _undone(doc, names)
+    if whole:
+        _LOOKED[doc.Name] = change_log.mark(doc), _rules(doc)
+    set_roots(doc, names)
+
+
 def set_roots(doc, names=None):
     """Every shown solid of `doc` (names: of these objects) kept or not, as it is now. Returns how many are kept. Not
     kept: what is see-through (Coin throws its cache away in every frame), and what a Section
     Analysis cuts (a cut depends on the camera: its cache was made afresh for every frame of
     an orbit, slower than none)."""
-    from . import appearance_draw, component_look, neon_view, section_ui, theme
+    from . import appearance_draw
 
     coin = _coin()
-    allowed = _STATE["on"] and not section_ui.visible_sections(doc)
-    if allowed and theme.is_neon() and neon_view.hologram():
-        allowed = False  # (every body is glass)
-    ghosts = component_look.ghosted(doc)
+    allowed, ghosts = _rules(doc)
     room = _room(doc, names is None or not allowed) if _tight() else None  # (a PC has it)
     kept = 0
     for obj in drawn(doc, names):
@@ -166,7 +208,7 @@ def set_roots(doc, names=None):
 
 # -- following the design ------------------------------------------------------------------------
 def schedule(doc, obj=None):
-    """Look at `doc` again a moment later: at every body, or only at what `obj` shows."""
+    """Look at `doc` again a moment later: at every body, or only at what `obj` shows (_UNDONE: what an Undo reached)."""
     if not _STATE["on"]:
         return
     try:
@@ -174,7 +216,8 @@ def schedule(doc, obj=None):
         if obj is None:
             pending[doc.Name] = None
         elif pending.setdefault(doc.Name, set()) is not None:
-            pending[doc.Name].add(obj.Name)
+            inside = obj is not _UNDONE and obj.TypeId == "App::Part"
+            pending[doc.Name].add(obj if obj is _UNDONE else (obj.Name,) if inside else obj.Name)
     except Exception:
         return
     _arm()
@@ -201,7 +244,7 @@ def _run():
             if getattr(doc, "Restoring", False) or doc.Recomputing:
                 schedule(doc)
             else:
-                set_roots(doc, objects)
+                _look(doc, objects)
         except Exception as exc:
             warn("drawing cache: %s" % exc)
 
@@ -209,6 +252,7 @@ def _run():
 class _Watch:
     def slotDeletedDocument(self, doc):
         _KEPT.pop(doc.Name, None)
+        _LOOKED.pop(doc.Name, None)
 
     def slotDeletedObject(self, obj):
         doc = getattr(obj, "Document", None)
@@ -227,10 +271,10 @@ class _Watch:
         schedule(getattr(obj, "Document", None), obj)
 
     def slotUndoDocument(self, doc):
-        schedule(doc)
+        schedule(doc, _UNDONE)
 
     def slotRedoDocument(self, doc):
-        schedule(doc)
+        schedule(doc, _UNDONE)
 
 
 def look_changed(obj):

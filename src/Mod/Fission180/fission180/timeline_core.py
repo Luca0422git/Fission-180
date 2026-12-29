@@ -496,29 +496,64 @@ def _part_pair(first, second):
     return bool(get(first, "name")) and get(second, "component_name") == get(first, "name")
 
 
-def build(features, tips, marker_before=None):
-    """The whole timeline. ``tips``: {body name: tip name or None}; ``marker_before``:
-    the step right after the marker when it stands before a sketch/plane (see above)."""
+class Last:
+    """What build() worked out the last time of one design: most changes move no step, and few steps say anything new
+    (the marker goes to an edited step and back at every dialog)."""
+
+    def __init__(self):
+        self.features = None
+        self.arranged = None  # what _arrange said of them
+        self.items = {}  # step -> (its row of the features, its Item)
+
+
+def _arranged_by(f):
+    """All that _arrange looks at in a row."""
+    return f["name"], f.get("body"), f.get("key"), f.get("created"), f.get("label"), f["type_id"]
+
+
+def _arrange(features):
+    """(which row of `features` stands where, the kinds, which are solid steps, the names' numbers)"""
     rows = merge(features)
+    place = {id(f): i for i, f in enumerate(features)}
     kinds = [classify(f["type_id"]) for f in rows]
     # A step outside any body has no Tip: it never rolls back.
     solid = [is_solid(k) and f.get("body") is not None for f, k in zip(rows, kinds)]
+    return [place[id(f)] for f in rows], kinds, solid, _numbers(rows, kinds)
+
+
+def build(features, tips, marker_before=None, last=None):
+    """The whole timeline. ``tips``: {body name: tip name or None}; ``marker_before``:
+    the step right after the marker when it stands before a sketch/plane (see above); ``last``:
+    the design's Last, to work out only what changed (nobody writes into `features` afterwards)."""
+    was = last.features if last is not None else None
+    if was is None or len(was) != len(features) or any(
+        f is not g and _arranged_by(f) != _arranged_by(g) for f, g in zip(features, was)
+    ):
+        arranged = _arrange(features)
+    else:
+        arranged = last.arranged
+    order, kinds, solid, numbers = arranged
+    rows = [features[i] for i in order]
+    items_before = last.items if last is not None else {}
+    if last is not None:
+        last.features, last.arranged, last.items = features, arranged, {}
     positions = {}
     for f in rows:
-        positions.setdefault(f.get("body"), []).append(f["name"])
+        inside = positions.setdefault(f.get("body"), {})
+        inside.setdefault(f["name"], len(inside))
     active = {}
     for i, f in enumerate(rows):
         if not solid[i]:
             continue
         body = f.get("body")
         tip = tips.get(body, "<none>")
-        seq = positions.get(body, [])
-        if tip == "<none>" or (tip is not None and tip not in seq):
+        inside = positions.get(body, {})
+        if tip == "<none>" or (tip is not None and tip not in inside):
             active[i] = True  # no information: the step is computed
         elif tip is None:
             active[i] = False
         else:
-            active[i] = seq.index(f["name"]) <= seq.index(tip)
+            active[i] = inside[f["name"]] <= inside[tip]
     inactive = [i for i in active if not active[i]]
     marker = min(inactive) if inactive else len(rows)
     if 0 < marker < len(rows) and _part_pair(rows[marker - 1], rows[marker]):
@@ -531,16 +566,9 @@ def build(features, tips, marker_before=None):
         if last_active < k < marker:  # only sketches/planes between: a valid spot
             marker, before = k, marker_before
 
-    numbers = _numbers(rows, kinds)
     items = []
     for i, f in enumerate(rows):
         kind = kinds[i]
-        base = title_base(f["type_id"], kind)
-        title = "%s %d" % (base, numbers[i])
-        label = f.get("label", f["name"])
-        display = title if is_default_label(label, f["name"]) else label
-        if f.get("own_label") and label:
-            display = label  # a component step is called by the component's name
         if solid[i]:
             state = "done" if active[i] else "rolled_back"
         elif f.get("body") is None:
@@ -550,6 +578,19 @@ def build(features, tips, marker_before=None):
             state = "rolled_back" if (f.get("rolls") and i >= marker) else "done"
         else:
             state = "done" if i < marker else "rolled_back"
+        base = title_base(f["type_id"], kind)
+        title = "%s %d" % (base, numbers[i])
+        before_it = items_before.get(f["name"])
+        if before_it is not None and before_it[0] is f:
+            item = before_it[1]
+            if (item.index, item.state, item.title) == (i, state, title):
+                items.append(item)
+                last.items[f["name"]] = before_it
+                continue
+        label = f.get("label", f["name"])
+        display = title if is_default_label(label, f["name"]) else label
+        if f.get("own_label") and label:
+            display = label  # a component step is called by the component's name
         status, message = _status(f)
         items.append(
             Item(
@@ -575,6 +616,8 @@ def build(features, tips, marker_before=None):
                 locked=bool(f.get("locked")),
             )
         )
+        if last is not None:
+            last.items[f["name"]] = f, items[-1]
     return Timeline(tuple(items), marker, dict(tips), before)
 
 

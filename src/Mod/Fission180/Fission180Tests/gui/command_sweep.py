@@ -89,6 +89,9 @@ def build():
 
         design_units.set_units(doc, INCH_SCHEMA)
         k = INCH_SCALE
+    if s.get("design") == "empty top":  # (an assembly: the body at its top is empty, the block is in a component)
+        commands.ensure_body()
+        components.set_active(components.new_component(doc, "Base", None), doc)
     body = commands.ensure_body()
     planes = sketch_ui.origin_planes(body)
     first = sketch_ui.create_sketch(body, (planes["XY_Plane"], ""))
