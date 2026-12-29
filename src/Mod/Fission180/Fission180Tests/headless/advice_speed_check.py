@@ -161,6 +161,42 @@ def _drawn_colours():
     _print(left <= 2 * drawn, "the coil is not meshed finer than it is drawn (%d, %d)" % (left, drawn))
 
 
+def _window_lives(pa, kernel_limit, asked, checks):
+    """The window is there, alive, while it is looked which bodies changed, and its Cancel works then too."""
+
+    class Window:
+        pumps, closed, stop = 0, 0, 99
+
+        def pump(self):
+            self.pumps += 1
+
+        def cancelled(self):
+            return self.pumps >= self.stop
+
+        def close(self):
+            self.closed += 1
+
+    real, made = kernel_limit.window, []
+    kernel_limit.window = lambda words: made.append(Window()) or made[-1]
+    try:
+        pa._outside(asked, checks)
+        _print(made[0].pumps >= len(asked) and made[0].closed == 1, "the window lives while bodies are looked at")
+        Window.stop = 2
+        try:
+            pa._outside(asked, checks)
+            _print(False, "Cancel works then")
+        except pa.AdviceError:
+            _print(made[1].pumps == 2 and made[1].closed == 1, "Cancel works then")
+    finally:
+        kernel_limit.window = real
+    body = asked[0][0].Document.addObject("Part::Feature", "Sized")
+    body.Shape = asked[0][1]
+    first, kept = pa._sizes(body), pa._SIZES[pa._where(body)]
+    _print(pa._sizes(body) == first and pa._SIZES[pa._where(body)] is kept, "a body's sizes are worked out once")
+    body.Shape = asked[1][1]
+    _print(pa._sizes(body) != first and pa._sizes(body)[0] == body.Shape.Volume, "...and anew when it changed")
+
+
 def _outside(pa, rule, pull, checks):
     """Several bodies, checked by other programs while the window lives: the same results, one body of two that are alike
     given out; Cancel says so; a program that gives no answer: checked here."""
@@ -200,6 +236,7 @@ def _outside(pa, rule, pull, checks):
             _print("Cancelled" in str(exc), "Cancel says that nothing was checked")
         kernel_limit.run_all = lambda *_args, **_kw: None
         _print(pa._outside(asked, checks) == {}, "no other program: checked here")
+        _window_lives(pa, kernel_limit, asked, checks)
         pa._KEYS[0] = {}  # (as in measure())
         try:
             one = parts[0]
