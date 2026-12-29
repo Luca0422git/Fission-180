@@ -157,8 +157,30 @@ def stopped(doc, folder):
         export.mesh_of = work
 
 
+def stopped_step(doc, folder):
+    from fission180 import exchange
+
+    _arm, made = _bodies(doc)
+    window = _Window()
+    path = os.path.join(folder, "stopped.step")
+    open_before = set(App.listDocuments())
+    with export.Steps("Exporting") as outer:
+        outer.window = window
+        try:
+            exchange.export_cad(doc, "step", path, "bodies", chosen=made)
+            ok("STEP: Cancel stops it", False)
+        except export.ExportError as exc:
+            ok("STEP: Cancel stops it", "stopped" in str(exc), exc)
+    ok("STEP: it says which body", made[1].Label in window.said[1], window.said)
+    ok("STEP: nothing was written", not os.listdir(folder), os.listdir(folder))
+    ok("STEP: its throw-away document is closed", set(App.listDocuments()) == open_before, App.listDocuments())
+    ok("STEP: the design is the active one", App.ActiveDocument is not None and App.ActiveDocument.Name == doc.Name)
+    exchange.export_cad(doc, "step", path, "bodies", chosen=made)
+    ok("STEP: the next export goes through", os.path.getsize(path) > 0)
+
+
 def main():
-    for part in (check, stopped):
+    for part in (check, stopped, stopped_step):
         doc = App.newDocument("Once")
         try:
             with tempfile.TemporaryDirectory() as folder:

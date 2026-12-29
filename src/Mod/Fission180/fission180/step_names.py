@@ -78,12 +78,22 @@ def _refs(raw):
     return [int(n) for n in re.findall(rb"#(\d+)", raw)]
 
 
-def _entities(data, kind):
-    """{number: what is between the brackets} of the entities of a kind."""
-    found = re.finditer(
-        rb"#(\d+)\s*=\s*" + kind + rb"\s*\(((?:'(?:[^']|'')*'|[^';])*)\)\s*;", data
-    )
-    return {int(m.group(1)): m.group(2) for m in found}
+_KINDS = (  # (what products() reads; a name that is the beginning of another one is told apart by the bracket after it)
+    rb"CLOSED_SHELL", rb"OPEN_SHELL", rb"ORIENTED_CLOSED_SHELL", rb"PRODUCT", rb"PRODUCT_DEFINITION_FORMATION",
+    rb"PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE", rb"PRODUCT_DEFINITION",
+    rb"PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS", rb"PRODUCT_DEFINITION_SHAPE", rb"(?:[A-Z_]*_)?SHAPE_REPRESENTATION",
+    rb"SHAPE_REPRESENTATION_RELATIONSHIP", rb"SHAPE_DEFINITION_REPRESENTATION",
+)  # fmt: skip
+
+
+def _entities(data, *kinds):
+    """{kind: {number: what is between the brackets}} of the entities of these kinds, in one go through the file
+    (which is mostly points and lines)."""
+    found = {}
+    pattern = rb"#(\d+)\s*=\s*(" + b"|".join(kinds) + rb")\s*\(((?:'(?:[^']|'')*'|[^';])*)\)\s*;"
+    for match in re.finditer(pattern, data):
+        found.setdefault(match.group(2), {})[int(match.group(1))] = match.group(3)
+    return found
 
 
 def products(data):
@@ -92,27 +102,30 @@ def products(data):
     solids = {int(m.group(1)): (decode(m.group(2)), m.group(3)) for m in _SOLIDS.finditer(data)}
     if not solids:
         return []
-    shells = {}
-    for number, body in _entities(data, rb"(?:CLOSED|OPEN)_SHELL").items():
-        shells[number] = len(_refs(body))
-    for number, body in _entities(data, rb"ORIENTED_CLOSED_SHELL").items():
+    tables = _entities(data, *_KINDS)
+
+    def of(*kinds):
+        return {number: body for kind in kinds for number, body in tables.get(kind, {}).items()}
+
+    shells = {number: len(_refs(body)) for number, body in of(b"CLOSED_SHELL", b"OPEN_SHELL").items()}
+    for number, body in of(b"ORIENTED_CLOSED_SHELL").items():
         refs = _refs(body)
         if refs:
             shells[number] = shells.get(refs[0], 0)
     names = {}
-    for number, body in _entities(data, rb"PRODUCT").items():
+    for number, body in of(b"PRODUCT").items():
         parts = re.findall(_STRING, body)
         # (its id, its name: some programs fill in only one of them)
         names[number] = decode(parts[1] if len(parts) > 1 and parts[1].strip() else parts[0])
-    formations = _entities(data, rb"PRODUCT_DEFINITION_FORMATION(?:_WITH_SPECIFIED_SOURCE)?")
-    definitions = _entities(data, rb"PRODUCT_DEFINITION(?:_WITH_ASSOCIATED_DOCUMENTS)?")
-    shapes = _entities(data, rb"PRODUCT_DEFINITION_SHAPE")
+    formations = of(b"PRODUCT_DEFINITION_FORMATION", b"PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE")
+    definitions = of(b"PRODUCT_DEFINITION", b"PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS")
+    shapes = of(b"PRODUCT_DEFINITION_SHAPE")
     representations = {
         n: _refs(re.sub(_STRING, b"", body))
-        for n, body in _entities(data, rb"(?:[A-Z_]*_)?SHAPE_REPRESENTATION").items()
+        for n, body in of(*(kind for kind in tables if kind.endswith(b"SHAPE_REPRESENTATION"))).items()
     }
     same = {}  # a representation -> the ones that show the same shape another way
-    for body in _entities(data, rb"SHAPE_REPRESENTATION_RELATIONSHIP").values():
+    for body in of(b"SHAPE_REPRESENTATION_RELATIONSHIP").values():
         pair = _refs(re.sub(_STRING, b"", body))[-2:]
         if len(pair) == 2:
             same.setdefault(pair[0], []).append(pair[1])
@@ -123,7 +136,7 @@ def products(data):
         return refs[0] if refs else None
 
     found = []
-    links = _entities(data, rb"SHAPE_DEFINITION_REPRESENTATION")
+    links = of(b"SHAPE_DEFINITION_REPRESENTATION")
     for number in sorted(links):
         refs = _refs(links[number])
         if len(refs) < 2:
@@ -151,7 +164,7 @@ def products(data):
 def product_names(data):
     """The names of all products of a STEP file's bytes."""
     out = []
-    for body in _entities(data, rb"PRODUCT").values():
+    for body in _entities(data, rb"PRODUCT").get(b"PRODUCT", {}).values():
         parts = re.findall(_STRING, body)
         out += [decode(raw) for raw in parts[:2] if raw.strip()]
     return out
