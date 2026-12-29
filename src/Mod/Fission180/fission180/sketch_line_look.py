@@ -205,8 +205,8 @@ class _Watch:
 
     def slotDeletedObject(self, obj):
         try:
-            gone = (obj.Document.Name, obj.Name)
-            _forget(lambda key: key == gone)
+            for held in _STATE["sensors"].pop((obj.Document.Name, obj.Name), {}).values():
+                _let_go(held)
         except Exception:
             pass
 

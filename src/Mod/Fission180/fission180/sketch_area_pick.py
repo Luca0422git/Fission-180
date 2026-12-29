@@ -37,7 +37,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import sketch_areas_core, warn
+from . import change_log, sketch_areas_core, warn
 from .compat import QtCore, QtWidgets
 
 FRONT = "Fission180SketchFront"  # SoTranslation: the sketch a hair toward the camera
@@ -60,7 +60,9 @@ _state = {
     "face_areas": (),  # the visible sketches with an area only a face's edges bound
     "shown": (None, 0.0, (), None),  # (design, when, the names of the sketches that showed, its last change): _shown
     "zoomed": False,  # (a wheel's update is on its way)
+    "looked": None,  # what every sketch was last looked at for: the same again needs no look (update)
 }
+_SET = change_log.Kept(errors=False)  # sketch -> the mode it is set for, while no view direction counts
 
 
 class _Entry:
@@ -194,7 +196,8 @@ def _remove_nodes():
         except Exception as exc:
             warn("sketch areas: %s" % exc)
     _state["nodes"] = {}
-    _state["sig"] = None
+    _state["sig"] = _state["looked"] = None
+    _SET.forget()
     _AREA_FACES.clear()
 
 
@@ -252,13 +255,30 @@ def update(force=True, pointer=None):
                 direction = None
         through = now == OTHER
         face_areas = []
+        # one click comes by up to ten times (press, release, and each again when a drawing tool sends it on), and
+        # each time every sketch of a big design was asked, 15 ms: once for the same look at the same design is enough
+        doc = gdoc.Document
+        change = change_log.number(doc, errors=False)
+        look = None
+        if change is not None:
+            look = (doc.Name, now, at is not None, change) + tuple(
+                None if v is None else (v.x, v.y, v.z) for v in (direction, camera)
+            )
+            if own is None and look == _state["looked"]:
+                own = _state["face_areas"] if at is not None else ()
+        # with no view direction a sketch is set by the mode alone, until something about it changes
+        still = _SET.values(doc) if own is None and direction is None and at is None else None
+        if own is None and still is None:
+            _SET.forget(doc.Name)
         from pivy import coin  # noqa: F401  (FreeCAD hands out Coin nodes once pivy is loaded)
 
         if own is None:
-            sketches = _shown(gdoc.Document, moment, force)
+            sketches = _shown(doc, moment, force)
         else:
-            sketches = [found for found in map(gdoc.Document.getObject, own) if found is not None]
+            sketches = [found for found in map(doc.getObject, own) if found is not None]
         for sketch in sketches:
+            if still is not None and still.get(sketch.Name) == now:
+                continue
             vobj = sketch.ViewObject
             if vobj is None:
                 continue
@@ -267,6 +287,8 @@ def update(force=True, pointer=None):
             if not force and not vobj.Visibility:
                 continue
             entry = _nodes(sketch, vobj, make=vobj.Visibility)
+            if still is not None:
+                still[sketch.Name] = now
             if entry is None:
                 continue
             shift = 0.0
@@ -296,6 +318,8 @@ def update(force=True, pointer=None):
                 entry.through = through_here
         if at is not None and own is None:
             _state["face_areas"] = face_areas
+        if own is None:
+            _state["looked"] = look if force else None  # (a move sets those that show, for another direction)
     except Exception as exc:
         if not _state["warned"]:
             _state["warned"] = True
@@ -308,13 +332,11 @@ def _shown(doc, moment, force):
     VR every move looks from another direction, so each looked at every sketch again: 6 ms of
     every move in a design of many sketches, and then every seventh of a second."""
     if not force:
-        from . import change_log
-
         name, when, shown, then = _state["shown"]
         change = change_log.number(doc, errors=False)
         if name == doc.Name and (0.0 <= moment - when < FULL_EVERY_S or (change is not None and change == then)):
             return [found for found in map(doc.getObject, shown) if found is not None]
-    sketches = doc.findObjects("Sketcher::SketchObject")
+    sketches = change_log.listed(doc, "sketches", lambda: doc.findObjects("Sketcher::SketchObject"))
     if not force:
         sketches = [sketch for sketch in sketches if sketch.ViewObject is not None and sketch.ViewObject.Visibility]
         _state["shown"] = (doc.Name, moment, tuple(sketch.Name for sketch in sketches), change)
