@@ -16,7 +16,7 @@ import weakref
 
 import FreeCAD as App
 
-from . import busy, contact_boxes, contact_mesh, joints, warn
+from . import busy, contact_boxes, joints, warn
 
 TOUCH = 1e-3  # mm: nearer than this is touching, and touching is allowed
 NEAR_BOX = 0.05  # mm: faces whose boxes are further apart than this never touch
@@ -109,6 +109,8 @@ class _Solid:
     def net(self):
         """Its triangles (contact_mesh.Net), in the part's own frame."""
         if self._net is None:
+            from . import contact_mesh  # (it loads numpy: only when it is needed)
+
             self._net = contact_mesh.Net.read(self.still)
             #: a corner of each of its solids
             self.tips = [tuple(x.Vertexes[0].Point) for x in self.still.Solids if x.Vertexes]
@@ -236,6 +238,8 @@ class Watcher:
 
     def spots(self, pairs, seen, near=NEAR_NET):
         """contact_mesh.spots of some pairs of parts; `seen`: part 2 seen from part 1 of each."""
+        from . import contact_mesh  # (it loads numpy: only when it is needed)
+
         self.read(list(dict.fromkeys(p.Name for pair in pairs for p in pair)))
         out, asked = [None] * len(pairs), []
         for n, ((a, b), m) in enumerate(zip(pairs, seen)):
@@ -254,6 +258,8 @@ class Watcher:
     def sort_out(self, pairs):
         """`counts` for some pairs of a big design, by their triangles: a pair whose faces are deeper
         in each other than triangles can be wrong, or one in the other, was drawn that way."""
+        from . import contact_mesh  # (it loads numpy: only when it is needed)
+
         asked = []
         for pair in pairs:
             if id(pair) not in self.unsure:
