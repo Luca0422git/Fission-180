@@ -26,7 +26,10 @@ app to quit: exit_asked() then says so).
 passthrough: the pretend headset can show the real room (as the Quest's XR_FB_passthrough layer):
 info() then says "passthrough": True (blend "alpha"); False (the default) is a headset without it
 (Monado, Virtual Desktop). A test may change it while VR runs (False: the headset lost its
-cameras). room_shown: what the real module would do at each render(): the room shows (the cameras
+cameras). keep_moving() / hold() / let_go(): as the real module's on a PC with the picture kept moving while
+Fission computes: once that is on, a call that uses OpenGL (DRAWING) outside hold() ... let_go(), or
+one of the two left over, is a problem. keeps=False: a headset where it does not work.
+room_shown: what the real module would do at each render(): the room shows (the cameras
 run) while passthrough and the background's alpha is under 1; room_frames counts those frames.
 """
 
@@ -36,11 +39,16 @@ from fission180 import vr_input
 
 HEAD = (0.0, 1.6, 0.0, 0.0, 0.0, 0.0, 1.0)  # standing, looking straight ahead (-Z)
 HZ = 72.0
+DRAWING = ("start", "wait", "render", "stop")  # the calls that use VR's OpenGL context
 PACE_S = 0.004  # a real wait() blocks until the headset's next frame
 
 
 class FakeXR:
-    def __init__(self, waking=3, head=HEAD, passthrough=False):
+    def __init__(self, waking=3, head=HEAD, passthrough=False, keeps=True):
+        self.keeps = bool(keeps)  # the picture can be kept moving while Fission computes
+        self.keep = False  # ... and is to be (keep_moving())
+        self.marker = None  # ... with this file as its guard
+        self.held = 0  # hold()s not let go of yet
         self.running = False
         self.passthrough = bool(passthrough)  # the headset can show the real room (XR_FB_passthrough)
         self.room_shown = False  # the real room shows now (the cameras run): passthrough, alpha under 1
@@ -73,6 +81,8 @@ class FakeXR:
     def _note(self, name):
         self.calls.append((name, time.monotonic()))
         del self.calls[:-200]
+        if self.keep and name in DRAWING and self.held != 1:
+            self.problems.append("%s() with the turn held %d times" % (name, self.held))
 
     # -- contract C1 ------------------------------------------------------------------------------
     def probe(self):
@@ -149,6 +159,25 @@ class FakeXR:
         self._note("declare_thread")
         self.kinds.append(str(kind))
         return True
+
+    def keep_moving(self, on, marker=""):
+        self._note("keep_moving")
+        self.keep, self.marker = bool(on), str(marker)
+
+    def keeping(self):
+        if not self.running:
+            return {}
+        on = self.keep and self.keeps
+        return {"on": on, "why": "" if on or not self.keep else "a pretend reason", "take_overs": 0, "frames": 0,
+                "hold": True, "head": self.head}
+
+    def hold(self):
+        self.held += 1
+
+    def let_go(self):
+        self.held -= 1
+        if self.held < 0:
+            self.problems.append("let_go() without hold()")
 
     def info(self):
         self._note("info")

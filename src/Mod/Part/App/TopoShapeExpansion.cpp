@@ -102,6 +102,9 @@
 #include "Base/Exception.h"
 #include "Base/Tools.h"
 #include "OCCTProgressIndicator.h"
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include "KernelGuard.h"
 
 #include <App/ElementMap.h>
 #include <App/ElementNamingUtils.h>
@@ -2496,14 +2499,14 @@ TopoShape& TopoShape::makeElementPipeShell(
     }
     else {
 #if OCC_VERSION_HEX >= 0x070600
-        mkPipeShell.Build(OCCTProgressIndicator::getAppIndicator().Start());
+        kernelCall([&] { mkPipeShell.Build(OCCTProgressIndicator::getAppIndicator().Start()); });
 #else
-        mkPipeShell.Build();
+        kernelCall([&] { mkPipeShell.Build(); });
 #endif
     }
 
     if (make_solid == MakeSolid::makeSolid) {
-        mkPipeShell.MakeSolid();
+        kernelCall([&] { mkPipeShell.MakeSolid(); });
     }
 
     return makeElementShape(mkPipeShell, shapes, op);
@@ -2526,15 +2529,17 @@ TopoShape& TopoShape::makeElementOffset(
     }
 
     BRepOffsetAPI_MakeOffsetShape mkOffset;
-    mkOffset.PerformByJoin(
-        shape.getShape(),
-        offset,
-        tol,
-        BRepOffset_Mode(offsetMode),
-        intersection ? Standard_True : Standard_False,
-        selfInter ? Standard_True : Standard_False,
-        GeomAbs_JoinType(join)
-    );
+    kernelCall([&] {
+        mkOffset.PerformByJoin(
+            shape.getShape(),
+            offset,
+            tol,
+            BRepOffset_Mode(offsetMode),
+            intersection ? Standard_True : Standard_False,
+            selfInter ? Standard_True : Standard_False,
+            GeomAbs_JoinType(join)
+        );
+    });
 
     if (!mkOffset.IsDone()) {
         FC_THROWM(Base::CADKernelError, "BRepOffsetAPI_MakeOffsetShape not done");
@@ -2608,9 +2613,9 @@ TopoShape& TopoShape::makeElementOffset(
         aGenerator.AddWire(TopoDS::Wire(originalWire.getShape()));
         aGenerator.AddWire(offsetWire);
 #if OCC_VERSION_HEX >= 0x070600
-        aGenerator.Build(OCCTProgressIndicator::getAppIndicator().Start());
+        kernelCall([&] { aGenerator.Build(OCCTProgressIndicator::getAppIndicator().Start()); });
 #else
-        aGenerator.Build();
+        kernelCall([&] { aGenerator.Build(); });
 #endif
         if (!aGenerator.IsDone()) {
             FC_THROWM(Base::CADKernelError, "ThruSections failed");
@@ -2628,7 +2633,7 @@ TopoShape& TopoShape::makeElementOffset(
     sewTool.Add(shape.getShape());
     sewTool.Add(perimeterCompound.getShape());
     sewTool.Add(res.getShape());
-    sewTool.Perform();  // Perform Sewing
+    kernelCall([&] { sewTool.Perform(); });  // Perform Sewing
 
     TopoDS_Shape outputShape = sewTool.SewedShape();
     if ((outputShape.ShapeType() == TopAbs_SHELL) && (outputShape.Closed())) {
@@ -2864,9 +2869,7 @@ TopoShape& TopoShape::makeElementOffset2D(
                 mkOffset.AddWire(TopoDS::Wire(w.getShape()));
             }
             try {
-#if defined(__GNUC__) && defined(FC_OS_LINUX)
-                Base::SignalException se;
-#endif
+                // FISSION180: without Base::SignalException, which ends the program (core-patches.md #61)
                 mkOffset.Perform(offset);
             }
             catch (Standard_Failure&) {
@@ -3114,16 +3117,18 @@ TopoShape& TopoShape::makeElementThickSolid(
         remFace.Append(face.getShape());
     }
     BRepOffsetAPI_MakeThickSolid mkThick;
-    mkThick.MakeThickSolidByJoin(
-        shape.getShape(),
-        remFace,
-        offset,
-        tol,
-        BRepOffset_Mode(offsetMode),
-        intersection ? Standard_True : Standard_False,
-        selfInter ? Standard_True : Standard_False,
-        GeomAbs_JoinType(join)
-    );
+    kernelCall([&] {
+        mkThick.MakeThickSolidByJoin(
+            shape.getShape(),
+            remFace,
+            offset,
+            tol,
+            BRepOffset_Mode(offsetMode),
+            intersection ? Standard_True : Standard_False,
+            selfInter ? Standard_True : Standard_False,
+            GeomAbs_JoinType(join)
+        );
+    });
     return makeElementShape(mkThick, shape, op);
 }
 
@@ -4136,7 +4141,7 @@ TopoShape& TopoShape::makeElementFillet(
         if (!shape.findShape(edge)) {
             FC_THROWM(Base::CADKernelError, "edge does not belong to the shape");
         }
-        mkFillet.Add(radius1, radius2, TopoDS::Edge(edge));
+        kernelCall([&] { mkFillet.Add(radius1, radius2, TopoDS::Edge(edge)); });
     }
     return makeElementShape(mkFillet, shape, op);
 }
@@ -4232,9 +4237,9 @@ TopoShape& TopoShape::makeElementGeneralFuse(
         mkGFA.SetCheckInverted(Standard_False);
     }
 #if OCC_VERSION_HEX >= 0x070600
-    mkGFA.Build(OCCTProgressIndicator::getAppIndicator().Start());
+    kernelCall([&] { mkGFA.Build(OCCTProgressIndicator::getAppIndicator().Start()); });
 #else
-    mkGFA.Build();
+    kernelCall([&] { mkGFA.Build(); });
 #endif
     if (!mkGFA.IsDone()) {
         FC_THROWM(Base::CADKernelError, "GeneralFuse failed");
@@ -4362,7 +4367,7 @@ TopoShape& TopoShape::makeElementShape(
         shape = static_cast<BRepPrimAPI_MakeHalfSpace&>(mkShape).Solid();
     }
     else {
-        shape = mkShape.Shape();
+        shape = kernelCall([&] { return mkShape.Shape(); });  // (computes it, if it is not yet)
     }
     return makeShapeWithElementMap(shape, MapperMaker(mkShape), shapes, op);
 }
@@ -4459,9 +4464,9 @@ TopoShape& TopoShape::makeElementLoft(
                                                // #edges, orientation, "origin" to match.
 
 #if OCC_VERSION_HEX >= 0x070600
-    aGenerator.Build(OCCTProgressIndicator::getAppIndicator().Start());
+    kernelCall([&] { aGenerator.Build(OCCTProgressIndicator::getAppIndicator().Start()); });
 #else
-    aGenerator.Build();
+    kernelCall([&] { aGenerator.Build(); });
 #endif
     return makeShapeWithElementMap(
         aGenerator.Shape(),
@@ -4646,7 +4651,7 @@ TopoShape& TopoShape::makeElementPrismUntil(
                 );
                 mode = PrismMode::FuseWithBase;
 
-                PrismMaker.Perform(uptoface.getShape());
+                kernelCall([&] { PrismMaker.Perform(uptoface.getShape()); });
 
                 if (!PrismMaker.IsDone() || PrismMaker.Shape().IsNull()) {
                     FC_THROWM(Base::CADKernelError, "BRepFeat_MakePrism: extrusion failed");
@@ -4703,8 +4708,9 @@ TopoShape& TopoShape::makeElementRevolve(
         }
         base = base.makeElementFace(nullptr, face_maker, nullptr);
     }
-    BRepPrimAPI_MakeRevol mkRevol(base.getShape(), axis, d);
-    return makeElementShape(mkRevol, base, op);
+    std::optional<BRepPrimAPI_MakeRevol> mkRevol;
+    kernelCall([&] { mkRevol.emplace(base.getShape(), axis, d); });
+    return makeElementShape(*mkRevol, base, op);
 }
 
 TopoShape& TopoShape::makeElementRevolution(
@@ -4739,7 +4745,7 @@ TopoShape& TopoShape::makeElementRevolution(
     BRepFeat_MakeRevol mkRevol;
     for (TopExp_Explorer xp(profile, TopAbs_FACE); xp.More(); xp.Next()) {
         mkRevol.Init(base.getShape(), xp.Current(), supportface, axis, static_cast<int>(Mode), Modify);
-        mkRevol.Perform(uptoface);
+        kernelCall([&] { mkRevol.Perform(uptoface); });
         if (!mkRevol.IsDone()) {
             throw Base::RuntimeError("Revolution: Up to face: Could not revolve the sketch!");
         }
@@ -4778,7 +4784,9 @@ TopoShape& TopoShape::makeElementDraft(
         done = true;
         for (auto it = faces.begin(); it != faces.end(); ++it) {
             // TODO: What is the flag for?
-            mkDraft.Add(TopoDS::Face(it->getShape()), pullDirection, angle, neutralPlane);
+            kernelCall([&] {
+                mkDraft.Add(TopoDS::Face(it->getShape()), pullDirection, angle, neutralPlane);
+            });
             if (!mkDraft.AddDone()) {
                 // Note: the function ProblematicShape returns the face on which the error occurred
                 // Note: mkDraft.Remove() stumbles on a bug in Draft_Modification::Remove() and is
@@ -4795,9 +4803,9 @@ TopoShape& TopoShape::makeElementDraft(
     } while (retry && !done);
 
 #if OCC_VERSION_HEX >= 0x070600
-    mkDraft.Build(OCCTProgressIndicator::getAppIndicator().Start());
+    kernelCall([&] { mkDraft.Build(OCCTProgressIndicator::getAppIndicator().Start()); });
 #else
-    mkDraft.Build();
+    kernelCall([&] { mkDraft.Build(); });
 #endif
     return makeElementShape(mkDraft, shape, op);
 }
@@ -4916,7 +4924,9 @@ TopoShape& TopoShape::makeElementRefine(const TopoShape& shape, const char* op, 
     }
     bool closed = shape.isClosed();
     try {
-        MyRefineMaker mkRefine(shape.getShape());
+        std::optional<MyRefineMaker> refined;
+        kernelCall([&] { refined.emplace(shape.getShape()); });
+        MyRefineMaker& mkRefine = *refined;
         GenericShapeMapper mapper;
         mkRefine.populate(mapper);
         mapper.init(shape, mkRefine.Shape());
@@ -5941,8 +5951,9 @@ TopoShape& TopoShape::makeElementBoolean(
         if (shapes[0].getShape().ShapeType() != TopAbs_WIRE) {
             FC_THROWM(Base::CADKernelError, "Spine shape is not a wire");
         }
-        BRepOffsetAPI_MakePipe mkPipe(TopoDS::Wire(shapes[0].getShape()), shapes[1].getShape());
-        return makeElementShape(mkPipe, shapes, op);
+        std::optional<BRepOffsetAPI_MakePipe> mkPipe;
+        kernelCall([&] { mkPipe.emplace(TopoDS::Wire(shapes[0].getShape()), shapes[1].getShape()); });
+        return makeElementShape(*mkPipe, shapes, op);
     }
 
     if (strcmp(maker, Part::OpCodes::Shell) == 0) {
@@ -6076,9 +6087,9 @@ TopoShape& TopoShape::makeElementBoolean(
         FCBRepAlgoAPIHelper::setAutoFuzzy(mk.get());
     }
 #if OCC_VERSION_HEX >= 0x070600
-    mk->Build(OCCTProgressIndicator::getAppIndicator().Start());
+    kernelCall([&] { mk->Build(OCCTProgressIndicator::getAppIndicator().Start()); });
 #else
-    mk->Build();
+    kernelCall([&] { mk->Build(); });
 #endif
     if (OCCTProgressIndicator::getAppIndicator().UserBreak()) {
         FC_THROWM(Base::CADKernelError, "User aborted");

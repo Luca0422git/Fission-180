@@ -33,6 +33,9 @@
 
 #include "FeatureChamfer.h"
 #include "TopoShapeOpCode.h"
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include "KernelGuard.h"
 
 
 using namespace Part;
@@ -103,7 +106,7 @@ App::DocumentObjectExecReturn* Chamfer::execute()
         }
         Edges.setValues(edges);
 
-        TopoDS_Shape shape = mkChamfer.Shape();
+        TopoDS_Shape shape = kernelCall([&] { return mkChamfer.Shape(); });
         if (shape.IsNull()) {
             return new App::DocumentObjectExecReturn("Resulting shape is null");
         }

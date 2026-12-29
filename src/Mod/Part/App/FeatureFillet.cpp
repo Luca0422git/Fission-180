@@ -37,6 +37,9 @@
 
 #include "FeatureFillet.h"
 #include "TopoShapeOpCode.h"
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include "KernelGuard.h"
 
 
 using namespace Part;
@@ -54,9 +57,7 @@ App::DocumentObjectExecReturn* Fillet::execute()
 
 
     try {
-#if defined(__GNUC__) && defined(FC_OS_LINUX)
-        Base::SignalException se;
-#endif
+        // FISSION180: without Base::SignalException, which ends the program (core-patches.md #61)
         TopoShape baseTopoShape
             = Feature::getTopoShape(link, ShapeOption::ResolveLink | ShapeOption::Transform);
         auto baseShape = baseTopoShape.getShape();
@@ -105,7 +106,7 @@ App::DocumentObjectExecReturn* Fillet::execute()
 
             double radius1 = info.radius1;
             double radius2 = info.radius2;
-            mkFillet.Add(radius1, radius2, TopoDS::Edge(edge));
+            kernelCall([&] { mkFillet.Add(radius1, radius2, TopoDS::Edge(edge)); });
         }
 
         if (!fullErrMsg.empty()) {
@@ -113,7 +114,7 @@ App::DocumentObjectExecReturn* Fillet::execute()
         }
         Edges.setValues(edges);
 
-        TopoDS_Shape shape = mkFillet.Shape();
+        TopoDS_Shape shape = kernelCall([&] { return mkFillet.Shape(); });
         if (shape.IsNull()) {
             return new App::DocumentObjectExecReturn("Resulting shape is null");
         }

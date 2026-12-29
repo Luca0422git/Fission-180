@@ -181,11 +181,11 @@ void sendHeldDrawing()
     gl4es_pre_swap();
 }
 
-void RealGles::invalidateDepthStencil() const
+void RealGles::invalidateDepthStencil(bool depthToo) const
 {
     if (invalidateFramebuffer != nullptr) {
-        const GLenumR attachments[2] = {kDepthAttachment, kStencilAttachment};
-        invalidateFramebuffer(kFramebuffer, 2, attachments);
+        const GLenumR attachments[2] = {kStencilAttachment, kDepthAttachment};
+        invalidateFramebuffer(kFramebuffer, depthToo ? 2 : 1, attachments);
     }
 }
 

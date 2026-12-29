@@ -583,6 +583,9 @@ SET(Part_SRCS
     TopoShapeMapper.h
     TopoShapeMapper.cpp
     TopoShapeOpCode.h
+    # FISSION180: a crash inside OpenCASCADE is a failed step (docs/fission180/core-patches.md #61)
+    KernelGuard.cpp
+    KernelGuard.h
     edgecluster.cpp
     edgecluster.h
     MeasureClient.cpp
@@ -611,6 +614,8 @@ if(FREECAD_USE_PCH)
             $<$<COMPILE_LANGUAGE:CXX>:"${CMAKE_CURRENT_LIST_DIR}/PreCompiled.h">
     )
 endif(FREECAD_USE_PCH)
+# FISSION180: this file defines OCC_CONVERT_SIGNALS before OpenCASCADE's headers
+set_source_files_properties(KernelGuard.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # Suppress some very long Eigen3 warnings of older versions
 if(EIGEN3_NO_DEPRECATED_COPY)
