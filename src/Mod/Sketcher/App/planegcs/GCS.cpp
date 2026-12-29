@@ -4887,7 +4887,9 @@ int System::diagnose(Algorithm alg)
 
         int rank = 0;  // rank is not cheap to retrieve from qrJT in DenseQR
         Eigen::MatrixXd R;
-        Eigen::FullPivHouseholderQR<Eigen::MatrixXd> qrJT;
+        // FISSION180: the same decomposition without calculating with all the zeros
+        // (docs/fission180/core-patches.md #40)
+        DenseQR qrJT;
         // Here we give the system the possibility to run the two QR decompositions in parallel,
         // depending on the load of the system so we are using the default std::launch::async |
         // std::launch::deferred policy, as nobody better than the system nows if it can run the
@@ -4900,12 +4902,13 @@ int System::diagnose(Algorithm alg)
         //
         // identifyDependentParametersDenseQR(J, jacobianconstraintmap, pdiagnoselist, true)
         //
+        // FISSION180: by reference, not a copy of the matrix for it: nothing changes them before the wait()
         auto fut = std::async(
             &System::identifyDependentParametersDenseQR,
             this,
-            J,
-            jacobianconstraintmap,
-            pdiagnoselist,
+            std::cref(J),
+            std::cref(jacobianconstraintmap),
+            std::cref(pdiagnoselist),
             true
         );
 
@@ -5041,7 +5044,7 @@ int System::diagnose(Algorithm alg)
 void System::makeDenseQRDecomposition(
     const Eigen::MatrixXd& J,
     const std::map<int, int>& jacobianconstraintmap,
-    Eigen::FullPivHouseholderQR<Eigen::MatrixXd>& qrJT,
+    DenseQR& qrJT,
     int& rank,
     Eigen::MatrixXd& R,
     bool transposeJ,
@@ -5067,33 +5070,38 @@ void System::makeDenseQRDecomposition(
     int colsNum = 0;
 
     if (J.rows() > 0) {
-        Eigen::MatrixXd JG;
-        if (transposeJ) {
-            JG = J.topRows(jacobianconstraintmap.size()).transpose();
-        }
-        else {
-            JG = J.topRows(jacobianconstraintmap.size());
-        }
+        // FISSION180: the used rows are handed on as they are, without a copy of the matrix (or of its
+        // transpose) before the decomposition makes its own (docs/fission180/core-patches.md #40)
+        const auto JG = J.topRows(jacobianconstraintmap.size());
 
         if (JG.rows() > 0 && JG.cols() > 0) {
 
-            qrJT.compute(JG);
+            if (transposeJ) {
+                qrJT.compute(JG.transpose());
+            }
+            else {
+                qrJT.compute(JG);
+            }
 
             rowsNum = qrJT.rows();
             colsNum = qrJT.cols();
             qrJT.setThreshold(qrpivotThreshold);
             rank = qrJT.rank();
 
+#ifdef _GCS_DEBUG_SOLVER_JACOBIAN_QR_DECOMPOSITION_TRIANGULAR_MATRIX
             if (colsNum >= rowsNum) {
                 R = qrJT.matrixQR().triangularView<Eigen::Upper>();
             }
             else {
                 R = qrJT.matrixQR().topRows(colsNum).triangularView<Eigen::Upper>();
             }
+#else
+            R = qrJT.matrixR();
+#endif
         }
         else {
-            rowsNum = JG.rows();
-            colsNum = JG.cols();
+            rowsNum = transposeJ ? JG.cols() : JG.rows();
+            colsNum = transposeJ ? JG.rows() : JG.cols();
         }
 
 #ifdef _GCS_DEBUG_SOLVER_JACOBIAN_QR_DECOMPOSITION_TRIANGULAR_MATRIX
@@ -5222,7 +5230,7 @@ void System::identifyDependentParametersDenseQR(
     bool silent
 )
 {
-    Eigen::FullPivHouseholderQR<Eigen::MatrixXd> qrJ;
+    DenseQR qrJ;
     Eigen::MatrixXd Rparams;
 
     int rank;
@@ -5406,17 +5414,40 @@ void System::identifyDependentGeometryParametersInTransposedJacobianDenseQRDecom
 
 void System::eliminateNonZerosOverPivotInUpperTriangularMatrix(Eigen::MatrixXd& R, int rank)
 {
+    // FISSION180: this went through whole rows of the matrix, which lie scattered in memory and are
+    // nearly all zeros. The same subtractions, only where there is something to subtract
+    // (docs/fission180/core-patches.md #40).
+    NonZeros inRow;
+    inRow.resize(rank, R.cols());
+    for (Eigen::Index col = 0; col < R.cols(); col++) {
+        for (Eigen::Index row = 0; row < rank; row++) {
+            if (R(row, col) != 0) {
+                inRow.set(row, col);
+            }
+        }
+    }
+    std::vector<std::pair<int, double>> rows;  // above the pivot, and how much of the pivot's row to take
     for (int i = 1; i < rank; i++) {
         // eliminate non zeros above pivot
         assert(R(i, i) != 0);
+        rows.clear();
         for (int row = 0; row < i; row++) {
             if (R(row, i) != 0) {
-                double coef = R(row, i) / R(i, i);
-                R.block(row, i + 1, 1, R.cols() - i - 1) -= coef
-                    * R.block(i, i + 1, 1, R.cols() - i - 1);
+                rows.emplace_back(row, R(row, i) / R(i, i));
                 R(row, i) = 0;
+                inRow.merge(inRow.at(row), i);
             }
         }
+        if (rows.empty()) {
+            continue;
+        }
+        inRow.each(i, [&](Eigen::Index col) {
+            if (col > i) {
+                for (const auto& row : rows) {
+                    R(row.first, col) -= row.second * R(i, col);
+                }
+            }
+        });
     }
 }
 
