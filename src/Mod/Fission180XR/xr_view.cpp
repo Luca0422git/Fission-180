@@ -8,6 +8,10 @@
 //   (Python changes its room: the design, menus, the laser, from what wait() read)
 //   render() both eyes drawn by Coin from Python's room, then xrEndFrame.
 //
+// While the thread that calls these stays away (Fission computes), a second thread shows frames of its
+// own: the last picture in 3D from where the head is now ("the keeper", below; xr_turn.h: whose turn
+// it is, xr_still.h: the picture).
+//
 // Android (the Quest, Meta's OpenXR runtime): the same, with what only Android needs inside
 // "#if defined(__ANDROID__)" (the desktop code is unchanged): Khronos' Android loader, OpenGL ES
 // through EGL in VR's own context, gl4es in between, OpenXR's pictures attached with the real
@@ -18,6 +22,8 @@
 
 #include "xr_view.h"
 #include "xr_android.h"  // (Android only; empty elsewhere)
+#include "xr_still.h"
+#include "xr_turn.h"
 
 #include <Inventor/SbViewportRegion.h>
 #include <Inventor/actions/SoGLRenderAction.h>
@@ -30,12 +36,21 @@
 #include <cstring>
 #include <exception>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <utility>
 #include <vector>
 
+#if defined(_WIN32)
+#include <io.h>  // _commit()
+#else
+#include <unistd.h>  // fsync(), gettid()
+#endif
+#if defined(__ANDROID__) || defined(__linux__)
+#include <pthread.h>  // pthread_setname_np()
+#endif
 #if defined(__ANDROID__)
-#include <unistd.h>  // gettid()
+#include <sys/resource.h>  // setpriority()
 #endif
 
 namespace Fission180XR
@@ -181,6 +196,94 @@ struct ImageHold
     XrSwapchain swapchain;
 };
 
+// -- VR's OpenGL context for the keeper -------------------------------------------------------------
+// The very context the session was made with: OpenXR wants its pictures drawn in that one, and it may
+// be current in one thread at a time (whoever has the turn).
+class KeeperGl
+{
+public:
+    // The context current now (the calling thread's) is VR's.
+    bool capture()
+    {
+#if defined(__ANDROID__)
+        return Android::glStarted();
+#elif defined(_WIN32)
+        _dc = wglGetCurrentDC();
+        _context = wglGetCurrentContext();
+        return _dc != nullptr && _context != nullptr;
+#else
+        _display = glXGetCurrentDisplay();
+        _drawable = glXGetCurrentDrawable();
+        _context = glXGetCurrentContext();
+        return _display != nullptr && _context != nullptr;
+#endif
+    }
+    bool makeCurrent()
+    {
+#if defined(__ANDROID__)
+        _scope = std::make_unique<Android::GlScope>();
+        if (eglGetCurrentContext() != Android::context()) {
+            _scope.reset();
+            return false;
+        }
+        return true;
+#elif defined(_WIN32)
+        return wglMakeCurrent(_dc, _context) == TRUE;
+#else
+        return glXMakeCurrent(_display, _drawable, _context) == True;
+#endif
+    }
+    void release()
+    {
+#if defined(__ANDROID__)
+        _scope.reset();
+#elif defined(_WIN32)
+        wglMakeCurrent(nullptr, nullptr);
+#else
+        glXMakeCurrent(_display, None, nullptr);
+#endif
+    }
+    // VR's context is current in the calling thread (then no other thread may have it). On the Quest
+    // never outside this module's own calls: the context is its own (xr_android.h GlScope).
+    bool isCurrentHere() const
+    {
+#if defined(__ANDROID__)
+        return false;
+#elif defined(_WIN32)
+        return _context != nullptr && wglGetCurrentContext() == _context;
+#else
+        return _context != nullptr && glXGetCurrentContext() == _context;
+#endif
+    }
+    static void* lookup(const char* name)
+    {
+#if defined(__ANDROID__)
+        return Android::RealGles::lookup(name);  // (the real OpenGL ES, never gl4es)
+#elif defined(_WIN32)
+        void* p = GLFunctions::get(name);
+        if (p == nullptr) {  // (OpenGL 1.1's own: only in the library itself)
+            static HMODULE library = GetModuleHandleA("opengl32.dll");
+            p = library != nullptr ? reinterpret_cast<void*>(GetProcAddress(library, name)) : nullptr;
+        }
+        return p;
+#else
+        return GLFunctions::get(name);
+#endif
+    }
+
+private:
+#if defined(__ANDROID__)
+    std::unique_ptr<Android::GlScope> _scope;
+#elif defined(_WIN32)
+    HDC _dc = nullptr;
+    HGLRC _context = nullptr;
+#else
+    Display* _display = nullptr;
+    GLXDrawable _drawable = 0;
+    GLXContext _context = nullptr;
+#endif
+};
+
 // -- the session ---------------------------------------------------------------------------------
 struct EyeTarget
 {
@@ -193,6 +296,7 @@ struct EyeTarget
 #endif
     GLuint framebuffer = 0;
     GLuint depth = 0;
+    Gl3::Uint depthPicture = 0;  // the depth as a texture instead: the kept picture reads it
 };
 
 class Session
@@ -203,7 +307,8 @@ public:
         destroy();
     }
 
-    bool create(SoNode* room, unsigned int cacheContext, double resolutionScale, std::string& message);
+    bool create(SoNode* room, unsigned int cacheContext, double resolutionScale, const std::string* keepMarker,
+                std::string& message);
     bool wait(FrameInput& frame, bool& begun, std::string& message);
     bool render(std::string& message);
     bool haptic(int hand, double seconds, double amplitude);
@@ -213,6 +318,14 @@ public:
     void destroy();
     std::string status() const;
     bool snapshot(const std::string& path, std::string& message);
+
+    // The keeper: a second thread that keeps the picture moving. All of it belongs to who has the turn.
+    Turn turn;
+    KeeperGl keeperGl;
+    bool startKeeper();
+    void switchKeeping(bool on);
+    void keeping(KeepingInfo& out) const;
+    void takeNote(std::string& message);  // what the keeper has to say, once (to an empty message)
 
     bool over = false;
     // the runtime asked the app to quit (OpenXR's EXITING: on the Quest, Quit from Meta's menu),
@@ -244,6 +357,22 @@ private:
     bool drawEyes(XrCompositionLayerProjectionView projected[2]);
     void renderEye(int eye, const XrView& view, uint32_t imageIndex);
     bool endFrame(const XrCompositionLayerProjectionView* projected, std::string& message);
+    bool beginFrame(std::string& message);
+    bool locateEyes(XrTime time, XrView views[2]) const;
+    bool acquire(int eye, uint32_t& index);
+    void projectedFrom(int eye, const XrView& view, XrCompositionLayerProjectionView& out) const;
+
+    void prepareKeeping(const std::string& marker);
+    void dropKeeping(const std::string& why);
+    bool createDepthPicture(EyeTarget& t);
+    Turn::Ms keepPatience() const;
+    bool keepTakeOver();
+    Turn::Ms keepFrame();
+    bool keepOneFrame(Turn::Ms& pause, std::string& why);
+    bool keepTakePicture(std::string& why);
+    bool keepDraw(const XrView views[2], std::string& why);
+    void keepGiveBack();
+    void mark(bool there);
 #if defined(__ANDROID__)
     void createPassthrough();
     void destroyPassthrough();
@@ -349,6 +478,42 @@ private:
     bool _wantSnapshot = false;
     int _shotW = 0, _shotH = 0;
     std::vector<unsigned char> _shot;
+
+    // the last picture of both eyes, as Python's room was drawn
+    struct Drawn
+    {
+        bool valid = false;
+        long long number = 0;
+        uint32_t index[2] = {0, 0};
+        XrView views[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
+        float clear[4] = {0, 0, 0, 1};
+    };
+    Drawn _drawn;
+    // what the headset shows: both eyes' newest pictures (Python's or the keeper's)
+    XrCompositionLayerProjectionView _shown[2] = {{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW},
+                                                  {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}};
+    bool _shownValid = false;
+
+    // the keeper
+    bool _keep = false;              // it may take over (false for good after a failure)
+    std::string _keepWhyNot;         // why it does not any more
+    std::string _note;               // said with the next wait()
+    std::string _overMessage;        // why the session ended, when the keeper saw it
+    std::string _marker;             // a file that is there while something untried is done (mark())
+    bool _marked = false, _proved = false;
+    Still::Picture _still;
+    Still::Sign _sign;
+    long long _stillNumber = -1;     // which drawn picture it holds
+    std::unique_ptr<Gl3::StateKeeper> _glState;
+    bool _keepGl = false;            // VR's context is current on the keeper's thread
+    bool _frameTaken = false;        // it ended the frame Python had begun
+    Turn::Clock::time_point _keepSince, _keepUntil;
+    XrTime _keepTime = 0;
+    long long _takeOvers = 0, _framesKept = 0, _framesThisTime = 0;
+    Pose _keptHead;                  // where the head was in its last frame
+#if defined(__ANDROID__)
+    bool _keepDeclared = false;
+#endif
 };
 
 bool Session::createInstance(std::string& message)
@@ -721,6 +886,9 @@ bool Session::createSwapchains(double resolutionScale, std::string& message)
         _gl.bindRenderbuffer(GL_RENDERBUFFER, t.depth);
         _gl.renderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, t.width, t.height);
         _gl.bindRenderbuffer(GL_RENDERBUFFER, 0);
+        if (_keep && !createDepthPicture(t)) {
+            dropKeeping("no depth picture");
+        }
 #if defined(__ANDROID__)
         // (the depth / stencil buffer attached once, through gl4es, which tracks this framebuffer
         //  (gl4es attaches it as depth and as stencil: OpenGL ES 2 has no combined attachment);
@@ -1081,15 +1249,21 @@ void Session::buildEyeRoot(SoNode* room)
     _render->setTransparencyType(SoGLRenderAction::SORTED_OBJECT_BLEND);
 }
 
-bool Session::create(SoNode* room, unsigned int cacheContext, double resolutionScale, std::string& message)
+bool Session::create(SoNode* room, unsigned int cacheContext, double resolutionScale, const std::string* keepMarker,
+                     std::string& message)
 {
     _cacheContext = cacheContext;
     if (!_gl.load()) {
         message = "the 3D view's OpenGL has no framebuffer objects (OpenGL 3.0 needed)";
         return false;
     }
-    if (!createInstance(message) || !createSession(message) || !createSpaces(message)
-        || !createSwapchains(resolutionScale, message) || !createActions(message)) {
+    if (!createInstance(message) || !createSession(message) || !createSpaces(message)) {
+        return false;
+    }
+    if (keepMarker != nullptr) {
+        prepareKeeping(*keepMarker);
+    }
+    if (!createSwapchains(resolutionScale, message) || !createActions(message)) {
         return false;
     }
     createHandTrackers();
@@ -1120,6 +1294,10 @@ bool Session::create(SoNode* room, unsigned int cacheContext, double resolutionS
     if (!_bindingProblems.empty()) {
         s << "; controller bindings refused: " << _bindingProblems;
     }
+    if (_keep) {
+        s << "; the picture is kept moving while Fission computes";
+    }
+    mark(false);
     message = s.str();
 #if defined(__ANDROID__)
     Android::log("%s", message.c_str());
@@ -1200,7 +1378,9 @@ void Session::handleEvents(std::string& message)
             else if (_state == XR_SESSION_STATE_STOPPING) {
                 xrEndSession(_session);
                 _sessionRunning = false;
-#if defined(__ANDROID__)
+#if defined(FISSION180_XR_TEST_PAUSES)
+                // (tests/keeper_check.cpp: as on the Quest, below)
+#elif defined(__ANDROID__)
                 // (the Quest: Fission was paused (the headset taken off, Meta's menu). The session
                 //  goes on: READY begins it again, and wait() gives no frames meanwhile. Only
                 //  EXITING and LOSS_PENDING end VR.)
@@ -1381,9 +1561,10 @@ bool Session::wait(FrameInput& frame, bool& begun, std::string& message)
     begun = false;
     frame = FrameInput();
     if (over) {
-        message = "the VR session has ended";
+        message = _overMessage.empty() ? "the VR session has ended" : _overMessage;
         return false;
     }
+    _frameTaken = false;
     // A frame begun by the last wait() that was never rendered (Python skipped render()): end
     // it now, without pictures, or the runtime would refuse the next one.
     if (_frameBegun && !endFrame(nullptr, message)) {
@@ -1396,31 +1577,12 @@ bool Session::wait(FrameInput& frame, bool& begun, std::string& message)
     if (!_sessionRunning) {
         return true;  // waiting for the headset (READY comes when it is put on / connected)
     }
-    XrFrameState state {XR_TYPE_FRAME_STATE};
-    XrResult r = xrWaitFrame(_session, nullptr, &state);
-    if (XR_FAILED(r)) {
-        message = "xrWaitFrame failed: " + resultText(_instance, r);
+    if (!beginFrame(message)) {
         over = true;
         return false;
     }
-    r = xrBeginFrame(_session, nullptr);
-    if (XR_FAILED(r)) {
-        message = "xrBeginFrame failed: " + resultText(_instance, r);
-        over = true;
-        return false;
-    }
-    _frameBegun = true;
     begun = true;
-    _frameState = state;
-    _viewsValid = false;
-
-    // Late: this frame is shown more than one headset frame after the last one, so the headset
-    // showed an old picture again in between (Fission was too slow for its moment).
-    if (_lastDisplayTime != 0 && state.predictedDisplayPeriod > 0
-        && state.predictedDisplayTime - _lastDisplayTime > state.predictedDisplayPeriod * 3 / 2) {
-        ++_framesLate;
-    }
-    _lastDisplayTime = state.predictedDisplayTime;
+    const XrFrameState& state = _frameState;
 
     // Every input, where it will be when this frame's pictures are shown.
     XrActiveActionSet active {_actionSet, XR_NULL_PATH};
@@ -1438,19 +1600,53 @@ bool Session::wait(FrameInput& frame, bool& begun, std::string& message)
         readJoints(hand, time, frame.hands[hand]);
     }
 
-    // The eyes, for render().
+    _viewsValid = locateEyes(time, _views);  // (for render())
+    return true;
+}
+
+// Waits for the headset's next frame and begins it (_frameState). False with why: the session is no
+// use any more.
+bool Session::beginFrame(std::string& message)
+{
+    XrFrameState state {XR_TYPE_FRAME_STATE};
+    XrResult r = xrWaitFrame(_session, nullptr, &state);
+    if (XR_FAILED(r)) {
+        message = "xrWaitFrame failed: " + resultText(_instance, r);
+        return false;
+    }
+    r = xrBeginFrame(_session, nullptr);
+    if (XR_FAILED(r)) {
+        message = "xrBeginFrame failed: " + resultText(_instance, r);
+        return false;
+    }
+    _frameBegun = true;
+    _frameState = state;
+    _viewsValid = false;
+
+    // Late: this frame is shown more than one headset frame after the last one, so the headset
+    // showed an old picture again in between (Fission was too slow for its moment).
+    if (_lastDisplayTime != 0 && state.predictedDisplayPeriod > 0
+        && state.predictedDisplayTime - _lastDisplayTime > state.predictedDisplayPeriod * 3 / 2) {
+        ++_framesLate;
+    }
+    _lastDisplayTime = state.predictedDisplayTime;
+    return true;
+}
+
+// Where both eyes are in the room at time; false when the headset does not know.
+bool Session::locateEyes(XrTime time, XrView views[2]) const
+{
     XrViewLocateInfo where {XR_TYPE_VIEW_LOCATE_INFO};
     where.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
     where.displayTime = time;
     where.space = _world;
     XrViewState viewState {XR_TYPE_VIEW_STATE};
-    _views[0] = {XR_TYPE_VIEW};
-    _views[1] = {XR_TYPE_VIEW};
+    views[0] = {XR_TYPE_VIEW};
+    views[1] = {XR_TYPE_VIEW};
     uint32_t viewCount = 0;
-    r = xrLocateViews(_session, &where, &viewState, 2, &viewCount, _views);
-    _viewsValid = XR_SUCCEEDED(r) && viewCount == 2 && (viewState.viewStateFlags & XR_VIEW_STATE_POSITION_VALID_BIT)
+    const XrResult r = xrLocateViews(_session, &where, &viewState, 2, &viewCount, views);
+    return XR_SUCCEEDED(r) && viewCount == 2 && (viewState.viewStateFlags & XR_VIEW_STATE_POSITION_VALID_BIT)
         && (viewState.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT);
-    return true;
 }
 
 void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
@@ -1468,12 +1664,35 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
     Android::RealGles& gles = Android::real();
     gles.framebufferTexture2D(Android::kFramebuffer, Android::kColorAttachment0, Android::kTexture2D,
                               t.images[imageIndex].image, 0);
+    if (t.depthPicture != 0) {
+        // (the depth as a texture over gl4es' own buffer, behind its back like the picture; refused:
+        //  that buffer again, and no kept picture)
+        const Gl3::Functions& g3 = _still.gl();
+        g3.framebufferTexture2D(Gl3::kFramebuffer, Gl3::kDepthStencilAttachment, Gl3::kTexture2D, t.depthPicture, 0);
+        if (g3.checkFramebufferStatus(Gl3::kFramebuffer) != Gl3::kFramebufferComplete) {
+            g3.framebufferTexture2D(Gl3::kFramebuffer, Gl3::kDepthStencilAttachment, Gl3::kTexture2D, 0, 0);
+            g3.framebufferRenderbuffer(Gl3::kFramebuffer, Gl3::kDepthStencilAttachment, Gl3::kRenderbuffer, t.depth);
+            g3.deleteTextures(1, &t.depthPicture);
+            t.depthPicture = 0;
+            dropKeeping("the headset's pictures cannot be drawn with a depth picture");
+        }
+    }
     if (_srgbEncodingOff) {
         gles.disable(Android::kFramebufferSrgb);
     }
 #else
     _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.images[imageIndex].image, 0);
-    _gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, t.depth);
+    if (t.depthPicture != 0) {
+        _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, t.depthPicture, 0);
+        if (_gl.checkFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            _still.gl().deleteTextures(1, &t.depthPicture);
+            t.depthPicture = 0;
+            dropKeeping("the headset's pictures cannot be drawn with a depth picture");
+        }
+    }
+    if (t.depthPicture == 0) {
+        _gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, t.depth);
+    }
 #endif
     try {
 #if defined(__ANDROID__)
@@ -1499,9 +1718,15 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
                 // already multiplied by their alpha.
                 float a = background[3];
                 glClearColor(background[0] * a, background[1] * a, background[2] * a, a);
+                for (int i = 0; i < 4; ++i) {
+                    _drawn.clear[i] = i < 3 ? background[i] * a : a;
+                }
             }
             else {
                 glClearColor(background[0], background[1], background[2], 1.0f);
+                for (int i = 0; i < 4; ++i) {
+                    _drawn.clear[i] = i < 3 ? background[i] : 1.0f;
+                }
             }
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
@@ -1530,8 +1755,10 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
             //     render pass ends, only the picture is written to memory.
             //  3. (tests only) the picture read back; 4. gl4es' glFlush (below): nothing is left in
             //     gl4es, and the real flush sends the eye to the GPU.
+            // (With a kept picture the depth is written to memory too, it is read when Fission stays
+            //  away: then only the stencil is thrown away.)
             Android::sendHeldDrawing();
-            gles.invalidateDepthStencil();
+            gles.invalidateDepthStencil(t.depthPicture == 0 || !_keep);
 #endif
 
             if (eye == 0 && _wantSnapshot) {
@@ -1578,31 +1805,51 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
 // when the runtime gave no picture to draw into (the frame then ends without pictures).
 bool Session::drawEyes(XrCompositionLayerProjectionView projected[2])
 {
+    _shownValid = false;
+    _drawn.valid = false;
     for (int eye = 0; eye < 2; ++eye) {
-        EyeTarget& t = _eyes[eye];
         uint32_t index = 0;
-        XrSwapchainImageAcquireInfo acquire {XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
-        if (XR_FAILED(xrAcquireSwapchainImage(t.swapchain, &acquire, &index))) {
+        if (!acquire(eye, index)) {
             return false;
         }
-        XrSwapchainImageWaitInfo wait {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
-        wait.timeout = XR_INFINITE_DURATION;
-        if (XR_FAILED(xrWaitSwapchainImage(t.swapchain, &wait))) {
-            // (an image whose wait failed cannot be released: the runtime takes it back)
-            return false;
-        }
-        ImageHold hold(t.swapchain);  // (given back when this eye is done, whatever happens)
-        if (index >= t.images.size()) {
+        ImageHold hold(_eyes[eye].swapchain);  // (given back when this eye is done, whatever happens)
+        if (index >= _eyes[eye].images.size()) {
             return false;
         }
         renderEye(eye, _views[eye], index);
-        projected[eye].pose = _views[eye].pose;
-        projected[eye].fov = _views[eye].fov;
-        projected[eye].subImage.swapchain = t.swapchain;
-        projected[eye].subImage.imageRect.offset = {0, 0};
-        projected[eye].subImage.imageRect.extent = {t.width, t.height};
+        projectedFrom(eye, _views[eye], projected[eye]);
+        _shown[eye] = projected[eye];
+        _drawn.index[eye] = index;
+        _drawn.views[eye] = _views[eye];
     }
+    _shownValid = true;
+    _drawn.valid = _keep;  // (its depth was kept)
+    ++_drawn.number;
     return true;
+}
+
+// The eye's next picture to draw into (then an ImageHold gives it back); false when there is none.
+bool Session::acquire(int eye, uint32_t& index)
+{
+    XrSwapchainImageAcquireInfo info {XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
+    if (XR_FAILED(xrAcquireSwapchainImage(_eyes[eye].swapchain, &info, &index))) {
+        return false;
+    }
+    XrSwapchainImageWaitInfo wait {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
+    wait.timeout = XR_INFINITE_DURATION;
+    // (an image whose wait failed cannot be released: the runtime takes it back)
+    return XR_SUCCEEDED(xrWaitSwapchainImage(_eyes[eye].swapchain, &wait));
+}
+
+// An eye's newest picture, seen from view, for the headset.
+void Session::projectedFrom(int eye, const XrView& view, XrCompositionLayerProjectionView& out) const
+{
+    out = {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW};
+    out.pose = view.pose;
+    out.fov = view.fov;
+    out.subImage.swapchain = _eyes[eye].swapchain;
+    out.subImage.imageRect.offset = {0, 0};
+    out.subImage.imageRect.extent = {_eyes[eye].width, _eyes[eye].height};
 }
 
 // Ends the frame wait() began: with the two eye pictures (projected), or none (nullptr).
@@ -1660,8 +1907,7 @@ bool Session::endFrame(const XrCompositionLayerProjectionView* projected, std::s
     XrResult r = xrEndFrame(_session, &end);
     if (XR_FAILED(r)) {
         message = "xrEndFrame failed: " + resultText(_instance, r);
-        over = true;
-        return false;
+        return false;  // (Python's own frame: VrView ends VR then)
     }
     if (projected != nullptr) {
         ++_framesShown;
@@ -1669,10 +1915,381 @@ bool Session::endFrame(const XrCompositionLayerProjectionView* projected, std::s
     return true;
 }
 
+// -- the keeper --------------------------------------------------------------------------------------
+// A second thread that keeps the picture moving while the GUI thread stays away: Fission computes
+// (a long recompute, a save, opening a design), no frame comes, and a headset by itself only turns the
+// last picture with the head, so the room sticks to a head that moves. The keeper takes the turn
+// (xr_turn.h), ends the frame Python left begun, and shows whole frames of its own: the last picture in
+// 3D from where the eyes are now (xr_still.h). It runs no Python, no Coin and no gl4es, and puts
+// OpenGL's state back as it found it. Whatever goes wrong here ends the keeper's work for this session
+// and nothing else: VR goes on as it was without it.
+
+// Before the eyes' pictures are made: the shaders, and whether it can work here at all.
+void Session::prepareKeeping(const std::string& marker)
+{
+    _marker = marker;
+    mark(true);  // (until create() is through: these shaders are new to this headset)
+    std::string why;
+    const bool ok = guarded("keeping the picture moving", why, [&] {
+        if (!keeperGl.capture()) {
+            why = "no OpenGL context to hand over";
+            return false;
+        }
+        return _still.start(&KeeperGl::lookup, why);
+    });
+    _keep = ok;
+    if (!ok) {
+        dropKeeping(why);
+    }
+}
+
+// It does not work here, or not any more: said once (with the next wait()), nothing else changes.
+void Session::dropKeeping(const std::string& why)
+{
+    _keep = false;
+    if (_keepWhyNot.empty()) {
+        _keepWhyNot = why.empty() ? "unknown error" : why;
+        _note = "the picture is not kept moving while Fission computes: " + _keepWhyNot;
+#if defined(__ANDROID__)
+        Android::log("%s", _note.c_str());
+#endif
+    }
+}
+
+void Session::takeNote(std::string& message)
+{
+    if (message.empty() && !_note.empty()) {
+        message.swap(_note);
+    }
+}
+
+bool Session::createDepthPicture(EyeTarget& t)
+{
+    const Gl3::Functions& gl = _still.gl();
+    Gl3::StateKeeper state(gl);
+    gl.genTextures(1, &t.depthPicture);
+    gl.bindTexture(Gl3::kTexture2D, t.depthPicture);
+    gl.texImage2D(Gl3::kTexture2D, 0, Gl3::Int(Gl3::kDepth24Stencil8), t.width, t.height, 0, Gl3::kDepthStencil,
+                  Gl3::kUnsignedInt248, nullptr);
+    gl.texParameteri(Gl3::kTexture2D, Gl3::kMinFilter, Gl3::Int(Gl3::kNearest));
+    gl.texParameteri(Gl3::kTexture2D, Gl3::kMagFilter, Gl3::Int(Gl3::kNearest));
+    gl.texParameteri(Gl3::kTexture2D, Gl3::kWrapS, Gl3::Int(Gl3::kClampToEdge));
+    gl.texParameteri(Gl3::kTexture2D, Gl3::kWrapT, Gl3::Int(Gl3::kClampToEdge));
+    if (gl.getError() != 0) {
+        gl.deleteTextures(1, &t.depthPicture);
+        t.depthPicture = 0;
+        return false;
+    }
+    return true;
+}
+
+// The guard against a crash: a small file that is there while something is done that has never worked
+// on this headset yet. Found at the next start, Python leaves the keeper off (vr_view.py).
+void Session::mark(bool there)
+{
+    if (_marker.empty() || there == _marked) {
+        return;
+    }
+    _marked = there;
+    if (!there) {
+        std::remove(_marker.c_str());
+        return;
+    }
+    if (FILE* f = std::fopen(_marker.c_str(), "wb")) {
+        std::fputs("VR: keeping the picture moving was being tried\n", f);
+        std::fflush(f);
+#if defined(_WIN32)
+        _commit(_fileno(f));
+#else
+        fsync(fileno(f));
+#endif
+        std::fclose(f);
+    }
+}
+
+bool Session::startKeeper()
+{
+    if (!_keep) {
+        return false;
+    }
+    Turn::Work work;
+    work.began = [] {
+#if defined(__ANDROID__)
+        // (Java's machine wants to know every thread that a library of Meta's may call it from)
+        JNIEnv* env = nullptr;
+        JavaVMAttachArgs args {JNI_VERSION_1_6, "Fission180VR", nullptr};
+        if (Android::javaVm() != nullptr) {
+            static_cast<JavaVM*>(Android::javaVm())->AttachCurrentThread(&env, &args);
+        }
+        pthread_setname_np(pthread_self(), "Fission180VR");
+        setpriority(PRIO_PROCESS, id_t(gettid()), -8);  // (as Android's own drawing threads; no harm if refused)
+#elif defined(_WIN32)
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+#else
+        pthread_setname_np(pthread_self(), "Fission180VR");
+#endif
+    };
+    work.ended = [] {
+#if defined(__ANDROID__)
+        if (Android::javaVm() != nullptr) {
+            static_cast<JavaVM*>(Android::javaVm())->DetachCurrentThread();
+        }
+#endif
+    };
+    work.patience = [this] { return keepPatience(); };
+    work.takeOver = [this] { return keepTakeOver(); };
+    work.frame = [this] { return keepFrame(); };
+    work.giveBack = [this] { keepGiveBack(); };
+    if (!turn.start(std::move(work))) {
+        dropKeeping("no second thread");
+        return false;
+    }
+    return true;
+}
+
+// The setting changed while VR runs. Off: at once. On: at once when VR was started with it (its depth
+// pictures are there), else from the next start.
+void Session::switchKeeping(bool on)
+{
+    if (!on) {
+        turn.stop();
+        _keep = false;
+    }
+    else if (!_keep && _keepWhyNot.empty() && _still.started() && _eyes[0].depthPicture != 0
+             && _eyes[1].depthPicture != 0) {
+        _keep = true;
+        _drawn.valid = false;
+        startKeeper();
+    }
+}
+
+// How long Fission may stay away now (0: the keeper is not wanted).
+Turn::Ms Session::keepPatience() const
+{
+    if (!_keep || over || !_drawn.valid) {
+        return Turn::Ms(0);
+    }
+    if (!_sessionRunning || !_frameState.shouldRender) {
+        return Turn::Ms(500);  // (nobody looks: only the headset's events must be answered)
+    }
+    return turnPatience(double(_frameState.predictedDisplayPeriod) * 1e-6, turn.usualMs());
+}
+
+bool Session::keepTakeOver()
+{
+    ++_takeOvers;
+    _framesThisTime = 0;
+    _keepSince = Turn::Clock::now();
+    _keepTime = 0;
+    _sign = Still::Sign();
+#if defined(__ANDROID__)
+    if (!_keepDeclared && _setThread) {
+        // (first in the list: a headset that knows only one thread of a kind keeps the GUI thread, as
+        //  without the keeper)
+        _keepDeclared = true;
+        _threads.insert(_threads.begin(), {XR_ANDROID_THREAD_TYPE_RENDERER_MAIN_KHR, uint32_t(gettid())});
+        for (size_t i = 0; _sessionRunning && i < _threads.size(); ++i) {
+            tellThread(_threads[i].first, _threads[i].second);
+        }
+    }
+#endif
+    return true;
+}
+
+Turn::Ms Session::keepFrame()
+{
+    std::string why;
+    Turn::Ms pause(0);
+    const bool ok = guarded("a kept frame", why, [&] { return keepOneFrame(pause, why); });
+    if (ok) {
+        return pause;
+    }
+    dropKeeping(why);
+    if (_frameBegun) {
+        // (never a frame left open, never an empty one if there is a picture)
+        std::string ignored;
+        guarded("a kept frame", ignored, [&] { return endFrame(_shownValid ? _shown : nullptr, ignored); });
+        _frameBegun = false;
+    }
+    return Turn::Ms(-1);
+}
+
+bool Session::keepOneFrame(Turn::Ms& pause, std::string& why)
+{
+    std::string said;
+    if (!_frameBegun) {  // (Python's begun frame is ended first)
+        handleEvents(said);
+    }
+    if (over) {
+        _overMessage = said;  // (the GUI thread's next call says it)
+        pause = Turn::Ms(-1);
+        return true;
+    }
+    if (!_sessionRunning) {
+        if (_framesThisTime > 0) {
+            mark(false);  // (it worked; put away, the headset may end Fission without a word)
+        }
+        pause = Turn::Ms(100);
+        return true;
+    }
+    if (!_keepGl) {
+        if (!_proved) {
+            mark(true);
+        }
+        if (!keeperGl.makeCurrent()) {
+            why = "VR's OpenGL context could not be handed over";
+            return false;
+        }
+        _keepGl = true;
+        _glState = std::make_unique<Gl3::StateKeeper>(_still.gl());
+    }
+    if (_stillNumber != _drawn.number && !keepTakePicture(why)) {
+        return false;
+    }
+    if (_frameBegun) {
+        _frameTaken = true;  // (Python's: this frame ends it)
+    }
+    else if (!beginFrame(why)) {
+        return false;
+    }
+    const XrTime time = _frameState.predictedDisplayTime;
+    XrView views[2];
+    const bool wanted = _frameState.shouldRender == XR_TRUE;
+    if (wanted && locateEyes(time, views)) {
+        const Vec3 between = (toVec(views[0].pose.position) + toVec(views[1].pose.position)) * 0.5;
+        _keptHead = {between, toQuat(views[0].pose.orientation)};
+        const double kept = std::chrono::duration<double>(Turn::Clock::now() - _keepSince).count();
+        const double dt = _keepTime != 0 ? std::min(0.1, std::max(0.0, double(time - _keepTime) * 1e-9)) : 0.0;
+        Still::moveSign(_sign, _keptHead, kept, dt);
+        _keepTime = time;
+        if (!keepDraw(views, why)) {
+            return false;
+        }
+    }
+    if (!endFrame(wanted && _shownValid ? _shown : nullptr, why)) {
+        return false;
+    }
+    ++_framesKept;
+    if (++_framesThisTime == 300) {
+        mark(false);  // (seconds of it without a crash: it works, and Fission may be ended by hand now)
+    }
+    return true;
+}
+
+// The last picture of both eyes becomes the kept one.
+bool Session::keepTakePicture(std::string& why)
+{
+    Still::EyePicture eyes[2];
+    for (int eye = 0; eye < 2; ++eye) {
+        const EyeTarget& t = _eyes[eye];
+        const XrView& view = _drawn.views[eye];
+        eyes[eye].colour = t.images[_drawn.index[eye]].image;
+        eyes[eye].depth = t.depthPicture;
+        eyes[eye].width = t.width;
+        eyes[eye].height = t.height;
+        eyes[eye].pose = toPose(view.pose);
+        eyes[eye].fov = {std::tan(double(view.fov.angleLeft)), std::tan(double(view.fov.angleRight)),
+                         std::tan(double(view.fov.angleDown)), std::tan(double(view.fov.angleUp))};
+    }
+    Still::Look look;
+    // (an sRGB picture that holds display values: read as light, they have to be turned back)
+#if defined(__ANDROID__)
+    look.srgb = _srgbEncodingOff;
+#else
+    look.srgb = _format == GL_SRGB8_ALPHA8;
+#endif
+    for (int i = 0; i < 4; ++i) {
+        look.background[i] = _drawn.clear[i];
+    }
+    look.seeThrough = _drawn.clear[3] < 0.999f;
+    look.nearest = _camera->nearDistance.getValue();
+    look.farthest = _camera->farDistance.getValue();
+    if (!_still.take(eyes, look, why)) {
+        return false;
+    }
+    _stillNumber = _drawn.number;
+    return true;
+}
+
+bool Session::keepDraw(const XrView views[2], std::string& why)
+{
+    for (int eye = 0; eye < 2; ++eye) {
+        const EyeTarget& t = _eyes[eye];
+        const XrView& view = views[eye];
+        uint32_t index = 0;
+        if (!acquire(eye, index)) {
+            why = "the headset gave no picture to draw into";
+            return false;
+        }
+        ImageHold hold(t.swapchain);
+        if (index >= t.images.size()) {
+            why = "the headset gave a picture that does not exist";
+            return false;
+        }
+        const Still::Fov fov {std::tan(double(view.fov.angleLeft)), std::tan(double(view.fov.angleRight)),
+                              std::tan(double(view.fov.angleDown)), std::tan(double(view.fov.angleUp))};
+        if (!_still.draw(eye, t.images[index].image, t.width, t.height, toPose(view.pose), fov, &_sign, _keptHead, why)) {
+            _shownValid = false;
+            return false;
+        }
+        projectedFrom(eye, view, _shown[eye]);
+    }
+    return true;
+}
+
+void Session::keepGiveBack()
+{
+    if (_keepGl) {
+        const bool trying = !_proved && _framesThisTime > 0;
+        if (trying) {
+            mark(true);
+        }
+        _glState.reset();  // (OpenGL's state as it was)
+        keeperGl.release();
+        _keepGl = false;
+        if (trying) {
+            _proved = true;
+        }
+        mark(false);
+    }
+    _keepUntil = Turn::Clock::now();
+}
+
+void Session::keeping(KeepingInfo& out) const
+{
+    out.on = _keep;
+    out.why = _keepWhyNot;
+    out.takeOvers = _takeOvers;
+    out.frames = _framesKept;
+    out.head = _keptHead;
+}
+
 bool Session::render(std::string& message)
 {
+    if (_frameTaken) {
+        // The keeper ended the frame wait() began (Fission was away for long): a fresh one for what
+        // Python has made meanwhile. Shown without one, a Fission that always takes longer than the
+        // keeper's patience would never show anything new.
+        _frameTaken = false;
+        if (over) {
+            message = _overMessage.empty() ? "the VR session has ended" : _overMessage;
+            return false;
+        }
+        if (_sessionRunning && !_frameBegun) {
+            if (!beginFrame(message)) {
+                return false;
+            }
+            _viewsValid = locateEyes(_frameState.predictedDisplayTime, _views);
+        }
+    }
     if (!_frameBegun) {
         return true;  // no frame begun (wait() had none, or render() came twice): nothing to do
+    }
+    if (_still.taken() && Turn::Clock::now() - _keepUntil > std::chrono::seconds(5)) {
+        // (the kept copies' memory, some 40 MB on the Quest, is not needed for now)
+        Gl3::StateKeeper state(_still.gl());
+        _still.drop();
+        _stillNumber = -1;
     }
     XrCompositionLayerProjectionView projected[2] = {{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW},
                                                      {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}};
@@ -1806,7 +2423,19 @@ void Session::info(SessionInfo& out) const
 
 void Session::destroy()
 {
+    turn.stop();
     _frameBegun = false;  // (destroying the session ends a begun frame too)
+    mark(false);
+    _keep = false;
+    if (_still.started()) {
+        for (auto& t : _eyes) {
+            if (t.depthPicture != 0) {
+                _still.gl().deleteTextures(1, &t.depthPicture);
+                t.depthPicture = 0;
+            }
+        }
+        _still.destroy(true);
+    }
     for (auto& t : _eyes) {
         if (t.framebuffer != 0 && _gl.deleteFramebuffers) {
             _gl.deleteFramebuffers(1, &t.framebuffer);
@@ -1880,6 +2509,9 @@ std::string Session::status() const
     std::ostringstream s;
     s << (_runtime.empty() ? std::string("VR runtime") : _runtime) << ": " << _eyes[0].width << "x"
       << _eyes[0].height << " per eye, " << _framesShown << " frames shown, " << _framesLate << " late";
+    if (_framesKept > 0) {
+        s << ", " << _framesKept << " moved on while Fission computed (" << _takeOvers << " times)";
+    }
     if (!_sessionRunning) {
         s << "; waiting for the headset";
     }
@@ -1974,6 +2606,72 @@ bool VrView::probe(std::string& message)
     return ok;
 }
 
+// A turn of the GUI thread around every call: the keeper gives everything back first (Turn::Frame) or
+// lets a word in between two of its frames (Turn::Word: nothing that touches OpenGL).
+struct VrView::Hold
+{
+    Hold(Session* session, Turn::Kind kind)
+        : _session(session)
+    {
+        if (_session != nullptr) {
+            _session->turn.enter(kind);
+        }
+    }
+    ~Hold()
+    {
+        if (_session != nullptr) {
+            // (VR's context left current here, as when Python never lets go of it: the keeper must
+            //  not touch it, and everything is as without a keeper)
+            _session->turn.block(_session->keeperGl.isCurrentHere());
+            _session->turn.leave();
+        }
+    }
+    Hold(const Hold&) = delete;
+    Hold& operator=(const Hold&) = delete;
+
+private:
+    Session* _session;
+};
+
+void VrView::keepMoving(bool on, const std::string& marker)
+{
+    _keep = on;
+    _keepMarker = marker;
+    if (_session != nullptr) {
+        Hold hold(_session, Turn::Frame);
+        _session->switchKeeping(on);
+    }
+}
+
+bool VrView::keeping(KeepingInfo& out) const
+{
+    if (_session == nullptr) {
+        return false;
+    }
+    Hold hold(_session, Turn::Word);
+    _session->keeping(out);
+    return true;
+}
+
+void VrView::hold()
+{
+    if (_session != nullptr) {
+        _session->turn.enter(Turn::Frame);
+        ++_held;
+    }
+}
+
+void VrView::letGo()
+{
+    if (_session != nullptr) {
+        _session->turn.block(_session->keeperGl.isCurrentHere());
+        if (_held > 0) {
+            --_held;
+            _session->turn.leave();
+        }
+    }
+}
+
 bool VrView::start(SoNode* room, unsigned int cacheContext, double resolutionScale, std::string& message)
 {
     stop();
@@ -1997,12 +2695,16 @@ bool VrView::start(SoNode* room, unsigned int cacheContext, double resolutionSca
         for (int i = 0; i < 4; ++i) {
             _session->background[i] = _background[i];
         }
-        return _session->create(room, cacheContext, resolutionScale, message);
+        return _session->create(room, cacheContext, resolutionScale, _keep ? &_keepMarker : nullptr, message);
     });
     if (!ok) {
         stop();
+        return false;
     }
-    return ok;
+    _session->turn.block(_session->keeperGl.isCurrentHere());
+    std::string ignored;
+    guarded("keeping the picture moving", ignored, [&] { return _session->startKeeper(); });
+    return true;
 }
 
 bool VrView::wait(FrameInput& frame, bool& begun, std::string& message)
@@ -2012,12 +2714,16 @@ bool VrView::wait(FrameInput& frame, bool& begun, std::string& message)
         message = "VR is not running";
         return false;
     }
+    Hold hold(_session, Turn::Frame);
 #if defined(__ANDROID__)
     Android::GlScope gl;  // (a frame left over from the last wait() may be ended here: xrEndFrame)
 #endif
     bool ok = guarded("VR frame", message, [&] { return _session->wait(frame, begun, message); });
     if (!ok) {
         _session->over = true;
+    }
+    else {
+        _session->takeNote(message);
     }
     if (_session->exitAsked) {
         _exitAsked = true;  // (kept after stop(), until the next start())
@@ -2030,6 +2736,7 @@ bool VrView::render(std::string& message)
     if (_session == nullptr) {
         return true;  // no frame begun: nothing to do
     }
+    Hold hold(_session, Turn::Frame);
 #if defined(__ANDROID__)
     Android::GlScope gl;
 #endif
@@ -2047,6 +2754,7 @@ void VrView::setBackground(double r, double g, double b, double a)
     _background[2] = clamp01(b);
     _background[3] = clamp01(a);
     if (_session != nullptr) {
+        Hold hold(_session, Turn::Word);
         for (int i = 0; i < 4; ++i) {
             _session->background[i] = _background[i];
         }
@@ -2058,12 +2766,14 @@ bool VrView::haptic(int hand, double seconds, double amplitude)
     if (_session == nullptr) {
         return false;
     }
+    Hold hold(_session, Turn::Word);
     std::string ignored;
     return guarded("VR buzz", ignored, [&] { return _session->haptic(hand, seconds, amplitude); });
 }
 
 bool VrView::performance(const std::string& domain, const std::string& level)
 {
+    Hold hold(_session, Turn::Word);
     std::string ignored;
     return _session != nullptr
         && guarded("VR speed level", ignored, [&] { return _session->performance(domain, level); });
@@ -2071,12 +2781,14 @@ bool VrView::performance(const std::string& domain, const std::string& level)
 
 bool VrView::declareThread(const std::string& kind)
 {
+    Hold hold(_session, Turn::Word);
     std::string ignored;
     return _session != nullptr && guarded("VR thread kind", ignored, [&] { return _session->declareThread(kind); });
 }
 
 bool VrView::info(SessionInfo& out) const
 {
+    Hold hold(_session, Turn::Word);
     if (_session == nullptr || _session->over) {
         return false;
     }
@@ -2087,6 +2799,8 @@ bool VrView::info(SessionInfo& out) const
 void VrView::stop()
 {
     if (_session != nullptr) {
+        _session->turn.stop();  // (the keeper gives VR's context back first)
+        _held = 0;
 #if defined(__ANDROID__)
         Android::GlScope gl;  // (swapchains and framebuffers are freed in VR's own context)
 #endif
@@ -2101,6 +2815,7 @@ void VrView::stop()
 
 bool VrView::running() const
 {
+    Hold hold(_session, Turn::Word);
     return _session != nullptr && !_session->over;
 }
 
@@ -2111,6 +2826,7 @@ bool VrView::exitAsked() const
 
 std::string VrView::status() const
 {
+    Hold hold(_session, Turn::Word);
     return _session != nullptr ? _session->status() : std::string("VR is not running");
 }
 
@@ -2120,6 +2836,7 @@ bool VrView::snapshot(const std::string& path, std::string& message)
         message = "VR is not running";
         return false;
     }
+    Hold hold(_session, Turn::Word);
     return _session->snapshot(path, message);
 }
 
@@ -2178,6 +2895,16 @@ bool VrView::info(SessionInfo&) const
 {
     return false;
 }
+void VrView::keepMoving(bool, const std::string&)
+{}
+bool VrView::keeping(KeepingInfo&) const
+{
+    return false;
+}
+void VrView::hold()
+{}
+void VrView::letGo()
+{}
 void VrView::stop()
 {}
 bool VrView::running() const

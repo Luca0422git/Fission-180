@@ -92,6 +92,11 @@ SMOOTHING_WEIGHTS = {
 }
 
 DEFAULT_RESOLUTION_SCALE = 1.0
+# Keeping the picture moving while Fission computes (Fission180XR's second thread; vr_settings.
+# keep_moving). What VR says once when the last VR ended while that was tried for the first time.
+KEEP_MOVING_CRASHED = ("Fission closed last time while it kept the picture moving. That is off now, until the next "
+                       "version or until you switch it on again on the VR page")
+KEEP_MOVING_NEXT = "The picture is kept moving from the next start of VR"
 RESOLUTION_LIMITS = (0.5, 1.0)
 
 
@@ -239,6 +244,17 @@ def smoothing_weights(level):
     """(the world's, the laser's at rest) weight in seconds for a smoothing level (an unknown one:
     the default's)."""
     return SMOOTHING_WEIGHTS[clean_smoothing(level)]
+
+
+def keep_moving_start(wanted, off_for, version, crashed):
+    """VR starts: (on, off_for, tell) of keeping the picture moving. wanted: the setting; off_for: the
+    version it was switched off for after a crash ("": none); crashed: the marker of the last start is
+    still there (Fission180XR writes it before it tries, and takes it away once that worked). tell: say
+    KEEP_MOVING_CRASHED (once: the caller takes the marker away)."""
+    off_for, version = str(off_for or ""), str(version or "")
+    if crashed and wanted:
+        return False, version or "?", True
+    return bool(wanted) and not (off_for and off_for in (version, "?")), off_for, False
 
 
 def clean_scale(value):

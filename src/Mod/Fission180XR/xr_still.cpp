@@ -460,7 +460,7 @@ bool Picture::takeEye(int eye, const EyePicture& from, std::string& why)
     upload(e.rimArray, e.rimVertices, e.rimIndex, surface.rimVertices, surface.rimIndex);
     texture(e.back, kRgba8, e.cellsX, e.cellsY, kRgba, kUnsignedByte, surface.backColour.data());
     texture(e.rim, kRgba8, e.cellsX, e.cellsY, kRgba, kUnsignedByte, surface.rimColour.data());
-    texture(e.far, kRgba8, e.cellsX, e.cellsY, kRgba, kUnsignedByte, surface.farColour.data());
+    texture(e.sky, kRgba8, e.cellsX, e.cellsY, kRgba, kUnsignedByte, surface.farColour.data());
     bindTexture(2, 0, 0);
     return true;
 }
@@ -531,7 +531,7 @@ bool Picture::draw(int eye, Uint target, int width, int height, const Pose& pose
     gl.uniformMatrix3fv(at(_behindProgram, "uBack"), 1, 0, back);
     gl.uniform4f(at(_behindProgram, "uVoid"), _look.background[0], _look.background[1], _look.background[2],
                  _look.background[3]);
-    bindTexture(0, e.far, _linearSampler);
+    bindTexture(0, e.sky, _linearSampler);
     gl.bindVertexArray(_emptyArray);
     gl.drawArrays(kTriangles, 0, 3);
 
@@ -617,7 +617,7 @@ void Picture::drop()
     }
     // (the picture-sized copies and the lists: some 25 MB; the small things stay for the next time)
     for (Eye& e : _eyes) {
-        for (Uint* t : {&e.copy, &e.back, &e.rim, &e.far}) {
+        for (Uint* t : {&e.copy, &e.back, &e.rim, &e.sky}) {
             if (*t != 0) {
                 _gl.deleteTextures(1, t);
             }

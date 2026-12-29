@@ -77,7 +77,7 @@ private:
     struct Eye
     {
         Gl3::Uint copy = 0;                   // the picture's copy
-        Gl3::Uint back = 0, rim = 0, far = 0;  // (coarse) what lies behind, the picture, only what is farthest
+        Gl3::Uint back = 0, rim = 0, sky = 0;  // (coarse) what lies behind, the picture, only what is farthest
         Gl3::Uint array = 0, vertices = 0, index = 0;
         Gl3::Uint backArray = 0, backVertices = 0, backIndex = 0;
         Gl3::Uint rimArray = 0, rimVertices = 0, rimIndex = 0;

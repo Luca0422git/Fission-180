@@ -25,7 +25,7 @@ namespace Gl3
 using Enum = unsigned int;
 using Uint = unsigned int;
 using Int = int;
-using Bool = unsigned char;
+using Flag = unsigned char;
 
 constexpr Enum kFalse = 0, kTrue = 1;
 constexpr Enum kTriangles = 0x0004;
@@ -71,16 +71,16 @@ constexpr Enum kUnpackAlignment = 0x0CF5, kUnpackRowLength = 0x0CF2, kUnpackSkip
     X(Enum, getError, "glGetError", ())                                                                               \
     X(void, getIntegerv, "glGetIntegerv", (Enum, Int*))                                                               \
     X(void, getFloatv, "glGetFloatv", (Enum, float*))                                                                 \
-    X(void, getBooleanv, "glGetBooleanv", (Enum, Bool*))                                                              \
-    X(Bool, isEnabled, "glIsEnabled", (Enum))                                                                         \
+    X(void, getBooleanv, "glGetBooleanv", (Enum, Flag*))                                                              \
+    X(Flag, isEnabled, "glIsEnabled", (Enum))                                                                         \
     X(void, enable, "glEnable", (Enum))                                                                               \
     X(void, disable, "glDisable", (Enum))                                                                             \
     X(void, viewport, "glViewport", (Int, Int, Int, Int))                                                             \
     X(void, clearColor, "glClearColor", (float, float, float, float))                                                 \
     X(void, clear, "glClear", (Enum))                                                                                 \
     X(void, depthFunc, "glDepthFunc", (Enum))                                                                         \
-    X(void, depthMask, "glDepthMask", (Bool))                                                                         \
-    X(void, colorMask, "glColorMask", (Bool, Bool, Bool, Bool))                                                       \
+    X(void, depthMask, "glDepthMask", (Flag))                                                                         \
+    X(void, colorMask, "glColorMask", (Flag, Flag, Flag, Flag))                                                       \
     X(void, blendFuncSeparate, "glBlendFuncSeparate", (Enum, Enum, Enum, Enum))                                       \
     X(void, blendEquationSeparate, "glBlendEquationSeparate", (Enum, Enum))                                           \
     X(void, activeTexture, "glActiveTexture", (Enum))                                                                 \
@@ -111,7 +111,7 @@ constexpr Enum kUnpackAlignment = 0x0CF5, kUnpackRowLength = 0x0CF2, kUnpackSkip
     X(void, deleteBuffers, "glDeleteBuffers", (Int, const Uint*))                                                     \
     X(void, bindBuffer, "glBindBuffer", (Enum, Uint))                                                                 \
     X(void, bufferData, "glBufferData", (Enum, std::ptrdiff_t, const void*, Enum))                                    \
-    X(void, vertexAttribPointer, "glVertexAttribPointer", (Uint, Int, Enum, Bool, Int, const void*))                  \
+    X(void, vertexAttribPointer, "glVertexAttribPointer", (Uint, Int, Enum, Flag, Int, const void*))                  \
     X(void, enableVertexAttribArray, "glEnableVertexAttribArray", (Uint))                                             \
     X(Uint, createShader, "glCreateShader", (Enum))                                                                   \
     X(void, shaderSource, "glShaderSource", (Uint, Int, const char* const*, const Int*))                              \
@@ -133,8 +133,8 @@ constexpr Enum kUnpackAlignment = 0x0CF5, kUnpackRowLength = 0x0CF2, kUnpackSkip
     X(void, uniform2f, "glUniform2f", (Int, float, float))                                                            \
     X(void, uniform2i, "glUniform2i", (Int, Int, Int))                                                                \
     X(void, uniform4f, "glUniform4f", (Int, float, float, float, float))                                              \
-    X(void, uniformMatrix3fv, "glUniformMatrix3fv", (Int, Int, Bool, const float*))                                   \
-    X(void, uniformMatrix4fv, "glUniformMatrix4fv", (Int, Int, Bool, const float*))                                   \
+    X(void, uniformMatrix3fv, "glUniformMatrix3fv", (Int, Int, Flag, const float*))                                   \
+    X(void, uniformMatrix4fv, "glUniformMatrix4fv", (Int, Int, Flag, const float*))                                   \
     X(void, drawArrays, "glDrawArrays", (Enum, Int, Int))                                                             \
     X(void, drawElements, "glDrawElements", (Enum, Int, Enum, const void*))                                           \
     X(void, readPixels, "glReadPixels", (Int, Int, Int, Int, Enum, Enum, void*))                                      \
@@ -188,11 +188,11 @@ private:
     Int _textures[Units] = {0}, _samplers[Units] = {0};
     Int _viewport[4] = {0}, _depthFunc = 0, _blend[6] = {0}, _polygonMode[2] = {0};
     Int _packBuffer = 0, _unpackBuffer = 0, _pixelStore[8] = {0};
-    Bool _depthMask = 0, _colorMask[4] = {0};
+    Flag _depthMask = 0, _colorMask[4] = {0};
     float _clearColor[4] = {0}, _clearDepth = 1, _depthRange[2] = {0, 1};
     static constexpr int MaxSwitches = 24;
     Enum _switches[MaxSwitches] = {0};
-    Bool _on[MaxSwitches] = {0};
+    Flag _on[MaxSwitches] = {0};
     int _switchCount = 0;
 };
 
