@@ -3249,6 +3249,7 @@ def after_rebuild(doc, now=False):
         for _round in range(ROUNDS):
             if parts_follow(doc, step):
                 break
+        moved_parts.ties_alone(doc)
     except Exception as exc:
         warn("joints after a rebuild: %s" % exc)
     finally:
@@ -5416,13 +5417,22 @@ def apply_placements(doc, stored):
         store_angle(joint, angles.get(joint.Name))
 
 
+def _note_places(asm, places):
+    """The hidden assembly remembers where the parts stand: nothing is computed from it, so it is not left
+    marked to be computed (every OK of a joint's dialog did, and the history marker took the long way)."""
+    clean = "Touched" not in asm.State
+    bodies.add_prop(asm, "App::PropertyString", PROPS["baseline"], "Fission180")
+    _set_json(asm, PROPS["baseline"], places)
+    if clean:
+        asm.purgeTouched()
+
+
 def save_baseline(doc):
     """Remember where the joints put everything (Revert without a captured position)."""
     asm = assembly(doc)
     if asm is None:
         return
-    bodies.add_prop(asm, "App::PropertyString", PROPS["baseline"], "Fission180")
-    _set_json(asm, PROPS["baseline"], placements(doc))
+    _note_places(asm, placements(doc))
 
 
 def is_baseline(doc):
@@ -5470,8 +5480,7 @@ def remember_places(doc, moving):
     if changed or not base:
         if not base:
             base = placements(doc)
-        bodies.add_prop(asm, "App::PropertyString", PROPS["baseline"], "Fission180")
-        _set_json(asm, PROPS["baseline"], base)
+        _note_places(asm, base)
 
 
 def accept_places(doc, parts):
@@ -5487,8 +5496,7 @@ def accept_places(doc, parts):
     base = baseline(doc)
     for part in parts:
         base[part.Name] = _plc_list(part.Placement)
-    bodies.add_prop(asm, "App::PropertyString", PROPS["baseline"], "Fission180")
-    _set_json(asm, PROPS["baseline"], base)
+    _note_places(asm, base)
     found = positions(doc)
     if found:  # the newest captured position says where the parts it knows belong
         stored = _json(found[-1], PROPS["placements"]) or {}

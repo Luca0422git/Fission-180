@@ -16,7 +16,9 @@ A block grounded, an arm on a hinge, a pasted copy of the arm beside them, dragg
 6 contact sets (contact.Watcher): which parts are drawn into each other is asked once, not at every
   drag; again when a part changed or stands elsewhere; how far parts are apart is still right.
 7 a change of a size lifts a part by its joint (joints.after_rebuild): its Mirror goes along; with
-  nothing built from where the part stands, nothing is computed for it."""
+  nothing built from where the part stands, nothing is computed for it;
+8 a joint made, undone and redone leaves nothing marked to be computed (moved_parts.ties_alone); a
+  joint that waits for a part as well, or that a formula reads, goes on waiting."""
 
 import FreeCAD as App
 
@@ -404,6 +406,57 @@ def a_size_lifts_a_part():
     App.closeDocument(doc.Name)
 
 
+def joints_leave_no_marks():
+    from fission180 import components, edit_marker, joints, moved_parts, undo_fast
+
+    doc = App.newDocument("Marks")
+    doc.UndoMode = 1
+    plate, arm = (components.new_component(doc, name) for name in ("Plate", "Arm"))
+    plate_body = _block(doc, plate, (0, 0, 60, 20), 5)
+    arm_body = _block(doc, arm, (0, 0, 4, 4), 10)
+    doc.recompute()
+    joints.ground(plate)  # (the first one makes the hidden assembly: that is computed)
+    joints.save_baseline(doc)
+    doc.recompute()
+
+    def waiting():
+        return [o.Name for o in edit_marker._to_compute(doc)]
+
+    doc.openTransaction("joint")
+    step = moved_parts.Step(doc)  # (the dialog's)
+    under, top = joints.Pick(arm, arm_body, "Face5"), joints.Pick(plate, plate_body, top_face(plate_body))
+    joint = joints.create_joint(doc, "revolute", under, joints.snap_candidates(under)[0], top, joints.snap_candidates(top)[0])
+    joints.align(joint, first=True)
+    check(step.settle(), "8 the dialog computes nothing", moved_parts.stats)
+    joints.save_baseline(doc)
+    doc.commitTransaction()
+    check(not waiting(), "8 made: nothing waits", waiting())
+    seen = Recomputes()
+    App.addDocumentObserver(seen)
+    for what, go in (("undone", doc.undo), ("redone", doc.redo)) * 2:
+        go()
+        check(undo_fast.settle_without_rebuild(doc), "8 %s without a rebuild" % what, undo_fast.touched(doc))
+        joints.after_rebuild(doc)
+        check(not waiting(), "8 %s: nothing waits" % what, waiting())
+    found = seen.since()
+    check(found[0] == 0, "8 ... and the design was not computed", found)
+    App.removeDocumentObserver(seen)
+    joint = joints.joints(doc)[0]
+    joint.touch()
+    arm.touch()
+    moved_parts.ties_alone(doc)
+    check({joint.Name, arm.Name} <= set(waiting()), "8 a joint waits with its part", waiting())
+    doc.recompute()
+    reader = doc.addObject("App::VarSet", "Reader")
+    reader.addProperty("App::PropertyFloat", "Angle")
+    reader.setExpression("Angle", "%s.%s" % (joint.Name, joints.ANGLE_PROP))
+    doc.recompute()
+    joint.touch()
+    moved_parts.ties_alone(doc)
+    check(joint.Name in waiting(), "8 a joint that a formula reads waits", waiting())
+    App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import undo_fast
 
@@ -417,6 +470,7 @@ def main():
     a_joint_made()
     contact_asked_once()
     a_size_lifts_a_part()
+    joints_leave_no_marks()
     print("moved parts done %d" % _count[0], flush=True)
 
 

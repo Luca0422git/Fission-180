@@ -3481,6 +3481,8 @@ class Watch:
                     _close_step(doc, abort=not removed)
                 if removed:
                     preview.recompute(doc)
+            if not getattr(doc, "Transacting", False) and not getattr(doc, "HasPendingTransaction", False):
+                moved_parts.ties_alone(doc)
             calm = (
                 joints.assembly(doc) is not None
                 and not getattr(doc, "Transacting", False)

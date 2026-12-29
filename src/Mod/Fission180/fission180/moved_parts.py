@@ -297,6 +297,35 @@ def _ties(obj):
     )
 
 
+def ties_alone(doc):
+    """What waits to be computed among the joints and what goes with them is worked out by itself, a few
+    thousandths of a second: an Undo or Redo of a joint left it marked until the next compute, and the
+    history marker then took the long way, for something no shape is built from (2026-12-29). What waits
+    for something else as well (a part, a parameter), is in error, or is read by a formula, goes on waiting."""
+    waits = {name: broken for name, _shape, broken in undo_fast.touched(doc)}
+    waits = {n: broken for n, broken in waits.items() if not undo_fast._only_shown(doc.getObject(n))}
+    mine = [obj for obj in map(doc.getObject, waits) if not waits[obj.Name] and _ties(obj)]
+    if not mine:
+        return
+    from . import joints
+
+    ledger = undo_fast.ledger(doc.Name)
+    # (a helper asks its joint; the assembly holds them all)
+    mine.sort(key=lambda obj: (obj.TypeId in HOLD_JOINTS, joints.is_helper(obj), obj.ID))
+    for obj in mine:
+        if any(used.Name in waits for used in obj.OutList):
+            continue
+        if any(user.ExpressionEngine and not undo_fast.derived(user) for user in obj.InList):
+            continue
+        if obj.TypeId not in HOLD_JOINTS:
+            obj.recompute()  # (this object only)
+            if "Invalid" in obj.State:
+                continue
+        obj.purgeTouched()
+        ledger.component_computed(obj.Name)
+        del waits[obj.Name]
+
+
 def _computes_nothing(obj):
     return obj.TypeId in GROUPS or _ties(obj) or undo_fast.derived(obj)
 
