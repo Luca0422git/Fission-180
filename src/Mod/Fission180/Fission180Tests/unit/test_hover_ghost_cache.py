@@ -54,6 +54,8 @@ class Shape:
     def isSame(self, other):
         return self is other
 
+    isPartner = isSame
+
     def copy(self, _geometry=True, _mesh=False):
         Shape.copies += 1
         return Shape(self.faces, self.code)

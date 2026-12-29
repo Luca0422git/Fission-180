@@ -161,9 +161,8 @@ def local_pieces(obj, kept):
         _none, key = _placed(piece, copied=False)
         if key is None:
             continue
-        key = key[:-1]  # (without the place)
         found = kept.get(piece.Name)
-        if found is None or found[0] != key:
+        if found is None or not _same_but_place(found[0], key):
             shape, _key = _placed(piece)
             if shape is None:
                 continue
@@ -186,6 +185,16 @@ def local_pieces(obj, kept):
             place = App.Placement()
         out.append((place, found[1]))
     return out
+
+
+def _same_but_place(one, other):
+    """Whether two keys of _placed mean the same shape, wherever it stands (a body that was moved
+    by itself has the place in its shape too)."""
+    if one[:2] != other[:2]:
+        return False
+    if one[0] == "shape":
+        return bool(one[2].shape.isPartner(other[2].shape))
+    return one[2] == other[2]
 
 
 def _biggest(obj):
