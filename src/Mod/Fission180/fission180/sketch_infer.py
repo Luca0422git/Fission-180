@@ -67,6 +67,7 @@ from . import transactions
 from . import pointer
 from . import sketch_explain as explain
 from . import sketch_infer_core as core
+from . import sketch_solved
 from .compat import QtCore, QtGui, QtWidgets
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference"
@@ -1476,8 +1477,7 @@ class Inference:
         self._applying = True
         doc.openTransaction(INFER_STEP)
         try:
-            for i in reversed(bad):
-                sketch.delConstraint(i)
+            sketch_solved.take_out(sketch, bad)
             sketch.solve()
         except Exception:
             transactions.close(doc, abort=True)
@@ -1964,21 +1964,25 @@ class Inference:
         """A move takes the shape's other points a little along: a polygon's centre was
         0.05 mm off its grid crossing once its corner was put on its own (a rectangle 79.93
         wide between two crossings 80 apart). Where that happened, each point is moved again
-        with the ones before it held (two dimensions for the duration)."""
+        with the ones before it held (two dimensions for the duration). Comes right after a move (a
+        move starts from the solver's own copy of the sketch) and leaves the sketch unsolved: each
+        solve of a sketch with many curves takes long, and the caller solves it anyway."""
         import Sketcher
 
         moves = [item for item in moves if item[0][1]]  # (not a circle's edge)
 
-        def off(item):
-            return core.dist(_xy(sketch.getPoint(*item[0])), item[1]) > 1e-7
+        def off(item, by=1e-7):
+            return core.dist(_xy(sketch.getPoint(*item[0])), item[1]) > by
 
         if len(moves) < 2 or not any(off(item) for item in moves):
             return
         first = len(sketch.Constraints)
         try:
-            for (geo, pos), point in moves:
-                sketch.solve()
+            for item in moves:
+                (geo, pos), point = item
                 sketch.moveGeometry(geo, pos, App.Vector(point[0], point[1], 0), False)
+                if item is moves[-1] and not off(item, 1e-9):
+                    break  # (the last one stands exactly: nothing comes that it must be held for)
                 sketch.addConstraint(
                     [
                         Sketcher.Constraint("DistanceX", geo, pos, point[0]),
@@ -1988,9 +1992,7 @@ class Inference:
                 if sketch.solve() != 0:
                     break  # (the shape cannot have them all there: as near as it came)
         finally:
-            for i in reversed(range(first, len(sketch.Constraints))):
-                sketch.delConstraint(i)
-            sketch.solve()
+            sketch_solved.take_out(sketch, range(first, len(sketch.Constraints)))
 
     def _transaction(self, name, moves, constraints, pinned=(), drops=(), middles=(), restore=()):
         """Moves and constraints in one undo step; constraints that turn out redundant
@@ -2012,9 +2014,8 @@ class Inference:
         self._applying = True
         doc.openTransaction(name)
         try:
-            for i in sorted(drops, reverse=True):
-                sketch.delConstraint(i)
-            if restore:
+            sketch_solved.take_out(sketch, drops)
+            if restore or (drops and moves and not pinned):  # (a move starts from the solver's own copy)
                 sketch.solve()
                 for (geo, pos), point in restore:
                     sketch.moveGeometry(geo, pos, App.Vector(point[0], point[1], 0), False)
@@ -2026,8 +2027,7 @@ class Inference:
                 sketch.addConstraint(blocks)
                 sketch.solve()
                 if sketch.ConflictingConstraints:  # a pin fights the sketch: do without
-                    for i in reversed(range(first, len(sketch.Constraints))):
-                        sketch.delConstraint(i)
+                    sketch_solved.take_out(sketch, range(first, len(sketch.Constraints)))
                     sketch.solve()
                 else:
                     pins = len(blocks)
@@ -2038,9 +2038,8 @@ class Inference:
             names = [c.Type for c in explain.add_checked(sketch, constraints)]
             if not pins and all(c is None for c in constraints):
                 sketch.solve()  # (add_checked leaves the sketch solved)
-            for i in reversed(range(first, first + pins)):  # the pins go again
-                sketch.delConstraint(i)
-            if pins:
+            if pins:  # they go again
+                sketch_solved.take_out(sketch, range(first, first + pins))
                 sketch.solve()
             if middles:
                 from . import sketch_arc_middle
