@@ -84,6 +84,11 @@ def eyes():
     doc.redo()
     fast = undo_fast.settle_without_rebuild(doc)
     _print(fast and undo_fast.stats["rebuilt"] == before and _looks(doc) == second, "redo after an eye was clicked: nothing built again")
+    _print("Touched" not in part.State, "...and the component is not left marked as changed", part.State)
+    other.Visibility = False
+    _print(undo_fast.settle_without_rebuild(doc), "an eye that follows a moment later is nothing to build either")
+    _print("Touched" not in part.State, "...nor does it stay marked", part.State)
+    other.Visibility = True
     # a component moved and not computed is another matter
     doc.recompute()
     part.Placement.Base = App.Vector(5, 0, 0)

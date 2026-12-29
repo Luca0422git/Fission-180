@@ -237,11 +237,18 @@ def point_segment_distance(p, a, b):
 
 def near_polyline(p, line, tol):
     """True when p lies within `tol` of the polyline (a list of points)."""
-    for a, b in zip(line, line[1:]):
-        lo = [min(a[i], b[i]) - tol for i in range(3)]
-        hi = [max(a[i], b[i]) + tol for i in range(3)]
-        if any(p[i] < lo[i] or p[i] > hi[i] for i in range(3)):
-            continue
-        if point_segment_distance(p, a, b) <= tol:
-            return True
+    x, y, z = p
+    a = None
+    for b in line:
+        if a is not None:
+            # (outside the box round this piece? Asked for thousands of points and pieces: spelled out)
+            i, j = a[0], b[0]
+            if not (x < (j if j < i else i) - tol or x > (j if j > i else i) + tol):
+                i, j = a[1], b[1]
+                if not (y < (j if j < i else i) - tol or y > (j if j > i else i) + tol):
+                    i, j = a[2], b[2]
+                    if not (z < (j if j < i else i) - tol or z > (j if j > i else i) + tol):
+                        if point_segment_distance(p, a, b) <= tol:
+                            return True
+        a = b
     return False

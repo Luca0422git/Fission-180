@@ -12,6 +12,7 @@ FreeCAD without a window (gap G-60).
             the new way
   cylinder  r 5 at (0, 0), 20 high, made r 8 at (50, 0), 30 high: the decal at the same angle, on r 8
   gone      the step with the face deleted: still red, never on another face
+  undone    ... Undo: on it again; Redo: red again, tried once, with no error in the Report view
   corner    a decal off the middle whose new face is too small for its place stays on the face
   copies    a decal put on a copy of a component goes to the original's face; the browser lists it
             under the original and under each copy
@@ -206,6 +207,51 @@ def check_gone():
     App.closeDocument(doc.Name)
 
 
+def check_undone():
+    from fission180 import decal, doc_epoch, timeline_ops, undo_fast
+
+    doc_epoch.install()
+    undo_fast.install()
+    doc = App.newDocument("Undone")
+    doc.UndoMode = 1
+    body, _sketch, pad = _pad(doc)
+    boss = body.newObject("PartDesign::AdditiveBox", "Boss")
+    boss.Length, boss.Width, boss.Height = 10, 10, 10
+    boss.Placement.Base = V(15, 10, 10)
+    doc.recompute()
+    obj = _on(body, V(0, -1, 0), V(20, 10, 15))
+    doc.openTransaction("Delete")
+    body.removeObject(boss)
+    doc.removeObject(boss.Name)
+    body.Tip = pad
+    timeline_ops.recompute(doc)
+    doc.commitTransaction()
+    tries, real = [], decal.build
+    decal.build = lambda obj: tries.append(timeline_ops.quiet.depth) or real(obj)
+    try:
+        doc.undo()
+        _say(undo_fast.settle_without_rebuild(doc), "undone: Undo builds nothing again")
+        red, middle, triangles = _state(obj)
+        _say(not red and triangles and len(tries) == 1, "undone: on the boss again, laid once %s" % ((red, tries),))
+        tries.clear()
+        doc.redo()
+        _say(undo_fast.settle_without_rebuild(doc), "undone: Redo builds nothing again")
+        red, _middle, triangles = _state(obj)
+        _say(red and not triangles, "undone: red after Redo, not drawn %s" % ((red, triangles),))
+        _say(len(tries) == 1 and all(tries), "undone: tried once, without a word in the Report view %s" % tries)
+        doc.openTransaction("Longer")
+        pad.Length = 12
+        timeline_ops.recompute(doc)
+        doc.commitTransaction()
+        tries.clear()
+        doc.undo()
+        fast = undo_fast.settle_without_rebuild(doc)
+        _say(fast and _state(obj)[0] and all(tries), "undone: red before and after, no word either %s" % tries)
+    finally:
+        decal.build = real
+    App.closeDocument(doc.Name)
+
+
 def check_corner():
     doc = App.newDocument("Corner")
     body, sketch, pad = _pad(doc)
@@ -248,7 +294,8 @@ def check_copies():
 
 def main():
     for check in (
-        check_sketch, check_box, check_no_names, check_turned, check_cylinder, check_gone, check_corner, check_copies,
+        check_sketch, check_box, check_no_names, check_turned, check_cylinder, check_gone, check_undone, check_corner,
+        check_copies,
     ):  # fmt: skip
         try:
             check()
