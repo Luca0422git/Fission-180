@@ -24,8 +24,8 @@ Prints "[Fission 180] same answers OK|BAD <what>" per check, and "... done <n>".
 import FreeCAD as App
 import Part
 
-from fission180 import blend, boolean_guard, carried, drawn_look, inside_solid, lineage, merge_faces, near_faces
-from fission180 import presspull, presspull_core, presspull_within, refind, shape_checks, shape_read, shelling
+from fission180 import blend, boolean_guard, carried, draft_live, drawn_look, inside_solid, lineage, merge_faces
+from fission180 import near_faces, presspull, presspull_core, presspull_within, refind, shape_checks, shape_read, shelling
 
 V = App.Vector
 _checks = {"n": 0}
@@ -360,6 +360,11 @@ def _drawn():
             except Exception:
                 pass  # (a face without triangles has none to give)
         _say(not there, "drawn: %s keeps no triangles" % what)
+    post = Part.makeCylinder(20.0, 10.0)
+    side = next("Face%d" % i for i, f in enumerate(post.Faces, 1) if f.Surface.TypeId == "Part::GeomCylinder")
+    picture = draft_live.Picture(post, [side], {"pull": V(0, 0, 1), "plane": (V(0, 0, 0), V(0, 0, 1))})
+    own = post.copy(False).getElement(side).tessellate(picture.deflection)[0]
+    _say(8 < len(picture.points) < 0.5 * len(own), "drawn: a Draft works out %d points, not %d" % (len(picture.points), len(own)))
     ball = Part.makeSphere(20.0)
     ball.tessellate(5.0)
     low = near_faces.padded(ball.Faces[0])
