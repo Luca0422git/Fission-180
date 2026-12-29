@@ -172,6 +172,17 @@ def _run():
     # that follows was read again, five times for each step opened)
     change("a body hidden that much is built on", value(body, "Visibility", False), 1, 8)
     change("and shown", value(body, "Visibility", True), 1, 8)
+    # (a value typed in a dialog, the steps after it waiting: only its own step may say something new, and as it does
+    # not, both panels have the timeline and the tree they had)
+    was = _steps(doc)
+    pad.Length = 7.5
+    with _Counted() as calls:
+        _rows(doc)
+        now = _steps(doc)
+    _say(calls.steps <= 4 and calls.rows <= 8, "a value typed: read", (calls.steps, calls.rows))
+    _say(now is was, "a value typed: the timeline is the one it was")
+    doc.recompute()
+    compare("the value computed")
     change("a distance that the chain follows", value(pad, "Length", 8), None, None)
     change("the chain deleted", lambda: [doc.removeObject(o.Name) for o in reversed(chain[1:])], None, None)
     # (the marker's note makes the design's settings object: every step and every row was read again)
