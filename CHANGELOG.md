@@ -45,6 +45,9 @@ breaks after many changes, Undos and Redos. Only Fission 180's own files changed
 - **Undo and Redo** put back what was there, without building the design again, also in a design with a failed step.
 - **Joints:** a dragged part follows the mouse and letting go takes about a second. Drive Joints, Animate, motion studies, Ground, Capture
   Position and Edit Joint Limits are quicker too. **Select Other** is quick on parts with many faces.
+- **Enable All Contact** works in big designs: parts stop where they meet (within about 0.05 mm), and the window stays alive while a line says
+  how far it is; `Esc` stops it. The first drag after opening a very big design can take half a minute, later ones a few seconds. Dragging
+  a part back to where it touched another no longer takes a minute, and a quick jump of the mouse pushes parts as far as a slow drag does.
 - **Appearance, Physical Material, Move and Render** open at once. A picture of a big design is prepared while you go on, and Stop answers
   at once.
 - **Saving** stops the window for about a second. The copy for recovery waits until you pause.
