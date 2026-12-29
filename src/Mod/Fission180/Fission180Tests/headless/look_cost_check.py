@@ -248,6 +248,35 @@ def _places_of_steps():
         App.closeDocument(doc.Name)
 
 
+def _the_same_part_elsewhere():
+    """mass_exact: a part is measured once, however many of it stand in the design, with the numbers of each place."""
+    from fission180 import mass_exact, volume_exact
+
+    solid = _hilly_block(points=16)
+    places = [App.Placement(V(7 * k, -3 * k, 11), App.Rotation(V(1, k, 2), 40 * k)) for k in range(4)]
+    stand = []
+    for place in places:
+        one = Part.Shape(solid)
+        one.Placement = place
+        stand.append(one.Solids[0])
+    measure, asked = volume_exact.measure, []
+    volume_exact.measure = lambda own: asked.append(own) or measure(own)
+    try:
+        found = [mass_exact.solid_properties(one) for one in stand]
+        numbers = {(mass_exact.volume(one), mass_exact.area(one)) for one in stand}
+    finally:
+        volume_exact.measure = measure
+    check("a part and its copies are measured once", len(asked) == 1 and len(numbers) == 1, (len(asked), numbers))
+    worst = 0.0
+    for one, got in zip(stand, found):
+        want = volume_exact.measure(one)
+        worst = max(worst, abs(got["volume"] / want.volume - 1), abs(got["area"] / want.area - 1))
+        worst = max([worst] + [abs(a - b) / 40 for a, b in zip(got["center"], want.center)])
+        most = max(abs(x) for row in want.inertia for x in row)
+        worst = max([worst] + [abs(a - b) / most for r, w in zip(got["inertia"], want.inertia) for a, b in zip(r, w)])
+    check("... with what each comes to where it stands", worst < 1e-7, worst)
+
+
 def _readout():
     """The read-out at the corner of the view measures only what it shows, a piece at a time."""
     from fission180 import mass_exact, measure, measure_outside
@@ -300,7 +329,7 @@ def _readout():
 
 
 def main():
-    for part in (_outline_of_many_places, _nearest_faces, _printing, _places_of_steps, _readout):
+    for part in (_outline_of_many_places, _nearest_faces, _printing, _places_of_steps, _the_same_part_elsewhere, _readout):
         try:
             part()
         except Exception as exc:
