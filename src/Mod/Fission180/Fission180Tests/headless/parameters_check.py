@@ -171,6 +171,8 @@ def names_freecad_reads_as_units(doc):
     parameters.add_user(doc, "Sum", "mm", "W + h * 2 + t")
     doc.recompute()
     expect(near(holder(doc).Sum.Value, 27.5), holder(doc).Sum)
+    known = {row["name"]: row["value"] for row in parameters.user_parameters(doc)}
+    expect(known and parameters.own_values(doc, list(known) + ["not there"]) == known, (known, "own_values"))
     expect(parameters.own_names(doc) == ["W", "h", "t", "Sum"], parameters.own_names(doc))
     box = doc.addObject("Part::Box", "Box")
     from fission180 import parameters_core

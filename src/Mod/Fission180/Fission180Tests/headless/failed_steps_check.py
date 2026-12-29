@@ -178,6 +178,22 @@ def _passes_by_itself(doc):
     ran = _ran(doc, lambda: setattr(doc.MoreBox3, "Length", 28))
     _print(ran == {}, "and it rests: %s" % ran)
 
+    # tried in an undo step of something else, which holds what that trial made: undone and redone it rests
+    for what, back in (("undone", doc.undo), ("redone", doc.redo)):
+        if back == doc.undo:
+            ran = _ran(doc, lambda: (setattr(doc.MoreBox3, "Length", 29), hook.touch()))
+            _print(ran.get("Hook", 0) >= 1, "tried in another undo step: %s" % ran)
+        back()
+        _print(_red(hook) and "Touched" not in hook.State, "%s, it is at rest: %s" % (what, hook.State))
+        ran = _ran(doc, lambda: None, step=False)
+        _print("Hook" not in ran, "%s, it is not tried again: %s" % (what, ran))
+    _ran(doc, lambda: setattr(box, "Width", 15))
+    doc.undo()
+    ran = _ran(doc, lambda: None, step=False)
+    _print(ran.get("Hook", 0) >= 1, "it is, where the step before it was put back: %s" % ran)
+    wide = [round(o.Shape.BoundBox.YMax) for o in (hook, last, body, copy)]
+    _print(wide == [14, 14, 14, 14], "and all of it is as it was: %s" % wide)
+
 
 def _nothing_left(doc):
     """A body whose only step fails has nothing left, which is no fault of the body: FreeCAD does not try
@@ -311,9 +327,19 @@ def _check(folder):
     doc.MoreBox1.Length = 24
     doc.abortTransaction()
     ran = _ran(doc, lambda: None, step=False)
-    _print(set(ran) == {"Leg"}, "after a Cancel it is tried once: %s" % ran)
-    ran = _ran(doc, lambda: None, step=False)
-    _print(ran == {}, "and rests again: %s" % ran)
+    _print(ran == {}, "after a Cancel of something else it is not tried: %s" % ran)
+    for how, computed in (("computed", True), ("not computed", False)):
+        doc.openTransaction("Cancelled")
+        doc.Box.Width = 16
+        if computed:
+            timeline_ops.recompute(doc)
+        doc.abortTransaction()
+        ran = _ran(doc, lambda: None, step=False)
+        _print(ran.get("Leg", 0) >= 1, "it is, where the step before it was changed (%s): %s" % (how, ran))
+        _passed_over(doc, "after that Cancel")
+        _ran(doc, lambda: setattr(doc.MoreBox1, "Length", 25))
+        ran = _ran(doc, lambda: setattr(doc.MoreBox1, "Length", 26))
+        _print(ran == {}, "and rests again: %s" % ran)
     _ran(doc, lambda: setattr(doc.Leg, "Bend", 5))
     _all_there(doc, "put right after opening")
 

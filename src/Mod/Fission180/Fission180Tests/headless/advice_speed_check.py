@@ -102,6 +102,65 @@ def _one_at_a_time(core):
     return saved
 
 
+def _coil():
+    """A spring with a square wire: its long sides are free-form surfaces."""
+    import FreeCAD as App
+    import Part
+
+    path = Part.makeHelix(2.0, 12.0, 6.0)
+    wire = Part.makePolygon(
+        [App.Vector(5.5, 0, z) for z in (-0.5,)] + [App.Vector(6.5, 0, -0.5), App.Vector(6.5, 0, 0.5)]
+        + [App.Vector(5.5, 0, 0.5), App.Vector(5.5, 0, -0.5)]
+    )
+    return Part.Wire(path).makePipeShell([wire], True, True)
+
+
+def _drawn_colours():
+    """The triangles the analyses and the component colours are drawn on (surface_analysis.face_mesh):
+    each point's place on a free-form surface was looked for over the whole surface, and the
+    coils were meshed forty times finer than they are drawn: minutes for a few springs."""
+    import math
+
+    import FreeCAD as App
+    import MeshPart
+
+    from fission180 import surface_analysis as sa
+
+    coil = _coil()
+    box = coil.BoundBox
+    tolerance = (box.XLength + box.YLength + box.ZLength) / 300.0 * 0.2
+    twin = coil.copy(True, False)
+    MeshPart.meshFromShape(
+        Shape=twin, LinearDeflection=tolerance, AngularDeflection=0.5, Relative=False
+    )
+    drawn = sum(len(f.getUVNodes()) for f in twin.Faces)
+    searched, plain = [], App.Vector
+
+    def counted(*point):
+        searched.append(point)
+        return plain(*point)
+
+    points, off, free = 0, 0.0, 0
+    sa.V = counted
+    try:
+        meshes = [(f, sa.face_mesh(f, tolerance, box.DiagonalLength / 40.0)) for f in coil.Faces]
+    finally:
+        sa.V = plain
+    for face, (places, _triangles, normals, _bends) in meshes:
+        if type(face.Surface).__name__ in ("Plane", "Cylinder"):
+            continue
+        free += 1
+        points += len(places)
+        for i in range(0, len(places), max(1, len(places) // 40)):
+            n = face.normalAt(*face.Surface.parameter(plain(*places[i])))
+            off = max(off, math.degrees(n.getAngle(plain(*normals[i]))))
+    _print(free >= 2 and points > 300, "a coil has free-form sides (%d, %d points)" % (free, points))
+    _print(len(searched) < points / 10.0, "few points are looked for (%d of %d)" % (len(searched), points))
+    _print(off < 2.0, "the coil's normals are right (%.2f degrees)" % off)
+    left = sum(len(f.getUVNodes()) for f in coil.Faces)
+    _print(left <= 2 * drawn, "the coil is not meshed finer than it is drawn (%d, %d)" % (left, drawn))
+
+
 def main():
     import FreeCAD as App
 
@@ -127,6 +186,8 @@ def main():
         diff = _differences(json.loads(json.dumps(old)), json.loads(json.dumps(now)))
         _print(not diff, "%s: the same results as one ray at a time %s" % (name, diff[:3]))
         _print(len(now["faces"]) > 100, "%s: %d faces measured" % (name, len(now["faces"])))
+
+    _drawn_colours()
 
     # only what changed is checked again
     doc = App.newDocument("advice_check")

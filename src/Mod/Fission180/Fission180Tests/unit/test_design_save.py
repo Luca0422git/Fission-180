@@ -70,9 +70,9 @@ class Packing(unittest.TestCase):
         before, size = self.read(), os.path.getsize(self.path)
         for threads, group in ((1, ds.GROUP), (3, 2000)):
             target = os.path.join(self.root, "packed%d" % threads)
-            self.enterContext(mock.patch.object(ds, "GROUP", group))
             told = []
-            ds.pack(self.path, target, 1, lambda done, total: told.append((done, total)), None, threads)
+            with mock.patch.object(ds, "GROUP", group):  # (enterContext is Python 3.11's; a release is tested with 3.10 too)
+                ds.pack(self.path, target, 1, lambda done, total: told.append((done, total)), None, threads)
             self.assertEqual(self.read(target), before)
             self.assertLess(os.path.getsize(target), size / 4)
             self.assertTrue(ds.whole(target))

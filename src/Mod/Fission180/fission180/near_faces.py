@@ -70,6 +70,19 @@ class Near:
             best = min(best, self.faces[i].distToShape(vertex)[0])
         return best
 
+    def within(self, point, limit):
+        """True when a face is nearer to the point than `limit`: the first one found says so."""
+        import Part
+
+        bounds, vertex = self.bounds(point), None
+        for i in np.argsort(bounds, kind="stable").tolist():
+            if bounds[i] >= limit:
+                break
+            vertex = vertex or Part.Vertex(point)
+            if self.faces[i].distToShape(vertex)[0] < limit:
+                return True
+        return False
+
 
 def padded(face):
     """A box sure to hold the face: FreeCAD's own, which is never too small, and a hair."""

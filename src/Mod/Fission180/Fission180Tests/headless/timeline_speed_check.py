@@ -7,7 +7,9 @@ window; run by Fission180Tests/unit/test_timeline_speed_freecad.py. Prints "time
   once) names the same elements as one _twin_name per element did (kept below as
   _old_twin_name), on a plate of 1,000 edges, its faces and an edge that moved;
 - a timeline read's per-step answers (_step_label, _follower_problem, _locked) are those of
-  the old way (kept below) for every object of a small design.
+  the old way (kept below) for every object of a small design;
+- a step switched off whose edges a later step picked: what stands behind both is computed once,
+  after that later step went off too, not on the way there as well.
 """
 
 import FreeCAD as App
@@ -28,6 +30,7 @@ def main():
     try:
         _twins()
         _per_step()
+        _suppressed_once()
     except Exception as exc:
         import traceback
 
@@ -118,4 +121,60 @@ def _per_step():
     own = ops._step_label(named) == "Repair 2" and ops._step_label(empty) == "Empty"
     _print(own, "own labels")
     _print(ops._step_label(box) == box.Label, "a step without its own label: its Label")
+    App.closeDocument(doc.Name)
+
+
+class _Computed:
+    """Counts how often each object is computed."""
+
+    def __init__(self):
+        self.of = {}
+
+    def slotRecomputedObject(self, obj):
+        self.of[obj.Name] = self.of.get(obj.Name, 0) + 1
+
+
+def _suppressed_once():
+    doc = App.newDocument("timeline_once_check")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+
+    def block(name, at, size):
+        step = body.newObject("PartDesign::AdditiveBox", name)
+        step.Length, step.Width, step.Height = size
+        step.Placement = App.Placement(V(*at), App.Rotation())
+        doc.recompute()
+        return step
+
+    block("Plate", (0, 0, 0), (100, 40, 5))
+    boss = block("Boss", (5, 5, 5), (20, 20, 10))
+    top = [
+        "Edge%d" % (i + 1)
+        for i, edge in enumerate(boss.Shape.Edges)
+        if all(abs(v.Z - 15) < 1e-6 for v in edge.Vertexes)
+    ]
+    rounded = body.newObject("PartDesign::Fillet", "Rounded")
+    rounded.Base, rounded.Radius = (boss, top), 2
+    doc.recompute()
+    later = [block("Later%d" % i, (30 + 8 * i, 5, 5), (5, 5, 5)) for i in range(8)]
+    fine = body.Shape.Volume
+    _print(rounded.isValid() and len(top) == 4, "the boss's four top edges are rounded")
+
+    count = _Computed()
+    App.addDocumentObserver(count)
+    try:
+        ops.suppress(doc, ["Boss"])
+        off = {o.Name for o in doc.Objects if ops.is_suppressed(o)}
+        _print(
+            off == {"Boss", "Rounded"}, "the boss and its fillet are off, nothing else: %s" % off
+        )
+        times = [count.of.get(step.Name, 0) for step in later]
+        _print(max(times) == 1, "each of the 8 steps behind them is computed once: %s" % times)
+        want = 100 * 40 * 5 + 8 * 125
+        _print(abs(body.Shape.Volume - want) < 1e-6, "the part without the boss")
+        _print(all(o.isValid() for o in doc.Objects), "nothing is in error")
+        ops.unsuppress(doc, ["Boss", "Rounded"])
+        _print(abs(body.Shape.Volume - fine) < 1e-6, "both back on: the part as it was")
+    finally:
+        App.removeDocumentObserver(count)
     App.closeDocument(doc.Name)

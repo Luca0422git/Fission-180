@@ -5,6 +5,8 @@ takes the wrong turn at the touching point, and the solid has a fault in it: rig
 file fail on it. Such a step keeps its pieces instead. Looked at right after each compute of an Extrude of several
 areas, before the steps that stand on it are computed. No Qt."""
 
+from . import shape_checks
+
 KINDS = ("PartDesign::Pad", "PartDesign::Pocket")
 _busy = set()
 
@@ -15,8 +17,9 @@ def _new_faces_sound(shape, base):
     first step, when a face has a fault, or when the faces leave a gap."""
     if base is None or base.Shape.isNull() or not all(shell.isClosed() for shell in shape.Shells):
         return False
-    before = {_look_of(face) for face in base.Shape.Faces}
-    return all(_look_of(face) in before or face.isValid() for face in shape.Faces)
+    gone, new = shape_checks.changed_faces(base.Shape, shape)  # (only those are measured)
+    before = {_look_of(face) for face in gone} if new else ()
+    return all(_look_of(face) in before or face.isValid() for face in new)
 
 
 def _look_of(face):
@@ -37,7 +40,11 @@ def _several_areas(obj):
 
 def settle(obj):
     """True when the step's merging was switched off, because it had put a fault into the solid."""
-    if obj.TypeId not in KINDS or not getattr(obj, "Refine", False) or (obj.Document.Name, obj.Name) in _busy:
+    if (
+        obj.TypeId not in KINDS
+        or not getattr(obj, "Refine", False)
+        or (obj.Document.Name, obj.Name) in _busy
+    ):
         return False
     if "Invalid" in obj.State or not _several_areas(obj):
         return False

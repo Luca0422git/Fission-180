@@ -28,6 +28,7 @@ def _print(ok, what, detail=""):
 def main():
     try:
         _checks()
+        many_bodies()
     except Exception as exc:
         traceback.print_exc()
         _print(False, "raised %s" % exc)
@@ -59,6 +60,65 @@ def make_doc(shape, name="HuntCheck"):
 
 def faces(shape, pred):
     return ["Face%d" % i for i, f in enumerate(shape.Faces, 1) if pred(f)]
+
+
+def many_bodies():
+    """A design of many bodies: each is copied and measured once, not again for every operation
+    that is opened, and one that changes or moves is seen."""
+    import Part
+
+    from fission180 import manufacture as cam
+
+    doc, first = make_doc(Part.makeBox(10, 10, 10), "ManyBodies")
+    for i in range(1, 12):
+        part = doc.addObject("App::Part", "Part%d" % i)
+        body = doc.addObject("PartDesign::Body", "Body%d" % i)
+        base = doc.addObject("Part::Feature", "Base%d" % i)
+        base.Shape = Part.makeCylinder(3, 10)
+        body.BaseFeature = base
+        part.addObject(body)
+        part.Placement = App.Placement(
+            App.Vector(20 * i, 0, 0), App.Rotation(App.Vector(0, 0, 1), 30)
+        )
+    doc.recompute()
+    turned, plain = [], cam._oriented
+
+    def counted(shape, rotation):
+        turned.append(1)
+        return plain(shape, rotation)
+
+    cam._oriented = counted
+    try:
+        setup = cam.create_setup(doc)
+        cam.setup_signature(setup)
+        made = len(turned)
+        for _ in range(3):
+            cam._forget()
+            box = cam.frame(setup).model_box
+        _print(
+            made <= 12 and len(turned) == made,
+            "12 bodies are measured once (%d, %d)" % (made, len(turned)),
+        )
+        doc.Part11.Placement = App.Placement(App.Vector(300, 0, 0), App.Rotation())
+        doc.recompute()
+        before = cam.setup_signature(setup)
+        cam._forget()
+        far = cam.frame(setup)
+        wide = far.model_box[3] - far.model_box[0]
+        _print(
+            abs(wide - 303.0) < 1e-5, "a moved body is measured again (%s, was %s)" % (wide, box)
+        )
+        ends = max(s.optimalBoundingBox(False).XMax for s in far.shapes)
+        _print(abs(ends - far.model_box[3]) < 1e-5, "its shape is where its box is")
+        doc.Base11.Shape = Part.makeCylinder(5, 10)
+        doc.recompute()
+        cam._forget()
+        wide = cam.frame(setup).model_box[3] - cam.frame(setup).model_box[0]
+        _print(abs(wide - 305.0) < 1e-5, "a changed body is measured again (%s)" % wide)
+        _print(cam.setup_signature(setup) != before, "and its toolpaths are out of date")
+    finally:
+        cam._oriented = plain
+        App.closeDocument(doc.Name)
 
 
 def simulate(cam, setup, ops):
@@ -229,7 +289,12 @@ def _checks():
     through = [h for h in holes if h not in blind]
     for refs, options, expect, what in (
         ([(body, blind[0])], {}, "opens on the other side", "Drill of a blind hole from below"),
-        ([(body, floor[0])], None, "faces away from the tool", "2D Pocket of a floor seen from below"),
+        (
+            [(body, floor[0])],
+            None,
+            "faces away from the tool",
+            "2D Pocket of a floor seen from below",
+        ),
     ):
         kind = "drill" if options is not None else "pocket2d"
         tool = core.make_tool("drill" if kind == "drill" else "flat", 5 if kind == "drill" else 6)
@@ -320,7 +385,9 @@ def _slot_every_edge(cam, core):
         and e.BoundBox.YMax < 31
     ]
     setup = cam.create_setup(doc, {"stock": {"side": 3, "top": 1}})
-    op = _made(cam, setup, "slot", [(body, e) for e in edges], {"tool": core.make_tool("flat", 3)}, "slot")
+    op = _made(
+        cam, setup, "slot", [(body, e) for e in edges], {"tool": core.make_tool("flat", 3)}, "slot"
+    )
     cuts = [p for sg in cam.segments(op) if sg["kind"] != "rapid" for p in sg["points"]]
     xs = [p[0] for p in cuts]
     ys = [p[1] for p in cuts]
@@ -347,13 +414,20 @@ def _picks_gone(cam, core):
     doc, body = make_doc(part_shape(), "HuntGone")
     shape = body.Shape
     floor = faces(shape, lambda f: abs(f.BoundBox.ZMin - 12) < 1e-6 and f.BoundBox.ZLength < 1e-6)
-    holes = faces(shape, lambda f: f.Surface.__class__.__name__ == "Cylinder" and f.BoundBox.XMin > 55)
+    holes = faces(
+        shape, lambda f: f.Surface.__class__.__name__ == "Cylinder" and f.BoundBox.XMin > 55
+    )
     setup = cam.create_setup(doc, {"stock": {"side": 3, "top": 1}})
     pocket = _made(
         cam, setup, "pocket2d", [(body, floor[0])], {"tool": core.make_tool("flat", 6)}, "pocket"
     )
     drill = _made(
-        cam, setup, "drill", [(body, h) for h in holes], {"tool": core.make_tool("drill", 5)}, "drill"
+        cam,
+        setup,
+        "drill",
+        [(body, h) for h in holes],
+        {"tool": core.make_tool("drill", 5)},
+        "drill",
     )
     doc.getObject("Base").Shape = Part.makeBox(80, 60, 20)
     doc.recompute()
@@ -484,9 +558,7 @@ def _tool_library(core):
             _print(expect in said, "Import %s: a plain reason" % name, said)
         key = lib.new_library("Fr\u00e4sen f\u00fcr Alu")
         _print(key == "local:Fr\u00e4sen f\u00fcr Alu", "a library name keeps its letters", key)
-        _print(
-            lib.new_library("a/b:c*?") == "local:abc", "what a file name cannot hold goes", key
-        )
+        _print(lib.new_library("a/b:c*?") == "local:abc", "what a file name cannot hold goes", key)
     finally:
         if before is None:
             os.environ.pop("FISSION180_TOOL_LIBRARY", None)
@@ -558,7 +630,9 @@ def _low_heights(cam, core):
             "retract": {"from": "stock_top", "offset": -1},
             "clearance": {"from": "stock_top", "offset": -0.5},
         }
-        cam.update_operation(op, options=core.merge(cam.op_data(op)["options"], {"heights": heights}))
+        cam.update_operation(
+            op, options=core.merge(cam.op_data(op)["options"], {"heights": heights})
+        )
         said = " ".join(cam.plan(op)["warnings"])
         _print(
             "Clearance Height (-0.5 mm)" in said and "Retract Height (-1 mm)" in said,
@@ -595,9 +669,7 @@ def _preceding_after_quick_change(cam, core):
         s1 = cam.create_setup(
             doc, {"stock": {"mode": "relative", "side": 2, "top": 1, "bottom": 0}}
         )
-        face = _made(
-            cam, s1, "face", [], {"tool": core.make_tool("flat", 10)}, "Setup1's Face"
-        )
+        face = _made(cam, s1, "face", [], {"tool": core.make_tool("flat", 10)}, "Setup1's Face")
         simulate(cam, s1, [face])  # (its moves are read and kept)
         cam.update_setup(s1, {"stock": {"top": 2}})
         errors = cam.generate(cam.needing(s1))

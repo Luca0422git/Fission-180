@@ -127,12 +127,23 @@ def l2_still_off():
     h.check("L2 back on the design it is still off", not bar())
 
 
+def _written():
+    """Lines that FreeCAD's steps write into the text commands (each cost 1 to 2 ms, also closed: 2026-12-29)."""
+    text = dock("Python console").findChild(QtWidgets.QPlainTextEdit)
+    before = text.blockCount()
+    for _ in range(3):
+        Gui.doCommand("App.ActiveDocument")
+    return text.blockCount() - before
+
+
 def l3_console():
+    h.check("L3 nothing is written into the text commands while they are closed", _written() == 0)
     file_menu(["File", "View", "Show Text Commands"])
 
 
 def l3_reset():
     h.check("L3 the text commands show", shown("Python console"))
+    h.check("L3 what is done is written there", _written() >= 3)
     h.shot("L3-console")
     file_menu(["File", "View", "Reset to Default Layout"])
 
@@ -140,6 +151,7 @@ def l3_reset():
 def l3_default():
     found = ticks()
     h.check("L3 everything as at first", found == ALL, found)
+    h.check("L3 nothing is written into the closed panel", _written() == 0)
     h.check("L3 ... in the window too", bar() and shown("Model") and shown("Fission180TimelineDock"))
     high = dock("Fission180TimelineDock").height()
     h.check("L3 the timeline is as low as at first", abs(high - s["high"]) <= 2, (high, s["high"]))

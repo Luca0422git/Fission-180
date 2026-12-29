@@ -33,7 +33,6 @@ would).
 """
 
 import math
-from array import array
 
 import FreeCAD as App
 import Part
@@ -705,54 +704,88 @@ def _beyond(target, start, direction, size):
     return square.extrude(normal * size)
 
 
-def _points(shape):
-    """The shape's corners, then the points of a 0.05 mm mesh of it: [x, y, z, x, ...] (doubles,
-    compact: a body of 36,000 points is 0.9 MB, not megabytes of Vectors)."""
-    points = array("d")
-    for v in shape.Vertexes:
-        p = v.Point
-        points.extend((p.x, p.y, p.z))
-    try:
+def _bound(thing, way, room):
+    """No point of `thing` lies farther along `way` than this: its box and `room` (the box of a face that was
+    drawn is the one of its triangles, so a round one reaches out of it a little)."""
+    box = thing.BoundBox
+    size = (abs(way.x) * box.XLength + abs(way.y) * box.YLength + abs(way.z) * box.ZLength) / 2.0
+    return box.Center.dot(way) + size + room
+
+
+def _room(shape):
+    """Drawn faces lie at most a two-thousandth of the shape's size inside the real ones (FreeCAD's
+    Deviation); ten times that."""
+    return max(shape.BoundBox.DiagonalLength * 5e-3, 0.05)
+
+
+ROUND = ("Part::GeomCylinder", "Part::GeomCone", "Part::GeomSphere", "Part::GeomToroid")
+
+
+def _sure_bound(face, way, bound):
+    """_bound without room, where the kernel knows a face's box exactly once its triangles are left out
+    (else `bound`)."""
+    kind = face.Surface.TypeId
+    if kind == "Part::GeomPlane":
+        if any(not hasattr(edge.Curve, "Direction") and not hasattr(edge.Curve, "Center") for edge in face.Edges):
+            return bound  # (a spline)
+    elif kind not in ROUND:
+        return bound
+    return _bound(face.copy(False), way, 0.0)
+
+
+def _ends_at(shape, way, least):
+    """How far `shape` reaches along `way`, from the origin: its corners, and the points of a 0.05 mm mesh of the
+    faces that can lie beyond them and beyond `least`. (The whole of each part was meshed for this: 20 s for an
+    Extrude through All in an assembly of a hundred parts, at its opening and for each value typed, 2026-12-29.)"""
+    best = max((v.Point.dot(way) for v in shape.Vertexes), default=-ENDLESS)
+    faces, room = shape.Faces, _room(shape)
+    for bound, i in sorted(((_bound(face, way, room), i) for i, face in enumerate(faces)), reverse=True):
+        if bound <= max(best, least):
+            break
+        if _sure_bound(faces[i], way, bound) <= max(best, least) + 1e-6:
+            continue
         # on a copy of the topology: a body's own shape may be passed as it is
         # (bodies.global_shape(copy=False)) and its faces must not keep this mesh
-        for p in shape.copy(False).tessellate(0.05)[0]:
-            points.extend((p.x, p.y, p.z))
-    except Exception:
-        pass
-    return points
+        points = faces[i].copy(False).tessellate(0.05)[0]
+        WORK["meshed"] += 1
+        best = max(best, max((p.dot(way) for p in points), default=best))
+    return best
 
 
-# The points of the last two bodies a join through All measured (the `reach` of side()): the
-# body before the step does not change between the step's own previews, and meshing it took
-# 2.2 s each time on a 144-hole plate (sweep S05-06). The same shape (isSame: the same
-# geometry where it was) gives the same points. Kept with a shape of its own (Part.Shape: the
-# same geometry, a wrapper nobody else moves), which also keeps its identity from being reused.
-_REACH_POINTS = []
+# How far the bodies a join through All measured reach (the `reach` of side()): the bodies before the step do
+# not change between the step's own previews. The same shape (isSame: the same geometry where it was) reaches
+# as far. Kept with a shape of its own (Part.Shape: the same geometry, a wrapper nobody else moves), which
+# also keeps its identity from being reused.
+_REACH = {}  # (hash, direction) -> (shape, how far)
+WORK = {"meshed": 0}  # faces meshed to see how far they reach (tests)
+REACHES = 500
 
 
-def _reach_points(shape):
-    for kept, points in _REACH_POINTS:
-        if kept.isSame(shape):
-            return points
-    points = _points(shape)
-    _REACH_POINTS.insert(0, (Part.Shape(shape), points))
-    del _REACH_POINTS[2:]
-    return points
+def _reach(shape, way, least, keep):
+    key = (shape.hashCode(), way.x, way.y, way.z)
+    found = _REACH.get(key)
+    if keep and found is not None and found[0].isSame(shape):
+        return found[1]
+    if _bound(shape, way, _room(shape)) <= least:
+        return least  # (its box ends before another part does)
+    far = _ends_at(shape, way, least if not keep else -ENDLESS)
+    if keep:
+        while len(_REACH) >= REACHES:
+            _REACH.pop(next(iter(_REACH)))
+        _REACH[key] = (Part.Shape(shape), far)
+    return far
 
 
 def farthest(shapes, start, direction, keep=False):
     """How far along `direction` (from `start`) the shapes reach: where a join through All
     ends (the part's last point that way, like PartDesign's "up to last"). `keep`: the
-    shapes are the body's (side()'s reach), whose points are kept for the next preview."""
-    best = 0.0
+    shapes are the body's (side()'s reach), whose ends are kept for the next preview."""
+    way, begin = App.Vector(direction), start.dot(direction)
+    best = begin
     for shape in shapes:
-        if shape is None or shape.isNull():
-            continue
-        points = _reach_points(shape) if keep else _points(shape)
-        for i in range(0, len(points), 3):
-            point = App.Vector(points[i], points[i + 1], points[i + 2])
-            best = max(best, (point - start).dot(direction))
-    return best
+        if shape is not None and not shape.isNull():
+            best = max(best, _reach(shape, way, best, keep))
+    return best - begin
 
 
 def _section_faces(sections):

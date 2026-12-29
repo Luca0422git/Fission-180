@@ -389,6 +389,54 @@ def _box_of(shapes):
     return [round(v, 6) for v in lo + hi]
 
 
+_MODEL_BOXES = {}  # (design, body) -> (its placed shape, the turn, its box so turned)
+
+
+def _model_box(body, rotation):
+    """_box_of the body turned into the setup's orientation, kept while the body, its place and the turn are
+    the same: a design of a hundred bodies was copied and measured three times for each operation
+    that was opened (6 s)."""
+    shape = bodies.placed_shape(body)
+    turn = tuple(round(q, 12) for q in rotation.Q)
+    key = (body.Document.Name, body.Name)
+    kept = _MODEL_BOXES.get(key)
+    if kept is not None and kept[0].isSame(shape) and kept[1] == turn:
+        return kept[2]
+    box = _box_of([_oriented(bodies.global_shape(body, copy=False), rotation)])
+    there = App.listDocuments()
+    for gone in [k for k in _MODEL_BOXES if k[0] not in there]:
+        _MODEL_BOXES.pop(gone)
+    _MODEL_BOXES[key] = (shape, turn, box)
+    return box
+
+
+class _Turned:
+    """The models in the setup's coordinates, each made when it is first asked for: a dialog
+    needs their box, and the shape of what is picked."""
+
+    def __init__(self, models, rotation, shift):
+        self._bodies, self._rotation, self._shift = models, rotation, shift
+        self._made = {}
+
+    def __len__(self):
+        return len(self._bodies)
+
+    def __iter__(self):
+        return (self[i] for i in range(len(self._bodies)))
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return [self[i] for i in range(len(self._bodies))[index]]
+        index = range(len(self._bodies))[index]
+        shape = self._made.get(index)
+        if shape is None:
+            body = bodies.global_shape(self._bodies[index], copy=False)
+            shape = _oriented(body, self._rotation)
+            shape.translate(self._shift)
+            self._made[index] = shape
+        return shape
+
+
 class Frame:
     """A setup's geometry: its bodies, its work coordinate system (`placement`: setup ->
     design coordinates), the model's and the stock's boxes and the shapes, all in the setup's
@@ -422,9 +470,9 @@ class Frame:
             xa[0], ya[0], za[0], 0, xa[1], ya[1], za[1], 0, xa[2], ya[2], za[2], 0, 0, 0, 0, 1
         )
         self.rotation = App.Rotation(matrix)
-        globals_ = [bodies.global_shape(b) for b in self.bodies]
-        oriented = [_oriented(s, self.rotation) for s in globals_]
-        model_box = _box_of(oriented)
+        boxes = [_model_box(b, self.rotation) for b in self.bodies]
+        model_box = [min(b[i] for b in boxes) for i in range(3)]
+        model_box += [max(b[i] for b in boxes) for i in range(3, 6)]
         stock = opts["stock"]
         self.stock_solid = None
         self.rest = False  # the stock is what the preceding setup left (Fusion's rest material)
@@ -459,6 +507,7 @@ class Frame:
             # round stock along the setup's Z, X or Y: as far round as the model reaches from
             # that axis through the middle of its box (every corner of the model's edges)
             axis = core.AXES[stock.get("axis") or "z"]
+            oriented = _Turned(self.bodies, self.rotation, V(0, 0, 0))
             others = [i for i in range(3) if i != axis]
             mid = [(model_box[i] + model_box[i + 3]) / 2.0 for i in range(3)]
             reach = 0.0
@@ -532,10 +581,7 @@ class Frame:
         self.origin = origin
         shift = V(-origin[0], -origin[1], -origin[2])
         self.placement = App.Placement(self.rotation.multVec(V(*origin)), self.rotation)
-        self.shapes = []
-        for shape in oriented:
-            shape.translate(shift)
-            self.shapes.append(shape)
+        self.shapes = _Turned(self.bodies, self.rotation, shift)
         if self.stock_solid is not None:
             self.stock_solid.translate(shift)
         self.model_box = [model_box[i] - origin[i % 3] for i in range(6)]
@@ -2071,6 +2117,28 @@ def _shape_sig(shape, look=shape_box.plain, obj=None):
         return ["?", str(exc), time.time()]  # (never "unchanged" by mistake)
 
 
+_BODY_SIGS = {}  # (design, body) -> (its placed shape, its _shape_sig)
+
+
+def _body_sig(body, look):
+    """_shape_sig of a body in design coordinates, kept while it and its place are the same (a
+    change of anything in the design asks for that of every body again)."""
+    if look is not shape_box.plain:  # (the others look at how the body is drawn as well)
+        return _shape_sig(bodies.global_shape(body, copy=False), look, body)
+    placed = bodies.placed_shape(body)
+    key = (body.Document.Name, body.Name)
+    kept = _BODY_SIGS.get(key)
+    if kept is not None and kept[0].isSame(placed):
+        return list(kept[1])
+    sig = _shape_sig(bodies.global_shape(body, copy=False), look, body)
+    if sig[0] != "?":
+        there = App.listDocuments()
+        for gone in [k for k in _BODY_SIGS if k[0] not in there]:
+            _BODY_SIGS.pop(gone)
+        _BODY_SIGS[key] = (placed, list(sig))
+    return sig
+
+
 def setup_signature(setup, look=shape_box.plain):
     """What every toolpath of the setup depends on: the bodies' shapes and places, the
     setup's options and picks. look: how the boxes are measured (shape_box.LOOKS, for what an
@@ -2087,8 +2155,7 @@ def setup_signature(setup, look=shape_box.plain):
     data["options"].pop("machine", None)  # (nor what the machine can do)
     try:
         for body in models(setup):
-            shape = bodies.global_shape(body, copy=False)
-            data["models"].append([body.Name] + _shape_sig(shape, look, body))
+            data["models"].append([body.Name] + _body_sig(body, look))
         solid = getattr(setup, "CamStockSolid", None)
         if solid is not None and bodies.alive(solid):
             data["stock"] = _shape_sig(bodies.global_shape(solid, copy=False), look, solid)
@@ -2156,7 +2223,9 @@ def shape_mark(setup):
     said = []
     try:
         solid = getattr(setup, "CamStockSolid", None)
-        for body in list(models(setup)) + ([solid] if solid is not None and bodies.alive(solid) else []):
+        for body in list(models(setup)) + (
+            [solid] if solid is not None and bodies.alive(solid) else []
+        ):
             said.append([body.Name] + shape_print.marks(bodies.global_shape(body, copy=False)))
         if bodies.load_meta(setup, SETUP_PROP).get("stock", {}).get("mode") == "preceding":
             before = preceding(setup)
@@ -2173,7 +2242,9 @@ def fingerprint(op, setup=None):
     """What an operation's toolpath depends on: "<all of it but the marks>.<the marks>.p" (is_fresh compares: a
     toolpath an older version saved has no marks, or no "p", shape_box.NOW)."""
     setup = setup or setup_of(op)
-    return shape_print.joined(shape_print.joined(_fingerprint(op, setup), shape_mark(setup)), shape_box.NOW)
+    return shape_print.joined(
+        shape_print.joined(_fingerprint(op, setup), shape_mark(setup)), shape_box.NOW
+    )
 
 
 def is_fresh(op, setup, kept):
@@ -2191,7 +2262,9 @@ def is_fresh(op, setup, kept):
 
 def catch_up(doc):
     """A design was opened: toolpaths of an older version that are up to date now are kept with today's fingerprint."""
-    right = []  # (all of them first: a setup that starts from what the one before leaves counts its fingerprints)
+    right = (
+        []
+    )  # (all of them first: a setup that starts from what the one before leaves counts its fingerprints)
     for setup in setups(doc):
         for op in operations(setup):
             kept = result(op).get("fingerprint")
@@ -2262,7 +2335,12 @@ def _before(op, setup):
 
 def _before_key(op, setup):
     return [
-        [o.Name, shape_print.without(result(o).get("fingerprint")), result(o).get("generated"), state(o, setup)]
+        [
+            o.Name,
+            shape_print.without(result(o).get("fingerprint")),
+            result(o).get("generated"),
+            state(o, setup),
+        ]
         for o in _before(op, setup)
     ]
 
@@ -2654,9 +2732,9 @@ class Run:
                     self._keys[name] = fingerprint(op, self.setup)
                 if found.get("error"):
                     text = _engine_sentence(found)
-                    if data_now["options"]["geometry"].get("boundary") != "none" and "no toolpath" in (
-                        found.get("error") or ""
-                    ):
+                    if data_now["options"]["geometry"].get(
+                        "boundary"
+                    ) != "none" and "no toolpath" in (found.get("error") or ""):
                         text = (
                             "No room for this tool inside the Machining Boundary: make the boundary "
                             "bigger (Additional Offset), let the tool stand outside it, or take a "

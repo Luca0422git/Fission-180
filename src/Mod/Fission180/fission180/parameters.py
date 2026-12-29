@@ -522,6 +522,19 @@ def user_parameters(doc):
     return [_legacy(row) for row in user_rows(doc) if row["unit"] != parameters_text.UNIT]
 
 
+def own_values(doc, names):
+    """{name: what it is worth now, in mm or degrees} of those of `names` that are number parameters of the user's own:
+    user_parameters' values without reading the whole table (18 ms with 84 of them, for each sketch computed)."""
+    obj, out = container(doc), {}
+    held = set(obj.PropertiesList) if obj is not None else ()
+    for name in names:
+        prop = core.prop_name(name)
+        if prop in held and obj.getGroupOfProperty(prop) == GROUP and not parameters_text.is_text(doc, name, obj):
+            value = getattr(obj, prop)
+            out[name] = value.Value if hasattr(value, "Value") else float(value)
+    return out
+
+
 def text_parameters(doc):
     """[{name, text, expression, comment}] of the parameters that hold a text."""
     return [

@@ -54,17 +54,93 @@ class LedgerTest(unittest.TestCase):
         self.assertTrue(led.undone(0, ["Pipe"])["ok"])
         self.assertTrue(led.redone(1, ["Pipe"])["ok"])
 
-    def test_a_step_in_error_only_now_or_only_then_is(self):
+    def test_a_step_in_error_only_now_or_only_then_is_computed_alone(self):
+        """Whether a step is in error is not put back, and FreeCAD's solving of a sketch in the middle of it can
+        leave that in error: no reason to compute all that was put back (95 steps, 11 s; 2026-12-29)."""
         for start, end, now in (([], ["Pipe"], ["Pipe"]), (["Pipe"], [], [])):
             led = Ledger()
             led.opened(True, failed=start)
             led.committed(True, 1, end)
-            self.assertIn("other steps were in error", led.undone(0, now)["why"])
+            self.assertEqual(led.undone(0, now)["errors"], {"Pipe"})
+            self.assertEqual(led.why_not([("Pipe", True, bool(now))]), "")
+        self.assertIn("Lid is in error", led.why_not([("Lid", True, True)]))
         led = Ledger()
         led.opened(True)
         led.committed(True, 1, ["Pipe"])
         led.undone(0)
-        self.assertFalse(led.redone(1)["ok"])
+        self.assertEqual(led.redone(1)["errors"], {"Pipe"})
+        self.assertEqual(led.decision["failed"], {"Pipe"})
+
+    def test_building_after_an_undo_is_no_change_of_its_own(self):
+        """Once one Ctrl+Z had to build the design, each Undo and Redo after it did (2026-12-29)."""
+        led = Ledger()
+        edit(led)
+        edit(led)
+        led.outside_change()
+        undo(led)
+        self.assertIn("outside a transaction", led.why_not(TOUCHED))
+        led.decision = None
+        was = led.seq, len(led.undo), len(led.redo)
+        for _ in range(5):
+            led.outside_change()  # (the build)
+        led.built_again(*was)
+        for way in (redo, undo, redo):
+            led.begins(lambda name: True)
+            way(led)
+            self.assertEqual(led.why_not(TOUCHED), "", way)
+            led.decision = None
+        led.outside_change()
+        led.begins(lambda name: True)
+        undo(led)
+        self.assertIn("outside a transaction", led.why_not(TOUCHED))
+        led.decision = None
+        led.begins(lambda name: True)
+        undo(led)  # (the edit before it: the change came after it all the same)
+        self.assertIn("outside a transaction", led.why_not(TOUCHED))
+
+    def test_a_build_with_something_else_in_between_counts(self):
+        led = Ledger()
+        edit(led)
+        undo(led)
+        led.decision = None
+        was = led.seq, len(led.undo), len(led.redo)
+        led.outside_change()
+        edit(led)  # (an edit came in between)
+        led.built_again(*was)
+        self.assertNotEqual(led.seq, was[0])
+
+    def test_what_waited_when_it_was_undone_is_computed_after_the_redo(self):
+        """A script moved a sketch and computed nothing; Ctrl+Z built the design with it; the shapes Ctrl+Y puts
+        back are those made before the sketch moved."""
+        led = Ledger()
+        edit(led)
+        led.outside_change()
+        led.begins(lambda name: True, ["Hole"])
+        undo(led)
+        led.decision = None
+        led.built_again(led.seq, 0, 1)
+        led.begins(lambda name: True)
+        redo(led)
+        self.assertEqual(led.why_not(TOUCHED), "")
+        self.assertEqual(led.decision["again"], {"Hole"})
+        led.decision = None
+        led.begins(lambda name: True)
+        undo(led)
+        self.assertEqual(led.why_not(TOUCHED), "")
+        self.assertEqual(led.decision["again"], set())
+
+    def test_a_redo_from_a_design_out_of_date_vouches_for_nothing_more(self):
+        led = Ledger()
+        edit(led)
+        led.outside_change()
+        undo(led)
+        led.decision = None
+        led.begins(lambda name: True, ["Lid"])
+        redo(led)
+        led.decision = None
+        led.begins(lambda name: True)
+        undo(led)
+        self.assertIn("outside a transaction", led.why_not(TOUCHED))
 
     def test_outside_change_after_the_undo_blocks_the_redo(self):
         led = Ledger()
@@ -122,7 +198,7 @@ class LedgerTest(unittest.TestCase):
         led.begins(lambda name: True, ["Sketch"])
         redo(led, restored=("Pad", "Fillet", "Body"))
         self.assertEqual(led.why_not(TOUCHED + [("Sketch", True, False)]), "")
-        self.assertEqual(led.decision["again"], set())
+        self.assertEqual(led.decision["again"], {"Lid"})  # (computed after the undos: no Redo puts that back)
 
     def test_a_cancelled_dialog_is_as_good_as_an_undo(self):
         led = Ledger()

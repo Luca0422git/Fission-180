@@ -7,6 +7,8 @@ shapes, keyed by the shape's identity (its hashCode and type); the shape itself 
 with it so the key cannot be reused by another shape meanwhile.
 """
 
+from itertools import chain
+
 _VALID = []  # [(key, shape, valid)], newest last
 _KEEP = 8
 
@@ -117,6 +119,22 @@ def box(shape):
         _BOXES.pop(next(iter(_BOXES)))
     _BOXES[key] = (shape, found)
     return found
+
+
+def changed_faces(before, after):
+    """(the faces of `before` that `after` has not, those of `after` that `before` has not), without measuring any:
+    what a step leaves alone is the very face of the step before, and mostly in its order. isPartner, not isSame:
+    FreeCAD gives a shape another location object with each step."""
+    old, new = before.Faces, []
+    kept, at = [False] * len(old), 0
+    for face in after.Faces:
+        for i in chain(range(at, len(old)), range(at)):
+            if face.isPartner(old[i]):
+                kept[i], at = True, i + 1
+                break
+        else:
+            new.append(face)
+    return [face for face, stays in zip(old, kept) if not stays], new
 
 
 _VOLUMES = []  # [(key, shape, volume)], newest last

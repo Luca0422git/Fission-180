@@ -2274,15 +2274,21 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         keep = (_simulation_call("keep_selected", self._doc, sim_rows) or set()) if sim_rows else ()
         self._syncing = True
         self.blockSignals(True)
-        changed = False
+        changed, wanted = [], []
         try:
             for item, name, kind, key in self._row_list:
                 want = name in names and kind not in ("view", "saved_view")
                 if kind == "sim_item":
                     want = key in keep
+                if want:
+                    wanted.append(item)
                 if item.isSelected() != want:
+                    changed.append((item, want))
+            if len(changed) < 50:
+                for item, want in changed:
                     item.setSelected(want)
-                    changed = True
+            else:
+                self._select_rows(wanted)
         finally:
             self.blockSignals(False)
             self._syncing = False
@@ -2290,6 +2296,22 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             # selected from elsewhere (the 3D view, the timeline): the next click on a row
             # is a first click, it selects (it does not rename)
             self._last_click = None
+
+    def _select_rows(self, items):
+        """Exactly these rows selected, in one go: one at a time Qt goes through all that are selected for each."""
+        chosen, rows = QtCore.QItemSelection(), []
+        for item in items:
+            index = self.indexFromItem(item, 0)
+            if rows and index.row() == rows[-1].row() + 1 and index.parent() == rows[-1].parent():
+                rows[1:] = [index]
+                continue
+            if rows:
+                chosen.select(rows[0], rows[-1])
+            rows = [index]
+        if rows:
+            chosen.select(rows[0], rows[-1])
+        flags = QtCore.QItemSelectionModel
+        self.selectionModel().select(chosen, flags.ClearAndSelect | flags.Rows)
 
     def _selection_changed(self):
         """Rows picked in the browser are selected in the 3D view too."""
@@ -3831,8 +3853,42 @@ TREE_SETTINGS = [("User parameter:BaseApp/Preferences/TreeView", "Bool", "SyncVi
 TREE_BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/TreeBackup"
 
 
+class _NothingSelected(QtCore.QItemSelectionModel):
+    """What the hidden tree marks its selected rows in while the browser stands in for it: nothing. It marked and
+    unmarked each selected object's row one at a time, and each time went through all that were marked: 3 s of
+    Select All and Clear Selection in a design of 2,500 objects, for rows nobody sees."""
+
+    def select(self, *_args):
+        pass
+
+
+def _tree_marks(on):
+    """on=False: the hidden tree marks no rows; True: it does again (from the next selection on)."""
+    kept = _state.pop("tree_marks", None)
+    try:
+        if kept is not None:
+            tree, model, none = kept
+            if on:
+                tree.setSelectionModel(model)
+            else:
+                _state["tree_marks"] = kept
+        elif not on:
+            for tree in Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget):
+                if tree.metaObject().className() == "Gui::TreeWidget":
+                    model, none = tree.selectionModel(), _NothingSelected(tree.model(), tree)
+                    model.clear()
+                    tree.setSelectionModel(none)
+                    _state["tree_marks"] = (tree, model, none)
+                    break
+    except RuntimeError:
+        pass  # (the tree went with its window)
+    except Exception as exc:
+        warn("browser: FreeCAD's tree's rows: %s" % exc)
+
+
 def _tree_sync(on):
     """on=False: the hidden tree leaves the tabs and the keyboard alone; True: as the user had it."""
+    _tree_marks(on)
     try:
         if on:
             theme.give_back(TREE_SETTINGS, TREE_BACKUP)

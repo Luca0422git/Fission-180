@@ -41,8 +41,12 @@ def case_snap():
     check("a circle at z 22 is 12", near(level(ring, "Edge1", up)[0], 12.0))
     check("a slanted edge has no height", level(slanted, "Edge1", up) is None)
     found = level(slanted, "Edge1", up, near=lambda p: True)
-    check("its middle is at z 20: 10", found and found[1] == "middle" and near(found[0], 10.0), found)
-    check("the mouse beside the middle: nothing", level(slanted, "Edge1", up, lambda p: False) is None)
+    check(
+        "its middle is at z 20: 10", found and found[1] == "middle" and near(found[0], 10.0), found
+    )
+    check(
+        "the mouse beside the middle: nothing", level(slanted, "Edge1", up, lambda p: False) is None
+    )
     bottom = [f for f in box.Faces if near(f.CenterOfMass.z, 0.0)][0]
     side = [f for f in box.Faces if near(f.CenterOfMass.x, 0.0)][0]
     check("a parallel face", near(level(bottom, "Face1", up)[0], -10.0))
@@ -61,7 +65,9 @@ def case_snap():
     ][0]
     check("to a wall of radius 9 round the same axis: +3", near(out.face(wide), 3.0))
     check("not to one round another axis", out.face(aside) is None)
-    check("a circle round the axis", near(level(Part.makeCircle(8, V(0, 0, 4)), "Edge1", out)[0], 2.0))
+    check(
+        "a circle round the axis", near(level(Part.makeCircle(8, V(0, 0, 4)), "Edge1", out)[0], 2.0)
+    )
 
     # the part before the change: its bottom edge counts, the pulled face's new edge does not
     pulled = Part.makeBox(40, 30, 14)
@@ -88,7 +94,8 @@ def case_placing():
     body.BaseFeature = base
     base.Visibility = False
     doc.recompute()
-    on, off = primitives.placing_points(doc, App.Placement())
+    spots = primitives.PlacingPoints(doc, App.Placement()).finish()
+    on, off = spots.on, [V(*p) for p in spots.off]
     check("the origin first", on[0] == (0.0, 0.0), on[:2])
     # the bottom's 4 corners (one is the origin) and 4 middles; above: 4 + 4 on top and the
     # middles of the 4 upright edges
@@ -97,8 +104,29 @@ def case_placing():
     check("off the plane: 12 points", len(off) == 12, off)
     check("the middle of an upright edge", any((p - V(40, 30, 5)).Length < 1e-9 for p in off), off)
     points = [(0, 0, 0), (10, 0, 0), (10, 0, 50), (3, 4, 9)]
-    got = primitives_core.nearest_to_ray(points, (9, 0, 100), (0, 0, -1), 2)
-    check("the two nearest to a line of sight", sorted(got) == [1, 2], got)
+    for known in (points, primitives_core.ray_points(points)):
+        got = primitives_core.nearest_to_ray(known, (9, 0, 100), (0, 0, -1), 2)
+        check("the two nearest to a line of sight", sorted(got) == [1, 2], got)
+    # a body in a component that was moved and turned: where it is, not where it was drawn
+    part = doc.addObject("App::Part", "Part")
+    part.addObject(body)
+    part.Placement = App.Placement(V(100, 0, 0), App.Rotation(V(0, 0, 1), 90))
+    doc.recompute()
+    asked, plain = [], primitives._middle
+    primitives._middle = lambda *a: asked.append(1) or plain(*a)
+    try:
+        moved = primitives.PlacingPoints(doc, App.Placement()).finish()
+    finally:
+        primitives._middle = plain
+    there = any(abs(x - 70) < 1e-9 and abs(y - 40) < 1e-9 for x, y in moved.on)
+    check("the corner of a moved component's body", there, sorted(moved.on))
+    check("none where it was before", (40.0, 30.0) not in moved.on, sorted(moved.on))
+    check(
+        "off the plane as well",
+        any((V(*p) - V(70, 40, 5)).Length < 1e-9 for p in moved.off),
+        moved.off,
+    )
+    check("its edges are not asked again", not asked, len(asked))
 
 
 # -- Full Round beyond a straight rib (full_round) -------------------------------------------------
@@ -141,7 +169,11 @@ def _rounded(what, shape, center, removed, radius, tol=1e-6, faces=None):
     check("%s: radius %g" % (what, radius), near(size, radius), size)
     check("%s: one valid solid" % what, got.isValid() and len(got.Solids) == 1)
     if faces is not None:
-        check("%s: %d faces" % (what, faces), len(merge_faces.refined(got).Faces) == faces, len(merge_faces.refined(got).Faces))
+        check(
+            "%s: %d faces" % (what, faces),
+            len(merge_faces.refined(got).Faces) == faces,
+            len(merge_faces.refined(got).Faces),
+        )
     return got
 
 
@@ -149,7 +181,9 @@ def case_round():
     pi = math.pi
     up = V(0, 0, 1)
     pair = 2 * SPANDREL * 4  # both corners' section at radius 2
-    _rounded("a straight rib", Part.makeBox(40, 4, 20), _top(Part.makeBox(40, 4, 20)), pair * 40, 2.0)
+    _rounded(
+        "a straight rib", Part.makeBox(40, 4, 20), _top(Part.makeBox(40, 4, 20)), pair * 40, 2.0
+    )
 
     # walls leaning 10 degrees out: the round touches them where the corner's bisectors meet
     lean = math.radians(10)
@@ -183,7 +217,15 @@ def case_round():
             else:
                 hi = z
         area += 2 * lo * 3.0 / steps
-    _rounded("a fin that gets thinner", fin, _top(fin), area * 60 / 3 * (1 - (20 / 60.0) ** 3), 0.0, 1e-4, 6)
+    _rounded(
+        "a fin that gets thinner",
+        fin,
+        _top(fin),
+        area * 60 / 3 * (1 - (20 / 60.0) ** 3),
+        0.0,
+        1e-4,
+        6,
+    )
 
     def ring(section):  # Pappus: (radius of the wall, its corner's side) pairs, r 2
         return sum(SPANDREL * 4 * (at + side * 2 * CENTROID) for at, side in section)
@@ -222,7 +264,9 @@ def case_round():
     flat = [f for f in cone.Faces if near(f.CenterOfMass.y, 0.0)][0]
     drafted = flat.revolve(V(), up, 360)
     # the two corners lie the same way from the middle radius 22, so their centroids make 22
-    _rounded("a drafted ring", drafted, _top(drafted), 2 * _spandrel(r, pi / 2 + lean) * 22 * 2 * pi, r)
+    _rounded(
+        "a drafted ring", drafted, _top(drafted), 2 * _spandrel(r, pi / 2 + lean) * 22 * 2 * pi, r
+    )
 
     turned = rib.copy()
     turned.Placement = App.Placement(V(5, 6, 7), App.Rotation(V(1, 2, 3), 40))
@@ -364,9 +408,15 @@ def case_variable():
     got = _radius_across(step.Shape, first)
     check("the start radius from a formula: 1.5", near(got, 1.5, 1e-2), got)
     names = dict(parameters._props_of(step))
-    check("Change Parameters lists it", names.get("PointRadius1_1") == "Set 1 Point 1 Radius", names)
+    check(
+        "Change Parameters lists it", names.get("PointRadius1_1") == "Set 1 Point 1 Radius", names
+    )
     read = fillet_sets.read_spec(step)["sets"][0]
-    check("the settings read the values", near(read["start"], 1.5) and near(read["points"][0][1], 4.0), read)
+    check(
+        "the settings read the values",
+        near(read["start"], 1.5) and near(read["points"][0][1], 4.0),
+        read,
+    )
     doc.saveAs(os.path.join(tempfile.mkdtemp(), "v.FCStd"))
     name, path = doc.Name, doc.FileName
     App.closeDocument(name)
@@ -379,8 +429,14 @@ def case_variable():
     check("the parameter changed: 3", near(got, 3.0, 1e-3), got)
     check("a formula is there after opening", text.startswith("r + 1"), text)
 
-    moved = core.moved_formulas({(0, "pt0"): "a", (0, "at1"): "b", (1, "pt0"): "c"}, 0, [None, 0, 1])
-    check("formulas move with their points", moved == {(0, "pt1"): "a", (0, "at2"): "b", (1, "pt0"): "c"}, moved)
+    moved = core.moved_formulas(
+        {(0, "pt0"): "a", (0, "at1"): "b", (1, "pt0"): "c"}, 0, [None, 0, 1]
+    )
+    check(
+        "formulas move with their points",
+        moved == {(0, "pt1"): "a", (0, "at2"): "b", (1, "pt0"): "c"},
+        moved,
+    )
     gone = core.moved_formulas({(0, "pt0"): "a", (0, "pt1"): "b"}, 0, [1])
     check("a point taken away takes its formula", gone == {(0, "pt0"): "b"}, gone)
 
@@ -407,7 +463,9 @@ def _pipe_hole(kind, size, **more):
     box.Length = box.Width = side
     box.Height = 30
     doc.recompute()
-    options = dict(tap_type="taper", taper_kind=kind, taper_size=size, modeled=True, drill_point="flat")
+    options = dict(
+        tap_type="taper", taper_kind=kind, taper_size=size, modeled=True, drill_point="flat"
+    )
     options.update(more)
     top = _top(box.Shape)
     made = hole.make_single(body, box, top, V(side / 2, side / 2, 30), options)
@@ -422,7 +480,9 @@ def case_pipe():
     # ASME B1.20.1, 1/8-27: E1 = 0.37360 in. The groove's bottom sits 3 sqrt(3)/16 P past the
     # pitch line: 0.37360 x 25.4 + 2 x 0.32476 x 0.94074 = 10.1005 mm across
     npt = hole_tables.taper_thread("npt", "1/8")
-    check("1/8 NPT: the groove 10.1005 wide at the opening", near(npt.crest, 10.1005, 1e-5), npt.crest)
+    check(
+        "1/8 NPT: the groove 10.1005 wide at the opening", near(npt.crest, 10.1005, 1e-5), npt.crest
+    )
     # ISO 7-1, Rc 1/2: the gauge diameter 20.955
     check("Rc 1/2: 20.955", hole_tables.taper_thread("bspt", "1/2").crest == 20.955)
 
@@ -437,9 +497,17 @@ def case_pipe():
         # how far past the cone the grooves go, all the way down (1 in 16)
         deepest = max(r + z / 32 for z, r in points)
         limit = taper.crest / 2
-        check("%s: the grooves reach the standard's diameter" % name, limit - 0.06 < deepest < limit + 0.01, (deepest, limit))
+        check(
+            "%s: the grooves reach the standard's diameter" % name,
+            limit - 0.06 < deepest < limit + 0.01,
+            (deepest, limit),
+        )
         down = [r + z / 32 for z, r in points if z > 8]
-        check("%s: and still do near the bottom" % name, limit - 0.06 < max(down) < limit + 0.01, max(down))
+        check(
+            "%s: and still do near the bottom" % name,
+            limit - 0.06 < max(down) < limit + 0.01,
+            max(down),
+        )
         check("%s: read back Modeled" % name, hole.read(made)["modeled"] is True)
         check("%s: no drawn thread besides" % name, hole.cosmetic_threads(made) == [])
         before = shape.Volume
@@ -450,7 +518,11 @@ def case_pipe():
         made = [o for o in doc.Objects if o.TypeId == "PartDesign::Hole"][0]
         made.touch()
         doc.recompute()
-        check("%s: the same after opening" % name, near(made.Shape.Volume, before), (made.Shape.Volume, before))
+        check(
+            "%s: the same after opening" % name,
+            near(made.Shape.Volume, before),
+            (made.Shape.Volume, before),
+        )
         if kind == "npt":
             rim = [
                 "Edge%d" % i
@@ -488,7 +560,11 @@ def case_pipe():
         App.closeDocument(doc.Name)
     _doc, made, taper, c = _pipe_hole("npt", "1/4", extent="all")
     low = [r for z, r in _crests(made.Shape, c, c, 30.0, 30.0) if z > 28]
-    check("through: the thread goes on to the far side", low and max(low) > taper.crest / 2 - 30 / 32.0 - 0.06, low)
+    check(
+        "through: the thread goes on to the far side",
+        low and max(low) > taper.crest / 2 - 30 / 32.0 - 0.06,
+        low,
+    )
 
 
 # -- Move of faces of several bodies (move_face.build_all) and the AI's op ---------------------------
@@ -507,13 +583,22 @@ def case_faces():
         made.append(box)
     doc.recompute()
     tops = [(box, [_top(box.Shape)]) for box in made]
-    side = "Face%d" % [i for i, f in enumerate(made[1].Shape.Faces, 1) if f.normalAt(0, 0).y < -0.9][0]
-    options = {"faces": tops[0], "more_faces": [(made[1], [side])], "move_type": "translate", "dx": 5.0}
+    side = (
+        "Face%d" % [i for i, f in enumerate(made[1].Shape.Faces, 1) if f.normalAt(0, 0).y < -0.9][0]
+    )
+    options = {
+        "faces": tops[0],
+        "more_faces": [(made[1], [side])],
+        "move_type": "translate",
+        "dx": 5.0,
+    }
     # the second block is turned 90 degrees: its -Y face looks along the design's +X
     steps = move_face.build_all(options)
     doc.recompute()
     got = [round(s.Shape.Volume, 6) for s in steps]
-    check("a top moved sideways stays, a turned block's side goes 5 out", got == [4000.0, 5000.0], got)
+    check(
+        "a top moved sideways stays, a turned block's side goes 5 out", got == [4000.0, 5000.0], got
+    )
     read, again = move_face.read_all(steps[1])
     check("read from either step", again == steps and len(move_face.groups(read)) == 2)
     steps = move_face.build_all(move_face.with_groups(read, [(made[1], [side])]), again)
@@ -559,7 +644,11 @@ def _bake(doc):
 def _edges_at(shape, *points):
     names = []
     for p in points:
-        names += ["Edge%d" % i for i, e in enumerate(shape.Edges, 1) if (e.CenterOfMass - V(*p)).Length < 1e-5]
+        names += [
+            "Edge%d" % i
+            for i, e in enumerate(shape.Edges, 1)
+            if (e.CenterOfMass - V(*p)).Length < 1e-5
+        ]
     return names
 
 
@@ -577,13 +666,22 @@ def case_direct():
     check("the box is listed", len(df.records(body)) == 1, _titles_of(body))
     blend.make(body, body.Tip, _edges_at(body.Shape, (20, 0, 20)), "fillet", {"radius": 3.0})
     _bake(doc)
-    check("a fillet is baked", body.Tip.TypeId == "PartDesign::FeatureBase" and len(direct.rows(body)) >= 1)
+    check(
+        "a fillet is baked",
+        body.Tip.TypeId == "PartDesign::FeatureBase" and len(direct.rows(body)) >= 1,
+    )
     check("and listed as Fillet 1", _titles_of(body)[1:] == ["Fillet 1"], _titles_of(body))
     blend.make(body, body.Tip, _edges_at(body.Shape, (20, 30, 20)), "fillet", {"radius": 2.0})
     _bake(doc)
     check("the second one is Fillet 2", _titles_of(body)[2:] == ["Fillet 2"], _titles_of(body))
     top = _top(body.Tip.Shape)
-    hole.make_single(body, body.Tip, top, V(20, 15, 20), dict(diameter=6.0, extent="distance", depth=8.0, drill_point="flat"))
+    hole.make_single(
+        body,
+        body.Tip,
+        top,
+        V(20, 15, 20),
+        dict(diameter=6.0, extent="distance", depth=8.0, drill_point="flat"),
+    )
     _bake(doc)
     check("the hole too", _titles_of(body)[3:] == ["Hole 1"], _titles_of(body))
     corner = 1 - pi / 4
@@ -593,13 +691,20 @@ def case_direct():
     # the first fillet: 3 -> 5, with what came after it in place
     first = df.records(body)[1]
     step = df.prepare_edit(body, first["id"])
-    check("it comes back as a fillet step of 3 mm", step.TypeId == blend.FILLET and near(step.Radius.Value, 3.0))
+    check(
+        "it comes back as a fillet step of 3 mm",
+        step.TypeId == blend.FILLET and near(step.Radius.Value, 3.0),
+    )
     check("the part is the same meanwhile", near(body.Shape.Volume, volume), body.Shape.Volume)
     step.Radius = 5
     _bake(doc)
     volume -= 40 * corner * (25 - 9)
     check("edited to 5 mm", near(body.Shape.Volume, volume), (body.Shape.Volume, volume))
-    check("the list keeps its place and name", _titles_of(body)[1:] == ["Fillet 1", "Fillet 2", "Hole 1"], _titles_of(body))
+    check(
+        "the list keeps its place and name",
+        _titles_of(body)[1:] == ["Fillet 1", "Fillet 2", "Hole 1"],
+        _titles_of(body),
+    )
     # the hole: 6 -> 10 wide
     step = df.prepare_edit(body, df.records(body)[3]["id"])
     options = hole.read(step)
@@ -613,21 +718,34 @@ def case_direct():
     # moved: the records go with the body
     move.build(dict(bodies=[body], move_type="free", dx=100.0, rz=90.0))
     _bake(doc)
-    check("a Move keeps them", _titles_of(body)[1:] == ["Fillet 1", "Fillet 2", "Hole 1"], _titles_of(body))
+    check(
+        "a Move keeps them",
+        _titles_of(body)[1:] == ["Fillet 1", "Fillet 2", "Hole 1"],
+        _titles_of(body),
+    )
     step = df.prepare_edit(body, df.records(body)[2]["id"])
     step.Radius = 1
     _bake(doc)
     volume += 40 * corner * (4 - 1)
-    check("edited after the Move: Fillet 2 from 2 to 1", near(body.Shape.Volume, volume), (body.Shape.Volume, volume))
+    check(
+        "edited after the Move: Fillet 2 from 2 to 1",
+        near(body.Shape.Volume, volume),
+        (body.Shape.Volume, volume),
+    )
 
     # deleted, dissolved, saved
     df.remove(body, df.records(body)[3]["id"])
     _bake(doc)
     volume += pi * 25 * 8
     check("the hole deleted: closed", near(body.Shape.Volume, volume), (body.Shape.Volume, volume))
-    check("and gone from the list", _titles_of(body)[1:] == ["Fillet 1", "Fillet 2"], _titles_of(body))
+    check(
+        "and gone from the list", _titles_of(body)[1:] == ["Fillet 1", "Fillet 2"], _titles_of(body)
+    )
     df.dissolve(body, df.records(body)[2]["id"])
-    check("dissolved: the list only", _titles_of(body)[1:] == ["Fillet 1"] and near(body.Shape.Volume, volume))
+    check(
+        "dissolved: the list only",
+        _titles_of(body)[1:] == ["Fillet 1"] and near(body.Shape.Volume, volume),
+    )
     try:
         df.prepare_edit(body, df.records(body)[0]["id"])
         check("the box is not edited", False)
@@ -657,10 +775,16 @@ def _edited(what, prepare, change, volume, tol=1e-6):
     try:
         step = df.prepare_edit(body, df.records(body)[-1]["id"])
         doc.recompute()
-        check("%s: the same part while it is edited" % what, near(body.Shape.Volume, before, 1e-5), (body.Shape.Volume, before))
+        check(
+            "%s: the same part while it is edited" % what,
+            near(body.Shape.Volume, before, 1e-5),
+            (body.Shape.Volume, before),
+        )
         change(step)
         _bake(doc)
-        check("%s: edited" % what, near(body.Shape.Volume, volume, tol), (body.Shape.Volume, volume))
+        check(
+            "%s: edited" % what, near(body.Shape.Volume, volume, tol), (body.Shape.Volume, volume)
+        )
         check("%s: one record still" % what, len(df.records(body)) == 2, _titles_of(body))
     except df.FeatureError as exc:
         check(what, False, exc)
@@ -735,7 +859,11 @@ def case_direct_blends():
         doc.commitTransaction()
         want = 24000 - 40 * corner * 9
         got = body.Shape.Volume
-        check("the round under the bore edited", want - math.pi * 20 < got < want - math.pi * 15, (got, want))
+        check(
+            "the round under the bore edited",
+            want - math.pi * 20 < got < want - math.pi * 15,
+            (got, want),
+        )
     except df.FeatureError as exc:
         doc.abortTransaction()
         doc.recompute()
@@ -791,7 +919,20 @@ def case_wall():
     gone("a hole's wall still closes the hole", hole, (30, 20, 10), box.Volume)
 
 
-CASES = [case_wall, case_direct, case_direct_blends, case_faces, case_pipe, case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
+CASES = [
+    case_wall,
+    case_direct,
+    case_direct_blends,
+    case_faces,
+    case_pipe,
+    case_variable,
+    case_snap,
+    case_placing,
+    case_round,
+    case_round_holes,
+    case_round_refused,
+    case_round_old,
+]
 
 
 def main():

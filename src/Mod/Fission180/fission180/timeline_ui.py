@@ -972,7 +972,10 @@ class TimelineWidget(QtWidgets.QWidget):
             # (undo_fast: when FreeCAD put back every shape built from the values it restored,
             # the design is already as built: no rebuild, which took 15-23 s on big designs)
             rebuild = stale and not undo_fast.settle_without_rebuild(doc)
-            if rebuild or picks.waiting(doc):
+            if rebuild:
+                with undo_fast.rebuilding(doc):
+                    ops.recompute_kept(doc)
+            elif picks.waiting(doc):
                 ops.recompute_kept(doc)
             ops.remember_references(doc)  # (nothing was rebuilt: what the next edit starts from)
             ops.show_marker_state(doc)  # sketches/planes drawn as the marker says

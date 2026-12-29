@@ -23,6 +23,8 @@ block Link (each made with a sketch and an Extrude).
   M8 Alpha + Beta selected, Delete: both deleted, one undo step; Undo: both back.
   M9 Alpha, the component Arm and Alpha's sketch selected: Alpha's eye hides all three (Link
      with Arm); Arm's eye shows them all again, Link too.
+  M10 Ctrl+A in the view of a design with 40 more sketches: the row of each thing selected is, and no other; a click on
+     nothing: none. (Many rows are marked in one go: 2026-12-29.)
 """
 
 import FreeCAD as App
@@ -433,6 +435,45 @@ def m9_shown():
     )
 
 
+def _rows():
+    return {key for item, _name, _kind, key in tree()._row_list if item.isSelected()}
+
+
+def m10_all():
+    for i in range(40):
+        doc().addObject("Sketcher::SketchObject", "More%d" % i)
+    doc().recompute()
+    tree().refresh(force=True)
+    Gui.runCommand("Std_SelectAll")
+
+
+m10_all.done = lambda: len(_rows()) > 40
+m10_all.done_what = "the browser marks many rows"
+
+
+def m10_some():
+    picked = {sel.ObjectName for sel in Gui.Selection.getSelectionEx()}
+    want = {key for _item, name, kind, key in tree()._row_list if name in picked and kind not in ("view", "saved_view")}
+    h.check("M10 the rows of all that is selected", _rows() == want, _rows() ^ want)
+    for obj in list(doc().Objects):
+        if obj.Name.startswith("More") and int(obj.Name[4:]) % 3 == 0:
+            Gui.Selection.removeSelection(obj)
+    s["left"] = {sel.ObjectName for sel in Gui.Selection.getSelectionEx()}
+
+
+m10_some.done = lambda: {n for i, n, _k, _key in tree()._row_list if i.isSelected()} <= s["left"]
+m10_some.done_what = "every third sketch is no longer marked"
+
+
+def m10_none():
+    h.check("M10 the others still are", len(_rows()) > 26, len(_rows()))
+    Gui.Selection.clearSelection()
+
+
+m10_none.done = lambda: not _rows()
+m10_none.done_what = "no row is marked"
+
+
 def cleanup():
     for name in list(App.listDocuments()):
         Gui.getDocument(name).Modified = False
@@ -499,6 +540,9 @@ h.run(
         m9_eye,
         m9_hidden,
         m9_shown,
+        m10_all,
+        m10_some,
+        m10_none,
         cleanup,
     ],
     paced_by="state",

@@ -47,6 +47,7 @@ from . import extrude
 from . import primitives_core as core
 from . import merge_faces
 from . import primitive_sizes, shape_checks
+from . import bodies
 from .bodies import has_result
 
 KINDS = core.KINDS
@@ -256,7 +257,9 @@ def lift(ref, options):
     """From FreeCAD's frame of the plane to the one the step counts in: turned round on the
     Front plane (front_turned), and `offset` mm up the plane's plus side (a step that starts
     above or below its plane: the dialogs' Offset)."""
-    up = App.Placement(App.Vector(0, 0, float((options or {}).get("offset") or 0.0)), App.Rotation())
+    up = App.Placement(
+        App.Vector(0, 0, float((options or {}).get("offset") or 0.0)), App.Rotation()
+    )
     return FRONT_TURN.multiply(up) if front_turned(ref, options) else up
 
 
@@ -413,89 +416,110 @@ def _middle(edge, curve, verts):
         return None
 
 
-_EDGE_POINTS = []  # [(a shape, its edges' points)]: of the last shapes, newest first
-EDGE_POINTS_KEPT = 6
+_EDGE_POINTS = {}  # (design, object) -> (its shape, its edges' points)
 
 
 def _edge_points(obj):
     """For each edge of the body or sketch `obj`, the points a click snaps to: an arc's
-    centre, an open edge's ends and its middle. Remembered for the last big shapes: 0.4 s for a body of 5,000
-    edges, and Box, Cylinder, Sphere... ask for it each time they open or change plane."""
+    centre, an open edge's ends and its middle, where obj.Shape has them. Remembered while the
+    shape is the same: 0.4 s for a body of 5,000 edges, and Box, Cylinder, Sphere... ask for it each
+    time they open or change plane."""
     import Part
 
-    own = obj.Shape  # (Part.getShape makes a new one every time)
-    for known, found in _EDGE_POINTS:
-        if known.isSame(own):
-            return found
-    shape = Part.getShape(obj)
-    if shape.isNull():
-        return []
+    key = (obj.Document.Name, obj.Name)
+    shape = obj.Shape
+    kept = _EDGE_POINTS.get(key)
+    if kept is not None and kept[0].isSame(shape):
+        return kept[1]
     found = []
-    edges = shape.Edges
-    for edge in edges:
-        points = []
-        curve = getattr(edge, "Curve", None)
-        if isinstance(curve, Part.Circle):  # a circle or an arc of one
-            points.append(curve.Center)
-        if not edge.isClosed():
-            verts = edge.Vertexes  # (a new list each time it is read: once, S10-14)
-            points.append(verts[0].Point)
-            points.append(verts[-1].Point)
-            middle = _middle(edge, curve, verts)
-            if middle is not None:
-                points.append(middle)
-        found.append(points)
-    if len(edges) >= 200:
-        _EDGE_POINTS.insert(0, (own, found))
-        del _EDGE_POINTS[EDGE_POINTS_KEPT:]
+    if not shape.isNull():
+        for edge in shape.Edges:
+            points = []
+            curve = getattr(edge, "Curve", None)
+            if isinstance(curve, Part.Circle):  # a circle or an arc of one
+                points.append(curve.Center)
+            if not edge.isClosed():
+                verts = edge.Vertexes  # (a new list each time it is read: once, S10-14)
+                points.append(verts[0].Point)
+                points.append(verts[-1].Point)
+                middle = _middle(edge, curve, verts)
+                if middle is not None:
+                    points.append(middle)
+            found.append(points)
+    there = App.listDocuments()
+    for gone in [k for k in _EDGE_POINTS if k[0] not in there]:
+        _EDGE_POINTS.pop(gone)
+    _EDGE_POINTS[key] = (shape, found)
     return found
 
 
-def snap_points(doc, frame, limit=4000):
-    """The points a click on the plane snaps to, in the plane's own (x, y): its origin
-    first, then the corners, line ends, edge middles and circle centres of the visible bodies
-    and sketches that lie on the plane (Fusion snaps to them while placing a shape)."""
-    return placing_points(doc, frame, limit)[0]
+class PlacingPoints:
+    """What a click on the plane snaps to, gathered a body at a time, so that a dialog on a
+    design of a hundred bodies opens at once (1 s).
 
+    on: the points on the plane, in its own (x, y): its origin first, then the corners, line
+    ends, edge middles and circle centres of the visible bodies and sketches that lie on it
+    (Fusion snaps to them while placing a shape). off: the same kinds of points that lie off the
+    plane, global (x, y, z): the mouse over one of them places at the spot of the plane straight
+    under or over it."""
 
-def placing_points(doc, frame, limit=4000):
-    """(snap_points, the same kinds of points that lie off the plane, global): the mouse over
-    one of the second list places at the spot of the plane straight under or over it."""
-    inverse = frame.inverse()
-    on = [(0.0, 0.0)]
-    off = []
-    seen = {(0.0, 0.0)}
-    seen_off = set()
+    def __init__(self, doc, frame, limit=4000):
+        self.on = [(0.0, 0.0)]
+        self.off = []
+        self._inverse = frame.inverse()
+        self._limit = limit
+        self._seen = {(0.0, 0.0)}
+        self._seen_off = set()
+        self._left = [o for o in doc.Objects if _to_snap_to(o)]
+        self._left.reverse()
 
-    def add(point):
-        local = inverse.multVec(point)
-        if abs(local.z) > 1e-4:
-            key = (round(local.x, 6), round(local.y, 6), round(local.z, 6))
-            if key not in seen_off and len(off) < limit:
-                seen_off.add(key)
-                off.append(App.Vector(point))
-            return
-        key = (round(local.x, 6), round(local.y, 6))
-        if key not in seen:
-            seen.add(key)
-            on.append((local.x, local.y))
-
-    for obj in list(doc.Objects):
-        if len(on) >= limit:
-            break
-        try:
-            if obj.TypeId != "PartDesign::Body" and not obj.isDerivedFrom("Sketcher::SketchObject"):
+    def step(self):
+        """The points of one more body or sketch. True while there are more."""
+        while self._left and len(self.on) < self._limit:
+            obj = self._left.pop()
+            try:
+                if not bodies.on_screen(obj):
+                    continue
+                parent = obj.getParentGeoFeatureGroup()
+                place = parent.getGlobalPlacement() if parent is not None else App.Placement()
+                self._add(_edge_points(obj), place)
+            except Exception:  # (deleted meanwhile, a shape that cannot be read)
                 continue
-            if not getattr(obj, "Visibility", True) or is_helper(obj):
-                continue
-            for points in _edge_points(obj):
-                for point in points:
-                    add(point)
-                if len(on) >= limit:
-                    break
-        except Exception:
-            continue
-    return on, off
+            return bool(self._left)
+        self._left = []
+        return False
+
+    def finish(self):
+        while self.step():
+            pass
+        return self
+
+    def _add(self, edges, place):
+        local = self._inverse.multiply(place)
+        for points in edges:
+            for point in points:
+                at = local.multVec(point)
+                if abs(at.z) > 1e-4:
+                    key = (round(at.x, 6), round(at.y, 6), round(at.z, 6))
+                    if key not in self._seen_off:
+                        self._seen_off.add(key)
+                        self.off.append(tuple(place.multVec(point)))
+                    continue
+                key = (round(at.x, 6), round(at.y, 6))
+                if key not in self._seen:
+                    self._seen.add(key)
+                    self.on.append((at.x, at.y))
+            if len(self.on) >= self._limit:
+                return
+
+
+def _to_snap_to(obj):
+    try:
+        if obj.TypeId != "PartDesign::Body" and not obj.isDerivedFrom("Sketcher::SketchObject"):
+            return False
+        return not is_helper(obj)
+    except Exception:
+        return False
 
 
 # -- meta and helpers (shared with coil.py and pipe.py) ----------------------------------------------
@@ -1383,7 +1407,9 @@ def read(feature):
         from . import parameters
 
         try:
-            options["offset"] = parameters.read(feature.Document, expressions["offset"], "length").value
+            options["offset"] = parameters.read(
+                feature.Document, expressions["offset"], "length"
+            ).value
         except Exception:
             pass
     return kind, ref, options

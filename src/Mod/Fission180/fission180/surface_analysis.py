@@ -637,13 +637,121 @@ def _triangle_normals(points, triangles):
     return out
 
 
+_QUICK = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")  # (their parameter() is a formula)
+
+
+class _Places:
+    """The surface parameters of a free-form face's drawn points. The surface's own parameter() looks for each
+    point over the whole surface again: 2 ms a point, minutes for the coils of a few springs. The face's
+    triangles know the parameters of their corners already, but not in the order of tessellate(), and
+    a corner on an edge lies on the edge's curve, a hair beside the surface: found by where they are.
+    """
+
+    def __init__(self, face, points, count):
+        self.surface = face.Surface
+        self.points = points
+        self.count = count  # (the points of tessellate(): the others came by splitting)
+        self.cells = {}
+        self.cell = max(1e-5, 2.0 * face.getTolerance(1))
+        value, cell = self.surface.value, self.cell
+        for u, v in face.getUVNodes():
+            p = value(u, v)
+            key = (int(p.x // cell), int(p.y // cell), int(p.z // cell))
+            self.cells.setdefault(key, []).append((u, v, p.x, p.y, p.z))
+        self.found = []
+
+    def _near(self, p):
+        cell, best, away = self.cell, None, self.cell
+        a, b, c = (int(x // cell) for x in p)
+        for i in (a, a - 1, a + 1):
+            for j in (b, b - 1, b + 1):
+                for k in (c, c - 1, c + 1):
+                    for u, v, x, y, z in self.cells.get((i, j, k), ()):
+                        d = max(abs(x - p[0]), abs(y - p[1]), abs(z - p[2]))
+                        if d <= away:
+                            best, away = (u, v), d
+            if best is not None and away < 1e-6:
+                break
+        return best
+
+    def _between(self, p, pair):
+        """Half way between the parameters of the two points it was put between, when that is
+        the place (not across the seam of a closed surface)."""
+        (u0, v0), (u1, v1) = self.found[pair[0]], self.found[pair[1]]
+        u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+        a, b = self.points[pair[0]], self.points[pair[1]]
+        q = self.surface.value(u, v)
+        off = (q.x - p[0]) ** 2 + (q.y - p[1]) ** 2 + (q.z - p[2]) ** 2
+        long = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
+        return (u, v) if off <= 0.0625 * long else None
+
+    def all(self, parents):
+        """(u, v) of each point, None where not even the surface knows."""
+        self.found = []
+        for i, p in enumerate(self.points):
+            place = None
+            try:
+                if i < self.count:
+                    place = self._near(p)
+                elif None not in (
+                    self.found[parents[i - self.count][0]],
+                    self.found[parents[i - self.count][1]],
+                ):
+                    place = self._between(p, parents[i - self.count])
+                if place is None:
+                    place = self.surface.parameter(V(*p))
+            except Exception:
+                place = None
+            self.found.append(place)
+        return self.found
+
+
+def _parameters(face, points, count, parents):
+    """(u, v) per point (None: unknown)."""
+    if type(face.Surface).__name__ not in _QUICK:
+        try:
+            return _Places(face, points, count).all(parents)
+        except Exception:
+            pass
+    out, parameter = [], face.Surface.parameter
+    for p in points:
+        try:
+            out.append(parameter(V(*p)))
+        except Exception:
+            out.append(None)
+    return out
+
+
+def drawn_mesh(face, tolerance):
+    """(points, triangles) of `face`: the triangles it has already, else made as the 3D view makes them (its
+    angle, 28.6 degrees). Never face.tessellate(tolerance) on a part of the design: Part's own turns 6 degrees at
+    most from one triangle to the next, less for a small tolerance: 86,000 corners for each side of a coil that is
+    drawn with 1,900, ten seconds for one spring, and they stay on the part for everything that reads it next.
+    """
+    try:
+        there = face.getUVNodes()
+    except Exception:  # (it has none yet)
+        there = None
+    if not there:
+        try:
+            import MeshPart
+
+            MeshPart.meshFromShape(
+                Shape=face, LinearDeflection=float(tolerance), AngularDeflection=0.5, Relative=False
+            )
+        except Exception:
+            return face.tessellate(tolerance)
+    return face.tessellate(1e9)  # (any tolerance: what is there)
+
+
 def face_mesh(face, tolerance, max_edge, curvature=False):
     """(points, triangles, normals, curvatures) of one face on the model's own triangles,
     split finer where they are longer than `max_edge`."""
-    pts, tris = face.tessellate(tolerance)
+    pts, tris = drawn_mesh(face, tolerance)
     points = [(p.x, p.y, p.z) for p in pts]
     tris = [tuple(t) for t in tris]
-    points, tris = core.subdivide(points, tris, max_edge)
+    count, parents = len(points), []
+    points, tris = core.subdivide(points, tris, max_edge, parents)
     reversed_face = face.Orientation == "Reversed"
     surface = face.Surface
     planar = type(surface).__name__ == "Plane"
@@ -663,9 +771,9 @@ def face_mesh(face, tolerance, max_edge, curvature=False):
                 curvatures.append((0.0, 0.0))
         return points, tris, normals, curvatures
     fallback = _triangle_normals(points, tris)
-    for i, p in enumerate(points):
+    for i, place in enumerate(_parameters(face, points, count, parents)):
         try:
-            u, v = surface.parameter(V(*p))
+            u, v = place
             n = face.normalAt(u, v)
             normals.append(core.unit((n.x, n.y, n.z)))
         except Exception:
@@ -745,7 +853,7 @@ def obstacle_triangles(owner):
     tolerance = display_tolerance(owner)
     for face in owner.Shape.Faces:
         try:
-            pts, tris = face.tessellate(tolerance)
+            pts, tris = drawn_mesh(face, tolerance)
         except Exception:
             continue
         p = [(q.x, q.y, q.z) for q in pts]

@@ -235,13 +235,22 @@ def spring():
 def taken_back():
     """A step that is made and then does not compute goes out of the timeline again, with its path: it stayed there in
     error, hidden, and every change in the design tried it once more."""
-    from fission180.partdown import touching
+    from fission180.partdown import build, touching
 
     look, touching.look = touching.look, lambda *_args: False
+    compute = build.Part_._compute
+
+    def none_for_rise(self, obj):
+        """(FreeCAD 1.1.4 cannot join this pipe to a leg it only touches; Fission 180's own build can)"""
+        if obj.Label == "Rise":
+            raise build.Cannot("the step does not build.")
+        compute(self, obj)
+
+    build.Part_._compute = none_for_rise
     try:
         doc, made = built({"a.part": part(SPRING % LEG)})
     finally:
-        touching.look = look
+        touching.look, build.Part_._compute = look, compute
     stops = [f["line"] for f in made.findings if f["level"] == "stop"]
     body = list(made.bodies.values())[0]
     say(stops == [6], "the step that cannot be joined is said at its line: %s" % made.findings)

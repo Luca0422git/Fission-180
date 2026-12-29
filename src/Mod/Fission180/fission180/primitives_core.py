@@ -6,6 +6,7 @@ pipe.py build the geometry from it; the dialogs use its rounding.
 Fusion's sizes and the checks that keep a value the dialog cannot build from reaching
 FreeCAD (where it would fail with a message about OpenCASCADE instead of what to change).
 """
+
 import heapq
 import math
 
@@ -91,10 +92,27 @@ def nearest_snap(x, y, snaps, reach):
     return nearest
 
 
+def ray_points(points):
+    """`points` as nearest_to_ray wants them: made once, looked through at every mouse move."""
+    try:
+        import numpy
+
+        return numpy.array(points, dtype=float).reshape(-1, 3)
+    except ImportError:
+        return list(points)
+
+
 def nearest_to_ray(points, start, direction, count=6):
     """The indexes of the `count` points (x, y, z) nearest to the mouse ray from `start` along
     the unit vector `direction`, nearest first (points behind the eye's plane count too: a
-    parallel view has no eye). A few sums a point: it runs at every mouse move."""
+    parallel view has no eye). It runs at every mouse move, over every corner of the design:
+    ray_points() of them takes a millisecond for 50,000."""
+    if hasattr(points, "shape"):
+        rel = points - start
+        along = rel @ direction
+        gaps = (rel * rel).sum(axis=1) - along * along
+        few = range(len(gaps)) if len(gaps) <= count else gaps.argpartition(count)[:count]
+        return sorted((int(i) for i in few), key=lambda i: (gaps[i], i))
     sx, sy, sz = start
     dx, dy, dz = direction
     gaps = []

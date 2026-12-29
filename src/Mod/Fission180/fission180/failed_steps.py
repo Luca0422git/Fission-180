@@ -4,14 +4,16 @@
 FreeCAD leaves a step it could not compute "Touched", so every later recompute, of anything in the
 design, tries it again (1 to 2 s for one pipe that OpenCASCADE cannot make), and everything that
 stands on it with it. As in Fusion it is tried again when there is a reason: a value of its own
-or something it is built on changed (FreeCAD marks it then), after a Cancel, once the design was
-saved and opened again, and by Compute All.
+or something it is built on changed (FreeCAD marks it then), after a Cancel that put such a thing back, once
+when the design was saved and opened again, and by Compute All.
 
 timeline_ops.settle puts such steps to rest (rest): they stay in error ("Invalid"), red, with their
 reason. Only once something else was done in the design since the step failed, and never while a
 dialog or an undo step is open: until then FreeCAD tries it with every recompute, as it always did, which
 the dialogs, the previews and the AI's steps count on. (A first version rested them at once: a
-dialog looking for the largest angle that fits read "Error" for a reason, 2026-12-28.)
+dialog looking for the largest angle that fits read "Error" for a reason, 2026-12-28.) One that was in error
+when the design was opened, and is none of the open dialog's own, rests as soon as it was tried once: each
+preview of the first dialog, and every Cancel after it, took a second longer for it (2026-12-29).
 
 FreeCAD forgets the reasons of all steps when a recompute starts, so the last one is kept here: read
 it with why(), not getStatusString(). A saved file carries them in Document.Meta. No GUI code."""
@@ -31,6 +33,9 @@ _resting = {}  # design -> names of the steps at rest
 _woken = {}  # design -> names of the steps the last wake() took from their rest, nothing done since
 _done = {}  # design -> how many undo steps were made, undone or redone in it
 _since = {}  # design -> {step: _done when the undo step it failed in is closed}
+_moved = {}  # design -> names of all that changed since its last undo step was closed (while a step is in error)
+_places = {}  # design -> {step: where it was when it failed}
+FROM_FILE = -1  # (in _since) it failed before the design was saved
 
 
 def _failed(obj):
@@ -71,6 +76,7 @@ def _note(obj):
         since.pop(name, None)
     open_ = 1 if doc.HasPendingTransaction else 0
     since.setdefault(name, _done.get(doc.Name, 0) + open_)
+    _places.setdefault(doc.Name, {})[name] = getattr(obj, "Placement", None)
 
 
 def recomputed(doc):
@@ -96,20 +102,45 @@ def was_tried(obj):
 
 def from_file(obj):
     """`obj` was in error when its design was opened, and nothing about it changed since."""
-    return _since.get(obj.Document.Name, {}).get(obj.Name) == -1
+    return _since.get(obj.Document.Name, {}).get(obj.Name) == FROM_FILE
 
 
 def done(doc):
     """An undo step of `doc` was closed, undone or redone."""
     _done[doc.Name] = _done.get(doc.Name, 0) + 1
+    _moved.pop(doc.Name, None)
+
+
+def undone(doc):
+    """An undo step of `doc` was undone or redone. A step in error that was tried in it, for nothing that changed
+    in it, has back what that trial made (its Placement, what it adds): FreeCAD takes that for a change, tried the
+    step in the next undo step, and so on: every second command of a design with a red step computed it again."""
+    moved = _moved.get(doc.Name, set())
+    for name in list(_since.get(doc.Name, ())):
+        obj = doc.getObject(name)
+        if obj is None or name in moved or not (_failed(obj) and "Touched" in obj.State):
+            continue
+        if moved.isdisjoint(o.Name for o in obj.OutListRecursive):
+            _resting.setdefault(doc.Name, set()).add(name)
+            obj.purgeTouched()
+    done(doc)
 
 
 def changed(obj, prop):
     """A property of `obj` changed: it is to be tried again."""
-    if prop in RESULTS or prop in LOOKS:
+    if prop in LOOKS:
         return
     doc = obj.Document
     since = _since.get(doc.Name)
+    if since and obj.Name in since:
+        if prop in RESULTS:
+            return
+        if prop == "Placement" and obj.Placement == _places.get(doc.Name, {}).get(obj.Name):
+            return  # (it is worked out each time the step is tried, and a Cancel puts it back)
+    if since:
+        _moved.setdefault(doc.Name, set()).add(obj.Name)
+    if prop in RESULTS:
+        return
     if since and obj.Name in since and not doc.Recomputing:
         since.pop(obj.Name)
         _tried.get(doc.Name, set()).discard(obj.Name)
@@ -123,13 +154,25 @@ def rest(objs):
         try:
             doc = obj.Document
             since = _since.get(doc.Name, {}).get(obj.Name)
-            if since is None or _done.get(doc.Name, 0) <= since or _busy(doc):
+            if since is None or _done.get(doc.Name, 0) <= since:
+                continue
+            if _busy(doc) and not (since == FROM_FILE and _beside_the_dialog(obj)):
                 continue
             if _failed(obj) and "Touched" in obj.State and was_tried(obj):
                 _resting.setdefault(doc.Name, set()).add(obj.Name)
                 obj.purgeTouched()
         except Exception:
             continue
+
+
+def _beside_the_dialog(obj):
+    """A dialog of ours is open, and `obj` is neither its step nor one it is built on."""
+    if not App.GuiUp:
+        return False
+    from . import preview
+
+    own = preview.dialog_steps(obj.Document)
+    return own is not None and obj.Name not in own
 
 
 def rest_again(doc):
@@ -159,6 +202,31 @@ def why(obj):
 
 def wake(doc):
     """The steps at rest are tried again in the next recompute (once: they rest again after it)."""
+    _wake(doc, set(_resting.pop(doc.Name, ())))
+
+
+def cancelled(doc):
+    """An undo step was given up. What it changed is as it was, so a step in error is tried again only
+    when it, or something it is built on, was changed in it: one that was tried in it for nothing else
+    has its shape put back, which FreeCAD takes for a change."""
+    moved, now = _moved.pop(doc.Name, set()), _done.get(doc.Name, 0)
+    since, resting = _since.get(doc.Name, {}), _resting.get(doc.Name, set())
+    again = set()
+    for name in resting | set(since):
+        obj = doc.getObject(name)
+        if name in since:
+            since[name] = min(since[name], now)  # (the undo step it failed in is none after all)
+        if obj is None or name in moved or not moved.isdisjoint(o.Name for o in obj.OutListRecursive):
+            again.add(name)
+        elif _failed(obj) and "Touched" in obj.State and since.get(name) == FROM_FILE:
+            resting.add(name)
+            _resting[doc.Name] = resting
+            obj.purgeTouched()
+    resting -= again
+    _wake(doc, again)
+
+
+def _wake(doc, names):
     gui_doc = modified = None
     if App.GuiUp:
         import FreeCADGui as Gui
@@ -166,13 +234,11 @@ def wake(doc):
         gui_doc = Gui.getDocument(doc.Name)
         modified = gui_doc.Modified if gui_doc is not None else None
     woken = _woken[doc.Name] = set()
-    resting = _resting.get(doc.Name, set())
-    for name in list(resting):
+    for name in names:
         obj = doc.getObject(name)
-        if obj is not None and at_rest(obj):
+        if obj is not None and _failed(obj) and "Touched" not in obj.State:
             obj.touch()
             woken.add(name)
-        resting.discard(name)
     if woken and modified is False:
         gui_doc.Modified = False  # (to try a step again is no change of the design)
 
@@ -202,11 +268,11 @@ def opened(doc):
     if waiting:
         _reasons[doc.Name] = waiting
         _resting[doc.Name] = set(waiting)
-        _since[doc.Name] = dict.fromkeys(waiting, -1)  # (they failed before it was saved)
+        _since[doc.Name] = dict.fromkeys(waiting, FROM_FILE)
         wake(doc)
 
 
 def forget(doc_name):
     """The design `doc_name` closed."""
-    for kept in (_tried, _reasons, _resting, _woken, _done, _since):
+    for kept in (_tried, _reasons, _resting, _woken, _done, _since, _moved, _places):
         kept.pop(doc_name, None)

@@ -226,10 +226,20 @@ def recompute_changed(doc):
     return True
 
 
+_SHOWN = {}  # design -> {body: what its shape was made of, and what it was}
+
+
+def _made_of(body):
+    tip = body.Tip
+    return (tip.Name, tip.Shape.hashCode(), body.Shape.hashCode(), str(body.Placement)) if tip is not None else None
+
+
 def _refresh_bodies(doc, names):
     """A body waits with the steps after the marker (it depends on all its steps), but its
     shape is only its Tip's: rebuilt alone (not its steps), so body.Shape is the design as
-    it is at the marker, as Fusion shows it while a step is edited."""
+    it is at the marker, as Fusion shows it while a step is edited. Not when it is that already: each value
+    typed made all the bodies with a step after the marker again (37 in a large assembly)."""
+    shown = _SHOWN.setdefault(doc.Name, {})
     for name in names:
         body = doc.getObject(name)
         if body is None or body.TypeId != "PartDesign::Body":
@@ -238,7 +248,10 @@ def _refresh_bodies(doc, names):
         if tip is not None and tip.Name in names:
             continue
         try:
-            body.recompute()  # this object only
+            made_of = _made_of(body)
+            if made_of is None or shown.get(name) != made_of:
+                body.recompute()  # this object only
+                shown[name] = _made_of(body)
         except Exception:
             pass
 
@@ -325,6 +338,24 @@ def _after_marker(doc):
     return names
 
 
+def dialog_steps(doc):
+    """The names of the open dialog's own step(s) and what they are built on; None with no dialog."""
+    from . import taskui
+
+    # the dialog being built or open (taskui.current() would forget a dialog that is
+    # not shown yet: its first preview runs before Gui.Control.showDialog)
+    panel = taskui._OPEN.get("dialog")
+    if panel is None or getattr(panel, "_closed", False):
+        return None
+    own = [panel.feature()] + [getattr(m, "target", None) for m in getattr(panel, "members", [])]
+    keep = set()
+    for obj in own:
+        if obj is not None and obj.Document is doc:
+            keep.add(obj.Name)
+            keep.update(o.Name for o in obj.OutListRecursive)
+    return keep
+
+
 def _waiting(doc):
     """The objects that wait now: the held ones, except the open dialog's own step(s) and
     what they are built on (a dialog may open on a step that is after the marker)."""
@@ -335,21 +366,7 @@ def _waiting(doc):
     if not names:
         return None
     try:
-        from . import taskui
-
-        # the dialog being built or open (taskui.current() would forget a dialog that is
-        # not shown yet: its first preview runs before Gui.Control.showDialog)
-        panel = taskui._OPEN.get("dialog")
-        if panel is not None and getattr(panel, "_closed", False):
-            panel = None
-        own = [panel.feature()] if panel is not None else []
-        own += [getattr(m, "target", None) for m in getattr(panel, "members", [])]
-        keep = set()
-        for obj in own:
-            if obj is None or obj.Document is not doc:
-                continue
-            keep.add(obj.Name)
-            keep.update(o.Name for o in obj.OutListRecursive)
+        keep = dialog_steps(doc) or set()
         if keep & names:
             names = names - keep
     except Exception:

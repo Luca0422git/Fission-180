@@ -8,6 +8,25 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.3
+
+**Big designs, second round:** the everyday things that were still slow after 0.1.0-beta.7.0.2. Only Fission 180's own files changed.
+
+### Fixed: slow in big designs
+
+- **Extrude with the extent All** opened in half a minute, and each typed value took as long again. Both take a second or two now.
+- **Undo and Redo** no longer build the design again after a deleted component, after a step in error, or when a formula or a motion study is in
+  the design: under two seconds instead of about ten.
+- **Suppressing a step** that others stand on takes less than half the time: each step after it is computed once, not three times.
+- **Every dialog** opens and closes quicker: a step that failed is not tried again by each of them, and what waited in the file is computed once,
+  as the design opens. Create Sketch opens in half a second.
+- **Hole, Shell, Box, Cylinder, Sphere, Torus, Coil and Gear** open much sooner, and snap to the right places in a component that was moved.
+- **Every operation in MANUFACTURE** opens in a moment instead of six seconds.
+- **Design Advice and Component Colors** take seconds instead of minutes on parts with springs and other free-form faces, and only what
+  changed is colored again.
+- **Select All, a box around everything and clearing it** answer at once.
+- **Compute All** is about a sixth quicker.
+
 ## 0.1.0-beta.7.0.2
 
 **Big designs work again:** looking, selecting, sketching, dragging a joint, Appearance and Render no longer freeze, and a part no longer

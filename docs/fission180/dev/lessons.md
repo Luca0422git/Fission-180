@@ -1445,3 +1445,18 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Undo: measure the first one after opening a design**, not only a later one; what is computed after an undo step is closed is
   noted with it (`undo_fast.late`), or that Undo builds everything.
 - **A Redo that brings an object back tells of the object first**, already marked as changed (`undo_fast.brought_back`).
+- **`shape.tessellate(tolerance)` is a trap on a part of the design.** Part's own turns at most 6 degrees from one triangle to the next, however
+  coarse the tolerance: 86,000 corners for one side of a coil that is drawn with 1,900. An Extrude through All meshed every part this way to
+  know how far they reach: 24 s for each value typed. Ask the boxes first and mesh only the faces that can matter (`extrude_prism._ends_at`), or
+  take what is drawn already (`surface_analysis.drawn_mesh`). `Surface.parameter(point)` on a free-form face costs 2 ms each: `getUVNodes()` has them.
+- **`isPartner`, not `isSame`,** tells whether a step left a face alone: it gets a new place each time.
+- **A step in error is tried again by every recompute** (`failed_steps.py`), and what a file holds as "still to be computed" by every Cancel.
+- **What FreeCAD keeps hidden still works:** its Python console wrote down every command, its own tree marked every selected row.
+- **Undo forgets a formula's link; setting it again counts as a change** and built everything behind it (`undo_links`, `undo_fast.uncounted`).
+- **Measure the second and third action too, not one that happens to be quick:** the first Extrude tried took 1.5 s for a typed value, the next 24 s.
+- **Try an idea on the compiled program before asking for a build:** a small library loaded with `LD_PRELOAD` can replace one call of
+  OpenCASCADE's. Leaving out `BRepTools::Clean`, which looked like a third of every Undo, gained nothing: meshing goes through the whole shape again
+  even when each face has its triangles. Half an hour, not a night of building.
+- **Holding the 3D view still during a recompute gains nothing worth it** (tried, taken out).
+- **A check's whole output is read, not its last lines:** `grep -aE "BAD|done"` without `tail`. Two failures were missed that way.
+- **A release's tests run on our own built program with Python 3.10;** a new headless check is tried there first (`enterContext` is 3.11).
