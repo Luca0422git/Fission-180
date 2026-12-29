@@ -25,8 +25,10 @@ def _occ():
 
 
 class Inside:
-    def __init__(self, solid):
-        self.solid = solid
+    """`many`: hundreds of points will be asked, so the solid is read in however few faces it has."""
+
+    def __init__(self, solid, many=False):
+        self.solid, self.many = solid, many
         self._asked = None  # (the classifier, gp_Pnt, TopAbs_IN), False: isInside is asked
 
     def holds(self, point, tol, on):
@@ -45,7 +47,7 @@ class Inside:
 
     def _made(self):
         try:
-            if "found" not in _OCC and self.solid.countElement("Face") < FEW[0]:
+            if not self.many and "found" not in _OCC and self.solid.countElement("Face") < FEW[0]:
                 return False
             occ = _occ()
             if occ is None:

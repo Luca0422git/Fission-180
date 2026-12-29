@@ -19,12 +19,14 @@ Built on FreeCAD's PartDesign::Thickness, or Fission 180's ShellFeature for what
 do (hollow body, Both): see shelling.py. Double-click the step in the timeline to edit.
 """
 
+import time
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, drag_snap, hole_common, live_shapes, log, modify_bodies, pickpanel, preview
 from . import design_units
-from . import shelling
+from . import shape_id, shelling, tries_outside
 from . import ui_icon_path, value_limits, warn
 from . import plastic  # plastic rule defaults (plastic-1)
 from .compat import QtWidgets
@@ -96,6 +98,9 @@ def start_body(preferred=None):
     return (candidates[0] if candidates else None), None
 
 
+TRYING = "Trying this wall…"
+
+
 class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.LivePanel):
     title = "Shell"
     icon = "shell"
@@ -119,6 +124,10 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         self.arrows = []  # (pickpanel.Arrow, spot, origin, direction) in global coordinates
         self.value_boxes = ValueBoxes(self, default="inside#0")  # the box next to each arrow
         self._chains = {}
+        self._why = None  # value_limits.Heard: walls a program beside this one works on, ...
+        self._heard = None  # ... the last ones it answered for
+        self._refused = False  # the walls tried last were
+        self._made = None  # (options, formulas) of the step shown now
         self.limit_init()  # a wall past what fits stops at the thickest that works
         if feature is not None:
             self.body = shelling.owner_body(feature)
@@ -501,9 +510,11 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         field = self.inside if what == "inside" else self.outside
         source = "formula" if self.formulas.get(what) else "typed"
         held = self.limit_edit(what, value, source)
-        if held != value:
+        held_again = held != value
+        if held_again:
             value_limits.show_held(self.limit_shower, what, field, value, held)
             value = held
+        there = held_again and self._made == (dict(self.options), dict(self.formulas)) and not self.error
         self.options[what] = value
         found = False
         for dragger, spot, _origin, _direction in self.arrows:
@@ -512,6 +523,10 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 found = True
         if not found and self.has_picks():
             self._update_arrows()  # the arrow comes back with a value it can show
+        if there and self._made[0] == self.options and not self._timer.isActive():
+            self.limit_good()
+            self.show_status()  # held at its limit once more: these walls are there
+            return
         self.schedule()
 
     def _make_snap(self):
@@ -661,6 +676,22 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             return True
 
         return works
+
+    def limit_outside(self, what):
+        options = dict(self.options)
+        parts = [(self.base.Shape, list(self.names()))]
+        parts += [(m.base.Shape, list(self.member_names(m))) for m in self.members]
+        allowed = []
+
+        def asked(value):
+            if not allowed:
+                allowed.append(all(shelling.asked_outside(shape, names, options) for shape, names in parts))
+            if not allowed[0]:
+                return None
+            shapes, picks = [shape for shape, _names in parts], [names for _shape, names in parts]
+            return "fission180.shelling", "fits", shapes, [picks, dict(options, **{what: value})]
+
+        return asked
 
     def limit_value(self, what):
         return float(self.options.get(what, 0.0))
@@ -812,6 +843,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             self.error = None
             if self.target is not None and not self.editing:
                 target, self.target = self.target, None
+                self._made = None
                 self._looks.restore()
                 self._ghost = False
                 shelling.remove(target)
@@ -821,12 +853,8 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             self.show_status()
             return
         try:
-            shelling.trial(self.base.Shape, names, self.options)
-            for member in self.members:
-                try:
-                    shelling.trial(member.base.Shape, self.member_names(member), self.options)
-                except shelling.ShellError as exc:
-                    raise shelling.ShellError("%s: %s" % (member.body.Label, exc))
+            if not self._tried(names):
+                return  # previews again when the reason is known
         except shelling.ShellError as exc:
             held = self.limit_refuse(str(exc))
             if held == "again":
@@ -838,7 +866,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             self.show_status()
             self._hint.start()
             return
-        self.error = None
+        self.error = self._made = None
         self.limit_good()
         if self.target is None:
             self.target = shelling.make(
@@ -852,9 +880,81 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 self.target = new
         self._sync_members()
         self.quiet_recompute()
+        self._made = (dict(self.options), dict(self.formulas))
         self.follow_later()
         self.show_preview(True)
         self.show_status()
+
+    def _tried(self, names):
+        """The walls built once, the design as it was: True, or ShellError with the reason. False: a program beside this
+        one works on it (_ask_beside), and it previews again then. That is where one wall of this part takes long: the
+        reason of a refusal (up to two more tries), and a wall typed after one that was refused."""
+        label, shape, picks = "", self.base.Shape, names
+        if self._refused and not self._limit_held_lines and not self.members:  # (a wall held at its limit fits)
+            if self._ask_beside("looked_into", shape, picks):
+                return False
+        worked = time.thread_time()
+        try:
+            shelling.trial(shape, picks, self.options, explain=False)
+            for member in self.members:
+                label = "%s: " % member.body.Label
+                shape, picks = member.base.Shape, self.member_names(member)
+                shelling.trial(shape, picks, self.options, explain=False)
+            self._refused = False
+            return True
+        except shelling.ShellError:
+            self._refused = True
+        finally:
+            if time.thread_time() - worked > value_limits.SLOW_S:
+                self.limit_slow = True
+                tries_outside.warm()  # (it is there when a value is looked for)
+        if self._ask_beside("look_into", shape, picks):
+            return False
+        try:
+            shelling.trial(shape, picks, self.options)
+        except shelling.ShellError as exc:
+            raise shelling.ShellError(label + str(exc)) if label else exc
+        return True
+
+    def _ask_beside(self, function, shape, picks):
+        """True while the program beside this one works on `function` of shelling for these walls."""
+        options, picks = dict(self.options), list(picks)
+        key = (shape_id.of(shape), tuple(picks), tuple(sorted(options.items())))
+        if self._why is not None and not self._why.done and self._why.key == key and not self._ends():
+            return True
+        self._drop_why()
+        if not self.limit_slow or self._ends() or key == self._heard:
+            return False
+        if shelling.answer_known(shape, picks, options, function == "look_into"):
+            return False
+        if not shelling.asked_outside(shape, picks, options):
+            return False
+        more = [shelling.refusal(shape, picks, options)] if function == "look_into" else []
+        question = tries_outside.ask("fission180.shelling", function, [shape], [[picks], options] + more)
+        if question is None:
+            return False
+
+        def heard(answer):
+            self._why = None
+            self._heard = key  # (what it could not say is worked out here)
+            if answer.fits is False:
+                shelling.reason_heard(shape, picks, options, answer.why)
+            if self.limits.note == TRYING:
+                self.limits.note = ""
+            self._preview()
+
+        self._why = value_limits.Heard(question, heard, key)
+        self.limit_said(TRYING)
+        return True
+
+    def _ends(self):
+        return getattr(self, "_limit_accepting", False)  # (OK waits for nobody)
+
+    def _drop_why(self):
+        """Nobody waits for the walls worked on beside this program."""
+        why, self._why = self._why, None
+        if why is not None:
+            why.cancel()
 
     def _sync_members(self):
         """The other bodies' follower steps match the members (made, updated, removed)."""
@@ -877,9 +977,12 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         try:
             if self._closed or not self.error or self.base is None:
                 return
-            text = self.limit_hint(self.error)
-            if text != self.error and self.error:
-                self.say("⚠ " + text)
+
+            def say(text):
+                if self.error and text != self.error and not self._closed:
+                    self.say("⚠ " + text)
+
+            self.limit_hint_soon(self.error, say)
         except Exception as exc:
             warn("Shell thickness hint: %s" % exc)
 
@@ -976,6 +1079,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
 
     def cleanup(self):
         self.limit_cancel()
+        self._drop_why()
         value_limits.busy(self, False)
         self.live_drop()
         self._remove_arrows()
