@@ -14,7 +14,9 @@ A block grounded, an arm on a hinge, a pasted copy of the arm beside them, dragg
 4 a drag that was called off (Esc) leaves everything as it was, without a recompute.
 5 a joint made while a Step watches is worked out by itself.
 6 contact sets (contact.Watcher): which parts are drawn into each other is asked once, not at every
-  drag; again when a part changed or stands elsewhere; how far parts are apart is still right."""
+  drag; again when a part changed or stands elsewhere; how far parts are apart is still right.
+7 a change of a size lifts a part by its joint (joints.after_rebuild): its Mirror goes along; with
+  nothing built from where the part stands, nothing is computed for it."""
 
 import FreeCAD as App
 
@@ -354,6 +356,54 @@ def contact_asked_once():
     App.closeDocument(doc.Name)
 
 
+def a_size_lifts_a_part():
+    from fission180 import bodies, component_pattern, components, joints, moved_parts
+
+    doc = App.newDocument("Lifted")
+    doc.UndoMode = 1
+    plate, arm = (components.new_component(doc, name) for name in ("Plate", "Arm"))
+    plate_body = _block(doc, plate, (0, 0, 60, 20), 5)
+    arm_body = _block(doc, arm, (0, 0, 4, 4), 10)
+    doc.recompute()
+    joints.ground(plate)
+    under, top = joints.Pick(arm, arm_body, "Face5"), joints.Pick(plate, plate_body, top_face(plate_body))
+    joints.create_joint(doc, "rigid", under, joints.snap_candidates(under)[0], top, joints.snap_candidates(top)[0])
+    doc.recompute()
+    joints.after_rebuild(doc)
+
+    def foot(body):
+        return round(bodies.global_shape(body).BoundBox.ZMin, 6) + 0.0
+
+    def thick(value):
+        plate_body.Tip.Length = value
+        doc.recompute()
+        seen.since()
+        joints.after_rebuild(doc)
+
+    seen = Recomputes()
+    App.addDocumentObserver(seen)
+    try:
+        stood = foot(arm_body)
+        thick(8)
+        check(foot(arm_body) == stood + 3, "7 the arm is lifted", (foot(arm_body), stood))
+        found = seen.since()
+        check(found == (0, ["Joint"]), "7 nothing is built from where it stands: only the joint is worked out", found)
+        check(not out_of_date(doc), "7 nothing out of date", out_of_date(doc))
+        plane = [f for f in plate.Origin.OriginFeatures if f.Role == "YZ_Plane"][0]
+        options = {"pattern_type": "components", "objects": [(arm, "")], "plane": (plane, "")}
+        step = component_pattern.build("mirror", options)
+        doc.recompute()
+        image = components.bodies_in(doc, component_pattern.copies(step)[0])[0]
+        for value in (5, 12):
+            thick(value)
+            check(foot(arm_body) == foot(image) == stood + value - 5, "7 its Mirror goes along", (foot(arm_body), foot(image)))
+            check(not out_of_date(doc), "7 ... nothing out of date", out_of_date(doc))
+        check(moved_parts.stats["why"] == "", "7 ... and it is asked again", moved_parts.stats)
+    finally:
+        App.removeDocumentObserver(seen)
+    App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import undo_fast
 
@@ -366,6 +416,7 @@ def main():
     built_from_it()
     a_joint_made()
     contact_asked_once()
+    a_size_lifts_a_part()
     print("moved parts done %d" % _count[0], flush=True)
 
 

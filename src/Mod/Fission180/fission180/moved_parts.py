@@ -137,13 +137,15 @@ class Step:
         why = "it could not be told"
         try:
             why, moved, fresh, linked = self._look()
+            # (FreeCAD leaves its mark on what is computed by itself, also when it had none)
+            unmarked = [joint for joint in linked if "Touched" not in joint.State]
             for joint in linked if not why else ():
                 joint.recompute()  # (this object only)
                 if "Invalid" in joint.State:
                     why = "%s could not be worked out" % joint.Name
             if not why:
                 ledger = undo_fast.ledger(self.name)
-                for obj in fresh:
+                for obj in fresh + unmarked:
                     obj.purgeTouched()
                     ledger.component_computed(obj.Name)
                 stats["settled"] += 1

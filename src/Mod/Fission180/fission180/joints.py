@@ -3244,15 +3244,39 @@ def after_rebuild(doc, now=False):
     `now`: with the window too, for who reads the design before its watch comes round."""
     if (App.GuiUp and not now) or assembly(doc) is None:
         return
+    from . import moved_parts
+
+    step = moved_parts.Step(doc)
     try:
         if repair_references(doc):
             doc.recompute()
         note_lost(doc)
-        follow_geometry(doc)
-        if needs_solve(doc):
-            solve(doc)
+        for _round in range(ROUNDS):
+            if parts_follow(doc, step):
+                break
     except Exception as exc:
         warn("joints after a rebuild: %s" % exc)
+    finally:
+        step.drop()
+
+
+ROUNDS = 3  # (a joint on a copy of a part that moved moves the next part, and that one's copies)
+
+
+def parts_follow(doc, step, skip=None):
+    """The parts go along with what they are joined at, and what is built from where they stand with them: a Mirror or
+    a pattern of a part stayed at its old place when a change of a size moved the part, until something else was
+    computed (2026-12-29). `step`: a moved_parts.Step begun before the joints were looked at. True when nothing had
+    to be computed. `skip`: as for follow_geometry."""
+    from . import preview
+
+    follow_geometry(doc, skip=skip)
+    if needs_solve(doc):
+        solve(doc)
+    if step.settle(more=True):
+        return True
+    preview.recompute(doc)
+    return False
 
 
 def own_solver_off():
