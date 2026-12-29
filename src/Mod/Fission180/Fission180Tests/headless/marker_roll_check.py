@@ -9,7 +9,9 @@ other FreeCAD computes all that hangs on the bodies, as it did before 2026-12-29
 shape, the names of its faces, every place and every joint has to be the same in both."""
 
 import contextlib
+import os
 import random
+import tempfile
 
 import FreeCAD as App
 
@@ -172,8 +174,9 @@ def _back(doc, which):
     return False
 
 
-def _way(count, slots):
-    """The same way through the design each time: marker moves, sizes changed at a marker, Undo and Redo."""
+def _way(count, slots, rows=0):
+    """The same way through the design each time: marker moves, sizes changed at a marker, Undo and Redo; in a design
+    with configurations (`rows`), another one of them right after the marker moved."""
     chance = random.Random(29)
     steps = [("roll", 0), ("roll", slots)]
     steps += [("roll", slot) for slot in range(slots - 1, 0, -1)] + [("roll", slot) for slot in range(1, slots + 1)]
@@ -182,6 +185,8 @@ def _way(count, slots):
         kind = chance.choice(("roll", "roll", "roll", "change", "undo", "undo", "redo"))
         if kind == "roll":
             steps.append((kind, chance.randint(0, slots)))
+            if rows and chance.random() < 0.6:
+                steps.append(("row", chance.randrange(rows)))
         elif kind == "change":
             steps.append((kind, chance.choice(sizes), "Length", chance.choice((7, 8, 9, 21, 22, 23))))
         else:
@@ -194,6 +199,11 @@ def _go(doc, step):
         return _roll(doc, step[1])
     if step[0] == "change":
         return _change(doc, *step[1:])
+    if step[0] == "row":
+        from fission180 import configurations as conf
+
+        rows = [row["id"] for row in conf.load(doc)["rows"]]
+        return conf.activate(doc, rows[step[1]])
     if (doc.UndoCount if step[0] == "undo" else doc.RedoCount) == 0:
         return None
     return _back(doc, step[0])
@@ -236,19 +246,68 @@ def _another(name):
     return doc
 
 
+def _configured(name):
+    """The first design with configurations: sizes of steps before and after most places of the marker, a step that is
+    off in one, a part that is hidden in another."""
+    from fission180 import configurations as conf
+    from fission180 import parameters
+
+    doc = _design(name)
+    for size, value, step, prop in (("long", "20 mm", doc.First0, "Length"), ("high", "12 mm", doc.KnobSecond, "Height")):
+        parameters.add_user(doc, size, "mm", value)
+        step.setExpression(prop, "Parameters." + size)
+    doc.recompute()
+    conf.create(doc)
+    size, later, off, eye = conf.add_columns(doc, [
+        conf.aspect_for(doc, "parameter", name="long"), conf.aspect_for(doc, "parameter", name="high"),
+        conf.aspect_for(doc, "suppress", doc.Second1), conf.aspect_for(doc, "visible", doc.Component002),
+    ])  # fmt: skip
+    long, bare = conf.add_rows(doc, 2)
+    conf.set_cells(doc, [(long, size, "30 mm"), (long, later, "15 mm"), (bare, off, True), (bare, eye, False)])
+    return doc
+
+
+def _shown_elsewhere(name):
+    """The first design, saved, with a component and a body of it shown in another open design: its App::Link of the
+    one, its binder on the other."""
+    doc = _design(name)
+    folder = tempfile.mkdtemp()
+    doc.saveAs(os.path.join(folder, name + ".FCStd"))
+    other = App.newDocument(name + "Shows")
+    other.saveAs(os.path.join(folder, name + "Shows.FCStd"))
+    other.addObject("App::Link", "Shown").LinkedObject = doc.Component
+    binder = other.addObject("PartDesign::SubShapeBinder", "Taken")
+    binder.Support = doc.Plate2 if doc.getObject("Plate2") else doc.Second2.getParentGeoFeatureGroup()
+    other.recompute()
+    return doc
+
+
+def _elsewhere(doc):
+    """The design that shows `doc`, if there is one."""
+    return next((d for d in App.listDocuments().values() if d.Name == doc.Name + "Shows"), None)
+
+
 def _walk(name, build, count, way=None):
     """One design taken along the way: its facts after each step, and more about each."""
+    from fission180 import configurations
     from fission180 import timeline_ops as ops
     from fission180 import undo_fast
 
     doc = build(name)
+    other = _elsewhere(doc)
     facts, told = [_facts(doc)], []
-    way = way or _way(count, len(ops.timeline(doc, deps=False).items))
+    rows = len(configurations.load(doc)["rows"]) if configurations.is_configured(doc) else 0
+    way = way or _way(count, len(ops.timeline(doc, deps=False).items), rows)
     for step in way:
         with _Computed() as made:
             still = _go(doc, step)
         facts.append(_facts(doc))
         told.append((still, made.names, undo_fast._dirty(doc)))
+        if other is not None:  # (FreeCAD marks what shows a part in another design; the person computes that one)
+            other.recompute()
+            facts[-1].update({("elsewhere",) + key: fact for key, fact in _facts(other).items()})
+    if other is not None:
+        App.closeDocument(other.Name)
     App.closeDocument(doc.Name)
     return way, facts, told
 
@@ -268,6 +327,8 @@ def _check_both_ways(build, count, red, less):
     waits = [(n, way[n], told[n][2]) for n in range(len(way)) if way[n][0] == "roll" and told[n][2]]
     _print(not waits, "the marker leaves nothing to compute", waits)
     rolls = [n for n in range(len(way)) if way[n][0] == "roll"]
+    if any(key[0] == "elsewhere" for key in quick[-1]):
+        _print(len({str(of.get(("elsewhere", "Taken", "Shape"))) for of in quick[1:]}) > 2, "the other design followed", 0)
     made = [sum(len(of[n][1]) for n in rolls) for of in (told, told_whole)]
     _print(made[0] < made[1] * less, "the marker's moves compute less", made)
 
@@ -282,6 +343,8 @@ def main():
         instances.install_watch()
         _check_both_ways(_design, 140, [], 0.45)
         _check_both_ways(_another, 90, ["Wrong"], 0.9)
+        _check_both_ways(_configured, 130, [], 0.5)
+        _check_both_ways(_shown_elsewhere, 80, [], 0.5)
     except Exception as exc:
         import traceback
 

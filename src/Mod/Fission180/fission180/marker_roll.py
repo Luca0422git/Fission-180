@@ -10,8 +10,8 @@ of a large design, all the copies, each built and drawn again though they came o
 So these are made one by one here, and the marks are taken from the rest; a copy that showed the same last step
 before takes the shape it had then (edit_marker._copies_alone: compared with what it was built from, not remembered
 by an event, so an Undo or a change in between is seen). The recompute that follows finds what is left: all else
-that uses one of the bodies or takes a component as one shape, and whatever waited before. A design whose
-components the marker moves (captured positions) is computed as ever."""
+that uses one of the bodies or takes a component as one shape. A design whose components the marker moves (captured
+positions), and one in which something waited to be computed before the marker moved, is computed as ever."""
 
 import contextlib
 
@@ -34,20 +34,20 @@ def only_what_changes(doc):
     was, rolled_back = ops.current_tips(doc), joints.rolled_back_names(doc)
     left = {}
     for body in filter(None, map(doc.getObject, was)):
-        if body.Name not in waited:
+        if not waited:
             left[body.Name, was[body.Name]] = edit_marker._left(body)
     to_compute = []
     with edit_marker._Moves(doc) as moves:
         yield to_compute
     now = ops.current_tips(doc)
     rolled = [doc.getObject(name) for name in now if now[name] != was.get(name)]
-    marked = [obj for obj in edit_marker._to_compute(doc) if obj.Name not in waited]
-    if any(moves.of.get(obj.Name) and "CaptureHistory" not in obj.PropertiesList for obj in marked):
+    marked = edit_marker._to_compute(doc)
+    if waited or any(moves.of.get(obj.Name) and "CaptureHistory" not in obj.PropertiesList for obj in marked):
         to_compute += [obj.Name for obj in marked]
-        return  # (the marker moved something: a component's captured position)
+        return  # (the marker moved a component, a captured position; or what waited can move anything)
     _remember(doc, left)
-    _follow(doc, rolled, marked, waited, stood, rolled_back)
-    to_compute += [obj.Name for obj in edit_marker._to_compute(doc) if obj.Name not in waited]
+    _follow(doc, rolled, marked, stood, rolled_back)
+    to_compute += [obj.Name for obj in edit_marker._to_compute(doc)]
 
 
 def _remember(doc, left):
@@ -62,7 +62,7 @@ def _known(doc, body):
     return next((left[key] for left in _BEFORE[doc.Name] if left.get(key)), None)
 
 
-def _follow(doc, rolled, marked, waited, stood, rolled_back):
+def _follow(doc, rolled, marked, stood, rolled_back):
     """Make the bodies `rolled` and what stands on them; `marked`: what the marker's move marked as changed."""
     from . import edit_marker, joints
     from . import timeline_ops as ops
@@ -75,7 +75,7 @@ def _follow(doc, rolled, marked, waited, stood, rolled_back):
     edit_marker._LEFT[doc.Name] = {body.Name: _known(doc, body) for body in rolled}
     try:
         with ops.quiet(), ops.marker_stays(doc), _Made(doc) as made, joints.references_wait() as renamed:
-            behind = edit_marker._bodies_alone(doc, rolled, waited, ())
+            behind = edit_marker._bodies_alone(doc, rolled, (), ())
     finally:
         if open_dialog is None:
             edit_marker._LEFT.pop(doc.Name, None)
@@ -90,7 +90,7 @@ def _follow(doc, rolled, marked, waited, stood, rolled_back):
     with ops.quiet(), ops.marker_stays(doc):
         for joint in filter(None, map(doc.getObject, dict.fromkeys([*on, *sorted(renamed), *passed]))):
             if joints.is_joint(joint) or joints.is_helper(joint):
-                _joint_alone(joint, waited)
+                _joint_alone(joint)
     for obj in list(others.values()) + list(readers.values()):
         obj.touch()
 
@@ -116,12 +116,10 @@ class _Made:
             pass
 
 
-def _joint_alone(joint, waited):
+def _joint_alone(joint):
     """Where the two sides of `joint` meet, worked out again. What hangs on a joint asks it when it needs it."""
     from . import joints
 
-    if joint.Name in waited:
-        return  # (computed with what it waits for)
     if not joints.rolled_back(joint):
         joint.recompute()
     if joint.isValid():
