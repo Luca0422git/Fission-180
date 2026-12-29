@@ -10,7 +10,10 @@ sphere) is drawn both ways, in the same view, and the pictures are compared pixe
   H  cut by a Section Analysis
 and with all effects of Display Settings on (they draw the bodies a second and third time).
 
-Kept are the solid bodies only: not the cover, not a dimmed post, nothing while a section cuts."""
+Kept are the solid bodies only: not the cover, not a dimmed post, nothing while a section cuts.
+
+  J  on a headset or phone (draw_cache._tight) as much is kept as there is room for: the same picture; what
+     is hidden, a design that is closed and turning it off make room again."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -207,6 +210,48 @@ def i_look():
 i_look.done = lambda: on() == SOLID
 i_look.done_what = "the bodies to be kept again without the section"
 
+
+
+def j_headset():
+    dc, doc = cache(), App.ActiveDocument
+    tight, most = dc._tight, dc.ALL
+    count = {o.Name: dc._triangles(o) for o in dc.drawn(doc) if o.Name in SOLID}
+    try:
+        dc._tight = lambda: True
+        same("J on a headset")
+        h.check("J all solid bodies are kept there too", on() == SOLID, on())
+        h.check("J their triangles are counted", dc._KEPT == {doc.Name: count}, (dc._KEPT, count))
+        dc.ALL = sum(count.values()) - 1
+        same("J with too little room")
+        left = SOLID - on()
+        h.check("J one of them has no room", len(left) == 1, left)
+        doc.Ball.ViewObject.Visibility = False
+        dc.set_roots(doc, left)
+        h.check("J a hidden body makes room for it", on() == SOLID - {"Ball"}, on())
+        doc.Ball.ViewObject.Visibility = True
+        dc.set_roots(doc, {"Ball"})
+        h.check("J ... which is then not there any more", on() == SOLID - {"Ball"}, on())
+        other = App.newDocument("OtherKept")
+        other.addObject("Part::Box", "Box")
+        other.recompute()
+        dc.ALL = sum(count.values()) + 11
+        dc.set_roots(doc)
+        dc.set_roots(other)
+        h.check("J another design has what is left", dc._KEPT.get(other.Name) == {}, dc._KEPT)
+        dc.ALL += 1
+        dc.set_roots(other)
+        h.check("J ... if it is enough", dc._KEPT.get(other.Name) == {"Box": 12}, dc._KEPT)
+        App.closeDocument(other.Name)
+        h.check("J closed, it takes none", list(dc._KEPT) == [doc.Name], dc._KEPT)
+    finally:
+        dc._tight, dc.ALL = tight, most
+        dc._KEPT.clear()
+        App.setActiveDocument(doc.Name)
+        Gui.ActiveDocument = Gui.getDocument(doc.Name)
+        dc.set_roots(doc)
+    h.check("J a PC keeps them all", on() == SOLID and not dc._KEPT, (on(), dc._KEPT))
+
+
 h.run(
     "draw_cache_pictures",
     [
@@ -223,6 +268,7 @@ h.run(
         h_effects_look,
         i_section,
         i_look,
+        j_headset,
     ],
     paced_by="state",
 )

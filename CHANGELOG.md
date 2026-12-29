@@ -18,6 +18,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: slow in the headset (Quest and PC)
 
+- **Quest and phone: the parts of a design stay on the graphics chip.** Until now every triangle was sent to it again for each eye, in every picture
+  (the PC has kept them for some time). The bigger the design, the more this saves. It looks the same.
 - **A jerk every few seconds in a big design.** VR looked through the whole design for handles and sizes each time something in it had changed, a tenth of a
   second on a fast PC. It looks only at what changed now. The browser and the timeline did much the same behind the scenes; they look at a few rows at
   a time now, which helps on the desktop as well.

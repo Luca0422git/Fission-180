@@ -13,8 +13,14 @@ So here each body that shows is set by itself (set_roots): kept (ON) while it is
 made it (AUTO) while it is see-through, or huge. A body whose shape, colour or highlight
 changes is drawn afresh once, by Coin's own rules, and kept again.
 
-Display only: a field of the body's Coin node, nothing of the design. Not on the headset or a
-phone (their OpenGL keeps such lists in the processor's memory).
+The headset and a phone need it even more (2026-12-29): each 100,000 triangles sent point by point
+for both eyes take 8 ms of a PC's processor in the headset's own OpenGL (gl4es), so more on the
+headset's; kept, a fraction of one, and the picture is the same to the last pixel
+(tools/fission180/android/gl4es_lists_check.py draws a small body both ways). gl4es holds a second
+copy of what is kept, with the driver's some 330 bytes for a triangle (quest-native/gl-audit.md, 2),
+so there all bodies together have a limit (ALL: 130 MB).
+
+Display only: a field of the body's Coin node, nothing of the design.
 """
 
 import FreeCAD as App
@@ -22,7 +28,9 @@ import FreeCAD as App
 from . import doc_epoch, warn
 
 MOST = 400000  # triangles: a bigger body is not kept twice over in the card's memory
+ALL = 400000  # triangles of all bodies on a headset or phone: what comes after so many is not kept
 _STATE = {"on": False, "observer": None, "pending": {}, "armed": False}
+_KEPT = {}  # on a headset or phone: {design: {object: its triangles}} of what is kept
 
 
 def _coin():
@@ -31,10 +39,37 @@ def _coin():
     return coin
 
 
-def _allowed():
+def _tight():
+    """Whether this is a headset or a phone."""
     from . import flat_mode, quest_mode
 
-    return _STATE["on"] and not quest_mode.active() and not flat_mode.active()
+    return quest_mode.active() or flat_mode.active()
+
+
+def _room(doc, afresh):
+    """On a headset or phone: {object: its triangles} of what is kept of `doc`. What no longer shows (the step before
+    a new one) makes room."""
+    coin = _coin()
+    kept = _KEPT.setdefault(doc.Name, {})
+    if afresh:
+        kept.clear()
+    for name in list(kept):
+        obj = doc.getObject(name)
+        if obj is None or not obj.ViewObject.Visibility:
+            del kept[name]
+            if obj is not None:
+                obj.ViewObject.RootNode.renderCaching = coin.SoSeparator.AUTO
+    return kept
+
+
+def _fits(doc, obj, kept):
+    """On a headset or phone: whether there is room to keep this body too. kept: _room()."""
+    others = sum(sum(some.values()) for name, some in _KEPT.items() if name != doc.Name)
+    count = _triangles(obj)
+    if count > MOST or others + sum(kept.values()) + count > ALL:
+        return False
+    kept[obj.Name] = count
+    return True
 
 
 def see_through(vobj):
@@ -56,13 +91,17 @@ def _dimmed(obj, ghosts):
     return False
 
 
-def _big(obj):
+def _triangles(obj):
     from . import display_ui
 
+    _places, _points, faces, _edges = display_ui._own_nodes(_coin(), obj.ViewObject.RootNode)
+    return 0 if faces is None else faces.coordIndex.getNum() // 4
+
+
+def _big(obj):
     if obj.Shape.countElement("Face") < 500:
         return False  # (its triangles need not be counted: 0.5 ms for each part of an assembly)
-    _places, _points, faces, _edges = display_ui._own_nodes(_coin(), obj.ViewObject.RootNode)
-    return faces is not None and faces.coordIndex.getNum() > 4 * MOST
+    return _triangles(obj) > MOST
 
 
 def drawn(doc, names=None):
@@ -97,20 +136,23 @@ def set_roots(doc, names=None):
     from . import appearance_draw, component_look, neon_view, section_ui, theme
 
     coin = _coin()
-    allowed = _allowed() and not section_ui.visible_sections(doc)
+    allowed = _STATE["on"] and not section_ui.visible_sections(doc)
     if allowed and theme.is_neon() and neon_view.hologram():
         allowed = False  # (every body is glass)
     ghosts = component_look.ghosted(doc)
+    room = _room(doc, names is None or not allowed) if _tight() else None  # (a PC has it)
     kept = 0
     for obj in drawn(doc, names):
         try:
             vobj = obj.ViewObject
+            if room is not None:
+                room.pop(obj.Name, None)
             keep = (
                 allowed
                 and not see_through(vobj)
                 and not (ghosts and _dimmed(obj, ghosts))
                 and (doc.Name, obj.Name) not in appearance_draw._DRAWN  # (a pattern laid over it)
-                and not _big(obj)
+                and (_fits(doc, obj, room) if room is not None else not _big(obj))
             )
             wanted = coin.SoSeparator.ON if keep else coin.SoSeparator.AUTO
             field = vobj.RootNode.renderCaching
@@ -165,6 +207,13 @@ def _run():
 
 
 class _Watch:
+    def slotDeletedDocument(self, doc):
+        _KEPT.pop(doc.Name, None)
+
+    def slotDeletedObject(self, obj):
+        doc = getattr(obj, "Document", None)
+        _KEPT.get(getattr(doc, "Name", None), {}).pop(obj.Name, None)
+
     def slotCreatedObject(self, obj):
         schedule(getattr(obj, "Document", None), obj)
 
