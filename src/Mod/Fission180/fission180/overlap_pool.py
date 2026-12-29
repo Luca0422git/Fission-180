@@ -29,6 +29,7 @@ RAYS_S = 120.0  # for one that is counted along rays, until its first answer
 START_S = 120.0  # for a program to be there
 NICER_S = 15.0  # ... and for a nicer shape of an overlap already known
 IDLE_S = 90.0
+PATIENT = 4.0  # (all of these are the program's own work: on a busy computer it gets so many times as long at most)
 LOOK_AHEAD = 60  # jobs among which one is looked for whose bodies the program has already
 ENVIRONMENT = "FISSION180_OVERLAP_WORKER"
 STATE = {"programs": 0, "jobs": 0, "too_long": 0, "dropped": 0, "cpu_s": 0.0}  # for the tests
@@ -64,6 +65,26 @@ def close():
         pool.end()
 
 
+def _worked(process):
+    """Seconds of processor time a program took so far; None when this computer does not say."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            times = [ctypes.c_uint64() for _ in range(4)]  # (made, ended, in Windows' own code, in its own: 100 ns)
+            stamp = ctypes.POINTER(ctypes.c_uint64)
+            kernel.GetProcessTimes.argtypes = [ctypes.c_void_p] + [stamp] * 4
+            if not kernel.GetProcessTimes(int(process._handle), *(ctypes.byref(t) for t in times)):
+                return None
+            return (times[2].value + times[3].value) * 1e-7
+        with open("/proc/%d/stat" % process.pid, "rb") as handle:
+            words = handle.read().rsplit(b")", 1)[1].split()
+        return (int(words[11]) + int(words[12])) / float(os.sysconf("SC_CLK_TCK"))
+    except Exception:
+        return None
+
+
 class _Program:
     def __init__(self, command, folder, said):
         from .ai import leash
@@ -79,8 +100,9 @@ class _Program:
         )
         STATE["programs"] += 1
         self.has = set()  # numbers of the bodies it knows
-        self.job = self.began = self.so_far = None
+        self.job = self.so_far = None
         self.ready = False
+        self.begin()
         threading.Thread(target=self._read, args=(said,), daemon=True).start()
 
     def _read(self, said):
@@ -90,6 +112,17 @@ class _Program:
             except ValueError:
                 continue
         said.put((self, None))  # (it is gone)
+
+    def begin(self):
+        """What it does now begins here."""
+        self.began, self.worked = time.monotonic(), _worked(self.process)
+
+    def spent(self):
+        """The seconds it worked on that. (Counted by the clock, a computer with much else to do gave up on pairs
+        that need a few seconds, and said what rays make of them.)"""
+        passed = time.monotonic() - self.began
+        now = _worked(self.process) if self.worked is not None else None
+        return passed if now is None else max(now - self.worked, passed / PATIENT)
 
     def send(self, message):
         self.process.stdin.write((json.dumps(message) + "\n").encode("utf-8"))
@@ -149,7 +182,7 @@ class _Pool:
         except queue.Empty:
             pass
         for program in list(self.programs):
-            if program.job and time.monotonic() - program.began > self._limit(program):
+            if program.job and program.spent() > self._limit(program):
                 STATE["too_long"] += 1
                 self._gone(program, out, "OpenCASCADE did not come back within %d s." % self._limit(program))
         self._hand_out()
@@ -192,8 +225,13 @@ class _Pool:
         return min(LIMIT_S[0], max(SURE_S, TIMES * self.slowest))
 
     def _write(self, known):
+        """The body as a file, with its triangles when they are here (each program made them again)."""
         if known.number not in self.written:
             known.shape.exportBinary(os.path.join(self.folder, "body%d.bin" % known.number))
+            if known.meshed is not None:
+                import numpy as np
+
+                np.save(os.path.join(self.folder, "mesh%d.npy" % known.number), known.meshed)
             self.written.add(known.number)
 
     def _hand_out(self):
@@ -232,7 +270,8 @@ class _Pool:
                 "touching": touching,
                 "threads": threads,
             }
-            program.job, program.began, program.so_far = job, time.monotonic(), None
+            program.job, program.so_far = job, None
+            program.begin()
             STATE["jobs"] += 1
             try:
                 program.send(message)
@@ -261,16 +300,17 @@ class _Pool:
             self._gone(program, out, "OpenCASCADE gave up on them.")
             return
         if message.get("ready"):  # (its start does not count: some seconds on a busy computer)
-            program.began, program.ready = time.monotonic(), True
+            program.begin()
+            program.ready = True
             return
         if program.job is None or message.get("n") != program.job[0]:
             return
         if "so_far" in message:
             program.so_far = message["so_far"], message["file"]
-            program.began = time.monotonic()
+            program.begin()
             return
         if program.job[2] == "pair":
-            self.slowest = max(self.slowest or 0.0, time.monotonic() - program.began)
+            self.slowest = max(self.slowest or 0.0, program.spent())
         program.job = None
         STATE["cpu_s"] += message.get("cpu", 0.0)
         if message.get("wrong"):
@@ -319,11 +359,43 @@ def main():
 
     known, count = {}, 0
 
-    def body(number):
-        if number not in known:
+    class Shared(look.Known):
+        """A body whose facts the first program that needs them leaves in a file for the others."""
+
+        def __init__(self, number):
             shape = Part.Shape()
             shape.importBinary(os.path.join(folder, "body%d.bin" % number))
-            known[number] = look.Known(shape)
+            look.Known.__init__(self, shape)
+            self.said = os.path.join(folder, "facts%d.json" % number)
+            path = os.path.join(folder, "mesh%d.npy" % number)
+            if os.path.exists(path):
+                import numpy as np
+
+                self.meshed = np.load(path)
+
+        @property
+        def facts(self):
+            if self._facts is None:
+                try:
+                    with open(self.said) as file:
+                        volumes, points, free, sound = json.load(file)
+                    self._facts = volumes, [App.Vector(*p) for p in points], free, sound
+                except (OSError, ValueError):
+                    self._leave(*look.Known.facts.fget(self))
+            return self._facts
+
+        def _leave(self, volumes, points, free, sound):
+            own = "%s.%d" % (self.said, os.getpid())
+            try:
+                with open(own, "w") as file:
+                    json.dump([volumes, [tuple(p) for p in points], free, sound], file)
+                os.replace(own, self.said)
+            except OSError:  # (Windows: another program is reading it)
+                pass
+
+    def body(number):
+        if number not in known:
+            known[number] = Shared(number)
         return known[number]
 
     def place(numbers):

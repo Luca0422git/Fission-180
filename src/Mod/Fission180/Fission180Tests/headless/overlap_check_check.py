@@ -331,6 +331,61 @@ def made_anew():
         UNIT[:] = kept
 
 
+@case
+def told_to_each_other():
+    """The other programs get the triangles that are here, and tell each other what one of them found out about a
+    body; a file of that nobody can read is found out again."""
+    outside(True)
+    overlap_pool.close()  # (new programs, with a folder of their own)
+    look.forget()
+    named = design()[:11]
+    want = all_plain(named, False)
+    same("the first time", want, told(named))
+    pool = overlap_pool._POOL["pool"]
+    files = os.listdir(pool.folder)
+    bodies, facts = ({f[len(k) :].split(".")[0] for f in files if f.startswith(k)} for k in ("body", "facts"))
+    meshes = {f[4:].split(".")[0] for f in files if f.startswith("mesh")}
+    if not bodies or meshes != bodies or not facts or not facts <= bodies:
+        bad("the programs share %s" % sorted(files))
+    for name in files:
+        if name.startswith("facts"):
+            with open(os.path.join(pool.folder, name), "w") as file:
+                file.write("[1")
+    look._PAIRS.clear()
+    same("with files nobody can read", want, told(named))
+
+
+@case
+def walls_of_splines():
+    """The box of a wall pulled from a spline holds it and is no wider than that of its control points, without
+    making a spline surface of the wall."""
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(5 * i, 4 * math.sin(1.7 * i), 0) for i in range(9)])
+    wall = curve.toShape().extrude(V(1, 2, 12)).Faces[0]
+    trimmed = curve.toShape(0.2, 0.6).extrude(V(0, 0, 7)).Faces[0]
+    for face in (wall, trimmed):
+        face.Placement = App.Placement(V(3, -20, 8), App.Rotation(V(1, 2, 3), 50))
+        kind = type(face.Surface).__name__
+        box = body_gap._face_box(face)
+        places = [p for row in face.toNurbs().Faces[0].Surface.getPoles() for p in row]
+        exact = [f(p[k] for p in places) for f in (min, max) for k in range(3)]
+        if kind != "SurfaceOfExtrusion" or max(abs(x - y) for x, y in zip(box, exact)) > 1e-5:
+            bad("the box of a %s: %s, not %s" % (kind, box, exact))
+        points = face.copy(False).tessellate(0.02)[0]
+        if any(p[k] < box[k] - 1e-6 or p[k] > box[3 + k] + 1e-6 for p in points for k in range(3)):
+            bad("a wall reaches out of its box")
+
+    class NoSpline:
+        """The face, but nobody may make a spline surface of it."""
+
+        Surface, ParameterRange, Edges = trimmed.Surface, trimmed.ParameterRange, trimmed.Edges
+
+        def toNurbs(self):
+            raise AssertionError("a spline surface was made of a wall")
+
+    body_gap._face_box(NoSpline())
+
+
 def main():
     done = 0
     only = os.environ.get("OVERLAPS_ONLY", "").split()
