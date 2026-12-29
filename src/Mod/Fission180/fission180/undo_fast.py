@@ -284,17 +284,24 @@ class Ledger:
         self._end_applying(False)
         entry, self.pending = self.pending, None
         self.redo = []  # FreeCAD drops its redo stack on a new transaction
-        if entry is None:
-            self.forget()  # a transaction it did not see start
-            return
+        if entry is None:  # (it did not see it start)
+            entry, clean, dirty = self._unseen(), False, ()
         entry["clean_end"], entry["failed_end"], entry["dirty_end"] = bool(clean), set(failed), set(dirty)
         entry["end"] = self.seq
         self.undo.append(entry)
         if count is not None:
-            if len(self.undo) < count:
-                self.forget()  # out of step: from here on, nothing is vouched for
+            if len(self.undo) < count:  # (out of step: nothing is vouched for but this one and those that follow)
+                self.undo = [self._unseen() for _ in range(count - 1)] + [entry]
             else:
                 del self.undo[: len(self.undo) - count]  # FreeCAD forgot its oldest
+
+    def _unseen(self):
+        """A transaction in FreeCAD's list that nobody recorded: not up to date at its start nor at its end, without a
+        word of what was not, so its Undo and its Redo build the design. It keeps the newer ones in their places."""
+        return {
+            "start": self.seq, "clean_start": False, "dirty": set(), "failed_start": set(), "shaped": set(),
+            "drawn": set(), "end": self.seq, "clean_end": False, "dirty_end": set(), "failed_end": set(),
+        }  # fmt: skip
 
     def aborted(self, failed=()):
         """The transaction was given up and what it changed put back: the same as its Undo."""
@@ -555,6 +562,12 @@ def unsettled(doc_name):
     return doc_name in _unsettled
 
 
+def _only_touched(obj):
+    """Marked as changed and not in error. (`State` also says "Expanded" while the object is open in FreeCAD's tree.)"""
+    state = obj.State
+    return "Touched" in state and not any(s in state for s in ("Invalid", "Error"))
+
+
 def _only_shown(obj):
     """True for a component marked as changed only because something in it was shown or hidden."""
     led = _ledgers.get(obj.Document.Name)
@@ -591,7 +604,25 @@ def let_eyes_rest(doc, but=()):
         return 0
     parts = [doc.getObject(name) for name in led.shown - led.waiting - set(but)]
     parts = [obj for obj in parts if obj is not None and "Touched" in obj.State and _only_shown(obj)]
+    return _rest(led, [obj for obj in parts if not _read_whole(obj)])
+
+
+def let_left_out_rest(doc, red):
+    """The components around the steps in error `red`, once these and all that FreeCAD left out behind them are
+    settled: it leaves the components out as well, and they stayed marked as changed for good. Each recompute then
+    computed all that hangs on them once more, and an Undo did so too, as each step began in a design not up to date.
+    Their steps, bodies and copies are marked themselves where they wait, and a joint follows its parts; one that was
+    moved, or that something takes as one shape, stays marked: what hangs on it waits for it. How many."""
+    led = ledger(doc.Name)
+    around = {up.Name: up for obj in red for up in obj.InListRecursive if up.TypeId == "App::Part"}
+    parts = [obj for obj in around.values() if _only_touched(obj) and obj.Name not in led.valued]
     parts = [obj for obj in parts if not _read_whole(obj)]
+    led.waiting -= {obj.Name for obj in parts}
+    return _rest(led, parts)
+
+
+def _rest(led, parts):
+    """The components `parts` are up to date as they are. How many."""
     around = {obj.Name: obj for obj in parts}
     for obj in parts:  # (computed, each would tell the ones around it to forget the shape FreeCAD keeps of them)
         around.update((up.Name, up) for up in obj.InListRecursive if "_Part_ShapeCache" in up.PropertiesList)
@@ -890,6 +921,9 @@ def _lying(doc):
 def _opened(doc):
     # (it comes twice, and the helpers of a design are hidden again before the second time)
     old, new = _ledgers.get(doc.Name), Ledger()
+    if old is not None and old.undo and (len(old.undo), len(old.redo)) == (doc.UndoCount, doc.RedoCount):
+        return  # (a new design one comes back to from another one: no file was read, its steps can be undone. With an
+        # empty ledger every Undo in it built the whole design, until it was closed)
     if old is not None:
         new.shown, new.valued = old.shown, old.valued
     _ledgers[doc.Name] = new
@@ -1024,7 +1058,7 @@ def _compute_again(doc, dependents, again, in_error):
     try:
         _refresh(dependents)
         for obj in again:  # (computing the parts in a component marks the component once more)
-            if obj.State == ["Touched"]:
+            if _only_touched(obj):
                 obj.purgeTouched()
         if again and not preview.holding(doc):
             _quiet.update(keys)  # (_refresh ended it for those it computed)

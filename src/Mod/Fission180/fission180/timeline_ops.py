@@ -213,11 +213,13 @@ def settle(doc):
             red = _pass_through_failures(doc)
             _clear_empty_bodies(doc)
             if red:
-                from . import left_out
+                from . import left_out, undo_fast
 
                 left_out.catch_up(doc, red, sum(WORK.values()) != before)
             remember_references(doc)
             failed_steps.rest(red.values())  # (tried again when something about them changes)
+            if red:
+                undo_fast.let_left_out_rest(doc, red.values())
             for body in bodies(doc):
                 rest_empty_body(body)
         follow_mesh_steps(doc)  # after an undo, a step added or deleted: mesh steps' sides
