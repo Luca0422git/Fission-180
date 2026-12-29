@@ -359,6 +359,34 @@ def an_edited_step():
     _print(out == {"Coil"} == set(_lists_of_the_kernel([(_Body("Coil"), body)], pin)[0]), "but told: %s" % out)
 
 
+def the_only_step():
+    """The only Extrude of a design, edited: no body is there before it. (The dialog refused every new value.)"""
+    from fission180 import extrude
+
+    doc = App.newDocument("only")
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        corners = [V(0, 0, 0), V(20, 0, 0), V(20, 10, 0), V(0, 10, 0)]
+        for i in range(4):
+            sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]), False)
+        doc.recompute()
+        step = extrude.make(body, sketch, {"operation": "new_body", "distance": 10.0})
+        doc.recompute()
+        profiles, options = extrude.read(step)
+        for name, way in (
+            ("an Extrude", eb.in_the_way(profiles, dict(options, distance=12.0), lead=step)),
+            ("a solid that cannot be built", eb.bodies_in_way(doc, Part.Shape(), step)),
+            ("a Revolve's solid", eb.bodies_in_way(doc, Part.makeBox(5, 5, 5), step)),
+        ):
+            for operation in ("join", "cut", "intersect"):
+                saved = eb.Saved(eb.Names(way), operation, [body.Name])
+                got = saved.advance(1.0), saved.listed(), saved.left_out()
+                _print(got == (True, [], set()), "%s, the only step, %s: %s" % (name, operation, got))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def points():
     """How many points of a coil's middle lie in a body: as the kernel counts them."""
     line = [V(9 * math.cos(k / 6.0), 9 * math.sin(k / 6.0), k / 4.0) for k in range(120)]
@@ -377,7 +405,7 @@ def points():
 
 
 def main():
-    for check in (the_hard_ones, against_the_kernel, round_and_near, many_bodies, a_small_washer, a_washer_is_cut, an_edited_step, points):
+    for check in (the_hard_ones, against_the_kernel, round_and_near, many_bodies, a_small_washer, a_washer_is_cut, an_edited_step, the_only_step, points):
         try:
             check()
         except Exception as exc:
