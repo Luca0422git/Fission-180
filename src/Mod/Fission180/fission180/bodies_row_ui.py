@@ -199,7 +199,9 @@ class BodiesRow:
         if self._opening(operation):
             return [name for name in self.saved.listed() if name in self.saved.stored]
         touched = self.touched(operation)
-        return None if touched is None else core.participants(touched, self.excluded)
+        if touched is None:
+            return self.stored  # (editing, not asked yet: the bodies it was saved with)
+        return core.participants(touched, self.excluded)
 
     def hidden_reached(self):
         """The hidden bodies the solid of the last test passes through or touches (left out
