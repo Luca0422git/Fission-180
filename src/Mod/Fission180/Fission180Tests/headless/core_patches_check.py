@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #46), in
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #50), in
 real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -44,8 +44,9 @@ def patched():
 
 
 def built(day):
-    """True when the running program was built from sources of this day ("2026/12/29") or later."""
-    return str(App.Version()[5])[:10] >= day
+    """True when the running program was built from sources of this time ("2026/12/29", or with the hour,
+    "2026/12/29 15:00") or later."""
+    return str(App.Version()[5])[: len(day)] >= day
 
 
 def _least(call, times=5):
@@ -752,6 +753,47 @@ def middle_of_a_view():
     )
 
 
+def copies_are_exact():
+    """#50: a copy (Paste New, Duplicate) went through text, 16 digits of each number: its shapes were
+    nearly the same. As they are in memory, they are the same to the last bit, and quicker."""
+    doc = App.newDocument("Copies")
+    doc.addObject("Part::Feature", "Empty")
+    cut = Part.makeBox(30, 20, 10).cut(Part.makeCylinder(3, 30, V(10, 10, -5)))
+    rounded = cut.makeFillet(1.0 / 3.0, cut.Edges[:4])
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(math.sin(i), i / 7.0, math.sqrt(i)) for i in range(9)])
+    several = Part.makeCompound([rounded, curve.toShape(), Part.Vertex(0.1 + 0.2, 2.0 / 3.0, 1e-9)])
+    several.Placement.Base = V(1, 2, 3)  # (not turned: a place is a value of its own, still in text)
+    for name, shape in (("Rounded", rounded), ("Several", several)):
+        doc.addObject("Part::Feature", name).Shape = shape
+    body = doc.addObject("PartDesign::Body", "Body")
+    body.BaseFeature = doc.Rounded
+    doc.recompute()
+    originals = [doc.Empty, doc.Rounded, doc.Several, body, body.Tip]
+    copies = doc.copyObject(originals, False)
+    _print(len(copies) == len(originals), "copies: as many as asked for")
+    _print(copies[0].Shape.isNull(), "copies: an object without a shape")
+    _print(
+        copies[3].Tip == copies[4] and copies[4].BaseFeature == copies[1],
+        "copies: linked with each other as the originals are",
+    )
+    for old, new in list(zip(originals, copies))[1:]:
+        a, b = old.Shape, new.Shape
+        counts = [[len(k) for k in (s.Faces, s.Edges, s.Vertexes)] for s in (a, b)]
+        _print(
+            counts[0] == counts[1] and near(a.Volume, b.Volume) and near(a.Area, b.Area),
+            "copies: %s has the same shape %s" % (old.Name, counts),
+        )
+        _print(a.Placement.isSame(b.Placement, 1e-9), "copies: %s is in its place" % old.Name)
+        _print(a.isValid() == b.isValid(), "copies: %s is as valid as it was" % old.Name)
+        off = sum(tuple(v.Point) != tuple(w.Point) for v, w in zip(a.Vertexes, b.Vertexes))
+        _print(
+            off == 0 or not built("2026/12/29 14:50"),
+            "copies: %s to the last bit (%d of %d corners are not)" % (old.Name, off, len(a.Vertexes)),
+        )
+    App.closeDocument(doc.Name)
+
+
 def _turned(parts, turn):
     for part in parts:
         copy = part.copy()
@@ -773,6 +815,7 @@ CASES = (
     settings_by_path,
     middle_of_a_view,
     sub_shapes_are_light,
+    copies_are_exact,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

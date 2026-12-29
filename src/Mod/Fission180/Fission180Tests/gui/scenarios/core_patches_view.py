@@ -1,19 +1,24 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47 and #48), on the running program; on a program built before them only the results are
+#38, #43, #47, #48 and #49), on the running program; on a program built before them only the results are
 checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
-  B  triangles that are right stay: drawn again, the view uses the ones the shape has
+  B  triangles that are right stay: drawn again, the view uses the ones the shape has; a thread drawn
+     twice gets the same ones
   C  a hole more: the drawing is closed again, so new and old triangles meet
   D  Undo and Redo: the drawing of each shape
   E  another accuracy asked for: new triangles
   F  a hidden sketch: its areas are drawn when it is shown, as they are then
   G  the box around an object: measured when it is shown, and right then
-  H  a drawing sheet: a view of four times as many lines takes about four times as long"""
+  H  a drawing sheet: a view of four times as many lines takes about four times as long
+  I  a design saved and opened: a body and its last step are one shape again, drawn alike, with the
+     names, places and sizes the file has; opening is no change
+  J  files in which a body is not quite its last step: each keeps the shape it was saved with"""
 
 import collections
 import math
+import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -170,6 +175,25 @@ def b_kept():
     h.check("B and the drawing is closed", now[2] == 0, now)
     tip.Shape.tessellate(10 * asked, True)  # (the view's own again for the steps that follow)
     vp.Deviation = fine
+
+
+def b_twice():
+    """A shape whose triangles take less room than its free surfaces are measured with: a wide thread."""
+    doc = App.ActiveDocument
+    ridge = Part.makeHelix(4, 12, 10)
+    side = Part.Wire([Part.Edge(Part.Circle(V(10, 0, 0), V(0, 1, 0), 1.5))])
+    thread = doc.addObject("Part::Feature", "Thread")
+    thread.Shape = ridge.makePipeShell([side], True, True)
+    vp = thread.ViewObject
+    first = drawn(thread)
+    fine = vp.Deviation
+    vp.Deviation = fine * 1.001
+    h.check(
+        "B a thread drawn again: the same triangles",
+        drawn(thread) == first or not built("2026/12/29 14:50"),
+        "%s %s" % (first, drawn(thread)),
+    )
+    doc.removeObject("Thread")
 
 
 def c_hole():
@@ -335,12 +359,194 @@ def h_look():
     )
 
 
+def i_save():
+    """The body with the holes, as it is computed; its names must come back."""
+    doc = App.ActiveDocument
+    doc.Body.Placement = App.Placement(V(5, 6, 7), App.Rotation(V(1, 2, 3), 40))
+    doc.recompute()
+    st["shapes"] = facts(doc)
+    st["path"] = os.path.join(h.OUT_DIR, "one_shape.FCStd")
+    doc.saveAs(st["path"])
+    App.closeDocument(doc.Name)
+    st["opened"] = App.openDocument(st["path"]).Name
+
+
+def facts(doc):
+    """What a file must give back of each shape."""
+    result = {}
+    for obj in doc.Objects:
+        if obj.isDerivedFrom("Part::Feature") and not obj.Shape.isNull():
+            shape = obj.Shape
+            exact = shape.copy(False)
+            result[obj.Name] = (
+                [len(kind) for kind in (shape.Faces, shape.Edges, shape.Vertexes)],
+                sorted(shape.ElementMap.items()),
+                [round(v, 9) for v in shape.Placement.toMatrix().A],
+                shape.Orientation,
+                [round(v, 7) for v in (exact.Volume, exact.Area)],
+                [round(exact.getTolerance(n), 12) for n in (-1, 0, 1)],
+            )
+    return result
+
+
+def one_shape(a, b):
+    """Do two shapes have the same faces, not only equal ones?"""
+    return len(a.Faces) == len(b.Faces) and all(x.isPartner(y) for x, y in zip(a.Faces, b.Faces))
+
+
+def i_opened():
+    doc = App.getDocument(st["opened"])
+    h.check("I opening is no change", not Gui.getDocument(doc.Name).Modified and not doc.UndoCount)
+    shared = one_shape(doc.Body.Shape, doc.Hole3.Shape)
+    h.check("I the body and its last step are one shape", shared or not built("2026/12/29 14:50"))
+    now = facts(doc)
+    other = [name for name in st["shapes"] if now.get(name) != st["shapes"][name]]
+    h.check("I names, places and sizes are the file's", not other and len(now) > 5, other)
+    h.check("I the names are there", len(doc.Body.Shape.ElementMap) > 20)
+    itself, last = shown_itself(), drawn(doc.Hole3)
+    h.check(  # (the body is turned, and a turned shape's box is larger)
+        "I the body draws as its last step",
+        itself == last or not built("2026/12/29 14:50"),
+        "%s %s" % (itself, last),
+    )
+    h.check("I that drawing is closed", itself[1] > 100 and itself[2] == 0, itself)
+    doc.save()
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(st["path"])
+    again = facts(doc)
+    h.check("I saved unchanged and opened: the same", again == now)
+    App.closeDocument(doc.Name)
+
+
+def s_curve(bow):
+    """A plate with one side that is a curve through the same ends and the same middle for each `bow`."""
+    side = Part.BSplineCurve()
+    side.buildFromPolesMultsKnots(
+        [V(0, 0), V(5, bow), V(10, 0), V(15, -bow), V(20, 0)], [4, 1, 4], [0, 0.5, 1], False, 3
+    )
+    corners = [V(20, 0), V(20, 9), V(0, 9), V(0, 0)]
+    edges = [side.toShape()] + [Part.makeLine(a, b) for a, b in zip(corners, corners[1:])]
+    return Part.Face(Part.Wire(edges)).extrude(V(0, 0, 3))
+
+
+def patch(height):
+    """A face with the same four sides and corners for each height of its inside."""
+    poles = [[V(5 * i, 5 * j, 0) for j in range(4)] for i in range(4)]
+    poles[1][1] = V(5, 5, height)
+    surface = Part.BSplineSurface()
+    surface.buildFromPolesMultsKnots(poles, [4, 4], [4, 4], [0, 1], [0, 1], False, False, 3, 3)
+    return surface.toShape()
+
+
+def every_kind(radius=2.0, at=8.0):
+    """A shape with planes, cylinders, a cone, a ball, a ring, free curves and faces."""
+    block = Part.makeBox(30, 20, 10)
+    block = block.makeFillet(2, [e for e in block.Edges if e.BoundBox.ZMin > 9])
+    block = block.cut(Part.makeCylinder(radius, 30, V(at, 9, -5)))
+    parts = [
+        block,
+        Part.makeCone(4, 2, 6, V(50, 0, 0), V(0, 1, 2)),
+        Part.makeSphere(5, V(70, 0, 0)),
+        Part.makeTorus(8, 2, V(90, 0, 0)),
+        Part.makeCylinder(3, 9, V(110, 0, 0)).cut(
+            Part.makeCylinder(2, 30, V(110, -15, 4), V(0, 1, 0))
+        ),
+        s_curve(3),
+        patch(4),
+        Part.makeLoft(
+            [Part.Wire(Part.makeCircle(r, V(x, 60, z))) for r, x, z in ((4, 0, 0), (6, 2, 9))]
+        ),
+    ]
+    return Part.makeCompound(parts)
+
+
+def rougher(shape, kind):
+    other = shape.copy()
+    other.fixTolerance(1e-5, kind)
+    return other
+
+
+def there_and_back(shape):
+    """The same shape with other last digits, as an older program saved a body: each number was moved
+    into the body's place and back."""
+    place = App.Placement(V(12.3, -4.5, 6.7), App.Rotation(V(1, 2, 3), 33)).toMatrix()
+    return shape.transformed(place, True).transformed(place.inverse(), True)
+
+
+def pairs():
+    """name -> (the last step's shape, the body's, is it the same shape?)"""
+    whole = every_kind()
+    box = Part.makeBox(4, 5, 6)
+    return {
+        "Copy": (whole, whole.copy(), True),
+        "OtherDigits": (whole, there_and_back(whole), True),
+        "WiderHole": (whole, every_kind(radius=2.000001), False),
+        "MovedHole": (whole, every_kind(at=8.000001), False),
+        "SideBetweenTheMiddles": (s_curve(3), s_curve(3.001), False),
+        "InsideOfAFace": (patch(3), patch(3.001), False),
+        "RoughCorners": (whole, rougher(whole, Part.Vertex), False),
+        "RoughEdges": (whole, rougher(whole, Part.Edge), False),
+        "RoughFaces": (whole, rougher(whole, Part.Face), False),
+        "InsideOut": (box, box.copy().reversed(), False),
+        "FaceLess": (Part.makeCompound(box.Faces), Part.makeCompound(box.copy().Faces[1:]), False),
+        "OtherOrder": (
+            Part.makeCompound(box.Faces),
+            Part.makeCompound(box.copy().Faces[::-1]),
+            False,
+        ),
+    }
+
+
+def j_save():
+    doc = App.newDocument("NotQuite")
+    st["pairs"] = {}
+    shapes = pairs()
+    for number, name in enumerate(shapes):
+        base = doc.addObject("Part::Feature", name + "Base")
+        base.Shape = Part.makeBox(1, 2, 3)
+        body = doc.addObject("PartDesign::Body", name)
+        body.BaseFeature = base
+        body.Placement.Base = V(0, 100 * number, 0)
+    doc.addObject("PartDesign::Body", "Bare")  # (no step and no shape)
+    doc.recompute()
+    for name, (step, shape, same) in shapes.items():
+        body = doc.getObject(name)
+        st["pairs"][name] = (body.Tip.Name, same)
+        doc.getObject(name + "Base").Shape = shape
+        body.Tip.Shape = step
+        place = body.Placement
+        body.Shape = shape
+        body.Placement = place
+    for obj in doc.Objects:
+        obj.purgeTouched()  # (nothing is computed: what was put there by hand stays)
+    st["shapes"] = facts(doc)
+    st["path"] = os.path.join(h.OUT_DIR, "not_quite.FCStd")
+    doc.saveAs(st["path"])
+    App.closeDocument(doc.Name)
+    st["opened"] = App.openDocument(st["path"]).Name
+
+
+def j_opened():
+    doc = App.getDocument(st["opened"])
+    now = facts(doc)
+    for name, (step, same) in st["pairs"].items():
+        body, step, base = (doc.getObject(n) for n in (name, step, name + "Base"))
+        shared = (one_shape(body.Shape, step.Shape), one_shape(step.Shape, base.Shape))
+        want = shared == (same, same) or (same and not built("2026/12/29 14:50"))
+        kept = all(now.get(o.Name) == st["shapes"][o.Name] for o in (body, step, base))
+        h.check("J %s: %s" % (name, "one shape" if same else "two shapes"), want, shared)
+        h.check("J %s: each as it was saved" % name, kept)
+    h.check("J a body without steps opens too", doc.Bare.Shape.isNull())
+    App.closeDocument(doc.Name)
+
+
 h.run(
     "core_patches_view",
     [
         a_body,
         a_look,
         b_kept,
+        b_twice,
         c_hole,
         c_look,
         d_undo,
@@ -351,6 +557,10 @@ h.run(
         g_box,
         h_sheet,
         h_look,
+        i_save,
+        i_opened,
+        j_save,
+        j_opened,
     ],
     paced_by="state",
 )

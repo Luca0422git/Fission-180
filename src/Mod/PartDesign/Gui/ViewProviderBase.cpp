@@ -39,6 +39,15 @@ ViewProviderBase::ViewProviderBase()
 
 ViewProviderBase::~ViewProviderBase() = default;
 
+// FISSION180: core-patches.md #49
+void ViewProviderBase::Restore(Base::XMLReader& reader)
+{
+    if (auto base = getObject<PartDesign::FeatureBase>()) {
+        base->shareShapeOfBase();
+    }
+    ViewProvider::Restore(reader);
+}
+
 bool ViewProviderBase::doubleClicked()
 {
     // If the Placement is mutable then open the transform panel.
