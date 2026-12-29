@@ -143,10 +143,95 @@ def _check_body_that_stays():
     App.closeDocument(doc.Name)
 
 
+class _Fails:
+    """A step of a body that never works out."""
+
+    tried = 0
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyLength", "Size")
+        obj.Proxy = self
+
+    def execute(self, obj):
+        _Fails.tried += 1
+        raise ValueError("It does not fit on %d" % round(obj.BaseFeature.Shape.BoundBox.XLength))
+
+
+def _check_red_step():
+    """A step in error after the one that is edited: tried once at OK, for then it stands on another shape, and neither
+    at the next OK of a step it has nothing to do with, nor when what it stands on is put back."""
+    from fission180 import components, failed_steps, preview, timeline_ops, undo_fast
+
+    doc = App.newDocument("EditRollRed")
+    doc.UndoMode = 1
+    names = "Holds", "Beside"
+    bodies = [components.new_body_in(doc, components.new_component(doc, name)) for name in names]
+    for name, body in zip(names, bodies):
+        for n in (1, 2):
+            box = body.newObject("PartDesign::AdditiveBox", name + str(n))
+            box.Length, box.Width, box.Height = 20, 20, 5 * n
+    red = bodies[0].newObject("PartDesign::FeaturePython", "Red")
+    _Fails(red)
+    doc.openTransaction("Red")
+    timeline_ops.recompute(doc)
+    doc.commitTransaction()
+
+    def edit(step, size):
+        _open(doc, step)
+        step.Length = size
+        preview.recompute(doc)
+        _Fails.tried = 0
+        _ok(doc)
+        timeline_ops.settle(doc)
+        return _Fails.tried
+
+    tried = edit(doc.Beside1, 21), edit(doc.Beside1, 22)
+    _print("Invalid" in red.State and tried == (0, 0), "a step in error: not tried for another part", (tried, red.State))
+    tried = edit(doc.Holds1, 31)
+    _print(tried == 1, "the step before it edited: tried once at OK", tried)
+    size = bodies[0].Shape.BoundBox.XLength
+    _print(abs(size - 31) < 1e-6 and "Invalid" in red.State, "... red, and its part has the new size", (size, red.State))
+    tried = edit(doc.Beside1, 23)
+    _print(tried == 0, "... not at the OK of another part after that", tried)
+    _open(doc, doc.Holds1)
+    doc.Holds1.Length = 41
+    preview.recompute(doc)
+    _cancel(doc)
+    timeline_ops.settle(doc)
+    tried, why = _Fails.tried, failed_steps.why(red)
+    _print(tried == 0 and why.endswith("on 31"), "... nor by a Cancel of the step before it", (tried, why, red.State))
+    doc.undo()
+    undo_fast.settle_without_rebuild(doc)
+    for go, size in ((doc.undo, 20), (doc.redo, 31), (doc.undo, 20)):
+        _Fails.tried = 0
+        go()
+        fast = undo_fast.settle_without_rebuild(doc)
+        why = failed_steps.why(red)
+        _print(fast and _Fails.tried == 0, "... %s: not tried" % go.__name__, (fast, _Fails.tried))
+        _print("Invalid" in red.State and why.endswith("on %d" % size), "... red, for the reason it had then", why)
+    tried = edit(doc.Beside1, 24)
+    _print(tried == 0, "... nor at the OK of another part then", (tried, red.State))
+    _open(doc, red)
+    red.Size = 3
+    _Fails.tried = 0
+    preview.recompute(doc)
+    _print(_Fails.tried == 1, "... its own dialog tries each value", _Fails.tried)
+    _cancel(doc)
+    _open(doc, doc.Holds1)
+    doc.Holds1.Length = 25
+    preview.recompute(doc)
+    _Fails.tried = 0
+    _ok(doc)
+    _print(_Fails.tried == 1, "... and what it is built on changed after all that: tried", _Fails.tried)
+    _from_scratch(doc, "with a step in error")
+    App.closeDocument(doc.Name)
+
+
 def main():
     try:
         _check()
         _check_body_that_stays()
+        _check_red_step()
     except Exception as exc:
         import traceback
 

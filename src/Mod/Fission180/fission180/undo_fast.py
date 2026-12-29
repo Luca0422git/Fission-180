@@ -226,7 +226,7 @@ class Ledger:
         """An Undo / Redo (or an abort) is about to be applied. `up_to_date(name)`: asked
         for the sketches earlier cancelled commands left marked. `dirty`: the names of the objects
         out of date now: they still are after it, and are computed then; `failed`: of those in error."""
-        self.began = {"clean": not dirty and self.decision is None, "failed": set(failed)}
+        self.began = {"clean": not dirty and self.decision is None, "failed": set(failed), "stood": _stood(failed)}
         self.noted, self.valued_now = set(), set()
         self.stale_before = set(dirty)
         self.sketches = set()
@@ -269,7 +269,7 @@ class Ledger:
         self.decision = None  # (one not settled: what it left out of date is in `dirty`)
         self.pending = {
             "start": self.seq, "clean_start": bool(clean), "dirty": set(dirty), "failed_start": set(failed),
-            "shaped": set(), "drawn": set(),
+            "stood_start": _stood(failed), "shaped": set(), "drawn": set(),
         }  # fmt: skip
         self.restored = set()
 
@@ -293,6 +293,7 @@ class Ledger:
         if entry is None:  # (it did not see it start)
             entry, clean, dirty = self._unseen(), False, ()
         entry["clean_end"], entry["failed_end"], entry["dirty_end"] = bool(clean), set(failed), set(dirty)
+        entry["stood_end"] = _stood(failed)
         entry["end"] = self.seq
         self.undo.append(entry)
         if count is not None:
@@ -361,7 +362,9 @@ class Ledger:
         else:
             why = ""
         errors = entry.get("failed_start", set()), set(failed)
-        return self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
+        self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
+        self.decision["stood"] = entry.get("stood_start", {})
+        return self.decision
 
     def _decided(self, why, restored, again, errors, shaped):
         """The Undo / Redo judged, together with those made just before it that are not settled yet (one
@@ -402,10 +405,12 @@ class Ledger:
         else:
             why = ""
         if began and began["clean"]:  # (what its Undo puts back is what was there a moment ago)
-            entry["start"], entry["failed_start"] = self.seq, began["failed"]
+            entry["start"], entry["failed_start"], entry["stood_start"] = self.seq, began["failed"], began["stood"]
         self.stale_before = self.stale_before | entry.pop("waited", set())
         errors = entry.get("failed_end", set()), set(failed)
-        return self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
+        self._decided(why, restored, again | entry.get("late", set()), errors, entry["shaped"])
+        self.decision["stood"] = entry.get("stood_end", {})
+        return self.decision
 
     def built_again(self, seq, undo, redo):
         """The design was built after an Undo / Redo that began with the counter at `seq` and so many entries
@@ -569,8 +574,15 @@ def derived(obj):
 
 
 def failed(doc):
-    """Names of the design's objects in error."""
-    return {o.Name for o in doc.Objects if not o.isValid() and not derived(o)}
+    """The design's objects in error, with why (failed_steps.standing)."""
+    from . import failed_steps
+
+    return failed_steps.standing(doc, [o.Name for o in doc.Objects if not o.isValid() and not derived(o)])
+
+
+def _stood(failed):
+    """Of failed(), those that failed with all they hold."""
+    return {name: why for name, why in failed.items() if why is not None} if isinstance(failed, dict) else {}
 
 
 _unsettled = set()  # designs whose last Undo / Redo the timeline has not looked at yet
@@ -1198,7 +1210,7 @@ def settle_without_rebuild(doc, sketch=None):
     if _observer["app"] is None:
         return False
     try:
-        from . import instances, moved_parts
+        from . import failed_steps, instances, moved_parts
 
         led = _ledgers.get(doc.Name)
         if moved_parts.settle_history(doc):  # (components were put back, nothing more)
@@ -1236,6 +1248,7 @@ def settle_without_rebuild(doc, sketch=None):
         restored = set(led.decision.get("restored") or ())
         again = set(led.decision.get("again") or ())
         errors, wanted = led.decision["errors"] - again, led.decision["failed"]
+        stood = led.decision.get("stood") or {}
         lost = led.lost(stale)
         for obj in map(doc.getObject, lost):  # (what is made from it and was computed since as well is built again)
             again |= (_made_from(obj) & led.decision["shaped"]) - restored - lost
@@ -1284,6 +1297,8 @@ def settle_without_rebuild(doc, sketch=None):
                     obj.touch()  # (the caller's recompute rebuilds the design as before)
             stats["rebuilt"] += 1
             return False
+        for name in set(still) & wanted & set(stood) - known:
+            failed_steps.stood(doc.getObject(name), stood[name])
         instances.note_put_back(doc, restored)
         let_eyes_rest(doc)  # (what the Undo hides or shows again marked the components around it: nothing is computed
         led.settled_at = led.seq  # now that would take the marks away. A linked copy stayed so, 2026-12-29)
