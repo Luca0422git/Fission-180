@@ -5981,7 +5981,7 @@ def reroot(doc):
     moves them. A joint whose two sides end up in one component is switched off (Fusion
     joints components, not bodies of one component). Returns the joints changed."""
     changed = []
-    for obj in doc.Objects:
+    for obj in _python_objects(doc):
         if not (is_joint(obj) or is_helper(obj)):
             continue
         for index, prop in enumerate(("Reference1", "Reference2")):

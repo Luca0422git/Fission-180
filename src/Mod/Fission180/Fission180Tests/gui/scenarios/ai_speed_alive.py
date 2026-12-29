@@ -444,8 +444,11 @@ def p1_long_read_only_call():
     mine = [m for m in notes if m["params"].get("progressToken") == "p1"]
     h.check(
         "P1 the AI app got progress notifications with what Fission 180 does",
-        len(mine) >= 1
-        and "Fission 180 is working on inspect_design" in mine[-1]["params"].get("message", ""),
+        # (the last one says "is stopping" when Stop and the question what it does fall together)
+        any(
+            "Fission 180 is working on inspect_design" in m["params"].get("message", "")
+            for m in mine
+        ),
         mine[-2:],
     )
     h.check(
