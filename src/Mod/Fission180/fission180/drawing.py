@@ -1983,9 +1983,9 @@ def refresh_depth(view):
         return drawing_cut.refresh(view)
     if not is_section(view):
         return False
-    from . import drawing_cut, drawing_depth
+    from . import drawing_cut, drawing_depth, drawing_drawn
 
-    with drawing_depth.one_look():
+    with drawing_drawn.looked_at([view]), drawing_depth.one_look():
         changed = drawing_depth.refresh(view)
         return drawing_cut.refresh(view) or changed  # (its hatching, its parts left whole)
 
@@ -4388,6 +4388,13 @@ def _refresh_configurations(page):
 def refresh(page):
     """After the design changed: the bodies a Full Assembly drawing shows, title block,
     parts list, centre marks. True when anything changed."""
+    from . import drawing_drawn
+
+    with drawing_drawn.looked_at(all_views(page)):
+        return _refresh(page)
+
+
+def _refresh(page):
     changed = False
     try:
         changed |= follow_assembly(page)

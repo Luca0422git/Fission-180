@@ -280,7 +280,7 @@ def one_look(doc, whole, tool, turn, facts):
         other = depth.spans(first.Solids, (-up, across))
         ok("look: measured once", len(depth._LOOK["spans"]) == 1)
         ok("look: the other way round is the same", other == [(-told[1][1], -told[1][0]), told[0]], (told, other))
-    ok("look: nothing is kept afterwards", depth._LOOK == {"shapes": None, "cuts": None, "spans": None}, depth._LOOK)
+    ok("look: nothing is kept afterwards", not any(depth._LOOK.values()), depth._LOOK)
     ok("look: cut again then", not known(depth._common(whole, tool), first))
 
 

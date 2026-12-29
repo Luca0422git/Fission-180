@@ -178,11 +178,11 @@ def one_look():
     if _LOOK["cuts"] is not None:
         yield
         return
-    _LOOK["shapes"], _LOOK["cuts"], _LOOK["spans"] = {}, {}, []
+    _LOOK.update(shapes={}, cuts={}, spans=[])
     try:
         yield
     finally:
-        _LOOK["shapes"] = _LOOK["cuts"] = _LOOK["spans"] = None
+        _LOOK.update(shapes=None, cuts=None, spans=None)
 
 
 def shape_of(source):
@@ -531,9 +531,12 @@ def draw_again(view, gone):
     them until it has drawn the view, and drops a recompute that comes while it is still drawing,
     so with the window drawing_ui asks until it did (recompute_stale). Lines that were only added
     are in the view's drawing already (TechDraw's makeCosmeticLine): finding all its other lines
-    once more would change nothing, and takes most of a minute for a big design."""
-    if not gone:
-        view.purgeTouched()
+    once more would change nothing, and takes most of a minute for a big design. A change of the
+    view that is not drawn yet (another scale, hidden lines switched on) is drawn now all the same."""
+    from . import drawing_drawn
+
+    if not gone and not drawing_drawn.waits(view):
+        drawing_drawn.nothing_to_draw(view)
         return
     if App.GuiUp:
         from . import drawing_exploded

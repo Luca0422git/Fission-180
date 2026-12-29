@@ -68,6 +68,12 @@ class _Drawn:
         self.names.append(obj.Name)
 
 
+def _width(view):
+    """How wide the drawn section is (mm on the paper)."""
+    boxes = [edge.BoundBox for edge in view.getVisibleEdges(False)]
+    return max(b.XMax for b in boxes) - min(b.XMin for b in boxes)
+
+
 def _told(lines):
     return [None if i is None else [round(c, 6) for c in (*i["p1"], *i["p2"])] for i in lines]
 
@@ -87,6 +93,8 @@ def main():
     section = drawing.add_section(top, (-30.0, 0.0), (30.0, 0.0), (0.0, -80.0), (150.0, 120.0))
     doc.recompute()
     drawing.follow_placements(page)  # (without a window the first look has every view drawn again)
+    doc.recompute()
+    _print("Touched" not in section.State, "the section is up to date", section.State)
     drawn = _Drawn()
     App.addDocumentObserver(drawn)
     drawing.refresh(page)
@@ -99,6 +107,30 @@ def main():
     section.recompute()
     after = [drawing.edge_info(section, "Edge%d" % i) for i in shown]
     _print(_told(before) == _told(after), "as they are once it is drawn again", (before[:2], after[:2]))
+    drawing.refresh(page)
+    # -- hidden lines switched on, or another scale, and hatch lines added in one go: the view has its change to draw
+    for what, change, seen in (
+        ("hidden lines switched on", lambda: setattr(section, "HardHidden", True), lambda: bool(section.getHiddenEdges(False))),
+        ("another scale", lambda: setattr(section, "Scale", 2.0), lambda: abs(_width(section) - 80.0) < 1e-3),
+    ):
+        drawing_cut.set_hatched(section, False)
+        doc.recompute()
+        _print(not _hatch(section) and not seen(), what + ": not yet", section.State)
+        del drawn.names[:]
+        change()
+        drawing._add(section, "App::PropertyBool", drawing_cut.HATCHED, True)
+        _print(not seen(), what + ": waits", section.State)
+        drawing.refresh_depth(section)
+        _print(section.Name in drawn.names and seen() and _hatch(section), what + " with new hatch lines: drawn", drawn.names)
+    # -- and what waits for another reason goes on waiting, whatever is added to the view
+    drawing_cut.set_hatched(section, False)
+    doc.recompute()
+    section.touch()
+    drawing._add(section, "App::PropertyBool", drawing_cut.HATCHED, True)
+    drawing.refresh_depth(section)
+    _print("Touched" in section.State and _hatch(section), "a view touched before stays so", section.State)
+    section.HardHidden, section.Scale = False, 1.0
+    section.recompute()
     drawing.refresh(page)
     App.removeDocumentObserver(drawn)
     del drawn.names[:]

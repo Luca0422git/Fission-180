@@ -10,10 +10,11 @@ TechDraw hands out its own lines all at once in a moment (getVisibleEdges(False)
 until the view is drawn again: that says whether what was read is still right."""
 
 import collections
+import contextlib
 
 import FreeCAD as App
 
-from . import change_log, shape_read
+from . import change_log, shape_read, warn
 
 MOST = 60  # views whose lines are held
 _KNOWN = collections.OrderedDict()  # (document, view) -> Drawn
@@ -57,13 +58,114 @@ class _Held:
     """A closed design's lines go (change_log)."""
 
     def forget(self, doc_name=None, names=None):
-        for key in [k for k in _KNOWN if doc_name in (None, k[0]) and (names is None or k[1] in names)]:
-            del _KNOWN[key]
+        for held in (_KNOWN, _DRAWN, _DROPPED):
+            for key in [k for k in held if doc_name in (None, k[0]) and (names is None or k[1] in names)]:
+                held.pop(key)
 
 
 change_log._KEEPERS.append(_Held())
 
 
+# ------------------------------------------------------------------ does a view have a change to draw yet?
+# FreeCAD's "Touched" does not say it: a note of Fission 180's on a view, or a line added to it (which shows at once), touches
+# it as well, and a view drawn alone (view.recompute()) stays touched. So it is watched: a view is as drawn when it was seen
+# being drawn, or up to date, and nothing of it has changed since. One that nothing is known of has a change to draw.
+_DRAWN = {}  # (document, view) that are drawn as they ask to be
+_DROPPED = {}  # changed while TechDraw was drawing: it drops the recompute that comes then
+_BEGAN = {}  # (document, view) -> up to date when the look at it began
+_OURS = ("CosmeticEdges",)  # (lines added show at once; draw_again is told of those taken off)
+_WATCH = []
+
+
+def _busy():
+    if not App.GuiUp:
+        return False
+    from . import drawing_ui
+
+    return drawing_ui.hlr_busy()
+
+
+class _Watch:
+    def slotChangedObject(self, obj, prop):
+        try:
+            if prop in _OURS or prop.startswith("Fission180") or not obj.TypeId.startswith("TechDraw::DrawView"):
+                return
+            key = obj.Document.Name, obj.Name
+            _DRAWN.pop(key, None)
+            if _busy():
+                _DROPPED[key] = True
+        except Exception:
+            _DRAWN.clear()  # (then nobody relies on it)
+
+    def slotRecomputedObject(self, obj):
+        try:
+            if obj.TypeId.startswith("TechDraw::DrawView"):
+                key = obj.Document.Name, obj.Name
+                if not _DROPPED.pop(key, False) and obj.isValid():
+                    _DRAWN[key] = True
+        except Exception:
+            _DRAWN.clear()
+
+    def slotDeletedObject(self, obj):
+        self.slotChangedObject(obj, "")
+
+
+def _watch():
+    if not _WATCH:
+        watch = _Watch()
+        try:
+            App.addDocumentObserver(watch)
+        except Exception as exc:
+            warn("drawings: cannot watch the views: %s" % exc)
+            return
+        _WATCH.append(watch)
+
+
+def _up_to_date(view):
+    try:
+        return "Touched" not in view.State
+    except Exception:
+        return False
+
+
+@contextlib.contextmanager
+def looked_at(views):
+    """While views are looked at, and noted on: which of them were up to date when that began."""
+    _watch()
+    began = {}
+    for view in views:
+        try:
+            key = view.Document.Name, view.Name
+        except Exception:
+            continue
+        if key not in _BEGAN:
+            began[key] = _up_to_date(view)
+            if began[key] and key not in _DROPPED:
+                _DRAWN[key] = True
+    _BEGAN.update(began)
+    try:
+        yield
+    finally:
+        for key in began:
+            _BEGAN.pop(key, None)
+
+
+def waits(view):
+    """Whether TechDraw has a change of the view to draw yet."""
+    try:
+        return (view.Document.Name, view.Name) not in _DRAWN
+    except Exception:
+        return True
+
+
+def nothing_to_draw(view):
+    """What was added to a view shows already: up to date when the look at it began, it stays so. (One that was touched
+    before stays touched: what follows it may have to be drawn as well.)"""
+    if _BEGAN.get((view.Document.Name, view.Name)):
+        view.purgeTouched()
+
+
+# ------------------------------------------------------------------ its lines by their names
 def _in_order(view, drawn):
     """The lines as their names count them (the visible ones, the hidden ones, then what was added to the view,
     which is visible too), or None when that is not how it is."""
