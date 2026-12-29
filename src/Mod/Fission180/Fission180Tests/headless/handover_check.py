@@ -950,6 +950,51 @@ def check_every_way_of_deleting():
         _close(doc)
 
 
+def check_a_copy_keeps_its_shape_without_being_computed():
+    """A body that began as a copy of one in a component that is deleted (Create Copy into another
+    component) stays as it is, and neither it nor the steps on it are computed again."""
+    from fission180 import components, move, timeline_ops
+
+    doc = _new("CopyStays")
+
+    class Seen:
+        names = []
+
+        def slotRecomputedObject(self, obj):
+            self.names.append(obj.Name)
+
+    seen = Seen()
+    try:
+        comp, body = _bracket(doc)
+        other = components.new_component(doc, "Other")
+        into = components.new_body_in(doc, other, label="Copy")
+        (step,) = move.build({"bodies": [body], "move_type": "translate", "dx": 40, "copy": True, "into": into})
+        cut = into.newObject("PartDesign::SubtractiveBox", "Notch")
+        cut.Length, cut.Width, cut.Height = 55, 3, 3
+        timeline_ops.recompute(doc)
+        was, volume = into.Shape, into.Shape.Volume
+        ready = not _broken(doc) and step.Source is not None and step.State == ["Up-to-date"]
+        _out("a copy of a body in another component, cut", ready and volume < 1750.0 - 1.0, (volume, _broken(doc)))
+        App.addDocumentObserver(seen)
+        components.remove(doc, comp)
+        computed = {step.Name, cut.Name, into.Name} & set(seen.names)
+        _out("the component deleted: the copy is not computed again", not computed, computed)
+        ok = step.Source is None and into.Shape.isPartner(was) and not _broken(doc)
+        _out("... it has the shape it had", ok, (step.Source, into.Shape.Volume, _broken(doc)))
+        _out("... and nothing waits to be computed", step.State == ["Up-to-date"], step.State)
+        step.touch()
+        timeline_ops.recompute(doc)
+        same = abs(into.Shape.Volume - volume) < 1e-6 and not _broken(doc)
+        _out("... which is what computing it gives", same, (into.Shape.Volume, volume, _broken(doc)))
+        doc.undo()
+        timeline_ops.recompute(doc)
+        back = step.Source is not None and abs(into.Shape.Volume - volume) < 1e-6
+        _out("Undo: the copy follows its original again", back and not _broken(doc), (step.Source, _broken(doc)))
+    finally:
+        App.removeDocumentObserver(seen)
+        _close(doc)
+
+
 def main():
     checks = [v for k, v in sorted(globals().items()) if k.startswith("check_") and callable(v)]
     for check in checks:

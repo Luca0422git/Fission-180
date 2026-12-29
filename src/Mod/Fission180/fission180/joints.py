@@ -5841,7 +5841,7 @@ def remove_joints_of(part):
     group left with one member goes too. Returns the names removed."""
     doc = part.Document
     doomed = []
-    for obj in doc.Objects:
+    for obj in _python_objects(doc):  # (joints, their helpers and grounds are of that kind)
         if obj is part:
             continue
         if (is_joint(obj) or is_helper(obj)) and _references(obj, part):
