@@ -1097,6 +1097,7 @@
 "vr_app": 64,
 "vr_beta": 7,
 "vr_controls": 11,
+"vr_joint_origins": 9,
 "vr_menus": 15,
 "vr_panels": 21,
 "vr_pointer": 29,
