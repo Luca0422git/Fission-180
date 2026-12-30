@@ -5,39 +5,62 @@ A value typed in Hole, Extrude, Revolve... is worked out in turns of the event l
 of each other body it cuts. The bodies, their copies in other components and the steps after them came behind that in
 one recompute: on a big design the window stood still for half a second with every number typed (2026-12-30).
 
-ahead() has FreeCAD compute the same steps in the same order, one or a few in each call, and stops between two calls.
-FreeCAD's usual recompute of the design comes after it. That computes what is left (the joints, what stands on a step
-in error) and decides as always; mostly nothing is.
+ahead() computes them with the engine of in_pieces.py and stops after each piece. FreeCAD's usual recompute of the design
+comes after it. That computes what is left (the joints, what stands on a step in error) and decides as always; mostly
+nothing is.
 
-Between two calls the person's next key comes in. A value typed then drops the rest: the next preview computes
-everything that hangs on the step again. For the picks all calls of one preview are ONE recompute (Whole)."""
+Between two pieces the person's next key comes in, and the design is half old, half new. So:
+  * a value typed then drops the rest: the next preview computes everything that hangs on the step again;
+  * OK brings the pieces to their end first, Cancel takes back what they computed with the undo step;
+  * nothing takes the design for the finished one (Whole), and the 3D view, which can be turned meanwhile, shows the
+    steps that wait as they were until all of them are there (held_picture.py)."""
 
-import time
+from . import doc_epoch, held_picture, in_pieces, picks
 
-from . import in_pieces, picks
-
-PIECE_S = 0.08  # seconds a call should take; a single step may take longer
+PIECE_S = 0.05  # seconds a piece should take; a single step may take longer
 FEWEST = 6  # steps: with fewer to compute, and no other body to cut, all of it is done in one call
-MOST = 4  # steps in one call: how long the next ones take is not known
+MOST = 4  # steps in one piece: how long the next ones take is not known
 
 
 class Whole:
-    """The calls of one preview are the pieces of ONE recompute for what follows the picks (picks.one_recompute): a
-    chamfer computed in a later call is told which edges were numbered anew in an earlier one."""
+    """The pieces of one preview. For what follows the picks they are ONE recompute (picks.one_recompute): a chamfer
+    computed in a later piece is told which edges were numbered anew in an earlier one. What mends the design, saves it
+    or gives keys typed ahead waits for the end (in_pieces.going)."""
 
-    def __init__(self):
-        self._block = None
+    def __init__(self, finish=None):
+        self._blocks = []
+        self.picture = held_picture.Held(finish or (lambda: None))
 
     def begin(self, doc):
-        if self._block is None:
-            block = picks.one_recompute(doc)
-            block.__enter__()
-            self._block = block
+        if not self._blocks:
+            self._enter(in_pieces.run())
+            self._enter(picks.one_recompute(doc))
 
-    def end(self):
-        block, self._block = self._block, None
-        if block is not None:
-            block.__exit__(None, None, None)
+    def rest(self, doc, names):
+        """From here on the steps that hang on the dialog's own are computed: what is drawn beside the bodies waits."""
+        self.picture.hold(doc, names)
+        if len(self._blocks) == 2:
+            self._enter(doc_epoch.hold())
+
+    def last(self):
+        """The recompute at the end follows."""
+        if len(self._blocks) > 2:
+            self._leave()
+
+    def end(self, shown=True):
+        """`shown`: the design is as it will be. Else (another value was typed) the steps that wait keep their picture
+        until the next preview is whole."""
+        while self._blocks:
+            self._leave()
+        if shown:
+            self.picture.release()
+
+    def _enter(self, block):
+        block.__enter__()
+        self._blocks.append(block)
+
+    def _leave(self):
+        self._blocks.pop().__exit__(None, None, None)
 
 
 def waiting(doc):
@@ -46,16 +69,7 @@ def waiting(doc):
     from . import preview
 
     late = preview._waiting(doc) or ()
-    return [name for name in _all(doc) if name not in late]
-
-
-def _all(doc):
-    ask = getattr(in_pieces, "waiting", None)
-    if ask is None:
-        from .ai import compute
-
-        ask = compute.waiting
-    return ask(doc)
+    return [name for name in in_pieces.waiting(doc) if name not in late]
 
 
 def alone(doc, step):
@@ -63,30 +77,35 @@ def alone(doc, step):
     something it is made of waits further back, or a step failed (the recompute of the design tells it all)."""
     made_of = [obj for obj in step.OutListRecursive if obj.Document == doc]
     names = {obj.Name for obj in made_of}
-    if not _computed(doc, [name for name in waiting(doc) if name in names]):
+    _all_of(doc, [name for name in waiting(doc) if name in names])
+    if any("Touched" in obj.State or not obj.isValid() for obj in made_of):
         return False
-    return not any("Touched" in obj.State for obj in made_of) and _computed(doc, [step.Name])
+    _all_of(doc, [step.Name])
+    return step.isValid()
 
 
-def ahead(doc):
-    """What hangs on the steps computed last: a generator, a call of FreeCAD at each step of it. A step that fails ends
-    it: the recompute after it goes on from there."""
-    names, size = waiting(doc), 1
-    while names:
-        began = time.perf_counter()
-        some, names = names[:size], names[size:]
-        if not _computed(doc, some):
-            return
-        took = max(time.perf_counter() - began, 0.001)
-        size = max(1, min(2 * size, MOST, int(size * PIECE_S / took)))
-        yield
+def _all_of(doc, names):
+    for _done in _pieces(doc, names):
+        pass
 
 
-def _computed(doc, names):
+def ahead(doc, whole=None):
+    """What hangs on the steps computed last: a generator, a piece at each step of it. A step that fails ends it: the
+    recompute after it goes on from there."""
+    names = waiting(doc)
+    if whole is not None:
+        whole.rest(doc, names)
+    yield from _pieces(doc, names)
+    if whole is not None:
+        whole.last()
+
+
+def _pieces(doc, names):
     from . import preview
 
-    steps = [step for step in map(doc.getObject, names) if step is not None]
-    if steps:  # (without a list FreeCAD computes the whole design)
-        with in_pieces.piece(doc), preview.quiet(), preview.keys_wait(doc):
-            doc.recompute(steps)
-    return all(step.isValid() for step in steps)
+    pieces = in_pieces.steps(doc, names, first=1, piece_s=PIECE_S, most=MOST)
+    while True:
+        with preview.quiet(), preview.keys_wait(doc):
+            if next(pieces, None) is None:
+                return
+        yield
