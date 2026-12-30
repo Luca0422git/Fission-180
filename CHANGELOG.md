@@ -34,8 +34,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Automatic Views and every drawing view** of a design with springs, hoses or bent rods are drawn several times quicker.
 - **In VR, the first sketch** opens a little faster.
 - **Combine:** the window stays alive for much of the time while the preview of large bodies is worked out.
-- **Extrude, Revolve, Sweep, Loft and Hole through other bodies:** the window comes to its turn more often while you type a number, and OK no longer cuts
-  a body a second time.
+- **Typing a number in Hole, Extrude, Revolve, Sweep or Loft** no longer makes the window stand still while everything built on it is computed: you can
+  turn the view and go on typing. OK no longer cuts a body a second time.
 - **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
 - **Changing a value of a Code part through the AI** takes half as long.
 - **When an AI app looks at a big design for the first time**, or changes an early step of it, the window keeps responding and Stop works at once.
