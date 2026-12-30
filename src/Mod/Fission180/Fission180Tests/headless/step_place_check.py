@@ -12,6 +12,7 @@ starts with a Box, at its first Hem, Bend or rounded corner.
   over     the part lies all in the tool: the part stays where it is (the part starts with a Box or a Cylinder
            that was put away from the origin, and turned)
   older    a design that an older program saved with its part jumped, and more steps on it since: it stays as it is
+  edited   a step of this program is never taken for one of those, whatever is typed, undone, saved and opened
   on       a step on such a Box is the step on the same Box at the origin, carried along (Draft is not among them:
            FreeCAD's own is wrong at its first computing there, cured by core patch 70)"""
 
@@ -381,15 +382,15 @@ def on():
 
 # -- designs of older programs -----------------------------------------------------------------
 def _as_before(make):
-    """`make` in a program that let the part jump."""
+    """`make` in a program that let the part jump, and notes nothing."""
     from fission180 import bodies
 
-    ask = bodies._jumped_before
-    bodies._jumped_before = lambda *_a: True
+    ask = bodies._stays_at_origin
+    bodies._stays_at_origin = lambda _obj: True
     try:
         return make()
     finally:
-        bodies._jumped_before = ask
+        bodies._stays_at_origin = ask
 
 
 def _go_on(body):
@@ -422,7 +423,7 @@ def _all_again(doc):
 
 
 def older():
-    from fission180 import bodies
+    from fission180 import bodies, timeline_ops
 
     inner = _primitive("box", 30, length=20, width=16, height=12, x=50, y=50)
     cases = [
@@ -462,11 +463,72 @@ def older():
             doc.recompute()
             low = doc.getObject(step).Shape.BoundBox
             _say("%s: an earlier step changed, and it stays there" % what, abs(low.XMin) < 5 and abs(low.ZMin) < 5)
-            _say("%s: which step it is, is noted" % what, bodies.AT_ORIGIN in doc.getObject(step).PropertiesList)
-            noted = [o.Name for o in doc.Objects if bodies.AT_ORIGIN in o.PropertiesList]
-            _say("%s: and no other" % what, noted == [step], noted)
+            noted = [o.Name for o in doc.Objects if getattr(o, bodies.AT_ORIGIN, False)]
+            told = timeline_ops.problem(doc.getObject(step))
+            _say("%s: this step is noted, no other" % what, noted == [step], noted)
+            _say("%s: the timeline says so" % what, told == ("warning", bodies.AT_ORIGIN_TEXT), told)
         finally:
             App.closeDocument(doc.Name)
+
+
+def _draw_again(sketch, at, size):
+    import Part
+
+    sketch.deleteAllGeometry()
+    x, y = at
+    p = [V(x, y, 0), V(x + size, y, 0), V(x + size, y + size, 0), V(x, y + size, 0)]
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(p[i], p[(i + 1) % 4]), False)
+    sketch.Document.recompute()
+
+
+def edited():
+    """Never taken for an older step: an Intersect of this program that keeps x 3 to 8 of a Box from 3 to 13, and is
+    then made to keep all of it. (What is left stood nearer to the Box without its place than to the Box.)"""
+    from fission180 import bodies
+
+    at, corner = App.Placement(V(3, 0, 0), App.Rotation()), (-12, -5)
+    doc, body, first = _part((10, 10, 10), at)
+
+    def right(what, size):
+        step, end = doc.getObject(name), min(13.0, corner[0] + size)
+        box = step.Shape.BoundBox
+        ok = step.isValid() and abs(box.XMin - 3) < 1e-6 and abs(box.XMax - end) < 1e-6
+        ok = ok and abs(step.Shape.Volume - (end - 3) * 100) < 1e-6
+        _say(what, ok and not getattr(step, bodies.AT_ORIGIN, False), (box.XMin, box.XMax))
+
+    doc.UndoMode = 1
+    _extrude(-5, corner, 20, 30.0)(body)
+    doc.recompute()
+    name, drawn = body.Tip.Name, next(o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject").Name
+    right("a new Intersect keeps a half", 20)
+    for time in ("", ", saved and opened"):
+        if time:
+            doc = _reopened(doc)
+            doc.UndoMode = 1
+        doc.openTransaction("Edit")
+        for size in (16, 18, 22, 24, 26, 40):
+            _draw_again(doc.getObject(drawn), corner, size)
+            right("its size typed, %d%s" % (size, time), size)
+        doc.abortTransaction()
+        doc.recompute()
+        right("Cancel%s" % time, 20)
+        doc.openTransaction("Edit")
+        _draw_again(doc.getObject(drawn), corner, 40)
+        doc.commitTransaction()
+        right("OK%s" % time, 40)
+        doc.undo()
+        doc.recompute()
+        right("Undo%s" % time, 20)
+        doc.redo()
+        doc.recompute()
+        right("Redo%s" % time, 40)
+        doc.undo()
+        doc.recompute()
+    doc = _reopened(doc)
+    _draw_again(doc.getObject(drawn), corner, 40)
+    right("opened a second time and edited", 40)
+    App.closeDocument(doc.Name)
 
 
 def older_and_right():
@@ -491,13 +553,13 @@ def older_and_right():
         doc.recompute()
         ok = cut < whole.Volume - 1.0 and _off(step.Shape, whole) < 1e-5 and step.isValid()
         _say("an older Intersect that was right, now round the whole part: it stays where it is", ok, cut)
-        _say("(nothing is noted on it)", bodies.AT_ORIGIN not in step.PropertiesList)
+        _say("(it is noted as right)", getattr(step, bodies.AT_ORIGIN, None) is False)
     finally:
         App.closeDocument(doc.Name)
 
 
 def main(*only):
-    for case in (inside, over, over_an_extrude, on, older, older_and_right):
+    for case in (inside, over, over_an_extrude, on, older, older_and_right, edited):
         if only and case.__name__ not in only:
             continue
         try:

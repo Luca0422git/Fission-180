@@ -181,6 +181,7 @@ class HemFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj, sheet=True)
         sheetmetal_since.opened(obj)
         show_used(obj)
 

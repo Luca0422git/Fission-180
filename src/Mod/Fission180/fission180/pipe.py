@@ -566,6 +566,7 @@ class PipeFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj)
 
     def execute(self, obj):
         operation = obj.Operation or "intersect"

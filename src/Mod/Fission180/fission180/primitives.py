@@ -993,6 +993,7 @@ class PrimitiveFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj, lambda: self.tool(obj))
 
     def execute(self, obj):
         kind = KIND_OF_TYPE.get(obj.Fission180Type, "box")

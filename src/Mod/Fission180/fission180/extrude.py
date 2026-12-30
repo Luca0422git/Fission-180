@@ -88,7 +88,7 @@ import json
 
 import FreeCAD as App
 from . import merge_faces
-from .bodies import has_result, set_shape
+from .bodies import has_result, opened, set_shape
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 DIRECTIONS = ("one_side", "two_sides", "symmetric")
@@ -1814,6 +1814,7 @@ class ExtrudeFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        opened(obj)
 
     def execute(self, obj):
         from . import extrude_prism as prism

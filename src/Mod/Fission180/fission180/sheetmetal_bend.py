@@ -856,6 +856,7 @@ class BendFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj, sheet=True)
         show_used(obj)
 
     def onChanged(self, obj, prop):

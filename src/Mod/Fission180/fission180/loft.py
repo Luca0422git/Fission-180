@@ -55,7 +55,7 @@ import FreeCAD as App
 
 from . import curves, extrude, loft_ends, warn
 from . import merge_faces
-from .bodies import has_result, set_shape
+from .bodies import has_result, opened, set_shape
 
 GUIDES = ("rails", "centerline")
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
@@ -904,6 +904,7 @@ class LoftFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        opened(obj)
 
     def execute(self, obj):
         base = obj.BaseFeature

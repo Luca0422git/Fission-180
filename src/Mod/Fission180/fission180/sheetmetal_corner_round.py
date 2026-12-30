@@ -130,6 +130,7 @@ class RoundFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj, sheet=True)
 
     def execute(self, obj):
         try:

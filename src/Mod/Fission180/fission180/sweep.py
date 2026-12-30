@@ -47,7 +47,7 @@ import FreeCAD as App
 
 from . import curves, extrude
 from . import mass_exact, merge_faces
-from .bodies import has_result, set_shape
+from .bodies import has_result, opened, set_shape
 
 TYPES = ("single", "rail", "surface")
 RAIL_EXTENTS = ("perpendicular", "full")
@@ -1451,6 +1451,7 @@ class SweepFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        opened(obj)
 
     def execute(self, obj):
         base = obj.BaseFeature

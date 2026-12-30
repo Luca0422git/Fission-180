@@ -435,7 +435,11 @@ def baked(shape):
     return out
 
 
-AT_ORIGIN = "Fission180AtOrigin"  # hidden mark of a step whose part jumped when an older program made it
+AT_ORIGIN = "Fission180AtOrigin"  # hidden: did an older program make this step with its part at the origin?
+AT_ORIGIN_TEXT = (
+    "Made with an earlier version, which put the part at its origin. It stays there, for what was made on it since. "
+    "To put it right, delete this step and make it again."
+)
 
 
 def set_shape(obj, shape):
@@ -444,24 +448,45 @@ def set_shape(obj, shape):
     carries one: a Box put away from the origin that lies all in what an Intersect keeps, or a tool that lies all
     inside the part. The part jumped to its origin (2026-12-30)."""
     place = obj.Placement
-    if not (shape.Placement.isIdentity() and place.isIdentity()):
-        jumped = _with_place(shape, place)
-        if _jumped_before(obj, shape, jumped):
-            shape = jumped
-        else:
-            from . import timeline_ops
+    if _stays_at_origin(obj):
+        shape = _with_place(shape, place)
+    elif not (shape.Placement.isIdentity() and place.isIdentity()):
+        from . import timeline_ops
 
-            shape = timeline_ops.shape_at(shape, place)
+        shape = timeline_ops.shape_at(shape, place)
     obj.Shape = shape
 
 
 def shape_before(obj):
     """A copy of the shape before the step `obj`, where it is, no Placement on it: what the step is made from."""
     shape = obj.BaseFeature.Shape
-    if shape.Placement.isIdentity():
-        return shape.copy()
-    dropped = _with_place(shape, App.Placement())
-    return dropped if _jumped_before(obj, shape, dropped) else baked(shape)
+    return _with_place(shape, App.Placement()) if _stays_at_origin(obj) else baked(shape)
+
+
+def opened(obj, tool=None, sheet=False):
+    """A step read from a file. One of an older program whose part jumped to its origin (set_shape) stays so: what was
+    made on it since, a hole or a sketch, stands where the part was seen, and would be left in the air. That is told
+    here, where the shapes before and after the step are both as they were saved: the step's is the whole part, or the
+    whole `tool` (a function that makes it), without its place. `sheet`: the step added to the sheet before it, so more
+    corners of that are where it stood without its place. Nothing is looked at where nothing carries a place."""
+    try:
+        base = obj.BaseFeature
+        if base is None or AT_ORIGIN in obj.PropertiesList or getattr(obj, "Suppressed", False) or not _may_jump(obj):
+            return
+        for whole in (lambda: base.Shape, tool):
+            whole = whole() if whole is not None else None
+            if whole is None or whole.isNull() or whole.Placement.isSame(obj.Placement, 1e-9):
+                continue
+            jumped = _with_place(whole, obj.Placement)
+            if sheet:
+                gone = _corners_of(whole, obj.Shape) < _corners_of(jumped, obj.Shape)
+            else:
+                gone = _same_place(jumped, obj.Shape) and not _same_place(whole, obj.Shape)
+            _note_at_origin(obj, gone)
+            if gone:
+                return
+    except Exception as exc:
+        log("%s: where an earlier version put its part is not known (%s)" % (obj.Label, exc))
 
 
 def _with_place(shape, place):
@@ -470,34 +495,49 @@ def _with_place(shape, place):
     return out
 
 
-def _jumped_before(obj, there, jumped):
-    """True for a step that an older program computed with its part jumped (`jumped`, not `there`). It stays so: what
-    was made on the part since, a hole or a sketch, stands where the part was seen, and would be left in the air."""
-    if AT_ORIGIN in obj.PropertiesList:
-        return True
-    try:
-        was = obj.Shape
-        if was.isNull() or not was.Solids or not _apart(was, jumped) < _apart(was, there):
-            return False
-        obj.addProperty("App::PropertyBool", AT_ORIGIN, "Fission180", "Made where an older program put it", 4 | 8)
-        log("%s: its part stays where an earlier version put it" % obj.Label)
-        return True
-    except Exception:
+def _stays_at_origin(obj):
+    """False for each step but those opened() found. One that this program computes is noted as right, for good."""
+    if AT_ORIGIN not in obj.PropertiesList and _may_jump(obj):
+        _note_at_origin(obj, False)
+    return getattr(obj, AT_ORIGIN, False)
+
+
+def _may_jump(obj):
+    return str(getattr(obj, "Operation", "Intersect")).lower() == "intersect"  # (sheet metal steps have none)
+
+
+def _note_at_origin(obj, yes):
+    if AT_ORIGIN not in obj.PropertiesList:  # (hidden, and no reason to compute the step again)
+        obj.addProperty("App::PropertyBool", AT_ORIGIN, "Fission180", "Made with its part at the origin", 4 | 8 | 16)
+    if not yes:
+        return
+    from . import timeline_ops
+
+    setattr(obj, AT_ORIGIN, True)
+    if timeline_ops.WARNING not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", timeline_ops.WARNING, "Fission180", "Timeline warning", 4 | 8 | 16)
+    if not getattr(obj, timeline_ops.WARNING):
+        setattr(obj, timeline_ops.WARNING, AT_ORIGIN_TEXT)
+
+
+def _same_place(one, other):
+    """The same solid in the same place: volume, ends, middle and how it is turned. (Not the number of faces: a step
+    merges those that lie in one plane.)"""
+    if len(one.Solids) != 1 or len(other.Solids) != 1:
         return False
-
-
-def _apart(one, other):
-    """How far two solids are from standing in the same place: their ends, middles and how they are turned (mm)."""
-    ends = []
+    told = []
     for shape in (one, other):
         box, solid = shape.BoundBox, shape.Solids[0]
-        turned = list(solid.MatrixOfInertia.A)[:11]
-        size = max(solid.Volume * max(box.DiagonalLength, 1e-9), 1e-9)
-        ends.append(
-            [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax, *solid.CenterOfMass]
-            + [value / size for value in turned]
-        )
-    return sum(abs(a - b) for a, b in zip(*ends))
+        size = max(solid.Volume, 1e-12)
+        ends = [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax, *solid.CenterOfMass, size ** (1.0 / 3.0)]
+        told.append(ends + [v / (size * max(box.DiagonalLength, 1e-9)) for v in list(solid.MatrixOfInertia.A)[:11]])
+    return all(abs(a - b) < 1e-5 for a, b in zip(*told))
+
+
+def _corners_of(whole, shape):
+    """How many corners of `whole` are corners of `shape` too."""
+    at = {tuple(round(v, 4) for v in corner.Point) for corner in shape.Vertexes}
+    return sum(tuple(round(v, 4) for v in corner.Point) in at for corner in whole.Vertexes)
 
 
 def global_shape(obj, copy=True):
