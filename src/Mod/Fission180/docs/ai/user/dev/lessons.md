@@ -1529,3 +1529,28 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   there in steps of 0.0001 mm (2026-12-30). Look for the input that sends it there before building a guard with a second program around it.
 - **A check that wants "nothing left of the old" must say what would be wrong.** `copies_once_check` wanted no triangles at all on a changed copy; with core
   patches 38 and 49 two walls the change does not touch rightly keep theirs. It now asks that no face has triangles that are not its own.
+- **A changed library that is preloaded (`LD_PRELOAD`) in front of the released program makes it end with "double free or corruption" (exit code 134)**
+  after everything is done: its global objects exist in both files, and the program's end takes each apart twice (`App::Document::propertyData`,
+  2026-12-30). That is the way it is tried, not a fault of the change. Before looking for a crash at closing, run the same without preloading.
+- **OpenCASCADE's reader of shapes written as text is not safe for several threads**: read ahead that way, some shapes of a big design came out different,
+  with nothing said (2026-12-30). The binary form gave the same shapes every time.
+- **What GitHub's tests leave out has to be known when a change relies on them.** Of `shape_study_check` they run the parts "study" and "light" only; "creases"
+  needs 4 GB for its solver and has to be run by itself, with nothing large beside it.
+- **A setting that FreeCAD reads at its start never counts if Fission 180 gives it back at quit.** `AutoSaveEnabled` was switched off by every session and put
+  back at its end, and FreeCAD reads it before `InitGui.py` runs: its own safety copy came every 15 minutes all the same, in every release up to
+  0.1.0-beta.7.0.6 (found 2026-12-30 by looking for its file, not at the setting). Look at what the setting does, after a second start and after a kill.
+- **Give a call of FreeCAD only what it is made for: a wrong argument can end the whole program.** `Part.Shape(None)` did (core patch 71), and a hunt that
+  called everything with wrong arguments found about 150 more (2026-12-30). `try` does not help: the C++ exception runs through Python. Ask
+  `isinstance(shape, Part.Shape)` first; a test's stand-in for a shape is such an argument too.
+- **"Not back within ten seconds" is not "never".** When a guard refuses what hangs, count apart what was only slow, run those once more with a longer
+  limit, and check that nothing which comes back is refused (core patch 68: 840 drafts, none lost).
+- **Whoever takes the "not saved" mark away must ask who else has set it.** Three places did not: a save that failed, a view set while a sketch was open, a
+  design brought back after a crash. Each lost work without a question. The mark is right or it is there; when in doubt it stays.
+- **A test that looks for what Fission 180 does a turn later needs a step of its own with a condition (`step.done`).** `joint_origins` asked for a new joint's
+  markers in the step that made the joint, and for a message to be gone that had not come yet: green alone, red on a busy machine.
+- **A squashed branch comes back with `git merge -s ours`.** 0.1.0-beta.7.1 went to `develop` as one commit, and the helpers' branches stood on the parts:
+  merging the old branch into the new one with `-s ours` (the files are the same) lets everything that follows merge without conflicts.
+- **The files `TopoShapePyImp.cpp` and `TopoShapeCompoundPyImp.cpp` have Windows line ends.** Python's `open(...).write` changes all of them: `newline=""`.
+- **The unit tests on GitHub run in plain FreeCAD 1.1.4, without our core patches.** A check of something a patch does (a step's shape stays the same
+  shape, #29) is red there in every run, and a run cancelled half way does not say so: `voxel_form_check` cost 7.1 a second build (2026-12-30). Such a
+  check asks the running program first (`voxel_form_check.same_again()`, `core_patches_check.built()`), and a new headless check is run once in both.

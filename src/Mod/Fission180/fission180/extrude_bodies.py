@@ -270,14 +270,25 @@ class Way:
                 self.spent += time.monotonic() - began
         return list(self._lists[which])
 
+    def asking(self, which):
+        """self[which] worked out by a generator that looks at one body at each step: it is there at once afterwards."""
+        if which in self._lists:
+            return
+        question = (self.goes_through, self.touches, self.overlaps)[which]
+        for met in self.near:
+            if which == 1 and not may_join(met.body, lead=self.lead):
+                continue
+            began = time.monotonic()
+            self._asked(question, met)
+            self.spent += time.monotonic() - began
+            yield
+
     # -- the lists
     def _through(self):
         return [met.body for met in self.near if self._asked(self.goes_through, met)]
 
     def _touching(self):
-        from . import components
-
-        own = [met for met in self.near if components.may_change(met.body, lead=self.lead)]
+        own = [met for met in self.near if may_join(met.body, lead=self.lead)]
         found = [met.body for met in own if self._asked(self.touches, met)]
         if found:
             return found
@@ -350,6 +361,15 @@ class Way:
                 shared = self._exact(met)
                 met.touches = shared is not None and (shared > VOLUME_TOL or _face_contact(met.shape, self.tool))
         return met.touches
+
+    def meets(self, body):
+        """The solid goes through `body` or touches it, whichever component it is in."""
+        for met in self.near:
+            if met.body is body:
+                if met.touches is None and self._asked(lambda met: _face_contact(met.shape, self.tool), met):
+                    return True  # (a face of it was picked: seen without a boolean)
+                return self._asked(self.touches, met)
+        return False
 
     def along(self, met):
         """Met along a curve only (asked of a body the solid does not touch)."""
@@ -431,11 +451,20 @@ class Names:
     def __len__(self):
         return len(self._found)
 
+    def meets(self, body):
+        """Way.meets; without a Way: one of the bodies gone through."""
+        return self._found.meets(body) if isinstance(self._found, Way) else body in self._found[0]
+
     def one_by_one(self):
         """Asks which bodies the solid goes through, one at each step of this generator."""
         for met in getattr(self._found, "near", ()):
             self._found._asked(self._found.goes_through, met)
             yield met.body
+
+    def asking(self, which):
+        """The list worked out in steps (Way.asking)."""
+        if isinstance(self._found, Way):
+            yield from self._found.asking(which)
 
     @property
     def spent(self):
@@ -459,9 +488,7 @@ class Saved:
         self._skipped = set()  # ids of the bodies left for when the answer is needed
         self.near = getattr(self.way, "near", [])  # (no body there before the step: plain empty lists, no Way)
         if self.which:  # (_touching)
-            from . import components
-
-            self.near = [met for met in self.near if components.may_change(met.body, lead=self.way.lead)]
+            self.near = [met for met in self.near if may_join(met.body, lead=self.way.lead)]
 
     def _told(self, met):
         """True, False, or None: not asked yet."""
@@ -592,7 +619,6 @@ def into_bodies_in_steps(doc, tool, lead=None):
     step and returns the two lists at its end."""
     if tool is None or tool.isNull() or not tool.Solids:
         return [], []
-    from . import components
     from . import extrude_bodies_core as core
 
     shown = [
@@ -607,7 +633,7 @@ def into_bodies_in_steps(doc, tool, lead=None):
     touching = []
     for met in way.near:
         try:
-            if not components.may_change(met.body, lead=lead):
+            if not may_join(met.body, lead=lead):
                 continue
             if id(met) in into:
                 touching.append(met.body)
@@ -657,9 +683,53 @@ def _joinable(touching, lead=None):
     """Of the bodies a solid touches, those a Join may change and that count for the
     operation proposed by itself: the active component's (components.may_change; wave 7,
     book parity report bug 10). A Cut still lists every body it passes through."""
+    return [b for b in touching if may_join(b, lead=lead)]
+
+
+def may_join(body, doc=None, lead=None):
+    """components.may_change (a Join reaches the active component's bodies, an edited step's those of its own
+    component), where a step the open dialog is only just making is no step being edited: its preview sits in
+    another component's body once a Cut was picked, and a Join picked after that went into that body, while the same
+    Join picked at once made a body of its own."""
     from . import components
 
-    return [b for b in touching if components.may_change(b, lead=lead)]
+    if lead is not None and App.GuiUp:
+        from . import taskui
+
+        dialog = taskui.current()
+        if getattr(dialog, "target", None) is lead and not getattr(dialog, "editing", True):
+            lead = None
+    return components.may_change(body, doc, lead=lead)
+
+
+def left_in_component(body, meets, lead=None):
+    """What the dialog of a Join says when it leaves out `body`, the body of the face that was picked, because that
+    is in another component than the active one ("Touches no body" is not true then); "" for a body it may join, or
+    that meets(body) says the step does not touch."""
+    from . import components
+
+    try:
+        if body is None or may_join(body, lead=lead) or not meets(body):
+            return ""
+        home = components.container_of(body)
+        if home is None:
+            return "%s is in the design itself, outside the active component. Activate the design to join to it." % body.Label
+        return "%s is in the component %s. Activate it to join to it." % (body.Label, home.Label)
+    except Exception as exc:
+        warn("the component of the face picked: %s" % exc)
+        return ""
+
+
+def row_text(labels, operation, passes, elsewhere=""):
+    """The words under the row of bodies: their names, or that there is none (`passes`: what a Cut says then), and
+    left_in_component()'s sentence."""
+    from .extrude_bodies_core import names_text
+
+    if labels:
+        return names_text(labels) + ("\n" + elsewhere if elsewhere else "")
+    if operation != "join":
+        return passes
+    return elsewhere + " A new body is made." if elsewhere else "Touches no body: a new body is made."
 
 
 def participants_of(feature, doc, options, tool_fn):
@@ -1746,12 +1816,8 @@ def auto_scope(doc, lead=None):
     bodies of the active component do"); a body of another component, or of a component
     inside the active one, never turns an extrude into a Cut or a Join by itself. The
     person can still pick Cut: the Bodies to Cut row then lists every body in the way."""
-    from . import components
-
     try:
-        names = [
-            b.Name for b in bodies.present_bodies(doc) if components.may_change(b, doc, lead=lead)
-        ]
+        names = [b.Name for b in bodies.present_bodies(doc) if may_join(b, doc, lead)]
         return names, names
     except Exception:
         return None, None  # (cannot be told: every body counts, as before components)
@@ -1768,6 +1834,11 @@ def inside_others(profiles, options, lead=None, own=None, names=None):
     all components in the assembly"), whichever component is active. That is told apart
     here from a new part that only overlaps another component's part a little (the book's
     Strandbeest link around a pin of the Pins component: New Body)."""
+    return at_once(inside_others_in_steps(profiles, options, lead, own, names))
+
+
+def inside_others_in_steps(profiles, options, lead=None, own=None, names=None):
+    """inside_others(), as a generator that looks at one body at each step."""
     if own is None:
         return []
     from . import extrude_bodies_core as core
@@ -1786,7 +1857,8 @@ def inside_others(profiles, options, lead=None, own=None, names=None):
         if not candidates:
             return []
         prism = tool_prism(profiles, options, [shape for _body, shape in candidates])
-        shared = Way(candidates, prism, lead).volumes(core.OTHERS_SHARE * prism.Volume)
+        yield
+        shared = yield from Way(candidates, prism, lead).volumes_in_steps(core.OTHERS_SHARE * prism.Volume)
         if not core.mostly_inside([volume for _met, volume in shared], prism.Volume):
             return []
         return [met.body for met, _volume in shared]
@@ -1859,6 +1931,11 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
                    or a sketch on it) without being inside one.
 
     inside / on: the names of the bodies that count for each (None: all)."""
+    return at_once(start_state_in_steps(profiles, options, lead, inside, on))
+
+
+def start_state_in_steps(profiles, options, lead=None, inside=None, on=None):
+    """start_state(), as a generator that looks at one body at each step."""
     try:
         profiles = normalize(profiles)
         options = options_with_defaults(options)
@@ -1890,6 +1967,7 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
                 pieces.append(face.extrude(normal * (0.01 * sign)))
                 # points inside the profile, just past it (a quick yes before the boolean)
                 points += [p + normal * (0.005 * sign) for p in _face_samples(face)]
+                yield
             sides.append((pieces, points))
 
         def side_inside(pieces, points):
@@ -1901,9 +1979,13 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
                 for piece in pieces:
                     if _overlaps(shape, piece, volume=max(1e-9, piece.Volume * START_SHARE)):
                         return True
+                yield
             return False
 
-        if all(side_inside(pieces, points) for pieces, points in sides):
+        for pieces, points in sides:
+            if not (yield from side_inside(pieces, points)):
+                break
+        else:
             return True, False
         for body, shape in candidates:
             if on is not None and body.Name not in on:
@@ -1918,6 +2000,7 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
                             return False, True
                     except Exception:
                         continue
+            yield
     except Exception:
         return False, False
     return False, False
@@ -2098,14 +2181,17 @@ def _cut_or_kept(before, tool, operation, refine):
     if operation != "Cut":
         return shape, True
     changed = any(shape.countElement(what) != before.countElement(what) for what in ("Face", "Edge", "Vertex"))
-    if changed and _surely_shares(before, tool):
+    if changed and _shares(before, tool):
         return shape, True  # (measuring two big bodies took longer than cutting one)
     return shape, abs(shape_checks.volume(shape) - shape_checks.volume(before)) >= 1e-9
 
 
-def _surely_shares(shape, tool):
+def _shares(shape, tool):
+    """True: they share some volume. False: hardly any, or it is not known."""
     try:
-        return _about_shared(shape, tool, VOLUME_TOL) is not None
+        if _about_shared(shape, tool, VOLUME_TOL) is not None:
+            return True
+        return shape_checks.common_volume(shape, tool) > VOLUME_TOL  # (remembered: a dialog's list of bodies asks too)
     except Exception:
         return False
 
@@ -2120,6 +2206,46 @@ def work_ahead(lead, body, operation="Cut"):
             _worked_out(base, lead, operation, refine=True, ahead=True)
         except ExtrudeError:
             pass  # (said by the step itself)
+
+
+def ahead_in_steps(lead):
+    """The lead computed, then work_ahead() for each other body it already has a step in: a generator, one at each
+    step. The recompute after it finds all of that done. Nothing at all where the lead stays in its own body, or is a
+    shape whose steps in other bodies cut for themselves (primitive_bodies.py)."""
+    if not lead_kind(lead):
+        return
+    others = [step for step in followers_of(lead) if not is_merge(step) and not is_pieces(step) and not _off(step)]
+    if not others or not compute_alone(lead):
+        return
+    yield
+    for step in others:
+        body = owner_body(step)
+        if body is not None:
+            work_ahead(lead, body, step.Operation)
+            yield
+
+
+def compute_alone(step):
+    """`step` computed now, what it is made of first (an extrusion's profile), and nothing that hangs on it: that
+    waits, as Document.recompute leaves it on its way through the design. False: something it is made of waits further
+    back, or a step failed (the recompute tells it all)."""
+    from . import preview
+
+    for obj in step.OutList:
+        if "Touched" in obj.State and not compute_alone(obj):
+            return False
+    if any("Touched" in obj.State for obj in step.OutListRecursive):
+        return False
+    if "Touched" not in step.State and not step.MustExecute:
+        return True
+    with preview.quiet():
+        step.recompute()
+    if not step.isValid():
+        return False
+    step.purgeTouched()
+    for user in step.InList:
+        user.enforceRecompute()
+    return True
 
 
 def forget_ahead():

@@ -28,6 +28,19 @@ def check(what, good, note=""):
     return good
 
 
+def same_again():
+    """The running program gives a step's shape as it was made: with core patch #29. Plain FreeCAD 1.1.4 (the unit tests on GitHub)
+    puts a "no move" on it, a new one with every recompute, so that nothing can be known by its shape there."""
+    doc = App.newDocument("SameAgain", hidden=True, temp=True)
+    try:
+        step, shape = doc.addObject("Part::Feature", "Step"), Part.makeBox(1, 2, 3)
+        step.Shape = shape
+        doc.recompute()
+        return step.Shape.isSame(shape)
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def made():
     from Fission180Tests.unit.test_voxel_body_core import bracket
 
@@ -135,7 +148,10 @@ def way(solid=None, original=None):
     finally:
         voxel_form.cut = cut
     sound("and once more", body, original, pulled)
-    check("the same form is not cut again", len(cuts) == before, (before, len(cuts)))
+    if same_again():
+        check("the same form is not cut again", len(cuts) == before, (before, len(cuts)))
+    else:  # (nor kept by mistake: what is cut anew is right too, see "and once more")
+        check("without core patch #29 the form is cut each time", len(cuts) == before + 1, (before, len(cuts)))
     text, bad = pull(open_face(body, original), 2.0)
     check("opened: edited again", not bad, text[:300])
     again = sound("edited again", doc.getObject(name), original)

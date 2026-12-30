@@ -7,6 +7,7 @@ check and "reach check done <n>" at the end."""
 import math
 import random
 import re
+import sys
 
 import FreeCAD as App
 import Part
@@ -15,11 +16,12 @@ from fission180 import extrude_bodies as eb
 from fission180 import reach_look, shape_checks
 
 V = App.Vector
-_count = [0]
+_count, _failed = [0], [0]
 
 
 def _print(ok, what):
     _count[0] += 1
+    _failed[0] += not ok
     print("reach check %s %s" % ("ok" if ok else "BAD", what), flush=True)
 
 
@@ -309,6 +311,23 @@ def a_small_washer():
             _print((again[0] == ["It"]) == want, "%s, drawn %s: the same after the other list" % (name, how))
 
 
+class _Measured:
+    """How often a step in another body measures a whole body to tell whether its cut reaches it."""
+
+    def __enter__(self):
+        self.whole, self.was = 0, shape_checks.volume
+
+        def volume(*args, **named):
+            self.whole += sys._getframe(1).f_code.co_name == "_cut_or_kept"
+            return self.was(*args, **named)
+
+        shape_checks.volume = volume
+        return self
+
+    def __exit__(self, *_exc):
+        shape_checks.volume = self.was
+
+
 def a_washer_is_cut():
     """The same with a real Extrude: the block's cut of a metre takes its half of the washer above the block."""
     from fission180 import bodies, extrude
@@ -352,6 +371,21 @@ def a_washer_is_cut():
             bar[0].BaseFeature.Shape = bodies.baked(shape.translated(V(18, 0, 300)))
             doc.recompute()
             _print(not note(bar[0]), "in the cut again, body %d: %r" % (k, note(bar[0])))
+        # A notch too shallow for the triangles to tell: the volume shared says that the cut reaches the body. By
+        # the rule before (the triangles alone) it was measured whole, twice: the same count has to show that.
+        shares = eb._shares
+        for rule, wanted in ((lambda shape, tool: eb._about_shared(shape, tool, eb.VOLUME_TOL) is not None, 2), (shares, 0)):
+            bar[0].BaseFeature.Shape = Part.makeBox(40, 60, 5, V(20 - 0.01, -30, 300))
+            eb._shares = rule
+            try:
+                with _Measured() as measured:
+                    doc.recompute()
+            finally:
+                eb._shares = shares
+            left = bar[0].Shape.Volume
+            _print(abs(left - (12000.0 - 0.01 * 40 * 5)) < 1e-6, "a shallow notch: %.9g" % left)
+            _print(not note(bar[0]), "the cut reaches it: %r" % note(bar[0]))
+            _print(measured.whole == wanted, "measured whole for that %d times, expected %d" % (measured.whole, wanted))
     finally:
         App.closeDocument(doc.Name)
 
@@ -532,4 +566,5 @@ def main():
             import traceback
 
             _print(False, "%s raised %s %s" % (check.__name__, exc, traceback.format_exc()[-600:]))
-    print("reach check done %d" % _count[0], flush=True)
+    print("reach check done %d, %d failed" % (_count[0], _failed[0]), flush=True)
+    sys.exit(1 if _failed[0] else 0)

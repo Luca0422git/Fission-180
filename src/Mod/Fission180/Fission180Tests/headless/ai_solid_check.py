@@ -96,6 +96,7 @@ def main():
         case_patterns,
         case_selectors,
         case_faces,
+        case_cuts_left_alone,
         case_cuts,
         case_harder,
         case_habits,
@@ -242,6 +243,40 @@ def case_faces():
     near(4000 + 2 * math.pi * (16 * 12 - 2.25 * 8), "longer posts, the holes 8 deep from the top")
     text = do("create_sketch", dict(tops, offset=9, name="Elsewhere", geometry=screws))
     _print("does not follow" in text, "a face not in that plane is said: %s" % text)
+
+
+def ends_measured(call_it):
+    """(what `call_it` says, how many ends of cuts were measured for it)"""
+    from fission180.ai import change_notes
+
+    was, count = change_notes.End._count, []
+    change_notes.End._count = lambda end: count.append(1) or was(end)
+    try:
+        return call_it(), len(count)
+    finally:
+        change_notes.End._count = was
+
+
+def case_cuts_left_alone():
+    """Only the cuts that a change made others are measured, those of the other bodies never are."""
+    from fission180.ai import change_notes
+
+    do("new_design", {"name": "Two"})
+    for name, x in (("One", 0), ("Other", 100)):
+        do("create_sketch", {"plane": "XY", "name": name + "Lines", "geometry": [{"rect": [x, 0, x + 40, 30]}]})
+        made = {"profile": name + "Lines", "distance": 8, "name": name, "operation": "new_body"}
+        do("extrude", made)
+        do("create_sketch", {"plane": "XY", "name": name + "Round", "geometry": [{"circle": [x + 20, 15, 5]}]})
+        do("extrude", {"profile": name + "Round", "distance": 8, "operation": "cut", "name": name + "Cut"})
+    change_notes._ENDS.clear()  # (as right after opening the design)
+    text, count = ends_measured(lambda: do("rename", {"target": "Extrude1", "name": "First"}))
+    _print(count == 0, "a new name measures no cut: %d" % count)
+    text, count = ends_measured(lambda: do("edit_step", {"step": "Extrude1", "set": {"distance": 7}}))
+    _print(count == 2 and "went through" not in text, "one cut, then and now: %d, %s" % (count, text))
+    text, count = ends_measured(lambda: do("edit_step", {"step": "Extrude1", "set": {"distance": 9}}))
+    _print(count == 1 and "went through the part and now stops" in text, "how it was is known: %d, %s" % (count, text))
+    text, count = ends_measured(lambda: do("edit_step", {"step": "Extrude3", "set": {"distance": 9}}))
+    _print(count == 2 and "went through the part and now stops" in text, "the other one: %d, %s" % (count, text))
 
 
 def case_cuts():

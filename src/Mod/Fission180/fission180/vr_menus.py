@@ -1511,7 +1511,8 @@ class MenuUI:
         warning = core.warning_text(_key_conflicts(rgb)) if keying else ""
         data = ("vr", rgb, keying, st.skybox(), st.smoothing(), tuple(st.skyboxes()), tuple(st.smoothings()),
                 warning, self.focus, st.controller_size(), st.controller_fit(),
-                st.passthrough_offer(_passthrough_available(ctx)))
+                st.passthrough_offer(_passthrough_available(ctx)),
+                st.keep_moving() if getattr(ctx, "can_keep_moving", False) else None)
         self._report(st)
         return data
 
@@ -1680,9 +1681,9 @@ class MenuUI:
             return True
         if self.page == "vr":
             self.data, self.icons = data, icons
-            _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit, passthrough = data
+            _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit, passthrough, keep = data
             self.model = core.VrMenu(rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit,
-                                     passthrough=passthrough)
+                                     passthrough=passthrough, keep_moving=keep)
             self.dirty = True
             return True
         before = self.data
@@ -1986,7 +1987,8 @@ class MenuUI:
             from . import vr_ai
 
             _later("the AI panel", vr_ai.toggle)  # (what UTILITIES > AI does; VR shows it: vr_ai)
-        elif kind in ("keying", "passthrough", "preset", "skybox", "smoothing", "controller_size", "controller_fit"):
+        elif kind in ("keying", "passthrough", "preset", "skybox", "smoothing", "keep_moving", "controller_size",
+                      "controller_fit"):
             self._setting(ctx, action)
         self.read_at = 0.0  # (read again at the next frame)
         self.dirty = True
@@ -2013,6 +2015,8 @@ class MenuUI:
             settings.set_skybox(action[1])
         elif kind == "smoothing":
             settings.set_smoothing(action[1])
+        elif kind == "keep_moving":
+            settings.set_keep_moving(not settings.keep_moving())
         elif kind == "controller_size":
             settings.set_controller_size(action[1])
         elif kind == "controller_fit":
@@ -2119,6 +2123,7 @@ class MenuUI:
                 "warning": model.note[2],
                 "skybox": checked("skybox"),
                 "smoothing": checked("smoothing"),
+                "keep_moving": model.keep_moving,
                 "controller_size": checked("controller_size"),
                 "controller_fit": next((b.label for b in model.buttons if b.action[:3] == ("controller_fit", "up", 0)),
                                        None),

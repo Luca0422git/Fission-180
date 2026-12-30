@@ -93,6 +93,10 @@ int TopoShapeCompoundPy::PyInit(PyObject* args, PyObject* /*kwd*/)
         PyErr_SetString(PartExceptionOCCError, e.GetMessageString());
         return -1;
     }
+    // FISSION180: Part.Compound(5) ended the program (core-patches.md #71)
+    catch (const Py::Exception&) {
+        return -1;
+    }
 
     getTopoShapePtr()->setShape(Comp);
     return 0;

@@ -64,6 +64,7 @@ GONE_S = 20.0  # how long one start may take
 
 _main = threading.get_ident()
 _jobs = []  # what is going on, the outermost first
+TELL = []  # functions told True when work begins and False when all of it is done (vr_speed)
 _asides = []  # ... beside the window, which lives meanwhile: work in another program
 LONG_S = 1.0  # work that took so long: when it ends, those in _ENDED are told
 _ENDED = []  # functions without arguments (on_long_end)
@@ -207,6 +208,8 @@ def _begin(text, detail="", quiet_name=False, loose=None, long=False, since=None
         loose=loose, long=long, level=_level(), idle=0, plan=None, done=0, weak=weak,
     )  # fmt: skip
     _jobs.append(job)
+    if len(_jobs) == 1:
+        _tell(True)
     if _state["on"]:
         if long:
             _start_now()
@@ -220,6 +223,8 @@ def _end(job):
     for i, other in enumerate(_jobs):
         if other is job:
             del _jobs[i]
+            if not _jobs:
+                _tell(False)
             break
     if not _jobs:
         if time.monotonic() - job["since"] >= LONG_S:
@@ -232,6 +237,14 @@ def _end(job):
         _state["hint_weak"] = bool(job.get("weak"))
         _hide_bar()
     _changed()
+
+
+def _tell(working):
+    for function in list(TELL):
+        try:
+            function(working)
+        except Exception as exc:
+            _trouble("the working line: %s" % exc)
 
 
 def _level():

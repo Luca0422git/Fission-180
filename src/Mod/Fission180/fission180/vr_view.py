@@ -62,8 +62,8 @@ import time
 
 import FreeCADGui as Gui
 
-from . import log, warn
-from . import vr_app_core, vr_home_core, vr_input, vr_look, vr_scene, vr_settings, vr_settings_core
+from . import busy, log, warn
+from . import vr_app_core, vr_home_core, vr_input, vr_look, vr_scene, vr_settings, vr_settings_core, vr_speed
 from . import vr_math as m
 from .compat import QtCore, QtWidgets
 
@@ -119,6 +119,9 @@ STATE = {
     "showing": False,  # show_now() is drawing a frame
     "shown_now": 0,  # frames show_now() showed (tests)
     "begun": None,  # the frame the module has begun and not ended yet (_Begun), or None
+    "speed": None,  # how fast the Quest runs (vr_speed.Speed)
+    "keep": False,  # the picture is to be kept moving while Fission computes (as the module was told)
+    "hold": False,  # the module's second thread uses this same OpenGL context (a PC): _call takes turns
 }
 
 
@@ -164,9 +167,11 @@ def context():
 class _Context:
     """VR's own OpenGL context, in the 3D views' share group (FreeCAD shares its GL contexts:
     Qt::AA_ShareOpenGLContexts), on an offscreen surface. Not the 3D view's own context: VR
-    never disturbs how the 3D view draws, needs nothing of its widget (PySide may hold that one
-    as a plain QWidget), and could later run on its own thread. OpenXR takes this context
-    (Windows: its HDC / HGLRC; Linux: GLX)."""
+    never disturbs how the 3D view draws, and needs nothing of its widget (PySide may hold that
+    one as a plain QWidget). OpenXR takes this context (Windows: its HDC / HGLRC; Linux: GLX).
+
+    While STATE["hold"] (a PC with the picture kept moving) the module's second thread uses this
+    context too: makeCurrent() takes the turn first, doneCurrent() gives it back (always call it)."""
 
     def __init__(self):
         from PySide6 import QtGui
@@ -184,15 +189,28 @@ class _Context:
         self.surface.create()
         self.shared = share is not None and self.context.shareContext() is not None
         self._current = QtGui.QOpenGLContext.currentContext
+        self.held = None  # the VR module whose turn makeCurrent() took
 
     def makeCurrent(self):
+        if self.held is None and STATE["hold"] and STATE["xr"] is not None:
+            STATE["xr"].hold()  # (the second thread has left the context then)
+            self.held = STATE["xr"]
         if self._current() is self.context:  # (still current: from wait() to render(), _call)
             return
         if not self.context.makeCurrent(self.surface):
+            self._let_go()
             raise RuntimeError("could not make VR's OpenGL context current")
 
     def doneCurrent(self):
-        self.context.doneCurrent()
+        try:
+            self.context.doneCurrent()
+        finally:
+            self._let_go()
+
+    def _let_go(self):
+        xr, self.held = self.held, None
+        if xr is not None:
+            xr.let_go()
 
     def destroy(self):
         try:
@@ -220,20 +238,56 @@ def _call(name, *args):
     wait() that began a frame it stays current until that frame's render() (one switch a frame
     instead of two: the app's part of the frame draws no OpenGL of its own); whatever makes
     another context current meanwhile (a desktop 3D view drawing) just costs one switch back
-    then, as every call did before."""
+    then, as every call did before.
+
+    STATE["hold"] (a PC with the picture kept moving while Fission computes): the module's second
+    thread uses this same context whenever no call comes for a while. So a call that draws takes the
+    turn with the context (_Context.makeCurrent) and never leaves it current between two calls; the
+    others use no OpenGL and leave it alone. On the Quest the module has a context of its own and
+    takes the turns by itself."""
     xr, gl = STATE["xr"], STATE["gl"]
     if xr is None:
         return None
+    hold = STATE["hold"] and gl is not None
+    if hold and name not in DRAWING_CALLS:
+        return getattr(xr, name)(*args)
+    keep = False
     if gl is not None:
         gl.makeCurrent()
-    keep = False
     try:
         result = getattr(xr, name)(*args)
-        keep = name == "wait" and _frame_begun(result)
+        keep = not hold and name == "wait" and _frame_begun(result)
         return result
     finally:
         if gl is not None and not keep:
             gl.doneCurrent()
+
+
+DRAWING_CALLS = ("start", "wait", "render", "stop", "snapshot")  # the module's calls that use OpenGL
+
+
+def _keep_moving(xr, on, marker):
+    """Tells the module whether its second thread keeps the picture moving while Fission computes
+    (before start(), or while VR runs). An older module, or a pretend one, cannot."""
+    tell = getattr(xr, "keep_moving", None)
+    STATE["keep"] = bool(on) and callable(tell)
+    if callable(tell):
+        tell(bool(on), str(marker))
+    _follow_keeping(xr)
+
+
+def _follow_keeping(xr):
+    """Whether _call takes turns with the module's second thread. Before VR runs: yes, when it is to
+    keep the picture moving (keeping() says nothing yet)."""
+    said = getattr(xr, "keeping", dict)() if STATE["keep"] else {}
+    STATE["hold"] = bool(STATE["keep"] and callable(getattr(xr, "hold", None))
+                         and said.get("on", True) and said.get("hold", True))
+
+
+def _module_said(message):
+    """What the module says with a frame while VR goes on (the picture is not kept moving, why)."""
+    if message:
+        log("VR: %s" % message)
 
 
 def _frame_begun(waited):
@@ -425,6 +479,11 @@ class Context:
         return vr_settings_core.passthrough_available(self.info)
 
     @property
+    def can_keep_moving(self):
+        """The VR module can keep the picture moving while Fission computes (the VR page offers it)."""
+        return callable(getattr(STATE["xr"], "keep_moving", None))
+
+    @property
     def layers(self):
         """The layers still on, in order."""
         return [slot.layer for slot in self.slots if slot.on]
@@ -520,7 +579,26 @@ class Context:
         except Exception as exc:
             self.once("follow headset", "VR: what the headset offers: %s" % exc)
 
+    def follow_keep_moving(self):
+        """The VR page's "Keep the picture moving while Fission computes" changed: off at once; on at
+        once when VR was started with it, else from the next start of VR (said on the message line)."""
+        xr, on = STATE["xr"], bool(vr_settings.keep_moving())
+        if xr is None or not self.can_keep_moving or on == STATE["keep"]:
+            return
+        _keep_moving(xr, on, vr_settings.keep_moving_marker() if on else "")
+        if on and not (xr.keeping() or {}).get("on"):
+            log("VR: %s" % vr_settings_core.KEEP_MOVING_NEXT)
+            from . import vr_messages
+
+            vr_messages.say(vr_settings_core.KEEP_MOVING_NEXT)
+        else:
+            log("VR: the picture is %s while Fission computes" % ("kept moving" if on else "not kept moving"))
+
     def apply_settings(self):
+        try:
+            self.follow_keep_moving()
+        except Exception as exc:
+            self.once("keep moving", "VR: keeping the picture moving: %s" % exc)
         try:
             self.keying = bool(vr_settings.keying())
             key = vr_settings.background_rgb()
@@ -743,8 +821,10 @@ def _tick():
     try:
         if begun:
             STATE["frames"] += 1
+            STATE["speed"].frame()
             _status(ctx)
             ctx.follow_headset()
+            _module_said(message if alive else "")
         elif alive and timer.interval() != IDLE_MS:  # no frame yet (the headset wakes up)
             timer.setInterval(IDLE_MS)
     except Exception as exc:
@@ -791,6 +871,8 @@ def show_now(prepare=None):
         if begun:
             STATE["frames"] += 1
             STATE["shown_now"] += 1
+        if alive:
+            _module_said(message)
         if not alive:
             log("VR ended: %s" % (message or "the headset left"))
             ctx.closing = True  # (the timer's next frame ends VR)
@@ -1044,19 +1126,22 @@ def start(view=None):
         room = vr_room.Room(view)
         ctx = Context(view, room, xr)
         STATE["xr"], STATE["gl"] = xr, gl
+        keep, marker, crashed = vr_settings.keep_moving_start()
+        _keep_moving(xr, keep, marker)
         cache = _cache_context()
         try:
             ok, message = _call("start", int(room.root.this), cache, float(vr_settings.resolution_scale()))
         except Exception as exc:
             ok, message = False, str(exc)
         if not ok:
-            STATE["xr"] = STATE["gl"] = None
+            STATE.update(xr=None, gl=None, keep=False, hold=False)
             room.close()
             gl.destroy()
             # (EMPTY_START: the Quest itself, which reads the module's own words: quest_android_core)
             _tell("VR did not start: %s" % (message if EMPTY_START else vr_app_core.start_problem(message)))
             return False
         log("VR: %s" % message)
+        _follow_keeping(xr)
         try:
             ctx.info = dict(_call("info") or {})
         except Exception as exc:
@@ -1077,11 +1162,21 @@ def start(view=None):
         except Exception as exc:
             warn("VR: %s" % exc)
         _hook_quit()
+        STATE["speed"] = vr_speed.Speed(xr)
+        STATE["speed"].start()
+        busy.TELL.append(STATE["speed"].working)
+        if busy.jobs():
+            STATE["speed"].working(True)
         timer = QtCore.QTimer()
         timer.setInterval(0)  # every frame waits in wait() for the headset's timing
         timer.timeout.connect(_tick)
         STATE["timer"] = timer
         timer.start()
+        if crashed:
+            log("VR: %s" % vr_settings_core.KEEP_MOVING_CRASHED)
+            from . import vr_messages, vr_messages_core
+
+            vr_messages.say(vr_settings_core.KEEP_MOVING_CRASHED, vr_messages_core.WARNING)
         _changed()
         return True
     except Exception as exc:
@@ -1179,6 +1274,9 @@ def stop(now=False):
         vr_grid.leave()  # (an open sketch's grid and axis lines are the desktop's again)
     except Exception:
         pass
+    speed, STATE["speed"] = STATE.get("speed"), None
+    if speed is not None:
+        busy.TELL.remove(speed.working)
     xr = STATE.get("xr")
     if xr is not None:
         try:
@@ -1188,7 +1286,7 @@ def stop(now=False):
             warn("VR: stop: %s" % exc)
     gl = STATE.get("gl")
     STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0, before_home=None,
-                 begun=None)
+                 begun=None, keep=False, hold=False)
     vr_scene.close()  # (before the room it hangs its nodes in; it never raises)
     vr_input.FIT = (0.0, 0.0, 0.0)  # (where the controllers sit: set again from the runtime at the next start)
     if STATE.get("watched") is not None:  # (no freeze watch without VR)

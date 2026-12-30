@@ -274,12 +274,25 @@ def e_off():
     h.check("E and on again", origin_marker.wanted())
 
 
+def has_markers():
+    """A new joint gets its markers a turn after it was computed (joints_ui.Watch)."""
+    return all(joint.ViewObject.Proxy is not None for joint in S["joints"])
+
+
+def f_second():
+    S["look"] = made()[0].look
+    S["first"], S["node"] = App.ActiveDocument.Name, int(S["look"].node.this)
+    build("Second")
+
+
+f_second.done = has_markers
+f_second.done_what = "the new joints' markers"
+
+
 def f_two():
     from fission180 import origin_marker
 
-    first = made()[0].look
-    S["first"], S["node"] = App.ActiveDocument.Name, int(first.node.this)
-    build("Second")
+    first = S.pop("look")
     h.check("F a second design's origins draw the same nodes", all(one.look is first for one in made())
             and int(made()[0].kept.getChild(0).this) == S["node"], len(origin_marker._SHARED))
     same("F the second design")
@@ -314,12 +327,28 @@ f_other.done = nothing_kept
 f_other.done_what = "what the origins drew to be let go of with the last design"
 
 
-def f_again():
+def f_third():
     build("Third")
+
+
+f_third.done = has_markers
+f_third.done_what = "the new joints' markers"
+
+
+def f_again():
     same("F a design made after all were closed")
 
 
 def g_saved():
+    from fission180 import commands
+
+    S["told"], real = [], commands.tell
+
+    def tell(msg):
+        S["told"].append(msg)
+        real(msg)
+
+    commands.tell = tell
     h.view().viewFront()
     camera = h.view().getCameraNode()
     camera.orientation.setValue(0.4, 0.2, 0.1, 0.9)
@@ -331,8 +360,16 @@ def g_saved():
     App.openDocument(path)
 
 
-g_saved.done = lambda: App.ActiveDocument is not None and h.view() is not None and App.ActiveDocument.FileName.endswith("origins.FCStd")
-g_saved.done_what = "the design to be open again"
+def g_open():
+    """The design is open again, and the message of its save was said: it comes when the version is stored, by a
+    thread, on a busy machine after the opening, and then lay over the view in the picture."""
+    doc = App.ActiveDocument
+    there = doc is not None and h.view() is not None and doc.FileName.endswith("origins.FCStd")
+    return there and any("origins" in msg for msg in S["told"])
+
+
+g_saved.done = g_open
+g_saved.done_what = "the design to be open again and its save to be told"
 
 
 def g_quiet():
@@ -359,5 +396,8 @@ def g_opened():
         S["as_saved"].save(os.path.join(h.OUT_DIR, "origins-saved.png"))
 
 
-h.run("joint_origins", [build, a_looks, a_more, b_near, b_selected, b_lit, b_chosen, c_found, d_kept, e_off, f_two,
-                        f_one_closed, f_other, f_again, g_saved, g_quiet, g_opened], paced_by="state")
+build.done = has_markers
+build.done_what = "the joints' markers"
+
+h.run("joint_origins", [build, a_looks, a_more, b_near, b_selected, b_lit, b_chosen, c_found, d_kept, e_off, f_second,
+                        f_two, f_one_closed, f_other, f_third, f_again, g_saved, g_quiet, g_opened], paced_by="state")

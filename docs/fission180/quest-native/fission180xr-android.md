@@ -409,9 +409,8 @@ is linked on Android too, so NEEDED says `libpython3.11.so`.
 - **The RGBA8 fallback's colours** (2.5 step 3): by the OpenXR specification the runtime reads a
   non-sRGB picture as linear, so Coin's display colours in RGBA8 may show lighter than in sRGB with the
   encoding off. The PC has the same fallback (it is only used when a runtime offers no sRGB format).
-- The Quest-only `XR_KHR_android_thread_settings` (telling the runtime which thread draws) was left out:
-  Fission's drawing thread is also Qt's and Python's main thread, and what the runtime's priority change
-  does to it can only be judged on the headset (W7).
+- ~~The Quest-only `XR_KHR_android_thread_settings` (telling the runtime which thread draws) was left out.~~
+  In since 0.1.0-beta.7.1, with the headset's speed levels: section 10.
 
 ## 9. The verifier's findings (2026-12-14) and what was done
 
@@ -422,3 +421,107 @@ is linked on Android too, so NEEDED says `libpython3.11.so`.
 | An odd format list left `formats[0]`: sRGB without write control (washed out, `GL_INVALID_ENUM`) or a depth format | `xr_format.h`: sRGB only with write control, else RGBA8 / RGB10_A2, else sRGB with the encoding on (no disable call), else VR does not start; logged with `[Fission 180]` and named in the start message (2.5 step 3) | `tests/test_xr_format.cpp`: 9 PASS |
 | Section 7: the one-state rule was worded as "before VR starts" only | Section 7 (and 2.3, "In plain words"): any Coin drawing through gl4es in another context at any time, before, during or after VR | this document |
 | Build against the prefix's Python, gl4es and Coin; gate; PC unchanged | built and gated against the prefix (section 4); PC: preprocessed source and stripped objects identical, `xr_check.sh` passed (section 3) | sections 3, 4, 5 |
+
+## 10. How fast the headset runs Fission (2026-12-29)
+
+Before, Fission asked the Quest for nothing: it ran at the levels an app gets that says nothing, and
+the runtime did not know which of its threads the pictures wait for. The module now offers two calls
+(`Fission180XR.performance`, `Fission180XR.declare_thread`; both False on the PC), and Python decides
+(`fission180/vr_speed.py`), so a patch release can change the choice without a new build:
+
+| What | When | How |
+|-|-|-|
+| the thread that draws (Qt's and Python's own) is "main" and "renderer" | VR starts | `XR_KHR_android_thread_settings` |
+| the processor at the level it can hold (`SUSTAINED_HIGH`) | VR starts | `XR_EXT_performance_settings` |
+| the processor faster still (`BOOST`) | while Fission computes (`busy.py`), and 0.6 s after | the same |
+| one processor level more, one of the graphics chip less (Quest 3, 3S) | always | the manifest: `com.oculus.trade_cpu_for_gpu_amount` -1 |
+
+What was asked is told again whenever the headset begins the session anew (put back on, back from
+Meta's menu). The start message says whether the runtime has both ("speed levels", "thread kinds").
+
+Where the numbers come from: Meta's pages "CPU and GPU levels" and "Boosting CPU and GPU levels", read
+through a web search's excerpts only (Meta's site cannot be reached from here): Quest 3 and 3S level 4
+is 1.92 GHz, 5 is 2.05 GHz, 6 is 2.36 GHz; a boost lasts at most 45 seconds and a fifth of the time, and
+is refused when the headset is hot or saves its battery. Dual-core mode (`com.oculus.dualcorecpuset`)
+is for the Quest 2 and Pro only and takes cores away: not used, FreeCAD meshes on several.
+
+**Not measured**: none of this can be tried without a headset. What to look at there: the seconds a big
+design takes to open and to recompute, the late pictures of the status line with a long menu open, the
+heat after half an hour.
+
+## 11. The picture kept moving while Fission computes (2026-12-29)
+
+Fission's Python, Qt and VR share one thread. While it computed, nobody sent the headset pictures: the
+last one stood still and turned with the head, which makes people feel sick. Now the module has a
+second thread (`Fission180VR`) that sleeps and takes over when Fission's thread stays away.
+
+**What it does.** Every call into the module is a turn (`xr_turn.h`). When none has come for about three
+headset frames (40 to 100 ms; longer for a Fission that is always slow), the thread takes the turn, ends a
+frame Fission had begun, and shows the last picture from where the head is now, at the headset's own
+rate. The next call of Fission's gets the turn back after one frame at most. The thread also answers the
+headset taken off, put on again and Quit, so `STOPPING` no longer waits for Fission (or for Qt's timers,
+section 6). It has no Python, no Coin and no gl4es: it draws with the real OpenGL ES 3 only.
+
+**How the picture stays right.** The picture's depth is kept too (a depth texture per eye in place of the
+depth buffer), so the picture is a surface in the room, not a card (`xr_still.cpp`, `xr_still_math.h`):
+cells of 8 x 8 pixels, split where the distance jumps; behind an edge comes what was seen beside it,
+beyond the picture's rim its last colours, blurred and dimmed (with passthrough: the room). Panels,
+handles and the design are told apart by their depth bands (`vr_room_core.UI_DEPTH`,
+`vr_scene_core.ON_TOP_RANGE`; a unit test holds the numbers together). After half a second a small ring
+turns quietly below the middle of the view.
+
+**OpenGL.** OpenXR wants its pictures drawn in the context the session was made with, and a context is
+current in one thread at a time: it is handed over with the turn. On the Quest it is the module's own
+(2.3): nothing else can take it. On a PC it is Python's: `vr_view._call` takes the turn first (`hold()`,
+`let_go()`) and never leaves the context current between two calls. Every OpenGL state the thread touches
+is put back (`Gl3::StateKeeper`).
+
+**A frame that was taken.** `render()` of a frame the thread has ended begins a fresh one and shows
+Python's room in it: a Fission that is always slower than the thread's patience still shows what is new.
+
+**When it goes wrong.** Any failure ends the thread's work for this session, with one log line ("the
+picture is not kept moving while Fission computes: ..."); VR goes on as it was before. A crash cannot be
+caught: a small file (`vr-keep-moving-tried` in Fission's settings folder) is there while it is tried
+for the first time after a start. Found at the next start, it stays off for that version, and VR says so
+once. The switch is on the VR page (≡ > VR): on by default on the Quest, off on a PC (Virtual Desktop
+and SteamVR turn the picture themselves).
+
+**While the thread has the turn, what the code does when** (read again 2026-12-29; `xr_view.cpp`,
+`keepOneFrame`, `handleEvents`):
+
+| moment | what happens |
+|-|-|
+| the headset is taken off | the thread ends its frame, hears `STOPPING` before the next one, ends the session at once and pauses passthrough; then it only asks for events, 10 times a second, and draws nothing |
+| it is put on again | the thread hears `READY`, begins the session, tells the speed levels and thread kinds again and goes on with the kept picture; Fission's next call gets the turn as always |
+| the system menu is opened | the session stays running (`VISIBLE`): the kept picture goes on under the menu; where the runtime says "do not draw" (`shouldRender` false) frames without pictures are sent |
+| Fission is left and come back to | as taken off and put on; a paused Fission that calls nothing any more is looked after by the thread too, after half a second |
+| Quit from the menu (`EXITING`) | the thread stops; Fission's next call, `wait()` or `render()`, says that VR ended and `exit_asked()` that it was Quit, so Quest mode saves and ends. That call comes only when the computation is over: if the Quest ends the app before, the recovery copy is what is left |
+| VR is ended in Fission | `stop()` waits for the thread's frame (one at most), the thread puts OpenGL's state back and lets go of the context, then the session is destroyed |
+| the battery saver | nothing of its own: the thread sends a frame when `xrWaitFrame` says so, so a lower rate is kept to, and its patience (three frames) grows with the frame's length; the runtime's messages about speed levels are not read |
+| `xrWaitFrame`, `xrEndFrame` or a picture is refused | the thread stops for this session, a begun frame is ended with the last picture, one log line; VR goes on without it. If the fault stays, Fission's own next call meets it and ends VR with a message |
+| `xrBeginFrame` is refused | VR ends with a message at Fission's next call, whoever had the turn: after a frame that was waited for and not begun the next `xrWaitFrame` may never return |
+| the session or the runtime is lost | the event (`LOSS_PENDING`) stops the thread, and Fission's next call ends VR with a message; a call that answers `XR_ERROR_SESSION_LOST` first counts as refused, as above |
+
+Only the headset shows how long the Quest waits after Quit, and whether `xrWaitFrame` holds a thread
+back while the headset is off.
+
+**What it costs** (the Quest's pictures at 1680 x 1760, 72 a second; computed, not measured):
+
+| | |
+|-|-|
+| memory, always | 24 MB: two depth textures |
+| memory, while it shows pictures and 5 s after | 40 MB more: copies of the two pictures, one depth buffer, the surfaces |
+| the depth written to memory | at most 1.7 GB/s (24 MB a picture), less with the chip's compression: 2 to 3 % of what the Quest 3's memory can carry, an estimated 0.2 to 0.3 ms of the graphics chip per picture |
+| processor, while nothing computes | one lock per call; the thread sleeps |
+
+**What still stands still**: the picture while Coin draws in `render()` (the first drawing after a big
+recompute), because Coin has the context then.
+
+**Checks**: `tools/fission180/xr_check.sh` stages 1 and 3c: `tests/test_xr_turn.cpp` (also under
+ThreadSanitizer), `tests/test_xr_still.cpp`, `tests/still_check.cpp` (the kept picture against a made-up
+room's true one, OpenGL ES 3), `tests/keeper_check.cpp` (Monado: every frame the thread submits),
+`Fission180Tests/gui/vr_keep_gui.py` (the whole app).
+
+**To look at on the headset**: a long recompute with the head moving (calm? the edges of the view? the
+ring?), passthrough during it, the headset taken off during it, the late pictures of the status line
+with the switch on and off ("N moved on while Fission computed"), logcat for "not kept moving".

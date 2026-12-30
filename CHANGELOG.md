@@ -8,25 +8,133 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
-## 0.1.0-beta.7.0.7
+## 0.1.0-beta.7.1.2
+
+**Big designs, seventh round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **After a big design is opened**, the window no longer stops for up to a second while the timeline, the seam lines and your own materials are made ready.
+- **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
+  that change a jointed body also compute its joints fewer times.
+- **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
+- **Changing a value of a Code part through the AI** takes half as long.
+
+### Fixed
+
+- **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
+- **After Cancel, a joint again finds its face or corner** when the part changes later.
+- **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
+  word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
+  the surface it has until you edit it and press OK.
+- **Shell:** when a change before it breaks its walls, the step is red in the timeline and says what to do. It could stay broken without a word.
+- **Configurations and Change Parameters** no longer take a surface for a solid that is empty.
+
+## 0.1.0-beta.7.1.1
 
 **Big designs, sixth round.** Only Fission 180's own files changed.
 
 ### Fixed: slow in a big design
 
-- **Undo and Redo after you changed a sketch and closed it** build only what is made from areas that really changed. In a big design each one takes less
-  than a second now, where it took nine to eleven.
-- **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that takes about
-  a second now, where it took eight.
-- **Typing a number** in Revolve, Sweep, Loft, Pipe, Box, Cylinder, Sphere, Torus, Coil and Gear no longer holds up the window while Fission looks at the
-  bodies around the new shape.
-- **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
-- **OK of a late step** is a little quicker in a big design.
+- **Draft:** while a long draft is being worked out, the view keeps turning, and you can type another angle, press OK or Cancel at any time.
+- **OK of Fillet in a big sketch** solves the sketch once instead of five times.
+- **The safety copy of a big design** is written when nobody minds: right after work you waited for, or while another program is in front. It used to
+  come two and a half seconds after your last move, which is just when you go on.
+- **Finish Sketch and Undo** no longer build steps again because of a rounding in the last digit of the areas they are made from.
+- **Looking at a Rigid Group** no longer builds its hidden locks again.
+- **Typing a number in Extrude, Revolve, Sweep or Loft** no longer freezes the window as long while the bodies in their way are worked out.
+- **Undo and Redo inside a big sketch** answer sooner: the curve goes first, what depends on it follows.
+- **Offset in a big sketch** finishes sooner.
+- **The first Create Sketch in a big design** no longer waits for the sizes of all bodies: they are read after opening, while nobody waits.
+- **Change Parameters** opens about a third faster in a big design.
+- **Combine with the bodies picked first:** the dialog opens at once, also in a big design; the preview follows a moment later.
+- **In VR, closing the first sketch in a big design** no longer makes the picture jerk.
 
 ### Fixed
 
+- **Draft of walls that cross**, or stand beside a curved wall that is not drafted, is made right in more parts where it was refused.
+- **Join on a part of another component** gives the same result whichever operation you picked before, and the dialog now says which component to
+  activate to join to it.
+- **Undo after a step got another sketch area** builds the step again where it has to. In rare cases it was left as it was.
+- **Updating** no longer leaves a copy of every version you ever had: the last two are kept. After an update that needs administrator rights, Fission starts
+  again sooner.
+- **The temporary folders of a run that crashed** are taken away after a week. Work that is saved nowhere else is never touched.
+
+## 0.1.0-beta.7.1
+
+**A faster engine.** This time the compiled part underneath, FreeCAD itself, was made quicker as well: what could not be reached with the small updates.
+
+### Fixed: slow in big designs
+
+- **A pause of several seconds every 15 minutes** in a big design you had changed is gone. FreeCAD wrote a safety copy of its own each time, beside
+  Fission 180's, and the window stood still for it.
+- **Undo and Redo after you changed a sketch and closed it** build only what is made from areas that really changed. In a big design that can take about
+  a second now, where each one took nine to eleven, but not every time yet.
+- **Redo of a change in a sketch** no longer builds the whole design again when the areas the steps on it are made from are the same: under a second
+  in a big design, where it could take more than nine.
+- **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that can take about
+  a second now, where it took eight, but not every time yet. Also after drawing from another part's edge, along an existing line, or in a sketch with a line through a circle.
+- **Typing a number** in Revolve, Sweep, Loft, Pipe, Box, Cylinder, Sphere, Torus, Coil and Gear no longer holds up the window while Fission looks at the
+  bodies around the new shape.
+- **Typing a number in Hole** no longer holds up the window while the other bodies the hole goes through are worked out. The hole itself changes first.
+- **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
+- **OK of a late step** is a little quicker in a big design.
+- **Computing** a big design again takes a few seconds less: a shape is no longer kept and turned into triangles twice, and what is asked at every
+  step is asked once.
+- **Opening** a big design shows it a few seconds sooner: what still has to be computed, and the names of the sizes, come after the first picture. It also
+  needs less memory: a body and its last step are one shape again, and hidden sketches are drawn when you show them.
+- **Moving the mouse** over a very big design costs about half the work it did.
+- **Turning a design with many hidden steps** costs less: what is hidden is no longer walked through for every picture.
+- **Paste New** computes most steps of the copy no longer again: a small component takes about half the time, a very big one about a quarter less.
+- **Sketches with hundreds of lines** are solved up to five times as fast.
+- **Drawings:** a sheet with many edges is laid out and drawn sooner. Lines added by a command or a program are drawn alone, not the whole
+  view again for each.
+- **A large drawing sheet** follows the mouse and is painted more than twice as fast. Printing it or saving it as a PDF or SVG file no longer computes
+  every view again: a PDF of four views with 1,300 holes took 13 seconds of work, now 2.
+- **Copies of a part** are no longer turned into triangles once more after each change.
+- **Generative Design and Shape Optimization** check a grown part about four times faster, with the same results, and the window no longer stands still
+  for half a minute meanwhile. Making the editable form of an outcome no longer stops the window either.
+- **While an AI app measures a big design** the window keeps answering and Stop works. Asking for the same section again is answered at once.
+- Buttons and menus are no longer checked again and again while a design is being computed.
+
+### Fixed: Fission 180 closed by itself, or stood still for good
+
+- **On Linux and in the headset** some steps closed the whole program because the geometry engine crashed, such as a fillet exactly as big as the round
+  end it lies on, and some drafts. Now the step fails, says so, and you can change it. (On Windows such a step already ended as an error.)
+- **Draft** no longer freezes the program for good where round walls meet each other, such as on a rod with a second rod cut out of its side, where a
+  round wall is cut off straight through its middle, or where an edge would shrink to nothing. It comes back with a result, or says that it cannot be
+  built.
+- **A slip in a script**, yours or an AI app's, no longer closes the whole program: `Part.Shape(None)` is an error message now.
+
+### Fixed
+
+- **A design brought back after a crash** stays marked as not saved until you save it. In a design where a step's link to a sketch area had to be found
+  again, Fission took it for saved: closing it asked nothing, and deleted the safety copy too.
+- **A named view, a new Front or a name** set while a sketch was open is no longer lost: when you finished the sketch without changing it, Fission took
+  the whole design for saved, and closed it without a question.
+- **A change made while a save is running**, by an AI app for example, still counts as unsaved when that save fails.
+- **A fillet or a sketch put on a brand-new edge or face** no longer loses it when an earlier step is changed.
+- **A fillet or chamfer that does not fit** no longer damages the step before it, wherever it is tried: also in a design made with FreeCAD's own steps.
+- **Draft is right at once** in a body whose first sketch does not lie on the XY plane itself. Its first computing could fail, or tilt the walls about a
+  wrong height without saying so. If you have such a design, run Compute All once: a draft that was saved wrong becomes right.
+- **Draft on curved walls** (splines, ellipses) could leave a wall upright and still report success. Now it drafts such parts correctly, or says that it
+  cannot.
+- **Clearing the picked face in Hole** right after the dialog opened no longer leaves the hole in the preview of a design with many bodies.
 - **Pasting or inserting a component that has a colour** is one step to undo again, not two.
 - **A drawing's tab** keeps its sheet's name after Save As or the first Save. With two sheets open, Fission could show the wrong one.
+- **Export and 3D Print** now say which body and where when the triangles of a solid keep a small gap, so you can choose a finer refinement.
+  Export Configurations names the configuration too.
+- **The frames of a drawing's views** come back when a file could not be written. They were gone until the design was opened again.
+- **Toggle Frames** on a drawing sheet without a template no longer closes Fission.
+
+### On the Quest
+
+- **The picture keeps moving while Fission computes.** It used to stop, and turn along with your head. Now the last picture is shown in 3D from where
+  your head is until Fission is ready; buttons and the controllers wait that long. "Keep the picture moving while Fission computes" in the VR settings
+  turns it off. This could not be tried on a real Quest before the release: please say how it feels.
+- **A sketch with many dimensions** gives the graphics chip less to do in every picture.
+- **The headset is asked for more processor speed**, and for its fastest while Fission computes. Until now Fission left it to the
+  headset. The battery may empty somewhat sooner. This could not be measured without a Quest: please say whether it feels smoother.
 
 ## 0.1.0-beta.7.0.6
 

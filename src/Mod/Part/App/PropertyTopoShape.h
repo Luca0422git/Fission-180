@@ -61,6 +61,16 @@ public:
     const TopoDS_Shape& getValue() const;
     const TopoShape& getShape() const;
     const Data::ComplexGeoData* getComplexData() const override;
+    /** FISSION180: for a shape just read from a file that is a copy of `source` (core-patches.md #49).
+     * Uses the faces, edges and corners of `source` from now on, when the two are the same shape
+     * (Part::isSameShape); element names, placement and the rest stay. The value does not change,
+     * so nobody is told. Returns whether the two share their shape now.
+     */
+    bool shareShapeOf(const PropertyPartShape& source);
+    /** FISSION180: the names of the faces, edges and corners of this shape are those of `named` from now on,
+     * which is the same shape (core-patches.md #53). The value does not change, so nobody is told.
+     */
+    void takeNames(const TopoShape& named);
     //@}
 
     /** @name Modification */

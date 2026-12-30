@@ -1048,7 +1048,7 @@ def _write_design(doc, path=None, note=None):
                 base=locations_ui.base_of(doc),
             )
         except Exception:
-            set_modified(doc, changed)
+            set_modified(doc, changed or is_modified(doc))  # (changed meanwhile, by an AI: that is not saved either)
             _save_broke_off(doc, target)
             raise
     # changed while the save was copied to a slow drive (by an AI, say: a person cannot, the

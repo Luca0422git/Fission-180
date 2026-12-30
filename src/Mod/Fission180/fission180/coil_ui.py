@@ -16,7 +16,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import change_log, coil, components, extrude_bodies, primitive_bodies, primitives, warn
+from . import bodies, change_log, coil, components, extrude_bodies, primitive_bodies, primitives, warn
 from . import design_units
 from .compat import QtCore, QtWidgets
 from .primitives_ui import POSITION_LABELS, PlacedPanel, combo, safe, set_combo, start
@@ -111,7 +111,11 @@ class CoilPanel(PlacedPanel):
             return
         _operation, into, joinable = found
         older = lambda found: sorted(found, key=lambda b: b.ID)  # noqa: E731
-        self.bodies_row.set_way(older(into), older(joinable))
+        self.bodies_row.set_way(older(into), older(joinable), meets=self._meets)
+
+    def _meets(self, body):
+        shape = None if bodies.solid_hidden(body) else extrude_bodies.before_shape(body, self.target)
+        return shape is not None and bool(shape.Solids) and coil.meets(shape, self.ref, self.options)
 
     # -- form -----------------------------------------------------------------------------------------
     def _build_fields(self, form):

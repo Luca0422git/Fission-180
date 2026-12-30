@@ -465,6 +465,9 @@ void ViewProviderPage::setTemplateMarkers(bool state) const
 {
     App::DocumentObject* templateFeat = nullptr;
     templateFeat = getDrawPage()->Template.getValue();
+    if (!templateFeat) {  // FISSION180: a page may have none (core-patches.md #65)
+        return;
+    }
     Gui::Document* guiDoc = Gui::Application::Instance->getDocument(templateFeat->getDocument());
     Gui::ViewProvider* vp = guiDoc->getViewProvider(templateFeat);
     auto* vpt = freecad_cast<ViewProviderTemplate*>(vp);

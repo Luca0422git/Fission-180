@@ -316,6 +316,10 @@ StringIDRef StringHasher::getID(const Data::MappedName& name, const QVector<Stri
             QByteArray::fromRawData(indexed.getType(), static_cast<int>(strlen(indexed.getType())));
     }
     else {
+        // FISSION180: IndexedName() keeps the number at the end of a text it does not take ("g1v2",
+        // "#24c8f"), and the first time a name was made here it came back with that number, any later
+        // time without (docs/fission180/core-patches.md #54)
+        indexed = Data::IndexedName();
         // Store the entire name in _data, but temporarily reuse the existing memory
         tempID._data = name.dataBytes();
     }

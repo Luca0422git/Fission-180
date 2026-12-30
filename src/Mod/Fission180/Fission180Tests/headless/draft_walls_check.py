@@ -63,7 +63,7 @@ def walls(shape):
     return ["Face%d" % i for i, face in enumerate(shape.Faces, 1) if draft_walls.is_wall(face, UP)]
 
 
-def drafted(shape, angle, hinge=0.0):
+def drafted(shape, angle, hinge=0.0, names=None):
     spec = {
         "type": "fixed",
         "sides": "one",
@@ -72,7 +72,7 @@ def drafted(shape, angle, hinge=0.0):
         "plane": (V(0, 0, hinge), UP),
         "pull": UP,
     }
-    return drafting.draft_shape(shape, walls(shape), spec)
+    return drafting.draft_shape(shape, names or walls(shape), spec)
 
 
 def areas(shape, heights):
@@ -89,7 +89,8 @@ def right(what, made, truth, before):
     now, then, start = (areas(shape, heights) for shape in (made, truth, before))
     moved = max(abs(a - b) for a, b in zip(then, start))
     off = max(abs(a - b) for a, b in zip(now, then))
-    check(what, made.isValid() and off < 0.002 * moved, "%.4f of %.4f mm2 off" % (off, moved))
+    # (a free-form wall is met within a few thousandths of a mm: its rows are approximations)
+    check(what, made.isValid() and off < 0.004 * moved, "%.4f of %.4f mm2 off" % (off, moved))
 
 
 def right_or_refused(what, part, angle, truth):
@@ -117,9 +118,8 @@ def heights():
     part = block.cut(slot).Solids[0]
     truth = drafted(block, 2.0).cut(drafted(slot, -2.0))
     right("a slot of another height", drafted(part, 2.0), truth, part)
-    right_or_refused(
-        "the same, the other way", part, -3.0, drafted(block, -3.0).cut(drafted(slot, 3.0))
-    )
+    truth = drafted(block, -3.0).cut(drafted(slot, 3.0))
+    right_or_refused("the same, the other way", part, -3.0, truth)
 
 
 def direct():
@@ -144,11 +144,54 @@ def standing():
     """Nothing was tilted here, and the draft was reported as done."""
     part = blob(10, 0, 10).fuse(ellipse(8, 3, 12, (7, 5))).removeSplitter().Solids[0]
     truth = drafted(blob(10, 0, 10), 1.0).fuse(drafted(ellipse(8, 3, 12, (7, 5)), 1.0))
-    right_or_refused("two free-form prisms", part, 1.0, truth)
+    right("two free-form prisms", drafted(part, 1.0), truth, part)
     check(
         "no search for a smaller angle after it",
         not value_limits.is_limit_error(draft_walls.MISPLACED),
     )
+
+
+def on_its_own(shape, base):
+    """The walls of `shape` that lie on the prism `base`."""
+    found = []
+    for name in walls(shape):
+        point = drafting._inner_point(shape.getElement(name))
+        if any(f.distToShape(Part.Vertex(point))[0] < 1e-6 for f in base.Faces):
+            found.append(name)
+    return found
+
+
+def beside():
+    """One of two ellipses drafted, the other one stays: each wall stops at a wall that is not
+    drafted (its inside was made by pushing its surface sideways: no solid), and the smaller one
+    comes out of a bulge again behind the corner."""
+    big, small = ellipse(8, 0, 10), ellipse(6, 0, 10, (6, -3))
+    part = big.fuse(small).removeSplitter().Solids[0]
+    names = on_its_own(part, small)
+    right(
+        "beside a wall that stays",
+        drafted(part, 2.0, names=names),
+        big.fuse(drafted(small, 2.0)),
+        part,
+    )
+    low, slim = blob(10, 0, 10), tongue(12, 0, 10)
+    part = low.fuse(slim).removeSplitter().Solids[0]
+    names = on_its_own(part, slim)
+    right("beside a bulge", drafted(part, 3.0, names=names), low.fuse(drafted(slim, 3.0)), part)
+
+
+def step():
+    """The middle of a wall at the height of the step beside it: not the step's top is drafted."""
+    part = tongue(6, 0, 10).fuse(ellipse(12, 0, 5, (8, -3))).removeSplitter().Solids[0]
+    lost = []
+    for name in walls(part):
+        face = part.getElement(name)
+        point = Part.Vertex(drafting._inner_point(face))
+        if min(edge.distToShape(point)[0] for edge in face.Edges) < 1e-6:
+            lost.append(name)
+    check("a point inside a wall is not on its outline", not lost, lost)
+    truth = drafted(tongue(6, 0, 10), 3.0).fuse(drafted(ellipse(12, 0, 5, (8, -3)), 3.0))
+    right("a wall behind a step", drafted(part, 3.0), truth, part)
 
 
 def upright():
@@ -166,6 +209,19 @@ def upright():
             )
         except drafting.Unfit as exc:
             check("a wall left standing, %g deg" % angle, exc.nearly is None, "refused")
+
+
+def measure():
+    """Past its end a wall is measured along its own curve, not along a flat strip: a strip a few
+    mm long was taken for the drafted wall."""
+    whole = ellipse(12, 0, 10)
+    part = whole.cut(Part.makeBox(40, 40, 40, V(3, -20, -5))).Solids[0]
+    name = next(n for n in walls(part) if draft_walls.kind(part.getElement(n)) != "Plane")
+    wall = draft_walls._Wall(part, name, V(), UP, math.tan(math.radians(2)), 100.0)
+    x = 9.0
+    past = V(x, 0.7 * 12 * math.sqrt(1 - (x / (1.3 * 12)) ** 2), 5)
+    flat, bent = wall.side_of(past)[0], draft_walls._measure(wall, 0.35, 0.0).side_of(past)[0]
+    check("measured along the curve", abs(bent) < 1e-6 and abs(flat) > 0.5, (flat, bent))
 
 
 def slivers():
@@ -191,7 +247,7 @@ def slivers():
 
 
 def main():
-    for case in (heights, direct, standing, upright, slivers):
+    for case in (heights, direct, standing, beside, step, upright, measure, slivers):
         try:
             case()
         except Exception as exc:

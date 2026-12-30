@@ -119,9 +119,7 @@ const char* Boolean::opCode() const
 App::DocumentObjectExecReturn* Boolean::execute()
 {
     try {
-#if defined(__GNUC__) && defined(FC_OS_LINUX)
-        Base::SignalException se;
-#endif
+        // FISSION180: without Base::SignalException, which ends the program (core-patches.md #61)
         auto base = Base.getValue();
         auto tool = Tool.getValue();
 

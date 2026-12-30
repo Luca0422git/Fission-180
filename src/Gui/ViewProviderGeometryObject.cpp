@@ -169,18 +169,16 @@ void ViewProviderGeometryObject::attach(App::DocumentObject* pcObj)
 void ViewProviderGeometryObject::updateData(const App::Property* prop)
 {
     if (prop->isDerivedFrom<App::PropertyComplexGeoData>()) {
-        Base::BoundBox3d box = static_cast<const App::PropertyComplexGeoData*>(prop)->getBoundingBox();
-        pcBoundingBox->minBounds.setValue(box.MinX, box.MinY, box.MinZ);
-        pcBoundingBox->maxBounds.setValue(box.MaxX, box.MaxY, box.MaxZ);
+        if (isBoundingBoxNeeded()) {
+            setBoundingBox(static_cast<const App::PropertyComplexGeoData*>(prop));
+        }
     }
     else if (prop->isDerivedFrom<App::PropertyPlacement>()) {
         auto geometry = getObject<App::GeoFeature>();
         if (geometry && prop == &geometry->Placement) {
             const App::PropertyComplexGeoData* data = geometry->getPropertyOfGeometry();
-            if (data) {
-                Base::BoundBox3d box = data->getBoundingBox();
-                pcBoundingBox->minBounds.setValue(box.MinX, box.MinY, box.MinZ);
-                pcBoundingBox->maxBounds.setValue(box.MaxX, box.MaxY, box.MaxZ);
+            if (data && isBoundingBoxNeeded()) {
+                setBoundingBox(data);
             }
         }
     }
@@ -288,6 +286,25 @@ float getBoundBoxFontSize()
 }
 }  // namespace
 
+// FISSION180: the box around an object is measured while it is shown (the property BoundingBox) and when it
+// is turned on. It was measured for every new shape of every object, at opening too, and hardly anybody
+// turns it on (core-patches.md #48)
+bool ViewProviderGeometryObject::isBoundingBoxNeeded() const
+{
+    if (pcBoundSwitch && pcBoundSwitch->whichChild.getValue() == 0) {
+        return true;
+    }
+    auto geometry = getObject<App::GeoFeature>();
+    return !geometry || !geometry->getPropertyOfGeometry();
+}
+
+void ViewProviderGeometryObject::setBoundingBox(const App::PropertyComplexGeoData* data)
+{
+    Base::BoundBox3d box = data->getBoundingBox();
+    pcBoundingBox->minBounds.setValue(box.MinX, box.MinY, box.MinZ);
+    pcBoundingBox->maxBounds.setValue(box.MaxX, box.MaxY, box.MaxZ);
+}
+
 void ViewProviderGeometryObject::showBoundingBox(bool show)
 {
     if (!pcBoundSwitch && show) {
@@ -322,6 +339,12 @@ void ViewProviderGeometryObject::showBoundingBox(bool show)
         pcRoot->addChild(pcBoundSwitch);
     }
 
+    if (show) {
+        auto geometry = getObject<App::GeoFeature>();
+        if (auto data = geometry ? geometry->getPropertyOfGeometry() : nullptr) {
+            setBoundingBox(data);  // FISSION180: core patch #48
+        }
+    }
     if (pcBoundSwitch) {
         pcBoundSwitch->whichChild = (show ? 0 : -1);
     }

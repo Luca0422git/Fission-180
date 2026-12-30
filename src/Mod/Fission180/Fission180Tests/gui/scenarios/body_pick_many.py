@@ -221,16 +221,34 @@ def d_window():
     window_round_all()
 
 
+D = {}  # what D's preview did
+
+
 def d_combine():
+    from fission180 import combine
+
     h.check("D the window selected the three", selected_bodies() == three(), selected_bodies())
+    made, D["shown"] = combine.CombineFeature.execute, []
+
+    def watched(self, obj):
+        D["shown"].append(bool(Gui.Control.activeDialog()))
+        return made(self, obj)
+
+    D["made"], combine.CombineFeature.execute = made, watched
     h.ribbon("Combine")
 
 
 def d_taken():
+    from fission180 import combine
+
+    combine.CombineFeature.execute = D["made"]
     p = panel()
     ok = p is not None and p.title == "Combine"
     h.check("D Combine: B1 is the target", ok and p.options["target"] is body(0), ok and p.options["target"])
     h.check("D B2 and B3 are the tools", ok and p.options["tools"] == three()[1:], ok and p.options["tools"])
+    # (on a big part the preview takes a second: it was computed before the dialog was seen)
+    h.check("D the dialog is there before the Combine is computed", D["shown"][:1] == [True], D["shown"])
+    h.check("D and the preview follows without another click", ok and p.target is not None)
     h.shot("D-combine-three")
     h.press(QtCore.Qt.Key_Escape)
 

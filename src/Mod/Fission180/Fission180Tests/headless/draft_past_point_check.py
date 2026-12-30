@@ -842,7 +842,7 @@ def mend_alone_cases():
     edit's. Ctrl+Z gives the broken step back, and it stays so (nothing is mended while Ctrl+Z
     has stepped back: before, the next recompute mended it again and the edit could not be
     undone); Ctrl+Z again takes the edit back; Ctrl+Y twice gives both back."""
-    from fission180 import drafting
+    from fission180 import drafting, preview
     from fission180.ai.ops.core import Builder
 
     import fission180.ai.ops  # noqa: F401
@@ -909,6 +909,21 @@ def mend_alone_cases():
             new is not None and drafting.is_own(new) and doc.getObject("e1").Length.Value == 5.0,
             "  redo twice: the edit and the mend again",
         )
+        # the base edited in its dialog: the steps after it wait, the Draft too, and OK computes and mends them
+        doc.undo()
+        doc.undo()
+        doc.recompute()
+        preview._HELD[doc.Name] = frozenset(("Draft",))
+        doc.openTransaction("Edit Extrude")
+        doc.getObject("e1").Length = 5.0
+        done = preview.catch_up(doc)
+        doc.commitTransaction()
+        new = doc.getObject("Draft")
+        _say(
+            done and new is not None and drafting.is_own(new) and new.Shape.isValid() and not _failed(new),
+            "the base edited in its dialog: OK mends the Draft",
+        )
+        _say(doc.UndoNames[:1] == ["Edit Extrude"], "  in the undo step of the edit: %s" % doc.UndoNames[:2])
     finally:
         App.closeDocument(doc.Name)
     return True

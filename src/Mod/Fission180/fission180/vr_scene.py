@@ -814,6 +814,12 @@ class Scene:
                 and (number == self._whole
                      or (all(kit.full.getLength() == kit.length for kit in self.kits)
                          and not any(one.moved() for one in self.labels + self.shifts)))):
+            if number == self._found_id:  # (a quiet picture: some more of the design is looked into beforehand)
+                try:
+                    self.finder.know_more(scene)
+                except Exception as exc:  # (then it is looked into when it changes, as before)
+                    self.finder.ahead = False
+                    _once("know more", "looking into the design beforehand: %s" % exc)
             self._whole = number
             return
         self._find(scene)

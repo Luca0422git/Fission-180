@@ -16,6 +16,8 @@ Fission180Tests/unit/test_sketch_solved_freecad.py. Prints "solved OK|BAD <what>
   remembered too.
 6 A dimension that would say a thing twice comes in as a driven one with two solves fewer, and the
   search for what a refused constraint fights ends after a second.
+7 OK of the sketch Fillet in a big sketch: solved once for the corner and once with the radius, not five times,
+  and every curve is where it was with five.
 """
 
 import io
@@ -346,8 +348,104 @@ def section_6():
     App.closeDocument(doc.Name)
 
 
+def _filleted(name, remembered):
+    """(solves, what the sketch is then) for OK of the Fillet tool on two corners of a sketch of 104 lines."""
+    from fission180 import sketch_fillet_tool, sketch_solved
+    from fission180.ai.actions.sketch_actions import _tool
+
+    class Fillet(sketch_fillet_tool.SketchFillet):
+        """(what shows something, left out)"""
+
+        def _calm(self, *_a):
+            pass
+
+        _tell = after_make = stop = say = _enter_step = _merge_twins = _calm
+
+    doc = App.newDocument(name)
+    doc.UndoMode = 1
+    real = sketch_solved.solve
+    try:
+        sk = Counting(rectangles(doc, 26))
+        # (its corner on the origin: a rectangle that is free to slide is put by FreeCAD's solver a
+        # little to the left or to the right, once so and once so, in the same sketch)
+        sk.addConstraint([Sketcher.Constraint("Coincident", 0, 1, -1, 1)])
+        sk.addConstraint([Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 9.7)])
+        real(sk)
+        real(sk)  # (as after a step: the sketch is solved, and nothing changed since)
+        sk.solves = 0
+        corners = [([g, g + 1], [(sk.Geometry[g].EndPoint.x - 3, sk.Geometry[g].EndPoint.y),
+                                 (sk.Geometry[g].EndPoint.x, sk.Geometry[g].EndPoint.y + 3)]) for g in (0, 40)]
+        tool = _tool(Fillet, sk, corners=corners, _make_radius=1.3, radius=1.3)
+        tool.preview = type("Preview", (), {"clear": lambda self: None})()
+        if not remembered:
+            sketch_solved.solve = lambda sketch: sketch.solve()
+        tool.make()
+        arcs = [g for g in sk.Geometry if g.TypeId == "Part::GeomArcOfCircle"]
+        exact = [tuple(p) for g in sk.Geometry if hasattr(g, "StartPoint") for p in (g.StartPoint, g.EndPoint)]
+        return sk.solves, len(arcs), [round(a.Radius, 9) for a in arcs], [sk.DoF, list(sk.ConflictingConstraints), list(sk.RedundantConstraints), said(sk)], exact
+    finally:
+        sketch_solved.solve = real
+        App.closeDocument(doc.Name)
+
+
+def section_7():
+    often, few = _filleted("FilletOften", False), _filleted("FilletFew", True)
+    _print(few[1:3] == (2, [1.3, 1.3]), "7 two corners are round", few[1:3])
+    _print(few[0] <= 2 and few[0] < often[0], "7 solved once or twice", (few[0], often[0]))
+    _print(few[3] == often[3], "7 the same constraints and freedom", (few[3][:3], often[3][:3]))
+    apart = max((abs(a - b) for p, q in zip(few[4], often[4]) for a, b in zip(p, q)), default=0.0)
+    _print(len(few[4]) == len(often[4]) and apart <= 1e-11, "7 every curve at the same place", apart)
+
+
+def _offset(name, remembered):
+    """(solves, writes of all curves, what the sketch is then) of OK of the Offset tool in a sketch of 104 lines."""
+    from fission180 import sketch_helpers, sketch_offset_tool, sketch_solved
+    from fission180.ai.actions.sketch_actions import _tool
+
+    doc = App.newDocument(name)
+    real, unseen = sketch_solved.solve, sketch_helpers.unseen
+    try:
+        sk = Counting(rectangles(doc, 26))
+        real(sk)
+        real(sk)  # (as after a step: the sketch is solved, and nothing changed since)
+        sk.solves = 0
+        tool = _tool(sketch_offset_tool.SketchOffset, sk, curves=[0, 1, 2, 3], _model=None, side=1)
+        tool._pending = (1.0, tool.results(1.0))
+        if not remembered:
+            sketch_solved.solve = lambda sketch: sketch.solve()
+            sketch_helpers.unseen = lambda curve: curve
+        writes, hide = [], sketch_helpers.hide
+
+        def watched(sketch, geos):
+            writes.append(any(sk.GeometryFacadeList[g].GeometryLayerId != sketch_helpers.HIDDEN_LAYER for g in geos))
+            hide(sketch, geos)
+
+        sketch_helpers.hide = watched
+        try:
+            tool.build(False)
+        finally:
+            sketch_helpers.hide = hide
+        sketch_solved.solve(sk)  # (the end of the step)
+        exact = [tuple(p) for g in sk.Geometry for p in (g.StartPoint, g.EndPoint)]
+        state = sk.DoF, list(sk.ConflictingConstraints), list(sk.RedundantConstraints), said(sk)
+        return sk.solves, sum(writes), sorted(sketch_helpers.hidden(sk)), state, exact
+    finally:
+        sketch_solved.solve, sketch_helpers.unseen = real, unseen
+        App.closeDocument(doc.Name)
+
+
+def section_8():
+    often, few = _offset("OffsetOften", False), _offset("OffsetFew", True)
+    _print(few[0] == 1 and few[0] < often[0], "8 an Offset is solved once", (few[0], often[0]))
+    _print(few[1] == 0 and often[1] == 1, "8 its helper lines are hidden from the start", (few[1], often[1]))
+    _print(len(few[2]) == 4 and few[2] == often[2], "8 the same helper lines", (few[2], often[2]))
+    _print(few[3] == often[3], "8 the same constraints and freedom", (few[3][:3], often[3][:3]))
+    apart = max((abs(a - b) for p, q in zip(few[4], often[4]) for a, b in zip(p, q)), default=0.0)
+    _print(len(few[4]) == len(often[4]) and apart <= 1e-11, "8 every curve at the same place", apart)
+
+
 def main():
-    for section in (section_1, section_3, section_4, section_5, section_6):
+    for section in (section_1, section_3, section_4, section_5, section_6, section_7, section_8):
         try:
             section()
         except Exception as exc:

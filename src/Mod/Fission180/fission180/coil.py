@@ -209,18 +209,29 @@ def auto_into(doc, ref, options, lead=None):
     return extrude_bodies.at_once(auto_into_in_steps(doc, ref, options, lead))
 
 
-def auto_into_in_steps(doc, ref, options, lead=None):
-    """auto_into(), as a generator that looks at one body at each step (proposed_operation.py: the window lives on
-    in between)."""
+def _middle(ref, options):
+    """(points along the coil's middle, the line through them, how far the coil reaches from it)."""
     import Part
-
-    from . import bodies, components, extrude_bodies, shape_checks
-    from . import extrude_bodies_core as core
 
     points = helix_points(ref, with_defaults(options), count=120)
     out, inward, along = section_extent(with_defaults(options))
-    reach = max(out, inward, along / 2.0) + 1e-6
-    line = Part.makePolygon(points)
+    return points, Part.makePolygon(points), max(out, inward, along / 2.0) + 1e-6
+
+
+def meets(shape, ref, options):
+    """True when the coil goes into the solid `shape` or touches it, as auto_into tells it."""
+    points, line, reach = _middle(ref, options)
+    inside, gap = _points_in(shape, points, line)
+    return bool(inside) or (shape.distToShape(line)[0] if gap is None else gap) <= reach
+
+
+def auto_into_in_steps(doc, ref, options, lead=None):
+    """auto_into(), as a generator that looks at one body at each step (proposed_operation.py: the window lives on
+    in between)."""
+    from . import bodies, extrude_bodies, shape_checks
+    from . import extrude_bodies_core as core
+
+    points, line, reach = _middle(ref, options)
     near = line.BoundBox
     near.enlarge(reach)
     shared, touching = [], []
@@ -234,7 +245,7 @@ def auto_into_in_steps(doc, ref, options, lead=None):
             if inside:
                 shared.append((body, float(inside)))
                 touching.append(body)
-            elif components.may_change(body, lead=lead):
+            elif extrude_bodies.may_join(body, lead=lead):
                 if (shape.distToShape(line)[0] if gap is None else gap) <= reach:
                     touching.append(body)
         except Exception:

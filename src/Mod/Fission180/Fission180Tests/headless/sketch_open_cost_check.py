@@ -785,6 +785,62 @@ def _same_areas():
     App.closeDocument(doc.Name)
 
 
+def _solver_rounds(away=0.0):
+    """A line drawn beside an area has the solver touch the last digit of curves nobody changed: the step on the
+    area stays as it is. As long as it is still what it was built from: many small differences do not add up. `away`:
+    so far from the origin (mm) the sketch is drawn."""
+    from fission180 import sketch_put_back, undo_fast
+
+    where = "%g mm away: " % away
+    undo_fast.install()
+    doc = App.newDocument("sketch_open_cost_rounds")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Drawn")
+    sketch.MakeInternals = True
+    p = [V(away + x, away + y, 0) for x, y in ((0, 0), (30, 0), (30, 20), (0, 20))]
+    sketch.addGeometry([Part.LineSegment(p[i], p[(i + 1) % 4]) for i in range(4)], False)
+    sketch.addGeometry(Part.Circle(V(away + 15, away + 10, 0), V(0, 0, 1), 4), False)
+    doc.recompute()
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = (sketch, ["InternalFace1"]), 5
+    doc.recompute()
+
+    def drawn(by):
+        """A line far away, and the rectangle's upper side and the circle a trifle higher. True when the Pad was
+        built."""
+        sketch_put_back.watch(sketch)
+        doc.openTransaction("Draw")
+        curves = sketch.Geometry
+        high = lambda q: V(q.x, q.y + (by if q.y > away + 9 else 0), 0)
+        for line in curves[:4]:
+            line.StartPoint, line.EndPoint = high(line.StartPoint), high(line.EndPoint)
+        curves[4].Center = high(curves[4].Center)
+        sketch.Geometry = curves
+        beside = away + 5 * len(curves)
+        sketch.addGeometry(Part.LineSegment(V(away + 80, beside, 0), V(away + 90, beside + 1, 0)), False)
+        doc.commitTransaction()
+        sketch.touch()
+        with Computed() as made:
+            sketch_put_back.finish(sketch)
+            doc.recompute()
+        return "Pad" in made.names
+
+    drawn(0)  # (FreeCAD names all edges anew at the first line that bounds no area)
+    digit = 1e-13 * max(away, 30)
+    built = [drawn(digit) for _ in range(3)]
+    _print(not any(built), where + "the solver rounds curves of the area: the step on it stays", (digit, built))
+    _print([drawn(by) for by in (1e-6, 1e-8, -1e-7)] == [True] * 3, where + "a millionth of a millimetre is a change")
+    built = [drawn(4e-10) for _ in range(6)]  # (told apart above 1e-9)
+    _print(built == [False, False, True] * 2, where + "small differences do not add up", built)
+    high = max(v.Point.y for v in pad.Shape.Vertexes)
+    pad.touch()
+    doc.recompute()
+    apart = abs(high - max(v.Point.y for v in pad.Shape.Vertexes))
+    _print(apart <= 1e-9, where + "and the step is where the area is", apart)
+    App.closeDocument(doc.Name)
+
+
 def _area_deleted():
     """An area is deleted and the number it had is another's now: the step made from it is not left alone, the
     steps of the other two are, with their new numbers."""
@@ -1094,6 +1150,8 @@ def main():
     _holders()
     _put_back()
     _same_areas()
+    _solver_rounds()
+    _solver_rounds(1000.0)
     _area_deleted()
     _areas_of_a_file()
     _areas_kept()

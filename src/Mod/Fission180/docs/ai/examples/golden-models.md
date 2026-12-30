@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 731 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet. A model without "rules" builds with the step language's first rules, as it was written: on XZ its plus goes to -Y, its automatic operation looks at the current body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's Front plane; every shown body counts for the automatic operation).
+Fission 180's golden models are 734 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet. A model without "rules" builds with the step language's first rules, as it was written: on XZ its plus goes to -Y, its automatic operation looks at the current body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's Front plane; every shown body counts for the automatic operation).
 
 ## By feature
 
@@ -413,6 +413,38 @@ Each model is listed under its first tag; its other tags follow it.
 - `pp_top_pull`: Press Pull: top face of a box +5
 - `pp_top_push`: Press Pull: top face of a box -4
 
+### draft (29)
+
+- `modify2_draft_fixed_symmetric`: The same box, its sides drafted Symmetric by 4 deg about the XY plane [symmetric, fusion-dialog]
+- `modify2_draft_fixed_two_side`: Box 20x20x20 around the XY plane, its 4 sides drafted Two Side: 5 deg up, 3 deg down [two-side, fusion-dialog]
+- `modify2_draft_parting_plane_two_side`: Box z -8..12, Parting Line at the XY plane, pull from the top face, Two Side 5 / 2 deg [parting-line, two-side, fusion-dialog]
+- `modify2_draft_parting_sketch_one_side`: The same box, Parting Line a sketch line at z = 0 on the XZ plane, One Side 5 deg [parting-line, one-side, fusion-dialog]
+- `modify2_draft_symmetric_cylinder`: Cylinder r5 around the XY plane (z -5..5), its round face drafted Symmetric 2.5 degrees about XY (2026-12-17: froze, OpenCASCADE never returned) [symmetric, round, fusion-dialog]
+- `modify2_draft_two_bodies`: Two boxes (two bodies) drafted in one step: Fixed Plane XY, One Side, 3 deg [multi-body, fusion-dialog]
+- `sf_draft_base_top_face`: The same part, the base's top face as the fixed plane (Luca's working case): the sides turn about their bottom edges [fission180-draft, fixed-plane]
+- `sf_draft_boss_short_of_point`: Cylinder r5 h10 drafted 25 degrees about XY: short of where its side closes to a point (26.565 deg); past the point the draft is refused (2026-12-17: an hourglass was built) [fission180-draft, round]
+- `sf_draft_bottom_face_flipped`: The same part, the base's bottom face as the fixed plane with the pull flipped (up): the same solid as the XY plane [fission180-draft, fixed-plane]
+- `sf_draft_crescent`: Rod r10 with a rod r8 cut out of its side, both round walls drafted 10 degrees, then the other way [fission180-draft, round, edit]
+- `sf_draft_cylinder`: Cylinder r10 h10, Draft of its round face 5 degrees about XY: a cone frustum [fission180-draft, round]
+- `sf_draft_edit_angle`: Box, Draft of the front face 5 degrees, edited to 3 degrees [fission180-draft, edit]
+- `sf_draft_ellipse_wall`: Ellipse 12 x 6 extruded 10, Draft of its free-form wall 5 degrees about XY (FreeCAD's own Draft cannot tilt such a face) [fission180-draft, free-form]
+- `sf_draft_ellipse_wall_edit`: The ellipse wall drafted 3 degrees, then the step edited to 6 degrees [fission180-draft, free-form, edit]
+- `sf_draft_ellipse_wall_flip`: The ellipse wall drafted 5 degrees with the pull direction flipped: wider toward the top [fission180-draft, free-form]
+- `sf_draft_flip`: Box, Draft: fixed plane XY with the pull direction flipped, 4 sides 5 degrees [fission180-draft]
+- `sf_draft_four_sides`: Box, Draft: fixed plane XY, the 4 sides 5 degrees (narrower toward the top) [fission180-draft]
+- `sf_draft_front_face`: Box, Draft: fixed plane XY, the front face 5 degrees [fission180-draft]
+- `sf_draft_mended_after_edit`: A prism in a 3 mm base, 1 mm from its rim, drafted out 12 degrees about XY (FreeCAD's Draft builds it); then the base made 5 thick, so the foot passes the rim: the step becomes Fission 180's own draft and builds [fission180-draft, fixed-plane, edit]
+- `sf_draft_rod_through_ellipse`: Ellipse 15 x 8 extruded 10, a rod of radius 10 through it from 3 to 15, all their walls drafted 10 degrees about XY (walls of different heights that cross) [fission180-draft, free-form]
+- `sf_draft_slot_across_rod`: Rod of radius 12 extruded 10, an elliptic slot 15 x 8 across it from 3 up, all their walls drafted 10 degrees about XY (the slot opens toward the top) [fission180-draft, free-form, pocket]
+- `sf_draft_spline_pocket`: Box 40 x 30 x 10 with a closed-spline pocket cut through it, the pocket wall drafted 4 degrees about XY (the pocket opens up toward the top) [fission180-draft, free-form, pocket]
+- `sf_draft_spline_side_corners`: Three straight sides and a spline side meeting at sharp corners, extruded 10; all 4 side walls drafted 5 degrees about XY [fission180-draft, free-form, corners]
+- `sf_draft_tangent_chain`: Rounded rectangle with a spline side, extruded 10; one Draft of its 8 side walls (lines, arcs, the spline: one tangent chain) 3 degrees about XY [fission180-draft, free-form, tangent-chain]
+- `sf_draft_then_shell`: Box, Draft the 4 sides 2 degrees about XY, then Shell 1.5 mm with the top taken away [shell, fission180-draft, fission180-shell, enclosure]
+- `sf_draft_top_face_fixed`: Box, Draft: the top face is the fixed plane (pull up), the 4 sides 5 degrees [fission180-draft]
+- `sf_draft_xy_flush_side`: A prism with a side in line with the D-shaped base's flat side (one face from z 0 to 63), Draft of its 3 sides 1 degree about XY [fission180-draft, fixed-plane]
+- `sf_draft_xy_past_rim`: A 10 x 10 prism standing 1 mm from its base's rim, its 4 walls drafted out 12 degrees about XY: the foot overhangs the rim (FreeCAD's Draft refuses; Fission 180's own draft builds it, as Fusion does) [fission180-draft, fixed-plane]
+- `sf_draft_xy_under_base`: Luca's prism on a D-shaped base (its tip on the base's rim), Draft of its 3 sides 1 degree about the XY plane under the base (2026-12-17: refused before) [fission180-draft, fixed-plane]
+
 ### bodies (28)
 
 - `bodies_combine_cut`: Combine Cut: the overlap of the second body is cut from the first [combine]
@@ -443,35 +475,6 @@ Each model is listed under its first tag; its other tags follow it.
 - `bodies_split_sketch_line`: Split Body with a sketch line across the box's diagonal: two wedges [split, sketch-tool]
 - `bodies_split_two_planes`: Split Body with two splitting tools at once (YZ and XZ planes): four bodies, one step [split]
 - `bodies_split_yz`: A box centred on the origin split by the YZ origin plane into two bodies [split]
-
-### draft (26)
-
-- `modify2_draft_fixed_symmetric`: The same box, its sides drafted Symmetric by 4 deg about the XY plane [symmetric, fusion-dialog]
-- `modify2_draft_fixed_two_side`: Box 20x20x20 around the XY plane, its 4 sides drafted Two Side: 5 deg up, 3 deg down [two-side, fusion-dialog]
-- `modify2_draft_parting_plane_two_side`: Box z -8..12, Parting Line at the XY plane, pull from the top face, Two Side 5 / 2 deg [parting-line, two-side, fusion-dialog]
-- `modify2_draft_parting_sketch_one_side`: The same box, Parting Line a sketch line at z = 0 on the XZ plane, One Side 5 deg [parting-line, one-side, fusion-dialog]
-- `modify2_draft_symmetric_cylinder`: Cylinder r5 around the XY plane (z -5..5), its round face drafted Symmetric 2.5 degrees about XY (2026-12-17: froze, OpenCASCADE never returned) [symmetric, round, fusion-dialog]
-- `modify2_draft_two_bodies`: Two boxes (two bodies) drafted in one step: Fixed Plane XY, One Side, 3 deg [multi-body, fusion-dialog]
-- `sf_draft_base_top_face`: The same part, the base's top face as the fixed plane (Luca's working case): the sides turn about their bottom edges [fission180-draft, fixed-plane]
-- `sf_draft_boss_short_of_point`: Cylinder r5 h10 drafted 25 degrees about XY: short of where its side closes to a point (26.565 deg); past the point the draft is refused (2026-12-17: an hourglass was built) [fission180-draft, round]
-- `sf_draft_bottom_face_flipped`: The same part, the base's bottom face as the fixed plane with the pull flipped (up): the same solid as the XY plane [fission180-draft, fixed-plane]
-- `sf_draft_cylinder`: Cylinder r10 h10, Draft of its round face 5 degrees about XY: a cone frustum [fission180-draft, round]
-- `sf_draft_edit_angle`: Box, Draft of the front face 5 degrees, edited to 3 degrees [fission180-draft, edit]
-- `sf_draft_ellipse_wall`: Ellipse 12 x 6 extruded 10, Draft of its free-form wall 5 degrees about XY (FreeCAD's own Draft cannot tilt such a face) [fission180-draft, free-form]
-- `sf_draft_ellipse_wall_edit`: The ellipse wall drafted 3 degrees, then the step edited to 6 degrees [fission180-draft, free-form, edit]
-- `sf_draft_ellipse_wall_flip`: The ellipse wall drafted 5 degrees with the pull direction flipped: wider toward the top [fission180-draft, free-form]
-- `sf_draft_flip`: Box, Draft: fixed plane XY with the pull direction flipped, 4 sides 5 degrees [fission180-draft]
-- `sf_draft_four_sides`: Box, Draft: fixed plane XY, the 4 sides 5 degrees (narrower toward the top) [fission180-draft]
-- `sf_draft_front_face`: Box, Draft: fixed plane XY, the front face 5 degrees [fission180-draft]
-- `sf_draft_mended_after_edit`: A prism in a 3 mm base, 1 mm from its rim, drafted out 12 degrees about XY (FreeCAD's Draft builds it); then the base made 5 thick, so the foot passes the rim: the step becomes Fission 180's own draft and builds [fission180-draft, fixed-plane, edit]
-- `sf_draft_spline_pocket`: Box 40 x 30 x 10 with a closed-spline pocket cut through it, the pocket wall drafted 4 degrees about XY (the pocket opens up toward the top) [fission180-draft, free-form, pocket]
-- `sf_draft_spline_side_corners`: Three straight sides and a spline side meeting at sharp corners, extruded 10; all 4 side walls drafted 5 degrees about XY [fission180-draft, free-form, corners]
-- `sf_draft_tangent_chain`: Rounded rectangle with a spline side, extruded 10; one Draft of its 8 side walls (lines, arcs, the spline: one tangent chain) 3 degrees about XY [fission180-draft, free-form, tangent-chain]
-- `sf_draft_then_shell`: Box, Draft the 4 sides 2 degrees about XY, then Shell 1.5 mm with the top taken away [shell, fission180-draft, fission180-shell, enclosure]
-- `sf_draft_top_face_fixed`: Box, Draft: the top face is the fixed plane (pull up), the 4 sides 5 degrees [fission180-draft]
-- `sf_draft_xy_flush_side`: A prism with a side in line with the D-shaped base's flat side (one face from z 0 to 63), Draft of its 3 sides 1 degree about XY [fission180-draft, fixed-plane]
-- `sf_draft_xy_past_rim`: A 10 x 10 prism standing 1 mm from its base's rim, its 4 walls drafted out 12 degrees about XY: the foot overhangs the rim (FreeCAD's Draft refuses; Fission 180's own draft builds it, as Fusion does) [fission180-draft, fixed-plane]
-- `sf_draft_xy_under_base`: Luca's prism on a D-shaped base (its tip on the base's rim), Draft of its 3 sides 1 degree about the XY plane under the base (2026-12-17: refused before) [fission180-draft, fixed-plane]
 
 ### revolve (23)
 
@@ -911,7 +914,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `cam_post` | `cam_post` | 1 | `cam_plate_face_contour_drill` |
 | `cam_setup` | `cam_setup` | 3 | `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill` |
 | `chamfer` | (a test helper) | 3 | `carabiner_full_round`, `chamfer_one_edge`, `chamfer_top_edges` |
-| `check` | (a test helper) | 97 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
+| `check` | (a test helper) | 98 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
 | `circular_pattern` | `circular_pattern` | 6 | `deep_edit_flange`, `pattern_adjust_revolve_to_plane`, `pattern_circ_after_primitive_off_origin`, `pattern_circ_faces_bolt_circle`, `pattern_circ_suppressed_bodies` |
 | `com_expect` | (a test helper) | 2 | `inspect_com_interference`, `inspect_com_materials` |
 | `combine` | `combine` | 10 | `bodies_combine_cut`, `bodies_combine_cut_cylinder`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool`, `bodies_combine_intersect` |
@@ -932,7 +935,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `expect_move_refused` | (a test helper) | 1 | `extrude_multi_move` |
 | `expect_radius` | (a test helper) | 1 | `sf_sweep_guide_surface` |
 | `export_report_expect` | (a test helper) | 2 | `export_report_design`, `export_report_sketch_dxf` |
-| `extrude` | `extrude` | 499 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `extrude` | `extrude` | 502 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `fillet` | (a test helper) | 40 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `direct_split_face_beside_round_pull`, `direct_split_face_beside_round_push`, `edit_fillet_radius` |
 | `fillet_sets` | `fillet_sets` | 14 | `fillet2_chamfer_sets_angle_flip`, `fillet2_chord_90_120`, `fillet2_face_and_its_edge_in_two_sets`, `fillet2_presspull_set_radius`, `fillet2_sets_tangent_chain_each` |
 | `full_round` | `full_round_fillet` | 1 | `fillet2_full_round_rib` |
@@ -975,9 +978,9 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_boss_fastener` | `boss_fastener` | 1 | `plastic_boss_fastener` |
 | `sf_coil` | `coil` | 14 | `sf_coil_basic`, `sf_coil_cut_block`, `sf_coil_edit_turns`, `sf_coil_old_narrow_upgraded`, `sf_coil_param_driven` |
 | `sf_curves` | `create_curve_sketch` | 107 | `carabiner_full_round`, `extrude_thin_arc_center`, `extrude_thin_open_l`, `sf_loft_centerline_ends`, `sf_loft_centerline_torus` |
-| `sf_draft` | `draft` | 21 | `sf_draft_base_top_face`, `sf_draft_boss_short_of_point`, `sf_draft_bottom_face_flipped`, `sf_draft_cylinder`, `sf_draft_edit_angle` |
+| `sf_draft` | `draft` | 24 | `sf_draft_base_top_face`, `sf_draft_boss_short_of_point`, `sf_draft_bottom_face_flipped`, `sf_draft_crescent`, `sf_draft_cylinder` |
 | `sf_draft2` | `draft` | 6 | `modify2_draft_fixed_symmetric`, `modify2_draft_fixed_two_side`, `modify2_draft_parting_plane_two_side`, `modify2_draft_parting_sketch_one_side`, `modify2_draft_symmetric_cylinder` |
-| `sf_draft_edit` | `edit_step` | 2 | `sf_draft_edit_angle`, `sf_draft_ellipse_wall_edit` |
+| `sf_draft_edit` | `edit_step` | 3 | `sf_draft_crescent`, `sf_draft_edit_angle`, `sf_draft_ellipse_wall_edit` |
 | `sf_flange` | `flange` | 84 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
 | `sf_flange_edit` | `edit_step` | 6 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_two_sides`, `sheetmetal_edge_flange_angle_edit`, `sheetmetal_edge_flange_bend_positions`, `sheetmetal_extrude_cut_then_edit` |
 | `sf_flat_pattern` | `flat_pattern` | 30 | `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld` |
@@ -1030,7 +1033,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_unfold` | `unfold` | 3 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 36 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 630 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 633 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |

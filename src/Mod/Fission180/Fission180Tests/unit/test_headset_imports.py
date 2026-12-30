@@ -27,7 +27,7 @@ ELSEWHERE = {
     "PIL": "the simulation report's pictures", "OCC": "tried first, else FreeCAD's Part",
     "PySide2": "the names of an older Qt", "Show": "tried: FreeCAD's own helper",
     "keyring": "tried: a computer's key store", "secretstorage": "Linux' key store",
-    "winreg": "Windows only", "winsound": "Windows only",
+    "winreg": "Windows only", "winsound": "Windows only", "msvcrt": "Windows only",
     "_f180android": "only there (its native bridge)", "neon_icon_style": "a file of ours, beside the module",
 }
 

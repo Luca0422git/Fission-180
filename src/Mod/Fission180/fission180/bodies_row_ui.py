@@ -88,6 +88,7 @@ class BodiesRow:
         self._excluded = set()
         self.stored = None  # editing: the names the step was saved with
         self.way = None  # (names it passes through, names it touches), or None
+        self.meets = None  # does the step touch this body? Where `way` cannot tell (set_way)
         self.problem = ""  # e.g. a cut that goes through no body (OK refused)
         self.hidden = []  # names of the hidden bodies left out, nothing shown in the way
         self.highlight = None
@@ -143,11 +144,12 @@ class BodiesRow:
             return
         self._take_stored()
 
-    def set_way(self, through, touching, tool=None):
+    def set_way(self, through, touching, tool=None, meets=None):
         """The bodies in the way as the dialog worked them out itself (a Coil: points along
         its middle, its swept solid is slow to build at every change): [bodies it passes
-        through], [bodies it passes through or touches]."""
+        through], [bodies it passes through or touches]; meets(body): does it touch that one."""
         self.tool = tool
+        self.meets = meets
         self.way = ([b.Name for b in through], [b.Name for b in touching])
         self._take_stored()
 
@@ -278,13 +280,9 @@ class BodiesRow:
         else:
             labels = [obj.Label if obj is not None else n for n, obj in zip(names, found)]
         self.field.set_text(core.count_text(len(labels)))
-        text = core.names_text(labels)
+        elsewhere = self._elsewhere() if operation == "join" else ""
+        text = extrude_bodies.row_text(labels, operation, "The %s goes through no body." % self.what, elsewhere)
         if not labels:
-            text = (
-                "Touches no body: a new body is made."
-                if operation == "join"
-                else "The %s goes through no body." % self.what
-            )
             if self.hidden:  # (wave 7, fix-10) it reaches hidden bodies: say so
                 text = text.replace("no body", "no shown body")
                 if operation == "join":  # (a refused Cut says it in the dialog's message)
@@ -292,6 +290,15 @@ class BodiesRow:
         if active:
             text += "\nClick a body to leave it out or take it back."
         self.names.setText(text)
+
+    def _elsewhere(self):
+        """A Join leaves out the body of the face picked, which is in another component: the sentence that says so."""
+        home = getattr(self.panel, "_source_body", None) or getattr(self.panel, "_home_body", None)
+        if home is None or self.way is None:
+            return ""
+        meets = self.meets or getattr(self.way, "meets", None)
+        lead = getattr(self.panel, "target", None)
+        return extrude_bodies.left_in_component(home(), meets, lead) if meets is not None else ""
 
     def _highlight(self, names):
         if self.closed:

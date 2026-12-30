@@ -88,6 +88,16 @@ struct SessionInfo
     std::string floor;  // "headset" (the room's y = 0 is the real floor) or "guess"
 };
 
+// The second thread that keeps the picture moving while Fission computes (Python's keeping()).
+struct KeepingInfo
+{
+    bool on = false;            // it may take over
+    std::string why;            // why it does not any more ("" while it does)
+    long long takeOvers = 0;    // how often it did, in this session
+    long long frames = 0;       // the frames it showed
+    Pose head;                  // where the head was in the last of them
+};
+
 class VrView
 {
 public:
@@ -103,6 +113,20 @@ public:
     // picture size the runtime recommends. VR's GL context must be current.
     bool start(SoNode* room, unsigned int cacheContext, double resolutionScale, std::string& message);
 
+    // Before start(): whether a second thread keeps the picture moving when nobody calls for a while
+    // (Fission computes): it then shows the last picture in 3D from where the head is now, until the
+    // next wait() / render(). marker: "" or a file that is there while that is tried for the first time
+    // in a session (still there at the next start: the last one crashed). Off unless asked for. While VR
+    // runs: off at once; on at once when VR was started with it, else from the next start (keeping().on).
+    void keepMoving(bool on, const std::string& marker);
+    // What it does; false when VR is not running.
+    bool keeping(KeepingInfo& out) const;
+    // The PC only (the Quest's context is the module's own): the caller makes VR's GL context current
+    // itself, so it takes the turn first, hold(), and gives it back once the context is NOT current any
+    // more, letGo(). Without them the second thread never touches the context, nor takes over.
+    void hold();
+    void letGo();
+
     // Events, then (once the headset runs the session) waits for the headset's next frame
     // (about 11 ms at 90 Hz), begins it and reads every input into frame. begun says whether a
     // frame was begun: then exactly one render() must follow. Returns false once the session is
@@ -110,7 +134,8 @@ public:
     bool wait(FrameInput& frame, bool& begun, std::string& message);
 
     // Draws both eyes (when the runtime wants pictures) and ends the frame wait() began.
-    // Without a begun frame it does nothing and returns true. The GL context must be current.
+    // Without a begun frame it does nothing and returns true. When the second thread ended the frame
+    // meanwhile, a fresh one is begun and shown. The GL context must be current.
     bool render(std::string& message);
 
     // The colour behind everything (0 .. 1). alpha only counts while info().passthrough: under 1,
@@ -120,6 +145,15 @@ public:
 
     // A buzz on a controller (hand 0 left, 1 right). False when it could not be sent.
     bool haptic(int hand, double seconds, double amplitude);
+
+    // The Quest only (false elsewhere, and where the runtime has no such setting). Both are told to
+    // the runtime again each time the headset begins the session again, until stop().
+    // How fast domain ("cpu" or "gpu") should run: level "savings", "low", "high" (what it can hold)
+    // or "boost" (faster for a short while: a long computing).
+    bool performance(const std::string& domain, const std::string& level);
+    // What the calling thread does: "main", "worker", "renderer" or "renderer worker"
+    // (the runtime gives the first and the third a higher priority).
+    bool declareThread(const std::string& kind);
 
     // What the session is like; false (and nothing filled in) when VR is not running.
     bool info(SessionInfo& out) const;
@@ -139,7 +173,11 @@ public:
     bool snapshot(const std::string& path, std::string& message);
 
 private:
+    struct Hold;
     Session* _session = nullptr;
+    int _held = 0;  // hold()s not let go of yet
+    bool _keep = false;
+    std::string _keepMarker;
     bool _exitAsked = false;
     float _background[4] = {0.02f, 0.02f, 0.03f, 1.0f};
 };

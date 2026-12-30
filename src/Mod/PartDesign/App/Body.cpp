@@ -414,7 +414,12 @@ App::DocumentObjectExecReturn* Body::execute()
         }
 
         // We should hide here the transformation of the baseFeature
-        tipShape.transformShape(tipShape.getTransform(), true);
+        // FISSION180: when there is none, the body has its tip's faces themselves, not a copy of
+        // their geometry: half the memory, and the 3D view meshes them once instead of twice
+        // (docs/fission180/core-patches.md #38)
+        if (!tipShape.getShape().Location().IsIdentity()) {
+            tipShape.transformShape(tipShape.getTransform(), true);
+        }
     }
     else {
         tipShape = Part::TopoShape();
@@ -589,6 +594,19 @@ App::DocumentObject* Body::getSubObject(
     }
     return const_cast<Body*>(this);
 #endif
+}
+
+// FISSION180: core-patches.md #49
+void Body::shareShapeOfTip()
+{
+    auto tip = freecad_cast<PartDesign::Feature*>(Tip.getValue());
+    if (!tip) {
+        return;
+    }
+    if (auto base = freecad_cast<FeatureBase*>(tip)) {
+        base->shareShapeOfBase();
+    }
+    Shape.shareShapeOf(tip->Shape);
 }
 
 void Body::onDocumentRestored()

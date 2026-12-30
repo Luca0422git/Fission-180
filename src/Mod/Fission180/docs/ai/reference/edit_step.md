@@ -67,5 +67,5 @@ Done: AI: Edit Extrude1. Changed: Distance 10 mm -> 15 mm. Bodies now: Body1: 35
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows`, `comp_paste_new_independent`, `deep_edit_flange`, `deep_edit_motor_bracket`, `deep_edit_pi5_case`, `edit_extrude_then_shell`, `edit_fillet_radius`, `edit_pattern_count` and 88 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows`, `comp_paste_new_independent`, `deep_edit_flange`, `deep_edit_motor_bracket`, `deep_edit_pi5_case`, `edit_extrude_then_shell`, `edit_fillet_radius`, `edit_pattern_count` and 89 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)
