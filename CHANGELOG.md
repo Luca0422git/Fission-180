@@ -48,6 +48,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **A fillet or a sketch put on a brand-new edge or face** no longer loses it when an earlier step is changed.
 - **A fillet or chamfer that does not fit** no longer damages the step before it, wherever it is tried: also in a design made with FreeCAD's own steps.
+- **Draft on curved walls** (splines, ellipses) could leave a wall upright and still report success. Now it drafts such parts correctly, or says that it
+  cannot.
 - **Pasting or inserting a component that has a colour** is one step to undo again, not two.
 - **A drawing's tab** keeps its sheet's name after Save As or the first Save. With two sheets open, Fission could show the wrong one.
 - **The frames of a drawing's views** come back when a file could not be written. They were gone until the design was opened again.
