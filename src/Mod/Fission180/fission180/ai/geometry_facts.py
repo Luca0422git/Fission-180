@@ -262,6 +262,8 @@ def shape_facts(shape):
     try:  # (a wrapper of its own over the same OpenCASCADE shape: a caller that moves its
         import Part  # shape afterwards in place, transformShape, does not move the key)
 
+        if not isinstance(shape, Part.Shape):  # (Part.Shape of anything else ended the whole program before core patch #71)
+            raise TypeError("not a shape")
         key, size = Part.Shape(shape), int(shape.countSubElements("Face"))
     except Exception:
         key, size = shape, KEEP_FACES

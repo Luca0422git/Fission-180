@@ -30,6 +30,7 @@ Parameters' trial rebuild included).
 import json
 import math
 import re
+import sys
 
 import FreeCAD as App
 
@@ -1175,10 +1176,14 @@ def heal(doc, among=None, opened=False):
 
 
 def _saved(doc):
-    """The design has nothing to save (its tab shows no star)."""
+    """The design has nothing to save (its tab shows no star). Not one brought back from a recovery copy: its work is
+    in no file until the next save, and closing it unmarked would lose it, copy and all, without a question."""
     try:
         import FreeCADGui as Gui
 
+        versions = sys.modules.get(__package__ + ".versions_ui")
+        if versions is not None and doc.Name in versions._recovered:
+            return
         Gui.getDocument(doc.Name).Modified = False
     except Exception:
         pass
