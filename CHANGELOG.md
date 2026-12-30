@@ -46,6 +46,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Draft:** a wall that goes on round a corner and is parted by a hole is now tilted on both sides of the hole.
 - **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be. One wound
   down a rod from its top face is joined to it in one piece; OK refused it before.
+- **Extrude To Object on a corner** ends level with that corner also in a part that was moved. It ended too far or too short by as much as the part
+  had moved along the extrude; a saved design gets the right length the next time that step is computed.
 - **The volume, mass and center of mass of a long bent hose, rod or spring** are right. They could be off by half or more, in Properties, the bill of
   materials, a simulation and what the AI is told.
 - **The halves of a split body** no longer change places when their component is moved and the design is computed again.
