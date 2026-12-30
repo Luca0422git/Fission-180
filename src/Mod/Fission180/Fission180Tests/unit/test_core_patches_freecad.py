@@ -16,7 +16,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 LIMIT = 300
-CHECKS = (179, 196)  # in a program without #53, and with it
+CHECKS = (185, 202)  # in a program without #53, and with it
 
 
 def _command():

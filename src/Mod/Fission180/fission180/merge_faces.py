@@ -34,6 +34,7 @@ from . import shape_read
 
 ON = 1e-5  # mm: a crease's middle lies on a merged edge within this (or the edge's tolerance)
 DIGITS = 6  # a crease kept as it was has the same middle to this many decimals
+OFF = 1e-4  # mm: a merged edge up to so far off its wall gets the tolerance it needs (_on_wall); further off it is wrong
 PLACES = (0.3, 0.7)  # where an edge is held against its curve on a wall (_looks)
 MICRO = 1e-3  # mm: a merge that makes a new edge shorter than this is not kept
 _COUNTS = {"first": 0, "second": 0, "unmerged": 0}  # which merge refined() kept (tests read it)
@@ -408,11 +409,12 @@ def _on_wall(shape, merged, walls):
 
     removeSplitter gives an edge it makes of several the smallest tolerance there is, 1e-7 mm, whatever the pieces had. In
     the bends of a mitred sheet metal corner the new edges lie up to 2e-6 mm off: OpenCASCADE's check of booleans failed
-    on each such part, though nothing is wrong but that number (2026-12-30)."""
+    on each such part, though nothing is wrong but that number (2026-12-30). On a drafted slot it is 2.3e-5 mm: with no more
+    than 1e-5 allowed the walls stayed in pieces, and the draft built on them was refused."""
     off = _off_wall(_walls_in_pieces(merged, walls)) if walls else ()
     if not off or _off_wall(_walls_in_pieces(shape, walls)):
         return True  # (nothing, or it was so before)
-    if max(far for _edge, far in off) > ON:
+    if max(far for _edge, far in off) > OFF:
         return False
     for edge, far in off:
         edge.limitTolerance(2 * far)  # (at least that; between the places looked at it may be a little further)
