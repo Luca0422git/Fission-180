@@ -58,6 +58,11 @@ def drive(panel, gap, background, tag):
         )
     panel.settle_now()  # the preview waiting for the typing to rest runs now
     QtWidgets.QApplication.processEvents()
+    work = getattr(panel, "_work", None)
+    if work is not None and not work.done:  # (Draft makes a long one in pieces before it previews)
+        work.finish()
+        panel.settle_now()
+        QtWidgets.QApplication.processEvents()
     if not background:
         # the search ran inside the preview: there is nothing in between
         h.check(

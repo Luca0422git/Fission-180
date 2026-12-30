@@ -35,6 +35,7 @@ as done; with the look and the second tries none of them. 2026-12-30.)
 import math
 from . import kernel_offset
 from . import merge_faces
+from .piecewise import in_pieces
 
 WALL_TOL = 1e-5  # |normal . pull| below this everywhere: the face runs along the pull
 TOL = 1e-7
@@ -1145,6 +1146,7 @@ def _on_surface(surface, point, reach):
         return False
 
 
+@in_pieces
 def draft(shape, names, hinge, pull, angle, bent=False):
     """`shape` with the walls `names` drafted by `angle` degrees about the hinge plane
     (point, normal), pulled along `pull`. Raises DraftError with the reason.
@@ -1175,6 +1177,7 @@ def draft(shape, names, hinge, pull, angle, bent=False):
         if not is_wall(face, pull):
             raise _err("%s does not run along the pull direction." % name)
         walls[name] = _wall(shape, name, origin, pull, tan_a, size)
+        yield
     reach, go = {}, {}
     for name, wall in walls.items():
         shifts = [wall.shift(wall.hmin), wall.shift(wall.hmax)]
@@ -1230,17 +1233,19 @@ def draft(shape, names, hinge, pull, angle, bent=False):
         for outward, gone, radius in ((False, go_in, wall.r_in), (True, go_out, wall.r_out)):
             if gone <= 0:
                 continue
+            yield
             depth = _depth(gone, radius)
             pieces = wall.wedges(outward)
             if pieces is None and bent:
                 pieces = wall.ring(outward)
             if pieces is None:  # no plain band: split the slab with the drafted surface
-                pieces = [
-                    p
-                    for p in _pieces(wall.slab(outward, depth), tool_of(name))
-                    if wall.inside_drafted(piece_point(p)) == outward
-                ]
+                pieces = []
+                for p in _pieces(wall.slab(outward, depth), tool_of(name)):
+                    yield
+                    if wall.inside_drafted(piece_point(p)) == outward:
+                        pieces.append(p)
             for end in wall.end_info:
+                yield
                 others = end["faces"]
                 if any(o in walls and _tangent(shape, wall, end, o) for o in others):
                     continue  # goes on smoothly into a wall drafted with it: nothing to finish
@@ -1268,16 +1273,19 @@ def draft(shape, names, hinge, pull, angle, bent=False):
                         trimmers.append(_Side(convex, wall=flat, tool=flat_tool))
                     else:
                         trimmers.append(_Side(convex, region=region_of(other)))
+                    yield
                 # the rule holds near the end only (an extended surface may cross the wall
                 # again further on): take away what lies beyond the other face in the end's
                 # zone (cutting just that keeps the drafted wall in one face)
                 zone = wall.end_zone(end, depth, 0.25 * min(reach.values()))
                 for trimmer in trimmers:
                     gone = trimmer.beyond(zone)
+                    yield
                     if gone is None or gone.isNull() or gone.Volume < 1e-12:
                         continue
                     kept = []
                     for piece in pieces:
+                        yield
                         try:
                             kept += [x for x in piece.cut(gone).Solids if x.Volume > 1e-12]
                         except Exception:
@@ -1285,11 +1293,13 @@ def draft(shape, names, hinge, pull, angle, bent=False):
                     pieces = kept
             (adds if outward else cuts).extend(pieces)
     result = shape
+    yield
     try:
         # all pieces as tools of one boolean (fusing the thin, overlapping wedges first made
         # a solid the cut then went wrong with)
         if cuts:
             result = result.cut(cuts)
+            yield
         if adds:
             result = result.fuse(adds)
     except Exception as exc:
@@ -1300,6 +1310,7 @@ def draft(shape, names, hinge, pull, angle, bent=False):
     if len(solids) > len(shape.Solids):
         raise _unfit("This draft would cut the part into pieces. Try a smaller angle.")
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+    yield
     try:
         refined = merge_faces.refined(out)  # the slab ends merge into the flat top / bottom
         # (OpenCASCADE's volume of B-spline faces is a little off: only a gross change counts)
@@ -1316,6 +1327,7 @@ def draft(shape, names, hinge, pull, angle, bent=False):
         out.fix(1e-7, 1e-7, 1e-7)
         if not out.isValid():
             raise _unfit("The drafted part is not a valid solid. Try a smaller angle.")
+    yield
     wrong = misplaced(shape, out, [_measure(wall, *go[name]) for name, wall in walls.items()])
     if wrong:
         moved = sum(0.5 * max(go[name]) * wall.face.Area for name, wall in walls.items())

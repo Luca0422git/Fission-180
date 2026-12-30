@@ -808,6 +808,66 @@ class BackgroundSearch(unittest.TestCase):
         job.last_input = lambda: None  # nothing pressed since the search started: no wait
         self.assertFalse(job._typing())
 
+    def in_pieces(self, wrong=None):
+        """A panel whose builds are made in three pieces before the search asks for them, and what was done."""
+        p, done = SoonPanel(), []
+        build = p.limit_works("wall")
+
+        def pieces(value):
+            for i in range(3):
+                if wrong is not None:
+                    raise wrong
+                done.append((value, i))
+                yield
+
+        def works(value):
+            done.append((value, "asked"))
+            return build(value)
+
+        p.limit_pieces = lambda what: pieces
+        p.edit_soon(2.0)
+        p.limit_works = lambda what: works
+        self.assertEqual(p.edit_soon(20.0), "later")
+        return p, done
+
+    def test_a_build_in_pieces_is_there_before_it_is_asked_for(self):
+        p, done = self.in_pieces()
+        p.run(1)  # which value comes first
+        p.run(1)
+        self.assertEqual(len(done), 1)  # one piece in a turn
+        p.run(200)
+        self.assertEqual(p.ended, [3.47])
+        self.assertEqual(p.value, 3.47)
+        values = [value for value, what in done if what == "asked"]
+        self.assertGreater(len(values), 3)
+        self.assertEqual(done, [(v, what) for v in values for what in (0, 1, 2, "asked")])
+
+    def test_no_piece_while_the_handle_is_dragged_and_none_after_cancel(self):
+        p, done = self.in_pieces()
+        p.run(2)
+        p.dragging = True
+        before = list(done)
+        p.run(5)
+        self.assertEqual(done, before)
+        p.dragging = False
+        p.limit_cancel()
+        p.run(5)
+        self.assertEqual(done, before)
+        self.assertFalse(vl.working())
+
+    def test_finish_ends_the_build_that_was_begun(self):
+        p, done = self.in_pieces()
+        p.run(2)
+        p.limit_finish()
+        self.assertEqual(p.value, 3.47)
+        self.assertEqual(len(done), len(set(done)))  # nothing twice
+
+    def test_pieces_that_go_wrong_leave_the_build_to_the_search(self):
+        p, done = self.in_pieces(wrong=ValueError("no"))
+        p.run(200)
+        self.assertEqual(p.ended, [3.47])
+        self.assertTrue(all(what == "asked" for _value, what in done))
+
     def test_finish_does_not_wait_for_the_drag(self):
         p = SoonPanel()
         p.edit_soon(2.0)

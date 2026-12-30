@@ -1005,6 +1005,9 @@ class Background:
     one (tries_outside). Once a build took SLOW_S here (`slow`: the dialog's own did already) the next ones are asked
     there: no build stops the window then, and nothing waits for a hand or a key either.
 
+    `pieces(value)` (optional) -> a generator (piecewise): the build of that value, a little in each turn; what it
+    makes is kept where the search's own build of the value finds it.
+
     (wave 7, the book replay) No build either for INPUT_REST_S after a key or a mouse press:
     on a part with a modeled thread one trial build takes a second or two, and with a build
     between every two keys a size typed right after a pick (the Fire Piston's 0.02 in for
@@ -1016,8 +1019,9 @@ class Background:
     OUTSIDE_POLL_MS = 10
     INPUT_REST_S = 0.4
 
-    def __init__(self, make_steps, on_done, key=None, paused=None, outside=None, slow=False):
+    def __init__(self, make_steps, on_done, key=None, paused=None, outside=None, slow=False, pieces=None):
         self.outside, self.slow = outside, slow
+        self.pieces, self.going = pieces, None  # (going: the pieces of the next value's build)
         self.question = None  # what the other program is asked now
         self.asked = None
         self.answers = {}  # value -> does it fit, as it said (the dialog's works() looks here first)
@@ -1112,6 +1116,8 @@ class Background:
             self.asked = value
             if self.outside is not None and self.slow and value is not None:
                 self._ask(value)
+            elif self.pieces is not None and value is not None:
+                self.going = self.pieces(value)
             return False
         except StopIteration as stop:
             self.result = stop.value
@@ -1124,6 +1130,24 @@ class Background:
         finally:
             self.spent += time.perf_counter() - self._in
             self._in = None
+
+    def _piece(self):
+        """A little of the build that comes next. False: it is all there."""
+        if self.going is None:
+            return False
+        self._in = time.perf_counter()
+        try:
+            next(self.going)
+            return True
+        except StopIteration:
+            pass
+        except Exception as exc:
+            _warn("value limit, in pieces: %s" % exc)  # (the search builds it itself)
+        finally:
+            self.spent += time.perf_counter() - self._in
+            self._in = None
+        self.going = None
+        return False
 
     def _ask(self, value):
         from . import tries_outside
@@ -1169,7 +1193,7 @@ class Background:
                 self.timer.setInterval(self.PAUSE_POLL_MS)
                 self.timer.start()
                 return
-            if self.step():
+            if not self._piece() and self.step():
                 self._end()
             elif self.timer is not None:
                 self.timer.setInterval(0)
@@ -1206,7 +1230,7 @@ class Background:
             self.timer.stop()
         self._drop_question()
         self.outside = None
-        while not self.step():
+        while self._piece() or not self.step():
             pass
         self._end()
         return self.result
@@ -1218,6 +1242,7 @@ class Background:
         busy(self, False)
         self._unwatch_input()
         self._drop_question()
+        self.going = None
         if self.timer is not None:
             self.timer.stop()
         try:
@@ -1419,6 +1444,10 @@ class LimitedValues:
 
     _limit_hint_job = None  # a Background search for limit_hint_soon
     limit_slow = False  # the dialog's own build took SLOW_S: the search asks outside from its first value on
+
+    def limit_pieces(self, what):
+        """A function: value -> its build as a generator (Background's `pieces`), or None."""
+        return None
 
     def limit_outside(self, what):
         """A function: value -> (module, function, shapes, arguments) for tries_outside.ask(), the same question
@@ -1767,6 +1796,7 @@ class LimitedValues:
         self.limit_cancel()
         here = self._limit_works_with(what, values)
         outside = self.limit_with(values, lambda: self.limit_outside(what))
+        pieces = self.limit_with(values, lambda: self.limit_pieces(what))
         answers = {}
         unit, keep = self.limit_unit(what), self.limit_keep()
         good, known, fails = self._limit_bracket(what, key, value, good, known)
@@ -1808,7 +1838,7 @@ class LimitedValues:
             self._limit_ended(what, key, value, source, limit, key, inputs)
             done(limit)
 
-        job = Background(steps, ended, key, paused, outside, self.limit_slow)
+        job = Background(steps, ended, key, paused, outside, self.limit_slow, pieces)
         job.answers = answers
         job.what, job.value, job.progress = what, value, progress
         job.sign = 1.0 if value > good else -1.0
