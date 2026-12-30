@@ -4199,6 +4199,28 @@ def _placed_key(view):
     return json.dumps(sorted(parts)) if parts else ""
 
 
+def _lines_key(view):
+    """A short summary of the lines a view has drawn: they change when TechDraw draws the view again with the parts
+    elsewhere. (Not drawing_drawn.mark: a view can be drawn again where its parts were, before the light copies of them
+    have moved.)"""
+
+    def work():
+        total, count = 0.0, 0
+        for edge in _visible_edges_local(view):
+            try:
+                box = edge.BoundBox
+            except Exception:
+                continue
+            count += 1
+            total += box.XMin + 2.0 * box.YMin + 3.0 * box.XMax + 5.0 * box.YMax
+        return "%d:%.6f" % (count, total)
+
+    from . import drawing_drawn
+
+    drawn = drawing_drawn.of(view)
+    return work() if drawn is None else drawn.keep("where they are", work)
+
+
 def _techdraw_busy():
     """With the window: TechDraw is still working out a view's lines in Qt's thread pool
     (what the views show is their old lines until it is done)."""
@@ -4222,12 +4244,10 @@ def just_drawn(views):
     follow_placements drew every new view a second time (a gearbox's four: 40 s more)."""
     if App.GuiUp:
         return
-    from . import drawing_drawn
-
     for view in views:
         try:
             if alive(view):
-                _PLACED[(view.Document.Name, view.Name)] = (_placed_key(view), drawing_drawn.mark(view))
+                _PLACED[(view.Document.Name, view.Name)] = (_placed_key(view), _lines_key(view))
         except Exception as exc:
             log("view just drawn: %s" % exc)
 
@@ -4241,8 +4261,6 @@ def follow_placements(page):
     drawing_exploded.STALE (drawn once TechDraw is idle), without it at once. While
     TechDraw is still drawing (with the window), nothing is decided: a later look does.
     Returns the names of the views to be drawn again."""
-    from . import drawing_drawn
-
     if _techdraw_busy():
         return []
     doc = page.Document
@@ -4255,7 +4273,7 @@ def follow_placements(page):
         old = _PLACED.get(memo)
         # (the lines are read at every look: a view drawn again meanwhile for any reason,
         # this module's own request included, is then known to show the parts as they stand)
-        lines = drawing_drawn.mark(view)
+        lines = _lines_key(view)
         _PLACED[memo] = (key, lines)
         if old is None and not App.GuiUp:
             again.append(view)  # (without the window nobody saw what moved before this look)
@@ -4272,7 +4290,7 @@ def follow_placements(page):
             view.recompute()
         except Exception as exc:
             warn("view %s: %s" % (view.Label, exc))
-        _PLACED[(doc.Name, view.Name)] = (_placed_key(view), drawing_drawn.mark(view))
+        _PLACED[(doc.Name, view.Name)] = (_placed_key(view), _lines_key(view))
     if again:
         log("drawing %s: %d view(s) drawn again (a component moved)" % (page.Label, len(again)))
     return [v.Name for v in again]
