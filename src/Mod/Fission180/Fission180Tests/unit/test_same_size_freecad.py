@@ -29,7 +29,7 @@ class SameSize(unittest.TestCase):
         self.assertEqual(re.findall(r"same size BAD (.*)", output), [])
         done = re.search(r"same size done (\d+)", output)
         self.assertIsNotNone(done, output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 140)
+        self.assertGreaterEqual(int(done.group(1)), 174)
 
 
 if __name__ == "__main__":

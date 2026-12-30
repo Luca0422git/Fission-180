@@ -25,6 +25,9 @@ from Fission180Tests.gui import sketch_input as si
 V = App.Vector
 s = {}
 KINDS = ("App", "Assembly", "Image", "Mesh", "Part", "PartDesign", "Sketcher", "Spreadsheet", "Surface", "TechDraw")
+# (a view these name does not exist in FreeCAD; and what is there for FreeCAD's own tests: some report an error)
+NOT_MADE = ("Part::FeatureGeometrySet", "TechDraw::DrawTemplatePython", "TechDraw::DrawViewCollection")
+TESTS = "App::FeatureTest"
 # menu, entry, what is picked before it opens, the kind of the step it makes
 DIALOGS = (
     ("MODIFY", "Fillet", ["edge"], "PartDesign::Fillet"),
@@ -73,6 +76,44 @@ def saved(doc):
     h.new_errors()
 
 
+def looks(views):
+    """All that is in the looks, as the file would hold it."""
+    from fission180 import still_saved
+
+    found = {}
+    for view, owner in views:
+        for prop in view.PropertiesList:
+            try:
+                found[owner, prop] = still_saved.content(view, prop)
+            except Exception as exc:
+                found[owner, prop] = type(exc).__name__
+    return found
+
+
+def meanwhile():
+    """While an object is made nothing is told of the looks: from then on, what is written in the others until then."""
+    from fission180 import still_saved
+
+    turned, s["meanwhile"], s["compared"] = still_saved.Watch.look, [], 0
+
+    def look_(watch, on):
+        if on and watch in s["held"]:
+            was, now = s["held"].pop(watch), looks(watch.looks.values())
+            s["compared"] += 1
+            s["meanwhile"] += [key for key in now if now[key] != was.get(key)]
+        turned(watch, on)
+        if not on:  # (all of the program's own watchers come before or after this one: both are in it)
+            s["held"][watch] = looks(watch.looks.values())
+
+    s["held"] = {}
+    still_saved.Watch.look = look_
+
+
+def nothing_meanwhile():
+    h.check("no other look is written while an object is made", s["compared"] > 200 and not s["meanwhile"],
+            (s["compared"], s["meanwhile"][:9]))  # fmt: skip
+
+
 # -- A: every kind of object ------------------------------------------------------------------------
 def every_kind(watched):
     """{kind: its look} of one object of each kind, in a design of its own."""
@@ -83,7 +124,7 @@ def every_kind(watched):
         still_saved.opens(doc)  # (as each dialog does)
         h.check("a dialog that opens on a saved design is watched", still_saved.watching())
     for kind in sorted(doc.supportedTypes()):
-        if kind.split("::")[0] in KINDS:
+        if kind.split("::")[0] in KINDS and kind not in NOT_MADE and not kind.startswith(TESTS):
             try:
                 found[kind] = look(doc.addObject(kind, "One"))
             except Exception as exc:  # (some are made by others only)
@@ -96,7 +137,6 @@ def every_kind(watched):
 def kinds():
     every_kind(False)  # (FreeCAD fills a type's methods in as the first one is asked)
     plain, watched = every_kind(False), every_kind(True)
-    h.new_errors()  # (what the odd ones among them say)
     other = {kind: (plain[kind][0], watched[kind][0]) for kind in plain if plain[kind] != watched[kind]}
     h.check("every kind of object is made as without a dialog", len(plain) > 200 and not other, (len(plain), other))
     lost = [kind for kind in ("PartDesign::Fillet", "PartDesign::Pad", "PartDesign::FeaturePython")
@@ -136,7 +176,7 @@ def opens(menu, entry, picks, _kind):
         App.addDocumentObserver(s["made"])
         si.menu_item(menu, entry)
 
-    start.done, start.done_what = lambda: panel() is not None, "the dialog of %s" % entry
+    start.done, start.done_what = k.dialog_shown, "the dialog of %s" % entry
     return start
 
 
@@ -237,11 +277,11 @@ def without_look(doc):
     doc.removeObject("NoLook")
 
 
-steps = [kinds, make]
+steps = [meanwhile, kinds, make]
 for row in DIALOGS:
     steps += [opens(*row), filled(row[1], row[3]), whole(row[1], row[3]), cancel, star(row[1], False)]
 fillet, step = opens(*DIALOGS[0]), filled(*DIALOGS[0][1::2])
 steps += [fillet, step, cancel_and(look_written), star("another look was written after the step was made", True)]
 steps += [fillet, step, cancel_and(without_look), star("one was written after an object without a look", True)]
-steps += [beside, whole("What is made beside a dialog", "TechDraw::DrawViewPart")]
+steps += [beside, whole("What is made beside a dialog", "TechDraw::DrawViewPart"), nothing_meanwhile]
 h.run("new_step_look_whole", steps, paced_by="state")

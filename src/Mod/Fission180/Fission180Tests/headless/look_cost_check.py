@@ -470,9 +470,214 @@ def _whole(ask, forget, mass_exact):
         mass_exact.read_ahead = ahead
 
 
+def _ai_measures_what_changed():
+    """The first change an AI makes in a big design: the bodies it leaves alone are not measured to see that they are
+    the same."""
+    from fission180.ai import executor, geometry_facts as facts
+
+    doc = App.newDocument("Untouched")
+    for n in range(8):
+        body = doc.addObject("PartDesign::Body", "Body%d" % n)
+        box = body.newObject("PartDesign::AdditiveBox", "Box%d" % n)
+        box.Length, box.Width, box.Height = 10 + n, 8, 6
+        box.Placement.Base.x = 30 * n
+    doc.recompute()
+    facts.forget()
+    asked, quick = [], facts.quick
+
+    def counted(shape, name):
+        asked.append((round(shape.BoundBox.XMin), name))
+        return quick(shape, name)
+
+    facts.quick = counted
+    try:
+        before = executor.shape_signature(doc)
+        same = executor.shape_signature(doc) == before
+        check("ai measures: nothing changed, nothing measured", same and not asked, asked)
+        doc.Box3.Height = 7
+        doc.recompute()
+        check("... a changed body is told", executor.shape_signature(doc) != before)
+        doc.Box3.Height = 6
+        doc.recompute()
+        now = executor.shape_signature(doc)
+        another = not now["Body3"].shape.isSame(before["Body3"].shape)
+        check("... and one that is as before again, by its numbers", now == before and another)
+        check("... only that one is measured", {at for at, _name in asked} == {90}, asked)
+        check("... the volumes too", executor._same_volumes(now, before))
+    finally:
+        facts.quick = quick
+        App.closeDocument(doc.Name)
+
+
+def _stacked(steps):
+    """A plate with `steps` studs on it, each a sketch and an extrude, a chamfer round the plate's foot between them,
+    an arm jointed to the plate's top and an Interference of the two. Returns the design, the plate's extrude and the
+    joint."""
+    import Sketcher
+
+    from fission180 import analysis, components, joints
+
+    doc = App.newDocument("AiComputes")
+    doc.UndoMode = 1
+    plate, arm = components.new_component(doc, "Plate"), components.new_component(doc, "Arm")
+    body = components.new_body_in(doc, plate, "PlateBody")
+
+    def pad(name, x, y, size, height):
+        sketch = body.newObject("Sketcher::SketchObject", name + "Sketch")
+        sketch.AttachmentSupport = (next(o for o in body.Origin.OutList if o.Role == "XY_Plane"), [""])
+        sketch.MapMode = "FlatFace"
+        ring = [V(x, y, 0), V(x + size, y, 0), V(x + size, y + size, 0), V(x, y + size, 0)]
+        sketch.addGeometry([Part.LineSegment(a, b) for a, b in zip(ring, ring[1:] + ring[:1])], False)
+        sketch.addConstraint([Sketcher.Constraint("Coincident", k, 2, (k + 1) % 4, 1) for k in range(4)])
+        made = body.newObject("PartDesign::Pad", name)
+        made.Profile, made.Length = sketch, height
+        doc.recompute()
+        return made
+
+    first = pad("Base", 0, 0, 60, 10)
+    for k in range(steps):
+        pad("Stud%d" % k, 5 + 9 * (k % 6), 5 + 9 * (k // 6), 4, 12 + k)
+        if k == steps // 2:
+            tip = body.Tip
+            low = [n for n, e in enumerate(tip.Shape.Edges, 1) if e.BoundBox.ZMax < 1e-6 and e.Length > 50]
+            foot = body.newObject("PartDesign::Chamfer", "Foot")
+            foot.Base, foot.Size = (tip, ["Edge%d" % n for n in low]), 3.0
+            body.Tip = foot
+            doc.recompute()
+    other = components.new_body_in(doc, arm, "ArmBody")
+    box = other.newObject("PartDesign::AdditiveBox", "ArmBox")
+    box.Length, box.Width, box.Height = 30, 20, 5
+    doc.recompute()
+    joints.ground(plate)
+    faces = body.Shape.Faces
+    top = max(range(len(faces)), key=lambda i: faces[i].Area * (faces[i].BoundBox.ZMin > 1))
+    picks = [joints.Pick(arm, other, "Face6"), joints.Pick(plate, body, "Face%d" % (top + 1))]
+    joint = joints.create_joint(doc, "rigid", *[x for one in picks for x in (one, joints.snap_candidates(one)[0])])
+    analysis.make_interference(doc, [body, other])
+    doc.recompute()
+    return doc, first, joint
+
+
+def _ai_computes():
+    """An AI app changes the first step of a long timeline: a safe point between the steps after it (the window stood
+    still, and Stop waited for the last step, 2026-12-30); no step is computed twice for it, and the design is the one
+    FreeCAD's single recompute makes. Stop, and a change that is refused, take it back without computing it again."""
+    from fission180 import analysis, in_pieces, joints, picks, shell_rescue
+    from fission180.ai import compute, executor, headless, progress
+
+    host = headless.HeadlessHost()
+    shell_rescue.install()  # (as with the window)
+    doc, first, joint = _stacked(16)
+    host.doc = doc
+    App.setActiveDocument(doc.Name)
+    seen = []
+
+    class Watch:
+        def slotRecomputedObject(self, obj):
+            seen.append(obj.Name)
+
+    def state():
+        out = {}
+        for obj in doc.Objects:
+            shape = getattr(obj, "Shape", None)
+            solid = shape is not None and not shape.isNull()
+            facts = (len(shape.Faces), round(shape.Volume, 6), round(shape.Area, 6), str(shape.BoundBox)) if solid else None
+            out[obj.Name] = (facts, tuple(obj.State), str(getattr(obj, "Placement", "")))
+        return out
+
+    def ask(tool, **args):
+        del seen[:]
+        answer = executor.run(tool, args, host)
+        return not answer.get("is_error"), answer["text"]
+
+    points, noted, stops, step = [], [], [], progress.step
+
+    def counted(what=None, done=None, total=None):
+        if what == compute.WHAT:
+            points.append((done, total, len(seen)))
+            noted.append(doc.Name in picks._ONE)
+            if stops and len(points) == stops[0]:
+                progress.request_stop("the person pressed Stop")
+        return step(what, done, total)
+
+    after, judges = [], [(analysis, "catch_up"), (joints, "computed_late"), (shell_rescue, "broken_native")]
+    plain = [getattr(*one) for one in judges]
+
+    def watched(name, fn):
+        return lambda doc: after.append((name, in_pieces.unfinished(doc))) or fn(doc)
+
+    watch, fewest, piece, pump = Watch(), compute.FEWEST, compute.PIECE_S, progress._state["pump"]
+    App.addDocumentObserver(watch)
+    progress.step = counted
+    progress.set_pump(lambda call: None)  # (as with the window)
+    for (where, name), fn in zip(judges, plain):
+        setattr(where, name, watched(name, fn))
+    try:
+        compute.PIECE_S = 0.0  # (each step a piece of its own after the first ones, however quick the machine is)
+        start = state()
+        for title, tool, args in (
+            ("a new distance", "edit_step", {"step": first.Name, "set": {"distance": 11.0}}),
+            ("a model parameter", "set_model_parameter", {"step": first.Name, "label": "Distance", "value": 9.0}),
+            ("a step that breaks", "edit_step", {"step": first.Name, "set": {"distance": 2.0}}),
+            ("a step switched off", "suppress_step", {"steps": ["Stud1"]}),
+            ("a step deleted", "delete_step", {"steps": ["Stud2"]}),
+        ):
+            ends = []
+            for few in (fewest, 10**9):  # (in pieces, in one go)
+                compute.FEWEST = few
+                del points[:], after[:]
+                said = ask(tool, **args)
+                ends.append((said, state(), sorted(seen)))
+                if few == fewest:
+                    judged, pieces = list(after), list(points)
+                if doc.UndoCount and said[0]:
+                    ask("undo")
+                check("ai computes: %s, taken back" % title, state() == start, _other(state(), start))
+            cut, whole = ends
+            check("ai computes: %s, the same answer" % title, whole[0] == cut[0], (whole[0], cut[0]))
+            check("... and design", whole[1] == cut[1], _other(whole[1], cut[1]))
+            check("... judged when it is whole, not after a piece",
+                  not any(half for _name, half in judged) and {name for name, _half in judged} == {n for _w, n in judges},
+                  judged)  # fmt: skip
+            check("... with safe points on the way", len(pieces) > 5 and pieces[-1][2] > 5, pieces)
+            again = [name for name in set(cut[2]) if cut[2].count(name) > whole[2].count(name)]
+            check("... and no step more often", title == "a step that breaks" or not again, again)
+        compute.FEWEST = fewest
+        for tool, args in (
+            ("edit_step", {"step": first.Name, "set": {"distance": 11.0}}), ("delete_step", {"steps": ["Stud0"]}),
+        ):  # fmt: skip
+            del points[:]
+            stops[:] = [5]
+            undo = list(doc.UndoNames)
+            said = ask(tool, **args)
+            stops.clear()
+            check("ai computes: Stop ends %s there" % tool, not said[0] and "Nothing was changed" in said[1] and len(points) == 5,
+                  (said, len(points)))  # fmt: skip
+            late = seen[points[-1][2] if points else 0 :]
+            late = [name for name in late if name != "Interference"]  # (made of what was put back)
+            check("... no step is computed after it", not late, late)
+            check("... and the design is as it was", state() == start and list(doc.UndoNames) == undo, _other(state(), start))
+            check("... no undo step is left open", not App.getActiveTransaction() and not doc.HasPendingTransaction, "")
+        check("ai computes: what the picks learn on the way holds over all pieces", noted and all(noted), noted)
+        said = ask("edit_step", step=first.Name, set={"distance": 11.0})
+        check("ai computes: the next change is made", said[0] and abs(first.Length.Value - 11.0) < 1e-9, said)
+        check("ai computes: the joint holds", joint.isValid(), joint.State)
+    finally:
+        progress.step, compute.FEWEST, compute.PIECE_S = step, fewest, piece
+        progress.set_pump(pump)
+        for (where, name), fn in zip(judges, plain):
+            setattr(where, name, fn)
+        App.removeDocumentObserver(watch)
+        App.closeDocument(doc.Name)
+
+
+def _other(a, b):
+    return [(name, a.get(name), b.get(name)) for name in sorted(set(a) | set(b)) if a.get(name) != b.get(name)][:3]
+
+
 def main():
     for part in (_outline_of_many_places, _nearest_faces, _printing, _places_of_steps, _the_same_part_elsewhere, _readout,
-                 _ai_measures):
+                 _ai_measures, _ai_measures_what_changed, _ai_computes):
         try:
             part()
         except Exception as exc:

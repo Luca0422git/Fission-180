@@ -21,7 +21,7 @@ has stepped back (something to redo): Ctrl+Z after the switch gives the broken s
 Ctrl+Y the switch.
 """
 
-from . import log, picks, warn
+from . import in_pieces, log, picks, warn
 from . import transactions
 
 _busy = set()  # document names being repaired (a repair recomputes)
@@ -222,7 +222,7 @@ class _Observer:
     def slotRecomputedDocument(self, doc):
         try:
             name = doc.Name
-            if name in _busy or _in_history(doc):
+            if name in _busy or _in_history(doc) or in_pieces.unfinished(doc):
                 return
             if picks.operating(doc):
                 return  # (a step is on another face for a moment: after_operation)
