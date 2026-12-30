@@ -516,6 +516,9 @@ OUTLINES = {
 }
 
 
+NOTCHED = [V(0, 5, 0), V(5, 0, 0), V(12, 0, 0), V(13, 2, 0), V(15, 2, 0), V(16, 0, 0)]
+
+
 def one_step_each(doc):
     """What a long call of the AI does so that Stop works: doc.recompute() in pieces, here one step in each."""
     from fission180 import picks, timeline_ops
@@ -577,20 +580,9 @@ def stopped(then, after="Pocket", whole=False):
 
     def compute(doc):
         from fission180 import in_pieces as pieces
-        from fission180 import in_pieces_ui, picks, timeline_ops
+        from fission180 import picks, timeline_ops
 
-        kept = pieces.FIRST, pieces.PIECE_S
-        pieces.FIRST, pieces.PIECE_S = 1, 0.0
-        try:
-            names = pieces.waiting(doc)
-            with pieces.run(), picks.one_recompute(doc):
-                gone = pieces.ahead(doc, names, lambda done, _total: done <= names.index(after))
-                pieces.stop(doc)
-        finally:
-            pieces.FIRST, pieces.PIECE_S = kept
-        in_pieces_ui._after_stop(doc, False)  # (as in the window: it watches for Undo from then on)
-        left = pieces.waiting(doc)
-        _print(gone is False and pieces.stopped(doc) and after not in left and "Fillet" in left, "stopped", left)
+        _stop_after(doc, after)
         doc = then(doc) or doc
         _print("Fillet" in pieces.waiting(doc) or whole, "the later steps still wait", pieces.waiting(doc))
         doc.recompute()
@@ -601,6 +593,24 @@ def stopped(then, after="Pocket", whole=False):
         return doc
 
     return compute
+
+
+def _stop_after(doc, step):
+    from fission180 import in_pieces as pieces
+    from fission180 import in_pieces_ui, picks
+
+    kept = pieces.FIRST, pieces.PIECE_S
+    pieces.FIRST, pieces.PIECE_S = 1, 0.0
+    try:
+        names = pieces.waiting(doc)
+        with pieces.run(), picks.one_recompute(doc):
+            gone = pieces.ahead(doc, names, lambda done, _total: done <= names.index(step))
+            pieces.stop(doc)
+    finally:
+        pieces.FIRST, pieces.PIECE_S = kept
+    in_pieces_ui._after_stop(doc, False)  # (as in the window: it watches for Undo from then on)
+    left = pieces.waiting(doc)
+    _print(gone is False and pieces.stopped(doc) and step not in left and "Fillet" in left, "stopped", left)
 
 
 def _block_again(doc):
@@ -661,6 +671,45 @@ def _built_and_undone(doc):
     doc.undo()
 
 
+def _stopped_with_notches(doc):
+    """The next change of the block is stopped too, an undo step of its own."""
+    doc.openTransaction("Block")
+    doc.getObject("Block").Corners = [*NOTCHED, V(45, 0, 0), V(45, 38, 0), V(0, 38, 0)]
+    _stop_after(doc, "Pocket")
+    doc.commitTransaction()
+
+
+def _stopped_twice_built_and_undone(doc):
+    """What the second one had left waits once more."""
+    _stopped_with_notches(doc)
+    _built_and_undone(doc)
+
+
+def _stopped_again(first):
+    """The next change of the block is stopped too, and taken back; as in the window, what waits then is built after
+    an Undo (which keeps what the Undo put back). And the change is done again: the steps wait on a block they do not
+    know. `first`: this change is the first one that is stopped, those before it were built."""
+
+    def built(doc):
+        from fission180 import timeline_ops, undo_fast
+
+        if not undo_fast.settle_without_rebuild(doc):
+            timeline_ops.recompute_kept(doc)
+
+    def then(doc):
+        if first:
+            doc.recompute()
+        _stopped_with_notches(doc)
+        doc.undo()
+        built(doc)
+        doc.redo()
+        faces = len(doc.getObject("Block").Shape.Faces)
+        _print(faces == 11, "redone", faces)
+        built(doc)
+
+    return then
+
+
 def _all_undone(doc):
     """...and what comes after it is another change, of a design that was built."""
     _built_and_undone(doc)
@@ -669,7 +718,7 @@ def _all_undone(doc):
 
 
 def main():
-    from fission180 import doc_epoch, picks, timeline_ops
+    from fission180 import doc_epoch, picks, timeline_ops, undo_fast
 
     picks.install()
     doc_epoch.install()  # (as in the program: it tells what a change reached)
@@ -705,6 +754,7 @@ def main():
         ("stopped, a dialog cancelled", stopped(_preview_given_up), 3.0),
         ("stopped, built, Undo", stopped(_built_and_undone), 3.0),
         ("stopped, built, Undo, Redo", stopped(_all_undone, whole=True), 3.0),
+        ("stopped twice, built, Undo", stopped(_stopped_twice_built_and_undone), 3.0),
         ("stopped, saved, opened", stopped(_saved_and_opened), 3.0),
         ("stopped, saved, opened, built, saved", stopped(_built_and_saved, whole=True), 3.0),
     ):
@@ -796,6 +846,12 @@ def main():
     ):
         try:
             in_pieces(what, stopped(then, "Block"), radius, first_radius=40.0)
+        except Exception as exc:
+            _print(False, "%s: ran" % what, repr(exc))
+    undo_fast.install()
+    for what, first in (("stopped twice, Undo, Redo", False), ("stopped, Undo, Redo", True)):
+        try:
+            in_pieces(what, stopped(_stopped_again(first), whole=True))
         except Exception as exc:
             _print(False, "%s: ran" % what, repr(exc))
     print("\npicks check done %d" % _count[0], flush=True)

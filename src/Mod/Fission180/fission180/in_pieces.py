@@ -19,6 +19,7 @@ FreeCAD tells the end of every piece as the end of a recompute, but only after t
 be. What mends or judges the whole design asks unfinished(doc) first, and does its work then."""
 
 import contextlib
+import itertools
 import time
 
 FEWEST = 12  # fewer steps than this are computed in one call
@@ -28,7 +29,8 @@ CLOCK_S = 1.5  # ... or so many on the clock, where the computer is busy with ot
 
 _now = {}  # designs with a piece being computed that is not the last: True when one came before it
 _run = []  # one entry while a person's design is computed so, from before the first piece to after the last
-_stopped = set()  # designs a person stopped computing
+_stopped = {}  # designs a person stopped computing -> which Stop it was
+_stops = itertools.count(1)
 
 
 @contextlib.contextmanager
@@ -69,12 +71,12 @@ def later(doc):
 
 def stop(doc):
     """The person stopped it: the steps that were not computed wait for the next recompute they start."""
-    _stopped.add(doc.Name)
+    _stopped[doc.Name] = next(_stops)
 
 
 def forget_stop(doc):
     """An Undo or a Redo brought the design as it was, or it is closed."""
-    _stopped.discard(doc.Name)
+    _stopped.pop(doc.Name, None)
 
 
 class Watch:
@@ -84,8 +86,8 @@ class Watch:
 
 
 def asked_to_stop(doc):
-    """The person stopped a recompute of it, whether or not something waits still."""
-    return doc.Name in _stopped
+    """The person stopped a recompute of it, whether or not something waits still: the number of the last Stop, or 0."""
+    return _stopped.get(doc.Name, 0)
 
 
 def stopped(doc):
@@ -94,7 +96,7 @@ def stopped(doc):
         return False
     if doc.Recomputing or waiting(doc):
         return True
-    _stopped.discard(doc.Name)
+    _stopped.pop(doc.Name, None)
     return False
 
 
