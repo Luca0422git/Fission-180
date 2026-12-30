@@ -14,8 +14,13 @@ and faces by names made from these), and every corner and curve is the same to t
 allowed here would add up over many changes. Only where every curve that was in the sketch before is still
 exactly what it was (curves_kept) may the last digits differ: the areas of a design read from its file were
 worked out by another computer, or were written with fewer digits, and they are the same areas. That cannot
-add up: it is the sketch's own curves that are compared to the last digit then. Not compared: how FreeCAD writes the area down, which changes with
-every line drawn elsewhere (the origin of its plane, the order of its edges).
+add up: it is the sketch's own curves that are compared to the last digit then. Not compared: how FreeCAD writes the
+area down, which changes with every line drawn elsewhere (the origin of its plane, the order of its edges).
+
+The areas Fission 180 makes itself where FreeCAD makes none, or leaves one out (sketch_area_fill), have no names. What
+is made from such an area is named by the numbers its edges and corners have in the whole of the areas ("Edge7"), so
+a number takes the place of a name that is not there. A sketch with a line through a circle had every step on it
+built at each Finish Sketch.
 
 No Qt."""
 
@@ -94,8 +99,7 @@ class Areas:
         for one, indexed in self._names.get((kind, element.hashCode()), ()):
             if one.isSame(element):
                 name = self.shape.getElementMappedName(indexed)
-                if name and name != indexed:
-                    return self._corner(name) if kind == "Vertex" else name
+                return self._corner(name) if name and kind == "Vertex" else name or indexed
         raise ValueError("no name for %s" % kind)
 
     def _corner(self, name):
@@ -114,8 +118,6 @@ class Areas:
     def _read(self, indexed):
         face = self.shape.getElement(indexed)
         name = self.shape.getElementMappedName(indexed)
-        if not name or name == indexed:
-            raise ValueError("no name for %s" % indexed)
         plane = face.Surface
         if plane.TypeId != "Part::GeomPlane":
             raise ValueError("a flat area is expected")
@@ -130,7 +132,7 @@ class Areas:
                 drawn = "" if curve.TypeId == "Part::GeomLine" else curve.Content
                 places = tuple(tuple(v.Point) for v in corners) + (tuple(edge.ParameterRange), edge.Length)
                 edges.append((names, wire.isSame(outline), curve.TypeId, drawn, places))
-        return name, len(face.Wires), tuple(up), sorted(edges)
+        return name or indexed, len(face.Wires), tuple(up), sorted(edges)
 
 
 _CURVE = re.compile(rb"<Geometry\s.*?</Geometry>", re.S)

@@ -76,7 +76,7 @@ the observer need FreeCAD.
 
 import contextlib
 
-from . import built_from, sketch_tolerance
+from . import built_from, doc_epoch, sketch_tolerance
 
 PROBLEMS = ("Touched", "Invalid", "Error")
 SHAPES = ("Shape", "Mesh")  # the property that holds what a step built
@@ -758,9 +758,9 @@ class _Watch:
 
     def slotChangedObject(self, obj, prop):
         try:
-            doc = obj.Document
-            if doc.Restoring:
+            if doc_epoch.reading(obj):
                 return
+            doc = obj.Document
             if prop == "InternalShape":
                 built_from.changed(obj, prop)
             sets = True
@@ -815,9 +815,9 @@ class _Watch:
 
     def slotBeforeChangeObject(self, obj, prop):
         try:
-            doc = obj.Document
-            if doc.Restoring:
+            if doc_epoch.reading(obj):
                 return
+            doc = obj.Document
             if prop in self.TOLD:
                 self.set_now.add((doc.Name, obj.Name, prop))
             if doc.Transacting:

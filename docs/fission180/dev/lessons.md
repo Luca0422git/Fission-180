@@ -1527,3 +1527,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   there in steps of 0.0001 mm (2026-12-30). Look for the input that sends it there before building a guard with a second program around it.
 - **A check that wants "nothing left of the old" must say what would be wrong.** `copies_once_check` wanted no triangles at all on a changed copy; with core
   patches 38 and 49 two walls the change does not touch rightly keep theirs. It now asks that no face has triangles that are not its own.
+- **A changed library that is preloaded (`LD_PRELOAD`) in front of the released program makes it end with "double free or corruption" (exit code 134)**
+  after everything is done: its global objects exist in both files, and the program's end takes each apart twice (`App::Document::propertyData`,
+  2026-12-30). That is the way it is tried, not a fault of the change. Before looking for a crash at closing, run the same without preloading.
+- **OpenCASCADE's reader of shapes written as text is not safe for several threads**: read ahead that way, some shapes of a big design came out different,
+  with nothing said (2026-12-30). The binary form gave the same shapes every time.
+- **What GitHub's tests leave out has to be known when a change relies on them.** Of `shape_study_check` they run the parts "study" and "light" only; "creases"
+  needs 4 GB for its solver and has to be run by itself, with nothing large beside it.

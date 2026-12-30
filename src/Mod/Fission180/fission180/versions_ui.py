@@ -59,7 +59,7 @@ BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/FilesBackup"
 # crashed session when it starts and put up its "Document Recovery" dialog, beside Fission
 # 180's "Recover unsaved work?" (book parity report, Finger Surfboard). Switching
 # AutoSaveEnabled off does not stop the autosave timer of the session it is switched off in
-# (FreeCAD reads it at start-up only): _NoSecondCopy does.
+# (FreeCAD reads it at start-up only, and by then a normal quit has given the person's own value back): _NoSecondCopy does.
 FREECAD_SETTINGS = [
     (FREECAD_DOC_PREFS, "Bool", "AutoSaveEnabled", False),
     (FREECAD_DOC_PREFS, "Bool", "RecoveryEnabled", False),
@@ -4659,8 +4659,8 @@ class SettingsDialog(QtWidgets.QDialog):
 
 # -- on / off ----
 class _NoSecondCopy(QtCore.QObject):
-    """FreeCAD's own autosave does nothing while Fission 180 is on. In the first session of a new profile it is still set
-    going (FREECAD_SETTINGS): it wrote every changed design once more each 15 minutes, and the window stood still for it."""
+    """FreeCAD's own autosave does nothing while Fission 180 is on. It is set going at every start
+    (FREECAD_SETTINGS): it wrote every changed design once more each 15 minutes, and the window stood still for it."""
 
     kept = 0  # copies that were not written (tests)
 
