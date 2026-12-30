@@ -90,11 +90,11 @@ def _merged(shape):
 
 # -- does it only touch? ----------------------------------------------------------------------------
 def _axis(coil, place):
-    where = place.multiply(coil.Placement)
+    where = coil.Placement if place is None else place.multiply(coil.Placement)
     return where.multVec(coil.Base), where.Rotation.multVec(coil.Axis)
 
 
-def touches(coil, shape, place=App.Placement()):
+def touches(coil, shape, place=None):
     """The round wall of `shape` with the coil's axis that the coil's round wire lies along, or the flat face that a flat
     spiral of it lies on, by their sizes; None: it does not only touch. `place`: from the coil's body to where `shape` is."""
     if coil.TypeId not in KINDS or META not in coil.PropertiesList or not coil.Profile:
@@ -106,7 +106,7 @@ def touches(coil, shape, place=App.Placement()):
     flat = abs(coil.Height.Value) < 1e-9
     reach = []  # how far from the axis, or along it, the wire reaches
     for points in rings:
-        points = [place.multVec(point) - foot for point in points]
+        points = [(point if place is None else place.multVec(point)) - foot for point in points]
         far = [point.dot(axis) if flat else point.cross(axis).Length for point in points]
         reach += [min(far), max(far)]
     surface = shape_read.of("Surface", "Face")
@@ -142,7 +142,7 @@ def _rings(profile):
 
 
 # -- the join, the cut ------------------------------------------------------------------------------------
-def result(coil, base, tool, how, place=App.Placement()):
+def result(coil, base, tool, how, place=None):
     """`base` joined with the coil's solid `tool` that only touches it (or cut by it, or what they share), or None when no
     way is right. A join that leaves the two apart is none (OK would refuse it as two pieces); no more than a hair in common
     is nothing (a cut leaves `base` itself, an intersect an empty shape)."""
