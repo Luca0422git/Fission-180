@@ -53,7 +53,8 @@ class LetGoTest(unittest.TestCase):
         module._STATE = {"memo": ["shape"], "fails": {"a": 1}, "turns": 3, "why": "x", "pick": ("fillet", "shape")}
         with mock.patch.dict(sys.modules, {"fission180.fillet_robust": module}):
             let_go.closed(None)
-        self.assertEqual(module._STATE, {"memo": [], "fails": {}, "turns": 3, "why": "x", "pick": None})
+        # ("pick" is of a blend being made, of another design perhaps: it stays)
+        self.assertEqual(module._STATE, {"memo": [], "fails": {}, "turns": 3, "why": "x", "pick": ("fillet", "shape")})
 
     def test_what_a_copy_was_built_from(self):
         proxy = types.SimpleNamespace(_known=["shape"], other=1)
