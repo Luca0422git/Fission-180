@@ -8,6 +8,16 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.1.2
+
+**Big designs, seventh round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **Finish Sketch** no longer freezes the window until every later step is built: a small window says how far it is, with a Stop.
+- **Keys you press while a progress window is up** are no longer lost: they work when the work is done.
+- **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
+
 ## 0.1.0-beta.7.1.1
 
 **Big designs, sixth round.** Only Fission 180's own files changed.

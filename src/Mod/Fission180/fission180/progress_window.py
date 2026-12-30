@@ -142,14 +142,24 @@ class ProgressWindow:
             self.dialog.setRange(0, 1000)
         self.dialog.setValue(int(round(1000 * max(0.0, min(1.0, fraction)))))
 
-    def pump(self):
-        """The window drawn, its clicks and keys taken (at most 50 ms)."""
+    def pump(self, more=None):
+        """The window drawn, its clicks and keys taken (at most 50 ms). `more`: called after each turn of Qt's loop, it
+        says whether there may be another. (Where a timer is held back Qt has always something to do.)"""
         if self.dialog.isHidden() and time.monotonic() >= self.show_at and not self.dialog.wasCanceled():
             self.dialog.show()
             busy.refresh()
         # (before it shows nothing holds clicks and keys back: they wait in the queue)
         kinds = QtCore.QEventLoop.ExcludeUserInputEvents if self.dialog.isHidden() else QtCore.QEventLoop.AllEvents
-        QtWidgets.QApplication.processEvents(kinds, 50)
+        self._turn(kinds, more)
+
+    def _turn(self, kinds, more):
+        if more is None:
+            QtWidgets.QApplication.processEvents(kinds, 50)
+            return
+        until = time.monotonic() + 0.05
+        QtWidgets.QApplication.processEvents(kinds)
+        while more() and time.monotonic() < until:
+            QtWidgets.QApplication.processEvents(kinds)
 
     def cancelled(self):
         return self.can_cancel and self.dialog.wasCanceled()
