@@ -38,6 +38,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Generative Design and Shape Optimization** check a grown part about four times faster, with the same results, and the window no longer stands still
   for half a minute meanwhile. Making the editable form of an outcome no longer stops the window either.
 - **While an AI app measures a big design** the window keeps answering and Stop works. Asking for the same section again is answered at once.
+- **In the first session after installing**, the window no longer stands still every 15 minutes while FreeCAD writes a second safety copy of the design.
+  Fission 180 writes its own.
 - Buttons and menus are no longer checked again and again while a design is being computed.
 
 ### Fixed: Fission 180 closed by itself, or stood still for good
@@ -56,6 +58,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Pasting or inserting a component that has a colour** is one step to undo again, not two.
 - **A drawing's tab** keeps its sheet's name after Save As or the first Save. With two sheets open, Fission could show the wrong one.
 - **Export and 3D Print** now say which body and where when the triangles of a solid keep a small gap, so you can choose a finer refinement.
+  Export Configurations names the configuration too.
 - **The frames of a drawing's views** come back when a file could not be written. They were gone until the design was opened again.
 - **Toggle Frames** on a drawing sheet without a template no longer closes Fission.
 
