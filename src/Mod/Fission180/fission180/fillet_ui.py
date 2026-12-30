@@ -38,7 +38,8 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import blend, commands, failed_steps, fillet_core as core, fillet_sets, log, shape_checks, ui_icon
+from . import blend, commands, failed_steps, fillet_core as core, fillet_sets, kernel_blend, log
+from . import shape_checks, ui_icon
 from . import design_units
 from . import layout_items, ui_icon_path, value_limits, warn
 from .blend_field import SaveFinishes, ValueField
@@ -2742,10 +2743,11 @@ class BlendPanel(Panel):
                     blend.set_refs(self.target, self.base, subs)
                     self._sync_formulas()
                     blend.apply(self.target, options)
+            kernel_blend.step_begins(self.target)
             # later steps (marker rolled back, or an earlier fillet edited) stay on their edges
             blend.recompute_keeping(self.doc, self.keep)
             self._built_for = self._sizes_key()
-            if optimistic and not self._target_ok():
+            if optimistic and not self._whole(self._target_ok()):
                 self._back_to_good()
                 self._built_for = None  # (back to the sizes of the last preview that worked)
                 was_plain = not self._uses_step()
@@ -2766,7 +2768,7 @@ class BlendPanel(Panel):
                 self._good, self._good_last = None, False
                 self._preview()  # only Fission 180's own step builds this size: with it
                 return
-            if not optimistic and not self._step_built():
+            if not optimistic and not self._whole(self._step_built()):
                 if not self._uses_step():
                     # checked (the kernel built it) but FreeCAD's own step failed at this
                     # size: Fission 180's step holds it, it builds what was checked
@@ -2907,6 +2909,11 @@ class BlendPanel(Panel):
         base = (target.Base[0], list(target.Base[1])) if target.Base else None
         self._good = (target, base, props)
         self._good_last = True
+
+    def _whole(self, ok):
+        """`ok` again, and what FreeCAD's step did to the step before it is undone (kernel_blend)."""
+        kernel_blend.step_ended(self.target, good=bool(ok))
+        return ok
 
     def _target_ok(self, validate=True):
         """FreeCAD's Fillet/Chamfer built a sound result (it keeps an invalid one)."""
