@@ -56,8 +56,7 @@ class FormStep:
         if getattr(obj, "Suppressed", False):
             return
         try:
-            made, text = shaped(cage_of(obj))
-            obj.Shape = _named(made)
+            obj.Shape, text = _of_the_cage(obj.Cage)
         except Exception:
             bodies.pass_through(obj)
             raise
@@ -71,6 +70,21 @@ class FormStep:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+_LAST = {}  # a cage's text -> (its shape, what is wrong with it): the last few
+
+
+def _of_the_cage(text):
+    """The same shape again for a cage as it was (the step gets another material, a pull is taken back): what stands on it sees that
+    nothing changed, and a cut to the original takes seconds."""
+    if text not in _LAST:
+        made, note = shaped(fc.Cage.from_text(text))
+        _LAST[text] = _named(made), note
+    _LAST[text] = found = _LAST.pop(text)  # (the last one used goes last)
+    while len(_LAST) > 6:
+        _LAST.pop(next(iter(_LAST)))
+    return found
 
 
 def shaped(cage):

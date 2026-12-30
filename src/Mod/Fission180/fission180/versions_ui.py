@@ -56,7 +56,7 @@ BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/FilesBackup"
 # crashed session when it starts and put up its "Document Recovery" dialog, beside Fission
 # 180's "Recover unsaved work?" (book parity report, Finger Surfboard). Switching
 # AutoSaveEnabled off does not stop the autosave timer of the session it is switched off in
-# (FreeCAD reads it at start-up only): a first session still wrote FreeCAD's copies.
+# (FreeCAD reads it at start-up only, and by then a normal quit has given the person's own value back): _NoSecondCopy does.
 FREECAD_SETTINGS = [
     (FREECAD_DOC_PREFS, "Bool", "AutoSaveEnabled", False),
     (FREECAD_DOC_PREFS, "Bool", "RecoveryEnabled", False),
@@ -2227,6 +2227,7 @@ class Recovery:
             try:
                 # (whole, or it raises; FreeCAD writes it in one go: one moment of the design)
                 design_save.write_copy(doc, tmp, doc.FileName, packed=wait)
+                log("recovery copy of %s: %.1f s for the window, %.0f MB" % (doc.Label, time.monotonic() - began, os.path.getsize(tmp) / 1e6))
             finally:
                 # (nothing in a design changes while FreeCAD writes it: only its save signals)
                 self._own_moves += doc_epoch.value() - before
@@ -4597,12 +4598,39 @@ class SettingsDialog(QtWidgets.QDialog):
 
 
 # -- on / off ----
+class _NoSecondCopy(QtCore.QObject):
+    """FreeCAD's own autosave does nothing while Fission 180 is on. It is set going at every start
+    (FREECAD_SETTINGS): it wrote every changed design once more each 15 minutes, and the window stood still for it."""
+
+    kept = 0  # copies that were not written (tests)
+
+    def eventFilter(self, _saver, event):
+        try:
+            if event.type() == QtCore.QEvent.Timer and _state["on"]:
+                self.kept += 1
+                return True
+        except Exception:
+            pass
+        return False
+
+
+def _hold_freecads_autosave():
+    if _state.get("no_second") is not None:
+        return
+    for child in QtWidgets.QApplication.instance().children():
+        if child.metaObject().className() == "Gui::AutoSaver":
+            _state["no_second"] = held = _NoSecondCopy(child)
+            child.installEventFilter(held)
+            return
+
+
 def enable():
     if _state["on"]:
         return
     _state["on"] = True
     try:
         theme.keep_and_set(FREECAD_SETTINGS, BACKUP)
+        _hold_freecads_autosave()
     except Exception as exc:
         warn("files: %s" % exc)
     if _state["watch"] is None:

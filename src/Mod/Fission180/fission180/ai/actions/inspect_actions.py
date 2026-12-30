@@ -309,12 +309,29 @@ def _chosen_bodies(ctx, args):
     return timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc))
 
 
+def _measure_ahead(body, k, count):
+    """Reads what the exact volume, area and centre of `body` need, face by face, with a safe point after each: the
+    window lives and Stop works within one big body too (seconds in one go). They only add up then, to the same
+    numbers. Once for each shape of the body."""
+    from ... import mass_exact
+    from .. import geometry_facts, progress
+
+    facts = geometry_facts.shape_facts(body.Shape)
+    if not facts.get("read ahead"):
+        for _piece in mass_exact.read_ahead(body.Shape):
+            progress.step("measuring the bodies", k, count)
+        facts["read ahead"] = True
+
+
 @action("physical_properties")
 def physical_properties(ctx, args):
     from ... import bodies, material
+    from .. import progress
 
     rows = []
-    for body in _chosen_bodies(ctx, args):
+    chosen = _chosen_bodies(ctx, args)
+    for k, body in enumerate(chosen):
+        progress.step("measuring the bodies", k, len(chosen))
         row = {"id": body.Name, "label": body.Label}
         if not bodies.has_solid(body):
             row["solid"] = False
@@ -326,11 +343,13 @@ def physical_properties(ctx, args):
 
         shape, place = _placed(body)
         label, rho = material.effective(body)
+        _measure_ahead(body, k, len(chosen))
         volume = geometry_facts.volume(shape)
         counts = geometry_facts.counts(shape)
         centre = geometry_facts.centre_of_mass(shape)
         if centre is not None and place is not None:
             centre = place.multVec(centre)
+        progress.step("measuring the bodies", k, len(chosen))
         row.update(
             volume_mm3=_round(volume),
             area_mm2=_round(geometry_facts.area(shape)),
@@ -394,6 +413,7 @@ def center_of_mass(ctx, args):
     for k, body in enumerate(found):
         progress.step("measuring the bodies", k, len(found))
         shapes.append(bodies.placed_shape(body))
+        _measure_ahead(body, k, len(found))
         analysis.center_of_mass(shapes[-1:])  # (one at a time: what they come to is kept)
     densities = [analysis.density_of(b) for b in found]
     try:
@@ -484,6 +504,38 @@ def interference(ctx, args):
     return json_result(out, text + note, compact=True)
 
 
+PLANES_KEPT = 8  # of each body, the ones asked for last
+
+
+def _cut(body, place, k, count):
+    """(volume kept, area of the cut faces) of a body cut at `place`. Kept with the body's own shape, for where its
+    component stands and for this plane, to the last digit: asked again, only what changed since is cut."""
+    from ... import bodies, section
+    from .. import geometry_facts, progress
+
+    parent, own = body.getParentGeoFeatureGroup(), body.Shape
+    stands = tuple(parent.getGlobalPlacement().toMatrix().A) if parent is not None else ()
+    key = stands + tuple(place.toMatrix().A)
+    known = geometry_facts.shape_facts(own).setdefault("cuts", {})
+    if key in known:
+        known[key] = known.pop(key)
+        return known[key]
+    shape = bodies.placed_shape(body)
+    if section.misses(shape.BoundBox, place):  # (most parts of a big design: nothing to cut)
+        kept, cap = 0.0, 0.0
+        if (shape.BoundBox.Center - place.Base).dot(section.normal_of(place)) < 0:
+            _measure_ahead(body, k, count)
+            kept = geometry_facts.volume(own)
+    else:
+        kept = section.kept_volume(shape, place)
+        progress.step("cutting the bodies", k, count)
+        cap = sum(f.Area for f in section.cap_faces(shape, place))
+    known[key] = kept, cap
+    while len(known) > PLANES_KEPT:
+        known.pop(next(iter(known)))
+    return kept, cap
+
+
 @action("section_analysis")
 def section_analysis(ctx, args):
     from ... import bodies, section
@@ -501,20 +553,14 @@ def section_analysis(ctx, args):
         )
     except section.SectionError as exc:
         raise UserError(str(exc))
-    from .. import geometry_facts, progress
+    from .. import progress
 
     rows = []
     total_kept = total_cap = 0.0
     solids, way = bodies.solid_bodies(ctx.doc), section.normal_of(place)
     for k, body in enumerate(solids):
         progress.step("cutting the bodies", k, len(solids))
-        shape = bodies.placed_shape(body)
-        if section.misses(shape.BoundBox, place):  # (most parts of a big design: nothing to cut)
-            here = (shape.BoundBox.Center - place.Base).dot(way) < 0
-            kept, cap = geometry_facts.volume(body.Shape) if here else 0.0, 0.0
-        else:
-            kept = section.kept_volume(shape, place)
-            cap = sum(f.Area for f in section.cap_faces(shape, place))
+        kept, cap = _cut(body, place, k, len(solids))
         total_kept += kept
         total_cap += cap
         rows.append(

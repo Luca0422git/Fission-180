@@ -117,6 +117,31 @@ def every_change_is_seen():
         App.closeDocument(doc.Name)
 
 
+def read_once():
+    """A form's volume alone takes a second: what a study asks of a body is read once for the same shape in the same place."""
+    from fission180 import simulation as sim
+
+    doc, body = design(plate([(-10, 0), (10, 0)]))
+    study, reads, read = _study(doc, body), [], sim._read_facts
+    sim._read_facts = lambda *given: reads.append(1) or read(*given)
+    try:
+        first = sim.signature(study), sim.mesh_signature(study)
+        check(len(reads) == 1 and (sim.signature(study), sim.mesh_signature(study)) == first and len(reads) == 1, "a study's result and mesh: the body read once", len(reads))
+        home = body.Placement
+        body.Placement = App.Placement(App.Vector(3, 0, 0), App.Rotation()) * home
+        doc.recompute()
+        moved = sim.signature(study)
+        check(moved != first[0] and len(reads) == 2, "moved: read again", len(reads))
+        body.Placement = home
+        doc.recompute()
+        check(sim.signature(study) == first[0], "moved back: as before")
+        facts = sim._shape_facts(body)
+        check(facts == read(body, sim.shape_box.plain), "what is kept is what is read", facts)
+    finally:
+        sim._read_facts = read
+    App.closeDocument(doc.Name)
+
+
 def toolpaths():
     from fission180 import manufacture as cam
     from fission180 import manufacture_core as core
@@ -242,7 +267,7 @@ def mesh_bodies():
 
 
 def main():
-    for part in (mesh_bodies, every_change_is_seen, toolpaths, results_of_an_older_version, drawing_of_a_configuration):
+    for part in (mesh_bodies, every_change_is_seen, read_once, toolpaths, results_of_an_older_version, drawing_of_a_configuration):
         try:
             part()
         except Exception as exc:

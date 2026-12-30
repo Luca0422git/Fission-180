@@ -74,6 +74,7 @@ from . import simulation_studies as studies_side
 from . import simulation_motion_core as motion_core
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
+from .ai import geometry_facts
 
 STUDY = "SimStudy"
 ITEM = "SimItem"
@@ -2006,7 +2007,7 @@ def _expected_nodes(study, found):
         ]
         if core.mesh_nodes(box_parts + layers, order) <= core.MANY_NODES:
             return 0.0
-        return core.mesh_nodes([(s.Volume, sizes[n]) for n, s in shapes.items()] + layers, order)
+        return core.mesh_nodes([(geometry_facts.as_given(s, "Volume"), sizes[n]) for n, s in shapes.items()] + layers, order)
     except Exception as exc:
         warn("simulation pre-check (mesh size): %s" % exc)
         return 0.0
@@ -2021,13 +2022,13 @@ def _walls(shape, held, who=None):
     hold. who: the body, as in shape_id.number."""
     import Part
 
-    area = shape.Area
-    if area <= 0 or shape.Volume <= 0:
+    volume, area = (geometry_facts.as_given(shape, name) for name in ("Volume", "Area"))
+    if area <= 0 or volume <= 0:
         return []
     key = (shape_id.number(("walls", who), shape), tuple(sorted(e.hashCode() for e in held)))
     if key in _WALLS:
         return _WALLS[key]
-    wall = 2.0 * shape.Volume / area
+    wall = 2.0 * volume / area
     out, owners = [], {}
     for face in shape.Faces:
         for edge in face.Edges:
@@ -2084,8 +2085,8 @@ def _coarse_walls(study, found, kind, case):
             opts["size_pct"],
             opts["size_mm"],
         )
-        rows.append((name, min(size, local.get(name, size)), 2 * shape.Volume / shape.Area,
-                     shape.Volume))
+        volume, area = (geometry_facts.as_given(shape, what) for what in ("Volume", "Area"))
+        rows.append((name, min(size, local.get(name, size)), 2 * volume / area, volume))
     follows = bool(opts.get("thin_walls", True))
     finer = core.thin_wall_sizes(rows, opts["order"]) if follows else {}
     out = []
@@ -3261,7 +3262,7 @@ def _thin_sizes(study, model_shape, owners):
     for name, (body, indexes) in solids_of.items():
         try:
             shape = simplify.shape_of(study, body)
-            volume, area = shape.Volume, shape.Area
+            volume, area = (geometry_facts.as_given(shape, name) for name in ("Volume", "Area"))
             soft = any(i in lattice for i in indexes)
             if soft:
                 indexes[:] = [i for i in indexes if i not in lattice]
@@ -3324,7 +3325,7 @@ def _wall_rows(owners, study=None):
     for body, indexes in per_body.values():
         try:
             shape = body.Shape if study is None else simplify.shape_of(study, body)
-            volume, area = shape.Volume, shape.Area
+            volume, area = (geometry_facts.as_given(shape, name) for name in ("Volume", "Area"))
         except Exception:
             continue
         if area > 0 and volume > 0:
@@ -6379,12 +6380,29 @@ def _shape_facts(body, look=shape_box.plain):
     square bar turned a quarter about its axis (its loaded top face then a side): the results
     stayed "in date". All of these missed a change the same on both sides of the middle: two holes
     moved apart (2026-12-24). So how far the material lies from its middle too (_spread), and where
-    the corners are (shape_print: a bolt circle turned by half a step weighs the same)."""
+    the corners are (shape_print: a bolt circle turned by half a step weighs the same).
+    Kept for the same shape in the same place: a solve asks for it twice, and a study that is shown again and again."""
+    if look is not shape_box.plain:
+        return _read_facts(body, look)
+    try:
+        kept, key = geometry_facts.shape_facts(body.Shape), ("study", *body.getGlobalPlacement().toMatrix().A)
+    except Exception:
+        return _read_facts(body, look)
+    if key not in kept:
+        facts = _read_facts(body, look)
+        if "?" in facts:
+            return facts
+        kept[key] = tuple(facts[1:])
+    return [body.Name, *kept[key]]
+
+
+def _read_facts(body, look):
     try:
         shape = bodies.global_shape(body, copy=False)
         box = look(shape, body)  # (never shape.BoundBox: that changes with how the body is drawn)
         corners = [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
-        volume, area, faces = shape.Volume, shape.Area, len(shape.Faces)
+        volume, area = (geometry_facts.as_given(shape, name) for name in ("Volume", "Area"))
+        faces = len(shape.Faces)
     except Exception:
         return [body.Name, "?"]
     middle = spread = None
@@ -6393,10 +6411,10 @@ def _shape_facts(body, look=shape_box.plain):
         # (each property is worked out again at every read: read each once)
         solids = shape.Solids
         if len(solids) == 1:  # (the usual body: no volumes to weigh)
-            c = solids[0].CenterOfMass
+            c = geometry_facts.as_given(solids[0], "CenterOfMass")
             middle = [c.x, c.y, c.z]
         else:
-            parts = [(solid.CenterOfMass, solid.Volume) for solid in solids]
+            parts = [(geometry_facts.as_given(solid, "CenterOfMass"), geometry_facts.as_given(solid, "Volume")) for solid in solids]
             total = sum(w for _c, w in parts) or 1.0
             middle = [sum(getattr(c, a) * w for c, w in parts) / total for a in "xyz"]
         if not solids:
@@ -6421,8 +6439,8 @@ def _spread(solids, middle, size):
     (so that they round alike for a small body and a large one)."""
     total, sums = 0.0, [0.0] * 6
     for solid in solids:
-        volume, m = solid.Volume, solid.MatrixOfInertia  # (about its own centre of mass)
-        c = solid.CenterOfMass if len(solids) > 1 else App.Vector(*middle)
+        volume, m = (geometry_facts.as_given(solid, name) for name in ("Volume", "MatrixOfInertia"))  # (about its own centre of mass)
+        c = geometry_facts.as_given(solid, "CenterOfMass") if len(solids) > 1 else App.Vector(*middle)
         x, y, z = c.x - middle[0], c.y - middle[1], c.z - middle[2]
         own = (m.A11, m.A22, m.A33, m.A12, m.A13, m.A23)
         moved = (y * y + z * z, x * x + z * z, x * x + y * y, -x * y, -x * z, -y * z)

@@ -108,10 +108,8 @@ class Crease:
 
 
 class Skin:
-    def __init__(self, shape, original, mesh, limits=None, cube=0.0):
-        import numpy as np
-        from scipy.spatial import cKDTree
-
+    def __init__(self, shape, original, mesh, limits=None, cube=0.0, later=False):
+        """later: the caller finishes it with `yield from skin.making` (a form of 250 faces takes a second or two)."""
         self.shape, self.faces = shape, shape.Faces
         self.least = LEAST * (cube or 0.0)  # mm, the shortest reach of a mean
         self.original = [(f, f.BoundBox) for f in (original.Faces if original is not None else ())]
@@ -120,15 +118,28 @@ class Skin:
         self.round_ = None  # _near(): mm round its middle that each triangle takes
         self.thick, self.sizes, self.lies, self.is_skin, self.on_round = {}, {}, {}, {}, {}
         self.at_corner = self.lines = self.beside = None  # (made when they are asked for)
-        self._creases()
+        self.unjudged = []  # highest(): places that nobody can judge, and the most they can count with
+        self.making = self._made(mesh)
+        if not later:
+            finish(self.making)
+
+    def _made(self, mesh):
+        """In steps, as highest_steps()."""
+        import numpy as np
+        from scipy.spatial import cKDTree
+
+        yield from self._creases()
         if mesh is None:  # (the faces alone: a test needs no more)
             return
         self._mesh(mesh)
+        yield
         self.tree = cKDTree(self.points[self.tri[:, :3]].mean(1))
         self.long = np.linalg.norm(self.points[self.tri[:, 0]] - self.points[self.tri[:, 1]], axis=1)
-        self.bent = [(n, face.BoundBox) for n, face in enumerate(self.faces) if self.normals[n] is None]
-
-        self.unjudged = []  # highest(): places that nobody can judge, and the most they can count with
+        self.bent = []
+        for n, face in enumerate(self.faces):
+            if self.normals[n] is None:
+                self.bent.append((n, face.BoundBox))
+                yield
 
     # -- once ---------------------------------------------------------------
 
@@ -153,6 +164,8 @@ class Skin:
 
         seen, flat, into, self.round = {}, {}, {}, []  # (round: edges beside a face that is not flat: never the skin's)
         for n, face in enumerate(self.faces):
+            if n % 10 == 9:
+                yield
             if face.Surface.TypeId != "Part::GeomPlane" and (len(face.Vertexes) < 3 or face.findPlane(1e-5) is None):  # (a flat loft is no plane by its name)
                 normal = None
             else:
@@ -178,6 +191,7 @@ class Skin:
         self.flat_faces = [n for n in flat if flat[n] is not None]
         self.planes = np.array([[*flat[n], float(flat[n] @ self._corners(n)[0])] for n in self.flat_faces]).reshape(-1, 4)
         self.boxes = np.array([[*self._corners(n).min(0), *self._corners(n).max(0)] for n in self.flat_faces]).reshape(-1, 6)
+        yield
         self.creases, self.beyond = [], {}  # (beyond: {flat face: [(an edge's ends, the face on its other side)]})
         for kin in seen.values():
             for edge, at in kin:
@@ -185,7 +199,9 @@ class Skin:
                     ends = [np.array(tuple(v.Point)) for v in (edge.Vertexes[0], edge.Vertexes[-1])]
                     for one, other in (at, at[::-1]):
                         self.beyond.setdefault(one, []).append((*ends, other))
-        for kin in seen.values():
+        for k, kin in enumerate(seen.values()):
+            if k % 50 == 49:
+                yield
             for edge, at in kin:
                 if len(at) != 2 or flat[at[0]] is None or flat[at[1]] is None:
                     if len(at) == 2 and at[0] != at[1]:  # (a round face meets itself where it closes)
@@ -283,11 +299,18 @@ class Skin:
     def _beside_round(self):
         """The inside corners between a flat face and a round one, where not both are what a person drew: a real corner, or a facet that
         meets a hole. Nobody knows the stress at a point of it either: a mean, as in the other creases."""
+        finish(self._rounds_made())
+        return self.rounds
+
+    def _rounds_made(self):
+        """In steps, as highest_steps()."""
         import numpy as np
 
         if self.rounds is None:
-            self.rounds = []
-            for row in self.round:
+            rounds = []
+            for k, row in enumerate(self.round):
+                if k % 10 == 9:
+                    yield
                 flat = [n for n in row["faces"] if self.normals[n] is not None]
                 if row["corner"] is None:
                     row["corner"] = self._inside_corner(row["edge"], row["faces"])
@@ -304,8 +327,8 @@ class Skin:
                 crease.round, crease.joint, crease.skin = True, False, False
                 self._over(crease)
                 crease.widths = (crease.widths[0],) * 2  # (as far on the face that stays: as in a corner with a flat one)
-                self.rounds.append(crease)
-        return self.rounds
+                rounds.append(crease)
+            self.rounds = rounds
 
     def _free(self, n):
         """True when a face is the skin's own: flat, and not on a face of the original or of a kept body."""
@@ -445,8 +468,16 @@ class Skin:
             normals.append(face.normalAt(*face.Surface.parameter(middle)))
         across = normals[0] - normals[1]
         turn = 2.0 * math.degrees(math.asin(min(0.5 * across.Length, 1.0)))
-        inside = turn >= FLAT and self.shape.isInside(middle + across * (0.02 / across.Length), 1e-7, False)  # (material on the other side of a face)
-        return turn if inside else 0.0
+        if turn < FLAT:
+            return 0.0
+        # (which side of it the material is on, by the way the edge goes round its face, as in _turns: to ask the body whether a point beside
+        # the edge is inside it took 0.1 s in a form of 250 faces, for each of its 620 edges, with the window waiting: 45 s)
+        ahead = next(e for e in self.faces[faces[0]].Edges if e.isSame(edge)).Orientation == "Forward"
+        along = edge.tangentAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+        side = normals[0].cross(along if ahead else -along).dot(normals[1])
+        if abs(side) < 0.5 * math.sin(math.radians(turn)) + 1e-3:  # (the two normals and the edge do not go together: a point of no surface)
+            return turn if self.shape.isInside(middle + across * (0.02 / across.Length), 1e-7, False) else 0.0
+        return turn if side > 0.0 else 0.0
 
     def thickness(self, crease):
         """How much material is behind a crease, mm: the shortest of fifteen rays into the part, across it, from five places along it."""
@@ -695,6 +726,7 @@ class Skin:
         def least():
             return top / within if within <= CLOSE else min(max(top / within, floor), top / CLOSE)
 
+        yield from self._rounds_made()
         mine = [c for c in self.creases if self._is_skin(c) or self._joint(c)] + self._beside_round() if MEANS else []
         # (every crease, not only those with a high node: its bound can make it the one that counts)
         peaks = [self._peak(c, values) for c in mine]
