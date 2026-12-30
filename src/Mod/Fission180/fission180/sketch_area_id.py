@@ -1218,6 +1218,8 @@ class Follower:
     after a step was computed without a problem, what bounds its areas is noted; an opened
     design is adopted."""
 
+    quietWhileRestoring = True  # (core patch 88: FreeCAD does not even call it for each value read from a file)
+
     def __init__(self):
         self.busy = False
         self.as_saved = set()  # names of designs just opened whose links are put right now

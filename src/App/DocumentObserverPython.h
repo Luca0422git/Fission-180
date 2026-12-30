@@ -100,6 +100,15 @@ private:
     void slotCreatedObject(const App::DocumentObject& Obj);
     /** Checks if the given object is about to be removed. */
     void slotDeletedObject(const App::DocumentObject& Obj);
+    /**
+     * FISSION180: true when the observer does not want to hear of the values that \a Obj gets from
+     * the file its document is being read from (docs/fission180/core-patches.md, 88).
+     *
+     * The observer says so with an attribute `quietWhileRestoring` that is true. It is read once,
+     * when the observer is added. Copies that are read into a document (Paste, importing) are no
+     * such file: it hears of them.
+     */
+    bool staysQuiet(const App::DocumentObject& Obj) const;
     /** The property of an observed object has changed */
     void slotBeforeChangeObject(const App::DocumentObject& Obj, const App::Property& Prop);
     /** The property of an observed object has changed */
@@ -148,6 +157,7 @@ private:
     Py::Object inst;
     ObservedPropertyNames beforeChangeObjectNames;
     ObservedPropertyNames changedObjectNames;
+    bool quietWhileRestoring;
     static std::vector<DocumentObserverPython*> _instances;
 
     using Connection = struct PythonObject

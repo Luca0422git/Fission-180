@@ -1449,6 +1449,8 @@ class Keeper:
     """Document observer: remembers picks after each good compute and repairs a lost one
     as soon as the step that made it lost has been computed (before the step itself)."""
 
+    quietWhileRestoring = True  # (core patch 88: FreeCAD does not even call it for each value read from a file)
+
     def __init__(self):
         self._pending = set()  # (document, object, property) marked lost
         self._patterned = set()  # documents a pattern was computed in, in this recompute

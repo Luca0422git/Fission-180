@@ -941,6 +941,8 @@ class RecomputeGuard:
     its own in a design with a red step still prints that step's reason to the Report
     view, as it always did.)"""
 
+    quietWhileRestoring = True  # (core patch 88: no value read from a file is a change; nothing of it failed here yet)
+
     def __init__(self, defer=None):
         self.defer = defer
         self._pending = set()
