@@ -113,12 +113,7 @@ def opens(name="Main"):
         s["dialog"] = s[name]
         taskui.edit_object(doc(name).Round)
 
-    def there():
-        from fission180 import taskui
-
-        return taskui.current() is not None
-
-    open_it.done, open_it.done_what = there, "the dialog of the fillet in %s" % name
+    open_it.done, open_it.done_what = k.dialog_shown, "the dialog of the fillet in %s" % name
     return open_it
 
 

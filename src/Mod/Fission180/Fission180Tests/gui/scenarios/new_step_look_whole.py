@@ -25,6 +25,9 @@ from Fission180Tests.gui import sketch_input as si
 V = App.Vector
 s = {}
 KINDS = ("App", "Assembly", "Image", "Mesh", "Part", "PartDesign", "Sketcher", "Spreadsheet", "Surface", "TechDraw")
+# (FreeCAD cannot make these itself: a view they name does not exist, or an error is all they are for)
+NOT_MADE = ("App::FeatureTestRemoval", "Part::FeatureGeometrySet", "TechDraw::DrawTemplatePython",
+            "TechDraw::DrawViewCollection")  # fmt: skip
 # menu, entry, what is picked before it opens, the kind of the step it makes
 DIALOGS = (
     ("MODIFY", "Fillet", ["edge"], "PartDesign::Fillet"),
@@ -121,7 +124,7 @@ def every_kind(watched):
         still_saved.opens(doc)  # (as each dialog does)
         h.check("a dialog that opens on a saved design is watched", still_saved.watching())
     for kind in sorted(doc.supportedTypes()):
-        if kind.split("::")[0] in KINDS:
+        if kind.split("::")[0] in KINDS and kind not in NOT_MADE:
             try:
                 found[kind] = look(doc.addObject(kind, "One"))
             except Exception as exc:  # (some are made by others only)
@@ -134,7 +137,6 @@ def every_kind(watched):
 def kinds():
     every_kind(False)  # (FreeCAD fills a type's methods in as the first one is asked)
     plain, watched = every_kind(False), every_kind(True)
-    h.new_errors()  # (what the odd ones among them say)
     other = {kind: (plain[kind][0], watched[kind][0]) for kind in plain if plain[kind] != watched[kind]}
     h.check("every kind of object is made as without a dialog", len(plain) > 200 and not other, (len(plain), other))
     lost = [kind for kind in ("PartDesign::Fillet", "PartDesign::Pad", "PartDesign::FeaturePython")
@@ -174,7 +176,7 @@ def opens(menu, entry, picks, _kind):
         App.addDocumentObserver(s["made"])
         si.menu_item(menu, entry)
 
-    start.done, start.done_what = lambda: panel() is not None, "the dialog of %s" % entry
+    start.done, start.done_what = k.dialog_shown, "the dialog of %s" % entry
     return start
 
 
