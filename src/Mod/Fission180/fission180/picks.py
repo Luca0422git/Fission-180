@@ -1496,7 +1496,9 @@ class Keeper:
             log("the steps that wait: what they need to know is not in the file: %s" % exc)
 
     def slotCreatedObject(self, obj):
-        if not _busy(obj.Document):
+        if doc_epoch.reading(obj):
+            pattern_copies.being_read(obj.Document.Name)
+        elif not _busy(obj.Document):
             _EARLIER.pop((obj.Document.Name, obj.Name), None)  # (one of that name that was deleted)
             self._stopped.another(obj)
 
@@ -1578,6 +1580,8 @@ class Keeper:
                 _noted_late(user)
 
     def slotChangedObject(self, obj, prop):
+        if doc_epoch.reading(obj):
+            return  # (the picks come with what was remembered of them: pattern_copies.being_read)
         if prop == "Shape":
             if self._hushed:
                 self._speak(obj.Document.Name, obj.Name)
