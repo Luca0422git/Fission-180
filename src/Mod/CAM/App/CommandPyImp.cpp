@@ -91,7 +91,7 @@ int CommandPy::PyInit(PyObject* args, PyObject* kwd)
         while (parameters && PyDict_Next(parameters, &pos, &key, &value)) {
             std::string ckey;
             if (PyUnicode_Check(key)) {
-                ckey = PyUnicode_AsUTF8(key);
+                ckey = Base::textOf(key);  // FISSION180: core patch 75
             }
             else {
                 PyErr_SetString(PyExc_TypeError, "The dictionary can only contain string keys");
@@ -181,7 +181,7 @@ void CommandPy::setParameters(Py::Dict arg)
     while (PyDict_Next(dict_copy, &pos, &key, &value)) {
         std::string ckey;
         if (PyUnicode_Check(key)) {
-            ckey = PyUnicode_AsUTF8(key);
+            ckey = Base::textOf(key);  // FISSION180: core patch 75
         }
         else {
             throw Py::TypeError("The dictionary can only contain string keys");

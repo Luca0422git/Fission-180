@@ -64,13 +64,14 @@ import math
 import sys
 import time
 
-from . import handle_look_core, log, origin_marker, pointer, warn
+from . import handle_look_core, log, origin_marker, pointer, sketch_ready, warn
 from . import vr_math as m
 from . import vr_scene_core as core
 from . import vr_scene_find
 
 REFRESH_S = 3.0  # how often the scene is searched again anyway (a handle shown by a switch)
 LAST_CHILD_EVERY = 5  # pictures: how often the scene's last child is looked at (a handle swapped)
+READY_S = 0.001  # in a quiet picture, for what the first sketch needs (one icon at least: some take a few ms)
 PROBE_M = 1.0  # the probe's distance in front of the head (metres)
 PIXELS = "Fission180VrPixels"  # the name of the scale VR puts in a handle while it draws
 DEPTH_TEST = "Fission180VrDepthTest"  # the nodes at the start of the world: GL_LESS, as FreeCAD
@@ -814,18 +815,25 @@ class Scene:
                 and (number == self._whole
                      or (all(kit.full.getLength() == kit.length for kit in self.kits)
                          and not any(one.moved() for one in self.labels + self.shifts)))):
-            if number == self._found_id:  # (a quiet picture: some more of the design is looked into beforehand)
-                try:
-                    self.finder.know_more(scene)
-                except Exception as exc:  # (then it is looked into when it changes, as before)
-                    self.finder.ahead = False
-                    _once("know more", "looking into the design beforehand: %s" % exc)
+            if number == self._found_id:
+                self._beforehand(scene)
             self._whole = number
             return
         self._find(scene)
         self.found = (key, last, now, edit)
         self._found_id = self._whole = scene.getNodeId()
         self._place_labels_node(bool(self.labels))
+
+    def _beforehand(self, scene):
+        """A quiet picture (nothing in the scene changed): a little of what would hold a later picture is done now, one
+        thing after the other: the design is looked into, then what the first sketch of a session needs is made ready."""
+        try:
+            if self.finder.know_more(scene):
+                return
+        except Exception as exc:  # (then it is looked into when it changes, as before)
+            self.finder.ahead = False
+            _once("know more", "looking into the design beforehand: %s" % exc)
+        sketch_ready.get_ready(READY_S)
 
     def _place_labels_node(self, wanted):
         """The LABELS node in the world (after this module's nodes at its start) only while the

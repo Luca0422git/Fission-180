@@ -41,6 +41,19 @@
 
 using namespace Part;
 
+namespace
+{
+// FISSION180: without a wire to work on the kernel used a null pointer and the program ended
+bool ready(const ShapeFix_Wire& fix)
+{
+    if (fix.WireData().IsNull()) {
+        PyErr_SetString(PyExc_RuntimeError, "There is no wire to fix: call init() or load() first");
+        return false;
+    }
+    return true;
+}
+}  // namespace
+
 // returns a string which represents the object e.g. when printed in python
 std::string ShapeFix_WirePy::representation() const
 {
@@ -234,6 +247,9 @@ PyObject* ShapeFix_WirePy::wire(PyObject* args)
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
+    if (!ready(*getShapeFix_WirePtr())) {
+        return nullptr;
+    }
 
     TopoShape wire = getShapeFix_WirePtr()->Wire();
     return wire.getPyObject();
@@ -242,6 +258,9 @@ PyObject* ShapeFix_WirePy::wire(PyObject* args)
 PyObject* ShapeFix_WirePy::wireAPIMake(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    if (!ready(*getShapeFix_WirePtr())) {
         return nullptr;
     }
 
@@ -467,6 +486,9 @@ PyObject* ShapeFix_WirePy::fixGap3d(PyObject* args)
     }
 
     try {
+        if (!ready(*getShapeFix_WirePtr())) {
+            return nullptr;
+        }
         Standard_Boolean ok = getShapeFix_WirePtr()->FixGap3d(num, Base::asBoolean(convert));
         return Py::new_reference_to(Py::Boolean(ok));
     }

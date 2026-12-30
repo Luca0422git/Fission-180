@@ -5,7 +5,9 @@ rounds a later-added fillet put at the opening, a wall now thicker than the roun
 wall the kernel gives back unshelled).
 
 FreeCAD's Thickness computes in C++ with OpenCASCADE alone: it ends in error, or silently gives
-the part back unshelled or half shelled, where Fission 180's shell builds the walls. The dialog picks the right
+the part back unshelled or half shelled, or a shell whose faces cross each other (a boss moved to the
+side of its box: "up to date", 2026-12-30), where Fission 180's shell builds the walls. Where that cannot
+build them either, a step with crossing faces is red in the timeline (went_wrong). The dialog picks the right
 step when the shell is made or edited (shelling.needs_own_feature), but an edit of an EARLIER
 step (a fillet inserted before the shell by rolling the marker back, a fillet's radius changed,
 the extrude made taller) only recomputes the shell. Fusion has one shell; so after such a
@@ -19,15 +21,76 @@ has stepped back (something to redo): Ctrl+Z after the switch gives the broken s
 Ctrl+Y the switch.
 """
 
-from . import log, picks, warn
+from . import in_pieces, log, picks, warn
 from . import transactions
 
 _busy = set()  # document names being repaired (a repair recomputes)
 
 
+# What the Thickness steps gave each time they were computed while their design is open:
+# {(design, step): [[the shape (shape_id), what is wrong with it; None: not looked at yet], ...]}, the newest first.
+_COMPUTED = {}
+COMPUTED_KEPT = 6  # of each step: Undo and Redo go back to them
+# (not shelling.too_thick: with the boss at the side of the box no wall fits, as thin as it may be. To find
+# out takes up to three more tries; the dialog makes them.)
+BROKEN_WALL = (
+    "The shell is broken: something before it changed, and its %g mm %s wall no longer fits the part. "
+    "Edit it: the dialog says what fits, or why no wall does."
+)
+
+
+def computed(obj):
+    """FreeCAD has computed the Thickness step `obj` (_Computed). Only noted: a dialog computes for every value."""
+    import FreeCAD as App
+
+    from . import shape_id
+
+    still = App.listDocuments()
+    for key in [key for key in _COMPUTED if key[0] not in still]:
+        del _COMPUTED[key]
+    if obj.Shape.isNull():
+        return
+    kept = _COMPUTED.setdefault((obj.Document.Name, obj.Name), [])
+    now = shape_id.of(obj.Shape)
+    if not any(known == now for known, _said in kept):
+        kept.insert(0, [now, None])
+        del kept[COMPUTED_KEPT:]
+
+
+def went_wrong(obj):
+    """Why the wall of the Thickness step `obj` is broken, or "". Only for a shape computed since the design was
+    opened, looked at once: the roundings of a saved file can make a sound part invalid (shelling._lasting), and a
+    look at every shell of a design takes long."""
+    from . import shape_id
+
+    try:
+        kept = _COMPUTED.get((obj.Document.Name, obj.Name))
+        now = shape_id.of(obj.Shape) if kept else None
+        for one in kept or ():
+            if one[0] == now:
+                if one[1] is None:
+                    one[1] = _wrong_wall(obj)
+                return one[1]
+    except Exception as exc:
+        warn("the wall of %s was not looked at: %s" % (getattr(obj, "Label", "a shell"), exc))
+    return ""
+
+
+def _wrong_wall(obj):
+    from . import shelling
+
+    base = getattr(obj, "BaseFeature", None)
+    if base is None or base.Shape.isNull() or not base.Shape.Solids:
+        return ""
+    wall = obj.Value.Value
+    if shelling._sound(obj.Shape, base.Shape, 0.0 if obj.Reversed else wall) or not base.Shape.isValid():
+        return ""  # (the part before it is broken already: this step did not do it)
+    return BROKEN_WALL % (wall, "inside" if obj.Reversed else "outside")
+
+
 def broken_native(doc):
     """FreeCAD Thickness steps of `doc` that do not shell their part: in error, or the part
-    given back unshelled, or half of its inside left solid."""
+    given back unshelled, or half of its inside left solid, or walls that cross each other."""
     from . import shelling
 
     found = []
@@ -48,7 +111,7 @@ def broken_native(doc):
             if base is not None and not shape.isNull() and not base.Shape.isNull():
                 if shelling._unchanged(shelling.solid_of(base.Shape), shape):
                     found.append(obj)
-                elif _half_made(obj, base.Shape, shape):
+                elif went_wrong(obj) or _half_made(obj, base.Shape, shape):
                     found.append(obj)
         except Exception:
             continue
@@ -105,6 +168,8 @@ def repair(doc):
                 if base is None or not names:
                     continue
                 shelling.trial(base.Shape, names, options)  # (raises: it cannot be built)
+                if went_wrong(obj) and not shelling.needs_own_feature(names, options, base.Shape):
+                    continue  # (it would be FreeCAD's step again, as broken, at each recompute another one)
             except Exception:
                 continue
             label = obj.Label
@@ -142,11 +207,22 @@ def _in_dialog(obj):
 
 
 # -- in the window: after every recompute -----------------------------------------------------
+class _Computed:
+    """Notes what each Thickness step gave (computed)."""
+
+    def slotRecomputedObject(self, obj):
+        try:
+            if obj.TypeId == "PartDesign::Thickness":
+                computed(obj)
+        except Exception as exc:
+            warn("a shell that was computed was not noted: %s" % exc)
+
+
 class _Observer:
     def slotRecomputedDocument(self, doc):
         try:
             name = doc.Name
-            if name in _busy or _in_history(doc):
+            if name in _busy or _in_history(doc) or in_pieces.unfinished(doc):
                 return
             if picks.operating(doc):
                 return  # (a step is on another face for a moment: after_operation)
@@ -214,11 +290,27 @@ def _later(name):
 
 
 _observer = None
+_noting = None
+
+
+def watch():
+    """Note what is computed (once): all that went_wrong() needs, also without a window. Never raises."""
+    global _noting
+    if _noting is not None:
+        return
+    try:
+        import FreeCAD as App
+
+        _noting = _Computed()
+        App.addDocumentObserver(_noting)
+    except Exception as exc:
+        warn("the shells that are computed are not noted: %s" % exc)
 
 
 def install():
     """Watch every document (once). Never raises."""
     global _observer
+    watch()
     if _observer is not None:
         return
     try:

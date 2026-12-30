@@ -1949,7 +1949,7 @@ class SketchSession:
         finally:
             _merging["busy"] = False
         self._uses = self._dimension_uses()
-        commands.tell("%s: %s" % (title or step, said))
+        commands.tell_before_restart("%s: %s" % (title or step, said))  # (restart_tool, from the Undo)
 
     def _count_undo(self, kind):
         """How many steps of the design's undo list were made in this sketch since it
@@ -4152,7 +4152,7 @@ def _drop_redo(doc, sketch, step=None):
     None: the caller knows that everything there is came with the refused step)."""
     if step is not None and list(doc.RedoNames) != [step]:
         return
-    if not doc.RedoNames:
+    if not doc.RedoNames or transactions.clear_redo(doc):
         return
     label = sketch.Label2
     doc.openTransaction("Fission 180")

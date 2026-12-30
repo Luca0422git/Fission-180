@@ -444,8 +444,93 @@ def section_8():
     _print(len(few[4]) == len(often[4]) and apart <= 1e-11, "8 every curve at the same place", apart)
 
 
+def _one_by_one(sketch, ties, now, target):
+    """What sketch_mirror_link._take answers, asked in the plain way: each tie alone, after those kept before it."""
+    from fission180 import sketch_mirror_link as link
+
+    kept = []
+    for tie in ties:
+        if now[2] <= target:
+            break
+        index = sketch.addConstraint(tie)
+        after = link._state(sketch)
+        if link._fits(now, after, index):
+            kept.append(tie)
+            now = after
+        else:
+            sketch.delConstraint(index, True)
+    return kept, now
+
+
+def _mirrored(name, shape, plain):
+    """(solves, what the sketch is then) of the Mirror tool on `shape` in a sketch of 104 lines."""
+    from fission180 import sketch_mirror_link as link
+    from fission180 import sketch_mirror_tool
+    from fission180.ai.actions.sketch_actions import _tool
+
+    doc = App.newDocument(name)
+    take, once = link._take, link._once
+    if plain:
+        link._take, link._once = _one_by_one, lambda _sketch, ties: ties
+    try:
+        real = rectangles(doc, 26)
+        picked = shape(real)
+        axis = real.addGeometry(Part.LineSegment(V(-5, -70, 0), V(-5, 80, 0)), True)
+        real.addConstraint([Sketcher.Constraint("Vertical", axis)])
+        real.solve()
+        sk = Counting(real)
+        tool = _tool(sketch_mirror_tool.SketchMirror, sk, mirror_line=axis, objects=picked)
+        ties = tool.build(False)
+        solves = sk.solves
+        real.addConstraint(ties)
+        code = real.solve()
+        said_of = [(c.Type, c.First, c.FirstPos, c.Second, c.SecondPos, c.Third) for c in real.Constraints]
+        exact = [tuple(p) for g in real.Geometry for p in (g.StartPoint, g.EndPoint)]
+        return solves, (code, real.DoF, _flags(real), said_of), exact
+    finally:
+        link._take, link._once = take, once
+        App.closeDocument(doc.Name)
+
+
+def _flags(sk):
+    return [list(getattr(sk, n)) for n in ("ConflictingConstraints", "RedundantConstraints", "PartiallyRedundantConstraints")]
+
+
+def _outline(points, closed, *more):
+    """A shape for _mirrored: lines from corner to corner, joined, and what else is said of them (type, line, line)."""
+
+    def add(sk):
+        n = len(points) if closed else len(points) - 1
+        lines = [Part.LineSegment(V(*points[i], 0), V(*points[(i + 1) % len(points)], 0)) for i in range(n)]
+        first = sk.addGeometry(lines, False)[0]
+        joints = [(first + i, 2, first + (i + 1) % n, 1) for i in range(n if closed else n - 1)]
+        sk.addConstraint([Sketcher.Constraint("Coincident", *j) for j in joints])
+        sk.addConstraint([Sketcher.Constraint(kind, *(first + g for g in on)) for kind, *on in more])
+        return list(range(first, first + n))
+
+    return add
+
+
+def section_9():
+    shapes = {
+        "two rectangles": lambda sk: list(range(8)),
+        "a square on its corner": _outline(
+            [(-20, -20), (-14, -14), (-20, -8), (-26, -14)], True, ("Perpendicular", 0, 1), ("Parallel", 0, 2), ("Equal", 0, 1)
+        ),
+        "an outline that ends on the mirror line": _outline(
+            [(-5, -30), (-15, -30), (-15, -20), (-5, -20)], False, ("Horizontal", 0), ("Vertical", 1), ("Horizontal", 2)
+        ),
+    }
+    for i, (what, shape) in enumerate(shapes.items()):
+        plain, now = _mirrored("MirrorPlain%d" % i, shape, True), _mirrored("Mirror%d" % i, shape, False)
+        _print(now[1] == plain[1], "9 %s: the same ties as asked one by one" % what, (now[1][:3], plain[1][:3]))
+        _print(now[2] == plain[2], "9 %s: every curve at the same place" % what)
+        if i == 0:
+            _print(now[0] <= 5 and plain[0] > 20, "9 %s: solved five times" % what, (now[0], plain[0]))
+
+
 def main():
-    for section in (section_1, section_3, section_4, section_5, section_6, section_7, section_8):
+    for section in (section_1, section_3, section_4, section_5, section_6, section_7, section_8, section_9):
         try:
             section()
         except Exception as exc:

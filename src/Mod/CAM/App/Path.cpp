@@ -93,7 +93,7 @@ void Toolpath::insertCommand(const Command& Cmd, int pos)
     if (pos == -1) {
         addCommand(Cmd);
     }
-    else if (pos <= static_cast<int>(vpcCommands.size())) {
+    else if (pos >= 0 && pos <= static_cast<int>(vpcCommands.size())) {  // FISSION180: pos >= 0
         Command* tmp = new Command(Cmd);
         vpcCommands.insert(vpcCommands.begin() + pos, tmp);
     }
@@ -105,11 +105,13 @@ void Toolpath::insertCommand(const Command& Cmd, int pos)
 
 void Toolpath::deleteCommand(int pos)
 {
-    if (pos == -1) {
+    // FISSION180: with no command at all, or with the number after the last one, a command that is
+    // not there was taken away and the program ended
+    if (pos == -1 && !vpcCommands.empty()) {
         // delete(*vpcCommands.rbegin()); // causes crash
         vpcCommands.pop_back();
     }
-    else if (pos <= static_cast<int>(vpcCommands.size())) {
+    else if (pos >= 0 && pos < static_cast<int>(vpcCommands.size())) {
         vpcCommands.erase(vpcCommands.begin() + pos);
     }
     else {

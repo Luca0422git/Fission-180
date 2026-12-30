@@ -48,6 +48,23 @@
 
 using namespace Mesh;
 
+namespace
+{
+// FISSION180: a facet number that the mesh does not have was read from beyond its facets and the
+// program ended
+bool hasFacets(const MeshObject& mesh, const std::vector<FacetIndex>& indices)
+{
+    unsigned long count = mesh.countFacets();
+    for (FacetIndex index : indices) {
+        if (index >= count) {
+            PyErr_SetString(PyExc_IndexError, "Facet index out of range");
+            return false;
+        }
+    }
+    return true;
+}
+}  // namespace
+
 
 struct MeshPropertyLock
 {
@@ -103,7 +120,7 @@ int MeshPy::PyInit(PyObject* args, PyObject*)
             }
         }
         else if (PyUnicode_Check(pcObj)) {
-            getMeshObjectPtr()->load(PyUnicode_AsUTF8(pcObj));
+            getMeshObjectPtr()->load(Base::textOf(pcObj));  // FISSION180: core patch 75
         }
         else {
             PyErr_Format(PyExc_TypeError, "Cannot create a mesh out of a '%s'", pcObj->ob_type->tp_name);
@@ -849,6 +866,10 @@ PyObject* MeshPy::removeFacets(PyObject* args)
         indices.push_back((long)f);
     }
 
+    if (!hasFacets(*getMeshObjectPtr(), indices)) {
+        return nullptr;
+    }
+
     getMeshObjectPtr()->deleteFacets(indices);
     Py_Return;
 }
@@ -1095,6 +1116,9 @@ PyObject* MeshPy::meshFromSegment(PyObject* args) const
         segment.push_back((long)f);
     }
 
+    if (!hasFacets(*getMeshObjectPtr(), segment)) {
+        return nullptr;
+    }
 
     MeshObject* mesh = getMeshObjectPtr()->meshFromSegment(segment);
     return new MeshPy(mesh);
@@ -1878,6 +1902,10 @@ PyObject* MeshPy::collapseFacets(PyObject* args)
             facets.push_back(iIdx);
         }
 
+        if (!hasFacets(*getMeshObjectPtr(), facets)) {
+            return nullptr;
+        }
+
         getMeshObjectPtr()->collapseFacets(facets);
     }
     catch (const Py::Exception&) {
@@ -2032,6 +2060,10 @@ PyObject* MeshPy::smooth(PyObject* args, PyObject* kwds) const
             &maximum,
             &weight
         )) {
+        return nullptr;
+    }
+    if (iter < 0) {  // FISSION180: -1 was taken for four thousand million rounds
+        PyErr_SetString(PyExc_ValueError, "The number of iterations must not be negative");
         return nullptr;
     }
 

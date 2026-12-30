@@ -227,6 +227,50 @@ def _kept_in_the_file(folder):
         saved(by="another version")
         _print("Round" in tried(), "a file of another version: it is tried: %s" % tries)
 
+        def again(change=None):
+            """The same file opened again (nothing saved), `change` done to the file before."""
+            nonlocal doc
+            path = doc.FileName
+            App.closeDocument(doc.Name)
+            if change:
+                change(path)
+            doc = App.openDocument(path)
+            doc.UndoMode = 1
+
+        def looked_at():
+            """What its opening does in the window (doc_opened._compute_what_waits)."""
+            del tries[:]
+            timeline_ops.recompute(doc)
+            timeline_ops.settle(doc)
+            failed_steps.remember(doc)
+            return list(tries)
+
+        saved(lambda d: setattr(d.Round, "Radius", 40))
+        saved(by="another version")
+        whole = open(doc.FileName, "rb").read()
+        _print("Round" in looked_at(), "opened for the first time by this version: it is tried: %s" % tries)
+        again()
+        _print(looked_at() == [], "opened again and never saved: not tried again: %s" % tries)
+        stands("opened again")
+        _print(open(doc.FileName, "rb").read() == whole, "the file is as it was")
+        ran = tried(lambda: setattr(doc.Box, "Width", 13))
+        _print("Round" in ran, "it is tried when the step before it changes, here too: %s" % ran)
+        again()
+        real, failed_steps._maker = failed_steps._maker, lambda: "the next version"
+        try:
+            again()
+            _print("Round" in looked_at(), "by the next version it is tried: %s" % tries)
+        finally:
+            failed_steps._maker = real
+        again(lambda path: os.utime(path, ns=(1, 1)))
+        _print("Round" in looked_at(), "and in a file that is another one now: %s" % tries)
+        again()
+        _print(looked_at() == [], "which is kept in mind in its turn: %s" % tries)
+        with open(failed_steps._mind(), "w") as handle:
+            handle.write("[{")
+        again()
+        _print("Round" in looked_at(), "a list that cannot be read is no harm: %s" % tries)
+
         saved()
         tried(lambda: setattr(doc.Round, "Radius", 1))
         _print(not _red(doc.Round), "put right after an opening: no step is red")

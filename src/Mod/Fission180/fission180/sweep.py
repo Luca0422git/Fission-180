@@ -46,7 +46,7 @@ import math
 import FreeCAD as App
 
 from . import curves, extrude
-from . import merge_faces
+from . import mass_exact, merge_faces
 from .bodies import has_result
 
 TYPES = ("single", "rail", "surface")
@@ -1342,13 +1342,13 @@ def auto_operation(base_shape, profiles, path_refs, rail_refs, options):
         return "new_body"
     try:
         tool = tool_shape(profiles, path_refs, rail_refs, options)
-        inside = base_shape.common(tool).Volume
-        outside = tool.Volume - inside
+        inside, whole = (sum(map(mass_exact.signed, s.Solids)) for s in (base_shape.common(tool), tool))
+        outside = whole - inside
         if inside < 1e-9 and base_shape.distToShape(tool)[0] > 1e-6:
             return "new_body"  # Fusion: a sweep that does not touch the part is a new body
     except Exception:
         return "join"
-    return "cut" if inside > outside + 1e-6 * max(1.0, tool.Volume) else "join"
+    return "cut" if inside > outside + 1e-6 * max(1.0, whole) else "join"
 
 
 # -- meta ---------------------------------------------------------------------------------------

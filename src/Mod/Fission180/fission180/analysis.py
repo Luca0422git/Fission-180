@@ -23,7 +23,7 @@ try:
 except ImportError:
     App = V = None
 
-from . import change_log, labels, log, mass_exact  # noqa: E402
+from . import change_log, in_pieces, labels, log, mass_exact  # noqa: E402
 
 COM_KIND = "CenterOfMassAnalysis"
 INTERFERENCE_KIND = "InterferenceAnalysis"
@@ -451,7 +451,8 @@ class _MoveWatch:
 
     def slotRecomputedDocument(self, doc):
         try:
-            catch_up(doc)
+            if not in_pieces.unfinished(doc):  # (its turn is still to come)
+                catch_up(doc)
         except Exception:
             pass  # never out of FreeCAD's callback
 

@@ -1938,6 +1938,18 @@ public:
         TopoShapeMap* output = nullptr
     );
 
+    /** FISSION180: the same, and 'wires' gets each wire by itself. The names that its edges and corners
+     * have there are not always those they have in the compound (core-patches.md #78).
+     */
+    TopoShape& makeElementWires(
+        const std::vector<TopoShape>& shapes,
+        const char* op,
+        double tol,
+        ConnectionPolicy policy,
+        TopoShapeMap* output,
+        std::vector<TopoShape>& wires
+    );
+
 
     /** Make a compound of wires by connecting input edges
      *

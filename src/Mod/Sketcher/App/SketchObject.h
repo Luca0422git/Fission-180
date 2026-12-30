@@ -343,6 +343,11 @@ public:
     /// toggle the driving status of this constraint
     int toggleDriving(int ConstrId)
     {
+        // FISSION180: a number that no constraint has was read from beyond their list and the
+        // program ended (core-patches.md #74)
+        if (ConstrId < 0 || ConstrId >= Constraints.getSize()) {
+            return -1;
+        }
         return setDriving(ConstrId, !Constraints.getValues()[ConstrId]->isDriving);
     }
 

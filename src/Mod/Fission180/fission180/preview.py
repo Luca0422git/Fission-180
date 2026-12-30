@@ -77,6 +77,17 @@ def keys_wait(doc=None):
             group.RemBool("CanAbortRecompute")  # (True is what it is without)
 
 
+def take_back(doc):
+    """Cancel: the dialog's open undo step is thrown away, and what waited or was made for it."""
+    from . import edit_rollback, joints
+
+    edit_rollback.drop(doc)
+    release(doc)
+    joints.before_taken_back(doc)
+    doc.abortTransaction()
+    _parameters_ended(doc, ok=False)  # every one it made goes
+
+
 def end_transaction(doc, abort=False):
     """Close the dialog's undo step. FreeCAD's doc.commitTransaction()/abortTransaction()
     only close a step that holds changes; a dialog OK'd or cancelled without any change
@@ -85,9 +96,10 @@ def end_transaction(doc, abort=False):
 
     In a design without history (or for an open base feature's bodies) the steps the
     command made are first baked into the bodies, in this same undo step (direct.py)."""
-    from . import edit_rollback
+    from . import edit_rollback, still_saved
 
     if not abort:
+        still_saved.kept(doc)
         _parameters_ended(doc, ok=True)  # (in this undo step)
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         catch_up(doc)  # the steps after the marker, in this undo step
@@ -96,10 +108,7 @@ def end_transaction(doc, abort=False):
         if _bakes(doc):
             return
     if abort:
-        edit_rollback.drop(doc)
-        release(doc)
-        doc.abortTransaction()
-        _parameters_ended(doc, ok=False)
+        take_back(doc)
     else:
         try:  # (assembly context) the open dialog's new steps on another component's
             # body are the active component's, in this undo step
@@ -742,8 +751,10 @@ def _drop_redo(doc):
     that: the first change of a new step empties the list (measured on 1.1.4: opening a
     step alone does not), and a step that is aborted leaves no trace, so an object is
     added in a step of its own and the step aborted."""
+    from . import transactions
+
     try:
-        if not doc.RedoCount:
+        if not doc.RedoCount or transactions.clear_redo(doc):
             return
         doc.openTransaction("Cancelled")
         doc.addObject("App::FeaturePython", "Fission180Cancelled")

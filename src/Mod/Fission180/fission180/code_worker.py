@@ -132,7 +132,8 @@ def work(folder, number):
     design = _asker(path, stopped, job["seconds"]) if job.get("design") else None
     # (a clock outside Python: it also ends one calculation of the kernel that never comes back)
     faulthandler.dump_traceback_later(job["seconds"] + OVER_S, exit=True, file=sys.__stderr__)
-    result = code_run.run_here(job["text"], job["values"], job["seconds"], stopped, told, design)
+    result = code_run.run_here(
+        job["text"], job["values"], job["seconds"], stopped, told, design, job.get("learn") or ())
     line.close()
     mark = ""
     if result.shape is not None:

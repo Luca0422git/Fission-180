@@ -8,6 +8,56 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.1.1
+
+**Big designs, sixth round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **After a big design is opened**, the window no longer stops for up to a second while the timeline, the seam lines and your own materials are made ready.
+- **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
+  that change a jointed body also compute its joints fewer times.
+- **A design with a step in error** opens faster after an update, also when it is not saved.
+- **Mirror in a big sketch** finishes sooner.
+- **Automatic Views and every drawing view** of a design with springs, hoses or bent rods are drawn several times quicker.
+- **In VR, the first sketch** opens a little faster.
+- **Combine:** the window stays alive for much of the time while the preview of large bodies is worked out.
+- **Extrude, Revolve, Sweep, Loft and Hole through other bodies:** the window comes to its turn more often while you type a number, and OK no longer cuts
+  a body a second time.
+- **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
+- **Changing a value of a Code part through the AI** takes half as long.
+- **When an AI app looks at a big design for the first time**, or changes an early step of it, the window keeps responding and Stop works at once.
+- **Draft:** the window no longer freezes while a steep draft of a round or flat wall is worked out, and Cancel stops it.
+
+### Fixed
+
+- **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
+- **After Cancel, a joint again finds its face or corner** when the part changes later.
+- **Looking at a sketch and finishing it without a change** no longer empties the Redo list.
+- **When a shape is not drawn because it is already there,** the message that says so no longer disappears at once.
+- **Saving a safety copy of a design, or exporting it,** no longer marks the open designs it is inserted in as changed.
+- **A spring made of one long tube** no longer shows its turns through one another in a drawing.
+- **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
+  word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
+  the surface it has until you edit it and press OK.
+- **Shell:** when a change before it breaks its walls, the step is red in the timeline and says what to do. It could stay broken without a word.
+- **Draft:** some drafts gave a slightly or badly wrong part without a word; these are now right or refused. Drafts where neighbouring faces need new
+  edges, such as two bores that touch, now work. A step in a saved design that was wrong this way becomes right, or shows its error, the next time it is computed.
+- **Draft:** a wall that goes on round a corner and is parted by a hole is now tilted on both sides of the hole.
+- **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be. One wound
+  down a rod from its top face is joined to it in one piece; OK refused it before.
+- **The volume, mass and center of mass of a long bent hose, rod or spring** are right. They could be off by half or more, in Properties, the bill of
+  materials, a simulation and what the AI is told.
+- **The halves of a split body** no longer change places when their component is moved and the design is computed again.
+- **Paste New** of a component that uses a face, a body or a cut of another component no longer gives a copy that is empty or lies in the wrong place. The
+  copy now follows that other component as its original does. If a copy still differs from its original, Fission 180 says so.
+- **Paste New** of a component that an extrude, a hole or a split of another component goes through: the copy keeps its hole or its half, also after it is
+  moved.
+- **Deleting a body** no longer breaks a component made with Paste New that stands on a copied or derived body of another component.
+- **A pasted component that went wrong in one of these ways** in a saved design stays as it is: delete it and use Paste New again.
+- **A safety copy written right after a change** has the jointed parts where they belong.
+- **Configurations and Change Parameters** no longer take a surface for a solid that is empty.
+
 ## 0.1.0-beta.7.1
 
 **A faster engine.** This time the compiled part underneath, FreeCAD itself, was made quicker as well: what could not be reached with the small updates.
@@ -69,6 +119,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **Threads, coils and grooves round a rod**, and holes across one, no longer come out as a damaged part: a wrong volume, or a next step that fails, without
   a word about it. This was in every version since Beta 6. If you have such a design, run Compute All once: the part becomes right.
+- **After a step on a loft or a sweep with a closed outline**, the next cut is no longer lost without a word.
+- **Sheet metal corners cut at 45 degrees** no longer count as faulty when they are joined with something else.
 - **Joining two pieces of the same round part** no longer loses one of them without a word.
 - **A design brought back after a crash** stays marked as not saved until you save it. In a design where a step's link to a sketch area had to be found
   again, Fission took it for saved: closing it asked nothing, and deleted the safety copy too.

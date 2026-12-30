@@ -31,6 +31,7 @@ OFF_CENTRE = 0.3  # the grid is drawn again round the laser once that is this pa
 AXES_EVERY = 10  # the axis lines are looked at every so many frames (they reach twice as far as needed)
 
 _AXES = {"session": None, "box": None, "nodes": {}, "frame": 0}
+_KEPT = {}  # (sketch_mode.edit_root)
 _STATE = {"session": None, "root": None, "step": None, "first": None, "centre": None, "span": None, "told": set()}
 
 
@@ -42,15 +43,22 @@ def _once(exc):
 
 
 def _find_root(view):
-    """The node FreeCAD hangs the open sketch's grid lines in, or None (every sketch has one; only
-    the open one's is filled)."""
+    """The node FreeCAD hangs the open sketch's grid lines in, or None (every sketch has one; only the open one's is
+    filled). Looked for where FreeCAD keeps what is being edited: a big design has very many nodes."""
+    from . import sketch_mode
+
+    edited = sketch_mode.edit_root(view, _KEPT)
+    return _grid_in(edited) or _grid_in(view.getSceneGraph())
+
+
+def _grid_in(top):
     from pivy import coin
 
     search = coin.SoSearchAction()
     search.setName(coin.SbName(NODE))
     search.setInterest(coin.SoSearchAction.ALL)
     search.setSearchingAll(True)
-    search.apply(view.getSceneGraph())
+    search.apply(top)
     paths = search.getPaths()
     for i in range(paths.getLength()):
         node = paths[i].getTail()

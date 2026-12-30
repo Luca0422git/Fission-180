@@ -13,11 +13,12 @@ is combine.py.
 
 import FreeCAD as App
 
-from . import bodies, bodies_gui, combine, commands, opacity, ui_icon_path, warn
+from . import bodies, bodies_gui, combine, commands, opacity, piecewise, turns, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 
 OPERATIONS = [("Join", "join"), ("Cut", "cut"), ("Intersect", "intersect")]
 SEE_THROUGH = 70  # transparency (%) of the tool bodies while the dialog is open
+AT_ONCE = 0.1  # seconds: what takes no longer is done in one turn
 
 
 class CombinePanel(BodyPanel):
@@ -25,6 +26,7 @@ class CombinePanel(BodyPanel):
     icon = "combine"
     needs_pick = (combine.NeedsPick,)
     body_boxes = ("target", "tools")  # the body under the pointer lights up whole (body_hover)
+    _ahead = None  # the preview being worked out (combine.ahead), a little in each turn of the event loop
 
     def __init__(self, doc, feature=None):
         self.options = combine.with_defaults({})
@@ -207,6 +209,57 @@ class CombinePanel(BodyPanel):
         return None if new_body else body
 
     # -- preview ---------------------------------------------------------------------------------
+    def changed(self):
+        self._ahead = None  # (it was for what stood here before)
+        super().changed()
+
+    def _recompute(self):
+        """The bodies are combined first, with the window alive; then the design is computed, which finds that done."""
+        if self._closed or getattr(self.doc, "Recomputing", False):
+            super()._recompute()
+        elif not self._work_goes_on():
+            super()._recompute()
+            combine.forget_ahead()
+
+    def _work_goes_on(self):
+        """Works on for one turn; True when there is more to do: it comes back in the next one."""
+        if not self.dirty:
+            return False
+        try:
+            if self._ahead is None:
+                self._ahead = piecewise.in_turns(combine.ahead(self.options, self.target), first=AT_ONCE)
+            next(self._ahead)
+        except StopIteration:
+            self._ahead = None
+            return False
+        except Exception as exc:  # (the step does it all the same, at once)
+            warn("Combine, worked out ahead: %s" % exc)
+            self._ahead = None
+            return False
+        turns.soon(self._goes_on, key=(self, "preview"), shows=True, doc=self.doc.Name)
+        return True
+
+    def _goes_on(self):
+        if not self._closed and self._ahead is not None and not self._timer.isActive():  # (else a change came)
+            self._recompute()
+
+    def accept(self):
+        if self._ahead is not None:  # what is left of it, now
+            work, self._ahead = self._ahead, None
+            try:
+                piecewise.finish(work)
+            except Exception as exc:
+                warn("Combine, worked out ahead: %s" % exc)
+        try:
+            return super().accept()
+        finally:
+            combine.forget_ahead()
+
+    def cleanup(self):
+        self._ahead = None
+        combine.forget_ahead()
+        super().cleanup()
+
     def apply(self):
         if self.options["target"] is None or not self.options["tools"]:
             # Nothing to preview yet: an earlier preview goes.

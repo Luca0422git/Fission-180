@@ -223,6 +223,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self._work_line = None  # what the "it is working" line says of it (busy.aside)
         self._ok_waits = False  # OK was pressed meanwhile: it follows when all is there (_ok_now)
         self._long = False  # the last draft worked out was one of these (_tick)
+        self._stands = False  # the steps in the design are the drafts asked for (_worked_out)
         self._sound_upto = {}  # picks and options -> the steepest angle found to give a sound solid
         self.limit_init()  # an angle past what the faces take stops at the steepest that works
         self.limits.budget = self.LIMIT_BUDGET
@@ -926,8 +927,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         options = self._spec_options()
 
         def pieces(value):
-            drafts = self._own_drafts(dict(options, **{what: value}))
-            yield from piecewise.in_turns(drafting.draft_all(drafts), first=AT_ONCE)
+            tried = self._tried(dict(options, **{what: value}))
+            yield from piecewise.in_turns(tried, first=AT_ONCE)
 
         return pieces
 
@@ -1247,6 +1248,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
                 self.options,
                 self.formula,
                 self.formula2,
+                own=drafting.is_own(self.target) if self._stands else None,
             )
             if new is not self.target:
                 self._looks.restore()
@@ -1257,6 +1259,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self.follow_later()
         if drafting.is_draft(self.target) and not drafting.is_own(self.target):
             self.error = self._native_refusal(names)
+            if self.error and not self._own_ahead():
+                return self._searching(WORKING)
             if self.error:
                 self.error = self._own_instead(names, self.error)
         elif _failed(self.target):
@@ -1281,13 +1285,25 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self._live_soon()
 
     # -- a long draft, piece by piece --------------------------------------------------------------
-    def _own_drafts(self, options):
-        """[(shape, face names, spec)] of what this dialog's steps draft with Fission 180's own draft."""
+    def _own_drafts(self, options, own=None):
+        """[(shape, face names, spec)] of what this dialog's steps draft with Fission 180's own draft, or may
+        (drafting.may_be_own: nothing is built to find out). `own`: whether the step picked in does, when known."""
         ref, names = self.plane_ref, self.names()
-        own = drafting.needs_own_feature(options, self.base.Shape, ref, names, base=self.base)
+        if own is None:
+            probe = self.target is not None and drafting.is_own(self.target)  # (as drafting.update asks)
+            own = drafting.may_be_own(options, self.base.Shape, ref, names, probe, self.base)
         parts = [(self.base, names)] if own else []
         parts += [(m.base, self.member_names(m)) for m in self.members]
         return self._drafts_of(parts, ref, options)
+
+    def _tried(self, options):
+        """In pieces: what limit_works() builds with these options, kept by drafting for when it asks."""
+        ref, names, base = self.plane_ref, list(self.names()), self.base
+        try:
+            yield from drafting.trial.pieces(base.Shape, ref, names, options, base)
+        except drafting.DraftError:
+            return
+        yield from drafting.draft_all(self._own_drafts(options, own=False))
 
     @staticmethod
     def _drafts_of(parts, ref, options):
@@ -1303,13 +1319,15 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         keeps the solid (or why there is none) for the step. False meanwhile: the picture that follows the angle stays,
         and the preview comes when it is done. Another angle drops it. Not `in_turns`: what is left is done at once.
         """
+        self._stands = False
         if self._closed:
             return True
         try:
             drafts = self._own_drafts(self._spec_options())
             left = [d for d in drafts if not drafting.known(*d)]
             key = [drafting._result_key(*d) for d in drafts]
-            if not left or None in key or self._made_already(key):
+            self._stands = self._made_already(key)
+            if not left or None in key or self._stands:
                 self._drop_work()
                 return True
         except Exception as exc:
@@ -1324,7 +1342,28 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self._drop_work()
         if not in_turns or key == self._worked:
             return True
-        pieces, began = drafting.draft_all(left), time.perf_counter()
+        return self._begin(drafting.draft_all(left), key)
+
+    def _own_ahead(self):
+        """FreeCAD's Draft has just refused: True when it is known what Fission 180's own draft makes of it. Else that
+        is worked on from now, piece by piece (it can take seconds), and the preview comes when it is done."""
+        if self._closed or not self._ticking:
+            return True
+        try:
+            options = self._spec_options()
+            drafts = self._own_drafts(options, own=True)
+            key = [drafting._result_key(*d) for d in drafts]
+            if None in key or key == self._worked or drafting.known(*drafts[0]):
+                return True
+        except Exception as exc:
+            warn("Draft, in pieces: %s" % exc)
+            return True
+        self._drop_work()
+        return self._begin(self._tried(options), key)
+
+    def _begin(self, pieces, key):
+        """`pieces` for a moment: True when that was all. Else the rest is done in the next turns (_work_done)."""
+        began = time.perf_counter()
         try:
             for _piece in pieces:
                 if time.perf_counter() - began >= AT_ONCE:
@@ -1536,16 +1575,16 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self._sound_upto[key] = angle
         return True
 
-    def _searching(self):
+    def _searching(self, note=SEARCHING):
         """While the steepest angle that fits is looked for (a piece of a build per turn of the event
-        loop, so the handle keeps moving): the failed preview is not shown, the dialog says
-        what happens. Returns False (the preview waits)."""
+        loop, so the handle keeps moving), or another way to make the draft is tried: the failed
+        preview is not shown, the dialog says what happens (`note`). Returns False (the preview waits)."""
         try:
             self._hide_results()  # the failed solid away, the part before the step see-through
             if self._live is not None:
                 self._live.hide()  # an angle that does not work is not shown either
             self.error = None
-            self.limits.note = SEARCHING
+            self.limits.note = note
             self.say("")
         except Exception as exc:
             warn("Draft: %s" % exc)

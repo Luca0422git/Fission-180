@@ -821,7 +821,9 @@ def create_sketch(body, target):
 
 def _up_to_date(doc):
     """Names of the design's objects that have nothing to compute."""
-    return {o.Name for o in doc.Objects if "Touched" not in o.State and "Invalid" not in o.State}
+    from . import sketch_put_back
+
+    return sketch_put_back.up_to_date(doc)
 
 
 def _holders(sketch):
@@ -1143,12 +1145,12 @@ def only_shown(doc):
     """In this block things are only shown and hidden. FreeCAD counts that as a change of the
     components they are in, and built every copy of those again, twice, at each Finish Sketch: a
     component that waited for nothing before waits for nothing after."""
-    waited = {o.Name for o in doc.Objects if "Touched" in o.State}
+    waited = {o.Name for o in doc.Objects if "Touched" in o.State} if doc.isTouched() else ()
     try:
         yield
     finally:
         try:
-            for obj in doc.Objects:
+            for obj in doc.Objects if doc.isTouched() else ():
                 if obj.Name in waited or "Touched" not in obj.State:
                     continue
                 if obj.hasExtension("App::GroupExtension"):
@@ -1165,10 +1167,24 @@ def _put_back_only_shown(tv, doc):
 
     def restore(*args, **kwargs):
         vars(tv).pop("restore", None)
+        _no_step_for_a_look()
         with only_shown(doc):
             put_back(*args, **kwargs)
 
     tv.restore = restore
+
+
+def _no_step_for_a_look():
+    """FreeCAD closes a sketch in an undo step of its own ("Sketch recompute"), which begins with the first value that
+    changes. Where nothing had to be computed that is an eye put back as it was: the step undoes nothing, but it
+    emptied the Redo list (Ctrl+Z, a look at another sketch, Finish Sketch, and Ctrl+Y brought nothing back). Its name
+    is taken away then, before the eyes; a step that has begun has something to undo and stays."""
+    try:
+        named = App.getActiveTransaction()
+        if named and named[0] == _CLOSING_RECOMPUTE and not any(d.HasPendingTransaction for d in App.listDocuments().values()):
+            App.closeActiveTransaction(True)  # (FreeCAD leaves the name open until its command ends otherwise)
+    except Exception as exc:
+        warn("sketch: %s" % exc)
 
 
 def design_shown(sketch):
@@ -1307,7 +1323,8 @@ _CLOSING_RECOMPUTE = "Sketch recompute"  # (the undo step FreeCAD records as a s
 
 
 def _design_state(sketch):
-    """What a sketch only looked at leaves as it was: the design's undo steps (but FreeCAD's
+    """What a sketch only looked at leaves as it was: when the design was saved (by a script while the
+    sketch is open, and what was drawn is undone: the file has it), its undo steps (but FreeCAD's
     recompute as the sketch closes), its name and notes (named views, the ViewCube's Home and
     Front: no undo step has them), its objects with their names and eyes, bodies' tips, the
     sketch's curves, dimensions, place and eye."""
@@ -1316,6 +1333,7 @@ def _design_state(sketch):
     doc = sketch.Document
     vp = sketch.ViewObject
     return (
+        doc.LastModifiedDate,
         tuple(n for n in doc.UndoNames if n != _CLOSING_RECOMPUTE),
         doc.Label,
         # (the highest d-number given out is Fission 180's own note, as the kept names are)

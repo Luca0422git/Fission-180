@@ -2924,8 +2924,18 @@ def _problems(obj, signs=None, typed=None, empty=None):
 
 
 def _solid_empty(shape):
-    """True when a solid step's shape is empty (none, or no volume)."""
-    return shape is not None and (shape.isNull() or shape.Volume < 1e-6)
+    """True when a solid step's shape is empty (none, or no volume). A surface is not: it has no volume to lose, and
+    an open one reads any, below nothing too (2026-12-30: with one in the design every configuration "has a step that
+    fails"). What a cut takes away whole leaves no faces."""
+    if shape is None:
+        return False
+    return shape.isNull() or (shape.Volume < 1e-6 and not _is_surface(shape))
+
+
+def _is_surface(shape):
+    from . import surface
+
+    return surface.is_surface_shape(shape)
 
 
 class _EmptyLater:
@@ -2950,13 +2960,21 @@ class _EmptyLater:
         if name in self.kept and _same_shape(shape, self.kept[name]):
             return False  # the same shape: empty now only if it was before
         if not _solid_empty(shape):
-            return False
+            return self._solid_lost(name, shape)
         if name not in self.kept:
             return True  # before, the step had another problem or was not measured
         try:
             return not _solid_empty(self.kept[name])
         except Exception:
             return True  # (its volume could not be measured before: no problem then)
+
+    def _solid_lost(self, name, shape):
+        """Only faces are left where there was a solid."""
+        try:
+            was = self.kept.get(name)
+            return was is not None and _is_surface(shape) and was.countElement("Solid") > 0 and shape.Volume < 1e-6
+        except Exception:
+            return False
 
 
 def _same_shape(a, b):
