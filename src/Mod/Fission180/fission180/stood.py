@@ -38,7 +38,7 @@ import json
 
 import FreeCAD as App
 
-from . import _remember, doc_epoch
+from . import _remember, doc_epoch, doc_opened, in_pieces, other_than_saved
 
 NOTE = "Fission180Stood"  # {name of a body or component ("" the design): where it stood [+ the captured Moves' part]}
 HOLDERS = ("PartDesign::Body", "App::Part")
@@ -1017,6 +1017,12 @@ class _Watch:
             _remember("info", "where the parts stood: %s" % exc)
 
     def slotRecomputedDocument(self, doc):
+        if in_pieces.unfinished(doc):  # (the end of a piece: the whole is judged, and written to, after the last one)
+            return self._again(doc)
+        try:
+            other_than_saved.computed(doc)
+        except Exception as exc:
+            _remember("info", "the steps as they were saved: %s" % exc)
         _index.pop(doc.Name, None)
         if _pending and not doc.HasPendingTransaction and not App.getActiveTransaction():
             self.slotStartSaveDocument(doc)  # (in an undo step it would go with that one's Undo)
@@ -1037,9 +1043,13 @@ class _Watch:
         if _index:
             _index.pop(obj.Document.Name, None)
 
-    slotDeletedObject = slotCreatedObject
+    def slotDeletedObject(self, obj):
+        self.slotCreatedObject(obj)
+        if other_than_saved.kept():
+            other_than_saved.gone(obj.Document, obj.Name)
 
     def slotDeletedDocument(self, doc):
+        other_than_saved.gone(doc)
         for kept in (_index, _pending, _seen):
             kept.pop(doc.Name, None)
 
@@ -1052,6 +1062,7 @@ def watch():
     if _watch[0] is None:
         _watch[0] = _Watch()
         App.addDocumentObserver(_watch[0])
+        doc_opened.on_opened(other_than_saved.opened)
 
 
 try:

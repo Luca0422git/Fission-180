@@ -1628,6 +1628,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A click that a test loses now and then may be one that a person loses too.** `tabs_left_behind` pressed a tab's x just as the title lost its `*`: the
   bar made all tabs anew, so the button that was let go was not the one that was pressed (red in 7.1's fifth build). A widget under the mouse is renamed,
   not replaced; and the test now changes the title on purpose while the button is down.
+- **A step that uses another part asks `stood.place_of(obj)`, never `obj.getGlobalPlacement()`**, or a part that is moved later takes the step along
+  (`unit/test_steps_ask_where.py` names the step). Try a new step in `stood_check.py`: add it to the kinds there, all parts of the check then run on it.
+- **The same volume may still be a wrong shape**: a hole that went to another place leaves it as it was. Compare the corners as well
+  (`shape_print.alike`), in the body's own coordinates.
+- **A script without a window that computes a saved design calls `sketch_area_fill.install()` first** and imports the modules of its steps before it opens
+  the file. Without it the sketch areas FreeCAD cannot make by itself are missing, cuts are lost, and the design looks as if a change had broken it.
 - **The number of pixels in which two pictures differ says what differs.** `joint_origins` failed now and then with 6305. Measured in the picture, the
   ViewCube was the only thing of that size; with its timer stopped on purpose the scenario failed every time with the same 6305. What lies over the 3D
   view (ViewCube, layout grid, messages) follows it by a timer of its own: a test that compares pictures waits until it has.

@@ -4,6 +4,7 @@
 - A hole or a cut that no longer cuts anything. The part was made smaller in an earlier step
   and the holes are beside it now: the screw holes were simply gone from the part, without a
   word (2026-12-21).
+- A step that uses another part and came out other than it was saved (other_than_saved.py).
 - A sweep or a pipe that runs through itself. Its path was made tighter than it is wide by a
   later change of the sketch: FreeCAD builds it inside out (sweep.folded, pipe.folded).
 
@@ -12,7 +13,7 @@ while the step's shape is the same, and volumes are only compared when the step 
 with as many faces, edges and corners as it had.
 """
 
-from . import shape_id
+from . import other_than_saved, shape_id
 
 SUBTRACTIVE = ("PartDesign::Hole", "PartDesign::Pocket", "PartDesign::Groove", "PartDesign::Subtractive")
 PIPES = ("PartDesign::AdditivePipe", "PartDesign::SubtractivePipe", "PartDesign::FeaturePython")
@@ -22,6 +23,9 @@ _KNOWN = {}  # design -> {step: (its shape and its base's (shape_id), the reason
 def problem(obj):
     """Why this step does nothing, or what is wrong with what it made; or ""."""
     try:
+        other = other_than_saved.words(obj)
+        if other:
+            return other
         cuts = obj.TypeId.startswith(SUBTRACTIVE) or _code_cuts(obj)
         swept = obj.TypeId in PIPES and _swept(obj)
         base = getattr(obj, "BaseFeature", None)
