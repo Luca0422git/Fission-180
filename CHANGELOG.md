@@ -57,6 +57,9 @@ releases published under the old name (their tags are `sciforge-v...`).
   says how to put it right.
 - **Drawings of a big design:** a view no longer comes out without lines, or with a few missing, now and then. The views are worked out one after the
   other for this, so a sheet with several of them takes somewhat longer; the next full version works them out side by side again.
+- **The × of a design's tab** always closes the design. A click at the moment the tab's title changed, such as when the design was just saved, was lost.
+- **A chamfer, a fillet or a sketch on one copy of a pattern** stays on that copy when you change the pattern after opening the design. It could move to
+  another copy without a word.
 - **A closed hollow inside a part** is no longer filled when a step merges the faces of the hollow's own walls. The step ended with an error, or the part
   came out too heavy.
 - **Split Body:** when what it was cut with is deleted or no longer reaches the body, all pieces stay as they were, and the step is red and says what to do.
