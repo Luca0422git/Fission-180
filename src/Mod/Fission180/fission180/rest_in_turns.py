@@ -15,7 +15,7 @@ Between two pieces the person's next key comes in, and the design is half old, h
   * nothing takes the design for the finished one (Whole), and the 3D view, which can be turned meanwhile, shows the
     bodies that wait as they were until all of them are there (held_picture.py)."""
 
-from . import doc_epoch, held_picture, in_pieces, picks
+from . import doc_epoch, held_picture, in_pieces, picks, piecewise
 
 PIECE_S = 0.05  # seconds of work a piece should take; a single step may take longer
 FEWEST = 6  # steps: with fewer to compute, and no other body to cut, all of it is done in one call
@@ -71,22 +71,19 @@ def waiting(doc):
 
 
 def alone(doc, step):
-    """`step` computed now, what it is made of first (an extrusion's profile), and nothing that hangs on it. False:
-    something it is made of waits further back, or a step failed (the recompute of the design tells it all)."""
+    """`step` computed, what it is made of first (an extrusion's profile), and nothing that hangs on it: a generator, with
+    a stop after each piece but the last. It returns False when something the step is made of waits further back, or a
+    step failed (the recompute of the design tells it all)."""
     made_of, waits = [obj for obj in step.OutListRecursive if obj.Document == doc], []
     if any("Touched" in obj.State or obj.MustExecute for obj in made_of):
         names = {obj.Name for obj in made_of}
         waits = [name for name in waiting(doc) if name in names]
-    _all_of(doc, waits)
+        yield
+    yield from _pieces(doc, waits)
     if any("Touched" in obj.State or not obj.isValid() for obj in made_of):
         return False
-    _all_of(doc, [step.Name])
+    piecewise.finish(_pieces(doc, [step.Name]))
     return step.isValid()
-
-
-def _all_of(doc, names):
-    for _done in _pieces(doc, names):
-        pass
 
 
 def ahead(doc, whole=None, lead=None):

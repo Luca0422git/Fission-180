@@ -278,7 +278,7 @@ class Proposes(PreviewInTurns):
 
     def _in_turns(self):
         """All of the preview but the recompute at its end."""
-        if rest_in_turns.alone(self.doc, self.target):
+        if (yield from rest_in_turns.alone(self.doc, self.target)):
             yield
             yield from extrude_bodies.ahead_in_steps(self.target)
             yield from rest_in_turns.ahead(self.doc, self._one_preview, self.target)
@@ -289,7 +289,7 @@ class Proposes(PreviewInTurns):
         for _done in self._others:
             if time.perf_counter() - began >= AT_ONCE:
                 return True
-        return False
+        return time.perf_counter() - began >= AT_ONCE  # (the last piece was long: the design in the next turn)
 
     def _others_dropped(self):
         self._others = None

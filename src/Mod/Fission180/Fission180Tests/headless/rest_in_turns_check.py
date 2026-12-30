@@ -76,12 +76,12 @@ def _shapes(doc):
 
 def _in_turns(doc, step, meanwhile=lambda number: None):
     """As a dialog does it. meanwhile(number of the piece that follows) at each stop: False ends it there."""
-    from fission180 import preview, rest_in_turns
+    from fission180 import piecewise, preview, rest_in_turns
 
     whole = rest_in_turns.Whole()
     whole.begin(doc)
     try:
-        if rest_in_turns.alone(doc, step):
+        if piecewise.finish(rest_in_turns.alone(doc, step)):
             for number, _ in enumerate(rest_in_turns.ahead(doc, whole), 1):
                 if meanwhile(number) is False:
                     return False

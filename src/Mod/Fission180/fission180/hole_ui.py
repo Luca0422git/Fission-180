@@ -946,7 +946,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         yield from rest_in_turns.ahead(self.doc, whole, self.target)
 
     def _all_in_turns(self):
-        if rest_in_turns.alone(self.doc, self.target):
+        if (yield from rest_in_turns.alone(self.doc, self.target)):
             yield
             yield from self._in_turns()
 
@@ -1659,8 +1659,9 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
                 return
             began = time.perf_counter()
             left = next(self._pieces, self) is not self
-            self._took += time.perf_counter() - began
-            if left:
+            took = time.perf_counter() - began
+            self._took += took
+            if left or took >= proposed_operation.AT_ONCE:  # (the last piece was long: the design in the next turn)
                 self._piece_soon()
             else:
                 self._told = True
@@ -1686,7 +1687,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         if self.error:
             return False
         self._whole_begins()
-        if not rest_in_turns.alone(self.doc, target):
+        if not piecewise.finish(rest_in_turns.alone(self.doc, target)):
             return False
         self._alone = self._others_wait = True
         self._others_later()
