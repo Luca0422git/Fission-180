@@ -191,6 +191,16 @@ def waiting(doc):
     return {obj.Name for obj in doc.Objects if "Touched" in obj.State or obj.MustExecute}
 
 
+def dialog_shown():
+    """A dialog is open and its buttons can be clicked (on a busy machine they are shown a moment after it is there)."""
+    from PySide import QtWidgets
+
+    from fission180 import taskui
+
+    buttons = Gui.getMainWindow().findChildren(QtWidgets.QPushButton)
+    return taskui.current() is not None and any(b.text().replace("&", "") == "Cancel" and b.isVisible() for b in buttons)
+
+
 def quiet():
     """Nothing follows a dialog any more."""
     from fission180 import still_saved, taskui, turns
@@ -225,12 +235,7 @@ def play(name, designs):
             h.check("%s: saved as its dialog opens" % kind, not marked(doc) and not starred(doc))
             taskui.edit_object(step)
 
-        def there():
-            from fission180 import taskui
-
-            return taskui.current() is not None
-
-        open_it.done, open_it.done_what = there, "the dialog of %s" % kind
+        open_it.done, open_it.done_what = dialog_shown, "the dialog of %s" % kind
         return open_it
 
     def cancels(kind):

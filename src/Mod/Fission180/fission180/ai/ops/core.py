@@ -326,8 +326,14 @@ class Builder:
             )
         self.body = found[0]
 
+    def _compute(self):
+        """The design, with safe points where many steps follow what was changed (ai/compute.py)."""
+        from .. import compute
+
+        compute.recompute(self.doc)
+
     def _recompute(self, step, obj):
-        self.doc.recompute()
+        self._compute()
         state = list(getattr(obj, "State", []))
         if "Touched" in state and _red_before(obj):
             # FreeCAD skipped it: a red step earlier in the body stops its recompute. Fusion:
@@ -1049,7 +1055,7 @@ class Builder:
         self.ops[name] = "parameter"
         if step.get("several") == "more":  # (one call: the design is computed once, at the end)
             return
-        self.doc.recompute()
+        self._compute()
         were = self.__dict__.pop("_values_were", {})
         said = [(n, _parameter_said(self.doc, n), was) for n, was in were.items()]
         said = ["%s = %s (was %s)" % row for row in said if row[1] != row[2]]
@@ -1111,7 +1117,7 @@ class Builder:
         except shelling.ShellError as exc:
             raise BuildError("edit %r: %s" % (step["target"], exc))
         self.objects[step["target"]] = new
-        self.doc.recompute()
+        self._compute()
         broken = [o.Label for o in self.body.Group if "Invalid" in list(getattr(o, "State", []))]
         if broken:
             raise BuildError(
@@ -1159,7 +1165,7 @@ class Builder:
             if prop is None:
                 raise BuildError("edit %r: cannot set %r on a %s step" % (step["target"], key, op))
             setattr(target, prop, value)
-        self.doc.recompute()
+        self._compute()
         _rescue_shells(self)
         from fission180 import timeline_ops
 

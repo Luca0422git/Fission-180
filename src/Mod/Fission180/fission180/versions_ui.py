@@ -2282,6 +2282,7 @@ class Recovery:
             os.makedirs(self.folder, exist_ok=True)
             from . import doc_epoch
 
+            turns.finish()  # (a jointed part has moved along; before the count: that change is not the copy's own)
             before, began = doc_epoch.value(), time.monotonic()
             try:
                 # (whole, or it raises; FreeCAD writes it in one go: one moment of the design)

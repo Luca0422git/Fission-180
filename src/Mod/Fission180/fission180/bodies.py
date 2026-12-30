@@ -757,6 +757,11 @@ def remove_step(obj):
         show_tip(body)
 
 
+def stood_on(step):
+    """True while something is made from `step`. What only has it in its list (a component, a group) is not."""
+    return any(step not in (getattr(user, "Group", None) or []) for user in step.InList)
+
+
 def remove_body(body):
     """Delete a body with everything in it."""
     if not alive(body):

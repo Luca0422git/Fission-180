@@ -25,7 +25,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, change_log, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges
+from . import bodies, change_log, edge_kind, flat_faces, in_pieces, joints_core as core, log, motion_core, seam_edges
 from . import taken_over, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
@@ -6288,7 +6288,8 @@ class _DeleteWatch:
 
     def slotRecomputedDocument(self, doc):
         try:
-            computed_late(doc)
+            if not in_pieces.unfinished(doc):  # (their turn is still to come)
+                computed_late(doc)
         except Exception as exc:
             warn("joints: %s" % exc)
 

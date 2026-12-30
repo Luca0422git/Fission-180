@@ -114,11 +114,13 @@ NOTHING_BEFORE = "There is no solid before it to build on."
 def recompute(doc):
     """doc.recompute() the Fusion way: quiet, then settle() (failed steps add nothing,
     steps whose base changed keep their edges)."""
+    from .ai import compute
+
     _settling.add(doc.Name)
     try:
         with quiet():
             _resolve_patterns(doc)  # before: the copies must come from the right step
-            doc.recompute()
+            compute.recompute(doc)  # (in a long AI call with safe points between the steps, so that Stop works)
             settle(doc)
             from . import mesh_copies
 
