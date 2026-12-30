@@ -1120,7 +1120,7 @@ def make(source, names, options=None, mate=None, name="Lip"):
 def set_mate(feature, mate, options=None):
     options = options or options_of(feature)
     members = [(mate, None)] if mate is not None and options["type"] == "lip_and_groove" else []
-    modify_bodies.sync(feature, members, LipGrooveFollower, feature.Name + "Groove")
+    modify_bodies.sync(feature, members, LipGrooveFollower, feature.Name + "Groove", as_it_stood=False)
 
 
 def mate_of(feature):

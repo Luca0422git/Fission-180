@@ -1613,6 +1613,11 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   numbers without asking where the part stands, and says "Link(s) ... go out of the allowed scope" at every recompute: a message in the person's face. Make
   such a step one of our own, with a `PropertyLinkSubGlobal`, from the start (`drafting.of_another_part`); older ones are made that when their plane goes
   somewhere (`drafting.plane_went`, `stood.hand_over`).
+- **A step with hidden steps in other bodies has its memory in those, not in itself** (2026-12-30). A Scale or a Mirror uses its own body alone, so where
+  the parts stood is written only at its hidden steps: read it with `stood.known(step)` BEFORE one of them is removed, and give it to a new one with
+  `stood.enter`. The test that finds this builds the design twice: made with all bodies from the start, and one added after the move.
+- **An edit that makes the step anew (another kind, another body) needs `extrude._keep_timeline_place(new, old)`**: without it the step jumps to the end
+  of the timeline and its columns in the configuration table are lost. Extrude, Revolve, Loft and Sweep had it, a Box and a pattern did not.
 - **OpenCASCADE's `UnifySameDomain` can go round in circles for good** when pieces of one cone each count the turn from another place (a drafted boss cut
   by a drafted free-form wall, 2026-12-30). `merge_faces.refined` asks it only as a second way, and no more where `removeSplitter` left an edge far off
   its wall: such parts keep their faces in pieces. A try that "takes over a minute" can be one that never ends: look with `gdb -p` before making it quicker.

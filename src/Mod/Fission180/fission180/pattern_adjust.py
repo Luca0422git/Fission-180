@@ -30,7 +30,7 @@ import FreeCAD as App
 import Part
 
 from . import bodies, modify_bodies
-from . import merge_faces
+from . import merge_faces, stood
 
 PLANES = ("App::Plane", "PartDesign::Plane")
 COMPUTE = ("optimized", "identical", "adjust")
@@ -570,6 +570,7 @@ def sync_followers(pattern_feature):
     except Exception:
         wanted = {}
     have = modify_bodies.followers_of(pattern_feature)
+    places = stood.known(pattern_feature)
     kept = []
     for obj in have:
         body = bodies.body_of(obj)
@@ -580,11 +581,11 @@ def sync_followers(pattern_feature):
             modify_bodies.remove(obj)
     for body in wanted:
         try:
-            kept.append(
-                modify_bodies.add(body, pattern_feature, modify_bodies.PatternFollower, "Pattern")
-            )
+            obj = modify_bodies.add(body, pattern_feature, modify_bodies.PatternFollower, "Pattern")
         except modify_bodies.FollowerError:
             continue
+        stood.enter(obj, places)
+        kept.append(obj)
     return kept
 
 
@@ -630,10 +631,16 @@ def follower_result(obj, lead, base_shape):
                     raise AdjustError("Copy %d of %s: %s" % (index, original.Label, exc))
                 cuts.append(modify_bodies.shape_between(tool, original, obj))
             continue
-        # The extrusion as it cut this body (design coordinates), copied to every copy.
-        before = bodies.global_shape(obj.BaseFeature)
-        tool = extrude_bodies.follower_tool(original, before)
+        # The extrusion as it cut this body (design coordinates), copied to every copy. The tool is worked out
+        # where its part is now; moved since (stood.py), it is laid back to where that stood for this body.
         home = modify_bodies.placement_of(original)
+        with stood.of(None):
+            now = modify_bodies.placement_of(original)
+        since = None if now.isSame(home, 1e-9) else now.multiply(home.inverse())
+        before = bodies.global_shape(obj.BaseFeature)
+        tool = extrude_bodies.follower_tool(original, before if since is None else bodies.moved_by(before, since))
+        if since is not None:
+            tool = bodies.moved_by(tool, since.inverse())
         for move in moves:
             if isinstance(move, tuple):
                 _tag, point, normal = move

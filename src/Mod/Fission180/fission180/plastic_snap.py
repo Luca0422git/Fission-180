@@ -1091,7 +1091,7 @@ def set_other_body(feature, groove_body, options=None):
             lead=feature,
         )
     members = [(groove_body, None)] if groove_body is not None and options.get("groove") else []
-    modify_bodies.sync(feature, members, SnapGrooveFollower, feature.Name + "Groove")
+    modify_bodies.sync(feature, members, SnapGrooveFollower, feature.Name + "Groove", as_it_stood=False)
     return groove_body
 
 

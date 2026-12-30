@@ -192,12 +192,15 @@ def base_for(lead, body):
     return _place(body, lead)
 
 
-def sync(lead, members, proxy, name):
+def sync(lead, members, proxy, name, as_it_stood=True):
     """Make `lead`'s followers match `members`, [(body, face names or None)] for the bodies
     other than the lead's: existing ones keep their place and get the new picks, missing
-    ones are made, the others removed. Returns the followers (members' order)."""
+    ones are made, the others removed. Returns the followers (members' order). A new one takes
+    the lead's part from where the others do (stood.py); as_it_stood=False: from where it is now
+    (a groove, in a body that was found because it touches now)."""
     wanted = [(b, n) for b, n in members if b is not None and b is not bodies.body_of(lead)]
     keep = {b.Name for b, _n in wanted}
+    places = stood.known(lead) if as_it_stood else {}
     for obj in followers_of(lead):
         body = bodies.body_of(obj)
         if body is None or body.Name not in keep or not isinstance(obj.Proxy, proxy):
@@ -207,6 +210,7 @@ def sync(lead, members, proxy, name):
         obj = follower_in(lead, body)
         if obj is None:
             obj = add(body, lead, proxy, name)
+            stood.enter(obj, places)
         if names is not None and "Faces" in obj.PropertiesList:
             base = obj.BaseFeature or base_for(lead, body)
             set_faces(obj, base, names)
@@ -407,6 +411,9 @@ class ShellFollower(_Follower):
     def extra_properties(self, obj):
         if "Faces" not in obj.PropertiesList:
             obj.addProperty("App::PropertyLinkSub", "Faces", "Follower", "The faces taken away")
+
+    # (its own faces and the lead's numbers: where another part stood is nothing to it, and nothing to ask about)
+    execute = _Follower.execute.__wrapped__
 
     def build(self, obj, lead, base_shape):
         from . import shelling

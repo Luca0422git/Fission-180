@@ -81,6 +81,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
   else, at the next compute. Where a design you saved before had this already, Fission cannot know where the part stood.
 - **A draft by a plane or face of another part** keeps its shape too when that part is moved later, and says so with the same button. By an origin plane
   of another part it no longer shows FreeCAD's message about links that go out of the allowed scope.
+- **A body added to a cut, Hole, Scale, Mirror or Draft after a part was moved** is now worked on in the right place, repeated cuts through several
+  components stay where they are when a part is moved, and a Box or a pattern keeps its place in the timeline when it is edited.
 - **A step that comes out different from how it was saved,** though nothing it is made from has changed, is yellow and says why.
 - **A component copied into another design** (Copy and Paste, Save Copy As) keeps the cuts, holes and Combines made with parts that stay behind.
 - **The dialog of a Box, Cylinder, Coil or Gear** drawn on another part's face no longer moves it to that face again after the part was moved.
