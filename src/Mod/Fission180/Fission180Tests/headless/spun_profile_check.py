@@ -12,6 +12,8 @@ check and "spun done <n>" at the end. Everything is worked out by hand.
 6 A body of another component, moved later: stays; made larger: follows.
 7 What cannot be: an axis across the plane, a line of the sketch itself, a curved edge.
 8 Saved and opened: still follows. The time it takes on a part with many holes.
+9 The sketch's own body moved and turned, in a component that is too: the profile lies in the sketch's plane, on the
+  axis, there too; a part in another body, seen from there; the body moved afterwards.
 """
 
 import math
@@ -83,7 +85,7 @@ def z_axis(body):
 def main():
     import traceback
 
-    for step in (one_to_four, five, six, seven, eight):
+    for step in (one_to_four, five, six, seven, eight, nine):
         try:
             step()
         except Exception:
@@ -232,6 +234,70 @@ def seven():
             check("7 refused: " + what, False)
         except ValueError as exc:
             check("7 refused: " + what, words in str(exc) and len(doc.Objects) == before, exc)
+    App.closeDocument(doc.Name)
+
+
+def points(shape):
+    return sorted(tuple(round(c, 5) + 0.0 for c in v.Point) for v in shape.Vertexes)
+
+
+def drawn(sketch):
+    """The corners the profile's curves have in the sketch."""
+    ends = [p for geo in sketch.ExternalGeo[2:] for p in (geo.StartPoint, geo.EndPoint)]
+    return sorted({(round(p.x, 5) + 0.0, round(p.y, 5) + 0.0) for p in ends})
+
+
+def nine():
+    from fission180 import components, sketch_spun as spun
+
+    far, turn = V(40, -15, 8), App.Rotation(V(1, 2, 3), 50)
+    r = math.sqrt(125)
+    corners = sorted((round(x, 5), 0.0, z) for x in (0.0, r) for z in (0.0, 30.0))
+    for what, moved, place in (
+        ("moved", App.Placement(), App.Placement(far, App.Rotation())),
+        ("moved and turned", App.Placement(), App.Placement(far, turn)),
+        ("in a component that is too", App.Placement(V(3, 5, -7), App.Rotation(V(3, 1, 0), 70)), App.Placement(far, turn)),
+    ):
+        doc = App.newDocument("Moved")
+        comp = components.new_component(doc, "Comp")
+        body = components.new_body_in(doc, comp)
+        _sk, base = block(doc, body, 20, 10, 30)
+        comp.Placement, body.Placement = moved, place
+        doc.recompute()
+        front = sketch_on_xz(doc, body)
+        spun.make(front, [base], (z_axis(body), ""))
+        got = points(helper(front).Shape)
+        check("9 its own body, %s: where the block is" % what, got == corners, (got, corners))
+        flat = [(x, z) for x, _y, z in corners]
+        check("9 ... and so are the sketch's curves", drawn(front) == flat, (drawn(front), flat))
+        helper(front).touch()
+        doc.recompute()
+        check("9 ... after the next recompute too", points(helper(front).Shape) == corners, points(helper(front).Shape))
+        App.closeDocument(doc.Name)
+
+    # A block in the middle of the design, and the body beside it, a quarter turned about its Z axis: seen from there the
+    # block (10 wide, 6 deep) is 40 away along the body's Y axis, so it sweeps radius 37 .. sqrt(43^2 + 5^2).
+    doc = App.newDocument("Beside")
+    other = doc.addObject("PartDesign::Body", "Other")
+    _sk, base = block(doc, other, 6, 10, 20)
+    mine = doc.addObject("PartDesign::Body", "Mine")
+    mine.Placement = App.Placement(V(40, 0, 0), App.Rotation(V(0, 0, 1), 90))
+    front = sketch_on_xz(doc, mine)
+    spun.make(front, [base], (z_axis(mine), ""))
+    r1, r2 = 37.0, math.sqrt(43**2 + 5**2)
+
+    def right():
+        got = points(helper(front).Shape)
+        want = sorted((round(x, 5), 0.0, z) for x in (r1, r2) for z in (0.0, 20.0))
+        return got == want, (got, want)
+
+    check("9 a part of another body, seen from the sketch's", *right())
+    here = App.Placement(mine.Placement)
+    mine.Placement = App.Placement(V(0, 90, 4), App.Rotation(V(1, 0, 0), 30))
+    helper(front).touch()
+    doc.recompute()
+    check("9 the sketch's body moved later: the curves stay in it", *right())
+    mine.Placement = here
     App.closeDocument(doc.Name)
 
 

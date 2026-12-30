@@ -359,7 +359,8 @@ class SpunProfile:
             )
         except ValueError as exc:
             raise ValueError("Spun Profile: %s." % exc)
-        made.transformShape(home.inverse().toMatrix())
+        # (the geometry itself: FreeCAD drops the place of a shape that is set while a step is computed)
+        made.transformShape(home.inverse().toMatrix(), True)
         obj.Shape = made
         curves.remember(obj, ("Axis",))
         taken = sum(
