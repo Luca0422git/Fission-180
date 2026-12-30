@@ -78,6 +78,19 @@ function Wait-ForInstalled($id) {
     return (Test-Path -LiteralPath $ready)
 }
 
+function Has-Installed($child, $from, $to) {
+    # The elevated copy has ended, and did not say itself that the new version is in: its exit code tells. A process
+    # started without waiting for it may have no code to tell ($null); then the version that lies in the folder does.
+    $code = $null
+    try { $code = $child.ExitCode } catch { }
+    if ($null -ne $code) { return ($code -eq 0) }
+    try {
+        $new = [IO.File]::ReadAllText((Join-Path $from "VERSION")).Trim()
+        $there = [IO.File]::ReadAllText((Join-Path $to "VERSION")).Trim()
+        return (($new -ne "") -and ($new -eq $there))
+    } catch { return $false }
+}
+
 function Start-Program($folder, $name) {
     $bin = Join-Path $folder "bin"
     # (.NET's own start: Start-Process takes [ ] in the working folder for a pattern)
@@ -458,11 +471,12 @@ try {
                     try { Start-Transcript -Path $log -Append | Out-Null } catch { }
                     Finish $false ("Administrator permission was not given. " + $accessHelp)
                 }
+                try { [void]$child.Handle } catch { }  # (taken while it runs, or its exit code may be lost)
                 $said = "[Fission 180] Fission 180 was not started again"
                 $installed = (-not $stale) -and (Wait-ForInstalled $child.Id)
                 if (-not $installed) {
-                    $child.WaitForExit()
-                    if ($child.ExitCode -ne 0) {
+                    try { $child.WaitForExit() } catch { [void](Wait-ForProcess $child.Id) }
+                    if (-not (Has-Installed $child $source $current)) {
                         try { Start-Transcript -Path $log -Append | Out-Null } catch { }
                         Finish $false "The update could not be installed (see the log); the old version was put back."
                     }

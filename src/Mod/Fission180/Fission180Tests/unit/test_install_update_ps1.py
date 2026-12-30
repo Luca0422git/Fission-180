@@ -210,15 +210,21 @@ class QuietUpdate(unittest.TestCase):
         threading.Thread(target=helper.wait, daemon=True).start()
         if says_after is not None:
             threading.Timer(says_after, write, (said, "")).start()
-        code = (
-            "$tree = [System.Management.Automation.Language.Parser]::ParseFile('%s', [ref]$null, [ref]$null)\n"
-            "$found = $tree.Find({ $args[0].Name -eq 'Wait-ForInstalled' }, $true)\n"
-            "Invoke-Expression $found.Extent.Text; $ready = '%s'; $since = Get-Date\n"
-            "$answer = Wait-ForInstalled %d; \"$answer $(((Get-Date) - $since).TotalSeconds)\""
-        ) % (SCRIPT, said, helper.pid)
-        done = subprocess.run([PWSH, "-NoProfile", "-Command", code], capture_output=True, text=True, timeout=60)
-        answer, took = done.stdout.split()
+        answer, took = self.with_function(
+            "Wait-ForInstalled",
+            "$ready = '%s'; $since = Get-Date\n"
+            "$answer = Wait-ForInstalled %d; \"$answer $(((Get-Date) - $since).TotalSeconds)\"" % (said, helper.pid),
+        )
         return answer, float(took)
+
+    def with_function(self, name, code):
+        """What `code` prints, word by word; it can call the function `name` of the script."""
+        there = (
+            "$tree = [System.Management.Automation.Language.Parser]::ParseFile('%s', [ref]$null, [ref]$null)\n"
+            "Invoke-Expression $tree.Find({ $args[0].Name -eq '%s' }, $true).Extent.Text\n" % (SCRIPT, name)
+        )
+        command = [PWSH, "-NoProfile", "-Command", there + code]
+        return subprocess.run(command, capture_output=True, text=True, timeout=60).stdout.split()
 
     def test_waiting_for_the_elevated_copy(self):
         answer, took = self.waits(30, says_after=0.0)
@@ -227,6 +233,23 @@ class QuietUpdate(unittest.TestCase):
 
     def test_the_elevated_copy_ended_and_said_nothing(self):
         self.assertEqual(self.waits(3)[0], "False")
+
+    def test_the_elevated_copy_has_no_exit_code_to_tell(self):
+        """Windows may hand out a process whose exit code is lost: then the version in the folder says what happened."""
+        new, there = os.path.join(self.payload, "Fission180"), self.mod
+        write(os.path.join(new, "VERSION"), "7.0.4\n")
+        asked = "Has-Installed ([pscustomobject]@{ExitCode = %s}) '%s' '%s'"
+
+        def installed(code):
+            return self.with_function("Has-Installed", asked % (code, new, there))
+
+        self.assertEqual(installed("$null"), ["False"], "no VERSION in the folder")
+        write(os.path.join(there, "VERSION"), "7.0.3\n")
+        self.assertEqual(installed("$null"), ["False"], "the old version was put back")
+        self.assertEqual(installed("0"), ["True"], "a code that is there counts")
+        write(os.path.join(there, "VERSION"), "7.0.4\r\n")
+        self.assertEqual(installed("$null"), ["True"])
+        self.assertEqual(installed("1"), ["False"], "a code that is there counts")
 
     def test_the_old_sciforge_module_leaves_mod(self):
         # The module's name before the rename: left in Mod it would load as a second workbench.
