@@ -89,6 +89,13 @@ def _busy(doc):
         return True
 
 
+def _set_by_us(doc):
+    """A pick that changes now is put right by the timeline or by what settles a recompute: no person chose it."""
+    from . import timeline_ops
+
+    return _busy(doc) or operating(doc) or doc.Name in timeline_ops._settling
+
+
 _PASSING = set()  # designs whose steps after a failed one are computed one by one just now
 
 
@@ -1647,7 +1654,7 @@ class Keeper:
             elif not obj.getTypeIdOfProperty(prop).startswith("App::PropertyLinkSub"):
                 return
             else:
-                pattern_copies.pick_changed(obj, prop)
+                pattern_copies.pick_changed(obj, prop, by_person=not _set_by_us(obj.Document))
             if _busy(obj.Document) or PICKS not in obj.PropertiesList:
                 return
             if obj.Document.HasPendingTransaction:
@@ -1801,7 +1808,7 @@ class Keeper:
             self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._whole = {key for key in self._whole if key[0] != doc.Name}
-            for name in pattern_copies.picked_again(doc.Name):
+            for name in () if operating(doc) else pattern_copies.picked_again(doc.Name):
                 obj = doc.getObject(name)
                 if obj is not None and "Invalid" in obj.State:
                     # (what it remembers is of the picks before: with these it would go to another copy)
