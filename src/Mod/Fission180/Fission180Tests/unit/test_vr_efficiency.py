@@ -449,6 +449,41 @@ class LightHeld(unittest.TestCase):
             self.assertEqual(view.camera.getField("position").value, (0.0, 0.0, 10.0))
 
 
+# -- quiet pictures: what would hold a later one is done beforehand --------------------------------
+class Beforehand(unittest.TestCase):
+    def pictures(self, know_more, count=6):
+        """What `count` quiet pictures do, each a string."""
+        did = []
+
+        class Finder:
+            ahead = None
+
+            def know_more(self, _scene):
+                if self.ahead is False:
+                    return False
+                did[-1] += "design "
+                return know_more(len(did))
+
+        one = vr_scene.Scene.__new__(vr_scene.Scene)
+        one.finder = Finder()
+        with mock.patch.object(vr_scene.sketch_ready, "get_ready", lambda _s: did.__setitem__(-1, did[-1] + "sketch ")), \
+                mock.patch.object(vr_scene, "warn"):
+            for _ in range(count):
+                did.append("")
+                one._beforehand(None)
+        return [each.split() for each in did]
+
+    def test_one_thing_in_a_picture(self):
+        did = self.pictures(lambda number: number < 4)
+        self.assertEqual(did, [["design"]] * 3 + [["design", "sketch"]] * 3, "the design first, till all is known")
+
+    def test_a_design_that_cannot_be_looked_into(self):
+        def fails(_number):
+            raise RuntimeError("no such child")
+
+        self.assertEqual(self.pictures(fails, 3), [["design", "sketch"], ["sketch"], ["sketch"]], "tried once")
+
+
 # -- E3-07: a handle's separators, found once ------------------------------------------------------
 class FakePath:
     def __init__(self, nodes):
