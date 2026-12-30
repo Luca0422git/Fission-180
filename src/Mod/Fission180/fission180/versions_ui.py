@@ -4684,6 +4684,34 @@ def _hold_freecads_autosave():
             return
 
 
+LEFT_FOLDERS_MS = 60000  # (nobody waits for it: not while the program starts)
+
+
+def _clear_left_folders():
+    """The temporary folders of a crashed program's designs (left_folders), beside the window."""
+    from . import left_folders
+
+    cache, program, folder = App.getUserCachePath(), App.ConfigGet("ExeName"), recovery_folder()
+    own = [doc.TransientDir for doc in App.listDocuments().values()]
+    # (as the clock stood at the start: set forward since, this program's own things would look old)
+    now = _state["began"][0] + time.monotonic() - _state["began"][1]
+
+    def run():
+        try:
+            removed, size, kept = left_folders.clear(
+                cache, program, own, lambda design: core.recovery_paths(folder, core.recovery_key("", design))[0], now
+            )
+            if removed or kept:
+                log(
+                    "temporary folders of designs left by a program that crashed: %d removed (%.0f MB), %d kept: the copy "
+                    "in them may be the only one" % (removed, size / 1e6, kept)
+                )
+        except Exception as exc:
+            warn("temporary folders of crashed programs: %s" % exc)
+
+    threading.Thread(target=run, name="Fission180LeftFolders", daemon=True).start()
+
+
 def enable():
     if _state["on"]:
         return
@@ -4705,6 +4733,8 @@ def enable():
     if not _state["checked"]:
         _state["checked"] = True
         QtCore.QTimer.singleShot(1500, _safe(startup_check))
+        _state["began"] = (time.time(), time.monotonic())
+        QtCore.QTimer.singleShot(LEFT_FOLDERS_MS, _safe(_clear_left_folders))
     if not _state.get("quit_hooked"):
         try:
             QtWidgets.QApplication.instance().aboutToQuit.connect(_quit)
