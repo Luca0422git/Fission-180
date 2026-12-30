@@ -788,6 +788,8 @@ def pass_through(obj):
     """A step that cannot be built shows the body as it was before it, the way Fusion skips a
     failed step (red in the timeline) instead of showing the result it had before the change
     that broke it. Steps call this right before raising their error."""
+    if keeps_pieces(obj):
+        return
     try:
         import Part
 
@@ -798,6 +800,15 @@ def pass_through(obj):
             obj.Shape = Part.Shape()
     except Exception:
         pass
+
+
+def keeps_pieces(obj):
+    """True for a split whose other pieces are bodies of their own: in error it keeps what it made. (With the whole
+    body given back to it, as any other step in error has it, that lay over the pieces in the other bodies.)"""
+    try:
+        return not obj.OtherPieces.isNull() and not obj.Shape.isNull()
+    except AttributeError:
+        return False
 
 
 def solid_steps(body):

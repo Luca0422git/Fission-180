@@ -59,12 +59,20 @@ class SplitPanel(BodyPanel):
         if feature is not None:
             self._go("tool")
             self._update_tool_preview()  # no recompute until a change: the tool shows now
+            if self.options["tool"] is not None and split.tools_missing(feature):
+                self._split_without_it()
         else:
             self._go("body")
             self.start_from_selection()
             self.dirty = True
             self._timer.stop()
             self._recompute()
+
+    def _split_without_it(self):
+        """One of the tools was deleted: the dialog shows, and OK keeps, what the others give."""
+        self.dirty = True
+        self._timer.stop()
+        self._recompute()
 
     # -- form ----------------------------------------------------------------------------------------
     def build_form(self):
