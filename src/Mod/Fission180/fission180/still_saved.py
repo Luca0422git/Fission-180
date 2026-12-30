@@ -166,7 +166,7 @@ def _facts(doc):
             waiting.add(owner)
         if "Invalid" in state:
             wrong[owner] = obj.getStatusString()
-    return {"an undo step": list(doc.UndoNames), "the objects": objects, "a step with an error": wrong}, waiting
+    return {"an undo step": list(doc.UndoNames), "the objects": objects, "a step that is red": wrong}, waiting
 
 
 _VIEWS = {}  # {design's name: {the ID of an object: (it, its view object)}}: asked for once (0.05 s in a big design)
