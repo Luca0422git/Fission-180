@@ -1678,3 +1678,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   stay on one, see above); a step "Pipe" refines its result twice and sets its shape twice; a step that adds or cuts computes the common part for its
   preview, the same pair of shapes as the cut itself; some of the 3D view's nodes for points and edges (`SoBrepPointSet`, `SoBrepEdgeSet`) stay in
   memory after their design is closed, with nothing pointing at them (a lost Coin reference).
+- **What a dialog leaves after OK is compared with the same change made in one go, on designs made up at random.** Every hand-written check of the picks
+  was green, and one made-up design in five came out with an edge, a sketch or a reference on another face, without a word: what is noted for the steps to
+  come was forgotten between a preview and OK, between a recompute and what `settle` computes behind a step in error, and when a person moves the history
+  marker. Such a script (some kinds of steps, some values, a random order, the picks looked up by their place) takes an hour to write and finds in a
+  minute what nobody thinks of. Its own mistakes come first: a "difference" is looked at in both designs before the code is.
+- **A check installs what the program installs.** The check of picks on a pattern's copies had an Undo in it and was green, because it did not install
+  `undo_fast`: it computed everything after Undo, the program does not. In the program a chamfer went to another copy with the first change after an
+  Undo or a cancelled dialog. (`picks.install()`, `doc_epoch.install()`, `undo_fast.install()`.)
+- **To see a check red without a cure, run it with the old files from git** (`git show HEAD:...` into a copy of the module), not with the ones in the
+  working tree: those had the cure already, and "green without it as well" was wrong.
