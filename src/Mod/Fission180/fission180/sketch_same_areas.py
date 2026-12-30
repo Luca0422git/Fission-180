@@ -156,11 +156,11 @@ def curves_kept(before, now):
 
 
 def _nearly(a, b):
-    """The same names, and the same numbers but for rounding."""
-    from .sketch_ui import _same_but_noise
+    """The same names, and the same numbers but for rounding (sketch_ui._rounded: 1e-9 mm)."""
+    from .sketch_ui import _rounded, _same_but_noise
 
     if isinstance(a, float):
-        return abs(a - b) <= 1e-9 * max(1.0, abs(a))
+        return _rounded(a, b)
     if isinstance(a, (tuple, list)):
         return len(a) == len(b) and all(_nearly(x, y) for x, y in zip(a, b))
     # (a curve that is no line comes as its saved form, "<Circle CenterX=...")

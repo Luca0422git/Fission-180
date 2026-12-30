@@ -1364,18 +1364,22 @@ _DRAWN = re.compile(rb'\s*<GeoExtension type="SketcherGui::[^>]*/>|(?<=<GeoExten
 _NUMBER = re.compile(rb"(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)")
 
 
-def _same_but_noise(a, b, tol=1e-9):
+def _rounded(x, y):
+    """The rule for two numbers of a sketch that are one but for rounding: they are no more than 1e-9 apart (mm for a
+    place or a length), or above 1000 no more than a millionth of a millionth of the number itself. The solver and
+    FreeCAD's files move the 15th digit or so, 1e-12 mm a metre away; the kernel tells 1e-7 mm apart."""
+    return x == y or abs(x - y) <= max(1e-9, 1e-12 * abs(x))
+
+
+def _same_but_noise(a, b):
     """Two saved forms with the same words (but for how the curves are drawn), and the same
-    numbers but for the solver's rounding (far below what the kernel tells apart, 1e-7 mm)."""
+    numbers but for rounding (_rounded)."""
     if a == b:
         return True
     one, two = (_NUMBER.split(_DRAWN.sub(b"", text)) for text in (a, b))
     if len(one) != len(two) or one[::2] != two[::2]:
         return False
-    return all(
-        x == y or abs(float(x) - float(y)) <= tol * max(1.0, abs(float(x)))
-        for x, y in zip(one[1::2], two[1::2])
-    )
+    return all(x == y or _rounded(float(x), float(y)) for x, y in zip(one[1::2], two[1::2]))
 
 
 def _content(obj, prop):
