@@ -1165,10 +1165,24 @@ def _put_back_only_shown(tv, doc):
 
     def restore(*args, **kwargs):
         vars(tv).pop("restore", None)
+        _no_step_for_a_look()
         with only_shown(doc):
             put_back(*args, **kwargs)
 
     tv.restore = restore
+
+
+def _no_step_for_a_look():
+    """FreeCAD closes a sketch in an undo step of its own ("Sketch recompute"), which begins with the first value that
+    changes. Where nothing had to be computed that is an eye put back as it was: the step undoes nothing, but it
+    emptied the Redo list (Ctrl+Z, a look at another sketch, Finish Sketch, and Ctrl+Y brought nothing back). Its name
+    is taken away then, before the eyes; a step that has begun has something to undo and stays."""
+    try:
+        named = App.getActiveTransaction()
+        if named and named[0] == _CLOSING_RECOMPUTE and not any(d.HasPendingTransaction for d in App.listDocuments().values()):
+            App.closeActiveTransaction(True)  # (FreeCAD leaves the name open until its command ends otherwise)
+    except Exception as exc:
+        warn("sketch: %s" % exc)
 
 
 def design_shown(sketch):
