@@ -218,8 +218,7 @@ void ViewProviderDocumentObject::onChanged(const App::Property* prop)
         }
     }
     else if (prop == &SelectionStyle) {
-        // FISSION180: an object that is not drawn (Mesh::Export) has no root (core patch 74)
-        if (getRoot() && getRoot()->isOfType(SoFCSelectionRoot::getClassTypeId())) {
+        if (getRoot()->isOfType(SoFCSelectionRoot::getClassTypeId())) {
             static_cast<SoFCSelectionRoot*>(getRoot())->selectionStyle = SelectionStyle.getValue()
                 ? SoFCSelectionRoot::Box
                 : SoFCSelectionRoot::Full;

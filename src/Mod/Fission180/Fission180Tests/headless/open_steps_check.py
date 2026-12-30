@@ -91,7 +91,6 @@ def main():
     _case(doc, "Remove of a body with no solid", lambda: remove_ui.remove_now([_no_solid(doc)]))
     App.closeDocument(doc.Name)
     _taken_back()
-    _redo_list()
     print("open steps done %d" % _count[0])
 
 
@@ -131,57 +130,6 @@ def _taken_back():
         _check("%s taken back: the step is there and follows its parameter" % name, abs(body.Shape.Volume - 2500) < 1e-6,
                body.Shape.Volume)  # fmt: skip
         App.closeDocument(doc.Name)
-
-
-def _redo_list():
-    """A step that is taken back gives the Redo list back where the running program can do that (the core patch says so
-    itself), and what must not come back is dropped from the list in both kinds of program."""
-    from fission180 import preview, transactions
-
-    doc = App.newDocument("RedoList")
-    doc.UndoMode = 1
-    box = doc.addObject("Part::Box", "Box")
-    for height in (20, 30, 40):
-        doc.openTransaction("Height %d" % height)
-        box.Height = height
-        doc.commitTransaction()
-    doc.undo()
-    doc.undo()
-    undone = ["Height 30", "Height 40"]
-    _check("two steps can be redone", list(doc.RedoNames) == undone, doc.RedoNames)
-
-    def taken_back(change):
-        doc.openTransaction("A look")
-        change()
-        transactions.close(doc, abort=True)
-
-    taken_back(lambda: None)
-    _check("a step without a change leaves the Redo list alone", list(doc.RedoNames) == undone, doc.RedoNames)
-    keeps = transactions.keeps_redo(doc)
-    for what, change in (("changes a value", lambda: setattr(box, "Height", 99)),
-                         ("makes something", lambda: doc.addObject("Part::Box", "Other")),
-                         ("deletes something", lambda: doc.removeObject("Box"))):  # fmt: skip
-        taken_back(change)
-        _check("taken back, a step that %s (core patch: %s)" % (what, keeps),
-               list(doc.RedoNames) == (undone if keeps else []), doc.RedoNames)
-        _check("... and the design is as before", [(o.Name, o.Height.Value) for o in doc.Objects] == [("Box", 20)],
-               [(o.Name, o.Height) for o in doc.Objects])
-    box = doc.Box
-    if keeps:
-        doc.redo()
-        doc.redo()
-        _check("the Redos give the heights", box.Height.Value == 40 and not doc.RedoCount, (box.Height, doc.RedoNames))
-        doc.undo()
-    else:
-        doc.openTransaction("Height 50")
-        box.Height = 50
-        doc.commitTransaction()
-        doc.undo()
-    height = box.Height.Value
-    _check("clear_redo says whether it could", transactions.clear_redo(doc) is keeps, keeps)
-    preview._drop_redo(doc)
-    _check("nothing to redo is left", not doc.RedoCount and box.Height.Value == height, (doc.RedoNames, box.Height))
-    App.closeDocument(doc.Name)
 
 
 def _no_solid(doc):

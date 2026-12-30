@@ -143,9 +143,6 @@ App::DocumentObjectExecReturn* MultiCommon::execute()
             }
         }
 
-        if (shapes.empty()) {  // FISSION180: nothing chosen yet, or an empty compound (core-patches.md #74)
-            return new App::DocumentObjectExecReturn("Input shape is null");
-        }
         res = shapes.front();
 
         // to achieve common of all shapes, we need to do it one shape at a time

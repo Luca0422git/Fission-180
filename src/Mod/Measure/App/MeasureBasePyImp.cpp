@@ -19,13 +19,8 @@ std::string MeasureBasePy::representation() const
 
 PyObject* MeasureBasePy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
 {
-    // FISSION180: a measurement outside a document ended the program at the first question about
-    // its expressions or its place
-    PyErr_SetString(
-        PyExc_RuntimeError,
-        "A measurement is made in a document: use its addObject('Measure::MeasureBase')"
-    );
-    return nullptr;
+    // create a new instance of MeasureBasePy and the Twin object
+    return new MeasureBasePy(new MeasureBase);
 }
 
 

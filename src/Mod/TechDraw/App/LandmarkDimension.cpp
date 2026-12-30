@@ -162,9 +162,6 @@ DrawViewDimension::RefType LandmarkDimension::getRefType() const
 DrawViewPart* LandmarkDimension::getViewPart() const
 {
     std::vector<App::DocumentObject*> refs2d = References2D.getValues();
-    if (refs2d.empty()) {  // FISSION180: as in DrawViewDimension (core patch 74)
-        return nullptr;
-    }
     App::DocumentObject* obj = refs2d.front();
     DrawViewPart* dvp = freecad_cast<DrawViewPart*>(obj);
     return dvp;
@@ -177,10 +174,6 @@ void LandmarkDimension::onDocumentRestored()
     std::vector<DocumentObject*> features = References3D.getValues();
     std::vector<Base::Vector3d> points;
     std::vector<std::string> tags;
-    if (!dvp || features.empty()) {  // FISSION180: nothing to measure (core patch 74)
-        DrawViewDimension::onDocumentRestored();
-        return;
-    }
     //add verts to dvp & vert tags to RD
     for (auto& f: features) {
         Base::Vector3d loc3d = ShapeExtractor::getLocation3dFromFeat(f);
@@ -199,9 +192,6 @@ void LandmarkDimension::onDocumentRestored()
 void LandmarkDimension::unsetupObject()
 {
     TechDraw::DrawViewPart* dvp = getViewPart();
-    if (!dvp) {  // FISSION180: its view is deleted already (core patch 74)
-        return;
-    }
 
     std::vector<std::string> tags = ReferenceTags.getValues();
     for (auto& t: tags) {

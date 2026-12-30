@@ -22,7 +22,7 @@ from . import busy, failed_steps, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
 from . import change_log
-from .bodies import at_origin_words
+from .bodies import at_origin_words, keeps_pieces
 
 # Console observers that show messages to the user (FreeCAD's Report view, its
 # notification pop-ups and the status bar).
@@ -711,7 +711,10 @@ def _same_geometry(a, b):
 def _passed_already(obj):
     """True when a step that cannot be computed has the shape before it already: what stands on it
     was computed on that. (Giving it again draws the step again and computes everything after
-    it: a design with one red step stood still for that after every change of anything.)"""
+    it: a design with one red step stood still for that after every change of anything.)
+    A split in error keeps its pieces, all of them: there is nothing to give it."""
+    if keeps_pieces(obj):
+        return True
     try:
         base, now = getattr(obj, "BaseFeature", None), obj.Shape
         kept = _PASSED.get(obj.Document.Name, {}).get(obj.Name)

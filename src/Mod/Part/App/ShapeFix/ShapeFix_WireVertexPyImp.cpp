@@ -34,19 +34,6 @@
 
 using namespace Part;
 
-namespace
-{
-// FISSION180: without a wire to work on the kernel used a null pointer and the program ended
-bool ready(const ShapeFix_WireVertex& fix)
-{
-    if (fix.WireData().IsNull()) {
-        PyErr_SetString(PyExc_RuntimeError, "There is no wire to fix: call init() first");
-        return false;
-    }
-    return true;
-}
-}  // namespace
-
 // returns a string which represents the object e.g. when printed in python
 std::string ShapeFix_WireVertexPy::representation() const
 {
@@ -84,9 +71,6 @@ PyObject* ShapeFix_WireVertexPy::init(PyObject* args)
 PyObject* ShapeFix_WireVertexPy::wire(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {
-        return nullptr;
-    }
-    if (!ready(*getShapeFix_WireVertexPtr())) {
         return nullptr;
     }
 

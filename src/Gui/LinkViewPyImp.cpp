@@ -214,8 +214,7 @@ PyObject* LinkViewPy::setChildren(PyObject* args)
     PyObject* pyObj;
     PyObject* pyVis = Py_None;
     short type = 0;
-    // FISSION180: the format said a text ('s') for this number, so its address was used as one
-    if (!PyArg_ParseTuple(args, "O|Oh", &pyObj, &pyVis, &type)) {
+    if (!PyArg_ParseTuple(args, "O|Os", &pyObj, &pyVis, &type)) {
         return nullptr;
     }
 

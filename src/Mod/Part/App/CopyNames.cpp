@@ -5,8 +5,6 @@
 #include <array>
 #include <cctype>
 #include <cstring>
-#include <iterator>
-#include <limits>
 #include <map>
 #include <memory>
 #include <string>
@@ -72,18 +70,7 @@ public:
                 continue;  // (met again by the shape that needs it, which stays without names)
             }
         }
-    }
-
-    /** Writes the names again, now with the numbers that mean nothing where they tell two names apart.
-     *
-     * "#94:7" may stand for the same text as "#94", when that is no text with a number at its end (names from
-     * before #54). Computing the copy gives both the same name then, and FreeCAD makes one of them another.
-     */
-    void keepApart()
-    {
-        apart = true;
-        known.clear();
-        makeAll();
+        needed.clear();
     }
 
     Data::MappedName rewrite(const Data::MappedName& name)
@@ -211,26 +198,15 @@ private:
             others.push_back(rewrite(one));
         }
         if (postfix.isEmpty() && others.isEmpty()) {
-            return kept(old, to->getID(data, App::StringHasher::Option::None));
+            return to->getID(data, App::StringHasher::Option::None);
         }
         const App::StringIDRef made = to->getID(make(data, postfix), others);
         if (old.getIndex() != 0 && (made.deref().isIndexed() || endsInIndex(made.deref()))) {
             return made;
         }
-        // for a new entry "g1v2" or "#d2" getID also returned the number at its end (before #54), which means
-        // nothing, and computing the copy will not have it: so without it here
-        return kept(old, to->getID(made.value()));
-    }
-
-    /// The new entry, with the number of the old reference if keepApart() was asked for and it is needed
-    App::StringIDRef kept(const App::StringIDRef& old, const App::StringIDRef& made) const
-    {
-        if (!apart || old.getIndex() == 0) {
-            return made;
-        }
-        const auto first = needed.lower_bound(std::make_pair(old.value(), 0));
-        const auto last = needed.upper_bound(std::make_pair(old.value(), std::numeric_limits<int>::max()));
-        return std::distance(first, last) > 1 ? App::StringIDRef(made, old.getIndex()) : made;
+        // for a new entry "g1v2" or "#d2" getID also returns the number at its end, which means nothing,
+        // and it does not when it is asked again, as computing the copy will: so without it here
+        return to->getID(made.value());
     }
 
     /// Rewrites the two parts of a name in place
@@ -329,7 +305,6 @@ private:
     const std::map<long, long>& numbers;
     App::StringHasherRef from;
     App::StringHasherRef to;
-    bool apart = false;
     std::map<std::pair<long, int>, App::StringIDRef> known;   // old number -> new entry
     std::map<std::pair<long, int>, App::StringIDRef> needed;  // by the old number, lowest first
 };
@@ -397,9 +372,8 @@ bool collect(const App::DocumentObject* source, App::DocumentObject* copy, std::
     return true;
 }
 
-/// Gives a shape the names of its original. False if one cannot be written anew. `twins` is set if two of them
-/// came out as the same one
-bool nameLike(const Part::TopoShape& original, Part::TopoShape& shape, Rewriter& rewriter, bool& twins)
+/// Gives a shape the names of its original. False if one cannot be written anew
+bool nameLike(const Part::TopoShape& original, Part::TopoShape& shape, Rewriter& rewriter)
 {
     shape.resetElementMap(std::make_shared<Data::ElementMap>());
     try {
@@ -411,11 +385,7 @@ bool nameLike(const Part::TopoShape& original, Part::TopoShape& shape, Rewriter&
                 newIDs.push_back(rewriter.rewrite(one));
             }
             // (another name comes back when two elements would have the same one)
-            if (shape.setElementName(element, newName, shape.Tag, &newIDs) != newName) {
-                twins = true;
-                return false;
-            }
-            return true;
+            return shape.setElementName(element, newName, shape.Tag, &newIDs) == newName;
         });
     }
     catch (const NotKnown&) {
@@ -464,24 +434,10 @@ std::vector<bool> Part::copyElementNames(
     for (auto& [tables, rewriter] : rewriters) {
         rewriter->makeAll();
     }
-    const std::vector<bool> collected = done;
-    bool twins = false;
-    const auto nameAll = [&]() {
-        done = collected;
-        for (std::size_t i = 0; i < pairs.size(); ++i) {
-            for (Work& one : work[i]) {
-                done[i] = done[i] && nameLike(one.original->getShape(), one.named, *one.rewriter, twins);
-            }
-        }
-    };
-    nameAll();
-    if (twins) {  // (all of them again: a step's names are made of those of the steps before)
-        for (auto& [tables, rewriter] : rewriters) {
-            rewriter->keepApart();
-        }
-        nameAll();
-    }
     for (std::size_t i = 0; i < pairs.size(); ++i) {
+        for (Work& one : work[i]) {
+            done[i] = done[i] && nameLike(one.original->getShape(), one.named, *one.rewriter);
+        }
         if (done[i]) {
             for (Work& one : work[i]) {
                 one.target->takeNames(one.named);

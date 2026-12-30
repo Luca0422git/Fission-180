@@ -310,16 +310,11 @@ private:
         }
         std::string EncodedName = std::string(fileName);
         PyMem_Free(fileName);
-        // FISSION180: the second text may be left out, and a null pointer is no text
-        std::string resName = std::string(objName ? objName : "");
+        std::string resName = std::string(objName);
         PyMem_Free(objName);
 
         if (resName.length()) {
             App::Document* pcDoc = App::GetApplication().getActiveDocument();
-            // FISSION180: with no document open the program ended
-            if (!pcDoc) {
-                throw Py::RuntimeError("No active document");
-            }
             App::DocumentObject* obj = pcDoc->getObject(resName.c_str());
             FemVTKTools::readResult(EncodedName.c_str(), obj);
         }

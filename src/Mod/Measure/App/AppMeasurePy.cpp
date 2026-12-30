@@ -148,7 +148,7 @@ private:
         }
 
         if (PyUnicode_Check(pyLeafSubName)) {
-            leafSub = Base::textOf(pyLeafSubName);  // FISSION180: core patch 75
+            leafSub = PyUnicode_AsUTF8(pyLeafSubName);
         }
 
         if (!rootObject) {

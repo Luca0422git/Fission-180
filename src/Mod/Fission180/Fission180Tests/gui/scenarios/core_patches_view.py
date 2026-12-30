@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49, #52, #55 to #60, #62, #63, #65 and #73 to #75), on the running program; on a program
-built before them only the results are checked.
+#38, #43, #47, #48, #49, #52, #55 to #60, #62, #63 and #65), on the running program; on a program built before
+them only the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
   B  triangles that are right stay: drawn again, the view uses the ones the shape has; a thread drawn
@@ -24,8 +24,6 @@ built before them only the results are checked.
   N  an object that shows nothing is passed by the drawing, and drawn once it shows something
   O  a watcher that names the properties it wants hears of these ones only
   P  the picture of a dimension's text stays on the graphics chip until the text changes
-  Q  a slip of a script in the window (a tool number that is not there, half an emoji, an object that is
-     not drawn) is an error message, and right calls do what they did
 """
 
 import collections
@@ -42,7 +40,6 @@ from PySide import QtCore, QtGui, QtWidgets
 from fission180 import commands, drawing_print_ui
 from Fission180Tests.gui import harness as h
 from Fission180Tests.headless.core_patches_check import _least, built
-from Fission180Tests.headless.wrong_arguments_check import patched
 
 V = App.Vector
 LIMIT_56 = 0.8  # (a miss: part of the time Coin's own shapes take)
@@ -1482,138 +1479,6 @@ def p_two_views():
     App.closeDocument("Labels")
 
 
-FORM = """<ui version="4.0"><class>Words</class><widget class="QDialog" name="Words">
-<widget class="QLabel" name="words"/></widget></ui>"""
-
-
-class One:
-    ran = []
-
-    def GetResources(self):
-        return {"MenuText": "One"}
-
-    def Activated(self, *_number):
-        self.ran.append(1)
-
-
-class Both:
-    """A group with the same tool twice."""
-
-    def GetResources(self):
-        return {"MenuText": "Both"}
-
-    def GetCommands(self):
-        return ("Fission180Test_One", "Fission180Test_One")
-
-
-def q_groups():
-    """#74: a group command run by the number of a tool, before it stood in any menu."""
-    st["wrong"] = patched()  # (else each of these ends the program)
-    if not st["wrong"]:
-        return
-    Gui.addCommand("Fission180Test_One", One())
-    Gui.addCommand("Fission180Test_Both", Both())
-    for number in (1, 0, 2, 99, -1):
-        Gui.runCommand("Fission180Test_Both", number)
-    h.check("Q a group of a script runs the tools it has", len(One.ran) == 2, One.ran)
-    App.newDocument("Slips")
-    for number in (2, 99, -1, 0):
-        Gui.Command.get("Std_DrawStyle").run(number)
-
-
-def q_sketch():
-    """An action that stands in two groups belongs to the last one: the other has more tools than actions."""
-    if not st["wrong"]:
-        return
-    said = re.findall(r"The command (\w+) has no tool number (-?\d+)", h.report_text())  # (written after the step)
-    group, style = "Fission180Test_Both", "Std_DrawStyle"
-    right = said == [(group, "2"), (group, "99"), (group, "-1"), (style, "99"), (style, "-1")]
-    h.check("Q a number that is not there is refused, and the report says so", right, said)
-
-    before = Gui.activeWorkbench().name()
-    Gui.activateWorkbench("SketcherWorkbench")
-    doc = App.ActiveDocument
-    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
-    sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(10, 1, 0)))
-    doc.recompute()
-    Gui.activeDocument().setEdit(sketch.Name)
-    st["sketch"] = (sketch, before)
-
-
-def q_constraints():
-    if not st["wrong"]:
-        return
-    sketch, before = st.pop("sketch")
-    kinds = []
-    for group, number in (("Sketcher_CompHorVer", 1), ("Sketcher_CompConstrainTools", 7)):
-        Gui.Selection.clearSelection()
-        Gui.Selection.addSelection("Slips", sketch.Name, "Edge1")
-        Gui.runCommand(group, number)
-        kinds += [constraint.Type for constraint in sketch.Constraints]
-        while sketch.ConstraintCount:
-            sketch.delConstraint(0)
-    Gui.activeDocument().resetEdit()
-    Gui.activateWorkbench(before)
-    h.check("Q the last tool of a sketch's group runs", kinds == ["Horizontal", "Block"], kinds)
-
-
-class Everything:
-    def allow(self, *_picked):
-        return True
-
-
-def q_gates():
-    """#73: what may be picked, given as a text, a filter or a script's own."""
-    if not st["wrong"]:
-        return
-    doc = App.ActiveDocument
-    doc.addObject("Part::Box", "Box")
-    doc.recompute()
-    edges = "SELECT Part::Feature SUBELEMENT Edge"
-
-    def picked(*gate):
-        Gui.Selection.addSelectionGate(*gate)
-        Gui.Selection.clearSelection()
-        for name in ("Edge1", "Face1"):
-            Gui.Selection.addSelection("Slips", "Box", name)
-        got = [name for one in Gui.Selection.getSelectionEx() for name in one.SubElementNames]
-        Gui.Selection.removeSelectionGate()
-        Gui.Selection.clearSelection()
-        return got
-
-    got = [picked(edges), picked(Gui.Selection.Filter(edges)), picked(Gui.Selection.Filter(edges), 1)]
-    h.check("Q only edges, by a text and by a filter", got == [["Edge1"]] * 3, got)
-    got = picked(Everything(), 0)
-    h.check("Q both, by a script's own", got == ["Edge1", "Face1"], got)
-
-
-def q_not_drawn():
-    """#74 and #75: an object without a scene, a view without its preview, half an emoji."""
-    if not st["wrong"]:
-        return
-    doc = App.ActiveDocument
-    sent = doc.addObject("Mesh::Export", "Sent").ViewObject
-    if sent is not None:
-        sent.SelectionStyle = "BoundBox"
-        h.check("Q an object that is not drawn has no scene", sent.RootNode is None, sent.RootNode)
-        h.check("Q nor one to copy", Gui.subgraphFromObject(sent.Object) is None)
-    step = doc.addObject("PartDesign::FeaturePython", "Step").ViewObject
-    step.PreviewColor = (1.0, 0.0, 0.0)
-    h.check("Q a preview's colour before there is one", step.PreviewColor[:3] == (1.0, 0.0, 0.0), step.PreviewColor)
-    path = os.path.join(h.OUT_DIR, "words.ui")
-    with open(path, "w", encoding="utf-8") as file:
-        file.write(FORM)
-    form, said = Gui.createDialog(path), []
-    for text in (chr(0xD83D), ["a", chr(0xD83D)], "right"):
-        try:
-            form.setValue("words", "text", text)
-        except Exception as error:
-            said.append(type(error).__name__)
-    got = (said, form.value("words", "text"))
-    h.check("Q half an emoji for a form's text", got == (["UnicodeEncodeError"] * 2, "right"), got)
-    App.closeDocument("Slips")
-
-
 h.run(
     "core_patches_view",
     [
@@ -1656,11 +1521,6 @@ h.run(
         o_watchers,
         p_labels,
         p_two_views,
-        q_groups,
-        q_sketch,
-        q_constraints,
-        q_gates,
-        q_not_drawn,
     ],
     paced_by="state",
 )

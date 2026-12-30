@@ -855,12 +855,10 @@ PyObject* BSplineCurvePy::approximate(PyObject* args, PyObject* kwds)
             kwds,
             "i|isd",
             kwds_reapprox,
-            // FISSION180: the order of the names; the tolerance came first here, so every value
-            // went into the place of another one and the text was read from a wrong address
+            &tol3d,
             &degMax,
             &segMax,
-            &continuity,
-            &tol3d
+            &continuity
         )) {
 
         GeomAbs_Shape c;
@@ -1243,18 +1241,7 @@ PyObject* BSplineCurvePy::buildFromPoles(PyObject* args)
     int degree = 3;
     PyObject* periodic = Py_False;
     PyObject* interpolate = Py_False;
-    // FISSION180: 'interpolate' was given without its address: the answer was written over
-    // Python's own False
-    if (!PyArg_ParseTuple(
-            args,
-            "O|O!iO!",
-            &obj,
-            &PyBool_Type,
-            &periodic,
-            &degree,
-            &PyBool_Type,
-            &interpolate
-        )) {
+    if (!PyArg_ParseTuple(args, "O|O!iO!", &obj, &PyBool_Type, &periodic, &degree, &PyBool_Type, interpolate)) {
         return nullptr;
     }
     try {

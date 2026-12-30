@@ -59,7 +59,7 @@ PyObject* FemPostPipelinePy::read(PyObject* args)
                 PyErr_SetString(PyExc_TypeError, "argument must be file path");
                 return nullptr;
             }
-            const char* path = Base::textOf(files);  // FISSION180: core patch 75
+            const char* path = PyUnicode_AsUTF8(files);
             getFemPostPipelinePtr()->read(Base::FileInfo(path));
             Py_Return;
         }

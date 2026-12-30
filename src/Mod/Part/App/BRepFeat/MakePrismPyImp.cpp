@@ -41,23 +41,6 @@
 
 using namespace Part;
 
-namespace
-{
-// FISSION180: without a shape to work on the kernel used a null pointer and the program ended.
-// The kernel keeps that shape to its own classes, so this one reads it as one of them.
-struct PrismBase: public BRepFeat_MakePrism
-{
-    static bool ready(const BRepFeat_MakePrism& prism)
-    {
-        if ((prism.*(&PrismBase::mySbase)).IsNull()) {
-            PyErr_SetString(PyExc_RuntimeError, "There is no shape to work on: call init() first");
-            return false;
-        }
-        return true;
-    }
-};
-}  // namespace
-
 PyObject* MakePrismPy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
 {
     // create a new instance of MakePrismPy
@@ -229,10 +212,6 @@ PyObject* MakePrismPy::add(PyObject* args, PyObject* kwds)
 
 PyObject* MakePrismPy::perform(PyObject* args, PyObject* kwds)
 {
-    if (!PrismBase::ready(*getBRepFeat_MakePrismPtr())) {
-        return nullptr;
-    }
-
     PyObject* From;
     PyObject* Until;
     static const std::array<const char*, 3> keywords_fu {"From", "Until", nullptr};
@@ -351,9 +330,6 @@ PyObject* MakePrismPy::performUntilHeight(PyObject* args)
     PyObject* Until;
     double length;
     if (!PyArg_ParseTuple(args, "O!d", &(TopoShapePy::Type), &Until, &length)) {
-        return nullptr;
-    }
-    if (!PrismBase::ready(*getBRepFeat_MakePrismPtr())) {
         return nullptr;
     }
 

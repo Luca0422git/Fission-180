@@ -727,7 +727,7 @@ PyObject* DrawViewPartPy::makeCenterLine(PyObject *args)
     for ( ; i < size; i++) {
         PyObject* po = PyList_GetItem(pSubs, i);
         if (PyUnicode_Check(po)) {
-            std::string s = Base::textOf(po);  // FISSION180: core patch 75
+            std::string s = PyUnicode_AsUTF8(po);
             subs.push_back(s);
         }
         else {

@@ -239,7 +239,7 @@ static std::vector<std::string> setGeom(const Py::List& arg)
     std::vector<std::string> temp;
     for (const auto& it: arg) {
         if (PyUnicode_Check(it.ptr())) {
-            temp.push_back(Base::textOf(it.ptr()));  // FISSION180: core patch 75
+            temp.push_back(PyUnicode_AsUTF8(it.ptr()));
         }
         else {
             std::string error = "Type in list must be str, not " + std::string(Py_TYPE(it.ptr())->tp_name);

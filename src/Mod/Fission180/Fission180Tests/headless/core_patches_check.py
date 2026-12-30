@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79 and #81), in real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
+#67 to #71 and #81), in real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
 ... stock program": two of them would end or freeze it. Which program this is, is asked without any
@@ -815,33 +815,6 @@ def copies_are_exact():
     App.closeDocument(doc.Name)
 
 
-def large_copies_need_no_file():
-    """#83: a copy of more than about 10 MB went through a file on the disk, and all of it was packed for that and
-    unpacked again; to know how large it is, the bounds of every face were computed."""
-    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
-
-    if not in_this_program():
-        for number in range(3):
-            _print(True, "large copies: not tried, not in this program (%d)" % number)
-        return
-    several = Part.makeBox(1, 2, 3)
-    for _again in range(3):  # (one box 15625 times: counted as more than 10 MB, though it is quickly written)
-        several = Part.makeCompound([several] * 25)
-    doc = App.newDocument("CoreLargeCopy")
-    large = doc.addObject("Part::Feature", "Large")
-    large.Shape = several
-    counted = large.MemSize
-    _print(counted > 0xA00000, "large copies: counted as %d bytes" % counted)
-    folder = App.getTempPath()
-    before = set(os.listdir(folder))
-    copy = doc.copyObject(large)
-    files = sorted(set(os.listdir(folder)) - before)
-    _print(not files, "large copies: files made on the way: %s" % files)
-    same = len(copy.Shape.Faces) == 6 and near(copy.Shape.Volume, 6 * 25**3)
-    _print(same, "large copies: the copy is what the original is")
-    App.closeDocument(doc.Name)
-
-
 # -- 51 ------------------------------------------------------------------------------------------
 def _solids():
     """Solids of all kinds of faces, right side out."""
@@ -962,20 +935,6 @@ def _names(obj):
     return {n: getattr(obj, n).ElementMap for n in kinds if not getattr(obj, n).isNull()}
 
 
-def _has_these(given, obj):
-    """The object has these names (_names()) and no others. A pattern lists one name of a corner that has two,
-    one of each of its edges, and finds both: so they are looked for, not only compared."""
-    now = _names(obj)
-    if set(now) != set(given):
-        return False
-    listed = all(set(now[kind].items()) <= set(given[kind].items()) for kind in given)
-    return listed and all(
-        getattr(obj, kind).getElementName(name) == element
-        for kind in given
-        for name, element in given[kind].items()
-    )
-
-
 def names_of_copies():
     """#53: the faces and edges of a copied design have their names at once: those that computing the
     copies gives, so what refers to them stays right and the copies need not be computed for them."""
@@ -994,8 +953,7 @@ def names_of_copies():
     _print(before == {o.Name: _names(o) for o in originals}, "names of copies: the originals keep theirs")
     given = {c.Name: _names(c) for c in copies}
     counts = [[[len(n) for n in x[k.Name].values()] for k, x in zip(p, (before, given))] for p in pairs]
-    enough = all(a <= b for old, new in counts for a, b in zip(old, new)) and any(counts)
-    _print(enough, "names of copies: as many as the originals have")
+    _print(all(a == b for a, b in counts), "names of copies: as many as the originals have")
     edges = [c for o, c in pairs if o == fillet][0]
     _print(edges.Base[1] == fillet.Base[1], "names of copies: links to edges stay: %s" % (edges.Base[1],))
     for copy in copies:
@@ -1004,7 +962,7 @@ def names_of_copies():
     _print(all(c.isValid() for c in copies), "names of copies: the copies can be computed")
     for old, new in pairs:
         if given[new.Name]:
-            _print(_has_these(given[new.Name], new), "names of copies: %s has the computed ones" % old.Name)
+            _print(_names(new) == given[new.Name], "names of copies: %s has the computed ones" % old.Name)
     other = App.newDocument("CoreNames53Other")  # (another design has its own table of names)
     copies = other.copyObject(originals, False)
     named = Part.copyElementNames(list(zip(originals, copies)))
@@ -1013,7 +971,7 @@ def names_of_copies():
         copy.touch()
     other.recompute()
     _print(
-        all(named) and all(_has_these(given[c.Name], c) for c in copies),
+        all(named) and all(_names(c) == given[c.Name] for c in copies),
         "names of copies: in another design too",
     )
     # what cannot be named is left alone
@@ -1030,49 +988,6 @@ def names_of_copies():
         _print(False, "names of copies: something else is refused")
     except TypeError:
         _print(True, "names of copies: something else is refused")
-    App.closeDocument(other.Name)
-    App.closeDocument(doc.Name)
-
-
-def names_kept_apart():
-    """#53: a step that was computed by a program from before #54 may have two names that differ only by a number
-    that means nothing ("#94:7" and "#94"). A copy gets both, as different ones, and the steps after it too."""
-    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
-
-    if not in_this_program():
-        for number in range(6):
-            _print(True, "names kept apart: not tried, not in this program (%d)" % number)
-        return
-    doc, _body_, fillet, _first = _named_design()
-    table = fillet.Shape.Hasher  # (the design's own)
-    first, second = (doc.addObject("Part::Feature", name) for name in ("First", "Second"))
-
-    def give(obj, names):
-        """Edge1, Edge2 ... of a box get these names, and so does the object's shape"""
-        shape = Part.makeBox(1, 2, 3)
-        shape.Tag, shape.Hasher = obj.ID, table
-        shape.ElementMap = {name: "Edge%d" % (number + 1) for number, name in enumerate(names)}
-        obj.Shape = shape
-
-    corner = table.getID("corner").Value
-    plain, odd = "#%x" % corner, "#%x:7" % corner
-    give(first, [plain + ";XTR", odd + ";XTR", "alone;XTR"])
-    give(second, [plain + ";XTR;CMN", odd + ";XTR;CMN"])
-    names = first.Shape.ElementMap
-    _print(len(names) == 3, "names kept apart: the made-up step has them: %s" % sorted(names))
-    copies = doc.copyObject([first, second], False)
-    named = Part.copyElementNames(list(zip((first, second), copies)))
-    _print(named == [True, True], "names kept apart: every copy has names %s" % named)
-    for old, new in zip((first, second), copies):
-        found = new.Shape.ElementMap
-        _print(found == old.Shape.ElementMap, "names kept apart: %s: %s" % (old.Name, sorted(found)))
-    other = App.newDocument("CoreTwinsOther")
-    copies = other.copyObject([first, second], False)
-    named = Part.copyElementNames(list(zip((first, second), copies)))
-    counts = [len(copy.Shape.ElementMap) for copy in copies]
-    _print(named == [True, True] and counts == [3, 2], "names kept apart: in another design %s" % counts)
-    ends = [{name.partition(";")[0] for name in copy.Shape.ElementMap if name.startswith("#")} for copy in copies]
-    _print(len(ends[0]) == 2 and ends[0] == ends[1], "names kept apart: both steps say the same: %s" % ends)
     App.closeDocument(other.Name)
     App.closeDocument(doc.Name)
 
@@ -1396,132 +1311,6 @@ def what_is_no_shape_is_refused():
     )
 
 
-def kept_names_come_back():
-    """#77: undo and Cancel gave a link its words back ("Vertex1") but not the names it keeps beside them, when
-    only those had changed: at the part's next change the corner was a "missing element reference"."""
-    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
-
-    if not in_this_program():  # (it came with #72)
-        for number in range(3):
-            _print(True, "names a link keeps: not tried, not in this program (%d)" % number)
-        return
-    doc, body = _body("CoreKept")
-    doc.UndoMode = 1
-    box = body.newObject("PartDesign::AdditiveBox", "Box")
-    cut = body.newObject("PartDesign::SubtractiveBox", "Cut")
-    cut.Length = cut.Width = cut.Height = 2
-    cut.Placement = App.Placement(V(8, 8, 8), App.Rotation())
-    one = doc.addObject("App::FeaturePython", "One")
-    kinds = ("LinkSub", "LinkSubList", "XLinkSub", "XLinkSubHidden", "XLinkSubList")
-    for kind in kinds:
-        one.addProperty("App::Property" + kind, kind)
-    doc.recompute()
-    for kind in kinds:
-        value = (body, ["Vertex1", "Face1"])
-        setattr(one, kind, [value] if kind.endswith("List") else value)
-    doc.recompute()
-
-    def kept():
-        return [bytes(one.dumpPropertyContent(kind)) for kind in kinds]
-
-    before = kept()
-    doc.openTransaction("step back")
-    body.Tip = box
-    body.recompute()
-    other = kept()
-    doc.abortTransaction()
-    _print(all(a != b for a, b in zip(before, other)) and kept() == before, "names a link keeps: back after Cancel")
-    doc.openTransaction("step back")
-    body.Tip = box
-    body.recompute()
-    doc.commitTransaction()
-    doc.undo()
-    back = kept() == before
-    doc.redo()
-    forth = kept() == other
-    doc.undo()
-    _print(back and forth and kept() == before, "names a link keeps: right after undo, redo and undo")
-    cut.Length = 3
-    doc.recompute()
-    lost = [kind for kind in kinds if "?" in repr(getattr(one, kind))]
-    _print(lost == [], "names a link keeps: all are found at the part's next change (lost: %s)" % lost)
-    App.closeDocument(doc.Name)
-
-
-def names_with_a_loose_line():
-    """#78: the first loose line or point of a sketch gave the edges and corners of all that was there other
-    names, and the steps built on them had lost them."""
-    from Fission180Tests.fixtures import make_before_loose_lines as m
-    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
-
-    if not in_this_program():
-        for number in range(12):
-            _print(True, "names with a loose line: not tried, not in this program (%d)" % number)
-        return
-
-    def named(steps):
-        """The names of each step, and what each stands for."""
-        kinds = ("Shape", "InternalShape")
-        found = {}
-        for step in steps:
-            for kind in kinds:
-                if kind in step.PropertiesList:
-                    names = step.getPropertyByName(kind).ElementMap
-                    found.update({(step.Name, kind, name): place for name, place in names.items()})
-        return found
-
-    def compare(what, before, steps):
-        now = named(steps)
-        lost = [name for name in before if name not in now]
-        right = not lost and all(step.isValid() for step in steps)
-        _print(right, "names with a loose line: %s: %d of %d lost %s" % (what, len(lost), len(before), lost[:2]))
-
-    for sides in (4, 6):  # (from five edges on a part has marks on its names in a compound)
-        doc = App.newDocument("CoreLoose")
-        steps = m.body(doc, lambda sketch: m.ring(sketch, sides, 10))
-        before = named(steps)
-        for what, draw in (("a line", m.line), ("a point", m.point)):
-            draw(steps[0])
-            doc.recompute()
-            compare("%d edges, then %s" % (sides, what), before, steps)
-        steps[0].delGeometries([sides, sides + 1])
-        doc.recompute()
-        compare("%d edges, both taken away" % sides, before, steps)
-        App.closeDocument(doc.Name)
-
-    # a design from before: what was built on the names with marks knows them so, for good
-    doc = App.openDocument(os.path.join(os.path.dirname(m.__file__), m.FILE))
-    bodies = [one for one in doc.Objects if one.isDerivedFrom("PartDesign::Body")]
-    bodies = [[one for one in body.Group if "Shape" in one.PropertiesList] for body in bodies]
-    before = [named(steps) for steps in bodies]
-    marks = [sum(";:H,E" in name for _step, _kind, name in one) for one in before]
-    _print(all(marks), "names with a loose line: the old design has names with marks: %s" % marks)
-    for number, steps in enumerate(bodies):
-        steps[0].touch()
-        doc.recompute()
-        m.line(steps[0], 20.0)
-        m.point(steps[0])
-        doc.recompute()
-        compare("an old design, body %d, one more line and point" % (number + 1), before[number], steps)
-    m.line(bodies[0][0], 40.0)
-    doc.recompute()
-    compare("an old design, one more", before[0], bodies[0])
-    App.closeDocument(doc.Name)
-
-    # what it costs: a long outline must stay much quicker than as many loose lines (half the time; it was more)
-    doc = App.newDocument("CoreLooseCost")
-    ring = [V(50 * math.cos(math.pi * i / 700), 50 * math.sin(math.pi * i / 700), 0) for i in range(1400)]
-    lines = [(V(i, 0, 0), V(i, 5 + i % 3, 0)) for i in range(1400)]
-    times = []
-    for ends in (list(zip(ring, ring[1:] + ring[:1])), lines):
-        sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
-        sketch.addGeometry([Part.LineSegment(a, b) for a, b in ends], False)
-        doc.recompute()
-        times.append(_least(lambda one=sketch: (one.touch(), doc.recompute())))
-    _print(times[0] < 0.8 * times[1], "names with a loose line: an outline %.3f s, loose lines %.3f s" % tuple(times))
-    App.closeDocument(doc.Name)
-
-
 def _wound(doc, kind, rod, square=True):
     """A thread on a rod (or cut into it): the rod of that radius, 8 long, and a section of 1 at the radius 10,
     round it 2.5 times. A section that is a circle has its middle on the radius 10."""
@@ -1545,83 +1334,6 @@ def _wound(doc, kind, rod, square=True):
     helix.Mode, helix.Pitch, helix.Turns, helix.Height = 0, 2, 2.5, 5
     doc.recompute()
     return helix
-
-
-def bends_are_no_circles():
-    """#80: a drawing took flat bends for circles: arcs up to 0.4 mm beside the outline of a coil 9 mm wide, with
-    a radius to put a dimension on. A true circle whose ends nearly meet was 1 % too large, and the radius of a
-    round edge that is stored as a spline was 0."""
-    import glob
-
-    import TechDraw
-
-    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
-
-    if not in_this_program():
-        for number in range(6):
-            _print(True, "bends are no circles: not tried, not in this program (%d)" % number)
-        return
-    doc = App.newDocument("CoreBends")
-    page = doc.addObject("TechDraw::DrawPage", "Page")
-    page.Template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
-    folder = App.getResourceDir() + "Mod/TechDraw/Templates/**/A3*.svg"
-    page.Template.Template = sorted(glob.glob(folder, recursive=True))[0]
-
-    def view_of(shape, direction):
-        solid = doc.addObject("Part::Feature", "Solid")
-        solid.Shape = shape
-        doc.recompute()
-        view = doc.addObject("TechDraw::DrawViewPart", "View")
-        page.addView(view)
-        view.Source, view.Direction = [solid], direction
-        view.ScaleType, view.Scale = "Custom", 1.0
-        doc.recompute()
-        return view
-
-    turns = Part.Wire(Part.makeHelix(1.5, 10.5, 4).Edges)
-    wire = Part.Wire(Part.Circle(V(4, 0, 0), V(0, 1, 0), 0.4).toShape())
-    coil = turns.makePipeShell([wire], True, True)
-    for name, direction, wanted in (("front", V(0, -1, 0), []), ("top", V(0, 0, 1), [4.0, 4.4])):
-        view = view_of(coil, direction)
-        found = view.getVisibleEdges(True)
-        circles = [edge for edge in found if edge.Curve.TypeId == "Part::GeomCircle"]
-        # the same lines before a drawing looks for circles in them (it turns them as it likes)
-        there = coil.copy()
-        there.translate(-TechDraw.findCentroid(coil, direction))
-        lines = [Part.makeCompound([edge for one in TechDraw.projectEx(there, direction) for edge in one.Edges])]
-        for angle in (90, 180, 270):
-            lines.append(lines[0].copy())
-            lines[-1].rotate(V(), V(0, 0, 1), angle)
-
-        def beside(edge, whole):
-            first, last = edge.ParameterRange
-            points = [edge.valueAt(first + (last - first) * i / 8) for i in range(9)]
-            return max(whole.distToShape(Part.Vertex(point))[0] for point in points)
-
-        off = min(max([beside(edge, whole) for edge in circles] or [0.0]) for whole in lines)
-        numbers = (name, len(found), len(circles), off)
-        _print(off < 0.002, "bends are no circles: %s: %d lines, %d circles, up to %.4f mm beside" % numbers)
-        radii = [edge.Curve.Radius for edge in circles]
-        kept = all(any(abs(radius - one) < 0.001 for one in radii) for radius in wanted)
-        _print(kept and len(found) > 3, "bends are no circles: %s: the true ones stay: %s" % (name, wanted))
-    # a round edge that is a spline: a radius on it as it is in the model
-    rod = Part.makeCylinder(6, 20).toNurbs()
-    view = view_of(rod, V(0, 0, 1))
-    round_ = [i + 1 for i, edge in enumerate(rod.Edges) if edge.isClosed() and len(edge.Vertexes) == 1]
-    for measured in ("True", "Projected"):
-        size = doc.addObject("TechDraw::DrawViewDimension", "Size")
-        size.Type, size.MeasureType = "Radius", measured
-        size.References2D = [(view, "")]
-        size.References3D = [(view.Source[0], "Edge%d" % round_[0])]
-        page.addView(size)
-        doc.recompute()
-        try:
-            got = size.getRawValue()
-        except Exception as error:
-            got = "an error: %s" % error
-        right = size.isValid() and isinstance(got, float) and near(got, 6.0, 1e-4)
-        _print(right, "bends are no circles: the radius of a round spline (%s) is %s" % (measured, got))
-    App.closeDocument(doc.Name)
 
 
 def bends_cut_at_45_degrees():
@@ -1665,6 +1377,41 @@ def bends_cut_at_45_degrees():
     _print(not before, "bends cut at 45 degrees: put together from pieces %s" % before)
     _print(not after, "bends cut at 45 degrees: and merged %s" % after)
     _print(all(volumes), "bends cut at 45 degrees: the same solids, with fewer edges")
+
+
+def merged_round_walls():
+    """#81: a rod's wall with a thread on it was made anew as a wrong face when nothing had moved the rod: a
+    solid that was not valid, a tenth too small, and no word about it."""
+    if not built("2026/12/30 10:30"):
+        for number in range(8):
+            _print(True, "merged round walls: not tried, not in this program (%d)" % number)
+        return
+    doc = App.newDocument("CoreMerged")
+    turns, wide = 2.5, math.pi * (11.0**2 - 10.0**2)
+    for kind, rod, more in (("Additive", 10, wide * turns), ("Subtractive", 11, -wide * turns)):
+        helix = _wound(doc, kind, rod)
+        shape, wanted = helix.Shape, math.pi * rod**2 * 8 + more
+        right = shape.isValid() and abs(shape.Volume - wanted) < 0.01
+        _print(right, "merged round walls: %s: %.3f mm3, %.3f wanted" % (kind, shape.Volume, wanted))
+        apart = helix.AddSubShape
+        raw = helix.BaseFeature.Shape
+        raw = raw.fuse(apart) if kind == "Additive" else raw.cut(apart)
+        for what, one in (("as it is", raw), ("turned", raw.copy())):
+            if what == "turned":
+                one.Placement = App.Placement(V(5, -3, 2), App.Rotation(V(1, 1, 0), 33))
+            got = one.removeSplitter()
+            same = got.isValid() and abs(got.Volume - raw.Volume) < 1e-4 and abs(got.Area - raw.Area) < 1e-3
+            _print(same, "merged round walls: %s, %s: %.4f mm3" % (kind, what, got.Volume))
+    # (half of the section is inside the wall)
+    for kind in ("Additive", "Subtractive"):
+        helix = _wound(doc, kind, 10, square=False)
+        refined = helix.Shape.copy()
+        helix.Refine = False
+        doc.recompute()
+        right = refined.isValid() and abs(refined.Volume - helix.Shape.Volume) < 1e-3
+        numbers = (kind, refined.Volume, helix.Shape.Volume)
+        _print(right, "merged round walls: %s, round: %.4f mm3, not merged %.4f" % numbers)
+    App.closeDocument(doc.Name)
 
 
 def walls_that_end_at_a_seam():
@@ -1719,294 +1466,6 @@ def walls_that_end_at_a_seam():
     slotted = Part.makeLoft([outline(0, 0.9), outline(6, 1)], True).cut(bar(200, 2, 3, 9))
     got = refined(slotted.fuse(bar(260, 3, 6, 2)).cut(bar(260, 3, 6, 2)))
     _print(got == "fewer faces", "walls that end at a seam: a loft with a slot, its rim in pieces: %s" % got)
-
-
-def walls_with_more_knots_one_way():
-    """#82: FreeCAD compared two spline surfaces with the number of knots of one direction used for both. A loft of
-    an open spline has more along the spline than upwards: Refine ended with an error without a word in it, and a
-    step kept the wall in pieces."""
-    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
-
-    if not in_this_program():
-        for number in range(3):
-            _print(True, "walls with more knots one way: not tried, not in this program (%d)" % number)
-        return
-
-    def outline(z, share):
-        curve = Part.BSplineCurve()
-        curve.interpolate([V(share * x, share * y, z) for x, y in ((0, 0), (4, 1.5), (8, 0.5), (12, 3))])
-        front = curve.toShape()
-        start, end = front.Vertexes[0].Point, front.Vertexes[-1].Point
-        corners = [end, V(end.x, 9, z), V(start.x, 9, z), start]
-        return Part.Wire([front] + [Part.makeLine(a, b) for a, b in zip(corners, corners[1:])])
-
-    def half(at, axis, angle):
-        box = Part.makeBox(300, 300, 300, V(-150, -150, 0))
-        box.Placement = App.Placement(at, App.Rotation(axis, angle))
-        return box
-
-    whole = Part.makeLoft([outline(0, 1), outline(8, 0.7)], True).cut(half(V(5, 0, 5), V(1, 0, 0), 7))
-    side = half(V(6.1, 0, 0), V(0, 1, 0), 90)
-    pieces = whole.common(side).fuse(whole.cut(side)).Solids[0]
-    try:
-        merged = pieces.removeSplitter()
-        got = (len(merged.Faces), merged.isValid(), near(merged.Volume, pieces.Volume, 1e-4))
-    except Exception as error:
-        got = "an error: %r" % error
-    want = (len(whole.Faces), True, True)
-    _print(got == want, "walls with more knots one way: %d faces, merged: %s" % (len(pieces.Faces), got))
-    doc = App.newDocument("CoreKnots")
-    base = doc.addObject("Part::Feature", "Pieces")
-    base.Shape = pieces
-    body = doc.addObject("PartDesign::Body", "Body")
-    body.BaseFeature = base
-    hole = body.newObject("PartDesign::SubtractiveBox", "Hole")
-    hole.Length, hole.Width, hole.Height, hole.Refine = 2, 2, 3, True
-    hole.Placement.Base = V(3, 5, -1)
-    doc.recompute()
-    faces = len(hole.Shape.Faces)
-    _print(hole.isValid() and faces == len(whole.Faces) + 5, "walls with more knots one way: a step has %d" % faces)
-    App.closeDocument(doc.Name)
-    # and what is not the same is told apart, also in the direction with more knots (it was not looked at)
-    poles = [[V(x, y, 0) for y in range(5)] for x in range(3)]
-    surfaces = []
-    for inner in (0.5, 0.5, 0.7):
-        surface = Part.BSplineSurface()
-        knots = (0, 0.2, inner, 0.8, 1)
-        surface.buildFromPolesMultsKnots(poles, (3, 3), (2, 1, 1, 1, 2), (0, 1), knots, False, False, 2, 1)
-        surfaces.append(surface)
-    told = [surfaces[0].isSame(other, 1e-7, 1e-12) for other in surfaces[1:]]
-    _print(told == [True, False], "walls with more knots one way: the same, not the same: %s" % told)
-
-
-def curved_walls_say_how_far_off():
-    """#81: the rim of a curved wall that Refine made anew may lie a little off it, by up to some 0.00003 mm, and in
-    short pieces only. The edge has to say so, or OpenCASCADE calls the part faulty in booleans."""
-    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
-
-    if not in_this_program():
-        for number in range(2):
-            _print(True, "curved walls say how far off: not tried, not in this program (%d)" % number)
-        return
-
-    def outline(heights, z, share, back):
-        curve = Part.BSplineCurve()
-        step = 12 / (len(heights) - 1)
-        curve.interpolate([V(share * step * i, share * y - back, z) for i, y in enumerate(heights)])
-        front = curve.toShape()
-        start, end = front.Vertexes[0].Point, front.Vertexes[-1].Point
-        corners = [end, V(end.x, 9, z), V(start.x, 9, z), start]
-        return Part.Wire([front] + [Part.makeLine(a, b) for a, b in zip(corners, corners[1:])])
-
-    def half(at, axis, angle):
-        box = Part.makeBox(300, 300, 300, V(-150, -150, 0))
-        box.Placement = App.Placement(at, App.Rotation(axis, angle))
-        return box
-
-    def fault(shape):
-        try:
-            shape.check(True)
-        except Exception as error:
-            return str(error).split("\n")[1]
-        return "none"
-
-    for heights, back, tilt, cut, where in (
-        ((0.4, 3.4, 1.9, 3.0, 2.1, 3.4), 1.1, 2, (8.7, 96), 6.2),
-        ((1.5, 3.4, 2.2, 4.0, 2.1), 0.5, 5, (2.7, -92), 7.4),
-    ):
-        wall = Part.makeLoft([outline(heights, 0, 1, 0), outline(heights, 8, 0.9, back)], True)
-        wall = wall.cut(half(V(0, 0, 6), V(1, 0, 0), tilt)).cut(half(V(cut[0], 0, 0), V(0, 1, 0), cut[1]))
-        side = half(V(where, 0, 0), V(0, 1, 0), 90)
-        pieces = wall.common(side).fuse(wall.cut(side)).Solids[0]
-        merged = pieces.removeSplitter()
-        got = (fault(pieces), len(merged.Faces) < len(pieces.Faces), fault(merged))
-        largest = max(edge.Tolerance for edge in merged.Edges)
-        numbers = got + (largest,)
-        good = got == ("none", True, "none") and largest < 1e-4
-        _print(good, "curved walls say how far off: fault before %s, merged %s, after %s, at most %.2g mm" % numbers)
-
-
-def merged_round_walls():
-    """#81: a rod's wall with a thread on it was made anew as a wrong face when nothing had moved the rod: a
-    solid that was not valid, a tenth too small, and no word about it."""
-    if not built("2026/12/30 10:30"):
-        for number in range(8):
-            _print(True, "merged round walls: not tried, not in this program (%d)" % number)
-        return
-    doc = App.newDocument("CoreMerged")
-    turns, wide = 2.5, math.pi * (11.0**2 - 10.0**2)
-    for kind, rod, more in (("Additive", 10, wide * turns), ("Subtractive", 11, -wide * turns)):
-        helix = _wound(doc, kind, rod)
-        shape, wanted = helix.Shape, math.pi * rod**2 * 8 + more
-        right = shape.isValid() and abs(shape.Volume - wanted) < 0.01
-        _print(right, "merged round walls: %s: %.3f mm3, %.3f wanted" % (kind, shape.Volume, wanted))
-        apart = helix.AddSubShape
-        raw = helix.BaseFeature.Shape
-        raw = raw.fuse(apart) if kind == "Additive" else raw.cut(apart)
-        for what, one in (("as it is", raw), ("turned", raw.copy())):
-            if what == "turned":
-                one.Placement = App.Placement(V(5, -3, 2), App.Rotation(V(1, 1, 0), 33))
-            got = one.removeSplitter()
-            same = got.isValid() and abs(got.Volume - raw.Volume) < 1e-4 and abs(got.Area - raw.Area) < 1e-3
-            _print(same, "merged round walls: %s, %s: %.4f mm3" % (kind, what, got.Volume))
-    # (half of the section is inside the wall)
-    for kind in ("Additive", "Subtractive"):
-        helix = _wound(doc, kind, 10, square=False)
-        refined = helix.Shape.copy()
-        helix.Refine = False
-        doc.recompute()
-        right = refined.isValid() and abs(refined.Volume - helix.Shape.Volume) < 1e-3
-        numbers = (kind, refined.Volume, helix.Shape.Volume)
-        _print(right, "merged round walls: %s, round: %.4f mm3, not merged %.4f" % numbers)
-    App.closeDocument(doc.Name)
-
-
-class _Cancelled:
-    """How much each design can redo when it hears of a cancelled step."""
-
-    def __init__(self):
-        self.redos = []
-
-    def slotAbortTransaction(self, doc):
-        self.redos.append((doc.Name, doc.RedoCount))
-
-
-def redo_after_a_cancelled_step():
-    """#79: opening a step deleted the Redo list, also when the step was given up again: a dialog opened to
-    look, and Cancel, took what could be redone."""
-    if not hasattr(App.newDocument("CoreRedo"), "clearRedos"):
-        App.closeDocument("CoreRedo")
-        for number in range(10):
-            _print(True, "redo after Cancel: not tried, not in this program (%d)" % number)
-        return
-    App.closeDocument("CoreRedo")
-
-    def fresh(name="CoreRedo"):
-        """A design with three steps, of which two are undone."""
-        doc = App.newDocument(name)
-        doc.UndoMode = 1
-        one = doc.addObject("App::FeaturePython", "One")
-        one.addProperty("App::PropertyInteger", "Number")
-        doc.clearUndos()
-        for number in (1, 2, 3):
-            doc.openTransaction("to %d" % number)
-            one.Number = number
-            doc.commitTransaction()
-        doc.undo()
-        doc.undo()
-        return doc, one
-
-    def step(doc, one, name="step"):
-        doc.openTransaction(name)
-        one.Number = 7
-        doc.addObject("App::FeaturePython", "Two")
-
-    def redone(doc, one):
-        """What Redo brings, step by step."""
-        found = []
-        while doc.RedoCount and len(found) < 9:
-            doc.redo()
-            found.append(one.Number)
-        return found
-
-    doc, one = fresh()
-    names = doc.RedoNames
-    step(doc, one)
-    during = doc.RedoCount
-    ear = _Cancelled()
-    App.addDocumentObserver(ear)
-    try:
-        doc.abortTransaction()
-    finally:
-        App.removeDocumentObserver(ear)
-    right = during == 0 and doc.RedoNames == names and one.Number == 1 and doc.getObject("Two") is None
-    _print(right and ear.redos == [("CoreRedo", 2)], "redo after Cancel: the list is back, as whoever listens sees")
-    got = redone(doc, one)
-    _print(got == [2, 3] and doc.UndoCount == 3, "redo after Cancel: each step does what it did: %s" % got)
-
-    doc.undo()
-    step(doc, one)
-    doc.commitTransaction()
-    left = doc.RedoCount
-    doc.undo()
-    got = (left, doc.RedoCount, one.Number, redone(doc, one), doc.getObject("Two") is not None)
-    _print(got == (0, 1, 2, [7], True), "redo after OK: only the new step: %s" % (got,))
-    App.closeDocument(doc.Name)
-
-    doc, one = fresh()
-    doc.openTransaction("empty")
-    doc.abortTransaction()
-    empty = doc.RedoCount
-    doc.openTransaction("empty")
-    doc.commitTransaction()
-    _print((empty, doc.RedoCount) == (2, 2), "redo after a step without a change: the list was never touched")
-    step(doc, one, "first")
-    doc.openTransaction("second")  # (this commits the first)
-    one.Number = 8
-    doc.abortTransaction()
-    got = (doc.RedoCount, doc.UndoNames[0], one.Number)
-    _print(got == (0, "first", 7), "redo after a step opened inside a step: the first stays: %s" % (got,))
-    App.closeDocument(doc.Name)
-
-    doc, one = fresh()
-    step(doc, one)
-    doc.undo()  # (this commits the step and undoes it)
-    got = (doc.RedoNames, one.Number)
-    _print(got == (["step"], 1), "redo after an undo in the middle of a step: %s" % (got,))
-    step(doc, one)
-    doc.UndoMode = 0
-    off = (doc.RedoCount, doc.UndoCount)
-    doc.UndoMode = 1
-    step(doc, one)
-    doc.abortTransaction()
-    _print((off, doc.RedoCount) == ((0, 0), 0), "redo after Undo was switched off: nothing comes back")
-    App.closeDocument(doc.Name)
-
-    doc, one = fresh()
-    doc.clearRedos()
-    got = (doc.RedoCount, doc.UndoCount, one.Number)
-    _print(got == (0, 1, 1), "clear the redo list only: %s" % (got,))
-    App.closeDocument(doc.Name)
-
-    other, far = fresh("CoreRedoFar")
-    doc, one = fresh()  # (the active design)
-    doc.openTransaction("in both")
-    far.Number = 7
-    during = (doc.RedoCount, other.RedoCount)
-    doc.abortTransaction()
-    got = (during, redone(doc, one), redone(other, far))
-    _print(got == ((0, 0), [2, 3], [2, 3]), "redo after Cancel, a step over two designs: %s" % (got,))
-    App.closeDocument(other.Name)
-    App.closeDocument(doc.Name)
-
-    doc, one = fresh()
-    doc.clearUndos()
-    for number in range(3):
-        doc.openTransaction("make")
-        doc.addObject("App::FeaturePython", "Made")
-        doc.commitTransaction()
-        doc.openTransaction("delete")
-        doc.removeObject("Made")
-        doc.commitTransaction()
-        doc.undo()  # (what can be redone now is about an object that the next step takes away)
-        doc.openTransaction("delete again")
-        doc.removeObject("Made")
-        if number == 0:
-            doc.abortTransaction()
-            doc.redo()
-        else:
-            doc.commitTransaction()
-        gone = doc.getObject("Made") is None
-        doc.undo()
-        there = doc.getObject("Made") is not None
-        doc.undo()
-        if not (gone and there and doc.getObject("Made") is None):
-            break
-        if number == 1:
-            doc.redo()  # (the next step deletes a list that owns the object)
-            doc.undo()
-    _print(number == 2 and there, "redo of an object that the cancelled step deleted")
-    App.closeDocument(doc.Name)
 
 
 def drafts_know_their_place():
@@ -2099,10 +1558,8 @@ CASES = (
     middle_of_a_view,
     sub_shapes_are_light,
     copies_are_exact,
-    large_copies_need_no_file,
     solids_inside_out,
     names_of_copies,
-    names_kept_apart,
     names_from_the_start,
     observers_name_their_properties,
     blends_leave_the_part_whole,
@@ -2110,15 +1567,9 @@ CASES = (
     round_walls_of_a_turned_part,
     drafts_know_their_place,
     what_is_no_shape_is_refused,
-    kept_names_come_back,
-    names_with_a_loose_line,
-    redo_after_a_cancelled_step,
-    bends_are_no_circles,
     bends_cut_at_45_degrees,
     merged_round_walls,
     walls_that_end_at_a_seam,
-    walls_with_more_knots_one_way,
-    curved_walls_say_how_far_off,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

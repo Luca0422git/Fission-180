@@ -327,53 +327,6 @@ static bool inline checkSmallEdge(const Part::TopoShape &s) {
 }
 
 // clang-format on
-// FISSION180: core patch 78. The shape of 'whole', a compound of 'parts', with the names that the parts have
-// by themselves. makeElementCompound() keeps one name of each corner only, and puts a mark on the names of a
-// part with five edges or more (ElementMap::addChildElements), once more where there are points. So the first
-// loose curve, or the first point, gave the edges and corners of all that was there other names, and the
-// steps built on them had lost them. An edge that has such a mark in the shape from before keeps it: what was
-// built on it knows it so.
-static Part::TopoShape withNamesOfParts(
-    const Part::TopoShape& whole,
-    const std::vector<Part::TopoShape>& parts,
-    const Part::TopoShape& before
-)
-{
-    const auto lastingName = [&before](const Data::MappedName& name, const char* mark) {
-        constexpr int marks = 2;
-        Data::MappedName one = name;
-        for (int i = 0; i <= marks; ++i) {
-            if (before.getIndexedName(one)) {
-                return one;
-            }
-            one += mark;
-        }
-        return name;
-    };
-    Part::TopoShape named(0, whole.Hasher);
-    named.setShape(whole.getShape());
-    named.resetElementMap(std::make_shared<Data::ElementMap>());
-    for (const auto& part : parts) {
-        for (const auto type : {TopAbs_VERTEX, TopAbs_EDGE}) {
-            const char* kind = type == TopAbs_VERTEX ? "Vertex" : "Edge";
-            const char* mark = type == TopAbs_VERTEX ? ";:H,V" : ";:H,E";
-            const int count = static_cast<int>(part.countSubShapes(type));
-            for (int i = 1; i <= count; ++i) {
-                const int index = named.findShape(part.findShape(type, i));
-                if (index == 0) {
-                    continue;
-                }
-                const auto element = Data::IndexedName::fromConst(kind, index);
-                for (auto& [name, ids] :
-                     part.getElementMappedNames(Data::IndexedName::fromConst(kind, i))) {
-                    named.setElementName(element, lastingName(name, mark), 0L, &ids);
-                }
-            }
-        }
-    }
-    return named;
-}
-
 void SketchObject::buildShape()
 {
     // We use the following instead to map element names
@@ -454,11 +407,9 @@ void SketchObject::buildShape()
         return;
     }
     Part::TopoShape result(0, getDocument()->getStringHasher());
-    std::vector<Part::TopoShape> parts;  // FISSION180: #78
-    constexpr auto policy = Part::TopoShape::ConnectionPolicy::mergeWithTolerance;
     if (vertices.empty()) {
         // Notice here we supply op code Part::OpCodes::Sketch to makEWires().
-        result.makeElementWires(shapes, Part::OpCodes::Sketch, 0.0, policy, nullptr, parts);
+        result.makeElementWires(shapes, Part::OpCodes::Sketch);
     }
     else {
         std::vector<Part::TopoShape> results;
@@ -468,17 +419,14 @@ void SketchObject::buildShape()
             // SketchObject::getElementName() relies on this op code to
             // differentiate geometries that are exposed with those in edit
             // mode.
-            Part::TopoShape wires;
-            wires.makeElementWires(shapes, Part::OpCodes::Sketch, 0.0, policy, nullptr, parts);
+            auto wires = Part::TopoShape().makeElementWires(shapes, Part::OpCodes::Sketch);
             for (const auto& wire : wires.getSubTopoShapes(TopAbs_WIRE)) {
                 results.push_back(wire);
             }
         }
         results.insert(results.end(), vertices.begin(), vertices.end());
         result.makeElementCompound(results);
-        parts.insert(parts.end(), vertices.begin(), vertices.end());
     }
-    result = withNamesOfParts(result, parts, Shape.getShape());  // FISSION180: #78
     result.Tag = getID();
     InternalShape.setValue(buildInternals(result.located(TopLoc_Location())));
     // Must set Shape property after InternalShape so that

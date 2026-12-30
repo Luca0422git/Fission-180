@@ -48,72 +48,6 @@ PyObject* Base::PyExc_FC_CADKernelError = nullptr;
 PyObject* Base::PyExc_FC_PropertyError = nullptr;
 PyObject* Base::PyExc_FC_AbortIOException = nullptr;
 
-// FISSION180: core-patches.md #72
-void Base::setPythonError()
-{
-    try {
-        throw;
-    }
-    catch (const Base::Exception& e) {
-        e.setPyException();
-    }
-    catch (const Py::BaseException&) {
-        // (the error is set already)
-    }
-    catch (const std::exception& e) {
-        PyErr_SetString(PyExc_FC_GeneralError, e.what());
-    }
-    catch (...) {
-        PyErr_SetString(PyExc_FC_GeneralError, "Unknown C++ exception");
-    }
-}
-
-// FISSION180: core-patches.md #75
-const char* Base::textOf(PyObject* string, Py_ssize_t* size)
-{
-    const char* text = PyUnicode_AsUTF8AndSize(string, size);
-    if (!text) {
-        std::string why = "This is not a valid text";
-        PyObject* type {};
-        PyObject* value {};
-        PyObject* trace {};
-        PyErr_Fetch(&type, &value, &trace);
-        if (PyObject* message = value ? PyObject_Str(value) : nullptr) {
-            if (const char* reason = PyUnicode_AsUTF8(message)) {
-                why = why + ": " + reason;
-            }
-            Py_DECREF(message);
-        }
-        Py_XDECREF(type);
-        Py_XDECREF(value);
-        Py_XDECREF(trace);
-        PyErr_Clear();
-        throw Base::UnicodeError(why);
-    }
-    return text;
-}
-
-// FISSION180: core-patches.md #76
-long Base::wholeNumberOf(PyObject* number)
-{
-    const long value = PyLong_AsLong(number);
-    if (value == -1 && PyErr_Occurred()) {
-        PyErr_Clear();
-        throw Base::OverflowError("The number is too large");
-    }
-    return value;
-}
-
-double Base::numberOf(PyObject* number)
-{
-    const double value = PyLong_AsDouble(number);
-    if (value == -1.0 && PyErr_Occurred()) {
-        PyErr_Clear();
-        throw Base::OverflowError("The number is too large");
-    }
-    return value;
-}
-
 typedef struct {            //NOLINT
     PyObject_HEAD
     PyObject* baseobject;
@@ -357,9 +291,6 @@ PyObject* PyObjectBase::__getattro(PyObject * obj, PyObject *attro)
 {
     const char *attr{};
     attr = PyUnicode_AsUTF8(attro);
-    if (!attr) {  // FISSION180: a name that is no valid text (core-patches.md #75)
-        return nullptr;
-    }
 
     // For the __class__ attribute get it directly as with
     // ExtensionContainerPy::getCustomAttributes we may get
@@ -426,9 +357,6 @@ int PyObjectBase::__setattro(PyObject *obj, PyObject *attro, PyObject *value)
 {
     const char *attr{};
     attr = PyUnicode_AsUTF8(attro);
-    if (!attr) {  // FISSION180: core-patches.md #75
-        return -1;
-    }
 
     //Hint: In general we don't allow one to delete attributes (i.e. value=0). However, if we want to allow
     //we must check then in _setattr() of all subclasses whether value is 0.
@@ -455,9 +383,6 @@ int PyObjectBase::__setattro(PyObject *obj, PyObject *attro, PyObject *value)
 #endif
 
     int ret = static_cast<PyObjectBase*>(obj)->_setattr(attr, value);
-    if (ret == 0 && PyErr_Occurred()) {
-        ret = -1;  // FISSION180: it noted an error and went on; Python found it at a later line (#72)
-    }
 #ifdef ATTR_TRACKING
     if (ret == 0) {
         static_cast<PyObjectBase*>(obj)->startNotify();

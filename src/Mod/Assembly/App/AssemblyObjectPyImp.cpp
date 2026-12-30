@@ -70,8 +70,7 @@ PyObject* AssemblyObjectPy::generateSimulation(PyObject* args) const
 {
     PyObject* pyobj;
 
-    // FISSION180: anything was taken for an object (a number, None) and the program ended
-    if (!PyArg_ParseTuple(args, "O!", &(App::DocumentObjectPy::Type), &pyobj)) {
+    if (!PyArg_ParseTuple(args, "O", &pyobj)) {
         return nullptr;
     }
     auto* obj = static_cast<App::DocumentObjectPy*>(pyobj)->getDocumentObjectPtr();

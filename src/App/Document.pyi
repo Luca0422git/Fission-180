@@ -296,12 +296,6 @@ class Document(PropertyContainer):
         """
         ...
 
-    def clearRedos(self) -> None:
-        """
-        Clear the redo list of the document, not the undo stack
-        """
-        ...
-
     def clearDocument(self) -> None:
         """
         Clear the whole document

@@ -637,13 +637,6 @@ jobs:
           (cd .fission180-cache/fission180 && "$GITHUB_WORKSPACE/$image" --appimage-extract >/dev/null)
           tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output --only base
 
-      # Our core patches change FreeCAD's compiled part: its own tests on this build (also when the
-      # step above failed, so that one run tells everything)
-      - name: Test the Linux build (FreeCAD's own tests)
-        if: ${{ !cancelled() && runner.os == 'Linux' && steps.package.outcome == 'success' }}
-        timeout-minutes: 30
-        run: tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output --only freecad
-
       # ---- Windows: upload the installer and the portable build, then test ---
       # Uploaded first: a failing test must not throw away 3 hours of compiling (run #3).
       - name: Upload Windows installer

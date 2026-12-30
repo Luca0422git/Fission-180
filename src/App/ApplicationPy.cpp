@@ -944,7 +944,7 @@ PyObject* Application::sSetLogLevel(PyObject* /*self*/, PyObject* args)
     {
         int l;
         if (PyUnicode_Check(pcObj)) {
-            const char* pstr = Base::textOf(pcObj);  // FISSION180: core patch 75
+            const char* pstr = PyUnicode_AsUTF8(pcObj);
             if (strcmp(pstr, "Log") == 0) {
                 l = FC_LOGLEVEL_LOG;
             }

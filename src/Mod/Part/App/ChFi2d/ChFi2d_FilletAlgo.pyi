@@ -1,4 +1,4 @@
-from Metadata import export, constmethod, class_declarations
+from Metadata import export, constmethod
 from Base.PyObjectBase import PyObjectBase
 from Base.Vector import Vector
 from typing import Final
@@ -12,9 +12,6 @@ from typing import Final
     Constructor=True,
     Delete=True,
 )
-@class_declarations("""public:
-    bool given = false;  // FISSION180: there are edges to work on (core-patches.md #74)
-        """)
 class FilletAlgo(PyObjectBase):
     """
     Algorithm that creates fillet edge

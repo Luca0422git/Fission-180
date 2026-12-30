@@ -564,7 +564,7 @@ PyObject* DocumentPy::openTransaction(PyObject* args)
         cmd = "<empty>";
     }
     else if (PyUnicode_Check(value)) {
-        cmd = Base::textOf(value);  // FISSION180: core patch 75
+        cmd = PyUnicode_AsUTF8(value);
     }
     else {
         PyErr_SetString(PyExc_TypeError, "string or unicode expected");
@@ -626,16 +626,6 @@ PyObject* DocumentPy::clearUndos(PyObject* args)
         return nullptr;
     }
     getDocumentPtr()->clearUndos();
-    Py_Return;
-}
-
-// FISSION180: core patch 79
-PyObject* DocumentPy::clearRedos(PyObject* args)
-{
-    if (!PyArg_ParseTuple(args, "")) {
-        return nullptr;
-    }
-    getDocumentPtr()->clearRedos();
     Py_Return;
 }
 
@@ -1014,7 +1004,7 @@ PyObject* DocumentPy::getTempFileName(PyObject* args)
 
     std::string string;
     if (PyUnicode_Check(value)) {
-        string = Base::textOf(value);  // FISSION180: core patch 75
+        string = PyUnicode_AsUTF8(value);
     }
     else {
         std::string error = std::string("type must be a string!");

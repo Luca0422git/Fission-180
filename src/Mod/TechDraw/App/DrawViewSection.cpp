@@ -347,8 +347,7 @@ void DrawViewSection::onChanged(const App::Property* prop)
         }
     }
 
-    // FISSION180: a section with no base view yet ended the program (core-patches.md #74)
-    if (prop == &SectionLineStretch && BaseView.getValue()) {
+    if (prop == &SectionLineStretch) {
         BaseView.getValue()->touch();
     }
 

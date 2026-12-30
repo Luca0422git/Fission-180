@@ -117,16 +117,13 @@ SelectionFilterGatePython::SelectionFilterGatePython(SelectionFilterPy* obj)
     : filter(obj)
 {
     Base::PyGILStateLocker lock;
-    // FISSION180: the filter's Python object is kept, not its C++ half, which is no Python object of its own:
-    // the filter was deleted while the gate used it, and the program ended when the gate was removed (core
-    // patch 73)
-    Py_INCREF(filter->selfPtr());
+    Py_INCREF(filter);
 }
 
 SelectionFilterGatePython::~SelectionFilterGatePython()
 {
     Base::PyGILStateLocker lock;
-    Py_DECREF(filter->selfPtr());  // FISSION180: as above
+    Py_DECREF(filter);
 }
 
 bool SelectionFilterGatePython::allow(App::Document*, App::DocumentObject* obj, const char* sub)

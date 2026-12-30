@@ -504,8 +504,6 @@ public:
     unsigned int getMaxUndoStackSize() const;
     /// Remove all stored Undos and Redos
     void clearUndos();
-    /// FISSION180: Remove all stored Redos only (core-patches.md #79)
-    void clearRedos();
     /// Returns the number of stored Undos. If greater than 0 Undo will be effective.
     int getAvailableUndos(int id = 0) const;
     /// Returns a list of the Undo names
@@ -683,7 +681,6 @@ protected:
     /// @return 0 if succeeded, 1 if failed, -1 if aborted by user.
     int _recomputeFeature(DocumentObject* Feat);
     void _clearRedos();
-    void _clearRedosAside();  // FISSION180: #79
 
     /// refresh the internal dependency graph
     void _rebuildDependencyList(

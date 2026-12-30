@@ -49,6 +49,37 @@ class GroupsTest(unittest.TestCase):
             with mock.patch.dict(tt.sys.modules, {"Part": part}):
                 self.assertIs(tt.side_by_side(), can)
 
+    def test_while_a_design_closes_its_jobs_run_side_by_side(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        class Pool:
+            size, jobs = 1, 1
+
+            def setMaxThreadCount(self, size):
+                self.size = size
+
+            def activeThreadCount(self):
+                return self.jobs
+
+        def closed(jobs=1, others=False):
+            pool, later = Pool(), []
+            pool.jobs = jobs
+            closing = tt._Closing(pool, 4, later.append)
+            with mock.patch.object(tt, "_others_with_a_drawing", lambda name: others):
+                closing.slotDeletedDocument(SimpleNamespace(Name="Design"))
+            return closing, pool, later
+
+        closing, pool, later = closed()
+        self.assertEqual((pool.size, later), (4, [closing.one]))
+        later[0]()
+        self.assertEqual(pool.size, 1)
+        closing, pool, _later = closed()
+        closing.slotCreatedDocument(None)  # (opened again in the same go)
+        self.assertEqual(pool.size, 1)
+        self.assertEqual(closed(others=True)[1].size, 1)
+        self.assertEqual(closed(jobs=0)[1].size, 1)
+
     def test_every_job_goes_through_qts_own_pool(self):
         """QtConcurrent::run(work): with a pool as its first argument, one_at_a_time() would not reach that job."""
         files = glob.glob(os.path.join(TECHDRAW_APP, "*.cpp"))

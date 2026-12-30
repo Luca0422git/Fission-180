@@ -415,11 +415,8 @@ PyObject* TopoShapeFacePy::addWire(PyObject* args)
     }
 
     BRep_Builder aBuilder;
-    TopoDS_Face face = getTopoDSFace(this);  // FISSION180: a null face or wire ended the program
+    TopoDS_Face face = TopoDS::Face(getTopoShapePtr()->getShape());
     const TopoDS_Shape& shape = static_cast<TopoShapeWirePy*>(wire)->getTopoShapePtr()->getShape();
-    if (shape.IsNull()) {
-        throw Py::ValueError("Wire is null");
-    }
     aBuilder.Add(face, shape);
     getTopoShapePtr()->setShape(face);
     Py_Return;
@@ -634,7 +631,7 @@ PyObject* TopoShapeFacePy::isPartOfDomain(PyObject* args) const
         return nullptr;
     }
 
-    const TopoDS_Face& face = getTopoDSFace(this);  // FISSION180: a null face ended the program
+    const TopoDS_Face& face = TopoDS::Face(getTopoShapePtr()->getShape());
 
     double tol;
     // double u1, u2, v1, v2, dialen;
@@ -733,7 +730,8 @@ PyObject* TopoShapeFacePy::countNodes(PyObject* args) const
         return nullptr;
     }
 
-    TopoDS_Face aFace = getTopoDSFace(this);  // FISSION180: a null face ended the program
+    const TopoDS_Shape& shape = this->getTopoShapePtr()->getShape();
+    TopoDS_Face aFace = TopoDS::Face(shape);
     TopLoc_Location aLoc;
     const Handle(Poly_Triangulation) & aTriangulation = BRep_Tool::Triangulation(aFace, aLoc);
     int count = 0;
@@ -750,7 +748,8 @@ PyObject* TopoShapeFacePy::countTriangles(PyObject* args) const
         return nullptr;
     }
 
-    TopoDS_Face aFace = getTopoDSFace(this);  // FISSION180: a null face ended the program
+    const TopoDS_Shape& shape = this->getTopoShapePtr()->getShape();
+    TopoDS_Face aFace = TopoDS::Face(shape);
     TopLoc_Location aLoc;
     const Handle(Poly_Triangulation) & aTriangulation = BRep_Tool::Triangulation(aFace, aLoc);
     int count = 0;
@@ -776,7 +775,7 @@ PyObject* TopoShapeFacePy::curveOnSurface(PyObject* args) const
         }
 
         TopoDS_Edge edge = TopoDS::Edge(shape);
-        const TopoDS_Face& face = getTopoDSFace(this);  // FISSION180: a null face ended the program
+        const TopoDS_Face& face = TopoDS::Face(getTopoShapePtr()->getShape());
 
         Standard_Real first, last;
         Handle(Geom2d_Curve) curve = BRep_Tool::CurveOnSurface(edge, face, first, last);

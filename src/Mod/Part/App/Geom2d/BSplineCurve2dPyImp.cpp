@@ -1145,18 +1145,7 @@ PyObject* BSplineCurve2dPy::buildFromPoles(PyObject* args)
     int degree = 3;
     PyObject* periodic = Py_False;
     PyObject* interpolate = Py_False;
-    // FISSION180: 'interpolate' was given without its address: the answer was written over
-    // Python's own False
-    if (!PyArg_ParseTuple(
-            args,
-            "O|O!iO!",
-            &obj,
-            &PyBool_Type,
-            &periodic,
-            &degree,
-            &PyBool_Type,
-            &interpolate
-        )) {
+    if (!PyArg_ParseTuple(args, "O|O!iO!", &obj, &PyBool_Type, &periodic, &degree, &PyBool_Type, interpolate)) {
         return nullptr;
     }
     try {

@@ -1,4 +1,4 @@
-from Base.Metadata import export, constmethod, class_declarations
+from Base.Metadata import export, constmethod
 from Base.PyObjectBase import PyObjectBase
 from typing import overload
 from Part.TopoShapeEdgePy import TopoShapeEdge
@@ -12,9 +12,6 @@ from Part.PointPy import Point
     Constructor=True,
     Delete=True,
 )
-@class_declarations("""public:
-    bool given = false;  // FISSION180: there are edges to work on (core-patches.md #74)
-        """)
 class ChFi2d_FilletAPI(PyObjectBase):
     """
     Algorithm that creates fillet edge
