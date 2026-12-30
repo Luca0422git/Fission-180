@@ -668,8 +668,9 @@ def _computed_again(obj):
     """Compute `obj` now. True when that worked. (FreeCAD leaves the mark "to be computed" on an
     object computed by itself: with it, it was computed again after every recompute, and what
     stands on it waited for it for ever.)"""
-    from . import undo_fast
+    from . import in_pieces_ui, undo_fast
 
+    in_pieces_ui.safe_point()  # (all that comes after a step that failed is computed here, one by one)
     WORK["computed"] += 1
     try:
         with undo_fast.late(obj):
@@ -2661,7 +2662,10 @@ def joined(doc, title):
     except BaseException:
         _JOINED.remove(doc.Name)
         transactions.close(doc, abort=True)
-        recompute(doc)
+        from . import undo_fast
+
+        if not undo_fast.after_cancel(doc):  # (the shapes are back too; all after the change was computed again)
+            recompute(doc)
         raise
     _JOINED.remove(doc.Name)
     transactions.close(doc)
@@ -2687,6 +2691,21 @@ def end_transaction(doc, abort=False):
     configuration, was in no undo step and stayed when the rest went back, 2026-12-22)."""
     if doc.Name not in _JOINED:
         transactions.close(doc, abort=abort)
+
+
+_WAITED = {}  # design in the middle of an operation -> in_pieces.left() of it before
+
+
+def _refused(doc):
+    """An operation that cannot be done is taken back: the design is as it was before it, and what had waited since a
+    Stop waits again (computed here, in the middle of the operation, it went to other edges without a word)."""
+    end_transaction(doc, abort=True)
+    if _WAITED.get(doc.Name) and doc.Name not in _JOINED:
+        from . import undo_fast
+
+        undo_fast.wait_again(doc, *_WAITED[doc.Name])
+    else:
+        recompute(doc)
 
 
 def _transaction(doc, title):
@@ -3153,11 +3172,12 @@ def _picks_paused(fn):
 
     @functools.wraps(fn)
     def run(doc, *args, **kwargs):
-        from . import picks
+        from . import in_pieces, picks
 
         name = doc.Name
         if name in _REFS_HELD:
             return fn(doc, *args, **kwargs)  # (a delete inside a delete: one operation)
+        _WAITED[name] = in_pieces.left(doc)
         remember_references(doc)  # as they are before it: the steps after a gap keep them
         picks.operation_begins(doc)
         _REFS_HELD.append(name)
@@ -3167,6 +3187,7 @@ def _picks_paused(fn):
             # (what was computed after recompute_kept settled the picks: _rescue_blends)
             picks.remember_now(doc)
         finally:
+            _WAITED.pop(name, None)
             _REFS_HELD.remove(name)
             picks.operation_ends(name)
         try:
@@ -3829,8 +3850,7 @@ def suppress(doc, names):
         picks.remember_as(with_sketches, remembered)
         body_tools.follow_used_up(doc, used_up)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return sorted(group - set(names))
@@ -3921,8 +3941,7 @@ def _on_the_whole_part(doc, names, under):
             if _call_back(doc, links, []):  # (all on, one of them could not be built)
                 recompute_kept(doc)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return [n for n in back if n not in under and not is_suppressed(doc.getObject(n))]
@@ -4059,8 +4078,7 @@ def unsuppress(doc, names, hold=False):
                 _keep_own_links(obj, None)
         body_tools.follow_used_up(doc, used_up)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return [n for n in group if n not in names]
@@ -4195,8 +4213,7 @@ def delete(doc, names):
             show_marker_state(doc)  # (the sketch of a deleted, rolled-back step stays hidden)
         _columns_go(doc)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return True
@@ -4255,8 +4272,7 @@ def _delete_hardware(doc, names):
         recompute(doc)
         _columns_go(doc)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return True
@@ -4333,8 +4349,7 @@ def delete_bodies(doc, names, transaction=True):
             _columns_go(doc)
     except Exception:
         if transaction:
-            end_transaction(doc, abort=True)
-            recompute(doc)
+            _refused(doc)
         raise
     if transaction:
         end_transaction(doc)
@@ -4492,8 +4507,7 @@ def move(doc, name, slot):
             if body is not None and getattr(body, "Tip", None) is not None:
                 _show_only_tip(body, body.Tip)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return True
@@ -4627,8 +4641,7 @@ def move_group(doc, gid, slot):
             what = item.display if item is not None else name
             raise TimelineError(_fails_there(doc, name, what))
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return True

@@ -2959,6 +2959,9 @@ class _EmptyLater:
         name = obj.Name
         if name in self.kept and _same_shape(shape, self.kept[name]):
             return False  # the same shape: empty now only if it was before
+        from . import in_pieces_ui
+
+        in_pieces_ui.look()  # (each volume takes hundredths of a second, and there is one for every later step)
         if not _solid_empty(shape):
             return self._solid_lost(name, shape)
         if name not in self.kept:

@@ -9,8 +9,9 @@ design comes after it, computes what is left and decides as always:
 
   * the joints are left to it: each stands on two components, and would be placed once for each of them. So are the
     analyses (interference, center of mass): a joint moves what they look at, and each would be worked out twice;
-  * a step that fails ends the pieces, and what stands on a red step is not begun: how FreeCAD goes on from there, and
-    what Fission 180 mends (timeline_ops.settle), is the same with and without them.
+  * so is what stands on a step that fails: FreeCAD does not begin it, and what Fission 180 mends then
+    (timeline_ops.settle) is the same with and without the pieces. A red step is begun when something it is made from
+    waits, or it changed itself: a value that broke it was put back, and all behind it is to be computed again.
 
 Who has it run says what a safe point is: an AI's call (ai/compute.py) or the window of a person (in_pieces_ui.py).
 
@@ -18,6 +19,7 @@ FreeCAD tells the end of every piece as the end of a recompute, but only after t
 be. What mends or judges the whole design asks unfinished(doc) first, and does its work then."""
 
 import contextlib
+import itertools
 import time
 
 FEWEST = 12  # fewer steps than this are computed in one call
@@ -27,7 +29,8 @@ CLOCK_S = 1.5  # ... or so many on the clock, where the computer is busy with ot
 
 _now = {}  # designs with a piece being computed that is not the last: True when one came before it
 _run = []  # one entry while a person's design is computed so, from before the first piece to after the last
-_stopped = set()  # designs a person stopped computing
+_stopped = {}  # designs a person stopped computing -> which Stop it was
+_stops = itertools.count(1)
 
 
 @contextlib.contextmanager
@@ -68,12 +71,12 @@ def later(doc):
 
 def stop(doc):
     """The person stopped it: the steps that were not computed wait for the next recompute they start."""
-    _stopped.add(doc.Name)
+    _stopped[doc.Name] = next(_stops)
 
 
 def forget_stop(doc):
     """An Undo or a Redo brought the design as it was, or it is closed."""
-    _stopped.discard(doc.Name)
+    _stopped.pop(doc.Name, None)
 
 
 class Watch:
@@ -82,22 +85,38 @@ class Watch:
     slotUndoDocument = slotRedoDocument = slotDeletedDocument = staticmethod(forget_stop)
 
 
+def asked_to_stop(doc):
+    """The person stopped a recompute of it, whether or not something waits still: the number of the last Stop, or 0."""
+    return _stopped.get(doc.Name, 0)
+
+
 def stopped(doc):
     """True from a Stop until nothing waits any more: what mends the design by itself lets it be until then."""
     if doc.Name not in _stopped:
         return False
     if doc.Recomputing or waiting(doc):
         return True
-    _stopped.discard(doc.Name)
+    _stopped.pop(doc.Name, None)
     return False
 
 
+def in_error(doc):
+    """The names of what failed when it was computed last."""
+    return {obj.Name for obj in doc.Objects if not obj.isValid()}
+
+
+def left(doc):
+    """What an operation finds that begins after a Stop, for when it is taken back (undo_fast.wait_again): (what is in
+    error, what waits). None: nothing waits since a Stop."""
+    return (in_error(doc), set(waiting(doc))) if stopped(doc) else None
+
+
 def waiting(doc):
-    """The names of what FreeCAD's next recompute will compute, in its order; without the joints and the analyses, what
-    stands on them, and what stands on a step in error."""
+    """The names of what FreeCAD's next recompute will compute, in its order; without the joints and the analyses, the
+    steps in error that would fail as they did, and what stands on all these."""
     import FreeCAD as App
 
-    from . import analysis, joints
+    from . import analysis, failed_steps, joints
 
     found, names = [], set()
     left = {o.Name for kind in (analysis.INTERFERENCE_KIND, analysis.COM_KIND) for o in analysis.of_kind(doc, kind)}
@@ -105,9 +124,11 @@ def waiting(doc):
         if obj.Document != doc:
             continue
         uses = [used.Name for used in obj.OutList if used.Document == doc]
-        if obj.Name in left or not obj.isValid() or joints.is_joint(obj) or not left.isdisjoint(uses):
+        new = not names.isdisjoint(uses)  # (made from something that waits)
+        fails = not new and not obj.isValid() and failed_steps.was_tried(obj)
+        if obj.Name in left or fails or joints.is_joint(obj) or not left.isdisjoint(uses):
             left.add(obj.Name)
-        elif "Touched" in obj.State or obj.MustExecute or not names.isdisjoint(uses):
+        elif new or "Touched" in obj.State or obj.MustExecute:
             names.add(obj.Name)
             found.append(obj.Name)
     return found
@@ -148,8 +169,10 @@ def steps(doc, names, first=None, piece_s=None):
         with piece(doc, begun):
             doc.recompute(those)
         begun = True
-        if not all(step.isValid() for step in those):
-            break
+        failed = [step for step in those if not step.isValid()]
+        if failed:
+            on_them = {other.Name for step in failed for other in step.InListRecursive}
+            names = names[:at] + [name for name in names[at:] if name not in on_them]
         size = next_size(size, time.thread_time() - work, time.monotonic() - clock, piece_s)
 
 

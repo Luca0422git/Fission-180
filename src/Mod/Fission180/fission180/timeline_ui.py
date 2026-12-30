@@ -22,8 +22,8 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import _remember, ahead, busy, components, deleted_need, display_detail, doc_epoch, hidden_helpers, opened_look
-from . import picks, plain_tip, plane_resize, plane_size
+from . import _remember, ahead, busy, components, deleted_need, display_detail, doc_epoch, hidden_helpers
+from . import in_pieces_ui, opened_look, picks, plain_tip, plane_resize, plane_size
 from . import timeline_core as core, turns, undo_fast, undo_groups
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
@@ -139,6 +139,12 @@ def _note(text, timeout_ms=0):
         pass
 
 
+def _roll(roll, doc, *how):
+    """roll(doc, *how), the history marker moved; True when it moved or was cancelled (the row shows where it is)."""
+    words = "Moving the history marker"
+    return in_pieces_ui.operate(doc, words, lambda: roll(doc, *how), button="Cancel", cancelled=True)
+
+
 @busy.says(lambda what, _work: "Moving %s in the timeline" % what)
 def _moving(what, work):
     """work() (a timeline move of `what`: the step's name as the timeline shows it), with a
@@ -155,8 +161,11 @@ def _moving(what, work):
     except Exception:
         pass
     began = time.perf_counter()
+    cancelled = object()
+    result = None
     try:
-        return work()
+        result = in_pieces_ui.operate(_doc(), "Moving %s" % what, work, button="Cancel", cancelled=cancelled)
+        return result if result is not cancelled else False
     finally:
         took = time.perf_counter() - began
         if cursor:
@@ -164,7 +173,9 @@ def _moving(what, work):
                 QtWidgets.QApplication.restoreOverrideCursor()
             except Exception:
                 pass
-        if took >= SLOW_MOVE_S:
+        if result is cancelled:
+            _note("")
+        elif took >= SLOW_MOVE_S:
             _note("Moved %s (%.0f s)" % (what, took), 8000)
             log("timeline: moved %s in %.1f s" % (what, took))
         else:
@@ -980,9 +991,9 @@ class TimelineWidget(QtWidgets.QWidget):
             rebuild = stale and not undo_fast.settle_without_rebuild(doc)
             if rebuild:
                 with undo_fast.rebuilding(doc):
-                    ops.recompute_kept(doc)
+                    self._built_after_undo(doc)
             elif picks.waiting(doc):
-                ops.recompute_kept(doc)
+                self._built_after_undo(doc)
             ops.remember_references(doc)  # (nothing was rebuilt: what the next edit starts from)
             ops.show_marker_state(doc)  # sketches/planes drawn as the marker says
             if self._timer.isActive():  # (away: read when it comes back)
@@ -992,6 +1003,10 @@ class TimelineWidget(QtWidgets.QWidget):
         finally:
             if not again:
                 undo_fast.settled()
+
+    def _built_after_undo(self, doc):
+        words = "Building the steps again after Undo"
+        in_pieces_ui.operate(doc, words, lambda: ops.recompute_kept(doc), button=None)
 
     # -- reading the design --------------------------------------------------------
     def _tick(self):
@@ -1143,6 +1158,11 @@ class TimelineWidget(QtWidgets.QWidget):
             if item.name == name:
                 return item.display
         return ""
+
+    def _called(self, names):
+        """The steps `names` in a few words."""
+        shown = [title for title in map(self._shown_name, names) if title]
+        return "%s and %d more" % (shown[0], len(names) - 1) if len(shown) > 1 else shown[0] if shown else "the steps"
 
     def titles(self):
         """Step names in timeline order ("Sketch 1", "Extrude 1", ...) as shown: with a
@@ -1628,7 +1648,7 @@ class TimelineWidget(QtWidgets.QWidget):
         if doc is None or not _ready():
             return
         tips, before = core.marker_for_slot(seen, slot)
-        if ops.roll(doc, tips, "Move History Marker", before):
+        if _roll(ops.roll, doc, tips, "Move History Marker", before):
             self.refresh(force=True)
 
     def step(self, where):
@@ -1640,24 +1660,24 @@ class TimelineWidget(QtWidgets.QWidget):
             if where == "play":
                 first = core.tips_for_step(self._timeline, "start")
                 if first:
-                    ops.roll(doc, first, "Play")
+                    _roll(ops.roll, doc, first, "Play")
                 self._play_timer.start()
                 return
             if where == "end":
                 # (also when only sketches, planes or joints after the last solid step
                 # are after the marker: the Tips are the end's already, and Go to End
                 # did nothing)
-                if ops.roll_to_end(doc):
+                if _roll(ops.roll_to_end, doc):
                     self.refresh(force=True)
                 return
             tips = core.tips_for_step(self._timeline, where)
             if tips is None and where == "next" and not self._timeline.at_end:
                 # only steps outside the bodies are after the marker (a mirrored body)
-                if ops.roll_to_end(doc):
+                if _roll(ops.roll_to_end, doc):
                     self.refresh(force=True)
                 return
             if tips:
-                ops.roll(doc, tips, "Step %s" % where)
+                _roll(ops.roll, doc, tips, "Step %s" % where)
                 self.refresh(force=True)
         except Exception as exc:
             warn("timeline %s: %s" % (where, exc))
@@ -1675,7 +1695,7 @@ class TimelineWidget(QtWidgets.QWidget):
             if tips is None:
                 self._play_timer.stop()
                 return
-            ops.roll(doc, tips, "Play")
+            _roll(ops.roll, doc, tips, "Play")
         except Exception as exc:
             self._play_timer.stop()
             warn("timeline play stopped: %s" % exc)
@@ -1686,14 +1706,14 @@ class TimelineWidget(QtWidgets.QWidget):
         if doc is None or item is None or not _ready():
             return
         tips, before = core.marker_for_slot(self._timeline, item.index + 1)
-        ops.roll(doc, tips, "Roll History Marker Here", before)
+        _roll(ops.roll, doc, tips, "Roll History Marker Here", before)
         self.refresh(force=True)
 
     def roll_to_end(self):
         doc = _doc()
         if doc is None or not _ready():
             return
-        ops.roll_to_end(doc)
+        _roll(ops.roll_to_end, doc)
         self.refresh(force=True)
 
     # -- reordering ----------------------------------------------------------------
@@ -1848,7 +1868,7 @@ class TimelineWidget(QtWidgets.QWidget):
         the refusal or ''."""
         doc = _doc()
         try:
-            ops.move_group(doc, gid, slot)
+            _moving("the group", lambda: ops.move_group(doc, gid, slot))
         except ops.TimelineError as exc:
             return str(exc)
         self.refresh(force=True)
@@ -1918,14 +1938,18 @@ class TimelineWidget(QtWidgets.QWidget):
         doc = _doc()
         if doc is None or not self._selected or not _ready():
             return
-        ops.suppress_many(doc, list(self._selected), on)
+        names = list(self._selected)
+        words = ("Suppressing %s" if on else "Unsuppressing %s") % self._called(names)
+        in_pieces_ui.operate(doc, words, lambda: ops.suppress_many(doc, names, on), button="Cancel")
         self.refresh(force=True)
 
     def toggle_suppress(self, name):
         doc = _doc()
         if doc is None or not _ready():
             return
-        with_it = ops.toggle_suppress(doc, name)
+        off = ops.is_suppressed(doc.getObject(name))
+        words = ("Unsuppressing %s" if off else "Suppressing %s") % self._called([name])
+        with_it = in_pieces_ui.operate(doc, words, lambda: ops.toggle_suppress(doc, name), button="Cancel")
         if with_it:
             _remember(
                 "info",
@@ -1939,7 +1963,8 @@ class TimelineWidget(QtWidgets.QWidget):
             return
         Gui.Selection.clearSelection()
         with deleted_need.watch(doc):
-            ops.delete(doc, names)
+            words = "Deleting %s" % self._called(names)
+            in_pieces_ui.operate(doc, words, lambda: ops.delete(doc, names), button="Cancel")
         self._selected = []
         self.refresh(force=True)
 
@@ -2060,7 +2085,9 @@ class TimelineWidget(QtWidgets.QWidget):
         doc = _doc()
         if doc is None or not _ready():
             return
-        ops.suppress_many(doc, ops.group_members(doc, gid), on)
+        words = "Suppressing the group" if on else "Unsuppressing the group"
+        names = ops.group_members(doc, gid)
+        in_pieces_ui.operate(doc, words, lambda: ops.suppress_many(doc, names, on), button="Cancel")
         self.refresh(force=True)
 
     def _group_menu(self, header, global_pos):

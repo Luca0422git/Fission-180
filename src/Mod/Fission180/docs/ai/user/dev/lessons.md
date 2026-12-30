@@ -1659,6 +1659,16 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A click that a test loses now and then may be one that a person loses too.** `tabs_left_behind` pressed a tab's x just as the title lost its `*`: the
   bar made all tabs anew, so the button that was let go was not the one that was pressed (red in 7.1's fifth build). A widget under the mouse is renamed,
   not replaced; and the test now changes the title on purpose while the button is down.
+- **What a person starts and many steps wait for goes through `in_pieces_ui.operate(doc, words, work)`** (Compute All, Change Parameters, the timeline):
+  `timeline_ops.recompute` inside `work` then computes a few steps at a time with the small window up. "Stop" keeps the change and leaves the rest
+  waiting (`in_pieces.stopped(doc)`: whoever mends the design by the way asks it first); "Cancel" takes the operation's undo step back, for what
+  has to look at the finished design to know whether it can stay. `Cancelled` is a `BaseException`: a `finally` may tidy up, but must not compute.
+- **How long the window stands still is the time between two looks at it** (`ProgressWindow.pump`), not the length of a job or of a turn of the event
+  loop. Work after the last step counts too: Change Parameters measured every later step's volume for 3 s once all were built (`in_pieces_ui.look()`).
+- **Still in one go on a big design**, measured after the last look at the window (seconds of this thread's work), for whoever goes on: the end of
+  Unsuppress 0.8, of Delete 0.6, of Suppress 0.5 (half of it `picks.put_back`: one step alone can take a third of a second to say which of its edges is
+  which; the rest reads the timeline, most of that `idle_steps._same`); the end of Compute All, twice 0.5 to 0.8 (`compute_ui.problems`, the drawing after
+  it); the table of Change Parameters filled again after a value, 0.7 to 0.9; Undo of a deleted step many others stand on, 0.7 (`undo_fast`).
 - **A step that uses another part asks `stood.place_of(obj)`, never `obj.getGlobalPlacement()`**, or a part that is moved later takes the step along
   (`unit/test_steps_ask_where.py` names the step). Try a new step in `stood_check.py`: add it to the kinds there, all parts of the check then run on it.
 - **The same volume may still be a wrong shape**: a hole that went to another place leaves it as it was. Compare the corners as well

@@ -18,6 +18,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Finish Sketch** no longer freezes the window until every later step is built: a small window says how far it is, with a Stop.
 - **Compute All and Change Parameters** no longer freeze the window in a big design: they show how far they are, and Stop keeps your change and leaves
   the rest for later.
+- **Moving, deleting, suppressing or unsuppressing a step** that many others stand on no longer freezes the window: a small window shows how far it
+  is, and Cancel puts the design back as it was.
 - **Keys you press while a progress window is up** are no longer lost: they work when the work is done.
 - **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
 - **Opening a big design** is about a second quicker, and several processor cores read its shapes, so the window has less to do meanwhile. A design saved
@@ -52,6 +54,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 
 - **Thicken and Offset of several faces at once** no longer freeze Fission. Three sides of a plain box could be enough. Corners that are not square come
   out exact.
+- **A suppressed fillet, chamfer or sketch** keeps its edge or face when the design changes several times before it is switched on again.
+- **After Stop,** a refused or cancelled timeline action, Ctrl+Z and Ctrl+Y leave every later step on its own edge.
 - **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
 - **Redo:** closing a dialog with Cancel, giving up a half-drawn spline with Esc, or a step that was cancelled no longer empties the Redo list.
 - **After Cancel, a joint again finds its face or corner** when the part changes later.
