@@ -2142,6 +2142,12 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
     import Part
 
     pull = _unit(pull)
+    names = list(names)
+    if make is None:
+        # OpenCASCADE drafts the faces that go on smoothly from these too. In a slab a bore can part
+        # such a face, and the piece behind it is not reached any more: it stayed upright, with a
+        # ledge (a wall round the corner from the picked one, 2026-12-30). So they are named.
+        names += [name for name in tangent_faces(shape, names) if name not in names]
     faces = [shape.getElement(name) for name in names]
     heights = [v.Point.dot(pull) for face in faces for v in face.Vertexes]
     part = [v.Point.dot(pull) for v in shape.Vertexes]

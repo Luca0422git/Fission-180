@@ -13,6 +13,7 @@ Prints "draft cells ok|BAD <what>" and at the end "draft cells done <n> checks, 
   walls     draft_walls on its own: a slab's end left at a lying bar, and a wall in line across a groove taken
             along, are seen (they were given as done)
   ledge     a wall that ends at a chamfer goes on down to it: no narrow step is left at its old end
+  parted    a wall round the corner from the picked one, parted by a bore, is drafted on both its sides
   no more   where OpenCASCADE's draft is good nothing else is built; what has no answer is refused still
 """
 
@@ -251,6 +252,40 @@ def ledge():
     _say(not draft_cells.vanished(shape, block(-2), wall), "no face vanished in the right one")
 
 
+def parted():
+    """A wall goes on round a corner into one that a bore parts above its floor."""
+
+    def block(angle=0.0):
+        """20 x 20 x 10, the corner at 0, 0 round (2), a slot and half a bore from 2.5 up; the walls at x 0, y 0
+        and x 20 lean out."""
+        t = math.tan(math.radians(angle))
+
+        def beside(foot, out):  # the room outside the wall that leans out from the line at `foot`
+            along, lean = V(-out.y, out.x, 0), out * (10 * t) + V(0, 0, 10)
+            end = Part.makePolygon([foot, foot + out * 20, foot + out * 20 + V(0, 0, 10), foot + lean, foot])
+            end.translate(along * -40)
+            return Part.Face(end).extrude(along * 80)
+
+        if angle:
+            whole = Part.makeBox(40, 30, 10, V(-10, -10, 0))
+            for foot, out in ((V(0, 0, 0), V(-1, 0, 0)), (V(0, 0, 0), V(0, -1, 0)), (V(20, 0, 0), V(1, 0, 0))):
+                whole = whole.cut(beside(foot, out))
+            whole = whole.cut(Part.makeBox(12, 12, 10, V(-10, -10, 0)).cut(_cone(2, 10, angle, V(2, 2, 0))))
+        else:  # as a person makes it
+            whole = Part.makeBox(20, 20, 10)
+            corner = [e for e in whole.Edges if all(v.Point.x**2 + v.Point.y**2 < 1e-9 for v in e.Vertexes)]
+            whole = whole.makeFillet(2, corner)
+        whole = whole.cut(Part.makeCylinder(5, 10, V(10, 0, 2.5)))
+        return whole.cut(Part.makeBox(60, 2, 10, V(-30, 9, 2.5))).removeSplitter().Solids[0]
+
+    shape = block()
+    walls = _flat(shape, lambda f: abs(abs(f.normalAt(0, 0).x) - 1) < 1e-6)
+    _say(len(walls) == 2, "two walls picked, the third goes on from one: %s" % walls)
+    for angle in (3, -3):
+        made, why = _drafted(shape, walls, angle)
+        _right(made, why, block(angle), "a wall parted by a bore, %d deg" % angle)
+
+
 def no_more():
     from fission180 import draft_cells
 
@@ -281,7 +316,7 @@ def no_more():
 
 
 def main():
-    for part in (broken_and_post, bores, step, walls, ledge, no_more):
+    for part in (broken_and_post, bores, step, walls, ledge, parted, no_more):
         try:
             part()
         except Exception as exc:
