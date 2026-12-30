@@ -31,6 +31,7 @@ from . import doc_epoch, log, warn
 
 ABSENT = "absent"  # the value of a property that was not there
 UNKNOWN = "unknown"  # ... of one that cannot be told: never equal to anything
+NO_LOOK = "an object without a look"
 LATE_MS = 1500  # what follows a dialog (the marker's way back, the looks) is over by then
 
 
@@ -203,18 +204,31 @@ class Watch:
         self.others = set()  # (the other designs something was written in meanwhile)
         self.read = None  # (the last object that was read from a file)
         App.addDocumentObserver(self)
-        self.eyes = _Looks(self)
-        Gui.addDocumentObserver(self.eyes)
+        self.window = _Window(self)
+        Gui.addDocumentObserver(self.window)
+        self.eyes, self.open_eyes = _Looks(self), False
+        self.look(True)
 
     def stop(self):
         import FreeCAD as App
         import FreeCADGui as Gui
 
-        for module, observer in ((App, self), (Gui, self.eyes)):
+        self.look(False)
+        for module, observer in ((App, self), (Gui, self.window)):
             try:
                 module.removeDocumentObserver(observer)
             except Exception:
                 pass
+
+    def look(self, on):
+        """Whether it is told what is written in the looks. NOT while FreeCAD makes one: only to tell, it would build
+        the Python side of the half-made view object, which stays a plain one of the base type for good (a step without
+        PartDesign's makeTemporaryVisible; reading its Object can crash). In any design, not only this one."""
+        import FreeCADGui as Gui
+
+        if on != self.open_eyes:
+            self.open_eyes = on
+            (Gui.addDocumentObserver if on else Gui.removeDocumentObserver)(self.eyes)
 
     def _note(self, obj, prop, value=None):
         """`value`: what it was before, for what FreeCAD tells otherwise."""
@@ -279,6 +293,13 @@ class Watch:
             self.ledger.unknown = "%s (%s)" % (prop, exc)
 
     def slotCreatedObject(self, obj):
+        """FreeCAD says so here first, makes the view object next and then says so in the window."""
+        try:
+            if not self.open_eyes:  # (the one before has none: what was written in the others since was not told)
+                self.ledger.unknown = self.ledger.unknown or NO_LOOK
+            self.look(False)
+        except Exception as exc:
+            self.ledger.unknown = "the looks (%s)" % exc
         self._thing(obj, self.ledger.makes)
 
     def slotDeletedObject(self, obj):
@@ -325,13 +346,15 @@ class Watch:
                 return tuple(obj.getEditorMode(prop)) if prop in obj.PropertiesList else ABSENT
             return content(obj.ViewObject if part == "look" else obj, prop)
 
+        if not self.open_eyes:
+            return NO_LOOK
         if self.others and self.others & {other.Name for other in doc.getDependentDocuments()}:
             return "a design it is linked to"
         return self.ledger.differs(*_facts(doc), read, called)
 
 
 class _Looks:
-    """What is written in the view objects."""
+    """What is written in the view objects (on and off: Watch.look)."""
 
     def __init__(self, watch):
         self.watch = watch
@@ -341,6 +364,21 @@ class _Looks:
             self.watch.look_written(view, prop)
         except Exception as exc:
             self.watch.ledger.unknown = "%s (%s)" % (prop, exc)
+
+
+class _Window:
+    """What the window says beside that. Nothing here may be told of a view object that is only being made."""
+
+    def __init__(self, watch):
+        self.watch = watch
+
+    def slotCreatedObject(self, _view):
+        """The view object is complete."""
+        try:
+            if _WATCHES.get(self.watch.name) is self.watch:
+                self.watch.look(True)
+        except Exception as exc:
+            self.watch.ledger.unknown = "the looks (%s)" % exc
 
     def slotResetEdit(self, _view):
         """An editor of FreeCAD's own is closed (the dialogs of Fission 180 say it themselves)."""
