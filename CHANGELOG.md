@@ -18,6 +18,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
   that change a jointed body also compute its joints fewer times.
 - **A design with a step in error** opens faster after an update, also when it is not saved.
+- **Mirror in a big sketch** finishes sooner.
 - **Combine:** the window stays alive for much of the time while the preview of large bodies is worked out.
 - **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
 - **Changing a value of a Code part through the AI** takes half as long.
