@@ -36,7 +36,10 @@ import functools
 import inspect
 import json
 
-import FreeCAD as App
+try:
+    import FreeCAD as App
+except ImportError:  # (a test of the plain functions of a step's module)
+    App = None
 
 from . import _remember, doc_epoch, doc_opened, in_pieces, other_than_saved
 
@@ -44,6 +47,7 @@ NOTE = "Fission180Stood"  # {name of a body or component ("" the design): where 
 HOLDERS = ("PartDesign::Body", "App::Part")
 ROOT = ""
 MOVE = "ComponentMove"  # component_move.FISSION180_TYPE
+DRAFT = "PartDesign::Draft"  # drafting.NATIVE
 WATCHED = ("Placement", "Movement", "Suppressed")
 SAME = 1e-9
 COPY_FROM = "Fission180FrameOf"  # extrude.FRAME_OF
@@ -380,6 +384,10 @@ def asks(obj):
         return True
     if obj.TypeId == "PartDesign::Hole":  # (its depth To an object: worked out by hole.py)
         return True
+    if obj.TypeId == DRAFT and obj.NeutralPlane:  # (it reads its plane's numbers alone: drafting.plane_went)
+        plane = obj.NeutralPlane[0]
+        if plane is not None and _holder(plane) is not _home(obj):
+            return True
     return obj.TypeId.startswith("PartDesign::") and obj.TypeId not in HOLDERS and _stays(obj)
 
 
@@ -778,6 +786,13 @@ def _lead(step):
     return getattr(step, "Source", None) or getattr(step, "Split", None) or getattr(step, "Pattern", None)
 
 
+def hand_over(step, other):
+    """`other` takes the place of `step` in the timeline (a Draft of another kind): it takes the parts where that did."""
+    kept = read(step)
+    if kept:
+        _write(other, kept)
+
+
 def renamed(text, names):
     """A note for the copy of its step in another design. `names`: {a name: the one there}, "" for the design itself."""
     try:
@@ -885,12 +900,14 @@ def _go_along(doc, users, before, by, joint):
 
 
 def _to_compute(step):
-    from . import split
+    from . import drafting, split
 
     # (a split has its pieces where it was computed)
     for one in (step.Split, step) if split.is_piece(step) else (step,):
         if one is not None:
             one.touch()
+            if one.TypeId == DRAFT:
+                drafting.plane_went(one)
 
 
 # -- the button -----------------------------------------------------------------------------------------------------

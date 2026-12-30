@@ -40,7 +40,6 @@ LIVE = {
     "component_pattern": "places components: those of the design as it is",
     "construct_pattern": "the same, for construction planes",
     "design_insert": "a copy of another design's part",
-    "drafting": "asks for where the other part is now (not done yet)",
     "drawing_breakout": "a picture of the design as it is",
     "drawing_configuration": "the same",
     "drawing_exploded": "the same",
