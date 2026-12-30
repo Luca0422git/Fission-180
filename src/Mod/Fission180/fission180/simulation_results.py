@@ -33,6 +33,13 @@ _CACHE = {}  # (document, study) -> ResultData of its last solve
 _STRAIN = ("strain_1", "strain_3", "exx", "eyy", "ezz", "exy", "eyz", "ezx")
 
 
+def _mesh_of(result, places):
+    """What tells the mesh of a result from every other one. Its name does not: FreeCAD gives a new mesh the name of one
+    that is gone, in the same design and in a new one called like a closed one. None: it has none."""
+    mesh = getattr(result, "Mesh", None)
+    return None if mesh is None else (mesh.Document.Uid, mesh.Name, mesh.ID, places)
+
+
 class ResultData:
     """A study's last results in arrays (numpy). points: (n, 3) node places in design
     coordinates, in the result's node order; tets: (m, 4 or 10) node indices of the
@@ -54,8 +61,8 @@ class ResultData:
         mesh = results.mesh
         if mesh is None:
             raise SimulationError("The results have no mesh: solve the study again.")
-        self.mesh_name = getattr(getattr(self.result, "Mesh", None), "Name", "")
-        if like is not None and self.mesh_name and like.mesh_name == self.mesh_name:
+        self.mesh_of = _mesh_of(self.result, len(results.node_ids))
+        if like is not None and self.mesh_of and like.mesh_of == self.mesh_of:
             # (another mode of the same solve: they share one mesh)
             self.points, self.tets, self.surface = like.points, like.tets, like.surface
         else:
