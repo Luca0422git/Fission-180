@@ -769,8 +769,6 @@ class _Watch:
             if doc_epoch.reading(obj):
                 return
             doc = obj.Document
-            if prop == "InternalShape":
-                built_from.changed(obj, prop)
             sets = True
             if prop in self.TOLD:
                 key = (doc.Name, obj.Name, prop)
@@ -831,8 +829,10 @@ class _Watch:
                 self.set_now.add((doc.Name, obj.Name, prop))
             if doc.Transacting:
                 self._begins(doc).applying = True  # (before anything is marked as changed)
-            if prop in built_from.CURVES + built_from.AREAS and obj.TypeId.startswith("Sketcher::"):
+            if prop in built_from.AREAS and obj.TypeId.startswith("Sketcher::"):
                 built_from.before_change(obj, prop)
+            elif prop in built_from.TAKES:
+                built_from.before_other_areas(obj, prop)
         except Exception:
             pass
 
