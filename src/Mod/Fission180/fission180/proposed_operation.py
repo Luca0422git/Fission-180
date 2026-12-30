@@ -23,6 +23,7 @@ import time
 from . import change_log, extrude_bodies, in_pieces, in_pieces_ui, piecewise, preview, rest_in_turns, taskui, turns, warn
 
 AT_ONCE = 0.05  # seconds: once the questions of a turn took so long, the rest waits for the next one
+NO_MORE = iter(())  # the pieces of a preview, all of them done
 STOPPED = "Stopped. The steps after this one still have their old shape: OK builds them, Cancel takes the change back."
 
 
@@ -322,7 +323,8 @@ class Proposes(PreviewInTurns):
         for _done in self._others:
             if time.perf_counter() - began >= AT_ONCE:
                 return True
-        return time.perf_counter() - began >= AT_ONCE  # (the last piece was long: the design in the next turn)
+        last, self._others = self._others, NO_MORE
+        return last is not NO_MORE and time.perf_counter() - began >= AT_ONCE  # (a long one: the design in the next turn)
 
     def _others_dropped(self):
         self._others = None

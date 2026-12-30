@@ -1664,10 +1664,14 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
                 self.schedule()  # (all at once, when that is over)
                 return
             began = time.perf_counter()
-            left = next(self._pieces, self) is not self
+            pieces, no_more = self._pieces, proposed_operation.NO_MORE
+            left = next(pieces, self) is not self
             took = time.perf_counter() - began
             self._took += took
-            if left or took >= proposed_operation.AT_ONCE:  # (the last piece was long: the design in the next turn)
+            if not left:
+                self._pieces = no_more
+                left = pieces is not no_more and took >= proposed_operation.AT_ONCE  # (long: the design in the next turn)
+            if left:
                 self._piece_soon()
             else:
                 self._told = True
@@ -1679,8 +1683,8 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
     def _hole_first(self):
         """In a design with many bodies a value typed is worked out in turns of the event loop, for the window to
         live on in between: the hole itself, then what is left of each other body it goes through (_next_piece), then
-        all that hangs on them, a few steps at a time. True: the first of these is done. (Dragging, while the preview keeps up with it, and
-        OK do all at once, and so is a hole that waits for something else to be computed.)"""
+        all that hangs on them, a few steps at a time. True: the first of these is done. (Dragging, while the preview
+        keeps up with it, and OK do all at once, and so is a hole that waits for something else to be computed.)"""
         target = self.target
         if not self._in_tick or not self.dirty or target is None or not self._many_bodies():
             return False
