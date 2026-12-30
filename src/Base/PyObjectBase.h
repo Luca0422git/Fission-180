@@ -144,6 +144,12 @@ namespace Base
  */
 BaseExport void setPythonError();
 
+/** FISSION180: the UTF-8 text of a Python string. A Python string can hold what UTF-8 cannot, as half of an
+ * emoji that was cut in two: PyUnicode_AsUTF8 gives a null pointer then, and used as a text that ended the
+ * program (core-patches.md #75). This throws a Base::UnicodeError instead, so the pointer is never null.
+ */
+BaseExport const char* textOf(PyObject* string, Py_ssize_t* size = nullptr);
+
 /** FISSION180: the number of a Python int. For one that is too large, as 2**70, PyLong_AsLong gives -1 and
  * only notes an error: a property became -1, although the value was refused (core-patches.md #76). These
  * throw a Base::OverflowError, so ask them before the property is changed. numberOf() is for decimals: it

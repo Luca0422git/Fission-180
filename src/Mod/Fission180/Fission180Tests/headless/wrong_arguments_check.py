@@ -318,7 +318,42 @@ def missing_things():
     _try("a spiral with 1e300 turns", spiral, lambda said: "rotations" in said.lower())
 
 
-PARTS = (constructors, refused_numbers, missing_things, wrong_places)
+def half_an_emoji():
+    """#75: a text can hold half of an emoji that was cut in two; it has no UTF-8, and the null pointer in
+    its place was used as a text."""
+    import Mesh
+
+    half = chr(0xD83D)
+    doc = _document()
+    box = doc.addObject("Part::Box", "Box")
+    box.addProperty("App::PropertyString", "Text")
+    box.addProperty("App::PropertyStringList", "Texts")
+    box.addProperty("App::PropertyMap", "Words")
+    box.addProperty("App::PropertyFile", "Path")
+    for what, call in (
+        ("the name of an object", lambda: setattr(box, "Label", half)),
+        ("the comment of a design", lambda: setattr(doc, "Comment", half)),
+        ("the name of an undo step", lambda: doc.openTransaction(half)),
+        ("a text property", lambda: setattr(box, "Text", half)),
+        ("a list of texts", lambda: setattr(box, "Texts", ["a", half])),
+        ("a dictionary's word", lambda: setattr(box, "Words", {"a": half})),
+        ("a dictionary's key", lambda: setattr(box, "Words", {half: "a"})),
+        ("a file's path", lambda: setattr(box, "Path", half)),
+        ("a length", lambda: setattr(box, "Length", half)),
+        ("the name of an attribute that is read", lambda: getattr(box, half)),
+        ("the name of an attribute that is set", lambda: setattr(box, half, 1)),
+        ("the path of a mesh to read", lambda: Mesh.Mesh(half)),
+    ):
+        _try("half an emoji in " + what, call)
+    whole = chr(0x1F600)
+    _try(
+        "a whole emoji in the name of an object",
+        lambda: (setattr(box, "Label", whole), box.Label)[1], lambda gave: gave == whole,
+    )
+    _try("half an emoji in a message", lambda: App.Console.PrintMessage(half + "\n"), lambda gave: True)
+
+
+PARTS = (constructors, refused_numbers, missing_things, wrong_places, half_an_emoji)
 
 
 def patched():

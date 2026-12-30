@@ -120,7 +120,7 @@ int MeshPy::PyInit(PyObject* args, PyObject*)
             }
         }
         else if (PyUnicode_Check(pcObj)) {
-            getMeshObjectPtr()->load(PyUnicode_AsUTF8(pcObj));
+            getMeshObjectPtr()->load(Base::textOf(pcObj));  // FISSION180: core patch 75
         }
         else {
             PyErr_Format(PyExc_TypeError, "Cannot create a mesh out of a '%s'", pcObj->ob_type->tp_name);

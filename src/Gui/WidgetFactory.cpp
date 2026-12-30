@@ -622,7 +622,7 @@ Py::Object PyResource::setValue(const Py::Tuple& args)
 
     QVariant v;
     if (PyUnicode_Check(psValue)) {
-        v = QString::fromUtf8(PyUnicode_AsUTF8(psValue));
+        v = QString::fromUtf8(Base::textOf(psValue));  // FISSION180: core patch 75
     }
     else if (PyLong_Check(psValue)) {
         unsigned int val = PyLong_AsLong(psValue);
@@ -639,7 +639,7 @@ Py::Object PyResource::setValue(const Py::Tuple& args)
             if (!PyUnicode_Check(item)) {
                 continue;
             }
-            const char* pItem = PyUnicode_AsUTF8(item);
+            const char* pItem = Base::textOf(item);  // FISSION180: core patch 75
             str.append(QString::fromUtf8(pItem));
         }
 

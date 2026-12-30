@@ -51,7 +51,7 @@ static bool getProperty(PropTmpMap& props,
         PyErr_SetString(PyExc_TypeError, "key must be a unicode string");
         return false;
     }
-    const char* keyStr = PyUnicode_AsUTF8(key);
+    const char* keyStr = Base::textOf(key);  // FISSION180: core patch 75
     auto it = infoMap.find(keyStr);
     if (it == infoMap.end()) {
         str << "unknown key '" << keyStr << "'";
@@ -68,7 +68,7 @@ static bool getProperty(PropTmpMap& props,
             PyErr_SetString(PyExc_TypeError, "value must be unicode string");
             return false;
         }
-        valStr = PyUnicode_AsUTF8(value);
+        valStr = Base::textOf(value);  // FISSION180: core patch 75
     }
 
     App::Property* prop = nullptr;

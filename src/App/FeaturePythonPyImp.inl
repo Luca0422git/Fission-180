@@ -108,6 +108,9 @@ int FeaturePythonPyT<FeaturePyT>::__setattro(PyObject *obj, PyObject *attro, PyO
 {
     const char *attr;
     attr = PyUnicode_AsUTF8(attro);
+    if (!attr) {  // FISSION180: a name that is no valid text (core-patches.md #75)
+        return -1;
+    }
     // This overwrites PyObjectBase::__setattr because this actively disallows one to delete an attribute
     //
 

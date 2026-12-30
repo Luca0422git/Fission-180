@@ -66,7 +66,7 @@ Base::Quantity PropertyQuantity::createQuantityFromPy(PyObject* value)
     Base::Quantity quant;
 
     if (PyUnicode_Check(value)) {
-        quant = Quantity::parse(PyUnicode_AsUTF8(value));
+        quant = Quantity::parse(Base::textOf(value));  // FISSION180: core patch 75
     }
     else if (PyFloat_Check(value)) {
         quant = Quantity(PyFloat_AsDouble(value), _Unit);

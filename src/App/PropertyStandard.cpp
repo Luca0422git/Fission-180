@@ -224,7 +224,7 @@ void PropertyPath::setPyObject(PyObject* value)
 {
     std::string path;
     if (PyUnicode_Check(value)) {
-        path = PyUnicode_AsUTF8(value);
+        path = Base::textOf(value);  // FISSION180: core patch 75
     }
     else {
         std::string error = std::string("type must be str or unicode, not ");
@@ -472,7 +472,7 @@ void PropertyEnumeration::setPyObject(PyObject* value)
         return;
     }
     else if (PyUnicode_Check(value)) {
-        std::string str = PyUnicode_AsUTF8(value);
+        std::string str = Base::textOf(value);  // FISSION180: core patch 75
         if (_enum.contains(str.c_str())) {
             aboutToSetValue();
             _enum.setValue(str);
@@ -1494,7 +1494,7 @@ void PropertyString::setPyObject(PyObject* value)
 {
     std::string string;
     if (PyUnicode_Check(value)) {
-        string = PyUnicode_AsUTF8(value);
+        string = Base::textOf(value);  // FISSION180: core patch 75
     }
     else {
         std::string error = std::string("type must be str or unicode, not ");
@@ -1672,7 +1672,7 @@ void PropertyUUID::setPyObject(PyObject* value)
 {
     std::string string;
     if (PyUnicode_Check(value)) {
-        string = PyUnicode_AsUTF8(value);
+        string = Base::textOf(value);  // FISSION180: core patch 75
     }
     else {
         std::string error = std::string("type must be unicode or str, not ");
@@ -1778,7 +1778,7 @@ std::string PropertyStringList::getPyValue(PyObject* item) const
 {
     std::string ret;
     if (PyUnicode_Check(item)) {
-        ret = PyUnicode_AsUTF8(item);
+        ret = Base::textOf(item);  // FISSION180: core patch 75
     }
     else if (PyBytes_Check(item)) {
         ret = PyBytes_AsString(item);
@@ -1928,7 +1928,7 @@ void PropertyMap::setPyObject(PyObject* value)
             std::string keyStr;
             PyObject* key = PyList_GetItem(keyList, i);
             if (PyUnicode_Check(key)) {
-                keyStr = PyUnicode_AsUTF8(key);
+                keyStr = Base::textOf(key);  // FISSION180: core patch 75
             }
             else {
                 std::string error("type of the key need to be string, not ");
@@ -1939,7 +1939,7 @@ void PropertyMap::setPyObject(PyObject* value)
             // check on the item:
             PyObject* item = PyList_GetItem(itemList, i);
             if (PyUnicode_Check(item)) {
-                values[keyStr] = PyUnicode_AsUTF8(item);
+                values[keyStr] = Base::textOf(item);  // FISSION180: core patch 75
             }
             else {
                 std::string error("type in values must be string, not ");
@@ -2174,7 +2174,7 @@ void PropertyBoolList::setPyObject(PyObject* value)
     // string is also a sequence and must be treated differently
     std::string str;
     if (PyUnicode_Check(value)) {
-        str = PyUnicode_AsUTF8(value);
+        str = Base::textOf(value);  // FISSION180: core patch 75
         boost::dynamic_bitset<> values(str);
         setValues(values);
     }

@@ -68,6 +68,31 @@ void Base::setPythonError()
     }
 }
 
+// FISSION180: core-patches.md #75
+const char* Base::textOf(PyObject* string, Py_ssize_t* size)
+{
+    const char* text = PyUnicode_AsUTF8AndSize(string, size);
+    if (!text) {
+        std::string why = "This is not a valid text";
+        PyObject* type {};
+        PyObject* value {};
+        PyObject* trace {};
+        PyErr_Fetch(&type, &value, &trace);
+        if (PyObject* message = value ? PyObject_Str(value) : nullptr) {
+            if (const char* reason = PyUnicode_AsUTF8(message)) {
+                why = why + ": " + reason;
+            }
+            Py_DECREF(message);
+        }
+        Py_XDECREF(type);
+        Py_XDECREF(value);
+        Py_XDECREF(trace);
+        PyErr_Clear();
+        throw Base::UnicodeError(why);
+    }
+    return text;
+}
+
 // FISSION180: core-patches.md #76
 long Base::wholeNumberOf(PyObject* number)
 {
@@ -332,6 +357,9 @@ PyObject* PyObjectBase::__getattro(PyObject * obj, PyObject *attro)
 {
     const char *attr{};
     attr = PyUnicode_AsUTF8(attro);
+    if (!attr) {  // FISSION180: a name that is no valid text (core-patches.md #75)
+        return nullptr;
+    }
 
     // For the __class__ attribute get it directly as with
     // ExtensionContainerPy::getCustomAttributes we may get
@@ -398,6 +426,9 @@ int PyObjectBase::__setattro(PyObject *obj, PyObject *attro, PyObject *value)
 {
     const char *attr{};
     attr = PyUnicode_AsUTF8(attro);
+    if (!attr) {  // FISSION180: core-patches.md #75
+        return -1;
+    }
 
     //Hint: In general we don't allow one to delete attributes (i.e. value=0). However, if we want to allow
     //we must check then in _setattr() of all subclasses whether value is 0.

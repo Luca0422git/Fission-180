@@ -2088,7 +2088,7 @@ QStringList Application::workbenches() const
     // insert all items
     while (PyDict_Next(_pcWorkbenchDictionary, &pos, &key, &value)) {
         /* do something interesting with the values... */
-        const char* wbName = PyUnicode_AsUTF8(key);
+        const char* wbName = Base::textOf(key);  // FISSION180: core patch 75
         // add only allowed workbenches
         bool ok = true;
         if (!extra.isEmpty() && ok) {
