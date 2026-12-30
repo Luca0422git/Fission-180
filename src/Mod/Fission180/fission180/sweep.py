@@ -47,7 +47,7 @@ import FreeCAD as App
 
 from . import curves, extrude
 from . import mass_exact, merge_faces
-from .bodies import has_result
+from .bodies import has_result, set_shape
 
 TYPES = ("single", "rail", "surface")
 RAIL_EXTENTS = ("perpendicular", "full")
@@ -1502,7 +1502,7 @@ class SweepFeature:
             raise SweepError("The sweep has no volume. Check that the path crosses the profile.")
         if operation == "Cut" and abs(result.Volume - base.Shape.Volume) < 1e-9:
             raise SweepError("The cut does not touch the body. Move the profile or the path.")
-        obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+        set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
         curves.remember(obj, LINKS)
 
     def dumps(self):

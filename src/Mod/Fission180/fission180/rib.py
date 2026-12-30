@@ -38,7 +38,7 @@ import json
 
 import FreeCAD as App
 
-from . import curves, extrude
+from . import bodies, curves, extrude
 from . import merge_faces
 
 KINDS = ("rib", "web")
@@ -983,7 +983,7 @@ class RibFeature:
                 result.transformShape(inverse.toMatrix(), True)
         if result.isNull() or not result.Solids:
             raise RibError("The %s could not be joined to the part." % word(options))
-        obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+        bodies.set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
 
     def dumps(self):
         return None

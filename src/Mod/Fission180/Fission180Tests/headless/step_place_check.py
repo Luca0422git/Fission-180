@@ -1,0 +1,391 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A step's solid is where it was made, in a part that was moved and turned, in real FreeCAD without a window: run by
+Fission180Tests/unit/test_step_place_freecad.py. Prints "step place OK|BAD <what>" for each thing looked at and, last,
+"step place done <n> <bad>".
+
+While a step is computed, FreeCAD puts the step's own Placement in the place of the one its new shape carries. A solid
+that carries one is one a boolean gave back whole: a Box away from the origin that lies all in the room an Intersect
+keeps, or a tool that lies all inside the part. Such a part jumped to its origin (2026-12-30), and so did a sheet that
+starts with a Box, at its first Hem, Bend or rounded corner.
+
+  inside   the tool of an Intersect lies all in the part: what is left is the tool, where it was drawn
+  over     the part lies all in the tool: the part stays where it is (the part starts with a Box or a Cylinder
+           that was put away from the origin, and turned)
+  on       a step on such a Box is the step on the same Box at the origin, carried along (Draft is not among them:
+           FreeCAD's own is wrong at its first computing there, cured by core patch 70)"""
+
+import FreeCAD as App
+
+V = App.Vector
+RESULTS = []
+MOVED = App.Placement(V(70, -40, 30), App.Rotation(V(1, 2, 3), 40))  # the part in the design
+AWAY = App.Placement(V(40, 45, 30), App.Rotation(V(3, -1, 2), 25))  # its Box in the part
+
+
+def _say(what, ok, more=""):
+    RESULTS.append(bool(ok))
+    print("step place %s %s %s" % ("OK" if ok else "BAD", what, more), flush=True)
+
+
+def _box_of(shape):
+    b = shape.BoundBox
+    return [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
+
+
+def _off(one, other):
+    """How far two solids are from being the same: the ends of their boxes, their volumes."""
+    ends = max(abs(a - b) for a, b in zip(_box_of(one), _box_of(other)))
+    return max(ends, abs(one.Volume - other.Volume) / max(1.0, abs(other.Volume)))
+
+
+def _part(size, place, kind="Box"):
+    """A new design with one part, moved and turned, that starts with a Box (or Cylinder) at `place` in it."""
+    from fission180 import components
+
+    doc = App.newDocument("StepPlace")
+    components.keep_root_origin(doc)
+    body = components.new_body_in(doc, None, "Part")
+    first = body.newObject("PartDesign::Additive" + kind, "First")
+    if kind == "Box":
+        first.Length, first.Width, first.Height = size
+    else:
+        first.Radius, first.Height = size
+    first.Placement = place
+    body.Placement = MOVED
+    doc.recompute()
+    return doc, body, first
+
+
+# -- the tools of an Intersect -----------------------------------------------------------------
+def _plane(body, height):
+    made = body.newObject("PartDesign::Plane", "Plane")
+    flat = next(o for o in body.Origin.OriginFeatures if o.Name.startswith("XY_Plane"))
+    made.AttachmentSupport = [(flat, "")]
+    made.MapMode = "FlatFace"
+    made.AttachmentOffset.Base = V(0, 0, height)
+    body.Document.recompute()
+    return made
+
+
+def _sketch(body, plane, height, at=None, size=0.0, line=None):
+    import Part
+
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    flat = next(o for o in body.Origin.OriginFeatures if o.Name.startswith(plane))
+    sketch.AttachmentSupport = [(flat, "")]
+    sketch.MapMode = "FlatFace"
+    sketch.AttachmentOffset = App.Placement(V(0, 0, height), App.Rotation())
+    if line:
+        sketch.addGeometry(Part.LineSegment(V(*line[0], 0), V(*line[1], 0)), False)
+    else:
+        x, y = at
+        p = [V(x, y, 0), V(x + size, y, 0), V(x + size, y + size, 0), V(x, y + size, 0)]
+        for i in range(4):
+            sketch.addGeometry(Part.LineSegment(p[i], p[(i + 1) % 4]), False)
+    body.Document.recompute()
+    return sketch
+
+
+def _primitive(kind, low, **options):
+    def make(body):
+        from fission180 import primitives
+
+        return primitives.make(kind, (_plane(body, low), ""), dict(options, operation="intersect"))
+
+    return make
+
+
+def _extrude(low, at, size, far, **options):
+    def make(body):
+        from fission180 import extrude
+
+        sketch = _sketch(body, "XY_Plane", low, at, size)
+        return extrude.make(body, [(sketch, "")], dict(options, operation="intersect", distance=far), "Extrude")
+
+    return make
+
+
+def _revolve(low, at, size, angle):
+    def make(body):
+        from fission180 import revolve
+
+        sketch = _sketch(body, "XY_Plane", low, at, size)
+        return revolve.make([(sketch, "")], (sketch, "Edge1"), {"operation": "intersect", "angle": angle})
+
+    return make
+
+
+def _upright(body, at, size, low, high):
+    """A line up through the middle of a square."""
+    x, y = at[0] + size / 2.0, at[1] + size / 2.0
+    return _sketch(body, "XZ_Plane", -y, line=((x, low), (x, high)))
+
+
+def _sweep(low, at, size, high):
+    def make(body):
+        from fission180 import sweep
+
+        sketch, path = _sketch(body, "XY_Plane", low, at, size), _upright(body, at, size, low, high)
+        return sweep.make([(sketch, "")], [(path, "Edge1")], {"operation": "intersect"})
+
+    return make
+
+
+def _loft(low, at, size, high):
+    def make(body):
+        from fission180 import loft
+
+        one, other = _sketch(body, "XY_Plane", low, at, size), _sketch(body, "XY_Plane", high, at, size)
+        return loft.make([(one, ""), (other, "")], {"operation": "intersect"})
+
+    return make
+
+
+def _pipe(low, at, size, high):
+    def make(body):
+        from fission180 import pipe
+
+        path = _upright(body, at, 0, low, high)
+        return pipe.make([(path, "Edge1")], {"operation": "intersect", "section_size": size})
+
+    return make
+
+
+# (what, the step, the middle of what is left in the part's own coordinates, how much of it; None: not told by hand)
+INSIDE = [
+    ("a Box", _primitive("box", 30, length=10, width=10, height=10, x=50, y=50), (55, 55, 35), 1000.0),
+    ("a Cylinder", _primitive("cylinder", 30, diameter=10, height=10, x=50, y=50), (50, 50, 35), 785.398163),
+    ("a Sphere", _primitive("sphere", 30, diameter=10, x=50, y=50), (50, 50, 30), 523.598776),
+    ("a Torus", _primitive("torus", 30, x=50, y=50), (50, 50, 30), None),
+    ("an Extrude", _extrude(30, (20, 20), 10, 15.0), (25, 25, 37.5), 1500.0),
+    ("a Revolve", _revolve(30, (20, 20), 10, 90.0), (25, 24.2441, 34.2441), 785.398163),
+    ("a Sweep", _sweep(30, (20, 20), 10, 60), (25, 25, 45), 3000.0),
+    ("a Loft", _loft(30, (20, 20), 10, 60), (25, 25, 45), 3000.0),
+    ("a Pipe", _pipe(30, (25, 30), 10.0, 60), (25, 30, 45), 2356.194490),
+]
+OVER = [
+    ("a Box", _primitive("box", -10, length=100, width=100, height=100)),
+    ("a Cylinder", _primitive("cylinder", -10, diameter=300, height=100)),
+    ("a Sphere", _primitive("sphere", -10, diameter=400)),
+    ("an Extrude", _extrude(-10, (0, 0), 100, 100.0)),
+    ("a tapered Extrude", _extrude(-10, (0, 0), 100, 100.0, taper=2.0)),
+    ("a Revolve", _revolve(-10, (0, 0), 100, 359.0)),
+    ("a Sweep", _sweep(-10, (0, 0), 100, 90)),
+    ("a Loft", _loft(-10, (0, 0), 100, 90)),
+    ("a Pipe", _pipe(-10, (45, 50), 100.0, 90)),
+]
+
+
+def inside():
+    for what, make, wanted, volume in INSIDE:
+        doc, body, _first = _part((100, 100, 100), App.Placement())
+        try:
+            make(body)
+            doc.recompute()
+            step = body.Tip
+            shape = step.Shape
+            middle = shape.Solids[0].CenterOfMass
+            told = "%s %.4f" % ([round(v, 3) for v in middle], shape.Volume)
+            ok = step.isValid() and len(shape.Solids) == 1 and shape.Volume < 50000
+            ok = ok and (middle - V(*wanted)).Length < 0.02 and (volume is None or abs(shape.Volume - volume) < 1e-3)
+            _say("%s all inside the part is what an Intersect leaves, where it was drawn" % what, ok, told)
+            there = MOVED.multVec(middle)
+            _say("%s: and in the design" % what, (body.Shape.Solids[0].CenterOfMass - there).Length < 1e-6)
+        finally:
+            App.closeDocument(doc.Name)
+
+
+def over():
+    for first, size in (("Box", (10, 12, 14)), ("Cylinder", (5, 14))):
+        for what, make in OVER:
+            doc, body, _f = _part(size, AWAY, first)
+            try:
+                was = body.Tip.Shape.copy()
+                step = make(body)
+                doc.recompute()
+                step = body.Tip
+                off = _off(step.Shape, was)
+                _say(
+                    "%s round a part of a %s leaves it where it is" % (what, first),
+                    step.isValid() and step.Name != "First" and off < 1e-5,
+                    "%.6f" % off,
+                )
+                step.touch()
+                doc.recompute()
+                _say("%s round a %s: again when computed once more" % (what, first), _off(body.Tip.Shape, was) < 1e-5)
+            finally:
+                App.closeDocument(doc.Name)
+
+
+def over_an_extrude():
+    """The part starts with an Extrude of a sketch on a side plane: its Shape carries the sketch's place."""
+    from fission180 import components, extrude
+
+    doc = App.newDocument("StepPlace")
+    try:
+        components.keep_root_origin(doc)
+        body = components.new_body_in(doc, None, "Part")
+        body.Placement = MOVED
+        doc.recompute()
+        sketch = _sketch(body, "XZ_Plane", -40, (20, 10), 15)
+        extrude.make(body, [(sketch, "")], {"operation": "new_body", "distance": 20.0}, "First")
+        doc.recompute()
+        body = next(o for o in reversed(doc.Objects) if o.TypeId == "PartDesign::Body" and o.Tip is not None)
+        was = body.Tip.Shape.copy()
+        body.Placement = MOVED
+        doc.recompute()
+        first = body.Tip
+        _extrude(-10, (0, 0), 100, 100.0)(body)
+        doc.recompute()
+        off = _off(body.Tip.Shape, was)
+        ok = body.Tip is not first and body.Tip.isValid() and off < 1e-5
+        _say("an Extrude round a part of an Extrude on a side plane leaves it where it is", ok, "%.6f" % off)
+        _say("(and that first Extrude carries a place)", not was.Placement.isIdentity(), was.Placement)
+    finally:
+        App.closeDocument(doc.Name)
+
+
+# -- steps on a Box that stands away from the origin -------------------------------------------
+def _sheet(body):
+    from fission180 import sheetmetal
+
+    sheetmetal.make_sheet_metal_body(body, sheetmetal.active_rule_name(body.Document))
+    return float(sheetmetal.rule_for_body(body)["thickness"])
+
+
+def _edge_at(shape, *point):
+    """The edge of a plain Box (its own coordinates) whose middle is nearest."""
+    at = [(e.CenterOfMass - V(*point)).Length for e in shape.Edges]
+    return "Edge%d" % (at.index(min(at)) + 1)
+
+
+def _hem(body, first, plain, size):
+    from fission180 import sheetmetal_hem
+
+    sheetmetal_hem.make(body, first, [_edge_at(plain, size[0], size[1] / 2, size[2])])
+
+
+def _sheet_round(kind):
+    def make(body, first, plain, size):
+        from fission180 import sheetmetal_corner_round
+
+        edge = _edge_at(plain, size[0], size[1], size[2] / 2)
+        sheetmetal_corner_round.make(body, first, kind, [{"edges": [edge], "value": 3.0}])
+
+    return make
+
+
+def _line_over(body, first, height, start, end):
+    """A sketch line in the Box's own coordinates, `height` over its foot."""
+    import Part
+
+    line = body.newObject("Sketcher::SketchObject", "Line")
+    line.addGeometry(Part.LineSegment(V(*start, 0), V(*end, 0)), False)
+    line.Placement = first.Placement.multiply(App.Placement(V(0, 0, height), App.Rotation()))
+    body.Document.recompute()
+    return line
+
+
+def _lofted(body, first, plain, size):
+    from fission180 import sheetmetal_lofted
+
+    low = _line_over(body, first, size[2] / 2, (5, 10), (25, 10))  # (in the sheet: Join needs them to meet)
+    high = _line_over(body, first, 30.0, (5, 20), (25, 20))
+    sheetmetal_lofted.make(body, [(low, [])], [(high, [])], {"operation": "join"})
+
+
+def _bend(body, first, plain, size):
+    from fission180 import sheetmetal_bend
+
+    line = _line_over(body, first, size[2], (size[0] / 2, 0), (size[0] / 2, size[1]))
+    top = [i for i, f in enumerate(plain.Faces) if abs(f.CenterOfMass.z - size[2]) < 1e-9][0]
+    point = first.Placement.multVec(V(2, 2, size[2]))
+    sheetmetal_bend.make(body, first, "Face%d" % (top + 1), point, [(line, ["Edge1"])])
+
+
+def _fillet(body, first, plain, size):
+    from fission180 import fillet_core, fillet_sets
+
+    spec, row = fillet_core.default_spec("fillet"), fillet_core.new_set("fillet")
+    row["count"], row["radius"] = 1, 2.0
+    spec["sets"] = [row]
+    fillet_sets.make(body, first, spec, [_edge_at(plain, size[0], size[1] / 2, size[2])])
+
+
+def _shell(body, first, plain, size):
+    from fission180 import shelling
+
+    shelling.make(body, first, ["Face6"], {"inside": 1.0})
+
+
+def _scale(body, first, plain, size):
+    from fission180 import scale
+
+    scale.make(body, first, (first, "Vertex1"), {"uniform": True, "factor": 1.5})
+
+
+def _pull(body, first, plain, size):
+    from fission180 import presspull
+
+    presspull.make(body, first, ["Face6"], 2.0)
+
+
+ON = [
+    ("a Hem", _hem, True),
+    ("a rounded corner of a sheet", _sheet_round("fillet"), True),
+    ("a bevelled corner of a sheet", _sheet_round("chamfer"), True),
+    ("a Bend", _bend, True),
+    ("a Lofted Flange", _lofted, True),
+    ("a Fillet", _fillet, False),
+    ("a Shell", _shell, False),
+    ("a Scale", _scale, False),
+    ("a Press Pull", _pull, False),
+]
+
+
+def on():
+    for what, make, sheet in ON:
+        got = []
+        for place in (App.Placement(), AWAY):
+            doc, body, first = _part((40, 30, 12), place)
+            try:
+                size = (40.0, 30.0, 12.0)
+                if sheet:
+                    size = (40.0, 30.0, _sheet(body))
+                    first.Height = size[2]
+                doc.recompute()
+                plain = first.Shape.copy()
+                plain.Placement = App.Placement()
+                make(body, first, plain, size)
+                doc.recompute()
+                step = body.Tip
+                if not step.isValid() or step.Name == "First":
+                    raise AssertionError("not made: %s" % step.getStatusString())
+                shape = step.Shape.copy()
+                own = shape.Placement
+                shape.Placement = App.Placement()
+                shape.transformShape(AWAY.multiply(own).toMatrix() if place.isIdentity() else own.toMatrix(), True)
+                got.append(shape)
+            except Exception as exc:
+                got.append(str(exc)[:200])
+            finally:
+                App.closeDocument(doc.Name)
+        if any(isinstance(one, str) for one in got):
+            _say("%s on a Box away from the origin" % what, False, got)
+            continue
+        off = _off(got[1], got[0])
+        told = "%s on a Box away from the origin is the one at the origin, carried along" % what
+        _say(told, off < 1e-4, "%.6f" % off)
+
+
+def main(*only):
+    for case in (inside, over, over_an_extrude, on):
+        if only and case.__name__ not in only:
+            continue
+        try:
+            case()
+        except Exception as exc:
+            import traceback
+
+            _say(case.__name__, False, "did not get through: %s %s" % (exc, traceback.format_exc()))
+    print("step place done %d %d" % (len(RESULTS), RESULTS.count(False)), flush=True)

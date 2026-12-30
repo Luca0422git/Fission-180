@@ -260,8 +260,7 @@ def build(obj):
     )
     link = obj.Edges
     names = list(link[1]) if link else []
-    shape = base.Shape.copy()
-    shape.Placement = App.Placement()
+    shape = bodies.baked(base.Shape)  # (a sheet that starts with a Box away from the origin stays there)
     rule = sheetmetal_since.rule_for(obj, rule)
     result = hem_shape(shape, names, opts, thickness, radius, float(rule["miter_gap"]), rule)
     if obj.Refine:

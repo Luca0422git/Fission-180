@@ -55,7 +55,7 @@ import FreeCAD as App
 
 from . import curves, extrude, loft_ends, warn
 from . import merge_faces
-from .bodies import has_result
+from .bodies import has_result, set_shape
 
 GUIDES = ("rails", "centerline")
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
@@ -956,7 +956,7 @@ class LoftFeature:
             raise LoftError("The loft has no volume. Check the profiles.")
         if operation == "Cut" and abs(result.Volume - base.Shape.Volume) < 1e-9:
             raise LoftError("The cut does not touch the body. Move the profiles.")
-        obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+        set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
         curves.remember(obj, LINKS)
 
     def dumps(self):

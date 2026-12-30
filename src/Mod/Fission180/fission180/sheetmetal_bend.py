@@ -945,8 +945,7 @@ def build(obj):
     link = obj.StationaryFace
     if not link or not link[1]:
         raise SheetMetalError("Pick the stationary face (a top or bottom face of the sheet).")
-    shape = base.Shape.copy()
-    shape.Placement = App.Placement()
+    shape = bodies.baked(base.Shape)  # (a sheet that starts with a Box away from the origin stays there)
     result = fold(
         shape,
         link[1][0],

@@ -435,6 +435,19 @@ def baked(shape):
     return out
 
 
+def set_shape(obj, shape):
+    """Give the step `obj` its shape (in its body's coordinates), where it is. While a step is computed FreeCAD puts
+    the step's own Placement in the place of the one the shape carries, and a solid that a boolean hands back whole
+    carries one: a Box put away from the origin that lies all in what an Intersect keeps, or a tool that lies all
+    inside the part. The part jumped to its origin (2026-12-30)."""
+    place = obj.Placement
+    if not (shape.Placement.isIdentity() and place.isIdentity()):
+        from . import timeline_ops
+
+        shape = timeline_ops.shape_at(shape, place)
+    obj.Shape = shape
+
+
 def global_shape(obj, copy=True):
     """The solid of a feature (or a body: its Tip) in design coordinates, as a copy.
 

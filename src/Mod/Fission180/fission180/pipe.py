@@ -27,7 +27,7 @@ import math
 
 import FreeCAD as App
 
-from . import primitives
+from . import bodies, primitives
 from . import primitives_core as core
 from .primitives import PrimitiveError
 from . import merge_faces
@@ -593,7 +593,7 @@ class PipeFeature:
                     "The pipe does not overlap the body, so Intersect leaves nothing."
                 )
             raise PrimitiveError("Nothing is left: the pipe takes the whole body away.")
-        obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+        bodies.set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
 
     @staticmethod
     def tool(obj):
