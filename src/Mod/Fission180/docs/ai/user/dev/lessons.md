@@ -926,6 +926,11 @@ test there only checks that the border is asked for.
 - **A second try that is likely to fail needs a plan B running beside it**: the corrected commit tested on
   another branch while the first one runs again. A release accepts a green run of that exact commit on any
   branch.
+- **One red scenario costs minutes now, not an hour** (2026-12-30): "Re-run failed jobs" ran the whole share of the
+  window tests again, about an hour, for one scenario that had failed by chance. A share leaves `scenarios_red.json`
+  in its reports; the next attempt of the same run fetches it and runs only what it names (`run_tests.sh --red-of`,
+  `red_again.py`), and the whole share when the list is not there or is from another commit or program. The job is
+  still red until each of them has passed on its first try: a retry inside a run never counts.
 - **The window tests are divided by their known seconds** (`tools/fission180/scenario_shares.py`; `--plan 11`
   says how long each part takes, `--learn LOG...` learns the seconds from a run's logs). Every ninth of them
   made parts of 54 to 85 minutes.
