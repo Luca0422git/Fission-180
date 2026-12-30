@@ -364,7 +364,11 @@ int Document::_openTransaction(const char* name, int id)
         if (d->activeUndoTransaction) {
             _commitTransaction(true);
         }
-        _clearRedos();
+        // FISSION180: the Redo list is put aside, not deleted: a step that is given up gives it back
+        // (core patch 79). While the step is open there is nothing to redo, as before.
+        _clearRedosAside();
+        d->redosAside.swap(mRedoTransactions);
+        d->redoMapAside.swap(mRedoMap);
 
         d->activeUndoTransaction = new Transaction(id);
         if (!name) {
@@ -459,6 +463,26 @@ void Document::_clearRedos()
         delete mRedoTransactions.back();
         mRedoTransactions.pop_back();
     }
+    _clearRedosAside();  // FISSION180: core patch 79
+}
+
+// FISSION180: core patch 79
+void Document::_clearRedosAside()
+{
+    d->redoMapAside.clear();
+    while (!d->redosAside.empty()) {
+        delete d->redosAside.back();
+        d->redosAside.pop_back();
+    }
+}
+
+void Document::clearRedos()
+{
+    if (d->undoing) {  // (one of them is being read)
+        FC_ERR("Cannot clear redos while undoing or redoing");
+        return;
+    }
+    _clearRedos();
 }
 
 void Document::commitTransaction() // NOLINT
@@ -494,6 +518,7 @@ void Document::_commitTransaction(const bool notify)
         const int id = d->activeUndoTransaction->getID();
         mUndoTransactions.push_back(d->activeUndoTransaction);
         d->activeUndoTransaction = nullptr;
+        _clearRedosAside();  // FISSION180: the step stays, so nothing can be redone (core patch 79)
         // check the stack for the limits
         if (mUndoTransactions.size() > d->UndoMaxStackSize) {
             mUndoMap.erase(mUndoTransactions.front()->getID());
@@ -541,6 +566,12 @@ void Document::_abortTransaction()
         mUndoMap.erase(d->activeUndoTransaction->getID());
         delete d->activeUndoTransaction;
         d->activeUndoTransaction = nullptr;
+        // FISSION180: all is as it was before the step, so what could be redone then can be again
+        // (core patch 79)
+        if (mRedoTransactions.empty()) {
+            mRedoTransactions.swap(d->redosAside);
+            mRedoMap.swap(d->redoMapAside);
+        }
         signalAbortTransaction(*this);
     }
 }

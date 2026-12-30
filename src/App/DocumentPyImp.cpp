@@ -629,6 +629,16 @@ PyObject* DocumentPy::clearUndos(PyObject* args)
     Py_Return;
 }
 
+// FISSION180: core patch 79
+PyObject* DocumentPy::clearRedos(PyObject* args)
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    getDocumentPtr()->clearRedos();
+    Py_Return;
+}
+
 PyObject* DocumentPy::clearDocument(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {
