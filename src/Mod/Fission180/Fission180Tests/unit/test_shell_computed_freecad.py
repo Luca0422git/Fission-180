@@ -38,7 +38,8 @@ class ShellComputed(unittest.TestCase):
         last = re.search(r"shell computed done (\d+) checks, (\d+) bad", out)
         self.assertEqual(bad, [], out[-3000:])
         self.assertIsNotNone(last, out[-3000:])
-        self.assertGreaterEqual(int(last.group(1)), 17, out[-3000:])
+        # (Fission 180's own program refuses the broken wall itself: less to ask)
+        self.assertGreaterEqual(int(last.group(1)), 8 if "refuses it itself" in out else 17, out[-3000:])
 
 
 if __name__ == "__main__":

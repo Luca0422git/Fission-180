@@ -22,7 +22,7 @@ No GUI code. Logs are prefixed "[Fission 180]" by the callers.
 
 import FreeCAD as App
 
-from . import shape_id
+from . import log, shape_id
 
 NEAR = 1e-4  # mm: a point this near to what the pattern repeats is on it
 KEPT = 8  # patterns whose copies are kept worked out
@@ -129,6 +129,7 @@ def forget(doc_name):
     """A design closed."""
     _COPIES[:] = [kept for kept in _COPIES if kept[0][0] != doc_name]
     _BEHIND[0] = None
+    _LOOKED.discard(doc_name)
     for key in [k for k in _PICKED_AGAIN if k[0] == doc_name]:
         _PICKED_AGAIN.discard(key)
 
@@ -156,7 +157,11 @@ class own_change:
 
 
 def shape_changes(obj):
-    _CHANGING.append((obj.Document.Name, obj.Name))
+    name = obj.Document.Name
+    if name not in _LOOKED:
+        _LOOKED.add(name)
+        _as_saved(obj.Document)
+    _CHANGING.append((name, obj.Name))
 
 
 def shape_changed(obj):
@@ -174,6 +179,43 @@ def pick_changed(obj, prop):
     """The picks of `prop` were changed (picks.Keeper)."""
     if not _CHANGING and not _OWN[0]:
         _PICKED_AGAIN.add((obj.Document.Name, obj.Name, prop))
+
+
+# A file has the picks and their memory in it, and they belong together: a design that was opened follows its
+# copies like one that was drawn just now. (Each pick that was read counted as picked again: after an opening,
+# steps on a pattern's copies went to other copies without a word when its count or its spacing changed.) Only
+# a step that failed since it was picked again was saved with the memory of the picks before: told by the names.
+_LOOKED = set()  # names of the designs whose picks were compared with what is remembered of them
+
+
+def being_read(doc_name):
+    """Objects are read into this design (a file is opened, copies are pasted)."""
+    _LOOKED.discard(doc_name)
+
+
+def _as_saved(doc):
+    """Before the first shape changes in a design: which picks are not the ones that are remembered."""
+    import json
+
+    from . import curves, picks
+
+    for step in doc.Objects:
+        for memory in (picks.PICKS, curves.MEMORY):
+            text = getattr(step, memory, None)
+            if not text or '"p":' not in text:
+                continue
+            try:
+                for prop, rows in json.loads(text).items():
+                    named = [
+                        [linked.Name, curves._element(sub)]
+                        for linked, subs in curves._items(getattr(step, prop, None))
+                        for sub in subs
+                        if linked is not None and not curves.is_sketch(linked) and curves._element(sub)
+                    ]
+                    if named != [row[:2] for row in rows]:
+                        _PICKED_AGAIN.add((doc.Name, step.Name, prop))
+            except Exception as exc:
+                log("%s: what it remembers of its picks cannot be read: %s" % (step.Label, exc))
 
 
 def told(step):
@@ -393,10 +435,17 @@ def find_again(linked, pool, rec, taken):
     sketch curves that is on the copy `rec` was on. (Of six pins' rims the last one was given up when the five
     others were found: FreeCAD names the copies alike, and "one of several is left" is no answer.)
     """
-    from . import refind
+    from . import curves, refind
 
     found = refind.find_again(pool, rec, taken)
-    if found.name is not None or not rec or not rec.get("p") or not refind.origins_of(rec):
+    if not rec or not rec.get("p"):
+        return found
+    if found.name is not None:  # (one of several alike: it can be on another copy)
+        name = follow(linked, found.name, rec)
+        if name == GONE:
+            return refind.Found(None, curves.COPY_GONE)
+        return found if name is None or name in taken else refind.Found(name, found.why, found.alike)
+    if not refind.origins_of(rec):
         return found
     name = follow(linked, "?%s0" % rec["k"], rec)
     if name in (None, GONE) or name in taken:
