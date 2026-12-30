@@ -2739,19 +2739,13 @@ def tessellate_shape(shape, surface, normal_degrees, max_edge=0.0):
     """Tessellate: the triangles of a solid's faces (FreeCAD's mesher), one face group per
     face of the solid; with a Maximum Edge Length, longer edges are split (cracks never
     open: both faces on an edge split together)."""
-    import MeshPart
+    from . import whole_mesh
 
     if shape is None or shape.isNull() or not shape.Faces:
         raise MeshError("The body has no faces to tessellate.")
     if surface <= 0 or normal_degrees <= 0:
         raise MeshError("Surface and Normal Deviation must be more than 0.")
-    mesh = MeshPart.meshFromShape(
-        Shape=shape,
-        LinearDeflection=float(surface),
-        AngularDeflection=math.radians(float(normal_degrees)),
-        Relative=False,
-        Segments=True,
-    )
+    mesh = whole_mesh.of(shape, surface, math.radians(float(normal_degrees)), segments=True)
     groups = [0] * mesh.CountFacets
     for n in range(mesh.countSegments()):
         for i in mesh.getSegment(n):
