@@ -318,6 +318,116 @@ def thread_end():
         App.closeDocument(doc.Name)
 
 
+class Block:
+    """A first step that draws its solid itself, as a coil or a written step does: no element names, and nobody can
+    say what made its faces."""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyVectorList", "Corners")
+        obj.Proxy = self
+
+    def execute(self, obj):
+        points = list(obj.Corners)
+        obj.Shape = Part.Face(Part.makePolygon(points + points[:1])).extrude(V(0, 0, 10))
+
+    def dumps(self):
+        return None
+
+    def loads(self, _state):
+        return None
+
+
+def in_pieces(what, compute, radius=3.0):
+    """A block that numbers its edges anew, a pocket and a boss on it, and on the boss's step, which has element names
+    (made from those numbers), a chamfer, a fillet and another body's reference. `compute(doc)` after a corner was cut:
+    each stays where it was. `radius`: that of the fillet from then on (one that fails must remember its edge by the
+    name it has now, or the next edit finds nothing). Returns how many of the picks have another number."""
+    import json
+
+    from fission180 import picks
+
+    doc = App.newDocument("PicksRenumbered")
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+
+        def step(kind, **values):
+            obj = body.newObject("PartDesign::" + kind, kind)
+            for prop, value in values.items():
+                setattr(obj, prop, value)
+            doc.recompute()
+            return obj
+
+        def circle(x):
+            sketch = body.newObject("Sketcher::SketchObject", "Circle")
+            _hole(sketch, x=x)
+            return sketch
+
+        block = body.newObject("PartDesign::FeaturePython", "Block")
+        Block(block)
+        block.Corners = [V(0, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)]
+        body.Tip = block
+        doc.recompute()
+        step("Pocket", Profile=circle(20), Length=5, Reversed=True)
+        boss = step("Pad", Profile=circle(33), Length=15)
+        chamfer = step("Chamfer", Base=(boss, [_edge(boss.Shape, V(0, 30, 10), V(45, 30, 10))]), Size=2)
+        fillet = step("Fillet", Base=(chamfer, [_edge(chamfer.Shape, V(45, 0, 0), V(45, 0, 10))]), Radius=3)
+        binder = doc.addObject("PartDesign::Body", "Other").newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(boss, (_face(boss.Shape, V(1, 0, 0), V(45, 0, 0)),))]
+        doc.recompute()
+        _print(all(o.isValid() for o in doc.Objects), "%s: the design is built" % what)
+        named = [picks._numbering(o.Shape)[0] for o in (block, boss, chamfer)]
+        _print(named == [False, True, True], "%s: only the later steps have element names" % what, named)
+
+        def names():
+            return [chamfer.Base[1][0], fillet.Base[1][0], binder.Support[0][1][0]]
+
+        before = names()
+        block.Corners = [V(0, 5, 0), V(5, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)]
+        fillet.Radius = radius
+        compute(doc)
+        after = names()
+        broken = [o.Name for o in doc.Objects if "Invalid" in o.State]
+        _print(broken == ([] if radius < 10 else ["Fillet"]), "%s: what breaks" % what, broken)
+        for on, name, place, which in ((boss, after[0], V(22.5, 30, 10), "the chamfer"),
+                                       (chamfer, after[1], V(45, 0, 5), "the fillet"),
+                                       (boss, after[2], V(45, 15, 5), "the reference")):  # fmt: skip
+            at = _middle(on, name.lstrip("?"))
+            _print((at - place).Length < 1e-6, "%s: %s stays where it was" % (what, which), (before, after, at))
+        for obj, name in ((chamfer, after[0]), (fillet, after[1]), (binder, after[2])):
+            noted = [row[1] for rows in json.loads(getattr(obj, picks.PICKS)).values() for row in rows]
+            _print(noted == [name], "%s: %s remembers its pick by its name of now" % (what, obj.Name), (noted, name))
+        return sum(a != b for a, b in zip(before, after))
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def one_step_each(doc):
+    """What a long call of the AI does so that Stop works: doc.recompute() in pieces, here one step in each."""
+    from fission180 import picks
+
+    order, count = [], 0
+
+    def visit(obj):
+        if obj.Name not in order:
+            for other in obj.OutList:
+                visit(other)
+            order.append(obj.Name)
+
+    for obj in doc.Objects:
+        visit(obj)
+    with picks.one_recompute(doc):
+        for obj in map(doc.getObject, order):
+            if "Touched" in obj.State:
+                with picks.one_recompute(doc):  # (one in another: the outer one counts)
+                    doc.recompute([obj])
+                count += 1
+        doc.recompute()
+    _print(count > 4, "it was computed in pieces", count)
+    keeper = picks._keeper["observer"]
+    left = [keeper._numbered, keeper._renamed, keeper._before, keeper._were_lost, keeper._pending, keeper._whole]
+    _print(not any(left) and not picks._ONE, "nothing noted is left after the last piece", left)
+
+
 def main():
     from fission180 import doc_epoch, picks, timeline_ops
 
@@ -327,6 +437,18 @@ def main():
         thread_end()
     except Exception as exc:
         _print(False, "thread end: ran", repr(exc))
+
+    for what, compute, radius in (
+        ("in one go", lambda doc: doc.recompute(), 3.0),
+        ("in one go, the fillet fails", lambda doc: doc.recompute(), 40.0),
+        ("in pieces", one_step_each, 3.0),
+        ("in pieces, the fillet fails", one_step_each, 40.0),
+    ):
+        try:
+            moved = in_pieces(what, compute, radius)
+            _print(moved >= 2, "%s: the edit does number the picked elements anew" % what, moved)
+        except Exception as exc:
+            _print(False, "%s: ran" % what, repr(exc))
 
     def off(name):
         return lambda doc: timeline_ops.suppress(doc, [name])
