@@ -3,10 +3,11 @@
 window up (in_pieces_ui.py by proposed_operation._built_at_ok), and Stop leaves the dialog open.
 
 Home, a block 40 x 40, its top at z 40, and five plates of the same size under it, each with a copy beside it. A Hole in
-the middle of Home, All, a Revolve (a turned rod along the same line) and an Extrude (a round cut with a taper) go
+the middle of Home, All, a Revolve (a turned rod along the same line), an Extrude (a round cut with a taper), a Sweep
+(the same circle along a line, with a taper) and a Loft (from it to a bigger one, with an angle where it begins) go
 through all six.
 
-For each of the three, its dialog open and its preview there:
+For each of the first three, its dialog open and its preview there; Sweep A, C and E, Loft A, B and C:
   A  a value typed, OK at once: there are safe points before the steps (the cuts in the other bodies) and between them;
      the design is what one recompute makes of the value, each step computed once; one Undo takes it back
   B  Stop in the middle: the dialog is open and says so, some steps wait, nothing is computed by itself. Cancel: all is
@@ -65,6 +66,12 @@ def new_design():
     round_one = home.newObject("Sketcher::SketchObject", "Round")
     round_one.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 4.0), False)
     round_one.Placement = App.Placement(V(0, 0, 45), App.Rotation())
+    wider = home.newObject("Sketcher::SketchObject", "Wider")
+    wider.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 6.0), False)
+    wider.Placement = App.Placement(V(0, 0, -135), App.Rotation())
+    line = home.newObject("Sketcher::SketchObject", "Line")
+    line.addGeometry(Part.LineSegment(V(0, 45, 0), V(0, -135, 0)), False)
+    line.Placement = App.Placement(V(0, 0, 0), App.Rotation(V(1, 0, 0), 90))
     doc().recompute()
     Gui.ActiveDocument.ActiveView.setActiveObject("pdbody", home)
     h.fit()
@@ -139,7 +146,7 @@ def in_one():
     return states()
 
 
-# -- the three dialogs --------------------------------------------------------------------------------
+# -- the five dialogs ---------------------------------------------------------------------------------
 class Hole:
     name, first, value, another, field = "Hole", "5", "9", "7", "diameter"
 
@@ -169,8 +176,7 @@ class Revolve:
             edge = next(i for i, g in lines if abs(g.StartPoint.x) + abs(g.EndPoint.x) < 1e-6)
             Gui.Selection.clearSelection()
             Gui.Selection.addSelection(doc().Name, "Sketch", "Edge%d" % edge)
-        p.operation.setCurrentIndex(p.operation.findData("cut"))
-        p.operation.activated.emit(p.operation.currentIndex())
+        cut_it(p)
 
 
 class Extrude:
@@ -186,17 +192,54 @@ class Extrude:
         s["dialog"] = Distance()
         typed("-170")
         s["dialog"] = self
-        p.operation.setCurrentIndex(p.operation.findData("cut"))
-        p.operation.activated.emit(p.operation.currentIndex())
+        cut_it(p)
 
 
 class Distance:
     field = "distance"
 
 
+class Sweep:
+    name, first, value, another, field = "Sweep", "0.2", "0.5", "0.8", "taper"
+
+    def open(self):
+        Gui.Selection.clearSelection()
+        for name in ("Round", "Line"):
+            Gui.Selection.addSelection(doc().getObject(name))
+        Gui.runCommand("Fission180_Sweep")
+
+    def through_all(self):
+        cut_it(panel())
+
+
+class Loft:
+    name, first, value, another = "Loft", "2", "6", "4"
+
+    def open(self):
+        Gui.Selection.clearSelection()
+        for name in ("Round", "Wider"):
+            Gui.Selection.addSelection(doc().getObject(name))
+        Gui.runCommand("Fission180_Loft")
+
+    def through_all(self):
+        row = panel().ends["start"]
+        row["combo"].setCurrentIndex(row["combo"].findData("direction"))
+        row["combo"].activated.emit(row["combo"].currentIndex())
+        cut_it(panel())
+
+    def box(self, p):
+        return p.ends["start"]["angle"]
+
+
+def cut_it(p):
+    p.operation.setCurrentIndex(p.operation.findData("cut"))
+    p.operation.activated.emit(p.operation.currentIndex())
+
+
 # -- what a person does -----------------------------------------------------------------------------
 def typed(text):
-    w = getattr(panel(), panel_of().field).widget
+    dialog = panel_of()
+    w = (dialog.box(panel()) if hasattr(dialog, "box") else getattr(panel(), dialog.field)).widget
     w = w.findChild(QtWidgets.QLineEdit) or w
     w.setFocus()
     QtTest.QTest.keyClick(w, QtCore.Qt.Key_A, QtCore.Qt.ControlModifier)
@@ -241,7 +284,7 @@ def ctrl_z(dialog):
 
 
 # -- the steps of the scenario ------------------------------------------------------------------------
-def steps(dialog):
+def steps(dialog, rounds="ABCDEF"):
     letter = dialog.name + " "
 
     def opened():
@@ -255,7 +298,8 @@ def steps(dialog):
 
     def preview_there():
         h.caught_up(panel())
-        h.check(letter + "the preview goes through all six", all(faces > 6 for faces, _size in design()), design())
+        s["preview"] = now = design()
+        h.check(letter + "the preview goes through all six", all(faces > 6 for faces, _size in now), now)
 
     def a():
         ok_at_once(dialog.value)
@@ -266,6 +310,8 @@ def steps(dialog):
         h.check(letter + "A stops before the steps and between them", 3 <= before < len(s["points"]), s["points"])
         h.check(letter + "A the small window is there", s["points"] and s["points"][-1][2], s["points"][-1:])
         s["made"] = design()
+        same = [one == other for one, other in zip(s["made"], s["preview"])]
+        h.check(letter + "A with the value typed last", not any(same), (s["made"], s["preview"]))
         wrong = [obj.Name for obj in doc().Objects if not obj.isValid()]
         h.check(letter + "A nothing waits, nothing is in error", not waiting() and not wrong, (waiting(), wrong))
         for obj in doc().Objects:
@@ -355,14 +401,15 @@ def steps(dialog):
         h.check(letter + "F the plate is alone again", states()[0] == [], states()[0])
 
     begin = [opened, all_of_them, preview_there]
-    return (
-        begin + [a, a_once, a_done, undone, as_before("A undone")]
-        + begin + [b, b_stopped, cancel, as_before("B cancelled")]
-        + begin + [b, b_stopped, c_ok, c_done, undone, as_before("C undone")]
-        + begin + [b, d_another, d_preview, d_done, undone, as_before("D undone")]
-        + begin + [e, as_before("E")]
-        + [fussy_there] + begin + [a, f_done, undone, f_undone]
-    )  # fmt: skip
+    each = {
+        "A": begin + [a, a_once, a_done, undone, as_before("A undone")],
+        "B": begin + [b, b_stopped, cancel, as_before("B cancelled")],
+        "C": begin + [b, b_stopped, c_ok, c_done, undone, as_before("C undone")],
+        "D": begin + [b, d_another, d_preview, d_done, undone, as_before("D undone")],
+        "E": begin + [e, as_before("E")],
+        "F": [fussy_there] + begin + [a, f_done, undone, f_undone],
+    }
+    return sum((each[one] for one in rounds), [])
 
 
 # -- G: few steps -----------------------------------------------------------------------------------------
@@ -394,6 +441,12 @@ def g_done():
 
 h.run(
     "ok_in_pieces",
-    [new_design] + steps(Hole()) + steps(Revolve()) + steps(Extrude()) + [alone, g_first, g_ok, g_done],
+    [new_design]
+    + steps(Hole())
+    + steps(Revolve())
+    + steps(Extrude())
+    + steps(Sweep(), "ACE")
+    + steps(Loft(), "ABC")
+    + [alone, g_first, g_ok, g_done],
     paced_by="state",
 )

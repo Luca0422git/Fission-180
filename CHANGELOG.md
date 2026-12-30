@@ -22,7 +22,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
 - **Opening a big design** is about a second quicker, and several processor cores read its shapes, so the window has less to do meanwhile. A design saved
   by an older version gets the second part once it was saved with a new one.
-- **Closing a design** no longer waits for drawing views that are still being worked out, and frees more of the memory the design used.
+- **Closing a design** no longer waits for drawing views that are still being worked out, and gives its memory back: opening and closing big designs one
+  after the other no longer makes the program grow.
 - **The first loose line or point in a sketch** no longer makes the steps built on it lose their edges: Finish Sketch was several times slower that once.
 - **Copying a large component** (Paste New, Duplicate) takes less than half the time.
 - **Paste New** no longer computes all copies again in some designs made with an older version.
@@ -88,8 +89,10 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Drawing views** no longer come out empty or with lines missing, when several are worked out at once or when the outline of one part is hard to find.
 - **Drawings** no longer show a gentle bend as a circle, and a radius on a round edge that is stored as a spline is right.
 - **The × of a design's tab** always closes the design. A click at the moment the tab's title changed, such as when the design was just saved, was lost.
-- **A chamfer, a fillet or a sketch on one copy of a pattern** stays on that copy when you change the pattern after opening the design. It could move to
-  another copy without a word.
+- **Later steps stay on their edges and faces when you change an early one.** After OK in the dialog of an early step, a later chamfer, fillet, sketch or
+  reference could move to another edge or face without a word. It could also happen after dragging the history marker back and forward, or behind a red step.
+- **A chamfer, a fillet or a sketch on one copy of a pattern** stays on that copy when you change the pattern: after opening the design, after Undo or
+  Cancel, and when you picked it again on another copy because the step was red. It could move to another copy without a word.
 - **A closed hollow inside a part** is no longer filled when a step merges the faces of the hollow's own walls. The step ended with an error, or the part
   came out too heavy.
 - **Split Body:** when what it was cut with is deleted or no longer reaches the body, all pieces stay as they were, and the step is red and says what to do.
