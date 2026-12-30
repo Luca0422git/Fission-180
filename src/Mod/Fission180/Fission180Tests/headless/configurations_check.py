@@ -1117,6 +1117,19 @@ def sketch_sizes_and_counts():
     near(body.Shape.Volume, 30000 - 5 * one, "the long plate")
     conf.activate(doc, first)
     near(body.Shape.Volume, 20000 - 3 * one, "and the first again")
+    # one copy left out: FreeCAD's own pattern cannot, another step takes its place and its columns
+    (off,) = conf.add_columns(doc, [conf.aspect_for(doc, "suppress", step)])
+    conf.set_cell(doc, other, off, True)
+    kind, now = pattern.read(step)
+    new = pattern.build(kind, dict(now, suppressed=[1]), step)
+    doc.recompute()
+    near(body.Shape.Volume, 20000 - 2 * one, "one copy left out")
+    objects = [c.get("object") for _theme, c in conf.core.places(conf.stored(doc))]
+    check(new.TypeId != "PartDesign::LinearPattern" and objects.count(new.Name) == 2, "its columns go along", objects)
+    conf.activate(doc, other)
+    near(body.Shape.Volume, 30000 - one, "the pattern switched off by its column")
+    conf.activate(doc, first)
+    near(body.Shape.Volume, 20000 - 2 * one, "and on again")
 
 
 def copies_and_circles():
