@@ -107,6 +107,7 @@
 // of the program (docs/fission180/core-patches.md #61)
 #include "KernelGuard.h"
 #include "KeptShape.h"
+#include "DraftedWalls.h"
 
 #include <App/ElementMap.h>
 #include <App/ElementNamingUtils.h>
@@ -4803,7 +4804,7 @@ TopoShape& TopoShape::makeElementDraft(
 
     std::vector<TopoShape> faces(_faces);
     bool done = true;
-    BRepOffsetAPI_DraftAngle mkDraft;
+    DraftedWalls mkDraft;  // FISSION180: core-patches.md #68
     do {
         if (faces.empty()) {
             FC_THROWM(Base::CADKernelError, "no faces can be used");
@@ -4830,6 +4831,10 @@ TopoShape& TopoShape::makeElementDraft(
             }
         }
     } while (retry && !done);
+
+    // FISSION180: where two round walls meet the program could stand still for good
+    // (docs/fission180/core-patches.md #68)
+    kernelCall([&] { mkDraft.tiltApart(neutralPlane); });
 
 #if OCC_VERSION_HEX >= 0x070600
     kernelCall([&] { mkDraft.Build(OCCTProgressIndicator::getAppIndicator().Start()); });
