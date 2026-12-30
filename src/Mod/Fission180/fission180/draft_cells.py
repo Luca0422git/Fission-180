@@ -139,6 +139,8 @@ def _beyond(surface, point):
 class _Flat:
     """A flat face to draft: its plane turned about the line where it meets the fixed plane."""
 
+    outward = True  # (what sides() calls out is out of the material)
+
     def __init__(self, face, origin, pull, tan_a):
         import Part
 
@@ -192,8 +194,8 @@ class _Round:
         if surface.TypeId == "Part::GeomCone":
             self.slope0 = math.tan(surface.SemiAngle) * math.copysign(1.0, axis.dot(pull))
         self.r0 = radial.Length - at * self.slope0
-        outward = 1.0 if normal.dot(radial) > 0 else -1.0
-        self.slope = -outward * tan_a
+        self.outward = normal.dot(radial) > 0  # (False: a hole's wall, the material is out of it)
+        self.slope = -tan_a if self.outward else tan_a
         start = surface.value(0.0, 0.0) - surface.Center
         self.seam = _unit(start - axis * start.dot(axis))
         if self.r0 <= SAME or min(self.r0 + h * self.slope for h in heights) <= 1e-6 * max(1.0, self.r0):
@@ -292,7 +294,8 @@ def _draft(shape, names, hinge, pull, angle):
         was, now = wall.faces(room)
         old.append(was)
         new.append(now)
-    rest = [_whole(surface, room) for surface in others.values()]
+    surfaces = list(others.values())
+    rest = [_whole(surface, room) for surface in surfaces]
     yield
     corner = App.Vector(room.XMin, room.YMin, room.ZMin)
     block = Part.makeBox(room.XLength, room.YLength, room.ZLength, corner)
@@ -320,15 +323,37 @@ def _draft(shape, names, hinge, pull, angle):
                 bounded[place].append((was, bound, piece))
         yield
 
+    def passed(point, place):
+        """True when other drafted faces than that of `place` have gone over `point`, a place where the part was bounded
+        or a drafted face now is: it is in the middle of what they added, or of what they took away. (Not to be asked
+        where a face only goes on past its old end: a sloping floor bounds what a wall that moved back leaves free.)"""
+        ways = set()  # (True: a face that moved outward, False: one that moved back into the part)
+        for i, wall in enumerate(wall_at):
+            before, after = wall.sides(point)
+            if i == place or before == after:
+                continue
+            start = wall.back(point)
+            # (a face next to it that lies between ends its way: a bar's round wall, beside the step the bar goes into)
+            ends = (surfaces[j - len(wall_at)] for j in beside[i] if j >= len(wall_at) and j != place)
+            if any(_beyond(s, start) != _beyond(s, point) for s in ends):
+                continue
+            if any(_within(f, start) for f in those[keys[i]]):
+                ways.add(before == wall.outward)
+        # (one that moves back bounds what another one adds beside it: a groove in a cone, both tilted)
+        if place < len(old):
+            return ways == {wall_at[place].sides(point)[0] == wall_at[place].outward}
+        return len(ways) == 1
+
     def bounds(face):
         """Whether `face`, a piece between two rooms, bounds the drafted part (None: not clear)."""
         said = False
         for place, before, point, was, now in pieces.all(face):
             if before:
                 continue
-            if place >= len(old) and was == now:
-                one = next(bound for _was, bound, piece in bounded[place] if piece.isSame(face))
-            else:
+            one = place < len(old) or next(b for _was, b, piece in bounded[place] if piece.isSame(face))
+            if one and passed(point, place):
+                continue
+            if place < len(old) or was != now:
                 if place < len(old):
                     point = wall_at[place].back(point)
                 one = _like(bounded[place], now, point)
@@ -417,6 +442,16 @@ def _draft(shape, names, hinge, pull, angle):
     return out
 
 
+def _within(face, point):
+    """True when `point` lies on `face`, clear of its edges."""
+    import Part
+
+    vertex = Part.Vertex(point)
+    if face.distToShape(vertex)[0] > 1e-6:
+        return False
+    return all(edge.distToShape(vertex)[0] > 1e-6 for edge in face.Edges)
+
+
 def _joined(cells):
     """`cells`, each group of neighbours as one solid: its outer faces (many small tools make a boolean
     slow: 43 of them took 5.5 s, joined 0.7 + 1.5 s). A group that does not close stays as it is."""
@@ -482,6 +517,59 @@ def vanished(shape, out, names):
     left = known(out.Faces)
     free = sum(1 for f in out.Faces if not known([f]))
     return bool(stay - left) or len(left - stay) + free < len(known(drafted))
+
+
+def crossing(out, pull, angle):
+    """Two faces of `out`, a draft of faces by `angle` along `pull`, that run through each other (None: there are
+    none): a drafted wall that has reached a face it has no corner with. OpenCASCADE moves each face for itself and
+    does not see it. Two bosses drafted until they met counted as valid, with what they share counted twice in the
+    volume (2026-12-30)."""
+    import numpy as np
+
+    from . import shape_checks
+
+    pull, lean = _unit(pull), abs(math.radians(angle))
+    boxes = shape_checks.face_boxes(out)
+    walls = []
+    for i, (face, _box) in enumerate(boxes):
+        surface = face.Surface
+        if surface.TypeId == "Part::GeomPlane":
+            off = math.asin(min(1.0, abs(_unit(surface.Axis).dot(pull))))
+        elif surface.TypeId == "Part::GeomCone" and abs(_unit(surface.Axis).dot(pull)) > PARALLEL:
+            off = abs(surface.SemiAngle)
+        else:
+            continue
+        if abs(off - lean) < 1e-6:
+            walls.append(i)
+    if not walls:
+        return None
+    low = np.array([(b.XMin, b.YMin, b.ZMin) for _face, b in boxes])
+    high = np.array([(b.XMax, b.YMax, b.ZMax) for _face, b in boxes])
+    corners = {}  # {place of a face: {hashCode: its corners with it}}
+
+    def meet(i, j):
+        """True when the faces i and j have a corner in common."""
+        for k in (i, j):
+            if k not in corners:
+                corners[k] = {}
+                for v in boxes[k][0].Vertexes:
+                    corners[k].setdefault(v.hashCode(), []).append(v)
+        few, many = sorted((corners[i], corners[j]), key=len)
+        return any(a.isSame(b) for code, those in few.items() for a in those for b in many.get(code, ()))
+
+    seen = set()
+    for i in walls:
+        wall = boxes[i][0]
+        room = wall.copy(False).BoundBox  # (the box of a face with triangles can be too small)
+        room.enlarge(0.02 * room.DiagonalLength + 1e-3)
+        near = (low <= (room.XMax, room.YMax, room.ZMax)) & (high >= (room.XMin, room.YMin, room.ZMin))
+        for j in np.nonzero(near.all(axis=1))[0].tolist():
+            if j == i or (j, i) in seen:
+                continue
+            seen.add((i, j))
+            if not meet(i, j) and wall.distToShape(boxes[j][0])[0] < SAME:
+                return wall, boxes[j][0]
+    return None
 
 
 def ledge(shape, out, names):
