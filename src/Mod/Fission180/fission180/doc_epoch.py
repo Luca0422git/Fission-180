@@ -121,7 +121,10 @@ def _new_or_closed(doc=None, *_args):
 
 def _closed(doc=None, *_args):
     _new_or_closed(doc)
+    from . import ahead
+
     turns.closed(getattr(doc, "Name", None))
+    ahead.closed(getattr(doc, "Name", None))
 
 
 def _undone(*_args):

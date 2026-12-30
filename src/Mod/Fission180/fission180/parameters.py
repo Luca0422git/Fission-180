@@ -1745,6 +1745,7 @@ def dimension_entries(doc, features=True):
 
         rows = feature_rows(doc)
         names, _new = model_names.names(doc, rows, all_names)
+        _LISTED.get(doc.Name, {}).update(names=names, sketch_names=all_names)
         for row in rows:
             name = names.get((row["object"], row["path"]))
             spelled = _spelled(doc, row)
@@ -2062,29 +2063,34 @@ def model_parameters(doc):
     column shows (the formula, or the value in the design's units)."""
     # the sketch dimensions' names are worked out once for the whole list (each formula that
     # names one asks for them again: _name_reference)
-    entries = _ENTRIES[doc.Name] = dimension_entries(doc)
+    _LISTED[doc.Name] = {"rows": {}}
     try:
+        entries = _ENTRIES[doc.Name] = dimension_entries(doc)
         return _model_parameters(doc, entries)
     finally:
         _ENTRIES.pop(doc.Name, None)
+        _LISTED.pop(doc.Name, None)
 
 
 _ENTRIES = {}  # design name: its dimension_entries, while model_parameters lists it
+# design name: what was read of it, while model_parameters lists it: "rows" {object: its rows, the formulas as FreeCAD
+# holds them}, "names" (model_names.names) and "sketch_names" (sketch_dimension_names.doc_names)
+_LISTED = {}
 
 
 def _model_parameters(doc, entries):
     rows = []
     stars = set(favorites(doc))
     length_unit = design_unit(doc)
-    all_names = None
+    all_names = _LISTED[doc.Name].get("sketch_names")
     shown_names = {(e["sketch"], e["index"]): e["shown"] for e in entries if e["sketch"]}
     step_names = {(e["object"], e["path"]): e["shown"] for e in entries if not e["sketch"]}
-    step_names_raw = None
+    step_names_raw = _LISTED[doc.Name].get("names")
     # (the groups keep the objects' labels: scenarios and scripts find them by it)
     for obj in doc.Objects:
-        expressions = expressions_of(obj)
         found = []
         if obj.TypeId == "Sketcher::SketchObject":
+            expressions = expressions_of(obj)
             from . import sketch_dimension_names
 
             # (each dimension's name kept with the sketch: d6 stays d6 when d5 is deleted; a
@@ -2115,7 +2121,7 @@ def _model_parameters(doc, entries):
                 row["leftward"] = constraint.Type in SIGNED + ("Angle",) and quantity.Value < 0
                 found.append(row)
         else:
-            found = _object_rows(obj, expressions)
+            found = _shown_rows(doc, obj)
             for row in found:
                 key = (row["object"], row["path"])
                 name = step_names.get(key)
@@ -2156,6 +2162,8 @@ DIMENSION_WORDS = {
 def _object_rows(obj, expressions, raw=False):
     """The model parameter rows of a step that is no sketch (its sizes). `raw`: formulas as
     FreeCAD holds them (not shown the person's way: quicker, for the names alone)."""
+    if obj.TypeId in _ORIGINS:
+        return []
     if _is_construction(obj):
         return _construction_rows(obj, raw)
     if getattr(obj, "Fission180Type", "") == "Coil":
@@ -2183,6 +2191,30 @@ def _object_rows(obj, expressions, raw=False):
     ]
 
 
+# (each part and body has eight of them, most of the objects of a big design. CONSTRUCT's own are PartDesign::Plane ...)
+_ORIGINS = {"App::Origin", "App::Plane", "App::Line", "App::Point"}
+
+
+def _raw_rows(obj):
+    """_object_rows with the formulas as FreeCAD holds them: made once for a whole list of model_parameters."""
+    listed = _LISTED.get(obj.Document.Name)
+    if listed is None:
+        return _object_rows(obj, expressions_of(obj), raw=True)
+    kept = listed["rows"]
+    if obj.Name not in kept:
+        kept[obj.Name] = _object_rows(obj, expressions_of(obj), raw=True)
+    return [dict(row) for row in kept[obj.Name]]
+
+
+def _shown_rows(doc, obj):
+    """_object_rows with the formulas as a person writes them."""
+    rows = _raw_rows(obj)
+    for row in rows:
+        if not row["path"].startswith((primitive_sizes.PATH, COIL_PATH)):  # (those keep them the person's way)
+            row["expression"] = core.from_freecad(row["expression"], row["object"])
+    return rows
+
+
 def _pattern_sizes(obj):
     """pattern_sizes when `obj` is a pattern whose sizes go through it, else None."""
     if not getattr(obj, "Fission180Type", ""):
@@ -2204,7 +2236,7 @@ def feature_rows(doc, objs=None):
         if obj.TypeId == "Sketcher::SketchObject":
             continue
         try:
-            found = _object_rows(obj, expressions_of(obj), raw=True)
+            found = _raw_rows(obj)
         except Exception:
             continue
         for row in found:
@@ -2365,7 +2397,7 @@ def _is_construction(obj):
     try:
         from . import construct
 
-        return construct.PROP_KEY in obj.PropertiesList
+        return getattr(obj, construct.PROP_KEY, None) is not None
     except Exception:
         return False
 
