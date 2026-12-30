@@ -27,7 +27,7 @@ Never raises from keep_all / watch; rename() raises ParameterError with the reas
 
 import contextlib
 
-from . import change_log
+from . import change_log, doc_opened
 from . import sketch_dimension_names as sdn
 
 PROP = sdn.PROP
@@ -142,14 +142,29 @@ def ahead(doc):
             _LOOKED.forget(doc.Name, [o.Name for o in due])
 
 
+_WAITING = set()  # designs just opened whose names are not looked through yet
+
+
+def _on_the_screen(doc):
+    if doc.Name in _WAITING:
+        keep_all(doc)
+
+
 def keep_all(doc, opening=False):
     """Keep the names of every sketch dimension and step size that has none kept yet (see
     the module's text). `opening`: the design was just opened: a sketch never kept keeps the
-    names it showed (sketch_dimension_names). The design is not marked as changed by it.
+    names it showed (sketch_dimension_names). It is done once the design is on the screen then, or when
+    somebody asks for it before that. The design is not marked as changed by it.
     Returns how many objects were written. Never raises."""
     try:
         if doc.Name in HOLD:
             return 0
+        if opening and doc_opened.to_come(doc):
+            _WAITING.add(doc.Name)
+            doc_opened.on_shown(_on_the_screen)
+            return 0
+        opening = opening or doc.Name in _WAITING
+        _WAITING.discard(doc.Name)
         gdoc = sdn._gui_doc(doc)
         was = bool(gdoc.Modified) if gdoc is not None else True
         written = 0
