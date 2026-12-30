@@ -510,7 +510,10 @@ def _lay(obj, body, home):
     there = stood.place_of(home).toMatrix()
     obj.Frame = here.multiply(there)
     if isinstance(obj.Proxy, modify_bodies.ScaleCopyFollower):
-        obj.Carried = here.multiply(instances.carried(body).multiply(there))
+        with stood.of(None):  # (what the copy repeats goes with its original wherever that is moved)
+            here = stood.place_of(body).inverse().toMatrix()
+            there = stood.place_of(home).toMatrix()
+            obj.Carried = here.multiply(instances.carried(body).multiply(there))
     obj.FrameSet = True
 
 
@@ -536,6 +539,7 @@ def sync_bodies(lead, others):
         kinds[body.Name] = (
             modify_bodies.ScaleCopyFollower if copy else modify_bodies.ScaleFollower
         )
+    places = stood.known(lead)
     for obj in modify_bodies.followers_of(lead):
         body = owner_body(obj)
         if body is None or type(obj.Proxy) is not kinds.get(body.Name):
@@ -546,7 +550,9 @@ def sync_bodies(lead, others):
         obj = modify_bodies.follower_in(lead, body)
         if obj is None:
             obj = modify_bodies.add(body, lead, kind, "Scale")
-            _lay(obj, body, home)
+            stood.enter(obj, places)
+            with stood.of(obj):
+                _lay(obj, body, home)
         found.append(obj)
     return found
 

@@ -134,6 +134,10 @@ def _idle(doc=None, timeout=IDLE_TIMEOUT_S):
     draws at once: nothing to wait for."""
     if not App.GuiUp:
         return True
+    from ... import drawing_late
+
+    if doc is not None:
+        drawing_late.ready(doc)  # (sheets behind the design are not drawn at each of its changes)
     try:
         from PySide import QtCore, QtWidgets
     except Exception:
@@ -156,20 +160,21 @@ def _settle(doc):
     block's scale, parts lists, centre marks, annotations on their edges) is brought up to
     date as the dialogs' OK does (drawing_ui.refresh_drawings), and projected views stay on
     their parents' lines."""
-    from ... import drawing
+    from ... import drawing, drawing_late
 
-    waiting = drawing.waiting_views(doc)
-    doc.recompute()
-    _idle(doc)
-    drawing.just_drawn(waiting)
-    for page in drawing.all_pages(doc):
-        try:
-            drawing.refresh(page)
-            drawing.keep_aligned(page)
-        except Exception as exc:
-            warn("AI drawing refresh %s: %s" % (page.Label, exc))
-    doc.recompute()
-    _idle(doc)
+    with drawing_late.awake(doc):
+        waiting = drawing.waiting_views(doc)
+        doc.recompute()
+        _idle(doc)
+        drawing.just_drawn(waiting)
+        for page in drawing.all_pages(doc):
+            try:
+                drawing.refresh(page)
+                drawing.keep_aligned(page)
+            except Exception as exc:
+                warn("AI drawing refresh %s: %s" % (page.Label, exc))
+        doc.recompute()
+        _idle(doc)
 
 
 def _fresh(doc):
@@ -178,6 +183,7 @@ def _fresh(doc):
     did (an exported DXF had the deleted part in its parts list, and a hole's old centre mark)."""
     from ... import drawing
 
+    _idle(doc)
     try:
         if App.GuiUp and drawing.all_pages(doc):
             from ... import drawing_track
@@ -205,7 +211,7 @@ def _looks(doc):
 def _change(ctx, fn, doc=None):
     """fn() as one undo step (ctx.change), TechDraw idle before and after, everything that
     follows the views refreshed inside the step. DrawingError -> a plain refusal."""
-    from ... import drawing, drawing_sheets
+    from ... import drawing, drawing_late, drawing_sheets
 
     doc = doc or ctx.need_doc()
     _idle(doc)
@@ -218,8 +224,9 @@ def _change(ctx, fn, doc=None):
         _settle(doc)
         return value
 
-    value = ctx.change(work)
-    _idle(doc)
+    with drawing_late.awake(doc):
+        value = ctx.change(work)
+        _idle(doc)
     _looks(doc)
     return value
 

@@ -421,6 +421,50 @@ def wrong_settings(doc):
 
 
 @case
+def on_their_own_mesh(doc):
+    """What is drawn stands on the mesh of its own solve: also after two solves of which only the last is
+    looked at, and in a new design with the name of one that was closed (2026-12-30: FreeCAD gives a mesh the
+    name of one that is gone, and the old one's places were drawn with the new values)."""
+    from fission180 import simulation_results as results_data
+
+    def pulled(doc, length):
+        part = body(doc, Part.makeBox(length, 10, 10))
+        study = study_of(doc, "static_stress", [part], 5)
+        hold(study, on(part, "x", 0))
+        push(study, on(part, "x", length), 1000.0, (1, 0, 0))
+        solve(study)
+        return study
+
+    def drawn(study, what, length):
+        data, own = results_data.data(study), sim.results(study)
+        try:
+            there = len(data.values("von_mises"))
+        except sim.SimulationError as exc:
+            there = str(exc)
+        if (there, round(float(data.points[:, 0].max()), 6)) != (len(own.node_ids), length):
+            bad("%s: %s places up to x = %g, not %d up to %g" % (what, there, data.points[:, 0].max(), len(own.node_ids), length))
+        return data
+
+    study = pulled(doc, 20.0)
+    first, name = drawn(study, "solved once", 20.0), sim.results(study).result.Mesh.Name
+    for size in (4.0, 3.0, 2.5):
+        sim.set_settings(study, {"mesh": {"size_mm": size}})
+        solve(study)
+        if size < 4.0 and sim.results(study).result.Mesh.Name == name:
+            break
+    else:
+        bad("no mesh with the name of an earlier one: this check says nothing")
+    drawn(study, "solved twice, looked at once", 20.0)
+    if results_data.ResultData(study, like=results_data.data(study)).points is not results_data.data(study).points:
+        bad("two results of one solve do not share their mesh")
+    called = doc.Name
+    App.closeDocument(called)
+    doc = App.newDocument(called)
+    drawn(pulled(doc, 30.0), "a design with the name of a closed one", 30.0)
+    del first
+
+
+@case
 def they_live(doc):
     """Undo, clone, out of date, save and reopen, the report, of each of the four."""
     from fission180 import simulation_results as results_data

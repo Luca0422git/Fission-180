@@ -39,13 +39,16 @@ class StoodChecks(unittest.TestCase):
         self._run("follows marker undo", 333)
 
     def test_the_dialog(self):
-        self._run("button again edited went_off meanwhile", 607)
+        self._run("button again edited went_off meanwhile", 603)
 
     def test_saved_and_copied(self):
         self._run("saved copies of_7_1_1 other_design deleted", 541)
 
     def test_copied_into_another_design(self):
         self._run("pasted_over", 156)
+
+    def test_a_body_is_added_to_a_step(self):
+        self._run("added", 708)
 
 
 if __name__ == "__main__":

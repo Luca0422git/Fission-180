@@ -22,6 +22,8 @@ Each design is built twice; in the one nothing moves. The step has to come out t
   edited     the bodies a step goes through are asked anew (its dialog, another value) with the part out of its way
   again      a step built again with the values it has (OK in its dialog)
   of_7_1_1, other_design  copies pasted by 0.1.0-beta.7.1.1; steps with a note copied into another design
+  added      a body added to a step after a part was moved, or put in the place of another one: as if it had been in
+             the step from the start; the same for a step that is replaced by one of another kind
   deleted    a Combine keeps the shape of a tool body that is deleted, wherever its own part stands by then
 
 Prints "stood ok|BAD <what>", then "stood done <n>"."""
@@ -1117,7 +1119,9 @@ def button():
         was = w.look()
         w.move(BY, turn, getattr(w, part))
         step = lead_of(w)
-        check(step is not None, "%s: has a note once the part moved" % kind)
+        # (a Shell takes its own faces and the thickness: nothing of where another part stands, nothing to ask about)
+        nothing = kind == "a Shell of both"
+        check((step is None) == nothing, "%s: has a note once the part moved: %s" % (kind, not nothing))
         if step is None:
             w.close()
             continue
@@ -1577,14 +1581,295 @@ def deleted():
         w.close()
 
 
+def _cut_through(own):
+    """An Extrude that cuts, drawn in the Block. own: it cuts the Block too; else it is the first other body's step."""
+
+    def make(w, others, own=own, **more):
+        from fission180 import extrude
+
+        cut = [w.block] * own + others
+        if w.step is not None:
+            areas, options = extrude.read(w.step)
+            w.step = extrude.update(w.step, areas, dict(options, bodies=cut, **more)) or w.step
+            return
+        area = [(_sketch(w.block, "XY_Plane", 0, (6, 7, 6)), "InternalFace1")]
+        w.step = extrude.make(w.block, area, {"operation": "cut", "distance": 60.0, "bodies": cut, **more}, "Cut")
+
+    return make
+
+
+def _turned_through(w, others):
+    from fission180 import revolve
+
+    options = {"operation": "cut", "angle": 40.0, "bodies": [w.block] + others}
+    if w.step is not None:
+        w.step = revolve.update(w.step, options=options) or w.step
+        return
+    area = [(_sketch(w.block, "XZ_Plane", 0, (16, -5, 60)), "InternalFace1")]
+    w.step = revolve.make(area, (_origin(w.block, "Z_Axis"), ""), options)
+
+
+def _cut_repeated(w, others, **more):
+    from fission180 import extrude, pattern
+
+    if w.step is None:
+        _cut_through(True)(w, others)
+        w.cut = w.step
+        w.doc.recompute()
+        direction = _origin(w.block, "X_Axis"), ""
+        options = {"pattern_type": "features", "objects": [(w.cut, "")], "direction": direction, "quantity": 2}
+        w.step = pattern.build("rectangular", dict(options, distance=7.0, distribution="spacing", **more))
+        return
+    areas, options = extrude.read(w.cut)
+    w.cut = extrude.update(w.cut, areas, dict(options, bodies=[w.block] + others)) or w.cut
+    w.doc.recompute()
+    kind, options = pattern.read(w.step)
+    w.step = pattern.build(kind, dict(options, **more), w.step)
+
+
+def _box_through(w, others, own=True):
+    from fission180 import primitives
+
+    cut = [w.block] * own + others
+    if w.step is not None:
+        w.step = primitives.update(w.step, options={"bodies": cut}) or w.step
+        return
+    size = {"x": 9, "y": 10, "length": 5, "width": 6, "height": 60, "operation": "cut", "bodies": cut}
+    w.step = primitives.make("box", (_origin(w.block, "XY_Plane"), ""), size)
+
+
+def _hole_through(w, others):
+    from fission180 import hole, hole_bodies
+
+    if w.step is None:
+        box = w.block.Group[0]
+        below = _face(box, lambda c: -c.z)
+        w.step = hole.make_single(w.block, box, below, V(9, 10, 0), {"extent": "all", "diameter": 4.0})
+        w.doc.recompute()
+    hole_bodies.cut(w.step, [w.block] + others)
+
+
+def _scale_all(w, others):
+    from fission180 import scale
+
+    if w.step is None:
+        base = w.block.Group[0]
+        w.step = scale.make(w.block, base, (base, "Vertex1"), {"uniform": True, "factor": 2.0})
+    scale.sync_bodies(w.step, others)
+
+
+def _mirror_all(whose):
+    """A Mirror that joins each body with its image, across a plane of the part `whose`."""
+
+    def make(w, others):
+        from fission180 import pattern
+
+        objects = [(body, "") for body in [w.block] + others]
+        if w.step is not None:
+            w.step = pattern.build("mirror", dict(pattern.read(w.step)[1], objects=objects), w.step)
+            return
+        plane = _origin(getattr(w, whose), "YZ_Plane"), ""
+        w.step = pattern.build(
+            "mirror", {"pattern_type": "bodies", "operation": "join", "objects": objects, "plane": plane})
+
+    return make  # fmt: skip
+
+
+def _draft_all(w, others):
+    from fission180 import drafting, modify_bodies
+
+    def wall(body):
+        return [_face(body.Group[0], lambda c: c.x)]
+
+    if w.step is None:
+        base = w.block.Group[0]
+        plane = _plane(w.lid, "XY_Plane", 3), ""
+        w.step = drafting.make(w.block, base, plane, wall(w.block), {"angle": 8.0})
+        w.doc.recompute()
+    members = [(body, wall(body)) for body in others]
+    modify_bodies.sync(w.step, members, modify_bodies.DraftFollower, "Draft")
+
+
+def _shell_all(w, others):
+    from fission180 import modify_bodies, shelling
+
+    def top(body):
+        return [_face(body.Group[0], lambda c: c.z)]
+
+    if w.step is None:
+        w.step = shelling.make(w.block, w.block.Group[0], top(w.block), {"inside": 1.0})
+        w.doc.recompute()
+    modify_bodies.sync(w.step, [(body, top(body)) for body in others], modify_bodies.ShellFollower, "Shell")
+
+
+ADDED = {
+    "a cut": _cut_through(True), "a cut of other parts": _cut_through(False), "a repeated cut": _cut_repeated,
+    "a Box that cuts": _box_through, "a Hole": _hole_through, "a Revolve that cuts": _turned_through,
+    "a Scale of both": _scale_all, "a Scale with a linked copy": _scale_all,
+    "a Mirror by a plane": _mirror_all("block"), "a Mirror by the other part's plane": _mirror_all("lid"),
+    "a Draft by a component's plane": _draft_all, "a Shell": _shell_all,
+}  # fmt: skip
+ALL, OWN = {"own": True}, {"own": False}
+CHANGED = {  # a step edited so that another one takes its place: (how it is made, what it is first, then)
+    "a cut that leaves its own body out": (_cut_through(True), ALL, OWN),
+    "a Box that leaves its own body out": (_box_through, ALL, OWN),
+    "a cut of other parts made a thin one": (_cut_through(False), {}, {"thin": True, "thickness": 1.0}),
+    "a repeated cut with one left out": (_cut_repeated, {"quantity": 3}, {"quantity": 3, "suppressed": [1]}),
+}  # fmt: skip
+
+
+class _Three(World):
+    """Block, Plate over it and Extra over that, one in a component each, or Extra in the Plate's; or Extra a linked
+    copy of the Block."""
+
+    def __init__(self, make, beside, first, copied=False, **more):
+        from fission180 import components, instances
+
+        def third(w):
+            w.block.Group[0].Height, w.plate.Group[0].Height = 10, 6
+            w.plate.Placement.Base = V(0, 0, 14)
+            if copied:
+                w.doc.recompute()
+                w.third = instances.make_instance(w.holder, placement=App.Placement(V(0, 40, 0), App.Rotation()))
+                w.extra = components.bodies_in(w.doc, w.third)[0]
+            else:
+                w.third = w.lid if beside else components.new_component(w.doc, "Third")
+                w.extra = w._box(w.third, "Extra", (20, 20, 7), (1, 1, 24))
+            w.doc.recompute()
+
+        self.make = make
+        KINDS["three"] = lambda w: None
+        try:
+            super().__init__("three", before=third)
+        finally:
+            del KINDS["three"]
+        self.of(first, **more)
+        self.late = self._box(self.lid, "Late", (3, 3, 3), (60, 0, 0)).Group[0]
+        self.compute()
+
+    def of(self, names, **more):
+        """The step is made, or edited, to go through the Block and these."""
+        self.make(self, [getattr(self, name) for name in names], **more)
+        self.compute()
+
+    def in_its_place(self):
+        """The step comes before what was made after it in the timeline."""
+        from fission180 import timeline_ops
+
+        order = timeline_ops.step_order(self.doc)
+        return order.index(self.step.Name) < order.index(self.late.Name)
+
+    def looks(self):
+        found = []
+        for body in (self.block, self.plate, self.extra):
+            self.watched = body
+            found.append(self.look())
+        return found
+
+
+def _into_a_new_body(what, make):
+    """A cut edited to New Body after a part was moved: the body is made where its sketch or plane is now, whichever
+    component is the active one."""
+    from fission180 import bodies, components, extrude, primitives
+
+    def middle(moved, active):
+        w = _Three(make, False, ["plate", "extra"])
+        if moved:
+            w.move((2, 1, 0.5), 6, getattr(w, moved))
+            w.compute()
+        home, found = components.new_home, []
+        if active:  # (without a window nothing is active)
+            components.new_home = lambda doc, picked=None: {"lid": w.lid, "third": w.third}.get(active)
+        try:
+            if extrude.is_extrude(w.step):
+                areas, options = extrude.read(w.step)
+                w.step = extrude.update(w.step, areas, dict(options, operation="new_body", bodies=None))
+            else:
+                w.step = primitives.update(w.step, options={"operation": "new_body", "bodies": None})
+        finally:
+            components.new_home = home
+        for again in (False, True):
+            w.compute(all_of_it=again)
+            center = bodies.global_shape(w.step).CenterOfMass
+            seen = w.block.getGlobalPlacement().inverse().multVec(center)
+            found.append([round(value, 4) + 0.0 for value in seen])
+        w.close()
+        return found
+
+    wanted = middle(None, None)
+    for active in (None, "design", "third", "lid"):
+        for moved in ("holder", "lid"):
+            seen = middle(moved, active)
+            words = "%s made a new body in %s, %s moved" % (what, active or "its component", moved)
+            check(seen == wanted, words, (wanted, seen))
+
+
+def _as_from_the_start(what, make, beside, moved, lists, copied=False):
+    """What the edits make of a step whose part was moved is what the last of them makes from the start. `lists`:
+    [(the bodies, what else the step is)], as it is made, then the edits."""
+    from fission180 import stood
+
+    looks = []
+    for steps in (lists[-1:], lists):
+        w = _Three(make, beside, steps[0][0], copied, **steps[0][1])
+        w.move((2, 1, 0.5), 6, getattr(w, moved))
+        w.compute()
+        for names, more in steps[1:]:
+            w.of(names, **more)
+        looks.append(w.looks())
+        w.compute(all_of_it=True)
+        looks.append(w.looks())
+        broken, asked = w.broken(), [part.Label for part in stood.moved_parts(w.step)]
+        placed = w.in_its_place()
+        w.close()
+    check(looks[1] == looks[0], "%s: made so and moved" % what, (looks[0], looks[1]))
+    check(looks[2] == looks[0], "... edited to that", (looks[0], looks[2]))
+    check(looks[3] == looks[2] and not broken and placed, "... and stays", (looks[2], looks[3], broken, placed))
+    # (a Shell takes its own faces and the thickness: nothing of where another part stands)
+    check(len(asked) <= (0 if what.startswith("a Shell") else 1), "... asked about", asked)
+    return looks[0]
+
+
+def added():
+    both = ["plate", "extra"]
+    ways = {
+        "a body added": (["plate"], both),
+        "one put in place of another": (["plate"], ["extra"]),
+        "one taken away and added again": (both, ["plate"], both),
+    }
+    for kind, make in ADDED.items():
+        copied = kind.endswith("copy")
+        for beside in (False, True)[: 1 if copied else 2]:
+            if ONLY and kind not in ONLY:
+                continue
+            still = _Three(make, beside, both, copied).looks()
+            for moved in ("holder", "lid"):
+                for way, lists in ways.items():
+                    along = ", with the added body" * (beside and moved == "lid")
+                    what = "%s, %s%s moved, %s" % (kind, moved, along, way)
+                    look = _as_from_the_start(what, make, beside, moved, [(names, {}) for names in lists], copied)
+                    if lists[-1] == both:
+                        check(look == still, "... as before the move", (still, look))
+    for kind, (make, first, then) in CHANGED.items():
+        for moved in ("holder", "lid"):
+            if ONLY and kind not in ONLY:
+                continue
+            still = _Three(make, False, both, **then).looks()
+            look = _as_from_the_start("%s, %s moved" % (kind, moved), make, False, moved, [(both, first), (both, then)])
+            check(look == still, "... as before the move", (still, look))
+    for kind in ("a cut", "a cut of other parts", "a Box that cuts"):
+        if not ONLY or kind in ONLY:
+            _into_a_new_body(kind, ADDED[kind])
+
+
 PARTS = (
     "stays follows marker button undo saved copies edited again of_7_1_1 other_design pasted_over deleted meanwhile"
-    " went_off"
+    " went_off added"
 ).split()
 
 
 def main(*only):
-    ONLY[:] = [name for name in only if name in KINDS]
+    ONLY[:] = [name for name in only if name in KINDS or name in ADDED or name in CHANGED]
     for part in [name for name in only if name in PARTS] or PARTS:
         try:
             globals()[part]()

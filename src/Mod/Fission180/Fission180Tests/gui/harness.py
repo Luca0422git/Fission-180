@@ -1015,7 +1015,7 @@ def _panels_behind():
         # A drawing's section switches off its lines beyond its depth (and a cut hole's
         # seam) once TechDraw has drawn them, on a look 1.5, 3, 6 and 12 s after a change:
         # until then it shows TechDraw's lines (drawing2_sections E, CI trial #312).
-        from fission180 import drawing, drawing_depth
+        from fission180 import drawing, drawing_depth, drawing_late
 
         for doc in App.listDocuments().values():
             for obj in doc.Objects:
@@ -1023,6 +1023,8 @@ def _panels_behind():
                     continue  # (a break-out section follows its own way, drawing_breakout)
                 if not drawing_depth._sources(obj):
                     continue
+                if drawing_late.waiting(drawing.page_of(obj)):
+                    continue  # (its sheet is behind the design: drawn when it is needed)
                 lines = drawing_depth.section_lines(obj)
                 mode, value = drawing.section_depth(obj)
                 wanted = "%s %g | %s |" % (mode, value, drawing_depth._signature(lines))

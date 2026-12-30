@@ -127,11 +127,11 @@ class HeldDrag:
     the left button held (a hand's pace: the live preview is tested while it lags behind),
     call sample(index) after each move, keep the button down until the app has caught up
     with the last move (sample(-1) then), release. self.done turns True at the end.
-    (hold_ms is no longer used: the hold lasts until the app has settled.)"""
+    (hold_ms is no longer used: the hold lasts until the app has settled, `calm_s` at most, else h.WAIT_S.)"""
 
-    def __init__(self, start, end, moves=50, every_ms=20, hold_ms=250, sample=None):
+    def __init__(self, start, end, moves=50, every_ms=20, hold_ms=250, sample=None, calm_s=None):
         self.start, self.end = start, end
-        self.moves, self.every_ms, self.hold_ms = moves, every_ms, hold_ms
+        self.moves, self.every_ms, self.hold_ms, self.calm_s = moves, every_ms, hold_ms, calm_s
         self.sample = sample
         self.done = False
         self.index = 0
@@ -193,7 +193,8 @@ class HeldDrag:
                 QtCore.QTimer.singleShot(self.every_ms, self._next)  # input pace: a hand's speed
             else:
                 # held still until the preview has caught up with the last move
-                h.when(h._calm(ignore_input=True), self._release, "the app to catch up with the held drag")
+                what = "the app to catch up with the held drag"
+                h.when(h._calm(ignore_input=True), self._release, what, timeout_s=self.calm_s)
         except Exception as exc:
             self.error = str(exc)
             self._release()

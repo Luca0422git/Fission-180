@@ -3,8 +3,9 @@
 one came out without lines, or with some missing, on a big design (2026-12-30). That happens by chance; what is looked at
 here is that no two jobs run at the same time. (In a program with core patch 84 they may: there only the lines count.)
 
-A  A plate with many pins and holes and four views: made, computed again in one go as FreeCAD does it, and opened from its
-   file. Never more than one job, and each view has the lines it has when it is drawn alone.
+A  A plate with many pins and holes and four views: made, computed again in one go as FreeCAD does it for a sheet in sight
+   (one nobody sees waits: drawing_late), and opened from its file and looked at. Never more than one job, and each view has
+   the lines it has when it is drawn alone.
 B  A view deleted, and the design closed, while their jobs still wait for their turn: both end, and the next drawing works.
    With another design open that has a drawing the jobs go on one after the other; without one they run side by side while
    the design is closed (nobody sees their lines), and one after the other again after that. Its tab's x and Cancel in the
@@ -118,6 +119,24 @@ def a_again():
         drawn("a view alone")
         state["lines"][view.Name] = lines_of(view)
     h.check("four views with lines", len(state["lines"]) == 4 and all(v[0] for v in state["lines"].values()))
+    to_sheet()
+
+
+def to_sheet():
+    from fission180 import drawing, drawing_ui
+
+    drawing_ui.open_drawing(drawing.all_pages(App.ActiveDocument)[0])
+
+
+def in_sight():
+    from fission180 import drawing, drawing_late
+
+    return drawing_late.seen(drawing.all_pages(App.ActiveDocument)[0])
+
+
+def a_at_once():
+    drawn("the sheet in sight")
+    h.check("the sheet is seen", in_sight())
     for view in views():
         view.touch()
     App.ActiveDocument.recompute()
@@ -135,10 +154,16 @@ def a_open():
     path = os.path.join(folder, "jobs.FCStd")
     doc.saveAs(path)
     App.closeDocument(doc.Name)
+    state["most"] = 0
     App.openDocument(path)
+    to_sheet()
 
 
 def b_delete():
+    from fission180 import drawing, drawing_late
+
+    page = drawing.all_pages(App.ActiveDocument)[0]
+    h.wait_for(lambda: look() or not (drawing_late.waiting(page) or drawing_late.being_drawn(page)), "the opened sheet drawn")
     as_alone("opened")
     doc = App.ActiveDocument
     for view in views():
@@ -223,4 +248,4 @@ def b_after():
     App.closeDocument(App.ActiveDocument.Name)
 
 
-h.run("techdraw_one_job", [a_made, a_again, a_open, b_delete, b_close, b_other, b_cancel, b_nothing, b_after], paced_by="state")
+h.run("techdraw_one_job", [a_made, a_again, a_at_once, a_open, b_delete, b_close, b_other, b_cancel, b_nothing, b_after], paced_by="state")

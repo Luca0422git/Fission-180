@@ -12,7 +12,10 @@ class Loop:
     def __init__(self):
         self.next, self.said, self.open = [], [], {"A", "B"}  # (open: the designs)
         self.busy = False  # (a design is computed, undone, or has an undo step open)
-        self.line = turns.Line(self.next.append, self.open.__contains__, lambda: self.busy)
+        self.inside, self.later = False, []  # (the loop runs in the middle of a recompute; what is asked for later)
+        self.line = turns.Line(
+            self.next.append, self.open.__contains__, lambda: self.busy, lambda: self.inside, self.later.append
+        )
 
     def says(self, word):
         return lambda: self.said.append(word)
@@ -36,6 +39,23 @@ class TestTurns(unittest.TestCase):
         self.assertTrue(self.loop.line.waiting())
         self.assertEqual([self.loop.turn() for _ in range(4)], [["a"], ["b"], ["c"], []])
         self.assertEqual((self.loop.next, self.loop.line.waiting()), ([], False))
+
+    def test_nothing_in_the_middle_of_a_recompute(self):
+        """FreeCAD lets the event loop run there: what waits is done when the design is computed, in the same order."""
+        self.soon(self.loop.says("a"))
+        self.soon(self.loop.says("b"))
+        self.loop.inside = True
+        self.assertEqual([self.loop.turn(), self.loop.turn()], [[], []])
+        self.assertEqual((len(self.loop.later), self.loop.next), (1, []))
+        self.soon(self.loop.says("c"))
+        self.assertEqual((len(self.loop.later), self.loop.next), (1, []))  # (one timer, however many ask)
+        self.loop.later.pop()()
+        self.assertEqual((self.loop.said, len(self.loop.later)), ([], 1))
+        self.loop.inside = False
+        self.loop.later.pop()()
+        self.assertEqual(self.loop.said, ["a"])
+        self.loop.said = []
+        self.assertEqual([self.loop.turn(), self.loop.turn(), self.loop.turn()], [["b"], ["c"], []])
 
     def test_what_the_others_build_on_comes_first(self):
         self.soon(self.loop.says("browser"))

@@ -22,6 +22,9 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
 - **Opening a big design** is about a second quicker, and several processor cores read its shapes, so the window has less to do meanwhile. A design saved
   by an older version gets the second part once it was saved with a new one.
+- **Designs with drawings** are quicker to open, edit and save: a drawing you do not see is redrawn when you look at it, print it or export it, not at
+  every change. Save does not wait for it either; until it is brought up to date, other programs show a note on it that it is not. Going to the tab of
+  a drawing that is already open is immediate.
 - **Closing a design** no longer waits for drawing views that are still being worked out, and gives its memory back: opening and closing big designs one
   after the other no longer makes the program grow.
 - **The first loose line or point in a sketch** no longer makes the steps built on it lose their edges: Finish Sketch was several times slower that once.
@@ -81,6 +84,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
   else, at the next compute. Where a design you saved before had this already, Fission cannot know where the part stood.
 - **A draft by a plane or face of another part** keeps its shape too when that part is moved later, and says so with the same button. By an origin plane
   of another part it no longer shows FreeCAD's message about links that go out of the allowed scope.
+- **A body added to a cut, Hole, Scale, Mirror or Draft after a part was moved** is now worked on in the right place, repeated cuts through several
+  components stay where they are when a part is moved, and a Box or a pattern keeps its place in the timeline when it is edited.
 - **A step that comes out different from how it was saved,** though nothing it is made from has changed, is yellow and says why.
 - **A component copied into another design** (Copy and Paste, Save Copy As) keeps the cuts, holes and Combines made with parts that stay behind.
 - **The dialog of a Box, Cylinder, Coil or Gear** drawn on another part's face no longer moves it to that face again after the part was moved.
