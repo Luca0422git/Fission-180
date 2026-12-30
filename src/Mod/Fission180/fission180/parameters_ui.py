@@ -66,14 +66,52 @@ def unit_label(unit):
 
 
 class RowDelegate(QtWidgets.QStyledItemDelegate):
-    """The cells of the three lists: a star in front of a row that can be a favourite (a
-    click on it toggles it), a drop-down for a user parameter's unit, and an expression
+    """The cells of the three lists: a drop-down for a user parameter's unit, and an expression
     editor that offers the parameter names while typing."""
 
     def __init__(self, view, unit_column=None, formula_column=2):
         super().__init__(view)
         self.unit_column = unit_column
         self.formula_column = formula_column
+
+    # -- editors ------------------------------------------------------------------------------
+    def createEditor(self, parent, option, index):
+        if self.unit_column is not None and index.column() == self.unit_column:
+            combo = QtWidgets.QComboBox(parent)
+            for unit, label in UNIT_CHOICES:
+                combo.addItem(label, unit)
+            combo.activated.connect(lambda *_: self._commit_combo(combo))
+            return combo
+        editor = super().createEditor(parent, option, index)
+        if index.column() == self.formula_column and isinstance(editor, QtWidgets.QLineEdit):
+            parameters_complete.mark(editor)
+        return editor
+
+    def _commit_combo(self, combo):
+        self.commitData.emit(combo)
+        self.closeEditor.emit(combo, QtWidgets.QAbstractItemDelegate.NoHint)
+
+    def setEditorData(self, editor, index):
+        if isinstance(editor, QtWidgets.QComboBox):
+            unit = index.data(QtCore.Qt.UserRole)
+            at = editor.findData(unit if unit is not None else "mm")
+            editor.setCurrentIndex(max(0, at))
+            return
+        super().setEditorData(editor, index)
+        if isinstance(editor, QtWidgets.QLineEdit):
+            editor.setText((editor.text() or "").strip())
+
+    def setModelData(self, editor, model, index):
+        if isinstance(editor, QtWidgets.QComboBox):
+            model.setData(index, editor.currentData(), QtCore.Qt.UserRole)
+            model.setData(index, unit_label(editor.currentData()), QtCore.Qt.EditRole)
+            return
+        super().setModelData(editor, model, index)
+
+
+class StarDelegate(RowDelegate):
+    """The first cells: a star in front of a row that can be a favourite (a click on it toggles it). For their column
+    alone: Qt asks Python about each cell of the others too, for the width of the columns and at each paint."""
 
     # -- the star ---------------------------------------------------------------------------
     def _starred(self, index):
@@ -129,40 +167,6 @@ class RowDelegate(QtWidgets.QStyledItemDelegate):
         if self._starred(index) is not None:
             rect.setLeft(rect.left() + STAR_WIDTH)
         editor.setGeometry(rect)
-
-    # -- editors ------------------------------------------------------------------------------
-    def createEditor(self, parent, option, index):
-        if self.unit_column is not None and index.column() == self.unit_column:
-            combo = QtWidgets.QComboBox(parent)
-            for unit, label in UNIT_CHOICES:
-                combo.addItem(label, unit)
-            combo.activated.connect(lambda *_: self._commit_combo(combo))
-            return combo
-        editor = super().createEditor(parent, option, index)
-        if index.column() == self.formula_column and isinstance(editor, QtWidgets.QLineEdit):
-            parameters_complete.mark(editor)
-        return editor
-
-    def _commit_combo(self, combo):
-        self.commitData.emit(combo)
-        self.closeEditor.emit(combo, QtWidgets.QAbstractItemDelegate.NoHint)
-
-    def setEditorData(self, editor, index):
-        if isinstance(editor, QtWidgets.QComboBox):
-            unit = index.data(QtCore.Qt.UserRole)
-            at = editor.findData(unit if unit is not None else "mm")
-            editor.setCurrentIndex(max(0, at))
-            return
-        super().setEditorData(editor, index)
-        if isinstance(editor, QtWidgets.QLineEdit):
-            editor.setText((editor.text() or "").strip())
-
-    def setModelData(self, editor, model, index):
-        if isinstance(editor, QtWidgets.QComboBox):
-            model.setData(index, editor.currentData(), QtCore.Qt.UserRole)
-            model.setData(index, unit_label(editor.currentData()), QtCore.Qt.EditRole)
-            return
-        super().setModelData(editor, model, index)
 
 
 class AddParameterDialog(QtWidgets.QDialog):
@@ -404,6 +408,7 @@ class ParametersDialog(QtWidgets.QDialog):
         self.favorites.horizontalHeader().setStretchLastSection(True)
         self.favorites.verticalHeader().setVisible(False)
         self.favorites.setItemDelegate(RowDelegate(self.favorites))
+        self.favorites.setItemDelegateForColumn(0, StarDelegate(self.favorites))
         self.favorites.itemChanged.connect(self._favorite_changed)
         layout.addWidget(self.favorites, 1)
 
@@ -419,6 +424,7 @@ class ParametersDialog(QtWidgets.QDialog):
         self.user.horizontalHeader().sectionClicked.connect(self.sort_by)
         self.user.verticalHeader().setVisible(False)
         self.user.setItemDelegate(RowDelegate(self.user, unit_column=1))
+        self.user.setItemDelegateForColumn(0, StarDelegate(self.user))
         self.user.itemChanged.connect(self._user_changed)
         layout.addWidget(self.user, 2)
 
@@ -428,6 +434,7 @@ class ParametersDialog(QtWidgets.QDialog):
         self.model.setColumnCount(len(MODEL_COLUMNS))
         self.model.setHeaderLabels(MODEL_COLUMNS)
         self.model.setItemDelegate(RowDelegate(self.model))
+        self.model.setItemDelegateForColumn(0, StarDelegate(self.model))
         self.model.itemChanged.connect(self._model_changed)
         layout.addWidget(self.model, 3)
 
@@ -528,22 +535,25 @@ class ParametersDialog(QtWidgets.QDialog):
         }
         seen = self.model.topLevelItemCount() > 0
         self.model.clear()
-        groups = {}
+        groups = {}  # owner: (its line, the lines under it), put into the list in one go (it notes each change)
         rows = parameters.model_parameters(self.doc)
+        editable = QtWidgets.QTreeWidgetItem().flags() | QtCore.Qt.ItemIsEditable
         for row in rows:
-            group = groups.get(row["owner"])
-            if group is None:
-                group = QtWidgets.QTreeWidgetItem(self.model, [row["owner"]])
+            if row["owner"] not in groups:
+                group = QtWidgets.QTreeWidgetItem([row["owner"]])
                 group.setFlags(group.flags() & ~QtCore.Qt.ItemIsEditable)
-                group.setExpanded(not seen or row["owner"] in expanded)
-                groups[row["owner"]] = group
+                groups[row["owner"]] = (group, [])
             # Fusion's columns: what the size is (Distance), its name (d7: typed over, renamed)
-            item = QtWidgets.QTreeWidgetItem(
-                group, [row["parameter"], row["name"], row["shown"], row["display"]]
-            )
+            item = QtWidgets.QTreeWidgetItem([row["parameter"], row["name"], row["shown"], row["display"]])
             item.setData(0, QtCore.Qt.UserRole, row)
-            item.setFlags(item.flags() | QtCore.Qt.ItemIsEditable)
+            item.setFlags(editable)
             item.setCheckState(0, QtCore.Qt.Checked if row["favorite"] else QtCore.Qt.Unchecked)
+            groups[row["owner"]][1].append(item)
+        for group, items in groups.values():
+            group.addChildren(items)
+        self.model.addTopLevelItems([group for group, _items in groups.values()])
+        for owner, (group, _items) in groups.items():
+            group.setExpanded(not seen or owner in expanded)
         for c in range(len(MODEL_COLUMNS)):
             self.model.resizeColumnToContents(c)
         return rows

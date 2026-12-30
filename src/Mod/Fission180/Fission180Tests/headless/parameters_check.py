@@ -837,6 +837,45 @@ def deleted_step_leaves_values(doc):
     expect(rows["twice"]["expression"] == "d4 * 2", rows)
 
 
+@case
+def each_step_asked_once(doc):
+    """Change Parameters reads the sizes of each step once for its list (it read all of the design three times), and
+    lists what it did."""
+    from fission180 import model_names, parameters
+
+    parameters.add_user(doc, "w", "mm", "30")
+    sk, _angle, w, _h, _extra = rectangle(doc)
+    body = doc.addObject("PartDesign::Body", "Body")
+    body.addObject(sk)
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = sk, 10
+    parameters.set_expression(pad, "Length", "Sketch.Constraints[%d] / 2 + Parameters.w" % w)
+    doc.recompute()
+    pocket = body.newObject("PartDesign::Pocket", "Pocket")
+    pocket.Profile, pocket.Length = sk, 1
+    parameters.set_expression(pocket, "Length", "Pad.Length / 10")
+    doc.recompute()
+    model_names.keep_all(doc)
+    was, asked = parameters._object_rows, []
+    parameters._object_rows = lambda obj, *args, **kwargs: asked.append(obj.Name) or was(obj, *args, **kwargs)
+    try:
+        rows = parameters.model_parameters(doc)
+    finally:
+        parameters._object_rows = was
+    expect(len(asked) == len(set(asked)) and {"Pad", "Pocket"} <= set(asked), asked)
+    expect(not parameters._LISTED and not parameters._ENTRIES, "nothing is kept after the list")
+    named = {(r["object"], r["label"]): r for r in rows}
+    deep, cut = named["Pad", "Distance"], named["Pocket", "Distance"]
+    width = [r["name"] for r in rows if r["object"] == "Sketch" and near(r["value"], 40)]
+    expect(deep["expression"] == "%s / 2 + w" % width[0], (deep, width))
+    expect(cut["expression"] == "%s / 10" % deep["name"], (cut, deep["name"]))
+    pad.Length = 12
+    parameters.set_expression(pad, "Length", None)
+    doc.recompute()
+    again = {(r["object"], r["label"]): r for r in parameters.model_parameters(doc)}
+    expect(again["Pad", "Distance"]["expression"] == "", "the next list is read anew")
+
+
 def main():
     done = 0
     for fn in CASES:
