@@ -47,6 +47,7 @@ constructions: curves.MEMORY) find what is lost there; what was numbered anew, h
 code: the golden-model builder installs the watcher too.
 """
 
+import contextlib
 import re
 
 import FreeCAD as App
@@ -1702,6 +1703,9 @@ class Keeper:
     def slotRecomputedDocument(self, doc):
         if self._hushed:
             self._speak(doc.Name)
+        if doc.Name in _ONE:
+            _ONE[doc.Name] = True  # (what was noted is for the pieces to come: one_recompute)
+            return
         try:
             for key in [key for key in self._numbered if key[0] == doc.Name]:
                 del self._numbered[key]
@@ -1723,6 +1727,7 @@ class Keeper:
 
     def slotDeletedDocument(self, doc):
         try:
+            _ONE.pop(doc.Name, None)
             self.slotRecomputedDocument(doc)
             from . import refind as finder, sketch_auto_project, timeline_ops
 
@@ -1774,6 +1779,27 @@ def _to_come(target, prop, just_computed):
     Undo the steps come back one by one: a face looked for too early was taken for gone)."""
     steps = {linked for linked, _subs in curves._items(getattr(target, prop, None))}
     return any(o is not just_computed and "Touched" in o.State for o in steps if o is not None)
+
+
+_ONE = {}  # design whose recompute goes in several pieces -> True once one of them has ended
+
+
+@contextlib.contextmanager
+def one_recompute(doc):
+    """The calls of doc.recompute() in this block are the pieces of ONE recompute. A step is told what happened to the
+    ones before it by what was noted while these were computed (that their edges were numbered anew, which picks were
+    given another name); all of it was forgotten at the end of a piece, and a chamfer computed in the next piece went to
+    another edge without a word. Nested blocks: the outer one counts. It ends however the block is left."""
+    name = doc.Name
+    if name in _ONE:
+        yield
+        return
+    _ONE[name] = False
+    try:
+        yield
+    finally:
+        if _ONE.pop(name, False) and _keeper["observer"] is not None and name in App.listDocuments():
+            _keeper["observer"].slotRecomputedDocument(doc)
 
 
 _keeper = {"observer": None}
