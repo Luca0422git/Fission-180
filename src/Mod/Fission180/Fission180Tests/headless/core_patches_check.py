@@ -815,6 +815,33 @@ def copies_are_exact():
     App.closeDocument(doc.Name)
 
 
+def large_copies_need_no_file():
+    """#83: a copy of more than about 10 MB went through a file on the disk, and all of it was packed for that and
+    unpacked again; to know how large it is, the bounds of every face were computed."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "large copies: not tried, not in this program (%d)" % number)
+        return
+    several = Part.makeBox(1, 2, 3)
+    for _again in range(3):  # (one box 15625 times: counted as more than 10 MB, though it is quickly written)
+        several = Part.makeCompound([several] * 25)
+    doc = App.newDocument("CoreLargeCopy")
+    large = doc.addObject("Part::Feature", "Large")
+    large.Shape = several
+    counted = large.MemSize
+    _print(counted > 0xA00000, "large copies: counted as %d bytes" % counted)
+    folder = App.getTempPath()
+    before = set(os.listdir(folder))
+    copy = doc.copyObject(large)
+    files = sorted(set(os.listdir(folder)) - before)
+    _print(not files, "large copies: files made on the way: %s" % files)
+    same = len(copy.Shape.Faces) == 6 and near(copy.Shape.Volume, 6 * 25**3)
+    _print(same, "large copies: the copy is what the original is")
+    App.closeDocument(doc.Name)
+
+
 # -- 51 ------------------------------------------------------------------------------------------
 def _solids():
     """Solids of all kinds of faces, right side out."""
@@ -2072,6 +2099,7 @@ CASES = (
     middle_of_a_view,
     sub_shapes_are_light,
     copies_are_exact,
+    large_copies_need_no_file,
     solids_inside_out,
     names_of_copies,
     names_kept_apart,

@@ -3425,50 +3425,23 @@ Document::copyObject(const std::vector<DocumentObject*>& objs, bool recursive, b
     // if not copying recursively then suppress possible warnings
     md.setVerbose(recursive);
 
-    unsigned int memsize = 1000;  // ~ for the meta-information
-    for (auto it : deps) {
-        memsize += it->getMemSize();
-    }
-
-    // if less than ~10 MB
-    bool use_buffer = (memsize < 0xA00000);
-    QByteArray res;
-    try {
-        res.reserve(memsize);
-    }
-    catch (const Base::MemoryException&) {
-        use_buffer = false;
-    }
-
     // FISSION180: this program reads it at once and nobody else does, so shapes are written as they are in
-    // memory, not as text (each number there and back), and hardly packed (core-patches.md #50)
-    auto exportForHere = [this](const std::vector<DocumentObject*>& all, std::ostream& out) {
-        Base::ZipWriter writer(out);
-        writer.setLevel(1);
-        writer.setMode("BinaryBrep");
-        exportObjects(all, writer);
-    };
-
-    std::vector<DocumentObject*> imported;
-    if (use_buffer) {
+    // memory, not as text (each number there and back), and nothing is packed (core-patches.md #50). It stays
+    // in memory: the copies need as much room there. (Whatever was larger than about 10 MB went through a file.
+    // To know how large it is, the bounds of each face were computed.)
+    QByteArray res;
+    {
         Base::ByteArrayOStreambuf obuf(res);
         std::ostream ostr(&obuf);
-        exportForHere(deps, ostr);
-
-        Base::ByteArrayIStreambuf ibuf(res);
-        std::istream istr(nullptr);
-        istr.rdbuf(&ibuf);
-        imported = md.importObjects(istr);
+        Base::ZipWriter writer(ostr);
+        writer.setLevel(0);
+        writer.setMode("BinaryBrep");
+        exportObjects(deps, writer);
     }
-    else {
-        static Base::FileInfo fi(Application::getTempFileName());
-        Base::ofstream ostr(fi, std::ios::out | std::ios::binary);
-        exportForHere(deps, ostr);
-        ostr.close();
-
-        Base::ifstream istr(fi, std::ios::in | std::ios::binary);
-        imported = md.importObjects(istr);
-    }
+    Base::ByteArrayIStreambuf ibuf(res);
+    std::istream istr(nullptr);
+    istr.rdbuf(&ibuf);
+    const std::vector<DocumentObject*> imported = md.importObjects(istr);
 
     if (returnAll || imported.size() != deps.size()) {
         return imported;
