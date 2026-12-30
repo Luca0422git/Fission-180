@@ -1534,3 +1534,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   with nothing said (2026-12-30). The binary form gave the same shapes every time.
 - **What GitHub's tests leave out has to be known when a change relies on them.** Of `shape_study_check` they run the parts "study" and "light" only; "creases"
   needs 4 GB for its solver and has to be run by itself, with nothing large beside it.
+- **`Modified = False` by hand throws work away sooner or later.** Some forty places take FreeCAD's "changed" mark back, because FreeCAD sets it for
+  much that is no change. Two lost work (2026-12-30): Finish Sketch compared too little (a named view made meanwhile went without a question), and
+  "links found again, nothing to save" ran on a design just brought back after a crash, whose mark is all that keeps its recovery copy. Reading the
+  mark first and putting it back right after one's own write is safe; anything longer must compare what was written (`still_saved.py`), and in doubt
+  the mark stays. A test for it judges by the file (`saved_steps.held`, `differs`): it differs, then there is a mark.
+- **A test that saves must save as a person does.** `Std_Save` in a test is FreeCAD's own; Ctrl+S is `Fission180_Save`, which closes an open sketch, saves
+  and opens it again. A lost save "found" with the first did not exist with the second (2026-12-30).

@@ -85,9 +85,10 @@ def end_transaction(doc, abort=False):
 
     In a design without history (or for an open base feature's bodies) the steps the
     command made are first baked into the bodies, in this same undo step (direct.py)."""
-    from . import edit_rollback
+    from . import edit_rollback, still_saved
 
     if not abort:
+        still_saved.kept(doc)
         _parameters_ended(doc, ok=True)  # (in this undo step)
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         catch_up(doc)  # the steps after the marker, in this undo step
