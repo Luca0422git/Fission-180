@@ -1247,6 +1247,7 @@ def paste_new(source, parent=components.KEEP, placement=None):
     design_paste.merge_parameters(doc, doc, [o for o in doc.Objects if o.Name not in before])
     pairs = [(doc.getObject(one), doc.getObject(made)) for one, made in names.items()]
     pairs = [pair for pair in pairs if None not in pair]
+    design_sync.hide_loose(pairs)
     kept = kept_copies.keep(pairs)
     copy.Label = core.paste_new_label(source.Label, labels)
     components.mark(copy)
@@ -1281,6 +1282,32 @@ def paste_new(source, parent=components.KEEP, placement=None):
         joints_carry.carry_inside(source, copy)
     log("independent copy %s of %s made" % (copy.Label, source.Label))
     return copy
+
+
+def not_alike(source, copy):
+    """The labels of the bodies of `copy`, just made by paste_new and computed, that did not come out as those of
+    `source`: other faces or edges, or not at the same place in the component. (Two bodies of the same volume may
+    still be a wrong copy: one that lies somewhere else.)"""
+    from . import joints_carry, shape_box
+
+    found = []
+    for first, made in joints_carry.twins(repeated(source) or source, copy):
+        if not bodies.is_body(made):
+            continue
+        a, b = first.Shape, made.Shape
+        if a.isNull() and b.isNull():
+            continue
+        if a.isNull() != b.isNull() or any(a.countElement(kind) != b.countElement(kind) for kind in ("Face", "Edge")):
+            found.append(made.Label)
+            continue
+        one, two = shape_box.plain(a), shape_box.plain(b)
+        off = max(abs(getattr(one, side) - getattr(two, side)) for side in BOX)
+        if off > 1e-4 + 1e-6 * one.DiagonalLength:
+            found.append(made.Label)
+    return found
+
+
+BOX = ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax")
 
 
 def _step_before_its_features(part):

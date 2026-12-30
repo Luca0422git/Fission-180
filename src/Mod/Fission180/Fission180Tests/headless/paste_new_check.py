@@ -19,8 +19,12 @@
                that is not what its original has is computed with all that stands on it
   worked_on    the copy that kept its shapes takes a fillet, its Undo and Redo and a changed size as one that was
                computed
-  still_used   a component on a copied or a derived body of another one: what its copy took along of that body stays
-               when any body is deleted (it went as a leftover: the copy was in error and followed nothing more)
+  others_steps  a component that takes something from a body of ANOTHER one (a face, a copied body, a hole) and that
+               body does not stand at 0: the copy is like its original, computed once, and brings no step along that
+               stands in no body (it lay somewhere else, or had another face, and nothing said so)
+  still_used   ... in a design in which such steps stand (pasted before 2026-12-30): they stay when any body is
+               deleted (one went as a leftover: the copy was in error and followed nothing more)
+  told         a copy that is not like its original is noticed: a body with a hole less, one at another place
   not_kept     a step of the first one that waits to be computed or is in error is computed in the copy
 
 Prints "paste new ok|BAD <what>", then "paste new done <n>"."""
@@ -298,13 +302,13 @@ def marker_as_before():
 
 
 def _state(made):
-    """{copy: (its size, the names of its faces, edges and corners)}"""
+    """{copy: (its size, its number of faces, the names of its faces, edges and corners, its shape)}"""
     found = {}
     for obj in made:
         if "Shape" in obj.PropertiesList and not obj.Shape.isNull():
             shape = obj.Shape
             size = [round(x, 7) for x in (shape.Volume if shape.Solids else 0, shape.Area, shape.Length)]
-            found[obj.Name] = (size, len(shape.Faces), shape.ElementMap)
+            found[obj.Name] = (size, len(shape.Faces), shape.ElementMap, shape)
     return found
 
 
@@ -341,11 +345,12 @@ def kept():
     doc.recompute()
     computed = _state(made)
     check(set(given) == set(computed), "the same things have a shape")
-    for name, (size, faces, names) in given.items():
+    for name, (size, faces, names, _shape) in given.items():
         label = doc.getObject(name).Label
         check((size, faces) == computed[name][:2], "%s: as big as when it is computed" % label, (size, computed[name][:2]))
         if can:
-            check(names == computed[name][2], "%s: its faces and edges have the names that computing it gives" % label)
+            same = kept_copies._finds(computed[name][3], names)
+            check(same, "%s: its faces and edges have the names that computing it gives" % label)
 
 
 def _edges(shape):
@@ -467,7 +472,7 @@ class _Counter:
 
 
 def on_a_face():
-    from fission180 import components
+    from fission180 import components, kept_copies
 
     can, binder = hasattr(Part, "copyElementNames"), "PartDesign::SubShapeBinder"
     doc = App.newDocument("OnAFace")
@@ -486,11 +491,11 @@ def on_a_face():
         obj.touch()
     doc.recompute()
     computed = _state(made)
-    for name, (size, faces, names) in given.items():
+    for name, (size, faces, names, _shape) in given.items():
         label = doc.getObject(name).Label
         check((size, faces) == computed[name][:2], "%s: as big as when it is computed" % label, (size, computed[name][:2]))
         if can:
-            check(names == computed[name][2], "%s: named as when it is computed" % label)
+            check(kept_copies._finds(computed[name][3], names), "%s: named as when it is computed" % label)
     whole = _volumes(doc, rig)
     check(_volumes(doc, copy) == whole, "it is as big as the first one", (_volumes(doc, copy), whole))
     for one in (block, components.bodies_in(doc, copy)[0]):  # the same change on both
@@ -591,45 +596,183 @@ def _derived_block(doc, folder):
     return derive.result_bodies(master)[0]
 
 
+def _loose(doc, made):
+    """The steps among `made` that stand in no body."""
+    from fission180 import bodies
+
+    there = {o.Name for o in doc.Objects}
+    made = [o for o in made if o.Name in there and o.TypeId.startswith(("PartDesign::", "Part::", "Sketcher::"))]
+    return [o.Label for o in made if bodies.body_of(o) is None]
+
+
+def _in_design(body):
+    """(its volume, its box in the design)"""
+    from fission180 import bodies
+
+    box = bodies.global_shape(body).BoundBox
+    return [round(x, 5) + 0.0 for x in (body.Shape.Volume, box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)]
+
+
+def others_steps():
+    from fission180 import combine, components, instances, move, timeline_ops
+
+    for kind in ("a face", "a face of a copied body", "a face with a hole", "a copied body with a hole"):
+        for at, holder_at in (((0, 0, 0), (0, 0, 0)), ((50, 10, 0), (0, 0, 0)), ((0, 0, 0), (0, 70, 0))):
+            what = "%s, body at %s, component at %s" % (kind, at, holder_at)
+            doc = App.newDocument("Others")
+            holder = components.new_component(doc, "Holder")
+            block = _box(doc, holder, "Block", (20, 20, 10), at)
+            pin = _box(doc, holder, "Pin", (4, 4, 60), (at[0] + 5, at[1] + 5, at[2] + 3))
+            doc.recompute()
+            under = block
+            if "copied" in kind:
+                move.build({"bodies": [block], "copy": True, "dz": 30.0})
+                doc.recompute()
+                under = [b for b in components.bodies_in(doc, holder) if b not in (block, pin)][0]
+            if "hole" in kind:
+                combine.build({"target": under, "tools": [pin], "operation": "cut", "keep_tools": True})
+                doc.recompute()
+            holder.Placement.Base = V(*holder_at)
+            doc.recompute()
+            timeline_ops.settle(doc)
+            part, lid = _lid_on(doc, under)
+            size = 768 if "hole" in kind else 800
+            check(near(lid.Shape.Volume, size), "a lid on %s" % what, lid.Shape.Volume)
+            counter, computed = _count_computed(doc)
+            copy, made = _paste(doc, part)
+            timeline_ops.settle(doc)
+            App.removeDocumentObserver(counter)
+            pasted = components.bodies_in(doc, copy)[0]
+            both = (_in_design(pasted), _in_design(lid))
+            check(both[0] == both[1], "... the copy is like it", both)
+            check(not instances.not_alike(part, copy), "... and nothing says it is not")
+            check(not _loose(doc, made), "... no step came along that is in no body", _loose(doc, made))
+            check(max(computed.values() or [0]) <= 1, "... its steps are computed once", computed)
+            for obj in doc.Objects:
+                obj.touch()
+            doc.recompute()
+            timeline_ops.settle(doc)
+            check(_in_design(pasted) == _in_design(lid), "... and after Compute All", _in_design(pasted))
+            copy.Placement.Base = V(0, 0, 300)
+            block.Group[0].Length = 24
+            timeline_ops.recompute(doc)
+            wide = 928 if "hole" in kind else 960
+            sizes = (lid.Shape.Volume, pasted.Shape.Volume)
+            follow = near(sizes[0], wide) and near(sizes[1], wide)
+            check(follow, "... the block wider, the copy moved: both follow", sizes)
+
+    # An extrude of the first component goes through both: its hidden step in the lid is copied with that extrude (an
+    # edit of the first one leaves the copy alone), the face the lid stands on is the first one's all the same.
+    from fission180 import extrude, extrude_bodies
+
+    from . import copied_names_check
+
+    doc = App.newDocument("Both")
+    holder = components.new_component(doc, "Holder")
+    block = _box(doc, holder, "Block", (20, 20, 10), (0, 0, 0))
+    doc.recompute()
+    part, lid = _lid_on(doc, block)
+    box = block.Group[0]
+    sketch = block.newObject("Sketcher::SketchObject", "Hole")
+    sketch.AttachmentSupport = [(box, _top_face(box.Shape))]
+    sketch.MapMode = "FlatFace"
+    copied_names_check._square(sketch, 4, 5, 6)
+    doc.recompute()
+    options = {"operation": "cut", "direction": "symmetric", "distance": 30.0, "bodies": [block, lid]}
+    through = extrude.make(block, [(sketch, "InternalFace1")], options, "Through")
+    doc.recompute()
+    timeline_ops.settle(doc)
+    check(near(lid.Shape.Volume, 728), "an extrude of the first component goes through the lid", lid.Shape.Volume)
+    copy, made = _paste(doc, part)
+    timeline_ops.settle(doc)
+    pasted = components.bodies_in(doc, copy)[0]
+    check(near(pasted.Shape.Volume, 728), "... and through its copy", pasted.Shape.Volume)
+    faces = [components.reference_source(o)[0] for o in pasted.Group if components.is_reference(o)]
+    check(faces == [box], "... which stands on the first one's block", faces)
+    leads = [extrude_bodies.lead_of(o) for o in pasted.Group if extrude_bodies.is_follower(o)]
+    check(len(leads) == 1 and leads[0] is not through, "... with an extrude of its own", leads)
+    shown = [o.Label for o in made if o.Label in _loose(doc, made) and o.Visibility]
+    check(_loose(doc, made) and not shown, "... whose steps, in no body, are not shown", shown)
+
+
+def told():
+    from fission180 import components, instances, timeline_ops
+
+    doc = App.newDocument("Told")
+    rig, plate, _pin, _cut = _rig(doc)
+    timeline_ops.settle(doc)
+    copy, _made = _paste(doc, rig)
+    timeline_ops.settle(doc)
+    check(instances.not_alike(rig, copy) == [], "a copy like its original", instances.not_alike(rig, copy))
+    mine = components.bodies_in(doc, copy)[0]
+    was = mine.Placement.Base
+    mine.Placement.Base = was + V(3, 0, 0)
+    said = instances.not_alike(rig, copy)
+    check(said == [mine.Label], "one of its bodies lies 3 mm off", said)
+    mine.Placement.Base = was
+    check(instances.not_alike(rig, copy) == [], "... and is back", instances.not_alike(rig, copy))
+    [o for o in mine.Group if getattr(o, "Fission180Type", "") == "Combine"][0].Suppressed = True
+    timeline_ops.recompute(doc)
+    check(mine.Shape.Volume > plate.Shape.Volume, "its hole is gone", mine.Shape.Volume)
+    check(instances.not_alike(rig, copy) == [mine.Label], "... that is noticed", instances.not_alike(rig, copy))
+
+
 def still_used():
     import tempfile
 
-    from fission180 import bodies, components, delete, move, timeline_ops
+    from fission180 import design_sync
 
-    with tempfile.TemporaryDirectory(prefix="fission180 paste ") as folder:
-        for what in ("copied", "derived"):
-            doc = App.newDocument("StillUsed")
-            holder = components.new_component(doc, "Holder")
-            block = _box(doc, holder, "Block", (20, 20, 10), (0, 0, 0))
-            other = _box(doc, components.new_component(doc, "Far"), "Other", (5, 5, 5), (100, 0, 0))
-            size = doc.addObject("App::VarSet", "Sizes")
-            size.addProperty("App::PropertyLength", "Wide")
-            size.Wide = 20
-            block.Group[0].setExpression("Length", "Sizes.Wide")
-            doc.recompute()
-            if what == "copied":
-                move.build({"bodies": [block], "copy": True, "dz": 30.0})
-                doc.recompute()
-                under = [b for b in components.bodies_in(doc, holder) if b is not block][0]
-            else:
-                under = _derived_block(doc, folder)
-            part, lid = _lid_on(doc, under)
-            check(near(lid.Shape.Volume, 800), "a lid on a %s body" % what, lid.Shape.Volume)
-            copy, _made = _paste(doc, part)
-            timeline_ops.settle(doc)
-            pasted = components.bodies_in(doc, copy)[0]
-            check(near(pasted.Shape.Volume, 800), "... its copy is as big", pasted.Shape.Volume)
-            check(not _in_error(doc), "... with no step in error", _in_error(doc))
-            _delete_as_the_browser(doc, other)
-            check(other not in doc.Objects, "another body is deleted")
-            check(not _in_error(doc), "... no step is in error (%s)" % what, _in_error(doc))
-            check(near(pasted.Shape.Volume, 800), "... the copy stays as big", pasted.Shape.Volume)
-            if what == "copied":
-                for sizes in [o for o in doc.Objects if "Wide" in o.PropertiesList]:
-                    sizes.Wide = 24
-                timeline_ops.recompute(doc)
-                check(near(lid.Shape.Volume, 960), "the block wider: the first lid follows", lid.Shape.Volume)
-                check(near(pasted.Shape.Volume, 960), "... and its copy does", pasted.Shape.Volume)
+    as_now = design_sync._without_what_it_only_uses
+    design_sync._without_what_it_only_uses = lambda _sources, everything: (everything, [])  # (until 2026-12-30)
+    try:
+        with tempfile.TemporaryDirectory(prefix="fission180 paste ") as folder:
+            for what in ("copied", "derived"):
+                _still_used(what, folder)
+    finally:
+        design_sync._without_what_it_only_uses = as_now
+    _leftover()
+
+
+def _still_used(what, folder):
+    from fission180 import components, move, timeline_ops
+
+    doc = App.newDocument("StillUsed")
+    holder = components.new_component(doc, "Holder")
+    block = _box(doc, holder, "Block", (20, 20, 10), (0, 0, 0))
+    other = _box(doc, components.new_component(doc, "Far"), "Other", (5, 5, 5), (100, 0, 0))
+    size = doc.addObject("App::VarSet", "Sizes")
+    size.addProperty("App::PropertyLength", "Wide")
+    size.Wide = 20
+    block.Group[0].setExpression("Length", "Sizes.Wide")
+    doc.recompute()
+    if what == "copied":
+        move.build({"bodies": [block], "copy": True, "dz": 30.0})
+        doc.recompute()
+        under = [b for b in components.bodies_in(doc, holder) if b is not block][0]
+    else:
+        under = _derived_block(doc, folder)
+    part, lid = _lid_on(doc, under)
+    check(near(lid.Shape.Volume, 800), "a lid on a %s body" % what, lid.Shape.Volume)
+    copy, made = _paste(doc, part)
+    check(len(_loose(doc, made)) > 1, "... whose copy brings steps along, as it did", _loose(doc, made))
+    timeline_ops.settle(doc)
+    pasted = components.bodies_in(doc, copy)[0]
+    check(near(pasted.Shape.Volume, 800), "... its copy is as big", pasted.Shape.Volume)
+    check(not _in_error(doc), "... with no step in error", _in_error(doc))
+    _delete_as_the_browser(doc, other)
+    check(other not in doc.Objects, "another body is deleted")
+    check(not _in_error(doc), "... no step is in error (%s)" % what, _in_error(doc))
+    check(near(pasted.Shape.Volume, 800), "... the copy stays as big", pasted.Shape.Volume)
+    if what == "copied":
+        for sizes in [o for o in doc.Objects if "Wide" in o.PropertiesList]:
+            sizes.Wide = 24
+        timeline_ops.recompute(doc)
+        check(near(lid.Shape.Volume, 960), "the block wider: the first lid follows", lid.Shape.Volume)
+        check(near(pasted.Shape.Volume, 960), "... and its copy does", pasted.Shape.Volume)
+
+
+def _leftover():
+    from fission180 import bodies, components, delete, move
 
     for how in ("Delete", "FreeCAD's own Delete"):
         doc = App.newDocument("Leftover")
@@ -653,7 +796,7 @@ def still_used():
 
 
 CASES = (independent, outside, origins, texts, in_order, old_copies, marker_as_before, kept, on_a_face, worked_on)
-CASES += (still_used, not_kept)
+CASES += (others_steps, still_used, told, not_kept)
 
 
 def main():
