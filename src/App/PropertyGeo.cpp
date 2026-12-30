@@ -103,7 +103,7 @@ void PropertyVector::setPyObject(PyObject* value)
             cVec.x = PyFloat_AsDouble(item);
         }
         else if (PyLong_Check(item)) {
-            cVec.x = (double)PyLong_AsLong(item);
+            cVec.x = Base::numberOf(item);  // FISSION180: here and below: core patch 76
         }
         else {
             throw Base::TypeError("Not allowed type used in tuple (float expected)...");
@@ -114,7 +114,7 @@ void PropertyVector::setPyObject(PyObject* value)
             cVec.y = PyFloat_AsDouble(item);
         }
         else if (PyLong_Check(item)) {
-            cVec.y = (double)PyLong_AsLong(item);
+            cVec.y = Base::numberOf(item);
         }
         else {
             throw Base::TypeError("Not allowed type used in tuple (float expected)...");
@@ -125,7 +125,7 @@ void PropertyVector::setPyObject(PyObject* value)
             cVec.z = PyFloat_AsDouble(item);
         }
         else if (PyLong_Check(item)) {
-            cVec.z = (double)PyLong_AsLong(item);
+            cVec.z = Base::numberOf(item);
         }
         else {
             throw Base::TypeError("Not allowed type used in tuple (float expected)...");
@@ -439,7 +439,7 @@ void PropertyMatrix::setPyObject(PyObject* value)
                     cMatrix[x][y] = PyFloat_AsDouble(item);
                 }
                 else if (PyLong_Check(item)) {
-                    cMatrix[x][y] = (double)PyLong_AsLong(item);
+                    cMatrix[x][y] = Base::numberOf(item);
                 }
                 else {
                     throw Base::TypeError(

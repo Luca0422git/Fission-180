@@ -192,13 +192,17 @@ private:
     FaceUniter() = default;
 
 public:
-    FaceUniter(const TopoDS_Shell& shellIn);
+    /// FISSION180: `putRightLater`: the caller asks isInsideOut() of the solid and turns it (core-patches.md #87)
+    explicit FaceUniter(const TopoDS_Shell& shellIn, bool putRightLater = false);
     bool process();
     const TopoDS_Shell& getShell() const
     {
         return workShell;
     }
     void fixOrientation(const TopoDS_Shell& shell);
+    /// FISSION180: turns getShell() so that the material lies on the same side of it as of `shell`, which it was
+    /// made from. False, and nothing done, if one of them is open (core-patches.md #86)
+    bool keepSide(const TopoDS_Shell& shell);
     bool isModified()
     {
         return modifiedSignal;
@@ -218,6 +222,7 @@ private:
     std::vector<ShapePairType> modifiedShapes;
     ShapeVectorType deletedShapes;
     bool modifiedSignal;
+    bool putRightLater;
 };
 }  // namespace ModelRefine
 
@@ -241,7 +246,9 @@ namespace Part
 class PartExport BRepBuilderAPI_RefineModel: public BRepBuilderAPI_MakeShape
 {
 public:
-    BRepBuilderAPI_RefineModel(const TopoDS_Shape&);
+    /// FISSION180: `putRightLater`: whoever takes the result calls TopoShape::fixSolidOrientation() for it. That is
+    /// quicker (core-patches.md #87)
+    BRepBuilderAPI_RefineModel(const TopoDS_Shape&, bool putRightLater = false);
 #if OCC_VERSION_HEX >= 0x070600
     void Build(const Message_ProgressRange& theRange = Message_ProgressRange()) override;
 #else
@@ -252,6 +259,8 @@ public:
 
 private:
     void LogModifications(const ModelRefine::FaceUniter& uniter);
+
+    bool myPutRightLater;
 
 protected:
     TopTools_DataMapOfShapeListOfShape myModified;

@@ -36,6 +36,7 @@
 #include <Base/Placement.h>
 #include <Base/Vector3D.h>
 
+#include <Mod/Part/App/HlrUpdate.h>
 #include <Mod/Part/App/PartFeature.h>
 
 #include "SketchExportHelper.h"
@@ -52,7 +53,7 @@ TopoDS_Shape SketchExportHelper::projectShape(const TopoDS_Shape& inShape, const
     brep_hlr->Add(inShape);
     HLRAlgo_Projector projector(projectionCS);
     brep_hlr->Projector(projector);
-    brep_hlr->Update();
+    Part::updateHlr(*brep_hlr);  // FISSION180: core-patches.md #84
     brep_hlr->Hide();
     HLRBRep_HLRToShape hlrToShape(brep_hlr);
     BRep_Builder builder;

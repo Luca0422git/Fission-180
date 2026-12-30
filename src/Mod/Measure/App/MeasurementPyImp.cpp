@@ -63,7 +63,9 @@ PyObject* MeasurementPy::addReference3D(PyObject* args)
     }
 
     // get the target object for the external link
-    App::DocumentObject* Obj = App::GetApplication().getActiveDocument()->getObject(ObjectName);
+    // FISSION180: with no document open the program ended
+    App::Document* doc = App::GetApplication().getActiveDocument();
+    App::DocumentObject* Obj = doc ? doc->getObject(ObjectName) : nullptr;
     if (!Obj) {
         std::stringstream str;
         str << ObjectName << "does not exist in the document";

@@ -47,6 +47,11 @@ TopoShape TopoShapeCache::Ancestry::_getTopoShape(const TopoShape& parent, int i
         ts.initCache();
         ts._cache->subLocation = ts._Shape.Location();
     }
+    // FISSION180: the solids of a part are some of the whole's. The answer was lost when the solid was taken out of
+    // the compound that a step computes, and all its faces were asked once more (core-patches.md #87)
+    if (parent._cache->solidsAreRight) {
+        ts._cache->solidsAreRight = true;
+    }
 
     if (ts._Shape.IsEqual(parent._cache->shape)) {
         return parent;
