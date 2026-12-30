@@ -82,7 +82,36 @@ class _Question:
         return self._answer
 
 
-class Proposes:
+class PreviewInTurns:
+    """For a dialog whose preview can take several turns, before Panel among its bases. How long a preview takes
+    decides how it follows a drag: here that is all its turns together, and only a whole one counts."""
+
+    _in_tick = False  # the preview's timer runs it (not OK, nor a dialog that opens with its picks)
+    _took = 0.0  # seconds, the turns before this one
+
+    def _preview_goes_on(self):
+        """The preview is not whole yet: the rest follows in later turns."""
+        return False
+
+    def _tick(self):
+        costs = getattr(self, "_preview_cost", None), getattr(self, "_held_cost", None)
+        began = time.perf_counter()
+        self._in_tick = True
+        try:
+            super()._tick()
+        finally:
+            self._in_tick = False
+        took = time.perf_counter() - began
+        if self._preview_goes_on():
+            self._took += took
+            self._preview_cost, self._held_cost = costs
+        elif self._took:
+            self._preview_cost, self._took = self._took + took, 0.0
+            if taskui.button_held():
+                self._held_cost = self._preview_cost
+
+
+class Proposes(PreviewInTurns):
     """For such a dialog, before Panel among its bases. The dialog has
 
       self._solid     a TestSolid
@@ -96,8 +125,6 @@ class Proposes:
     _to_propose = False  # a change waits whose operation is not worked out yet
     _question = None
     _asked_again = False
-    _asking_took = 0.0
-    _in_tick = False
 
     def _made_of(self):
         """All the new solid is made of (it does not depend on the operation)."""
@@ -106,7 +133,7 @@ class Proposes:
 
     def _propose_anew(self):
         self._to_propose, self._question = True, None
-        self._asked_again, self._asking_took = False, 0.0
+        self._asked_again, self._took = False, 0.0
         self._solid.close()
 
     def _ask(self):
@@ -157,20 +184,5 @@ class Proposes:
         if not self._closed and self._question is not None:  # (None: a change came, its own timer runs)
             self._tick()
 
-    def _tick(self):
-        costs = getattr(self, "_preview_cost", None), getattr(self, "_held_cost", None)
-        began = time.perf_counter()
-        self._in_tick = True
-        try:
-            super()._tick()
-        finally:
-            self._in_tick = False
-        # (how long a preview takes decides how it follows a drag: with its questions, and only a whole one counts)
-        if self._question is not None:
-            self._asking_took += time.perf_counter() - began
-            self._preview_cost, self._held_cost = costs
-        elif self._asking_took:
-            self._preview_cost = self._asking_took + time.perf_counter() - began
-            self._asking_took = 0.0
-            if taskui.button_held():
-                self._held_cost = self._preview_cost
+    def _preview_goes_on(self):
+        return self._question is not None
