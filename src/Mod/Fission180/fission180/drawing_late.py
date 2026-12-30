@@ -400,10 +400,10 @@ def waiting(page):
         return False
 
 
-def put_off(page, moved=(), changed=True):
+def put_off(page, moved=(), changed=True, names=()):
     """Asked before a sheet is brought up to date after a change: True when that waits until it is needed. moved: names of
-    views whose parts were moved. changed False: only another look after the same change, which a sheet that was looked
-    after to the end does without."""
+    views whose parts were moved. names: of others that are to be drawn again. changed False: only another look after the
+    same change, which a sheet that was looked after to the end does without."""
     if changed:
         _lines.discard(_key(page))
     if follows(page):
@@ -412,7 +412,7 @@ def put_off(page, moved=(), changed=True):
         return False
     if changed or _key(page) not in _right:
         _right.discard(_key(page))
-        _wait(page, moved)
+        _wait(page, [*moved, *names])
         _moved.setdefault(_key(page), set()).update(moved)
         _watch(page)
     return True
@@ -431,13 +431,13 @@ def _watch(page):
     class Eye(QtCore.QObject):
         def eventFilter(self, _obj, event):
             try:
-                if event.type() == QtCore.QEvent.Paint and self in _eyes.get(key, ()):
+                if event.type() == QtCore.QEvent.Paint and self in _eyes.get(self.key, ()):
                     from . import drawing_ui
 
-                    for eye in _eyes.pop(key):
+                    for eye in _eyes.pop(self.key):
                         if _alive(eye):
                             eye.deleteLater()  # (and with it the filter)
-                    drawing_ui._later(_painted, *key)
+                    drawing_ui._later(_painted, *self.key)
             except Exception as exc:
                 log("sheet's tab: %s" % exc)
             return False
@@ -446,7 +446,7 @@ def _watch(page):
     for port in ports:
         if not any(eye.port is port for eye in eyes):
             eye = Eye(port)
-            eye.port = port
+            eye.port, eye.key = port, key
             eyes.append(eye)
             port.installEventFilter(eye)
 

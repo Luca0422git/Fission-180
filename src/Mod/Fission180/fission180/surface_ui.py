@@ -19,7 +19,7 @@ import FreeCAD as App
 
 from . import bodies, curve_pick, curves, loft_dots_ui, preview, stood, surface, taskui, ui_icon_path
 from . import design_units
-from . import value_limits
+from . import tries_outside, value_limits
 from . import warn
 from . import surface_core as core
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
@@ -1188,6 +1188,9 @@ def _centre(shapes):
 
 
 # -- CREATE: Extrude -------------------------------------------------------------------------------
+TRYING = "Trying this size…"  # (in the program beside this one)
+
+
 class _HeldNumber(value_limits.LimitedValues):
     """A number dragged or typed past what the picks can take stops at the furthest one that
     works and the dialog says so (Luca, 2026-10-21; Fusion refuses it: value_limits.py); a
@@ -1199,6 +1202,9 @@ class _HeldNumber(value_limits.LimitedValues):
     limited_box = "faces"
     limited_label = "Distance"  # (or {option: label})
     limited_units = {}  # {option: "deg"}; "mm" otherwise
+    _beside = None  # (value_limits.Heard: what the program beside this one tries first)
+    _asked = ()  # (what this build asked it: nothing is said about, or looked for after, a build that waits for it)
+    _unsaid = False  # (it could not say: the next build does not ask it again)
 
     def _limited(self):
         return self.limited if isinstance(self.limited, tuple) else (self.limited,)
@@ -1282,7 +1288,8 @@ class _HeldNumber(value_limits.LimitedValues):
     def _recompute(self):
         if self.limit_waits():
             return  # the search of the furthest that fits rebuilds when it ends
-        super()._recompute()
+        if not self._built():
+            return  # tried beside this program first: it builds when that is heard
         if self._closed:
             return
         try:
@@ -1291,8 +1298,7 @@ class _HeldNumber(value_limits.LimitedValues):
                 held = self.limit_refuse(text) if text else None
                 if held != "again":
                     break
-                super()._recompute()  # held at the furthest that fits: rebuild with it
-                if self._closed:
+                if not self._built() or self._closed:  # held at the furthest that fits: rebuild with it
                     return
             if held == "later":
                 self.dirty = True  # looked for one trial per event-loop turn; built when found
@@ -1300,6 +1306,44 @@ class _HeldNumber(value_limits.LimitedValues):
                 self.limit_good()
         except Exception as exc:
             warn("%s limit: %s" % (self.title, exc))
+
+    def _built(self):
+        """The preview made. False: OpenCASCADE may never come back from it. The program beside this one tries it first
+        and the window lives meanwhile (Cancel too); heard, it is made. OK does not wait here but in there."""
+        self._drop_beside()
+        if self._unsaid or getattr(self, "_limit_accepting", False):
+            self._unsaid = False
+            super()._recompute()
+            return True
+        with tries_outside.no_wait() as asked:
+            self._asked = asked
+            try:
+                super()._recompute()
+            finally:
+                self._asked = ()
+        if not asked:
+            return True
+        key, question = asked[-1]
+        if self._closed:
+            question.drop()
+            return False
+
+        def heard(answer):
+            self._beside = None
+            self._unsaid = not tries_outside.heard(key, answer)
+            if self.limits.note == TRYING:
+                self.limits.note = ""
+            self._recompute()
+
+        self._beside = value_limits.Heard(question, heard, key)
+        self.dirty = True
+        self.limit_said(TRYING)
+        return False
+
+    def _drop_beside(self):
+        beside, self._beside = self._beside, None
+        if beside is not None:
+            beside.cancel()
 
     def accept(self):
         self.limit_accept()  # a limit search still running ends now
@@ -1313,6 +1357,7 @@ class _HeldNumber(value_limits.LimitedValues):
 
     def cleanup(self):
         self.limit_cancel()
+        self._drop_beside()
         value_limits.busy(self, False)
         super().cleanup()
 
@@ -1325,8 +1370,8 @@ class _HeldNumber(value_limits.LimitedValues):
     def _show_status_now(self):
         super().show_status()
         try:
-            if self.limit_searching():
-                # the refused value is about to be held at the limit: say what happens
+            if self.limit_searching() or self._beside is not None or self._asked:
+                # the refused value is about to be held at the limit, or it is still tried: say what happens
                 self.message.setText("")
                 value_limits.show_note(getattr(self, "limit_label", None), self.limits.note)
                 return
@@ -2481,7 +2526,15 @@ class OffsetPanel(_HeldNumber, SurfacePanel):
 
         faces = self.faces("faces")
         kind = self.options.get("offset_type", "sharp")
+        self.limit_slow = self.limit_slow or g.may_not_end(faces, False)
         return lambda value: g.offset_faces(faces, value, kind) is not None
+
+    def limit_outside(self, what):
+        import Part
+
+        whole = Part.makeCompound(self.faces("faces"))
+        kind = self.options.get("offset_type", "sharp")
+        return lambda value: ("fission180.surface_geom", "offsets", [whole], [value, kind])
 
     def build_rows(self):
         self.box("faces")
@@ -2533,7 +2586,15 @@ class ThickenPanel(_HeldNumber, SurfacePanel):
         faces = self.faces("faces")
         direction = self.options.get("direction", "one_side")
         kind = self.options.get("thicken_type", "sharp")
+        self.limit_slow = self.limit_slow or g.may_not_end(faces, True)
         return lambda value: g.thicken(faces, value, direction, kind) is not None
+
+    def limit_outside(self, what):
+        import Part
+
+        whole = Part.makeCompound(self.faces("faces"))
+        rest = [self.options.get("direction", "one_side"), self.options.get("thicken_type", "sharp")]
+        return lambda value: ("fission180.surface_geom", "thickens", [whole], [value] + rest)
 
     def _arrow_of(self, value):
         return value / 2.0 if self.options.get("direction") == "symmetric" else value

@@ -1708,10 +1708,31 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   the window then; `form_ui.sync` refreshes the browser and the timeline at once, where the others wait for the next turn of the event loop.
 - **Speed ideas for MODIFY in a big design, not begun (2026-12-30).** The dialogs that compute their first preview before they are shown (Align, Move,
   Press Pull, Remove, Replace Face, Silhouette Split, Pattern, Rib, Pipe): `rest_in_turns.py` is the way, `combine_ui._in_turns` a short example. A
-  steep draft of a free-form wall takes seconds, and so does a rare fillet or chamfer beside a free-form face, some without an end: those need a limit in
-  the kernel. The search for the largest value of Fillet and Chamfer, and Shell's first try. `live_shapes.py` makes triangles of its own in three
+  steep draft of a free-form wall takes seconds, and so does a rare fillet or chamfer beside a free-form face. The search for the largest value of Fillet and Chamfer, and Shell's first try. `live_shapes.py` makes triangles of its own in three
   places. PLASTIC, Direct Edit of meshes, the flat pattern and Design Advice were not measured one by one. In `extrude.py` the `isValid` after
   `refined()` could be left out where `merge_faces.untouched(shape)` says that nothing was merged.
+- **Do not use `makeOffsetShape(..., fill=True)` for several faces.** Its walls are a loft (`BRepOffsetAPI_ThruSections`), and that matches the edges
+  of the two rims by their direction from the middle as soon as it counts them unlike, which it does when some faces are reversed and some not:
+  three sides of a plain box, 2 mm inwards, never came back (2026-12-30). `thick_rim.py` matches them by the offset's own element names. One face is safe.
+- **`isValid()` says nothing about corners.** OpenCASCADE's sharp offset puts one corner half way between two ends that do not meet and widens its
+  tolerance over the gap (half a millimetre and more on a hexagon's side and bottom). The edges are right, only the corner is not: look at
+  `Vertex.Tolerance`, and at `shape.check(True)` for faces that run through each other.
+- **A dialog that asks the program beside this one first** builds inside `tries_outside.no_wait()`: `vetted()` then gives the question back, the dialog
+  waits with `value_limits.Heard` and builds again (`surface_ui._HeldNumber._built`). While it waits nothing may look at the step's error text:
+  the status line would begin its own search for the largest value.
+- **A program forked from one that has made a cut hangs in its first cut** (OpenCASCADE's threads are not there): in a hunt over made-up parts, make the
+  part in the child, or it finds "endless" calls that are none.
 - **`Shape.sewShape(tolerance)` ignores its tolerance** and always sews with 1e-6: `TopoShapePyImp.cpp` reads the number and calls `sewShape()` without
   it (FreeCAD's own fault, not repaired yet, 2026-12-30). `loft_skin.py`, `shell_past.py`, `thread.py` and `mesh_fit.py` pass a number that does nothing
   today. The repair is one word, but lofts, shells, threads and mesh fits may come out differently with it: run their checks and the golden models then.
+- **What still holds the window when a drawing of a very big design is looked at after an edit** (2026-12-30, with core patches 44, 63 and 65): one piece of
+  1.3 to 2.6 s of processor time for each view, before TechDraw's own thread begins. `DrawViewPart::execute` copies all parts of the view
+  (`BRepBuilderAPI_Copy` in `makeGeometryForShape`), then copies them again to scale and turn them (`centerScaleRotate`), and does so for each view of
+  the same parts. Painting the new lines is in pieces of up to 1 s. All of it is C++. Idea: the copies in the thread that finds the lines, or one copy
+  for all views of a sheet. Our own part is some tenths of a second.
+- **A view does not lose lines when the design is used while it is worked out** (2026-12-30): turned, meshed again, its bodies computed, saved, another
+  outline search in the window, each during the job of each of four views: 40 of 40 as when nothing happens, with core patch 84 and four threads, and
+  without it with one. TechDraw's copies are enough. To test such a thing, write down that the action ran *during* the job and that the lines are new
+  objects: two earlier tries were "all right" because neither was the case.
+- **What a trial program lacks shows in its stack.** Two thirds of a wait were `BRepBndLib::AddOptimal` out of `findCentroid`: that is FreeCAD without core
+  patch 44, which is in the program since 0.1.0-beta.7.1. Look which patches a trial program has before a figure from it is believed.
