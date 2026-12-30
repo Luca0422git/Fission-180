@@ -166,6 +166,18 @@ def _clean(*objs):
             pass
 
 
+def _note_picks(obj):
+    """Where the edges and faces picked for a setup or an operation are is noted when they are picked: the steps
+    of a part do that when they are computed (picks.py), and these never are. A contour lost its edge at the
+    first change of the sketch (2026-12-29)."""
+    from . import picks as keeper
+
+    try:
+        keeper.remember(obj)
+    except Exception as exc:
+        log("%s: where its picks are was not noted: %s" % (obj.Label, exc))
+
+
 def _save(obj, prop, data):
     bodies.save_meta(obj, prop, data)
     _clean(obj)
@@ -276,6 +288,7 @@ def _apply_setup(obj, opts, model_bodies, z, x, point, stock):
         obj.CamPoint = _links(point)
     if stock is not None or opts["stock"]["mode"] != "solid":
         obj.CamStockSolid = stock if opts["stock"]["mode"] == "solid" else None
+    _note_picks(obj)
     _save(obj, SETUP_PROP, opts)
     _forget(obj.Document)
 
@@ -796,6 +809,7 @@ def add_operation(setup, kind, refs=None, options=None, label=None):
     stem = core.op_title(kind).replace("Clearing", "").strip()
     obj.Label = label or _next_label(doc, stem, obj)
     obj.References = _links(refs)
+    _note_picks(obj)
     _save(obj, OP_PROP, {"kind": kind, "options": opts})
     setup.CamOperations = list(setup.CamOperations or []) + [obj]
     _clean(setup, obj)
@@ -810,6 +824,7 @@ def update_operation(op, refs=None, options=None):
         data["options"] = core.op_options(kind, options)
     if refs is not None:
         op.References = _links(refs)
+        _note_picks(op)
     _save(op, OP_PROP, data)
     _forget(op.Document)
     return op

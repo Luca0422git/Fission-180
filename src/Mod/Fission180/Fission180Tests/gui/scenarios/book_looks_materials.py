@@ -424,11 +424,58 @@ def e_design():
     w.click(d.copy)
 
 
+_pieces = {}
+
+
+def e_again():
+    """The dialogs that open clear the selection: nothing is measured again for that."""
+    from fission180 import mass_exact, properties_ui
+
+    d, real, asked = props(), mass_exact.solid_properties, []
+    mass_exact.solid_properties = lambda solid: asked.append(1) or real(solid)
+    try:
+        d.fill()
+    finally:
+        mass_exact.solid_properties = real
+    h.check("asked again, nothing is measured", asked == [], len(asked))
+    # a design that takes long: as much at once as one piece, and the window lives in between
+    properties_ui._MEASURED.clear()
+    _pieces.update(first=properties_ui.FIRST_S, piece=properties_ui.PIECE_S, lived=0)
+    properties_ui.FIRST_S = properties_ui.PIECE_S = 0.0
+    timer = _pieces["timer"] = QtCore.QTimer(d)
+    timer.timeout.connect(lambda: _pieces.update(lived=_pieces["lived"] + (d._waiting is not None)))
+    timer.start(0)
+    d.fill()
+    h.check("the list says how far it is", d.message.text() == "Measuring: 0 of 2 bodies.", d.message.text())
+    h.check("no numbers yet, none to copy", d.tree.topLevelItemCount() == 0 and not d.copy.isEnabled())
+
+
+def e_measured():
+    from fission180 import properties_ui
+
+    d = props()
+    h.wait_for(lambda: d._waiting is None, "both bodies to be measured")
+    _pieces["timer"].stop()
+    h.check("the window lived in between", _pieces["lived"] > 0, _pieces["lived"])
+    h.check("then all is there", "2 bodies" in d.title.text() and d.copy.isEnabled(), d.title.text())
+    h.check("Mass 129.2 g again", d.value("Physical", "Mass") == "129.2 g", d.value("Physical", "Mass"))
+    properties_ui._MEASURED.clear()
+    d.fill()
+    waited = d._waiting is not None
+    mass = d.value("Physical", "Mass")
+    h.check("asked for before that, it is measured to the end", waited and mass == "129.2 g", (waited, mass))
+    h.check("and shown", "2 bodies" in d.title.text() and d.message.text().startswith("Counted"), d.message.text())
+    properties_ui.FIRST_S, properties_ui.PIECE_S = _pieces["first"], _pieces["piece"]
+
+
 def e_copied():
     d = props()
     text = QtWidgets.QApplication.clipboard().text()
     h.check("Copy to Clipboard", "Mass\t129.2 g" in text and "Bounding Box" in text, text[:80])
-    w.click(d.close_button)
+
+
+def e_close():
+    w.click(props().close_button)
 
 
 def e_closed():
@@ -569,6 +616,9 @@ h.run(
         e_whole,
         e_design,
         e_copied,
+        e_again,
+        e_measured,
+        e_close,
         e_closed,
         f_face,
         f_area,

@@ -16,9 +16,9 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import coil, primitive_bodies, primitives, warn
+from . import change_log, coil, components, extrude_bodies, primitive_bodies, primitives, warn
 from . import design_units
-from .compat import QtWidgets
+from .compat import QtCore, QtWidgets
 from .primitives_ui import POSITION_LABELS, PlacedPanel, combo, safe, set_combo, start
 
 TYPE_LABELS = [
@@ -42,6 +42,7 @@ class CoilPanel(PlacedPanel):
     TYPE_ORDER = ("diameter",)
     READY_KEY = "height"
     CIRCLE_KEY = "diameter"
+    _told = None  # ((the design's number, what was asked), what coil.auto_into said to it)
     title = "Coil"
     icon = "coil"
     kind = "coil"
@@ -69,7 +70,32 @@ class CoilPanel(PlacedPanel):
         coil.check(coil.with_defaults(options))
 
     def _into(self):
-        return coil.auto_into(self.doc, self.ref, self.options, self.target)
+        """Asked twice for each change, for the operation proposed and for the bodies: worked out once (every
+        point of the coil's middle is looked for in every body around it)."""
+        shape = {k: v for k, v in self.options.items() if k not in ("operation", "into", primitive_bodies.KEY)}
+        active = components.active_component(self.doc)
+        question = (
+            self.target.Name if self.target is not None else "",
+            active.Name if active is not None else "",
+            self.ref[0].Name if self.ref else "",
+            repr((self.ref[1:] if self.ref else None, sorted(shape.items()))),
+        )
+        number = change_log.number(self.doc)
+        if number is None or self._told is None or self._told[0] != (number, question):
+            found = yield from coil.auto_into_in_steps(self.doc, self.ref, self.options, self.target)
+            self._told = (number, question), found  # (the design changed meanwhile: its number is another one)
+        return self._told[1]
+
+    def _start_bodies_row(self):
+        """Editing: the row shows the bodies the step was saved with, and asks which ones are in the coil's way
+        when the dialog stands there (a change made before that asks by itself)."""
+        self._show_bodies_row()
+        QtCore.QTimer.singleShot(0, self._ask_bodies)
+
+    @safe
+    def _ask_bodies(self):
+        if not self._closed and self.bodies_row.stored is not None:
+            super()._start_bodies_row()
 
     def _test_bodies(self):
         """Bodies to Cut from the points along the coil's middle (coil.auto_into), as its
@@ -77,7 +103,7 @@ class CoilPanel(PlacedPanel):
         if self.options.get("operation") not in primitive_bodies.OPERATIONS:
             return
         try:
-            found = self._into()
+            found = extrude_bodies.at_once(self._into())
         except Exception:
             found = None
         if found is None:

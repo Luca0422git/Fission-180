@@ -339,6 +339,8 @@ def section_caps():
 
     section_ui.cut_shapes = lambda doc: [(t, shapes[t.Name]) for t in targets]
     section.cap_faces = counted
+    # (all bodies at once, however slow the machine: the rest would follow in the next turns, and nothing turns here)
+    first, section_ui.FIRST_S = section_ui.FIRST_S, None
     try:
         cut = types.SimpleNamespace(
             CutPlacement=App.Placement(App.Vector(0, 0, 5), App.Rotation()),
@@ -349,7 +351,9 @@ def section_caps():
         )
 
         def drawn(view_provider):
-            return _scene_digest(view_provider.content)
+            # (which body is drawn first says nothing: those cut quickest the last time go first)
+            content = view_provider.content
+            return sorted(_scene_digest(content.getChild(i)) for i in range(content.getNumChildren()))
 
         def from_scratch():
             fresh = section_ui.ViewProviderSection.__new__(section_ui.ViewProviderSection)
@@ -381,7 +385,7 @@ def section_caps():
         vp.redraw(cut, [cut])
         _check(drawn(vp) == from_scratch(), "section caps: colour and hatch follow")
     finally:
-        section_ui.cut_shapes, section.cap_faces = cuts, made
+        section_ui.cut_shapes, section.cap_faces, section_ui.FIRST_S = cuts, made, first
 
 
 def main():

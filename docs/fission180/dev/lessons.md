@@ -1495,6 +1495,17 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   one from Python. What many things in the scene need for each picture goes into one node that they share (`vr_scene._Markers`: compiled code
   works out what differs, Python sets the one number that is the same for all). `fake_xr` draws nothing: the size as drawn is checked with VR's
   own OpenGL context and a framebuffer (scenario `vr_joint_origins`). Coin's own offscreen renderer has no context here and crashes.
+- **What a picture costs a headset's processor cannot be read from the time it takes here.** The sandbox has no graphics card, so Mesa draws on
+  the processor: most of the time measured is the card's work, and samples of a running program blame Coin for it (three estimates of ours were
+  wrong that way in one evening, 2026-12-29). Count the OpenGL calls and time the same picture with the calls that draw thrown away: a small
+  library before Mesa (`LD_PRELOAD`) that answers `glDrawArrays`, `glCallList`, `glVertex...` itself. What is left is Coin's own work. In a big
+  assembly the joints' origins alone were five sixths of it, at 75 calls each; kept as one list each (`origin_marker.py`) they are 13.
+- **Coin keeps a drawing as a list on the graphics card only while nothing in it asks for the camera.** `SoShapeScale` does, and so does every
+  see-through shape in FreeCAD's 3D view (its triangles are sorted by distance). Put what depends on the camera above the separator that is
+  kept, and an `SoTransparencyType` inside it for flat see-through shapes. A separator holds two lists, for all windows together.
+- **"The same picture as before" needs a check that the thing is in the picture.** The first runs of `joint_origins` compared pictures without a
+  single origin in them and said "the same" six times. Beside every such check there is one that hides, colours or moves the thing and wants
+  pixels to change, and one that a single different pixel is seen.
 - **A test that passes once is no proof, neither for a fix nor for "the last version did not have this".** `vr_panels` typed 5 instead of 25 about
   one run in two (2026-12-29). One good run of the released version made it look new, three good runs after the fix proved nothing either: the
   log showed that the keyboard's focus had been elsewhere each time. Run it several at a time (pinned to one core each), log the state that
@@ -1504,3 +1515,15 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   third of our files (and about half of the standard library) counted as changed once installed, and were compiled at every start all the same
   (0.1.0-beta.7.0.5's trial run, 2026-12-29). `compile_bundle.py` gives every source an even second before it compiles it. Whatever compares times
   across a packer: try it with an odd second, and check the result where it ends up (`test_installer.ps1`), not where it was made.
+- **`dumpPropertyContent` gives a zip file with the time in it** (in steps of two seconds): two dumps of the same property are not the same bytes.
+  Compare what is inside (`sketch_solved._content`, 2026-12-29: a check that should spare solves of a big sketch spared none on a slow computer).
+- **Code that runs in FreeCAD is also loaded without it.** GitHub's Windows job, and the two unit jobs, run the plain unit tests with no FreeCAD at all.
+  A new module that imports FreeCAD or Part at its top, or a function that now asks a real shape something, turned six of their files red an hour and a
+  half into the tests of 0.1.0-beta.7.0.6 (`kernel_blend.py`, `origin_marker.py`, 2026-12-30), though every check in FreeCAD was green. Before a push
+  that starts the full tests, run `python3 -m pytest` over the unit tests of each changed module and of what imports it, with `FISSION180_FC_CMD` unset
+  and `PYTHONPATH=src/Mod/Fission180`. All of them take half an hour on a busy machine; the ones a change can reach are often a few minutes.
+- **An endless loop in the geometry engine is worse than a crash**: Python gets no turn, so neither Cancel nor a timer can end it. Two touching round
+  walls drafted by the same angle become cones of the same half angle; rounding puts their crossing point a million km away, and OpenCASCADE walks
+  there in steps of 0.0001 mm (2026-12-30). Look for the input that sends it there before building a guard with a second program around it.
+- **A check that wants "nothing left of the old" must say what would be wrong.** `copies_once_check` wanted no triangles at all on a changed copy; with core
+  patches 38 and 49 two walls the change does not touch rightly keep theirs. It now asks that no face has triangles that are not its own.

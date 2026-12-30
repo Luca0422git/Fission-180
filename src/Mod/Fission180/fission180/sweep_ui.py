@@ -25,6 +25,7 @@ import FreeCADGui as Gui
 from . import bodies_row_ui, commands, curve_pick, curves, extrude, extrude_finish, log
 from . import extrude_bodies, preview
 from . import profile_pick, sweep, ui_icon_path, warn
+from . import proposed_operation
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import DistanceField, Panel, ValueBoxes
@@ -108,7 +109,7 @@ def newest_single_region(body):
 
 
 # -- the dialog ----------------------------------------------------------------------------------
-class SweepPanel(extrude_finish.SaysWhy, Panel):
+class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     title = "Sweep"
     icon = "sweep"
     last = None
@@ -139,6 +140,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
+        self._solid = proposed_operation.TestSolid()  # what the change is tested with
         self._geometry_changed = False
         self.active = "profiles"
         self.handles = {}
@@ -433,13 +435,19 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self._show_active()
         self._show_bodies_row()
 
+    def _picks(self):
+        return list(self.profiles), list(self.path), list(self._guide() or [])
+
+    def _tool(self):
+        return self._solid.of(
+            self._made_of(),
+            lambda: sweep.tool_shape(self.profiles, self.path, self._guide(), self.options),
+        )
+
     def _test_bodies(self):
         """The Objects To Cut row: which bodies the sweep's solid is in."""
         if self.options.get("operation") in ("join", "cut", "intersect"):
-            self.bodies_row.update(
-                lambda: sweep.tool_shape(self.profiles, self.path, self._guide(), self.options),
-                self.target,
-            )
+            self.bodies_row.update(self._tool, self.target)
 
     def _show_bodies_row(self):
         if getattr(self, "bodies_row", None) is None:
@@ -497,7 +505,9 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self._refresh_picks()
         self._next_field()
         self._collect()
-        self._auto_operation()
+        if not self.profiles or not self.path:
+            self._propose_anew()  # (else the preview asks, right below)
+            self._propose()
         if self.profiles and self.path:
             self._picks_changed()
             self._timer.stop()
@@ -822,25 +832,27 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
     def _chain_toggled(self, *_):
         self.options["chain"] = bool(self.chain.isChecked())
 
-    def _auto_operation(self):
+    def _proposal(self):
         """Fusion: sweeping into material becomes a cut, out of it a join, a new body when
         there is no solid yet. Every shown body counts, of any component
         (extrude_bodies.auto_into): a sweep pushed into another body cuts it, which the
         Bodies to Cut row then lists (only the profile's own body counted before
-        2026-12-17). A hidden body never counts (wave 7, fix-9)."""
+        2026-12-17). A hidden body never counts (wave 7, fix-9).
+        Asked in steps (proposed_operation.py); None: nothing to propose."""
         if self.user_picked_operation:
-            return
+            return None
         if not extrude_bodies.any_solid(self.doc, self.target):
-            wanted = "new_body"  # Fusion shows it from the start when there is no solid yet
-        elif not self.profiles or not self.path:
-            return
-        else:
-            try:
-                tool = sweep.tool_shape(self.profiles, self.path, self._guide(), self.options)
-            except Exception:
-                return
-            wanted = extrude_bodies.auto_into(self.doc, tool, self.target)[0]
-        if wanted != self.options["operation"]:
+            return "new_body"  # Fusion shows it from the start when there is no solid yet
+        if not self.profiles or not self.path:
+            return None
+        try:
+            tool = self._tool()
+        except Exception:
+            return None
+        return (yield from extrude_bodies.auto_into_in_steps(self.doc, tool, self.target))[0]
+
+    def _proposed(self, wanted):
+        if wanted is not None and wanted != self.options["operation"]:
             self.options["operation"] = wanted
             self._quiet = True
             curve_pick.set_combo(self.operation, wanted)
@@ -850,7 +862,9 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self._update_visibility()
         self.show_formulas()  # a field hidden now (Distance Two) lists no formula
         self._collect()
-        self._auto_operation()
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, so the digits of
+        # a typed value and the moves of a drag do not each wait for it)
+        self._propose_anew()
         self.dirty = True
         if new_geometry:
             self._geometry_changed = True
@@ -861,6 +875,8 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             return
         try:
             if self.dirty:
+                if self._proposal_waits():
+                    return  # (it comes back in the next turn)
                 self.dirty = False
                 self._apply()
             preview.recompute(self.doc)
@@ -872,6 +888,12 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             self.message.setText("⚠ %s" % exc)
 
     def _apply(self):
+        """The change worked in: the operation proposed for it, then the step."""
+        with self._solid:
+            self._propose()
+            self._apply_now()
+
+    def _apply_now(self):
         if self._waiting_for():
             return
         try:
@@ -927,7 +949,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             return "There is no part to %s yet." % operation
         try:
-            tool = sweep.tool_shape(self.profiles, self.path, self._guide(), self.options)
+            tool = self._tool()
             inside = curves.to_global(base.Shape, base).common(tool).Volume
         except Exception:
             return ""

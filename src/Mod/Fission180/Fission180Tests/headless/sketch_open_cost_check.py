@@ -462,9 +462,11 @@ class Fails:
 def _same_areas():
     """Finish Sketch builds the steps whose areas changed, and what comes after those; not one made from an
     area something was drawn beside. With what everything computed gives, Undo and Redo included."""
+    import base64
     import os
     import shutil
     import tempfile
+    import zlib
 
     import Sketcher
 
@@ -631,13 +633,18 @@ def _same_areas():
     checked("it is deleted", lambda: sketch.delGeometries(list(range(many, many + 4))), ever)
     _print(numbers() == was, "the steps have the old numbers again", numbers())
     saved_and_built_again("areas with their old numbers")
-    sketch.addProperty("App::PropertyString", "Fission180PartdownSketch")
 
-    def drawn_and_noted():
-        sketch.addGeometry(Part.Circle(V(80, 20, 0), V(0, 0, 1), 3), False)
-        sketch.Fission180PartdownSketch = ""  # (written again)
+    def drawn_and_noted(name, text, y):
+        sketch.addGeometry(Part.Circle(V(80, y, 0), V(0, 0, 1), 3), False)
+        setattr(sketch, name, text)
 
-    checked("a circle in a sketch of Partdown's", drawn_and_noted, ever)
+    # what a sketch writes down for itself as it is computed: what Partdown drew it from, what it stands on and projects
+    nothing = base64.b64encode(zlib.compress(b"{}")).decode("ascii")  # (as Partdown packs it)
+    notes = {"Fission180PartdownSketch": nothing, "Fission180Picks": '{"No": []}', "Fission180PickedCurves": '{"No": []}'}
+    for i, (name, text) in enumerate(notes.items()):
+        if name not in sketch.PropertiesList:
+            sketch.addProperty("App::PropertyString", name)
+        checked("a circle, with %s written" % name, lambda: drawn_and_noted(name, text, 20 + 10 * i), ever)
     checked("a circle inside the first area",
             lambda: sketch.addGeometry(Part.Circle(V(6, 16, 0), V(0, 0, 1), 1), False),
             every)

@@ -11,7 +11,6 @@ the file. They go at the first change of such a view (_left_behind), where they 
 view's lists, and either lying exactly on a line that a list has, or drawn as only Fission 180 draws and lying as it lays them (_as_ours).
 Those that nothing tells from a line somebody drew (an axis, an edge extension, a trail, a thread from the side) stay."""
 
-
 import io
 import re
 import zipfile
@@ -110,7 +109,7 @@ def _left_behind(view):
     texts = [getattr(view, p) for p in view.PropertiesList if p.startswith("Fission180")]
     listed = {tag for text in texts for tag in _NAME.findall(text if isinstance(text, str) else repr(text))}
     listed = {name for name in names_now(view, sorted(listed)) if name}
-    there = [_as_drawn(lines[name], name) for name in listed]
+    there = {_as_drawn(lines[name], name) for name in listed}
     rest = {name: _as_drawn(lines[name], name) for name in new - listed}
     gone = {name for name, drawn in rest.items() if drawn in there}
     if _only_ours():

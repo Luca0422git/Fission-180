@@ -20,6 +20,7 @@ mesh cube of 20 at x -40 .. -20, y 15 .. 35, z 0 .. 20.
 """
 
 import FreeCAD as App
+import FreeCADGui as Gui
 
 from Fission180Tests.gui import blend_steps as b
 from Fission180Tests.gui import bodies_steps as s
@@ -119,7 +120,8 @@ def d_section():
     plane = [o for o in st["PostPart"].Origin.OriginFeatures if o.Role == "XZ_Plane"][0]
     st["sign"] = 1 if plane.getGlobalPlacement().Rotation.multVec(V(0, 0, 1)).y > 0 else -1
     doc.openTransaction("Section Analysis")
-    st["cut"] = section.make(doc, (plane, ""), {"distance": 10.0 * st["sign"]})
+    st["cut_ref"] = (plane, "")
+    st["cut"] = section.make(doc, st["cut_ref"], {"distance": 10.0 * st["sign"]})
     section_ui.make_view(st["cut"])
     doc.recompute()
     doc.commitTransaction()
@@ -176,6 +178,51 @@ def d_mesh_cut():
         plane = clips[0].plane.getValue()
         h.check("D at y = 25", abs(abs(plane.getDistanceFromOrigin()) - 25) < 1e-4, plane)
     h.shot("1-cut-with-a-mesh")
+
+
+def d_kept():
+    """Anything that changes puts the cut display in order again: a body that stands where it did is not cut again
+    (one in a component that was moved always was)."""
+    from fission180 import section, section_ui
+
+    asked, real = [], section.cap_faces
+    section.cap_faces = lambda *args: asked.append(1) or real(*args)
+    try:
+        section_ui.refresh(App.ActiveDocument)
+    finally:
+        section.cap_faces = real
+    h.check("D no body is cut again", asked == [], len(asked))
+
+
+def _cut_moved(distance):
+    """The cut as a drag moves it, in a design that takes long: one body at once; {how many are cut, how many wait}."""
+    from fission180 import section, section_ui
+
+    doc = App.ActiveDocument
+    section_ui.FIRST_S = section_ui.PIECE_S = 0.0
+    section.update(st["cut"], st["cut_ref"], {"distance": distance * st["sign"]})
+    doc.recompute()
+    section_ui.refresh(doc)
+    proxy = st["cut"].ViewObject.Proxy
+    return len(proxy._caps), len(proxy._left or [])
+
+
+def d_moved():
+    from fission180 import section_ui
+
+    st["times"] = (section_ui.FIRST_S, section_ui.PIECE_S)
+    got = _cut_moved(12.0)
+    h.check("D moved: one body is cut at once, two wait for their turn", got == (1, 2), got)
+
+
+def d_picture():
+    from fission180 import section_ui, view_effects
+
+    got = _cut_moved(10.0)
+    with view_effects.in_pictures(Gui.ActiveDocument.ActiveView):
+        ready = st["cut"].ViewObject.Proxy._left is None
+    h.check("D a picture waits for all of them", got == (1, 2) and ready, (got, ready))
+    section_ui.FIRST_S, section_ui.PIECE_S = st["times"]
 
 
 def e_zebra():
@@ -299,6 +346,11 @@ h.run(
         d_section,
         cut_at("D cut faces of all three", 25.0),
         d_mesh_cut,
+        d_kept,
+        d_moved,
+        cut_at("D the others followed", 27.0),
+        d_picture,
+        cut_at("D as it was", 25.0),
         e_zebra,
         stripes_at("E the stripes on the Post", 15),
         e_move,

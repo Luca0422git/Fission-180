@@ -44,7 +44,7 @@ import re
 import FreeCAD as App
 
 from . import blend, bodies, fillet_core as core
-from . import merge_faces
+from . import kernel_blend, merge_faces
 
 TYPE = "PartDesign::FeaturePython"
 EQUAL = 1e-9  # mm: an Asymmetric set's two distances this close are one (_swept)
@@ -194,11 +194,74 @@ _FAILED = []  # (shape, kind, items, message): the kernel's last few refused run
 _KEEP_FAILED = 16
 
 
+DEAD = 1e-6  # mm: this near to an arc's own radius
+
+
+def dead(shape, items):
+    """True when a fillet of `items` is of the very radius of an arc it runs along, on the side of the arc's axis, and
+    the arc ends at a sharp corner. The ball that rolls along the edge then turns on the spot, and OpenCASCADE refuses
+    or crashes, and FreeCAD with it on Linux: of some 600 such rounds on made-up parts (all fit 0.001 mm smaller) 2
+    were built. A whole circle and an arc that runs on smoothly (a slot's end) are fine at that size.
+    """
+    from . import edge_kind
+
+    info, seen = None, set()
+    for index, a, b in items:
+        if abs(a - b) > DEAD:
+            continue
+        info = info or blend.info_of(shape)
+        name = "Edge%d" % index
+        if name in seen or not info.sharp(name):
+            continue
+        chain = {one: blend.element(shape, one) for one in info.chain(name)}
+        seen.update(chain)
+        for one, edge in chain.items():
+            if edge_kind.type_id(edge) != "Part::GeomCircle" or abs(edge.Curve.Radius - a) > DEAD:
+                continue
+            if edge.isClosed() or not _ball_on_axis(info, one, edge, a):
+                continue
+            on = [v for other in chain if other != one for v in chain[other].Vertexes]
+            if any(
+                _stops_dead(info, one, edge, v)
+                for v in edge.Vertexes
+                if not any(v.isSame(w) for w in on)
+            ):
+                return True
+    return False
+
+
+def _stops_dead(info, name, arc, vertex):
+    """True unless the walls at the arc's end lean: flat, and off its axis (the ball does not turn on their edge)."""
+    own = info.faces_of(name)
+    for face in info.faces_at(vertex):
+        if any(face.isSame(f) for f in own):
+            continue
+        surface = face.Surface
+        if surface.TypeId != "Part::GeomPlane":
+            return True
+        if abs((arc.Curve.Center - surface.Position).dot(surface.Axis)) < DEAD:
+            return True
+    return False
+
+
+def _ball_on_axis(info, name, edge, radius):
+    """True when a ball of `radius` rolling along the arc `edge` touches its round wall from the axis' side, and its flat
+    face at the axis itself (a cone in the flat face's place: along a whole circle, which is fine).
+    """
+    middle = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+    faces = {face.Surface.TypeId: face for face in info.faces_of(name)}
+    wall = faces.get("Part::GeomCylinder")
+    if wall is None or "Part::GeomPlane" not in faces or abs(wall.Surface.Radius - radius) > DEAD:
+        return False
+    away = wall.normalAt(*wall.Surface.parameter(middle)).dot(middle - edge.Curve.Center) > 0
+    return away == bool(info.frame(name)["convex"])
+
+
 def _failed_before(kind, shape, items):
     """The words of this very run's refusal a moment ago, or None. A refused run can take the
     kernel seconds (11 s on one part), and a dialog asks for the same blend for its check, its
     preview and the step it makes (with another tag, which only names faces: not part of the
-    key)."""
+    key). One that never works (dead) is not asked for at all."""
     for i, (known, known_kind, known_items, message) in enumerate(_FAILED):
         try:
             if known_kind == kind and known_items == items and known.isSame(shape):
@@ -206,6 +269,11 @@ def _failed_before(kind, shape, items):
                 return message
         except Exception:
             continue
+    try:
+        if kind == "fillet" and dead(shape, items):
+            return "command not done"
+    except Exception:
+        pass  # (it cannot be told: the kernel is asked)
     return None
 
 
@@ -222,7 +290,8 @@ def kernel_once(kind, shape, items, tag=None):
     if message is not None:
         raise KernelError(message)
     try:
-        return _kernel_once(kind, shape, items, tag)
+        with kernel_blend.whole(shape):
+            return _kernel_once(kind, shape, items, tag)
     except KernelError as exc:
         _FAILED.insert(0, (shape, kind, key, str(exc) or "command not done"))
         del _FAILED[_KEEP_FAILED:]

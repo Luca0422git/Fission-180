@@ -376,13 +376,15 @@ def draft_back_check():
         abs(float(p.options.get("angle", 0.0)) - S["back to"]) < 0.11 and not p.limit_searching(),
         (p.options.get("angle"), p.limit_searching(), p.limits.note),
     )
-    after = [
-        (ms(s - probe.release), ms(e - s), v) for s, e, v in probe.rebuilds if s > probe.release
+    # (a quick machine computes it while the hand rests, 300 ms before the release: then nothing is
+    # left to do after it, as in 2-F6)
+    exact = [
+        (ms(s - probe.release), ms(e - s), v) for s, e, v in probe.rebuilds if s > probe.moves[-1]
     ]
     h.check(
-        "2-F1: its exact preview comes soon after the release",
-        after and after[0][0] < 1500 and abs(after[-1][2] - S["back to"]) < 0.11,
-        after,
+        "2-F1: its exact preview is there soon after the release, or already before it",
+        exact and exact[0][0] < 1500 and abs(exact[-1][2] - S["back to"]) < 0.11,
+        exact,
     )
     h.task_button("Cancel")
 

@@ -654,6 +654,25 @@ def remember_now(doc):
             _note_again(obj, curves.MEMORY, now=True)
 
 
+_RIGHT = change_log.Kept(errors=False, eyes=False)  # {step: {property: the records its picks were found right by}}
+
+
+def _whole(only=None, skip=None, strays=False, **_how):
+    """Are all the picks looked at, against all that is remembered of them (_wrong)?"""
+    return only is None and skip is None and not strays
+
+
+def _known_right(obj, prop, records):
+    """All the picks of `prop` were found to be the elements of `records`, and nothing changed since, neither the
+    step nor a shape it stands on. (After each timeline operation the picks of all steps are looked at, and in a
+    big design it reaches few of them. The first look at a shape reads what made each of its faces.)"""
+    return _RIGHT.values(obj.Document).get(obj.Name, {}).get(prop) == records
+
+
+def _note_right(obj, prop, records):
+    _RIGHT.values(obj.Document).setdefault(obj.Name, {})[prop] = records
+
+
 def _wrong(
     obj, prop, records, only=None, skip=None, strict=False, near=False, gone=None, strays=False
 ):
@@ -668,6 +687,9 @@ def _wrong(
     picks between other faces than before (refind.strayed)."""
     from . import refind as finder
 
+    whole = _whole(only, skip, strays)
+    if whole and _known_right(obj, prop, records):
+        return []
     entries = _entries(obj, prop)
     flat = [
         (e, k, linked, curves._element(sub), sub)
@@ -695,6 +717,8 @@ def _wrong(
             wrong.append((e, k, linked, short, rec, lost))
         else:
             taken.setdefault(linked.Name, set()).add(short)
+    if whole and not wrong:
+        _note_right(obj, prop, records)
     for e, k, linked, short, rec, lost in wrong:
         used = taken.setdefault(linked.Name, set())
         result = pattern_copies.find_again(linked, finder.pool_of(linked.Shape, linked), rec, used)
@@ -719,6 +743,37 @@ def _wrong(
         used.add(result.name)
         found.append((e, k, linked, short, result.name))
     return found
+
+
+def ahead(doc):
+    """What the first timeline operation in a design just opened would read of all steps with picks, a little at a time
+    while nobody waits for it (ahead.py): what made the faces and edges they stand on, and so that all is right.
+    What is not right is left to the operation."""
+    for name in [o.Name for o in doc.Objects]:
+        yield
+        obj = doc.getObject(name)
+        if obj is None or not (_own(obj) or (PICKS in obj.PropertiesList and watched(obj, also_off=True))):
+            continue
+        for prop, records in _records(obj, curves.MEMORY if _own(obj) else PICKS, each=True).items():
+            if prop != "ExternalGeometry" and doc.getObject(name) is obj:
+                yield from _right_ahead(doc, obj, prop, records)
+
+
+def _right_ahead(doc, obj, prop, records):
+    """_known_right found out piece by piece."""
+    from . import refind as finder
+
+    now, picked = change_log.number(doc, errors=False, eyes=False), _picks(obj, prop)
+    if None in records or len(picked) != len(records) or _lost(picked):
+        return
+    for (linked, sub), rec in zip(picked, records):
+        pool = finder.pool_of(linked.Shape, linked)
+        yield from pool.reading(finder.kind_of(sub), rec)
+        if change_log.number(doc, errors=False, eyes=False) != now:
+            return
+        if finder.another_now(pool, curves._element(sub), rec):
+            return
+    _note_right(obj, prop, records)
 
 
 def _put_right(obj, prop, records, say=True, **how):
@@ -1401,6 +1456,7 @@ class Keeper:
         self._renamed = set()  # (document, object, property) of picks renamed in this recompute
         self._were_lost = {}  # (document, object) -> {(object, property)} of lost picks on it
         self._undone = set()  # documents whose last change was an Undo or a Redo
+        self._whole = set()  # (document, body) whose _never_noted were gone through in this recompute
         self._hushed = {}  # (document, object) -> timeline_ops.quiet, while its Shape is set
 
     def _hush(self, obj):
@@ -1470,6 +1526,7 @@ class Keeper:
             key = (obj.Document.Name, obj.Name)
             if key in self._before or _busy(obj.Document) or curves.is_sketch(obj):
                 return
+            self._never_noted(obj)
             self._before[key] = _numbering(obj.Shape)
             self._were_lost[key] = {
                 (user.Name, prop)
@@ -1488,6 +1545,22 @@ class Keeper:
                         _noted_late(user)
         except Exception:
             pass
+
+    def _never_noted(self, step):
+        """What stands on the finished part from outside and was never noted (a milling contour of a design made
+        before operations noted their edges) is, while no step of the part is computed yet: when the part itself
+        gets its new shape its last step has it already, and what is on a pattern's copy cannot be told."""
+        body = step.getParentGeoFeatureGroup()
+        if body is None or body.TypeId != "PartDesign::Body" or operating(step.Document):
+            return
+        key = (step.Document.Name, body.Name)
+        if key in self._whole:
+            return
+        self._whole.add(key)
+        for user in {user.Name: user for user in body.InList}.values():
+            if _stands_outside(user) and (PICKS not in user.PropertiesList or _of_before(user)):
+                _remember_picks(user)
+                _noted_late(user)
 
     def slotChangedObject(self, obj, prop):
         if prop == "Shape":
@@ -1637,6 +1710,7 @@ class Keeper:
             self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._patterned.discard(doc.Name)
+            self._whole = {key for key in self._whole if key[0] != doc.Name}
             for kept in (self._before, self._were_lost):
                 for key in [key for key in kept if key[0] == doc.Name]:
                     del kept[key]

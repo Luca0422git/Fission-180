@@ -204,6 +204,14 @@ def auto_into(doc, ref, options, lead=None):
     pushed into the block beside its plane's body cuts that block (before 2026-12-17 only
     the plane's body counted). Points along the coil's middle stand for its volume, as in
     auto_operation (a swept helix is slow to build at every change)."""
+    from . import extrude_bodies
+
+    return extrude_bodies.at_once(auto_into_in_steps(doc, ref, options, lead))
+
+
+def auto_into_in_steps(doc, ref, options, lead=None):
+    """auto_into(), as a generator that looks at one body at each step (proposed_operation.py: the window lives on
+    in between)."""
     import Part
 
     from . import bodies, components, extrude_bodies, shape_checks
@@ -231,6 +239,7 @@ def auto_into(doc, ref, options, lead=None):
                     touching.append(body)
         except Exception:
             continue
+        yield
     joinable = extrude_bodies._joinable(touching, lead)
     operation, _cut = core.operation_into(float(len(points)), shared, joinable)
     into = [b for b, _v in sorted(shared, key=lambda item: -item[1])]

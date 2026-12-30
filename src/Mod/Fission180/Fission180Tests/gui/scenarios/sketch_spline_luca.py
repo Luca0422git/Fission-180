@@ -52,15 +52,6 @@ OVER = [V(8, 22, 0), V(20, 30, 0), V(36, 28, 0), V(50, 20, 0)]
 s = {}
 
 
-def check_button():
-    from fission180 import sketch_check
-
-    for button in h.gl_widget().findChildren(QtWidgets.QAbstractButton, sketch_check.NAME):
-        if button.isVisible():
-            return button
-    return None
-
-
 def splines():
     return [i for i, g in enumerate(s["sk"].Geometry) if g.TypeId == "Part::GeomBSplineCurve"]
 
@@ -190,8 +181,8 @@ def spline_steps(tag, start, finish, wiggle=False):
         h.settle("the last point")
         h.shot("%s-before-finish" % tag)
         if finish == "check":
-            h.wait_for(lambda: check_button() is not None, "the green check beside the last point")
-            real_click(check_button())
+            h.wait_for(lambda: si.check_button() is not None, "the green check beside the last point")
+            real_click(si.check_button())
         else:
             click_big("Finish Sketch")
 
@@ -279,8 +270,8 @@ L_POINTS = [V(70, 20, 0), V(80, 35, 0), V(95, 25, 0)]
 
 
 def j_hover():
-    h.wait_for(lambda: check_button() is not None, "the green check")
-    button = check_button()
+    h.wait_for(lambda: si.check_button() is not None, "the green check")
+    button = si.check_button()
     h.pointer_to(button, button.rect().center())  # onto it, no click
     QtWidgets.QApplication.processEvents()
     h.settle("the pointer resting on the check")
@@ -297,9 +288,9 @@ def j_hover():
 
 
 def j_still_there():
-    h.check("J: the check stays while the pointer is on it", check_button() is not None)
+    h.check("J: the check stays while the pointer is on it", si.check_button() is not None)
     h.check("J: hovering made nothing", len(splines()) == s["before"], len(splines()))
-    real_click(check_button())
+    real_click(si.check_button())
 
 
 def j_made():
@@ -404,15 +395,15 @@ def f_clicks():
 
 
 def f_check_at_spline():
-    h.wait_for(lambda: check_button() is not None, "the green check")
+    h.wait_for(lambda: si.check_button() is not None, "the green check")
     from fission180 import sketch_check
 
     end = h.screen_point(s["sk"].getGlobalPlacement().multVec(TR))
-    centre = check_button().geometry().center()
+    centre = si.check_button().geometry().center()
     dx, dy = centre.x() - end.x(), centre.y() - end.y()
     h.check("F: the check is beside the spline's last point, not the old line's end",
             0 <= dx <= 45 and 0 <= dy <= 45, (dx, dy))
-    real_click(check_button())
+    real_click(si.check_button())
 
 
 def f_made():
@@ -449,13 +440,13 @@ def f2_clicks():
 
 
 def f2_check():
-    h.wait_for(lambda: check_button() is not None, "the green check")
+    h.wait_for(lambda: si.check_button() is not None, "the green check")
     end = h.screen_point(s["sk"].getGlobalPlacement().multVec(TR))
-    centre = check_button().geometry().center()
+    centre = si.check_button().geometry().center()
     dx, dy = centre.x() - end.x(), centre.y() - end.y()
     h.check("F2: the check is beside the spline's last point (FreeCAD's spline panel told it)",
             0 <= dx <= 45 and 0 <= dy <= 45, (dx, dy))
-    real_click(check_button())
+    real_click(si.check_button())
 
 
 def f2_made():
@@ -489,8 +480,8 @@ def g_forced():
 
     sketch_mode.QtGui.QKeyEvent = not_escape
     try:
-        h.wait_for(lambda: check_button() is not None, "the green check")
-        real_click(check_button())
+        h.wait_for(lambda: si.check_button() is not None, "the green check")
+        real_click(si.check_button())
         h.settle("the spline")
     finally:
         sketch_mode.QtGui.QKeyEvent = real

@@ -283,8 +283,66 @@ def drawn():
     check(high == (40, 0), "... of another size: made anew", high)
 
 
+def placed():
+    """The copies of a pattern stand where the places on the way put them (the body's own, its component's, the
+    pattern's, back into the copy), with the faces and names of one that is moved from place to place; the geometry is
+    copied once for it."""
+    from fission180 import bodies, component_pattern, components, instances
+
+    doc = App.newDocument("Placed")
+    doc.UndoMode = 1
+    turn = lambda x, y, z, axis, angle: App.Placement(App.Vector(x, y, z), App.Rotation(App.Vector(*axis), angle))
+    top = components.new_component(doc, "Top")
+    part = components.new_component(doc, "Part", parent=top)
+    plate = _box(doc, part, "Plate", (20, 10, 5), (0, 0, 0))
+    pin = plate.newObject("PartDesign::AdditiveCylinder", "Pin")
+    pin.Radius, pin.Height = 3, 30
+    moved = _box(doc, part, "Moved", (5, 6, 7), (0, 60, 0))
+    top.Placement, part.Placement = turn(11, -4, 6, (1, 2, 0), 48), turn(3, 9, 1, (0, 1, 3), -37)
+    doc.recompute()
+    moved.Placement = turn(4, 5, 6, (0, 1, 1), 25)
+    doc.recompute()
+    of = {"pattern_type": "components", "objects": [(part, "")], "quantity": 3}
+    lines = {f.Role: f for f in part.Origin.OriginFeatures}
+    steps = [
+        component_pattern.build("rectangular", dict(of, direction=(lines["X_Axis"], ""), distance=70.0, distribution="spacing")),
+        component_pattern.build("circular", dict(of, axis=(lines["Z_Axis"], ""))),
+        component_pattern.build("mirror", dict(of, plane=(lines["YZ_Plane"], ""))),
+    ]
+    doc.recompute()
+    probe = doc.addObject("Part::Feature", "Probe")  # (a shape that is set on a step gets that step's names)
+
+    def look(shape):
+        near = lambda point: tuple(round(c, 6) + 0.0 for c in point)
+        names = sorted((e, n.split(";")[0]) for n, e in shape.ElementMap.items())
+        return [near(v.Point) for v in shape.Vertexes], [near(f.CenterOfMass) + (f.Orientation,) for f in shape.Faces], names
+
+    def by_steps(copy, step):
+        shape = bodies.global_shape(copy.Source)
+        shape.transformShape(step.Moves[copy.Index].toMatrix(), True)
+        plane = component_pattern.mirror_plane(step)
+        probe.Shape = bodies.to_local(shape.mirror(*plane) if plane else shape, instances.copy_body(copy))
+        return look(probe.Shape)
+
+    for step in steps:
+        found = [(c, by_steps(c, step)) for p in component_pattern.copies(step) for c, *_ in instances.copy_features(p)]
+        wrong = [c.Name for c, want in found if look(c.Shape) != want or not c.Shape.Placement.isIdentity()]
+        check(found and all(want[2] for _c, want in found) and not wrong, "the copies of a %s stand right" % step.Label, wrong)
+    row = [c for p in component_pattern.copies(steps[0]) for c, *_ in instances.copy_features(p)]
+    baked, times = bodies.baked, []
+    bodies.baked = lambda shape: times.append(1) or baked(shape)
+    try:
+        for copy in row:
+            copy.Proxy._known = []
+            copy.touch()
+        doc.recompute()
+    finally:
+        bodies.baked = baked
+    check(not times, "... and are not copied from place to place", len(times))
+
+
 def main():
-    for case in (once, same, from_file, failed, drawn):
+    for case in (once, same, from_file, failed, drawn, placed):
         try:
             case()
         except Exception:
