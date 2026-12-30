@@ -31,7 +31,7 @@ class SpunProfile(unittest.TestCase):
     def test_every_check_ran(self):
         done = re.search(r"spun done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 35, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 50, self.output[-2000:])
 
     def test_all_good(self):
         bad = re.findall(r"spun BAD .*", self.output)

@@ -435,6 +435,123 @@ def baked(shape):
     return out
 
 
+AT_ORIGIN = "Fission180AtOrigin"  # hidden number of a step whose part can jump to its origin (set_shape)
+RIGHT, OLDER, AWAY = 0, 1, 2  # this program's / an older one's / and its part stands somewhere else because of that
+AT_ORIGIN_TEXT = (
+    "Made with an earlier version, which put the part at its origin. It stays there, for what was made on it since. "
+    "To put it right, delete this step and make it again."
+)
+
+
+def set_shape(obj, shape):
+    """Give the step `obj` its shape (in its body's coordinates), where it is. While a step is computed FreeCAD puts
+    the step's own Placement in the place of the one the shape carries, and a solid that a boolean hands back whole
+    carries one: a Box put away from the origin that lies all in what an Intersect keeps, or a tool that lies all
+    inside the part. The part jumped to its origin (2026-12-30). A Join always makes a new solid, and never did."""
+    place = obj.Placement
+    if _older(obj):
+        _note(obj, OLDER if shape.Placement.isSame(place, 1e-9) else AWAY)
+        shape = _with_place(shape, place)
+    elif not (shape.Placement.isIdentity() and place.isIdentity()):
+        from . import timeline_ops
+
+        shape = timeline_ops.shape_at(shape, place)
+    obj.Shape = shape
+
+
+def shape_before(obj):
+    """A copy of the shape before the step `obj`, where it is, no Placement on it: what the step is made from."""
+    shape = obj.BaseFeature.Shape
+    if not _older(obj):
+        return baked(shape)
+    _note(obj, OLDER if shape.Placement.isIdentity() else AWAY)
+    return _with_place(shape, App.Placement())
+
+
+def opened(obj, tool=None, sheet=False):
+    """A step read from a file. One of an older program whose part jumped to its origin (set_shape) stays so: what was
+    made on it since, a hole or a sketch, stands where the part was seen, and would be left in the air. That is told
+    here, where the shapes before and after the step are both as they were saved: the step's is the whole part, or the
+    whole `tool` (a function that makes it), without its place. `sheet`: the step added to the sheet before it, so more
+    corners of that are where it stood without its place. (As many, on a sheet that is even about the jump: not told,
+    and it goes to its right place.) Nothing is looked at where nothing carries a place."""
+    try:
+        import Part
+
+        base = obj.BaseFeature
+        if base is None or AT_ORIGIN in obj.PropertiesList or getattr(obj, "Suppressed", False) or not _can_jump(obj):
+            return
+        for whole in (lambda: base.Shape, tool):
+            whole = whole() if whole is not None else None
+            if whole is None or whole.isNull() or whole.Placement.isSame(obj.Placement, 1e-9):
+                continue
+            jumped = Part.Shape(whole)
+            jumped.Placement = obj.Placement
+            if sheet:
+                gone = _corners_of(whole, obj.Shape) < _corners_of(jumped, obj.Shape)
+            else:
+                gone = _same_place(jumped, obj.Shape) and not _same_place(whole, obj.Shape)
+            _note(obj, AWAY if gone else RIGHT)
+            if gone:
+                return
+    except Exception as exc:
+        log("%s: where an earlier version put its part is not known (%s)" % (obj.Label, exc))
+
+
+def at_origin_words(obj):
+    """What the timeline says (in yellow) of a step whose part stands where an older program put it, or "". (Only the
+    step's own properties are asked: timeline_ops.problem keeps the answer until the step changes.)"""
+    return AT_ORIGIN_TEXT if getattr(obj, AT_ORIGIN, RIGHT) == AWAY and _can_jump(obj) else ""
+
+
+def _with_place(shape, place):
+    out = shape.copy()
+    out.Placement = place
+    return out
+
+
+def _older(obj):
+    """False for each step but those opened() found. One that this program computes is noted as right, for good."""
+    if not _can_jump(obj):
+        return False
+    if AT_ORIGIN not in obj.PropertiesList:
+        _note(obj, RIGHT)
+    return getattr(obj, AT_ORIGIN) != RIGHT
+
+
+def _can_jump(obj):
+    return str(getattr(obj, "Operation", "Intersect")).lower() in ("intersect", "cut")  # (sheet metal steps have none)
+
+
+def _note(obj, number):
+    if AT_ORIGIN not in obj.PropertiesList:  # (hidden, and no reason to compute the step again)
+        obj.addProperty("App::PropertyInteger", AT_ORIGIN, "Fission180", "Where its part stands", 4 | 8 | 16)
+    if getattr(obj, AT_ORIGIN) != number:
+        setattr(obj, AT_ORIGIN, number)
+
+
+def _same_place(one, other):
+    """The same solid in the same place: ends, volume, middle and how it is turned. (Not the number of faces: a step
+    merges those that lie in one plane.)"""
+    boxes = [shape.BoundBox for shape in (one, other)]
+    ends = [(b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax) for b in boxes]
+    if any(abs(a - b) > 1e-5 for a, b in zip(*ends)) or len(one.Solids) != 1 or len(other.Solids) != 1:
+        return False  # (nearly always, and it costs little)
+    told = []
+    for shape, box in zip((one, other), boxes):
+        solid = shape.Solids[0]
+        size = max(solid.Volume, 1e-12)
+        turned = [v / (size * max(box.DiagonalLength, 1e-9)) for v in list(solid.MatrixOfInertia.A)[:11]]
+        told.append([*solid.CenterOfMass, size ** (1.0 / 3.0)] + turned)
+    return all(abs(a - b) < 1e-5 for a, b in zip(*told))
+
+
+def _corners_of(whole, shape):
+    """How many corners of `whole` are corners of `shape` too."""
+    at = {tuple(round(v, 4) for v in corner.Point) for corner in shape.Vertexes}
+    return sum(tuple(round(v, 4) for v in corner.Point) in at for corner in whole.Vertexes)
+
+
 def global_shape(obj, copy=True):
     """The solid of a feature (or a body: its Tip) in design coordinates, as a copy.
 

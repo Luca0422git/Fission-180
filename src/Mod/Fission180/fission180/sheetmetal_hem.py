@@ -181,6 +181,7 @@ class HemFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj, sheet=True)
         sheetmetal_since.opened(obj)
         show_used(obj)
 
@@ -260,8 +261,7 @@ def build(obj):
     )
     link = obj.Edges
     names = list(link[1]) if link else []
-    shape = base.Shape.copy()
-    shape.Placement = App.Placement()
+    shape = bodies.shape_before(obj)
     rule = sheetmetal_since.rule_for(obj, rule)
     result = hem_shape(shape, names, opts, thickness, radius, float(rule["miter_gap"]), rule)
     if obj.Refine:
