@@ -11,7 +11,7 @@ where the edges of all its turns are one circle.
 
 import FreeCAD as App
 
-from . import flat_faces, kept_shape, shape_read, thread_turns
+from . import flat_faces, kept_shape, long_faces, shape_read, thread_turns
 
 V = App.Vector
 HAIR = (1e-6, 2e-6)  # along the view's X and Y
@@ -58,6 +58,7 @@ def _rims_of(shape):
 
 _RIMS = kept_shape.Kept(_rims_of)
 _AXES = kept_shape.Kept(thread_turns.axes)
+_COILS = kept_shape.Kept(long_faces.coils)
 _COUNT = kept_shape.Kept(lambda shape: len(shape.Solids))
 
 
@@ -116,11 +117,17 @@ def meet(sources, way):
 
 
 def _threads(sources):
-    """The axes of the parts' modeled threads."""
+    """The axes of the parts' modeled threads, and of springs that are one long tube."""
     from . import drawing_light
 
     heavy = [s for s in sources if drawing_light.HEAVY.of(s)]
-    return [_place(s).Rotation.multVec(V(*axis)) for s in heavy for axis in _AXES.of(s)]
+    return [_place(s).Rotation.multVec(V(*axis)) for s in heavy for axis in _AXES.of(s) + _COILS.of(s)]
+
+
+def along_a_spring(part, way):
+    """True when `way` (of a view) is the axis of such a spring in `part`: it is drawn as it is then."""
+    turn, way = _place(part).Rotation, V(way).normalize()
+    return any(abs(turn.multVec(V(*axis)).dot(way)) > 1 - 1e-9 for axis in _COILS.of(part) or ())
 
 
 def look(sources, direction, across, axes=()):

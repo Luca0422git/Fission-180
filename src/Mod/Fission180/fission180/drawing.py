@@ -1116,6 +1116,7 @@ def follow_parts(page):
             if (V(*xdir) - view.XDirection).Length < 1e-7:
                 continue
         view.Direction, view.XDirection = way, V(*xdir)
+        drawing_light.settle(view)
         _turn_children(view)
         changed = True
         if not App.GuiUp:
@@ -1144,8 +1145,8 @@ def add_base_view(
     if part is not None:
         _add(view, "App::PropertyString", PART_AXES, part.Name)
     view.Source = list(sources)
-    drawing_light.settle(view)
     drawing_sight.aim(view, direction, xdir)
+    drawing_light.settle(view)
     view.XDirection = V(*xdir)
     view.ScaleType = "Custom"
     view.Scale = scale
@@ -1163,6 +1164,7 @@ def set_base_orientation(view, orientation):
     """A base view's orientation; its projected views turn with it."""
     direction, xdir = _turned_axes(orientation, part_turn(view), drawing_light.real(view.Source))
     drawing_sight.aim(view, direction, xdir)
+    drawing_light.settle(view)
     view.XDirection = V(*xdir)
     _add(view, "App::PropertyString", "Fission180Orientation", orientation)
     _turn_children(view)
@@ -1181,6 +1183,7 @@ def _turn_children(view):
         else:
             direction, xdir = core.projected_axes(axes_of(view), child_kind)
         drawing_sight.aim(child, direction, xdir)
+        drawing_light.settle(child)
         child.XDirection = V(*xdir)
         _turn_children(child)
 
@@ -1464,8 +1467,8 @@ def add_projected(parent, kind_name, x, y):
         from . import drawing_exploded
 
         drawing_exploded.inherit(parent, view)  # (an exploded view's projections too)
-    drawing_light.settle(view)
     drawing_sight.aim(view, direction, xdir)
+    drawing_light.settle(view)
     view.XDirection = V(*xdir)
     view.ScaleType = "Custom"
     view.Scale = scale_of(parent)
@@ -1536,8 +1539,8 @@ def add_auxiliary(parent, p1, p2, place):
     from . import drawing_exploded
 
     drawing_exploded.inherit(parent, view)
-    drawing_light.settle(view)
     drawing_sight.aim(view, direction, xdir)
+    drawing_light.settle(view)
     view.XDirection = V(*xdir)
     view.ScaleType = "Custom"
     view.Scale = scale_of(parent)
