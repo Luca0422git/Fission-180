@@ -618,6 +618,9 @@ def steep_drag():
     drag(20.0, "past the steepest angle", hold_ms=1500, check=False)
 
 
+steep_drag.timeout_s = 240  # (about ten drafts from 8 to 11.3 degrees, 5 s of work each: the walls cross the holes)
+
+
 def steep_dragged():
     p = panel()
     rec = S.get("rec") or {}
