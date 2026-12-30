@@ -22,12 +22,17 @@
   others_steps  a component that takes something from a body of ANOTHER one (a face, a copied body, a hole) and that
                body does not stand at 0: the copy is like its original, computed once, and brings no step along that
                stands in no body (it lay somewhere else, or had another face, and nothing said so)
+  shared_steps a step of ANOTHER component goes through this one as well (a cut, a Hole, a Box that cuts, a Mirror,
+               a Join, a split) and that component stands somewhere else, turned: the copy has it where the original
+               has it, wherever the copy is moved, and a copy of the copy too
   still_used   ... in a design in which such steps stand (pasted before 2026-12-30): they stay when any body is
                deleted (one went as a leftover: the copy was in error and followed nothing more)
   told         a copy that is not like its original is noticed: a body with a hole less, one at another place
   not_kept     a step of the first one that waits to be computed or is in error is computed in the copy
 
 Prints "paste new ok|BAD <what>", then "paste new done <n>"."""
+
+import math
 
 import FreeCAD as App
 import Part
@@ -695,6 +700,112 @@ def others_steps():
     check(_loose(doc, made) and not shown, "... whose steps, in no body, are not shown", shown)
 
 
+def _shared(kind, doc, block, lid):
+    """The step of `kind` that is `block`'s and goes through `lid` too."""
+    from fission180 import extrude, hole, hole_bodies, pattern, primitives
+
+    from . import copied_names_check
+
+    box = block.Group[0]
+    if kind == "a cut":
+        sketch = block.newObject("Sketcher::SketchObject", "Hole")
+        sketch.AttachmentSupport = [(box, _top_face(box.Shape))]
+        sketch.MapMode = "FlatFace"
+        copied_names_check._square(sketch, 4, 5, 6)
+        doc.recompute()
+        options = {"operation": "cut", "direction": "symmetric", "distance": 30.0, "bodies": [block, lid]}
+        extrude.make(block, [(sketch, "InternalFace1")], options, "Through")
+    elif kind == "a Box that cuts":
+        plane = [o for o in block.Origin.OriginFeatures if o.Role == "XY_Plane"][0]
+        size = {"x": 6, "y": 6, "length": 5, "width": 5, "height": 40}
+        primitives.make("box", (plane, ""), dict(size, operation="cut", bodies=[block, lid]))
+    elif kind == "a Hole":  # (from below)
+        down = [(f.CenterOfMass.z, "Face%d" % (i + 1)) for i, f in enumerate(box.Shape.Faces)]
+        step = hole.make_single(block, box, min(down)[1], V(10, 10, 0), {"extent": "all", "diameter": 4.0})
+        doc.recompute()
+        hole_bodies.cut(step, [block, lid])
+    elif kind == "a Mirror":
+        side = [o for o in block.Origin.OriginFeatures if o.Role == "YZ_Plane"][0]
+        options = {"pattern_type": "bodies", "operation": "join", "objects": [(block, ""), (lid, "")]}
+        pattern.build("mirror", dict(options, plane=(side, "")))
+    elif kind == "a Join":
+        options = {"operation": "join", "distance": 1.0, "bodies": [block, lid]}
+        extrude.make(block, [(box, _top_face(box.Shape))], options, "Joined")
+    doc.recompute()
+
+
+def _placed(body):
+    """[volume, box] of a body as its component has it."""
+    from fission180 import shape_box
+
+    box = shape_box.plain(body.Shape)
+    sides = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+    return [round(x, 5) + 0.0 for x in (body.Shape.Volume,) + sides]
+
+
+def shared_steps():
+    from fission180 import bodies, components, instances, split, timeline_ops
+
+    turned = App.Placement(V(0, 70, 5), App.Rotation(V(0, 0, 1), 90))
+    for kind in ("a cut", "a Hole", "a Box that cuts", "a Mirror", "a Join", "a split"):
+        for at, holder_at in (((0, 0, 0), App.Placement()), ((50, 10, 0), App.Placement()), ((3, 0, 0), turned)):
+            what = "%s, body at %s, component at %s" % (kind, at, tuple(holder_at.Base))
+            doc = App.newDocument("Shared")
+            holder = components.new_component(doc, "Holder")
+            holder.Placement = holder_at
+            block = _box(doc, holder, "Block", (20, 20, 10), at)
+            doc.recompute()
+            if kind == "a split":  # the piece goes into a component of its own
+                step = split.build({"body": block, "tool": (_middle(doc, block), "")})
+                doc.recompute()
+                part, lid = components.new_component(doc, "Lid"), split.piece_bodies(step)[0]
+                components.place(lid, part)
+                doc.recompute()
+            else:
+                part = components.new_component(doc, "Lid")
+                lid = components.new_body_in(doc, part, "LidBody")
+                lid.Placement = block.getGlobalPlacement().multiply(App.Placement(V(0, 0, 10), App.Rotation()))
+                plate = lid.newObject("PartDesign::AdditiveBox", "LidBox")
+                plate.Length, plate.Width, plate.Height = 20, 20, 2
+                doc.recompute()
+                _shared(kind, doc, block, lid)
+            timeline_ops.settle(doc)
+            source, watched = (holder, block) if kind == "a Join" else (part, lid)
+            wanted = _placed(watched)
+            size = {"a cut": 728, "a Hole": 800 - 8 * math.pi, "a Box that cuts": 750, "a Mirror": 1600}
+            size.update({"a Join": 4800, "a split": 2000})
+            check(near(wanted[0], size[kind]), "%s goes through both" % what, wanted[0])
+            check(not [o for o in doc.Objects if bodies.stood(o) is not None], "... only a copy remembers where it was")
+            copy, made = _paste(doc, source)
+            timeline_ops.settle(doc)
+            twin = components.bodies_in(doc, copy)[components.bodies_in(doc, source).index(watched)]
+            check(_placed(twin) == wanted, "... the copy has it", (_placed(twin), wanted))
+            check(not instances.not_alike(source, copy), "... and is like its original")
+            if kind == "a Join":
+                continue  # (a Combine takes the other body where it stands now: the original does so too)
+            copy.Placement = App.Placement(V(0, 0, 300), App.Rotation(V(1, 0, 0), 30)).multiply(copy.Placement)
+            there = {o.Name for o in doc.Objects}
+            for obj in [o for o in made if o.Name in there]:
+                obj.touch()
+            timeline_ops.recompute(doc)
+            check(_placed(twin) == wanted, "... moved and computed again too", (_placed(twin), wanted))
+            third = _paste(doc, copy)[0]
+            timeline_ops.settle(doc)
+            last = components.bodies_in(doc, third)[components.bodies_in(doc, copy).index(twin)]
+            check(_placed(last) == wanted, "... and a copy of the copy", (_placed(last), wanted))
+
+
+def _middle(doc, body):
+    """A plane across the middle of `body`, in it."""
+    plane = body.newObject("PartDesign::Plane", "Middle")
+    side = [o for o in body.Origin.OriginFeatures if o.Role == "YZ_Plane"][0]
+    plane.AttachmentSupport = [(side, "")]
+    plane.MapMode = "FlatFace"
+    plane.AttachmentOffset.Base = V(0, 0, 10)
+    doc.recompute()
+    return plane
+
+
 def told():
     from fission180 import components, instances, timeline_ops
 
@@ -796,7 +907,7 @@ def _leftover():
 
 
 CASES = (independent, outside, origins, texts, in_order, old_copies, marker_as_before, kept, on_a_face, worked_on)
-CASES += (others_steps, still_used, told, not_kept)
+CASES += (others_steps, shared_steps, still_used, told, not_kept)
 
 
 def main():

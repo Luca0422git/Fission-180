@@ -172,8 +172,8 @@ def _only_uses(user, used):
     bodies has in each of them, nor a piece of a split body: an edit of that step looks for all that belongs to it."""
     from . import extrude_bodies, modify_bodies, split
 
-    if components.is_reference(user) or user.TypeId in kept_copies.BINDERS:
-        return True
+    if components.is_reference(user) or user.TypeId in kept_copies.BINDERS or extrude_bodies.is_merge(user):
+        return True  # (is_merge: the hidden Combine of an extrude that joins the bodies of others to its own)
     if extrude_bodies.is_follower(user) or modify_bodies.is_follower(user) or split.is_piece(user):
         return False
     return type(getattr(user, "Proxy", None)).__name__ in ("CombineFeature", "CopyFeature") and not (
@@ -206,12 +206,23 @@ def _without_what_it_only_uses(sources, everything):
     return [o for o in everything if o.Name in wanted], [pair for pair in used_only if pair[1].Name in wanted]
 
 
-def hide_loose(pairs):
+def settle_loose(pairs):
     """`pairs`: [(original, copy)]. The copied steps that stand in no component and no body (those of an extrude that
-    goes through several components) are not shown: in the view they were solids that belonged to nothing."""
+    goes through several components) are not shown: in the view they were solids that belonged to nothing. And what the
+    copy has of such an extrude remembers where the extrude's body stood: its hole was not there without."""
+    from . import extrude_bodies, modify_bodies, split
+
     for first, made in pairs:
+        piece = split.is_piece(first)
+        if piece or extrude_bodies.is_follower(first) or modify_bodies.is_follower(first):
+            lead, own = (first.Split, made.Split) if piece else (first.Source, made.Source)
+            if own is not None and _home(own) is None and bodies.body_of(lead) is not None:
+                body = split.piece_body(first) if piece else bodies.body_of(first)
+                bodies.note_stood(made, bodies.stood(first) or components.reference_frame(body, lead))
         if components.is_component(made) or bodies.is_body(made) or _home(made) is not None:
             continue
+        if split.is_split(made) and bodies.body_of(first) is not None:  # it splits that body's shape, laid at 0
+            split.move_pieces(made, bodies.body_of(first).getGlobalPlacement().inverse())
         if _home(first) is not None and getattr(made, "Visibility", False):
             made.Visibility = False
 

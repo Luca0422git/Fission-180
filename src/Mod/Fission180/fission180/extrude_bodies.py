@@ -2107,7 +2107,8 @@ class ExtrudeFollower:
             obj.Shape = bodies.baked(base.Shape)
             _set_note(obj, "")
             return
-        shape, reaches = _worked_out(base, lead, obj.Operation, bool(obj.Refine))
+        since = bodies.moved_since(obj, body, lead)  # (a pasted copy: the extrude goes through it where it did)
+        shape, reaches = _worked_out(base, lead, obj.Operation, bool(obj.Refine), since=since)
         if shape is None:
             if obj.Operation == "Intersect":
                 raise ExtrudeError(
@@ -2139,10 +2140,15 @@ _AHEAD = []  # [(what it was made of, the base's shape (its key is its own while
 
 
 @in_pieces
-def _worked_out(base, lead, operation, refine, ahead=False):
+def _worked_out(base, lead, operation, refine, ahead=False, since=None):
     """(what the lead leaves of `base`, a step of another body, in design coordinates, or None: nothing; does a cut
-    reach it at all). A dialog may have worked it out already, of the same shapes (work_ahead)."""
+    reach it at all). A dialog may have worked it out already, of the same shapes (work_ahead). since: how the lead's
+    part moved since (bodies.moved_since): the other body is laid where it stood for it, and what is left laid back."""
     before = bodies.global_shape(base)
+    if since is not None:
+        before = bodies.moved_by(before, since)
+        shape, reaches = yield from _cut_or_kept.pieces(before, follower_tool(lead, before), operation, refine)
+        return (None if shape is None else bodies.moved_by(shape, since.inverse())), reaches
     tool = follower_tool(lead, before)
     if not ahead and not _AHEAD:
         return (yield from _cut_or_kept.pieces(before, tool, operation, refine))

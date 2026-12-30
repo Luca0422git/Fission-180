@@ -1247,7 +1247,7 @@ def paste_new(source, parent=components.KEEP, placement=None):
     design_paste.merge_parameters(doc, doc, [o for o in doc.Objects if o.Name not in before])
     pairs = [(doc.getObject(one), doc.getObject(made)) for one, made in names.items()]
     pairs = [pair for pair in pairs if None not in pair]
-    design_sync.hide_loose(pairs)
+    design_sync.settle_loose(pairs)
     kept = kept_copies.keep(pairs)
     copy.Label = core.paste_new_label(source.Label, labels)
     components.mark(copy)
