@@ -1218,6 +1218,8 @@ class _Opened:
             # sketches keep the names they showed, its steps get the next numbers
             opening = doc.Name not in self.seen
             self.seen.add(doc.Name)
+            if not opening and App.getActiveTransaction():
+                return  # (brought back in front under a dialog: not into its undo step; that one's end keeps them)
             model_names.keep_all(doc, opening=opening)
         except Exception as exc:
             from . import warn
