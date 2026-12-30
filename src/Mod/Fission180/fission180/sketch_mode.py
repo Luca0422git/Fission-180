@@ -5315,10 +5315,7 @@ def finish_sketch():
     if session is not None:
         session.leaving = True
     try:
-        from . import sketch_put_back
-
-        sketch_put_back.finish(sketch)
-        commands.leave_edit()
+        whole = commands.leave_edit()
     finally:
         if session is not None:
             session.leaving = False
@@ -5329,7 +5326,8 @@ def finish_sketch():
     except Exception:
         pass
     log("sketch %s finished" % label)
-    _tell_broken_features(sketch)
+    if whole:
+        _tell_broken_features(sketch)
     return True
 
 
