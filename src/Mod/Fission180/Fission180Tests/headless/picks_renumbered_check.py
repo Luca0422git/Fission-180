@@ -337,11 +337,12 @@ class Block:
         return None
 
 
-def in_pieces(what, compute, radius=3.0):
+def in_pieces(what, compute, radius=3.0, first_radius=None):
     """A block that numbers its edges anew, a pocket and a boss on it, and on the boss's step, which has element names
-    (made from those numbers), a chamfer, a fillet and another body's reference. `compute(doc)` after a corner was cut:
-    each stays where it was. `radius`: that of the fillet from then on (one that fails must remember its edge by the
-    name it has now, or the next edit finds nothing). Returns how many of the picks have another number."""
+    (made from those numbers), a chamfer, a fillet and another body's reference. `compute(doc)` after a corner was
+    cut: each stays where it was. `radius`: that of the fillet from then on (one that fails must remember its edge
+    by the name it has now, or the next edit finds nothing); `first_radius`: it was in error before, with that one.
+    Returns how many of the picks have another number."""
     import json
 
     from fission180 import picks
@@ -388,6 +389,10 @@ def in_pieces(what, compute, radius=3.0):
             on_body = whole.Support[0][1][0], sketch.AttachmentSupport[0][1][0]
             return [chamfer.Base[1][0], fillet.Base[1][0], binder.Support[0][1][0], *on_body]
 
+        if first_radius is not None:
+            fillet.Radius = first_radius
+            doc.recompute()
+            _print("Invalid" in fillet.State, "%s: the fillet is in error" % what, fillet.State)
         before = names()
         block.Corners = [V(0, 5, 0), V(5, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)]
         fillet.Radius = radius
@@ -570,6 +575,8 @@ def stopped(then, after="Pocket", whole=False):
         doc = then(doc) or doc
         _print("Fillet" in pieces.waiting(doc) or whole, "the later steps still wait", pieces.waiting(doc))
         doc.recompute()
+        holds = sorted(picks._keeper["observer"]._stopped.waiting)
+        _print(not holds and not pieces.waiting(doc), "the Stop is over with that, before anything is mended", holds)
         timeline_ops.settle(doc)
         _nothing_noted("when all is built")
         return doc
@@ -759,4 +766,15 @@ def main():
 
                 _print(False, "%s: ran" % told, repr(exc) + traceback.format_exc().replace("\n", " | "))
     _print(renumbered >= 6, "the edits do number the picked elements anew", renumbered)
+
+    timeline_ops.install_guard()  # (as in the program: it knows which steps in error were changed since they failed)
+    for what, then, radius in (
+        ("a red fillet put right, stopped before it", _nothing, 3.0),
+        ("a red fillet put right, stopped before it, the block changed again", _block_again, 3.0),
+        ("a red fillet given another wrong radius, stopped before it", _nothing, 41.0),
+    ):
+        try:
+            in_pieces(what, stopped(then, "Block"), radius, first_radius=40.0)
+        except Exception as exc:
+            _print(False, "%s: ran" % what, repr(exc))
     print("\npicks check done %d" % _count[0], flush=True)

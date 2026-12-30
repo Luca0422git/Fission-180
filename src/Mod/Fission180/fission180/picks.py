@@ -1913,6 +1913,9 @@ class _Stopped:
     def goes_on(self, doc):
         """A recompute has ended (the pieces of one, when a person stopped it). True: steps wait for what is noted."""
         name = doc.Name
+        if name not in self.waiting and not in_pieces.asked_to_stop(doc):
+            return False
+        failed_steps.recomputed(doc)  # (which steps failed just now: timeline_ops' observer hears of it after this one)
         stopped = name not in self.waiting and in_pieces.stopped(doc)
         if not stopped and name not in self.waiting:
             return False

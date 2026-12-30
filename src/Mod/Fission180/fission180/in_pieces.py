@@ -83,6 +83,11 @@ class Watch:
     slotUndoDocument = slotRedoDocument = slotDeletedDocument = staticmethod(forget_stop)
 
 
+def asked_to_stop(doc):
+    """The person stopped a recompute of it, whether or not something waits still."""
+    return doc.Name in _stopped
+
+
 def stopped(doc):
     """True from a Stop until nothing waits any more: what mends the design by itself lets it be until then."""
     if doc.Name not in _stopped:
