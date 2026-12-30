@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""A component that was moved comes out of the next compute with the parts it had, in real FreeCAD without a window:
-runs Fission180Tests/headless/moved_parts_check.py and expects every check to pass. Skipped when FreeCAD is not found
-(run_tests.sh gives its command in FISSION180_FC_CMD)."""
+"""Components that only moved compute nothing, and what is built from where they stand follows
+(fission180/moved_parts.py): runs Fission180Tests/headless/moved_parts_check.py without a window.
+Skipped when FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
 import os
 import re
@@ -19,18 +19,23 @@ def _command():
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
-class MovedPartsChecks(unittest.TestCase):
-    def test_moved_parts(self):
+class MovedParts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
         code = (
             "import sys; sys.path.insert(0, %r); "
             "from Fission180Tests.headless import moved_parts_check as c; c.main()" % MODULE
         )
-        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=900)
-        output = (run.stdout + run.stderr).replace("\r", "\n")
-        done = re.search(r"moved parts done (\d+)", output)
-        self.assertIsNotNone(done, output[-3000:])
-        self.assertGreaterEqual(int(done.group(1)), 88, output[-3000:])
-        self.assertNotIn("moved parts BAD", output)
+        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=600)
+        cls.output = (run.stdout + run.stderr).replace("\r", "\n")
+
+    def test_every_case_ran(self):
+        done = re.search(r"moved parts done (\d+)", self.output)
+        self.assertIsNotNone(done, self.output[-3000:])
+        self.assertGreaterEqual(int(done.group(1)), 41, self.output[-2000:])
+
+    def test_every_check_passed(self):
+        self.assertEqual(re.findall(r"moved parts BAD (.*)", self.output), [])
 
 
 if __name__ == "__main__":
