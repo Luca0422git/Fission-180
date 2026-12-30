@@ -40,11 +40,22 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Adding a view to the drawing of a big design** starts sooner, and a detail view is quicker.
 - **Exporting a big drawing as PDF** is quicker, and the window stays alive. Cancel leaves the old file as it was.
 
+### On the Quest
+
+- **An assembly with many joints is much smoother:** the small axes at each joint took most of the time of every picture. In a big assembly the
+  processor has about a third of the work it had.
+
 ### Fixed
 
 - **A round or bevel that ends at a corner**, three quarters round a boss for example, is built along its whole edge. A piece at its end could be missing,
   and nothing said so.
+- **A fillet or chamfer size that does not fit** no longer damages the part it was tried on. A later step could fail or go wrong because of it, though
+  the size had long been changed. A design saved with such damage is put right by Compute All.
+- **Press Pull on a fillet** no longer accepts a size that breaks the part: it stops at the largest one that fits.
+- **Rounds next to the seam of a round wall** have the right volume, so later cuts through them work.
 - **A fillet exactly as big as the round boss it runs around** no longer closes Fission on Linux.
+- **STL, 3MF and OBJ files, and Tessellate,** no longer have a hole where the triangles of a small face, or of a corner of one, were left out. A part
+  where this happens is made a little finer.
 - **A drawing in a design that was closed and opened again** keeps no old centre marks, thread circles and hatching beside the new ones when the design
   changes, and a centre line made by hand follows its edges again. Centre marks, thread circles and hatching that earlier versions had already saved
   twice go at the next change; doubled axis lines have to be deleted by hand.

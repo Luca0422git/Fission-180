@@ -12,7 +12,12 @@ tolerance of millimeters and a volume that is wrong. The same part a little to t
 Past that first piece the curves are where they should be, more or less (the fit is worse than elsewhere), and the corner
 itself is right. `mended` starts from them, works out points where the two faces really meet, lays the three curves
 through those and leaves everything else as the kernel made it, the names of the faces and edges too. They are exchanged in
-the shape's text (BREP): nothing in FreeCAD's Python replaces the curves of an edge that is part of a solid."""
+the shape's text (BREP): nothing in FreeCAD's Python replaces the curves of an edge that is part of a solid.
+
+A second fault of the same place (2026-12-29): the round bites into a round wall right beside the wall's own seam, and
+the bite's curves lie a whole turn too far. They are right in space, so the solid counts as valid and its picture is
+right, but the wall's area and the solid's volume are wrong, and a cut through the solid gives nothing. OpenCASCADE's
+own repair (ShapeFix) lays them on the right side (`_shifted`)."""
 
 import math
 
@@ -31,8 +36,13 @@ def _angles(face):
     return face.ParameterRange[:2]
 
 
+_NONE_IN = []  # the last few shapes without such a face: a blend's result is asked about several times
+
+
 def _suspects(shape):
     """The numbers of the faces that reach around more than a whole turn: no face does."""
+    if any(known is shape for known in _NONE_IN):
+        return []
     out = []
     surface = shape_read.of("Surface", "Face")
     for i, face in enumerate(shape.Faces):
@@ -43,6 +53,9 @@ def _suspects(shape):
                     out.append(i)
         except Exception:
             continue
+    if not out:
+        _NONE_IN.insert(0, shape)
+        del _NONE_IN[4:]
     return out
 
 
@@ -291,8 +304,10 @@ def _right(face):
 def _tightened(shape, base):
     """The tolerances as they are without the fault: the kernel had made the corner's as large as it. The smallest one
     that is enough. False when the solid isn't valid with any."""
+    from . import fillet_robust
+
     before = shape.getTolerance(1)
-    own = base.getTolerance(1)
+    own = fillet_robust.own_tolerance(base)
     for tolerance in (1e-6, 1e-5, 1e-4, 1e-3):
         if tolerance < own or tolerance >= before:
             continue
@@ -305,39 +320,146 @@ def _tightened(shape, base):
     return False
 
 
+def _laid_anew(face):
+    """The face as OpenCASCADE's own repair leaves it (the face itself stays as it is), or None."""
+    import Part
+
+    tool = Part.ShapeFix.Face(face.copy())
+    tool.perform()
+    new = tool.face()
+    return None if new.isNull() else new
+
+
+def _miscounted(face):
+    """True when part of the face's edge lies a whole turn too far: its area is another one after the repair."""
+    new = _laid_anew(face)
+    return new is not None and abs(new.Area - face.Area) > 1e-6 * new.Area + 1e-9
+
+
+def past_seam(shape):
+    """True when the solid is wrong though it counts as valid: a round face's edge runs past its seam and the face
+    measures too much or too little (the second fault above)."""
+    try:
+        wrong = _suspects(shape)
+        faces = shape.Faces if wrong else ()
+        return any(_miscounted(faces[i]) for i in wrong)
+    except Exception:
+        return False
+
+
+def _numbers(old, new, wrong):
+    """{"Edge5": "Edge7", ...}: which edge, corner and face of `new` each of `old` is, by where they are. None when it is
+    not the same part. Only a piece of seam may be gone: an edge that lies in none but the `wrong` faces (there and back
+    along it, past the bite, is no edge of the wall)."""
+    others = [edge for i, face in enumerate(old.Faces) if i not in wrong for edge in face.Edges]
+    others = {edge.hashCode() for edge in others}
+    told = {}
+    for kind, name, spot in (
+        ("Faces", "Face", None),
+        ("Edges", "Edge", lambda e: tuple(e.CenterOfMass) + (e.Length,)),
+        ("Vertexes", "Vertex", lambda v: tuple(v.Point) + (0.0,)),
+    ):
+        before, after = getattr(old, kind), getattr(new, kind)
+        if len(before) != len(after) and kind != "Edges":
+            return None
+        if spot is None:  # (the repair keeps their order; the mended face's middle is another one)
+            told.update(("%s%d" % (name, i), "%s%d" % (name, i)) for i in range(1, len(before) + 1))
+            continue
+        places = {}
+        for i, one in enumerate(after, 1):
+            key = spot(one)
+            places.setdefault(round(sum(key[:3]) * 1e3), []).append((key, i))
+        for i, one in enumerate(before, 1):
+            key = spot(one)
+            near = round(sum(key[:3]) * 1e3)
+            fits = [
+                (near_by, k, row)
+                for near_by in (near - 1, near, near + 1)
+                for k, row in enumerate(places.get(near_by, ()))
+                if max(abs(a - b) for a, b in zip(row[0], key)) < 1e-6
+            ]
+            if not fits and kind == "Edges" and one.hashCode() not in others:
+                continue
+            if not fits:
+                return None
+            near_by, k, row = fits[0]
+            places[near_by].pop(k)
+            told["%s%d" % (name, i)] = "%s%d" % (name, row[1])
+        if any(places.values()):
+            return None  # (something new)
+    return told
+
+
+def _shifted(result, wrong):
+    """`result` with its faces `wrong` (their numbers) laid anew by OpenCASCADE's repair (the second fault), or None."""
+    faces = result.Faces
+    if not any(_miscounted(faces[i]) for i in wrong):
+        return None
+    out = result.copy()
+    out.fix(1e-7, 1e-7, 1e-4)
+    if len(out.Solids) != len(result.Solids) or not out.isValid() or out.getTolerance(1) > 2 * result.getTolerance(1):
+        return None
+    told = _numbers(result, out, wrong)
+    if told is None or past_seam(out):
+        return None
+    after = out.Faces
+    if any(abs(a.Area - b.Area) > 1e-6 * b.Area for i, (a, b) in enumerate(zip(after, faces)) if i not in wrong):
+        return None
+    names = {name: told[number] for name, number in dict(result.ElementMap).items() if number in told}
+    return _named(out, result, names)
+
+
+def _named(out, result, names):
+    try:
+        out.Hasher = result.Hasher
+    except Exception:
+        pass
+    out.Tag = result.Tag
+    if names:
+        out.ElementMap = names
+    return out
+
+
 def mended(result, base):
-    """`result`, the kernel's blend of `base`, with this fault put right; `result` itself when it does not have it or it
-    could not be put right."""
+    """`result`, the kernel's blend of `base`, with either fault put right; `result` itself when it has none or it could
+    not be put right."""
     try:
         wrong = _suspects(result)
         if not wrong:
             return result
+        out = _relaid(result, base, wrong)
+        if out is None:
+            out = _shifted(result, wrong)
+        return result if out is None else out
+    except Exception:
+        return result
+
+
+def _relaid(result, base, wrong):
+    """`result` with new curves on its faces `wrong` (the first fault), or None."""
+    try:
         faces, changes = result.Faces, []
         for i in wrong:
             found = _changes(faces[i])
             if not found:
-                return result
+                return None
             changes += found
         text = _rewrite(result.exportBrepToString(), changes)
         if text is None:
-            return result
+            return None
         import Part
 
         out = Part.Shape()
         out.importBrepFromString(text)
         after = out.Faces
-        if len(after) != len(faces) or len(out.Edges) != len(result.Edges) or not all(_right(after[i]) for i in wrong):
-            return result
+        if (
+            len(after) != len(faces)
+            or len(out.Edges) != len(result.Edges)
+            or not all(_right(after[i]) for i in wrong)
+        ):
+            return None
         if not _tightened(out, base):
-            return result
-        names = dict(result.ElementMap)
-        try:
-            out.Hasher = result.Hasher
-        except Exception:
-            pass
-        out.Tag = result.Tag
-        if names:
-            out.ElementMap = names
-        return out
+            return None
+        return _named(out, result, dict(result.ElementMap))
     except Exception:
-        return result
+        return None

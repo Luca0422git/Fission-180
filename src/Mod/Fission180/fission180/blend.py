@@ -152,8 +152,8 @@ def _into_face(face, point, tangent, normal, orientation):
     return side
 
 
-def frame(shape, edge, faces=None, orientations=None):
-    """Geometry at the middle of `edge`, or None if the edge cannot be blended:
+def frame(shape, edge, faces=None, orientations=None, place=0.5):
+    """Geometry at the middle of `edge` (`place`: 0 its start, 1 its end), or None if the edge cannot be blended:
     {"point", "tangent", "faces", "normals", "into", "convex", "gamma"}.
     gamma is the angle of the wedge the blend fills (the material for an outside
     edge, the air for an inside corner): 90 degrees on a box.
@@ -167,7 +167,7 @@ def frame(shape, edge, faces=None, orientations=None):
         return None
     if orientations is None:
         orientations = [orientation_in(face, edge) for face in faces]
-    t = (edge.FirstParameter + edge.LastParameter) / 2.0
+    t = edge.FirstParameter + (edge.LastParameter - edge.FirstParameter) * place
     point = edge.valueAt(t)
     tangent = edge.tangentAt(t)
     if tangent.Length < TOL:
@@ -272,13 +272,13 @@ class ShapeInfo:
         bucket.append((vertex, faces))
         return faces
 
-    def frame(self, name):
+    def frame(self, name, place=0.5):
         edge = element(self.shape, name)
         if edge is None:
             return None
         self.faces_of(name)
         sides = self._edge_faces.get(name, [])
-        return frame(self.shape, edge, [f for f, _o in sides], [o for _f, o in sides])
+        return frame(self.shape, edge, [f for f, _o in sides], [o for _f, o in sides], place)
 
     def sharp(self, name):
         if name not in self._sharp:
@@ -905,6 +905,13 @@ def _size_name(kind, options):
 
 
 def _build(kind, shape, edges, options):
+    from . import kernel_blend
+
+    with kernel_blend.whole(shape):
+        return _built(kind, shape, edges, options)
+
+
+def _built(kind, shape, edges, options):
     if kind == "fillet":
         return shape.makeFillet(float(options["radius"]), edges)
     ctype = options.get("chamfer_type", "equal")
@@ -958,7 +965,7 @@ def trial(kind, info, refs, options):
                     "Use an angle below %g° here." % (angle, round(limit, 2))
                 )
     edges = [element(info.shape, n) for n in names]
-    from . import fillet_robust
+    from . import fillet_robust, kernel_blend
 
     fillet_robust.reset()
     # what another route made of this very blend a moment ago (the kernel can take ten
@@ -996,6 +1003,12 @@ def trial(kind, info, refs, options):
         return None
     if result.isNull() or not result.Solids:
         return _another_route(kind, info, names, options, too_big(kind, label, size))
+    if items:
+        from . import blend_seam
+
+        result, plain = blend_seam.mended(result, info.shape), result
+        if result is not plain:
+            fillet_robust.mended()  # (FreeCAD's own step would keep the fault)
     # A body may already hold several separate solids (two profiles extruded apart, like a
     # Fusion body with two lumps): only a blend that adds pieces cuts the part apart.
     if len(result.Solids) > max(1, len(info.shape.Solids)):
@@ -1014,7 +1027,9 @@ def trial(kind, info, refs, options):
         or fillet_robust.blown(result, info.shape)
         or (items and fillet_robust.strays(kind, result, info.shape, items))
     ):
+        kernel_blend.put_back(info.shape)
         return _another_route(kind, info, names, options, too_big(kind, label, size))
+    kernel_blend.used(info.shape)
     return result
 
 

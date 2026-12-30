@@ -22,7 +22,8 @@ before it would remove the body or cut it in two.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, cut_preview, drag_snap, live_shapes, log, offset_type, preview, presspull
+from . import commands, cut_preview, drag_snap, kernel_blend, live_shapes, log, offset_type
+from . import preview, presspull
 from . import design_units
 from . import presspull_blends, presspull_core as core, presspull_local, protractor, taskui
 from . import thread_core, thread_pull, ui_icon_path, value_limits, warn
@@ -162,6 +163,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self.enter = preview.EnterFinishes(self)
         self.body, self.tip = _body_and_tip()
         self.mode = None  # "faces" | "fillet" | "edit_blend"
+        self._unsound = False  # FreeCAD's own fillet at this size is no valid part
         self.target = feature  # the feature being created or edited
         self.base = None  # the feature whose faces are moved
         self.names = []  # picked faces (or edges) on self.base
@@ -1180,6 +1182,22 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self._moved = self.target.Name if new else ""
         return False
 
+    def _compute(self):
+        """The design at the value now. FreeCAD's own Fillet and Chamfer keep a result that is not valid."""
+        kernel_blend.step_begins(self.target)
+        preview.recompute(self.doc)
+        self._unsound = not kernel_blend.step_ended(self.target)
+
+    def _failure(self):
+        """Why the step cannot be used as it is, or ''."""
+        text = preview.failure(self.target)
+        if text or not self._unsound or self.mode not in ("fillet", "edit_blend"):
+            return text
+        from . import blend
+
+        kind, label = ("fillet", "radius") if self.target.TypeId == blend.FILLET else ("chamfer", "distance")
+        return blend.too_big(kind, label, self.field.value())
+
     def _recompute_exact(self):
         try:
             if self._not_moved_yet():
@@ -1187,17 +1205,17 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 # dialog take seconds to open on a big design. (It all waits for the first distance.)
                 self.target.recompute()
             else:
-                preview.recompute(self.doc)
+                self._compute()
             held = None
             # held at the furthest value that works, the step is built again; if the step
             # refuses that value too, it is held a step below and built again (a few times:
             # limit_step_down), so OK never meets a refusal of the value the box shows
             for _ in range(len(value_limits.STEP_DOWN) + 2):
-                text = preview.failure(self.target) if self._modify is None else ""
+                text = self._failure() if self._modify is None else ""
                 held = self.limit_refuse(text) if text else None
                 if held != "again":
                     break
-                preview.recompute(self.doc)
+                self._compute()
             if held == "later":
                 self._update_cut_preview()
                 return  # looked for one trial per event-loop turn; rebuilt when found
@@ -1267,7 +1285,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         if self.error:
             self.message.setText("⚠ " + self.error)
             return
-        text = preview.failure(self.target)
+        text = self._failure()
         if text:
             if self._modify is None:
                 text = self.limit_hint(text)  # a formula is not held: say what fits
@@ -1314,8 +1332,8 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             )
             return False
         self._timer.stop()
-        preview.recompute(self.doc)
-        text = preview.failure(self.target)
+        self._compute()
+        text = self._failure()
         if text:
             self.message.setText("⚠ " + text)
             return False
