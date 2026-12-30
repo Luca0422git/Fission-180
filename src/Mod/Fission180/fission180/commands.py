@@ -287,27 +287,32 @@ def tell_before_restart(msg):
         pass
 
 
+_WATCH = [None]  # the class of _went_on_watch(), made once
+
+
 def _went_on_watch():
     """An event filter: the first click or key ends the message, so that nothing shows it again."""
-    from .compat import QtCore
+    if _WATCH[0] is None:
+        from .compat import QtCore
 
-    person = (
-        QtCore.QEvent.MouseButtonPress,
-        QtCore.QEvent.MouseButtonDblClick,
-        QtCore.QEvent.ShortcutOverride,
-        QtCore.QEvent.KeyPress,
-    )
+        class WentOn(QtCore.QObject):
+            person = (
+                QtCore.QEvent.MouseButtonPress,
+                QtCore.QEvent.MouseButtonDblClick,
+                QtCore.QEvent.ShortcutOverride,
+                QtCore.QEvent.KeyPress,
+            )
 
-    class WentOn(QtCore.QObject):
-        def eventFilter(self, _obj, event):
-            try:
-                if event.type() in person:
-                    _TOLD["show"] = None
-            except Exception:
-                pass
-            return False
+            def eventFilter(self, _obj, event):
+                try:
+                    if event.type() in self.person:
+                        _TOLD["show"] = None
+                except Exception:
+                    pass
+                return False
 
-    return WentOn()
+        _WATCH[0] = WentOn
+    return _WATCH[0]()
 
 
 def hush():
