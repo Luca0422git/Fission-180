@@ -50,6 +50,11 @@ int PolyHLRToShapePy::PyInit(PyObject* args, PyObject* /*kwds*/)
         HLRBRep_PolyAlgoPy* py = static_cast<HLRBRep_PolyAlgoPy*>(algo);
         getHLRBRep_PolyHLRToShapePtr()->Update(py->handle());
     }
+    else {
+        // FISSION180: with no algorithm at all every question ended the program; an empty one
+        // answers with nothing, as HLRToShape does
+        getHLRBRep_PolyHLRToShapePtr()->Update(new HLRBRep_PolyAlgo());
+    }
 
     return 0;
 }

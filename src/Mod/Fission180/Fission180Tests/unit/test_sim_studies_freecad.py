@@ -5,7 +5,7 @@ the stress it causes), sim_published_check.py (published benchmarks) and sim_mis
 people do wrong) without a window. Skipped when FreeCAD is not found (run_tests.sh gives
 its command in FISSION180_FC_CMD). The rest: test_sim_studies2_freecad.py, test_sim_studies3_freecad.py and, for the
 step-by-step studies, test_sim_nonlinear_freecad.py, test_sim_quasi_freecad.py, test_sim_event_freecad.py and
-test_sim_event2_freecad.py (in one file they took 22 minutes on GitHub, over 30 on a server with twelve files at a time)."""
+test_sim_event2_freecad.py, test_sim_event3_freecad.py (in one file they took 22 minutes on GitHub, over 30 on a server with twelve files at a time)."""
 
 import os
 import re
@@ -23,8 +23,9 @@ def _command():
 
 
 # (the limit is for a program that hangs, not for a slow machine: the longest, a weight on a beam, takes 10 minutes
-# on GitHub and took over 15 on a machine that was half as slow again, 2026-12-25)
-def _run(name, timeout=1800, **env):
+# on GitHub, took over 15 on a machine that was half as slow again, 2026-12-25, and over 28 on Luca's server
+# when the slowest files began together, 2026-12-30)
+def _run(name, timeout=5400, **env):
     code = (
         "import sys; sys.path.insert(0, %r); "
         "from Fission180Tests.headless import %s as c; c.main()" % (MODULE, name)

@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (core patches #29 to #71): runs
+"""Fission 180's changes in FreeCAD's compiled part (core patches #29 to #79): runs
 Fission180Tests/headless/core_patches_check.py in a FreeCAD process of its own under a time limit
-(without them two cases froze FreeCAD or ended it), and kernel_crash_check.py (#61) in another one. On
-the plain FreeCAD 1.1.4, which has none of them, the tests are skipped and say so. Skipped too when
-FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
+(without them two cases froze FreeCAD or ended it), and kernel_crash_check.py (#61) and
+wrong_arguments_check.py (#72 to #76) in others. On the plain FreeCAD 1.1.4, which has none of them,
+the tests are skipped and say so. Skipped too when FreeCAD is not found (run_tests.sh gives its
+command in FISSION180_FC_CMD)."""
 
 import os
 import re
@@ -16,7 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 LIMIT = 300
-CHECKS = (185, 202)  # in a program without #53, and with it
+CHECKS = (230, 247)  # in a program without #53, and with it
 
 
 def _command():
@@ -71,6 +72,16 @@ class CorePatches(unittest.TestCase):
             self.assertEqual((len(parts), silent), (14, []))  # (each of them does crash)
             with open(path) as crash_log:  # (a crash that is not the kernel's is told as before)
                 self.assertIn("Segmentation fault", crash_log.read(), output[-2000:])
+
+    def test_a_slip_in_a_script_never_ends_the_program(self):
+        output = _run("wrong_arguments_check")
+        self.assertRegex(output, r"wrong arguments done \d+", "the program ended: " + output[-2000:])
+        if "wrong arguments SKIP" in output:
+            self.skipTest("skipped: a program without #72 to #76")
+        self.assertEqual(re.findall(r"wrong arguments BAD (.*)", output), [])
+        starts, ends = (len(re.findall("wrong arguments %s " % one, output)) for one in ("start", "OK"))
+        self.assertEqual(starts, ends, output[-2000:])
+        self.assertIn("wrong arguments OK and the program still computes", output, output[-2000:])
 
 
 if __name__ == "__main__":

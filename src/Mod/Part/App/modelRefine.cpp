@@ -29,6 +29,7 @@
 #include <iterator>
 #include <optional>
 #include <Bnd_Box.hxx>
+#include <BOPTools_AlgoTools.hxx>
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <BRepAdaptor_Curve.hxx>
@@ -1328,13 +1329,21 @@ static void setTolerance(const TopoDS_Edge& edge, const TopoDS_Face& face)
     if (onFace.IsNull()) {
         return;
     }
-    // (an approximated curve may be off in a short piece only: 20 points missed it)
     constexpr int some = 4;
     constexpr int many = 200;
     constexpr double margin = 1.05;
-    constexpr double most = 1e-5;  // an edge that is further off is wrong, and has to be seen to be
+    // An edge that is further off than this is wrong, and has to be seen to be. (Where a wall of splines is made
+    // anew, OpenCASCADE itself is content with curves that are 2.5e-5 off, and says 5e-6.)
+    constexpr double most = 1e-4;
     const bool isLine = Geom2dAdaptor_Curve(onFace).GetType() == GeomAbs_Line;
-    const double off = howFarOff(edge, face, isLine ? some : many) * margin;
+    double off {};
+    double where {};
+    // (an approximated curve may be off in short pieces only, 200 points missed the worst: asked as the check of
+    // booleans asks)
+    if (isLine || !BOPTools_AlgoTools::ComputeTolerance(face, edge, off, where)) {
+        off = howFarOff(edge, face, isLine ? some : many);
+    }
+    off *= margin;
     if (off > most || off <= BRep_Tool::Tolerance(edge)) {
         return;
     }

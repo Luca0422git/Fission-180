@@ -88,7 +88,7 @@ import json
 
 import FreeCAD as App
 from . import merge_faces
-from .bodies import has_result
+from .bodies import has_result, opened, set_shape
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 DIRECTIONS = ("one_side", "two_sides", "symmetric")
@@ -1814,6 +1814,7 @@ class ExtrudeFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        opened(obj)
 
     def execute(self, obj):
         from . import extrude_prism as prism
@@ -1940,7 +1941,7 @@ class ExtrudeFeature:
         if operation == "Cut" and abs(result.Volume - base.Shape.Volume) < 1e-9:
             raise ExtrudeError("The cut does not touch the body. Flip it or pick another object.")
         if len(result.Solids) == 1:
-            obj.Shape = result.Solids[0]
+            set_shape(obj, result.Solids[0])
         else:
             import Part
 

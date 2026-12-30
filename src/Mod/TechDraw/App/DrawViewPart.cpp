@@ -1472,6 +1472,10 @@ void DrawViewPart::updateReferenceVert(std::string tag, Base::Vector3d loc2d)
 
 void DrawViewPart::addReferencesToGeom()
 {
+    // FISSION180: here and below: a view that is not computed yet (core-patches.md #74)
+    if (!getGeometryObject()) {
+        return;
+    }
     std::vector<TechDraw::VertexPtr> gVerts = getVertexGeometry();
     gVerts.insert(gVerts.end(), m_referenceVerts.begin(), m_referenceVerts.end());
     getGeometryObject()->setVertexGeometry(gVerts);
@@ -1509,7 +1513,7 @@ void DrawViewPart::removeReferenceVertex(std::string tag)
 void DrawViewPart::removeAllReferencesFromGeom()
 {
     //    Base::Console().message("DVP::removeAllReferencesFromGeom()\n");
-    if (!m_referenceVerts.empty()) {
+    if (!m_referenceVerts.empty() && getGeometryObject()) {
         std::vector<TechDraw::VertexPtr> gVerts = getVertexGeometry();
         std::vector<TechDraw::VertexPtr> newVerts;
         for (auto& gv : gVerts) {

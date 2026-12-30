@@ -10,6 +10,7 @@ import io
 import os
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -115,6 +116,19 @@ class Runner(unittest.TestCase):
             up.learn([log], out)
             self.assertEqual(up.seconds(out), {"cooling_freecad": 1130.0, "split_core": 2.0})
             self.assertEqual(up.seconds(os.path.join(folder, "none")), {})
+
+    def test_the_diary_names_what_runs_and_the_memory_left(self):
+        """GitHub took a machine away after 47 minutes and the page said nothing (2026-12-30)."""
+        told, diary = [], up.Diary(every=0.0, say=lambda line, flush: told.append(line))
+        with mock.patch.object(up, "run", lambda path, env: diary.line()):
+            during = diary.run("somewhere/test_sim_event2_freecad.py")
+        self.assertRegex(during, r"0 files done, (\d+|\?) MB of memory left; running: sim_event2_freecad 0 s")
+        self.assertRegex(diary.line(), r"1 files done, .* running: nothing")
+        self.assertEqual(told, [])  # (only while it is open)
+        said = threading.Event()
+        with up.Diary(every=0.0, say=lambda line, flush: said.set()):
+            self.assertTrue(said.wait(30))
+        self.assertIsNone(up.memory_left("/no/such/file"))
 
     def test_side_by_side_the_solver_gets_one_processor(self):
         with mock.patch.dict(os.environ):

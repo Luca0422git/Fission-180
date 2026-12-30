@@ -620,12 +620,24 @@ Py::Object PyResource::setValue(const Py::Tuple& args)
         throw Py::Exception();
     }
 
+    // FISSION180: PyCXX hands on its own exceptions only, so no Base::textOf here (core patch 75)
+    const auto text = [](PyObject* string) {
+        const char* value = PyUnicode_AsUTF8(string);
+        if (!value) {
+            throw Py::Exception();
+        }
+        return QString::fromUtf8(value);
+    };
+
     QVariant v;
     if (PyUnicode_Check(psValue)) {
-        v = QString::fromUtf8(PyUnicode_AsUTF8(psValue));
+        v = text(psValue);
     }
     else if (PyLong_Check(psValue)) {
         unsigned int val = PyLong_AsLong(psValue);
+        if (PyErr_Occurred()) {  // FISSION180: too large (core patch 76)
+            throw Py::Exception();
+        }
         v = val;
     }
     else if (PyFloat_Check(psValue)) {
@@ -639,8 +651,7 @@ Py::Object PyResource::setValue(const Py::Tuple& args)
             if (!PyUnicode_Check(item)) {
                 continue;
             }
-            const char* pItem = PyUnicode_AsUTF8(item);
-            str.append(QString::fromUtf8(pItem));
+            str.append(text(item));
         }
 
         v = str;

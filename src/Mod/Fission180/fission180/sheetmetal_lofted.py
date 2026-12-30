@@ -465,6 +465,7 @@ class LoftedFlangeFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj, sheet=True)
 
     def execute(self, obj):
         try:
@@ -528,8 +529,7 @@ def build(obj):
     local = bodies.to_local(solid, body)
     base = obj.BaseFeature
     if obj.Join and base is not None and not base.Shape.isNull() and base.Shape.Solids:
-        shape = base.Shape.copy()
-        shape.Placement = App.Placement()
+        shape = bodies.shape_before(obj)
         local = sb.one_solid(sb.fuse_all(shape, [local], refine=bool(obj.Refine)), "Join")
     elif obj.Refine:
         try:

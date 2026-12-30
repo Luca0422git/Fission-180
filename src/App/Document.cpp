@@ -364,7 +364,11 @@ int Document::_openTransaction(const char* name, int id)
         if (d->activeUndoTransaction) {
             _commitTransaction(true);
         }
-        _clearRedos();
+        // FISSION180: the Redo list is put aside, not deleted: a step that is given up gives it back
+        // (core patch 79). While the step is open there is nothing to redo, as before.
+        _clearRedosAside();
+        d->redosAside.swap(mRedoTransactions);
+        d->redoMapAside.swap(mRedoMap);
 
         d->activeUndoTransaction = new Transaction(id);
         if (!name) {
@@ -459,6 +463,26 @@ void Document::_clearRedos()
         delete mRedoTransactions.back();
         mRedoTransactions.pop_back();
     }
+    _clearRedosAside();  // FISSION180: core patch 79
+}
+
+// FISSION180: core patch 79
+void Document::_clearRedosAside()
+{
+    d->redoMapAside.clear();
+    while (!d->redosAside.empty()) {
+        delete d->redosAside.back();
+        d->redosAside.pop_back();
+    }
+}
+
+void Document::clearRedos()
+{
+    if (d->undoing) {  // (one of them is being read)
+        FC_ERR("Cannot clear redos while undoing or redoing");
+        return;
+    }
+    _clearRedos();
 }
 
 void Document::commitTransaction() // NOLINT
@@ -494,6 +518,7 @@ void Document::_commitTransaction(const bool notify)
         const int id = d->activeUndoTransaction->getID();
         mUndoTransactions.push_back(d->activeUndoTransaction);
         d->activeUndoTransaction = nullptr;
+        _clearRedosAside();  // FISSION180: the step stays, so nothing can be redone (core patch 79)
         // check the stack for the limits
         if (mUndoTransactions.size() > d->UndoMaxStackSize) {
             mUndoMap.erase(mUndoTransactions.front()->getID());
@@ -541,6 +566,12 @@ void Document::_abortTransaction()
         mUndoMap.erase(d->activeUndoTransaction->getID());
         delete d->activeUndoTransaction;
         d->activeUndoTransaction = nullptr;
+        // FISSION180: all is as it was before the step, so what could be redone then can be again
+        // (core patch 79)
+        if (mRedoTransactions.empty()) {
+            mRedoTransactions.swap(d->redosAside);
+            mRedoMap.swap(d->redoMapAside);
+        }
         signalAbortTransaction(*this);
     }
 }
@@ -3394,50 +3425,23 @@ Document::copyObject(const std::vector<DocumentObject*>& objs, bool recursive, b
     // if not copying recursively then suppress possible warnings
     md.setVerbose(recursive);
 
-    unsigned int memsize = 1000;  // ~ for the meta-information
-    for (auto it : deps) {
-        memsize += it->getMemSize();
-    }
-
-    // if less than ~10 MB
-    bool use_buffer = (memsize < 0xA00000);
-    QByteArray res;
-    try {
-        res.reserve(memsize);
-    }
-    catch (const Base::MemoryException&) {
-        use_buffer = false;
-    }
-
     // FISSION180: this program reads it at once and nobody else does, so shapes are written as they are in
-    // memory, not as text (each number there and back), and hardly packed (core-patches.md #50)
-    auto exportForHere = [this](const std::vector<DocumentObject*>& all, std::ostream& out) {
-        Base::ZipWriter writer(out);
-        writer.setLevel(1);
-        writer.setMode("BinaryBrep");
-        exportObjects(all, writer);
-    };
-
-    std::vector<DocumentObject*> imported;
-    if (use_buffer) {
+    // memory, not as text (each number there and back), and nothing is packed (core-patches.md #50). It stays
+    // in memory: the copies need as much room there. (Whatever was larger than about 10 MB went through a file.
+    // To know how large it is, the bounds of each face were computed.)
+    QByteArray res;
+    {
         Base::ByteArrayOStreambuf obuf(res);
         std::ostream ostr(&obuf);
-        exportForHere(deps, ostr);
-
-        Base::ByteArrayIStreambuf ibuf(res);
-        std::istream istr(nullptr);
-        istr.rdbuf(&ibuf);
-        imported = md.importObjects(istr);
+        Base::ZipWriter writer(ostr);
+        writer.setLevel(0);
+        writer.setMode("BinaryBrep");
+        exportObjects(deps, writer);
     }
-    else {
-        static Base::FileInfo fi(Application::getTempFileName());
-        Base::ofstream ostr(fi, std::ios::out | std::ios::binary);
-        exportForHere(deps, ostr);
-        ostr.close();
-
-        Base::ifstream istr(fi, std::ios::in | std::ios::binary);
-        imported = md.importObjects(istr);
-    }
+    Base::ByteArrayIStreambuf ibuf(res);
+    std::istream istr(nullptr);
+    istr.rdbuf(&ibuf);
+    const std::vector<DocumentObject*> imported = md.importObjects(istr);
 
     if (returnAll || imported.size() != deps.size()) {
         return imported;
