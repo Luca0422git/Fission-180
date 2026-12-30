@@ -428,21 +428,14 @@ class Steps:
 def mesh_of(shape, surface=None, normal=None, level=DEFAULT_REFINEMENT, segments=False):
     """Triangles of a shape at a refinement (preset name, or Custom with the two values).
     segments: the same triangles, and the mesh knows which face each is on (getSegment)."""
-    import MeshPart
+    from . import whole_mesh
 
     if shape is None or shape.isNull() or not shape.Solids:
         raise ExportError("Nothing solid to export: the body is empty.")
     surface, normal = refinement_values(level, surface, normal)
     import math
 
-    mesh = MeshPart.meshFromShape(
-        Shape=shape,
-        LinearDeflection=float(surface),
-        AngularDeflection=math.radians(float(normal)),
-        Relative=False,
-        **({"Segments": True} if segments else {}),
-    )
-    return mesh
+    return whole_mesh.of(shape, surface, math.radians(float(normal)), segments)
 
 
 def triangle_count(shapes, level=DEFAULT_REFINEMENT, surface=None, normal=None):

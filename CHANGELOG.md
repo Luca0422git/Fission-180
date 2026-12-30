@@ -16,6 +16,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **After a change of a big design Fission no longer stands still in one piece.** The timeline, the browser, the looks and the joints follow one after
   the other, and the mouse, the keys and the picture in the headset come in between.
+- **The first step after opening a big design** is as quick as the next ones. What it needs is read ahead while you do nothing.
 - **The dialog of a step** opens in little more than half the time.
 - **After OK, Undo and Redo** the browser, the timeline and the looks of the bodies follow sooner. The first OK after an Undo is much quicker in a
   design with a step in error or a repeated component.
@@ -36,13 +37,28 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Dragging the plane of a Section Analysis** no longer freezes the window.
 - **Properties and Center of Mass** no longer freeze the window: they say how far they are and show the numbers when all bodies are measured. What a
   body comes to is kept until the body changes.
-- **Adding a detail view to a drawing of a big design** is quicker.
+- **Adding a view to the drawing of a big design** starts sooner, and a detail view is quicker.
+- **Exporting a big drawing as PDF** is quicker, and the window stays alive. Cancel leaves the old file as it was.
+
+### On the Quest
+
+- **An assembly with many joints is much smoother:** the small axes at each joint took most of the time of every picture. In a big assembly the
+  processor has about a third of the work it had.
 
 ### Fixed
 
 - **A round or bevel that ends at a corner**, three quarters round a boss for example, is built along its whole edge. A piece at its end could be missing,
   and nothing said so.
+- **A fillet or chamfer size that does not fit** no longer damages the part it was tried on. A later step could fail or go wrong because of it, though
+  the size had long been changed. A design saved with such damage is put right by Compute All.
+- **Press Pull on a fillet** no longer accepts a size that breaks the part: it stops at the largest one that fits.
+- **Rounds next to the seam of a round wall** have the right volume, so later cuts through them work.
 - **A fillet exactly as big as the round boss it runs around** no longer closes Fission on Linux.
+- **STL, 3MF and OBJ files, and Tessellate,** no longer have a hole where some small rounds end in a sharp point.
+- **A drawing in a design that was closed and opened again** keeps no old centre marks, thread circles and hatching beside the new ones when the design
+  changes, and a centre line made by hand follows its edges again. Centre marks, thread circles and hatching that earlier versions had already saved
+  twice go at the next change; doubled axis lines have to be deleted by hand.
+- **A drawing exported or printed right after a change** shows that change completely.
 - **Emboss opens at the top of an assembly too:** click the sketch and then a face of any part, and it goes on that part. It said that the part had to
   be made first.
 - **A milling contour keeps its edge** when the sketch of the part is changed, also in designs made earlier. It could say that its edge was gone.
@@ -51,6 +67,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **When a change of a size moves a part by its joint**, its mirrored and patterned copies go along at once, also with Undo.
 - **A component used as one shape**, in a measurement or a projection, kept its old shape after an Undo or while a dialog was open.
 - **A part that is shown again** has its appearance, not grey, when its opacity was changed while it was hidden.
+- **Check for Updates** is in the menu's Help while a sketch is open too.
 
 ## 0.1.0-beta.7.0.5
 

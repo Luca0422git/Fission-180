@@ -44,7 +44,7 @@ import re
 import FreeCAD as App
 
 from . import blend, bodies, fillet_core as core
-from . import merge_faces
+from . import kernel_blend, merge_faces
 
 TYPE = "PartDesign::FeaturePython"
 EQUAL = 1e-9  # mm: an Asymmetric set's two distances this close are one (_swept)
@@ -290,7 +290,8 @@ def kernel_once(kind, shape, items, tag=None):
     if message is not None:
         raise KernelError(message)
     try:
-        return _kernel_once(kind, shape, items, tag)
+        with kernel_blend.whole(shape):
+            return _kernel_once(kind, shape, items, tag)
     except KernelError as exc:
         _FAILED.insert(0, (shape, kind, key, str(exc) or "command not done"))
         del _FAILED[_KEEP_FAILED:]

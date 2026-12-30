@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A mesh has triangles on every face (whole_mesh, 2026-12-30): OpenCASCADE's mesher leaves some valid flat faces out.
+Real FreeCAD, no window; run by Fission180Tests/unit/test_whole_mesh_freecad.py. Made-up parts.
+
+Prints "[Fission 180] whole mesh OK|BAD <what>" per check, then "[Fission 180] whole mesh done <n>".
+"""
+
+import math
+
+import FreeCAD as App
+import MeshPart
+import Part
+
+V = App.Vector
+DONE = []
+
+
+def check(what, ok, more=""):
+    DONE.append(what)
+    print("[Fission 180] whole mesh %s %s %s" % ("OK" if ok else "BAD", what, more), flush=True)
+
+
+def rod(radius, high, pocket, away, depth, size):
+    """A rod with a round pocket in its side down from the top, one upright edge of the pocket rounded."""
+    part = Part.makeCylinder(radius, high)
+    part = part.cut(Part.makeCylinder(pocket, high, V(0, -away, high * (1 - depth)))).Solids[0]
+    up = [
+        edge
+        for edge in part.Edges
+        if type(edge.Curve).__name__ == "Line"
+        and abs(edge.tangentAt(edge.FirstParameter).z) > 0.99
+        and edge.Length < 0.9 * high
+    ]
+    return part.makeFillet(size, [up[0]])
+
+
+def plain(shape, deviation, angle, **more):
+    return MeshPart.meshFromShape(
+        Shape=shape, LinearDeflection=deviation, AngularDeflection=angle, Relative=False, **more
+    )
+
+
+RODS = (
+    (5, 30, 4, 3, 0.25, 2.0),
+    (5, 30, 4, 3, 0.5, 1.0),
+    (5, 30, 5, 3, 0.25, 0.5),
+    (5, 30, 6, 3, 0.5, 1.0),
+)
+
+
+def rods():
+    from fission180 import export, mesh as mesh_steps
+
+    holes = 0
+    for sizes in RODS:
+        for deviation, angle in ((0.1, 0.5), (0.02, 0.17), (0.01, 0.1)):
+            what = "rod %s at %g" % (sizes, deviation)
+            part, turn = rod(*sizes), math.degrees(angle)
+            angle = math.radians(
+                turn
+            )  # (the last digit of an angle changes the order of the triangles)
+            first = plain(part.copy(True, False), deviation, angle)
+            made = export.mesh_of(part.copy(True, False), deviation, turn, "Custom")
+            right = abs(made.Volume - part.Volume) < 2.0 * deviation * part.Area
+            volumes = "%.2f, %.2f" % (made.Volume, part.Volume)
+            check(what + ": closed, the right volume", made.isSolid() and right, volumes)
+            if first.isSolid():
+                same = made.Topology == first.Topology
+                check(what + ": a whole one stays as it is", same)
+                continue
+            holes += 1
+            parted = export.mesh_of(part.copy(True, False), deviation, turn, "Custom", True)
+            counts = [len(parted.getSegment(i)) for i in range(parted.countSegments())]
+            each = len(counts) == len(part.Faces) and all(counts)
+            check(what + ": each face has its triangles", each, counts)
+            check(what + ": as many of them", parted.CountFacets == made.CountFacets)
+            steps, groups = mesh_steps.tessellate_shape(part.copy(True, False), deviation, turn)
+            every = len(set(groups)) == len(part.Faces)
+            check(what + ": Tessellate", steps.isSolid() and every)
+    check("the mesher does leave faces out here", holes >= 4, holes)
+
+
+def once():
+    """What is closed at once, or open by itself, is not made finer."""
+    from fission180 import whole_mesh
+
+    calls, made = [], whole_mesh._made
+
+    def counted(shape, deviation, *more):
+        calls.append(deviation)
+        return made(shape, deviation, *more)
+
+    whole_mesh._made = counted
+    try:
+        for name, shape, most in (
+            ("a ball", Part.makeSphere(5), 1),
+            ("an open face", Part.makePlane(10, 10), 2),
+            ("an open tube", Part.makeCylinder(5, 10).Faces[0], 2),
+        ):
+            calls.clear()
+            whole_mesh.of(shape, 0.05, 0.3)
+            check("%s: not made finer" % name, len(calls) <= most and set(calls) == {0.05}, calls)
+    finally:
+        whole_mesh._made = made
+
+
+def main():
+    rods()
+    once()
+    print("[Fission 180] whole mesh done %d" % len(DONE), flush=True)
+
+
+if __name__ == "__main__":
+    main()
