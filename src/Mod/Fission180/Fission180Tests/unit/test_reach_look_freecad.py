@@ -27,7 +27,7 @@ class ReachLook(unittest.TestCase):
             "from Fission180Tests.headless import reach_look_check as c; c.main()" % MODULE
         )
         run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=600)
-        cls.output = (run.stdout + run.stderr).replace("\r", "\n")
+        cls.output, cls.code = (run.stdout + run.stderr).replace("\r", "\n"), run.returncode
 
     def test_every_case_ran(self):
         done = re.search(r"reach check done (\d+)", self.output)
@@ -36,6 +36,8 @@ class ReachLook(unittest.TestCase):
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"reach check BAD (.*)", self.output), [])
+        self.assertIn(", 0 failed", self.output)
+        self.assertEqual(self.code, 0)
 
 
 if __name__ == "__main__":

@@ -12,10 +12,17 @@ F  Undone to before the holes: whole plates, nothing in error.
 G  Started from a picked face in a design with many bodies (the limit is lowered): the hole in its own
    plate is there with the dialog, the other plates are looked at once it is open, one after the other between
    what the person does; OK cuts all three.
-H  A value typed while that goes on ends it, and all three follow the value.
+H  A value typed while that goes on ends it; it begins anew, and all three follow the value.
 I  OK while that goes on: all three are cut.
 J  Cancel while that goes on: nothing is cut, nothing worked out is kept.
 K  The dialog open first, then the click on the face: as in G.
+L  A value typed once all is there: the hole itself first, then each other plate, then all that hangs on them.
+M  Typed over between two of those: it begins anew, and all three follow the last value.
+N  A value that leaves nothing of the plate says the same, and leaves the same, as where all is done at once;
+   the next one is well.
+O  With the mouse button down, as while the arrow is dragged, all of it is done at once.
+P  OK between two pieces: all three are cut to the value typed.
+Q  Edited, a value typed, Cancel between two pieces: as before the edit.
 """
 
 import math
@@ -35,9 +42,9 @@ PLATE = 16000.0
 HOLE = math.pi * 9 * 10
 
 
-def cut(name, *times):
+def cut(name, *times, wide=6.0):
     got = [o[1] for o in b.solids()]
-    want = [PLATE - n * HOLE for n in times]
+    want = [PLATE - n * HOLE * (wide / 6.0) ** 2 for n in times]
     h.check(name, len(got) == 3 and all(b.near(g, w, 0.01) for g, w in zip(got, want)), (got, want))
     h.check(name + ": nothing in error", not b.broken(), b.broken())
 
@@ -173,6 +180,7 @@ class Watched:
     def __init__(self, meanwhile=None, at=2):
         self.meanwhile, self.at = meanwhile, at
         self.pieces, self.cuts, self.holes, self.asked = 0, 0, 0, []
+        self.before = []  # (holes computed, plates cut) before each piece
 
     def slotRecomputedObject(self, obj):
         self.holes += obj.TypeId == "PartDesign::Hole"
@@ -185,14 +193,15 @@ class Watched:
 
         def piece(this):
             self.pieces += 1
+            self.before.append((self.holes, self.cuts))
             if self.pieces == self.at and self.meanwhile is not None:
                 self.meanwhile(this)
             return self.was[1](this)
 
-        def others(this, *told):
+        def others(this, *told, **more):
             made = this.target is not None and this.target.isValid() and not this.target.Shape.isNull()
             self.asked.append((bool(Gui.Control.activeDialog()), made))
-            return self.was[2](this, *told)
+            return self.was[2](this, *told, **more)
 
         def one_cut(*args):
             self.cuts += 1
@@ -236,19 +245,20 @@ def g_done():
     cut("G undone", 0, 0, 0)
 
 
-def h_typed_meanwhile():
-    def typed(panel):
-        edit = panel.diameter.widget.findChild(QtWidgets.QLineEdit) or panel.diameter.widget
-        edit.selectAll()
-        QtTest.QTest.keyClicks(edit, "6.0")
+def typed(panel, text="6.0"):
+    edit = panel.diameter.widget.findChild(QtWidgets.QLineEdit) or panel.diameter.widget
+    edit.selectAll()
+    QtTest.QTest.keyClicks(edit, text)
 
+
+def h_typed_meanwhile():
     def smaller(panel):
         typed(panel)
         s["left"] = panel
 
     with Watched(smaller) as seen:
         on_the_top()
-        h.check("H a value typed ends the pieces", seen.pieces == 2, seen.pieces)
+        h.check("H a value typed ends the pieces, its own follow", seen.pieces == 2 + 7, seen.pieces)
         h.check("H it was typed into this dialog", s.get("left") is b.panel() is not None)
         cut("H all three with the value typed", 1, 1, 1)
         e.ok()
@@ -295,12 +305,95 @@ def k_clicked_in_the_dialog():
     b.undo(1)
     cut("K undone", 0, 0, 0)
     b.say_nothing_wrong("K")
+
+
+def l_typed_later():
+    from fission180 import extrude_bodies
+
+    on_the_top()
+    cut("L the dialog is open", 1, 1, 1)
+    with Watched() as seen:
+        typed(b.panel(), "8")
+        h.settle()
+        h.check("L the hole is there before the others are looked at", seen.before[:1] == [(1, 0)], seen.before)
+        h.check("L in pieces: which bodies, each of the three, a cut in each of two", seen.pieces == 7, seen.pieces)
+        h.check("L each other plate is cut once", seen.cuts == 2, seen.cuts)
+        h.check("L the hole itself is computed once", seen.holes == 1, seen.holes)
+        h.check("L nothing worked out is kept", not extrude_bodies._AHEAD, len(extrude_bodies._AHEAD))
+        cut("L all three follow the value", 1, 1, 1, wide=8.0)
+
+
+def m_typed_over():
+    with Watched(lambda panel: typed(panel, "7"), at=6) as seen:  # (after the first of the two cuts)
+        typed(b.panel(), "5")
+        h.settle()
+        h.check("M it begins anew", seen.pieces == 6 + 7, seen.pieces)
+        h.check("M the hole is computed once for each value", seen.holes == 2, seen.holes)
+        cut("M all three follow the last value", 1, 1, 1, wide=7.0)
+
+
+def n_too_wide():
+    def tried():
+        typed(b.panel(), "100")
+        h.settle()
+        left = [round(o.Shape.Volume, 3) for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Body"]
+        found = b.panel().message.text(), left, sorted(map(str, b.broken()))
+        typed(b.panel(), "6.0")
+        h.settle()
+        return found
+
+    at_once = tried()
+    cut("N well again", 1, 1, 1)
+    with Watched() as seen:
+        in_pieces = tried()
+        h.check("N the value after it goes in pieces", seen.pieces >= 7, seen.pieces)
+        cut("N well again, in pieces", 1, 1, 1)
+    h.check("N the same is said and left of the plates", in_pieces == at_once, (in_pieces, at_once))
+    h.check("N something is said about it", bool(at_once[0].strip()), at_once)
+
+
+def o_button_down():
+    from fission180 import taskui
+
+    was, panel = taskui.button_held, b.panel()
+    with Watched() as seen:
+        taskui.button_held, panel._slow = lambda: True, lambda: False  # (a preview that keeps up with the drag)
+        try:
+            typed(panel, "8")
+            h.settle()
+        finally:
+            taskui.button_held = was
+            del panel._slow
+        h.check("O all at once", seen.pieces == 0 and seen.holes == 1, (seen.pieces, seen.holes))
+        cut("O all three follow", 1, 1, 1, wide=8.0)
+
+
+def p_ok_meanwhile():
+    with Watched(lambda panel: h.check("P OK closes it", panel.accept() is True)) as seen:
+        typed(b.panel(), "6.0")
+        h.settle()
+        h.check("P OK ends the pieces", seen.pieces == 2 and b.panel() is None, seen.pieces)
+    cut("P all three are cut to it", 1, 1, 1)
+    b.say_nothing_wrong("P")
+
+
+def q_cancelled_edit():
+    e.edit("Hole 1")
+    with Watched(lambda panel: panel.reject(), at=6) as seen:
+        typed(b.panel(), "8")
+        h.settle()
+        h.check("Q Cancel ends the pieces", seen.pieces == 6 and b.panel() is None, seen.pieces)
+    cut("Q as before the edit", 1, 1, 1)
+    b.undo(1)
+    cut("Q undone", 0, 0, 0)
+    b.say_nothing_wrong("Q")
     h.shot("end")
 
 
 h.run(
     "hole_through_bodies",
     [a_first, a_others, a_hole, b_leave_out, c_edit, c_back, d_pattern, e_hidden, f_undone, g_from_a_face, g_done, h_typed_meanwhile,
-     i_ok_meanwhile, j_cancelled_meanwhile, k_clicked_in_the_dialog],
+     i_ok_meanwhile, j_cancelled_meanwhile, k_clicked_in_the_dialog, l_typed_later, m_typed_over, n_too_wide,
+     o_button_down, p_ok_meanwhile, q_cancelled_edit],
     paced_by="state",
 )
