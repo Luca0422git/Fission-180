@@ -798,13 +798,31 @@ def _c_patch(obj, leader, o, refs):
         else:
             interior.extend(edges_of([ref]))
     beside = []
+    closer = bool(bodies.load_meta(obj, META).get(CLOSER))
     shape = g.patch(
-        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"], beside
+        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"], beside, closer
     )
     off = max(beside, default=0.0)
-    _note(obj, PATCH_BESIDE % off if off > g.MISS else "")
+    _note(obj, (PATCH_BESIDE if closer else PATCH_BEFORE) % off if off > g.MISS else "")
     return shape
 
+
+# In a Patch step's META: made or edited since 2026-12-30, when a patch was brought closer to its inner curves
+# (surface_geom._fill). A step of a design from before has it not, and keeps the surface it was made with: what
+# was built on it was built on that one.
+CLOSER = "closer"
+
+
+def from_before(step):
+    """True for a Patch with inner curves that keeps the surface an earlier version gave it."""
+    return kind_of(step) == "patch" and bool(refs_of(step, "Refs2")) and not bodies.load_meta(step, META).get(CLOSER)
+
+
+PATCH_BEFORE = (
+    "The patch passes up to %.2f mm beside its inner curves or points. It keeps the surface it was made "
+    "with. Edit it and press OK to make it anew, closer where one smooth surface can be (then look at the "
+    "steps after it)."
+)
 
 PATCH_BESIDE = (
     "The patch passes up to %.2f mm beside its inner curves or points: one smooth surface cannot "
@@ -1395,6 +1413,8 @@ def build(kind, refs, options, feature=None, name=None, live=None):
             if options["extent"] == "all"
             else None
         )
+    if kind == "patch":
+        extra[CLOSER] = True
     if kind == "boundary_fill":
         extra["cells"] = [list(map(float, p)) for p in options.get("cells") or []]
     _save(feature, kind, options, extra)

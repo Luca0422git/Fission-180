@@ -1660,7 +1660,8 @@ def _anchored(curves, wire, faces, vs):
 
 # -- CREATE: Patch ---------------------------------------------------------------------------------
 def patch(
-    boundary, continuity="connected", interior=(), points=(), reverse=False, weight=0.5, beside=None
+    boundary, continuity="connected", interior=(), points=(), reverse=False, weight=0.5, beside=None,
+    closer=False,
 ):
     """Fusion's Patch: a surface filling closed boundary loops.
 
@@ -1671,7 +1672,8 @@ def patch(
     must pass through; points: Part.Vertex / App.Vector it must pass through. weight: Fusion's
     Tangency Weight (surface_patch_weight.py), a weight per edge replaces it. reverse:
     Fusion's Reverse Normal in the Patch dialog (the patch faces the other way). beside: a list
-    that takes how far (mm) the patch passes beside its inner curves and points, for each loop."""
+    that takes how far (mm) the patch passes beside its inner curves and points, for each loop.
+    closer: see _fill."""
     group = core.CONTINUITY[continuity]
     weights = [float(weight) if len(b) < 4 or b[3] is None else float(b[3]) for b in boundary]
     boundary = [(b[0], b[1], group if len(b) < 3 or b[2] is None else int(b[2])) for b in boundary]
@@ -1698,8 +1700,8 @@ def patch(
     if result is None:
         faces = []
         for wire in wires:
-            face, off = _fill(wire, boundary, order, interior, points)
-            face, off = _weighed(face, off, wire, boundary, weights, order, interior, points)
+            face, off = _fill(wire, boundary, order, interior, points, closer)
+            face, off = _weighed(face, off, wire, boundary, weights, order, interior, points, closer)
             faces.append(face)
             if beside is not None:
                 beside.append(off)
@@ -1780,9 +1782,11 @@ class PatchBroken(SurfaceError):
     """OpenCASCADE gave no whole surface."""
 
 
-def _fill(wire, boundary, order, interior, points):
+def _fill(wire, boundary, order, interior, points, closer=False):
     """(the patch in one loop, how far it passes beside its inner curves and points). One that holds
-    them is the usual filling, always the same; else the nearest that the other settings give."""
+    them is the usual filling, always the same; else, with `closer`, the nearest that the other
+    settings give. Without: the usual one all the same (a patch of a design from before 2026-12-30: a
+    shell on it may not stand the sharper bend where a curve starts in a corner), if there is one."""
     refused = None
     try:
         face = _filled(wire, boundary, order, interior, points)
@@ -1791,7 +1795,7 @@ def _fill(wire, boundary, order, interior, points):
         if not interior and not points:
             raise
         face, off, most, refused = None, NEAR * wire.copy(False).BoundBox.DiagonalLength, None, exc
-    if off <= MISS and face is not None:
+    if face is not None and (off <= MISS or not closer):
         return face, off
     for way in OTHER_WAYS:
         try:
@@ -1948,7 +1952,7 @@ def _bend_off(face, boundary):
     return worst
 
 
-def _weighed(face, off, wire, boundary, weights, order, interior=(), points=()):
+def _weighed(face, off, wire, boundary, weights, order, interior=(), points=(), closer=False):
     """The patch with the Tangency Weight of its edges (surface_patch_weight.py). Interior rails
     and points hold: the patch goes through them lowered by what the weight then lifts it."""
     from . import surface_patch_weight
@@ -1983,7 +1987,7 @@ def _weighed(face, off, wire, boundary, weights, order, interior=(), points=()):
             spots = [
                 lifted.lowered(vec(p.Point if hasattr(p, "Point") else p)) for p in points
             ]
-            face, off = _fill(wire, boundary, order, rails, spots)
+            face, off = _fill(wire, boundary, order, rails, spots, closer)
             made = lifted.lift(face)
         turned = _tangency_off(made, [(e, f) for e, f, _o in smooth])
         fine = made.isValid() and turned <= max(

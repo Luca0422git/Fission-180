@@ -897,6 +897,86 @@ def patch_rail_of_another_loop():
     _print(len(said) == 2 and max(said) < 5e-3, "two loops, a rail in one: held (%s mm off)" % said)
 
 
+def patch_saved_beside_its_rail():
+    """A design from before 2026-12-30: a prism on a square standing on its corner, its lid a patch
+    0.3 mm beside a rail from corner to corner, stitched to a solid with a fillet and a shell on it.
+    Opened and computed again it stays as it is (a 1 mm wall does not stand the bend of the closer
+    lid at the corners: the shell came out broken); its lid's dialog brings it closer."""
+    from fission180 import bodies, surface
+
+    d = Design("RailSaved")
+    square = [[14, 0], [0, 14], [-14, 0], [0, -14], [14, 0]]
+    d("sf_curves", id="low", plane="XY", curves=[{"polyline": square}])
+    d("sf_curves", id="high", plane="XY", offset=10, curves=[{"polyline": square}])
+    turn = math.degrees(math.asin(14 / 26.5))  # (an arc 4 high on a chord of 28)
+    d("sf_curves", id="rail", plane="XZ", curves=[{"arc": [0, -12.5, 26.5, 90 - turn, 90 + turn]}])
+    walls = {"refs": [{"sketch": "low", "at": [7, 7]}], "options": {"distance": 10}}
+    d("sf_surface", id="walls", kind="extrude", **walls)
+    d("sf_surface", id="floor", kind="patch", refs=[{"sketch": "low", "at": [7, 7]}])
+    lid = {"refs": [{"sketch": "high", "at": [7, 7]}], "refs2": [{"sketch": "rail", "at": [0, 14]}]}
+    step = d("sf_surface", id="lid", kind="patch", **lid)
+    meta = bodies.load_meta(step, surface.META)
+    _print(meta.pop(surface.CLOSER, None) is True, "a new patch is marked")
+    bodies.save_meta(step, surface.META, meta)  # (as a design from before has it)
+    step.touch()
+    d.doc.recompute()
+    d("sf_surface", id="solid", kind="stitch", refs=[{"step": n} for n in ("walls", "floor", "lid")])
+    d("fillet", id="round", radius=2, edges={"type": "line", "parallel": [0, 0, 1], "count": 4})
+    d("shell", id="hollow", thickness=1, faces={"normal": [0, 0, -1], "count": 1})
+
+    def state(doc, what):
+        """(the lid, how far it is beside the rail, the shell's shape)"""
+        bad = [o.Label for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        _print(not bad, "saved beside its rail, %s: no step in error %s" % (what, bad))
+        step, last = doc.getObject("lid"), doc.getObject("hollow").Shape
+        rail = step.Refs2[0][0].Shape.Edges[0].discretize(81)
+        return step, farthest(step.Shape, rail), last
+
+    def same(last, what):
+        ok = last.isValid() and len(last.Solids) == 1 and len(last.Faces) == faces
+        _print(ok, "saved beside its rail, %s: a sound shell, %d faces" % (what, len(last.Faces)))
+        # (a file rounds a corner's place to 1e-15 mm, and OpenCASCADE's filling makes 1e-7 of that)
+        near(last.Volume, volume, 5e-4, "saved beside its rail, %s: its volume" % what)
+
+    step, off, last = state(d.doc, "as it was")
+    _print(off > 0.1, "saved beside its rail: %.3f mm off as it was" % off)
+    volume, faces, lid_was = last.Volume, len(last.Faces), step.Shape.Area
+    path = os.path.join(tempfile.mkdtemp(), "rail.FCStd")
+    d.doc.saveAs(path)
+    d.close()
+    doc = App.openDocument(path)
+    same(state(doc, "opened")[2], "opened")
+    doc.getObject("lid").touch()
+    doc.recompute()
+    step, _off, last = state(doc, "computed again")
+    near(step.Shape.Area, lid_was, 1e-5, "saved beside its rail, computed again: the same lid")
+    same(last, "computed again")
+    note = getattr(step, surface.WARNING, "")
+    _print("0.3" in note and "press OK" in note, "and it says so: %s" % note)
+    kind, refs, options = surface.read(step)  # (what its dialog does)
+    step = surface.build(kind, refs, options, step)
+    step.recompute()
+    off = farthest(step.Shape, step.Refs2[0][0].Shape.Edges[0].discretize(81))
+    _print(off < 0.01, "saved beside its rail, edited: %.4f mm off" % off)
+    _print(not getattr(step, surface.WARNING, ""), "edited: nothing left to say")
+    area = step.Shape.Area
+    other = App.newDocument("RailCopy")
+    other.copyObject([bodies.body_of(step)], True)
+    copies = [o.Name for o in other.Objects if surface.kind_of(o) == "patch" and o.Refs2]
+    _print(len(copies) == 1, "the lid copied into another design %s" % copies)
+    path = os.path.join(tempfile.mkdtemp(), "copy.FCStd")
+    other.saveAs(path)
+    App.closeDocument(other.Name)
+    other = App.openDocument(path)
+    for copied in map(other.getObject, copies):
+        copied.touch()
+        other.recompute()
+        near(copied.Shape.Area, area, 1e-5, "edited, copied into another design, saved, opened, computed: the same")
+        _print(not surface.from_before(copied), "and it is still marked")
+    App.closeDocument(other.Name)
+    App.closeDocument(doc.Name)
+
+
 # -- Extrude: a taper from a slanted or curved start ------------------------------------------------
 def on_plane(point, normal):
     return ("plane", V(*point), V(*normal))
@@ -1218,6 +1298,7 @@ CASES = (
     patch_weight_refused,
     patch_goes_through_its_rail,
     patch_rail_of_another_loop,
+    patch_saved_beside_its_rail,
     three_rails,
     rails_to_a_point,
     one_and_two_rails_that_turn,

@@ -2197,6 +2197,11 @@ class PatchPanel(SurfacePanel):
     chain_boxes = ("boundary",)
     chain_label = "Enable Chaining"
 
+    def __init__(self, doc, feature=None):
+        super().__init__(doc, feature)
+        if feature is not None and surface.from_before(feature):
+            self.changed()  # (shown closer to its inner curves at once: OK takes that with nothing else changed)
+
     def build_rows(self):
         self.box("boundary")
         self.chain_row()
