@@ -1181,6 +1181,103 @@ def blends_leave_the_part_whole():
     _print(right and part.isValid(), "blends: one that fits is right (%.3f mm3)" % round_.Volume)
 
 
+def _crescent():
+    """A rod with a second rod cut out of its side: two round walls that meet at two corners."""
+    return Part.makeCylinder(10, 10).cut(Part.makeCylinder(8, 30, V(7, 0, -5))).Solids[0]
+
+
+def _crescent_volume(angle):
+    """Its volume with both walls drafted by so many degrees: slice by slice, circle minus lens."""
+
+    def slice_(z):
+        a, b, d = 10 + z * math.tan(math.radians(angle)), 8 - z * math.tan(math.radians(angle)), 7
+        x = (d * d + a * a - b * b) / (2 * d)
+        lens = a * a * math.acos(x / a) - x * math.sqrt(a * a - x * x)
+        lens += b * b * math.acos((d - x) / b) - (d - x) * math.sqrt(b * b - (d - x) ** 2)
+        return math.pi * a * a - lens
+
+    inner = sum((4 if i % 2 else 2) * slice_(i / 100) for i in range(1, 1000))
+    return (slice_(0) + inner + slice_(10)) / 300
+
+
+def _drafted(part, angle, steps):
+    """The part after a Draft step for each list of faces, tilted about its bottom (z = 0)."""
+    doc, body = _body("CoreDraft")
+    last = body.newObject("PartDesign::Feature", "Before")
+    last.Shape = part
+    plane = body.newObject("PartDesign::Plane", "Plane")
+    pull = body.newObject("PartDesign::Line", "Pull")
+    pull.Placement = App.Placement(V(), App.Rotation(V(0, 0, 1), V(0, 0, -1)))
+    for faces in steps:
+        step = body.newObject("PartDesign::Draft", "Draft")
+        step.Base = (last, faces)
+        step.NeutralPlane = (plane, [""])
+        step.PullDirection = (pull, [""])
+        step.Angle, step.Reversed = abs(angle), angle < 0
+        last = step
+    doc.recompute()
+    shape = last.Shape.copy() if last.isValid() else Part.Shape()
+    App.closeDocument(doc.Name)
+    return shape
+
+
+def _round_faces(part):
+    return [
+        "Face%d" % i
+        for i, face in enumerate(part.Faces, 1)
+        if face.Surface.TypeId in ("Part::GeomCylinder", "Part::GeomCone")
+    ]
+
+
+def _half_angles(shape):
+    faces = [shape.getElement(name) for name in _round_faces(shape)]
+    return [abs(getattr(face.Surface, "SemiAngle", 0.0)) for face in faces]
+
+
+def round_walls_that_meet():
+    """#68: two round walls that meet, drafted by the same angle, became two cones of exactly the same half
+    angle, and the program could stand still for good while it looked for the place where they cross. It
+    did so at an edge that vanishes too."""
+    if not built("2026/12/30 02:24"):
+        for number in range(7):
+            _print(True, "drafts: not tried, this program could stand still (%d)" % number)
+        return
+    part = _crescent()
+    first, second = _round_faces(part)
+    # (by 3 degrees it comes back without the patch too: this check is to say no, not to stand still)
+    angles = _half_angles(_drafted(part, 3, [[first, second]]))
+    apart = len(angles) == 2 and 5e-12 < abs(angles[0] / angles[1] - 1) < 1e-10
+    _print(apart, "drafts: walls that meet are not tilted alike to the last digit %s" % angles)
+    if not apart:
+        return
+    kept = min(abs(one - math.radians(3)) for one in angles)
+    _print(kept < 1e-15, "drafts: one of them exactly as asked")
+    for steps, how in (
+        ([[first, second]], "together"),
+        ([[second], [first]], "one after the other"),
+    ):
+        volumes = [(_drafted(part, angle, steps), _crescent_volume(angle)) for angle in (10, -10)]
+        right = all(got.isValid() and near(got.Volume, value, 1e-6) for got, value in volumes)
+        text = " and ".join("%.6f" % got.Volume for got, value in volumes if not got.isNull())
+        _print(right, "drafts: a crescent, both walls by 10 degrees %s: %s mm3" % (how, text))
+    one, other = (_drafted(part, 10, [[first, second]]) for time in range(2))
+    _print(_as_text(one) == _as_text(other), "drafts: the same draft twice is the same shape")
+    plate = Part.makeBox(60, 20, 2, V(0, 0, -2))
+    for x in (10, 30, 50):
+        plate = plate.fuse(Part.makeCylinder(5, 10, V(x, 10, 0)))
+    plate = plate.Solids[0]
+    angles = _half_angles(_drafted(plate, 10, [_round_faces(plate)]))
+    right = len(angles) == 3 and len(set(angles)) == 1 and abs(angles[0] - math.radians(10)) < 1e-15
+    _print(right, "drafts: walls that do not meet are all tilted as asked %s" % angles)
+    # a hole across the rim, where a bore meets the outside: tilted, an edge there shrinks to nothing, and
+    # the program walked along it for good in steps that did not move it
+    part = Part.makeCone(8, 5, 10).cut(Part.makeCylinder(5, 10, V(0, 0, 5)))
+    part = part.cut(Part.makeCylinder(2, 18, V(-9, 0, 10), V(1, 0, 0))).Solids[0]
+    walls = [name for name in _round_faces(part) if part.getElement(name).Surface.Axis.z > 0.5]
+    refused = [_drafted(part, angle, [walls]).isNull() for angle in (1, 2, 7, 10)]
+    _print(len(walls) == 2, "drafts: an edge that vanishes: back, %d of 4 refused" % sum(refused))
+
+
 CASES = (
     identity,
     straight_splines,
@@ -1201,6 +1298,7 @@ CASES = (
     names_from_the_start,
     observers_name_their_properties,
     blends_leave_the_part_whole,
+    round_walls_that_meet,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

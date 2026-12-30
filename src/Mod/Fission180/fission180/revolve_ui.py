@@ -35,6 +35,7 @@ from . import handle_look
 from . import handles3d, log, preview
 from . import origin_look, profile_pick, protractor, revolve, selection_ui, taskui, ui_icon_path
 from . import value_limits, warn
+from . import proposed_operation
 from .compat import QtCore, QtWidgets
 from .taskui import BoxCarrier, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
@@ -998,7 +999,7 @@ def newest_single_region(body):
 
 
 # -- the dialog ------------------------------------------------------------------------------------
-class RevolvePanel(extrude_finish.SaysWhy, Panel):
+class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     title = "Revolve"
     icon = "revolve"
     last = None
@@ -1032,7 +1033,7 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         self.formula_error = ""  # a formula typed in a field that is no value
         self._last_handle = "angle"  # the handle dragged last (typed numbers go to its value)
         self.dirty = False
-        self._solid = bodies_row_ui.TestSolid()  # what the change is tested with
+        self._solid = proposed_operation.TestSolid()  # what the change is tested with
         self._geometry_changed = False
         self.active = "profiles"
         self.handles = {}
@@ -1324,10 +1325,12 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         self._show_active()
         self._show_bodies_row()
 
+    def _picks(self):
+        return list(self.profiles), self.axis
+
     def _tool(self):
-        picks = list(self.profiles), self.axis
         return self._solid.of(
-            picks, self.options, lambda: revolve.tool_shape(self.profiles, self.axis, self.options)
+            self._made_of(), lambda: revolve.tool_shape(self.profiles, self.axis, self.options)
         )
 
     def _test_bodies(self):
@@ -1402,7 +1405,8 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         self._next_field()
         self._collect()
         if not self.profiles or not self.axis:
-            self._auto_operation()  # (else the preview asks, right below)
+            self._propose_anew()  # (else the preview asks, right below)
+            self._propose()
         if self.profiles and self.axis:
             self._picks_changed()
             # Started from a selection: the preview is there when the dialog appears.
@@ -2210,26 +2214,28 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         self.drop_formula("angle2", update=False)
         self._changed()
 
-    def _auto_operation(self):
+    def _proposal(self):
         """Fusion: revolving into material becomes a cut, out of it a join (or a new body
         when there is no solid yet), unless the user picked the operation. Every shown body
         counts, of any component (extrude_bodies.auto_into): a revolve pushed into the block
         beside its sketch's body cuts that block, which the Bodies to Cut row then lists
         (before 2026-12-17 only the sketch's own body counted: it stayed a New Body
-        or a Join). A hidden body never counts (wave 7, fix-9)."""
+        or a Join). A hidden body never counts (wave 7, fix-9).
+        Asked in steps (proposed_operation.py); None: nothing to propose."""
         if self.user_picked_operation or not self.profiles:
-            return
+            return None
         if not extrude_bodies.any_solid(self.doc, self.target):
-            wanted = "new_body"
-        elif self.axis is None:
-            return  # join or cut is known once the axis is there
-        else:
-            try:
-                tool = self._tool()
-            except Exception:
-                return
-            wanted = extrude_bodies.auto_into(self.doc, tool, self.target)[0]
-        if wanted != self.options["operation"]:
+            return "new_body"
+        if self.axis is None:
+            return None  # join or cut is known once the axis is there
+        try:
+            tool = self._tool()
+        except Exception:
+            return None
+        return (yield from extrude_bodies.auto_into_in_steps(self.doc, tool, self.target))[0]
+
+    def _proposed(self, wanted):
+        if wanted is not None and wanted != self.options["operation"]:
             self.options["operation"] = wanted
             self._quiet = True
             _set_combo(self.operation, wanted)
@@ -2240,8 +2246,9 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         self._update_visibility()
         self._collect()
         self.show_formulas()
-        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, _apply, so the
-        # digits of a typed value and the moves of a drag do not each wait for it; as in Extrude)
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, so the digits of
+        # a typed value and the moves of a drag do not each wait for it)
+        self._propose_anew()
         self.dirty = True
         if new_geometry:
             self._geometry_changed = True
@@ -2255,6 +2262,8 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
             return
         try:
             if self.dirty:
+                if self._proposal_waits():
+                    return  # (it comes back in the next turn)
                 self.dirty = False
                 self._apply()
             preview.recompute(self.doc)
@@ -2281,7 +2290,7 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
     def _apply(self):
         """The change worked in: the operation proposed for it, then the step."""
         with self._solid:
-            self._auto_operation()
+            self._propose()
             self._apply_now()
 
     def _apply_now(self):
