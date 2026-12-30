@@ -66,14 +66,14 @@ def watch_questions():
     whether the dialog stood there by then."""
     from fission180 import change_log, coil
 
-    asked, look = [], coil.auto_into
+    asked, look = [], coil.auto_into_in_steps
 
     def counted(doc, ref, options, lead=None):
         shape = sorted((k, repr(v)) for k, v in options.items() if k not in ("operation", "into", "bodies"))
         asked.append((shape, change_log.number(doc), bool(Gui.Control.activeDialog())))
         return look(doc, ref, options, lead)
 
-    s["asked"], coil.auto_into = asked, counted
+    s["asked"], coil.auto_into_in_steps = asked, counted
 
 
 def coil_start():
