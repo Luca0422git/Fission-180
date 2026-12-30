@@ -1588,6 +1588,16 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   volume(fuse) + volume(common) is the sum of both.
 - **`isValid()` does not see two faces of a solid that run through each other** when they have no corner in common; the volume then counts what
   they share twice (two bosses drafted until they meet: `draft_cells.crossing`). A step that moves faces has to ask whether they met.
+- **Holding back a new body's picture needs the whole body, not its steps.** A step that is made shows nothing until it is computed, and the body
+  that shows it is gone from the view meanwhile (`held_picture.py`, 2026-12-30). A step in error keeps its last good shape, so two ways to the
+  same design may differ there: a check compares what is not in error.
+- **"A click comes" is two kinds of event:** the second press of a double click is `MouseButtonDblClick`, not `MouseButtonPress`, for the mouse and for
+  VR's trigger alike (`vr_pointer.py` sends the view real mouse events). And a 3D view in a window of its own is not under `centralWidget()`.
+- **Dialogs that work in turns: a test that sets the time of a turn to 0 finds the endless loop** (`AT_ONCE = 0.0` in `preview_picture`): "it took
+  long, so once more" has to end when nothing is left to do.
+- **Still slow after a typed number in a big design, in one block each (2026-12-30, for later):** `timeline_ops.settle_now` after every preview (0.13 to
+  0.2 s, though a preview seldom needs it), `extrude_bodies._shares` where the triangles cannot tell (use `common_volume.pieces`), and one step or one
+  boolean by itself, which cannot be divided.
 - **A new rule in code that puts parts together: compare all made-up parts with the code before it, not only the checks written for the rule.**
   A rule for walls that meet passed its 50 checks, the scenarios and the golden models, and refused about 40 of 1500 drafts that had been right
   (one more never ended): each of its own checks had upright neighbours only. The full comparison found one more gap after
@@ -1662,3 +1672,16 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   stay on one, see above); a step "Pipe" refines its result twice and sets its shape twice; a step that adds or cuts computes the common part for its
   preview, the same pair of shapes as the cut itself; some of the 3D view's nodes for points and edges (`SoBrepPointSet`, `SoBrepEdgeSet`) stay in
   memory after their design is closed, with nothing pointing at them (a lost Coin reference).
+- **Speed ideas for components in a big design, not begun (2026-12-30).** Still over a second or near it, in this order: Paste New of a big
+  component; deleting one (nothing is computed twice: what follows a Combine with a deleted body gets other element names and must be computed, so
+  the way is `in_pieces.py`, not less work); the Undo of both (FreeCAD's own Undo: C++); Copy + Paste. Derive and Insert were not taken apart yet.
+- **What a dialog leaves after OK is compared with the same change made in one go, on designs made up at random.** Every hand-written check of the picks
+  was green, and one made-up design in five came out with an edge, a sketch or a reference on another face, without a word: what is noted for the steps to
+  come was forgotten between a preview and OK, between a recompute and what `settle` computes behind a step in error, and when a person moves the history
+  marker. Such a script (some kinds of steps, some values, a random order, the picks looked up by their place) takes an hour to write and finds in a
+  minute what nobody thinks of. Its own mistakes come first: a "difference" is looked at in both designs before the code is.
+- **A check installs what the program installs.** The check of picks on a pattern's copies had an Undo in it and was green, because it did not install
+  `undo_fast`: it computed everything after Undo, the program does not. In the program a chamfer went to another copy with the first change after an
+  Undo or a cancelled dialog. (`picks.install()`, `doc_epoch.install()`, `undo_fast.install()`.)
+- **To see a check red without a cure, run it with the old files from git** (`git show HEAD:...` into a copy of the module), not with the ones in the
+  working tree: those had the cure already, and "green without it as well" was wrong.

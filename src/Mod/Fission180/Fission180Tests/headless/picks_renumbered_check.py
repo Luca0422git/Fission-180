@@ -374,19 +374,26 @@ def in_pieces(what, compute, radius=3.0):
         fillet = step("Fillet", Base=(chamfer, [_edge(chamfer.Shape, V(45, 0, 0), V(45, 0, 10))]), Radius=3)
         binder = doc.addObject("PartDesign::Body", "Other").newObject("PartDesign::SubShapeBinder", "Binder")
         binder.Support = [(boss, (_face(boss.Shape, V(1, 0, 0), V(45, 0, 0)),))]
+        side = _face(body.Shape, V(-1, 0, 0), V(0, 0, 0))
+        whole = binder.getParentGeoFeatureGroup().newObject("PartDesign::SubShapeBinder", "Whole")
+        whole.Support = [(body, (side,))]
+        sketch = binder.getParentGeoFeatureGroup().newObject("Sketcher::SketchObject", "OnBody")
+        sketch.AttachmentSupport, sketch.MapMode = (body, [side]), "FlatFace"
         doc.recompute()
         _print(all(o.isValid() for o in doc.Objects), "%s: the design is built" % what)
         named = [picks._numbering(o.Shape)[0] for o in (block, boss, chamfer)]
         _print(named == [False, True, True], "%s: only the later steps have element names" % what, named)
 
         def names():
-            return [chamfer.Base[1][0], fillet.Base[1][0], binder.Support[0][1][0]]
+            on_body = whole.Support[0][1][0], sketch.AttachmentSupport[0][1][0]
+            return [chamfer.Base[1][0], fillet.Base[1][0], binder.Support[0][1][0], *on_body]
 
         before = names()
         block.Corners = [V(0, 5, 0), V(5, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)]
         fillet.Radius = radius
         doc = compute(doc) or doc  # (it may be the one read from its file again)
         block, boss, chamfer, fillet, binder = map(doc.getObject, ("Block", "Pad", "Chamfer", "Fillet", "Binder"))
+        body, whole, sketch = map(doc.getObject, ("Body", "Whole", "OnBody"))
         after = names()
         broken = [o.Name for o in doc.Objects if "Invalid" in o.State]
         _print(broken == ([] if radius < 10 else ["Fillet"]), "%s: what breaks" % what, broken)
@@ -396,7 +403,11 @@ def in_pieces(what, compute, radius=3.0):
                                        (boss, after[2], V(45, wide / 2, 5), "the reference")):  # fmt: skip
             at = _middle(on, name.lstrip("?"))
             _print((at - place).Length < 1e-6, "%s: %s stays where it was" % (what, which), (before, after, at))
-        for obj, name in ((chamfer, after[0]), (fillet, after[1]), (binder, after[2])):
+        for name, which in ((after[3], "the reference on the body"), (after[4], "the sketch on the body")):
+            face = body.Shape.getElement(name) if name and not name.startswith("?") else None
+            left = face is not None and face.normalAt(0, 0).isEqual(V(-1, 0, 0), 1e-6)
+            _print(left and abs(face.CenterOfMass.x) < 1e-6, "%s: %s stays" % (what, which), (before, after))
+        for obj, name in zip((chamfer, fillet, binder, whole, sketch), after):
             noted = [row[1] for rows in json.loads(getattr(obj, picks.PICKS)).values() for row in rows]
             _print(noted == [name], "%s: %s remembers its pick by its name of now" % (what, obj.Name), (noted, name))
         return sum(a != b for a, b in zip(before, after))
@@ -408,9 +419,101 @@ def in_one_go(doc):
     doc.recompute()
 
 
+def _roll_to(doc, name):
+    """A person drags the history marker to the step `name`."""
+    from fission180 import timeline_ops as ops
+
+    timeline = ops.timeline(doc, deps=False)
+    tips, note = ops.core.marker_for_slot(timeline, timeline.find(name).index + 1)
+    ops.roll(doc, tips, before=note)
+    _print(doc.getObject("Body").Tip.Name == name, "the marker is back", doc.getObject("Body").Tip.Name)
+
+
+def in_a_dialog(step, *typed, cancelled=(), within=False, there=False):
+    """...while the dialog of `step` is open: its previews leave the later steps alone, and OK computes them. `typed`:
+    the outlines typed before the last one; `cancelled`: those typed in a dialog before, which was cancelled; `within`:
+    an undo step of its own is given up while the dialog stays open; `there`: the marker stands at that step already."""
+
+    def opened(doc, outlines):
+        from fission180 import edit_rollback, preview
+
+        edit_rollback.request(doc.getObject(step))
+        preview.dialog_opened(doc)
+        doc.openTransaction("Edit")
+        edit_rollback.take(doc)
+        preview.hold(doc)
+        for outline in outlines:
+            doc.getObject("Block").Corners = outline
+            preview.recompute(doc)
+        _print(preview.held_back(doc), "the later steps wait for OK", [(o.Name, o.State) for o in doc.Objects])
+
+    def compute(doc):
+        from fission180 import in_pieces as pieces
+        from fission180 import picks, preview, timeline_ops
+
+        last = doc.getObject("Block").Corners
+        doc.getObject("Block").Corners = OUTLINES["whole"]
+        doc.recompute()
+        if cancelled:
+            opened(doc, [OUTLINES[name] for name in cancelled])
+            preview.end_transaction(doc, abort=True)
+            _nothing_noted("after Cancel")
+        if there:
+            _roll_to(doc, step)
+        opened(doc, [OUTLINES[name] for name in typed] + [last])
+        if within:
+            picks._keeper["observer"].slotAbortTransaction(doc)
+        preview.recompute_changed(doc)
+        preview.end_transaction(doc)
+        timeline_ops.settle(doc)  # (a timer does it in the program)
+        if there:
+            timeline_ops.roll_to_end(doc)
+        _print(not pieces.waiting(doc), "OK computes them", pieces.waiting(doc))
+        _nothing_noted("after OK")
+
+    return compute
+
+
+def then_settled(doc):
+    """...as any change in the program: what stands behind a step in error is computed right after the others."""
+    from fission180 import timeline_ops
+
+    timeline_ops.recompute(doc)
+    _nothing_noted("when it is settled")
+
+
+def marker_dragged(change=True):
+    """The history marker is dragged back, the change is made there (`change`) and the marker goes to the end."""
+
+    def compute(doc):
+        from fission180 import timeline_ops as ops
+
+        block = doc.getObject("Block")
+        last = block.Corners
+        block.Corners = OUTLINES["whole"]
+        ops.recompute(doc)
+        if not change:
+            block.Corners = last
+            ops.recompute(doc)
+        _roll_to(doc, "Pocket" if change else "Block")
+        if change:
+            block.Corners = last
+            ops.recompute(doc)
+        ops.roll_to_end(doc)
+
+    return compute
+
+
+OUTLINES = {
+    "whole": [V(0, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)],
+    "one corner": [V(0, 8, 0), V(8, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)],
+    "two corners": [V(0, 5, 0), V(5, 0, 0), V(40, 0, 0), V(45, 5, 0), V(45, 30, 0), V(0, 30, 0)],
+}
+
+
 def one_step_each(doc):
     """What a long call of the AI does so that Stop works: doc.recompute() in pieces, here one step in each."""
-    from fission180 import picks
+    from fission180 import picks, timeline_ops
 
     order, count = [], 0
 
@@ -430,6 +533,7 @@ def one_step_each(doc):
                 count += 1
         doc.recompute()
     _print(count > 4, "it was computed in pieces", count)
+    timeline_ops.settle(doc)  # (what stands behind a step in error, as after every recompute in the program)
     _nothing_noted("after the last piece")
 
 
@@ -438,7 +542,7 @@ def _nothing_noted(when):
 
     keeper = picks._keeper["observer"]
     left = [keeper._numbered, keeper._renamed, keeper._before, keeper._were_lost, keeper._pending, keeper._whole]
-    left += [keeper._stopped.waiting, picks._ONE]
+    left += [keeper._stopped.waiting, picks._ONE, keeper._since, keeper._aside, keeper._going_back]
     _print(not any(left), "nothing noted is left %s" % when, left)
 
 
@@ -449,7 +553,7 @@ def stopped(then, after="Pocket", whole=False):
 
     def compute(doc):
         from fission180 import in_pieces as pieces
-        from fission180 import in_pieces_ui, picks
+        from fission180 import in_pieces_ui, picks, timeline_ops
 
         kept = pieces.FIRST, pieces.PIECE_S
         pieces.FIRST, pieces.PIECE_S = 1, 0.0
@@ -466,6 +570,7 @@ def stopped(then, after="Pocket", whole=False):
         doc = then(doc) or doc
         _print("Fillet" in pieces.waiting(doc) or whole, "the later steps still wait", pieces.waiting(doc))
         doc.recompute()
+        timeline_ops.settle(doc)
         _nothing_noted("when all is built")
         return doc
 
@@ -550,6 +655,19 @@ def main():
     for what, compute, radius in (
         ("in one go", in_one_go, 3.0),
         ("in one go, the fillet fails", in_one_go, 40.0),
+        ("settled", then_settled, 3.0),
+        ("settled, the fillet fails", then_settled, 40.0),
+        ("the marker dragged back, changed, to the end", marker_dragged(), 3.0),
+        ("the marker dragged back, changed, to the end, the fillet fails", marker_dragged(), 40.0),
+        ("the marker dragged back and to the end", marker_dragged(change=False), 3.0),
+        *(("the dialog of %s" % step, in_a_dialog(step), 3.0) for step in ("Block", "Pad")),
+        ("a dialog, three outlines typed", in_a_dialog("Block", "two corners", "one corner"), 3.0),
+        ("a dialog, back as it was and again", in_a_dialog("Pad", "one corner", "whole"), 3.0),
+        ("a dialog, the fillet fails", in_a_dialog("Block", "whole"), 40.0),
+        ("the marker at the block, its dialog", in_a_dialog("Block", "two corners", there=True), 3.0),
+        ("the marker at the boss, its dialog, the fillet fails", in_a_dialog("Pad", "whole", there=True), 40.0),
+        ("a dialog, after one cancelled", in_a_dialog("Block", cancelled=("two corners", "one corner")), 3.0),
+        ("a dialog, a step given up in it", in_a_dialog("Block", "two corners", within=True), 3.0),
         ("in pieces", one_step_each, 3.0),
         ("in pieces, the fillet fails", one_step_each, 40.0),
         ("stopped, built later", stopped(_nothing), 3.0),
