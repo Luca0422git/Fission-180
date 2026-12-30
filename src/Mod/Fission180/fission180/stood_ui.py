@@ -11,7 +11,7 @@ MANY = "Use where they stand now"
 WAY = "Go the way the arrows show"
 WAYS = ("MoveFeature", "MoveFaceFeature")
 FRAME = (
-    "QFrame#Fission180Stood { border: 1px solid #e0a030; border-radius: 4px; background: rgba(224, 160, 48, 38); }"
+    "QFrame#Fission180Stood { border: 1px solid rgb(224, 160, 48); border-radius: 4px; background: rgba(224, 160, 48, 38); }"
 )
 
 
