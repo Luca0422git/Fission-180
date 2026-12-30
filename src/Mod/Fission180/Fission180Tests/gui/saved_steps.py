@@ -138,14 +138,17 @@ _VIEW = re.compile(rb"<Camera .*?/>|</?Expand[^>]*>\s*| (expanded|treeRank)=\"-?
 _CHECKED = re.compile(rb"^([01]{2})1([01]{4})$", re.M)
 
 
-_STATUS = re.compile(rb'status="(\d+)"')  # (its last bit: written since the last recompute, also with the same value)
+_STATUS = re.compile(rb' status="(\d+)"')  # (its last bit: written since the last recompute, also with the same value)
 
 
 def held(doc):
     """{part of the file: its bytes} of the design as it is now, written beside its own file."""
-    path = os.path.join(tempfile.gettempdir(), "fission180-held.FCStd")
+    path = os.path.join(tempfile.gettempdir(), "fission180-held-%d.FCStd" % os.getpid())
     doc.saveCopy(path)
-    return held_by(path)
+    try:
+        return held_by(path)
+    finally:
+        os.remove(path)
 
 
 def held_by(path):
@@ -153,7 +156,7 @@ def held_by(path):
         parts = {name: packed.read(name) for name in packed.namelist() if not name.startswith("thumbnails/")}
     parts["GuiDocument.xml"] = _VIEW.sub(b"", parts["GuiDocument.xml"])
     for name in ("Document.xml", "GuiDocument.xml"):
-        parts[name] = _STATUS.sub(lambda m: b'status="%d"' % (int(m[1]) & ~1), parts[name])
+        parts[name] = _STATUS.sub(lambda m: b' status="%d"' % (int(m[1]) & ~1) if int(m[1]) & ~1 else b"", parts[name])
     for name in parts:
         if name.endswith(".brp"):
             parts[name] = _CHECKED.sub(rb"\g<1>0\g<2>", parts[name])
