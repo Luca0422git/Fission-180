@@ -30,9 +30,10 @@ def _height(step):
 
 
 def main():
-    from fission180 import picks, timeline_ops
+    from fission180 import doc_epoch, picks, timeline_ops
 
     picks.install()
+    doc_epoch.install()  # (as in the program: it tells what a change reached)
     doc = App.newDocument("PicksOperation")
     try:
         body = doc.addObject("PartDesign::Body", "Body")

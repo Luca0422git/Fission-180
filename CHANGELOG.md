@@ -16,6 +16,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **After a change of a big design Fission no longer stands still in one piece.** The timeline, the browser, the looks and the joints follow one after
   the other, and the mouse, the keys and the picture in the headset come in between.
+- **The first step after opening a big design** is as quick as the next ones. What it needs is read ahead while you do nothing.
 - **The dialog of a step** opens in little more than half the time.
 - **After OK, Undo and Redo** the browser, the timeline and the looks of the bodies follow sooner. The first OK after an Undo is much quicker in a
   design with a step in error or a repeated component.
