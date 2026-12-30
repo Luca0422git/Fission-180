@@ -36,7 +36,7 @@ his own (never in this repository, nor its names, sizes or pictures): everything
   - [x] **0.1.0-beta.7.0.6 is out** (2026-12-30 04:07 UTC, run 52663318335, tag and `Release` on f66c166e41, seven files, checksums right): the fifth round: what follows a step comes one thing per turn (`turns.py`), the first step after opening is read ahead (`ahead.py`),
     Properties and Center of Mass a body at a time, joints' origins as kept lists (`origin_marker.py`), a refused fillet leaves the part as it was
     (`kernel_blend.py`), no old centre marks in reopened drawings (`drawing_added.py`), no hole in exported meshes (`whole_mesh.py`).
-  - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 63, 65, 67, 68, 70, 71 and 81 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch
+  - [x] **0.1.0-beta.7.1 is out** (2026-12-30 20:15 UTC, build 52772994281, tests 52807773141, release run 52830844797, tag and `Release` on b44c2c2349, seven files, checksums right), a full release: core patches 38 to 63, 65, 67, 68, 70, 71 and 81 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch
     solver, names right from the first computing, picking, hidden steps, a crash or a hang in the geometry engine becomes a step in error), the Quest's
     picture that follows the head while Fission computes (`xr_still.cpp` in the Fission180XR module) and its processor levels, Undo and Redo that build only
     what changed (`undo_fast.py`, `built_from.py`), previews in turns (`proposed_operation.PreviewInTurns`). One squashed commit; the parts' own history

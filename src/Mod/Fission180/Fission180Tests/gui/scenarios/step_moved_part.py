@@ -1,22 +1,26 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """A step that uses a part which was moved after it (stood.py, stood_ui.py; 2026-12-30), with real clicks.
 
-Holder's Block and Lid's Plate have a step together: a cut, a Hole, a Combine. For each:
+Holder's Block and Lid's Plate have a step together: a cut, a Hole, a Combine, a Draft by a plane. For each:
   A  a double click on the step: its dialog says nothing of moved parts. Cancel.
   B  Lid's row, M, X Distance 1.5, OK. Compute All: the step is as it was. Its dialog says at its top that Lid was
      moved, with a button. OK alone: as it was.
   C  The dialog again, the button: the step is as if made where Lid stands now. Cancel: as it was, and it says so again.
   D  The button and OK: as if made there; its dialog says nothing more. Ctrl+Z: as it was.
+  E  The Draft (its dialog works the walls out itself, before the step does): another angle typed gives what it gives
+     where Lid stood. Cancel: as it was.
 """
 
 import FreeCADGui as Gui
 from PySide import QtCore
 
+from Fission180Tests.gui import bodies_steps
 from Fission180Tests.gui import component2_steps as c
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import timeline_input as t
 
-KINDS = ("a cut", "a Hole", "a Combine")
+DRAFT = "a Draft by a plane"
+KINDS = ("a cut", "a Hole", "a Combine", DRAFT)
 state = {}
 
 
@@ -44,6 +48,12 @@ def steps_for(kind):
         there = stood_check.World(kind, before=lambda w: setattr(w.lid, "Placement", stood_check.placed(1.5)))
         state["there"] = there.look()
         there.close()
+        if kind == DRAFT:
+            other = stood_check.World(kind)
+            other.plate.Tip.Angle = 8
+            other.compute()
+            state["eight"] = other.look()
+            other.close()
         w = state["w"] = stood_check.World(kind)
         components.set_active(None, w.doc)
         w.doc.clearUndos()
@@ -119,11 +129,25 @@ def steps_for(kind):
     def undo():
         t.undo()
 
+    def eight():
+        from fission180 import taskui
+
+        if h.check("the Draft's dialog is open", type(taskui.current()).__name__ == "DraftPanel"):
+            bodies_steps.type_value(taskui.current().angle.widget, "8")
+
+    eight.done = lambda: state["w"].look() != state["first"]
+    eight.done_what = "the preview of the typed angle"
+
+    def shows_eight():
+        said("another angle: from where Lid stood", state["eight"])
+
+    more = [edit, says_it, eight, shows_eight, cancel, back] if kind == DRAFT else []
     return [
         setup, edit, nothing_said, cancel,
         select, press_m, value, ok, compute_all, as_it_was, edit, says_it, ok, back,
         edit, press_button, shows_there, cancel, back,
         edit, says_it, press_button, shows_there, ok, stays_there, edit, nothing_said, cancel, stays_there, undo, back,
+        *more,
     ]  # fmt: skip
 
 

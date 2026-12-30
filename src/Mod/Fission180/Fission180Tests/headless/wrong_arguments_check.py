@@ -377,15 +377,15 @@ PARTS = (constructors, refused_numbers, missing_things, wrong_places, half_an_em
 
 def patched():
     """True when the running program has these patches (they came in the same full build). Asked without any
-    danger: before #72 a number that is too large was "a result with an exception set", a SystemError."""
-    thing = _document().addObject("App::FeaturePython", "Thing")
-    thing.addProperty("App::PropertyInteger", "Number")
+    danger, and of no object of a design: before #72 whoever watches designs was told of a refused number with the
+    error still standing, and that is an error in the report of its own. (#76: a refused colour was white then.)"""
+    material = App.Material(DiffuseColor=(0.5, 0.25, 0.75, 0.0))
+    before = material.DiffuseColor
     try:
-        setattr(thing, "Number", 2**70)
-    except OverflowError:
-        return True
-    except SystemError:
-        return False
+        material.DiffuseColor = -1
+        str(material.DiffuseColor)  # (the error comes up at the next thing done, in a program without them)
+    except Exception:
+        return material.DiffuseColor == before
     return False
 
 

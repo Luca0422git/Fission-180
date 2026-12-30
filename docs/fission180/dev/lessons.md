@@ -1607,6 +1607,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   off" lets such faults through: say what kind of rest is allowed (a flat step at a wall's end), not only how much.
 - **A result judged by "every face lies where it should" needs a second look by its volume**: a draft in which nothing had moved passed, because the old
   wall lay in one surface with a neighbour. What the tilt adds or takes away is near the sum of area times shift over the wall; far off means look.
+- **A step of FreeCAD's own that takes a plane from another part** (PartDesign's Draft by the origin plane of another component, 2026-12-30) reads the plane's
+  numbers without asking where the part stands, and says "Link(s) ... go out of the allowed scope" at every recompute: a message in the person's face. Make
+  such a step one of our own, with a `PropertyLinkSubGlobal`, from the start (`drafting.of_another_part`); older ones are made that when their plane goes
+  somewhere (`drafting.plane_went`, `stood.hand_over`).
 - **OpenCASCADE's `UnifySameDomain` can go round in circles for good** when pieces of one cone each count the turn from another place (a drafted boss cut
   by a drafted free-form wall, 2026-12-30). `merge_faces.refined` asks it only as a second way, and no more where `removeSplitter` left an edge far off
   its wall: such parts keep their faces in pieces. A try that "takes over a minute" can be one that never ends: look with `gdb -p` before making it quicker.
@@ -1697,3 +1701,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   ("Complex section failed to create circular arc to close profile"). Whoever changes the order in which views are drawn asks for these first.
 - **Ideas for a very big design, seen in passing and not measured** (2026-12-30): the recovery copy can begin right after a dialog was closed, and holds
   the window then; `form_ui.sync` refreshes the browser and the timeline at once, where the others wait for the next turn of the event loop.
+- **Speed ideas for MODIFY in a big design, not begun (2026-12-30).** The dialogs that compute their first preview before they are shown (Align, Move,
+  Press Pull, Remove, Replace Face, Silhouette Split, Pattern, Rib, Pipe): `rest_in_turns.py` is the way, `combine_ui._in_turns` a short example. A
+  steep draft of a free-form wall takes seconds, and so does a rare fillet or chamfer beside a free-form face, some without an end: those need a limit in
+  the kernel. The search for the largest value of Fillet and Chamfer, and Shell's first try. `live_shapes.py` makes triangles of its own in three
+  places. PLASTIC, Direct Edit of meshes, the flat pattern and Design Advice were not measured one by one. In `extrude.py` the `isValid` after
+  `refined()` could be left out where `merge_faces.untouched(shape)` says that nothing was merged.
+- **`Shape.sewShape(tolerance)` ignores its tolerance** and always sews with 1e-6: `TopoShapePyImp.cpp` reads the number and calls `sewShape()` without
+  it (FreeCAD's own fault, not repaired yet, 2026-12-30). `loft_skin.py`, `shell_past.py`, `thread.py` and `mesh_fit.py` pass a number that does nothing
+  today. The repair is one word, but lofts, shells, threads and mesh fits may come out differently with it: run their checks and the golden models then.

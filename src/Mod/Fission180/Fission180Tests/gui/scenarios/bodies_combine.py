@@ -20,6 +20,9 @@ Body2 = rectangle 30..70 x 0..30, extruded 10 as a New Body (12000). They overla
   H  The preview is worked out in turns with the window alive between them (2026-12-30), here with a stop after each
      piece. Esc half way: nothing is made, no undo step. OK half way: joined as ever, the bodies combined once. Left
      alone: the preview comes by itself.
+  I  The same with a stop later: the step is computed, the body it is in and all behind it are not (rest_in_turns.py).
+     The 3D view goes on showing the body as it was. OK there: joined, one undo step. Esc: as it was. Another
+     operation: its own preview; and back to the first.
   F  Intersect of bodies that only touch: the reason is shown in the dialog and OK keeps it
      open; Esc cancels.
 """
@@ -367,8 +370,9 @@ def g_said():
 
 
 # -- H ----------------------------------------------------------------------------------------
-def half_way(then):
-    """Combine with both bodies picked, `then(the dialog)` when four pieces of the preview are done: it waits there."""
+def half_way(then, there=None):
+    """Combine with both bodies picked, `then(the dialog)` when four pieces of the preview are done, or once there(the
+    dialog) is true: it waits there."""
     from fission180 import boolean_guard, piecewise
 
     turns, run = piecewise.in_turns, boolean_guard.run.pieces
@@ -378,7 +382,7 @@ def half_way(then):
         for piece in pieces:
             done.append(piece)
             yield
-            while len(done) == 4 and not gate["open"]:
+            while (len(done) == 4 if there is None else there(s.panel())) and not gate["open"]:
                 yield
 
     def counted(*args, **options):
@@ -391,8 +395,12 @@ def half_way(then):
         h.ribbon("Combine")
         p = s.panel()
         if h.check("dialog open", p is not None):
-            h.wait_for(lambda: len(done) == 4, "four pieces of the preview")
-            h.check("half way: no step yet", p._ahead is not None and p.target is None, p.target)
+            if there is None:
+                h.wait_for(lambda: len(done) == 4, "four pieces of the preview")
+                h.check("half way: no step yet", p._work is not None and p.target is None, p.target)
+            else:
+                h.wait_for(lambda: there(p), "the step alone to be computed")
+                h.check("half way: more to do", p._work is not None, p._work)
             gate["open"] = True
             then(p)
     finally:
@@ -439,6 +447,67 @@ def h_came():
 def h_other():
     p = s.panel()
     h.check("another operation: its own answer", "overlap" in p.message.text().lower(), p.message.text())
+    h.press(QtCore.Qt.Key_Escape)
+
+
+# -- I ----------------------------------------------------------------------------------------
+def step_alone(p):
+    """The Combine is computed, and its body has not taken the result yet."""
+    step = p.target
+    return step is not None and "Touched" not in step.State and not step.Shape.isNull() and is_as_it_was()
+
+
+def is_as_it_was():
+    return s.close(s.volume(body2()), 12000)
+
+
+def held():
+    from fission180 import held_picture
+
+    return [name for one in held_picture._holding for name in one._still]
+
+
+def look_there(p):
+    h.check("the step alone: joined", s.close(p.target.Shape.Volume, 21000), p.target.Shape.Volume)
+    h.check("... its body waits", is_as_it_was() and "Touched" in body2().State, body2().State)
+    h.check("... and keeps its picture", held() == [body2().Name], held())
+
+
+def i_ok():
+    half_way(lambda p: (look_there(p), h.task_button("OK")), step_alone)
+
+
+def i_made():
+    h_made()
+    h.check("the view shows what there is", not held(), held())
+
+
+def i_escape():
+    half_way(lambda p: (look_there(p), h.press(QtCore.Qt.Key_Escape)), step_alone)
+
+
+def i_escaped():
+    h_escaped()
+    h.check("the view shows what there is", not held(), held())
+
+
+def i_other():
+    half_way(lambda p: (look_there(p), b.choose(p.operation, "Intersect")), step_alone)
+
+
+def i_and_back():
+    p = s.panel()
+    if h.check("another operation there: the dialog is open", p is not None):
+        h.check("its own answer", "overlap" in p.message.text().lower(), p.message.text())
+        b.choose(p.operation, "Join")
+
+
+def i_came():
+    p = s.panel()
+    if h.check("and back: the dialog is open", p is not None):
+        h.check("the preview: 21000", s.close(s.volume(body2()), 21000), s.volume(body2()))
+        h.check("without a complaint", not p.message.text(), p.message.text())
+        h.check("the view shows it", not held(), held())
     h.press(QtCore.Qt.Key_Escape)
 
 
@@ -562,6 +631,17 @@ h.run(
         h_alone,
         h_came,
         h_other,
+        g_both,
+        i_ok,
+        i_made,
+        h_undone,
+        g_both,
+        i_escape,
+        i_escaped,
+        g_both,
+        i_other,
+        i_and_back,
+        i_came,
         f_open,
         f_target,
         f_tool,

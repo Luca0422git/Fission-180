@@ -112,6 +112,7 @@ class World:
         self.moves = self.lid  # what is moved
         self.made_there = False  # the watched body was made by the step and then put into Lid
         self.note = None  # the step the note is on, when it is not one of the watched body
+        self.used = None  # what the step uses something of, when it is not the Block
         if before is not None:
             before(self)
         self.step = None
@@ -192,6 +193,8 @@ SIZES = {
     "a cut": STACKED, "a Hole": STACKED, "a Box that cuts": STACKED, "a Mirror": STACKED, "a Join": STACKED,
     "a Combine": ((20, 20, 10), (20, 15, 12), (0, 0, 4)),
     "a split by its face": ((20, 20, 4), (20, 20, 10), (30, 0, 0)),
+    "a Draft by the design's plane": ((20, 20, 30), (20, 20, 10), (0, 0, 0)),
+    "a Draft by a component's plane": ((20, 20, 30), (20, 20, 10), (0, 0, 0)),
 }  # fmt: skip
 
 
@@ -267,6 +270,39 @@ def _drafts(w):
     faces = [_face(body.Group[0], lambda m: m.y) for body in (w.block, w.plate)]
     step = drafting.make(w.block, w.block.Group[0], (_origin(w.block, "XY_Plane"), ""), faces[:1], {"angle": 5.0})
     modify_bodies.sync(step, [(w.plate, faces[1:])], modify_bodies.DraftFollower, "Draft")
+
+
+def _draft(plane, reads=False):
+    """A wall of the Plate drafted by a plane of another part. reads: as made until 2026-12-30: FreeCAD's own Draft, by
+    an origin plane that stands as the Plate does (drafting._reads_it)."""
+
+    def build(w):
+        from fission180 import drafting
+
+        box, ref = w.plate.Group[0], plane(w)
+        here, there = w.plate.getGlobalPlacement(), ref.getParentGeoFeatureGroup().getGlobalPlacement()
+        old = reads and here.isSame(there, 1e-9)
+        face = [_face(box, lambda m: m.y)]
+        step = drafting.make(w.plate, box, (ref, ""), face, {"angle": 5.0}, own=False if old else None)
+        check(drafting.is_own(step) != old, "%s: %s" % (w.kind, "FreeCAD's" if old else "Fission 180's"), step.TypeId)
+
+    return build
+
+
+def _leaning_plane(w):
+    """(It counts for that one whether a part goes aside or up.)"""
+    plane = _plane(w.block, "XY_Plane", 4)
+    plane.AttachmentOffset = App.Placement(V(0, 0, 4), App.Rotation(V(0, 1, 0), 30))
+    w.doc.recompute()
+    return plane
+
+
+def _design_plane(w):
+    """The design's own plane: that of a body in no component (components.keep_root_origin)."""
+    from fission180 import components
+
+    w.used = components.new_body_in(w.doc, None, "Root")
+    return _origin(w.used, "XY_Plane")
 
 
 def _align(w):
@@ -710,6 +746,9 @@ KINDS = {
     "a Lip": _plastic,
     "a Snap Fit": _plastic,
     "a Draft of both": _drafts,
+    "a Draft by a plane": _draft(_leaning_plane),
+    "a Draft by the design's plane": _draft(_design_plane, reads=True),
+    "a Draft by a component's plane": _draft(lambda w: _origin(w.holder, "XY_Plane"), reads=True),
     "a Move": _move,  # (these keep a movement in the design's coordinates)
     "an Align": _align,
     "a Move of a face": _move_face,
@@ -768,6 +807,7 @@ KINDS = {
 
 
 IN_DESIGN = ("a Move", "an Align", "a Move of a face")
+DRAFTS = tuple(kind for kind in KINDS if kind.startswith("a Draft"))
 DRAWN = ("a Coil", "a Cylinder on a face", "a Box on a plane", "a Gear")
 
 
@@ -880,7 +920,7 @@ def follows():
         wanted = [round(x - by, 3) + 0.0 for x, by in zip(at_first[2:5], (2.0, 0.0, 0.5))]
         check(w.look()[2:5] == wanted, "... it goes with the captured Move before it", (wanted, w.look()))
         w.close()
-    for kind in kinds("a cut", "a Combine", "a Draft of both", "a split by its plane", "a loft", "a Hole To"):
+    for kind in kinds("a cut", "a Combine", *DRAFTS, "a split by its plane", "a loft", "a Hole To"):
         def moved_first(dx):
             return lambda w: setattr(w, "first", _captured(w, dx))
 
@@ -904,6 +944,10 @@ def follows():
             w.compute()
             check(w.look() == there, "%s, %s: it goes with the captured Move before it" % (kind, after),
                   (there, w.look()))  # fmt: skip
+            w.move((0.5, 0, 0.5))
+            w.compute(all_of_it=True)
+            check(w.look() == there, "... and stays with a Move after that", (there, w.look()))
+            w.doc.undo()
             w.doc.undo()
             w.compute(all_of_it=True)
             check(w.look() == at_first, "... and back with its Undo", (at_first, w.look()))
@@ -925,7 +969,7 @@ def follows():
 
     _sizes_under_joints()
     joints.own_solver_off()
-    for kind in kinds("a cut", "a Combine", "a Draft of both", "a split by its plane", "a loft", "a Hole To"):
+    for kind in kinds("a cut", "a Combine", *DRAFTS, "a split by its plane", "a loft", "a Hole To"):
         def held(x, joint_kind="rigid"):
             def before(w):
                 place = App.Placement(w.lid.Placement)
@@ -967,7 +1011,7 @@ def _sizes_under_joints():
     from fission180 import joints
 
     joints.own_solver_off()
-    for kind in kinds("a Combine", "a split by its plane", "a Draft of both"):
+    for kind in kinds("a Combine", "a split by its plane", *DRAFTS):
 
         def held(height):
             def before(w):
@@ -1004,7 +1048,7 @@ def _sizes_under_joints():
 def marker():
     from fission180 import timeline_ops
 
-    for kind in kinds("a cut", "a Combine", "a loft"):
+    for kind in kinds("a cut", "a Combine", "a loft", *DRAFTS[1:]):
         for after in ("nothing moved since", "a Move after it"):
             first = World(kind, before=lambda w: setattr(w, "first", _captured(w, 2.0)))
             wanted = first.look()
@@ -1195,7 +1239,7 @@ def saved():
 def copies():
     from fission180 import components, instances
 
-    some = ("a cut", "a Hole", "a Combine", "a split half", "a Draft of both", "a loft", "a Hole To")
+    some = ("a cut", "a Hole", "a Combine", "a split half", *DRAFTS, "a loft", "a Hole To")
     for kind in kinds(*some, *IN_DESIGN):
         for moved in (False, True):
             w = World(kind)
@@ -1235,6 +1279,9 @@ def _again(module, step):
         module = importlib.import_module("fission180." + module)
         return module.update(step, *module.read(step)) if module.__name__.endswith("extrude") else module.update(step)
     module = importlib.import_module("fission180." + module)
+    if module.__name__.endswith("drafting"):
+        base, plane, names, options, formula = module.read(step)
+        return module.update(step, base, plane, names, options, formula)
     if hasattr(module, "apply"):
         return module.apply(step, module.read(step))
     found = module.read(step)
@@ -1254,6 +1301,8 @@ AGAIN = {
     "an Offset": "surface", "a Patch": "surface", "a surface Extrude": "surface", "a Boundary Fill": "surface",
     "a Trim": "surface", "an Extrude that intersects, to a plane": "extrude", "a Revolve that intersects": "revolve",
     "a Revolve of a face": "revolve", "an older Revolve about a line": "revolve",
+    "a Draft by a plane": "drafting", "a Draft by the design's plane": "drafting",
+    "a Draft by a component's plane": "drafting",
     "an Extrude to a plane": "extrude", "an Extrude from a plane": "extrude", "a Mirror by a plane": "pattern",
 }  # fmt: skip
 
@@ -1262,7 +1311,7 @@ def _between(w):
     """How the two parts lie to each other, as a step or its dialog asks."""
     from fission180 import stood
 
-    return stood.place_of(w.plate).inverse().multiply(stood.place_of(w.block))
+    return stood.place_of(w.plate).inverse().multiply(stood.place_of(w.used or w.block))
 
 
 def again():
@@ -1289,7 +1338,7 @@ def again():
 def edited():
     """The other part was moved out of the way. Which bodies the step goes through is asked anew when its dialog gets
     another value: those it went through."""
-    from fission180 import extrude, extrude_bodies, hole_bodies
+    from fission180 import drafting, extrude, extrude_bodies, hole_bodies
 
     for kind in kinds("a cut", "a Hole"):
         w = World(kind)
@@ -1326,6 +1375,24 @@ def edited():
         w.compute(all_of_it=True)
         check(w.look() == wanted, "... asked anew: as it was", (wanted, w.look()))
         w.close()
+    for kind in kinds(*DRAFTS[2:]):  # (Symmetric makes FreeCAD's step one of our own: the note goes over to it)
+        looks = {}
+        for moved in (False, True):
+            w = World(kind)
+            looks[moved] = [w.look()]
+            if moved:
+                w.move((1.5, 0.5, 0.75), 20)
+            for angle, sides, own in ((6.0, "one", False), (6.0, "symmetric", True), (5.0, "one", True)):
+                step = w.plate.Tip
+                base, plane, names, options, _formula = drafting.read(step)
+                new = dict(options, sides=sides, angle=angle)
+                _in_step(w, lambda: drafting.update(step, base, plane, names, new))
+                w.compute(all_of_it=True)
+                check(drafting.is_own(w.plate.Tip) == own, "%s, %s, %s degrees: its kind" % (kind, sides, angle))
+                looks[moved].append(w.look())
+            check(not w.broken(), "... nothing is red", w.broken())
+            w.close()
+        check(looks[True] == looks[False], "%s, its part moved: other values, as if it had not been" % kind, looks)
 
 
 def of_7_1_1():
@@ -1367,7 +1434,7 @@ def other_design():
     """Steps with notes copied into another design (Break Link, a paste there, an edit in place)."""
     from fission180 import components, design_sync, stood
 
-    for kind in kinds("a cut", "a Hole", "a Combine", "a split half", "a Draft of both", "a loft", "a Hole To"):
+    for kind in kinds("a cut", "a Hole", "a Combine", "a split half", *DRAFTS, "a loft", "a Hole To"):
         w = World(kind)
         wanted = w.look()
         w.move(BY)
@@ -1403,7 +1470,7 @@ def pasted_over():
         there = save_copy_ui.copy_to_design(lid)[0]
         return there, [b for b in components.bodies_in(there, None) if b.Visibility]
 
-    some = ("a cut", "a Hole", "a Combine", "a split half", "a loft", "a Hole To")
+    some = ("a cut", "a Hole", "a Combine", "a split half", *DRAFTS[1:], "a loft", "a Hole To")
     for kind in kinds(*some, *IN_DESIGN):
         for how in (paste, save):
             for moved in (False, True):
