@@ -1636,6 +1636,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A click that a test loses now and then may be one that a person loses too.** `tabs_left_behind` pressed a tab's x just as the title lost its `*`: the
   bar made all tabs anew, so the button that was let go was not the one that was pressed (red in 7.1's fifth build). A widget under the mouse is renamed,
   not replaced; and the test now changes the title on purpose while the button is down.
+- **A step that uses another part asks `stood.place_of(obj)`, never `obj.getGlobalPlacement()`**, or a part that is moved later takes the step along
+  (`unit/test_steps_ask_where.py` names the step). Try a new step in `stood_check.py`: add it to the kinds there, all parts of the check then run on it.
+- **The same volume may still be a wrong shape**: a hole that went to another place leaves it as it was. Compare the corners as well
+  (`shape_print.alike`), in the body's own coordinates.
+- **A script without a window that computes a saved design calls `sketch_area_fill.install()` first** and imports the modules of its steps before it opens
+  the file. Without it the sketch areas FreeCAD cannot make by itself are missing, cuts are lost, and the design looks as if a change had broken it.
 - **The number of pixels in which two pictures differ says what differs.** `joint_origins` failed now and then with 6305. Measured in the picture, the
   ViewCube was the only thing of that size; with its timer stopped on purpose the scenario failed every time with the same 6305. What lies over the 3D
   view (ViewCube, layout grid, messages) follows it by a timer of its own: a test that compares pictures waits until it has.
@@ -1645,3 +1651,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   green after three hours, and the publishing refused it at once: the commit had been pushed with `[skip ci]`, so the tests had never run on it, and
   they took another hour and more (2026-12-30). When the build is started, look: `gh api "repos/Luca0422git/Fission-180/actions/workflows/fission180-tests.yml/runs?head_sha=<sha>"`.
   None there: start one, `gh api -X POST .../fission180-tests.yml/dispatches -f ref=develop -f 'inputs[repeat]=1'` (with 1 it counts; a repeat run does not).
+- **"No race found" needs a race that is found.** Helgrind said 0 errors about reading shapes with several threads, and 0 about reading them as text,
+  where one was known to be: the numbers in the test were too short to reach the bad place. Only with a control that turns red (OpenCASCADE's `Strtod`
+  from 20 digits on, a quarter of the numbers wrong) does the 0 of the binary form say anything (core patch 69).
+- **Ideas for later (speed of the engine), none of them begun:** the archive's text shapes could at least be unpacked by other threads (reading them must
+  stay on one, see above); a step "Pipe" refines its result twice and sets its shape twice; a step that adds or cuts computes the common part for its
+  preview, the same pair of shapes as the cut itself; some of the 3D view's nodes for points and edges (`SoBrepPointSet`, `SoBrepEdgeSet`) stay in
+  memory after their design is closed, with nothing pointing at them (a lost Coin reference).

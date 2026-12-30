@@ -26,7 +26,7 @@ import zipfile
 
 import FreeCAD as App
 
-from . import bodies, components, kept_copies, log, shape_box, shape_print
+from . import bodies, components, kept_copies, log, shape_box, shape_print, stood
 
 ORIGIN_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
 CONTEXT = "InPlaceContext"  # timeline_ops.ROLE of the fixed copy of something outside
@@ -114,6 +114,8 @@ def rename_text(prop, text, names):
         return key + sign + names.get(name, name) if key else text
     if text[:1] not in ("[", "{") or not names:
         return text
+    if prop == stood.NOTE:
+        return stood.renamed(text, names)
     try:
         data = json.loads(text)
     except ValueError:
@@ -209,22 +211,23 @@ def _without_what_it_only_uses(sources, everything):
 def settle_loose(pairs):
     """`pairs`: [(original, copy)]. The copied steps that stand in no component and no body (those of an extrude that
     goes through several components) are not shown: in the view they were solids that belonged to nothing. And what the
-    copy has of such an extrude remembers where the extrude's body stood: its hole was not there without."""
-    from . import extrude_bodies, modify_bodies, split
+    copy has of such an extrude remembers where the extrude's body stood (stood.py): its hole was not there without."""
+    from . import split
 
+    stood.note_copies(pairs)
     for first, made in pairs:
-        piece = split.is_piece(first)
-        if piece or extrude_bodies.is_follower(first) or modify_bodies.is_follower(first):
-            lead, own = (first.Split, made.Split) if piece else (first.Source, made.Source)
-            if own is not None and _home(own) is None and bodies.body_of(lead) is not None:
-                body = split.piece_body(first) if piece else bodies.body_of(first)
-                bodies.note_stood(made, bodies.stood(first) or components.reference_frame(body, lead))
         if components.is_component(made) or bodies.is_body(made) or _home(made) is not None:
             continue
         if split.is_split(made) and bodies.body_of(first) is not None:  # it splits that body's shape, laid at 0
             split.move_pieces(made, bodies.body_of(first).getGlobalPlacement().inverse())
         if _home(first) is not None and getattr(made, "Visibility", False):
             made.Visibility = False
+
+
+def settle_over(other, doc, names):
+    """settle_loose for what was copied from the design `other` into `doc`. `names`: {name there: name here}."""
+    pairs = [(other.getObject(one), doc.getObject(made)) for one, made in names.items()]
+    settle_loose([pair for pair in pairs if None not in pair])
 
 
 def _aim_back(user, copied, original):
@@ -496,7 +499,8 @@ def copy_in(other, component):
         if copied.TypeId in ORIGIN_TYPES:
             continue
         for prop in copied.PropertiesList:  # names noted as text: the copies' now
-            aimed = _aimed(copied, prop, back)
+            whole = {stood.ROOT: component.Name} if prop == stood.NOTE else {}
+            aimed = _aimed(copied, prop, dict(back, **whole) if whole else back)
             if aimed is not None and aimed[0] != aimed[1]:
                 setattr(copied, prop, aimed[1])
         if getattr(copied, LINKED_FILE, ""):
@@ -795,7 +799,8 @@ class _Writer:
         elif prop == LINKED_FILE:
             set_linked_file(there, _linked_file(here))
         elif isinstance(value, str):
-            setattr(there, prop, rename_text(prop, value, self.names))
+            whole = {self.component.Name: stood.ROOT} if prop == stood.NOTE else {}
+            setattr(there, prop, rename_text(prop, value, dict(self.names, **whole) if whole else self.names))
         elif kind == "App::PropertyStringList":
             setattr(there, prop, [rename_text(prop, v, self.names) for v in value])
         elif kind == "App::PropertyMap":

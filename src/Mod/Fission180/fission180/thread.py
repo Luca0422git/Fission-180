@@ -29,7 +29,7 @@ import math
 
 import FreeCAD as App
 
-from . import thread_core as core
+from . import stood, thread_core as core
 from . import thread_tables as tables
 from . import merge_faces
 
@@ -1560,7 +1560,7 @@ def axes_in_design(obj):
     found = []
     try:
         source, names = obj.Faces
-        turn = owner_body(obj).getGlobalPlacement().Rotation
+        turn = stood.place_of(owner_body(obj)).Rotation
         for name in names:
             found.append(turn.multVec(source.Shape.getElement(name.lstrip("?")).Surface.Axis))
     except Exception:

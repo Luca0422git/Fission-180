@@ -32,7 +32,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, failed_steps, log, shape_checks, warn
+from . import bodies, failed_steps, log, shape_checks, stood, warn
 from .extrude import (
     FOLLOWER_ROLE,
     INTERSECT_TYPE,
@@ -174,6 +174,7 @@ def _placed_tool(lead, sub):
     return out
 
 
+@stood.asked_for("lead")
 def lead_tool(lead):
     """The solid a Revolve, Sweep or Loft lead adds or takes away, in design coordinates:
     FreeCAD's own tool solid (AddSubShape) when the lead is a PartDesign Revolution, Groove,
@@ -1005,24 +1006,33 @@ def _solid_of(obj, copy):
     return bodies.global_shape(obj) if copy else bodies.placed_shape(obj)
 
 
-def before_shape(body, lead=None, times=None, copy=True):
+def before_shape(body, lead=None, times=None, copy=True, shown=False):
     """`body`'s solid (design coordinates) as it was before the extrude `lead` changed it:
     the step before the lead or before its follower in that body, else the body at the
     extrude's place in the timeline (an empty shape: the body did not exist yet). copy=False
-    for a caller that only reads it (bodies.global_shape)."""
+    for a caller that only reads it (bodies.global_shape). Where it stood for the extrude, when
+    it was moved since (stood.py); shown=True: where it stands now, for a picture."""
     import Part
 
     if lead is None or not _alive(lead):
         return _solid_of(body, copy)
+    by, since = lead, None
     if owner_body(lead) is body:
         step = lead.BaseFeature
-        return _solid_of(step, copy) if step is not None else Part.Shape()
-    for follower in followers_of(lead):
-        if owner_body(follower) is body and not is_merge(follower):
-            step = follower.BaseFeature
-            return _solid_of(step, copy) if step is not None else Part.Shape()
-    step = place_in(body, lead, times)
-    return _solid_of(step, copy) if step is not None else Part.Shape()
+    else:
+        own = [follower for follower in followers_of(lead) if owner_body(follower) is body and not is_merge(follower)]
+        step = own[0].BaseFeature if own else place_in(body, lead, times)
+        if own and not shown:
+            since = bodies.moved_since(own[0], body, lead)
+        elif not own:
+            by = next((follower for follower in followers_of(lead) if is_merge(follower)), lead)
+    if step is None:
+        return Part.Shape()
+    if since is not None:
+        with stood.of(None):
+            return bodies.moved_by(_solid_of(step, copy=False), since)
+    with stood.of(None if shown else by):
+        return _solid_of(step, copy)
 
 
 def _merged_by(lead, body):
@@ -1626,6 +1636,7 @@ def join_shape(shape, tool, curves=()):
         raise ExtrudeError(str(exc))
 
 
+@stood.asked_for("lead")
 def joins_beside(profiles, options, body, lead=None):
     """True when a Join of this extrusion to `body` (as it is before `lead`) is two solids
     side by side (beside): Fission 180's own extrude feature builds that; FreeCAD's Pad
@@ -1770,6 +1781,17 @@ def _within_reach(prism, candidates):
         return prism.Volume
 
 
+def _later(lead, ask):
+    """`ask`, called later: with the parts as they stood for `lead` then too."""
+
+    def asked():
+        with stood.for_dialog(lead):
+            return ask()
+
+    return asked
+
+
+@stood.asked_for("lead")
 def in_the_way(profiles, options, lead=None):
     """([bodies the extrusion passes through], [bodies it passes through or only touches],
     [bodies it really overlaps]), oldest first, each body as it was before `lead`; None when
@@ -1799,8 +1821,8 @@ def in_the_way(profiles, options, lead=None):
         candidates,
         prism,
         lead,
-        curves=lambda: [e for f in global_faces(profiles) for e in f.Edges],
-        inner=lambda: _inner_points(prism, _starts(profiles, options), profile_normal(profiles)),
+        curves=_later(lead, lambda: [e for f in global_faces(profiles) for e in f.Edges]),
+        inner=_later(lead, lambda: _inner_points(prism, _starts(profiles, options), profile_normal(profiles))),
         real=lambda: _within_reach(prism, candidates) * START_SHARE,
     )
 
@@ -1852,7 +1874,8 @@ def inside_others_in_steps(profiles, options, lead=None, own=None, names=None):
         ]
         if not candidates:
             return []
-        prism = tool_prism(profiles, options, [shape for _body, shape in candidates])
+        with stood.for_dialog(lead):
+            prism = tool_prism(profiles, options, [shape for _body, shape in candidates])
         yield
         shared = yield from Way(candidates, prism, lead).volumes_in_steps(core.OTHERS_SHARE * prism.Volume)
         if not core.mostly_inside([volume for _met, volume in shared], prism.Volume):
@@ -1944,19 +1967,21 @@ def start_state_in_steps(profiles, options, lead=None, inside=None, on=None):
         # dialog passes those bodies as `inside` and `on`: auto_scope)
         inside = None if inside is None else set(inside)
         on = None if on is None else set(on)
-        if options["direction"] == "symmetric":
-            signs = (1.0, -1.0)
-        else:
-            signs = (_sign1(profiles, options),)
-        normal = profile_normal(profiles)
-        offset = start_offset_of(profiles, options)
+        with stood.for_dialog(lead):
+            if options["direction"] == "symmetric":
+                signs = (1.0, -1.0)
+            else:
+                signs = (_sign1(profiles, options),)
+            normal = profile_normal(profiles)
+            offset = start_offset_of(profiles, options)
+            starts = _starts(profiles, options)
         if options["extent"] == "distance" and side_two_within(options):
             # both sides go the same way: the extrusion starts where the nearer one ends
             offset += signs[0] * min(abs(float(options[k])) for k in ("distance", "distance2"))
         sides = []  # per side: (slices, points just past the profile)
         for sign in signs:
             pieces, points = [], []
-            for face in _starts(profiles, options):
+            for face in starts:
                 face = _light_face(face).copy()
                 if abs(offset) > TOL:
                     face.translate(normal * offset)
@@ -2007,6 +2032,7 @@ def starts_in_material(profiles, options, lead=None, only=None):
     return start_state(profiles, options, lead, inside=only)[0]
 
 
+@stood.asked_for("lead")
 def follower_tool(lead, reach=None):
     """The lead's extrusion as a solid in design coordinates, for its followers: FreeCAD's
     own tool solid (AddSubShape) when the lead has one, else built again with `reach` (the
@@ -2080,6 +2106,7 @@ class ExtrudeFollower:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.lays
     def execute(self, obj):
         try:
             self._build(obj)
@@ -2152,8 +2179,7 @@ def _worked_out(base, lead, operation, refine, ahead=False, since=None):
     tool = follower_tool(lead, before)
     if not ahead and not _AHEAD:
         return (yield from _cut_or_kept.pieces(before, tool, operation, refine))
-    parent, kept = owner_body(base), base.Shape  # (read once: the design may change between two pieces)
-    place = parent.getGlobalPlacement().toMatrix().A if parent is not None else None
+    kept, place = base.Shape, stood.frame_of(base).toMatrix().A  # (read once: the design may change between two pieces)
     key = (_shape_key(kept), place, tool.exportBrepToString(), operation, refine)
     for known, _kept, found in _AHEAD:
         if known == key:

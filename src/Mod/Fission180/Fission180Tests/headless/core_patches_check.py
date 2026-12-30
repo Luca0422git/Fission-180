@@ -2611,6 +2611,79 @@ def python_objects_are_freed():
     _print(once and curves.Edges, "Python objects are freed: a shape that TechDraw gives back")
 
 
+def _opened(path):
+    """A design opened again: how long (ms) threads beside this one worked, and its shapes with their names."""
+    start = time.process_time() - time.thread_time()
+    doc = App.openDocument(path, True)
+    others = time.process_time() - time.thread_time() - start
+    try:
+        return 1000 * others, _shapes_of(doc)
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def _shapes_of(doc, archive=None):
+    """The name of each object, its shape as text, and the names of its elements. archive: the shape is not the
+    one in the design, but what its file in there says when it is read alone (a slanted direction gets another
+    last digit then)."""
+    whole = []
+    for obj in doc.Objects:
+        shape = obj.Shape
+        if archive and not shape.isNull():
+            shape = Part.Shape()
+            shape.importBinary(archive.extract(obj.Name + ".Shape.bin", os.path.dirname(archive.filename)))
+        text = [] if shape.isNull() else _as_text(shape)
+        whole.append((obj.Name, text, sorted(obj.Shape.ElementMap.items())))
+    return whole
+
+
+def shapes_read_ahead():
+    """#69: other threads read the shapes of a design that is opened, while this one restores the rest."""
+    import zipfile
+
+    from fission180 import design_save
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(6):
+            _print(True, "shapes read ahead: not tried, not in this program (%d)" % number)
+        return
+    doc = App.newDocument("CoreAhead")
+    plate = Part.makeBox(30, 20, 5)
+    for number in range(80):
+        hole = Part.makeCylinder(0.4, 9, V(1 + number % 28, 2 + number % 17, -2), V(0.01 * number, 0.1, 1))
+        plate = plate.cut(hole)
+        doc.addObject("Part::Feature", "Plate").Shape = plate
+    doc.Plate007.Placement = App.Placement(V(1, 2, 3), App.Rotation(V(1, 1, 0), 33))
+    doc.addObject("Part::Feature", "Empty")
+    fused = doc.addObject("Part::Fuse", "Fused")  # (with names)
+    fused.Base, fused.Tool = doc.Plate, doc.Plate007
+    doc.recompute()
+    alone = (os.cpu_count() or 1) < 2
+    with tempfile.TemporaryDirectory() as folder:
+        plain, packed, broken = (os.path.join(folder, name + ".FCStd") for name in ("plain", "packed", "broken"))
+        with design_save.fast_writing(packed=False):
+            doc.saveCopy(plain)
+        design_save.pack(plain, packed)
+        with zipfile.ZipFile(plain) as archive:
+            wanted = _shapes_of(doc, archive)
+        for name, path in (("as FreeCAD writes it", plain), ("packed", packed)):
+            others, shapes = _opened(path)
+            text = "shapes read ahead: other threads worked %.0f ms at a design (%s)"
+            _print(others > 5 or alone, text % (others, name))
+            _print(shapes == wanted, "shapes read ahead: its %d shapes and their names are the same" % len(shapes))
+        # one of the files is no shape: only that one is missing
+        with zipfile.ZipFile(packed) as old, zipfile.ZipFile(broken, "w") as new:
+            for name in old.namelist():
+                spoilt = name == "Plate030.Shape.bin"
+                new.writestr(name, b"no shape" if spoilt else old.read(name))
+        (_others, shapes), told = _said(lambda: _opened(broken))
+        missing = [one[0] for one, other in zip(shapes, wanted) if one != other]
+        _print(missing == ["Plate030"], "shapes read ahead: one broken file, missing: %s" % missing)
+        _print("Plate030.Shape.bin" in told, "shapes read ahead: the broken file is said: %r" % told[-160:])
+    App.closeDocument(doc.Name)
+
+
 CASES = (
     identity,
     straight_splines,
@@ -2655,6 +2728,7 @@ CASES = (
     deleting_ends_the_job,
     booleans_check_what_is_new,
     python_objects_are_freed,
+    shapes_read_ahead,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
