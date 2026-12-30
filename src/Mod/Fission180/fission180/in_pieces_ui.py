@@ -13,7 +13,8 @@ keeps clicks and keys back, and every timer waits, up to the end of the last rec
 of its own and lets events through): the recovery copy, what follows a change (turns.py), the polls, an
 AI's next call. Also what is asked for "at once" by QTimer.singleShot(0, ...) meanwhile (ai/alive.py makes a timer of
 it). A question that a step asks, or a loop it opens, has its timers. FreeCAD's own progress bar, which throws away the
-keys it finds and asks a question on Esc, rests; what is typed works afterwards (typed_ahead.py).
+keys it finds and asks a question on Esc, rests; what is typed works afterwards (typed_ahead.py). The 3D view keeps its
+picture until the design is whole.
 
 With few steps, without a window, in the headset or inside another run it is doc.recompute(); an AI's call has safe
 points of its own (ai/compute.py)."""
@@ -26,7 +27,6 @@ import FreeCAD as App
 from . import in_pieces, log, warn
 
 SHOW_MS = 700
-WINDOW = "Fission180InPieces"
 ON_SAFE_POINT = None  # tests: function(window, done, total) at every safe point
 _watch = []
 
@@ -46,8 +46,8 @@ def recompute(doc, words):
     from . import picks
 
     undo = []
-    with in_pieces.run(), picks.one_recompute(doc), _without_its_bar(), _held(undo):
-        whole = _with_window(doc, names, words)
+    with in_pieces.run(), picks.one_recompute(doc), _without_its_bar(), _held():
+        whole = _with_window(doc, names, words, lambda: undo.append(True))
         if whole:
             doc.recompute()
         else:
@@ -111,27 +111,35 @@ def _undo():
 
 
 @contextlib.contextmanager
-def _held(undo):
-    """`undo` is no longer empty when Ctrl+Z stopped it."""
+def _held():
     if not App.GuiUp:
         yield
         return
+    import FreeCADGui as Gui
+
     from .compat import QtWidgets
 
-    app, hold = QtWidgets.QApplication.instance(), _hold_class()(undo)
+    app, hold = QtWidgets.QApplication.instance(), _hold_class()()
+    views = Gui.getMainWindow().centralWidget()
+    drawn = views is not None and views.updatesEnabled()
     app.installEventFilter(hold)
+    if drawn:  # (it was drawn again after each piece, half old and half new: most of what a piece cost by itself)
+        views.setUpdatesEnabled(False)
     try:
         yield
     finally:
+        if drawn:
+            views.setUpdatesEnabled(True)
         app.removeEventFilter(hold)
 
 
-def _with_window(doc, names, words):
-    """The steps `names`, computed with the window of a long job. False when the person stopped it."""
+def _with_window(doc, names, words, undo):
+    """The steps `names`, computed with the window of a long job. False when the person stopped it; undo() was called
+    before when it was Ctrl+Z."""
     from .compat import QtWidgets
     from .progress_window import ProgressWindow
 
-    window = ProgressWindow(words, cancel="Stop", name=WINDOW, after_ms=SHOW_MS, width=360)
+    window = ProgressWindow(words, "Stop", name="Fission180InPieces", after_ms=SHOW_MS, width=360, undo=undo)
     bar = window.dialog.findChild(QtWidgets.QProgressBar)
     bar.setRange(0, len(names))
 
@@ -154,34 +162,22 @@ def _hold_class():
     from .compat import QtCore, QtGui, QtWidgets
 
     from . import progress_window
-    from .ai import alive
-
-    keys = (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress)
 
     class Hold(QtCore.QObject):
-        """No timer but a widget's own runs (Qt asks again at its next turn: put off, not lost). Ctrl+Z is a Stop."""
+        """No timer but a widget's own runs (Qt asks again at its next turn: put off, not lost)."""
 
-        def __init__(self, undo):
+        def __init__(self):
             super().__init__()
-            self.undo, self.timer = undo, QtCore.QEvent.Timer
+            self.timer = QtCore.QEvent.Timer
             self.level = QtCore.QThread.currentThread().loopLevel()
 
         def eventFilter(self, obj, event):
             try:
-                kind = event.type()
-                if kind not in keys and kind != self.timer:
+                if event.type() != self.timer or isinstance(obj, (QtWidgets.QWidget, QtGui.QWindow)):
                     return False
                 asked = QtWidgets.QApplication.activeModalWidget()
-                job = next((window for window in progress_window._UP if window.dialog is asked), None)
-                if kind != self.timer:
-                    if job is None or asked.objectName() != WINDOW or not alive.is_undo(kind, event):
-                        return False
-                    if not asked.wasCanceled():
-                        self.undo.append(True)
-                        asked.cancel()
-                    return True
-                if isinstance(obj, (QtWidgets.QWidget, QtGui.QWindow)) or (asked is not None and job is None):
-                    return False
+                if asked is not None and not any(window.dialog is asked for window in progress_window._UP):
+                    return False  # (a question)
                 return QtCore.QThread.currentThread().loopLevel() <= self.level
             except Exception:
                 return False

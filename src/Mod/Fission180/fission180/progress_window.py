@@ -40,17 +40,24 @@ def stop_all():
 
 
 class _Stops(QtCore.QObject):
-    """Esc and Cancel of `dialog`, before anything else sees them."""
+    """Esc and Cancel of `dialog`, before anything else sees them. `undo`: called when Ctrl+Z stops it (None: it does
+    not)."""
 
-    def __init__(self, dialog, can_cancel):
+    def __init__(self, dialog, can_cancel, undo=None):
         super().__init__()
         self.dialog = dialog
         self.can_cancel = can_cancel
+        self.undo = undo
         QtWidgets.QApplication.instance().installEventFilter(self)
 
     def _stop(self):
         if self.can_cancel and not self.dialog.wasCanceled():
             self.dialog.cancel()
+
+    def _is_undo(self, kind, event):
+        from .ai import alive
+
+        return QtWidgets.QApplication.activeModalWidget() is self.dialog and alive.is_undo(kind, event)
 
     def _on_button(self, event):
         spot = event.globalPosition().toPoint()
@@ -66,6 +73,12 @@ class _Stops(QtCore.QObject):
                 if event.key() == QtCore.Qt.Key_Escape:
                     event.accept()
                     self._stop()
+                    return True
+                if self.undo is not None and self._is_undo(kind, event):
+                    event.accept()
+                    if not self.dialog.wasCanceled():
+                        self.undo()
+                        self._stop()
                     return True
             elif kind in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonRelease):
                 if event.button() == QtCore.Qt.LeftButton and self._on_button(event):
@@ -85,9 +98,9 @@ class _Stops(QtCore.QObject):
 
 class ProgressWindow:
     """`cancel`: the button's text, None: it cannot be stopped. `after_ms`: how long the work may
-    take before the window shows (0: at once)."""
+    take before the window shows (0: at once). `undo`: called when Ctrl+Z stops the work too."""
 
-    def __init__(self, text, cancel="Cancel", name="Fission180Progress", after_ms=0, width=0):
+    def __init__(self, text, cancel="Cancel", name="Fission180Progress", after_ms=0, width=0, undo=None):
         import FreeCADGui as Gui
 
         self.main = Gui.getMainWindow()
@@ -112,7 +125,7 @@ class ProgressWindow:
         dialog.setAutoReset(False)
         self.dialog = dialog
         typed_ahead.begin(dialog)
-        self.stops = _Stops(dialog, self.can_cancel)
+        self.stops = _Stops(dialog, self.can_cancel, undo)
         _UP.append(self)
         self.job = busy.begin(text)  # (busy's line says it until this window shows, and never with it)
         if not after_ms:

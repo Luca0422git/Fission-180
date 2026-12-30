@@ -45,9 +45,9 @@ def drawn():
 
 def job(name, during, afterwards=(), stop=False, asks=False):
     def step():
-        from fission180 import progress_window, typed_ahead
+        from fission180 import busy, progress_window, typed_ahead
 
-        main, rounds = Gui.getMainWindow(), 0
+        main, rounds, command = Gui.getMainWindow(), 0, busy.begin("A command")
         s.update(undo=list(App.ActiveDocument.UndoNames), kept=[])
         window = progress_window.ProgressWindow("Working...")
         todo = list(during)
@@ -74,6 +74,7 @@ def job(name, during, afterwards=(), stop=False, asks=False):
             box.setText("A question of the job")
             h.when(lambda: box.isVisible() and not typed_ahead.waiting(), box.close, "the keys to be dropped")
             box.exec()
+        busy.end(command)
 
     step.__name__, step.done, step.done_what = name, quiet, "the keys to be given"
     step.native_dialogs = asks  # (the job's question)

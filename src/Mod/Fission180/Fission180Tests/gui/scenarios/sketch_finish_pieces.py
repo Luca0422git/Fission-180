@@ -110,7 +110,8 @@ def finish(end=None, few=None):
     from fission180 import design_save, in_pieces, in_pieces_ui
 
     doc, watch, todo = design(), Steps(), list(BETWEEN)
-    seen = {"did": [], "fired": [], "copies": [], "dialogs": 0, "shown": [], "words": [], "steps": watch, "todo": todo}
+    seen = {"did": [], "fired": [], "copies": [], "dialogs": 0, "drawn": 0, "shown": [], "words": [], "steps": watch,
+            "todo": todo}  # fmt: skip
     s.update(seen=seen, at_once=[], going=in_pieces.going)
     kept = in_pieces.FIRST, in_pieces.PIECE_S, in_pieces.FEWEST, in_pieces_ui.SHOW_MS, design_save.write_copy
     links = [
@@ -126,6 +127,7 @@ def finish(end=None, few=None):
     def between(window, done, total):
         dialog = window.dialog
         seen["shown"].append(dialog.isVisible())
+        seen["drawn"] += h.gl_widget().updatesEnabled()
         seen["words"].append(dialog.labelText())
         seen["dialogs"] += Gui.ActiveDocument.getInEdit() is None or Gui.ActiveDocument.getInEdit().Object != sketch
         if not done or "ended" in seen:
@@ -254,6 +256,8 @@ def nothing_got_in(path):
     h.check("%s: nothing else was opened" % path, not opened, seen["dialogs"])
     h.check("%s: nothing was picked" % path, not seen["picked"], seen["picked"])
     left = App.getActiveTransaction() or design().HasPendingTransaction
+    h.check("%s: the 3D view kept its picture in it" % path, not seen["drawn"], seen["drawn"])
+    h.check("%s ... and is drawn again after it" % path, h.gl_widget().updatesEnabled())
     h.check("%s: no undo step is left open" % path, not left, left)
     h.check("%s: a recovery copy may be written again" % path, not recovery().busy())
 
