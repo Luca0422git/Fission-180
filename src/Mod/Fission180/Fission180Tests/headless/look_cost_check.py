@@ -5,6 +5,7 @@ Run by test_look_cost_freecad.py; real FreeCAD without a window."""
 
 import math
 import random
+import re
 
 import FreeCAD as App
 import Mesh
@@ -329,8 +330,8 @@ def _readout():
 
 
 def _ai_measures():
-    """physical_properties, center_of_mass and section_analysis on every body: a safe point after each face of a big
-    body, not only after the body (the window stood still for the whole of physical_properties, 2026-12-30); Stop
+    """The AI tools that measure every body: a safe point after each face of a big body, not only after the body (the
+    window stood still for the whole of physical_properties, and of the get_design an AI app begins with, 2026-12-30); Stop
     works there; the same answers as in one go; a cut asked for again is not made again."""
     from fission180 import components, face_facts, mass_exact, section
     from fission180.ai import executor, geometry_facts, headless, progress
@@ -366,13 +367,14 @@ def _ai_measures():
 
     def ask(tool, **args):
         answer = executor.run(tool, args, host)
-        return not answer.get("is_error"), answer["text"]
+        return not answer.get("is_error"), re.sub(r"\bS\d+\b", "S1", answer["text"])  # (inspect_design counts its answers)
 
     def ended(event, call):
         if event == "end":
             ends.append(call["steps"])
 
-    calls = [("physical_properties", {}), ("center_of_mass", {}), ("section_analysis", {"plane": "XY"}),
+    calls = [("get_design", {}), ("inspect_design", {}), ("physical_properties", {}), ("center_of_mass", {}),
+             ("section_analysis", {"plane": "XY"}),
              ("section_analysis", {"plane": "XZ", "distance": 7.5, "x_angle": 11.0})]  # fmt: skip
     progress.add_listener(ended)
     ahead = mass_exact.read_ahead

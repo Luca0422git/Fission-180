@@ -33,6 +33,7 @@ from . import pointer
 
 ICON = 24  # step icon size, as in Fusion's timeline
 READ_S = 0.03  # so long the steps are read in one turn (_poll)
+MANY = 40  # so many steps without a button: they are made a few in each turn first (_make_ahead)
 # (wave 7, library-2) Colour marks along a step's foot, one per component it belongs to
 # (Fusion's Component Color Swatch): component_colors_ui registers a function here.
 STEP_COLORS = []  # functions(item) -> ["#rrggbb", ...]
@@ -1017,6 +1018,9 @@ class TimelineWidget(QtWidgets.QWidget):
             if _doc() is not None and not ops.read_some(_doc(), READ_S):
                 turns.soon(self._poll, self, shows=True)  # (the rest of them in the next turn)
                 return
+            if _doc() is not None and not self._make_ahead(_doc(), READ_S):
+                turns.soon(self._poll, self, shows=True)  # (the row is put together once they are all there)
+                return
             self.refresh()
         except Exception as exc:
             _remember("info", "timeline poll: %s" % exc)
@@ -1063,6 +1067,47 @@ class TimelineWidget(QtWidgets.QWidget):
         self._hidden = _hidden_steps(doc, timeline, active)
         self._selected = [n for n in self._selected if timeline.find(n) is not None]
         self._rebuild()
+
+    def _make_ahead(self, doc, seconds):
+        """The buttons the row will need are made for so long at a time and wait beside it (_aside): True when few or
+        none are missing. (All those of a big design made and styled in one go held the window half a second after
+        it was opened.) Never raises: refresh() makes what is missing."""
+        try:
+            return self._some_ahead(doc, seconds)
+        except Exception as exc:
+            _remember("info", "timeline buttons ahead: %s" % exc)
+            return True
+
+    def _some_ahead(self, doc, seconds):
+        name = doc.Name
+        there = set(self._aside) if self._aside_doc == name else set()
+        if self._doc_name == name:
+            there.update(button.item.name for button in self._buttons)
+        if len(ops.steps(doc)) - len(there) < MANY:
+            return True
+        end = time.monotonic() + seconds
+        timeline = ops.timeline(doc, deps=False)
+        hidden = _hidden_steps(doc, timeline, components.active_component(doc))
+        due = []
+        for seg in core.segments(timeline, self._open_groups):
+            if seg[0] == "step" or seg[4]:
+                due += [seg[1]] if seg[0] == "step" else seg[3]
+        due = [item for item in due if item.name not in hidden and item.name not in there]
+        if len(due) < MANY:
+            return True
+        if self._aside_doc != name:
+            others, self._aside, self._aside_doc = self._aside, {}, name
+            for widget in others.values():
+                self._drop(widget)
+        for item in due:
+            button = self._item_button(item)
+            button.setParent(self._inner)
+            button.ensurePolished()  # (styled as part of the row: the longer half of the work)
+            button.setObjectName("Fission180StepAside")
+            self._aside[item.name] = button
+            if time.monotonic() >= end:
+                return False
+        return True
 
     def _show_none(self):
         """No steps (those of the design shown before are another one's)."""
