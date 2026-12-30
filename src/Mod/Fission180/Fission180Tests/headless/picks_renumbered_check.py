@@ -710,6 +710,32 @@ def _stopped_again(first):
     return then
 
 
+def _a_move_refused(doc):
+    """A step is dragged, and the last look at the design finds one that fails there (the pocket, which had been
+    computed before the Stop): the move is taken back, and what waited waits again."""
+    from fission180 import in_pieces as pieces
+    from fission180 import timeline_ops
+
+    waited, rescue, refused = pieces.waiting(doc), timeline_ops._rescue_blends, []
+
+    def fails(doc, _new):
+        doc.getObject("Pocket").Length = 0
+        timeline_ops.recompute(doc)
+        refused.append(doc.getObject("Pocket").isValid())
+
+    timeline_ops._rescue_blends = fails
+    try:
+        slot = next(item.index for item in timeline_ops.timeline(doc).items if item.name == "Chamfer")
+        timeline_ops.move(doc, "Fillet", slot)
+    except timeline_ops.TimelineError as exc:
+        refused.append(str(exc))
+    finally:
+        timeline_ops._rescue_blends = rescue
+    _print(len(refused) == 2 and not refused[0], "the move is refused, the pocket fails", refused)
+    _print(doc.getObject("Pocket").isValid(), "... and is right again after it", "")
+    _print(pieces.stopped(doc) and pieces.waiting(doc) == waited, "... what waited waits", pieces.waiting(doc))
+
+
 def off_and_on(step):
     """The step is suppressed while the block changes twice, and comes back. (FreeCAD followed its edge by name after
     the first, nothing noted that, and after the second it was another one.)"""
@@ -773,6 +799,7 @@ def main():
         ("stopped, built, Undo", stopped(_built_and_undone), 3.0),
         ("stopped, built, Undo, Redo", stopped(_all_undone, whole=True), 3.0),
         ("stopped twice, built, Undo", stopped(_stopped_twice_built_and_undone), 3.0),
+        ("stopped, a move refused", stopped(_a_move_refused), 3.0),
         *(("the %s off and on" % step, off_and_on(step), 3.0) for step in ("Chamfer", "Fillet")),
         ("stopped, saved, opened", stopped(_saved_and_opened), 3.0),
         ("stopped, saved, opened, built, saved", stopped(_built_and_saved, whole=True), 3.0),

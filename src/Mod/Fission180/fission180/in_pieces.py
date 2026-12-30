@@ -100,6 +100,17 @@ def stopped(doc):
     return False
 
 
+def in_error(doc):
+    """The names of what failed when it was computed last."""
+    return {obj.Name for obj in doc.Objects if not obj.isValid()}
+
+
+def left(doc):
+    """What an operation finds that begins after a Stop, for when it is taken back (undo_fast.wait_again): (what is in
+    error, what waits). None: nothing waits since a Stop."""
+    return (in_error(doc), set(waiting(doc))) if stopped(doc) else None
+
+
 def waiting(doc):
     """The names of what FreeCAD's next recompute will compute, in its order; without the joints and the analyses, the
     steps in error that would fail as they did, and what stands on all these."""

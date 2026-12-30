@@ -189,6 +189,8 @@ def main():
 
     undo_fast.install()
     shell_rescue.install()  # (as with the window)
+    picks.install()
+    timeline_ops.install_guard()
     kept = in_pieces_ui._can, in_pieces_ui._window, in_pieces.PIECE_S, in_pieces.FEWEST
     doc, first, joint = _stacked(16)
     seen = Seen()
@@ -332,6 +334,19 @@ def main():
         doc.recompute()
         check("... as FreeCAD builds it in one go", now == state(doc), differ(now, state(doc)))
         check("... the joint holds", joint.isValid(), joint.State)
+
+        # after a Stop that left only later steps: the one that failed in what is cancelled is right again
+        def higher_still():
+            doc.openTransaction("Higher still")
+            first.Length = 11.0
+            timeline_ops.recompute(doc)
+            doc.commitTransaction()
+
+        trial.did(higher_still, few, (1, 12))
+        waits = in_pieces.waiting(doc)
+        check("Stop later: some wait", in_pieces.stopped(doc) and "Stud0" not in waits and len(waits) > 6, waits)
+        trial.cancelled("Delete of a sketch then", delete_its_sketch, few, ("after it", 5), failed=("Stud0",))
+        doc.recompute()
 
         # inside another's undo step it cannot be cancelled: what is open is not its own
         doc.openTransaction("Somebody's")

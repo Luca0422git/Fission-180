@@ -126,7 +126,7 @@ class _Operation:
         self.doc, self.words, self.button = doc, words, button
         self.job, self.over = None, False
         self.held = contextlib.ExitStack()
-        self.stopped = in_pieces.stopped(doc)
+        self.left = in_pieces.left(doc)
 
     def run(self, work, cancelled):
         with self.held:
@@ -204,8 +204,8 @@ class _Operation:
         from . import undo_fast
 
         doc = self.doc
-        if self.stopped:
-            in_pieces.stop(doc)
+        if self.left:
+            undo_fast.wait_again(doc, *self.left)
         elif not undo_fast.after_cancel(doc):
             self._ahead(in_pieces.many(doc), False)
 
