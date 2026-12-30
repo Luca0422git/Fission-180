@@ -1555,3 +1555,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A very long QTimer has more time left than it was given.** Qt sets one of 20 s and more to the full second: right after `start(10**8)`
   `remainingTime()` says up to 500 ms more or less, by where in the second it was started. "The share that is over" was a hair below 0 then, and the
   scenario `versions_recovery_unchanged` red in every other run (2026-12-30). Compare such a share with a real margin, never with exactly 0.
+- **Run all golden models before a push that touches a module every command goes through** (`merge_faces.py`, `boolean_guard.py`, `bodies.py`):
+  `FISSION180_GOLDEN_OUT=<folder>` and `Fission180Tests.golden.runner.main()`, about ten minutes. A guard in `merge_faces.refined()` passed its own 33
+  checks and turned 0.1.0-beta.7.1's second build red after 13 minutes (2026-12-30): it refused FreeCAD's merge of two mitred bends for an edge
+  0.000002 mm off its wall, and OpenCASCADE's other merge, taken instead without a look, was a broken solid. A second choice is checked like the first.
+- **An edge that removeSplitter makes of several gets the tolerance 1e-7 mm, whatever its pieces had.** Where it lies a little further off its wall,
+  OpenCASCADE's check of booleans fails on a part with nothing wrong but that number: `edge.limitTolerance()` puts it right (`merge_faces._on_wall`).
