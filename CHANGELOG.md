@@ -18,6 +18,8 @@ releases published under the old name (their tags are `sciforge-v...`).
   than a second now, where it took nine to eleven.
 - **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that takes about
   a second now, where it took eight.
+- **Typing a number** in Revolve, Sweep, Loft, Pipe, Box, Cylinder, Sphere, Torus, Coil and Gear no longer holds up the window while Fission looks at the
+  bodies around the new shape.
 - **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
 - **OK of a late step** is a little quicker in a big design.
 
