@@ -23,6 +23,8 @@
 Prints "[Fission 180] merge faces OK|BAD <what>" per check, and "... done <n>".
 """
 
+import math
+
 import FreeCAD as App
 import Part
 
@@ -201,6 +203,46 @@ def case_walls():
             _print(one.Placement.isIdentity() and one.ShapeType == apart.ShapeType, "%s, %s: in its place" % (kind, name))
 
 
+def _bend(low, high):
+    """A quarter of a round bend, inner radius 1, 1 thick, along Z."""
+    def arc(r):
+        return Part.Arc(V(r, 0, 0), V(r * math.sqrt(0.5), r * math.sqrt(0.5), 0), V(0, r, 0)).toShape()
+
+    ends = (Part.makeLine(V(0, 1, 0), V(0, 2, 0)), Part.makeLine(V(2, 0, 0), V(1, 0, 0)))
+    solid = Part.Face(Part.Wire([arc(1), ends[0], arc(2), ends[1]])).extrude(V(0, 0, high - low))
+    solid.translate(V(0, 0, low))
+    return solid
+
+
+def case_mitred():
+    """A bend of two pieces, mitred at 45 degrees (a sheet metal corner): the edge that removeSplitter makes of two lies a
+    hair off the wall, further than the tolerance it is given."""
+    wedge = Part.makeBox(20, 20, 20, V(-10, -10, 0))
+    wedge.rotate(V(0, 0, 0), V(1, 0, 0), 45)
+    wedge.translate(V(0, 0, 0.4))
+    split = _bend(0, 1.3).fuse([_bend(1.3, 2.6)], 1e-5).cut(wedge)
+    _print(_clean(split) and split.isValid(), "a mitred bend in pieces passes OpenCASCADE's check")
+    off = merge_faces._off_wall(merge_faces._walls_in_pieces(merge_faces.splitter(split), merge_faces._walls_in_pieces(split)))
+    _print(off and max(far for _edge, far in off) < merge_faces.ON, "merged, edges lie a hair off its walls (%d)" % len(off))
+    before = split.getTolerance(1)
+    merged = merge_faces.refined(split)
+    _print(len(merged.Faces) == 6 and merged.isValid(), "refined() makes one bend of it (%d faces)" % len(merged.Faces))
+    _print(_clean(merged), "...that passes OpenCASCADE's check: the edges have the tolerance they need")
+    _print(merged.getTolerance(1) < merge_faces.ON, "...and no more than that (%.1e mm)" % merged.getTolerance(1))
+    _print(abs(merged.Volume - split.Volume) < 1e-6, "...as large as the pieces")
+    _print(split.getTolerance(1) == before and _clean(split), "the part it was given is left as it was")
+    # the second way gives a broken solid (UnifySameDomain on the bends of a real mitred corner): not kept
+    real = merge_faces._on_wall, merge_faces._unify
+    try:
+        merge_faces._on_wall = lambda *_shapes: False
+        merge_faces._unify = lambda shape: Part.Solid(Part.Shell(shape.Faces[1:]))
+        _print(not merge_faces._unify(split).isValid(), "a second way that breaks the part")
+        left = merge_faces.refined(split)
+        _print(left.isValid() and len(left.Faces) == len(split.Faces), "...is not taken: the part stays in pieces")
+    finally:
+        merge_faces._on_wall, merge_faces._unify = real
+
+
 def case_creases():
     # an L of two boxes; a "merge" that is a plain box (the inside corner's creases gone)
     ell = Part.makeBox(20, 10, 10).fuse(Part.makeBox(10, 10, 20))
@@ -210,7 +252,7 @@ def case_creases():
 
 
 def main():
-    for case in (case_bad, case_normal, case_walls, case_creases):
+    for case in (case_bad, case_normal, case_walls, case_mitred, case_creases):
         try:
             case()
         except Exception as exc:
