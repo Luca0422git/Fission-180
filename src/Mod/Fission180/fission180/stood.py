@@ -788,9 +788,73 @@ def _lead(step):
 
 def hand_over(step, other):
     """`other` takes the place of `step` in the timeline (a Draft of another kind): it takes the parts where that did."""
-    kept = read(step)
-    if kept:
-        _write(other, kept)
+    if other is not step and not _makes_its_body(step, other):
+        enter(other, known(step))
+
+
+def _makes_its_body(step, other):
+    """`other`, in the place of `step`, starts a body of its own (a cut edited to New Body). That is made now, on the
+    sketch where a person sees it: no part stood anywhere for it."""
+    return _home(other) is not _home(step) and getattr(other, "BaseFeature", None) is None
+
+
+def known(lead):
+    """The note of a whole step: the one `lead` has, or (a Scale, a Mirror: it uses its own body alone) one of its
+    hidden steps in other bodies. Read before a change of the step takes one of those away."""
+    hidden = [obj for obj in lead.InList if getattr(obj, "Source", None) is lead]
+    return next(filter(None, (read(one) for one in (lead, *hidden))), {})
+
+
+def enter(step, kept):
+    """`step`, made now, belongs to a step with the note `kept`: a hidden one in a body that was added to it later, or
+    the one that is put in its place. It takes the parts where that did, as if it had been there from the start. What
+    the note does not know (the body that was added) stood to the innermost part round it that it knows as now."""
+    if not kept or not asks(step):
+        return
+    user = _User(step, _used(step))
+    found = _filled(step, kept, user.holders | {ROOT} | set(user.loose))
+    if _moves(step, found) is not None:
+        _write(step, found)
+
+
+def goes_on(step, other):
+    """What is worked out for `step` until its block ends (asked_for) is for `other`, which takes its place, from here
+    on: seen from that one's body, when it is made in another one (the first body of a cut was taken off its list)."""
+    global _on
+    home = _home(other)
+    if _makes_its_body(step, other):
+        _on = None
+        return
+    if home is None or home is _home(step):
+        return
+    try:
+        kept = _whole(step) or known(step)
+        _on = _moves(other, _filled(other, kept, set(kept) | {holder.Name for holder in _chain(home)}))
+    except Exception as exc:
+        _remember("info", "where the parts stood for %s: %s" % (other.Label, exc))
+
+
+def _filled(step, kept, names):
+    """The places of `names` and of the step's own body for a note of `step`: those in `kept`, the others by them."""
+    doc, home = step.Document, _home(step)
+    own = home.Name if home is not None else ROOT
+    times, moves, found = _times(doc), None, {}
+    with of(None):
+        for name in sorted(set(names) | {own}):
+            if name in kept:
+                found[name] = kept[name]
+                continue
+            place = _now(doc, name)
+            if place is None:
+                continue
+            for holder in _chain(doc.getObject(name)) if name != ROOT else ():
+                if holder.Name in kept:
+                    place = _place(kept[holder.Name]).multiply(_now(doc, holder.Name).inverse()).multiply(place)
+                    break
+            moves = moves or _Moved(doc, times)
+            part = moves.until(name, _time(_lead(step) or step, times))
+            found[name] = _numbers(place) + (_numbers(part) if part is not None else [])
+    return found
 
 
 def renamed(text, names):

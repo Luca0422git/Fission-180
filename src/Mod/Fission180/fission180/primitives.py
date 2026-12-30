@@ -829,6 +829,8 @@ def build_step(
         target.insertObject(new, extrude_bodies.insert_point(target, after, feature), True)
     else:
         new = insert(target, type_id, name, before)
+    if feature is not None:
+        extrude._keep_timeline_place(new, feature)
     if hasattr(new, "Refine"):
         new.Refine = True
     if setup_new is not None:
