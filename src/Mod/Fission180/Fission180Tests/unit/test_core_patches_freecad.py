@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (core patches #29 to #71): runs
+"""Fission 180's changes in FreeCAD's compiled part (core patches #29 to #79): runs
 Fission180Tests/headless/core_patches_check.py in a FreeCAD process of its own under a time limit
 (without them two cases froze FreeCAD or ended it), and kernel_crash_check.py (#61) and
 wrong_arguments_check.py (#72 to #76) in others. On the plain FreeCAD 1.1.4, which has none of them,
@@ -17,7 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 LIMIT = 300
-CHECKS = (185, 202)  # in a program without #53, and with it
+CHECKS = (227, 244)  # in a program without #53, and with it
 
 
 def _command():

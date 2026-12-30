@@ -141,6 +141,8 @@ test there only checks that the border is asked for.
 - VR: some checks run only in `tools/fission180/xr_check.sh` stage 3b
   (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
+- `xr_check.sh` runs in plain FreeCAD 1.1.4, so it says nothing about our core patches. A copy of the tree made for it needs `src/3rdParty/OpenXR-SDK`:
+  without it stage 2 fails and stage 3 is skipped.
 - **TechDraw without a window works a detail view out twice** (2026-12-18, drawings hunt 2): its
   no-GUI branch in `DrawViewDetail::detailExec` has no `return`, so a second cut starts in a
   thread nobody waits for. Deleting the detail (or closing its document) while that thread runs
@@ -1474,6 +1476,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   OpenCASCADE's. Leaving out `BRepTools::Clean`, which looked like a third of every Undo, gained nothing: meshing goes through the whole shape again
   even when each face has its triangles. Half an hour, not a night of building.
 - **Holding the 3D view still during a recompute gains nothing worth it** (tried, taken out).
+- **Python's profiler finds the place, it does not measure the gain.** It makes many small calls look two to three times dearer: the timeline,
+  browser and bodies after a new sketch were 350 to 400 ms with it and 130 to 160 without. Before and after are measured without it.
+- **While a sketch is open, FreeCAD keeps its nodes under "EditingRoot"**, not under the sketch's own RootNode: `sketch_mode.edit_root` finds them.
+- **An observer on the window's side (`Gui.addDocumentObserver` with slotChangedObject) must not listen while an object is made:** FreeCAD builds the
+  Python side of the half-made view object only to tell it, and that stays a plain one for the session (no preview of a new step). `still_saved.Watch.look`
+  goes off with the app's "new object" and on again with the window's.
 - **A check's whole output is read, not its last lines:** `grep -aE "BAD|done"` without `tail`. Two failures were missed that way.
 - **A release's tests run on our own built program with Python 3.10;** a new headless check is tried there first (`enterContext` is 3.11).
 - **A handle that is dragged very quickly gets one move, not many.** What compares "the move now" with "the first move" sees no difference
@@ -1536,3 +1544,55 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   with nothing said (2026-12-30). The binary form gave the same shapes every time.
 - **What GitHub's tests leave out has to be known when a change relies on them.** Of `shape_study_check` they run the parts "study" and "light" only; "creases"
   needs 4 GB for its solver and has to be run by itself, with nothing large beside it.
+- **A setting that FreeCAD reads at its start never counts if Fission 180 gives it back at quit.** `AutoSaveEnabled` was switched off by every session and put
+  back at its end, and FreeCAD reads it before `InitGui.py` runs: its own safety copy came every 15 minutes all the same, in every release up to
+  0.1.0-beta.7.0.6 (found 2026-12-30 by looking for its file, not at the setting). Look at what the setting does, after a second start and after a kill.
+- **Give a call of FreeCAD only what it is made for: a wrong argument can end the whole program.** `Part.Shape(None)` did (core patch 71), and a hunt that
+  called everything with wrong arguments found about 150 more (2026-12-30). `try` does not help: the C++ exception runs through Python. Ask
+  `isinstance(shape, Part.Shape)` first; a test's stand-in for a shape is such an argument too.
+- **"Not back within ten seconds" is not "never".** When a guard refuses what hangs, count apart what was only slow, run those once more with a longer
+  limit, and check that nothing which comes back is refused (core patch 68: 840 drafts, none lost).
+- **Whoever takes the "not saved" mark away must ask who else has set it.** Three places did not: a save that failed, a view set while a sketch was open, a
+  design brought back after a crash. Each lost work without a question. The mark is right or it is there; when in doubt it stays.
+- **A test that looks for what Fission 180 does a turn later needs a step of its own with a condition (`step.done`).** `joint_origins` asked for a new joint's
+  markers in the step that made the joint, and for a message to be gone that had not come yet: green alone, red on a busy machine.
+- **A squashed branch comes back with `git merge -s ours`.** 0.1.0-beta.7.1 went to `develop` as one commit, and the helpers' branches stood on the parts:
+  merging the old branch into the new one with `-s ours` (the files are the same) lets everything that follows merge without conflicts.
+- **The files `TopoShapePyImp.cpp` and `TopoShapeCompoundPyImp.cpp` have Windows line ends.** Python's `open(...).write` changes all of them: `newline=""`.
+- **The unit tests on GitHub run in plain FreeCAD 1.1.4, without our core patches.** A check of something a patch does (a step's shape stays the same
+  shape, #29) is red there in every run, and a run cancelled half way does not say so: `voxel_form_check` cost 7.1 a second build (2026-12-30). Such a
+  check asks the running program first (`voxel_form_check.same_again()`, `core_patches_check.built()`), and a new headless check is run once in both.
+- **`Modified = False` by hand throws work away sooner or later.** Some forty places take FreeCAD's "changed" mark back, because FreeCAD sets it for
+  much that is no change. Two lost work (2026-12-30): Finish Sketch compared too little (a named view made meanwhile went without a question), and
+  "links found again, nothing to save" ran on a design just brought back after a crash, whose mark is all that keeps its recovery copy. Reading the
+  mark first and putting it back right after one's own write is safe; anything longer must compare what was written (`still_saved.py`), and in doubt
+  the mark stays. A test for it judges by the file (`saved_steps.held`, `differs`): it differs, then there is a mark.
+- **A test that saves must save as a person does.** `Std_Save` in a test is FreeCAD's own; Ctrl+S is `Fission180_Save`, which closes an open sketch, saves
+  and opens it again. A lost save "found" with the first did not exist with the second (2026-12-30).
+- **A very long QTimer has more time left than it was given.** Qt sets one of 20 s and more to the full second: right after `start(10**8)`
+  `remainingTime()` says up to 500 ms more or less, by where in the second it was started. "The share that is over" was a hair below 0 then, and the
+  scenario `versions_recovery_unchanged` red in every other run (2026-12-30). Compare such a share with a real margin, never with exactly 0.
+- **`isValid()` says yes to a solid with a hole, when a tolerance is as large as the hole.** OpenCASCADE's draft gave such solids (edges with a
+  tolerance of 30 mm, or of 1e154): valid, a volume that looks likely, and every boolean with them wrong. Look at `shape.getTolerance(1)` beside
+  `isValid()` (`drafting.blown`, `fillet_robust.blown`); it takes no time. Two ways that agree are no proof either when they share the step that
+  goes wrong: judge by a part put together from cones and blocks (`draft_cells_check.py`, 2026-12-30).
+- **A cut of two equal solids that were built one after the other can give the whole solid** instead of nothing. Before a comparison counts as
+  "different", compare again with `other.copy()`.
+- **An undo step that is open belongs to the whole program, and a design that comes to the front joins it with its first change.** Render opens a hidden
+  design of its own and brings the person's back in front; what Fission 180 writes "on opening" (names of sizes, `parameters._Opened`) then landed in the
+  open step and stayed behind as an extra Undo (0.1.0-beta.7.1's first build, 2026-12-30). Whatever writes into a design because it was activated asks
+  `App.getActiveTransaction()` first, and leaves it when a step is open and the design is not being opened.
+- **A scenario that needs something GitHub's test run does not have (a renderer) runs for the first time in the full build.** `render_configurations`
+  skips there and turned a finished four-hour build red. Before a full build, run by hand what the test run only skipped (its log says "skipped").
+- **The same "flaky" scenario in an old build may be cured already.** `joint_origins` failed once in that build; the picture held the late "Saved" message,
+  whose cure was in the next branch. Look at the scenario's own history (`git log -- <file>`) between the two commits before hunting.
+- **A scenario started by hand without `FISSION180_SCENARIO_FILE` shows what a person sees**: the "Opening ... (1 s)" line of `busy.py` lies in the picture.
+- **Run all golden models before a push that touches a module every command goes through** (`merge_faces.py`, `boolean_guard.py`, `bodies.py`):
+  `FISSION180_GOLDEN_OUT=<folder>` and `Fission180Tests.golden.runner.main()`, about ten minutes. A guard in `merge_faces.refined()` passed its own 33
+  checks and turned 0.1.0-beta.7.1's second build red after 13 minutes (2026-12-30): it refused FreeCAD's merge of two mitred bends for an edge
+  0.000002 mm off its wall, and OpenCASCADE's other merge, taken instead without a look, was a broken solid. A second choice is checked like the first.
+- **...and the headless checks of the commands that build on it** (`draft_walls_check`, `fillet_*_check`, `direct_edit_check`, `delete_heal_check`):
+  the golden models have few drafts of slots. `merge_faces`' limit of 1e-5 mm refused one that was 2.3e-5 mm off, all 734 golden models were
+  green, and the third build of 0.1.0-beta.7.1 was thrown away for it (2026-12-30).
+- **An edge that removeSplitter makes of several gets the tolerance 1e-7 mm, whatever its pieces had.** Where it lies a little further off its wall,
+  OpenCASCADE's check of booleans fails on a part with nothing wrong but that number: `edge.limitTolerance()` puts it right (`merge_faces._on_wall`).
