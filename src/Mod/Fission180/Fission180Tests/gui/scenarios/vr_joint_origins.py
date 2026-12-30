@@ -337,7 +337,7 @@ def searched(anew=False):
 
 
 def e_found():
-    from fission180 import components, vr_scene
+    from fission180 import components, vr_scene, vr_view
 
     doc = App.ActiveDocument
     sizes = {}
@@ -355,6 +355,17 @@ def e_found():
 
     part = doc.getObjectsByLabel("Block2")[0]
     after("nothing changed", lambda: None, 0)
+    # (as closing a sketch does: all of the design changes at once, each part searched whole the first time)
+    bodies = [obj for obj in doc.Objects if obj.TypeId == "PartDesign::Body"]
+    finder, room = scene().finder, vr_view.STATE["ctx"].room.scene
+    h.wait_for(lambda: tick() or not finder.know_more(room), "the design known beforehand")
+
+    def all_of_it():
+        for body in bodies:
+            body.ViewObject.Visibility = not body.ViewObject.Visibility
+
+    after("all bodies hidden", all_of_it, len(bodies))
+    after("all bodies shown", all_of_it, len(bodies))
     after("a part hidden", lambda: setattr(part.ViewObject, "Visibility", False))
     after("a part shown", lambda: setattr(part.ViewObject, "Visibility", True))
     after("a part moved", lambda: setattr(part, "Placement", App.Placement(V(70, 5, 0), App.Rotation())), 40)
