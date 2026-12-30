@@ -337,11 +337,12 @@ class Block:
         return None
 
 
-def in_pieces(what, compute, radius=3.0):
+def in_pieces(what, compute, radius=3.0, first_radius=None):
     """A block that numbers its edges anew, a pocket and a boss on it, and on the boss's step, which has element names
-    (made from those numbers), a chamfer, a fillet and another body's reference. `compute(doc)` after a corner was cut:
-    each stays where it was. `radius`: that of the fillet from then on (one that fails must remember its edge by the
-    name it has now, or the next edit finds nothing). Returns how many of the picks have another number."""
+    (made from those numbers), a chamfer, a fillet and another body's reference. `compute(doc)` after a corner was
+    cut: each stays where it was. `radius`: that of the fillet from then on (one that fails must remember its edge
+    by the name it has now, or the next edit finds nothing); `first_radius`: it was in error before, with that one.
+    Returns how many of the picks have another number."""
     import json
 
     from fission180 import picks
@@ -388,6 +389,10 @@ def in_pieces(what, compute, radius=3.0):
             on_body = whole.Support[0][1][0], sketch.AttachmentSupport[0][1][0]
             return [chamfer.Base[1][0], fillet.Base[1][0], binder.Support[0][1][0], *on_body]
 
+        if first_radius is not None:
+            fillet.Radius = first_radius
+            doc.recompute()
+            _print("Invalid" in fillet.State, "%s: the fillet is in error" % what, fillet.State)
         before = names()
         block.Corners = [V(0, 5, 0), V(5, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)]
         fillet.Radius = radius
@@ -511,6 +516,9 @@ OUTLINES = {
 }
 
 
+NOTCHED = [V(0, 5, 0), V(5, 0, 0), V(12, 0, 0), V(13, 2, 0), V(15, 2, 0), V(16, 0, 0)]
+
+
 def one_step_each(doc):
     """What a long call of the AI does so that Stop works: doc.recompute() in pieces, here one step in each."""
     from fission180 import picks, timeline_ops
@@ -537,6 +545,25 @@ def one_step_each(doc):
     _nothing_noted("after the last piece")
 
 
+def given_up(computed):
+    """A preview in turns (rest_in_turns.py): after so many steps the next value comes, one of another step."""
+
+    def compute(doc):
+        from fission180 import in_pieces as pieces
+        from fission180 import picks, timeline_ops
+
+        with picks.one_recompute(doc):
+            for _piece in zip(range(computed + 1), pieces.steps(doc, pieces.waiting(doc), first=1, piece_s=1e-9)):
+                pass
+        _print(pieces.waiting(doc), "it is given up before its end")
+        doc.getObject("Pad").Length = 14
+        doc.recompute()
+        timeline_ops.settle(doc)
+        _nothing_noted("when the next one is computed")
+
+    return compute
+
+
 def _nothing_noted(when):
     from fission180 import picks
 
@@ -553,28 +580,37 @@ def stopped(then, after="Pocket", whole=False):
 
     def compute(doc):
         from fission180 import in_pieces as pieces
-        from fission180 import in_pieces_ui, picks, timeline_ops
+        from fission180 import picks, timeline_ops
 
-        kept = pieces.FIRST, pieces.PIECE_S
-        pieces.FIRST, pieces.PIECE_S = 1, 0.0
-        try:
-            names = pieces.waiting(doc)
-            with pieces.run(), picks.one_recompute(doc):
-                gone = pieces.ahead(doc, names, lambda done, _total: done <= names.index(after))
-                pieces.stop(doc)
-        finally:
-            pieces.FIRST, pieces.PIECE_S = kept
-        in_pieces_ui._after_stop(doc, False)  # (as in the window: it watches for Undo from then on)
-        left = pieces.waiting(doc)
-        _print(gone is False and pieces.stopped(doc) and after not in left and "Fillet" in left, "stopped", left)
+        _stop_after(doc, after)
         doc = then(doc) or doc
         _print("Fillet" in pieces.waiting(doc) or whole, "the later steps still wait", pieces.waiting(doc))
         doc.recompute()
+        holds = sorted(picks._keeper["observer"]._stopped.waiting)
+        _print(not holds and not pieces.waiting(doc), "the Stop is over with that, before anything is mended", holds)
         timeline_ops.settle(doc)
         _nothing_noted("when all is built")
         return doc
 
     return compute
+
+
+def _stop_after(doc, step):
+    from fission180 import in_pieces as pieces
+    from fission180 import in_pieces_ui, picks
+
+    kept = pieces.FIRST, pieces.PIECE_S
+    pieces.FIRST, pieces.PIECE_S = 1, 0.0
+    try:
+        names = pieces.waiting(doc)
+        with pieces.run(), picks.one_recompute(doc):
+            gone = pieces.ahead(doc, names, lambda done, _total: done <= names.index(step))
+            pieces.stop(doc)
+    finally:
+        pieces.FIRST, pieces.PIECE_S = kept
+    in_pieces_ui._after_stop(doc, False)  # (as in the window: it watches for Undo from then on)
+    left = pieces.waiting(doc)
+    _print(gone is False and pieces.stopped(doc) and step not in left and "Fillet" in left, "stopped", left)
 
 
 def _block_again(doc):
@@ -635,6 +671,103 @@ def _built_and_undone(doc):
     doc.undo()
 
 
+def _stopped_with_notches(doc):
+    """The next change of the block is stopped too, an undo step of its own."""
+    doc.openTransaction("Block")
+    doc.getObject("Block").Corners = [*NOTCHED, V(45, 0, 0), V(45, 38, 0), V(0, 38, 0)]
+    _stop_after(doc, "Pocket")
+    doc.commitTransaction()
+
+
+def _stopped_twice_built_and_undone(doc):
+    """What the second one had left waits once more."""
+    _stopped_with_notches(doc)
+    _built_and_undone(doc)
+
+
+def _stopped_again(first):
+    """The next change of the block is stopped too, and taken back; as in the window, what waits then is built after
+    an Undo (which keeps what the Undo put back). And the change is done again: the steps wait on a block they do not
+    know. `first`: this change is the first one that is stopped, those before it were built."""
+
+    def built(doc):
+        from fission180 import timeline_ops, undo_fast
+
+        if not undo_fast.settle_without_rebuild(doc):
+            timeline_ops.recompute_kept(doc)
+
+    def then(doc):
+        if first:
+            doc.recompute()
+        _stopped_with_notches(doc)
+        doc.undo()
+        built(doc)
+        doc.redo()
+        faces = len(doc.getObject("Block").Shape.Faces)
+        _print(faces == 11, "redone", faces)
+        built(doc)
+
+    return then
+
+
+def _a_move_refused(doc):
+    """A step is dragged, and the last look at the design finds one that fails there (the pocket, which had been
+    computed before the Stop): the move is taken back, and what waited waits again."""
+    from fission180 import in_pieces as pieces
+    from fission180 import timeline_ops
+
+    waited, rescue, refused = pieces.waiting(doc), timeline_ops._rescue_blends, []
+
+    def fails(doc, _new):
+        doc.getObject("Pocket").Length = 0
+        timeline_ops.recompute(doc)
+        refused.append(doc.getObject("Pocket").isValid())
+
+    timeline_ops._rescue_blends = fails
+    try:
+        slot = next(item.index for item in timeline_ops.timeline(doc).items if item.name == "Chamfer")
+        timeline_ops.move(doc, "Fillet", slot)
+    except timeline_ops.TimelineError as exc:
+        refused.append(str(exc))
+    finally:
+        timeline_ops._rescue_blends = rescue
+    _print(len(refused) == 2 and not refused[0], "the move is refused, the pocket fails", refused)
+    _print(doc.getObject("Pocket").isValid(), "... and is right again after it", "")
+    _print(pieces.stopped(doc) and pieces.waiting(doc) == waited, "... what waited waits", pieces.waiting(doc))
+
+
+def off_and_on(step):
+    """The step is suppressed while the block changes twice, and comes back. (FreeCAD followed its edge by name after
+    the first, nothing noted that, and after the second it was another one.)"""
+
+    def compute(doc):
+        from fission180 import timeline_ops
+
+        doc.recompute()
+        timeline_ops.suppress(doc, step)
+        for corners in ([V(0, 0, 0), V(45, 0, 0), V(45, 38, 0), V(0, 38, 0)],
+                        [*NOTCHED, V(45, 0, 0), V(45, 36, 0), V(0, 36, 0)]):  # fmt: skip
+            doc.getObject("Block").Corners = corners
+            timeline_ops.recompute(doc)
+        timeline_ops.unsuppress(doc, step)
+
+    return compute
+
+
+def _off_while_it_waits(step):
+    """The step is suppressed before it was computed on the block of now, the block changes again, and it comes back."""
+
+    def then(doc):
+        from fission180 import timeline_ops
+
+        timeline_ops.suppress(doc, step)
+        doc.getObject("Block").Corners = [*NOTCHED, V(45, 0, 0), V(45, 36, 0), V(0, 36, 0)]
+        timeline_ops.recompute(doc)
+        timeline_ops.unsuppress(doc, step)
+
+    return then
+
+
 def _all_undone(doc):
     """...and what comes after it is another change, of a design that was built."""
     _built_and_undone(doc)
@@ -643,7 +776,7 @@ def _all_undone(doc):
 
 
 def main():
-    from fission180 import doc_epoch, picks, timeline_ops
+    from fission180 import doc_epoch, picks, timeline_ops, undo_fast
 
     picks.install()
     doc_epoch.install()  # (as in the program: it tells what a change reached)
@@ -670,6 +803,8 @@ def main():
         ("a dialog, a step given up in it", in_a_dialog("Block", "two corners", within=True), 3.0),
         ("in pieces", one_step_each, 3.0),
         ("in pieces, the fillet fails", one_step_each, 40.0),
+        ("a preview given up after two steps", given_up(2), 3.0),
+        ("a preview given up after four steps, the fillet fails", given_up(4), 40.0),
         ("stopped, built later", stopped(_nothing), 3.0),
         ("stopped after the boss, built later", stopped(_nothing, "Pad"), 3.0),
         ("stopped, built later, the fillet fails", stopped(_nothing), 40.0),
@@ -677,6 +812,11 @@ def main():
         ("stopped, a dialog cancelled", stopped(_preview_given_up), 3.0),
         ("stopped, built, Undo", stopped(_built_and_undone), 3.0),
         ("stopped, built, Undo, Redo", stopped(_all_undone, whole=True), 3.0),
+        ("stopped twice, built, Undo", stopped(_stopped_twice_built_and_undone), 3.0),
+        ("stopped, a move refused", stopped(_a_move_refused), 3.0),
+        *(("the %s off and on" % step, off_and_on(step), 3.0) for step in ("Chamfer", "Fillet")),
+        *(("stopped, the %s off and on" % step, stopped(_off_while_it_waits(step), whole=True), 3.0)
+          for step in ("Chamfer", "Fillet")),
         ("stopped, saved, opened", stopped(_saved_and_opened), 3.0),
         ("stopped, saved, opened, built, saved", stopped(_built_and_saved, whole=True), 3.0),
     ):
@@ -759,4 +899,21 @@ def main():
 
                 _print(False, "%s: ran" % told, repr(exc) + traceback.format_exc().replace("\n", " | "))
     _print(renumbered >= 6, "the edits do number the picked elements anew", renumbered)
+
+    timeline_ops.install_guard()  # (as in the program: it knows which steps in error were changed since they failed)
+    for what, then, radius in (
+        ("a red fillet put right, stopped before it", _nothing, 3.0),
+        ("a red fillet put right, stopped before it, the block changed again", _block_again, 3.0),
+        ("a red fillet given another wrong radius, stopped before it", _nothing, 41.0),
+    ):
+        try:
+            in_pieces(what, stopped(then, "Block"), radius, first_radius=40.0)
+        except Exception as exc:
+            _print(False, "%s: ran" % what, repr(exc))
+    undo_fast.install()
+    for what, first in (("stopped twice, Undo, Redo", False), ("stopped, Undo, Redo", True)):
+        try:
+            in_pieces(what, stopped(_stopped_again(first), whole=True))
+        except Exception as exc:
+            _print(False, "%s: ran" % what, repr(exc))
     print("\npicks check done %d" % _count[0], flush=True)

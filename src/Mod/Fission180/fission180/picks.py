@@ -89,6 +89,13 @@ def _busy(doc):
         return True
 
 
+def _set_by_us(doc):
+    """A pick that changes now is put right by the timeline or by what settles a recompute: no person chose it."""
+    from . import timeline_ops
+
+    return _busy(doc) or operating(doc) or doc.Name in timeline_ops._settling
+
+
 _PASSING = set()  # designs whose steps after a failed one are computed one by one just now
 
 
@@ -866,12 +873,15 @@ def memories(doc):
 
 def remember_as(objs, remembered):
     """`objs` went off in a timeline operation: they remember their picks as they were on the whole
-    part, before it (`remembered`: memories()), not as they were half way through."""
+    part, before it (`remembered`: memories()), not as they were half way through; by their names of now, which
+    FreeCAD may have followed."""
     for obj in objs:
         memory = curves.MEMORY if _own(obj) else PICKS
         text = remembered.get(obj.Name)
         if text and memory in obj.PropertiesList and getattr(obj, memory) != text:
             setattr(obj, memory, text)
+            for prop in (_DURING.get(obj.Document.Name) or ({},))[0].get(obj.Name, ()):
+                _call_as_now(obj, prop, memory)
 
 
 def lost(obj):
@@ -1006,8 +1016,11 @@ def put_back(doc):
     deleted or suppressed again, a sketch on a side face the hole never touched lost the face
     and stayed red for good. Picks that are another element now go back too (_put_right). True
     when a pick changed (the caller recomputes)."""
+    from . import in_pieces_ui
+
     changed = False
     for obj in _steps_of_bodies(doc):
+        in_pieces_ui.look()  # (the window of a timeline operation: this takes up to half a second on a big design)
         changed = _put_back(obj) or changed
     return changed
 
@@ -1511,6 +1524,7 @@ class Keeper:
         from . import preview
 
         if preview.holding(doc):
+            self._stopped.put_back(doc.Name)
             return  # (an undo step within a dialog that stays open)
         pattern_copies.taken_back(doc.Name)
         self._all_computed(doc.Name)
@@ -1537,6 +1551,7 @@ class Keeper:
         if doc_epoch.reading(obj):
             return
         if prop == "Shape":
+            self._stopped.shape_changes(obj)
             pattern_copies.shape_changes(obj)
             self._shape_changes(obj)
             try:
@@ -1642,7 +1657,7 @@ class Keeper:
             elif not obj.getTypeIdOfProperty(prop).startswith("App::PropertyLinkSub"):
                 return
             else:
-                pattern_copies.pick_changed(obj, prop)
+                pattern_copies.pick_changed(obj, prop, by_person=not _set_by_us(obj.Document))
             if _busy(obj.Document) or PICKS not in obj.PropertiesList:
                 return
             if obj.Document.HasPendingTransaction:
@@ -1703,18 +1718,23 @@ class Keeper:
         on_copy = None
         if doc.Name in self._patterned:
             on_copy = lambda rec: "p" in rec  # noqa: E731  (_follow's)
-        now = _numbering(obj.Shape)
-        since = self._since.setdefault(key, before)
-        if now is not None and not (now[0] and since is not None and since[0]):
-            self._numbered[key] = since is not None and since[1:] == now[1:]
-        else:
-            self._numbered.pop(key, None)
+        now = self._numbered_now(obj, before)
         _renumbered(obj, before, on_copy, self._numbers_below(obj), self._renamed)
         if self._pending:  # (lost now, by our own word: the step goes on without)
             self._fix(doc, obj)
         # (a step just put in, before a chamfer, has no numbers of before: it can have cut its edge too;
         # a slot opened to the side cuts the edge there and leaves the part with fewer edges than before)
         how_many(doc, obj, bool(now and (before is None or now[1:] != before[1:])))
+
+    def _numbered_now(self, obj, before):
+        """`obj` has another shape than the one numbered so `before`: noted for the steps to come."""
+        key, now = (obj.Document.Name, obj.Name), _numbering(obj.Shape)
+        since = self._since.setdefault(key, before)
+        if now is not None and not (now[0] and since is not None and since[0]):
+            self._numbered[key] = since is not None and since[1:] == now[1:]
+        else:
+            self._numbered.pop(key, None)
+        return now
 
     def _still_that_one(self, obj, lost):
         """The picks on `obj` that were lost until now (`lost`) and that FreeCAD found by their old
@@ -1763,8 +1783,8 @@ class Keeper:
     def slotRecomputedDocument(self, doc):
         self.recomputed(doc)
 
-    def recomputed(self, doc, passed=False):
-        """`passed`: the steps behind one in error are computed too."""
+    def recomputed(self, doc, passed=False, pieces=False):
+        """`passed`: the steps behind one in error are computed too. `pieces`: it went in pieces, maybe not to the end."""
         if self._hushed:
             self._speak(doc.Name)
         if doc.Name in _ONE:
@@ -1776,20 +1796,22 @@ class Keeper:
                     del kept[key]
             pattern_copies.settled(doc.Name)
             lineage.recomputed(doc.Name)
-            if self._stopped.goes_on(doc):
+            if self._stopped.goes_on(doc, pieces):
                 return
             wait = _wait_for_ok(doc) | (_behind_red(doc) if self._since and not passed else set())
             if not wait:
                 self._all_computed(doc.Name)
             for name, prop in [key[1:] for key in self._renamed if key[0] == doc.Name]:
                 obj = doc.getObject(name)
-                if obj is not None and ("Invalid" in obj.State or name in wait) and watched(obj):
-                    # (it failed, or waits: nothing else notes the new names)
+                if obj is None or not watched(obj, also_off=True):
+                    continue
+                if "Invalid" in obj.State or name in wait or _off(obj):
+                    # (it failed, waits or is suppressed: nothing else notes the new names)
                     _call_as_now(obj, prop, curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS)
             self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._whole = {key for key in self._whole if key[0] != doc.Name}
-            for name in pattern_copies.picked_again(doc.Name):
+            for name in () if operating(doc) else pattern_copies.picked_again(doc.Name):
                 obj = doc.getObject(name)
                 if obj is not None and "Invalid" in obj.State:
                     # (what it remembers is of the picks before: with these it would go to another copy)
@@ -1897,8 +1919,9 @@ class _Stopped:
     or with Compute All. (Forgotten at the Stop, a chamfer computed later went to another edge without a word.)
 
     A dialog that is cancelled then, and Undo and Redo, can bring the design back as it was at a Stop. It is when the
-    steps noted and those that waited have the very shapes they had: what was noted then holds again. Else nothing
-    noted holds.
+    steps noted, those that waited and those just put back have the very shapes they had: what was noted then holds
+    again. Else (what a Stop had left was computed after an Undo, and then came a Redo) the steps that were put back
+    count as computed just now for those that wait and were not.
 
     A design saved with steps that wait keeps what was noted in its file (what waits is computed once it is open)."""
 
@@ -1909,19 +1932,24 @@ class _Stopped:
         self.keeper = keeper
         self.waiting = set()  # designs with steps that wait since a Stop, and with what was noted for them
         self._at = {}  # design -> [(what was noted, {step: its shape})] at its last Stops
+        self._last = {}  # design -> the last Stop that is in there (in_pieces.asked_to_stop)
+        self._before = {}  # design -> {step: its shape before the Undo, Redo or Cancel that is going on}
 
-    def goes_on(self, doc):
-        """A recompute has ended (the pieces of one, when a person stopped it). True: steps wait for what is noted."""
+    def goes_on(self, doc, pieces=False):
+        """A recompute has ended (`pieces`: those of one, which a person can have stopped, or typed the next value in
+        between). True: steps wait for what is noted."""
         name = doc.Name
-        stopped = name not in self.waiting and in_pieces.stopped(doc)
-        if not stopped and name not in self.waiting:
+        if not (pieces or name in self.waiting or in_pieces.asked_to_stop(doc)):
             return False
-        left = in_pieces.waiting(doc)
+        failed_steps.recomputed(doc)  # (which steps failed just now: timeline_ops' observer hears of it after this one)
+        left, stop = in_pieces.waiting(doc), in_pieces.asked_to_stop(doc)
+        if not stop:  # (what waits for the OK of a dialog is _wait_for_ok's)
+            left = set(left) - _wait_for_ok(doc)
         if not left:
             self.waiting.discard(name)
             return False
         self.waiting.add(name)
-        if stopped:
+        if stop and stop != self._last.get(name):
             self._as_now(doc, left)
         return True
 
@@ -1929,22 +1957,44 @@ class _Stopped:
         """What is noted now holds again whenever the design is as it is now."""
         name, noted = doc.Name, self._noted(doc.Name)
         steps = {key[1] for key in noted[0]}.union(in_pieces.waiting(doc) if left is None else left)
-        shapes = {step: getattr(doc.getObject(step), "Shape", None) for step in steps}
+        shapes = {o.Name: o.Shape for o in doc.Objects if hasattr(o, "Shape")}
         self.waiting.add(name)
-        self._at[name] = self._at.get(name, [])[1 - self.MOST :] + [(noted, shapes)]
+        self._last[name] = in_pieces.asked_to_stop(doc)
+        self._at[name] = self._at.get(name, [])[1 - self.MOST :] + [(noted, steps, shapes)]
+
+    def shape_changes(self, obj):
+        """The shape of `obj` is about to change."""
+        name = obj.Document.Name
+        if (name in self._at or name in self.waiting) and obj.Document.Transacting and not curves.is_sketch(obj):
+            self._before.setdefault(name, {}).setdefault(obj.Name, obj.Shape)
+
+    def put_back(self, name):
+        """{step: its shape before} of those an Undo, a Redo or a Cancel gave another one just now."""
+        return self._before.pop(name, {})
 
     def taken_back(self, doc):
         """A dialog was cancelled, or Undo, or Redo."""
-        name = doc.Name
-        if name not in self._at:
+        name, before = doc.Name, self.put_back(doc.Name)
+        if name not in self._at and name not in self.waiting:
             return
         try:
-            noted = next((n for n, shapes in reversed(self._at[name]) if self._is_as_then(doc, shapes)), None)
-            if noted is not None:
-                self.waiting.add(name)
-            else:
+            for noted, steps, shapes in reversed(self._at.get(name, [])):
+                if self._is_as_then(doc, steps.union(before), shapes):
+                    self._note(name, noted)
+                    self.waiting.add(name)
+                    return
+            wait = set(in_pieces.waiting(doc)).difference(before)
+            under = _under(doc, wait) if before else set()
+            if under.isdisjoint(before):
+                self._note(name, ({}, {}, set(), set(), set(), set()))
                 self.waiting.discard(name)
-            self._note(name, noted or ({}, {}, set(), set(), set(), set()))
+                return
+            for step in under.intersection(before):
+                obj = doc.getObject(step)
+                self.keeper._numbered_now(obj, _numbering(before[step]))
+                if pattern_copies.repeats(obj):
+                    self.keeper._patterned.add(name)
+            self.waiting.add(name)
         except Exception as exc:
             log("the picks after a stop: %s" % exc)
 
@@ -1959,6 +2009,8 @@ class _Stopped:
     def forget(self, name):
         self.waiting.discard(name)
         self._at.pop(name, None)
+        self._last.pop(name, None)
+        self.put_back(name)
 
     def saving(self, doc):
         import json
@@ -2007,8 +2059,9 @@ class _Stopped:
         keeper._patterned = keeper._patterned - {name} | patterned
 
     @staticmethod
-    def _is_as_then(doc, shapes):
-        for name, then in shapes.items():
+    def _is_as_then(doc, steps, shapes):
+        for name in steps:
+            then = shapes.get(name)
             now = getattr(doc.getObject(name), "Shape", None)
             if (now is None) != (then is None):
                 return False
@@ -2016,6 +2069,17 @@ class _Stopped:
             if now is not None and not (now.isPartner(then) and now.Placement.isSame(then.Placement, 1e-9)):
                 return False
         return True
+
+
+def _under(doc, names):
+    """The names of all that these steps are made from."""
+    found, left = set(), [doc.getObject(name) for name in names]
+    while left:
+        for obj in left.pop().OutList:
+            if obj.Name not in found and obj.Document.Name == doc.Name:
+                found.add(obj.Name)
+                left.append(obj)
+    return found
 
 
 def _unnamed(keys):
@@ -2032,7 +2096,8 @@ def one_recompute(doc):
     ones before it by what was noted while these were computed (that their edges were numbered anew, which picks were
     given another name); all of it was forgotten at the end of a piece, and a chamfer computed in the next piece went to
     another edge without a word. Nested blocks: the outer one counts. It ends however the block is left; when a person
-    stopped it, what was noted stays for the steps that wait (_Stopped)."""
+    stopped it, or the next value came before all steps were computed (a preview in turns, rest_in_turns.py), what was
+    noted stays for the steps that wait (_Stopped)."""
     name = doc.Name
     if name in _ONE:
         yield
@@ -2042,7 +2107,7 @@ def one_recompute(doc):
         yield
     finally:
         if _ONE.pop(name, False) and _keeper["observer"] is not None and name in App.listDocuments():
-            _keeper["observer"].slotRecomputedDocument(doc)
+            _keeper["observer"].recomputed(doc, pieces=True)
 
 
 _keeper = {"observer": None}

@@ -88,7 +88,7 @@ def alone(doc, step):
 
 def ahead(doc, whole=None, lead=None):
     """What hangs on the steps computed last (`lead`: the dialog's own among them): a generator, a piece at each step of
-    it. A step that fails ends it: the recompute after it goes on from there."""
+    it. What stands on a step that fails is left to the recompute after it."""
     names = waiting(doc)
     if whole is not None:
         whole.rest(doc, names, lead)

@@ -1344,6 +1344,18 @@ def after_cancel(doc):
     return done
 
 
+def wait_again(doc, red, waited):
+    """An operation was taken back that began with steps that waited since a Stop, `waited`, and with `red` in error:
+    these wait again. FreeCAD puts the shapes back and not who failed: a step that did in the operation, or works
+    since, is computed by itself, but one that waits (that comes with the next recompute)."""
+    from . import in_pieces
+
+    in_pieces.stop(doc)
+    for name in _errors_right(doc, (in_pieces.in_error(doc) ^ red) - waited, red):
+        for user in doc.getObject(name).InList:
+            user.touch()  # (it came out as another shape: what stands on it waits too)
+
+
 def settle_without_rebuild(doc, sketch=None):
     """After an Undo / Redo: True (and the touched marks cleared) when every shape FreeCAD
     put back is already the right one, so no recompute is needed; False to recompute.
