@@ -1774,7 +1774,7 @@ class Keeper:
         self.recomputed(doc)
 
     def recomputed(self, doc, passed=False, pieces=False):
-        """`passed`: the steps behind one in error are computed too. `pieces`: it went in pieces, maybe not to its end."""
+        """`passed`: the steps behind one in error are computed too. `pieces`: it went in pieces, maybe not to the end."""
         if self._hushed:
             self._speak(doc.Name)
         if doc.Name in _ONE:
@@ -1793,8 +1793,10 @@ class Keeper:
                 self._all_computed(doc.Name)
             for name, prop in [key[1:] for key in self._renamed if key[0] == doc.Name]:
                 obj = doc.getObject(name)
-                if obj is not None and ("Invalid" in obj.State or name in wait) and watched(obj):
-                    # (it failed, or waits: nothing else notes the new names)
+                if obj is None or not watched(obj, also_off=True):
+                    continue
+                if "Invalid" in obj.State or name in wait or _off(obj):
+                    # (it failed, waits or is suppressed: nothing else notes the new names)
                     _call_as_now(obj, prop, curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS)
             self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}

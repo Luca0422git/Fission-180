@@ -710,6 +710,24 @@ def _stopped_again(first):
     return then
 
 
+def off_and_on(step):
+    """The step is suppressed while the block changes twice, and comes back. (FreeCAD followed its edge by name after
+    the first, nothing noted that, and after the second it was another one.)"""
+
+    def compute(doc):
+        from fission180 import timeline_ops
+
+        doc.recompute()
+        timeline_ops.suppress(doc, step)
+        for corners in ([V(0, 0, 0), V(45, 0, 0), V(45, 38, 0), V(0, 38, 0)],
+                        [*NOTCHED, V(45, 0, 0), V(45, 36, 0), V(0, 36, 0)]):  # fmt: skip
+            doc.getObject("Block").Corners = corners
+            timeline_ops.recompute(doc)
+        timeline_ops.unsuppress(doc, step)
+
+    return compute
+
+
 def _all_undone(doc):
     """...and what comes after it is another change, of a design that was built."""
     _built_and_undone(doc)
@@ -755,6 +773,7 @@ def main():
         ("stopped, built, Undo", stopped(_built_and_undone), 3.0),
         ("stopped, built, Undo, Redo", stopped(_all_undone, whole=True), 3.0),
         ("stopped twice, built, Undo", stopped(_stopped_twice_built_and_undone), 3.0),
+        *(("the %s off and on" % step, off_and_on(step), 3.0) for step in ("Chamfer", "Fillet")),
         ("stopped, saved, opened", stopped(_saved_and_opened), 3.0),
         ("stopped, saved, opened, built, saved", stopped(_built_and_saved, whole=True), 3.0),
     ):
