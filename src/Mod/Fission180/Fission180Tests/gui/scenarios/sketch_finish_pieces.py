@@ -23,7 +23,7 @@ from fission180 import piecewise
 from Fission180Tests.gui import harness as h
 from Fission180Tests.headless.finish_pieces_check import differ, state
 from Fission180Tests.headless.look_cost_check import _stacked
-from PySide6 import QtCore, QtTest, QtWidgets
+from PySide6 import QtCore, QtGui, QtTest, QtWidgets
 
 s = {}
 NONE = QtCore.Qt.NoModifier
@@ -109,6 +109,18 @@ class Got(QtCore.QObject):
         self.count += 1
 
 
+class Asked(QtCore.QObject):
+    """How often Qt asked for the timers that wait (those "at once" come again in every turn of its loop)."""
+
+    def __init__(self):
+        super().__init__()
+        self.count = 0
+
+    def eventFilter(self, obj, event):
+        self.count += event.type() == QtCore.QEvent.Timer and not isinstance(obj, (QtWidgets.QWidget, QtGui.QWindow))
+        return False
+
+
 @piecewise.in_pieces
 def long_step(got):
     """How many of the things that came in the middle of it were taken in the middle of it."""
@@ -141,6 +153,7 @@ def finish(end=None, few=None):
             "todo": todo}  # fmt: skip
     s.update(seen=seen, at_once=[], going=in_pieces.going)
     kept = in_pieces.FIRST, in_pieces.PIECE_S, in_pieces.FEWEST, in_pieces_ui.SHOW_MS, design_save.write_copy
+    asked = seen["asked"] = Asked()
     links = [
         (timer, timer.timeout.connect(lambda n=name: seen["fired"].append((n, in_pieces.going()))))
         for name, timer in timers().items()
@@ -153,10 +166,16 @@ def finish(end=None, few=None):
 
     def between(window, done, total):
         dialog = window.dialog
+        if seen["shown"]:
+            seen["most asked"] = max(asked.count, seen.get("most asked", 0))
+        else:  # (now: Qt asks the filter that came last first, and the job's own keeps the timers to itself)
+            QtWidgets.QApplication.instance().installEventFilter(asked)
         seen["shown"].append(dialog.isVisible())
         seen["drawn"] += h.gl_widget().updatesEnabled()
         seen["words"].append(dialog.labelText())
         seen["dialogs"] += Gui.ActiveDocument.getInEdit() is None or Gui.ActiveDocument.getInEdit().Object != sketch
+        QtCore.QTimer.singleShot(0, lambda: None)
+        asked.count = 0
         if not done or "ended" in seen:
             return
         if todo:
@@ -177,6 +196,7 @@ def finish(end=None, few=None):
         h.ribbon("Finish Sketch")
         seen["at the end"] = len(watch.computed)
     finally:
+        QtWidgets.QApplication.instance().removeEventFilter(asked)
         App.removeDocumentObserver(watch)
         in_pieces_ui.ON_SAFE_POINT = None
         in_pieces.FIRST, in_pieces.PIECE_S, in_pieces.FEWEST, in_pieces_ui.SHOW_MS, design_save.write_copy = kept
@@ -311,6 +331,8 @@ def p1():
     nothing_got_in("P1")
     now, taken = state(design()), s["seen"]["steps"].taken
     h.check("P1: the window lives in the middle of a long step", taken == [3], taken)
+    most = s["seen"]["most asked"]
+    h.check("P1: a look at the window is short, whatever waits", most < 500, most)  # (thousands before)
     h.check("P1: the design of the change in one go", now == s["whole"], differ(s["whole"], now))
     h.check("P1: its Undo list", list(design().UndoNames) == s["names"], (s["names"], list(design().UndoNames)))
 

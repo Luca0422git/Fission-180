@@ -8,8 +8,8 @@ is computed. False: the person pressed Stop or Esc: the change stays, and what w
 (in_pieces.stopped). The caller must not have it computed by the way then. What waits is told here. Ctrl+Z stops it as
 well, and does its usual work once the caller is done: it takes back the change.
 
-It can end only between two pieces, but the window is looked at in the middle of a long step too, where the step says
-that it may (piecewise.py). Only one long call of the kernel keeps it waiting.
+It can end only between two pieces, but the window is looked at after a step in the middle of one too, and in the middle
+of a long step where the step says that it may (piecewise.py). Only one long call of the kernel keeps it waiting.
 
 Nothing else may work on the design meanwhile, which is half old and half new: the small window (after SHOW_MS)
 keeps clicks and keys back, and every timer waits, up to the end of the last recompute (an analysis in it shows a window
@@ -25,6 +25,7 @@ points of its own (ai/compute.py)."""
 import contextlib
 import functools
 import time
+import types
 
 import FreeCAD as App
 
@@ -55,8 +56,8 @@ def recompute(doc, words, first=None, stopped=None):
     from . import picks
 
     undo = []
-    with in_pieces.run(), picks.one_recompute(doc), _without_its_bar(), _held():
-        whole = _with_window(doc, names, words, lambda: undo.append(True), first)
+    with in_pieces.run(), picks.one_recompute(doc), _without_its_bar(), _held() as hold:
+        whole = _with_window(doc, names, words, lambda: undo.append(True), first, hold)
         if whole:
             doc.recompute()
         else:
@@ -123,7 +124,7 @@ def _undo():
 @contextlib.contextmanager
 def _held():
     if not App.GuiUp:
-        yield
+        yield None
         return
     import FreeCADGui as Gui
 
@@ -136,14 +137,14 @@ def _held():
     if drawn:  # (it was drawn again after each piece, half old and half new: most of what a piece cost by itself)
         views.setUpdatesEnabled(False)
     try:
-        yield
+        yield hold
     finally:
         if drawn:
             views.setUpdatesEnabled(True)
         app.removeEventFilter(hold)
 
 
-def _with_window(doc, names, words, undo, first=None):
+def _with_window(doc, names, words, undo, first, hold):
     """`first` and the steps `names`, computed with the window of a long job. False when the person stopped it; undo()
     was called before when it was Ctrl+Z."""
     from .compat import QtWidgets
@@ -156,11 +157,11 @@ def _with_window(doc, names, words, undo, first=None):
     seen = [0.0, 0.0]
 
     def look():
-        window.pump()
+        window.pump(hold.more)
         seen[:] = time.thread_time(), time.monotonic()
 
-    def between():
-        """In the middle of a step: Stop is taken now, and holds when the piece is through."""
+    def between(_obj=None):
+        """In the middle of a piece or a step: Stop is taken now, and holds when the piece is through."""
         if in_pieces.share(time.thread_time() - seen[0], time.monotonic() - seen[1]) >= LOOK:
             look()
 
@@ -172,6 +173,8 @@ def _with_window(doc, names, words, undo, first=None):
             ON_SAFE_POINT(window, done, total)
         return not window.cancelled()
 
+    steps = types.SimpleNamespace(slotRecomputedObject=between)  # (a document observer)
+    App.addDocumentObserver(steps)
     piecewise.BETWEEN.append(between)
     try:
         if first is not None and not _before(first, lambda: safe(0, len(names))):
@@ -179,6 +182,7 @@ def _with_window(doc, names, words, undo, first=None):
         return in_pieces.ahead(doc, names, safe)
     finally:
         piecewise.BETWEEN.remove(between)
+        App.removeDocumentObserver(steps)
         window.close()
 
 
@@ -208,10 +212,19 @@ def _hold_class():
             super().__init__()
             self.timer = QtCore.QEvent.Timer
             self.level = QtCore.QThread.currentThread().loopLevel()
+            self.others = 0  # events that were not held back
+
+        def more(self):
+            """Something but a held timer came since it was asked last (one of 0 ms comes in every turn)."""
+            others, self.others = self.others, 0
+            return others > 0
 
         def eventFilter(self, obj, event):
             try:
-                if event.type() != self.timer or isinstance(obj, (QtWidgets.QWidget, QtGui.QWindow)):
+                if event.type() != self.timer:
+                    self.others += 1
+                    return False
+                if isinstance(obj, (QtWidgets.QWidget, QtGui.QWindow)):
                     return False
                 asked = QtWidgets.QApplication.activeModalWidget()
                 if asked is not None and not any(window.dialog is asked for window in progress_window._UP):
