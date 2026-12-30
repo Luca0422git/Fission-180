@@ -118,6 +118,9 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **Threads, coils and grooves round a rod**, and holes across one, no longer come out as a damaged part: a wrong volume, or a next step that fails, without
   a word about it. This was in every version since Beta 6. If you have such a design, run Compute All once: the part becomes right.
+- **Cutting into a loft or a sweep with a closed outline**, or adding to it, no longer fails with "Removing splitter failed" when its wall lies in
+  pieces, no longer comes out as a damaged part, and the next cut is no longer lost without a word.
+- **Sheet metal corners cut at 45 degrees** no longer count as faulty when they are joined with something else.
 - **Joining two pieces of the same round part** no longer loses one of them without a word.
 - **A design brought back after a crash** stays marked as not saved until you save it. In a design where a step's link to a sketch area had to be found
   again, Fission took it for saved: closing it asked nothing, and deleted the safety copy too.
