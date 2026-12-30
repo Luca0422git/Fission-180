@@ -304,12 +304,16 @@ def compute(shapes, axis, place, tolerance=TOLERANCE, flip=False):
 
 
 # -- the helper -----------------------------------------------------------------------------------
+DRAWN_AT = "Fission180DrawnAt"  # hidden: how far from its right place an older program drew the outline
+
+
 class SpunProfile:
     """FeaturePython proxy (saved as "fission180.sketch_spun.SpunProfile": keep it)."""
 
     def __init__(self, obj):
         obj.Proxy = self
         self.setup(obj)
+        _note_drawn(obj, App.Placement())
 
     def setup(self, obj):
         for kind, name, doc, value in (
@@ -326,7 +330,11 @@ class SpunProfile:
                     setattr(obj, name, value)
 
     def onDocumentRestored(self, obj):
+        from . import sketch_places
+
         self.setup(obj)
+        if DRAWN_AT not in obj.PropertiesList:
+            self.saved_in = sketch_places._standing(sketch_places.parent(obj))
 
     def dumps(self):
         return None
@@ -361,6 +369,10 @@ class SpunProfile:
             raise ValueError("Spun Profile: %s." % exc)
         # (the geometry itself: FreeCAD drops the place of a shape that is set while a step is computed)
         made.transformShape(home.inverse().toMatrix(), True)
+        if DRAWN_AT not in obj.PropertiesList:
+            _note_drawn(obj, _older_place(obj.Shape, made, getattr(self, "saved_in", None)))
+        if not getattr(obj, DRAWN_AT).isIdentity():
+            made.transformShape(getattr(obj, DRAWN_AT).toMatrix(), True)
         obj.Shape = made
         curves.remember(obj, ("Axis",))
         taken = sum(
@@ -373,6 +385,46 @@ class SpunProfile:
                 "Delete the profile's curves and make it again to have them all."
                 % (len(made.Faces), taken)
             )
+
+
+def _note_drawn(obj, place):
+    obj.addProperty("App::PropertyPlacement", DRAWN_AT, "Fission180", "Where an older version drew it", 4 | 8 | 16)
+    if not place.isIdentity():
+        setattr(obj, DRAWN_AT, place)
+        log("%s: drawn too far off by an earlier version, and left there (make it again to put it right)" % obj.Label)
+
+
+def _older_place(was, right, home):
+    """Until 2026-12-30 an outline stood in its body where it stands in the design: too far by the body's place, in a
+    body that was moved. In a design saved so it stays there, for what was made on it since (a Fillet, a Hole). Returns
+    that place (none: it was right). `was` is the outline as it was saved, `right` as it is now, `home` where the body
+    stood when the design was opened. The place is how the one lies to the other; when something before it was changed
+    first, so that they differ in form too, it is the body's when `was` is nearer to that."""
+    if was.isNull() or not was.Vertexes:
+        return App.Placement()
+    a, b = ([v.Point for v in shape.Vertexes] for shape in (right, was))
+    if len(a) == len(b) > 2:
+        aside = max(range(len(a)), key=lambda n: (a[1] - a[0]).cross(a[n] - a[0]).Length)
+        place = _frame(b, aside).multiply(_frame(a, aside).inverse())
+        if all((place.multVec(p) - q).Length < 1e-4 for p, q in zip(a, b)):
+            return App.Placement() if place.isIdentity(1e-6) else place
+    if home is None or home.isIdentity():
+        return App.Placement()
+    far = right.copy()
+    far.transformShape(home.toMatrix(), True)
+    return home if _apart(was, far) < _apart(was, right) else App.Placement()
+
+
+def _frame(points, aside):
+    """The place told by the first two of `points` and one that is not in line with them."""
+    along = points[1] - points[0]
+    return App.Placement(points[0], App.Rotation(along, App.Vector(), along.cross(points[aside] - points[0]), "ZXY"))
+
+
+def _apart(one, other):
+    """How far the ends of two shapes' boxes are from each other."""
+    a, b = one.BoundBox, other.BoundBox
+    return max(abs(getattr(a, end) - getattr(b, end)) for end in ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax"))
 
 
 def preview(sketch, parts, axis, tolerance=TOLERANCE, flip=False):
