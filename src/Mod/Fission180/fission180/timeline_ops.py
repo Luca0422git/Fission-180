@@ -1652,12 +1652,6 @@ def problem(obj, broken_before=None):
         except Exception:
             text = ""
         return "error", _repeats_failed(obj) or _more_in_profile(obj) or _friendly(obj, text)
-    if obj.TypeId == "PartDesign::Thickness":
-        from . import shell_rescue
-
-        broken = shell_rescue.went_wrong(obj)
-        if broken:
-            return "error", broken
     note = getattr(obj, WARNING, "")
     if not note and getattr(obj, "ToolBodies", None):
         from . import stray_tools

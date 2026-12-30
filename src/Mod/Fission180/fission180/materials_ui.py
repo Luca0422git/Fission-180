@@ -13,13 +13,12 @@ material.py / appearance.py.
 """
 
 import json
-import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import appearance, bodies, commands, doc_epoch, log, material, ui_icon, ui_icon_path, warn
-from . import transactions, turns
+from . import transactions
 from .browser_core import tree_items
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -611,36 +610,11 @@ def _restore(name):
         if getattr(doc, "Restoring", False) or doc_epoch.opening():
             QtCore.QTimer.singleShot(300, lambda: _restore(name))
             return
-        _restore_some(name, [b.Name for b in bodies.list_bodies(doc) if getattr(b, material.USER_PROP, "")])
-    except Exception as exc:
-        warn("materials: %s" % exc)
-
-
-WAIT_MS = 1500  # until a dialog that is open is looked at again
-PIECE_S = 0.03  # so long in one turn; a material that is made takes a fifth of a second
-
-
-def _restore_some(name, waiting):
-    """The bodies `waiting` (their names) get their own materials again, a few in each turn. (All of them made
-    in one go held the window a second, a moment after a big design was opened.)"""
-    try:
-        doc = App.listDocuments().get(name)
-        if doc is None or not waiting:
-            return
-        if doc.HasPendingTransaction:  # (what is changed now goes with a Cancel, or is a step to undo)
-            QtCore.QTimer.singleShot(WAIT_MS, lambda: _restore_some(name, waiting))
+        if not any(getattr(b, material.USER_PROP, "") for b in bodies.list_bodies(doc)):
             return
         gdoc = Gui.getDocument(name)
         was = bool(gdoc.Modified) if gdoc is not None else False
-        fixed, end = [], time.monotonic() + PIECE_S
-        while waiting:
-            body = doc.getObject(waiting.pop(0))
-            if body is not None:
-                fixed += material.restore_user_materials(doc, [body])
-            if time.monotonic() >= end:
-                break
-        if waiting:
-            turns.soon(lambda: _restore_some(name, waiting), key=("materials", name), doc=name)
+        fixed = material.restore_user_materials(doc)
         if fixed:
             if gdoc is not None and not was:
                 gdoc.Modified = False  # the design is as it was saved

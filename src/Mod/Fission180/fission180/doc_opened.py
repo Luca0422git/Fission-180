@@ -119,7 +119,7 @@ def _compute_what_waits(doc):
             return
     import FreeCADGui as Gui
 
-    from . import failed_steps, timeline_ops
+    from . import timeline_ops
 
     if Gui.Control.activeDialog():
         return
@@ -134,7 +134,6 @@ def _compute_what_waits(doc):
         waiting = left
     if not modified:
         gui_doc.Modified = False  # (nothing in it was changed)
-        failed_steps.remember(doc)
 
 
 def _picture(doc):

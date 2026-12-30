@@ -6,7 +6,6 @@ step is, the size a standard hole really got: step_words.py). Each was a wrong p
 cannot be worked out is left out."""
 
 import math
-import types
 
 import FreeCAD as App
 
@@ -115,7 +114,7 @@ def _overlap_words(feature, o):
     )
 
 
-_ENDS = {}  # (a cut's own shape, the part before it) -> its End, as the design was looked at last
+_ENDS = {}  # (a cut's own shape, the part before it) -> through()'s number for them
 BESIDE = -1
 
 
@@ -142,59 +141,20 @@ def own_value_words(doc, names):
     return "".join(" Look: " + one for one in said[:3])
 
 
-class End:
-    """How a cut or hole ends in the part there is before it. The shapes are held as they are now; `number` is worked
-    out when it is asked for, once."""
-
-    def __init__(self, key, cut, base):
-        self.key = key
-        self._now = cut.AddSubShape, App.Placement(cut.Placement), base.Shape, cut.Shape, _axis(cut)
-        self._number = ()
-
-    @property
-    def number(self):
-        """How many points of its ends lie inside the material there is before it (0: it goes all the way through;
-        BESIDE: it cuts nothing); None when it cannot be told."""
-        if self._number == ():
-            try:
-                self._number = self._count()
-            except Exception:
-                self._number = None
-            self._now = None
-        return self._number
-
-    def _count(self):
-        from .. import inside_solid, pattern
-
-        shape, place, solid, after, axis = self._now
-        # (its own shape is in the step's frame: a part begun on Front has it turned)
-        tool = pattern.add_sub_shape(types.SimpleNamespace(AddSubShape=shape, Placement=place))
-        # (kept per solid: what a cut leaves is what the next one of the body cuts)
-        if _volume(solid) - _volume(after) <= 1e-6 * tool.Volume:
-            return BESIDE
-        box, within, count = solid.BoundBox, inside_solid.Inside(solid), 0
-        for face in tool.Faces:
-            if face.Surface.TypeId != "Part::GeomPlane":
-                continue
-            for point, normal in _inside(face):
-                if abs(abs(normal.dot(axis)) - 1) > 1e-6:
-                    break
-                beyond = point + normal * STEP
-                count += box.isInside(beyond) and within.holds(beyond, 1e-6, False)
-        return count
-
-
 def through(doc):
-    """{name of a cut or hole: its End}. Nothing is measured here: only an End that a change left another than it was is
-    asked how it ends, then and now (_changed). In a design of many bodies the first edit had to measure them all, for
-    seconds, and most of them twice for nothing (2026-12-30)."""
+    """{name of a cut or hole: how many points of its ends lie inside the material there is
+    before it (0: it goes all the way through; BESIDE: it cuts nothing)}. A cut the last change
+    did not touch is not asked again (_ENDS, as the design is now): asking all of them before and
+    after each edit was a third of an edit's time in a case of 13 cuts (2026-12-22)."""
     global _ENDS
-    from .. import shape_id
+    from .. import pattern, shape_id
 
     out, known, _ENDS = {}, _ENDS, {}
     try:
         cuts = [o for o in doc.Objects if o.TypeId in ("PartDesign::Pocket", "PartDesign::Hole")]
-        for cut in cuts[-MAX_CUTS:]:
+        cuts = cuts[-MAX_CUTS:]
+        for k, cut in enumerate(cuts):
+            progress.look("looking at the cuts", k, len(cuts))
             try:
                 base = getattr(cut, "BaseFeature", None)
                 tool = getattr(cut, "AddSubShape", None)
@@ -206,22 +166,30 @@ def through(doc):
                 place = cut.Placement
                 where = tuple(round(v, 9) for v in (*place.Base, *place.Rotation.Q))
                 key = (shape_id.of(tool), where, shape_id.of(solid))
-                out[cut.Name] = _ENDS[key] = known.get(key) or End(key, cut, base)
+                if key in known:
+                    out[cut.Name] = _ENDS[key] = known[key]
+                    continue
+                box = solid.BoundBox
+                # (its own shape is in the step's frame: a part begun on Front has it turned)
+                tool = pattern.add_sub_shape(cut)
+                axis = _axis(cut)
+                inside = 0
+                for face in tool.Faces:
+                    if face.Surface.TypeId != "Part::GeomPlane":
+                        continue
+                    for point, normal in _inside(face):
+                        if abs(abs(normal.dot(axis)) - 1) > 1e-6:
+                            break
+                        beyond = point + normal * STEP
+                        inside += box.isInside(beyond) and solid.isInside(beyond, 1e-6, False)
+                # (kept per solid: what a cut leaves is what the next one of the body cuts)
+                if _volume(solid) - _volume(cut.Shape) <= 1e-6 * tool.Volume:
+                    inside = BESIDE
+                out[cut.Name] = _ENDS[key] = inside
             except Exception:
                 continue
     except Exception:
         pass
-    return out
-
-
-def _changed(doc, before):
-    """[(name, how it ended, how it ends now)] of the cuts of `before` that end otherwise now."""
-    now, out = through(doc), []
-    asked = [(name, was, now[name]) for name, was in before.items() if name in now and now[name].key != was.key]
-    for k, (name, was, ends) in enumerate(asked):
-        progress.look("looking at the cuts", k, len(asked))
-        if None not in (was.number, ends.number) and was.number != ends.number:
-            out.append((name, was.number, ends.number))
     return out
 
 
@@ -250,14 +218,20 @@ def now_blind(doc, before):
     """The names of the cuts and holes that went through the part before and stop inside now."""
     if not before:
         return []
-    return [name for name, was, now in _changed(doc, before) if was != BESIDE and now > was]
+    now = through(doc)
+    return [name for name, was in before.items() if was != BESIDE and now.get(name, 0) > was]
 
 
 def beside_words(doc, before):
     """ " Look: Extrude 3 cuts nothing now: all of it lies beside the material." """
     if not before:
         return ""
-    names = [doc.getObject(name).Label for name, _was, now in _changed(doc, before) if now == BESIDE]
+    now = through(doc)
+    names = [
+        doc.getObject(name).Label
+        for name, was in before.items()
+        if was != BESIDE and now.get(name) == BESIDE
+    ]
     if not names:
         return ""
     return " Look: %s cut%s nothing now: no material is left where %s." % (

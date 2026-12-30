@@ -1554,13 +1554,15 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **The unit tests on GitHub run in plain FreeCAD 1.1.4, without our core patches.** A check of something a patch does (a step's shape stays the same
   shape, #29) is red there in every run, and a run cancelled half way does not say so: `voxel_form_check` cost 7.1 a second build (2026-12-30). Such a
   check asks the running program first (`voxel_form_check.same_again()`, `core_patches_check.built()`), and a new headless check is run once in both.
-- **`Modified = False` by hand throws work away sooner or later.** Some forty places take FreeCAD's "changed" mark back, because FreeCAD sets it for
-  much that is no change. Two lost work (2026-12-30): Finish Sketch compared too little (a named view made meanwhile went without a question), and
-  "links found again, nothing to save" ran on a design just brought back after a crash, whose mark is all that keeps its recovery copy. Reading the
-  mark first and putting it back right after one's own write is safe; anything longer must compare what was written (`still_saved.py`), and in doubt
-  the mark stays. A test for it judges by the file (`saved_steps.held`, `differs`): it differs, then there is a mark.
-- **A test that saves must save as a person does.** `Std_Save` in a test is FreeCAD's own; Ctrl+S is `Fission180_Save`, which closes an open sketch, saves
-  and opens it again. A lost save "found" with the first did not exist with the second (2026-12-30).
 - **A very long QTimer has more time left than it was given.** Qt sets one of 20 s and more to the full second: right after `start(10**8)`
   `remainingTime()` says up to 500 ms more or less, by where in the second it was started. "The share that is over" was a hair below 0 then, and the
   scenario `versions_recovery_unchanged` red in every other run (2026-12-30). Compare such a share with a real margin, never with exactly 0.
+- **Run all golden models before a push that touches a module every command goes through** (`merge_faces.py`, `boolean_guard.py`, `bodies.py`):
+  `FISSION180_GOLDEN_OUT=<folder>` and `Fission180Tests.golden.runner.main()`, about ten minutes. A guard in `merge_faces.refined()` passed its own 33
+  checks and turned 0.1.0-beta.7.1's second build red after 13 minutes (2026-12-30): it refused FreeCAD's merge of two mitred bends for an edge
+  0.000002 mm off its wall, and OpenCASCADE's other merge, taken instead without a look, was a broken solid. A second choice is checked like the first.
+- **...and the headless checks of the commands that build on it** (`draft_walls_check`, `fillet_*_check`, `direct_edit_check`, `delete_heal_check`):
+  the golden models have few drafts of slots. `merge_faces`' limit of 1e-5 mm refused one that was 2.3e-5 mm off, all 734 golden models were
+  green, and the third build of 0.1.0-beta.7.1 was thrown away for it (2026-12-30).
+- **An edge that removeSplitter makes of several gets the tolerance 1e-7 mm, whatever its pieces had.** Where it lies a little further off its wall,
+  OpenCASCADE's check of booleans fails on a part with nothing wrong but that number: `edge.limitTolerance()` puts it right (`merge_faces._on_wall`).

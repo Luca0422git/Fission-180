@@ -3064,7 +3064,7 @@ class ExtrudePanel(
         self.fields["bodies"].set_text(bodies_core.count_text(len(labels)))
         elsewhere = ""
         if operation == "join" and self._way is not None:  # the picked face's body, left out for its component
-            elsewhere = extrude_bodies.left_in_component(self._source_body(), self._way.meets, self.target)
+            elsewhere = extrude_bodies.left_in_component(self._source_body(), self._meets, self.target)
         text = extrude_bodies.row_text(labels, operation, "The extrusion goes through no body.", elsewhere)
         if not labels:
             if self._hidden_left_out:  # (wave 7, fix-10) it reaches hidden bodies: say so
@@ -3081,6 +3081,13 @@ class ExtrudePanel(
         # than the names (Luca's screenshot: "Body1" once as text, then again as a tick box)
         names_only = labels and text == bodies_core.names_text(labels)
         self.bodies_names.setVisible(not (names_only and not self.bodies_checks.isHidden()))
+
+    def _meets(self, body):
+        """Does the extrusion touch the body the profile belongs to? One that starts at a face of it does."""
+        profile = self.profiles[0][0]
+        if self.options["start"] == "profile" and not extrude.is_sketch(profile) and not self._src_hidden():
+            return True
+        return self._way.meets(body)
 
     def _show_body_checks(self, show):
         """The check boxes of the bodies in the way (ticked: the extrude acts on it)."""

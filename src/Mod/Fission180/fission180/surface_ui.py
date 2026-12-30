@@ -754,14 +754,6 @@ class SurfacePanel(BodyPanel):
     def check(self, options):
         """More checks before building (subclasses; raise core.SurfaceError / NeedsPick)."""
 
-    def show_status(self):
-        super().show_status()
-        if self.waiting or self.message.text():
-            return
-        # made, and yet there is something to know (the timeline shows it in yellow): OK takes it
-        notes = [getattr(step, surface.WARNING, "") for step in self.preview_steps()]
-        self.message.setText(next(("Note: " + note for note in notes if note), ""))
-
     def preview_steps(self):
         if self.step is None or not _alive(self.step):
             return []
@@ -2196,11 +2188,6 @@ class PatchPanel(SurfacePanel):
     )
     chain_boxes = ("boundary",)
     chain_label = "Enable Chaining"
-
-    def __init__(self, doc, feature=None):
-        super().__init__(doc, feature)
-        if feature is not None and surface.from_before(feature):
-            self.changed()  # (shown closer to its inner curves at once: OK takes that with nothing else changed)
 
     def build_rows(self):
         self.box("boundary")

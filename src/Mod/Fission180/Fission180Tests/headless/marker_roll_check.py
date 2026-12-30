@@ -54,7 +54,7 @@ def _box(body, name, size, at=(0, 0, 0)):
 def _pick(part, body, element):
     from fission180 import joints
 
-    pick = joints.Pick(part, body, element)
+    pick = joints.Pick(body, part, element)
     return pick, joints.snap_candidates(pick)[0]
 
 

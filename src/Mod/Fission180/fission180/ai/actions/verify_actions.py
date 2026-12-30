@@ -20,7 +20,6 @@ from .. import bridge_core, geometry_facts, out_of_date, overlap_facts, progress
 from .. import person_units, where_words
 from ..executor import UserError, json_result
 from . import action
-from .inspect_actions import measure_ahead
 
 MAX_SNAPSHOTS = 20  # per design, oldest dropped first
 _SNAPSHOTS = {}  # document name -> {"S1": record, ...} (records of that very document only)
@@ -137,8 +136,6 @@ def body_row(body, full=True, numbers=None):
         pass
     shape, place = _placed(body)
     progress.step("measuring %s" % body.Label)
-    if shape is not None:
-        measure_ahead(body, "measuring %s" % body.Label)
     known = set(row)
     has_shape = _numbers(shape, row, place)
     if numbers is not None:

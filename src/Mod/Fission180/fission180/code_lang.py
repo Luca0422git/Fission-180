@@ -48,10 +48,6 @@ class Stopped(CodeError):
     """The person pressed Stop."""
 
 
-class Asked(Stopped):
-    """Every value the run was to learn of has been asked for (Walker's `learn`)."""
-
-
 class Limits:
     """How much a program may use."""
 
@@ -235,11 +231,10 @@ def _syntax(exc):
 class Walker:
     """One run of one program."""
 
-    def __init__(self, tree, shapes, values=None, limits=None, stop=None, told=None, design=None, learn=()):
+    def __init__(self, tree, shapes, values=None, limits=None, stop=None, told=None, design=None):
         """shapes: what makes and changes the shapes (code_shapes.Shapes). values: {param's name: the value
         it has now; a length in mm}. stop(): True to end the run. told(line): called as a shape word starts.
-        design(kind, name): a shape of the design, as (kind of shape, shape, frame), or a text: why there is none.
-        learn: names of values; the run ends as soon as the program has asked for all of them."""
+        design(kind, name): a shape of the design, as (kind of shape, shape, frame), or a text: why there is none."""
         self.tree, self.shapes = tree, shapes
         shapes.look = self.look  # (between two steps of one long word)
         self.values = dict(values or {})
@@ -254,7 +249,7 @@ class Walker:
         self.unit, self.unit_name = 1.0, "mm"
         self.unit_used = False
         self.params, self.printed, self.made = [], [], []
-        self.unused, self.learn = set(self.values), set(learn)
+        self.unused = set(self.values)
 
     # -- the run ----------------------------------------------------------------------------------------
     def run(self):
@@ -1104,8 +1099,6 @@ class Walker:
                 one == now if kind == "text" else abs(one - now) < 1e-9 for one in choices):
             now = start
         self.params.append(Param(name, kind, unit, start, now, ends[0], ends[1], choices, note[:300], self.line))
-        if self.learn and self.learn <= {one.name for one in self.params}:
-            raise Asked("The values are known.")
         if kind == "length":
             self.unit_used = True
             now = now / self.unit

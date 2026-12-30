@@ -85,7 +85,6 @@ def _sound_inputs(_measure):
     """Whether the bodies of a boolean are sound takes long on big ones, and says something only about an answer that
     is not sound, or none: a right answer is given without asking it."""
     from fission180 import boolean_guard, form_brep, shape_checks
-    from fission180.piecewise import in_pieces
     from Fission180Tests.headless import form_solid_search
 
     _edits, cage = form_solid_search.case(97)
@@ -103,9 +102,7 @@ def _sound_inputs(_measure):
         """The ways gone through when no answer is a sound one: (fuzzy value, one at a time, was the tool moved)."""
         ways, do = [], boolean_guard._do
 
-        @in_pieces
         def noted(base, tools, operation, fuzzy=0.0, one_by_one=False):
-            yield
             ways.append((fuzzy, one_by_one, not tools[0].isSame(box)))
             return do(base, tools, operation, fuzzy, one_by_one)
 

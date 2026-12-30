@@ -364,12 +364,7 @@ class Way:
 
     def meets(self, body):
         """The solid goes through `body` or touches it, whichever component it is in."""
-        for met in self.near:
-            if met.body is body:
-                if met.touches is None and self._asked(lambda met: _face_contact(met.shape, self.tool), met):
-                    return True  # (a face of it was picked: seen without a boolean)
-                return self._asked(self.touches, met)
-        return False
+        return any(self._asked(self.touches, met) for met in self.near if met.body is body)
 
     def along(self, met):
         """Met along a curve only (asked of a body the solid does not touch)."""

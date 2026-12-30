@@ -8,8 +8,7 @@ or something it is built on changed (FreeCAD marks it then), after a Cancel that
 Compute All. Once more when the design was saved and opened again, where it could come out otherwise: in another
 version of the program, after a change that was not computed before the design was saved, or for a step that is a
 Python program (it may read more than the design holds). Any other one would fail for the same reason after the
-same work, at every opening, so the file says that it was tried (_stays_as_it_is). A design that is opened and not
-saved says it for another version for ever: this computer keeps in mind what came out at its first opening (remember).
+same work, at every opening, so the file says that it was tried (_stays_as_it_is).
 
 timeline_ops.settle puts such steps to rest (rest): they stay in error ("Invalid"), red, with their
 reason. Only once something else was done in the design since the step failed, and never while a
@@ -24,10 +23,8 @@ a Redo or a Cancel puts back as it was when it had failed (stood).
 FreeCAD forgets the reasons of all steps when a recompute starts, so the last one is kept here: read
 it with why(), not getStatusString(). A saved file carries them in Document.Meta. No GUI code."""
 
-import hashlib
 import itertools
 import json
-import os
 
 import FreeCAD as App
 
@@ -346,88 +343,15 @@ def _note_of(doc, key):
         return {}
 
 
-KEPT = 40  # so many designs are kept in mind on this computer, the last ones opened
-
-
-def _mind():
-    return os.path.join(App.getUserAppDataDir(), "Fission180", "failed-steps.json")
-
-
-def _in_mind():
-    """[{"file": which one, "is": its size and time, "by": _maker(), "steps": {step: why it failed}}]"""
-    try:
-        with open(_mind(), "r", encoding="utf-8") as handle:
-            found = json.load(handle)
-        return [one for one in found if isinstance(one, dict) and isinstance(one.get("steps"), dict)]
-    except (OSError, ValueError, TypeError):
-        return []
-
-
-def _file_of(doc):
-    """{"file", "is", "by"} of the file `doc` was read from. None without one, and where the design is not what the
-    file holds (a recovered one has the name of a file it was not read from; FreeCAD marks it as changed)."""
-    if App.GuiUp:
-        import FreeCADGui as Gui
-
-        gui_doc = Gui.getDocument(doc.Name)
-        if gui_doc is None or gui_doc.Modified:
-            return None
-    try:
-        found = os.stat(doc.FileName)
-    except (OSError, ValueError):
-        return None
-    name = hashlib.sha256(os.path.abspath(doc.FileName).encode("utf-8", "surrogatepass")).hexdigest()
-    return {"file": name, "is": [found.st_size, found.st_mtime_ns], "by": _maker()}
-
-
-def _tried_here(doc):
-    """{step: why it failed} of the steps this version tried in vain on this computer, in this very file."""
-    which = _file_of(doc)
-    for one in _in_mind() if which else ():
-        if all(one.get(key) == said for key, said in which.items()):
-            return one["steps"]
-    return {}
-
-
-def remember(doc):
-    """`doc` was opened just now and what waited in it was computed, nothing else was done. The next opening of the
-    same file does not try the steps that failed: they hold the same, and would fail again."""
-    since, said = _since.get(doc.Name, {}), _reasons.get(doc.Name, {})
-    steps = {}
-    for name in since:
-        obj = doc.getObject(name)
-        if since[name] == FROM_FILE and obj is not None and at_rest(obj) and not hasattr(obj, "Proxy"):
-            steps[name] = said.get(name, "")
-    note = _note_of(doc, TRIED)
-    if not steps or note.get("by") == _maker() and set(steps) <= set(note.get("steps", ())):
-        return
-    which = _file_of(doc)
-    if which is None:
-        return
-    before = _tried_here(doc)
-    if set(steps) <= set(before):
-        return
-    from . import versions
-
-    others = [one for one in _in_mind() if one.get("file") != which["file"]]
-    kept = [dict(which, steps={**before, **steps})] + others[: KEPT - 1]
-    versions.atomic_write_text(_mind(), json.dumps(kept, sort_keys=True))
-
-
 def _stays_as_it_is(doc, waiting):
-    """{step: why it failed} of those of the steps in error `waiting` that would only fail again: this same version
-    tried them in vain with all they hold. (Where something they are built on still waits to be computed, FreeCAD
-    marks them once it was.)"""
+    """Those of the steps in error `waiting` that would only fail again: this same version tried them in vain with
+    all they hold. (Where something they are built on still waits to be computed, FreeCAD marks them once it was.)"""
     note = _note_of(doc, TRIED)
-    if note.get("by") == _maker():
-        tried_ = dict.fromkeys(note.get("steps", ()), "")
-    else:
-        tried_ = _tried_here(doc)
-    sure = {name: str(tried_[name] or waiting[name]) for name in waiting if name in tried_}
+    if note.get("by") != _maker():
+        return set()
+    sure = set(waiting) & set(note.get("steps", ()))
     before = _since.get(doc.Name)
-    if before is not None:  # (opened() ran before: a change takes a step out)
-        sure = {name: said for name, said in sure.items() if name in before}
-    return sure
+    return sure if before is None else sure & set(before)  # (opened() ran before: a change takes a step out)
 
 
 def opened(doc):
@@ -437,12 +361,12 @@ def opened(doc):
     waiting = {obj.Name: str(kept.get(obj.Name, "")) for obj in doc.Objects if _failed(obj)}
     if waiting:
         sure = _stays_as_it_is(doc, waiting)
-        _reasons[doc.Name] = {**waiting, **sure}
-        _resting[doc.Name] = set(sure)
+        _reasons[doc.Name] = waiting
+        _resting[doc.Name] = sure
         _since[doc.Name] = dict.fromkeys(waiting, FROM_FILE)
         for name in sure:
             doc.getObject(name).purgeTouched()
-        _wake(doc, set(waiting) - set(sure))
+        _wake(doc, set(waiting) - sure)
 
 
 def forget(doc_name):

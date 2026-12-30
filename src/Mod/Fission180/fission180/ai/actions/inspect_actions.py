@@ -88,9 +88,7 @@ def get_design(ctx, args):
     # mirror or paste the history marker stands before: they are not there at the marker)
     present = timeline_ops.bodies_at_marker(doc, bodies.present_bodies(doc))
     solid = [b for b in present if bodies.has_solid(b)]
-    for k, body in enumerate(solid):
-        progress.step("measuring the bodies", k, len(solid))
-        measure_ahead(body, "measuring the bodies", k, len(solid))
+    for body in solid:
         shape = body.Shape
         counts = geometry_facts.counts(shape)  # (wave 8: the numbers kept per shape)
         row = {
@@ -311,16 +309,17 @@ def _chosen_bodies(ctx, args):
     return timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc))
 
 
-def measure_ahead(body, what, k=None, count=None):
+def _measure_ahead(body, k, count):
     """Reads what the exact volume, area and centre of `body` need, face by face, with a safe point after each: the
     window lives and Stop works within one big body too (seconds in one go). They only add up then, to the same
-    numbers. Once for each shape of the body. `what`, k, count: as progress.step says it."""
+    numbers. Once for each shape of the body."""
     from ... import mass_exact
+    from .. import geometry_facts, progress
 
     facts = geometry_facts.shape_facts(body.Shape)
     if not facts.get("read ahead"):
         for _piece in mass_exact.read_ahead(body.Shape):
-            progress.step(what, k, count)
+            progress.step("measuring the bodies", k, count)
         facts["read ahead"] = True
 
 
@@ -344,7 +343,7 @@ def physical_properties(ctx, args):
 
         shape, place = _placed(body)
         label, rho = material.effective(body)
-        measure_ahead(body, "measuring the bodies", k, len(chosen))
+        _measure_ahead(body, k, len(chosen))
         volume = geometry_facts.volume(shape)
         counts = geometry_facts.counts(shape)
         centre = geometry_facts.centre_of_mass(shape)
@@ -414,7 +413,7 @@ def center_of_mass(ctx, args):
     for k, body in enumerate(found):
         progress.step("measuring the bodies", k, len(found))
         shapes.append(bodies.placed_shape(body))
-        measure_ahead(body, "measuring the bodies", k, len(found))
+        _measure_ahead(body, k, len(found))
         analysis.center_of_mass(shapes[-1:])  # (one at a time: what they come to is kept)
     densities = [analysis.density_of(b) for b in found]
     try:
@@ -525,7 +524,7 @@ def _cut(body, place, k, count):
     if section.misses(shape.BoundBox, place):  # (most parts of a big design: nothing to cut)
         kept, cap = 0.0, 0.0
         if (shape.BoundBox.Center - place.Base).dot(section.normal_of(place)) < 0:
-            measure_ahead(body, "cutting the bodies", k, count)
+            _measure_ahead(body, k, count)
             kept = geometry_facts.volume(own)
     else:
         kept = section.kept_volume(shape, place)

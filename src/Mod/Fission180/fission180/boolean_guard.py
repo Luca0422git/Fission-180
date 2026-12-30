@@ -38,16 +38,12 @@ aside (HAIRS). The first answer that
 passes is used (said in the log); when none does, BooleanRefused says why in plain words
 instead of a wrong body being reported as done.
 
-In pieces (piecewise.py): run.pieces(...) stops between two of these calls of OpenCASCADE, for a dialog that has the
-window to keep alive. Nothing is kept outside of it, so it may be dropped half way or run beside another one.
-
 No Qt; logs are prefixed "[Fission 180]".
 """
 
 import FreeCAD as App
 
 from . import inside_solid, shape_checks, shape_read
-from .piecewise import in_pieces
 
 OPERATIONS = ("join", "cut", "intersect")
 FINE = 1e-6  # mm: faces a rounding apart (a boss's wall 4e-6 off the round end under it, which
@@ -104,7 +100,6 @@ def _volume(shape, volumes=None):
     return sum(abs(v) for v in (_volumes(shape) if volumes is None else volumes))
 
 
-@in_pieces
 def _exact_volume(shape):
     """_volume, but right to the last digits for free-form faces too."""
     from . import mass_exact
@@ -113,18 +108,16 @@ def _exact_volume(shape):
     for solid in _solids(shape):
         plain = solid.Volume  # (an inside-out solid is not measured there: its own number)
         total += mass_exact.volume(solid) if plain > 0 else abs(plain)
-        yield
     return total
 
 
 class _Facts:
     """What the inputs hold, measured once."""
 
-    def __init__(self, base, tools, signs=None):
-        """`signs`: _volumes() of the target and of each tool, when they are known."""
+    def __init__(self, base, tools):
         self.base = base
         self.tools = list(tools)
-        self.signs = signs or [_volumes(shape) for shape in [base] + self.tools]
+        self.signs = [_volumes(base)] + [_volumes(t) for t in self.tools]
         self.vb = _volume(base, self.signs[0])
         self.vt = [_volume(t, v) for t, v in zip(self.tools, self.signs[1:])]
         self.pieces = len(_solids(base)) + sum(max(1, len(_solids(t))) for t in self.tools)
@@ -142,50 +135,29 @@ class _Facts:
                 self._formed = False
         return self._formed
 
-    @in_pieces
     def free(self):
         """A free-form body takes part, and all of them are sound: so the answer has to be sound too. (Whether big
         bodies are sound takes long: asked only once there is an answer that is not, or none.)"""
         if self._free is None:
             try:
-                free = self.formed()
-                for shape in [self.base] + self.tools:
-                    free = free and shape_checks.is_valid(shape)
-                    yield
+                self._free = self.formed() and all(map(shape_checks.is_valid, [self.base] + self.tools))
             except Exception:
-                free = False
-            self._free = free
+                self._free = False
         return self._free
 
-    @in_pieces
     def exact(self):
         """(target's volume, [the tools'], how far apart volumes may be), read exactly, once."""
         if self._exact is None:
-            vb, vt = (yield from _exact_volume.pieces(self.base)), []
-            for tool in self.tools:
-                vt.append((yield from _exact_volume.pieces(tool)))
+            vb, vt = _exact_volume(self.base), [_exact_volume(t) for t in self.tools]
             self._exact = vb, vt, max(1e-6, REL * max([vb] + vt + [sum(vt)]))
         return self._exact
 
-    @in_pieces
     def points(self):
         """[probes of the target, probes of each tool] (worked out once for every way)."""
         if self._points is None:
-            points = []
-            for shape, volumes in zip([self.base] + self.tools, self.signs):
-                points.append((yield from probes.pieces(shape, volumes=volumes)))
-            self._points = points
+            shapes = [self.base] + self.tools
+            self._points = [probes(sh, volumes=v) for sh, v in zip(shapes, self.signs)]
         return self._points
-
-
-@in_pieces
-def _measured(base, tools):
-    """_Facts(base, tools)"""
-    signs = []
-    for shape in [base] + list(tools):
-        signs.append(_volumes(shape))
-        yield
-    return _Facts(base, tools, signs)
 
 
 def _clear_path(face, faces, boxes, start, end):
@@ -236,7 +208,6 @@ def _under(solid, face, depths, faces, boxes, outward):
     return None
 
 
-@in_pieces
 def probes(shape, count=PROBES, volumes=None):
     """Up to `count` points inside `shape`'s solids, each just under the middle of one of its
     faces (faces taken evenly over the shape: the same few on a big body)."""
@@ -269,7 +240,6 @@ def probes(shape, count=PROBES, volumes=None):
             if found >= per or len(points) >= count:
                 break
             point = _under(solid, face, depths, faces, boxes, outward)
-            yield
             if point is not None:
                 points.append(point)
                 found += 1
@@ -357,21 +327,19 @@ def _rounds(points):
     return out
 
 
-@in_pieces
 def _by_points(result, facts, operation, budget=None, volumes=None):
     """What the probes say is wrong with `result` ([] when nothing). A check whose answer
     the budget does not reach is left out (taken as fine)."""
     budget = budget or _Budget()
-    points = yield from _Facts.points.pieces(facts)
+    points = facts.points()
     inputs = [facts.base] + facts.tools
-    own = yield from probes.pieces(result, max(2, PROBES // 2), volumes)
+    own = probes(result, max(2, PROBES // 2), volumes)
     wrong = []
     if operation == "join":
         lost = set()
         for i, p in _rounds(points):
             if i not in lost and _holds(result, p, budget) is False:
                 lost.add(i)
-            yield
         if lost:
             wrong.append("the join left out part of %s" % ", ".join(_what(i) for i in sorted(lost)))
         for p in own:
@@ -379,7 +347,6 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
             if None not in found and not any(found):
                 wrong.append("the join holds material none of its bodies had")
                 break
-            yield
     elif operation == "cut":
         kept = set()
         for i, p in _rounds(points[1:]):  # a tool's points in the target: gone
@@ -387,7 +354,6 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
                 continue
             if _deep_in(facts.base, p, budget) and _holds(result, p, budget):
                 kept.add(i + 1)
-            yield
         if kept:
             wrong.append(
                 "the cut left in place what %s should take away"
@@ -395,7 +361,6 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
             )
         for p in points[0]:  # the target's points outside every tool: kept; those in a tool: gone
             clear = [_holds(t, p, budget, NEAR) for t in facts.tools]
-            yield
             if None in clear:
                 continue
             if any(clear):
@@ -411,20 +376,17 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
             if _holds(facts.base, p, budget, NEAR) is False:
                 wrong.append("the cut holds material outside the target body")
                 break
-            yield
     else:
         for p in own:
             found = [_holds(b, p, budget, NEAR) for b in inputs]
             if False in found:
                 wrong.append("the intersection holds material outside one of its bodies")
                 break
-            yield
         # (an empty shell "holds" every point: with no volume nothing is held)
         # (compared with the smallest body: next to a box of 200 mm a chip of 400 mm3 was "nothing")
         empty = abs(_volume(result, volumes)) <= 1e-6 * min([facts.vb] + facts.vt)
         for p in points[0]:
             inside = [_deep_in(t, p, budget) for t in facts.tools]
-            yield
             if None in inside or not all(inside):
                 continue
             if empty or _holds(result, p, budget) is False:
@@ -443,22 +405,17 @@ def _aside(tools, hair):
     return out
 
 
-@in_pieces
 def _do(base, tools, operation, fuzzy=0.0, one_by_one=False):
     """One way of doing the boolean -> its shape (raises what OpenCASCADE raises)."""
     if operation == "intersect":
         result = base
         for tool in tools:  # the volume the base shares with every tool
-            if result is not base:
-                yield
             result = result.common(tool, fuzzy) if fuzzy else result.common(tool)
         return result
     method = "fuse" if operation == "join" else "cut"
     if one_by_one or len(tools) == 1:
         result = base
         for tool in tools:
-            if result is not base:
-                yield
             call = getattr(result, method)
             result = call(tool, fuzzy) if fuzzy else call(tool)
         return result
@@ -523,7 +480,6 @@ def _by_volume(v, vb, vt, eps, operation):
     return wrong
 
 
-@in_pieces
 def judge(result, facts, operation, pieces=True, budget=None):
     """(hard, soft) lists of what is wrong with `result`; hard: no correct boolean gives
     that; soft: suspect (tried again; kept when every way agrees)."""
@@ -531,14 +487,12 @@ def judge(result, facts, operation, pieces=True, budget=None):
     if result is None:
         return ["it gave no shape"], soft
     volumes = _volumes(result)
-    yield
     n = len(volumes)
     eps = facts.eps
     hard = _by_volume(_volume(result, volumes), facts.vb, facts.vt, eps, operation)
     if hard:  # (is it the shape, or how it was measured?)
         try:
-            exact = yield from _exact_volume.pieces(result)
-            hard = _by_volume(exact, *(yield from _Facts.exact.pieces(facts)), operation)
+            hard = _by_volume(_exact_volume(result), *facts.exact(), operation)
         except Exception as exc:
             _log("not measured exactly: %s" % exc)
     if operation == "cut":
@@ -563,18 +517,14 @@ def judge(result, facts, operation, pieces=True, budget=None):
                 if not _short_of(result, shape, tol):
                     continue
                 outside = _lost(result, shape)
-                yield
                 if outside > max(eps, REL * volume):
                     lost.append("%s (%.2f mm3 of it)" % (what, outside))
             if lost:
                 hard.append("the join left out part of %s" % ", ".join(lost))
-    if not hard and n and facts.formed():
-        sound = shape_checks.is_valid(result)
-        yield
-        if not sound and (yield from _Facts.free.pieces(facts)):
-            hard.append("the result is not a sound solid")
+    if not hard and n and facts.formed() and not shape_checks.is_valid(result) and facts.free():
+        hard.append("the result is not a sound solid")
     if not hard:
-        hard.extend((yield from _by_points.pieces(result, facts, operation, _Budget(budget or BUDGET), volumes)))
+        hard.extend(_by_points(result, facts, operation, _Budget(budget or BUDGET), volumes))
     return hard, soft
 
 
@@ -591,20 +541,17 @@ def _ways(operation, count):
     return ways
 
 
-def _all_ways(facts, operation):  # (its pieces are None)
+def _all_ways(facts, operation):
     """_ways with the tools each takes, and the ones for free-form bodies when it comes to them."""
     tools = facts.tools
     for way in _ways(operation, len(tools)):
         yield (*way, tools)
-    for _piece in _Facts.free.pieces(facts):
-        yield None
     if facts.free():
         yield "with a fuzzy value of %g mm" % COARSE, COARSE, False, tools
         for hair in HAIRS:
             yield "with a hair between (%g mm)" % hair, 0.0, False, _aside(tools, hair)
 
 
-@in_pieces
 def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET):
     """`base` combined with `tools` (operation join | cut | intersect) -> the result shape,
     checked (module doc). Raises BooleanRefused when no way gives a correct answer, or the
@@ -615,27 +562,21 @@ def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET)
         raise ValueError("Unknown operation %r." % operation)
     tools = list(tools)
     if not check:
-        return (yield from _do.pieces(base, tools, operation))
-    facts = yield from _measured.pieces(base, tools)
+        return _do(base, tools, operation)
+    facts = _Facts(base, tools)
     first = None
     first_error = None
     first_problems = None
     seen = []
-    for way in _all_ways(facts, operation):
-        if way is None:
-            yield
-            continue
-        how, fuzzy, one_by_one, some = way
+    for how, fuzzy, one_by_one, some in _all_ways(facts, operation):
         try:
-            result = yield from _do.pieces(base, some, operation, fuzzy, one_by_one)
+            result = _do(base, some, operation, fuzzy, one_by_one)
         except Exception as exc:
             if first_error is None:
                 first_error = exc
             seen.append((how, None, ["it failed: %s" % exc], []))
-            yield
             continue
-        yield
-        hard, soft = yield from judge.pieces(result, facts, operation, pieces, budget)
+        hard, soft = judge(result, facts, operation, pieces, budget)
         if not hard and not soft:
             if seen:
                 _COUNTS["retried"] += 1
@@ -653,8 +594,7 @@ def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET)
 
         try:
             result = analysis._common(base, tools[0])
-            yield
-            if not (yield from judge.pieces(result, facts, operation, pieces, budget))[0]:
+            if not judge(result, facts, operation, pieces, budget)[0]:
                 _COUNTS["retried"] += 1
                 _log("%s%s: done with a body moved a hair aside" % (operation, _of(what)))
                 return result

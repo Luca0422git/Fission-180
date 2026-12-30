@@ -34,8 +34,6 @@ from . import bodies, curves, log, warn
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
 
-WARNING = "Fission180Warning"  # (timeline_ops.WARNING: the timeline shows it in yellow)
-
 TYPE = "PartDesign::FeaturePython"
 META = "Fission180Surface"
 LINKS = ("Refs", "Refs2", "Refs3")
@@ -797,47 +795,9 @@ def _c_patch(obj, leader, o, refs):
             points.append(element_of(*ref))
         else:
             interior.extend(edges_of([ref]))
-    beside = []
-    closer = bool(bodies.load_meta(obj, META).get(CLOSER))
-    shape = g.patch(
-        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"], beside, closer
+    return g.patch(
+        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"]
     )
-    off = max(beside, default=0.0)
-    _note(obj, (PATCH_BESIDE if closer else PATCH_BEFORE) % off if off > g.MISS else "")
-    return shape
-
-
-# In a Patch step's META: made or edited since 2026-12-30, when a patch was brought closer to its inner curves
-# (surface_geom._fill). A step of a design from before has it not, and keeps the surface it was made with: what
-# was built on it was built on that one.
-CLOSER = "closer"
-
-
-def from_before(step):
-    """True for a Patch with inner curves that keeps the surface an earlier version gave it."""
-    return kind_of(step) == "patch" and bool(refs_of(step, "Refs2")) and not bodies.load_meta(step, META).get(CLOSER)
-
-
-PATCH_BEFORE = (
-    "The patch passes up to %.2f mm beside its inner curves or points. It keeps the surface it was made "
-    "with. Edit it and press OK to make it anew, closer where one smooth surface can be (then look at the "
-    "steps after it)."
-)
-
-PATCH_BESIDE = (
-    "The patch passes up to %.2f mm beside its inner curves or points: one smooth surface cannot "
-    "follow them all the way. A curve with corners, or one that leaves the boundary at a slant in a "
-    "corner of it, does that. Round the curve, or make one patch on each side of it."
-)
-
-
-def _note(obj, text):
-    """What the timeline (in yellow) and the dialog say about a step that was made all the same."""
-    if obj is None or getattr(obj, WARNING, "") == text:
-        return
-    if WARNING not in obj.PropertiesList:
-        obj.addProperty("App::PropertyString", WARNING, "Fission180", "Why it is yellow", 4 | 16)
-    setattr(obj, WARNING, text)
 
 
 def _c_ruled(obj, leader, o, refs):
@@ -1413,8 +1373,6 @@ def build(kind, refs, options, feature=None, name=None, live=None):
             if options["extent"] == "all"
             else None
         )
-    if kind == "patch":
-        extra[CLOSER] = True
     if kind == "boundary_fill":
         extra["cells"] = [list(map(float, p)) for p in options.get("cells") or []]
     _save(feature, kind, options, extra)

@@ -837,86 +837,6 @@ def deleted_step_leaves_values(doc):
     expect(rows["twice"]["expression"] == "d4 * 2", rows)
 
 
-def one_of_each(doc):
-    """A step of each kind that gives its sizes in its own way: {kind: step}."""
-    import Part
-
-    from fission180 import coil, construct, pattern, pipe, primitives
-
-    def origin(body, role):
-        return next(o for o in body.Origin.OriginFeatures if o.Name.startswith(role)), ""
-
-    def body():
-        return doc.addObject("PartDesign::Body", "Body")
-
-    steps = {}
-    for kind, sizes in (
-        ("box", {"length": 30, "width": 20, "height": 10}), ("cylinder", {"diameter": 12, "height": 25}),
-        ("sphere", {"diameter": 16}), ("torus", {"inner_diameter": 40, "torus_diameter": 6}),
-    ):
-        steps[kind] = primitives.make(kind, origin(body(), "XY_Plane"), dict(sizes, operation="new_body"))
-    steps["coil"] = coil.make(origin(body(), "XY_Plane"), {"diameter": 40})
-    doc.recompute()
-    steps["plane"] = construct.make(steps["box"].getParentGeoFeatureGroup(), "OffsetPlane",
-                                    [origin(steps["box"].getParentGeoFeatureGroup(), "XY_Plane")], {"distance": 60})
-    path = body().newObject("Sketcher::SketchObject", "Path")
-    path.addGeometry(Part.LineSegment(V(0, 0, 0), V(50, 0, 0)))
-    doc.recompute()
-    steps["pipe"] = pipe.make([(path, "Edge1")], {"section_size": 6.0, "hollow": True, "thickness": 1.0})
-    sketch = rectangle(doc)[0]
-    plate = body()
-    plate.addObject(sketch)
-    pad = steps["extrude"] = plate.newObject("PartDesign::Pad", "Pad")
-    pad.Profile, pad.Length = sketch, 10
-    doc.recompute()
-    steps["pattern"] = pattern.build("rectangular", {
-        "objects": [(pad, "")], "direction": origin(plate, "X_Axis"), "quantity": 2, "distance": 25})
-    doc.recompute()
-    return steps
-
-
-@case
-def the_same_list_as_unkept(doc):
-    """What Change Parameters keeps while it makes its list changes nothing in it: each kind of row, with a formula
-    that names a size of another kind. (A box's Length showed "Cylinder.Fission180Diameter * 2" for "d3 * 2",
-    2026-12-30.)"""
-    from fission180 import model_names, parameters
-
-    steps = one_of_each(doc)
-    model_names.keep_all(doc)
-
-    def rows():
-        return {(r["owner"], r["label"]): r for r in parameters.model_parameters(doc)}
-
-    def row(kind, label):
-        return rows()[steps[kind].Label, label]
-
-    ring = [("box", "Length"), ("cylinder", "Diameter"), ("sphere", "Diameter"), ("torus", "Inner Diameter"),
-            ("coil", "Diameter"), ("pipe", "Section Size"), ("pattern", "Distance"), ("plane", "Distance"),
-            ("extrude", "Distance")]
-    typed = {}
-    for (kind, label), (other, its) in zip(ring, ring[1:]):
-        typed[kind, label] = "%s * 2" % row(other, its)["name"]
-        parameters.set_model(doc, row(kind, label), typed[kind, label])
-        doc.recompute()
-    got = {key: row(*key)["expression"] for key in typed}
-    expect(got == typed, [(key, got[key], typed[key]) for key in typed if got[key] != typed[key]])
-
-    class Forgets(dict):
-        def get(self, _key, default=None):
-            return default
-
-    kept, listed, shown = parameters.model_parameters(doc), parameters._LISTED, parameters._shown_rows
-    parameters._LISTED = Forgets()
-    parameters._shown_rows = lambda _doc, obj: parameters._object_rows(obj, parameters.expressions_of(obj))
-    try:
-        unkept = parameters.model_parameters(doc)
-    finally:
-        parameters._LISTED, parameters._shown_rows = listed, shown
-    expect(len(kept) == len(unkept) > len(ring), (len(kept), len(unkept)))
-    expect(kept == unkept, [pair for pair in zip(kept, unkept) if pair[0] != pair[1]])
-
-
 @case
 def each_step_asked_once(doc):
     """Change Parameters reads the sizes of each step once for its list (it read all of the design three times), and
@@ -954,6 +874,38 @@ def each_step_asked_once(doc):
     doc.recompute()
     again = {(r["object"], r["label"]): r for r in parameters.model_parameters(doc)}
     expect(again["Pad", "Distance"]["expression"] == "", "the next list is read anew")
+
+
+@case
+def names_wait_for_a_dialog(doc):
+    """(2026-12-30) A design brought back in front while a dialog's undo step is open: the names its sizes had not got
+    yet were written into that step. After rendering pictures of a design with configurations there was an undo step
+    "Render" more."""
+    from fission180 import model_names, parameters
+
+    doc.UndoMode = 1
+    _sk, _w, _h, pad = solid(doc)
+    expect(not model_names.stored(pad), model_names.stored(pad))
+    doc.clearUndos()
+    opened = parameters._Opened()
+    opened.seen.add(doc.Name)  # (it has been looked through once: the step was made after that)
+    App.addDocumentObserver(opened)
+    hidden = App.newDocument("ParamsHidden", hidden=True)
+    hidden.UndoMode = 1
+    try:
+        doc.openTransaction("Render")
+        App.setActiveDocument(doc.Name)
+        App.setActiveDocument(hidden.Name)
+        hidden.openTransaction("Activate Configuration")
+        hidden.addObject("App::FeaturePython", "Row")
+        hidden.commitTransaction()
+        expect(doc.UndoCount == 0, doc.UndoNames)
+        App.closeActiveTransaction(True)  # (the dialog is closed)
+        App.setActiveDocument(doc.Name)
+        expect(model_names.stored(pad) and doc.UndoCount == 0, (model_names.stored(pad), doc.UndoNames))
+    finally:
+        App.removeDocumentObserver(opened)
+        App.closeDocument(hidden.Name)
 
 
 def main():

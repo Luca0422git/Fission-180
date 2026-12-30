@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58
-and #67), in real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
+#67 to #71 and #81), in real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
 ... stock program": two of them would end or freeze it. Which program this is, is asked without any
@@ -1311,6 +1311,66 @@ def what_is_no_shape_is_refused():
     )
 
 
+def _wound(doc, kind, rod, square=True):
+    """A thread on a rod (or cut into it): the rod of that radius, 8 long, and a section of 1 at the radius 10,
+    round it 2.5 times. A section that is a circle has its middle on the radius 10."""
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+    body.addObject(sketch)
+    if square:
+        corners = [V(10, 0, 0), V(11, 0, 0), V(11, 1, 0), V(10, 1, 0)]
+        sketch.addGeometry([Part.LineSegment(a, b) for a, b in zip(corners, corners[1:] + corners[:1])])
+    else:
+        sketch.addGeometry(Part.Circle(V(10, 1.5, 0), V(0, 0, 1), 0.5))
+    sketch.AttachmentSupport = body.Origin.OriginFeatures[4]
+    sketch.MapMode = "FlatFace"
+    cylinder = doc.addObject("PartDesign::AdditiveCylinder", "Rod")
+    body.addObject(cylinder)
+    cylinder.Radius, cylinder.Height = rod, 8
+    doc.recompute()
+    helix = doc.addObject("PartDesign::%sHelix" % kind, "Helix")
+    body.addObject(helix)
+    helix.Profile, helix.ReferenceAxis = sketch, (sketch, "V_Axis")
+    helix.Mode, helix.Pitch, helix.Turns, helix.Height = 0, 2, 2.5, 5
+    doc.recompute()
+    return helix
+
+
+def merged_round_walls():
+    """#81: a rod's wall with a thread on it was made anew as a wrong face when nothing had moved the rod: a
+    solid that was not valid, a tenth too small, and no word about it."""
+    if not built("2026/12/30 10:30"):
+        for number in range(8):
+            _print(True, "merged round walls: not tried, not in this program (%d)" % number)
+        return
+    doc = App.newDocument("CoreMerged")
+    turns, wide = 2.5, math.pi * (11.0**2 - 10.0**2)
+    for kind, rod, more in (("Additive", 10, wide * turns), ("Subtractive", 11, -wide * turns)):
+        helix = _wound(doc, kind, rod)
+        shape, wanted = helix.Shape, math.pi * rod**2 * 8 + more
+        right = shape.isValid() and abs(shape.Volume - wanted) < 0.01
+        _print(right, "merged round walls: %s: %.3f mm3, %.3f wanted" % (kind, shape.Volume, wanted))
+        apart = helix.AddSubShape
+        raw = helix.BaseFeature.Shape
+        raw = raw.fuse(apart) if kind == "Additive" else raw.cut(apart)
+        for what, one in (("as it is", raw), ("turned", raw.copy())):
+            if what == "turned":
+                one.Placement = App.Placement(V(5, -3, 2), App.Rotation(V(1, 1, 0), 33))
+            got = one.removeSplitter()
+            same = got.isValid() and abs(got.Volume - raw.Volume) < 1e-4 and abs(got.Area - raw.Area) < 1e-3
+            _print(same, "merged round walls: %s, %s: %.4f mm3" % (kind, what, got.Volume))
+    # (half of the section is inside the wall)
+    for kind in ("Additive", "Subtractive"):
+        helix = _wound(doc, kind, 10, square=False)
+        refined = helix.Shape.copy()
+        helix.Refine = False
+        doc.recompute()
+        right = refined.isValid() and abs(refined.Volume - helix.Shape.Volume) < 1e-3
+        numbers = (kind, refined.Volume, helix.Shape.Volume)
+        _print(right, "merged round walls: %s, round: %.4f mm3, not merged %.4f" % numbers)
+    App.closeDocument(doc.Name)
+
+
 def drafts_know_their_place():
     """#70: the first computing of a Draft step turned its neutral plane and its direction into the place that
     a new step has, not into the place of the body: refused on XZ, and drafted about a wrong height, without
@@ -1410,6 +1470,7 @@ CASES = (
     round_walls_of_a_turned_part,
     drafts_know_their_place,
     what_is_no_shape_is_refused,
+    merged_round_walls,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

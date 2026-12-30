@@ -223,10 +223,9 @@ def edit_object(obj):
         editor = EDITORS.get(type_key(obj))
     except ReferenceError:
         return  # it was the unfinished step of the dialog that was just cancelled
-    from . import edit_rollback, still_saved
+    from . import edit_rollback
 
     doc = obj.Document
-    still_saved.opens(doc)  # (Cancel leaves a saved design saved)
     # Fusion: the marker goes to the step being edited. A step after the marker: rolled
     # forward to before its editor opens, and back once nothing is edited (as before). A
     # step before it: a Fission 180 dialog rolls back to it inside its undo step
@@ -244,8 +243,6 @@ def edit_object(obj):
     edit_rollback.unclaimed(doc)
     if back is not None:
         edit_rollback.back_later(doc.Name, *back)
-    if _OPEN["dialog"] is None and (Gui.ActiveDocument is None or Gui.ActiveDocument.getInEdit() is None):
-        still_saved.closed(doc)  # (nothing opened)
 
 
 def _unselect_whole(obj):
@@ -2434,10 +2431,9 @@ def _end_transaction(doc, abort=False):
     pending, and the next change anywhere opened a step under that name and threw away the
     Redo list. The pending name is closed too (same as preview.end_transaction), and a
     design without history bakes the change first (preview._bakes)."""
-    from . import edit_rollback, preview, still_saved
+    from . import edit_rollback, preview
 
     if not abort:
-        still_saved.kept(doc)
         preview._parameters_ended(doc, ok=True)  # an unused one it made goes, in this step
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         preview.catch_up(doc)  # the steps after the marker waited: rebuilt in this undo step
@@ -2446,7 +2442,10 @@ def _end_transaction(doc, abort=False):
         if preview._bakes(doc):
             return
     if abort:
-        preview.take_back(doc)
+        edit_rollback.drop(doc)
+        preview.release(doc)
+        doc.abortTransaction()
+        preview._parameters_ended(doc, ok=False)  # every one it made goes
     else:
         _claim_new_steps(doc)  # in this undo step
         doc.commitTransaction()
@@ -2601,9 +2600,6 @@ class Panel:
         self._timer.setSingleShot(True)
         self._timer.setInterval(self.PREVIEW_MS)
         self._timer.timeout.connect(self._tick)
-        from . import still_saved
-
-        still_saved.opens(doc)
         try:  # (installed at start-up; here too, before the dialog's own document watches)
             from . import undo_leftover
 
@@ -3083,9 +3079,6 @@ class Panel:
 
             body_visibility.keep_off(self.doc, off)
             QtCore.QTimer.singleShot(0, lambda doc=self.doc: body_visibility.keep_off(doc, off))
-        from . import still_saved
-
-        still_saved.closed(self.doc)
 
     def cleanup(self):
         """Remove draggers/observers (override, call super)."""

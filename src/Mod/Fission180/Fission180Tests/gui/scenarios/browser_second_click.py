@@ -452,5 +452,15 @@ STEPS = b.box_steps("SecondClick") + [
     g_activated,
 ]
 
+def watched(steps):
+    """t.watched (the Report view and FreeCAD's balloons after each step), keeping each
+    step's done / ready (t.watched's wrappers leave them out)."""
+    wrapped = t.watched(steps)
+    for one, run in zip(steps, wrapped):
+        for attr in ("done", "done_what", "ready", "ready_what", "timeout_s"):
+            if hasattr(one, attr):
+                setattr(run, attr, getattr(one, attr))
+    return wrapped
 
-h.run("browser_second_click", t.watched(STEPS), paced_by="state")
+
+h.run("browser_second_click", watched(STEPS), paced_by="state")
