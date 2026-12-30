@@ -16,14 +16,15 @@ Where the answer is quick (a small design) all of it happens in one turn, as bef
 
 What Extrude, Revolve, Sweep and Loft do in other bodies (a cut through three of them) comes in turns too: the step
 itself, then what is left of each other body, then all that hangs on them, a few steps in each (Proposes._others_wait,
-rest_in_turns.py)."""
+rest_in_turns.py). OK pressed before that is there: PreviewInTurns._built_at_ok."""
 
 import time
 
-from . import change_log, extrude_bodies, piecewise, preview, rest_in_turns, taskui, turns, warn
+from . import change_log, extrude_bodies, in_pieces, in_pieces_ui, piecewise, preview, rest_in_turns, taskui, turns, warn
 
 AT_ONCE = 0.05  # seconds: once the questions of a turn took so long, the rest waits for the next one
 NO_MORE = iter(())  # the pieces of a preview, all of them done
+STOPPED = "Stopped. The steps after this one still have their old shape: OK builds them, Cancel takes the change back."
 
 
 class TestSolid:
@@ -141,6 +142,30 @@ class PreviewInTurns:
 
     def _goes_on(self):
         """The next turn's share of the preview."""
+
+    def _built_at_ok(self, words, first):
+        """OK right after a value was typed: the design is computed now. With many steps to compute (in_pieces.many) that
+        goes in pieces, `first`, a generator, before the steps: the person sees how far it is (`words`) and can stop it
+        (in_pieces_ui.py). False: that was done; the dialog stays open with STOPPED, its next OK goes on from there."""
+        from .ai import progress
+
+        self._whole_ends()
+        # (the steps after the history marker are built with its way back; no window in VR, nor in an AI's call)
+        late = preview._waiting(self.doc) or progress.working() or not in_pieces_ui._can(self.doc)
+        if late or not in_pieces.many(self.doc):
+            preview.recompute(self.doc)
+            return True
+        with preview.quiet():
+            return in_pieces_ui.recompute(self.doc, words, first, self._was_stopped)
+
+    def _was_stopped(self, undo):
+        """The turn after a Stop (`undo`: it was Ctrl+Z, which takes the change back)."""
+        if undo and not self._closed:
+            self.reject()
+
+    def _steps_wait(self):
+        """A Stop left steps that wait."""
+        return in_pieces.stopped(self.doc)
 
     def cleanup(self):
         self._whole_ends()  # (closed between two turns)
@@ -277,12 +302,13 @@ class Proposes(PreviewInTurns):
         cost = getattr(self, "_preview_cost", None)
         return (cost is None or cost >= AT_ONCE) and not (taskui.button_held() and not self._slow())
 
-    def _in_turns(self):
-        """All of the preview but the recompute at its end."""
+    def _in_turns(self, rest=True):
+        """All of the preview but the recompute at its end; without the `rest`, what hangs on the step, for OK."""
         if (yield from rest_in_turns.alone(self.doc, self.target)):
             yield
             yield from extrude_bodies.ahead_in_steps(self.target)
-            yield from rest_in_turns.ahead(self.doc, self._one_preview, self.target)
+            if rest:
+                yield from rest_in_turns.ahead(self.doc, self._one_preview, self.target)
 
     def _others_go_on(self):
         """At least one step more; False once all is done, and quickly: the design is computed in the same turn."""
@@ -297,10 +323,15 @@ class Proposes(PreviewInTurns):
         self._others = None
         self._whole_ends(shown=False)
 
-    def _others_now(self):
+    def _others_now(self, words=""):
         """OK, before it computes the design: what is being worked out is brought to its end. Dropped, a body half cut would
-        be cut a second time, by its step."""
+        be cut a second time, by its step. With `words` (_built_at_ok) a change nothing was begun for is computed too; False:
+        the person stopped that."""
         others, self._others = self._others, None
+        if words and self.target is not None:
+            due, self._others_due = self._others_due, False
+            if due or others is None and self._steps_wait():
+                return self._built_at_ok(words, self._in_turns(rest=False))
         try:
             if others is not None and self.target is not None and not getattr(self, "error", ""):
                 piecewise.finish(others)
@@ -309,6 +340,7 @@ class Proposes(PreviewInTurns):
             warn("what it does in other bodies: %s" % exc)
         finally:
             self._whole_ends()
+        return True
 
     def _come_back(self):
         # (before what follows a change of the design: that is not whole yet)

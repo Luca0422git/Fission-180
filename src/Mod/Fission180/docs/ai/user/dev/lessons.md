@@ -1593,6 +1593,18 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   (one more never ended): each of its own checks had upright neighbours only. The full comparison found one more gap after
   that was cured. Look for the guilty line by switching the changes off one at a time: two guesses made from reading the code were both
   wrong (2026-12-30).
+- **To tilt a free-form wall with holes in it, tilt the whole wall first and cut the holes again.** The way over the wall's own outline (pushed into the
+  part, then split by the drafted surface) took OpenCASCADE 4 to 25 s, five tries over, and left a thin collar round each slanting hole: too
+  little volume to notice, so it counted as done (`draft_walls._whole`, `misplaced(collars=...)`, 2026-12-30). A limit such as "less than 0.3 % is
+  off" lets such faults through: say what kind of rest is allowed (a flat step at a wall's end), not only how much.
+- **A result judged by "every face lies where it should" needs a second look by its volume**: a draft in which nothing had moved passed, because the old
+  wall lay in one surface with a neighbour. What the tilt adds or takes away is near the sum of area times shift over the wall; far off means look.
+- **OpenCASCADE's `UnifySameDomain` can go round in circles for good** when pieces of one cone each count the turn from another place (a drafted boss cut
+  by a drafted free-form wall, 2026-12-30). `merge_faces.refined` asks it only as a second way, and no more where `removeSplitter` left an edge far off
+  its wall: such parts keep their faces in pieces. A try that "takes over a minute" can be one that never ends: look with `gdb -p` before making it quicker.
+- **When a step's result gets other faces, prove it with a design saved before**: open it (nothing may be computed), change something further up, and compare
+  each thing that stands on the step with the same design made anew (`draft_opened_check.py`: chamfer, fillet, sketch, projected edge, hole, joint, colour).
+  Without a window the joints follow only after `joints.after_rebuild(doc)`.
 - **A cut of two equal solids that were built one after the other can give the whole solid** instead of nothing. Before a comparison counts as
   "different", compare again with `other.copy()`.
 - **An undo step that is open belongs to the whole program, and a design that comes to the front joins it with its first change.** Render opens a hidden
