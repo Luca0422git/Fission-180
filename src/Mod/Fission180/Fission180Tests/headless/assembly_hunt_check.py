@@ -119,6 +119,44 @@ def group_first_member_deleted():
     )
 
 
+def group_looked_at():
+    """The dialog of a group builds its hidden locks as it opens: the ones that are right stay, or a mere look at a
+    group would change the design."""
+    from fission180 import joints
+
+    doc, (a, b, c, d) = boxes(4)
+    group = joints.create_rigid_group(doc, [a, b, c])
+    doc.recompute()
+
+    def locks():
+        return [h.ID for h in joints.helpers_of(group)]  # (a new one may take the name)
+
+    def again():
+        before = locks()
+        joints.rebuild_rigid_group(group)
+        return before, locks()
+
+    before, after = again()
+    check("group: nothing changed: the same locks", len(before) == 2 and before == after, (before, after))
+    doc.removeObject(joints.helpers_of(group)[1].Name)
+    before, after = again()
+    check("group: a lock is missing: all made anew", len(after) == 2 and before[0] not in after, (before, after))
+    group.Members = [a, b, d]
+    before, after = again()
+    check("group: another member: all made anew", len(after) == 2 and not set(before) & set(after), (before, after))
+    held = member_locks(group)
+    check("group: and they hold it", held == [("Part A", "Part B"), ("Part A", "Part D")], held)
+    lock = joints.helpers_of(group)[0]
+    elsewhere = joints.as_built_record(App.Placement(App.Vector(0, 0, 9), App.Rotation()), lock.Reference1)
+    joints._set_json(lock, joints.PROPS["snap1"], elsewhere)
+    before, after = again()
+    check("group: a lock that holds elsewhere: all made anew", not set(before) & set(after), (before, after))
+    group.Suppressed = True
+    before, after = again()
+    off = [h.Suppressed for h in joints.helpers_of(group)]
+    check("group: switched off: its locks as well", all(off), (before, after))
+
+
 def listed_twice():
     from fission180 import joints
 
@@ -859,6 +897,7 @@ CASES = (
     loose_bars_linkage,
     loose_solids_land_right,
     group_first_member_deleted,
+    group_looked_at,
     listed_twice,
     linked_part_deleted,
     study_forgets_deleted_joint,
