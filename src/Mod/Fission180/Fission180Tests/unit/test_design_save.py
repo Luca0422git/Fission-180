@@ -106,6 +106,44 @@ class Packing(unittest.TestCase):
         self.assertRaises(ValueError, ds.add_note, self.path, "x")
         self.assertEqual(ds.note(os.path.join(self.root, "none")), "")
 
+    def test_drawings_that_were_not_drawn_yet_say_so(self):
+        """The sign on their views (drawing_sign) is put in while the file is packed, whatever happened to it before."""
+        text = '<ObjectData><Object name="View"><Property name="Caption" type="s"><String value="%s"/></Property></Object></ObjectData>'
+        for packed, level in ((False, 1), (True, 1), (False, 0)):
+            kind = zipfile.ZIP_DEFLATED if packed else zipfile.ZIP_STORED
+            with zipfile.ZipFile(self.path, "w", kind) as archive:
+                archive.comment = b"FreeCAD Document"
+                archive.writestr("Document.xml", text % "A" + " " * 30000)
+                archive.writestr("GuiDocument.xml", text % "A")
+                archive.writestr("B.Shape.bin", b"shape" * 5000)
+            ds.add_note(self.path, "; sheets: Drawing")
+            ds.add_note(self.path, ds.drawing_sign.NOTE + "View")
+            with mock.patch.object(ds, "_chosen_level", return_value=level):
+                ds.finish_copy(self.path)
+                with mock.patch.object(ds.drawing_sign, "put", side_effect=AssertionError("twice")):
+                    ds.finish_copy(self.path)
+            parts, note = self.read()
+            self.assertEqual(parts[0][2].decode(), text % ds.drawing_sign.on("A") + " " * 30000)
+            self.assertEqual(parts[1][2].decode(), text % "A")
+            self.assertEqual(note, b"FreeCAD Document; sheets: Drawing")
+            self.assertEqual(os.listdir(self.root), ["a.tmp.FCStd"])
+
+    def test_a_drawing_without_its_sign_is_a_whole_file_all_the_same(self):
+        ds.add_note(self.path, ds.drawing_sign.NOTE + "View")  # (no such view)
+        before = self.read()[0]
+        ds.finish_copy(self.path)
+        self.assertEqual(self.read()[0], before)
+        ds.add_note(self.path, ds.drawing_sign.NOTE + "View")
+        with mock.patch.object(ds, "_replace", side_effect=OSError(errno.EIO, "broken off")):
+            ds.finish_copy(self.path)
+        self.assertEqual(self.read()[0], before)
+        self.assertEqual((ds.damage(self.path), os.listdir(self.root)), ("", ["a.tmp.FCStd"]))
+
+    def test_the_note_stays_when_links_are_written_anew(self):
+        ds.add_note(self.path, "; sheets: Drawing")
+        versions.write_design_xml(self.path, "<Document>new</Document>")
+        self.assertEqual((ds.note(self.path), text_of(self.path)), ("FreeCAD Document; sheets: Drawing", "new"))
+
     def test_finished_under_its_own_name(self):
         before, size = self.read(), os.path.getsize(self.path)
         ds.finish_copy(self.path)

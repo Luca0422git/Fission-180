@@ -38,7 +38,7 @@ import uuid
 import zipfile
 import zlib
 
-from . import crashlog_core, turns
+from . import crashlog_core, drawing_sign, turns
 
 SUFFIX = ".FCStd"
 STAGE_PREFIX = ".fission180-save-"
@@ -48,6 +48,7 @@ REPLACE_PAUSE_S = 0.25
 
 STATE = {"saving": None, "begun": 0}  # the name of the document being saved now; how many saves began
 _STAGED = {}  # a stage's path -> the design it will be
+_COPIES = set()  # the copies save_copy is writing
 
 
 class SaveError(Exception):
@@ -81,6 +82,11 @@ def final_path(path):
 
 def saving():
     return STATE["saving"] is not None
+
+
+def finishes(path):
+    """FreeCAD says it wrote this file: does finish_copy come to it by itself? (A script may have FreeCAD save a design.)"""
+    return _key(path) in _STAGED or _key(path) in _COPIES
 
 
 # -- is a file whole? -------------------------------------------------------------------------
@@ -121,6 +127,8 @@ def add_note(path, text):
         if end < 0 or struct.unpack("<H", tail[end + 20 : end + 22])[0] != len(words_there):
             raise ValueError("no list of its parts at the end")
         words_there += text.encode("utf-8")
+        if len(words_there) > 65535:
+            raise ValueError("too long for the end of a file")
         file.seek(start + end + 20)
         file.write(struct.pack("<H", len(words_there)) + words_there)
 
@@ -282,6 +290,15 @@ def save_copy(doc, target):
 
 
 def _save_copy(doc, target):
+    key = _key(target)
+    _COPIES.add(key)
+    try:
+        _write_and_finish(doc, target)
+    finally:
+        _COPIES.discard(key)
+
+
+def _write_and_finish(doc, target):
     try:
         with fast_writing(packed=False):
             doc.saveCopy(target)
@@ -292,6 +309,7 @@ def _save_copy(doc, target):
         pass  # (no room for the bigger file, say: the next one tells what is wrong)
     with fast_writing():
         doc.saveCopy(target)
+    finish_copy(target)
 
 
 def write_copy(doc, target, design="", packed=True):
@@ -354,8 +372,8 @@ TINY = 1000  # smaller parts stay unpacked: a big design has thousands of them, 
 
 def pack(source, target, level=None, report=None, stopped=None, threads=1):
     """The design file `source`, which FreeCAD wrote unpacked, packed into `target`: the same parts in
-    the same order (FreeCAD reads them in it), each checked against its check number on the way, and
-    NO_SHAPE for a shape that is none. It
+    the same order (FreeCAD reads them in it), each checked against its check number on the way,
+    NO_SHAPE for a shape that is none, and the sign on drawings that were not drawn yet (drawing_sign). It
     touches no design and lets the window go on, so any thread may do it. Raises Stopped, OSError or
     ValueError; what is in `target` is no design then."""
     from concurrent.futures import ThreadPoolExecutor
@@ -367,6 +385,10 @@ def pack(source, target, level=None, report=None, stopped=None, threads=1):
         if total > MOST_BYTES or len(infos) > MOST_PARTS:
             raise ValueError("too big for a packed file")
         done, listed, waiting = 0, [], []
+        ending = archive.comment.decode("utf-8", "replace")
+        signs = drawing_sign.views_of(ending)
+        if signs:
+            ending = ending.partition(drawing_sign.NOTE)[0]
         groups = _groups(infos)
         with ThreadPoolExecutor(max(1, threads), "Fission180Pack") as pool:
             while True:
@@ -378,6 +400,8 @@ def pack(source, target, level=None, report=None, stopped=None, threads=1):
                         archive.read(info) if info.file_size or not _is_shape(info) else NO_SHAPE
                         for info in group
                     ]
+                    if signs and group[0].filename == "Document.xml":  # (FreeCAD writes it first)
+                        parts[0] = _with_signs(parts[0], signs)
                     waiting.append((group, pool.submit(_squeezed, parts, level)))
                 if not waiting:
                     break
@@ -405,9 +429,19 @@ def pack(source, target, level=None, report=None, stopped=None, threads=1):
         for facts, attributes, at, name in listed:
             out.write(b"PK\x01\x02" + struct.pack("<H", 20) + facts)
             out.write(struct.pack("<HHHLL", 0, 0, 0, attributes, at) + name)
-        size, note = out.tell() - start, archive.comment
+        size, note = out.tell() - start, ending.encode("utf-8")
         out.write(b"PK\x05\x06" + struct.pack("<HHHHLLH", 0, 0, len(listed), len(listed), size, start, len(note)))
         out.write(note)
+
+
+def _with_signs(document, views):
+    try:
+        return drawing_sign.put(document, views)
+    except ValueError as exc:
+        from . import warn
+
+        warn("a drawing in the file is not up to date and does not say so: %s" % exc)
+        return document
 
 
 def _is_shape(info):
@@ -448,7 +482,7 @@ def finish_copy(path, report=None, stopped=None, threads=1):
     level = _chosen_level()
     packed = path + ".packed"
     try:
-        if level > 0 and not _is_packed(path):
+        if drawing_sign.views_of(note(path)) or level > 0 and not _is_packed(path):
             pack(path, packed, level, report, stopped, threads)
             settle(packed)
             if whole(packed):

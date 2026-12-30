@@ -13,7 +13,9 @@ B  Ctrl+Z in the design right after the late drawing, and Ctrl+Y: the Undo build
    the other one. Then a dimension is made on the sheet, the design changed behind it, and both are undone and done again.
 C  While it waits it is read: PDF, DXF, the parts list's file, a dimension's value, a line of a view, an AI tool, the facts
    of an export: each has the new sizes, whoever asks.
-D  Save draws it first; the recovery copy does not, and opened it is right all the same.
+D  Save and the recovery copy do not draw it and leave the open design as it is; in the file each of its views says that it is
+   not up to date (for other programs). Opened, that is gone again, and looked at the sheet is right. A design that
+   is exported has its sheets drawn.
 E  The windows side by side: the sheet is seen, so it is drawn, and it follows the next change at once.
 F  The second hole is deleted: nothing is said until the sheet is opened, then the sentence of today.
 G  LATE off: each change draws all, as before.
@@ -24,6 +26,7 @@ import os
 import shutil
 import tempfile
 import traceback
+import zipfile
 
 import FreeCAD as App
 
@@ -34,6 +37,7 @@ from Fission180Tests.gui import harness as h
 from Fission180Tests.headless.drawing_hunt3_check import line_edge, round_edge
 
 state = {"folder": tempfile.mkdtemp(), "drawn": {}, "who": []}
+OWN = 'Plate <"1"> & co'  # a caption the person wrote
 TECHDRAW = "User parameter:BaseApp/Preferences/Mod/TechDraw/General"
 
 
@@ -83,6 +87,7 @@ def make(label):
     top = drawing.add_base_view(page, [body], 120.0, 200.0, orientation="Top", scale=1.0)
     doc.recompute()
     idle()
+    top.Caption = OWN
     drawing.add_projected(top, "Bottom", 120.0, 250.0)
     section = drawing.add_section(top, (-60.0, -10.0), (60.0, -10.0), (0.0, -60.0), (120.0, 120.0))
     doc.recompute()
@@ -407,37 +412,78 @@ def c_read():
 
 
 # -- D ------------------------------------------------------------------------------------------
-def d_files():
-    from fission180 import design_save, drawing_late, versions_ui
+class Captions:
+    """Whether a caption of the open design is ever anything else."""
 
-    doc = doc_of("late")
+    def __init__(self):
+        self.changed = []
+
+    def slotChangedObject(self, obj, prop):
+        if prop == "Caption":
+            self.changed.append((obj.Name, obj.Caption))
+
+
+def d_files():
+    from unittest import mock
+
+    from fission180 import design_save, drawing, drawing_late, drawing_sign, drawing_ui, exchange, versions, versions_ui
+
+    doc, page = doc_of("late"), page_of("late")
+    views = drawing.all_views(page)
+
+    def now():
+        return [(view.Caption, view.State) for view in views], doc.UndoNames, doc.RedoNames
+
+    def signs(name):
+        return versions.read_design_xml(path(name + ".FCStd")).count(drawing_sign.SIGN)
+
     change(size=5.5)
+    before, watch = now(), Captions()
+    App.addDocumentObserver(watch)
+    forget_drawn()
     design_save.write_copy(doc, path("recovery.FCStd"))
-    h.check("the recovery copy draws nothing", waits())
+    with mock.patch.object(drawing, "annotations", return_value=[]):
+        design_save.write_copy(doc, path("views_only.FCStd"))
     versions_ui._write_design(doc, path("late.FCStd"))
-    h.check("Save draws it first", not waits())
-    late = picture(page_of("late"))
-    notes = [design_save.note(path(name + ".FCStd")) for name in ("recovery", "late")]
-    h.check("only the file written before the sheet was drawn says so", ["Drawing" in note for note in notes] == [True, False], notes)
-    h.check("both are whole", all(not design_save.damage(path(name + ".FCStd")) for name in ("recovery", "late")))
-    for name in ("recovery", "late"):
+    App.removeDocumentObserver(watch)
+    h.check("neither the recovery copy nor Save draws anything", waits() and not drawn(), drawn())
+    h.check("the open design never has the sign of the file", (now(), watch.changed) == (before, []), (now(), before, watch.changed))
+    h.check("Save leaves no star", not versions_ui.is_modified(doc))
+    names = ("recovery", "late", "views_only")
+    h.check("each view says so in the file, where the sheet has numbers", [signs(name) for name in names] == [4, 4, 0], [signs(name) for name in names])
+    h.check("the files name the sheet", all(design_save.note(path(n + ".FCStd")).endswith(drawing_late.NOTE + "Drawing") for n in names))
+    h.check("they are whole", not any(design_save.damage(path(name + ".FCStd")) for name in names))
+    shutil.copy(path("late.FCStd"), path("older.FCStd"))
+    with zipfile.ZipFile(path("older.FCStd"), "a") as archive:
+        archive.comment = b"FreeCAD Document"  # (as an older Fission 180 leaves it, which keeps the captions)
+    drawing_late.ready(doc)
+    idle()
+    late, captions = picture(page), [view.Caption for view in views]
+    h.check("the person's own caption is among them", OWN in captions, captions)
+    for name in (*names, "older"):
         shutil.copy(path(name + ".FCStd"), path("again.FCStd"))  # (the design itself is open under the name it was saved as)
         opened = App.openDocument(path("again.FCStd"))
         page = opened.getObject("Drawing")
-        from fission180 import drawing_ui
-
+        got = [view.Caption for view in drawing.all_views(page)]
+        h.check("%s.FCStd: opened, the captions are the person's" % name, got == captions, got)
+        h.check("... it waits, with no star and no step", (drawing_late.waiting(page), versions_ui.is_modified(opened), opened.UndoNames) == (True, False, []))
         drawing_ui.open_drawing(page)
         drawing_ui.sync_mode()
         idle()
         key = drawing_late._key(page)
         h.wait_for(lambda: key not in drawing_late._waits and key not in drawing_late._drawing, "the opened sheet to be right", timeout_s=30)
         wrong = unlike(picture(page), late)
-        h.check("%s.FCStd: opened, the sheet is right" % name, not wrong, str(wrong)[:900])
+        h.check("... looked at, the sheet is right", not wrong, str(wrong)[:900])
         App.closeDocument(opened.Name)
         idle()
     App.setActiveDocument(state["late"])
     drawing_ui.show_design(doc)
     drawing_ui.sync_mode()
+    change(size=5.6)
+    h.check("a design exported for somebody else: it waits before", waits())
+    exchange.export_design(doc, path("export.FCStd"))
+    note = design_save.note(path("export.FCStd"))
+    h.check("... and its sheets are drawn in the file", not waits() and not signs("export") and "sheets" not in note, note)
 
 
 # -- E ------------------------------------------------------------------------------------------

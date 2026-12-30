@@ -9,9 +9,12 @@ design that is most of what an edit takes, and Fusion's drawings do not follow e
                 their old lines, and what was to be drawn is noted here. Nothing is written into the design, its file or its
                 undo steps.
     needed      the sheet comes to the front (needed: drawn beside the window, the sheet says so after 2 s, drawing_wait)
-    ready       somebody reads it: print, PDF, DXF, DWG, a table's file, a picture, an AI tool, a script, Save. It returns when
-                the sheet is right. drawing_drawn.of, drawing.view_edge and the like ask too (read): a reader that was
+    ready       somebody reads it: print, PDF, DXF, DWG, a table's file, a picture, an AI tool, a script, a copy of the design
+                for somebody else. It returns when the sheet is right. drawing_drawn.of, drawing.view_edge and the like ask too (read): a reader that was
                 forgotten gets the new lines all the same, and the log names him.
+
+Save does not wait: the words at the end of the file name the sheets, which are looked after when they are looked at the next
+time, and for other programs their views carry a sign in the file (drawing_sign).
 
 A view that was never drawn does not wait, nor does anything without the window."""
 
@@ -19,7 +22,7 @@ import contextlib
 
 import FreeCAD as App
 
-from . import _alive, drawing, log, warn
+from . import _alive, drawing, drawing_sign, log, warn
 
 LATE = True  # False: every sheet follows every change at once, as until 0.1.0-beta.7.0.5
 
@@ -37,6 +40,7 @@ _new = set()  # (design, view, dimension...) made and not drawn yet
 _spans = []  # the designs computing now: (name, whether TechDraw was switched off before)
 _was = [None]  # what TechDraw's setting was, while it is switched off
 _awake = {}  # design -> how many tools work on its drawings just now
+_read = set()  # designs read from their file (opened, Revert) whose sheets were not asked about yet
 _eyes = {}  # (design, sheet) -> what watches its covered tab
 
 
@@ -216,23 +220,41 @@ class Observer:
             log("drawings: %s" % exc)
 
     def slotFinishSaveDocument(self, doc, filename):
-        """A file written while sheets wait (the recovery copy, a save that did not wait for them) says so."""
+        """A file written while sheets wait says so: no save waits for them."""
         try:
-            names = [page.Name for page in drawing.all_pages(doc) if waiting(page) or _key(page) in _drawing]
-            if names:
+            pages = [page for page in drawing.all_pages(doc) if waiting(page) or _key(page) in _drawing]
+            if pages:
                 from . import design_save
 
-                design_save.add_note(filename, NOTE + ",".join(names))
+                design_save.add_note(filename, NOTE + ",".join(page.Name for page in pages))
+                views = [view.Name for page in pages if drawing.annotations(page) for view in drawing.all_views(page)]
+                if views:
+                    design_save.add_note(filename, drawing_sign.NOTE + ",".join(views))
+                    if not design_save.finishes(filename):  # (FreeCAD's own save, asked for by a script)
+                        design_save.finish_copy(filename)
         except Exception as exc:
             warn("sheets of %s: %s" % (filename, exc))
 
     def slotCreatedObject(self, obj):
         self.slotDeletedObject(obj)  # (an Undo brings one back under its old name)
         try:
-            if _drawn_on(obj) and not getattr(obj.Document, "Restoring", False):
+            if getattr(obj.Document, "Restoring", False):
+                if obj.TypeId == drawing.PAGE and not getattr(obj.Document, "Importing", False):  # (that is a copy)
+                    _read.add(obj.Document.Name)
+            elif _drawn_on(obj):
                 _new.add(_key(obj))
         except Exception:
             pass
+
+    def slotActivateDocument(self, doc):
+        """The end of an opening, before anything of it is shown or read. (After a Revert: doc_opened.)"""
+        try:
+            if doc.Name in _read and not getattr(doc, "Restoring", False):
+                from . import doc_opened
+
+                doc_opened._run_untracked(doc, opened)
+        except Exception as exc:
+            warn("drawings of %s: %s" % (doc.Name, exc))
 
     def slotDeletedObject(self, obj):
         try:
@@ -246,6 +268,7 @@ class Observer:
 
     def slotDeletedDocument(self, doc):
         try:
+            _read.discard(doc.Name)
             for kept in (_waits, _moved, _eyes):
                 for key in [k for k in kept if k[0] == doc.Name]:
                     del kept[key]
@@ -263,11 +286,28 @@ def opened(doc):
     marks, hatching, dimensions) is as old as it was for the sheets that waited when the file was written."""
     from . import design_save
 
-    if LATE and doc.FileName and drawing.all_pages(doc):
-        for name in design_save.note(doc.FileName).partition(NOTE)[2].split(","):
-            page = doc.getObject(name) if name else None
-            if page is not None and drawing.is_page(page):
+    pages = drawing.all_pages(doc) if doc.FileName and doc.Name in _read else []
+    _read.discard(doc.Name)
+    if not pages:
+        return
+    waited = design_save.note(doc.FileName).partition(NOTE)[2].split(";")[0].split(",")
+    with mark_kept(doc):
+        for page in pages:
+            # (an older Fission 180 that saved the file kept the sign and not the words at its end)
+            if any([_sign_off(view) for view in drawing.all_views(page)]) or page.Name in waited:
                 _wait(page)
+
+
+def _sign_off(view):
+    """The view's caption as the person knows it. True when the file had a sign there."""
+    caption = drawing_sign.off(str(drawing._get(view, "Caption", "") or ""))
+    if caption is None:
+        return False
+    touched = "Touched" in view.State
+    view.Caption = caption
+    if not touched:
+        view.purgeTouched()
+    return True
 
 
 # ------------------------------------------------------------------ what waits
@@ -408,7 +448,7 @@ def looked_after(page, busy, last=False):
         _right.add(key)
 
 
-def ready(what, window="", cancel="Cancel"):
+def ready(what, window=""):
     """Before somebody reads a sheet, or all sheets of a design: returns when they are right. window: the words of the small
     window that is shown while it takes longer. False: Cancel was pressed there, or it did not come to an end."""
     if not App.GuiUp or not LATE or what is None:
@@ -436,7 +476,7 @@ def ready(what, window="", cancel="Cancel"):
     if window:
         from .progress_window import ProgressWindow
 
-        shown = ProgressWindow(window, cancel=cancel, name="Fission180LateDrawing", after_ms=500, width=380)
+        shown = ProgressWindow(window, name="Fission180LateDrawing", after_ms=500, width=380)
     began = time.monotonic()
     try:
         while True:
