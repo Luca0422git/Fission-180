@@ -16,7 +16,7 @@ from . import shape_id
 
 SUBTRACTIVE = ("PartDesign::Hole", "PartDesign::Pocket", "PartDesign::Groove", "PartDesign::Subtractive")
 PIPES = ("PartDesign::AdditivePipe", "PartDesign::SubtractivePipe", "PartDesign::FeaturePython")
-_KNOWN = {}  # (design, step) -> (its shape and its base's (shape_id), the reason)
+_KNOWN = {}  # design -> {step: (its shape and its base's (shape_id), the reason)}
 
 
 def problem(obj):
@@ -34,12 +34,13 @@ def problem(obj):
             return ""
         if base is not None and base.Shape.isNull():
             base = None
-        key = (obj.Document.Name, obj.Name)
         stamp = (shape_id.of(obj.Shape), shape_id.of(base.Shape if base is not None else None))
-        known = _KNOWN.get(key)
+        of_design = _KNOWN.get(obj.Document.Name)
+        if of_design is None:
+            _forget_closed()
+            of_design = _KNOWN[obj.Document.Name] = {}
+        known = of_design.get(obj.Name)
         if known is None or known[0] != stamp:
-            if known is None:
-                _forget_closed()
             said = swept.folded(obj) if swept else ""
             if not said and cuts and base is not None:
                 said = _reason(obj, base)
@@ -47,7 +48,7 @@ def problem(obj):
                 said = "The wall is too thick for this body, so nothing was hollowed out. Edit it: type a thinner wall."
             elif not said and thread and base is not None:
                 said = _misfit(obj)
-            known = _KNOWN[key] = (stamp, said)
+            known = of_design[obj.Name] = (stamp, said)
         return known[1]
     except Exception:
         return ""
@@ -90,8 +91,8 @@ def _forget_closed():
     import FreeCAD as App
 
     still = App.listDocuments()
-    for key in [k for k in _KNOWN if k[0] not in still]:
-        del _KNOWN[key]
+    for name in [name for name in _KNOWN if name not in still]:
+        del _KNOWN[name]
 
 
 def _all_gone(obj, base):

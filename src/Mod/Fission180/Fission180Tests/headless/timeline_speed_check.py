@@ -11,7 +11,9 @@ window; run by Fission180Tests/unit/test_timeline_speed_freecad.py. Prints "time
 - a step switched off whose edges a later step picked: what stands behind both is computed once,
   after that later step went off too, not on the way there as well;
 - the name of a step in an undo step's title, the marker sent to the end and a step deleted ask no step what it uses
-  for that (they read the timeline as if to move one: a quarter of a second on a big design, up to four times).
+  for that (they read the timeline as if to move one: a quarter of a second on a big design, up to four times);
+- the steps of a design read a few at a time (read_some), however little time there is: it ends, no step is asked
+  twice, and the timeline put together from it is the one read in one go.
 """
 
 import FreeCAD as App
@@ -34,6 +36,7 @@ def main():
         _per_step()
         _suppressed_once()
         _what_steps_use()
+        _a_few_at_a_time()
     except Exception as exc:
         import traceback
 
@@ -216,3 +219,44 @@ def _what_steps_use():
     finally:
         ops.uses = real
     App.closeDocument(doc.Name)
+
+
+def _a_few_at_a_time():
+    from fission180 import doc_epoch
+
+    doc_epoch.install()
+    doc = App.newDocument("FewAtATime")
+    asked, real = [], ops._read_step
+
+    def counted(obj, *args):
+        asked.append(obj.Name)
+        return real(obj, *args)
+
+    def turns(seconds):
+        n = 1
+        while not ops.read_some(doc, seconds) and n < 50:
+            n += 1
+        return n
+
+    try:
+        for i in range(6):
+            doc.addObject("Part::Box", "Block%d" % i)
+        doc.recompute()
+        whole = ops.snapshot(doc)
+        ops._read_step = counted
+        ops._STEPS.forget(doc.Name)
+        n = turns(0.0)  # (no time at all: still one of them each time)
+        _print(n == 6 and len(asked) == len(set(asked)) == 6, "six steps in six turns, each once: %s %s" % (n, asked))
+        _print(ops.snapshot(doc) == whole and len(asked) == 6, "the timeline from it, no step asked again: %s" % asked)
+        del asked[:]
+        doc.Block3.Label = "Another"
+        _print(turns(60.0) == 1 and asked == ["Block3"], "a step changed: that one alone is asked: %s" % asked)
+        ops._STEPS.forget(doc.Name)
+        installed, doc_epoch.installed = doc_epoch.installed, lambda: False
+        try:  # (nothing can be kept of the design: it must not go on for ever)
+            _print(turns(0.0) == 1, "without the watch on changes: read in one go")
+        finally:
+            doc_epoch.installed = installed
+    finally:
+        ops._read_step = real
+        App.closeDocument(doc.Name)

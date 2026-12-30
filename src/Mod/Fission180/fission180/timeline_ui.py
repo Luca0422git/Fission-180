@@ -32,6 +32,7 @@ from .inline_edit import InlineEditor
 from . import pointer
 
 ICON = 24  # step icon size, as in Fusion's timeline
+READ_S = 0.03  # so long the steps are read in one turn (_poll)
 # (wave 7, library-2) Colour marks along a step's foot, one per component it belongs to
 # (Fusion's Component Color Swatch): component_colors_ui registers a function here.
 STEP_COLORS = []  # functions(item) -> ["#rrggbb", ...]
@@ -875,7 +876,10 @@ class TimelineWidget(QtWidgets.QWidget):
         ahead.install()  # what the first step in an opened design needs is read while nobody waits
         components.install_root_origin()  # a design of components only: its root Origin
         self.watch()
-        self.refresh()
+        if doc_epoch.opening():  # (read once the design is on the screen: all of it was read again then)
+            self._show_none()
+        else:
+            self.refresh()
         self._timer.start()
 
     def watch(self):
@@ -1010,6 +1014,9 @@ class TimelineWidget(QtWidgets.QWidget):
                     return  # (nothing was told: only a short look at a few steps)
             elif key is not None and key == self._gate.key and _doc() is not None:
                 ops.read_whole(_doc())
+            if _doc() is not None and not ops.read_some(_doc(), READ_S):
+                turns.soon(self._poll, self, shows=True)  # (the rest of them in the next turn)
+                return
             self.refresh()
         except Exception as exc:
             _remember("info", "timeline poll: %s" % exc)
@@ -1055,6 +1062,12 @@ class TimelineWidget(QtWidgets.QWidget):
         self._items = list(timeline.items)
         self._hidden = _hidden_steps(doc, timeline, active)
         self._selected = [n for n in self._selected if timeline.find(n) is not None]
+        self._rebuild()
+
+    def _show_none(self):
+        """No steps (those of the design shown before are another one's)."""
+        self._read, self._sig, self._doc_name = (None, None, None), None, None
+        self._timeline, self._items, self._hidden = core.build([], {}), [], set()
         self._rebuild()
 
     def _follow_history_mode(self):

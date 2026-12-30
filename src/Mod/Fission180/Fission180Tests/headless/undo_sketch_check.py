@@ -348,6 +348,85 @@ def _area_notes():
         App.closeDocument(doc.Name)
 
 
+def _is_right(doc, objects, what):
+    """Everything is as it comes out when all of it is computed anew."""
+    from fission180 import undo_fast
+
+    def now():
+        return [(o.Name, getattr(o, "Profile", None) and o.Profile[1], round(o.Shape.Volume, 6),
+                 round(o.Shape.Length, 6), o.Shape.ElementMapSize) for o in objects]  # fmt: skip
+
+    waits, was = _touched(doc), now()
+    counted = undo_fast.ledger(doc.Name).seq
+    for obj in doc.Objects:
+        obj.touch()
+    with undo_fast.rebuilding(doc):
+        doc.recompute()
+    undo_fast.ledger(doc.Name).seq = counted
+    _print(not waits and was == now(), what, (waits, was, now()))
+
+
+def _more_than_areas(around):
+    """What a step takes from a sketch besides its areas counts as well: a Revolve around a line of the sketch, and
+    an Extrude as long as a dimension of it says. That line, that dimension changed, a line drawn beside it, Finish
+    Sketch, Ctrl+Z: the areas are the very same ones, and the step is built. `around`: the Revolve, else the Extrude
+    (one at a time: what is built on a step that is built is built anyway)."""
+    from fission180 import undo_fast
+
+    doc = App.newDocument("UndoMoreThanAreas")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.MakeInternals = True
+    sketch.addGeometry(Part.Circle(V(20, 0, 0), V(0, 0, 1), 5), False)
+    sketch.addGeometry(Part.LineSegment(V(0, -10, 0), V(0, 10, 0)), True)
+    for point in (1, 2):
+        where = sketch.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 1, point, 0.0))
+        sketch.renameConstraint(where, "End%d" % point)
+    sketch.addGeometry(Part.LineSegment(V(0, 40, 0), V(6, 40, 0)), True)
+    sketch.renameConstraint(sketch.addConstraint(Sketcher.Constraint("DistanceX", 2, 1, 2, 2, 6.0)), "Long")
+    doc.recompute()
+    step = body.newObject("PartDesign::Revolution" if around else "PartDesign::Pad", "Step")
+    step.Profile = (sketch, ["InternalFace1"])
+    if around:
+        step.ReferenceAxis, step.Angle = (sketch, ["Axis0"]), 360
+    else:
+        step.setExpression("Length", "Sketch.Constraints.Long")
+    doc.recompute()
+    doc.recompute()
+    doc.clearUndos()
+
+    def changed(work):
+        doc.openTransaction("Edit sketch")
+        work()
+        doc.commitTransaction()
+
+    def to(value, *names):
+        return lambda: [sketch.setDatum(name, App.Units.Quantity("%s mm" % value)) for name in names]
+
+    def lies():  # (how far the ring reaches, or how high the disk is)
+        box = step.Shape.optimalBoundingBox(False)
+        return round(box.XMin if around else box.ZMax, 3)
+
+    names, value, was, then = (("End1", "End2"), 1, -25, -23) if around else (("Long",), 8, 6, 8)
+    try:
+        _print(lies() == was and step.isValid(), "a design to try it on", lies())
+        changed(to(value, *names))
+        changed(lambda: sketch.addGeometry(Part.LineSegment(V(40, 0, 0), V(50, 0, 0)), False))
+        changed(doc.recompute)
+        _print(lies() == then, "%s of the sketch changed" % names[0], lies())
+        for times, wanted in ((2, then), (1, was)):
+            for _ in range(times):
+                doc.undo()
+            if not undo_fast.settle_without_rebuild(doc):
+                with undo_fast.rebuilding(doc):
+                    doc.recompute()
+            _print(lies() == wanted, "...Ctrl+Z: what takes more than areas is built", (lies(), wanted))
+            _is_right(doc, (sketch, step, body), "...and all is right")
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def _beside_the_areas(between):
     """Lines drawn in a sketch beside the areas the part is made of, one after the other, and Finish Sketch. Each
     Ctrl+Z and Ctrl+Y after it computes the sketch alone (the state between two lines was never built, and all that
@@ -423,19 +502,7 @@ def _beside_the_areas(between):
         return fast, sorted(set(computed.names))
 
     def is_right(what):
-        """Everything is as it comes out when all of it is computed anew."""
-        def now():
-            return [(o.Name, getattr(o, "Profile", None) and o.Profile[1], round(o.Shape.Volume, 6),
-                     round(o.Shape.Length, 6), o.Shape.ElementMapSize) for o in (sketch, pad, on_it, hole, body)]  # fmt: skip
-
-        waits, was = _touched(doc), now()
-        counted = undo_fast.ledger(doc.Name).seq
-        for obj in doc.Objects:
-            obj.touch()
-        with undo_fast.rebuilding(doc):
-            doc.recompute()
-        undo_fast.ledger(doc.Name).seq = counted
-        _print(not waits and was == now(), what, (waits, was, now()))
+        _is_right(doc, (sketch, pad, on_it, hole, body), what)
 
     try:
         numbers = {pad.Profile[1][0]}
@@ -563,6 +630,267 @@ def _beside_the_areas(between):
         App.closeDocument(doc.Name)
 
 
+def _only_the_note():
+    """Finish Sketch leaves a step alone whose areas stay, but for its note of them: its undo step holds no shape of
+    it. Once an Undo of something before that had the step built, the Redo of it built the whole design. The shape
+    the step has is right where it was built from the areas it takes now, and nothing else it is made from changed."""
+    from fission180 import sketch_area_id, sketch_put_back, transactions, undo_fast
+
+    sketch_area_id.install()
+    doc = App.newDocument("OnlyTheNote")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    block = body.newObject("PartDesign::AdditiveBox", "Block")
+    block.Length, block.Width, block.Height, block.Placement.Base = 4, 4, 20, V(-60, 0, 0)
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.MakeInternals = True
+    for x in (0, 20):
+        sketch.addGeometry(Part.Circle(V(x, 0, 0), V(0, 0, 1), 5), False)
+    size = sketch.addConstraint(Sketcher.Constraint("Radius", 0, 5.0))
+    sketch.addConstraint(Sketcher.Constraint("Radius", 1, 5.0))
+    sketch.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 1, 3, 20.0))
+    doc.recompute()
+
+    def area(x):
+        return "InternalFace%d" % next(
+            i for i, face in enumerate(sketch.InternalShape.Faces, 1) if abs(face.BoundBox.Center.x - x) < 1
+        )
+
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = (sketch, [area(0)]), 10
+    second = body.newObject("PartDesign::Pad", "Second")
+    second.Profile, second.Length = (sketch, [area(20)]), 6
+    doc.recompute()
+    round_ = body.newObject("PartDesign::Fillet", "Round")
+    round_.Base, round_.Radius = (second, ["Edge3"]), 0.5
+    doc.recompute()
+    doc.recompute()
+    doc.clearUndos()
+
+    def session(*works):
+        """The sketch opened, drawn in and finished, as the program does it."""
+        sketch_put_back.watch(sketch)
+        for work in works:
+            doc.openTransaction("Add sketch line")
+            work()
+            doc.commitTransaction()
+        with _Computed() as computed:
+            sketch_put_back.finish(sketch)
+            doc.openTransaction("Sketch recompute")
+            doc.recompute()
+            transactions.close(doc)  # (an empty one as well)
+        return sorted(set(computed.names))
+
+    def both(work):
+        """Changes and their compute, in an undo step each."""
+        doc.openTransaction("Both")
+        work()
+        doc.commitTransaction()
+        doc.openTransaction("Sketch recompute")
+        doc.recompute()
+        doc.commitTransaction()
+
+    def pressed(step, times=1):
+        with _Computed() as computed:
+            for _ in range(times):
+                step()
+            fast = undo_fast.settle_without_rebuild(doc)
+            if not fast:
+                with undo_fast.rebuilding(doc):
+                    doc.recompute()
+        return fast, sorted(set(computed.names))
+
+    def is_right(what):
+        _is_right(doc, (block, sketch, pad, second, round_, body), what)
+
+    def circle(x):
+        return lambda: sketch.addGeometry(Part.Circle(V(x, 30, 0), V(0, 0, 1), 5), False)
+
+    def line(y):
+        return lambda: sketch.addGeometry(Part.LineSegment(V(40, y, 0), V(50, y, 0)), False)
+
+    def radius(mm):
+        return lambda: sketch.setDatum(size, App.Units.Quantity("%s mm" % mm))
+
+    def again(prop, step):  # (the very same value, in the undo step)
+        setattr(step, prop, getattr(step, prop))
+
+    steps = {"Pad", "Second", "Round"}
+    try:
+        made = session(radius(6), line(20))
+        _print(steps <= set(made), "an area changed: the steps are built", made)
+        for x in (-9, -30):
+            made = session(circle(x))
+            _print(not steps & set(made), "a circle beside them, and Finish Sketch leaves them alone", made)
+        noted = [getattr(step, undo_fast.AREA_NOTE, None) for step in (pad, second)]
+        for times in (2, 2):  # (a change with its compute, as Ctrl+Z takes them back)
+            made = pressed(doc.undo, times)
+            _print(made[0] and not steps & set(made[1]), "Ctrl+Z of a circle: none of the steps is built", made)
+        made = pressed(doc.undo, doc.UndoCount - 1)  # (the area is changed, the line after that not drawn: never built)
+        _print(made[0] and "Pad" in made[1], "Ctrl+Z to a state that was never built: it is built", made)
+        is_right("...and all is right")
+        for times in (doc.RedoCount - 4, 2, 2):
+            made = pressed(doc.redo, times)
+            _print(made[0] and not steps & set(made[1]), "Ctrl+Y: none of the steps is built", made)
+            is_right("...and all is right")
+        now = [getattr(step, undo_fast.AREA_NOTE, None) for step in (pad, second)]
+        _print(not doc.RedoCount and now == noted, "...to the end, their notes as they were", (now, noted))
+        while doc.UndoCount:
+            pressed(doc.undo)
+        for times in (3, doc.RedoCount - 3):
+            made = pressed(doc.redo, times)
+            _print(made[0], "%d at once" % times, made)
+            is_right("...and all is right")
+
+        # (the note and the area itself: the shape there is was built from another one)
+        both(lambda: (radius(7)(), again("Profile", pad)))
+        for wide in (14, 12):
+            made = pressed(doc.undo)
+            found = round(pad.Shape.BoundBox.YLength, 6)
+            _print(found == wide, "Ctrl+Z of an area that changed as well: as the sketch says", (found, made))
+            is_right("...and all is right")
+
+        # (the note, and a size of the step itself)
+        both(lambda: (setattr(pad, "Length", 30), again("Profile", pad)))
+        for high in (30, 20):  # (20: the block)
+            made = pressed(doc.undo)
+            found = round(pad.Shape.BoundBox.ZMax, 6)
+            _print(found == high, "Ctrl+Z of a size of the step as well: as high as it says", (found, made))
+            is_right("...and all is right")
+
+        # (the sketch gets its shape back and need not be computed itself, and the step was built since from what the
+        # sketch was then: that its areas are others is only seen where the two are compared)
+        def with_its_shape():
+            radius(7)()
+            sketch.recompute()
+            again("Profile", pad)
+
+        doc.openTransaction("With its shape")
+        with_its_shape()
+        doc.commitTransaction()
+        with undo_fast.rebuilding(doc):
+            doc.recompute()
+        for step, wide in ((doc.undo, 12), (doc.redo, 14), (doc.undo, 12)):
+            made = pressed(step)
+            found = round(pad.Shape.BoundBox.YLength, 6)
+            _print(found == wide, "a step built since from another area: as the sketch says", (found, made))
+            is_right("...and all is right")
+
+        # (the note, and the step it stands on computed in the same undo step)
+        def base():
+            block.Height = 21
+            block.recompute()
+            again("Profile", pad)
+
+        both(base)
+        for high in (21, 20):
+            made = pressed(doc.undo)
+            found = round(pad.Shape.BoundBox.ZMax, 6)
+            _print(found == high == block.Height.Value, "Ctrl+Z of what it stands on: it stands on that", (found, made))
+            is_right("...and all is right")
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def _noted_with_its_own_areas():
+    """What a step was built from is noted with the areas it took then. One that is given another area, with a line
+    drawn in the sketch before anything is computed, was noted with the new area for the shape of the old one."""
+    from fission180 import built_from, sketch_area_id, undo_fast
+
+    sketch_area_id.install()
+    doc = App.newDocument("OwnAreas")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.MakeInternals = True
+    for x, wide in ((0, 4.5), (20, 4)):
+        sketch.addGeometry(Part.Circle(V(x, 0, 0), V(0, 0, 1), wide), False)
+    doc.recompute()
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = (sketch, ["InternalFace1"]), 10
+    doc.recompute()
+    doc.recompute()
+    doc.clearUndos()
+
+    def pressed(step):
+        step()
+        with _Computed() as computed:
+            fast = undo_fast.settle_without_rebuild(doc)
+            if not fast:
+                with undo_fast.rebuilding(doc):
+                    doc.recompute()
+        return fast, sorted(set(computed.names))
+
+    try:
+        doc.openTransaction("Both")
+        pad.Profile = sketch, ["InternalFace2"]
+        sketch.addGeometry(Part.LineSegment(V(40, 0, 0), V(50, 0, 0)), False)
+        sketch.recompute()
+        doc.commitTransaction()
+        doc.openTransaction("Sketch recompute")
+        doc.recompute()
+        doc.commitTransaction()
+        wrong = []
+        for shape, subs, was in built_from._notes.get(doc.Name, {}).get((pad.Name, sketch.Name), ()):
+            faces = [was[0].Faces[int(sub[len("InternalFace") :]) - 1] for sub in subs or ()]
+            if abs(sum(face.Area for face in faces) * 10 - shape.Volume) > 1e-6:
+                wrong.append((subs, shape.Volume))
+        _print(not wrong, "a step given another area: its shape is noted with the area it was built from", wrong)
+        for step, back in ((doc.undo, "Ctrl+Z"), (doc.undo, "Ctrl+Z"), (doc.redo, "Ctrl+Y"), (doc.redo, "Ctrl+Y")):
+            made = pressed(step)
+            _print(made[0], "%s: not everything is built" % back, made)
+            _is_right(doc, (sketch, pad, body), "...and all is right")
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def _last_digits():
+    """The solver moves the last digits of a curve when something is drawn elsewhere: the step on it stays as it is.
+    A change of the curve that is one is built, however small."""
+    from fission180 import sketch_area_id, undo_fast
+
+    sketch_area_id.install()
+    doc = App.newDocument("LastDigits")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.MakeInternals = True
+    sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 4.5), False)
+    doc.recompute()
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = (sketch, ["InternalFace1"]), 10
+    doc.recompute()
+    doc.recompute()
+    doc.clearUndos()
+    try:
+        for more, built, what in ((2e-12, False, "in the last digits"), (1e-6, True, "by a millionth of a mm")):
+            doc.openTransaction("Moved")
+            curves = sketch.Geometry
+            curves[0].Radius += more
+            sketch.Geometry = curves
+            moved = sketch.Geometry[0].Radius != 4.5
+            sketch.addGeometry(Part.LineSegment(V(40, 0, 0), V(50, 0, 0)), False)
+            doc.commitTransaction()
+            doc.openTransaction("Add sketch line")
+            sketch.addGeometry(Part.LineSegment(V(40, 9, 0), V(50, 9, 0)), False)
+            doc.commitTransaction()
+            doc.openTransaction("Sketch recompute")
+            doc.recompute()
+            doc.commitTransaction()
+            doc.undo()
+            doc.undo()  # (the curve as it was moved: never built so)
+            with _Computed() as computed:
+                fast = undo_fast.settle_without_rebuild(doc)
+            _print(moved and fast and ("Pad" in computed.names) == built, "a curve moved %s: %s" % (
+                what, "built" if built else "not built"), (moved, fast, computed.names))  # fmt: skip
+            _is_right(doc, (sketch, pad, body), "...and all is right")
+            doc.undo()
+            if not undo_fast.settle_without_rebuild(doc):
+                doc.recompute()
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import undo_fast
 
@@ -629,4 +957,9 @@ def main():
     _closed_after_an_undo()
     _beside_the_areas(False)
     _beside_the_areas(True)
+    _more_than_areas(True)
+    _more_than_areas(False)
+    _only_the_note()
+    _noted_with_its_own_areas()
+    _last_digits()
     print("\nundo check done %d" % _count[0], flush=True)

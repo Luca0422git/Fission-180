@@ -8,7 +8,12 @@ again while its steps wait, and an Undo puts back older ones of either.
 
 So the two are noted together at the moment they part: just before the areas of a sketch (or the place it lies in)
 change, a step on it that nothing is noted of was built from the areas there are still, for it was built since they
-changed last. What is noted first about a shape of a step holds for good. A step nothing is known of is computed.
+changed last; and just before the step itself is given other areas (its shape is from the ones it had: it was noted
+with the new ones when the sketch changed before anything was computed). What is noted first about a shape of a step
+holds for good. A step nothing is known of is computed.
+
+The areas are compared with those noted, never with those of a moment ago, so the last digits may differ (the solver
+moves them at a line drawn elsewhere) and do not add up from change to change.
 
 No Qt."""
 
@@ -17,17 +22,16 @@ from types import SimpleNamespace
 from . import sketch_same_areas
 
 KEPT = 8  # so many of the latest shapes of a step (FreeCAD keeps the same ones for its Undo: they cost nothing more)
-CURVES = ("Geometry", "ExternalGeo")
 AREAS = ("InternalShape", "Placement")
+TAKES = frozenset(sketch_same_areas.PROFILE.values()) | {"Profiles"}  # what a step takes its areas with
 
-_notes = {}  # design -> {(step, sketch): [(shape of the step, areas it takes, (areas, place, curves) of the sketch)]}
-_curves = {}  # design -> {sketch: the saved form of the curves its areas are made from, once it has other ones}
+_notes = {}  # design -> {(step, sketch): [(shape of the step, areas it takes, (areas, place) of the sketch)]}
 _put_back = {}  # design -> the steps whose shape an Undo / Redo put back that is not settled
 _missed = set()  # designs with a change that could not be noted: nothing is known of them any more
 
 
 def forget(doc_name):
-    for kept in (_notes, _curves, _put_back):
+    for kept in (_notes, _put_back):
         kept.pop(doc_name, None)
     _missed.discard(doc_name)
 
@@ -36,22 +40,31 @@ def forget(doc_name):
 def before_change(sketch, prop):
     """`prop` of the sketch is about to change. Never raises."""
     try:
-        if prop in CURVES:  # (at every step of a drag: read once for the areas it has, and only when it is of use)
-            noted = _curves.setdefault(sketch.Document.Name, {})
-            if sketch.Name not in noted:
-                noted[sketch.Name] = _curves_of(sketch) if any(_new_steps(sketch)) else None
-        elif prop in AREAS:
+        if prop in AREAS:
             _note(sketch)
     except Exception as exc:
-        from . import warn
-
-        _missed.add(sketch.Document.Name)
-        warn("Undo: what is built on %s could not be noted: %s" % (sketch.Label, exc))
+        _not_noted(sketch, exc)
 
 
-def changed(sketch, prop):
-    if prop == "InternalShape":  # (made from the curves there are now)
-        _curves.get(sketch.Document.Name, {}).pop(sketch.Name, None)
+def before_other_areas(step, prop):
+    """`prop` of the step, one of TAKES, is about to change. Never raises."""
+    try:
+        if prop != sketch_same_areas.profile(step) or not step.isValid():
+            return
+        if step.Name in _put_back.get(step.Document.Name, ()):
+            return  # (its shape is back, and its areas follow: they belong together again once all is)
+        for sketch in step.OutList:
+            if sketch.Document is step.Document and sketch.TypeId.startswith("Sketcher::"):
+                _note(sketch, step)
+    except Exception as exc:
+        _not_noted(step, exc)
+
+
+def _not_noted(obj, exc):
+    from . import warn
+
+    _missed.add(obj.Document.Name)
+    warn("Undo: what is built on %s could not be noted: %s" % (obj.Label, exc))
 
 
 def put_back(doc_name, name):
@@ -66,12 +79,6 @@ def computed(doc_name, name):
 def settled(doc_name):
     """All shapes in the design belong together again."""
     _put_back.pop(doc_name, None)
-
-
-def _curves_of(sketch):
-    from .sketch_ui import _content
-
-    return [_content(sketch, prop) for prop in CURVES]
 
 
 def _find(step, sketch):
@@ -89,16 +96,16 @@ def _new_steps(sketch):
             yield step, tuple(subs)
 
 
-def _note(sketch):
+def _note(sketch, only=None):
+    """Each step on the sketch (or `only` that one) with the areas there are now, where nothing is noted of it."""
     name, was = sketch.Document.Name, None
     for step, subs in _new_steps(sketch):
+        if only is not None and step.Name != only.Name:
+            continue
         if not step.isValid() or step.Name in _put_back.get(name, ()):
             subs = None  # (nobody can tell, and later it would look as if one could)
         elif was is None:
-            curves = _curves.get(name, {})
-            was = sketch.InternalShape, sketch.Placement, curves.get(sketch.Name) or (
-                None if sketch.Name in curves else _curves_of(sketch)
-            )
+            was = sketch.InternalShape, sketch.Placement
         notes = _notes.setdefault(name, {}).setdefault((step.Name, sketch.Name), [])
         notes.append((step.Shape, subs, was))
         del notes[:-KEPT]
@@ -118,13 +125,11 @@ def same(step, sketch, seen=None):
     takes, noted = sketch_same_areas.areas(step, sketch), _find(step, sketch)
     if not takes or noted is None or noted[1] is None or sketch.Document.Name in _missed:
         return False
-    _shape, subs, (shape, place, curves) = noted
+    _shape, subs, (shape, place) = noted
     if place.toMatrix().A != sketch.Placement.toMatrix().A:
         return False
     if "now" not in seen:
-        seen["now"], seen["curves"] = sketch_same_areas.Areas(sketch), _curves_of(sketch)
+        seen["now"] = sketch_same_areas.Areas(sketch)
     if id(shape) not in seen:
-        kept = curves and all(sketch_same_areas.curves_kept(a, b) for a, b in zip(curves, seen["curves"]))
-        seen[id(shape)] = sketch_same_areas.Areas(SimpleNamespace(InternalShape=shape)), bool(kept)
-    before, kept = seen[id(shape)]
-    return sketch_same_areas.same(before, subs, seen["now"], takes, rounded=kept)
+        seen[id(shape)] = sketch_same_areas.Areas(SimpleNamespace(InternalShape=shape))
+    return sketch_same_areas.same(seen[id(shape)], subs, seen["now"], takes, rounded=True)
