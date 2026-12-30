@@ -2190,12 +2190,15 @@ def before_taken_back(doc):
     written = _WRITTEN.pop(doc.Name, None)
     if not written or not doc.HasPendingTransaction:  # (what is written outside an undo step stays)
         return
-    with references_wait():
-        for name, prop in sorted(written):
-            joint = doc.getObject(name)
-            ref = getattr(joint, prop, None) if joint is not None else None
-            if ref and ref[0] is not None and len(ref[1]) > 1:
-                setattr(joint, prop, [ref[0], list(ref[1])[:1]])
+    try:
+        with references_wait():
+            for name, prop in sorted(written):
+                joint = doc.getObject(name)
+                ref = getattr(joint, prop, None) if joint is not None else None
+                if ref and ref[0] is not None and len(ref[1]) > 1:
+                    setattr(joint, prop, [ref[0], list(ref[1])[:1]])
+    except Exception as exc:
+        warn("the joints' references as they were: %s" % exc)
 
 
 @contextlib.contextmanager
