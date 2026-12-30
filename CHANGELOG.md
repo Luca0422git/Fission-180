@@ -51,6 +51,20 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **The headset is asked for more processor speed**, and for its fastest while Fission computes. Until now Fission left it to the
   headset. The battery may empty somewhat sooner. This could not be measured without a Quest: please say whether it feels smoother.
 
+## 0.1.0-beta.7.0.7
+
+**Big designs, sixth round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that takes about
+  a second now, where it took eight.
+- **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
+
+### Fixed
+
+- **Pasting or inserting a component that has a colour** is one step to undo again, not two.
+
 ## 0.1.0-beta.7.0.6
 
 **Big designs, fifth round.** Only Fission 180's own files changed.
