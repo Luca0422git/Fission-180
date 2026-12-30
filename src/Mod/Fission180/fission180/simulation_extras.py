@@ -14,7 +14,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies
+from . import bodies, mass_exact
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
 
@@ -275,10 +275,10 @@ def bodies_mass(study, picked, label="Point Mass (Auto)"):
             )
         shape = bodies.global_shape(body, copy=False)
         for solid, part in _sim().lattices.weighed(study, body, shape):
-            mass = solid.Volume * 1e-9 * float(density) * part
-            centre = solid.CenterOfMass
+            found = mass_exact.solid_properties(solid)
+            mass = found["volume"] * 1e-9 * float(density) * part
             total += mass
-            for k, c in enumerate((centre.x, centre.y, centre.z)):
+            for k, c in enumerate(found["center"]):
                 moment[k] += mass * c
     if total <= 0:
         raise SimulationError("%s: pick the bodies it stands for." % label)

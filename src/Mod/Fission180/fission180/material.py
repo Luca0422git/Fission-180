@@ -1073,7 +1073,9 @@ def mass(body):
     label, rho = effective(body)
     if rho is None or not bodies.has_solid(body):
         return None
-    return body.Shape.Volume * rho
+    from . import mass_exact
+
+    return mass_exact.volume(body.Shape) * rho  # (FreeCAD's own: up to twice too much for a spring or a hose)
 
 
 # A mesh body's Physical Material (Autodesk help, "Mesh properties reference": a mesh body has

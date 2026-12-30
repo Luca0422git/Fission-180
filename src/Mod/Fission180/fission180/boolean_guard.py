@@ -90,10 +90,12 @@ def _solids(shape):
 
 def _volumes(shape):
     """The signed volume of each of the shape's solids (an inside-out solid's is negative)."""
+    from . import mass_exact
+
     found = []
     for solid in _solids(shape):
         try:
-            found.append(solid.Volume)
+            found.append(mass_exact.signed(solid))
         except Exception:
             found.append(0.0)
     return found
@@ -111,7 +113,7 @@ def _exact_volume(shape):
 
     total = 0.0
     for solid in _solids(shape):
-        plain = solid.Volume  # (an inside-out solid is not measured there: its own number)
+        plain = mass_exact.signed(solid)  # (an inside-out solid is not measured there: its own number)
         total += mass_exact.volume(solid) if plain > 0 else abs(plain)
         yield
     return total

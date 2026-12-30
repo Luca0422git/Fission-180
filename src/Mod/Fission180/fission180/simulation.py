@@ -54,7 +54,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, body_gap, change_log, log, warn
+from . import bodies, body_gap, change_log, log, mass_exact, warn
 from . import shape_box, shape_id, shape_print
 from . import simulation_balance
 from . import simulation_core as core
@@ -4643,8 +4643,8 @@ def _thin_wall_note(femmesh, owners, groups, sample=2000):
     nodes = femmesh.Nodes
     rows = []
     for label, owned, elements in rows_in:
-        volume = sum(b.Shape.Volume for b in owned)
-        area = sum(b.Shape.Area for b in owned)
+        volume = sum(mass_exact.volume(b.Shape) for b in owned)
+        area = sum(mass_exact.area(b.Shape) for b in owned)
         if area <= 0 or volume <= 0:
             continue
         step = max(1, len(elements) // sample)

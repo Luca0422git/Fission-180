@@ -13,7 +13,15 @@ integration is exact: a 40 x 6 mm spline wall was 2.7e-4 off in one piece, 2e-11
 
 First volume_exact reads the faces one by one, along their knots: 0.1 s for a finished form of 20 faces,
 right to 1e-8 (the slabs below stayed 2e-3 off there, 2026-12-23). Where it cannot (a kind of surface it does
-not know, faces that do not close), the slabs do it:
+not know, faces that do not close), the slabs do it.
+
+FreeCAD's own number is no judge of that reading. Its points on a face do not grow with the face's length, and a
+hose or a spring that is one long face can come out at anything from a ninth to twice its volume; the right reading
+was thrown away then for being too far from it (until 2026-12-30). What the reading says of itself is asked first:
+the faces close, and the volume is the same along x, y and z (volume_exact). `signed` is for who judges a result
+by its volume.
+
+The slabs:
 
 A shape with free-form geometry (a surface other than plane, cylinder, cone, sphere and
 torus, or an edge other than a line or circle) is cut by planes across the longest side of its
@@ -302,8 +310,9 @@ def _face_area(face):
         from . import volume_exact
 
         own = volume_exact.face_area(face)
-        if own is not None and abs(own - plain) <= OWN_SANE * plain:  # (a ring cut by a ring: FreeCAD's 8e-4 off)
-            return own
+        # (a whole patch has no outline that could be read wrong: a hose's FreeCAD's own was 12 % off)
+        if own is not None and (face_facts.known(face, "sane") or abs(own - plain) <= OWN_SANE * plain):
+            return own  # (a ring cut by a ring: FreeCAD's 8e-4 off)
         return _converged(face, lambda pieces: sum(p.Area for p in pieces), plain)[0]
 
     return face_facts.kept(face, "area", work)
@@ -334,12 +343,35 @@ def _by_knots(solid, plain=None):
     last = _KNOTS.get("solid")
     if last is None or not last.isSame(solid) or last.Orientation != solid.Orientation:
         found = volume_exact.measure(solid)
-        if found is not None and not found.sane:
+        # (FreeCAD's number is no judge of a long bent tube: it was 8 times too small for one, and twice too large for
+        # another. Who sums up to the same volume along x, y and z has read all of the faces, each once)
+        if found is not None and not found.sane and found.apart > volume_exact.APART:
             plain = solid.Volume if plain is None else plain
-        if found is not None and not found.sane and abs(found.volume - plain) > OWN_SANE * abs(plain):
-            found = None
+            if abs(found.volume - plain) > OWN_SANE * abs(plain):
+                found = None
         _KNOTS.update(solid=solid, found=found)
     return _KNOTS["found"]
+
+
+def signed(solid):
+    """solid.Volume (below 0 for one that is inside out), to judge a result by: FreeCAD's own number, but the exact one
+    where FreeCAD's can be far off. Its places on a face are few and do not grow with the face's length: a hose that
+    is one face came out at anything from a ninth to twice its volume (2026-12-30)."""
+    if not any(_doubtful(face) for face in solid.Faces):
+        return solid.Volume
+    own = _by_knots(solid)
+    if own is not None:
+        return own.volume
+    turned = _by_knots(solid.reversed())
+    return solid.Volume if turned is None else -turned.volume
+
+
+def _doubtful(face):
+    """A swept face (a high degree, or rational) of three stretches or more."""
+    surface = face.Surface
+    if type(surface).__name__ != "BSplineSurface" or max(surface.NbUKnots, surface.NbVKnots) < 4:
+        return False
+    return max(surface.UDegree, surface.VDegree) > 5 or surface.isURational() or surface.isVRational()
 
 
 def _known(solid):
@@ -442,7 +474,10 @@ def volume(shape):
     try:
         return sum(_solid_volume(s) for s in shape.Solids)
     except Exception:
-        return 0.0
+        try:
+            return shape.Volume  # (a number all the same: a weight of 0 would be a lie)
+        except Exception:
+            return 0.0
 
 
 def area(shape):
