@@ -49,6 +49,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Looking at a sketch and finishing it without a change** no longer empties the Redo list.
 - **When a shape is not drawn because it is already there,** the message that says so no longer disappears at once.
 - **Saving a safety copy of a design, or exporting it,** no longer marks the open designs it is inserted in as changed.
+- **A design saved, or recovered after a crash, while a design inserted in it was open with unsaved changes** shows that part as it was last saved in
+  its own file when it is opened again. It did so before too, but now it tells you.
 - **A spring made of one long tube** no longer shows its turns through one another in a drawing.
 - **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
   word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
