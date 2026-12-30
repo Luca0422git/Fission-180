@@ -113,6 +113,8 @@ class Revolve:
             edge = next(i for i, g in lines if abs(g.StartPoint.x) + abs(g.EndPoint.x) < 1e-6)
             Gui.Selection.clearSelection()
             Gui.Selection.addSelection(doc().Name, "Sketch", "Edge%d" % edge)
+        p.operation.setCurrentIndex(p.operation.findData("cut"))
+        p.operation.activated.emit(p.operation.currentIndex())
 
 
 # -- what a person does -----------------------------------------------------------------------------
