@@ -6,7 +6,8 @@ the last line "shell computed done <n> checks, <m> bad".
 A box 60 x 40 x 30 with a round foot below it, open at the top, 2 mm inside wall: FreeCAD's own Shell
 step (Thickness). The foot moved to the side of the box: the step is "Up-to-date" and its faces cross each
 other (2026-12-30: nothing said so). It is red in the timeline then; not after Undo, again after Redo, not
-in a design that is merely opened, and its walls are looked at once. Where Fission 180's own step builds
+in a design that is merely opened, and its walls are looked at once. (That is FreeCAD 1.1.4; Fission 180's own
+program refuses this wall with a reason, core patch 32: then only that is asked.) Where Fission 180's own step builds
 the wall it takes the place of FreeCAD's (shell_rescue.repair)."""
 
 import os
@@ -76,6 +77,14 @@ def said_at_the_step():
         )
         _print(timeline_ops.problem(shell) == ("", ""), "nothing to say about it")
         _move(doc, foot, 4)
+        if "Invalid" in shell.State:  # (core patch 32: Fission 180's own program refuses this wall itself)
+            kind, why = timeline_ops.problem(shell)
+            _print(kind == "error" and "wall cannot be made" in why, "the program refuses it itself, red: %s" % why)
+            doc.undo()
+            doc.recompute()  # (as the window does after Undo)
+            _print(shell.Shape.isValid() and timeline_ops.problem(shell) == ("", ""), "Undo: not red")
+            App.closeDocument(doc.Name)
+            return
         fine = "Up-to-date" in shell.State and not shell.Shape.isValid()
         _print(
             fine, "the foot at the side: FreeCAD's step is up to date and broken %s" % shell.State
