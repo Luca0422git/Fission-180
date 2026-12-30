@@ -69,6 +69,12 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
   had moved along the extrude; a saved design gets the right length the next time that step is computed.
 - **Spun Profile** in a part that was moved is drawn on the part's axis; it lay beside the part. An outline made before stays where it is, for what was built
   on it, and the timeline says so: make the profile again to have it on its axis. A sketch with a Spun Profile no longer stays yellow without a reason.
+- **Moving a part** no longer changes the steps made before the move: a cut through two parts, a Hole, a Combine or a Loft to another part's sketch keeps
+  its shape. The step's dialog says when a part was moved since, with the button **Use where it stands now**. Before, the hole could be gone, or somewhere
+  else, at the next compute. Where a design you saved before had this already, Fission cannot know where the part stood.
+- **A step that comes out different from how it was saved,** though nothing it is made from has changed, is yellow and says why.
+- **A component copied into another design** (Copy and Paste, Save Copy As) keeps the cuts, holes and Combines made with parts that stay behind.
+- **The dialog of a Box, Cylinder, Coil or Gear** drawn on another part's face no longer moves it to that face again after the part was moved.
 - **Intersect** no longer moves a part to its origin when the whole part, or the whole tool, is what is left. **Bend, Hem, Lofted Flange and the corners of a
   sheet** that starts with a Box away from the origin stay where they are too. A design saved with such a part stays as it was saved, and the timeline
   says how to put it right.
