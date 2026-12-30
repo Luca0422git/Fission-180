@@ -18,7 +18,7 @@ import time
 
 import FreeCAD as App
 
-from . import busy, failed_steps, shape_id, step_makers
+from . import busy, failed_steps, in_pieces, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
 from . import change_log
@@ -166,7 +166,10 @@ def _resolve_patterns(doc):
 def settle(doc):
     """settle_now(), and whether it left the design as it was is known until something in it changes. (The way back of
     the marker after OK settles it while the dialog still holds the steps after the marker: those that wait are
-    computed next and say so.)"""
+    computed next and say so.) Nothing after a Stop: what waits then would be computed by this; the recompute that
+    builds it settles it."""
+    if in_pieces.stopped(doc):
+        return
     _SETTLED.pop(doc.Name, None)
     before = change_log.number(doc)
     done = settle_now(doc)

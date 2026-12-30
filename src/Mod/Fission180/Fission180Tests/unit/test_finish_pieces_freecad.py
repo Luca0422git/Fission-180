@@ -32,7 +32,7 @@ class FinishPieces(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"finish pieces done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 36, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 47, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"finish pieces BAD (.*)", self.output), [])
