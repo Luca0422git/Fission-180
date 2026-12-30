@@ -921,9 +921,18 @@ def make(obj, kind="solid"):
     """The outcome as a body of the design (one undo step); the body, or None after saying why not."""
     if obj is None or not commands.finish_open_dialog():
         return None
+    from . import electronics_files
+
     try:
         row = gen.row_of(obj)
+        work = gen.cut_ahead(obj) if kind == "form" else None
+        if work is not None:
+            electronics_files.beside("Making a form of %s" % obj.Label, work, anywhere=False)
+            if not bodies.alive(obj):
+                return None
         body = gen.create(obj, kind)
+    except electronics_files.Stopped:
+        return None
     except core.GenerativeError as exc:
         commands.tell(str(exc))
         return None

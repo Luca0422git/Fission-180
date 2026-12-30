@@ -124,6 +124,18 @@ def way(solid=None, original=None):
     body.Group[-1].touch()
     doc.recompute()
     sound("opened, worked out again", body, original, pulled)
+    cuts, cut = [], voxel_form.cut
+    voxel_form.cut = lambda *given: cuts.append(1) or cut(*given)
+    try:
+        for _turn in range(2):  # (the first time after opening the form is made)
+            before = len(cuts)
+            for step in body.Group:  # (as another material does)
+                step.touch()
+            doc.recompute()
+    finally:
+        voxel_form.cut = cut
+    sound("and once more", body, original, pulled)
+    check("the same form is not cut again", len(cuts) == before, (before, len(cuts)))
     text, bad = pull(open_face(body, original), 2.0)
     check("opened: edited again", not bad, text[:300])
     again = sound("edited again", doc.getObject(name), original)
@@ -222,7 +234,52 @@ def limits():
     refused("a form no strength check could mesh: refused", "FLAT", 2.0, "strength check")
 
 
-CASES = {"way": way, "stress": stress, "limits": limits}
+def beside():
+    """Cut in the other program before the step is made (generative_explore.make): the same part, with nothing cut here. (To the last
+    digit, but in a turned component: a shape that a step keeps there is another in its 16th.)"""
+    from types import SimpleNamespace
+
+    from fission180 import form_cage, generative_form, own_process
+
+    m.new("Cut beside")
+    doc = App.ActiveDocument
+    space, pin = (doc.addObject("Part::Feature", name) for name in ("Space", "Pin"))
+    space.Shape = Part.makeBox(40, 30, 20, V(-20, -15, -10)).cut(Part.makeCylinder(5, 30, V(8, 0, -15)))
+    pin.Shape = Part.makeBox(6, 30, 20, V(-20, -15, -10))
+    cage = form_cage.box(44, 26, 24, (4, 3, 3)).to_text()
+    turned, like = doc.addObject("App::Part", "Turned"), doc.addObject("PartDesign::Body", "Like")
+    turned.Placement = App.Placement(V(3, 4, 5), App.Rotation(V(1, 2, 3), 40))
+    turned.addObject(like)
+    cuts, cut, runs = [], voxel_form.cut, own_process.STATE["runs"]
+    voxel_form.cut = lambda *given: cuts.append(1) or cut(*given)
+    try:
+        for where, near in (("in the design", None), ("in a turned component", like)):
+            found = []
+            for first in (False, True):
+                if first:
+                    generative_form.ahead(cage, space.Shape, pin.Shape, near)(lambda share, words: True)
+                    cuts.clear()
+                body = transactions.step(doc, "Form", generative_form.make, doc, SimpleNamespace(Label="One"), cage, space.Shape, pin.Shape, near)
+                s = body.Shape
+                found.append((len(cuts), (s.Volume, s.Area, *s.CenterOfMass), (len(s.Faces), len(s.Edges))))
+            check("%s: cut beside, nothing is cut here" % where, found[0][0] == 1 and found[1][0] == 0, found)
+            one, other = found
+            same = one[1] == other[1] if near is None else np.allclose(one[1], other[1], rtol=1e-13, atol=1e-11)
+            check("%s: the same part" % where, same and one[2] == other[2] and body.Shape.isValid(), found)
+        body.Group[-1].Kept = Part.Shape()
+        doc.recompute()
+        check("another original: cut anew", len(cuts) == 1 and body.Shape.isValid(), len(cuts))
+    finally:
+        voxel_form.cut = cut
+    check("the other program did it", own_process.STATE["runs"] == runs + 2 and not generative_form._AHEAD, own_process.STATE)
+    try:
+        generative_form.ahead(cage, Part.makeBox(5, 5, 5, V(100, 0, 0)), Part.Shape())(lambda share, words: True)
+        check("nothing left of it: said", False)
+    except voxel_form.VoxelError as exc:
+        check("nothing left of it: said", "Nothing is left" in str(exc), exc)
+
+
+CASES = {"beside": beside, "way": way, "stress": stress, "limits": limits}
 
 
 def main(which=None):
