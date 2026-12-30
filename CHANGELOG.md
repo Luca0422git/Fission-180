@@ -14,6 +14,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: slow in big designs
 
+- **A pause of several seconds every 15 minutes** in a big design you had changed is gone. FreeCAD wrote a safety copy of its own each time, beside
+  Fission 180's, and the window stood still for it.
 - **Undo and Redo after you changed a sketch and closed it** build only what is made from areas that really changed. In a big design that can take about
   a second now, where each one took nine to eleven, but not every time yet.
 - **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that can take about
@@ -38,8 +40,6 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Generative Design and Shape Optimization** check a grown part about four times faster, with the same results, and the window no longer stands still
   for half a minute meanwhile. Making the editable form of an outcome no longer stops the window either.
 - **While an AI app measures a big design** the window keeps answering and Stop works. Asking for the same section again is answered at once.
-- **In the first session after installing**, the window no longer stands still every 15 minutes while FreeCAD writes a second safety copy of the design.
-  Fission 180 writes its own.
 - Buttons and menus are no longer checked again and again while a design is being computed.
 
 ### Fixed: Fission 180 closed by itself, or stood still for good
