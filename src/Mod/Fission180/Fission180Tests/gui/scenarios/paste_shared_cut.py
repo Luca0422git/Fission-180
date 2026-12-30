@@ -6,8 +6,8 @@ goes through Lid's plate (20 x 20 x 2) as well: 800 - 72 = 728.
   A  Lid's row: Ctrl+C, Paste New in its menu: Move opens on the copy. It lies where Lid lies and has the hole; no word
      about a difference; no solid is shown that belongs to no component. Z Distance 40, OK.
   B  Compute All: the copy has its hole still, at its new place. Ctrl+Z twice takes it away again.
-  C  The same with Paste New told to go wrong (the copy does not remember where Block stood): the note at the pointer
-     names both components and the body to look at. Esc takes the copy away.
+  C  The same with Paste New told to go wrong (the copy does not remember where Block stood, and is computed): the note
+     at the pointer names both components and the body to look at. Esc takes the copy away.
 """
 
 import FreeCAD as App
@@ -131,15 +131,18 @@ def b_gone():
 
 
 def c_go_wrong():
-    from fission180 import stood
+    from fission180 import kept_copies, stood
 
+    # (our own program writes the names on a copy, core patch 53, and does not compute it: what is wrong with it
+    # would show with the next Compute All only)
+    state["write_names"], kept_copies._names = kept_copies._names, lambda _pairs: set()
     state["note_copies"], stood.note_copies = stood.note_copies, lambda *_args: None
 
 
 def c_told():
-    from fission180 import stood
+    from fission180 import kept_copies, stood
 
-    stood.note_copies = state["note_copies"]
+    stood.note_copies, kept_copies._names = state["note_copies"], state["write_names"]
     said = QtWidgets.QToolTip.text()
     h.check("the copy went wrong", c.close(c.volume(c.part("Lid (1)")), 800), c.volume(c.part("Lid (1)")))
     h.check("the note names both", "Lid (1) is not the same as Lid" in said and "LidBody" in said, said)

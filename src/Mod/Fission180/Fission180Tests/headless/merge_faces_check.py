@@ -100,12 +100,19 @@ def case_bad():
     placed = merge_faces.splitter(split)
     walls = merge_faces._walls_in_pieces(split)
     off = merge_faces._off_wall(merge_faces._walls_in_pieces(placed, walls))
+    # (our own program merges this part soundly since core patches 81 to 89, plain FreeCAD does not: one or the other, never a
+    # fault that only one of the two looks sees)
+    faulty = bool(sliver) or bool(merge_faces._off_wall(merge_faces._walls_in_pieces(plain, walls)))
     _print(
-        (bool(sliver) or merge_faces._off_wall(merge_faces._walls_in_pieces(plain, walls))) and not _clean(plain),
-        "removeSplitter makes a sliver edge (%r) or an edge off its face" % sliver,
+        faulty != _clean(plain),
+        "removeSplitter makes a sliver edge (%r) or an edge off its face, or a sound part: %s"
+        % (sliver, "faulty" if faulty else "sound"),
     )
     _print(not merge_faces._off_wall(merge_faces._walls_in_pieces(split, walls)), "before it, every edge lies on its wall")
-    _print(off and not _clean(placed), "run as splitter() does, an edge off its wall by more than its tolerance")
+    _print(
+        bool(off) == faulty and bool(off) != _clean(placed),
+        "run as splitter() does, an edge off its wall by more than its tolerance, or a sound part: %r" % off,
+    )
     _print(not sliver or not merge_faces._kept(split, plain), "the merge with a sliver is not kept")
     merged = merge_faces.refined(split)
     _print(merged is not plain, "refined() does not give removeSplitter's result")
