@@ -22,6 +22,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   a second now, where it took eight, but not every time yet. Also after drawing from another part's edge, along an existing line, or in a sketch with a line through a circle.
 - **Typing a number** in Revolve, Sweep, Loft, Pipe, Box, Cylinder, Sphere, Torus, Coil and Gear no longer holds up the window while Fission looks at the
   bodies around the new shape.
+- **Typing a number in Hole** no longer holds up the window while the other bodies the hole goes through are worked out. The hole itself changes first.
 - **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
 - **OK of a late step** is a little quicker in a big design.
 - **Computing** a big design again takes a few seconds less: a shape is no longer kept and turned into triangles twice, and what is asked at every
@@ -53,8 +54,11 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **A fillet or a sketch put on a brand-new edge or face** no longer loses it when an earlier step is changed.
 - **A fillet or chamfer that does not fit** no longer damages the step before it, wherever it is tried: also in a design made with FreeCAD's own steps.
+- **Draft is right at once** in a body whose first sketch does not lie on the XY plane itself. Its first computing could fail, or tilt the walls about a
+  wrong height without saying so. If you have such a design, run Compute All once: a draft that was saved wrong becomes right.
 - **Draft on curved walls** (splines, ellipses) could leave a wall upright and still report success. Now it drafts such parts correctly, or says that it
   cannot.
+- **Clearing the picked face in Hole** right after the dialog opened no longer leaves the hole in the preview of a design with many bodies.
 - **Pasting or inserting a component that has a colour** is one step to undo again, not two.
 - **A drawing's tab** keeps its sheet's name after Save As or the first Save. With two sheets open, Fission could show the wrong one.
 - **Export and 3D Print** now say which body and where when the triangles of a solid keep a small gap, so you can choose a finer refinement.

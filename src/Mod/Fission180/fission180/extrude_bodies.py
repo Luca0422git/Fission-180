@@ -2098,14 +2098,17 @@ def _cut_or_kept(before, tool, operation, refine):
     if operation != "Cut":
         return shape, True
     changed = any(shape.countElement(what) != before.countElement(what) for what in ("Face", "Edge", "Vertex"))
-    if changed and _surely_shares(before, tool):
+    if changed and _shares(before, tool):
         return shape, True  # (measuring two big bodies took longer than cutting one)
     return shape, abs(shape_checks.volume(shape) - shape_checks.volume(before)) >= 1e-9
 
 
-def _surely_shares(shape, tool):
+def _shares(shape, tool):
+    """True: they share some volume. False: hardly any, or it is not known."""
     try:
-        return _about_shared(shape, tool, VOLUME_TOL) is not None
+        if _about_shared(shape, tool, VOLUME_TOL) is not None:
+            return True
+        return shape_checks.common_volume(shape, tool) > VOLUME_TOL  # (remembered: a dialog's list of bodies asks too)
     except Exception:
         return False
 
