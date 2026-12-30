@@ -33,6 +33,7 @@ SAFETY = 5.0  # seconds: the longest a poll trusts an unchanged key
 COST_PAUSE = 100.0  # ... or so many times what the last read cost, if that is longer (1 %)
 LOOK_PAUSE = 1000.0  # ... for a poll that looks at a few things all the time (change_log.Kept.look)
 LONGEST = 60.0  # ... but never longer than this
+HELD_MS = 250  # what is put off looks again then (held)
 CALM = 0.35  # seconds without a recompute after which a dialog's preview stands still
 PREVIEWS = 2.0  # ... but the longest a panel waits for that
 
@@ -294,7 +295,30 @@ def install():
         _info("design change watch (views): %s" % exc)
 
 
+_READ = [None, False]  # the last object asked for, and whether its design was being read
+_app = [None]  # FreeCAD (an `import` in a function costs 5 us with Qt loaded: twenty times the question)
+
+
+def reading(obj):
+    """True while the design of `obj` is read from its file (or copies are read into it): what an observer that is
+    told of every property of every object asks first. Asking each of them for its design took a second of the
+    opening of a big one (2026-12-30)."""
+    app = _app[0]
+    if app is None:
+        import FreeCAD as app
+
+        _app[0] = app
+    if not app.isRestoring():
+        _READ[0] = None
+        return False
+    if obj is not _READ[0]:
+        _READ[:] = obj, bool(obj.Document.Restoring)
+    return _READ[1]
+
+
 _HELD = [0]
+_OPENED = []  # what waits for the end of an opening (held)
+_READY = [False]  # whether it is done now, though FreeCAD is not at the end of the opening yet (opened)
 
 
 @contextlib.contextmanager
@@ -310,13 +334,42 @@ def hold():
 
 
 def held(again):
-    """True inside hold(): `again` is called a moment later instead."""
-    if not _HELD[0]:
-        return False
+    """True inside hold() and while a file is opened: `again` is called once that is over instead. (FreeCAD handles
+    events all through an opening: the lines of a big design were gone through again and again on the way.)"""
     from .compat import QtCore
 
-    QtCore.QTimer.singleShot(250, again)
+    if _HELD[0]:
+        QtCore.QTimer.singleShot(HELD_MS, again)
+        return True
+    if _READY[0] or not opening():
+        return False
+    if not _OPENED:
+        QtCore.QTimer.singleShot(HELD_MS, opened)
+    if again not in _OPENED:
+        _OPENED.append(again)
     return True
+
+
+def opened(ready=False):
+    """A file was opened: what held() put off is done now. doc_opened calls it when the design becomes the active one
+    (`ready`: its file is read, and FreeCAD shows it before anything else has its turn: the lines of its seams would
+    be in that picture), and once more a moment later; the timer is for a design nobody sees, which is never
+    activated."""
+    if not ready and opening():
+        if _OPENED:
+            from .compat import QtCore
+
+            QtCore.QTimer.singleShot(HELD_MS, opened)
+        return
+    waits, _OPENED[:], _READY[0] = list(_OPENED), [], True
+    try:
+        for again in waits:
+            try:
+                again()
+            except Exception as exc:
+                _info("after opening: %s" % exc)
+    finally:
+        _READY[0] = False
 
 
 STILL_AFTER = 0.5  # seconds without a move after which the components stand still again

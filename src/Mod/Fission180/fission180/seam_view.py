@@ -379,9 +379,11 @@ def schedule(doc):
         return
     if not _STATE["armed"]:
         _STATE["armed"] = True
-        from .compat import QtCore
+        # (while a file is opened: as soon as it is read, before FreeCAD shows the design)
+        if not doc_epoch.held(_run):
+            from .compat import QtCore
 
-        QtCore.QTimer.singleShot(0, _run)
+            QtCore.QTimer.singleShot(0, _run)
 
 
 def _run():

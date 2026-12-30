@@ -6,6 +6,7 @@ picked line "EdgeN" from Coin's count of the lines before it, and Coin does not 
 of ONE point (seam_edges_check F picks such lines with Coin itself)."""
 
 import os
+import random
 import sys
 import unittest
 
@@ -53,6 +54,23 @@ class Collapse(unittest.TestCase):
         # (the 3D view's sensor hears its own write: the second pass must change nothing)
         once = se.collapse(INDEX, {1})
         self.assertIsNone(se.collapse(once, {1}))
+
+    def test_as_if_each_line_was_gone_through(self):
+        def slowly(index, hidden):
+            lines = se.polylines(index)
+            gone = {k for k in hidden if 0 <= k < len(lines) and lines[k] and not se.shrunk(lines[k])}
+            out = [n for k, line in enumerate(lines) for n in ([line[0]] * 2 if k in gone else line) + [-1]]
+            return out if gone else None
+
+        some = random.Random(7)
+        for _ in range(3000):
+            index = []
+            for _line in range(some.randrange(6)):  # (empty lines and lines of one point too)
+                index += [some.randrange(4) for _ in range(some.randrange(5))] + [-1]
+            index += [some.randrange(4) for _ in range(some.randrange(3))]  # (a last one without its end)
+            hidden = {some.randrange(-1, 7) for _ in range(some.randrange(4))}
+            self.assertEqual(se.collapse(index, hidden), slowly(index, hidden), (index, hidden))
+            self.assertEqual(se.count_lines(index), len(se.polylines(index)), index)
 
     def test_several(self):
         out = se.collapse(INDEX, {0, 2})
