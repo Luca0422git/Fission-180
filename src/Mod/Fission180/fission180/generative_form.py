@@ -14,8 +14,9 @@ import tempfile
 
 import numpy as np
 
-from . import log
+from . import log, shape_id
 from . import shape_study_make as beside
+from .ai import geometry_facts
 from .voxel_core import VoxelError
 
 FACES = (800, 1300, 2000, 3000)  # of the cages that are tried
@@ -127,7 +128,7 @@ def form(made, shape, keep, step, volume, pieces, tell=None):
         share = (tried - 1) / TRIES
         faces = len(cage.faces)
         try:
-            cage, _far = voxel_solid.laid_on(cage, made.free[0], made.free[1], tick=lambda s=share: say(s, "Laying the form on"))
+            cage = voxel_solid.laid_on(cage, made.free[0], made.free[1], tick=lambda s=share: say(s, "Laying the form on"))
             crossed = form_check.note(cage)
             if crossed:
                 print("form of %d faces: %s" % (faces, crossed), flush=True)
@@ -141,7 +142,7 @@ def form(made, shape, keep, step, volume, pieces, tell=None):
         except (form_cage.FormError, Part.OCCError, VoxelError) as exc:
             print("form of %d faces: %s" % (faces, exc), flush=True)
             continue
-        off, got = abs(part.Volume / volume - 1.0), holes_of_mesh(part.tessellate(0.1 * step)[1])
+        off, got = abs(geometry_facts.as_given(part, "Volume") / volume - 1.0), holes_of_mesh(part.tessellate(0.1 * step)[1])
         print("form of %d faces: valid %s, %d solids, volume %.2f %% off, holes %s of %s" % (faces, part.isValid(), len(part.Solids), 100 * off, got, want), flush=True)
         if part.isValid() and len(part.Solids) == pieces and off <= OFF and got in (None, want):
             say(1.0, "Done")
@@ -164,7 +165,7 @@ def work(folder, tell=None):
         cage, part = form(made, shape, keep, asked["step"], asked["volume"], asked["pieces"], tell)
         beside._write(folder, "cage.txt", cage.to_text())
         beside._write(folder, "form.brep", part.exportBrepToString())
-        beside._write(folder, "out.json", json.dumps({"faces": len(cage.faces), "volume": part.Volume}))
+        beside._write(folder, "out.json", json.dumps({"faces": len(cage.faces), "volume": geometry_facts.as_given(part, "Volume")}))
     except Exception as exc:
         import traceback
 
@@ -177,11 +178,40 @@ class _Read:
         self.points, self.triangles, self.free = points, triangles, free
 
 
+_AHEAD = {}  # what a form is cut from -> the part: made beside the window just before make()
+
+
+def ahead(text, original, kept, like=None):
+    """work(tell) for a thread: the cut that make() needs, in a FreeCAD beside this one, so that the window lives (10 s for a form of
+    250 faces). tell(share, words) raises, or gives back False, to stop."""
+    from . import own_process, shape_study_body, voxel_form
+    from .voxel_core import Stopped
+
+    container = shape_study_body._container(like)
+    key, given = _key(text, original, kept, container), voxel_form.job({"cage": text, "original": original, "kept": kept}, container)
+
+    def work(tell):
+        def told(share=0.0, words="", *_more):
+            return tell(share or 0.0, words or "") is not False
+
+        found = own_process.run(voxel_form.cut_apart, *given, progress=told, stopped=Stopped)
+        _AHEAD.clear()
+        _AHEAD[key] = found
+
+    return work
+
+
+def _key(text, original, kept, container):
+    place = tuple(container.getGlobalPlacement().toMatrix().A) if container is not None else ()
+    return text, shape_id.of(original), shape_id.of(kept), place
+
+
 def make(doc, obj, text, original, kept, like=None):
     """The outcome `obj` as a form: the new body (the caller has the undo step). text: its cage; original, kept: Part shapes in the
     design's axes; like: a body whose component it goes into."""
     from . import generative, insert, shape_study_body, voxel_form
 
     label = insert._unique_label(doc, generative._body_name(obj, "form"), set())
-    row = {"cage": text, "original": original, "kept": kept}
-    return voxel_form.make(doc, label, row, shape_study_body._container(like))
+    row, container = {"cage": text, "original": original, "kept": kept}, shape_study_body._container(like)
+    found = _AHEAD.pop(_key(text, original, kept, container), None)
+    return voxel_form.make(doc, label, row, container, None if found is None else voxel_form.from_bytes(found))
