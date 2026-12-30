@@ -883,6 +883,7 @@ def edge_counts(view):
     visible ones, then the hidden ones, then what was added (centre marks, centre lines).
     getVisibleEdges has the added ones in it too: with five centre lines on a view five hidden
     edges were taken for visible ones, and an automatic size went to one."""
+    _right_now(view)
     visible, hidden = len(view.getVisibleEdges()), len(view.getHiddenEdges())
     last = visible + hidden - 1
     while visible > 0:
@@ -2485,6 +2486,7 @@ def circles_of(view):
 
     found = []
     s = scale_of(view) or 1.0
+    _right_now(view)
     try:
         edges = [unturned(view, e) for e in view.getVisibleEdges(True)]
     except Exception:
@@ -3887,6 +3889,7 @@ def component_anchor(view, body_names, middle=None):
 
 
 def _visible_edges_local(view):
+    _right_now(view)
     try:
         return list(view.getVisibleEdges(True))
     except Exception:

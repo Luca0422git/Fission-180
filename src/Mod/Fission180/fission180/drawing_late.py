@@ -13,6 +13,10 @@ design that is most of what an edit takes, and Fusion's drawings do not follow e
                 for somebody else. It returns when the sheet is right. drawing_drawn.of, drawing.view_edge and the like ask too (read): a reader that was
                 forgotten gets the new lines all the same, and the log names him.
 
+Opening a design draws nothing either: TechDraw drew all views of all sheets then, seen or not. The same setting is off while
+files are read, and the sheets wait (_lines: all that is missing is the lines, what is written on them is right). FreeCAD puts
+every sheet whose tab was open in front then: a file says when the design was (FRONT), and it is again.
+
 Save does not wait: the words at the end of the file name the sheets, which are looked after when they are looked at the next
 time, and for other programs their views carry a sign in the file (drawing_sign).
 
@@ -40,7 +44,9 @@ _new = set()  # (design, view, dimension...) made and not drawn yet
 _spans = []  # the designs computing now: (name, whether TechDraw was switched off before)
 _was = [None]  # what TechDraw's setting was, while it is switched off
 _awake = {}  # design -> how many tools work on its drawings just now
-_read = set()  # designs read from their file (opened, Revert) whose sheets were not asked about yet
+_read = {}  # designs read from their file (opened, Revert) whose sheets were not looked after yet -> was nothing drawn
+_reading = [False]  # TechDraw is switched off because files are read
+_lines = set()  # (design, sheet) waiting only because it was opened: what is written on it is right
 _eyes = {}  # (design, sheet) -> what watches its covered tab
 
 
@@ -166,16 +172,45 @@ def _ends(doc):
 
 
 def _left_over():
-    """Should FreeCAD ever not say that a computation ended: the drawings must not stay switched off."""
-    if not held():
+    """Should FreeCAD ever not say that a computation ended, or a file was read (it does not for a design that is opened
+    hidden, or read again): the drawings must not stay switched off."""
+    if not held() and not _read:
         return
-    if any(getattr(d, "Recomputing", False) for d in App.listDocuments().values()):
+    if App.isRestoring() or any(getattr(d, "Recomputing", False) for d in App.listDocuments().values()):
         from . import drawing_ui
 
         drawing_ui._later(_left_over, ms=200)
         return
     _spans.clear()
+    _files_read()
     _switch(False)
+
+
+def _file_is_read(doc):
+    """A sheet of a design comes out of its file: TechDraw would draw it once all is read."""
+    _read[doc.Name] = bool(LATE and App.GuiUp)
+    if _read[doc.Name] and not _reading[0]:
+        from . import drawing_ui
+
+        _reading[0] = True
+        _switch(True)
+        drawing_ui._later(_left_over, ms=0)
+
+
+def _files_read():
+    """Whatever was opened is there: TechDraw may draw again, and the sheets are looked after."""
+    from . import doc_opened
+
+    if _reading[0]:
+        _reading[0] = False
+        if not _spans:
+            _switch(False)
+    for name in list(_read):
+        doc = App.listDocuments().get(name)
+        if doc is None:
+            _read.pop(name, None)
+        elif not getattr(doc, "Restoring", False):
+            doc_opened._run_untracked(doc, opened)
 
 
 class Observer:
@@ -222,7 +257,13 @@ class Observer:
     def slotFinishSaveDocument(self, doc, filename):
         """A file written while sheets wait says so: no save waits for them."""
         try:
-            pages = [page for page in drawing.all_pages(doc) if waiting(page) or _key(page) in _drawing]
+            pages = drawing.all_pages(doc)
+            if App.GuiUp and any(_tabs(page) for page in pages) and not _sheet_in_front(doc):
+                from . import design_save
+
+                design_save.add_note(filename, FRONT)
+            pages = [page for page in pages if waiting(page) or _key(page) in _drawing]
+            pages = [page for page in pages if _key(page) not in _lines]
             if pages:
                 from . import design_save
 
@@ -240,7 +281,7 @@ class Observer:
         try:
             if getattr(obj.Document, "Restoring", False):
                 if obj.TypeId == drawing.PAGE and not getattr(obj.Document, "Importing", False):  # (that is a copy)
-                    _read.add(obj.Document.Name)
+                    _file_is_read(obj.Document)
             elif _drawn_on(obj):
                 _new.add(_key(obj))
         except Exception:
@@ -250,9 +291,7 @@ class Observer:
         """The end of an opening, before anything of it is shown or read. (After a Revert: doc_opened.)"""
         try:
             if doc.Name in _read and not getattr(doc, "Restoring", False):
-                from . import doc_opened
-
-                doc_opened._run_untracked(doc, opened)
+                _files_read()
         except Exception as exc:
             warn("drawings of %s: %s" % (doc.Name, exc))
 
@@ -261,41 +300,62 @@ class Observer:
             if obj.TypeId.startswith("TechDraw::"):
                 for kept in (_waits, _moved, _eyes):
                     kept.pop(_key(obj), None)
-                for kept in (_drawing, _new, _right):
+                for kept in (_drawing, _new, _right, _lines):
                     kept.discard(_key(obj))
         except Exception:
             pass
 
     def slotDeletedDocument(self, doc):
         try:
-            _read.discard(doc.Name)
+            _read.pop(doc.Name, None)
             for kept in (_waits, _moved, _eyes):
                 for key in [k for k in kept if k[0] == doc.Name]:
                     del kept[key]
-            for kept in (_drawing, _new, _right):
+            for kept in (_drawing, _new, _right, _lines):
                 kept.difference_update({k for k in kept if k[0] == doc.Name})
         except Exception:
             pass
 
 
 NOTE = "; Fission 180, sheets to look at: "
+FRONT = "; Fission 180, the design was in front"
+
+
+def _sheet_in_front(doc):
+    from . import drawing_ui
+
+    page = drawing_ui.active_page()
+    return page is not None and page.Document.Name == doc.Name
 
 
 def opened(doc):
-    """A design was opened: TechDraw has drawn its views, from the parts as they are; what follows a view's lines (centre
-    marks, hatching, dimensions) is as old as it was for the sheets that waited when the file was written."""
-    from . import design_save
+    """A design was opened. Its views have no lines yet; what follows a view's lines (centre marks, hatching, dimensions) is
+    as old as it was for the sheets that waited when the file was written."""
+    from . import design_save, drawing_ui
 
+    if _reading[0]:  # (after a Revert)
+        _files_read()
     pages = drawing.all_pages(doc) if doc.FileName and doc.Name in _read else []
-    _read.discard(doc.Name)
+    undrawn = _read.pop(doc.Name, False)
     if not pages:
         return
-    waited = design_save.note(doc.FileName).partition(NOTE)[2].split(";")[0].split(",")
+    note = design_save.note(doc.FileName)
+    if FRONT in note and _sheet_in_front(doc):
+        drawing_ui.show_design(doc)
+    waited = note.partition(NOTE)[2].split(";")[0].split(",")
     with mark_kept(doc):
         for page in pages:
             # (an older Fission 180 that saved the file kept the sign and not the words at its end)
-            if any([_sign_off(view) for view in drawing.all_views(page)]) or page.Name in waited:
-                _wait(page)
+            old = any([_sign_off(view) for view in drawing.all_views(page)]) or page.Name in waited
+            names = [obj.Name for obj in [*page.Views, *drawing.all_views(page)] if _drawn_on(obj)] if undrawn else []
+            if not drawing.kind(page):  # (not one of ours: as TechDraw does it)
+                _draw_again([doc.getObject(name) for name in names])
+            elif old or names:
+                _wait(page, names)
+                if not old:
+                    _lines.add(_key(page))
+                _watch(page)
+                drawing_ui._later(_painted, *_key(page))  # (it was in front when the design was closed)
 
 
 def _sign_off(view):
@@ -326,6 +386,8 @@ def put_off(page, moved=(), changed=True):
     """Asked before a sheet is brought up to date after a change: True when that waits until it is needed. moved: names of
     views whose parts were moved. changed False: only another look after the same change, which a sheet that was looked
     after to the end does without."""
+    if changed:
+        _lines.discard(_key(page))
     if follows(page):
         if changed:
             _right.discard(_key(page))
@@ -400,6 +462,7 @@ def mark_kept(doc):
 
 def needed(page):
     """The sheet comes to the front: what waits is drawn, beside the window. True when something waited."""
+    _look_at_read()
     if page is None or not waiting(page):
         return False
     from . import drawing_ui
@@ -421,12 +484,16 @@ def _draw(page, names, moved):
     _drawing.add(_key(page))
     objects = [obj for obj in map(doc.getObject, names) if drawing.alive(obj)]
     if objects:
-        log("drawing %s: %d thing(s) drawn now, after what changed in the design" % (page.Label, len(objects)))
+        log("drawing %s: %d thing(s) drawn now" % (page.Label, len(objects)))
         drawing_track.prepare_views([obj for obj in objects if obj.Name in moved and drawing.is_view(obj)])
+    later = [obj for obj in objects if drawing.is_section(obj) or obj.TypeId == drawing.DETAIL]
+    for obj in later:
+        drawing_drawn.not_yet(obj)  # (after what they are taken from: only then their place on the part is known)
+    _draw_again([obj for obj in objects if obj not in later])
+
+
+def _draw_again(objects):
     for obj in sorted(objects, key=lambda obj: (not drawing.is_view(obj), obj.ID)):
-        if drawing.is_section(obj) or obj.TypeId == drawing.DETAIL:
-            drawing_drawn.not_yet(obj)  # (after what they are taken from: only then their place on the part is known)
-            continue
         try:
             obj.touch()
             obj.recompute()
@@ -445,15 +512,25 @@ def looked_after(page, busy, last=False):
     key = _key(page)
     if not busy and key not in _waits and (last or key in _drawing):
         _drawing.discard(key)
+        _lines.discard(key)
         _right.add(key)
 
 
-def ready(what, window=""):
+def _look_at_read():
+    """Somebody asks for a sheet right after a file was read."""
+    if _read and not App.isRestoring():
+        _files_read()
+
+
+def ready(what, window="", lines=True):
     """Before somebody reads a sheet, or all sheets of a design: returns when they are right. window: the words of the small
-    window that is shown while it takes longer. False: Cancel was pressed there, or it did not come to an end."""
+    window that is shown while it takes longer. lines False: a sheet that only was not drawn since it was opened is right as
+    it is (for a design file). False: Cancel was pressed there, or it did not come to an end."""
     if not App.GuiUp or not LATE or what is None:
         return True
     from . import drawing_exploded, drawing_ui
+
+    _look_at_read()
 
     moved = getattr(drawing_ui.STATE.get("observer"), "moved", {})
     doc = what.Document if drawing.is_page(what) else what
@@ -466,6 +543,7 @@ def ready(what, window=""):
         if not waiting(page) and any((doc.Name, view.Name) in drawing_exploded.STALE for view in drawing.all_views(page)):
             _wait(page)  # (noted as to be drawn again, by a look at the sheet that nobody follows)
     pages = [page for page in pages if _key(page) in _waits or _key(page) in _drawing]
+    pages = [page for page in pages if lines or _key(page) not in _lines]
     if not pages or held() or getattr(doc, "Recomputing", False):
         return not pages
     import time
@@ -512,13 +590,14 @@ def must_be_ready(pages):
             raise drawing.DrawingError("Stopped: %s was not drawn to the end, so nothing was written." % page.Label)
 
 
-_reading = []
+_asked = []
 
 
 def read(view):
     """A view's lines are read (drawing_drawn, drawing.view_edge...). Those who read sheets call ready() first: here is what
     was forgotten."""
-    if not _waits or _reading or not App.GuiUp or not any(view.Name in names for names in _waits.values()):
+    _look_at_read()
+    if not _waits or _asked or not App.GuiUp or not any(view.Name in names for names in _waits.values()):
         return
     page = drawing.page_of(view)
     if page is None or not waiting(page) or view.Name not in _waits[_key(page)]:
@@ -527,8 +606,8 @@ def read(view):
 
     who = [f for f in traceback.extract_stack()[:-1] if "drawing_drawn" not in f.filename][-7:]
     log("drawing %s is read while it waits: %s" % (page.Label, " < ".join("%s:%d" % (f.name, f.lineno) for f in reversed(who))))
-    _reading.append(page)
+    _asked.append(page)
     try:
         ready(page)
     finally:
-        _reading.pop()
+        _asked.pop()

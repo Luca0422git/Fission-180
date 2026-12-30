@@ -19,6 +19,8 @@ D  Save and the recovery copy do not draw it and leave the open design as it is;
 E  The windows side by side: the sheet is seen, so it is drawn, and it follows the next change at once.
 F  The second hole is deleted: nothing is said until the sheet is opened, then the sentence of today.
 G  LATE off: each change draws all, as before.
+H  (after D) Opening a design draws none of its sheets, not a Revert nor one opened hidden either: who looks at one, reads a
+   line of it or asks for its PDF gets it right. Saved without that, its file is right as it was. One that is not ours is drawn.
 """
 
 import collections
@@ -29,6 +31,7 @@ import traceback
 import zipfile
 
 import FreeCAD as App
+import FreeCADGui as Gui
 
 from Fission180Tests.gui import bodies_steps as s
 from Fission180Tests.gui import drawing_fixtures as fx
@@ -412,6 +415,13 @@ def c_read():
 
 
 # -- D ------------------------------------------------------------------------------------------
+def lines_there(page):
+    """How many lines TechDraw has of the views (asked for without ours, which has them drawn)."""
+    from fission180 import drawing
+
+    return sum(len(view.getVisibleEdges(False)) for view in drawing.all_views(page))
+
+
 class Captions:
     """Whether a caption of the open design is ever anything else."""
 
@@ -451,7 +461,9 @@ def d_files():
     h.check("Save leaves no star", not versions_ui.is_modified(doc))
     names = ("recovery", "late", "views_only")
     h.check("each view says so in the file, where the sheet has numbers", [signs(name) for name in names] == [4, 4, 0], [signs(name) for name in names])
-    h.check("the files name the sheet", all(design_save.note(path(n + ".FCStd")).endswith(drawing_late.NOTE + "Drawing") for n in names))
+    notes = [design_save.note(path(name + ".FCStd")) for name in names]
+    h.check("the files name the sheet, and that the design was in front",
+            notes == ["FreeCAD Document" + drawing_late.FRONT + drawing_late.NOTE + "Drawing"] * 3, notes)  # fmt: skip
     h.check("they are whole", not any(design_save.damage(path(name + ".FCStd")) for name in names))
     shutil.copy(path("late.FCStd"), path("older.FCStd"))
     with zipfile.ZipFile(path("older.FCStd"), "a") as archive:
@@ -462,8 +474,10 @@ def d_files():
     h.check("the person's own caption is among them", OWN in captions, captions)
     for name in (*names, "older"):
         shutil.copy(path(name + ".FCStd"), path("again.FCStd"))  # (the design itself is open under the name it was saved as)
+        forget_drawn()
         opened = App.openDocument(path("again.FCStd"))
         page = opened.getObject("Drawing")
+        h.check("%s.FCStd: opening draws nothing" % name, not lines_there(page) and not state["drawn"].get(opened.Name), state["drawn"])
         got = [view.Caption for view in drawing.all_views(page)]
         h.check("%s.FCStd: opened, the captions are the person's" % name, got == captions, got)
         h.check("... it waits, with no star and no step", (drawing_late.waiting(page), versions_ui.is_modified(opened), opened.UndoNames) == (True, False, []))
@@ -483,7 +497,92 @@ def d_files():
     h.check("a design exported for somebody else: it waits before", waits())
     exchange.export_design(doc, path("export.FCStd"))
     note = design_save.note(path("export.FCStd"))
-    h.check("... and its sheets are drawn in the file", not waits() and not signs("export") and "sheets" not in note, note)
+    h.check("... and its sheets are drawn in the file", not waits() and not signs("export") and drawing_late.NOTE not in note, note)
+
+
+def right_soon(page, when):
+    from fission180 import drawing_late
+
+    key = drawing_late._key(page)
+    h.wait_for(lambda: key not in drawing_late._waits and key not in drawing_late._drawing, "the sheet to be drawn: %s" % when, timeout_s=30)
+    idle()
+    wrong = unlike(picture(page), state["right"])
+    h.check("%s: the sheet is right" % when, not wrong, str(wrong)[:900])
+
+
+def h_opening():
+    """The file of a sheet that was right."""
+    from fission180 import design_save, drawing, drawing_late, drawing_sheets, drawing_ui, exchange, versions_ui
+
+    doc, page = doc_of("late"), page_of("late")
+    drawing_late.ready(doc)
+    idle()
+    state["right"] = picture(page)
+    design_save.write_copy(doc, path("right.FCStd"))
+    drawing_ui.open_drawing(page)
+    drawing_ui.sync_mode()
+    idle()
+    design_save.write_copy(doc, path("in_front.FCStd"))
+    drawing_ui.show_design(doc)
+    idle()
+    setting = sorted(App.ParamGet(TECHDRAW).GetContents() or [])
+
+    forget_drawn()
+    opened = App.openDocument(path("right.FCStd"))
+    sheet = opened.getObject("Drawing")
+    idle()
+    drawn_then = state["drawn"].get(opened.Name)
+    h.check("opening a design draws no sheet", drawing_late.waiting(sheet) and not lines_there(sheet) and not drawn_then, drawn_then)
+    h.check("the design is in front, as it was, the sheet's tab behind it", drawing_ui.active_page() is None and len(Gui.getDocument(opened.Name).mdiViewsOfType(drawing_ui.PAGE_VIEW)) == 1)
+    h.check("TechDraw is switched on again", not drawing_late.held() and sorted(App.ParamGet(TECHDRAW).GetContents() or []) == setting)
+    h.check("no star and no step", (versions_ui.is_modified(opened), opened.UndoNames) == (False, []))
+    design_save.write_copy(opened, path("again.FCStd"))
+    exchange.export_design(opened, path("export.FCStd"))
+    notes = [design_save.note(path(name)) for name in ("again.FCStd", "export.FCStd")]
+    h.check("saved without a look at it: the file is right as it was, and nothing was drawn for it",
+            notes == ["FreeCAD Document" + drawing_late.FRONT] * 2 and not lines_there(sheet), notes)  # fmt: skip
+    drawing_sheets.export_pdf(sheet, path("opened.pdf"))
+    h.check("its PDF is asked for: it is drawn", lines_there(sheet) and os.path.getsize(path("opened.pdf")) > 5000)
+    right_soon(sheet, "after the PDF")
+    opened.restore()
+    h.check("read again (Revert): nothing is drawn", not lines_there(opened.getObject("Drawing")))
+    h.check("... but who reads a line gets it", drawing.has_geometry(opened.getObject("Drawing").Views[0]))
+    right_soon(opened.getObject("Drawing"), "after the Revert")
+    App.closeDocument(opened.Name)
+    idle()
+
+    hidden = App.openDocument(path("right.FCStd"), True)
+    h.check("opened hidden: who reads a line gets it", drawing.has_geometry(hidden.getObject("Drawing").Views[0]))
+    right_soon(hidden.getObject("Drawing"), "opened hidden")
+    App.closeDocument(hidden.Name)
+    idle()
+
+    opened = App.openDocument(path("in_front.FCStd"))
+    sheet = opened.getObject("Drawing")
+    h.wait_for(lambda: drawing_late.seen(sheet), "the sheet that was in front when the design was saved to be in front")
+    right_soon(sheet, "in front")
+    App.closeDocument(opened.Name)
+    idle()
+
+    plain = App.newDocument("Plain")
+    fx.plate(plain)
+    page = plain.addObject("TechDraw::DrawPage", "Page")  # (as FreeCAD alone makes one)
+    page.Template = plain.addObject("TechDraw::DrawSVGTemplate", "Paper")
+    page.Template.Template = page_of("late").Template.Template
+    view = plain.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [plain.Fillet]
+    plain.recompute()
+    idle()
+    plain.saveAs(path("plain.FCStd"))
+    App.closeDocument(plain.Name)
+    plain = App.openDocument(path("plain.FCStd"))
+    idle()
+    h.check("a sheet that is none of ours is drawn as ever", len(plain.View.getVisibleEdges(False)) > 3)
+    App.closeDocument(plain.Name)
+    App.setActiveDocument(state["late"])
+    drawing_ui.show_design(doc)
+    drawing_ui.sync_mode()
 
 
 # -- E ------------------------------------------------------------------------------------------
@@ -556,6 +655,6 @@ h.run(
     [new_designs, to_design, a_changes, to_sheet, a_drawn, to_design, to_sheet, a_again]
     + [to_design, b_undo, b_undone, to_sheet, b_right_undone, to_design, b_redo, b_redone, to_sheet, b_right_redone]
     + [b_dimension, to_design, b_behind, to_sheet, b_as_before]
-    + [to_design, c_read, d_files, e_side_by_side, f_delete, to_sheet, f_said, to_design, g_off],
+    + [to_design, c_read, d_files, h_opening, e_side_by_side, f_delete, to_sheet, f_said, to_design, g_off],
     paced_by="state",
 )

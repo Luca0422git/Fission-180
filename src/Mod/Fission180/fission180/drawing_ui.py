@@ -1483,6 +1483,7 @@ def _signature(edge, scale):
 
 
 def _visible_signatures(view):
+    drawing_late.read(view)
     found = set()
     try:
         for edge in view.getVisibleEdges(True):

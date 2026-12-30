@@ -369,7 +369,8 @@ def export_design(doc, path):
     from . import drawing_late
 
     turns.finish()
-    if not drawing_late.ready(doc, "Drawing the sheets, which follow the design, for the file..."):  # (for somebody else)
+    window = "Drawing the sheets, which follow the design, for the file..."
+    if not drawing_late.ready(doc, window, lines=False):  # (it is for somebody else)
         raise core.ExchangeError("Stopped: its drawings were not drawn to the end, so nothing was written.")
     if not path.lower().endswith(core.DESIGN_EXTENSION):
         path = os.path.splitext(path)[0] + ".FCStd"
