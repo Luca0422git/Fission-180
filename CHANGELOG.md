@@ -45,6 +45,8 @@ releases published under the old name (their tags are `sciforge-v...`).
   edges, such as two bores that touch, now work. A step in a saved design that was wrong this way becomes right, or shows its error, the next time it is computed.
 - **Draft:** a wall that goes on round a corner and is parted by a hole is now tilted on both sides of the hole.
 - **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be.
+- **The volume, mass and center of mass of a long bent hose, rod or spring** are right. They could be off by half or more, in Properties, the bill of
+  materials, a simulation and what the AI is told.
 - **Paste New** of a component that uses a face, a body or a cut of another component no longer gives a copy that is empty or lies in the wrong place. The
   copy now follows that other component as its original does. If a copy still differs from its original, Fission 180 says so.
 - **Deleting a body** no longer breaks a component made with Paste New that stands on a copied or derived body of another component.
