@@ -131,15 +131,15 @@ def b_gone():
 
 
 def c_go_wrong():
-    from fission180 import bodies
+    from fission180 import stood
 
-    state["note_stood"], bodies.note_stood = bodies.note_stood, lambda *_args: None
+    state["note_copies"], stood.note_copies = stood.note_copies, lambda *_args: None
 
 
 def c_told():
-    from fission180 import bodies
+    from fission180 import stood
 
-    bodies.note_stood = state["note_stood"]
+    stood.note_copies = state["note_copies"]
     said = QtWidgets.QToolTip.text()
     h.check("the copy went wrong", c.close(c.volume(c.part("Lid (1)")), 800), c.volume(c.part("Lid (1)")))
     h.check("the note names both", "Lid (1) is not the same as Lid" in said and "LidBody" in said, said)

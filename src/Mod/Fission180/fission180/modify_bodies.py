@@ -25,7 +25,7 @@ import FreeCAD as App
 
 from . import bodies
 from . import failed_steps
-from . import merge_faces
+from . import merge_faces, stood
 
 ROLE_PROP = "Fission180Role"
 ROLE = "ModifyFollower"
@@ -257,17 +257,17 @@ def placement_of(obj):
     try:
         if body is None:
             body = obj.getParentGeoFeatureGroup()
-        return body.getGlobalPlacement() if body is not None else App.Placement()
+        return stood.place_of(body) if body is not None else stood.frame_of(obj)
     except Exception:
         return App.Placement()
 
 
 def _as_it_stood(source, target):
-    """From the coordinates of the body of `source` to those of the body of `target`, a step that remembers how they
-    stood (bodies.stood: one of a pasted copy, whose lead stands in no body). None: as they stand now."""
-    if bodies.stood(target) is None or bodies.body_of(source) is not None:
+    """From the coordinates of the body of `source` to those of the body of `target`, a step pasted by
+    0.1.0-beta.7.1.1 (bodies.other_stood) whose lead stands in no body. None: as placement_of says."""
+    if bodies.body_of(source) is not None or stood.read(target):
         return None
-    return bodies.stood(target)
+    return bodies.other_stood(target)
 
 
 def point_between(point, source, target):
@@ -344,6 +344,7 @@ class _Follower:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         body = bodies.body_of(obj)
