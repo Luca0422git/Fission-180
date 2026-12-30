@@ -2178,6 +2178,26 @@ def computed_late(doc):
             joint.recompute()
 
 
+_WRITTEN = {}  # {design's name: {(joint, reference) written in the undo step that is open}}
+
+
+def before_taken_back(doc):
+    """The open undo step is about to be taken back (Cancel). Beside the element's name a reference holds a longer name
+    of it, by which FreeCAD finds it when the body changes. FreeCAD puts a reference back only when the short one is
+    another now: the long one of a joint stayed as it was with the marker at an earlier step, and the next change of the
+    body did not find it (each such joint was repaired and computed three times in every later preview, and the design
+    was not as it was). With one of its two elements less it is put back whole."""
+    written = _WRITTEN.pop(doc.Name, None)
+    if not written or not doc.HasPendingTransaction:  # (what is written outside an undo step stays)
+        return
+    with references_wait():
+        for name, prop in sorted(written):
+            joint = doc.getObject(name)
+            ref = getattr(joint, prop, None) if joint is not None else None
+            if ref and ref[0] is not None and len(ref[1]) > 1:
+                setattr(joint, prop, [ref[0], list(ref[1])[:1]])
+
+
 @contextlib.contextmanager
 def references_wait():
     """Bodies are made one after the other in this block. FreeCAD gives the faces picked on each their names on its new
@@ -2224,6 +2244,8 @@ class JointProxy(_JointBase):
             # wrong and stayed so: after Undo and Redo the pin no longer slid in its slot
             return
         if prop in ("Reference1", "Reference2"):
+            if joint.Document.HasPendingTransaction:
+                _WRITTEN.setdefault(joint.Document.Name, set()).add((joint.Name, prop))
             if (joint.Document.Name, joint.Name) in _GOING:
                 return
             if _RENAMED:
@@ -6267,9 +6289,13 @@ class _DeleteWatch:
         except Exception as exc:
             warn("joints: %s" % exc)
 
+    def slotOpenTransaction(self, doc, _name):
+        _WRITTEN.pop(doc.Name, None)
+
     def slotDeletedDocument(self, doc):
         self.closing.add(doc.Name)
         _IN_TURN.pop(doc.Name, None)
+        _WRITTEN.pop(doc.Name, None)
         forget_marker(doc)
         _GOING.difference_update([going for going in _GOING if going[0] == doc.Name])
 

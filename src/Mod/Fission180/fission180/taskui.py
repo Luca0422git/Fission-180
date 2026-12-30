@@ -2434,7 +2434,7 @@ def _end_transaction(doc, abort=False):
     pending, and the next change anywhere opened a step under that name and threw away the
     Redo list. The pending name is closed too (same as preview.end_transaction), and a
     design without history bakes the change first (preview._bakes)."""
-    from . import edit_rollback, preview, still_saved
+    from . import edit_rollback, joints, preview, still_saved
 
     if not abort:
         still_saved.kept(doc)
@@ -2448,6 +2448,10 @@ def _end_transaction(doc, abort=False):
     if abort:
         edit_rollback.drop(doc)
         preview.release(doc)
+        try:
+            joints.before_taken_back(doc)
+        except Exception as exc:
+            warn("the joints' references: %s" % exc)
         doc.abortTransaction()
         preview._parameters_ended(doc, ok=False)  # every one it made goes
     else:

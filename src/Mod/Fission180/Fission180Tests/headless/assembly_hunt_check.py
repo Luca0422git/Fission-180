@@ -234,6 +234,58 @@ def joints_computed_in_their_turn():
     once("only the plate computed", lambda: doc.recompute([bodies[0]]))
 
 
+def cancel_gives_the_whole_reference():
+    """A dialog puts the marker at its step and Cancel takes that back: a joint on the body holds what it held before,
+    the longer name included by which FreeCAD finds the element when the body changes."""
+    from fission180 import components, joints, still_saved, taskui
+
+    doc = App.newDocument("AssemblyHunt")
+    doc.UndoMode = 1
+    parts, bodies = [], []
+    for name in ("Plate", "Arm"):
+        parts.append(components.new_component(doc, name))
+        bodies.append(components.new_body_in(doc, parts[-1], name + "Body"))
+        box = bodies[-1].newObject("PartDesign::AdditiveBox", name + "Box")
+        box.Length, box.Width, box.Height = 30, 20, 5
+        doc.recompute()
+    first = bodies[0].Tip
+    corner = bodies[0].newObject("PartDesign::SubtractiveBox", "Corner")
+    corner.Length, corner.Width, corner.Height = 5, 5, 20
+    corner.Placement.Base = App.Vector(27, 17, 0)  # (far from the corner the joint names, Vertex1 with it and without)
+    doc.recompute()
+    joints.ground(parts[0])
+    side = joints.Pick(parts[0], bodies[0], "Face6")
+    arm = joints.Pick(parts[1], bodies[1], "Face6")
+    picks = [x for one in (arm, side) for x in (one, joints.snap_candidates(one)[0])]
+    joint = joints.create_joint(doc, "rigid", *picks)
+    doc.recompute()
+    built = joints.create_as_built_joint(doc, "rigid", parts[1], parts[0])
+    doc.recompute()
+    both = (joint, built)
+
+    def held():
+        return [still_saved.content(j, prop) for j in both for prop in ("Reference1", "Reference2")]
+
+    def finds():
+        """Each reference's longer name is one of the body's."""
+        return [
+            obj.getSubObject(subs[0]) is not None and all("?" not in sub for sub in subs)
+            for obj, subs in (getattr(j, prop) for j in both for prop in ("Reference1", "Reference2"))
+        ]
+
+    before, tip = held(), bodies[0].Tip
+    doc.openTransaction("Edit")
+    bodies[0].Tip = first
+    bodies[0].recompute()
+    check("cancel: the joints name their elements by the body at the marker", held() != before, before)
+    taskui._end_transaction(doc, abort=True)
+    check("cancel: the body has its last step again", bodies[0].Tip is tip)
+    check("cancel: each joint holds what it held before", held() == before, (before, held()))
+    corner.Length = 6
+    doc.recompute()
+    check("cancel: and finds its elements when the body changes", all(finds()), [j.Reference2 for j in both])
+
+
 def listed_twice():
     from fission180 import joints
 
@@ -976,6 +1028,7 @@ CASES = (
     group_first_member_deleted,
     group_looked_at,
     joints_computed_in_their_turn,
+    cancel_gives_the_whole_reference,
     listed_twice,
     linked_part_deleted,
     study_forgets_deleted_joint,
