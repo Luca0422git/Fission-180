@@ -589,6 +589,9 @@ SET(Part_SRCS
     # FISSION180: a round or chamfer leaves the step before it whole (core-patches.md #67)
     KeptShape.cpp
     KeptShape.h
+    # FISSION180: a draft does not stand still where round walls meet (core-patches.md #68)
+    DraftedWalls.cpp
+    DraftedWalls.h
     edgecluster.cpp
     edgecluster.h
     MeasureClient.cpp

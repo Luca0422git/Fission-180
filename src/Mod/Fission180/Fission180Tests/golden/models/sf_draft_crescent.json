@@ -1,0 +1,88 @@
+{
+  "id": "sf_draft_crescent",
+  "title": "Rod r10 with a rod r8 cut out of its side, both round walls drafted 10 degrees, then the other way",
+  "tags": [
+    "draft",
+    "fission180-draft",
+    "round",
+    "edit"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            7,
+            0,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 10,
+      "operation": "cut"
+    },
+    {
+      "op": "sf_draft",
+      "id": "d1",
+      "plane": "XY",
+      "faces": {
+        "type": "cylinder",
+        "count": 2
+      },
+      "angle": 10
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 1309.57332595,
+        "faces": 4,
+        "solids": 1,
+        "source": "analytic"
+      }
+    },
+    {
+      "op": "sf_draft_edit",
+      "target": "d1",
+      "set": {
+        "flip": true
+      }
+    }
+  ],
+  "expect": {
+    "volume": 2507.835987066,
+    "faces": 4,
+    "solids": 1,
+    "source": "analytic",
+    "note": "Each height z is a circle of radius a = 10 -+ z tan10 less its lens with a circle of radius b = 8 +- z tan10 whose centre is 7 away; V is the integral of pi a^2 - lens(a, b, 7) over z = 0 to 10 (Simpson, 2000 steps)."
+  },
+  "upstream_bug": "two round walls that meet, drafted by the same angle: the program can stand still for good (docs/fission180/core-patches.md #68)",
+  "from_build": "2026/12/30 02:24"
+}

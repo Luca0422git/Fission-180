@@ -195,6 +195,10 @@ def run_model(model, fission180_build=False, inch=False):
         "problems": [],
         "steps": [],
     }
+    since = model.get("from_build")
+    if since and not (fission180_build and str(App.Version()[5]) >= since):
+        why = "not run in a program from before %s: %s" % (since, model["upstream_bug"])
+        return dict(result, status="xfail", seconds=0.0, xfail_reason=why)
     doc = App.newDocument("golden_" + model["id"])
     names = [doc.Name]  # a "reopen" step opens the saved file as another document
     if inch:
