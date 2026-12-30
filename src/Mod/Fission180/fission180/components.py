@@ -844,6 +844,11 @@ def reference_binder(body, obj, subs, before=None):
             % (body.Label, body.Label)
         )
     doc = body.Document
+    around, holder = [], body
+    while holder is not None and holder not in around:
+        around.append(holder)
+        holder = holder.getParentGeoFeatureGroup()
+    resting = [up for up in around if "Touched" not in up.State and up.isValid()]
     ref = doc.addObject(REF_OBJECT, "Reference")
     ReferenceCopy(ref)
     if before is not None:
@@ -862,6 +867,8 @@ def reference_binder(body, obj, subs, before=None):
                 ref.ViewObject.ShowInTree = False
         except Exception:
             pass
+    for up in resting:  # (a body has the shape of its last step still. Marked, it was computed after each Ctrl+Z,
+        up.purgeTouched()  # and the next one then built the whole design: 2026-12-30)
     return ref
 
 
