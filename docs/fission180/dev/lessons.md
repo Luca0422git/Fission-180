@@ -1576,3 +1576,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   goes wrong: judge by a part put together from cones and blocks (`draft_cells_check.py`, 2026-12-30).
 - **A cut of two equal solids that were built one after the other can give the whole solid** instead of nothing. Before a comparison counts as
   "different", compare again with `other.copy()`.
+- **An undo step that is open belongs to the whole program, and a design that comes to the front joins it with its first change.** Render opens a hidden
+  design of its own and brings the person's back in front; what Fission 180 writes "on opening" (names of sizes, `parameters._Opened`) then landed in the
+  open step and stayed behind as an extra Undo (0.1.0-beta.7.1's first build, 2026-12-30). Whatever writes into a design because it was activated asks
+  `App.getActiveTransaction()` first, and leaves it when a step is open and the design is not being opened.
+- **A scenario that needs something GitHub's test run does not have (a renderer) runs for the first time in the full build.** `render_configurations`
+  skips there and turned a finished four-hour build red. Before a full build, run by hand what the test run only skipped (its log says "skipped").
+- **The same "flaky" scenario in an old build may be cured already.** `joint_origins` failed once in that build; the picture held the late "Saved" message,
+  whose cure was in the next branch. Look at the scenario's own history (`git log -- <file>`) between the two commits before hunting.
+- **A scenario started by hand without `FISSION180_SCENARIO_FILE` shows what a person sees**: the "Opening ... (1 s)" line of `busy.py` lies in the picture.
