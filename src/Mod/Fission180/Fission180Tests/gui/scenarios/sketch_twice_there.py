@@ -5,12 +5,17 @@ nobody sees, and areas, Trim and dimensions trip over it (lines and rectangles w
 already). Now nothing is added, it is said, there is no undo step for it, and the tool goes on.
 A circle one step bigger is another circle and stays.
 
+The note stays when the tool that starts again takes the focus only after tell() has looked at its note once more, as in
+a big design or on a busy computer (tell() looks at once here). A click or a key ends it: it does not come back.
+
 Then the ellipse whose third click is on its first axis or its middle, and the arc slot clicked
 twice on one spot: no shape comes of it, and that is said (FreeCAD's tools waited in silence).
 """
 
 import FreeCAD as App
+from PySide import QtCore, QtGui, QtWidgets
 
+from fission180 import commands
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import sketch_input as si
 from Fission180Tests.gui import sketch_tools_steps as st
@@ -31,6 +36,45 @@ SHAPES = [
     ("Inscribed Polygon", [(0, 0), (30, 0)]),
     ("Circumscribed Polygon", [(0, 0), (30, 0)]),
 ]
+
+
+def looks_at_once():
+    s["again_ms"], commands.AGAIN_MS = commands.AGAIN_MS, 0
+
+
+def looks_as_always():
+    commands.AGAIN_MS = s["again_ms"]
+
+
+def note(goes_on):
+    """[steps]: a note that the focus closes is back; not when the person went on (goes_on) before."""
+
+    def say():
+        s["over"] = False
+        commands.tell_before_restart("Test: refused")
+        h.check("a note is up", si.tooltip() == "Test: refused", si.tooltip())
+        beside = QtWidgets.QWidget()  # (Qt closes the note whatever the focus leaves)
+        QtCore.QCoreApplication.sendEvent(beside, QtGui.QFocusEvent(QtCore.QEvent.FocusOut))
+        h.check("the focus closes it", si.tooltip() == "", si.tooltip())
+        if goes_on:
+            key = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Shift, QtCore.Qt.NoModifier)
+            QtCore.QCoreApplication.sendEvent(beside, key)
+        turns(4)
+
+    def turns(left):  # (the note is back after two, tell()'s own look comes within that)
+        if left:
+            QtCore.QTimer.singleShot(0, lambda: turns(left - 1))
+        else:
+            s["over"] = True
+
+    def look():
+        if goes_on:
+            h.check("not back after a key", si.tooltip() == "", si.tooltip())
+        else:
+            h.check("the note is back", si.tooltip() == "Test: refused", si.tooltip())
+
+    look.ready = lambda: s["over"]
+    return [say, look]
 
 
 def click(at):
@@ -120,8 +164,10 @@ def finish():
 
 
 steps = st.start_steps("SketchTwiceThere")
+steps += [looks_at_once] + note(goes_on=True) + note(goes_on=False)
 for _name, _clicks in SHAPES:
     steps += twice(_name, _clicks)
+steps.append(looks_as_always)
 steps += [bigger] + [click(at) for at in ((0, 0), (20, 0), (0, 0), (30, 0))] + [both, clear]
 for _where, _third in (("the middle", (0, 0)), ("the first axis", (15, 0))):
     steps += [ellipse, click((0, 0)), click((30, 0)), click(_third)]

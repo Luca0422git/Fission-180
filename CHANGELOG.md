@@ -31,12 +31,15 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
 - **After Cancel, a joint again finds its face or corner** when the part changes later.
 - **Looking at a sketch and finishing it without a change** no longer empties the Redo list.
+- **When a shape is not drawn because it is already there,** the message that says so no longer disappears at once.
 - **Saving a safety copy of a design, or exporting it,** no longer marks the open designs it is inserted in as changed.
 - **A spring made of one long tube** no longer shows its turns through one another in a drawing.
 - **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
   word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
   the surface it has until you edit it and press OK.
 - **Shell:** when a change before it breaks its walls, the step is red in the timeline and says what to do. It could stay broken without a word.
+- **Draft:** some drafts gave a slightly or badly wrong part without a word; these are now right or refused. Drafts where neighbouring faces need new
+  edges, such as two bores that touch, now work. A step in a saved design that was wrong this way becomes right, or shows its error, the next time it is computed.
 - **Configurations and Change Parameters** no longer take a surface for a solid that is empty.
 
 ## 0.1.0-beta.7.1.1

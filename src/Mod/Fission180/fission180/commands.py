@@ -205,7 +205,9 @@ def solid_words(msg):
         return msg
 
 
-_TOLD = {"msg": None}  # the newest tell() message (an older one is not shown again)
+# The newest tell() message (an older one is not shown again), and (that message, what shows it): None once it is over
+_TOLD = {"msg": None, "show": None}
+AGAIN_MS = 250  # so long after tell() a message that something closed is shown once more
 
 
 def preferred(name):
@@ -235,25 +237,82 @@ def tell(msg):
             QtWidgets.QToolTip.showText(pointer.global_pos(), msg, Gui.getMainWindow())
 
         def again():
-            try:
-                if _TOLD["msg"] is msg and not QtWidgets.QToolTip.isVisible():
-                    show()
-            except Exception:
-                pass
+            if _TOLD["msg"] is msg:
+                tell_again()
 
-        _TOLD["msg"] = msg
+        _TOLD["msg"], _TOLD["show"] = msg, (msg, show)
         show()
         # A command picked from a ribbon menu (CREATE > Sweep) runs while the menu closes; the
         # main window becoming active again then hid the tip at once, so the reason was never
         # seen. It is shown again a moment later.
-        QtCore.QTimer.singleShot(250, again)
+        QtCore.QTimer.singleShot(AGAIN_MS, again)
     except Exception:
         pass
 
 
+def tell_again():
+    """The newest message is back at the pointer when something else closed it. (Another text put into _TOLD meanwhile
+    is the newest: the older one stays away.)"""
+    try:
+        from .compat import QtWidgets
+
+        said, show = _TOLD["show"] or (None, None)
+        if show is not None and said is _TOLD["msg"] and not QtWidgets.QToolTip.isVisible():
+            show()
+    except Exception:
+        pass
+
+
+def tell_before_restart(msg):
+    """tell(), where a drawing tool is about to start again (the Undo of a shape that was refused; the timer for it is
+    there already). The tool's number field takes the focus with the events after that, and Qt closes a note when the
+    focus moves. In a big design or on a busy computer that comes later than tell() looks at its note, and nobody saw
+    why nothing was drawn. The note is shown again once the tool has the focus: two turns of the event loop from here.
+    Not when the person went on meanwhile (a click, a key). To be called from a timer, not while one is handled."""
+    _TOLD["show"] = None  # (an older one)
+    tell(msg)
+    try:
+        from .compat import QtCore, QtWidgets
+
+        app = QtWidgets.QApplication.instance()
+        watch = _went_on_watch()
+        app.installEventFilter(watch)
+
+        def back():
+            tell_again()
+            QtCore.QTimer.singleShot(AGAIN_MS, lambda: app.removeEventFilter(watch))  # (tell() has looked by then)
+
+        QtCore.QTimer.singleShot(0, lambda: QtCore.QTimer.singleShot(0, back))
+    except Exception:
+        pass
+
+
+def _went_on_watch():
+    """An event filter: the first click or key ends the message, so that nothing shows it again."""
+    from .compat import QtCore
+
+    person = (
+        QtCore.QEvent.MouseButtonPress,
+        QtCore.QEvent.MouseButtonDblClick,
+        QtCore.QEvent.ShortcutOverride,
+        QtCore.QEvent.KeyPress,
+    )
+
+    class WentOn(QtCore.QObject):
+        def eventFilter(self, _obj, event):
+            try:
+                if event.type() in person:
+                    _TOLD["show"] = None
+            except Exception:
+                pass
+            return False
+
+    return WentOn()
+
+
 def hush():
     """tell()'s message goes, and does not come back: a dialog that opens would lie under it."""
-    _TOLD["msg"] = None
+    _TOLD["msg"] = _TOLD["show"] = None
     try:
         from .compat import QtWidgets
 

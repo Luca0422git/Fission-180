@@ -139,6 +139,8 @@ test there only checks that the border is asked for.
 - VR: some checks run only in `tools/fission180/xr_check.sh` stage 3b
   (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
+- `xr_check.sh` runs in plain FreeCAD 1.1.4, so it says nothing about our core patches. A copy of the tree made for it needs `src/3rdParty/OpenXR-SDK`:
+  without it stage 2 fails and stage 3 is skipped.
 - **TechDraw without a window works a detail view out twice** (2026-12-18, drawings hunt 2): its
   no-GUI branch in `DrawViewDetail::detailExec` has no `return`, so a second cut starts in a
   thread nobody waits for. Deleting the detail (or closing its document) while that thread runs
@@ -1472,6 +1474,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   OpenCASCADE's. Leaving out `BRepTools::Clean`, which looked like a third of every Undo, gained nothing: meshing goes through the whole shape again
   even when each face has its triangles. Half an hour, not a night of building.
 - **Holding the 3D view still during a recompute gains nothing worth it** (tried, taken out).
+- **Python's profiler finds the place, it does not measure the gain.** It makes many small calls look two to three times dearer: the timeline,
+  browser and bodies after a new sketch were 350 to 400 ms with it and 130 to 160 without. Before and after are measured without it.
+- **While a sketch is open, FreeCAD keeps its nodes under "EditingRoot"**, not under the sketch's own RootNode: `sketch_mode.edit_root` finds them.
+- **An observer on the window's side (`Gui.addDocumentObserver` with slotChangedObject) must not listen while an object is made:** FreeCAD builds the
+  Python side of the half-made view object only to tell it, and that stays a plain one for the session (no preview of a new step). `still_saved.Watch.look`
+  goes off with the app's "new object" and on again with the window's.
 - **A check's whole output is read, not its last lines:** `grep -aE "BAD|done"` without `tail`. Two failures were missed that way.
 - **A release's tests run on our own built program with Python 3.10;** a new headless check is tried there first (`enterContext` is 3.11).
 - **A handle that is dragged very quickly gets one move, not many.** What compares "the move now" with "the first move" sees no difference
@@ -1562,3 +1570,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A very long QTimer has more time left than it was given.** Qt sets one of 20 s and more to the full second: right after `start(10**8)`
   `remainingTime()` says up to 500 ms more or less, by where in the second it was started. "The share that is over" was a hair below 0 then, and the
   scenario `versions_recovery_unchanged` red in every other run (2026-12-30). Compare such a share with a real margin, never with exactly 0.
+- **`isValid()` says yes to a solid with a hole, when a tolerance is as large as the hole.** OpenCASCADE's draft gave such solids (edges with a
+  tolerance of 30 mm, or of 1e154): valid, a volume that looks likely, and every boolean with them wrong. Look at `shape.getTolerance(1)` beside
+  `isValid()` (`drafting.blown`, `fillet_robust.blown`); it takes no time. Two ways that agree are no proof either when they share the step that
+  goes wrong: judge by a part put together from cones and blocks (`draft_cells_check.py`, 2026-12-30).
+- **A cut of two equal solids that were built one after the other can give the whole solid** instead of nothing. Before a comparison counts as
+  "different", compare again with `other.copy()`.

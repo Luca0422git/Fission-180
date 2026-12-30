@@ -42,7 +42,10 @@ there: OpenCASCADE gives up or makes a broken solid (Luca, 2026-12-17: the XY pl
 to draft", the base's own top face worked). Fission 180 then drafts the part slab by slab
 (_sliced: cut across the pull direction at the heights of the faces' corners, each slab
 drafted by OpenCASCADE, the slabs joined again), and the step is a DraftFeature
-(needs_own_feature asks _native_breaks).
+(needs_own_feature asks _native_breaks). Where that does not help either (two bores that touch
+in a line, drafted apart: a new wall between them), the room around the faces is put together
+anew (_anew: draft_cells.py). Sometimes it does not give up but hands over a solid that counts as
+valid, with a hole that a huge tolerance hides and a wrong volume: blown() finds these.
 
 FreeCAD's Draft is silent about some failures (a face it cannot tilt is just skipped,
 with a message in the Report view only), so check() refuses such faces first and
@@ -778,8 +781,8 @@ def _failed_state(obj):
 
 
 def _broken(obj):
-    """True when FreeCAD's Draft step `obj` failed, or gave a broken solid (not valid, or a
-    round face through its point) without saying so."""
+    """True when FreeCAD's Draft step `obj` failed, or gave a broken solid (not valid, a round
+    face through its point, or blown) without saying so."""
     if _failed_state(obj):
         return True
     from . import shape_checks
@@ -788,7 +791,10 @@ def _broken(obj):
         shape = obj.Shape
         if shape.isNull() or not shape.Solids:
             return False  # (nothing built yet: a step after the history marker)
-        return not shape_checks.is_valid(shape) or past_point(shape) is not None
+        if not shape_checks.is_valid(shape) or past_point(shape) is not None:
+            return True
+        base = getattr(obj, "BaseFeature", None)
+        return base is not None and blown(shape, base.Shape)
     except Exception:
         return False
 
@@ -1002,6 +1008,23 @@ CLOSED = (
     "The faces cannot be tilted this far: a round face would narrow to a point before its "
     "far end and open out again past it. Try a smaller angle."
 )
+
+
+BLOWN = 0.1  # mm: a draft whose edges or corners need a tolerance above this is not one
+
+
+def blown(out, shape):
+    """True when `out`, OpenCASCADE's draft of `shape`, counts as valid but its edges and corners
+    need tolerances far above the part's (more than BLOWN mm, and ten times the part's own): a
+    solid with an open rim that a huge tolerance hides. Two bores that touch in one line, drafted
+    3 deg: the wall between them ended a millimetre off its circles, the volume was wrong, every
+    point counted as inside and a cut through the part gave nothing. (Four of 905 drafts of made-up
+    parts were so, at 36 mm and above; the sound ones need 0.06 mm at most. 2026-12-30.) False when
+    it cannot be told."""
+    try:
+        return out.getTolerance(1) > max(BLOWN, 10.0 * shape.getTolerance(1))
+    except Exception:
+        return False
 
 
 def past_point(shape):
@@ -1820,11 +1843,12 @@ def _scratch(shape, points, hinge, pull, angle):
             names.append(name)
     own = draft_walls.engine_names(shape, names, _unit(pull))
     if not own:
-        return _occ_draft(shape, names, hinge, pull, angle)
+        return (yield from _occ_draft.pieces(shape, names, hinge, pull, angle))
     own_points = [p for p, name in zip(points, at) if name in own]
     native_points = [p for p, name in zip(points, at) if name not in own]
     if native_points:
-        shape = _occ_draft(shape, _faces_at(shape, native_points), hinge, pull, angle)
+        there = _faces_at(shape, native_points)
+        shape = yield from _occ_draft.pieces(shape, there, hinge, pull, angle)
         yield
     made = yield from _walls.pieces(shape, _faces_at(shape, own_points), hinge, pull, angle)
     return _closed_checked(made)
@@ -1864,24 +1888,56 @@ def _walls(shape, names, hinge, pull, angle):
     raise first
 
 
+@in_pieces
 def _occ_draft(shape, names, hinge, pull, angle):
     """FreeCAD's own Draft of the faces `names` of `shape`, run in a hidden throw-away
     document. Where it cannot (a corner of the faces must leave the edge of another face: the
-    module's notes) the part is drafted slab by slab (_sliced); when that fails too, the first
-    refusal is raised (its words are the ones the steepest-angle search knows)."""
+    module's notes) the part is drafted slab by slab (_sliced), and where a face next to them needs
+    other edges, put together anew (_anew). When that fails too, the first refusal is raised (its
+    words are the ones the steepest-angle search knows)."""
     try:
         return _occ_direct(shape, names, hinge, pull, angle)
     except DraftError as exc:
         first = exc
-    try:
-        return _sliced(shape, names, hinge, pull, angle)
-    except Exception:
-        pass
+    yield
+    for other in (_sliced, _anew):
+        try:
+            return (yield from other.pieces(shape, names, hinge, pull, angle))
+        except Exception:
+            continue
     if str(first) == friendly(""):
         rim = _rim_of(shape, names, pull)
         if rim is not None:
             raise DraftError(RIM % rim)
     raise first
+
+
+@in_pieces
+def _anew(shape, names, hinge, pull, angle):
+    """The faces `names` and those that go on smoothly from them (OpenCASCADE drafts these too), with the
+    edges next to them made anew: by draft_cells, else by draft_walls when both of its ways give the
+    same solid, no face vanishes and none is new (either way alone can be wrong without a word,
+    2026-12-30)."""
+    from . import draft_cells, draft_walls
+
+    every = list(names) + [n for n in tangent_faces(shape, names) if n not in names]
+    of = (shape, every, hinge, pull, angle)
+    made = yield from draft_cells.draft.pieces(*of)
+    if made is not None:
+        return _closed_checked(made)
+    if not all(draft_walls.is_wall(shape.getElement(name), _unit(pull)) for name in every):
+        raise DraftError(friendly(""))
+    one = yield from draft_walls.draft.pieces(*of)
+    yield
+    other = yield from draft_walls.draft.pieces(*of, bent=True)
+    yield
+    apart = one.cut(other).Volume + other.cut(one).Volume
+    moved = abs(one.Volume - _volume(shape))
+    if apart > 1e-3 * max(1.0, moved) or draft_cells.vanished(shape, one, every):
+        raise DraftError(friendly(""))
+    if draft_cells.ledge(shape, one, every) is not None:
+        raise DraftError(friendly(""))
+    return _closed_checked(one)
 
 
 # A drafted wall that ends at a chamfer or a round (a hole's chamfered rim) and is drafted so far
@@ -2213,7 +2269,7 @@ def _occ_build(shape, names, hinge, pull, angle):
         status = draft.getStatusString() if ("Invalid" in state or "Error" in state) else ""
     finally:
         _release_scratch(doc)
-    if status or out.isNull() or not out.Solids or not out.isValid():
+    if status or out.isNull() or not out.Solids or not out.isValid() or blown(out, shape):
         raise DraftError(refusal(status, shape, names, pull, angle))
     # The same volume: the faces were left as they were (FreeCAD skips a face it cannot tilt)
     # or they turn about their middle (a fixed plane across them: as much goes as comes).
