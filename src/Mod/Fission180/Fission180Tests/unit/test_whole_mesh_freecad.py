@@ -29,7 +29,7 @@ class WholeMesh(unittest.TestCase):
         self.assertEqual(re.findall(r"whole mesh BAD (.*)", output), [], output[-3000:])
         done = re.search(r"whole mesh done (\d+)", output)
         self.assertIsNotNone(done, output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 44)
+        self.assertGreaterEqual(int(done.group(1)), 49)
 
 
 if __name__ == "__main__":
