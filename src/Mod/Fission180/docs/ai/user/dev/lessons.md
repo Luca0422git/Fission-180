@@ -1566,3 +1566,11 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   green, and the third build of 0.1.0-beta.7.1 was thrown away for it (2026-12-30).
 - **An edge that removeSplitter makes of several gets the tolerance 1e-7 mm, whatever its pieces had.** Where it lies a little further off its wall,
   OpenCASCADE's check of booleans fails on a part with nothing wrong but that number: `edge.limitTolerance()` puts it right (`merge_faces._on_wall`).
+- **A new core patch is followed by every headless check in a program that has it, not only by `core_patches_check`.** `merge_faces_check` took FreeCAD's
+  own fault for granted (edges a hair off a merged bend); patch 81 cured it, GitHub's tests run without the patch and stayed green, and only the full
+  build's Linux tests, two hours later, were red: the fourth build of 0.1.0-beta.7.1 (2026-12-30). A check of what FreeCAD does wrong allows for the
+  day it does it right.
+- **A time limit in a test is for a program that hangs.** The unit tests' slowest files now begin first, so five solvers run side by side: on Luca's server
+  the weight on a beam took twice as long and ran into 1700 s. Limits are many times the usual time, and a check says its reason in the line that is quoted.
+- **The full build's scenarios wait for the AppImage only** (`linux-ready` in `fission180-build.yml`), not for the Windows build and the Linux tests:
+  about two hours instead of three.
