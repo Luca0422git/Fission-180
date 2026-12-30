@@ -366,6 +366,9 @@ def _filleted(name, remembered):
     real = sketch_solved.solve
     try:
         sk = Counting(rectangles(doc, 26))
+        # (its corner on the origin: a rectangle that is free to slide is put by FreeCAD's solver a
+        # little to the left or to the right, once so and once so, in the same sketch)
+        sk.addConstraint([Sketcher.Constraint("Coincident", 0, 1, -1, 1)])
         sk.addConstraint([Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 9.7)])
         real(sk)
         real(sk)  # (as after a step: the sketch is solved, and nothing changed since)
