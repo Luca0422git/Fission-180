@@ -470,9 +470,47 @@ def _whole(ask, forget, mass_exact):
         mass_exact.read_ahead = ahead
 
 
+def _ai_measures_what_changed():
+    """The first change an AI makes in a big design: the bodies it leaves alone are not measured to see that they are
+    the same."""
+    from fission180.ai import executor, geometry_facts as facts
+
+    doc = App.newDocument("Untouched")
+    for n in range(8):
+        body = doc.addObject("PartDesign::Body", "Body%d" % n)
+        box = body.newObject("PartDesign::AdditiveBox", "Box%d" % n)
+        box.Length, box.Width, box.Height = 10 + n, 8, 6
+        box.Placement.Base.x = 30 * n
+    doc.recompute()
+    facts.forget()
+    asked, quick = [], facts.quick
+
+    def counted(shape, name):
+        asked.append((round(shape.BoundBox.XMin), name))
+        return quick(shape, name)
+
+    facts.quick = counted
+    try:
+        before = executor.shape_signature(doc)
+        same = executor.shape_signature(doc) == before
+        check("ai measures: nothing changed, nothing measured", same and not asked, asked)
+        doc.Box3.Height = 7
+        doc.recompute()
+        check("... a changed body is told", executor.shape_signature(doc) != before)
+        doc.Box3.Height = 6
+        doc.recompute()
+        now = executor.shape_signature(doc)
+        check("... and one that is as before again, by its numbers", now == before and not now["Body3"].shape.isSame(before["Body3"].shape))
+        check("... only that one is measured", {at for at, _name in asked} == {90}, asked)
+        check("... the volumes too", executor._same_volumes(now, before))
+    finally:
+        facts.quick = quick
+        App.closeDocument(doc.Name)
+
+
 def main():
     for part in (_outline_of_many_places, _nearest_faces, _printing, _places_of_steps, _the_same_part_elsewhere, _readout,
-                 _ai_measures):
+                 _ai_measures, _ai_measures_what_changed):
         try:
             part()
         except Exception as exc:

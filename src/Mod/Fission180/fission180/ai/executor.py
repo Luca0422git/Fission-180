@@ -1172,7 +1172,7 @@ class Context:
             return False
         if breaks(doc, before, tl):
             return False
-        return _volumes(shape_signature(doc)) == _volumes(shapes_before)
+        return _same_volumes(shape_signature(doc), shapes_before)
 
     def _trial(self, doc, builder, step_id, args, before, shapes_before):
         """Build this call with other arguments in a transaction that is taken back: True
@@ -1245,11 +1245,11 @@ class Context:
 _BUILDERS = {}
 
 
-def _volumes(signature):
-    """{body: (volume, bounding box)} of a shape_signature (None stays None)."""
-    if signature is None:
-        return None
-    return {name: (sig[0], sig[3]) for name, sig in signature.items()}
+def _same_volumes(one, other):
+    """Two shape_signatures: every body's volume and box are the same."""
+    if one is None or other is None:
+        return one is other
+    return one.keys() == other.keys() and all(solid.as_big(other[name]) for name, solid in one.items())
 
 
 def _solids_valid(doc, shapes_before):
@@ -1891,37 +1891,70 @@ def _marker_at_end(doc, tl=None):
         return True
 
 
-def shape_signature(doc):
-    """What a step can change about the solids: per body its volume, area, number of faces
-    and bounding box (rounded), and which bodies there are. Equal before and after a step
-    means the step changed nothing (a cut that missed, a shell thicker than the part)."""
-    from .. import bodies
+class Solid:
+    """One body's solid as it was, to tell whether a step changed it. It is measured only once it is held against
+    another shape: the bodies a step does not touch keep their shape itself, and in a big design measuring all of them
+    before the first change after it was opened took longer than the change."""
 
-    out = {}
-    try:
-        found = bodies.solid_bodies(doc)
-    except Exception:
-        return None
-    for body in found:
-        try:
-            shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
-            box = shape.BoundBox
-            # FreeCAD's plain numbers: the same shape always gives the same ones, which is all
-            # this asks. (The exact ones cut a gear into slabs: 2.8 of the 3.1 s that
-            # extruding a small key beside it took, 2026-12-21.)
-            out[body.Name] = (
-                round(geometry_facts.quick(shape, "Volume"), 6),
+    __slots__ = ("shape", "box", "_told")
+
+    def __init__(self, shape):
+        box = shape.BoundBox  # (read at once: FreeCAD's box can use the view's mesh, which comes with a recompute)
+        self.shape = shape
+        self.box = tuple(round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax))
+        self._told = {}
+
+    def _number(self, what, measure):
+        if what not in self._told:
+            self._told[what] = measure(self.shape)
+        return self._told[what]
+
+    def volume(self):
+        # FreeCAD's plain numbers: the same shape always gives the same ones, which is all
+        # this asks. (The exact ones cut a gear into slabs: 2.8 of the 3.1 s that
+        # extruding a small key beside it took, 2026-12-21.)
+        return self._number("volume", lambda shape: round(geometry_facts.quick(shape, "Volume"), 6))
+
+    def _all(self):
+        """The rest that tells two apart (a hole moved: all but the marks stay, 2026-12-24)."""
+        return self._number(
+            "all",
+            lambda shape: (
                 round(geometry_facts.quick(shape, "Area"), 6),
                 geometry_facts.counts(shape)["faces"],
-                tuple(
-                    round(v, 6)
-                    for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
-                ),
-                geometry_facts.marks(shape),  # (a hole moved: all the others stay, 2026-12-24)
-            )
+                geometry_facts.marks(shape),
+            ),
+        )
+
+    def as_big(self, other):
+        """The same volume and the same box; what cannot be measured is another one."""
+        try:
+            return self.box == other.box and (self.shape.isSame(other.shape) or self.volume() == other.volume())
         except Exception:
-            return None
-    return out
+            return False
+
+    def __eq__(self, other):
+        if not isinstance(other, Solid):
+            return NotImplemented
+        try:
+            same = self.shape.isSame(other.shape)
+            return self.as_big(other) and (same or self._all() == other._all())
+        except Exception:
+            return False
+
+    __hash__ = None
+
+
+def shape_signature(doc):
+    """What a step can change about the solids: per body its Solid (volume, area, number of faces, box and corners),
+    and which bodies there are. Equal before and after a step means the step changed nothing (a cut that missed, a
+    shell thicker than the part)."""
+    from .. import bodies
+
+    try:
+        return {body.Name: Solid(body.Shape) for body in bodies.solid_bodies(doc)}
+    except Exception:
+        return None
 
 
 def corners(doc):
