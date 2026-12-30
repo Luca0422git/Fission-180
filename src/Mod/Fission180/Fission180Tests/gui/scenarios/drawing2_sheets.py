@@ -21,6 +21,7 @@ H  + then right-click the new sheet > Delete Sheet: 2 sheets again; Undo: 3; Red
 I  Right-click Sheet 1 (the drawing's first page) > Delete Sheet: the drawing keeps its
    name with the one sheet left; deleting that one too is refused (delete the drawing in
    the browser instead). Undo brings Sheet 1 back.
+J  Save As with another name: the design's own tab has that name, the drawing's tab keeps its sheet's.
 """
 
 import os
@@ -414,6 +415,19 @@ def i_undone():
     h.check("two sheets", len(sheets()) == 2, [p.Label for p in sheets()])
 
 
+def j_save_as():
+    from fission180 import drawing_ui
+
+    def titles():
+        subs = drawing_ui._area().subWindowList()
+        return [s.windowTitle() for s in subs if s.widget().metaObject().className() == drawing_ui.PAGE_VIEW]
+
+    before = titles()
+    doc().saveAs(os.path.join(OUT, "sheets under another name.FCStd"))
+    h.check("the design has its new name", doc().Label == "sheets under another name", doc().Label)
+    h.check("the drawing's tab keeps its sheet's name", titles() == before and len(before) == 1, (before, titles()))
+
+
 h.run(
     "drawing2_sheets",
     [w.new_design("Sh")]
@@ -426,6 +440,6 @@ h.run(
     + [f_move, f_moved, f_undone, f_redone]
     + [g_pdf, g_pdf_fill, g_pdf_check, g_current, g_current_check, g_dxf, g_dxf_check]
     + [h_plus, h_three, h_two, h_undone, h_redone]
-    + [i_delete_first, i_promoted, i_refused, i_undone],
+    + [i_delete_first, i_promoted, i_refused, i_undone, j_save_as],
     paced_by="state",
 )
