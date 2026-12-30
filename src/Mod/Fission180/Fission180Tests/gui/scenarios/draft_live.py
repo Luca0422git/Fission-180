@@ -627,7 +627,9 @@ def steep_dragged():
         except Exception:
             pass
     angle = float(p.options.get("angle", 0.0)) if p else 0.0
-    h.check("held at the steepest angle that fits (6-8 deg)", 6.0 <= angle < 8.0, angle)
+    # (11.31: there the r 6 corners of the block, 30 high, come to a point at the top. The walls go through the
+    # chamfered holes from 8 on: draft_cells_check "rim" holds that against an exact part)
+    h.check("held at the steepest angle that fits (11.3 deg)", 11.2 <= angle < 11.31, angle)
     h.check("said so", p is not None and p.limits.note.startswith("Largest"), p and p.limits.note)
     h.check("the handle is there too", p is not None and abs(p.handle.angle() - angle) < 0.05)
     h.check("the picture is gone", p is not None and not (p._live and p._live.shown))
@@ -659,7 +661,7 @@ def steep_again():
         and (top < wall or (abs(wall - limit) < 1e-9 and top <= limit + 1e-9)),
         (max(angles) if angles else None, max(shown) if shown else None, limit, wall),
     )
-    h.check("held at the steepest angle again", 6.0 <= limit < 8.0, limit)
+    h.check("held at the steepest angle again", 11.2 <= limit < 11.31, limit)
     if p is not None:
         try:
             del p._preview

@@ -1510,10 +1510,13 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
                 spec["pull"],
                 spec["angle"],
             )
+            met = not words and drafting.crosses(self.target.Shape, spec["pull"], spec["angle"])
         except Exception:
-            words = None
+            words, met = None, False
         if words:
             return words  # faces far off the pull turned far: a wedge many times the part
+        if met:  # walls that have reached each other or another face: Fission 180's own draft joins them
+            return drafting.friendly("")
         if not self._sound():
             # FreeCAD's Draft gives a broken solid without a word past what the faces
             # take (OK then refused it silently): the same refusal as Fission 180's own
