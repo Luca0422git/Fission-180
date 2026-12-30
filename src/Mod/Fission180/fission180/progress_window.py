@@ -15,7 +15,7 @@ later than FreeCAD's, so it is asked first.
 
 import time
 
-from . import busy, log, typed_ahead
+from . import busy, log, stood, typed_ahead
 from .compat import QtCore, QtWidgets
 
 
@@ -150,7 +150,8 @@ class ProgressWindow:
             busy.refresh()
         # (before it shows nothing holds clicks and keys back: they wait in the queue)
         kinds = QtCore.QEventLoop.ExcludeUserInputEvents if self.dialog.isHidden() else QtCore.QEventLoop.AllEvents
-        self._turn(kinds, more)
+        with stood.of(None):  # (what asks where a part stands asks for now, not for the step that is being computed)
+            self._turn(kinds, more)
 
     def _turn(self, kinds, more):
         if more is None:

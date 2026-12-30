@@ -17,7 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 LIMIT = 300
-CHECKS = (241, 258)  # in a program without #53, and with it
+CHECKS = (269, 286)  # in a program without #53, and with it
 
 
 def _command():
@@ -57,6 +57,13 @@ class CorePatches(unittest.TestCase):
             self.skipTest("skipped: stock program")
         self.assertEqual(re.findall(r"core patches BAD (.*)", output), [])
         self.assertIn(int(done.group(1)), CHECKS, output[-2000:])
+
+    def test_watchers_that_are_not_told_of_what_is_read(self):
+        output = _run("quiet_while_reading_check")
+        done = re.search(r"quiet check done (\d+)", output)
+        self.assertIsNotNone(done, output[-2000:])
+        self.assertEqual(re.findall(r"quiet check BAD (.*)", output), [])
+        self.assertGreaterEqual(int(done.group(1)), 105, output[-2000:])
 
     def test_a_crash_inside_the_kernel_is_a_failed_step(self):
         with tempfile.TemporaryDirectory() as folder:

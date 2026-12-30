@@ -54,6 +54,7 @@
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
 #include <Base/TimeInfo.h>
+#include <Base/ReadAhead.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
 #include <Base/Profiler.h>
@@ -2048,7 +2049,17 @@ void Document::restore(const char* filename,
     // Note: This file doesn't need to be available if the document has been created
     // without GUI. But if available then follow after all data files of the App document.
     signalRestoreDocument(reader);
-    reader.readFiles(zipstream);
+    {
+        // FISSION180: other threads read the shapes while this one restores the rest
+        // (docs/fission180/core-patches.md #69)
+        std::vector<std::string> files;
+        files.reserve(reader.FileList.size());
+        for (const auto& entry : reader.FileList) {
+            files.push_back(entry.FileName);
+        }
+        const Base::ReadAhead ahead(filename, file, zipstream, files);
+        reader.readFiles(zipstream);
+    }
 
     DocumentP::checkStringHasher(reader);
 

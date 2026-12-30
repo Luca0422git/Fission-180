@@ -45,7 +45,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, seam_edges
+from . import bodies, seam_edges, stood
 
 TYPE = "PartDesign::FeaturePython"
 COPY_TYPE = "Part::FeaturePython"
@@ -220,11 +220,7 @@ def is_identity(place, tol=1e-9):
 def frame_of(obj):
     """The placement of the coordinates `obj` lives in (its body's or component's, in design
     coordinates); identity at the top of the design."""
-    try:
-        parent = obj.getParentGeoFeatureGroup()
-    except Exception:
-        parent = None
-    return parent.getGlobalPlacement() if parent is not None else App.Placement()
+    return stood.frame_of(obj)
 
 
 def local_movement(place, frame):
@@ -286,6 +282,8 @@ def _properties(obj, group):
 class MoveFeature:
     """The Move step inside a body. Saved as "fission180.move.MoveFeature"."""
 
+    MOVES_IN_DESIGN = True  # (stood.py)
+
     def __init__(self, obj):
         obj.Proxy = self
         _properties(obj, "Move")
@@ -293,6 +291,7 @@ class MoveFeature:
     def onDocumentRestored(self, obj):
         _properties(obj, "Move")
 
+    @stood.step
     def execute(self, obj):
         try:
             self._build(obj)
@@ -313,7 +312,7 @@ class MoveFeature:
         if getattr(obj, "OwnFrames", False):  # (the movement counts in the body's own coordinates, however it stands)
             place = App.Placement(obj.Movement).multiply(shape.Placement)
         else:
-            place = moved_placement(base, obj.Movement, bodies.body_of(obj), shape)
+            place = moved_placement(base, stood.as_meant(obj.Movement), bodies.body_of(obj), shape)
         if not obj.Placement.isIdentity():
             obj.Placement = App.Placement()
         obj.Shape = placed_copy(shape, place)
@@ -332,6 +331,8 @@ class CopyFeature:
     """The Move step of Create Copy: a moved copy of a body, the first step of a new body.
     Saved as "fission180.move.CopyFeature"."""
 
+    MOVES_IN_DESIGN = True  # (stood.py)
+
     def __init__(self, obj):
         obj.Proxy = self
         _properties(obj, "Move")
@@ -341,6 +342,7 @@ class CopyFeature:
     def onDocumentRestored(self, obj):
         _properties(obj, "Move")
 
+    @stood.step
     def execute(self, obj):
         follow_formulas(obj)
         source = obj.Source
@@ -360,12 +362,13 @@ class CopyFeature:
         # component would otherwise be moved twice (components-2). One copy of the source's
         # solid (placed_copy), from the source's coordinates to the new body's.
         body = copy_body(obj)
-        target = body.getGlobalPlacement() if body is not None else App.Placement()
-        move = obj.Movement
+        target = stood.place_of(body) if body is not None else App.Placement()
         if getattr(obj, "OwnFrames", False) and body is not None:
             from . import components
 
-            move = components.as_if_together(bodies.body_of(source), body).multiply(move)
+            move = components.as_if_together(bodies.body_of(source), body).multiply(obj.Movement)
+        else:
+            move = stood.as_meant(obj.Movement)
         whole = target.inverse().multiply(move).multiply(frame_of(source))
         if not obj.Placement.isIdentity():
             obj.Placement = App.Placement()

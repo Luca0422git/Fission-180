@@ -45,7 +45,7 @@ import math
 
 import FreeCAD as App
 
-from . import curves, extrude
+from . import curves, extrude, stood
 from . import mass_exact, merge_faces
 from .bodies import has_result, opened, set_shape
 
@@ -1453,6 +1453,7 @@ class SweepFeature:
         self.ensure_properties(obj)
         opened(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         has_base = (
@@ -1476,7 +1477,7 @@ class SweepFeature:
         tool = tool_shape(profiles, path, rail, options, folds=True, corners=corners, follow=follow)
         body = owner_body(obj)
         if body is not None:
-            inverse = body.getGlobalPlacement().inverse()
+            inverse = stood.place_of(body).inverse()
             if not inverse.isIdentity():
                 tool = tool.copy()
                 tool.transformShape(inverse.toMatrix(), True)
@@ -1675,7 +1676,7 @@ def base_global(body, feature=None):
     if tip is None or tip.Shape.isNull() or not tip.Shape.Solids:
         return None
     shape = tip.Shape.copy()
-    shape.Placement = body.getGlobalPlacement().multiply(shape.Placement)
+    shape.Placement = stood.place_of(body).multiply(shape.Placement)
     return shape
 
 
@@ -1723,6 +1724,7 @@ def _two_sides(profiles, path_refs, options):
         return False
 
 
+@stood.asked_for("feature")
 def build(profiles, path_refs, rail_refs, options, name="Sweep", feature=None, hide=True):
     """Create the sweep, or rebuild `feature` with new picks/options. Returns the feature (a
     different object when its kind had to change). hide=False keeps the sketches visible

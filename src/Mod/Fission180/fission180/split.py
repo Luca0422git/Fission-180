@@ -30,7 +30,7 @@ import functools
 import FreeCAD as App
 import Part
 
-from . import bodies, flat_faces, made_bodies, split_core
+from . import bodies, flat_faces, made_bodies, split_core, stood
 
 TYPE = "PartDesign::FeaturePython"
 PIECE_TYPE = "Part::FeaturePython"
@@ -85,7 +85,7 @@ def tool_shape(tool, extend, around, fit=False):
     obj, sub = tool
     size = max(around.BoundBox.DiagonalLength, 1.0) * 4.0 + _far(obj, around)
     if obj.TypeId in PLANE_TYPES:
-        place = obj.getGlobalPlacement()
+        place = stood.place_of(obj)
         normal = place.Rotation.multVec(App.Vector(0, 0, 1))
         return _plane_face(place.Base, normal, around, size, fit)
     if obj.TypeId == "Sketcher::SketchObject":
@@ -127,7 +127,7 @@ def _sketch_tool(sketch, sub, extend, around, size, fit=False):
     """A sketch curve cuts straight through, along the sketch's normal (Fusion). Extend
     Splitting Tool: a line is taken as its whole plane, an arc as its whole cylinder."""
     edge = _global_face(sketch, sub)
-    normal = sketch.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+    normal = stood.place_of(sketch).Rotation.multVec(App.Vector(0, 0, 1))
     curve = edge.Curve
     if fit:
         around = _with(around, edge)
@@ -174,7 +174,7 @@ def _box(shape):
 def _far(obj, around):
     """How far the tool is from the shape (an endless plane must still reach it)."""
     try:
-        return around.BoundBox.Center.Length + obj.getGlobalPlacement().Base.Length
+        return around.BoundBox.Center.Length + stood.place_of(obj).Base.Length
     except Exception:
         return 0.0
 
@@ -214,14 +214,9 @@ def _global_face(obj, sub):
             "Split Body and pick the splitting tool again."
         )
     face = face.copy()
-    try:
-        parent = obj.getParentGeoFeatureGroup()
-    except Exception:
-        parent = None
-    if parent is not None:
-        place = parent.getGlobalPlacement()
-        if not place.isIdentity():
-            face.transformShape(place.toMatrix(), True)
+    place = stood.frame_of(obj)
+    if not place.isIdentity():
+        face.transformShape(place.toMatrix(), True)
     return face
 
 
@@ -451,6 +446,7 @@ class SplitFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         body = bodies.body_of(obj)
         base = obj.BaseFeature
@@ -495,6 +491,7 @@ class SplitPiece:
             )
         bodies.hide_from_timeline(obj)
 
+    @stood.lays
     def execute(self, obj):
         split = obj.Split
         if split is None:
@@ -627,6 +624,7 @@ def tool_gone(others):
     )
 
 
+@stood.asked_for("feature")
 def preview_pieces(options, feature=None):
     """The pieces the split makes now, in order (design coordinates)."""
     options = with_defaults(options)
@@ -640,6 +638,7 @@ def preview_pieces(options, feature=None):
     return in_order(feature, META, pieces, body)
 
 
+@stood.asked_for("feature")
 def tool_preview(options, feature=None):
     """The splitting tool(s) as the dialog draws them in red (design coordinates): with
     Extend Splitting Tool a face's whole plane or cylinder, cut down to the body to split

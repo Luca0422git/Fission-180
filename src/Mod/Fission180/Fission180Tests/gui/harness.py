@@ -844,6 +844,8 @@ def busy(since=None):
         reasons.append("input still being played (%d)" % len(BUSY))
     if _searching():
         reasons.append("a dialog is still looking for the largest value that fits")
+    if _joint_shown_once():
+        reasons.append("the Joint dialog still plays the new joint's motion once")
     try:
         # TechDraw draws a view's lines and faces in Qt's thread pool (its only user here):
         # what the sheet shows, and what Fission 180 works out from it, comes after.
@@ -869,6 +871,22 @@ def busy(since=None):
     except Exception:
         pass
     return reasons
+
+
+def _joint_shown_once():
+    """The Joint dialog plays the motion of a new joint, or of a new type, once by itself, and puts the parts back:
+    where they stand is to be read after it. (Since the browser waits for the end of such a motion, a poll could find
+    all quiet between two of its frames: replay_12 noted the blade in the middle of its turn, 2026-12-30.) Not the
+    motion of the Animate button: that goes on until it is pressed again."""
+    try:
+        from fission180 import joints_ui
+
+        panel = joints_ui.JointPanel.last
+        motion = getattr(panel, "animator", None)
+        # (a test may play it by a clock of its own)
+        return motion is not None and motion.running and not motion.loop and motion.clock is time.perf_counter
+    except Exception:
+        return False
 
 
 def _panels_behind():

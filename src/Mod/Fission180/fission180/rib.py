@@ -38,7 +38,7 @@ import json
 
 import FreeCAD as App
 
-from . import bodies, curves, extrude
+from . import bodies, curves, extrude, stood
 from . import merge_faces
 
 KINDS = ("rib", "web")
@@ -127,7 +127,7 @@ def plane_of(sketch):
     """(a point, unit normal) of a sketch's plane, global. A sketch on the Front plane that
     counts Fusion's way (extrude.fusion_side) has its normal turned round, as for Extrude:
     One Side goes away from the front, where a positive extrude of such a sketch went."""
-    placement = sketch.getGlobalPlacement()
+    placement = stood.place_of(sketch)
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
     normal.normalize()
     return App.Vector(placement.Base), normal * extrude.fusion_side(sketch)
@@ -478,7 +478,7 @@ def _pull(options, default, sketch):
             raise RibError("Pull direction: %s" % exc)
         body = owner_body(sketch)
         if body is not None:
-            pull = body.getGlobalPlacement().Rotation.multVec(pull)
+            pull = stood.place_of(body).Rotation.multVec(pull)
     else:
         pull = App.Vector(default)
     pull.normalize()
@@ -962,6 +962,7 @@ class RibFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         base_feature = obj.BaseFeature
         base = None
@@ -977,7 +978,7 @@ class RibFeature:
         result = join(base, tool, options, refine=obj.Refine)
         body = owner_body(obj)
         if body is not None:
-            inverse = body.getGlobalPlacement().inverse()
+            inverse = stood.place_of(body).inverse()
             if not inverse.isIdentity():
                 result = result.copy()
                 result.transformShape(inverse.toMatrix(), True)
@@ -1043,6 +1044,7 @@ def _attach_view_provider(obj):
 
 
 # -- building ----------------------------------------------------------------------------------------------
+@stood.asked_for("feature")
 def build(refs, options, name=None, feature=None, hide=True):
     """Create the rib / web, or rebuild `feature` with new curves / options."""
     options = options_with_defaults(options)

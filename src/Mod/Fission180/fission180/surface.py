@@ -30,7 +30,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, curves, log, warn
+from . import bodies, curves, log, stood, warn
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
 
@@ -244,6 +244,7 @@ class SurfaceFeature:
         finally:
             self._passing = False
 
+    @stood.step
     def execute(self, obj):
         if getattr(obj, "Suppressed", False):
             # Off in the timeline: FreeCAD throws the result away and shows the step before
@@ -331,6 +332,30 @@ def options_of(obj):
     return options
 
 
+IN_BODY = "cells_in_body"  # the points in the cells are in their body's coordinates (until 7.1.1 in the design's: a
+# Trim or a Boundary Fill whose component was moved looked for its pieces where they had been)
+
+
+def cells_of(leader):
+    """The cells picked, in design coordinates: [[x, y, z]], a Trim's [[body name, [x, y, z]]]."""
+    meta = bodies.load_meta(leader, META)
+    cells = [list(cell) for cell in meta.get("cells") or []]
+    if not meta.get(IN_BODY):
+        return cells
+    if kind_of(leader) == "trim":
+        return [[name, _of_body(leader.Document.getObject(name), point)] for name, point in cells]
+    return [_of_body(bodies.body_of(leader), point) for point in cells]
+
+
+def _of_body(body, point, back=False):
+    """`point` of `body` in design coordinates; back: the other way."""
+    if body is None:
+        return list(point)
+    place = stood.place_of(body)
+    return list((place.inverse() if back else place).multVec(App.Vector(*point)))
+
+
+@stood.asked_for("step")
 def read(step):
     """(kind, {"refs": [...], "refs2": [...], "refs3": [...]}, options) of a step; for a
     follower, of its leader. Whole bodies are given back as the body."""
@@ -347,10 +372,12 @@ def read(step):
     if kind == "loft":
         options["groups"] = list(meta.get("groups") or [])
     if kind == "trim":
-        options["cells"] = [list(c) for c in meta.get("cells") or []]
+        options["cells"] = cells_of(leader)
         options["bodies"] = [
             b for b in (bodies.body_of(s) for s in [leader] + followers_of(leader)) if b
         ]
+    if kind == "boundary_fill":
+        options["cells"] = cells_of(leader)
     if kind == "reverse_normal":
         options["bodies"] = [
             b for b in (bodies.body_of(s) for s in [leader] + followers_of(leader)) if b
@@ -454,7 +481,7 @@ def faces_of(refs):
 def plane_of_ref(obj, sub):
     """(point, normal) of a plane pick: an origin / construction plane or a flat face."""
     if obj.TypeId in PLANE_TYPES:
-        place = obj.getGlobalPlacement()
+        place = stood.place_of(obj)
         return App.Vector(place.Base), place.Rotation.multVec(App.Vector(0, 0, 1))
     if sub.startswith("Face"):
         face = element_of(obj, sub)
@@ -482,7 +509,7 @@ def sketch_normal(refs):
     normals = []
     for obj, _sub in refs:
         if curves.is_sketch(obj):
-            normals.append(obj.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1)))
+            normals.append(stood.place_of(obj).Rotation.multVec(App.Vector(0, 0, 1)))
     if normals and all(abs(abs(n.dot(normals[0])) - 1.0) < 1e-7 for n in normals):
         return normals[0]
     flat = g.plane_of(edges_of(refs))
@@ -500,7 +527,7 @@ def profile_plane(refs):
     sketches = {obj.Name: obj for obj, _sub in refs if curves.is_sketch(obj)}
     if len(sketches) != 1 or any(not curves.is_sketch(obj) for obj, _sub in refs):
         return None
-    place = list(sketches.values())[0].getGlobalPlacement()
+    place = stood.place_of(list(sketches.values())[0])
     return App.Vector(place.Base), place.Rotation.multVec(App.Vector(0, 0, 1))
 
 
@@ -552,7 +579,7 @@ def target_of_ref(obj, sub, chain=False):
     if obj.TypeId in PLANE_TYPES:
         return ("plane",) + tuple(plane_of_ref(obj, sub))
     if obj.TypeId in POINT_TYPES:
-        return ("point", App.Vector(obj.getGlobalPlacement().Base))
+        return ("point", App.Vector(stood.place_of(obj).Base))
     if sub.startswith("Vertex"):
         return ("point", element_of(obj, sub).Point)
     if sub.startswith("Face"):
@@ -725,7 +752,7 @@ def curve_section(group, shape):
     if shape.ShapeType == "Vertex":
         return loft_ends.CurveSection(shape, "point", profile=group[0])
     if all(curves.is_sketch(obj) for obj, _sub in group):
-        normal = group[0][0].getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+        normal = stood.place_of(group[0][0]).Rotation.multVec(App.Vector(0, 0, 1))
         return loft_ends.CurveSection(shape, "sketch", normal=normal, profile=group[0])
     pairs = []
     for obj, sub in group:
@@ -760,7 +787,7 @@ def section_shape(group):
     if len(group) == 1 and group[0][1].startswith("Vertex"):
         return element_of(*group[0])
     if len(group) == 1 and group[0][0].TypeId in POINT_TYPES:
-        return Part.Vertex(group[0][0].getGlobalPlacement().Base)
+        return Part.Vertex(stood.place_of(group[0][0]).Base)
     wires = g.wires_of(edges_of(group))
     if len(wires) != 1:
         raise SurfaceError(
@@ -849,7 +876,7 @@ def _c_ruled(obj, leader, o, refs):
     for ref in refs[0]:
         target, sub = ref
         if curves.is_sketch(target):
-            normal = target.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+            normal = stood.place_of(target).Rotation.multVec(App.Vector(0, 0, 1))
             for edge in edges_of([ref]):
                 items.append((edge, None, normal, False))
             continue
@@ -919,9 +946,7 @@ def _c_boundary_fill(obj, leader, o, refs):
 
     if not refs[0]:
         raise NeedsPick("Select the tools: bodies, surfaces and planes that close a space.")
-    meta = bodies.load_meta(leader, META)
-    points = meta.get("cells") or []
-    solid = g.fill_cells(tool_shapes(refs[0]), points)
+    solid = g.fill_cells(tool_shapes(refs[0]), cells_of(leader))
     if core.is_solid_operation(o["operation"]):
         return g.thicken_cut(_base(obj, "solid"), solid, o["operation"])
     return solid
@@ -962,7 +987,7 @@ def tool_cutter(tool, around):
         point, normal = plane_of_ref(obj, sub)
         return g.plane_face(point, normal, size)
     if curves.is_sketch(obj):
-        normal = obj.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+        normal = stood.place_of(obj).Rotation.multVec(App.Vector(0, 0, 1))
         bands = []
         for edge in edges_of([tool]):
             moved = edge.copy()
@@ -979,9 +1004,8 @@ def _c_trim(obj, leader, o, refs):
 
     base = _base(obj)
     cutter = trim_cutter(obj, leader, refs, base)
-    meta = bodies.load_meta(leader, META)
     body = bodies.body_of(obj)
-    points = [p for name, p in meta.get("cells") or [] if body is not None and name == body.Name]
+    points = [p for name, p in cells_of(leader) if body is not None and name == body.Name]
     if not points:
         raise NeedsPick("Click the pieces to remove.")
     return g.trim(base, cutter, points)
@@ -1356,6 +1380,7 @@ class TakesLong(Exception):
         self.seconds = seconds
 
 
+@stood.asked_for("feature")
 def build(kind, refs, options, feature=None, name=None, live=None):
     """Create a surface step, or update `feature` (a different object when the change
     needs another body: an operation switched between New Body and Join, other picks).
@@ -1416,7 +1441,9 @@ def build(kind, refs, options, feature=None, name=None, live=None):
     if kind == "patch":
         extra[CLOSER] = True
     if kind == "boundary_fill":
-        extra["cells"] = [list(map(float, p)) for p in options.get("cells") or []]
+        home = bodies.body_of(feature)
+        extra["cells"] = [_of_body(home, map(float, p), back=True) for p in options.get("cells") or []]
+        extra[IN_BODY] = True
     _save(feature, kind, options, extra)
     if kind == "unstitch":
         # the faces as linked: a whole body picked (its browser row) stands for all its faces
@@ -1526,7 +1553,8 @@ def _build_trim(refs, options, feature, name):
     before = {bodies.body_of(s).Name: s.BaseFeature for s in steps if bodies.body_of(s)}
     _set_links(leader, "Refs", tool, keep_steps=before)
     _set_links(leader, "Refs2", _flat(refs.get("refs2")), keep_steps=before)
-    _save(leader, "trim", options, {"cells": [[n, p] for n, p in cells]})
+    cells = [[n, _of_body(doc.getObject(n), p, back=True)] for n, p in cells]
+    _save(leader, "trim", options, {"cells": cells, IN_BODY: True})
     for step in steps[1:]:
         for prop in LINKS:
             if refs_of(step, prop):

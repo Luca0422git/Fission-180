@@ -30,7 +30,7 @@ Saved documents store "fission180.primitive_bodies.PrimitiveFollower": keep the 
 
 import FreeCAD as App
 
-from . import bodies, coil_touch, extrude_bodies
+from . import bodies, coil_touch, extrude_bodies, stood
 from . import extrude_bodies_core as core
 from .extrude import ExtrudeError, owner_body
 
@@ -112,7 +112,7 @@ def lead_tool(lead):
         raise ExtrudeError("%s has no solid to act on other bodies with." % lead.Label)
     out = bodies.baked(local)
     body = owner_body(lead)
-    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    place = stood.place_of(body) if body is not None else App.Placement()
     if not place.isIdentity():
         out.transformShape(place.toMatrix(), True)
     return out
@@ -151,7 +151,7 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
         what = lead.Label
         how = "intersect" if obj.Operation == "Intersect" else "cut"
         home = owner_body(lead)
-        place = home.getGlobalPlacement() if home is not None else App.Placement()
+        place = stood.place_of(home) if home is not None else App.Placement()
         if coil_touch.touches(lead, before, place):
             result = coil_touch.result(lead, before, tool, how, place)
             if result is None:

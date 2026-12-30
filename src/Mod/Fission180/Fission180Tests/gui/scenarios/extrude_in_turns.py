@@ -12,7 +12,7 @@ bodies. A circle of radius 5 is drawn in the air at z 42, so what Extrude propos
   F  where the answers are quick, and the preview before was, all of it happens in one turn
   G  the person picks Join: 40 and 2 typed leave it; the bodies to join are asked in turns as well
   H  what it does in several bodies comes in turns too: the extrusion first (it sits in Low), then High and Roof, each
-     once; 2 typed over that, OK and Cancel in the middle of it, each as it must be
+     once, then the bodies and all else that hangs on them, a few steps in each turn; 2 typed over that, OK and Cancel in the middle of it, each as it must be
   I  the profile cleared in the middle of it: the extrusion goes, and all four bodies are whole
   J  a new one, the digits and Enter straight after them, before anything was asked or shown: 40 cuts, 3 joins Low,
      2 is a body of its own, as when the preview was there first"""
@@ -28,7 +28,7 @@ from Fission180Tests.gui import harness as h
 
 V = App.Vector
 AREA = math.pi * 25.0
-s = {"turn": 0, "asked": [], "built": [], "between": None, "cut": [], "computed": [], "at_cut": None, "hidden": []}
+s = {"turn": 0, "asked": [], "built": [], "between": None, "cut": [], "computed": [], "steps": [], "at_cut": None, "hidden": []}
 
 
 def doc():
@@ -117,13 +117,15 @@ def watch():
 
 
 class Computed:
-    """Notes in which turn the extrusion itself is computed."""
+    """Notes in which turn the extrusion itself, and any other step, is computed."""
 
     def slotRecomputedObject(self, obj):
         from fission180 import extrude, extrude_bodies
 
         if extrude.is_extrude(obj) and not extrude_bodies.is_follower(obj):
             s["computed"].append(s["turn"])
+        else:
+            s["steps"].append((s["turn"], obj.Name))
 
 
 def next_turn():
@@ -153,7 +155,7 @@ def typed(text, between=None, at_cut=None):
             h.check("the dialog is open", False)
             return
         h.caught_up(p)
-        del s["asked"][:], s["built"][:], s["cut"][:], s["computed"][:], s["hidden"][:]
+        del s["asked"][:], s["built"][:], s["cut"][:], s["computed"][:], s["hidden"][:], s["steps"][:]
         s["between"], s["at_cut"] = between, at_cut
         number(text)
 
@@ -196,6 +198,14 @@ def cut_in_turns(letter):
             len(s["cut"]) == 2 and first < s["cut"][0] < s["cut"][1], (s["computed"], s["cut"]))  # fmt: skip
     h.check("%s: a drag's picture would stay until all of it is there" % letter,
             s["hidden"] and min(s["hidden"]) > s["cut"][-1], (s["cut"], s["hidden"]))  # fmt: skip
+    names = [name for _turn, name in s["steps"]]
+    bodies = {s[name] for name in ("Low", "High", "Roof")}
+    h.check("%s: what hangs on them is computed, each step once" % letter,
+            bodies <= set(names) and len(names) == len(set(names)), names)  # fmt: skip
+    made_of = {obj.Name for obj in panel().target.OutListRecursive}  # (its profile comes before it)
+    turns = [turn for turn, name in s["steps"] if name not in made_of]
+    h.check("%s: in several turns, after the cuts" % letter,
+            len(set(turns)) >= 3 and s["cut"][-1] <= turns[0], (s["cut"], s["steps"]))  # fmt: skip
     nothing_kept(letter)
 
 

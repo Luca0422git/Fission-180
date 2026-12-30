@@ -87,7 +87,7 @@ A Join that touches no body at all makes a new body (Fusion). Followers link the
 import json
 
 import FreeCAD as App
-from . import merge_faces
+from . import merge_faces, stood
 from .bodies import has_result, opened, set_shape
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
@@ -240,7 +240,7 @@ def _remember_empty(sketch):
 def regions(sketch):
     """[(sub-element, face in global coordinates)] for every closed region of a sketch."""
     ensure_regions(sketch)
-    placement = sketch.getGlobalPlacement()
+    placement = stood.place_of(sketch)
     found = []
     for i, face in enumerate(sketch.InternalShape.Faces, start=1):
         face = face.copy()
@@ -262,7 +262,7 @@ def areas_unchanged(sketch):
         return [face for _sub, face in regions(sketch)]
     found = sketch_regions.sketch_regions(sketch)
     for face in found:
-        face.Placement = sketch.getGlobalPlacement().multiply(face.Placement)
+        face.Placement = stood.place_of(sketch).multiply(face.Placement)
     return found
 
 
@@ -621,10 +621,12 @@ def _binder_faces(shape):
 
 def _to_global(shape, obj):
     body = owner_body(obj)
-    if body is None or (obj is body):
+    alone = body is None or obj is body
+    place = stood.loose_place(obj) if alone else stood.place_of(body)
+    if alone and place.isIdentity():
         return shape
     shape = shape.copy()
-    shape.Placement = body.getGlobalPlacement().multiply(shape.Placement)
+    shape.Placement = place.multiply(shape.Placement)
     return shape
 
 
@@ -984,7 +986,7 @@ def profile_normal(profiles, local=False):
         raise ExtrudeError("Select a profile first.")
     obj, sub = profiles[0]
     if is_sketch(obj) or is_text(obj):
-        placement = obj.Placement if local else obj.getGlobalPlacement()
+        placement = obj.Placement if local else stood.place_of(obj)
         normal = placement.Rotation.multVec(Z)
         side = fusion_side(obj) if is_sketch(obj) else 1.0
         return normal * side if side < 0 else normal
@@ -995,7 +997,7 @@ def profile_normal(profiles, local=False):
     if not local:
         body = owner_body(obj)
         if body is not None and body is not obj:
-            normal = body.getGlobalPlacement().Rotation.multVec(normal)
+            normal = stood.place_of(body).Rotation.multVec(normal)
     return normal
 
 
@@ -1022,7 +1024,7 @@ def check_profiles(profiles, thin=False):
                 )
             if not local_curves(obj, sub):
                 raise ExtrudeError("A curve picked from %s is gone. Pick it again." % obj.Label)
-            own = obj.getGlobalPlacement().Rotation.multVec(Z)
+            own = stood.place_of(obj).Rotation.multVec(Z)
             if abs(abs(own.dot(normal)) - 1.0) > 1e-6:
                 raise ExtrudeError(
                     "All profiles must lie in parallel planes. Extrude the others separately."
@@ -1451,7 +1453,7 @@ def _ref_global(ref):
     shape = obj.getSubObject(sub) if sub else obj.Shape
     if obj.TypeId in PLANE_TYPES:
         shape = obj.Shape.copy()
-        shape.Placement = obj.getGlobalPlacement()
+        shape.Placement = stood.place_of(obj)
         return shape
     return _to_global(shape, obj)
 
@@ -1646,6 +1648,7 @@ class ExtrudeStart:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         import Part
 
@@ -1664,7 +1667,7 @@ class ExtrudeStart:
         if abs(obj.Offset.Value - offset) > 1e-12:
             obj.Offset = offset
         body = owner_body(obj)
-        rot = body.getGlobalPlacement().Rotation if body is not None else App.Rotation()
+        rot = stood.place_of(body).Rotation if body is not None else App.Rotation()
         shift = App.Placement(
             rot.inverted().multVec(profile_normal(profiles) * offset), App.Rotation()
         )
@@ -1816,6 +1819,7 @@ class ExtrudeFeature:
         self.ensure_properties(obj)
         opened(obj)
 
+    @stood.step
     def execute(self, obj):
         from . import extrude_prism as prism
 
@@ -2117,10 +2121,10 @@ def _container(obj):
     """(the body or part holding `obj`, or None at the document root, its global placement)."""
     body = owner_body(obj)
     if body is not None:
-        return body, body.getGlobalPlacement()
+        return body, stood.place_of(body)
     parent = obj.getParentGeoFeatureGroup()
     if parent is not None:
-        return parent, parent.getGlobalPlacement()
+        return parent, stood.place_of(parent)
     return None, App.Placement()
 
 
@@ -2145,9 +2149,16 @@ def _freeze_frame(binder, body, container, container_placement, like=None):
     if like is not None and getattr(like, FRAME_OF, None) == name:
         frame = App.Placement(getattr(like, FRAME))
     else:
-        frame = body.getGlobalPlacement().inverse().multiply(container_placement)
+        frame = stood.place_of(body).inverse().multiply(container_placement)
     setattr(binder, FRAME, frame)
     setattr(binder, FRAME_OF, name)
+
+
+def frames_now(step):
+    """What `step` copies from other parts is taken from where those stand when it is built next (stood.use_now)."""
+    for obj in step.OutList:
+        if FRAME_OF in obj.PropertiesList:
+            setattr(obj, FRAME_OF, "?")
 
 
 def _frozen_placement(binder, support, container_placement, shift):
@@ -2155,7 +2166,7 @@ def _frozen_placement(binder, support, container_placement, shift):
     shift * where the source's parent sits in the profile's container."""
     frame = getattr(binder, FRAME)
     obj = support[0][0]
-    own = obj.getGlobalPlacement().multiply(obj.Placement.inverse())  # obj's parent, global
+    own = stood.place_of(obj).multiply(obj.Placement.inverse())  # obj's parent, global
     local = container_placement.inverse().multiply(own)  # copy -> container coordinates
     local_shift = container_placement.Rotation.inverted().multVec(shift)
     return frame.multiply(App.Placement(local_shift, App.Rotation()).multiply(local))
@@ -2258,7 +2269,7 @@ def copy_support(binder, body, support, offset=None, again=False, like=None):
     if cross:
         _place_copy(binder, support, _frozen_placement(binder, support, container_placement, shift))
         return
-    rot = body.getGlobalPlacement().Rotation
+    rot = stood.place_of(body).Rotation
     _set_place(binder, App.Placement(rot.inverted().multVec(shift), App.Rotation()), None)
 
 
@@ -2415,7 +2426,7 @@ def _side_props(feature, suffix, extent, length, taper, ref, cut, toward=None):
 def _apply(feature, body, profiles, options, refs):
     """Write the options onto the feature (its Profile/Profiles is already set)."""
     want = profile_normal(profiles, local=False)
-    want = body.getGlobalPlacement().Rotation.inverted().multVec(want)
+    want = stood.place_of(body).Rotation.inverted().multVec(want)
     sign = _sign1(profiles, options)
     direction = options["direction"]
     distance = float(options["distance"])
@@ -2733,6 +2744,7 @@ def _structure(feature, profiles, options, participants=None):
     return target, type_id, src
 
 
+@stood.asked_for("feature")
 def build(profiles, options, name="Extrude", feature=None, hide=True):
     """Create the extrude, or rebuild `feature` with new profiles/options.
     Returns the feature (a different object when its kind had to change). hide=False keeps
@@ -3042,7 +3054,7 @@ def _update(feature, body, profiles, options, hide=True):
     for helper in old_helpers:
         if helper.Name not in keep:
             _delete(helper)
-    meta["normal"] = list(body.getGlobalPlacement().Rotation.inverted().multVec(normal))
+    meta["normal"] = list(stood.place_of(body).Rotation.inverted().multVec(normal))
     _save_meta(feature, meta)  # the intersect feature reads the normal when it computes
     _apply(feature, body, profiles, options, refs)
     _apply_expressions(feature, options)
@@ -3063,7 +3075,7 @@ def _update(feature, body, profiles, options, hide=True):
             "object_offset": float(options.get("object_offset") or 0.0),
             "object_offset2": float(options.get("object_offset2") or 0.0),
             "helpers": [h.Name for h in helpers],
-            "normal": list(body.getGlobalPlacement().Rotation.inverted().multVec(normal)),
+            "normal": list(stood.place_of(body).Rotation.inverted().multVec(normal)),
             "hole_taper": options.get("hole_taper", "fusion"),
             "signed_sides": bool(options.get("signed_sides")),
             "negative": float(options["distance"]) < 0,
@@ -3271,7 +3283,7 @@ def read(feature):
             body = owner_body(feature)
             want = profile_normal(profiles)
             if body is not None:
-                want = body.getGlobalPlacement().Rotation.inverted().multVec(want)
+                want = stood.place_of(body).Rotation.inverted().multVec(want)
             native = _native_normal(feature)
             used = native * (-1.0 if feature.Reversed else 1.0)
             sign = 1.0 if used.dot(want) >= 0 else -1.0
@@ -3368,13 +3380,13 @@ def tool_shape(feature):
             shape = tool.copy()
             body = owner_body(feature)
             if body is not None:
-                shape.Placement = body.getGlobalPlacement().multiply(shape.Placement)
+                shape.Placement = stood.place_of(body).multiply(shape.Placement)
         else:
             sub = getattr(feature, "AddSubShape", None)
             if sub is None or sub.isNull():
                 return None
             shape = sub.copy()
-            shape.Placement = feature.getGlobalPlacement().multiply(sub.Placement)
+            shape.Placement = stood.place_of(feature).multiply(sub.Placement)
         if shape.isNull() or not shape.Solids:
             return None
         through = _through_all(feature)

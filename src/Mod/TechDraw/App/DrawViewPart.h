@@ -28,6 +28,8 @@
 #include <QFuture>
 #include <QFutureWatcher>
 
+#include <memory>
+
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Wire.hxx>
 
@@ -243,6 +245,13 @@ public:
     void waitingForHlr(bool s) { m_waitingForHlr = s; }
     virtual bool waitingForResult() const;
     void progressValueChanged(int v);
+    /** FISSION180: ends what is still computed for this view on other threads, because the view, or an object that
+     * is asked there, is about to be deleted (core-patches.md #85). What has not begun does not begin. Whoever
+     * starts a job that needs the view adds it here, and calls it in the destructor.
+     */
+    virtual void endJobs();
+    /// FISSION180: the same for jobs that read other objects than the view, because it loses its links to them
+    virtual void endReaders() {}
 
     bool isCosmeticVertex(const std::string& element);
     bool isCosmeticEdge(const std::string& element);
@@ -271,6 +280,9 @@ protected:
     void partExec(TopoDS_Shape& shape);
     virtual void addPoints(void);
 
+    /// FISSION180: lets a job begin no more, or waits for it. It never throws: destructors call it
+    static void endJob(QFuture<void>& job);
+
     void extractFaces();
     void findFacesNew(const std::vector<TechDraw::BaseGeomPtr>& goEdges);
     void findFacesOld(const std::vector<TechDraw::BaseGeomPtr>& goEdges);
@@ -292,6 +304,7 @@ private:
     QMetaObject::Connection connectHlrWatcher;
     QFutureWatcher<void> m_hlrWatcher;
     QFuture<void> m_hlrFuture;
+    std::weak_ptr<TechDraw::GeometryObject> m_hlrResult;  // FISSION180: what m_hlrFuture fills
     QMetaObject::Connection connectFaceWatcher;
     QFutureWatcher<void> m_faceWatcher;
     QFuture<void> m_faceFuture;
