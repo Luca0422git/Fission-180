@@ -280,6 +280,7 @@ def design_facts(doc, objects=None, fmt="step", unit="Millimeter", per_body=Fals
     out["print"] = 0 if key == "usdz" else _printed_boards(solids)
     if key in core.MESH_FORMATS:
         out["open_meshes"] = _open_meshes(mesh_bodies)
+        out["gaps"] = [(b.Label, export.GAPS[(b.Document.Name, b.Name)]) for b in solids if (b.Document.Name, b.Name) in export.GAPS]
         out["undone"] = _undone(mesh_bodies)
         out["copies_without"] = _copies_without(doc)
         out["curved"] = _curved_faces(solids)
@@ -502,8 +503,8 @@ def _pictures(doc, scope, names):
 
 
 def _open_meshes(mesh_bodies):
-    """Mesh bodies written as they are whose triangles do not close (a solid is meshed
-    closed; a mesh body keeps its holes)."""
+    """Mesh bodies written as they are whose triangles do not close (a mesh body keeps its holes; what the mesher
+    left open in a solid is in export.GAPS)."""
     count = 0
     for obj in mesh_bodies:
         try:
