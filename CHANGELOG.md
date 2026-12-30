@@ -56,6 +56,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **When a change of a size moves a part by its joint**, its mirrored and patterned copies go along at once, also with Undo.
 - **A component used as one shape**, in a measurement or a projection, kept its old shape after an Undo or while a dialog was open.
 - **A part that is shown again** has its appearance, not grey, when its opacity was changed while it was hidden.
+- **Check for Updates** is in the menu's Help while a sketch is open too.
 
 ## 0.1.0-beta.7.0.5
 
