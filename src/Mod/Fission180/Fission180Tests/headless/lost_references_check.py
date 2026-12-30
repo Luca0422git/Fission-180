@@ -28,6 +28,9 @@ worked out here (not read from what Fission 180 found):
 
     freecadcmd -c "from Fission180Tests.headless import lost_references_check as c; c.main()"
 
+In a program with core patch #54 the names of a brand-new step's edges last, so most of these are not
+lost any more: it says "lost refs names last" then.
+
 Prints "[Fission 180] lost refs <case>: ok|FAIL <detail>" and "[Fission 180] lost refs done
 <cases> <failed>". Fission180Tests/unit/test_lost_references_freecad.py runs it.
 """
@@ -37,6 +40,8 @@ import json
 import FreeCAD as App
 import Part
 import Sketcher
+
+from Fission180Tests.headless.core_patches_check import built
 
 V = App.Vector
 TOL = 1e-6
@@ -541,5 +546,7 @@ def main():
             import traceback
 
             _say("ERROR", False, "%s %s" % (exc, traceback.format_exc()))
+    if built("2026/12/29 17:30"):
+        print("[Fission 180] lost refs names last", flush=True)
     failed = sum(1 for _c, ok in RESULTS if not ok)
     print("[Fission 180] lost refs done %d %d" % (len(RESULTS), failed), flush=True)

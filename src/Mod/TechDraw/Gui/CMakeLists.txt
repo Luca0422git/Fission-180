@@ -252,6 +252,7 @@ SET(TechDrawGuiView_SRCS
     QGIArrow.h
     QGIDatumLabel.cpp
     QGIDatumLabel.h
+    KeptOutline.h
     QGIEdge.cpp
     QGIEdge.h
     QGIFace.cpp

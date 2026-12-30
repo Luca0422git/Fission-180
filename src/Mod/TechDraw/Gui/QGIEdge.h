@@ -26,6 +26,7 @@
 #include <Mod/TechDraw/App/Geometry.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
+#include "KeptOutline.h"
 #include "QGIPrimPath.h"
 #include "QGIUserTypes.h"
 
@@ -76,6 +77,7 @@ private:
     bool isSmoothEdge;
 
     TechDraw::SourceType m_source{TechDraw::SourceType::GEOMETRY};
+    KeptOutline m_outline;  // FISSION180: core-patches.md #63
 };
 
 }

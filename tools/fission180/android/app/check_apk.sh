@@ -106,6 +106,7 @@ need_in_manifest = {
     "android.permission.MANAGE_EXTERNAL_STORAGE (designs in shared Documents)": "android.permission.MANAGE_EXTERNAL_STORAGE",
     "com.oculus.supportedDevices quest2|quest3|quest3s|questpro": '"quest2|quest3|quest3s|questpro"',
     "com.oculus.vr.focusaware": "com.oculus.vr.focusaware",
+    "more processor, less graphics chip (Quest 3, 3S)": "com.oculus.trade_cpu_for_gpu_amount",
     "FissionActivity": "org.fission180.FissionActivity",
     "extractNativeLibs=true": "extractNativeLibs(0x010104ea)=true",
     "extract_android_style none": '"none"',

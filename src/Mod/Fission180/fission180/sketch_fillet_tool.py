@@ -1388,7 +1388,7 @@ class SketchFillet(draw.DrawTool):
         # only where it is still at a middle (sketch_arc_middle, as Trim does)
         picked = list(self.corners)
         held = self._release_arc_middles()
-        sketch.solve()
+        sketch_solved.solve(sketch)
         before = len(sketch_used_up.flagged(sketch))  # (the user's own: left as they are)
         arcs = []
         self._used_up = []
@@ -1472,7 +1472,7 @@ class SketchFillet(draw.DrawTool):
         sketch = self.sketch
         equal = list(equal)
         for _guard in range(len(equal) + 2):
-            sketch.solve()
+            sketch_solved.solve(sketch)
             bad = sketch_used_up.flagged(sketch)
             if len(bad) <= before:
                 return

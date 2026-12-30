@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The operation a dialog proposes until the person picks one, worked out without holding up the window.
 
-Revolve, Sweep, Loft, Pipe, the primitives, Coil and Gear ask every body in the way of the new solid whether it
+Extrude, Revolve, Sweep, Loft, Pipe, the primitives, Coil and Gear ask every body in the way of the new solid whether it
 goes into it, before each preview. In a big design that took longer than the preview itself, all in one block: no
 key, no mouse and in VR no movement of the head came through. Now the bodies are asked in turns of Qt's event
 loop, and the preview is built in the one after the last. The order is as it was, so is what comes out:
@@ -12,11 +12,14 @@ loop, and the preview is built in the one after the last. The order is as it was
   * so it is while an arrow is dragged and the preview keeps up with it (taskui.Panel._slow says so): else each move
     would drop the question, and the preview stood still until the mouse did.
 
-Where the answer is quick (a small design) all of it happens in one turn, as before."""
+Where the answer is quick (a small design) all of it happens in one turn, as before.
+
+What Extrude, Revolve, Sweep and Loft do in other bodies (a cut through three of them) comes in turns too: the step
+itself, then what is left of each other body, then all that hangs on them (Proposes._others_wait)."""
 
 import time
 
-from . import change_log, taskui, turns
+from . import change_log, extrude_bodies, taskui, turns, warn
 
 AT_ONCE = 0.05  # seconds: once the questions of a turn took so long, the rest waits for the next one
 
@@ -74,6 +77,9 @@ class _Question:
                 next(self._steps)
             except StopIteration as end:
                 self.done, self._answer = True, end.value
+            except Exception as exc:  # (the preview comes all the same, with the operation there is)
+                self.done = True
+                warn("the operation proposed: %s" % exc)
         return self.done
 
     def finish(self):
@@ -114,7 +120,7 @@ class PreviewInTurns:
 class Proposes(PreviewInTurns):
     """For such a dialog, before Panel among its bases. The dialog has
 
-      self._solid     a TestSolid
+      self._solid     a TestSolid (None: it keeps what it asks with by itself)
       _picks()        what is picked, as something that can be compared
       _proposal()     a generator: asks one body at each step, returns what it found
       _proposed(found)    shows it
@@ -122,9 +128,12 @@ class Proposes(PreviewInTurns):
     and calls _propose_anew() at each change, _proposal_waits() before its timer takes a change in, _propose()
     when it does."""
 
+    _solid = None
     _to_propose = False  # a change waits whose operation is not worked out yet
     _question = None
     _asked_again = False
+    _others = None  # what the step does in other bodies, being worked out (extrude_bodies.ahead_in_steps)
+    _others_due = False
 
     def _made_of(self):
         """All the new solid is made of (it does not depend on the operation)."""
@@ -134,10 +143,13 @@ class Proposes(PreviewInTurns):
     def _propose_anew(self):
         self._to_propose, self._question = True, None
         self._asked_again, self._took = False, 0.0
-        self._solid.close()
+        self._others, self._others_due = None, True
+        if self._solid is not None:
+            self._solid.close()
 
     def _ask(self):
-        self._solid.start()
+        if self._solid is not None:
+            self._solid.start()
         self._question = _Question(self)
         return self._question
 
@@ -177,12 +189,56 @@ class Proposes(PreviewInTurns):
                 break  # (the preview too in a turn of its own)
             if done:
                 return False
-        turns.soon(self._proposal_goes_on, key=(self, "operation"), shows=True, doc=self.doc.Name)
+        self._come_back()
         return True
 
-    def _proposal_goes_on(self):
-        if not self._closed and self._question is not None:  # (None: a change came, its own timer runs)
+    def _others_wait(self):
+        """Asked by the preview's timer when a change is taken in, before the design is computed: True while the step
+        and what it does in other bodies are worked out. That goes on in the next turn, which comes back here."""
+        due, self._others_due = self._others_due, False
+        if not self._in_tick or self.target is None or getattr(self, "error", ""):
+            self._others = None  # (no target: the picks were cleared, and the step went in between)
+            return False
+        waits = False
+        try:
+            if due:
+                cost = getattr(self, "_preview_cost", None)
+                if (cost is None or cost >= AT_ONCE) and not (taskui.button_held() and not self._slow()):
+                    self._others = extrude_bodies.ahead_in_steps(self.target)
+                waits = self._others is not None and bool(extrude_bodies.followers_of(self.target))
+            else:
+                waits = self._others is not None and self._others_go_on()
+        except Exception as exc:  # (the design is computed all the same, at once)
+            warn("what it does in other bodies: %s" % exc)
+        if waits:
+            self._come_back()
+        else:
+            self._others = None
+        return waits
+
+    def _others_go_on(self):
+        """At least one step more; False once all is done, and quickly: the design is computed in the same turn."""
+        began = time.perf_counter()
+        for _done in self._others:
+            if time.perf_counter() - began >= AT_ONCE:
+                return True
+        return False
+
+    def _come_back(self):
+        turns.soon(self._goes_on, key=(self, "preview"), shows=True, doc=self.doc.Name)
+
+    def _goes_on(self):
+        if not self._closed and not self._timer.isActive() and self._preview_goes_on():  # (else a change came)
             self._tick()
 
     def _preview_goes_on(self):
-        return self._question is not None
+        return self._question is not None or self._others is not None
+
+    def _tick(self):
+        super()._tick()
+        if self._others is None:
+            extrude_bodies.forget_ahead()
+
+    def cleanup(self):
+        extrude_bodies.forget_ahead()  # (closed between two turns)
+        super().cleanup()

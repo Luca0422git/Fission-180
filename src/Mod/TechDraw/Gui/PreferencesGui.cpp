@@ -22,6 +22,8 @@
 
 
 # include <string>
+# include <atomic>
+
 # include <QColor>
 # include <QFont>
 # include <QString>
@@ -167,9 +169,53 @@ double PreferencesGui::dimArrowSize()
 }
 
 
+// FISSION180: each line of a sheet asks for these several times in every repaint, so they are looked up
+// when they were changed only (core-patches.md #63)
+namespace
+{
+
+class KeptSetting: public ParameterGrp::ObserverType
+{
+public:
+    KeptSetting(const char* name, double otherwise)
+        : group(Preferences::getPreferenceGroup("General"))
+        , name(name)
+        , otherwise(otherwise)
+        , value(group->GetFloat(name, otherwise))
+    {
+        group->Attach(this);
+    }
+
+    // (also told of when it is taken out, and of a group that is emptied or put back)
+    void OnChange(ParameterGrp::SubjectType& /*caller*/, ParameterGrp::MessageType /*reason*/) override
+    {
+        value = group->GetFloat(name, otherwise);
+    }
+
+    double get() const
+    {
+        return value;
+    }
+
+private:
+    ParameterGrp::handle group;
+    const char* name;
+    double otherwise;
+    std::atomic<double> value;
+};
+
+}  // namespace
+
 double PreferencesGui::edgeFuzz()
 {
-    return Preferences::getPreferenceGroup("General")->GetFloat("EdgeFuzz", 10.0);
+    static const auto* setting = new KeptSetting("EdgeFuzz", 10.0);  // (as long as the program)
+    return setting->get();
+}
+
+double PreferencesGui::markFuzz()
+{
+    static const auto* setting = new KeptSetting("MarkFuzz", 5.0);
+    return setting->get();
 }
 
 QString PreferencesGui::weldingDirectory()

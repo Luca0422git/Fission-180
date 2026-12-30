@@ -231,7 +231,11 @@ TopoDS_Shape TopoShapeCache::findAncestor(
 
     auto& info = getAncestry(type);
 
-    auto& ancestorInfo = info.ancestors.at(subShape.ShapeType());
+    auto& cached = info.ancestors.at(subShape.ShapeType());
+    if (!cached) {
+        cached = std::make_unique<AncestorInfo>();  // FISSION180: core patch #46
+    }
+    auto& ancestorInfo = *cached;
     if (!ancestorInfo.initialized) {
         ancestorInfo.initialized = true;
         // ancestorInfo.shapes is the output variable here, storing (and caching) the actual map

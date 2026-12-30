@@ -35,6 +35,7 @@
 
 #include <Base/Exception.h>
 #include <Base/Reader.h>
+#include <Mod/Part/App/KeptShape.h>
 #include <Mod/Part/App/TopoShape.h>
 
 #include "FeatureFillet.h"
@@ -109,11 +110,9 @@ App::DocumentObjectExecReturn* Fillet::execute()
     try {
         TopoShape shape(0);  //,getDocument()->getStringHasher());
 
-        // Add signal handler for segfault protection
-#if defined(__GNUC__) && defined(FC_OS_LINUX)
-        Base::SignalException se;
-#endif
+        // FISSION180: without Base::SignalException, which ends the program (core-patches.md #61)
 
+        const Part::KeptShape input(baseShape.getShape());  // FISSION180: core-patches.md #67
         shape.makeElementFillet(baseShape, edges, Radius.getValue(), Radius.getValue());
         if (shape.isNull()) {
             return new App::DocumentObjectExecReturn(
@@ -124,13 +123,9 @@ App::DocumentObjectExecReturn* Fillet::execute()
         TopTools_ListOfShape aLarg;
         aLarg.Append(baseShape.getShape());
         if (!BRepAlgo::IsValid(aLarg, shape.getShape(), Standard_False, Standard_False)) {
-            ShapeFix_ShapeTolerance aSFT;
-            aSFT.LimitTolerance(
-                shape.getShape(),
-                Precision::Confusion(),
-                Precision::Confusion(),
-                TopAbs_SHAPE
-            );
+            // FISSION180: not of what the result shares with the step before, which was no longer
+            // valid after it (core-patches.md #67)
+            input.limitTolerance(shape.getShape(), Precision::Confusion());
         }
 
         // store shape before refinement

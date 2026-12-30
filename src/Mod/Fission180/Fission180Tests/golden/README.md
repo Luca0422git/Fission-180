@@ -56,7 +56,8 @@ itself.
   "expect": {"volume": 8000, "area": 2800, "faces": 6, "edges": 12, "solids": 1,
              "bbox": [0, 0, 0, 40, 20, 10], "source": "analytic", "note": "V = 40*20*10 ..."},
   "xfail": "optional: why this is a known gap",
-  "upstream_bug": "optional: stock FreeCAD bug fixed in Fission 180 (core-patches.md #N)"
+  "upstream_bug": "optional: stock FreeCAD bug fixed in Fission 180 (core-patches.md #N)",
+  "from_build": "optional, with upstream_bug: 2026/12/30 02:00, do not even run it in a program built before (it would stand still or end there)"
 }
 ```
 

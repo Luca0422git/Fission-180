@@ -20,7 +20,7 @@ No Qt."""
 
 import FreeCAD as App
 
-from . import sketch_same_areas, undo_fast, warn
+from . import built_from, sketch_same_areas, undo_fast, warn
 
 # What the sketch is made of, compared with how it was; what is worked out from it need not be.
 COMPARED = (
@@ -259,12 +259,18 @@ def _same_steps(sketch, seen, steps):
 
     if not steps or sketch_ui._content(sketch, "Placement") != seen.made_of["Placement"]:
         return []
-    now = sketch_same_areas.Areas(sketch)
+    now, read = sketch_same_areas.Areas(sketch), {}
     kept = all(
         sketch_same_areas.curves_kept(seen.made_of[p], sketch_ui._content(sketch, p)) for p in ("Geometry", "ExternalGeo")
     )
     areas, same = sketch_same_areas.areas, sketch_same_areas.same
-    return [o for o in steps if same(seen.areas, seen.steps[o.Name], now, areas(o, sketch), rounded=kept)]
+    # (a line drawn beside them has the solver look at every curve, and one it touches comes out with another last
+    # digit. The areas are then compared with those the step was built from, not with the last ones: built_from)
+    return [
+        o
+        for o in steps
+        if same(seen.areas, seen.steps[o.Name], now, areas(o, sketch), rounded=kept) or built_from.same(o, sketch, read)
+    ]
 
 
 def finish(sketch):

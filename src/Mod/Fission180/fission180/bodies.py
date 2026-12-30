@@ -502,13 +502,27 @@ def global_box(obj):
     shape = obj.Shape
     if shape.isNull():
         return None
+    place = _place_of(obj)
+    kept = _kept_box(obj, shape, place)
+    if kept is None:
+        # (of a copy, which has no triangles: the box of a round shape as it was drawn is another one)
+        kept = global_shape(obj).BoundBox
+        _keep_box(obj, shape, place, kept)
+    return kept
+
+
+def _place_of(obj):
     parent = obj.getParentGeoFeatureGroup()
-    place = parent.getGlobalPlacement().toMatrix().A if parent is not None else None
+    return parent.getGlobalPlacement().toMatrix().A if parent is not None else None
+
+
+def _kept_box(obj, shape, place):
+    kept = _BOXES.get((obj.Document.Name, obj.Name))
+    return kept[2] if kept is not None and kept[0].isSame(shape) and kept[1] == place else None
+
+
+def _keep_box(obj, shape, place, box):
     key = (obj.Document.Name, obj.Name)
-    kept = _BOXES.get(key)
-    if kept is not None and kept[0].isSame(shape) and kept[1] == place:
-        return kept[2]
-    box = global_shape(obj).BoundBox
     _BOXES.pop(key, None)
     there = App.listDocuments()
     for gone in [k for k in _BOXES if k[0] not in there]:
@@ -516,7 +530,37 @@ def global_box(obj):
     while len(_BOXES) >= BOXES_KEPT:
         _BOXES.pop(next(iter(_BOXES)))  # (the oldest)
     _BOXES[key] = (shape, place, box)
-    return box
+
+
+def boxes_ahead(doc):
+    """global_box of every body to be seen, a face at a time while nobody waits for it (ahead.py): the first Create
+    Sketch in a big design just opened waited for all of them."""
+    from . import body_visibility
+
+    for name in [o.Name for o in doc.findObjects("PartDesign::Body")]:
+        yield
+        body = doc.getObject(name)
+        if body is None or not body_visibility.body_shown(body) or body.Shape.isNull():
+            continue
+        shape, place = body.Shape, _place_of(body)
+        if _kept_box(body, shape, place) is not None or not _only_faces(shape):
+            continue
+        box, matrix = App.BoundBox(), App.Matrix(*(place or ()))
+        for face in shape.Faces:
+            yield
+            face = baked(face)  # (as global_shape)
+            if not matrix.isUnity():
+                face.transformShape(matrix, True)
+            box.add(face.BoundBox)
+        if doc.getObject(name) is body:
+            _keep_box(body, shape, place, box)  # (if it changed since, it is not what is asked for)
+
+
+def _only_faces(shape):
+    """Whether all of `shape` is in its faces: no loose edge or point."""
+    if shape.ShapeType == "Compound":
+        return all(_only_faces(one) for one in shape.SubShapes)
+    return shape.ShapeType in ("CompSolid", "Solid", "Shell", "Face")
 
 
 # one box and one shape (the design's own) per body. More than a big design has bodies: read one

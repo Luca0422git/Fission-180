@@ -154,6 +154,85 @@ def _names_check(doc):
     _say(set(model_names.stored(doc.CPad)) == set(numbers), "a size without a name gets it all the same")
 
 
+def _round_shape():
+    """A shape whose box is another one as it was drawn (of its triangles)."""
+    curve = Part.BSplineCurve()
+    points = [(0, 0, 0), (10, 8, 0), (25, -3, 0), (30, 12, 0), (12, 22, 0)]
+    curve.interpolate([App.Vector(*p) for p in points], PeriodicFlag=True)
+    return Part.Face(Part.Wire(curve.toShape())).extrude(App.Vector(0, 3, 14))
+
+
+def _boxes_check(doc):
+    """The boxes of the bodies, which the squares of Create Sketch are placed by."""
+    from fission180 import ahead, bodies
+
+    part = doc.addObject("App::Part", "Turned")
+    part.Placement = App.Placement(App.Vector(300, -40, 7), App.Rotation(App.Vector(1, 2, 3), 33))
+    made = {}
+    loose = Part.makeCompound([_round_shape(), Part.makeLine((0, 0, 0), (0, 0, 90))])
+    for name, shape in (("Round", _round_shape()), ("Loose", loose), ("Plain", _round_shape())):
+        body = doc.addObject("PartDesign::Body", name)
+        if name != "Plain":
+            part.addObject(body)
+        step = body.newObject("PartDesign::Feature", name + "Step")
+        step.Shape = shape
+        made[name] = body
+    off = doc.addObject("PartDesign::Body", "Off")
+    off.newObject("PartDesign::Feature", "OffStep").Shape = Part.makeBox(1, 1, 1)
+    doc.recompute()
+    off.Visibility = False
+    body = made["Round"]
+    seen = [one for one in doc.findObjects("PartDesign::Body") if one is not off]
+    for one in seen:
+        one.Shape.tessellate(1.0)
+
+    def read(which):
+        with _Counted(bodies, "global_shape") as calls:
+            box = bodies.global_box(which)
+        return [getattr(box, k) for k in ("XMin", "XMax", "YMin", "YMax", "ZMin", "ZMax")], len(calls)
+
+    def far(one, other):
+        return max(abs(a - b) for a, b in zip(one, other))
+
+    bodies._BOXES.clear()
+    want = {one.Name: read(one)[0] for one in seen}
+    drawn = bodies.placed_shape(body).BoundBox
+    drawn = [getattr(drawn, k) for k in ("XMin", "XMax", "YMin", "YMax", "ZMin", "ZMax")]
+    _say(far(want["Round"], drawn) > 0.1, "a box is not of the triangles", (want["Round"], drawn))
+
+    bodies._BOXES.clear()
+    before = {o.Name: o.dumpContent() for o in doc.Objects}
+    kept = [(doc.Name, "Round") in bodies._BOXES for _step in bodies.boxes_ahead(doc)]
+    _say(len(kept) > len(body.Shape.Faces), "the boxes are worked out a face at a time", kept)
+    _say(before == {o.Name: o.dumpContent() for o in doc.Objects}, "and nothing changed by it")
+    for one in seen:
+        if one is not made["Loose"]:
+            box, asked = read(one)
+            ok = not asked and far(box, want[one.Name]) < 1e-9
+            _say(ok, "the first Create Sketch finds the box of %s" % one.Name, (asked, box, want[one.Name]))
+    box, asked = read(made["Loose"])
+    _say(asked == 1 and far(box, want["Loose"]) < 1e-9, "a loose line counts too", (asked, box, want["Loose"]))
+    _say((doc.Name, "Off") not in bodies._BOXES, "a body that is off is left", list(bodies._BOXES))
+
+    bodies._BOXES.clear()
+    job = bodies.boxes_ahead(doc)
+    for _step in range(kept.index(True) - 1):
+        next(job)
+    part.Placement = App.Placement(App.Vector(-300, 0, 0), App.Rotation())  # (while its faces are being read)
+    for _step in job:
+        pass
+    box, asked = read(body)
+    _say(asked == 1 and abs(box[0] - want["Round"][0]) > 100, "a body moved since is read again", (asked, box))
+
+    bodies._BOXES.clear()
+    ahead._queue.opened(doc.Name, [bodies.boxes_ahead(doc)])
+    for _step in range(kept.index(True) - 1):
+        ahead._queue.work(doc.Name, 0)
+    waited = ahead._queue.first() == doc.Name
+    App.closeDocument(doc.Name)
+    _say(waited and ahead._queue.first() is None, "a design closed in the middle of it is read no further")
+
+
 def main():
     from fission180 import doc_epoch, picks
 
@@ -164,7 +243,7 @@ def main():
         with tempfile.TemporaryDirectory() as folder:
             doc = _picks_check(doc, os.path.join(folder, "Ahead.FCStd"))
             _names_check(doc)
-            App.closeDocument(doc.Name)
+            _boxes_check(doc)  # (closes it)
     except Exception:
         _say(False, "the check runs to its end", traceback.format_exc())
     print("\nahead check done %d" % _count[0], flush=True)

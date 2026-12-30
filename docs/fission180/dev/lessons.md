@@ -1534,6 +1534,21 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   with nothing said (2026-12-30). The binary form gave the same shapes every time.
 - **What GitHub's tests leave out has to be known when a change relies on them.** Of `shape_study_check` they run the parts "study" and "light" only; "creases"
   needs 4 GB for its solver and has to be run by itself, with nothing large beside it.
+- **A setting that FreeCAD reads at its start never counts if Fission 180 gives it back at quit.** `AutoSaveEnabled` was switched off by every session and put
+  back at its end, and FreeCAD reads it before `InitGui.py` runs: its own safety copy came every 15 minutes all the same, in every release up to
+  0.1.0-beta.7.0.6 (found 2026-12-30 by looking for its file, not at the setting). Look at what the setting does, after a second start and after a kill.
+- **Give a call of FreeCAD only what it is made for: a wrong argument can end the whole program.** `Part.Shape(None)` did (core patch 71), and a hunt that
+  called everything with wrong arguments found about 150 more (2026-12-30). `try` does not help: the C++ exception runs through Python. Ask
+  `isinstance(shape, Part.Shape)` first; a test's stand-in for a shape is such an argument too.
+- **"Not back within ten seconds" is not "never".** When a guard refuses what hangs, count apart what was only slow, run those once more with a longer
+  limit, and check that nothing which comes back is refused (core patch 68: 840 drafts, none lost).
+- **Whoever takes the "not saved" mark away must ask who else has set it.** Three places did not: a save that failed, a view set while a sketch was open, a
+  design brought back after a crash. Each lost work without a question. The mark is right or it is there; when in doubt it stays.
+- **A test that looks for what Fission 180 does a turn later needs a step of its own with a condition (`step.done`).** `joint_origins` asked for a new joint's
+  markers in the step that made the joint, and for a message to be gone that had not come yet: green alone, red on a busy machine.
+- **A squashed branch comes back with `git merge -s ours`.** 0.1.0-beta.7.1 went to `develop` as one commit, and the helpers' branches stood on the parts:
+  merging the old branch into the new one with `-s ours` (the files are the same) lets everything that follows merge without conflicts.
+- **The files `TopoShapePyImp.cpp` and `TopoShapeCompoundPyImp.cpp` have Windows line ends.** Python's `open(...).write` changes all of them: `newline=""`.
 - **`Modified = False` by hand throws work away sooner or later.** Some forty places take FreeCAD's "changed" mark back, because FreeCAD sets it for
   much that is no change. Two lost work (2026-12-30): Finish Sketch compared too little (a named view made meanwhile went without a question), and
   "links found again, nothing to save" ran on a design just brought back after a crash, whose mark is all that keeps its recovery copy. Reading the

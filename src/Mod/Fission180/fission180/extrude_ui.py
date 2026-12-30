@@ -36,7 +36,7 @@ import FreeCADGui as Gui
 from . import commands, cut_preview, drag_guard, extrude, log, preview, profile_pick, taskui
 from . import design_units
 from . import bodies, bodies_row_ui, extrude_bodies, extrude_to_face, protractor, text, ui_icon_path, warn
-from . import drag_snap, extrude_finish, live_shapes, sketch_open_ends, value_limits
+from . import drag_snap, extrude_finish, live_shapes, proposed_operation, sketch_open_ends, value_limits
 from . import extrude_bodies_core as bodies_core
 from . import extrude_to_face_core as to_face
 from . import plastic  # plastic rule defaults (plastic-1)
@@ -581,7 +581,11 @@ def newest_single_region(body):
 
 # -- the dialog -------------------------------------------------------------------------------
 class ExtrudePanel(
-    extrude_finish.SaysWhy, Panel, value_limits.LimitedValues, live_shapes.LivePanel
+    proposed_operation.Proposes,
+    extrude_finish.SaysWhy,
+    Panel,
+    value_limits.LimitedValues,
+    live_shapes.LivePanel,
 ):
     title = "Extrude"
     icon = "extrude"
@@ -2218,49 +2222,75 @@ class ExtrudePanel(
             self._quiet = False
         self._changed(live=True)
 
-    def _auto_operation(self):
+    def _proposal(self):
         """The operation shown until the person picks one (parity/extrude-presspull.md, "The
         Operation rule"; extrude_bodies_core.auto_operation). Once the person picked an
-        operation in the list it never changes by itself."""
-        if self.user_picked_operation or not self.profiles:
-            return
+        operation in the list it never changes by itself. Asked in steps
+        (proposed_operation.py), and with it which bodies the operation changes: the preview
+        needs them (_bodies_for_build). None: nothing to propose."""
+        wanted = None
+        if not self.profiles:
+            return None
+        if not self.user_picked_operation:
+            wanted = yield from self._auto_operation()
+        operation = wanted or self.options.get("operation")
+        if operation in ("join", "cut", "intersect") and self._build_options() is not None:
+            way = self._in_the_way()
+            if way is not None:
+                yield from way.asking(1 if operation == "join" else 0)
+        return wanted
+
+    def _auto_operation(self):
         try:
             # What the preview builds (Two Sides with side one still at 0: side two alone).
             options = extrude.options_with_defaults(self._build_options() or self.options)
             key = self._way_signature()
         except Exception:
-            return
+            return None
         cached = getattr(self, "_auto_cache", None)
         if cached is not None and cached[0] == key:
-            wanted = cached[1]
+            return cached[1]
+        inside, direct = self._auto_scope()
+        into, on = yield from self._start_state_in_steps(options)
+        way = self._in_the_way()
+        if way is not None:
+            for which in (2, 1):
+                yield from way.asking(which)
+            overlaps, touches = bodies_core.scope(inside, direct, way[2], way[1])
         else:
-            inside, direct = self._auto_scope()
-            into, on = self._start_state(options)
-            way = self._in_the_way()
-            if way is not None:
-                overlaps, touches = bodies_core.scope(inside, direct, way[2], way[1])
-            else:
-                overlaps, touches = False, self._base_joinable()
-            # Pushed into the part of another component: a Cut too, with that part under
-            # Bodies to Cut (Fusion: "mostly inside another visible body")
-            others = False
-            if way is not None and not into and inside is not None:
-                reached = [n for n in way[0] if n not in inside]
-                others = bool(reached) and bool(
-                    extrude_bodies.inside_others(
+            overlaps, touches = False, self._base_joinable()
+        # Pushed into the part of another component: a Cut too, with that part under
+        # Bodies to Cut (Fusion: "mostly inside another visible body")
+        others = False
+        if way is not None and not into and inside is not None:
+            yield from way.asking(0)
+            reached = [n for n in way[0] if n not in inside]
+            others = bool(reached) and bool(
+                (
+                    yield from extrude_bodies.inside_others_in_steps(
                         self.profiles, options, lead=self.target, own=inside, names=reached
                     )
                 )
-            wanted = bodies_core.auto_operation(
-                into, touches, starts_on=on, overlaps=overlaps, inside_others=others
             )
-            self._auto_cache = (key, wanted)
-            # A Cut because the extrusion reaches into a body further on (it does not start
-            # in one): a drag on the same side keeps it (_live_operation).
-            self._auto_reach = (
-                self._way_signature(side_only=True) if wanted == "cut" and not into else None
-            )
-        self._show_operation(wanted)
+        wanted = bodies_core.auto_operation(
+            into, touches, starts_on=on, overlaps=overlaps, inside_others=others
+        )
+        self._auto_cache = (key, wanted)
+        # A Cut because the extrusion reaches into a body further on (it does not start
+        # in one): a drag on the same side keeps it (_live_operation).
+        self._auto_reach = (
+            self._way_signature(side_only=True) if wanted == "cut" and not into else None
+        )
+        return wanted
+
+    def _made_of(self):
+        """What the question is asked for (proposed_operation.py)."""
+        picked = self.options.get("operation") if self.user_picked_operation else None
+        return self._way_signature(), frozenset(self._zero_sides()), picked
+
+    def _proposed(self, wanted):
+        if wanted is not None:
+            self._show_operation(wanted)
 
     def _auto_scope(self):
         """The bodies that decide the automatic operation (extrude_bodies.auto_scope), read
@@ -2298,8 +2328,9 @@ class ExtrudePanel(
                 self.activate(name)
                 new_geometry = True
         # The automatic operation tests every body in the way: it is decided when the
-        # preview is rebuilt (_apply, 60 ms after the last change), so the digits of a typed
+        # preview is rebuilt (60 ms after the last change), so the digits of a typed
         # value and the mouse moves of a drag are not each waiting for it.
+        self._propose_anew()
         self.dirty = True
         if new_geometry:
             self._geometry_changed = True
@@ -2323,7 +2354,7 @@ class ExtrudePanel(
         inside the part, until the mouse rested (Luca, 2026-11-10: "i have to stop dragging
         for fission to catch up for me to see the live view"). Join or New Body, and a Cut
         that only reaches a body further on, are told apart when the mouse rests
-        (_auto_operation), as before."""
+        (_proposal), as before."""
         if self.user_picked_operation or not self.profiles:
             return
         try:
@@ -2462,12 +2493,16 @@ class ExtrudePanel(
     def _recompute(self):
         """Apply the dialog's values to the document and rebuild the preview; the live
         picture goes (the exact extrusion is there, or the value was refused)."""
+        if self.dirty and not self._closed and not getattr(self, "_rebuilding", False):
+            if self._proposal_waits():
+                return  # (it comes back in the next turn; the live picture stays until then)
         try:
             self._recompute_exact()
         finally:
-            self.live_hide()
-            if not self._closed:
-                self.live_soon()
+            if self._others is None:  # (else the design is computed in a later turn: the picture stays until then)
+                self.live_hide()
+                if not self._closed:
+                    self.live_soon()
 
     def _recompute_exact(self):
         if self._closed:
@@ -2482,6 +2517,8 @@ class ExtrudePanel(
             if self.dirty:
                 self.dirty = False
                 self._apply()
+            if self._others_wait():
+                return
             preview.recompute(self.doc)
             if self._closed:
                 return  # closed (Esc) while the part was rebuilt
@@ -2556,7 +2593,8 @@ class ExtrudePanel(
     def _apply(self):
         if not self.profiles:
             return
-        self._auto_operation()
+        self._to_propose = True  # (also for a value held at its limit)
+        self._propose()
         self.waiting = ""
         options = self._build_options()
         if options is None:
@@ -2773,7 +2811,7 @@ class ExtrudePanel(
             self.target.Name if self.target is not None else None,
         )
 
-    def _start_state(self, options):
+    def _start_state_in_steps(self, options):
         """(starts inside a body, starts on a body's face): extrude_bodies.start_state. It
         depends only on where the extrusion starts and which way it goes: typing 5 then 6
         tests once."""
@@ -2788,7 +2826,7 @@ class ExtrudePanel(
         if key is not None and cached is not None and cached[0] == key:
             return cached[1]
         inside, direct = self._auto_scope()
-        state = extrude_bodies.start_state(
+        state = yield from extrude_bodies.start_state_in_steps(
             self.profiles, options, lead=self.target, inside=inside, on=direct
         )
         self._inside_cache = (key, state)
@@ -2796,7 +2834,7 @@ class ExtrudePanel(
 
     def _starts_inside(self, options):
         """Fusion's automatic Cut test (the extrusion starts inside a body)."""
-        return self._start_state(options)[0]
+        return extrude_bodies.at_once(self._start_state_in_steps(options))[0]
 
     def _in_the_way(self):
         """(names it cuts through, names it touches) for the extrusion as it is set now

@@ -78,6 +78,7 @@ static TechDraw::ArrowType dimArrowStyle();
 static double      dimArrowSize();
 
 static double      edgeFuzz();
+static double      markFuzz();  // FISSION180: core-patches.md #63
 
 static QString     weldingDirectory();
 

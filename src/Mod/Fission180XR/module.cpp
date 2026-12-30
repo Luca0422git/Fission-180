@@ -9,12 +9,23 @@
 //
 //   probe() -> (ok, message)                  is a VR runtime with a headset there?
 //   start(root_address, cache_context, resolution_scale=1.0) -> (ok, message)
-//   wait() -> (running, message, frame)       frame: a dict, or None (no frame begun)
+//   keep_moving(on, marker="")                before start(): a second thread keeps the picture moving
+//                                             while nobody calls (Fission computes)
+//   keeping() -> dict                         what it does: on, why (not), take_overs, frames, head,
+//                                             hold (the PC: call hold() / let_go() around the calls)
+//   hold(), let_go()                          the PC: around making VR's GL context current, using it
+//                                             and leaving it (the second thread uses the same one)
+//   wait() -> (running, message, frame)       frame: a dict, or None (no frame begun); running with a
+//                                             message: something to log, VR goes on
 //   render() -> (running, message)            after every wait() that gave a frame
 //   set_background(r, g, b, a=1.0)           the colour behind everything (0 .. 1); while
 //                                             info()["passthrough"], an alpha under 1 shows the
 //                                             real room there (the Quest's cameras run only then)
 //   haptic(hand, seconds, amplitude) -> bool  a buzz (hand 0 left, 1 right)
+//   performance(domain, level) -> bool        the Quest: how fast its "cpu" or "gpu" should run:
+//                                             "savings", "low", "high", "boost" (for a short while)
+//   declare_thread(kind) -> bool              the Quest: what the calling thread does: "main",
+//                                             "worker", "renderer", "renderer worker"
 //   info() -> dict                            runtime, eye size, blend, passthrough (the real room
 //                                             can show: bool), hand tracking, floor
 //   stop()
@@ -25,8 +36,8 @@
 //   snapshot(path) -> (ok, message)           tests: the left eye's last picture (PPM)
 //
 // root_address: int(node.this) of a pivy SoSeparator Python built (the room, in metres); it is
-// ref'd while VR runs. Every call but probe() wants VR's GL context current (Python makes it
-// current). Nothing here raises into Python except on wrong arguments.
+// ref'd while VR runs. start, wait, render, stop and snapshot want VR's GL context current (Python
+// makes it current). Nothing here raises into Python except on wrong arguments.
 //
 // frame (room metres; a pose is (x, y, z, qx, qy, qz, qw), or None when not known):
 //   {"render": bool, "time": float (seconds), "head": pose,
@@ -296,6 +307,40 @@ PyObject* xr_haptic(PyObject*, PyObject* args, PyObject* kwargs)
     return boolean(ok);
 }
 
+PyObject* xr_performance(PyObject*, PyObject* args, PyObject* kwargs)
+{
+    static const char* names[] = {"domain", "level", nullptr};
+    const char* domain = nullptr;
+    const char* level = nullptr;
+    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "ss", const_cast<char**>(names), &domain, &level)) {
+        return nullptr;
+    }
+    bool ok = false;
+    try {
+        ok = view()->performance(domain, level);
+    }
+    catch (...) {
+        ok = false;
+    }
+    return boolean(ok);
+}
+
+PyObject* xr_declare_thread(PyObject*, PyObject* args)
+{
+    const char* kind = nullptr;
+    if (!PyArg_ParseTuple(args, "s", &kind)) {
+        return nullptr;
+    }
+    bool ok = false;
+    try {
+        ok = view()->declareThread(kind);
+    }
+    catch (...) {
+        ok = false;
+    }
+    return boolean(ok);
+}
+
 PyObject* xr_info(PyObject*, PyObject*)
 {
     SessionInfo info;
@@ -321,6 +366,74 @@ PyObject* xr_info(PyObject*, PyObject*)
         return nullptr;
     }
     return d;
+}
+
+PyObject* xr_keep_moving(PyObject*, PyObject* args, PyObject* kwargs)
+{
+    static const char* names[] = {"on", "marker", nullptr};
+    int on = 0;
+    const char* marker = "";
+    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "p|s", const_cast<char**>(names), &on, &marker)) {
+        return nullptr;
+    }
+    try {
+        view()->keepMoving(on != 0, marker);
+    }
+    catch (...) {
+    }
+    Py_RETURN_NONE;
+}
+
+PyObject* xr_keeping(PyObject*, PyObject*)
+{
+    KeepingInfo info;
+    bool known = false;
+    try {
+        known = view()->keeping(info);
+    }
+    catch (...) {
+        known = false;
+    }
+    PyObject* d = PyDict_New();
+    if (d == nullptr || !known) {
+        return d;  // ({} when VR is not running)
+    }
+#if defined(__ANDROID__)
+    const bool hold = false;
+#else
+    const bool hold = true;
+#endif
+    const Pose& h = info.head;
+    bool ok = put(d, "on", boolean(info.on)) && put(d, "why", text(info.why))
+        && put(d, "take_overs", PyLong_FromLongLong(info.takeOvers))
+        && put(d, "frames", PyLong_FromLongLong(info.frames)) && put(d, "hold", boolean(hold))
+        && put(d, "head", Py_BuildValue("(ddddddd)", h.position.x, h.position.y, h.position.z, h.orientation.x,
+                                        h.orientation.y, h.orientation.z, h.orientation.w));
+    if (!ok) {
+        Py_DECREF(d);
+        return nullptr;
+    }
+    return d;
+}
+
+PyObject* xr_hold(PyObject*, PyObject*)
+{
+    try {
+        view()->hold();
+    }
+    catch (...) {
+    }
+    Py_RETURN_NONE;
+}
+
+PyObject* xr_let_go(PyObject*, PyObject*)
+{
+    try {
+        view()->letGo();
+    }
+    catch (...) {
+    }
+    Py_RETURN_NONE;
 }
 
 PyObject* xr_stop(PyObject*, PyObject*)
@@ -396,7 +509,18 @@ PyMethodDef methods[] = {
      "real room there while info()['passthrough']"},
     {"haptic", keywords(xr_haptic), METH_VARARGS | METH_KEYWORDS,
      "haptic(hand, seconds, amplitude) -> bool: a buzz on a controller (0 left, 1 right)"},
+    {"performance", keywords(xr_performance), METH_VARARGS | METH_KEYWORDS,
+     "performance(domain, level) -> bool: how fast the Quest's 'cpu' or 'gpu' should run: 'savings', "
+     "'low', 'high' or 'boost' (for a short while); False where there is no such setting"},
+    {"declare_thread", xr_declare_thread, METH_VARARGS,
+     "declare_thread(kind) -> bool: tells the Quest what the calling thread does: 'main', 'worker', "
+     "'renderer' or 'renderer worker'; False where there is no such setting"},
     {"info", xr_info, METH_NOARGS, "info() -> dict: runtime, eye, blend, passthrough, hand_tracking, floor ({} when not running)"},
+    {"keep_moving", keywords(xr_keep_moving), METH_VARARGS | METH_KEYWORDS,
+     "keep_moving(on, marker=''): before start(): a second thread keeps the picture moving while nobody calls"},
+    {"keeping", xr_keeping, METH_NOARGS, "keeping() -> dict: on, why, take_overs, frames, head, hold ({} when not running)"},
+    {"hold", xr_hold, METH_NOARGS, "hold(): the PC: VR's GL context is about to be made current and used"},
+    {"let_go", xr_let_go, METH_NOARGS, "let_go(): the PC: it is not current any more"},
     {"stop", xr_stop, METH_NOARGS, "stop(): end the VR session"},
     {"status", xr_status, METH_NOARGS, "status() -> str: runtime, eye size, frames shown, late frames"},
     {"exit_asked", xr_exit_asked, METH_NOARGS,
