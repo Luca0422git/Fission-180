@@ -22,6 +22,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from . import in_pieces, in_pieces_ui
 from . import log, parameters, parameters_complete, parameters_core as core, parameters_file, parameters_text
 from . import preview
 from . import ui_icon, ui_icon_path, warn
@@ -46,6 +47,10 @@ STAR_WIDTH = 20
 STAR_ON = "#f5b301"
 STAR_OFF = "#8a94a6"
 ERROR_STYLE = "color: #ff8a80;"
+STOPPED = (
+    "Stopped. The value is changed, and the steps after it are not built again yet: your next change builds them, or "
+    "Compute All (Ctrl+B)."
+)
 
 
 def _fmt(value, unit):
@@ -618,16 +623,26 @@ class ParametersDialog(QtWidgets.QDialog):
         """Run a change. `checked`: (object, property path, "name = value") of a value change,
         tried first: when it would break a step it is put back and the message says which
         step and which dimension (parameters.change_checked). Returns the message ("" when
-        the change stands)."""
+        the change stands). With many steps after it they are built in pieces (in_pieces_ui): Stop
+        keeps the value."""
         refused = ""
-        try:
+
+        def change():
             if checked is not None:
                 obj, path, what = checked
-                refused = parameters.change_checked(self.doc, obj, path, fn, what)
-            else:
-                fn()
-                self.doc.recompute()
+                return parameters.change_checked(self.doc, obj, path, fn, what)
+            from .ai import compute
+
+            fn()
+            compute.recompute(self.doc)
+            return ""
+
+        try:
+            # (what waits after a Stop is said here, in the dialog)
+            refused = in_pieces_ui.operate(self.doc, "Building the steps after the change", change, lambda: None)
             self.say(refused)
+            if in_pieces.stopped(self.doc) and not refused:
+                self.tell(STOPPED)
         except Exception as exc:
             refused = str(exc) or exc.__class__.__name__
             self.say(refused)
@@ -790,7 +805,7 @@ class ParametersDialog(QtWidgets.QDialog):
             self.say(
                 "Not imported: %s" % "; ".join("%s (%s)" % (n, why) for n, why in found["not"])
             )
-        else:
+        elif not in_pieces.stopped(self.doc):  # (that was told)
             count = len(found["done"])
             self.tell("%d parameter%s imported" % (count, "s" * (count != 1)))
 
@@ -845,7 +860,8 @@ class ParametersDialog(QtWidgets.QDialog):
             self._stay = False
             return
         try:
-            preview.recompute_changed(self.doc)
+            if not in_pieces.stopped(self.doc):  # (what the person stopped waits)
+                preview.recompute_changed(self.doc)
             # (only refused changes, each put back: nothing for Undo to take back)
             self._close_step(not self._changed_any)
             log("parameters changed")
