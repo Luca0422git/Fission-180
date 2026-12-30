@@ -273,6 +273,8 @@ class Watch:
         try:
             if doc.Name == self.name:
                 self.ledger.writes("", prop, lambda: content(doc, prop))
+            else:
+                self.others.add(doc.Name)  # (as it is saved: the links to it hold the time)
         except Exception as exc:
             self.ledger.unknown = "%s (%s)" % (prop, exc)
 

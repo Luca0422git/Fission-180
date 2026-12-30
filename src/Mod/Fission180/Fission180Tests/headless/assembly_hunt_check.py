@@ -237,7 +237,7 @@ def joints_computed_in_their_turn():
 def cancel_gives_the_whole_reference():
     """A dialog puts the marker at its step and Cancel takes that back: a joint on the body holds what it held before,
     the longer name included by which FreeCAD finds the element when the body changes."""
-    from fission180 import components, joints, still_saved, taskui
+    from fission180 import components, joints, preview, still_saved, taskui
 
     doc = App.newDocument("AssemblyHunt")
     doc.UndoMode = 1
@@ -274,13 +274,14 @@ def cancel_gives_the_whole_reference():
         ]
 
     before, tip = held(), bodies[0].Tip
-    doc.openTransaction("Edit")
-    bodies[0].Tip = first
-    bodies[0].recompute()
-    check("cancel: the joints name their elements by the body at the marker", held() != before, before)
-    taskui._end_transaction(doc, abort=True)
-    check("cancel: the body has its last step again", bodies[0].Tip is tip)
-    check("cancel: each joint holds what it held before", held() == before, (before, held()))
+    for end in (preview.end_transaction, taskui._end_transaction):  # (the two that end the step of a dialog)
+        doc.openTransaction("Edit")
+        bodies[0].Tip = first
+        bodies[0].recompute()
+        check("cancel: the joints name their elements by the body at the marker", held() != before, before)
+        end(doc, abort=True)
+        check("cancel: the body has its last step again", bodies[0].Tip is tip)
+        check("cancel: each joint holds what it held before", held() == before, (end.__module__, before, held()))
     corner.Length = 6
     doc.recompute()
     check("cancel: and finds its elements when the body changes", all(finds()), [j.Reference2 for j in both])
