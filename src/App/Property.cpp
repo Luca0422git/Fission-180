@@ -25,6 +25,7 @@
 #include <tuple>
 
 #include <atomic>
+#include <Base/PyObjectBase.h>
 #include <Base/Tools.h>
 #include <Base/Writer.h>
 #include <CXX/Objects.hxx>
@@ -393,7 +394,7 @@ void PropertyListsBase::_setPyObject(PyObject* value)
             if (!PyLong_Check(key)) {
                 throw Base::TypeError("expect key type to be integer");
             }
-            long idx = PyLong_AsLong(key);
+            long idx = Base::wholeNumberOf(key);  // FISSION180: core patch 76
             if (idx < -1 || idx > listSize) {
                 throw Base::ValueError("index out of bound");
             }

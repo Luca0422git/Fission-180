@@ -68,6 +68,27 @@ void Base::setPythonError()
     }
 }
 
+// FISSION180: core-patches.md #76
+long Base::wholeNumberOf(PyObject* number)
+{
+    const long value = PyLong_AsLong(number);
+    if (value == -1 && PyErr_Occurred()) {
+        PyErr_Clear();
+        throw Base::OverflowError("The number is too large");
+    }
+    return value;
+}
+
+double Base::numberOf(PyObject* number)
+{
+    const double value = PyLong_AsDouble(number);
+    if (value == -1.0 && PyErr_Occurred()) {
+        PyErr_Clear();
+        throw Base::OverflowError("The number is too large");
+    }
+    return value;
+}
+
 typedef struct {            //NOLINT
     PyObject_HEAD
     PyObject* baseobject;

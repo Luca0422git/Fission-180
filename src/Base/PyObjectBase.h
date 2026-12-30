@@ -144,6 +144,13 @@ namespace Base
  */
 BaseExport void setPythonError();
 
+/** FISSION180: the number of a Python int. For one that is too large, as 2**70, PyLong_AsLong gives -1 and
+ * only notes an error: a property became -1, although the value was refused (core-patches.md #76). These
+ * throw a Base::OverflowError, so ask them before the property is changed. numberOf() is for decimals: it
+ * takes every int up to 1e308.
+ */
+BaseExport long wholeNumberOf(PyObject* number);
+BaseExport double numberOf(PyObject* number);
 
 /** The PyObjectBase class, exports the class as a Python type
  *  PyObjectBase is the base class for all C++ classes which
