@@ -1678,6 +1678,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   stay on one, see above); a step "Pipe" refines its result twice and sets its shape twice; a step that adds or cuts computes the common part for its
   preview, the same pair of shapes as the cut itself; some of the 3D view's nodes for points and edges (`SoBrepPointSet`, `SoBrepEdgeSet`) stay in
   memory after their design is closed, with nothing pointing at them (a lost Coin reference).
+- **Speed ideas for components in a big design, not begun (2026-12-30).** Still over a second or near it, in this order: Paste New of a big
+  component; deleting one (nothing is computed twice: what follows a Combine with a deleted body gets other element names and must be computed, so
+  the way is `in_pieces.py`, not less work); the Undo of both (FreeCAD's own Undo: C++); Copy + Paste. Derive and Insert were not taken apart yet.
 - **What a dialog leaves after OK is compared with the same change made in one go, on designs made up at random.** Every hand-written check of the picks
   was green, and one made-up design in five came out with an edge, a sketch or a reference on another face, without a word: what is noted for the steps to
   come was forgotten between a preview and OK, between a recompute and what `settle` computes behind a step in error, and when a person moves the history
