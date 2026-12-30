@@ -53,6 +53,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Intersect** no longer moves a part to its origin when the whole part, or the whole tool, is what is left. **Bend, Hem, Lofted Flange and the corners of a
   sheet** that starts with a Box away from the origin stay where they are too. A design saved with such a part stays as it was saved, and the timeline
   says how to put it right.
+- **Drawings of a big design:** a view no longer comes out without lines, or with a few missing, now and then. The views are worked out one after the
+  other for this, so a sheet with several of them takes about a third longer; the next full version works them out side by side again.
 - **The volume, mass and center of mass of a long bent hose, rod or spring** are right. They could be off by half or more, in Properties, the bill of
   materials, a simulation and what the AI is told.
 - **The halves of a split body** no longer change places when their component is moved and the design is computed again.
