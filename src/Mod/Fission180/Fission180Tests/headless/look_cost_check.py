@@ -261,7 +261,7 @@ def _the_same_part_elsewhere():
         one.Placement = place
         stand.append(one.Solids[0])
     measure, asked = volume_exact.measure, []
-    volume_exact.measure = lambda own: asked.append(own) or measure(own)
+    volume_exact.measure = lambda own, **more: asked.append(own) or measure(own, **more)
     try:
         found = [mass_exact.solid_properties(one) for one in stand]
         numbers = {(mass_exact.volume(one), mass_exact.area(one)) for one in stand}
