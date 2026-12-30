@@ -63,6 +63,10 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Draft:** a wall that goes on round a corner and is parted by a hole is now tilted on both sides of the hole.
 - **Draft:** walls tilted so far that they meet each other or another face are joined. They ran through each other, and the part counted as done with a
   wrong volume. The outer walls of a part can now also be tilted past the chamfered rim of a hole and on into the hole; they stopped at the rim.
+- **Draft:** a free-form wall with holes, pockets, notches or a slanting top takes a second or two and is right round each hole. It took up to a minute,
+  left a thin collar round a hole, or was refused. A draft where a boss runs into a free-form wall could hang Fission 180 for good.
+- **Draft:** a wall that cannot be tilted because it goes on into a face that is not picked is no longer shown as done, or refused only after a long wait:
+  the message comes at once and names the face to pick as well.
 - **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be. One wound
   down a rod from its top face is joined to it in one piece; OK refused it before.
 - **A sweep that cannot be joined to the body**, or cut out of it, now says so, and what may help.
