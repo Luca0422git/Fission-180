@@ -42,6 +42,10 @@ DIED = (
     "The calculation stopped before it was done, perhaps because this computer ran out of memory. Your design and the last "
     "results are unchanged. Close other programs or choose a coarser grid, then solve again."
 )
+# (numpy's library gives the smallest matrices to a thread on every core, and those wait for the next one at full load, in the window's way:
+# a small search for a shape took 17 s of the processor for 10, a larger one 178 s for 152, with the same numbers to the last digit.
+# What is worth more threads has its own: voxel_fem_core.THREADS. Measured on Linux; numpy on Windows comes with another library)
+ONE_THREAD = {"OPENBLAS_NUM_THREADS": "1"}
 _RUNNING = {}  # process -> its folder
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -129,6 +133,11 @@ def _beside(command, name, args, more, progress, stopped):
         os_files.drop_folder(folder)
 
 
+def environment(**more):
+    """What a program of ours that calculates beside this one is started with."""
+    return {**ONE_THREAD, **os.environ, **more}
+
+
 def _start(command, folder):
     from . import os_files
 
@@ -137,7 +146,7 @@ def _start(command, folder):
         flags |= getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
     with open(os.path.join(folder, "worker.log"), "wb") as out:
         return subprocess.Popen(
-            [command, os.path.abspath(__file__)], env=dict(os.environ, **{JOB: folder}), cwd=folder,
+            [command, os.path.abspath(__file__)], env=environment(**{JOB: folder}), cwd=folder,
             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, creationflags=flags
         )
 

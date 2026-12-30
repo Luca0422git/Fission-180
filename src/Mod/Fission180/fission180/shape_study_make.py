@@ -12,7 +12,7 @@ import pickle
 import subprocess
 import time
 
-from . import log
+from . import log, own_process
 from .simulation_core import SimulationError
 
 SCRIPT = """# -*- coding: utf-8 -*-
@@ -88,7 +88,7 @@ def _run(folder, command, tell, code=SCRIPT):
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with open(os.path.join(folder, "make.log"), "wb") as out:
         process = subprocess.Popen([command, script], stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                   creationflags=flags)
+                                   creationflags=flags, env=own_process.environment())
         try:
             while process.poll() is None:
                 share, words = _progress(folder)

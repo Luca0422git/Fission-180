@@ -121,9 +121,38 @@ def shapes():
             App.closeDocument(found[0].Name)
 
 
+def nearest():
+    """The nearest places by a tree of them (SciPy) are those by asking each with each, which is what a headset does."""
+    import sys
+
+    import numpy as np
+    from scipy import spatial
+
+    from fission180 import form_wrap
+
+    random, asked, tree = np.random.default_rng(5), [], spatial.cKDTree
+    points, places = random.normal(size=(700, 3)) * 20, random.normal(size=(3000, 3)) * 22
+    looks, ways = random.normal(size=(700, 3)), random.normal(size=(3000, 3))
+    spatial.cKDTree = lambda *given: asked.append(1) or tree(*given)
+    try:
+        quick = form_wrap.nearest_of(points, places), form_wrap.nearest_of(points, places, ways, looks)
+        few = form_wrap.nearest_of(points[:5], places, ways, looks[:5])
+        check("the nearest places: a tree of them is asked", len(asked) == 3, len(asked))
+        kept, sys.modules["scipy.spatial"] = sys.modules["scipy.spatial"], None
+        try:
+            slow = form_wrap.nearest_of(points, places), form_wrap.nearest_of(points, places, ways, looks)
+            slow_few = form_wrap.nearest_of(points[:5], places, ways, looks[:5])
+        finally:
+            sys.modules["scipy.spatial"] = kept
+    finally:
+        spatial.cKDTree = tree
+    check("the nearest places: the same without SciPy", len(asked) == 3 and all((a == b).all() for a, b in zip(quick, slow)) and (few == slow_few).all())
+    check("the nearest places: none that looks the same way is said", (quick[1] == -1).any() or (few == -1).any(), int((few == -1).sum()))
+
+
 def main(which=None):
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for part in (shapes, rest):
+    for part in (nearest, shapes, rest):
         if which and part.__name__ not in which:
             continue
         try:

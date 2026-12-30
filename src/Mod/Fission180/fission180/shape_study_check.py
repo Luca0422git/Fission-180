@@ -22,6 +22,7 @@ from . import bodies, log, warn
 from . import shape_study_core as score
 from . import shape_study_creases as creases
 from . import simulation_core as core
+from .ai import geometry_facts
 
 SimulationError = core.SimulationError
 GONE = "%s: the face it was on is not in the new part, so it cannot be checked there."
@@ -534,6 +535,7 @@ def measuring(study, held=(), skin_of=None, asked=None):
         if skin_of is not None and found.mesh is not None:
             if skin is None or row_of is None or len(row_of) != len(skin.ids):
                 skin, number = skin_of(found.mesh), {n: k for k, n in enumerate(found.node_ids)}
+                yield from skin.making
                 row_of = np.array([number.get(n, -1) for n in skin.ids.tolist()], int)
             free = (row_of >= 0) & (used & ~inside)[row_of]
             every = yield from skin.highest_steps(np.where(free, np.nan_to_num(stress[row_of]), 0.0), free, score.WATCH, away["safety"] * away["stress"] / (score.WATCH * asked) if asked else 0.0)
@@ -955,7 +957,7 @@ class Check:
         """measuring()'s rows, or None while there is more to look at: READ seconds at a time."""
         started = time.monotonic()
         if self.reading is None:
-            self.reading, self.message = measuring(self.job.study, self.rims, self._skin, self.setup.asked), "Looking for the weakest place"
+            self.reading, self.message = measuring(self.job.study, self.rims, lambda mesh: self._skin(mesh, True), self.setup.asked), "Looking for the weakest place"
         while time.monotonic() - started < READ:
             try:
                 next(self.reading)
@@ -970,12 +972,12 @@ class Check:
         """The result, from the rows of the last solve."""
         self.job = job
         self.meshing = max(self.meshing, float(job.timings.get("mesh") or 0.0))
-        self.result = Answer(judged(rows, self.before, self.like and self.like.get("rims"), self.rims), volume=self.shape.Volume)
+        self.result = Answer(judged(rows, self.before, self.like and self.like.get("rims"), self.rims), volume=geometry_facts.as_given(self.shape, "Volume"))
         self.result["sharp"] = self._sharp(rows)
         for key in ("own", "cut", "round"):
             near_ = [{"safety": p["safety"], "at": p["at"]} for row in rows for p in row.get("points") or () if key == "round" and p["round"]]
             self.result[key] = min([u for row in rows for u in row.get(key) or ()] + near_, key=lambda u: u["safety"], default=None)
-        self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
+        self.result["mass"] = self.result["volume"] * float(self.setup.material.get("density") or 0.0) * 1e-9
         self.result["notes"] = score.at_rims(self.result["rims"], self.result, self.setup.asked) + score.at_crease(self.result) + ([score.at_corner(self.result["sharp"]["at"])] if self.result["sharp"] else []) + score.at_cut(self.result) + score.at_met(self.result) + self.notes + self._worth_saying()
         if self.refused:
             self.result["notes"].append(UNEVEN if self.plain else OTHER_SIZE % (score.fmt(self.usual, 2), score.fmt(self.element_size, 2)))
@@ -1006,14 +1008,14 @@ class Check:
                 return place
         return None
 
-    def _skin(self, mesh):
+    def _skin(self, mesh, later=False):
         """What the stress in the creases of a grown skin counts with: creases.Skin."""
         import Part
 
         kept = [r["shape"] for r in self.setup.regions if isinstance(r.get("shape"), Part.Shape)]  # (a study's own regions say "sphere" there)
         old = [s for s in [self.setup.shape] + kept if s is not None]
         return creases.Skin(self.shape, Part.Compound([f for s in old for f in s.Faces]), mesh, getattr(self.setup, "limits", None),
-                            getattr(self.setup, "cube", 0.0))
+                            getattr(self.setup, "cube", 0.0), later)
 
     def _flat(self):
         """True when the number comes from a flat element and the body is meshed again. After that the new number counts, unless it

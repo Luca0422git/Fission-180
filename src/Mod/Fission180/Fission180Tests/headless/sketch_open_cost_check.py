@@ -470,7 +470,7 @@ def _same_areas():
 
     import Sketcher
 
-    from fission180 import extrude, sketch_area_fill, sketch_put_back, undo_fast
+    from fission180 import components, extrude, sketch_area_fill, sketch_put_back, undo_fast
 
     sketch_area_fill.install()  # (as in the program: areas are followed by what bounds them)
     undo_fast.install()
@@ -634,17 +634,77 @@ def _same_areas():
     _print(numbers() == was, "the steps have the old numbers again", numbers())
     saved_and_built_again("areas with their old numbers")
 
-    def drawn_and_noted(name, text, y):
-        sketch.addGeometry(Part.Circle(V(80, y, 0), V(0, 0, 1), 3), False)
-        setattr(sketch, name, text)
+    # what a sketch writes down for itself: what Partdown drew it from, what it stands on, projects and lost, and so on
+    notes = {"Fission180" + name: '{"No": []}' for name in (
+        "Picks", "PickedCurves", "SizedCurves", "LostSizes", "AutoProjected", "AutoProjectedAt", "AutoProjectedGone",
+        "AutoProjectedOn", "Centerlines", "NamedDimensions", "SketchPatterns")}
+    notes["Fission180PartdownSketch"] = base64.b64encode(zlib.compress(b"{}")).decode("ascii")  # (as Partdown packs it)
 
-    # what a sketch writes down for itself as it is computed: what Partdown drew it from, what it stands on and projects
-    nothing = base64.b64encode(zlib.compress(b"{}")).decode("ascii")  # (as Partdown packs it)
-    notes = {"Fission180PartdownSketch": nothing, "Fission180Picks": '{"No": []}', "Fission180PickedCurves": '{"No": []}'}
-    for i, (name, text) in enumerate(notes.items()):
+    def drawn_and_noted():
+        sketch.addGeometry(Part.Circle(V(80, 20, 0), V(0, 0, 1), 3), False)
+        for name, text in notes.items():
+            setattr(sketch, name, text)
+
+    for name in notes:
         if name not in sketch.PropertiesList:
             sketch.addProperty("App::PropertyString", name)
-        checked("a circle, with %s written" % name, lambda: drawn_and_noted(name, text, 20 + 10 * i), ever)
+    checked("a circle, with all the sketch writes down for itself", drawn_and_noted, ever)
+    for name in notes:
+        setattr(sketch, name, "")
+    doc.recompute()
+
+    # a line drawn along another one, which goes a moment later (sketch_infer): FreeCAD goes on making the areas
+    def twice(stays):
+        for _i in range(2):
+            sketch.addGeometry(Part.LineSegment(V(60, 60, 0), V(70, 60, 0)), False)
+        if not stays:
+            sketch.delGeometry(sketch.GeometryCount - 1)
+
+    checked("a line drawn twice, one of them gone at once", lambda: twice(False), ever)
+    _print(sketch.MakeInternals and not sketch_area_fill.own_areas(sketch), "FreeCAD makes the areas as before")
+    # both stay: FreeCAD makes no areas, and Fission 180's have no names; the numbers of their edges stand for those
+    draws = doc.UndoNames.count("Draw")
+    checked("two lines over each other", lambda: twice(True), every)
+    _print(sketch_area_fill.own_areas(sketch) and not sketch.InternalShape.ElementMapSize, "areas without names")
+
+    def names():
+        return [sorted(step.Shape.ElementMap.items()) for step in steps]
+
+    had = names()
+    checked("a circle beside areas without names",
+            lambda: sketch.addGeometry(Part.Circle(V(80, -60, 0), V(0, 0, 1), 3), False), ever)
+    _print(names() == had, "and all computed gives every face and edge the name it had")
+    checked("a circle inside the first area, without names",
+            lambda: sketch.addGeometry(Part.Circle(V(6, 5, 0), V(0, 0, 1), 1), False), every)
+    while doc.UndoNames.count("Draw") > draws:
+        doc.undo()
+    doc.recompute()
+    _print(sketch.MakeInternals and numbers() == was, "taken back: FreeCAD makes the areas again", numbers())
+    sketch.Fission180PartdownSketch = "{}"  # (cannot be read)
+    doc.recompute()
+    checked("a line across the second area, with a note of Partdown's that is damaged",
+            lambda: sketch.addGeometry(Part.LineSegment(V(38, 5, 0), V(38, 13, 0)), False), every)
+    while doc.UndoNames[0] != "Draw":
+        doc.undo()
+    doc.undo(), doc.recompute()
+    sketch.Fission180PartdownSketch = ""
+    doc.recompute()
+    away = doc.addObject("Part::Box", "Away")
+    away.Placement.Base = V(100, 50, 0)
+    doc.recompute()
+
+    def from_another_part(x, kind=None):
+        """A line drawn from the edge of another part: what is projected is copied into the body first."""
+        copy = components.reference_binder(body, away, ["Edge%d" % (sketch.GeometryCount % 12 + 1)], before=sketch)
+        copy.recompute()
+        sketch.addExternal(copy.Name, "Edge1")
+        sketch.addGeometry(Part.LineSegment(V(x, 50, 0), V(x + 5, 90, 0)), False)
+        if kind:
+            setattr(copy, components.ROLE_PROP, kind)
+
+    checked("a line from another part's edge", lambda: from_another_part(100), ever + ["Reference"])
+    checked("a helper of another kind made for it", lambda: from_another_part(110, "AnotherKind"),
+            every + ["Reference001"])
     checked("a circle inside the first area",
             lambda: sketch.addGeometry(Part.Circle(V(6, 16, 0), V(0, 0, 1), 1), False),
             every)

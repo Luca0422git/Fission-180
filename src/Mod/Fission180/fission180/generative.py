@@ -2797,6 +2797,25 @@ def _as_form(doc, shape, obj):
         raise GenerativeError("%s Make a solid body of it." % exc)
 
 
+def cut_ahead(obj):
+    """work(tell) for a thread, before create(obj, "form"): the long part of it. None when there is nothing to do."""
+    from . import generative_form
+
+    if no_form(obj) or solid_of(obj) is None:
+        return None  # (create() says why)
+    work = generative_form.ahead(getattr(obj, CAGE_PROP), getattr(obj, SPACE_PROP), getattr(obj, KEPT_PROP), _like(obj))
+
+    def said(tell):
+        try:
+            return work(tell)
+        except _voxel_error() as exc:
+            raise GenerativeError("%s Make a solid body of it." % exc)
+        except Exception as exc:
+            warn("the form is cut in the window: %s" % exc)  # (create() does it, and says what is wrong)
+
+    return said
+
+
 def no_form(obj):
     """Why no editable form can be made of this outcome, "" when one can."""
     if getattr(obj, CAGE_PROP, ""):
