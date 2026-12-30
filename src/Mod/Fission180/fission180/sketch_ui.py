@@ -1308,13 +1308,19 @@ _CLOSING_RECOMPUTE = "Sketch recompute"  # (the undo step FreeCAD records as a s
 
 def _design_state(sketch):
     """What a sketch only looked at leaves as it was: the design's undo steps (but FreeCAD's
-    recompute as the sketch closes), its objects and bodies' tips, the sketch's curves,
-    dimensions, place and eye."""
+    recompute as the sketch closes), its name and notes (named views, the ViewCube's Home and
+    Front: no undo step has them), its objects with their names and eyes, bodies' tips, the
+    sketch's curves, dimensions, place and eye."""
+    from . import sketch_dimension_names
+
     doc = sketch.Document
     vp = sketch.ViewObject
     return (
         tuple(n for n in doc.UndoNames if n != _CLOSING_RECOMPUTE),
-        tuple(o.Name for o in doc.Objects),
+        doc.Label,
+        # (the highest d-number given out is Fission 180's own note, as the kept names are)
+        sorted((k, v) for k, v in doc.Meta.items() if k != sketch_dimension_names.COUNTER),
+        tuple((o.Name, o.Label, bool(o.Visibility)) for o in doc.Objects),
         tuple(
             (o.Name, getattr(o.Tip, "Name", ""))
             for o in doc.Objects

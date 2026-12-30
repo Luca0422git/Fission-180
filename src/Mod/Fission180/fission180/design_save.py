@@ -183,6 +183,7 @@ def fast_writing(packed=True):
 
         group = App.ParamGet(WRITING)
         was = group.GetInt("CompressionLevel", FREECADS_LEVEL), group.GetBool("SaveBinaryBrep", False)
+        chosen = "CompressionLevel" in group.GetInts(), "SaveBinaryBrep" in group.GetBools()
         if not packed:
             group.SetInt("CompressionLevel", 0)
         elif was[0] == FREECADS_LEVEL:
@@ -194,8 +195,10 @@ def fast_writing(packed=True):
         yield
     finally:
         if group is not None:
-            group.SetInt("CompressionLevel", was[0])
-            group.SetBool("SaveBinaryBrep", was[1])
+            # (what nobody had chosen is taken away again: FreeCAD's own autosave writes shapes as they are in memory
+            # when nothing is said, and as text, much slower, from the first "no" that was left here)
+            group.SetInt("CompressionLevel", was[0]) if chosen[0] else group.RemInt("CompressionLevel")
+            group.SetBool("SaveBinaryBrep", was[1]) if chosen[1] else group.RemBool("SaveBinaryBrep")
 
 
 def save_copy(doc, target):
