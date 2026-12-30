@@ -12,6 +12,7 @@ until the view is drawn again: that says whether what was read is still right.""
 import collections
 import contextlib
 import math
+import time
 
 import FreeCAD as App
 
@@ -38,8 +39,9 @@ def _same(some, others):
 
 def of(view):
     """The lines a view shows now, as TechDraw keeps them (scaled, y down): the same Drawn while they are."""
-    from . import drawing
+    from . import drawing, drawing_late
 
+    drawing_late.read(view)
     try:
         visible, hidden = view.getVisibleEdges(False), view.getHiddenEdges(False)
         corners = [[tuple(p) for p in some] for some in (view.getVisibleVertexes(False), view.getHiddenVertexes(False))]
@@ -100,7 +102,7 @@ class _Held:
     """A closed design's lines go (change_log)."""
 
     def forget(self, doc_name=None, names=None):
-        for held in (_KNOWN, _DRAWN, _DROPPED, _TAKEN):
+        for held in (_KNOWN, _DRAWN, _DROPPED, _ASKED, _LOST, _TAKEN):
             for key in [k for k in held if doc_name in (None, k[0]) and (names is None or k[1] in names)]:
                 held.pop(key)
 
@@ -114,6 +116,9 @@ change_log._KEEPERS.append(_Held())
 # being drawn, or up to date, and nothing of it has changed since. One that nothing is known of has a change to draw.
 _DRAWN = {}  # (document, view) that are drawn as they ask to be
 _DROPPED = {}  # changed while TechDraw was drawing: it drops the recompute that comes then
+_ASKED = {}  # (document, view) -> which drawing of it (Mark) it showed when TechDraw set out to draw it, until that is there
+_IDLE = [None]  # since when TechDraw's threads rest
+_LOST = {}  # asked for while TechDraw still drew what was asked before, which it does not do then -> tries since
 _BEGAN = {}  # (document, view) -> up to date when the look at it began
 _OURS = ("CosmeticEdges",)  # (lines added show at once; draw_again is told of those taken off)
 _WATCH = []
@@ -142,11 +147,23 @@ class _Watch:
             _DRAWN.clear()  # (then nobody relies on it)
 
     def slotRecomputedObject(self, obj):
+        from . import drawing_late
+
         try:
-            if obj.TypeId.startswith("TechDraw::DrawView"):
+            if obj.TypeId.startswith(("TechDraw::DrawView", "TechDraw::DrawProjGroupItem", "TechDraw::DrawComplexSection")):
                 key = obj.Document.Name, obj.Name
+                if drawing_late.held():  # (nothing was drawn: it waits)
+                    _DRAWN.pop(key, None)
+                    return
                 if not _DROPPED.pop(key, False) and obj.isValid():
                     _DRAWN[key] = True
+                if App.GuiUp and obj.isDerivedFrom("TechDraw::DrawViewPart"):
+                    _IDLE[0] = None
+                    if _under_way(obj):
+                        _LOST.setdefault(key, 0)
+                    else:
+                        _LOST.pop(key, None)
+                        _ASKED[key] = mark(obj)
         except Exception:
             _DRAWN.clear()
 
@@ -160,6 +177,67 @@ class _Watch:
             drawing_added.undone(doc)
         except Exception as exc:
             warn("old lines of %s: %s" % (doc.Label, exc))
+
+
+TRIES = 3
+LATEST_S = 1.0
+
+
+def _under_way(view):
+    """TechDraw draws the view, or has and did not hand it over yet: its lines are the ones before."""
+    key = view.Document.Name, view.Name
+    if key not in _ASKED:
+        return False
+    if _ASKED[key] == mark(view):
+        return True
+    del _ASKED[key]
+    return False
+
+
+def arriving(views):
+    """Lines of the views are still to come. (A thread hands them over a moment after it has ended, through the event loop;
+    a view that comes to nothing is waited for a second.)"""
+    if _busy():
+        _IDLE[0] = None
+        return True
+    if _IDLE[0] is None:
+        _IDLE[0] = time.monotonic()
+    return time.monotonic() - _IDLE[0] < LATEST_S and any(_under_way(view) for view in views)
+
+
+def lost(view):
+    """Whether TechDraw was asked to draw the view and did not: it leaves out what comes while it still draws the view (the
+    detail of a section, asked for with its section and again once that is cut, stayed as it was)."""
+    return (view.Document.Name, view.Name) in _LOST
+
+
+def ask_again(views):
+    """The lost ones among `views`, once TechDraw is idle. (One it cannot draw is asked for a few times only.)"""
+    from . import drawing
+
+    found = []
+    for view in views:
+        key = view.Document.Name, view.Name
+        section = drawing._get(view, "BaseView", None) if view.TypeId == drawing.DETAIL else None
+        if drawing.is_section(section) and (lost(section) or _under_way(section)):
+            continue  # (TechDraw draws the detail when it has cut the section)
+        if key in _LOST and _LOST[key] < TRIES:
+            _LOST[key] += 1
+            found.append(view)
+    return found
+
+
+def new_change(views):
+    """The design changed: a view TechDraw could not draw as it was is worth its tries again."""
+    for view in views:
+        key = view.Document.Name, view.Name
+        if key in _LOST:
+            _LOST[key] = 0
+
+
+def not_yet(view):
+    """The view is to be drawn, but not now."""
+    _LOST[(view.Document.Name, view.Name)] = 0
 
 
 def _watch():
