@@ -30,9 +30,13 @@ is not drafted means that a piece of a wall was left standing. Then drafting._wa
 slab by slab and with walls that go on along their own curves (_Bent), or the draft is refused.
 (Made-up parts of two prisms, judged by their sections: 19 of 72 came out wrong and were reported
 as done; with the look and the second tries none of them. 2026-12-30.)
+
+A free-form wall that is no plain band (a hole, a notch, a rib or a step in it) is first drafted as
+the whole band it was cut out of, and gets its holes and ribs back (_whole).
 """
 
 import math
+from . import edge_faces
 from . import kernel_offset
 from . import merge_faces
 from .piecewise import in_pieces
@@ -181,6 +185,8 @@ def _big_plane(point, normal, size):
 
 class _Wall:
     """One wall: its cross-section on the fixed plane and what the draft does to it."""
+
+    whole_band = False  # drafted as the whole band it was cut out of (_whole)
 
     def __init__(self, shape, name, origin, pull, tan_a, size):
         self.name = name
@@ -580,26 +586,40 @@ class _Wall:
     # its faces it costs a few milliseconds; splitting a slab with the drafted surface (slab()
     # and _pieces(), still used for other walls and at corners) cost ~60 ms a wall, most of a
     # live preview's time.
-    def wedges(self, outward):
+    def wedges(self, outward, span=None):
         """The wedge(s) of material to add (outward) or take away, as solids, or None when
-        the wall is no plain band (then slab() and _pieces() do it)."""
-        if not self.rectangular() or abs(self.tan_a) < 1e-12:
+        the wall is no plain band (then slab() and _pieces() do it). `span`: those of the whole
+        band the wall was cut out of, between these heights (see _whole)."""
+        if not (span or self.rectangular()) or abs(self.tan_a) < 1e-12:
             return None
-        lo, hi = self.hmin, self.hmax
+        lo, hi = span or (self.hmin, self.hmax)
+        thin = 1e-5 if span else 1e-9
         # where the drafted wall lies out of the old one (shift > 0) or in it (shift < 0)
         spans = [(max(lo, 0.0), hi), (lo, min(hi, 0.0))]
         found = []
         for ha, hb in spans:
-            if hb - ha < 1e-9:
+            if hb - ha < thin:
                 continue
             mid = 0.5 * (ha + hb)
             if (self.shift(mid) > 0) != outward:
                 continue
-            solid = self._wedge(ha, hb)
+            solid = self._wedge(ha, hb, span is not None)
             if solid is None:
                 return None
             found.append(solid)
         return found
+
+    def span(self, more, end=None):
+        """The heights of the whole band, or of one of its upright `end`s: `more` past a top or a
+        bottom that is not level (behind the wall the part may go on higher)."""
+        lo, hi = (self.hmin, self.hmax) if end is None else (end["lo"], end["hi"])
+        level = set()
+        for edge in self.face.Edges:
+            hs = [(p - self.origin).dot(self.pull) for p in edge.discretize(5)]
+            if edge.Length > 1e-3 and max(hs) - min(hs) < 1e-6:
+                level.add(round(hs[0], 5))
+        at_lo, at_hi = (any(abs(h - at) < 2e-5 for at in level) for h in (lo, hi))
+        return lo if at_lo else lo - more, hi if at_hi else hi + more
 
     def ring(self, outward):
         """wedges() of a wall that goes all round, cut out of whole solids, or None: a thin wedge
@@ -627,7 +647,7 @@ class _Wall:
         shape.sewShape()
         return solid_of(shape.Shells[0])
 
-    def _wedge(self, ha, hb):
+    def _wedge(self, ha, hb, whole=False):
         import Part
 
         try:
@@ -638,21 +658,25 @@ class _Wall:
                 ha: (base_a, self._offset_edge(da, ha), da),
                 hb: (base_b, self._offset_edge(db, hb), db),
             }
-            faces = [base_a.extrude(self.pull * (hb - ha)), self._drafted_band(ha, hb, rows)]
+            band = self._drafted_band(ha, hb, rows)
+            faces = [base_a.extrude(self.pull * (hb - ha)), band]
             for h in (ha, hb):
                 old, new, d = rows[h]
                 if abs(d) < 1e-9:
                     continue  # on the fixed plane: the wedge ends in an edge there
+                if whole:  # (a band cut out of a longer one is a hair off its own row)
+                    new = self._row(band, h) or new
                 faces.append(self._cap(old, new))
             if not self.closed:
                 for end in self.end_info:
                     n = self.normal(end["u"])
                     p = end["point"]
                     ring = [p + self.pull * ha, p + self.pull * hb]
-                    if abs(db) > 1e-9:
-                        ring.append(p + n * db + self.pull * hb)
-                    if abs(da) > 1e-9:
-                        ring.append(p + n * da + self.pull * ha)
+                    ends = [v.Point for v in band.Vertexes] if whole else []
+                    for d, h in ((db, hb), (da, ha)):
+                        if abs(d) > 1e-9:
+                            at = p + n * d + self.pull * h
+                            ring.append(min(ends, key=lambda q: (q - at).Length) if ends else at)
                     faces.append(Part.Face(Part.makePolygon(ring + [ring[0]])))
             shape = Part.makeCompound(faces)
             shape.sewShape()
@@ -666,6 +690,14 @@ class _Wall:
             return solid
         except Exception:
             return None
+
+    def _row(self, band, h):
+        """The edge of the drafted wall's `band` at height `h`, or None."""
+        for edge in band.Edges:
+            points = edge.discretize(5)
+            if all(abs((p - self.origin).dot(self.pull) - h) < 1e-5 for p in points):
+                return edge
+        return None
 
     def _drafted_band(self, ha, hb, rows):
         """The drafted wall between heights ha and hb: a plane, a cone (exact) or a ruled
@@ -871,8 +903,30 @@ class _Bent(_Wall):
                     for vertex in rows[h][1].Vertexes:
                         ends.append(surface.parameter(vertex.Point))
                 us, vs = sorted(e[0] for e in ends), sorted(e[1] for e in ends)
-                return surface.toShape(us[0], us[-1], vs[0], vs[-1])
+                found = (us[0], us[-1], vs[0], vs[-1])
+                if self.whole_band:
+                    shares = [(h - h0) / (h1 - h0) for h in (ha, hb)]
+                    corners = [v.Point for h in (ha, hb) for v in rows[h][1].Vertexes]
+                    found = self._sharp(surface, shares, corners) or found
+                return surface.toShape(*found)
         return _Wall._drafted_band(self, ha, hb, rows)
+
+    def _sharp(self, surface, shares, corners):
+        """The wall's rectangle in the long wall's drafted surface, exactly: the parameters run
+        alike along both, and evenly from row to row (`shares`: between which two). Looked for by
+        their points the corners come out up to 5e-3 mm off, and the wedge does not close. None
+        where the surface does not come by the `corners` there (its rows are other approximations than
+        the short wall's: some thousandths of a mm)."""
+        u0, u1, v0, v1 = surface.bounds()
+        length = self.long.u1 - self.long.u0
+        us = [(end["u"] + self.moved - self.long.u0) / length for end in self.end_info]
+        us = sorted(u0 + (u1 - u0) * share for share in us)
+        vs = sorted(v0 + (v1 - v0) * share for share in shares)
+        for u in us:
+            for v in vs:
+                if min((surface.value(u, v) - corner).Length for corner in corners) > 1e-2:
+                    return None
+        return us + vs
 
     def _between(self, first, last, t0, t1, lo, hi):
         """The prism from height lo to hi over the strip along the curve from `first` to `last`,
@@ -890,7 +944,7 @@ class _Bent(_Wall):
 
     def _at_end(self, end):
         """(the end's parameter on the long curve, that of the long curve's end)"""
-        low = end is self.end_info[0]
+        low = end["u"] == self.end_info[0]["u"]
         return end["u"] + self.moved, self.long.u0 if low else self.long.u1
 
     def past(self, end, outward, depth, reach, length):
@@ -977,11 +1031,12 @@ def piece_point(solid):
     return center
 
 
-def _reach(wall, go_in, go_out):
-    """How far the drafted surface goes past the wall's height: past the slab, but never so
-    far that it bends round further than the cross-section's tightest radius (it would fold)."""
+def _reach(wall, go_in, go_out, more=0.0):
+    """How far the drafted surface goes past the wall's height: past the slab (`more`: at least so
+    far), but never so far that it bends round further than the cross-section's tightest radius (it
+    would fold)."""
     height = wall.hmax - wall.hmin
-    reach = max(0.5, 0.1 * height)
+    reach = max(0.5, 0.1 * height, 1.1 * more)
     t = abs(wall.tan_a)
     if t > 1e-12:
         for radius, gone in ((wall.r_in, go_in), (wall.r_out, go_out)):
@@ -1076,6 +1131,119 @@ class _Side:
         return parts[0] if len(parts) == 1 else parts[0].multiFuse(parts[1:])
 
 
+@in_pieces
+def _whole(shape, wall, outward, size, more):
+    """wedges() of a wall that is no plain band (holes, notches or ribs in it, or cut off at a
+    slant): those of the whole band it was cut out of, but nothing is added in front of a hole and
+    nothing is taken away under a rib. None where that cannot be told.
+    The slab of such a wall is its own outline pushed square into the part: that left a collar
+    round every hole that does not run square to the wall, and splitting it with a free-form wall
+    took OpenCASCADE 4 to 25 s, five times over."""
+    import Part
+
+    from . import replace_face
+
+    pieces = wall.wedges(outward, wall.span(more))
+    if not pieces:
+        return pieces
+    sides = _beside(shape, wall)
+    if sides is None:
+        return None
+    # what stands out of the wall bounds what is taken away, what goes in what is added
+    names = [name for name, rises in sides.items() if rises != outward]
+    if not names:
+        return pieces
+    tools = [replace_face.target_surface(shape.getElement(name), shape, size) for name in names]
+    yield
+    left, tool = [], Part.makeCompound(tools)
+    for piece in pieces:
+        off = []
+        for cell in _pieces(piece, tool):
+            yield
+            on = _stands_on(shape, wall, cell, outward)
+            if on is None and cell.Volume > 1e-6 * piece.Volume:
+                return None
+            if on is False:
+                off.append(cell)
+        # (what is over taken off, and not the many others put together: the wall stays one face)
+        left += [s for s in piece.cut(off).Solids if s.Volume > 1e-12] if off else [piece]
+        yield
+    return left
+
+
+def _beside(shape, wall):
+    """{face: does it stand out of the wall?} for what bounds the wall inside its band (not at its
+    top, its bottom or its upright ends), None where a face there goes on smoothly."""
+    sides, ends = {}, [end["point"] for end in wall.end_info]
+    faces = edge_faces.of(shape)
+    for edge in wall.face.Edges:
+        if edge.Length < SPECK:
+            continue
+        points = edge.discretize(9)
+        hs = [(p - wall.origin).dot(wall.pull) for p in points]
+        if all(abs(h - wall.hmin) < 1e-6 for h in hs) or all(abs(h - wall.hmax) < 1e-6 for h in hs):
+            continue
+        foot = [p - wall.pull * h for p, h in zip(points, hs)]
+        if any(all((q - end).Length < 1e-5 for q in foot) for end in ends):
+            continue
+        u = 0.5 * (edge.FirstParameter + edge.LastParameter)
+        point, along = edge.valueAt(u), _unit(edge.tangentAt(u))
+        out = _unit(wall.face.normalAt(*wall.face.Surface.parameter(point)))
+        for face in faces.faces(edge):
+            if face.isSame(wall.face):
+                continue
+            across = _unit(face.normalAt(*face.Surface.parameter(point))).cross(along)
+            step = min(1e-2, 1e-2 * edge.Length)
+            if not face.isInside(_onto(face, point + across * step), 1e-5, True):
+                across = across * -1.0
+                if not face.isInside(_onto(face, point + across * step), 1e-5, True):
+                    return None
+            rise = across.dot(out)
+            if abs(rise) < 1e-3:
+                return None
+            if sides.setdefault("Face%d" % faces.number(face), rise > 0) != (rise > 0):
+                return None
+    return sides
+
+
+def _over(shape, wall, end):
+    """The faces that go into the part from the wall's edges at this end: at its top or its bottom,
+    or, where it has no upright edge, right there."""
+    found = []
+    for name, rises in (_beside(shape, wall) or {}).items():
+        for vertex in [] if rises else shape.getElement(name).Vertexes:
+            away = vertex.Point - end["point"]
+            if (away - wall.pull * away.dot(wall.pull)).Length < 1e-4:
+                found.append(name)
+                break
+    return found
+
+
+def _onto(face, point):
+    """The point of the face's surface next to `point`."""
+    return face.Surface.value(*face.Surface.parameter(point))
+
+
+def _stands_on(shape, wall, cell, outward):
+    """Does this piece of a whole band's wedge belong to the wall: does it stand on the wall itself,
+    or on the foot of a rib (added), or behind the mouth of a hole (taken away)? None where some of
+    it does and some does not."""
+    found = set()
+    for face in cell.Faces:
+        points = _points(face)
+        if max(abs(wall.side_of(p)[0]) for p in points) < 1e-5:  # (where the wall was)
+            for p in points:
+                on = wall.face.isInside(p, 1e-5, True)
+                found.add(on or _covered(shape, wall, p) == outward)
+    return found.pop() if len(found) == 1 else None
+
+
+def _covered(shape, wall, point):
+    """Is there material of the part in front of this point of the wall's band?"""
+    u = wall.curve.Curve.parameter(point - wall.pull * (point - wall.origin).dot(wall.pull))
+    return shape.isInside(point + wall.normal(min(max(u, wall.u0), wall.u1)) * 1e-3, 1e-7, False)
+
+
 def _tangent(shape, wall, end, other):
     """True when face `other` goes on smoothly from this end of the wall."""
     if end["lo"] is None:
@@ -1099,11 +1267,13 @@ MISPLACED = (
     "The drafted walls could not be fitted to the faces next to them. Try another angle, or "
     "draft fewer faces at a time."
 )
+SPECK = 5e-3  # mm: an edge this short does not tell which way a face goes
 NEAR = 2e-3  # mm: how well a drafted free-form wall is met (its rows are approximations)
-SLIGHT = 0.003  # of what the draft moves: so small a sliver is no reason to refuse the draft
+SLIGHT = 0.003  # of what the draft moves: so small a flat step is no reason to refuse the draft
+COLLAR = 1e-4  # of what the draft moves: all that may be left of a wall itself (a collar round a hole)
 
 
-def misplaced(shape, out, walls, left=None):
+def misplaced(shape, out, walls, left=None, collars=None):
     """How much (mm3, roughly) of `out`, `shape` with the `walls` (_Wall, as drafted) tilted, is not
     where it belongs: each of its faces lies on a drafted wall or on a face of the part that is not
     drafted (then 0.0). OpenCASCADE's split of a slab can do nothing without a word: the wall then
@@ -1111,7 +1281,8 @@ def misplaced(shape, out, walls, left=None):
     part. (Not judged by the volume: GProp reads some of these sound shapes 1 % off.) And a face that is
     not drafted, in line with a drafted one across a groove, is still there: a wall carried on past the
     groove took it along. Nor does such a face speak for a drafted wall that still stands beside it as
-    before: the names of these walls go into the set `left`.
+    before: the names of these walls go into the set `left`. Into the list `collars` goes what is no
+    flat step (across the end of a wall, where the next one is not drafted, or level at its foot).
     A face is looked at in several points: the slab's end at a round boss that a lying cylinder runs
     into touches that cylinder all along one line, and its middle was on it."""
     from .drafting import _inner_point
@@ -1151,7 +1322,17 @@ def misplaced(shape, out, walls, left=None):
             off = max(_off_walls(walls, point) for point in points)
         if off > NEAR:
             wrong += off * face.Area
+            if collars is not None and not _flat_step(face, walls[0].pull):
+                collars.append(off * face.Area)
     return wrong
+
+
+def _flat_step(face, pull):
+    if not face.Surface.isPlanar():
+        return False
+    u0, u1, v0, v1 = face.ParameterRange
+    lean = abs(_unit(face.normalAt(0.5 * (u0 + u1), 0.5 * (v0 + v1))).dot(pull))
+    return lean < 1e-6 or lean > 1.0 - 1e-6
 
 
 def _standing(walls, points):
@@ -1184,6 +1365,34 @@ def _in_one_surface(shape, left, names):
             "it" if len(others) == 1 else "them", "both" if len(others) == 1 else "them all",
         )
     )
+
+
+def _same_volume(a, b):
+    """(Measured exactly: Shape.Volume is up to 1 % off on a wall with holes in it, and the faces of a
+    good draft were left in pieces for that.)"""
+    from . import mass_exact
+
+    volume = mass_exact.volume(a)
+    return abs(volume - mass_exact.volume(b)) < 1e-6 * max(1.0, volume)
+
+
+def _harmed(shape, out, names):
+    """Was a face changed that does not touch a drafted wall (a pin in a groove, the floor of a
+    shallow pocket: a whole band's wedge goes through them)?"""
+    drafted = [shape.getElement(name) for name in names]
+    edges = {edge.hashCode() for face in drafted for edge in face.Edges}
+    same = {face.hashCode() for face in out.Faces}
+    for face in shape.Faces:
+        if face.hashCode() in same or any(edge.hashCode() in edges for edge in face.Edges):
+            continue
+        middle = face.CenterOfMass
+        if not any(
+            abs(f.Area - face.Area) < 1e-6 * max(1.0, face.Area)
+            and (f.CenterOfMass - middle).Length < 1e-5
+            for f in out.Faces
+        ):
+            return True
+    return False
 
 
 def _off_walls(walls, point):
@@ -1245,8 +1454,42 @@ def _on_surface(surface, point, reach):
         return False
 
 
+def broken(shape, names, hinge, pull, angle):
+    """The free-form ones of these walls that are no plain band (a hole, a notch, a rib or a step in
+    it), as _Wall. Splitting the slab of such a wall is slow and often wrong (_whole)."""
+    found, pull = [], _unit(pull)
+    for name in names:
+        if kind(shape.getElement(name)) in ("Plane", "Cylinder"):
+            continue
+        wall = _wall(shape, name, hinge[0], pull, math.tan(math.radians(float(angle))), _size(shape))
+        if wall.kind == "curve" and not wall.rectangular():
+            found.append(wall)
+    return found
+
+
+def torn(shape, walls, names):
+    """Why these `walls` (broken()) cannot be drafted with `names` alone, or "": one that is tilted
+    outward goes on smoothly into a wall that is not drafted, and would tear away from it. (Every way
+    of making it was tried, for up to a minute and a half, and none ever did.)"""
+    for wall in walls:
+        if max(wall.shift(wall.hmin), wall.shift(wall.hmax)) < 1e-6:
+            continue
+        for end in wall.end_info:
+            for other in end["faces"]:
+                if other not in names and _tangent(shape, wall, end, other):
+                    return (
+                        "%s goes on smoothly into %s, which is not picked, and would tear away from "
+                        "it. Pick both." % (wall.name, other)
+                    )
+    return ""
+
+
+def _size(shape):
+    return max(shape.BoundBox.DiagonalLength, 1.0) * 3.0 + 50.0
+
+
 @in_pieces
-def draft(shape, names, hinge, pull, angle, bent=False):
+def draft(shape, names, hinge, pull, angle, bent=False, whole=False):
     """`shape` with the walls `names` drafted by `angle` degrees about the hinge plane
     (point, normal), pulled along `pull`. Raises DraftError with the reason.
 
@@ -1258,7 +1501,9 @@ def draft(shape, names, hinge, pull, angle, bent=False):
                       as it was
     N "as drafted" is N itself when it is not drafted with the wall.
 
-    `bent`: past its ends a wall goes on along its own curve (_Bent), not along its tangent."""
+    `bent`: past its ends a wall goes on along its own curve (_Bent), not along its tangent.
+    `whole`: a wall that is no plain band is drafted as the whole band it was cut out of (_whole),
+    not by splitting its slab."""
     import Part
 
     pull = _unit(pull)
@@ -1269,7 +1514,7 @@ def draft(shape, names, hinge, pull, angle, bent=False):
             "fixed plane across the pull direction."
         )
     tan_a = math.tan(math.radians(float(angle)))
-    size = max(shape.BoundBox.DiagonalLength, 1.0) * 3.0 + 50.0
+    size = _size(shape)
     walls = {}
     for name in names:
         face = shape.getElement(name)
@@ -1277,7 +1522,7 @@ def draft(shape, names, hinge, pull, angle, bent=False):
             raise _err("%s does not run along the pull direction." % name)
         walls[name] = _wall(shape, name, origin, pull, tan_a, size)
         yield
-    reach, go = {}, {}
+    reach, go, banded = {}, {}, {}
     for name, wall in walls.items():
         shifts = [wall.shift(wall.hmin), wall.shift(wall.hmax)]
         go_in, go_out = max(0.0, -min(shifts)), max(0.0, max(shifts))
@@ -1289,7 +1534,13 @@ def draft(shape, names, hinge, pull, angle, bent=False):
         go[name] = (go_in, go_out)
         if bent and wall.end_info and wall.kind != "line":
             wall = walls[name] = _Bent(wall, go_in, go_out)
-        reach[name] = wall.reach = _reach(wall, go_in, go_out)
+        more = 0.0
+        if whole and not wall.rectangular():
+            more = 0.02 * (wall.hmax - wall.hmin) + 4.0 * max(go_in, go_out)
+        reach[name] = wall.reach = _reach(wall, go_in, go_out, more)
+        wall.whole_band = bool(more)
+        if more:
+            banded[name] = min(more, 0.9 * reach[name])
 
     tools, olds, regions = {}, {}, {}
 
@@ -1335,6 +1586,10 @@ def draft(shape, names, hinge, pull, angle, bent=False):
             yield
             depth = _depth(gone, radius)
             pieces = wall.wedges(outward)
+            if name in banded:
+                pieces = yield from _whole.pieces(shape, wall, outward, size, banded[name])
+                if pieces is None:
+                    raise _unfit(MISPLACED)
             if pieces is None and bent:
                 pieces = wall.ring(outward)
             if pieces is None:  # no plain band: split the slab with the drafted surface
@@ -1348,9 +1603,18 @@ def draft(shape, names, hinge, pull, angle, bent=False):
                 others = end["faces"]
                 if any(o in walls and _tangent(shape, wall, end, o) for o in others):
                     continue  # goes on smoothly into a wall drafted with it: nothing to finish
+                over = []
+                if name in banded:
+                    span = wall.span(banded[name], end if end["lo"] is not None else None)
+                    if outward and span != (end["lo"], end["hi"]):
+                        over = _over(shape, wall, end)
+                    end = dict(end, lo=span[0], hi=span[1])
                 past = wall.past(end, outward, depth, reach[name], length)
                 if past is None:
                     continue
+                for other in over:
+                    past = [x for p in past for x in p.common(region_of(other)).Solids]
+                    yield
                 pieces += past
                 convex = _convex(shape, wall, end)
                 off = convex and not outward
@@ -1376,7 +1640,10 @@ def draft(shape, names, hinge, pull, angle, bent=False):
                 # the rule holds near the end only (an extended surface may cross the wall
                 # again further on): take away what lies beyond the other face in the end's
                 # zone (cutting just that keeps the drafted wall in one face)
-                zone = wall.end_zone(end, depth, 0.25 * min(reach.values()))
+                least = min(reach.values())
+                zone = wall.end_zone(
+                    end, depth, max(0.25 * least, min(0.95 * least, 1.05 * banded.get(name, 0.0)))
+                )
                 for trimmer in trimmers:
                     gone = trimmer.beyond(zone)
                     yield
@@ -1409,6 +1676,8 @@ def draft(shape, names, hinge, pull, angle, bent=False):
     if len(solids) > len(shape.Solids):
         raise _unfit("This draft would cut the part into pieces. Try a smaller angle.")
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+    if banded and _harmed(shape, out, names):
+        raise _unfit(MISPLACED)
     yield
     try:
         refined = merge_faces.refined(out)  # the slab ends merge into the flat top / bottom
@@ -1416,7 +1685,10 @@ def draft(shape, names, hinge, pull, angle, bent=False):
         if (
             refined.isValid()
             and len(refined.Solids) == len(out.Solids)
-            and abs(refined.Volume - out.Volume) < 1e-3 * max(1.0, out.Volume)
+            and (
+                abs(refined.Volume - out.Volume) < 1e-3 * max(1.0, out.Volume)
+                or banded and _same_volume(refined, out)
+            )
         ):
             out = refined
     except Exception:
@@ -1427,14 +1699,17 @@ def draft(shape, names, hinge, pull, angle, bent=False):
         if not out.isValid():
             raise _unfit("The drafted part is not a valid solid. Try a smaller angle.")
     yield
-    left = set()
+    left, collars = set(), []
     measured = [_measure(wall, *go[name]) for name, wall in walls.items()]
-    wrong = misplaced(shape, out, measured, left)
-    if wrong:
+    wrong = misplaced(shape, out, measured, left, collars)
+    if wrong > (1e-6 if banded else 0.0):
         moved = sum(0.5 * max(go[name]) * wall.face.Area for name, wall in walls.items())
         unfit = _unfit(_in_one_surface(shape, left, names) if left else MISPLACED)
+        unfit.stands = bool(left)
         if not bent:  # (what is flat past a wall's end was always taken)
-            wrong = misplaced(shape, out, list(walls.values()))
-        unfit.nearly = out if wrong < SLIGHT * moved else None
+            collars = []
+            wrong = misplaced(shape, out, list(walls.values()), None, collars)
+        if wrong < SLIGHT * moved and sum(collars) < COLLAR * moved:
+            unfit.nearly, unfit.off = out, wrong
         raise unfit
     return out

@@ -83,7 +83,13 @@ def areas(shape, heights):
     return found
 
 
-def right(what, made, truth, before):
+def cuts(shape, heights):
+    """areas() of a part with holes in its walls: a slice there is in several open pieces."""
+    sheets = (Part.makePlane(80, 80, V(-40, -40, z)) for z in heights)
+    return [sheet.common(shape).Area for sheet in sheets]
+
+
+def right(what, made, truth, before, areas=areas):
     box = before.BoundBox
     heights = [box.ZMin + box.ZLength * k / 6.0 + 0.0123 for k in range(1, 6)]
     now, then, start = (areas(shape, heights) for shape in (made, truth, before))
@@ -255,6 +261,60 @@ def front():
     return Part.Face(wire).extrude(V(0, 0, 10)).Solids[0]
 
 
+def holes():
+    """A free-form wall with holes, pockets, a boss, a slanting top: the drafted wall without them,
+    and they in it afterwards. The slab of such a wall left a collar round every hole that is not
+    square to the wall (or the draft was refused), and split for half a minute."""
+    block, real, slabs = front(), draft_walls._Wall.slab, []
+    hole = Part.makeCylinder(1.5, 60, V(-6, -30, -7), V(0.1, 1, 0.4))
+    pocket = Part.makeBox(4, 12, 4, V(1, -10, 3))
+    boss = Part.makeCylinder(1.5, 12, V(10, -10, 5), V(0, 1, 0))
+    above = Part.makeBox(200, 200, 100)
+    above.Placement = App.Placement(V(-100, -100, 8), App.Rotation(V(1, 0.3, 0), 8), V(100, 100, 0))
+    notch, shallow = Part.makeBox(4, 60, 4, V(-9, -30, 6)), Part.makeBox(5, 8, 3, V(-1, -10.2, 2))
+    cases = {
+        "holes and a boss": lambda s: s.cut([hole, pocket]).fuse(boss),
+        "a slanting top and a notch": lambda s: s.cut([above, notch, shallow]),
+    }
+    draft_walls._Wall.slab = lambda *args: slabs.append(1) or real(*args)
+    try:
+        for what, worked in cases.items():
+            part = worked(block).Solids[0]
+            wall = [n for n in walls(part) if draft_walls.kind(part.getElement(n)) != "Plane"]
+            wall = [n for n in wall if draft_walls.kind(part.getElement(n)) != "Cylinder"]
+            for angle in (2.0, -3.0):
+                truth = worked(drafted(block, angle, names=["Face1"]))
+                made = drafted(part, angle, names=wall)
+                right("%s, %g deg" % (what, angle), made, truth, part, cuts)
+        check("no slab was split for them", not slabs, len(slabs))
+    finally:
+        draft_walls._Wall.slab = real
+
+
+def collar():
+    """The slab of a wall with a slanting hole in it leaves a thin collar round the hole, which stands as
+    the wall did before: too little of it to be seen, and it counted as done. The slab is not asked first
+    any more; when it is, it is refused, or right."""
+    block = front()
+    hole = Part.makeCylinder(1.5, 60, V(-6, -30, -7), V(0.1, 1, 0.4))
+    part, broken = block.cut(hole).Solids[0], draft_walls.broken
+    wall = next(n for n in walls(part) if draft_walls.kind(part.getElement(n)) not in ("Plane", "Cylinder"))
+    draft_walls.broken = lambda *_of: []
+    drafting.forget()
+    try:
+        for angle in (2.0, -3.0):
+            truth, what = drafted(block, angle, names=["Face1"]).cut(hole), "a collar, %g deg" % angle
+            try:
+                made = drafted(part, angle, names=[wall])
+                right(what, made, truth, part, cuts)
+                check("%s: no face more" % what, len(made.Faces) == len(truth.Faces), len(made.Faces))
+            except drafting.DraftError as exc:
+                check("%s: refused" % what, True, exc)
+    finally:
+        draft_walls.broken = broken
+        drafting.forget()
+
+
 def one_surface():
     """A free-form wall in one surface with a face that is not picked, a pin in its groove: the draft said
     it was done, and the wall stood as before."""
@@ -270,10 +330,52 @@ def one_surface():
     except drafting.DraftError as exc:
         words = "%s lies in one surface with %s, which is not picked" % tuple(curved)
         check("a wall beside a pin in its surface", words in str(exc) and "Pick both" in str(exc), exc)
+    truth = drafted(block, 2.0, names=["Face1"])
+    truth = truth.cut(groove).fuse(truth.common(Part.makeCylinder(2, 40, V(0, -10, 5), V(0, 1, 0))))
+    right("both of them", drafted(part, 2.0, names=curved), truth, part, cuts)
+
+
+def halves():
+    """A free-form side in two halves that go on smoothly, a hole through one of them: that half alone
+    would tear away from the other when it is tilted outward. Said at once: every way was tried before,
+    up to a minute and a half."""
+    points = [V(x, y, 0) for x, y in ((-15, 0), (-9, -5), (0, -7))], [V(x, y, 0) for x, y in ((0, -7), (8, -5), (15, 0))]
+    curves = [Part.BSplineCurve(), Part.BSplineCurve()]
+    curves[0].interpolate(points[0], FinalTangent=V(1, 0, 0), InitialTangent=V(1, -1, 0))
+    curves[1].interpolate(points[1], FinalTangent=V(1, 1, 0), InitialTangent=V(1, 0, 0))
+    corners = [V(15, 0, 0), V(15, 20, 0), V(-15, 20, 0), V(-15, 0, 0)]
+    wire = Part.Wire([c.toShape() for c in curves] + Part.makePolygon(corners).Edges)
+    block = Part.Face(wire).extrude(V(0, 0, 10)).Solids[0]
+    hole = Part.makeCylinder(1.5, 60, V(-6, -30, 5), V(0, 1, 0))
+    part = block.cut(hole).Solids[0]
+    curved = [n for n in walls(part) if draft_walls.kind(part.getElement(n)) not in ("Plane", "Cylinder")]
+    first = next(n for n in curved if len(part.getElement(n).Edges) > 4)
+    other = next(n for n in curved if n != first)
+    real, tries = draft_walls.draft.pieces, []
+    draft_walls.draft.pieces = lambda *of, **how: tries.append(1) or real(*of, **how)
+    try:
+        for angle in (-2.0, 2.0):
+            try:
+                made = drafted(part, angle, names=[first])
+                check("one half alone, %g deg: tilted" % angle, angle > 0, made.Volume - part.Volume)
+                there = Part.Vertex(-9, -5, 5)
+                names = [n for n in walls(block) if block.getElement(n).distToShape(there)[0] < 1e-6]
+                truth = drafted(block, angle, names=names).cut(hole)
+                right("one half alone, %g deg" % angle, made, truth, part, cuts)
+            except drafting.DraftError as exc:
+                said = "%s goes on smoothly into %s, which is not picked" % (first, other) in str(exc)
+                check("one half alone, %g deg: said at once" % angle, said and not tries, (exc, len(tries)))
+            del tries[:]
+    finally:
+        draft_walls.draft.pieces = real
+    names = ["Face%d" % i for i, f in enumerate(block.Faces, 1) if f.Surface.TypeId != "Part::GeomPlane"]
+    for angle in (-2.0, 2.0):
+        truth = drafted(block, angle, names=names).cut(hole)
+        right("both halves, %g deg" % angle, drafted(part, angle, names=curved), truth, part, cuts)
 
 
 def main():
-    for case in (heights, direct, standing, beside, step, upright, measure, slivers, one_surface):
+    for case in (heights, direct, standing, beside, step, upright, measure, slivers, holes, collar, one_surface, halves):
         try:
             case()
         except Exception as exc:
