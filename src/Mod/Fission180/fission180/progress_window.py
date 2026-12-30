@@ -3,7 +3,8 @@
 
 Used by the mesh steps (mesh_progress.py), Convert Mesh (mesh_fit.py), patterns
 (pattern_progress.py) and Save (save_progress.py). While it is up nothing else in Fission 180
-takes clicks or keys (it is modal), so the design cannot be changed under the work.
+takes clicks or keys (it is modal), so the design cannot be changed under the work. What is typed
+meanwhile works when the work is done, unless it was stopped (typed_ahead.py).
 
 Esc and a click on Cancel stop the work (cancelled()); a window without Cancel stays up on Esc. This
 is why it has a filter of its own (_Stops): while a design is worked out FreeCAD's own progress
@@ -14,7 +15,7 @@ later than FreeCAD's, so it is asked first.
 
 import time
 
-from . import busy, log
+from . import busy, log, typed_ahead
 from .compat import QtCore, QtWidgets
 
 
@@ -39,17 +40,24 @@ def stop_all():
 
 
 class _Stops(QtCore.QObject):
-    """Esc and Cancel of `dialog`, before anything else sees them."""
+    """Esc and Cancel of `dialog`, before anything else sees them. `undo`: called when Ctrl+Z stops it (None: it does
+    not)."""
 
-    def __init__(self, dialog, can_cancel):
+    def __init__(self, dialog, can_cancel, undo=None):
         super().__init__()
         self.dialog = dialog
         self.can_cancel = can_cancel
+        self.undo = undo
         QtWidgets.QApplication.instance().installEventFilter(self)
 
     def _stop(self):
         if self.can_cancel and not self.dialog.wasCanceled():
             self.dialog.cancel()
+
+    def _is_undo(self, kind, event):
+        from .ai import alive
+
+        return QtWidgets.QApplication.activeModalWidget() is self.dialog and alive.is_undo(kind, event)
 
     def _on_button(self, event):
         spot = event.globalPosition().toPoint()
@@ -65,6 +73,12 @@ class _Stops(QtCore.QObject):
                 if event.key() == QtCore.Qt.Key_Escape:
                     event.accept()
                     self._stop()
+                    return True
+                if self.undo is not None and self._is_undo(kind, event):
+                    event.accept()
+                    if not self.dialog.wasCanceled():
+                        self.undo()
+                        self._stop()
                     return True
             elif kind in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonRelease):
                 if event.button() == QtCore.Qt.LeftButton and self._on_button(event):
@@ -84,9 +98,9 @@ class _Stops(QtCore.QObject):
 
 class ProgressWindow:
     """`cancel`: the button's text, None: it cannot be stopped. `after_ms`: how long the work may
-    take before the window shows (0: at once)."""
+    take before the window shows (0: at once). `undo`: called when Ctrl+Z stops the work too."""
 
-    def __init__(self, text, cancel="Cancel", name="Fission180Progress", after_ms=0, width=0):
+    def __init__(self, text, cancel="Cancel", name="Fission180Progress", after_ms=0, width=0, undo=None):
         import FreeCADGui as Gui
 
         self.main = Gui.getMainWindow()
@@ -110,7 +124,8 @@ class ProgressWindow:
         dialog.setAutoClose(False)
         dialog.setAutoReset(False)
         self.dialog = dialog
-        self.stops = _Stops(dialog, self.can_cancel)
+        typed_ahead.begin(dialog)
+        self.stops = _Stops(dialog, self.can_cancel, undo)
         _UP.append(self)
         self.job = busy.begin(text)  # (busy's line says it until this window shows, and never with it)
         if not after_ms:
@@ -127,14 +142,24 @@ class ProgressWindow:
             self.dialog.setRange(0, 1000)
         self.dialog.setValue(int(round(1000 * max(0.0, min(1.0, fraction)))))
 
-    def pump(self):
-        """The window drawn, its clicks and keys taken (at most 50 ms)."""
+    def pump(self, more=None):
+        """The window drawn, its clicks and keys taken (at most 50 ms). `more`: called after each turn of Qt's loop, it
+        says whether there may be another. (Where a timer is held back Qt has always something to do.)"""
         if self.dialog.isHidden() and time.monotonic() >= self.show_at and not self.dialog.wasCanceled():
             self.dialog.show()
             busy.refresh()
         # (before it shows nothing holds clicks and keys back: they wait in the queue)
         kinds = QtCore.QEventLoop.ExcludeUserInputEvents if self.dialog.isHidden() else QtCore.QEventLoop.AllEvents
-        QtWidgets.QApplication.processEvents(kinds, 50)
+        self._turn(kinds, more)
+
+    def _turn(self, kinds, more):
+        if more is None:
+            QtWidgets.QApplication.processEvents(kinds, 50)
+            return
+        until = time.monotonic() + 0.05
+        QtWidgets.QApplication.processEvents(kinds)
+        while more() and time.monotonic() < until:
+            QtWidgets.QApplication.processEvents(kinds)
 
     def cancelled(self):
         return self.can_cancel and self.dialog.wasCanceled()
@@ -143,6 +168,7 @@ class ProgressWindow:
         if self in _UP:
             _UP.remove(self)
         self.stops.remove()
+        stopped = self.cancelled()
         try:
             self.dialog.reset()
             self.dialog.close()
@@ -158,3 +184,4 @@ class ProgressWindow:
                 self.focus.setFocus()
         except Exception:
             pass
+        typed_ahead.over(self.dialog, stopped)

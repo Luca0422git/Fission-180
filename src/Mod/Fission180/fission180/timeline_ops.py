@@ -18,7 +18,7 @@ import time
 
 import FreeCAD as App
 
-from . import busy, failed_steps, shape_id, step_makers
+from . import busy, failed_steps, in_pieces, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
 from . import change_log
@@ -125,7 +125,7 @@ def recompute(doc):
             settle(doc)
             from . import mesh_copies
 
-            if mesh_copies.sync(doc):
+            if mesh_copies.sync(doc) and not in_pieces.stopped(doc):
                 doc.recompute()
     finally:
         _settling.discard(doc.Name)
@@ -167,7 +167,10 @@ def _resolve_patterns(doc):
 def settle(doc):
     """settle_now(), and whether it left the design as it was is known until something in it changes. (The way back of
     the marker after OK settles it while the dialog still holds the steps after the marker: those that wait are
-    computed next and say so.)"""
+    computed next and say so.) Nothing after a Stop: what waits then would be computed by this; the recompute that
+    builds it settles it."""
+    if in_pieces.stopped(doc):
+        return
     _SETTLED.pop(doc.Name, None)
     before = change_log.number(doc)
     done = settle_now(doc)
@@ -941,6 +944,8 @@ class RecomputeGuard:
     its own in a design with a red step still prints that step's reason to the Report
     view, as it always did.)"""
 
+    quietWhileRestoring = True  # (core patch 88: no value read from a file is a change; nothing of it failed here yet)
+
     def __init__(self, defer=None):
         self.defer = defer
         self._pending = set()
@@ -989,8 +994,8 @@ class RecomputeGuard:
             pass
         try:
             name = doc.Name
-            if self.defer is None or name in _settling or name in self._pending:
-                return
+            if self.defer is None or name in _settling or name in self._pending or in_pieces.unfinished(doc):
+                return  # (after a piece of a recompute: the last one asks for it)
             self._pending.add(name)
             self.defer(lambda: self._settle(name))
         except Exception:
@@ -1011,8 +1016,9 @@ class RecomputeGuard:
             return  # closed meanwhile
         try:
             # (a long recompute runs Qt timers (MEMORY), and so does the window of a long job, which may be
-            # computing the steps one by one: later)
-            if _recomputing(doc) or _long_job():
+            # computing the steps one by one; or a dialog computes its preview in pieces (rest_in_turns.py), and the
+            # design is half old between two of them: later)
+            if _recomputing(doc) or _long_job() or in_pieces.going():
                 self._pending.add(name)
                 self.defer(lambda: self._settle(name), 100)
                 return

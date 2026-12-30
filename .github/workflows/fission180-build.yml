@@ -637,6 +637,13 @@ jobs:
           (cd .fission180-cache/fission180 && "$GITHUB_WORKSPACE/$image" --appimage-extract >/dev/null)
           tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output --only base
 
+      # Our core patches change FreeCAD's compiled part: its own tests on this build (also when the
+      # step above failed, so that one run tells everything)
+      - name: Test the Linux build (FreeCAD's own tests)
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.package.outcome == 'success' }}
+        timeout-minutes: 30
+        run: tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output --only freecad
+
       # ---- Windows: upload the installer and the portable build, then test ---
       # Uploaded first: a failing test must not throw away 3 hours of compiling (run #3).
       - name: Upload Windows installer
@@ -869,15 +876,22 @@ jobs:
           chmod +x "$image"
           mkdir -p .fission180-cache/fission180
           (cd .fission180-cache/fission180 && "$GITHUB_WORKSPACE/$image" --appimage-extract >/dev/null)
+          echo "FISSION180_PROGRAM_ID=$(sha256sum "$image" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Name of the reports
+        run: echo "PART=$(echo '${{ matrix.shard }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
+
+      # "Re-run failed jobs": of this share only what was red, on the same program (run_tests.sh --red-of)
+      - name: What was red the last time
+        if: github.run_attempt != 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "scenarios-linux-$PART" --dir last-time || true
 
       - name: Scenarios ${{ matrix.shard }}
         run: |
           tools/fission180/gui_env.sh --install
-          tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output --only scenarios --shard ${{ matrix.shard }}
-
-      - name: Name of the reports
-        if: always()
-        run: echo "PART=$(echo '${{ matrix.shard }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
+          tools/fission180/run_tests.sh --freecad .fission180-cache/fission180 --out test-output --only scenarios --shard ${{ matrix.shard }} --red-of last-time/scenarios_red.json
 
       - name: Upload scenario reports
         if: always()
@@ -886,6 +900,7 @@ jobs:
           name: scenarios-linux-${{ env.PART }}
           path: test-output/
           retention-days: 14
+          overwrite: true
 
   # The GitHub Release. Needs both builds (their uploads are the files); everything but the last
   # step also runs on a manual run on a branch, as a dry run that prints the notes and the

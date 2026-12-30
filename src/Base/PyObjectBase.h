@@ -139,6 +139,24 @@ public:                                                     \
 namespace Base
 {
 
+/** FISSION180: makes the Python error out of the C++ exception that is just caught; only for a catch (...).
+ * An exception that a function called by Python lets out ends the program (core-patches.md #72).
+ */
+BaseExport void setPythonError();
+
+/** FISSION180: the UTF-8 text of a Python string. A Python string can hold what UTF-8 cannot, as half of an
+ * emoji that was cut in two: PyUnicode_AsUTF8 gives a null pointer then, and used as a text that ended the
+ * program (core-patches.md #75). This throws a Base::UnicodeError instead, so the pointer is never null.
+ */
+BaseExport const char* textOf(PyObject* string, Py_ssize_t* size = nullptr);
+
+/** FISSION180: the number of a Python int. For one that is too large, as 2**70, PyLong_AsLong gives -1 and
+ * only notes an error: a property became -1, although the value was refused (core-patches.md #76). These
+ * throw a Base::OverflowError, so ask them before the property is changed. numberOf() is for decimals: it
+ * takes every int up to 1e308.
+ */
+BaseExport long wholeNumberOf(PyObject* number);
+BaseExport double numberOf(PyObject* number);
 
 /** The PyObjectBase class, exports the class as a Python type
  *  PyObjectBase is the base class for all C++ classes which
@@ -262,7 +280,14 @@ public:
     /// python wrapper for the _repr() function
     static  int __PyInit(PyObject* self, PyObject* args, PyObject* kwd)
     {
-        return ((PyObjectBase*) self)->PyInit(args, kwd);
+        // FISSION180: what a constructor threw went through Python and ended the program (core-patches.md #72)
+        try {
+            return ((PyObjectBase*) self)->PyInit(args, kwd);
+        }
+        catch (...) {
+            setPythonError();
+            return -1;
+        }
     }
 
     void setInvalid() {

@@ -926,6 +926,11 @@ test there only checks that the border is asked for.
 - **A second try that is likely to fail needs a plan B running beside it**: the corrected commit tested on
   another branch while the first one runs again. A release accepts a green run of that exact commit on any
   branch.
+- **One red scenario costs minutes now, not an hour** (2026-12-30): "Re-run failed jobs" ran the whole share of the
+  window tests again, about an hour, for one scenario that had failed by chance. A share leaves `scenarios_red.json`
+  in its reports; the next attempt of the same run fetches it and runs only what it names (`run_tests.sh --red-of`,
+  `red_again.py`), and the whole share when the list is not there or is from another commit or program. The job is
+  still red until each of them has passed on its first try: a retry inside a run never counts.
 - **The window tests are divided by their known seconds** (`tools/fission180/scenario_shares.py`; `--plan 11`
   says how long each part takes, `--learn LOG...` learns the seconds from a run's logs). Every ninth of them
   made parts of 54 to 85 minutes.
@@ -1616,3 +1621,19 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   the weight on a beam took twice as long and ran into 1700 s. Limits are many times the usual time, and a check says its reason in the line that is quoted.
 - **The full build's scenarios wait for the AppImage only** (`linux-ready` in `fission180-build.yml`), not for the Windows build and the Linux tests:
   about two hours instead of three.
+- **"The runner has received a shutdown signal" on GitHub means: no memory left.** Not a lost machine to be started again, as was done the first time.
+  The diary of the unit tests (`unit_parallel.py`, every three minutes) names what ran: a volume was read ever finer where a hollowed form's inside
+  wall folds over, and never settled (`volume_exact._Patch.settle`, 0.1.0-beta.7.1.1). A loop "until it stays the same" needs an end that fits what
+  never does, and works in pieces of a fixed size.
+- **A click that a test loses now and then may be one that a person loses too.** `tabs_left_behind` pressed a tab's x just as the title lost its `*`: the
+  bar made all tabs anew, so the button that was let go was not the one that was pressed (red in 7.1's fifth build). A widget under the mouse is renamed,
+  not replaced; and the test now changes the title on purpose while the button is down.
+- **The number of pixels in which two pictures differ says what differs.** `joint_origins` failed now and then with 6305. Measured in the picture, the
+  ViewCube was the only thing of that size; with its timer stopped on purpose the scenario failed every time with the same 6305. What lies over the 3D
+  view (ViewCube, layout grid, messages) follows it by a timer of its own: a test that compares pictures waits until it has.
+- **What moves by itself is told to `harness.busy()`.** The Joint dialog plays a new joint's motion once and puts the part back. Since the browser waits
+  for its end (0.1.0-beta.7.0.2) nothing kept the harness from finding all quiet between two frames, and `replay_12` noted a place in the middle of it.
+- **A release build's commit needs a run of Fission 180 tests of its own, started at the same time as the build.** 0.1.0-beta.7.1's fifth build was
+  green after three hours, and the publishing refused it at once: the commit had been pushed with `[skip ci]`, so the tests had never run on it, and
+  they took another hour and more (2026-12-30). When the build is started, look: `gh api "repos/Luca0422git/Fission-180/actions/workflows/fission180-tests.yml/runs?head_sha=<sha>"`.
+  None there: start one, `gh api -X POST .../fission180-tests.yml/dispatches -f ref=develop -f 'inputs[repeat]=1'` (with 1 it counts; a repeat run does not).

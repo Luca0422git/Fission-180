@@ -76,7 +76,7 @@ int PointsPy::PyInit(PyObject* args, PyObject* /*kwd*/)
         }
     }
     else if (PyUnicode_Check(pcObj)) {
-        getPointKernelPtr()->load(PyUnicode_AsUTF8(pcObj));
+        getPointKernelPtr()->load(Base::textOf(pcObj));  // FISSION180: core patch 75
     }
     else {
         PyErr_SetString(PyExc_TypeError, "optional argument must be list, tuple or string");

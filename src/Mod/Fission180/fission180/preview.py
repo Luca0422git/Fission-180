@@ -751,8 +751,10 @@ def _drop_redo(doc):
     that: the first change of a new step empties the list (measured on 1.1.4: opening a
     step alone does not), and a step that is aborted leaves no trace, so an object is
     added in a step of its own and the step aborted."""
+    from . import transactions
+
     try:
-        if not doc.RedoCount:
+        if not doc.RedoCount or transactions.clear_redo(doc):
             return
         doc.openTransaction("Cancelled")
         doc.addObject("App::FeaturePython", "Fission180Cancelled")

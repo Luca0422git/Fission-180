@@ -10,13 +10,15 @@
 #   2c. simulation benchmarks (Static Stress against hand calculations, real FreeCAD:
 #                           Fission180Tests/headless/sim_benchmarks.py, and the QA agent's
 #                           own cases, Fission180Tests/headless/sim_accuracy_qa.py)
+#   2d. FreeCAD's own tests (--only freecad, for a program we compiled: freecad_tests.py)
 #
 #   tools/fission180/run_tests.sh [--freecad DIR] [--out DIR]
-#                               [--only unit|golden|headless|sim|recognize|speed|gui|gui-base|scenarios|base|checks]
+#                               [--only unit|golden|headless|sim|recognize|speed|freecad|gui|gui-base|scenarios|base|checks]
 #                               [--scenario NAME[,NAME...]]   (files of Fission180Tests/gui/
 #                                                   scenarios, each in a fresh profile)
 #                               [--shard K/N]       (the K-th of N shares of the scenarios, or of --only unit)
 #                               [--repeat N]        (the scenarios N times each)
+#                               [--red-of FILE]     (of the share only what was red in the last run)
 #                               [--stress]          (on a slow machine on purpose)
 #
 # --freecad  folder from tools/fission180/get_freecad.sh (default .fission180-cache/freecad),
@@ -27,11 +29,16 @@
 #            checks = base without the unit tests (GitHub runs those on machines of their own);
 #            gui-base = the smoke test, the journey and the restart only;
 #            speed = the AI tools timed on three big designs (not in base: about 15 minutes;
-#            FISSION180_SPEED_DESIGNS=relic,brep,assembly picks some)
+#            FISSION180_SPEED_DESIGNS=relic,brep,assembly picks some);
+#            freecad = FreeCAD's own tests (not in base: a step of its own in the full build,
+#            3 to 7 minutes)
 # --shard    splits the scenarios over N runs that take about the same time (CI runs them side
 #            by side; scenario_shares.py says which scenario is in which; N runs cover all)
 # --repeat   runs each scenario N times in a row (a fresh profile each time) and prints how
 #            often each passed: a race shows up as a scenario that passes only sometimes
+# --red-of   the scenarios_red.json that the last run of the same share left in its --out: only the
+#            scenarios it names run (red_again.py; for "re-run failed jobs" on GitHub). Without the
+#            file, or from another commit or program (FISSION180_PROGRAM_ID), the whole share runs
 # --stress   the GUI tests on a slow machine on purpose: FreeCAD and its X server pinned to
 #            one CPU core (FISSION180_STRESS_CPU, default 0) that FISSION180_STRESS_LOAD busy
 #            loops (default 2) share with them.
@@ -50,6 +57,7 @@ SHARD_INDEX=1
 SHARD_COUNT=1
 REPEAT=1
 STRESS=0
+RED_OF=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --freecad) FREECAD_DIR="$2"; shift 2 ;;
@@ -63,6 +71,7 @@ while [ $# -gt 0 ]; do
             fi
             shift 2 ;;
         --stress) STRESS=1; shift ;;
+        --red-of) RED_OF="$2"; shift 2 ;;
         --shard)
             SHARD_INDEX="${2%/*}"; SHARD_COUNT="${2#*/}"
             if ! [[ "${SHARD_INDEX}" =~ ^[0-9]+$ && "${SHARD_COUNT}" =~ ^[0-9]+$ ]] \
@@ -360,6 +369,14 @@ EOF5
     grep -qx "passed" "${OUT}/air-core.txt" 2>/dev/null || FAILED+=("air solver (air-core.log)")
 }
 
+# FreeCAD's own tests: our changes in its compiled part broke nothing that it checks itself.
+run_freecad() {
+    echo "== [Fission 180] FreeCAD's own tests"
+    need_freecad freecad || return
+    python3 "${REPO}/tools/fission180/freecad_tests.py" --out "${OUT}" -- "${FC_CMD[@]}" \
+        || FAILED+=("FreeCAD's own tests (freecad-tests/)")
+}
+
 # run_gui_script NAME SCRIPT LOG RESULT: one GUI test in a real FreeCAD window.
 run_gui_script() {
     local name="$1" script="$2" log="$3" result="$4"
@@ -504,8 +521,9 @@ stop_stress() {
 run_scenarios() {
     echo "== [Fission 180] GUI scenarios"
     need_freecad scenarios || return
-    local dir="${MODULE}/Fission180Tests/gui/scenarios" file name round rc share=""
-    local -a chosen=()
+    local dir="${MODULE}/Fission180Tests/gui/scenarios" file name round rc share="" again=""
+    local -a chosen=() red=()
+    local key="${GITHUB_SHA:-$(git -C "${REPO}" rev-parse HEAD 2>/dev/null)} ${FISSION180_PROGRAM_ID:-}"
     if [ "${SHARD_COUNT}" -gt 1 ]; then
         # shares that take about the same time (no share: a broken split must not pass)
         share="$(python3 "${REPO}/tools/fission180/scenario_shares.py" "${SHARD_INDEX}/${SHARD_COUNT}")"
@@ -515,9 +533,18 @@ run_scenarios() {
             return
         fi
     fi
+    if [ -n "${RED_OF}" ]; then
+        again="$(python3 "${REPO}/tools/fission180/red_again.py" read "${RED_OF}" "${key}" "${SHARD_INDEX}/${SHARD_COUNT}")"
+        if [ -n "${again}" ]; then
+            echo "== [Fission 180] only what was red the last time, the others were green on this commit: ${again//$'\n'/, }"
+        else
+            echo "== [Fission 180] no list of what was red the last time: the whole share"
+        fi
+    fi
     for file in "${dir}"/*.py; do
         name="$(basename "${file}" .py)"
         [ "${name}" = "__init__" ] && continue
+        [ -n "${again}" ] && ! grep -qxF "${name}" <<< "${again}" && continue
         [ -n "${share}" ] && ! grep -qxF "${name}" <<< "${share}" && continue
         # --scenario a,b,c: those, in name order
         [ -n "${SCENARIO:-}" ] && [[ ",${SCENARIO}," != *",${name},"* ]] && continue
@@ -569,6 +596,7 @@ run_scenarios() {
             run_one_scenario "${file}" "${name}" "${OUT}" ""
             rc=$?
             [ "${rc}" -eq 0 ] && continue
+            red+=("${name}")
             # Once more in a fresh profile, only to say FLAKY (passes the second time: a race
             # in the test or the app to fix) or FAILED (fails twice). The job stays red
             # either way: a retry never turns a scenario green.
@@ -583,6 +611,12 @@ run_scenarios() {
                 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "**FAILED** \`${name}\`: failed twice." >> "${GITHUB_STEP_SUMMARY}"
             fi
         done
+        [ -z "${SCENARIO:-}" ] && python3 "${REPO}/tools/fission180/red_again.py" write \
+            "${OUT}/scenarios_red.json" "${key}" "${SHARD_INDEX}/${SHARD_COUNT}" "${red[@]}"
+    fi
+    if [ "${#chosen[@]}" -eq 0 ] && [ -z "${SCENARIO:-}" ]; then
+        echo "== [Fission 180] no scenario ran"
+        FAILED+=("scenarios (none ran)")
     fi
     stop_stress
 }
@@ -594,13 +628,14 @@ case "${ONLY}" in
     sim) run_sim ;;
     recognize) run_recognize ;;
     speed) run_speed ;;
+    freecad) run_freecad ;;
     gui) run_gui ;;
     gui-base) run_gui_base ;;
     scenarios) run_scenarios ;;
     base) run_unit; run_golden; run_headless; run_sim; run_gui_base ;;
     checks) run_golden; run_headless; run_sim; run_gui_base ;;
     "") run_unit; run_golden; run_headless; run_sim; run_gui ;;
-    *) echo "--only must be unit, golden, headless, sim, recognize, speed, gui, gui-base, scenarios, base or checks" >&2; exit 2 ;;
+    *) echo "--only must be unit, golden, headless, sim, recognize, speed, freecad, gui, gui-base, scenarios, base or checks" >&2; exit 2 ;;
 esac
 
 echo "== [Fission 180] reports in ${OUT}"

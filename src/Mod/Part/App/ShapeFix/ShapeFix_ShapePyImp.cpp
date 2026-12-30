@@ -36,6 +36,19 @@
 
 using namespace Part;
 
+namespace
+{
+// FISSION180: without a shape to work on the kernel used a null pointer and the program ended
+bool ready(const ShapeFix_Shape& fix)
+{
+    if (fix.Shape().IsNull()) {
+        PyErr_SetString(PyExc_RuntimeError, "There is no shape to fix: call init() first");
+        return false;
+    }
+    return true;
+}
+}  // namespace
+
 // returns a string which represents the object e.g. when printed in python
 std::string ShapeFix_ShapePy::representation() const
 {
@@ -78,6 +91,9 @@ PyObject* ShapeFix_ShapePy::init(PyObject* args)
 PyObject* ShapeFix_ShapePy::perform(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    if (!ready(*getShapeFix_ShapePtr())) {
         return nullptr;
     }
 

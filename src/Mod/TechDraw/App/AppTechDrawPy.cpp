@@ -891,7 +891,7 @@ private:
             Py::Sequence list(pEdgeList);
             for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
                 if (PyUnicode_Check((*it).ptr())) {
-                    std::string temp = PyUnicode_AsUTF8((*it).ptr());
+                    std::string temp = Base::textOf((*it).ptr());  // FISSION180: core patch 75
                     edgeList.push_back(temp);
                 }
             }
@@ -937,7 +937,7 @@ private:
             throw Py::TypeError("expected (DrawViewPart, dimType, from, to");
         }
         if (PyUnicode_Check(pDimType) ) {
-            dimType = PyUnicode_AsUTF8(pDimType);
+            dimType = Base::textOf(pDimType);  // FISSION180: core patch 75
         }
 
         if (PyObject_TypeCheck(pFrom, &(Base::VectorPy::Type))) {
@@ -979,7 +979,7 @@ private:
             throw Py::TypeError("expected (DrawViewPart, dimType, from, to");
         }
         if (PyUnicode_Check(pDimType)) {
-            dimType = PyUnicode_AsUTF8(pDimType);
+            dimType = Base::textOf(pDimType);  // FISSION180: core patch 75
         }
         if (PyObject_TypeCheck(pFrom, &(Base::VectorPy::Type))) {
             from = static_cast<Base::VectorPy*>(pFrom)->value();
@@ -1299,7 +1299,7 @@ private:
     const TopoShape& nShape =
         TechDraw::build3dCurves(pShape->getTopoShapePtr()->getShape());
 
-    return Py::Object(new TopoShapePy(new TopoShape(nShape)));
+    return Py::Object(new TopoShapePy(new TopoShape(nShape)), true);  // FISSION180: true (core-patches.md #90)
     }
 
 

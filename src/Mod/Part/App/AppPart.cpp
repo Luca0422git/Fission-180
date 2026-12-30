@@ -356,6 +356,8 @@ PyMOD_INIT_FUNC(Part)
     Base::Interpreter().addType(&Part::HLRToShapePy::Type,hlrfeatModule,"HLRToShape");
     Base::Interpreter().addType(&Part::HLRBRep_PolyAlgoPy::Type,hlrfeatModule,"PolyAlgo");
     Base::Interpreter().addType(&Part::PolyHLRToShapePy::Type,hlrfeatModule,"PolyHLRToShape");
+    // FISSION180: tells a script that views may be computed side by side (core-patches.md #84)
+    PyModule_AddObjectRef(hlrfeatModule, "SideBySide", Py_True);
 
     // Geom2d package
     PyObject* geom2dModule(module.getAttr("Geom2d").ptr());

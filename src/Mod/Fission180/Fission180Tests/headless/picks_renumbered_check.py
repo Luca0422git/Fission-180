@@ -347,6 +347,7 @@ def in_pieces(what, compute, radius=3.0):
     from fission180 import picks
 
     doc = App.newDocument("PicksRenumbered")
+    doc.UndoMode = 1
     try:
         body = doc.addObject("PartDesign::Body", "Body")
 
@@ -384,13 +385,15 @@ def in_pieces(what, compute, radius=3.0):
         before = names()
         block.Corners = [V(0, 5, 0), V(5, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)]
         fillet.Radius = radius
-        compute(doc)
+        doc = compute(doc) or doc  # (it may be the one read from its file again)
+        block, boss, chamfer, fillet, binder = map(doc.getObject, ("Block", "Pad", "Chamfer", "Fillet", "Binder"))
         after = names()
         broken = [o.Name for o in doc.Objects if "Invalid" in o.State]
         _print(broken == ([] if radius < 10 else ["Fillet"]), "%s: what breaks" % what, broken)
-        for on, name, place, which in ((boss, after[0], V(22.5, 30, 10), "the chamfer"),
+        wide = block.Corners[-1].y
+        for on, name, place, which in ((boss, after[0], V(22.5, wide, 10), "the chamfer"),
                                        (chamfer, after[1], V(45, 0, 5), "the fillet"),
-                                       (boss, after[2], V(45, 15, 5), "the reference")):  # fmt: skip
+                                       (boss, after[2], V(45, wide / 2, 5), "the reference")):  # fmt: skip
             at = _middle(on, name.lstrip("?"))
             _print((at - place).Length < 1e-6, "%s: %s stays where it was" % (what, which), (before, after, at))
         for obj, name in ((chamfer, after[0]), (fillet, after[1]), (binder, after[2])):
@@ -399,6 +402,10 @@ def in_pieces(what, compute, radius=3.0):
         return sum(a != b for a, b in zip(before, after))
     finally:
         App.closeDocument(doc.Name)
+
+
+def in_one_go(doc):
+    doc.recompute()
 
 
 def one_step_each(doc):
@@ -423,9 +430,111 @@ def one_step_each(doc):
                 count += 1
         doc.recompute()
     _print(count > 4, "it was computed in pieces", count)
+    _nothing_noted("after the last piece")
+
+
+def _nothing_noted(when):
+    from fission180 import picks
+
     keeper = picks._keeper["observer"]
     left = [keeper._numbered, keeper._renamed, keeper._before, keeper._were_lost, keeper._pending, keeper._whole]
-    _print(not any(left) and not picks._ONE, "nothing noted is left after the last piece", left)
+    left += [keeper._stopped.waiting, picks._ONE]
+    _print(not any(left), "nothing noted is left %s" % when, left)
+
+
+def stopped(then, after="Pocket", whole=False):
+    """A person stops it (in_pieces.py) when the step `after` is computed: from the pocket on no step without element
+    names waits, which would tell the ones on it by itself. then(doc) does what he does next. All that waited is
+    computed at the end, in the design `then` returns if it does. `whole`: it was already, by `then`."""
+
+    def compute(doc):
+        from fission180 import in_pieces as pieces
+        from fission180 import in_pieces_ui, picks
+
+        kept = pieces.FIRST, pieces.PIECE_S
+        pieces.FIRST, pieces.PIECE_S = 1, 0.0
+        try:
+            names = pieces.waiting(doc)
+            with pieces.run(), picks.one_recompute(doc):
+                gone = pieces.ahead(doc, names, lambda done, _total: done <= names.index(after))
+                pieces.stop(doc)
+        finally:
+            pieces.FIRST, pieces.PIECE_S = kept
+        in_pieces_ui._after_stop(doc, False)  # (as in the window: it watches for Undo from then on)
+        left = pieces.waiting(doc)
+        _print(gone is False and pieces.stopped(doc) and after not in left and "Fillet" in left, "stopped", left)
+        doc = then(doc) or doc
+        _print("Fillet" in pieces.waiting(doc) or whole, "the later steps still wait", pieces.waiting(doc))
+        doc.recompute()
+        _nothing_noted("when all is built")
+        return doc
+
+    return compute
+
+
+def _block_again(doc):
+    """The block a little wider: as many faces and edges as a moment ago, not as many as the steps know of."""
+    doc.getObject("Block").Corners = [V(0, 5, 0), V(5, 0, 0), V(45, 0, 0), V(45, 33, 0), V(0, 33, 0)]
+
+
+def _nothing(_doc):
+    pass
+
+
+def _saved_and_opened(doc):
+    """...another day."""
+    import os
+    import tempfile
+
+    path = os.path.join(tempfile.mkdtemp(), "PicksRenumbered.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    return App.openDocument(path)
+
+
+def _built_and_saved(doc):
+    """What is in a file from then on is not that a step waits."""
+    from fission180 import picks
+
+    doc = _saved_and_opened(doc)
+    key = picks._keeper["observer"]._stopped.KEY
+    _print(key in doc.Meta, "what the waiting steps need is in the file", dict(doc.Meta))
+    doc.recompute()
+    doc.save()
+    _print(key not in doc.Meta, "it goes with the first save after they are built", dict(doc.Meta))
+    return doc
+
+
+class Closed(Exception):
+    pass
+
+
+def _closed(_doc):
+    raise Closed  # (in_pieces() closes the design)
+
+
+def _preview_given_up(doc):
+    """A dialog whose preview built all, and Cancel."""
+    doc.openTransaction("Longer")
+    doc.getObject("Pad").Length = 18
+    doc.recompute()
+    doc.abortTransaction()
+
+
+def _built_and_undone(doc):
+    """The next change builds all, and is taken back: the steps wait once more, on a block they do not know."""
+    doc.openTransaction("Longer")
+    doc.getObject("Pad").Length = 18
+    doc.recompute()
+    doc.commitTransaction()
+    doc.undo()
+
+
+def _all_undone(doc):
+    """...and what comes after it is another change, of a design that was built."""
+    _built_and_undone(doc)
+    doc.redo()
+    _print(not doc.getObject("Pad").Shape.isNull() and doc.getObject("Pad").Length.Value == 18, "redone", "")
 
 
 def main():
@@ -439,16 +548,32 @@ def main():
         _print(False, "thread end: ran", repr(exc))
 
     for what, compute, radius in (
-        ("in one go", lambda doc: doc.recompute(), 3.0),
-        ("in one go, the fillet fails", lambda doc: doc.recompute(), 40.0),
+        ("in one go", in_one_go, 3.0),
+        ("in one go, the fillet fails", in_one_go, 40.0),
         ("in pieces", one_step_each, 3.0),
         ("in pieces, the fillet fails", one_step_each, 40.0),
+        ("stopped, built later", stopped(_nothing), 3.0),
+        ("stopped after the boss, built later", stopped(_nothing, "Pad"), 3.0),
+        ("stopped, built later, the fillet fails", stopped(_nothing), 40.0),
+        ("stopped, the block changed again", stopped(_block_again), 3.0),
+        ("stopped, a dialog cancelled", stopped(_preview_given_up), 3.0),
+        ("stopped, built, Undo", stopped(_built_and_undone), 3.0),
+        ("stopped, built, Undo, Redo", stopped(_all_undone, whole=True), 3.0),
+        ("stopped, saved, opened", stopped(_saved_and_opened), 3.0),
+        ("stopped, saved, opened, built, saved", stopped(_built_and_saved, whole=True), 3.0),
     ):
         try:
             moved = in_pieces(what, compute, radius)
             _print(moved >= 2, "%s: the edit does number the picked elements anew" % what, moved)
         except Exception as exc:
             _print(False, "%s: ran" % what, repr(exc))
+
+    try:
+        in_pieces("stopped and closed", stopped(_closed))
+    except Closed:
+        _nothing_noted("when the design is closed")
+        at = picks._keeper["observer"]._stopped._at
+        _print("PicksRenumbered" not in at, "nor how it was at the Stop", list(at))
 
     def off(name):
         return lambda doc: timeline_ops.suppress(doc, [name])
