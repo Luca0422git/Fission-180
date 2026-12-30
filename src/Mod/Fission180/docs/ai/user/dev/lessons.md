@@ -1689,3 +1689,8 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   Undo or a cancelled dialog. (`picks.install()`, `doc_epoch.install()`, `undo_fast.install()`.)
 - **To see a check red without a cure, run it with the old files from git** (`git show HEAD:...` into a copy of the module), not with the ones in the
   working tree: those had the cure already, and "green without it as well" was wrong.
+- **Speed ideas for MODIFY in a big design, not begun (2026-12-30).** The dialogs that compute their first preview before they are shown (Align, Move,
+  Press Pull, Remove, Replace Face, Silhouette Split, Pattern, Rib, Pipe): `rest_in_turns.py` is the way, `combine_ui._in_turns` a short example. A
+  steep draft of a free-form wall takes seconds, and so does a rare fillet or chamfer beside a free-form face, some without an end: those need a limit in
+  the kernel. The search for the largest value of Fillet and Chamfer, and Shell's first try. `live_shapes.py` makes triangles of its own in three
+  places. PLASTIC, Direct Edit of meshes, the flat pattern and Design Advice were not measured one by one.
