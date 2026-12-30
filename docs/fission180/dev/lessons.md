@@ -1695,3 +1695,5 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   Idea: when the program has been idle for a while.
 - **A section along a bent line (`DrawComplexSection`) has a size only once it was worked out**, and until then every drawing of its base view fails
   ("Complex section failed to create circular arc to close profile"). Whoever changes the order in which views are drawn asks for these first.
+- **Ideas for a very big design, seen in passing and not measured** (2026-12-30): the recovery copy can begin right after a dialog was closed, and holds
+  the window then; `form_ui.sync` refreshes the browser and the timeline at once, where the others wait for the next turn of the event loop.
