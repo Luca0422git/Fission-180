@@ -20,7 +20,8 @@ releases published under the old name (their tags are `sciforge-v...`).
   when you show them.
 - **Moving the mouse** over a very big design costs about half the work it did.
 - **Turning a design with many hidden steps** costs less: what is hidden is no longer walked through for every picture.
-- **Paste New** of a big component is about three times as fast: its steps are no longer computed again.
+- **Paste New** of a big component is about three times as fast: its steps are no longer computed again,
+  also in a component with extrudes made from faces.
 - **Sketches with hundreds of lines** are solved up to five times as fast.
 - **Drawings:** a sheet with many edges is laid out and drawn sooner. Lines added by a command or a program are drawn alone, not the whole
   view again for each.
