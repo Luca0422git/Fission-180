@@ -1693,4 +1693,5 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   Press Pull, Remove, Replace Face, Silhouette Split, Pattern, Rib, Pipe): `rest_in_turns.py` is the way, `combine_ui._in_turns` a short example. A
   steep draft of a free-form wall takes seconds, and so does a rare fillet or chamfer beside a free-form face, some without an end: those need a limit in
   the kernel. The search for the largest value of Fillet and Chamfer, and Shell's first try. `live_shapes.py` makes triangles of its own in three
-  places. PLASTIC, Direct Edit of meshes, the flat pattern and Design Advice were not measured one by one.
+  places. PLASTIC, Direct Edit of meshes, the flat pattern and Design Advice were not measured one by one. In `extrude.py` the `isValid` after
+  `refined()` could be left out where `merge_faces.untouched(shape)` says that nothing was merged.

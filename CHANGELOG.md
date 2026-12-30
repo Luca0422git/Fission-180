@@ -36,7 +36,7 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Mirror in a big sketch** finishes sooner.
 - **Automatic Views and every drawing view** of a design with springs, hoses or bent rods are drawn several times quicker.
 - **In VR, the first sketch** opens a little faster.
-- **Combine:** the window stays alive for much of the time while the preview of large bodies is worked out.
+- **Combine:** you can go on using the window while the preview is worked out, and an OK that takes long shows how far it is, with a Stop.
 - **Typing a number in Hole, Extrude, Revolve, Sweep or Loft** no longer makes the window stand still while everything built on it is computed: you can
   turn the view and go on typing. OK no longer cuts a body a second time, and pressed right after a number in a big design it shows how far it is, with
   a Stop.
@@ -79,6 +79,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Moving a part** no longer changes the steps made before the move: a cut through two parts, a Hole, a Combine or a Loft to another part's sketch keeps
   its shape. The step's dialog says when a part was moved since, with the button **Use where it stands now**. Before, the hole could be gone, or somewhere
   else, at the next compute. Where a design you saved before had this already, Fission cannot know where the part stood.
+- **A draft by a plane or face of another part** keeps its shape too when that part is moved later, and says so with the same button. By an origin plane
+  of another part it no longer shows FreeCAD's message about links that go out of the allowed scope.
 - **A step that comes out different from how it was saved,** though nothing it is made from has changed, is yellow and says why.
 - **A component copied into another design** (Copy and Paste, Save Copy As) keeps the cuts, holes and Combines made with parts that stay behind.
 - **The dialog of a Box, Cylinder, Coil or Gear** drawn on another part's face no longer moves it to that face again after the part was moved.
