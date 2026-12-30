@@ -25,9 +25,9 @@ from Fission180Tests.gui import sketch_input as si
 V = App.Vector
 s = {}
 KINDS = ("App", "Assembly", "Image", "Mesh", "Part", "PartDesign", "Sketcher", "Spreadsheet", "Surface", "TechDraw")
-# (FreeCAD cannot make these itself: a view they name does not exist, or an error is all they are for)
-NOT_MADE = ("App::FeatureTestRemoval", "Part::FeatureGeometrySet", "TechDraw::DrawTemplatePython",
-            "TechDraw::DrawViewCollection")  # fmt: skip
+# (a view these name does not exist in FreeCAD; and what is there for FreeCAD's own tests: some report an error)
+NOT_MADE = ("Part::FeatureGeometrySet", "TechDraw::DrawTemplatePython", "TechDraw::DrawViewCollection")
+TESTS = "App::FeatureTest"
 # menu, entry, what is picked before it opens, the kind of the step it makes
 DIALOGS = (
     ("MODIFY", "Fillet", ["edge"], "PartDesign::Fillet"),
@@ -124,7 +124,7 @@ def every_kind(watched):
         still_saved.opens(doc)  # (as each dialog does)
         h.check("a dialog that opens on a saved design is watched", still_saved.watching())
     for kind in sorted(doc.supportedTypes()):
-        if kind.split("::")[0] in KINDS and kind not in NOT_MADE:
+        if kind.split("::")[0] in KINDS and kind not in NOT_MADE and not kind.startswith(TESTS):
             try:
                 found[kind] = look(doc.addObject(kind, "One"))
             except Exception as exc:  # (some are made by others only)
