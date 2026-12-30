@@ -386,11 +386,11 @@ def _place(numbers):
     return App.Placement(App.Matrix(*numbers))
 
 
-def remember(step, prop, pieces, body):
+def remember(step, prop, pieces, body, **more):
     """Which piece goes to which body (order): where each lies in the design, and where the split body stood then."""
     place = body.getGlobalPlacement() if body is not None else App.Placement()
     centers = [list(p.CenterOfMass) for p in pieces]
-    bodies.save_meta(step, prop, {"v": 1, "centers": centers, "at": list(place.toMatrix().A)})
+    bodies.save_meta(step, prop, {"v": 1, "centers": centers, "at": list(place.toMatrix().A), **more})
 
 
 def in_order(step, prop, pieces, body):
@@ -457,10 +457,8 @@ class SplitFeature:
         if base is None or base.Shape.isNull() or base.Shape.countElement("Face") == 0:
             raise SplitError("There is no body before this step to split.")
         refs = feature_tools(obj)
-        if not refs:
-            raise SplitError(
-                "Its splitting tool is gone (deleted?). Edit the Split Body and pick a tool."
-            )
+        if tools_missing(obj):
+            raise SplitError(tool_gone(refs))
         shape = bodies.global_shape(base)
         tools = [tool_shape(ref, bool(obj.Extend), shape) for ref in refs]
         pieces, untouched = split_parts(shape, tools)
@@ -504,6 +502,8 @@ class SplitPiece:
         if made_bodies.off_of(obj):
             obj.Shape = Part.Shape()  # (the split is suppressed: there is no such piece)
             return
+        if "Invalid" in split.State and not obj.Shape.isNull():
+            return  # (in error the split keeps its pieces: each where it is in its body, moved since or not)
         others = _pieces_in(split.OtherPieces)
         if obj.Index - 1 >= len(others):
             return  # fewer pieces now: keeps its last shape (the dialog says so)
@@ -609,6 +609,24 @@ def not_in_two(extend):
     )
 
 
+def tools_missing(step):
+    """True when something `step` splits with was deleted."""
+    return len(feature_tools(step)) < (bodies.load_meta(step, META).get("tools") or 1)
+
+
+def tool_gone(others):
+    """Why a split does not go on when what it was split with was deleted. `others`: the tools it still has."""
+    if not others:
+        return (
+            "What it was split with is gone (deleted?): the pieces stay as they were. Edit the Split Body and pick a "
+            "splitting tool."
+        )
+    return (
+        "One of its splitting tools is gone (deleted?): the pieces stay as they were. Edit the Split Body: pick that "
+        "one again, or press OK to split without it."
+    )
+
+
 def preview_pieces(options, feature=None):
     """The pieces the split makes now, in order (design coordinates)."""
     options = with_defaults(options)
@@ -678,7 +696,7 @@ def build(options, feature=None, name="SplitBody"):
         feature.MoreTools = [(obj, [sub]) for obj, sub in more]
     if bool(feature.Extend) != bool(options["extend"]):
         feature.Extend = bool(options["extend"])
-    remember(feature, META, pieces, body)
+    remember(feature, META, pieces, body, tools=len(links))
     _sync_bodies(feature, len(pieces) - 1)
     return feature
 

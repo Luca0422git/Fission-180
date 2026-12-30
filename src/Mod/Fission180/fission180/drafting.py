@@ -45,7 +45,8 @@ drafted by OpenCASCADE, the slabs joined again), and the step is a DraftFeature
 (needs_own_feature asks _native_breaks). Where that does not help either (two bores that touch
 in a line, drafted apart: a new wall between them), the room around the faces is put together
 anew (_anew: draft_cells.py). Sometimes it does not give up but hands over a solid that counts as
-valid, with a hole that a huge tolerance hides and a wrong volume: blown() finds these.
+valid, with a hole that a huge tolerance hides and a wrong volume (blown() finds these), or with two
+walls that have met and run through each other (crosses()); the other ways join what meets.
 
 FreeCAD's Draft is silent about some failures (a face it cannot tilt is just skipped,
 with a message in the Report view only), so check() refuses such faces first and
@@ -811,7 +812,7 @@ def _failed_state(obj):
 
 def _broken(obj):
     """True when FreeCAD's Draft step `obj` failed, or gave a broken solid (not valid, a round
-    face through its point, or blown) without saying so."""
+    face through its point, blown, or walls that run through each other) without saying so."""
     if _failed_state(obj):
         return True
     from . import shape_checks
@@ -823,7 +824,13 @@ def _broken(obj):
         if not shape_checks.is_valid(shape) or past_point(shape) is not None:
             return True
         base = getattr(obj, "BaseFeature", None)
-        return base is not None and blown(shape, base.Shape)
+        if base is None:
+            return False
+        if blown(shape, base.Shape):
+            return True
+        _base, plane_ref, _names, options, _formula = read(obj)
+        spec = build_spec(plane_ref, options, base)
+        return crosses(shape, spec["pull"], spec["angle"])
     except Exception:
         return False
 
@@ -1054,6 +1061,24 @@ def blown(out, shape):
         return out.getTolerance(1) > max(BLOWN, 10.0 * shape.getTolerance(1))
     except Exception:
         return False
+
+
+def crosses(out, pull, angle):
+    """True when two faces of `out`, OpenCASCADE's draft by `angle` along `pull`, run through each other
+    (draft_cells.crossing). Kept for the last shapes asked: mend() asks after every recompute."""
+    from . import draft_cells
+
+    key = (shape_key(out), _vec_key(_unit(pull)), round(float(angle), 9))
+    for k, kept, answer in _CROSSED:
+        if k == key and kept.isSame(out):
+            return answer
+    answer = draft_cells.crossing(out, pull, angle) is not None
+    _CROSSED.append((key, out, answer))
+    del _CROSSED[:-8]
+    return answer
+
+
+_CROSSED = []  # [(key, shape, answer)], newest last
 
 
 def past_point(shape):
@@ -1768,7 +1793,7 @@ def _by_halves(shape, faces, spec, pull):
         raise DraftError("Pick the faces to draft.")
     yield
     try:
-        joined = done[0].fuse(done[1:]) if len(done) > 1 else done[0]
+        joined = _together(done)
     except Exception as exc:
         raise DraftError("The drafted sides could not be joined: %s" % exc)
     try:
@@ -2193,7 +2218,7 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
         else:
             done.append(_occ_direct(slab, slab_names, hinge, pull, angle, keep=False))
     yield
-    joined = done[0].fuse(done[1:])
+    joined = _together(done, only_met=True)
     yield
     try:
         refined = merge_faces.refined(joined)  # each drafted face in one piece again
@@ -2210,6 +2235,29 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
     if make is not None and not _holds(out, done):
         raise DraftError("A slab was lost while the slabs were joined.")
     return _closed_checked(out)  # (pieces ending at a point, joined through it)
+
+
+def _together(parts, only_met=False):
+    """The `parts` of a solid as one again. They only touch, or share what two walls have both grown into: together they
+    hold as much as each for itself, or less, never more.
+    Two of one round wall can lie on the same surface a full turn apart, where OpenCASCADE's join loses a piece
+    (half a rod joined to its other half: a third of the rod; a slot whose walls meet: all they share, 2026-12-30). So when
+    the join holds less, copies are joined too, each with a surface of its own, and taken when they hold more. Only
+    then, so that every other join gives the faces it always gave.
+    `only_met`: refused where the parts share nothing and the join lost some all the same. draft_cells makes such a
+    draft with its cones in one piece; here they would stay in two, and later steps would find other faces."""
+    if len(parts) == 1:
+        return parts[0]
+    joined = parts[0].fuse(parts[1:])
+    whole = sum(part.Volume for part in parts)
+    if joined.Volume < whole * (1 - 1e-6):
+        copies = [part.copy() for part in parts]
+        again = copies[0].fuse(copies[1:])
+        if joined.Volume + 1e-6 * whole < again.Volume <= whole * (1 + 1e-6):
+            if only_met and again.Volume > whole * (1 - 1e-6):
+                raise DraftError("A slab was lost while the slabs were joined.")
+            return again
+    return joined
 
 
 def _holds(out, parts):
@@ -2328,6 +2376,8 @@ def _occ_build(shape, names, hinge, pull, angle):
     words = runaway(shape, out, names, hinge, pull, angle, change)
     if words:
         raise DraftError(words)
+    if crosses(out, pull, angle):  # (after runaway: faces turned far cross too, and it says why)
+        raise DraftError(friendly(""))  # (the other ways join what meets)
     return _closed_checked(out)  # (an hourglass is valid for OpenCASCADE)
 
 
@@ -2419,6 +2469,7 @@ def forget():
     del _VOLUMES[:]
     del _DIRECT[:]
     del _RISKY[:]
+    del _CROSSED[:]
     del _CORNERS[:]
     del _RIMS[:]
     from . import draft_walls

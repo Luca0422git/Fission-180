@@ -1574,6 +1574,18 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   tolerance of 30 mm, or of 1e154): valid, a volume that looks likely, and every boolean with them wrong. Look at `shape.getTolerance(1)` beside
   `isValid()` (`drafting.blown`, `fillet_robust.blown`); it takes no time. Two ways that agree are no proof either when they share the step that
   goes wrong: judge by a part put together from cones and blocks (`draft_cells_check.py`, 2026-12-30).
+- **A join of two pieces of one round part can be wrong without a word** (plain FreeCAD 1.1.4 too): both lie on one and the same cylinder
+  surface, and where they meet the round face of one ends a full turn from where the other's begins. Half a rod joined to its other half gave
+  a third of the rod, half a torus with the other half nothing at all, and that counted as valid. `removeSplitter` makes such pairs (core patch 81 cures that), but `copy(False)` of two halves cut through the
+  rod's seam is enough, with patch 81 as well: the surface stays shared, the edges do not. `shape.copy()` of the pieces cures it. Check:
+  volume(fuse) + volume(common) is the sum of both.
+- **`isValid()` does not see two faces of a solid that run through each other** when they have no corner in common; the volume then counts what
+  they share twice (two bosses drafted until they meet: `draft_cells.crossing`). A step that moves faces has to ask whether they met.
+- **A new rule in code that puts parts together: compare all made-up parts with the code before it, not only the checks written for the rule.**
+  A rule for walls that meet passed its 50 checks, the scenarios and the golden models, and refused about 40 of 1500 drafts that had been right
+  (one more never ended): each of its own checks had upright neighbours only. The full comparison found one more gap after
+  that was cured. Look for the guilty line by switching the changes off one at a time: two guesses made from reading the code were both
+  wrong (2026-12-30).
 - **A cut of two equal solids that were built one after the other can give the whole solid** instead of nothing. Before a comparison counts as
   "different", compare again with `other.copy()`.
 - **An undo step that is open belongs to the whole program, and a design that comes to the front joins it with its first change.** Render opens a hidden
