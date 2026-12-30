@@ -159,6 +159,21 @@ def watched(steps):
     return wrapped
 
 
+def check_button():
+    """The floating green check while it shows, or None. It looks a few times a second whether it is wanted: here it
+    looks now, or a step right after Esc would see it as it was before."""
+    from fission180 import sketch_check, sketch_mode
+
+    session = sketch_mode.current()
+    check = session.check if session is not None else None
+    if check is not None and check.timer is not None and check.timer.isActive():
+        check.update()
+    for button in h.gl_widget().findChildren(QtWidgets.QAbstractButton, sketch_check.NAME):
+        if button.isVisible():
+            return button
+    return None
+
+
 def palette():
     from fission180 import sketch_mode
 
