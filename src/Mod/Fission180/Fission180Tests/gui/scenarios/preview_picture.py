@@ -311,7 +311,7 @@ def fussy(name, of, faces):
 
 
 def states():
-    """What is in error, and the size of every shape there is."""
+    """What is in error, and the size of every shape there is. (A step in error keeps the last one it had.)"""
     red = [obj.Name for obj in doc().Objects if not obj.isValid()]
     shapes = {obj.Name: obj.Shape for obj in doc().Objects if getattr(obj, "Shape", None) is not None}
     return red, {name: (len(x.Faces), round(x.Area, 4)) for name, x in shapes.items() if not x.isNull() and x.Faces}
@@ -319,9 +319,12 @@ def states():
 
 def in_one():
     """states() after one recompute of everything."""
+    from fission180 import preview
+
     for obj in doc().Objects:
         obj.touch()
-    doc().recompute()
+    with preview.quiet():  # (what fails is said in the Report view)
+        doc().recompute()
     return states()
 
 
@@ -349,8 +352,9 @@ def f_well():
 
 def f_made():
     h.check("F: OK closes the dialog", panel() is None and is_now() == (7, 7, 8), is_now())
-    made = states()
-    h.check("F: red, as in the preview", made == s["red"], (made, s["red"]))
+    made, before = states(), s["red"]
+    differ = [n for n in set(made[1]) | set(before[1]) if n[:5] != "Fussy" and made[1].get(n) != before[1].get(n)]
+    h.check("F: red, as in the preview", made[0] == before[0] and not differ, (made[0], before[0], differ))
     nothing_held("F made")
     one = in_one()
     h.check("F: as one recompute makes it", one == made, (one, made))
