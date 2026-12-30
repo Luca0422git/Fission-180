@@ -26,7 +26,7 @@ that fails never sends "save finished": a timer queued at its start brings the n
 
 import contextlib
 
-from . import log, neon_view_core as core, warn
+from . import in_pieces, log, neon_view_core as core, warn
 
 EDGE_NODE = core.EDGE_NODE
 EDGE_BIND = core.EDGE_BIND
@@ -537,7 +537,7 @@ class _Observer:
 
     def slotRecomputedDocument(self, doc):
         try:
-            if _state["on"]:
+            if _state["on"] and not in_pieces.unfinished(doc):
                 apply_document(doc)
         except Exception as exc:
             warn("Neon Lights: %s" % exc)

@@ -517,13 +517,15 @@ def _stopped(tool, args, stop, call, undo_before):
         try:
             active = App.getActiveTransaction()
             if active:
+                if App.ActiveDocument is not None:
+                    _joints_first(App.ActiveDocument)
                 App.closeActiveTransaction(True)  # (taken back: nothing half-made stays)
         except Exception as exc:
             warn("AI: a stopped call's undo step: %s" % exc)
         try:
             doc = App.ActiveDocument
             if doc is not None:
-                doc.recompute()
+                _right_again(doc)
                 if undo_before is not None and undo_before[0] == doc.Name:
                     kept = progress.added_steps(list(doc.UndoNames), undo_before[1])
                 if progress.for_undo(stop.reason) and kept:  # (Undo takes the whole call back)
@@ -714,10 +716,26 @@ def _refusal(exc):
 
 def _take_back(doc):
     """The call's open undo step is thrown away."""
+    _joints_first(doc)
+    doc.abortTransaction()
+
+
+def _joints_first(doc):
     from .. import joints
 
     joints.before_taken_back(doc)
-    doc.abortTransaction()
+
+
+def _right_again(doc):
+    """The design is right after a change was taken back: every shape is back as it was (undo_fast), or it is computed
+    again. (A refused edit of an early step computed all the steps after it once more, 2026-12-30.)"""
+    from .. import undo_fast
+
+    try:
+        if not undo_fast.after_cancel(doc):
+            doc.recompute()
+    except Exception as exc:
+        warn("AI: the design after a change was taken back: %s" % exc)
 
 
 def _close_left_transaction(title, failed):
@@ -899,10 +917,7 @@ class Context:
             _take_back(doc)
             _close_left_transaction(title, True)  # (else the recompute below lands in it)
             transactions.follow_again(doc)
-            try:
-                doc.recompute()
-            except Exception:
-                pass
+            _right_again(doc)
             raise
         self.host.after_change(doc)
         log(title)
@@ -1078,9 +1093,9 @@ class Context:
             _close_left_transaction(self.title, True)
             try:
                 parameters._put_back_sketches(doc, shots)
-                doc.recompute()
             except Exception:
                 pass
+            _right_again(doc)
             builder.objects.pop(step_id, None)
             if _alive(body):
                 builder.body = body
