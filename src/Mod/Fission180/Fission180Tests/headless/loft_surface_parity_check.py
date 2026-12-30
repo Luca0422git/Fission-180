@@ -902,8 +902,10 @@ def patch_saved_beside_its_rail():
     0.3 mm beside a rail from corner to corner, stitched to a solid with a fillet and a shell on it.
     Opened and computed again it stays as it is (a 1 mm wall does not stand the bend of the closer
     lid at the corners: the shell came out broken); its lid's dialog brings it closer."""
-    from fission180 import bodies, surface
+    from fission180 import bodies, shell_rescue, surface, timeline_ops
+    from fission180 import configurations as conf
 
+    shell_rescue.watch()  # (as in the program)
     d = Design("RailSaved")
     square = [[14, 0], [0, 14], [-14, 0], [0, -14], [14, 0]]
     d("sf_curves", id="low", plane="XY", curves=[{"polyline": square}])
@@ -953,12 +955,30 @@ def patch_saved_beside_its_rail():
     same(last, "computed again")
     note = getattr(step, surface.WARNING, "")
     _print("0.3" in note and "press OK" in note, "and it says so: %s" % note)
+    conf.create(doc)
+    (thin,) = conf.add_rows(doc)
+    size = conf.aspect_for(doc, "model", doc.getObject("hollow"), "Value")
+    (column,) = conf.add_columns(doc, [size])
+    conf.set_cell(doc, thin, column, "0.5 mm")
+    first = conf.load(doc)["active"]
+    for row, wall in ((thin, 0.5), (first, 1.0)):
+        conf.activate(doc, row)
+        step.touch()
+        doc.recompute()
+        near(doc.getObject("hollow").Value.Value, wall, 1e-9, "saved beside its rail, a configuration's row: its wall")
+        near(step.Shape.Area, lid_was, 1e-5, "in it the same lid")
+        _print(surface.from_before(step), "and no other mark on it")
+    same(doc.getObject("hollow").Shape, "back in the first row")
     kind, refs, options = surface.read(step)  # (what its dialog does)
     step = surface.build(kind, refs, options, step)
     step.recompute()
     off = farthest(step.Shape, step.Refs2[0][0].Shape.Edges[0].discretize(81))
     _print(off < 0.01, "saved beside its rail, edited: %.4f mm off" % off)
     _print(not getattr(step, surface.WARNING, ""), "edited: nothing left to say")
+    doc.recompute()
+    hollow = doc.getObject("hollow")
+    kind, why = timeline_ops.problem(hollow)
+    _print(kind == "error" and not hollow.Shape.isValid(), "edited: the 1 mm shell does not stand it and says so: %s" % why)
     area = step.Shape.Area
     other = App.newDocument("RailCopy")
     other.copyObject([bodies.body_of(step)], True)
