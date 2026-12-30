@@ -35,6 +35,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **A large drawing sheet** follows the mouse and is painted more than twice as fast. Printing it or saving it as a PDF or SVG file no longer computes
   every view again: a PDF of four views with 1,300 holes took 13 seconds of work, now 2.
 - **Copies of a part** are no longer turned into triangles once more after each change.
+- **Generative Design and Shape Optimization** check a grown part about four times faster, with the same results, and the window no longer stands still
+  for half a minute meanwhile. Making the editable form of an outcome no longer stops the window either.
 - **While an AI app measures a big design** the window keeps answering and Stop works. Asking for the same section again is answered at once.
 - Buttons and menus are no longer checked again and again while a design is being computed.
 
