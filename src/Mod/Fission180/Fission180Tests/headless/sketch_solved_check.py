@@ -397,8 +397,55 @@ def section_7():
     _print(len(few[4]) == len(often[4]) and apart <= 1e-11, "7 every curve at the same place", apart)
 
 
+def _offset(name, remembered):
+    """(solves, writes of all curves, what the sketch is then) of OK of the Offset tool in a sketch of 104 lines."""
+    from fission180 import sketch_helpers, sketch_offset_tool, sketch_solved
+    from fission180.ai.actions.sketch_actions import _tool
+
+    doc = App.newDocument(name)
+    real, unseen = sketch_solved.solve, sketch_helpers.unseen
+    try:
+        sk = Counting(rectangles(doc, 26))
+        real(sk)
+        real(sk)  # (as after a step: the sketch is solved, and nothing changed since)
+        sk.solves = 0
+        tool = _tool(sketch_offset_tool.SketchOffset, sk, curves=[0, 1, 2, 3], _model=None, side=1)
+        tool._pending = (1.0, tool.results(1.0))
+        if not remembered:
+            sketch_solved.solve = lambda sketch: sketch.solve()
+            sketch_helpers.unseen = lambda curve: curve
+        writes, hide = [], sketch_helpers.hide
+
+        def watched(sketch, geos):
+            writes.append(any(sk.GeometryFacadeList[g].GeometryLayerId != sketch_helpers.HIDDEN_LAYER for g in geos))
+            hide(sketch, geos)
+
+        sketch_helpers.hide = watched
+        try:
+            tool.build(False)
+        finally:
+            sketch_helpers.hide = hide
+        sketch_solved.solve(sk)  # (the end of the step)
+        exact = [tuple(p) for g in sk.Geometry for p in (g.StartPoint, g.EndPoint)]
+        state = sk.DoF, list(sk.ConflictingConstraints), list(sk.RedundantConstraints), said(sk)
+        return sk.solves, sum(writes), sorted(sketch_helpers.hidden(sk)), state, exact
+    finally:
+        sketch_solved.solve, sketch_helpers.unseen = real, unseen
+        App.closeDocument(doc.Name)
+
+
+def section_8():
+    often, few = _offset("OffsetOften", False), _offset("OffsetFew", True)
+    _print(few[0] == 1 and few[0] < often[0], "8 an Offset is solved once", (few[0], often[0]))
+    _print(few[1] == 0 and often[1] == 1, "8 its helper lines are hidden from the start", (few[1], often[1]))
+    _print(len(few[2]) == 4 and few[2] == often[2], "8 the same helper lines", (few[2], often[2]))
+    _print(few[3] == often[3], "8 the same constraints and freedom", (few[3][:3], often[3][:3]))
+    apart = max((abs(a - b) for p, q in zip(few[4], often[4]) for a, b in zip(p, q)), default=0.0)
+    _print(len(few[4]) == len(often[4]) and apart <= 1e-11, "8 every curve at the same place", apart)
+
+
 def main():
-    for section in (section_1, section_3, section_4, section_5, section_6, section_7):
+    for section in (section_1, section_3, section_4, section_5, section_6, section_7, section_8):
         try:
             section()
         except Exception as exc:
