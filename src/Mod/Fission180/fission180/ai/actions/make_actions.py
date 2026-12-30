@@ -261,14 +261,15 @@ def _print_each(ctx, doc, chosen, fmt, path, level, unit):
 
 
 def _watertight(export, body, level):
-    """A mesh body: its triangles close (no open edge); a solid: its shells are closed, so
-    its triangles close too (without meshing it a second time: a part of 2,000 faces took 6 s
+    """Asked when the file is written. A mesh body: its triangles close (no open edge); a solid: its shells are closed and the
+    triangles that were written left no gap (without meshing it a second time: a part of 2,000 faces took 6 s
     more, and isValid another second)."""
     try:
         if export.is_mesh_body(body):
             return bool(body.Mesh.isSolid())
         shape = export.shape_of(body)
-        return bool(shape.Solids) and all(s.isClosed() for s in shape.Solids)
+        whole = (body.Document.Name, body.Name) not in export.GAPS
+        return whole and bool(shape.Solids) and all(s.isClosed() for s in shape.Solids)
     except Exception:
         return False
 

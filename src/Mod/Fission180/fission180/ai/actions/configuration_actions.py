@@ -457,6 +457,7 @@ def export_configurations(ctx, args):
         {
             "files": [{"file": p, "bytes": os.path.getsize(p)} for p in done["files"]],
             "not_done": [{"configuration": n, "reason": why} for n, why in done["failed"]],
+            **({"not_watertight": [{"configuration": n, "body": b, "where": w} for n, b, w in done["gaps"]]} if done["gaps"] else {}),
         }
     )
 

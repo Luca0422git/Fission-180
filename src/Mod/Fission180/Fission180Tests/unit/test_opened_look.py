@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 from fission180 import opened_look
 
@@ -33,6 +34,22 @@ class SavedWithoutWindow(unittest.TestCase):
     def test_saved_with_a_window(self):
         path = self._design(["Document.xml", "GuiDocument.xml"])
         self.assertFalse(opened_look.saved_without_window(path))
+
+    def test_a_design_saved_with_a_window_is_not_unpacked(self):
+        # (Python's zipfile made an object of each of the thousands of files in a big one, at each opening)
+        path = self._design(["Document.xml", "GuiDocument.xml"] + ["Shape%d.brp" % i for i in range(20)])
+        with mock.patch.object(zipfile, "ZipFile", side_effect=AssertionError("unpacked")):
+            self.assertFalse(opened_look.saved_without_window(path))
+        with open(path, "rb") as file:
+            whole = file.read()
+        cut = os.path.join(self.folder, "cut.FCStd")
+        with open(cut, "wb") as file:
+            file.write(whole[:-30])
+        self.assertEqual(opened_look._directory(cut), b"")
+        self.assertFalse(opened_look.saved_without_window(cut))
+        with zipfile.ZipFile(path, "a") as archive:
+            archive.comment = b"with some words after it"
+        self.assertIn(b"GuiDocument.xml", opened_look._directory(path))
 
     def test_not_a_design(self):
         plain = os.path.join(self.folder, "notes.txt")

@@ -44,7 +44,8 @@ def export_configurations(
     progress=None,
 ):
     """Write each configuration of `row_ids` to `folder`. Returns {"files": [path],
-    "failed": [(name, reason)]}: one that cannot be made does not stop the others.
+    "failed": [(name, reason)], "gaps": [(name, body, where)]}: one that cannot be made does not stop the others;
+    gaps: bodies whose triangles are not closed in the file of that configuration (export.GAPS).
     `progress(done, count, name)`, asked every TELL_EVERY seconds, may return False to stop."""
     if not row_ids:
         raise conf.Error("Tick at least one configuration to export.")
@@ -55,7 +56,7 @@ def export_configurations(
         os.makedirs(folder, exist_ok=True)
     except OSError as exc:
         raise conf.Error("The folder %s cannot be used: %s" % (folder, exc.strerror or exc))
-    files, failed = [], []
+    files, failed, gaps = [], [], []
     variants, told = None, None
     try:
         for i, (row_id, name, path) in enumerate(todo):
@@ -71,13 +72,25 @@ def export_configurations(
                     variants = conf.Variants(doc=doc)
                     variants.__enter__()
                 variants.use(row_id)
-                files += _write(variants.doc, path, fmt, level, surface, normal, unit)
+                written, open_ones = _write(variants.doc, path, fmt, level, surface, normal, unit)
+                files += written
+                gaps += [(name, body, where) for body, where in open_ones]
             except Exception as exc:
                 failed.append((name, str(exc) or exc.__class__.__name__))
     finally:
         _closed(variants)
     log("configurations: %d exported to %s, %d not" % (len(files), folder, len(failed)))
-    return {"files": files, "failed": failed}
+    return {"files": files, "failed": failed, "gaps": gaps}
+
+
+def gaps_said(gaps):
+    """The sentence for the message at the end, "" when everything is closed."""
+    if not gaps:
+        return ""
+    told = ["%s: %s" % (name, " ".join(part for part in (body, where) if part)) for name, body, where in gaps]
+    return " Small gaps in the triangles (%s): a slicer may complain, a finer refinement may close them." % "; ".join(
+        told[:3] + (["%d more" % (len(told) - 3)] if len(told) > 3 else [])
+    )
 
 
 def _closed(variants):
@@ -92,6 +105,7 @@ def _write(doc, path, fmt, level, surface, normal, unit):
     if not found:
         raise conf.Error("nothing is shown in it.")
     if export.format_entry(fmt)[2] == "step":
-        return [export.export_step(found, path)]
+        return [export.export_step(found, path)], []
     written = export.export_mesh_files(doc, found, fmt, path, level, surface, normal, unit)
-    return [file_path for file_path, _triangles in written]
+    gaps = [(b.Label, export.GAPS[(doc.Name, b.Name)]) for b in found if (doc.Name, b.Name) in export.GAPS]
+    return [file_path for file_path, _triangles in written], gaps
