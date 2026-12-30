@@ -210,20 +210,22 @@ def room(study, body, step):
     """The solids the lattice is in (the body without its skin), in design coordinates."""
     shape, skin = _shape(study, body), skin_of(step)
     key = _key(body, shape, skin)
-    if key not in _KEPT:
+    made = _KEPT.get(key, False)  # (a design may be closed meanwhile, which empties it: let_go)
+    if made is False:
         if len(_KEPT) >= 16:
             _KEPT.pop(next(iter(_KEPT)))
         try:
-            _KEPT[key] = [s for solid in shape.Solids for s in _without_skin(solid, skin)]
+            made = [s for solid in shape.Solids for s in _without_skin(solid, skin)]
         except Exception as exc:
             log("simulation: the inside of %s: %s" % (body.Label, exc))
-            _KEPT[key] = None
-    if _KEPT[key] is None:
+            made = None
+        _KEPT[key] = made
+    if made is None:
         raise SimulationError(
             "%s: the study cannot tell its skin from its inside. That comes from places thinner than "
             "two skins, or from faces that cannot be moved inward. A thinner skin may do it." % step.Label
         )
-    return _KEPT[key]
+    return made
 
 
 def cells_across(study, body, step):

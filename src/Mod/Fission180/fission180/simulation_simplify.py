@@ -245,11 +245,12 @@ def _local(body, names):
         tuple(round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)),
         tuple(sorted(names)),
     )
-    if at not in _KEPT:
+    made = _KEPT.get(at)  # (a design may be closed meanwhile, which empties it: let_go)
+    if made is None:
         if len(_KEPT) >= 16:
             _KEPT.pop(next(iter(_KEPT)))
-        _KEPT[at] = healed(shape, names)
-    return _KEPT[at]
+        made = _KEPT[at] = healed(shape, names)
+    return made
 
 
 def shape_of(study, body):
