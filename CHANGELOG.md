@@ -17,6 +17,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **After a big design is opened**, the window no longer stops for up to a second while the timeline, the seam lines and your own materials are made ready.
 - **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
   that change a jointed body also compute its joints fewer times.
+- **Combine:** the window stays alive for much of the time while the preview of large bodies is worked out.
 - **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
 - **Changing a value of a Code part through the AI** takes half as long.
 - **When an AI app looks at a big design for the first time**, the window keeps responding and Stop works.
