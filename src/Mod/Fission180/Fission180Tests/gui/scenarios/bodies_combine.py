@@ -17,6 +17,9 @@ Body2 = rectangle 30..70 x 0..30, extruded 10 as a New Body (12000). They overla
   G  Both bodies selected first, Combine, and OK before the preview has come (the dialog shows
      first): Body2 = 21000 all the same, one step; Ctrl+Z. The same with Intersect (they only
      touch): the dialog stays and says why; Esc.
+  H  The preview is worked out in turns with the window alive between them (2026-12-30), here with a stop after each
+     piece. Esc half way: nothing is made, no undo step. OK half way: joined as ever, the bodies combined once. Left
+     alone: the preview comes by itself.
   F  Intersect of bodies that only touch: the reason is shown in the dialog and OK keeps it
      open; Esc cancels.
 """
@@ -363,6 +366,82 @@ def g_said():
     h.press(QtCore.Qt.Key_Escape)
 
 
+# -- H ----------------------------------------------------------------------------------------
+def half_way(then):
+    """Combine with both bodies picked, `then(the dialog)` when four pieces of the preview are done: it waits there."""
+    from fission180 import boolean_guard, piecewise
+
+    turns, run = piecewise.in_turns, boolean_guard.run.pieces
+    state["runs"], done, gate = [], [], {"open": False}
+
+    def each(pieces, **_options):
+        for piece in pieces:
+            done.append(piece)
+            yield
+            while len(done) == 4 and not gate["open"]:
+                yield
+
+    def counted(*args, **options):
+        state["runs"].append(args[2])
+        return run(*args, **options)
+
+    piecewise.in_turns, boolean_guard.run.pieces = each, counted
+    try:
+        state["undos"] = App.ActiveDocument.UndoCount
+        h.ribbon("Combine")
+        p = s.panel()
+        if h.check("dialog open", p is not None):
+            h.wait_for(lambda: len(done) == 4, "four pieces of the preview")
+            h.check("half way: no step yet", p._ahead is not None and p.target is None, p.target)
+            gate["open"] = True
+            then(p)
+    finally:
+        piecewise.in_turns, boolean_guard.run.pieces = turns, run
+
+
+def h_escape():
+    half_way(lambda p: h.press(QtCore.Qt.Key_Escape))
+
+
+def h_escaped():
+    h.check("Esc half way: closed", s.panel() is None)
+    h.check("no Combine made", len(combines()) == 1, combines())
+    h.check("no undo step", App.ActiveDocument.UndoCount == state["undos"], App.ActiveDocument.UndoCount)
+    h.check("both bodies as they were", s.close(s.volume(body2()), 12000) and s.shown(body1()), s.volume(body2()))
+
+
+def h_ok():
+    half_way(lambda p: h.task_button("OK"))
+
+
+def h_made():
+    h.check("OK half way: closed", s.panel() is None)
+    h.check("joined: 21000", s.close(s.volume(body2()), 21000), s.volume(body2()))
+    h.check("the bodies combined once", state["runs"] == ["join"], state["runs"])
+    s.undo()
+
+
+def h_undone():
+    h.check("one undo step: Body2 = 12000", s.close(s.volume(body2()), 12000), s.volume(body2()))
+
+
+def h_alone():
+    half_way(lambda p: None)
+
+
+def h_came():
+    p = s.panel()
+    if h.check("left alone: the dialog is open", p is not None):
+        h.check("the preview has come: 21000", s.close(s.volume(body2()), 21000), s.volume(body2()))
+        b.choose(p.operation, "Intersect")
+
+
+def h_other():
+    p = s.panel()
+    h.check("another operation: its own answer", "overlap" in p.message.text().lower(), p.message.text())
+    h.press(QtCore.Qt.Key_Escape)
+
+
 # -- F ----------------------------------------------------------------------------------------
 def f_open():
     h.click_empty()
@@ -472,6 +551,17 @@ h.run(
         g_both,
         g_cannot,
         g_said,
+        g_both,
+        h_escape,
+        h_escaped,
+        g_both,
+        h_ok,
+        h_made,
+        h_undone,
+        g_both,
+        h_alone,
+        h_came,
+        h_other,
         f_open,
         f_target,
         f_tool,

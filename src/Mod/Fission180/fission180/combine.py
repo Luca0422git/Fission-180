@@ -32,6 +32,7 @@ FreeCAD's own PartDesign::Boolean was not used: it adopts the tool bodies as its
 import FreeCAD as App
 
 from . import bodies
+from .piecewise import in_pieces
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "Combine"
@@ -126,35 +127,14 @@ class CombineFeature:
     def _build(self, obj):
         body = bodies.body_of(obj)
         base_obj = obj.Target if obj.NewBody else obj.BaseFeature
-        frozen_target = getattr(obj, "FrozenTarget", None) if obj.NewBody else None
-        if base_obj is not None and not base_obj.Shape.isNull() and base_obj.Shape.Solids:
-            base = bodies.global_shape(base_obj)
-        elif base_obj is None and frozen_target is not None and not frozen_target.isNull():
-            base = bodies.as_result([s.copy() for s in frozen_target.Solids], refine=False)
-        else:
-            raise CombineError(
-                "There is no solid in the target body to combine with. Edit the Combine and "
-                "pick the target body again."
-            )
         tools = [t for t in obj.Tools if bodies.alive(t)]
         tools = [t for t in tools if not t.Shape.isNull() and t.Shape.Solids]
-        shapes = [bodies.global_shape(t) for t in tools]
-        if getattr(obj, "OwnFrames", False):
-            from . import components
-
-            for tool, shape in zip(tools, shapes):
-                move = components.as_if_together(bodies.body_of(tool), body)
-                if not move.isIdentity():
-                    shape.transformShape(move.toMatrix(), True)
-        frozen = obj.FrozenTools if "FrozenTools" in obj.PropertiesList else None
-        if frozen is not None and not frozen.isNull():
-            shapes += [s.copy() for s in frozen.Solids]
-        if not shapes:
-            raise CombineError(
-                "Its tool bodies are gone (deleted?). Edit the Combine and pick the tool bodies."
-            )
         try:
-            result = combine_shapes(base, shapes, obj.Operation.lower())
+            shape = _worked_out(obj, base_obj, tools)
+            if shape is None:
+                base, shapes = self._shapes(obj, body, base_obj, tools)
+                result = combine_shapes(base, shapes, obj.Operation.lower())
+                shape = bodies.as_result(result, refine=bool(obj.Refine))
         except CombineError as exc:
             if obj.Operation.lower() == "cut" and "leave nothing" in str(exc):
                 # which body is cut by which (the book parity run got "Cut would leave nothing
@@ -175,8 +155,37 @@ class CombineFeature:
                     )
                 )
             raise
-        shape = bodies.as_result(result, refine=bool(obj.Refine))
         obj.Shape = bodies.to_local(shape, body)
+
+    @staticmethod
+    def _shapes(obj, body, base_obj, tools):
+        """(the target, [the tools]) in design coordinates, those kept of deleted bodies too."""
+        frozen_target = getattr(obj, "FrozenTarget", None) if obj.NewBody else None
+        if base_obj is not None and not base_obj.Shape.isNull() and base_obj.Shape.Solids:
+            base = bodies.global_shape(base_obj)
+        elif base_obj is None and frozen_target is not None and not frozen_target.isNull():
+            base = bodies.as_result([s.copy() for s in frozen_target.Solids], refine=False)
+        else:
+            raise CombineError(
+                "There is no solid in the target body to combine with. Edit the Combine and "
+                "pick the target body again."
+            )
+        shapes = [bodies.global_shape(t) for t in tools]
+        if getattr(obj, "OwnFrames", False):
+            from . import components
+
+            for tool, shape in zip(tools, shapes):
+                move = components.as_if_together(bodies.body_of(tool), body)
+                if not move.isIdentity():
+                    shape.transformShape(move.toMatrix(), True)
+        frozen = obj.FrozenTools if "FrozenTools" in obj.PropertiesList else None
+        if frozen is not None and not frozen.isNull():
+            shapes += [s.copy() for s in frozen.Solids]
+        if not shapes:
+            raise CombineError(
+                "Its tool bodies are gone (deleted?). Edit the Combine and pick the tool bodies."
+            )
+        return base, shapes
 
     def dumps(self):
         return None
@@ -188,6 +197,7 @@ class CombineFeature:
     __setstate__ = loads
 
 
+@in_pieces
 def combine_shapes(base, tools, operation):
     """The solids of target `base` combined with the `tools` (all in design coordinates)."""
     from . import boolean_guard, shape_checks
@@ -197,7 +207,7 @@ def combine_shapes(base, tools, operation):
     try:
         # checked: a cut never adds material, a join keeps every body... (else tried again,
         # with a fuzzy value and one tool at a time; refused when every way goes wrong)
-        result = boolean_guard.run(base, tools, operation, what="Combine")
+        result = yield from boolean_guard.run.pieces(base, tools, operation, what="Combine")
     except boolean_guard.BooleanRefused as exc:
         raise CombineError(str(exc))
     except Exception as exc:
@@ -210,12 +220,87 @@ def combine_shapes(base, tools, operation):
                 "that overlap the target body."
             )
         raise CombineError("Cut would leave nothing of the target body.")
+    yield
     if not shape_checks.is_valid(result):  # (the guard may just have asked)
+        yield
         try:
             result.fix(1e-7, 1e-7, 1e-7)
         except Exception:
             pass
     return solids
+
+
+# -- worked out before its step is touched: a dialog does it with the window alive -----------------
+_AHEAD = []  # [(key, the result or a CombineError)]
+
+
+def _key(base_step, tool_steps, operation, refine):
+    """What the result hangs on: the very shapes (never an equal number: shape_id.py) and where they stand."""
+    from . import shape_id
+
+    found = [operation, bool(refine)]
+    for step in [base_step] + list(tool_steps):
+        parent = step.getParentGeoFeatureGroup()
+        place = parent.getGlobalPlacement().toMatrix().A if parent is not None else None
+        found.append((shape_id.of(step.Shape), place))
+    return found
+
+
+def _kept_shapes(feature):
+    """It holds shapes of deleted bodies, or takes its tools as they stand in their own components."""
+    return frozen_count(feature) or has_frozen_target(feature) or getattr(feature, "OwnFrames", False)
+
+
+def _worked_out(feature, base_step, tool_steps):
+    """The result when ahead() has worked it out of the same shapes (or raises what it said), else None."""
+    if not _AHEAD or base_step is None or _kept_shapes(feature):
+        return None
+    key = _key(base_step, tool_steps, feature.Operation.lower(), feature.Refine)
+    found = next((found for known, found in _AHEAD if known == key), None)
+    if isinstance(found, CombineError):
+        raise CombineError(str(found))
+    return found
+
+
+def ahead(options, feature=None):
+    """What build(options, feature) will come out as: a generator, for a dialog that does a little in each turn before
+    it touches the design. The step finds it when it is computed, if its bodies are still the same, then:
+    forget_ahead(). Dropped half way it leaves nothing."""
+    forget_ahead()
+    options = with_defaults(options)
+    try:
+        check(options)
+    except CombineError:
+        return  # (build says it)
+    old = feature if feature is not None and bodies.alive(feature) else None
+    if options.get("own_frames") or options.get("frozen") or (old is not None and _kept_shapes(old)):
+        return
+    if _structure_ok(old, options):
+        base_step = old.Target if old.NewBody else old.BaseFeature
+    else:
+        base_step = options["target"].Tip
+        if old is not None and base_step is old:  # (that one goes)
+            base_step = old.BaseFeature
+    if base_step is None:
+        return
+    steps, operation = _tool_steps(options, old), options["operation"]
+    refine = old is None or bool(old.Refine)
+    key = _key(base_step, steps, operation, refine)
+    shapes = []
+    for step in [base_step] + steps:
+        shapes.append(bodies.global_shape(step))
+        yield
+    try:
+        solids = yield from combine_shapes.pieces(shapes[0], shapes[1:], operation)
+        yield
+        found = bodies.as_result(solids, refine=refine)
+    except CombineError as exc:
+        found = exc
+    _AHEAD.append((key, found))
+
+
+def forget_ahead():
+    del _AHEAD[:]
 
 
 # -- the tool bodies at the Combine's place in the timeline ---------------------------------------
