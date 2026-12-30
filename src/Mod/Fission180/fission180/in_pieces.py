@@ -3,9 +3,9 @@
 
 FreeCAD computes all that waits in one call. It looks at the window between the steps, but only each time another
 hundredth of the whole design is through, and nothing in that call can end it well: after a change of the first step of
-a big design the window stood still for seconds at a time (2026-12-30). ahead() has it compute the same steps in the
-same order, a few in each call (about PIECE_S long), with a safe point between. FreeCAD's usual recompute of the design
-comes after it, computes what is left and decides as always:
+a big design the window stood still for seconds at a time (2026-12-30). steps() has it compute the same steps in the
+same order, a few in each call (about PIECE_S of work), with a safe point between. FreeCAD's usual recompute of the
+design comes after it, computes what is left and decides as always:
 
   * the joints are left to it: each stands on two components, and would be placed once for each of them. So are the
     analyses (interference, center of mass): a joint moves what they look at, and each would be worked out twice;
@@ -22,7 +22,8 @@ import time
 
 FEWEST = 12  # fewer steps than this are computed in one call
 FIRST = 4  # steps in the first piece; how many the next one has follows from the time the last one took
-PIECE_S = 0.7  # seconds a piece should take (each costs some hundredths by itself, whatever is in it)
+PIECE_S = 0.7  # seconds of work a piece should take (each costs some hundredths by itself, whatever is in it)
+CLOCK_S = 1.5  # ... or so many on the clock, where the computer is busy with other things
 
 _now = {}  # designs with a piece being computed that is not the last: True when one came before it
 _run = []  # one entry while a person's design is computed so, from before the first piece to after the last
@@ -61,7 +62,7 @@ def unfinished(doc):
 
 
 def later(doc):
-    """True in every piece but the first: what is done for all the steps that wait, before they are computed, is done."""
+    """True in every piece but the first: what is done once for all the steps that wait, before them, is done."""
     return _now.get(doc.Name, False)
 
 
@@ -112,8 +113,8 @@ def waiting(doc):
     return found
 
 
-def many(doc):
-    """waiting(doc) when that is much, else ()."""
+def many(doc, fewest=None):
+    """waiting(doc) when that is much (`fewest` steps or more, else FEWEST), else ()."""
     try:
         names = waiting(doc)
     except Exception as exc:
@@ -121,26 +122,44 @@ def many(doc):
 
         warn("all steps are computed in one go: %s" % exc)
         return ()
-    return names if len(names) >= FEWEST else ()
+    return names if len(names) >= (fewest or FEWEST) and names else ()
 
 
 def ahead(doc, names, safe):
-    """Computes the steps `names` a few at a time; safe(done, total) before each piece: False from it ends them. The
-    caller has picks.one_recompute(doc) round this and the usual recompute after it. False when `safe` ended them."""
-    at, size, begun = 0, FIRST, False
+    """steps() with safe(done, total) before each piece: False from it ends them, and is what comes back then."""
+    return all(safe(done, total) is not False for done, total in steps(doc, names))
+
+
+def steps(doc, names, first=None, piece_s=None):
+    """A generator that computes the steps `names` a few at a time; it yields (done, total) before each piece. The
+    caller has picks.one_recompute(doc) round it and the usual recompute after it. `first` steps in the first piece
+    (else FIRST), and about `piece_s` seconds in each (else PIECE_S).
+
+    For the preview of a dialog too, which takes one piece in each turn of Qt's own loop. Between two of them nothing
+    here says that the design is half built (unfinished() holds in a piece, going() for in_pieces_ui): it has to."""
+    at, size, begun = 0, first or FIRST, False
     while at < len(names):
-        if safe(at, len(names)) is False:
-            return False
-        steps = [obj for obj in map(doc.getObject, names[at : at + size]) if obj is not None]
+        yield at, len(names)
+        those = [obj for obj in map(doc.getObject, names[at : at + size]) if obj is not None]
         at += size
-        if not steps:
+        if not those:
             continue  # (without a list FreeCAD computes the whole design)
-        began = time.monotonic()
+        work, clock = time.thread_time(), time.monotonic()
         with piece(doc, begun):
-            doc.recompute(steps)
+            doc.recompute(those)
         begun = True
-        if not all(step.isValid() for step in steps):
+        if not all(step.isValid() for step in those):
             break
-        took = max(time.monotonic() - began, 0.001)
-        size = max(1, min(2 * size, int(size * PIECE_S / took)))
-    return True
+        size = next_size(size, time.thread_time() - work, time.monotonic() - clock, piece_s)
+
+
+def next_size(size, work, clock, piece_s=None):
+    """How many steps the next piece has, after one of `size` steps that took `work` seconds of this thread's time and
+    `clock` seconds in all: at most twice as many."""
+    return max(1, min(2 * size, int(size / share(work, clock, piece_s))))
+
+
+def share(work, clock, piece_s=None):
+    """How much of what a piece should take that is: 1.0 a whole one."""
+    most = CLOCK_S if piece_s is None else 2 * piece_s
+    return max((work + 1e-6) / max(PIECE_S if piece_s is None else piece_s, 1e-9), clock / max(most, 1e-9))

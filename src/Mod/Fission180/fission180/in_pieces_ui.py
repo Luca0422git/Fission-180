@@ -8,7 +8,10 @@ is computed. False: the person pressed Stop or Esc: the change stays, and what w
 (in_pieces.stopped). The caller must not have it computed by the way then. What waits is told here. Ctrl+Z stops it as
 well, and does its usual work once the caller is done: it takes back the change.
 
-Between two pieces nothing else may work on the design, which is half old and half new: the small window (after SHOW_MS)
+It can end only between two pieces, but the window is looked at in the middle of a long step too, where the step says
+that it may (piecewise.py). Only one long call of the kernel keeps it waiting.
+
+Nothing else may work on the design meanwhile, which is half old and half new: the small window (after SHOW_MS)
 keeps clicks and keys back, and every timer waits, up to the end of the last recompute (an analysis in it shows a window
 of its own and lets events through): the recovery copy, what follows a change (turns.py), the polls, an
 AI's next call. Also what is asked for "at once" by QTimer.singleShot(0, ...) meanwhile (ai/alive.py makes a timer of
@@ -21,17 +24,23 @@ points of its own (ai/compute.py)."""
 
 import contextlib
 import functools
+import time
 
 import FreeCAD as App
 
-from . import in_pieces, log, warn
+from . import in_pieces, log, piecewise, warn
 
 SHOW_MS = 700
+LOOK = 0.4  # of what a piece should take: the window is looked at so often in the middle of one
 ON_SAFE_POINT = None  # tests: function(window, done, total) at every safe point
 _watch = []
 
 
-def recompute(doc, words):
+def recompute(doc, words, first=None, stopped=None):
+    """`first`: a generator, work of the caller's own that the steps then find done (extrude_bodies.work_ahead.pieces);
+    it runs before them, each of its stops is a point like those between two pieces, and few steps are enough for the
+    window. It is left out where all is computed in one go: the steps do that work then. `stopped`: called with True
+    (Ctrl+Z) or False (Stop) in place of what is told or undone here, when the caller is through."""
     from .ai import progress
 
     if progress.working():
@@ -39,7 +48,7 @@ def recompute(doc, words):
 
         compute.recompute(doc)
         return True
-    names = in_pieces.many(doc) if _can(doc) else ()
+    names = in_pieces.many(doc, None if first is None else 1) if _can(doc) else ()
     if not names:
         doc.recompute()
         return True
@@ -47,13 +56,13 @@ def recompute(doc, words):
 
     undo = []
     with in_pieces.run(), picks.one_recompute(doc), _without_its_bar(), _held():
-        whole = _with_window(doc, names, words, lambda: undo.append(True))
+        whole = _with_window(doc, names, words, lambda: undo.append(True), first)
         if whole:
             doc.recompute()
         else:
             in_pieces.stop(doc)
     if not whole:
-        _after_stop(doc, bool(undo))
+        _after_stop(doc, bool(undo), stopped)
     return whole
 
 
@@ -80,7 +89,7 @@ def _without_its_bar():
             group.RemBool(recompute_keys.KEY)  # (True is what it is without)
 
 
-def _after_stop(doc, undo):
+def _after_stop(doc, undo, then=None):
     from .compat import QtCore
 
     if not _watch:
@@ -88,7 +97,8 @@ def _after_stop(doc, undo):
         App.addDocumentObserver(_watch[0])
     log("%s: stopped, %d steps wait%s" % (doc.Label, len(in_pieces.waiting(doc)), "; then Undo" if undo else ""))
     if App.GuiUp:  # (a check without a window has no next turn)
-        QtCore.QTimer.singleShot(0, _undo if undo else _tell)  # (when the sketch or the dialog is closed)
+        after = functools.partial(then, undo) if then is not None else _undo if undo else _tell
+        QtCore.QTimer.singleShot(0, after)  # (when the sketch or the dialog is closed)
 
 
 def _tell():
@@ -133,9 +143,9 @@ def _held():
         app.removeEventFilter(hold)
 
 
-def _with_window(doc, names, words, undo):
-    """The steps `names`, computed with the window of a long job. False when the person stopped it; undo() was called
-    before when it was Ctrl+Z."""
+def _with_window(doc, names, words, undo, first=None):
+    """`first` and the steps `names`, computed with the window of a long job. False when the person stopped it; undo()
+    was called before when it was Ctrl+Z."""
     from .compat import QtWidgets
     from .progress_window import ProgressWindow
 
@@ -143,18 +153,46 @@ def _with_window(doc, names, words, undo):
     bar = window.dialog.findChild(QtWidgets.QProgressBar)
     bar.setRange(0, len(names))
 
+    seen = [0.0, 0.0]
+
+    def look():
+        window.pump()
+        seen[:] = time.thread_time(), time.monotonic()
+
+    def between():
+        """In the middle of a step: Stop is taken now, and holds when the piece is through."""
+        if in_pieces.share(time.thread_time() - seen[0], time.monotonic() - seen[1]) >= LOOK:
+            look()
+
     def safe(done, total):
         window.tell("%s: %d of %d steps" % (words, done, total))
         bar.setValue(done)  # (the dialog's own looks at the window by itself, and lets clicks through before it shows)
-        window.pump()
+        look()
         if ON_SAFE_POINT is not None:
             ON_SAFE_POINT(window, done, total)
         return not window.cancelled()
 
+    piecewise.BETWEEN.append(between)
     try:
+        if first is not None and not _before(first, lambda: safe(0, len(names))):
+            return False
         return in_pieces.ahead(doc, names, safe)
     finally:
+        piecewise.BETWEEN.remove(between)
         window.close()
+
+
+def _before(first, safe):
+    """The generator `first` run through: False when safe() ended it. The steps do what it did not come to."""
+    try:
+        for _stop in first:
+            if not safe():
+                return False
+    except Exception as exc:
+        warn("work before the steps: %s" % exc)
+    finally:
+        first.close()
+    return True
 
 
 @functools.lru_cache(maxsize=1)

@@ -7,15 +7,19 @@ Path 0: in one go, as it was, and Ctrl+Z.
 Path 1: in pieces. At each safe point another thing: the timers of the recovery copy, the timeline and the browser are
   due; a recovery copy is asked for without its timer; something is asked for "at once"; a step in the timeline is
   clicked and double-clicked. Nothing of it reaches the design, which is that of path 0, as are the Undo list and what
-  Ctrl+Z gives. E is typed too: Extrude opens when the sketch is closed, and Esc closes it.
+  Ctrl+Z gives. E is typed too: Extrude opens when the sketch is closed, and Esc closes it. In the middle of a step
+  that says where it may be interrupted the window lives too.
 Path 2: Stop in the middle, by its button: the sketch is closed with its change, the steps not computed keep their
   shape and wait, a note says so, nothing is computed by itself and the E does nothing. The next change builds them:
   the design of path 0.
 Path 3: Esc is Stop. Path 4: Ctrl+Z in the middle takes the change back.
+Path 5: as OK of a dialog does it: work of its own comes first, in pieces too. Stop in it: no step is computed, and the
+  dialog is told in place of the person. Work that breaks off leaves it to the steps.
 """
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from fission180 import piecewise
 from Fission180Tests.gui import harness as h
 from Fission180Tests.headless.finish_pieces_check import differ, state
 from Fission180Tests.headless.look_cost_check import _stacked
@@ -94,15 +98,38 @@ BETWEEN = (
 )
 
 
+class Got(QtCore.QObject):
+    """What the window system hands over comes at once when somebody looks."""
+
+    def __init__(self):
+        super().__init__()
+        self.count = 0
+
+    def customEvent(self, _event):
+        self.count += 1
+
+
+@piecewise.in_pieces
+def long_step(got):
+    """How many of the things that came in the middle of it were taken in the middle of it."""
+    before = got.count
+    for _call in range(3):
+        QtCore.QCoreApplication.postEvent(got, QtCore.QEvent(QtCore.QEvent.User))
+        yield
+    return got.count - before
+
+
 class Steps:
     def __init__(self):
-        self.opened, self.computed = [], []
+        self.opened, self.computed, self.got, self.taken = [], [], Got(), []
 
     def slotOpenTransaction(self, _doc, name):
         self.opened.append(name)
 
     def slotRecomputedObject(self, obj):
         self.computed.append(obj.Name)
+        if obj.Name == CLICKED:
+            self.taken.append(long_step(self.got))
 
 
 def finish(end=None, few=None):
@@ -239,6 +266,7 @@ def p0():
     s["path"] = "P0"
     now = state(design())
     h.check("P0: in one go, without a window", not s["seen"]["shown"], s["seen"]["shown"])
+    h.check("P0 ... nor a look at one", s["seen"]["steps"].taken == [0], s["seen"]["steps"].taken)
     h.check("P0: the steps after it are others", now["Stud15"] != s["start"]["Stud15"], "")
     s.update(whole=now, names=list(design().UndoNames))
 
@@ -281,7 +309,8 @@ leave_extrude.done_what = "Extrude to close"
 def p1():
     s["path"] = "P1"
     nothing_got_in("P1")
-    now = state(design())
+    now, taken = state(design()), s["seen"]["steps"].taken
+    h.check("P1: the window lives in the middle of a long step", taken == [3], taken)
     h.check("P1: the design of the change in one go", now == s["whole"], differ(s["whole"], now))
     h.check("P1: its Undo list", list(design().UndoNames) == s["names"], (s["names"], list(design().UndoNames)))
 
@@ -352,6 +381,80 @@ def p4():
     as_before()
 
 
+def with_work_of_its_own(path, stop_at=None, breaks=False):
+    """OK of a dialog: the first stop is the first safe point; `stop_at`: Stop there; `breaks`: it raises after two."""
+    from fission180 import in_pieces, in_pieces_ui
+
+    doc, watch, seen, told = design(), Steps(), [], []
+
+    def work():
+        for turn in range(4):
+            if breaks and turn == 2:
+                raise ValueError("no such face")
+            yield
+
+    def between(window, done, total):
+        seen.append((done, len(watch.computed), in_pieces.going()))
+        if len(seen) == stop_at:
+            stop_button(window.dialog)
+
+    kept = in_pieces.FIRST, in_pieces.PIECE_S, in_pieces_ui.SHOW_MS
+    in_pieces.FIRST, in_pieces.PIECE_S, in_pieces_ui.SHOW_MS, in_pieces_ui.ON_SAFE_POINT = 1, 0.0, 0, between
+    doc.getObject("Stud14").touch()  # (few steps stand on it)
+    App.addDocumentObserver(watch)
+    try:
+        whole = in_pieces_ui.recompute(doc, "Making the hole", first=work(), stopped=told.append)
+    finally:
+        App.removeDocumentObserver(watch)
+        in_pieces_ui.ON_SAFE_POINT = None
+        in_pieces.FIRST, in_pieces.PIECE_S, in_pieces_ui.SHOW_MS = kept
+    s.update(path=path, whole5=whole, seen5=seen, told=told, computed=watch.computed)
+
+
+def ok_stopped():
+    from fission180 import commands
+
+    commands._TOLD["msg"] = None
+    with_work_of_its_own("P5 Stop", stop_at=3)
+
+
+def p5_stopped():
+    from fission180 import commands, in_pieces
+
+    h.check("P5: Stop in the work before the steps", s["whole5"] is False and len(s["seen5"]) == 3, s["seen5"])
+    h.check("P5 ... no step was computed", not s["computed"] and in_pieces.stopped(design()), s["computed"])
+    h.check("P5 ... the dialog is told, the person not", (s["told"], commands._TOLD["msg"]) == ([False], None),
+            (s["told"], commands._TOLD["msg"]))  # fmt: skip
+
+
+def ok_breaks_off():
+    with_work_of_its_own("P5 breaks off", breaks=True)
+    said = h.new_errors()  # (a warning belongs to it)
+    h.check("P5: a line in the log says so", len(said) == 1 and "no such face" in said[0], said)
+
+
+def p5_breaks_off():
+    h.check("P5: work that breaks off leaves it to the steps", s["whole5"] and "Stud15" in s["computed"], s["computed"])
+
+
+def ok():
+    with_work_of_its_own("P5 OK")
+
+
+def p5():
+    seen = s["seen5"]
+    h.check("P5: its stops come before the steps", [at[0] for at in seen[:5]] == [0] * 5, seen)
+    h.check("P5 ... nothing is computed in them", not any(at[1] for at in seen[:5]) and all(at[2] for at in seen), seen)
+    h.check("P5: few steps, in pieces all the same", s["whole5"] and len(seen) > 5 and len(s["computed"]) < 12, seen)
+    h.check("P5: nobody is told of a Stop", not s["told"], s["told"])
+    now = state(design())
+    h.check("P5: the design is as it was", now == s["start"], differ(s["start"], now))
+
+
+for step in (ok_stopped, ok_breaks_off, ok):
+    step.done = calm
+
+
 def end():
     from fission180 import recovery_core
 
@@ -366,6 +469,7 @@ h.run(
      open_sketch, narrower, finisher("finish_in_pieces"), leave_extrude, p1, ctrl_z, as_before,
      open_sketch, narrower, finisher("finish_stopped", end=stop_button), p2, next_change, p2_built, ctrl_z, as_before,
      open_sketch, narrower, finisher("finish_escaped", end=esc), p3, ctrl_z, as_before,
-     open_sketch, narrower, finish_undone, p4, end],
+     open_sketch, narrower, finish_undone, p4,
+     ok_stopped, p5_stopped, ok_breaks_off, p5_breaks_off, ok, p5, end],
     paced_by="state",
 )  # fmt: skip
