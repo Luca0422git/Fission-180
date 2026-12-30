@@ -300,7 +300,19 @@ def splitter(shape):
     full copy (new curves and surfaces) made the merge of the overhang round on Luca's prism
     fail OpenCASCADE's check, where the merge of the part itself and of this copy pass.
     Callers that only count what it would merge use this too."""
-    return _given(shape)[0].removeSplitter()
+    given = _given(shape)[0]
+    merged = given.removeSplitter()
+    return _unify(given) if _filled(given, merged) else merged
+
+
+def _filled(given, merged):
+    """True when removeSplitter filled a closed hollow of `given`: it turns every shell so that its volume is positive, the
+    hollow's too, when faces of the hollow's own wall were merged. (A solid by itself; in the compound a cut gives, the
+    hollow stays. Core patch 86 is the cure; found 2026-12-30.)"""
+    if given.countElement("Shell") <= given.countElement("Solid"):
+        return False  # (no solid has a second shell)
+    volume = given.Volume
+    return abs(merged.Volume - volume) > 1e-6 * abs(volume)
 
 
 def _wall_key(surface):
@@ -466,6 +478,8 @@ def refined(shape, order=("splitter", "unify"), what=""):
         try:
             given, walls = _given(shape) if how == "splitter" else (shape, ())  # (a copy: splitter() says why)
             merged = given.removeSplitter() if how == "splitter" else _unify(shape)
+            if how == "splitter" and _filled(given, merged):
+                continue
             same = how == "splitter" and bool(merged.Shells) and _merged_nothing(given, merged)
             if not _on_wall(shape, merged, walls):
                 continue

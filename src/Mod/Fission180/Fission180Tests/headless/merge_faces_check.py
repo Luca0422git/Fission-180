@@ -18,6 +18,7 @@
   walls   a thread on a rod and a groove in it: the rod's wall comes in pieces with curves in them, and removeSplitter
           made a wrong wall of them (a part smaller than the bare rod, not valid) in our own FreeCAD, with core patch 29
           and without its cure in patch 81: refined() and splitter() give the part as it is.
+  hollow  a closed hollow whose own wall is merged is not filled (removeSplitter does it; core patch 86 cures that).
   creases a "merge" that took away an edge between two different surfaces is not kept.
 
 Prints "[Fission 180] merge faces OK|BAD <what>" per check, and "... done <n>".
@@ -249,6 +250,23 @@ def case_mitred():
         merge_faces._on_wall, merge_faces._unify = real
 
 
+def case_hollow():
+    # a cube with a closed hollow in it whose wall comes in pieces: removeSplitter filled it (28000, not valid)
+    room = Part.makeBox(5, 10, 10, V(10, 10, 10)).fuse(Part.makeBox(5, 10, 10, V(15, 10, 10)))
+    cut = Part.makeBox(30, 30, 30).cut(room)
+    for words, part in (("a solid", cut.Solids[0]), ("a cut's own result", cut)):
+        for name, how in (("splitter()", merge_faces.splitter), ("refined()", merge_faces.refined)):
+            merged = how(part)
+            _print(
+                abs(merged.Volume - 26000) < 1e-3 and merged.isValid() and len(merged.Faces) == 12,
+                "%s keeps the hollow of %s (%.0f, %d faces)" % (name, words, merged.Volume, len(merged.Faces)),
+            )
+    lone = Part.makeBox(5, 10, 10).fuse(Part.makeBox(5, 10, 10, V(5, 0, 0)))
+    pair = Part.Compound([cut.Solids[0], lone.translated(V(50, 0, 0))])
+    merged = merge_faces.refined(pair)
+    _print(abs(merged.Volume - 27000) < 1e-3 and merged.isValid(), "...and beside another part (%.0f)" % merged.Volume)
+
+
 def case_creases():
     # an L of two boxes; a "merge" that is a plain box (the inside corner's creases gone)
     ell = Part.makeBox(20, 10, 10).fuse(Part.makeBox(10, 10, 20))
@@ -258,7 +276,7 @@ def case_creases():
 
 
 def main():
-    for case in (case_bad, case_normal, case_walls, case_mitred, case_creases):
+    for case in (case_bad, case_normal, case_walls, case_mitred, case_hollow, case_creases):
         try:
             case()
         except Exception as exc:
