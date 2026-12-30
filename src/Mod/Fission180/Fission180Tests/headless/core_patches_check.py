@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79, #81 to #84, #86 to #88), in real FreeCAD without a window
+#67 to #71, #77 to #79, #81 to #88), in real FreeCAD without a window
 (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -2293,17 +2293,8 @@ def one_part_does_not_empty_a_view():
     App.closeDocument(doc.Name)
 
 
-def views_at_the_same_time():
-    """#84: OpenCASCADE keeps the face whose outline it looks for in variables of the whole program. With several
-    views at the same time some had lines missing, without a word, and some had none at all."""
-    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
-
-    if not in_this_program():
-        for number in range(3):
-            _print(True, "views at the same time: not tried, not in this program (%d)" % number)
-        return
-    asked = getattr(Part.HLRBRep, "SideBySide", False)
-    _print(asked is True, "views at the same time: a script can ask whether they may be: %s" % asked)
+def _threads():
+    """The program's object of Qt's, the threads that views are computed on, and what keeps one of them busy."""
     import threading
 
     from PySide6 import QtCore, QtWidgets
@@ -2311,7 +2302,20 @@ def views_at_the_same_time():
     os.environ["QT_QPA_PLATFORM"] = "offscreen"  # (the AppImage's start script says xcb)
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["check"])
     _checks["app"] = app  # (with it views are computed on threads; it must live until the end)
-    doc, page = _page("CoreViews")
+
+    class Held(QtCore.QRunnable):
+        """Keeps a thread busy, so that the views wait for each other and start in the same moment."""
+
+        go = threading.Event()
+
+        def run(self):
+            self.go.wait(300)
+
+    return app, QtCore.QThreadPool.globalInstance(), Held
+
+
+def _wavy_plates(doc):
+    """Four plates in one object. Seen from the side it takes long to say which of their lines are hidden."""
     wavy, count, step = [], 36, 11.0 / 35
     for number in range(4):
         rows = [
@@ -2327,15 +2331,23 @@ def views_at_the_same_time():
         wavy.append(plate)
     plates = doc.addObject("Part::Feature", "Plates")
     plates.Shape = Part.makeCompound(wavy)
-    pool = QtCore.QThreadPool.globalInstance()
+    return plates
 
-    class Held(QtCore.QRunnable):
-        """Keeps a thread busy, so that the views wait for each other and start in the same moment."""
 
-        go = threading.Event()
+def views_at_the_same_time():
+    """#84: OpenCASCADE keeps the face whose outline it looks for in variables of the whole program. With several
+    views at the same time some had lines missing, without a word, and some had none at all."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
 
-        def run(self):
-            self.go.wait(300)
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "views at the same time: not tried, not in this program (%d)" % number)
+        return
+    asked = getattr(Part.HLRBRep, "SideBySide", False)
+    _print(asked is True, "views at the same time: a script can ask whether they may be: %s" % asked)
+    app, pool, Held = _threads()
+    doc, page = _page("CoreViews")
+    plates = _wavy_plates(doc)
 
     def lines(number):
         """How many lines each of so many views has that are computed at the same time."""
@@ -2368,6 +2380,141 @@ def views_at_the_same_time():
     _print(min(alone[0]) > 40, "views at the same time: one alone has %s lines" % alone)
     _print(together == [alone * 4] * 4, "views at the same time: the same lines: %s" % together)
     App.closeDocument(doc.Name)
+
+
+def closing_does_not_wait():
+    """#85: closing a design waited until every drawing view was computed, also those not begun."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "closing does not wait: not tried, not in this program (%d)" % number)
+        return
+    app, pool, Held = _threads()
+
+    def design():
+        doc, page = _page("CoreClosing")
+        plates = _wavy_plates(doc)
+        views = [_view(page, plates, V(1, 0, 0)) for _again in range(4)]
+        for view in views:
+            view.HardHidden = True
+        return doc, views
+
+    def wait():
+        for _again in range(3):  # (the lines, then the faces between the lines)
+            while pool.activeThreadCount():
+                time.sleep(0.01)
+            app.processEvents()
+
+    threads = pool.maxThreadCount()
+    pool.setMaxThreadCount(4)
+    try:
+        doc, views = design()
+        start = time.process_time()
+        doc.recompute()
+        wait()
+        all_four = time.process_time() - start
+        wanted = [(len(view.getVisibleEdges()), len(view.getHiddenEdges())) for view in views]
+        App.closeDocument(doc.Name)
+
+        def close(begun):
+            """Close a design with four views that wait for a free thread, or that are `begun`: seconds of computing
+            until it is closed, and after that."""
+            doc, _views = design()
+            Held.go.clear()
+            for _again in range(4):
+                pool.start(Held())
+            try:
+                doc.recompute()
+                if begun:
+                    Held.go.set()
+                    start = time.process_time()
+                    while pool.activeThreadCount() and time.process_time() - start < all_four / 50:
+                        time.sleep(0.001)
+                start = time.process_time()
+                App.closeDocument(doc.Name)
+                closed = time.process_time()
+            finally:
+                Held.go.set()
+            wait()
+            return closed - start, time.process_time() - closed
+
+        closing, _after = close(begun=False)
+        text = "closing does not wait: views not begun are not computed any more: %.2f s, all four take %.2f s"
+        _print(closing < all_four / 10, text % (closing, all_four))
+        _closing, after = close(begun=True)
+        text = "closing does not wait: those in the middle of it go on alone: %.2f s after closing"
+        _print(after > all_four / 50, text % after)  # (0.00 when they were waited for)
+
+        doc, views = design()
+        doc.recompute()
+        wait()
+        found = [(len(view.getVisibleEdges()), len(view.getHiddenEdges())) for view in views]
+        App.closeDocument(doc.Name)
+        right = found == wanted and min(wanted[0]) > 40
+        _print(right, "closing does not wait: the next design's views have the same lines: %s" % found)
+    finally:
+        pool.setMaxThreadCount(threads)
+
+
+def deleting_ends_the_job():
+    """#85: a section along a line is worked out on a thread from its base view. When that was deleted meanwhile, the
+    program crashed."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        _print(True, "deleting ends the job: not tried, not in this program")
+        return
+    app, pool, Held = _threads()
+
+    def wait():
+        for _again in range(4):  # (the cut, the lines, then the faces between the lines)
+            while pool.activeThreadCount():
+                time.sleep(0.01)
+            app.processEvents()
+
+    threads = pool.maxThreadCount()
+    pool.setMaxThreadCount(1)
+    try:
+        doc, page = _page("CoreDeleting")
+        block = doc.addObject("Part::Feature", "Block")
+        block.Shape = Part.makeBox(40, 20, 8).cut(Part.makeCylinder(4, 8, V(12, 10, 0)))
+        line = doc.addObject("Part::Feature", "Line")
+        line.Shape = Part.makePolygon([V(-5, 8, 4), V(12, 10, 4), V(45, 14, 4)])
+        base = _view(page, block, V(0, 0, 1))
+        section = doc.addObject("TechDraw::DrawComplexSection", "Section")
+        page.addView(section)
+        section.BaseView, section.Source, section.CuttingToolWireObject = base, [block], line
+        section.ProjectionStrategy, section.SectionOrigin = "Aligned", V(20, 10, 4)
+        section.SectionNormal = section.Direction = V(0, -1, 0)
+        section.XDirection = V(1, 0, 0)
+        section.ScaleType, section.Scale = "Custom", 1.0
+        doc.recompute()
+        wait()
+        wanted = len(section.getVisibleEdges())
+        doc.UndoMode = 1
+        section.touch()
+        Held.go.clear()
+        pool.start(Held())
+        try:
+            doc.recompute()  # (its views wait for a free thread)
+            doc.openTransaction("Delete")
+            doc.removeObject(base.Name)
+            doc.commitTransaction()
+        finally:
+            Held.go.set()
+        wait()
+        doc.undo()
+        section = doc.getObject("Section")
+        section.touch()
+        doc.recompute()
+        wait()
+        found = len(section.getVisibleEdges())
+        text = "deleting ends the job: deleted and brought back, the section has its lines: %d (%d)"
+        _print(found == wanted > 4 and section.BaseView is not None, text % (found, wanted))
+        App.closeDocument(doc.Name)
+    finally:
+        pool.setMaxThreadCount(threads)
 
 
 CASES = (
@@ -2410,6 +2557,8 @@ CASES = (
     refine_asks_once,
     one_part_does_not_empty_a_view,
     views_at_the_same_time,
+    closing_does_not_wait,
+    deleting_ends_the_job,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
