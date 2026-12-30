@@ -47,8 +47,13 @@ class CombinePanel(BodyPanel):
             self.activate("target")
             self.start_from_selection()
             self.dirty = True
-            self._timer.stop()
-            self._recompute()  # the preview (or the hint) is there when the dialog appears
+            if self.options["target"] is not None and self.options["tools"]:
+                # the dialog is on the screen first: on a big part the preview takes a second or
+                # more, and nothing was seen of the click on Combine until then (2026-12-30)
+                self.schedule()
+            else:
+                self._timer.stop()
+                self._recompute()  # the hint is there when the dialog appears
 
     # -- form ----------------------------------------------------------------------------------
     def build_form(self):
