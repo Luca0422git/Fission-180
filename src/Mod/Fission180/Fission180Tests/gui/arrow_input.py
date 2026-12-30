@@ -138,6 +138,7 @@ class HeldDrag:
         self.error = None
         self.widget = None  # the widget the press went to
         self.pressed_on = None  # its name ("3D view" when nothing covered the arrow)
+        self.moved_at = None  # when the hand moved last (time.perf_counter)
 
     @property
     def total_ms(self):
@@ -184,6 +185,7 @@ class HeldDrag:
                 QtCore.Qt.LeftButton,
                 QtCore.Qt.NoModifier,
             )
+            self.moved_at = time.perf_counter()
             QtWidgets.QApplication.sendEvent(widget, event)
             if self.sample:
                 self.sample(self.index)
@@ -208,6 +210,42 @@ class HeldDrag:
             self.error = self.error or str(exc)
         self.done = True
         h.BUSY.discard(self)
+
+
+class Rebuilds:
+    """The exact previews a dialog builds while a HeldDrag moves its arrow. One is right once the hand
+    has rested 1.5 times as long as the last one took, 0.1 s at least and 0.45 s at most (taskui:
+    _rest_needed); between quick moves it freezes the arrow. How long the hand rested is measured here,
+    by the moves that were sent: a busy machine makes 0.1 to 0.4 s of the 16 ms asked for, and a rebuild
+    in such a gap is no fault (draft_live, 2026-12-30: red before and after a change that had no part
+    in it)."""
+
+    def __init__(self, panel, drag):
+        """drag: () -> the HeldDrag, once it runs. Ends with stop()."""
+        self.panel, self.made = panel, []
+        self._need = 0.1
+        build = panel._preview
+
+        def preview(*args, **kwargs):
+            began, held = time.perf_counter(), drag()
+            if held is not None and held.moved_at is not None and not held.done:
+                self.made.append((held.index, round(began - held.moved_at, 3), round(self._need, 3)))
+            try:
+                return build(*args, **kwargs)
+            finally:
+                self._need = min(0.45, max(0.1, 1.5 * (time.perf_counter() - began)))
+
+        panel._preview = preview
+
+    def stop(self):
+        try:
+            del self.panel._preview
+        except Exception:
+            pass  # (the dialog is closed)
+
+    def too_soon(self, last):
+        """[(after which move, seconds of rest, seconds it should have been)] before move `last`."""
+        return [m for m in self.made if m[0] < last and m[1] < m[2]]
 
 
 def type_in_box(box, text, enter=True):

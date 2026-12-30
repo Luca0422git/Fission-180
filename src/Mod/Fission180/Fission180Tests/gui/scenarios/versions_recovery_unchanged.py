@@ -119,7 +119,10 @@ def long_work_checks():
     r = rec()
     r.timer.stop()
     recovery_core.EARLY = S["early"]
-    h.check("work ended: a copy that takes long is written then", r.written == S["written"] + 1, r.written)
+    # (at least this one: a change in one design makes the copies of all count as old, and the second is put in its place
+    # a moment after the first)
+    new = r.written - S["written"]
+    h.check("work ended: a copy that takes long is written then", new in (1, 2) and r._unchanged_since_copy(S["a"]), new)
 
 
 def freecads_own():

@@ -2208,10 +2208,13 @@ def _raw_rows(obj):
 
 def _shown_rows(doc, obj):
     """_object_rows with the formulas as a person writes them."""
+    if getattr(obj, "Fission180Type", "") == "Coil" or primitive_sizes.is_primitive(obj):
+        # (they give their formulas the person's way themselves, by the names of the sizes: those kept in _LISTED were
+        # read before the names were known, "Cylinder.Fission180Diameter * 2" for "d3 * 2")
+        return _object_rows(obj, expressions_of(obj))
     rows = _raw_rows(obj)
     for row in rows:
-        if not row["path"].startswith((primitive_sizes.PATH, COIL_PATH)):  # (those keep them the person's way)
-            row["expression"] = core.from_freecad(row["expression"], row["object"])
+        row["expression"] = core.from_freecad(row["expression"], row["object"])
     return rows
 
 

@@ -421,7 +421,7 @@ def hold_half_circles(sketch, line, halves, ties, target):
         if sketch_geometry.moved(sketch, shape):
             sketch_geometry.restore(sketch, shape)
         if lines:
-            sketch.addGeometry(lines, True)
+            sketch.addGeometry([sketch_helpers.unseen(piece) for piece in lines], True)
             sketch_helpers.hide(sketch, range(count, count + len(lines)))
         sketch.solve()
     except Exception as exc:

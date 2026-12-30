@@ -124,6 +124,17 @@ def look():
     s["seen"] = (p.limit_label.text(), volume(), p._work is not None and not p._work.done)
 
 
+def rest_while_held(p):
+    """Seconds without a move after which a handle that is held starts the next preview."""
+    from fission180 import taskui
+
+    held, taskui.button_held = taskui.button_held, lambda: True
+    try:
+        return round(p._rest_needed(), 6)
+    finally:
+        taskui.button_held = held
+
+
 def ribbon_draft():
     s["base"] = volume()
     listen()
@@ -164,6 +175,8 @@ def another_angle():
     h.check("the angle typed last", abs(p.angle.value() - 4.0) < 1e-9, p.angle.value())
     h.check("the one before was dropped, not finished", since() == (2, 1), since())
     h.check("the preview has the last one", near(volume(), wanted(4)), (volume(), wanted(4)))
+    rest = rest_while_held(p)
+    h.check("a short stop of the hand starts no such draft: it rests as after a slow one", rest == 0.45, rest)
     start("back to an angle that is known")
     sd.type_into(p.angle.widget, "1")
 

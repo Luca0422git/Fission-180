@@ -946,7 +946,24 @@ def _one_more_step(doc_name, undo):
                 doc.redo()
             if not _glued_next(doc) or (undo and not doc.UndoNames):
                 break
-        _up_to_date(doc)
+        sketch = editing_sketch()
+        if sketch is not None and sketch.Document is doc:
+            # (the open sketch shows its curves as they are now, and is computed in the next turn: both in one were
+            # 0.6 s without a picture in a big sketch. Undone or redone meanwhile: that turn computes what is there)
+            _go_on(doc_name, _computed_after)
+        else:
+            _up_to_date(doc)
+    except Exception as exc:
+        warn("undo: %s" % exc)
+    finally:
+        _merging["busy"] = False
+
+
+def _computed_after(doc_name):
+    """The open sketch after an Undo or Redo of several steps (_one_more_step)."""
+    _merging["busy"] = True
+    try:
+        _up_to_date(App.getDocument(doc_name))
     except Exception as exc:
         warn("undo: %s" % exc)
     finally:

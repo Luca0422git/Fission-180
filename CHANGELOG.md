@@ -21,13 +21,18 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Finish Sketch and Undo** no longer build steps again because of a rounding in the last digit of the areas they are made from.
 - **Looking at a Rigid Group** no longer builds its hidden locks again.
 - **Typing a number in Extrude, Revolve, Sweep or Loft** no longer freezes the window as long while the bodies in their way are worked out.
+- **Undo and Redo inside a big sketch** answer sooner: the curve goes first, what depends on it follows.
+- **Offset in a big sketch** finishes sooner.
 - **The first Create Sketch in a big design** no longer waits for the sizes of all bodies: they are read after opening, while nobody waits.
 - **Change Parameters** opens about a third faster in a big design.
 - **Combine with the bodies picked first:** the dialog opens at once, also in a big design; the preview follows a moment later.
+- **In VR, closing the first sketch in a big design** no longer makes the picture jerk.
 
 ### Fixed
 
 - **Draft of walls that cross**, or stand beside a curved wall that is not drafted, is made right in more parts where it was refused.
+- **Join on a part of another component** gives the same result whichever operation you picked before, and the dialog now says which component to
+  activate to join to it.
 - **Undo after a step got another sketch area** builds the step again where it has to. In rare cases it was left as it was.
 - **Updating** no longer leaves a copy of every version you ever had: the last two are kept. After an update that needs administrator rights, Fission starts
   again sooner.
