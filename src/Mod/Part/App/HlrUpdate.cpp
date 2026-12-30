@@ -8,6 +8,7 @@
 #include <TopoDS_Shape.hxx>
 
 #include "HlrUpdate.h"
+#include "KernelGuard.h"
 
 std::mutex& Part::outlineMutex()
 {
@@ -25,11 +26,11 @@ bool Part::updateHlr(HLRBRep_Algo& algo)
         }
     }
     if (faces == 0) {  // (lines only: they have no outlines, and need not wait)
-        algo.Update();
+        kernelCall([&algo] { algo.Update(); });
         return true;
     }
     const std::lock_guard<std::mutex> lock(outlineMutex());
-    algo.Update();
+    kernelCall([&algo] { algo.Update(); });  // (inside of the lock: a crash gives it back too)
     for (int i = 1; i <= algo.NbShapes(); ++i) {
         int vertices = 0, edges = 0, found = 0;
         algo.ShapeBounds(i).Sizes(vertices, edges, found);

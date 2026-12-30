@@ -1880,7 +1880,7 @@ PyObject* TopoShapePy::reflectLines(PyObject* args, PyObject* kwds) const
         {
             // FISSION180: a view on a page may be computed at the same time (core-patches.md #84)
             const std::lock_guard<std::mutex> lock(outlineMutex());
-            reflect.Perform();
+            kernelCall([&reflect] { reflect.Perform(); });
         }
         TopoDS_Shape lines
             = reflect.GetCompoundOf3dEdges(t, Base::asBoolean(vis), Base::asBoolean(in3d));

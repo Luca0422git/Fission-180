@@ -14,6 +14,7 @@
 #include <gp_Trsf.hxx>
 
 #include <Mod/Part/App/HlrUpdate.h>
+#include <Mod/Part/App/KernelGuard.h>
 
 #include "HiddenLines.h"
 
@@ -106,6 +107,6 @@ opencascade::handle<HLRBRep_Algo> TechDraw::findHiddenLines(
             leftOut.push_back(middleOf(shape));
         }
     }
-    algo->Hide();
+    Part::kernelCall([&algo] { algo->Hide(); });
     return algo;
 }
