@@ -57,6 +57,67 @@ def constructors():
     _try("Part.Face of a face", lambda: Part.Face(square).Area, lambda area: abs(area - 1) < 1e-9)
 
 
+def wrong_places():
+    """#73: ten functions told Python the wrong place or the wrong kind for a value."""
+    null = Part.Shape()
+    for wrong in (None, 5, "x"):
+        _try("Part.getFacets(%r)" % (wrong,), lambda: Part.getFacets(wrong))
+    for name in ("makeFilledFace", "makeFilledSurface"):
+        for wrong, word in ((None, "None"), (5, "5"), (null, "an empty shape")):
+            _try("Part.%s of %s and the same" % (name, word), lambda: getattr(Part, name)(wrong, wrong))
+    _try("a simulation of nothing", lambda: _document().addObject("Assembly::AssemblyObject").generateSimulation(None))
+
+    corners = (V(0, 0, 0), V(10, 0, 0), V(10, 10, 4), V(0, 10, 0))
+    rim = Part.Wire([Part.makeLine(corners[n], corners[(n + 1) % 4]) for n in range(4)])
+    edges, ground = rim.Edges, Part.makePlane(10, 10)
+    plain = Part.makeFilledFace([rim]).Area
+    for name in ("makeFilledFace", "makeFilledSurface"):
+        _try(
+            "Part.%s with every value by its name" % name,
+            lambda: getattr(Part, name)(
+                [rim], surface=ground, supports=[(edges[0], ground)], orders=[(edges[0], 1)], degree=3, ptsOnCurve=15,
+                numIter=2, anisotropy=False, tol2d=1e-5, tol3d=1e-4, tolG1=0.01, tolG2=0.1, maxDegree=8, maxSegments=9,
+            ),
+            # (it leaves the ground along the first edge now, so it is another surface on the same rim)
+            lambda made: made.isValid() and made.Area > plain + 0.01
+            and all(made.distToShape(Part.Vertex(at))[0] < 1e-3 for at in corners),
+        )
+    points = [V(0, 0, 0), V(5, 8, 0), V(10, 0, 0), V(15, 8, 0)]
+
+    def closed(kind, places):
+        curve = kind()
+        curve.buildFromPoles(places, True, 3, True)
+        return abs(curve.StartPoint.x) + abs(curve.StartPoint.y) < 1e-9, curve.getMultiplicities()
+
+    flat = [App.Base.Vector2d(at.x, at.y) for at in points]
+    for what, kind, places in (("", Part.BSplineCurve, points), ("flat ", Part.Geom2d.BSplineCurve2d, flat)):
+        _try(
+            "a closed %scurve that begins at its first pole" % what,
+            lambda: closed(kind, places), lambda gave: gave == (True, [3, 1, 3]),
+        )
+
+    def approximated(**how):
+        curve = Part.BSplineCurve(points)
+        curve.approximate(**how)
+        return curve
+
+    _try(
+        "a curve made simpler, its largest degree by name",
+        lambda: approximated(MaxDegree=4, MaxSegments=50, Continuity="C1", Tolerance=0.01),
+        lambda curve: curve.Degree <= 4 and all(curve.toShape().distToShape(Part.Vertex(at))[0] < 9 for at in points),
+    )
+
+    def filling(bound):
+        made = Part.BRepOffsetAPI.MakeFilling()
+        for edge in edges:
+            made.add(edge, 0, True)
+        made.add(Part.makeLine(V(2, 5, 1), V(8, 5, 1)), 0, bound)
+        made.build()
+        return made.shape().isValid(), True is not False, repr(True)
+
+    _try("a filling with a curve inside", lambda: filling(False), lambda gave: gave == (True, True, "True"))
+
+
 def refused_numbers():
     """#76: a whole number that is too large was refused, but the property had become -1."""
     doc = _document()
@@ -257,7 +318,7 @@ def missing_things():
     _try("a spiral with 1e300 turns", spiral, lambda said: "rotations" in said.lower())
 
 
-PARTS = (constructors, refused_numbers, missing_things)
+PARTS = (constructors, refused_numbers, missing_things, wrong_places)
 
 
 def patched():

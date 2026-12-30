@@ -354,7 +354,7 @@ PyObject* BRepOffsetAPI_MakeFillingPy::add(PyObject* args, PyObject* kwds)
             &constr,
             &order,
             &PyBool_Type,
-            isbound
+            &isbound  // FISSION180: without the '&' the answer was written over Python's own True
         )) {
         try {
             TopoDS_Edge edge = TopoDS::Edge(
@@ -399,7 +399,7 @@ PyObject* BRepOffsetAPI_MakeFillingPy::add(PyObject* args, PyObject* kwds)
             &support,
             &order,
             &PyBool_Type,
-            isbound
+            &isbound  // FISSION180: without the '&' the answer was written over Python's own True
         )) {
         try {
             TopoDS_Edge edge = TopoDS::Edge(
