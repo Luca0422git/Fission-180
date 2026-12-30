@@ -8,6 +8,23 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.7
+
+**Big designs, sixth round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **Undo and Redo after you changed a sketch and closed it** build only what is made from areas that really changed. In a big design each one takes less
+  than a second now, where it took nine to eleven.
+- **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that takes about
+  a second now, where it took eight.
+- **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
+- **OK of a late step** is a little quicker in a big design.
+
+### Fixed
+
+- **Pasting or inserting a component that has a colour** is one step to undo again, not two.
+
 ## 0.1.0-beta.7.0.6
 
 **Big designs, fifth round.** Only Fission 180's own files changed.
@@ -54,7 +71,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Press Pull on a fillet** no longer accepts a size that breaks the part: it stops at the largest one that fits.
 - **Rounds next to the seam of a round wall** have the right volume, so later cuts through them work.
 - **A fillet exactly as big as the round boss it runs around** no longer closes Fission on Linux.
-- **STL, 3MF and OBJ files, and Tessellate,** no longer have a hole where some small rounds end in a sharp point.
+- **STL, 3MF and OBJ files, and Tessellate,** no longer have a hole where the triangles of a small face, or of a corner of one, were left out. A part
+  where this happens is made a little finer.
 - **A drawing in a design that was closed and opened again** keeps no old centre marks, thread circles and hatching beside the new ones when the design
   changes, and a centre line made by hand follows its edges again. Centre marks, thread circles and hatching that earlier versions had already saved
   twice go at the next change; doubled axis lines have to be deleted by hand.

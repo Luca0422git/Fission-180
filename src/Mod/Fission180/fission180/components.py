@@ -1031,14 +1031,16 @@ def remove(doc, component, _top=True, _leaving=None):
                 doc.removeObject(step.Name)
         except Exception as exc:
             warn("could not remove the moves of %s: %s" % (component.Label, exc))
-        names = [b.Name for b in bodies_in(doc, component)]
-        if names:
-            ops.delete_bodies(doc, names, transaction=False)
-        for left in list(component.Group):  # anything else that was put in (a datum...)
-            if doc.getObject(left.Name) is not None:
-                doc.removeObject(left.Name)
-        name, label = component.Name, component.Label
-        doc.removeObject(name)
+        names, name, label = [b.Name for b in bodies_in(doc, component)], component.Name, component.Label
+        from . import joints
+
+        with joints.leaving(component):  # (its joints go first)
+            if names:
+                ops.delete_bodies(doc, names, transaction=False)
+            for left in list(component.Group):  # anything else that was put in (a datum...)
+                if doc.getObject(left.Name) is not None:
+                    doc.removeObject(left.Name)
+            doc.removeObject(name)
         log("component %s deleted" % label)
         if handed is not None:
             from . import instances
