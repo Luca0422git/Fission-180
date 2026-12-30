@@ -1673,3 +1673,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Speed ideas for components in a big design, not begun (2026-12-30).** Still over a second or near it, in this order: Paste New of a big
   component; deleting one (nothing is computed twice: what follows a Combine with a deleted body gets other element names and must be computed, so
   the way is `in_pieces.py`, not less work); the Undo of both (FreeCAD's own Undo: C++); Copy + Paste. Derive and Insert were not taken apart yet.
+- **What a dialog leaves after OK is compared with the same change made in one go, on designs made up at random.** Every hand-written check of the picks
+  was green, and one made-up design in five came out with an edge, a sketch or a reference on another face, without a word: what is noted for the steps to
+  come was forgotten between a preview and OK, between a recompute and what `settle` computes behind a step in error, and when a person moves the history
+  marker. Such a script (some kinds of steps, some values, a random order, the picks looked up by their place) takes an hour to write and finds in a
+  minute what nobody thinks of. Its own mistakes come first: a "difference" is looked at in both designs before the code is.
+- **A check installs what the program installs.** The check of picks on a pattern's copies had an Undo in it and was green, because it did not install
+  `undo_fast`: it computed everything after Undo, the program does not. In the program a chamfer went to another copy with the first change after an
+  Undo or a cancelled dialog. (`picks.install()`, `doc_epoch.install()`, `undo_fast.install()`.)
+- **To see a check red without a cure, run it with the old files from git** (`git show HEAD:...` into a copy of the module), not with the ones in the
+  working tree: those had the cure already, and "green without it as well" was wrong.

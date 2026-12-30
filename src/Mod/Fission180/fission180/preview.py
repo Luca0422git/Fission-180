@@ -273,7 +273,7 @@ def _refresh_bodies(doc, names):
             else:
                 right = shown.get(name) == made_of
             if not right:
-                edit_marker.body_alone(body)
+                edit_marker.body_alone(body, aside=True)
         except Exception:
             pass
 
@@ -329,10 +329,13 @@ def catch_up(doc):
 
     if edit_rollback.given_up(doc):
         return False  # (an edit that changed nothing: its undo step is given up)
+    from . import picks, timeline_ops
+
     if _HELD.pop(name, None) is None:
+        picks.not_aside(doc)
         return False
-    computed = recompute_changed(doc)
-    from . import timeline_ops
+    with picks.at_last(doc):
+        computed = recompute_changed(doc)
 
     if timeline_ops.mend_drafts(doc):  # a Draft the change broke: mended in this undo step
         recompute(doc)
@@ -343,8 +346,11 @@ def catch_up(doc):
 def release(doc):
     """Forget the waiting steps without rebuilding them (the dialog was cancelled: they go
     back to what they were with the undo step)."""
+    from . import picks
+
     try:
         _HELD.pop(doc.Name, None)
+        picks.not_aside(doc)
     except Exception:
         pass
 
@@ -354,6 +360,12 @@ def holding(doc):
         return doc.Name in _HELD
     except Exception:
         return False
+
+
+def held_back(doc):
+    """The names of the held objects that are out of date by now."""
+    names = _HELD.get(doc.Name) or ()
+    return {name for name in names if "Touched" in getattr(doc.getObject(name), "State", ())}
 
 
 def _after_marker(doc):
