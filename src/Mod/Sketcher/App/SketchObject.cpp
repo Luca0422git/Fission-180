@@ -359,7 +359,7 @@ static Part::TopoShape withNamesOfParts(
             const char* mark = type == TopAbs_VERTEX ? ";:H,V" : ";:H,E";
             const int count = static_cast<int>(part.countSubShapes(type));
             for (int i = 1; i <= count; ++i) {
-                const int index = named.findShape(part.getSubShape(type, i));
+                const int index = named.findShape(part.findShape(type, i));
                 if (index == 0) {
                     continue;
                 }
