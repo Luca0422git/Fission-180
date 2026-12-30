@@ -754,6 +754,14 @@ class SurfacePanel(BodyPanel):
     def check(self, options):
         """More checks before building (subclasses; raise core.SurfaceError / NeedsPick)."""
 
+    def show_status(self):
+        super().show_status()
+        if self.waiting or self.message.text():
+            return
+        # made, and yet there is something to know (the timeline shows it in yellow): OK takes it
+        notes = [getattr(step, surface.WARNING, "") for step in self.preview_steps()]
+        self.message.setText(next(("Note: " + note for note in notes if note), ""))
+
     def preview_steps(self):
         if self.step is None or not _alive(self.step):
             return []

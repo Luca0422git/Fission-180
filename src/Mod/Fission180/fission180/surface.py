@@ -34,6 +34,8 @@ from . import bodies, curves, log, warn
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
 
+WARNING = "Fission180Warning"  # (timeline_ops.WARNING: the timeline shows it in yellow)
+
 TYPE = "PartDesign::FeaturePython"
 META = "Fission180Surface"
 LINKS = ("Refs", "Refs2", "Refs3")
@@ -795,9 +797,29 @@ def _c_patch(obj, leader, o, refs):
             points.append(element_of(*ref))
         else:
             interior.extend(edges_of([ref]))
-    return g.patch(
-        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"]
+    beside = []
+    shape = g.patch(
+        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"], beside
     )
+    off = max(beside, default=0.0)
+    _note(obj, PATCH_BESIDE % off if off > g.MISS else "")
+    return shape
+
+
+PATCH_BESIDE = (
+    "The patch passes up to %.2f mm beside its inner curves or points: one smooth surface cannot "
+    "follow them all the way. A curve with corners, or one that leaves the boundary at a slant in a "
+    "corner of it, does that. Round the curve, or make one patch on each side of it."
+)
+
+
+def _note(obj, text):
+    """What the timeline (in yellow) and the dialog say about a step that was made all the same."""
+    if obj is None or getattr(obj, WARNING, "") == text:
+        return
+    if WARNING not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", WARNING, "Fission180", "Why it is yellow", 4 | 16)
+    setattr(obj, WARNING, text)
 
 
 def _c_ruled(obj, leader, o, refs):

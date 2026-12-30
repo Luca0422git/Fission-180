@@ -756,6 +756,147 @@ def patch_weight_refused():
     d.close()
 
 
+# -- Patch: a rail it cannot reach with the usual filling -------------------------------------------
+def _curve(*points):
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(*p) for p in points])
+    return [curve.toShape()]
+
+
+def _lines(*points):
+    return Part.makePolygon([V(*p) for p in points]).Edges
+
+
+PATCH_SQUARE = ((0, 0, 0), (20, 0, 0), (20, 20, 0), (0, 20, 0), (0, 0, 0))
+PATCH_ELL = ((0, 0, 0), (30, 0, 0), (30, 10, 0), (10, 10, 0), (10, 30, 0), (0, 30, 0), (0, 0, 0))
+
+
+def patch_goes_through_its_rail():
+    """OpenCASCADE's filling came back whole (isValid) and up to 0.4 mm beside its inner curve, with
+    no word (2026-12-30): a rail out of a corner of the boundary, one with corners of its own, one
+    close beside an edge. What can be held is held, the rest is said at the step, and a patch that
+    holds its rails stays what it was: one filling, made as always."""
+    from fission180 import surface
+    from fission180 import surface_geom as geom
+
+    said_by = lambda step: getattr(step, "Fission180Warning", "")
+    d = Design("Rail")
+
+    def held(name, lines):
+        obj = d.doc.addObject("Part::Feature", name)
+        obj.Shape = Part.makeCompound(lines)
+        return [(obj, "Edge%d" % (i + 1)) for i in range(len(obj.Shape.Edges))]
+
+    def patched(name, rim, rail, step=None):
+        refs = {"refs": held("Rim", rim), "refs2": held("Rail", rail)}
+        step = surface.build("patch", refs, {"continuity": "connected"}, step)
+        d.doc.recompute()
+        _print(step.Shape.isValid() and "Invalid" not in step.State, "%s: valid" % name)
+        _print(len(step.Shape.Faces) == 1, "%s: one face" % name)
+        off = farthest(step.Shape, [p for e in rim for p in e.discretize(41)])
+        _print(off < 1e-6, "%s: the boundary is kept (%.7f mm off)" % (name, off))
+        return step, farthest(step.Shape, [p for e in rail for p in e.discretize(121)])
+
+    corner = _curve((0, 0, 0), (10, 10, 4), (20, 20, 0))
+    ways = (
+        ("a rail from corner to corner", PATCH_SQUARE, corner, 4),
+        ("a rail across the corner of an L", PATCH_ELL, _curve((0, 0, 0), (5, 5, 2), (10, 10, 0)), 2),
+        (
+            "a curve close to a side",
+            PATCH_SQUARE,
+            _curve((1, 0.6, 0.2), (10, 0.6, 0.4), (19, 0.6, 0.2)),
+            0,
+        ),
+    )
+    for name, rim, rail, top in ways:
+        step, off = patched(name, _lines(*rim), rail)
+        _print(off < 0.01, "%s: the patch goes through it (%.4f mm off)" % (name, off))
+        _print(said_by(step) == "", "%s: nothing to say (%s)" % (name, said_by(step)))
+        if top:  # (the L's sank 2 mm under its flat boundary, the square's a quarter)
+            heights = [p.z for p in step.Shape.tessellate(0.02)[0]]
+            text = "%s: no waves (%.2f to %.2f)" % (name, min(heights), max(heights))
+            _print(min(heights) > -0.02 and max(heights) < top + 0.02, text)
+
+    # the same rail in a square of 100 mm: refused as broken with the usual filling
+    big = [[(5 * x, 5 * y, 5 * z) for x, y, z in line] for line in (PATCH_SQUARE, ((0, 0, 0), (10, 10, 4), (20, 20, 0)))]
+    step, off = patched("a long rail from corner to corner", _lines(*big[0]), _curve(*big[1]))
+    _print(off < 0.03, "a long rail from corner to corner: made (%.4f mm off)" % off)
+    text = said_by(step)
+    _print("up to 0.02 mm" in text, "a long rail from corner to corner: the step says it (%s)" % text)
+
+    # corners of its own: no smooth surface has them, so the patch is as near as it gets and says so
+    bent = _lines((0, 10, 0), (7, 10, 3), (13, 10, 3), (20, 10, 0))
+    step, off = patched("a rail with corners", _lines(*PATCH_SQUARE), bent)
+    _print(0.01 < off < 0.03, "a rail with corners: nearer than 0.048 mm (%.4f)" % off)
+    text = said_by(step)
+    _print("%.2f mm" % off in text, "a rail with corners: the step says it (%s)" % text)
+    # another rail in the same step: the word goes
+    step.touch()
+    refs = {"refs": held("Rim", _lines(*PATCH_SQUARE)), "refs2": held("Rail", corner)}
+    step = surface.build("patch", refs, {"continuity": "connected"}, step)
+    d.doc.recompute()
+    _print(
+        said_by(step) == "", "a rail that is reached: nothing to say any more (%s)" % said_by(step)
+    )
+
+    # patches that hold their rails: one filling each, as before
+    made, real = [], Part.BRepOffsetAPI.MakeFilling
+
+    class Api:
+        def MakeFilling(self, *args, **more):
+            made.append(more)
+            return real(*args, **more)
+
+    class Watched:
+        BRepOffsetAPI = Api()
+
+        def __getattr__(self, name):
+            return getattr(Part, name)
+
+    circle = [Part.makeCircle(10)]
+    good = (
+        (
+            "an arch over a circle",
+            circle,
+            [Part.Arc(V(-10, 0, 0), V(0, 0, 4), V(10, 0, 0)).toShape()],
+            [],
+        ),
+        (
+            "a rail from side to side",
+            _lines(*PATCH_SQUARE),
+            _curve((0, 10, 0), (10, 10, 5), (20, 10, 0)),
+            [],
+        ),
+        ("a point", circle, [], [V(2, 3, 2)]),
+        ("a ring", circle, [Part.makeCircle(5, V(0, 0, 3))], []),
+    )
+    geom.Part = Watched()
+    try:
+        for name, rim, rail, points in good:
+            made.clear()
+            geom.patch([(e, None) for e in rim], "connected", rail, points)
+            _print(made == [{}], "%s: filled once, as always (%s)" % (name, made))
+        Watched.Vertex = lambda self, *_args: Part.makeLine(V(), V())  # (raises, as OpenCASCADE may)
+        whole = geom.patch([(e, None) for e in circle], "connected", good[3][2]).isValid()
+        _print(whole, "a patch that cannot be measured is made all the same")
+    finally:
+        geom.Part = Part
+    d.close()
+
+
+def patch_rail_of_another_loop():
+    """Two loops in one Patch: a rail of the one says nothing of the other."""
+    from fission180 import surface_geom as geom
+
+    one, two = Part.makeCircle(10), Part.makeCircle(10, V(40, 0, 0))
+    rail = Part.Arc(V(-10, 0, 0), V(0, 0, 4), V(10, 0, 0)).toShape()
+    beside = []
+    made = geom.patch([(one, None), (two, None)], "connected", [rail], beside=beside)
+    _print(made.isValid() and len(made.Faces) == 2, "two loops, a rail in one: two faces")
+    said = [round(off, 4) for off in beside]
+    _print(len(said) == 2 and max(said) < 5e-3, "two loops, a rail in one: held (%s mm off)" % said)
+
+
 # -- Extrude: a taper from a slanted or curved start ------------------------------------------------
 def on_plane(point, normal):
     return ("plane", V(*point), V(*normal))
@@ -1075,6 +1216,8 @@ CASES = (
     patch_weight_with_interior,
     patch_curvature_is_reached_or_refused,
     patch_weight_refused,
+    patch_goes_through_its_rail,
+    patch_rail_of_another_loop,
     three_rails,
     rails_to_a_point,
     one_and_two_rails_that_turn,

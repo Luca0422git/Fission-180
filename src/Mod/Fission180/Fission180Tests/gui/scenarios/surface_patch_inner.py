@@ -6,9 +6,13 @@ them a circle r 5 at x 40, its path 30 up and a rail that starts and ends 5 besi
 bows out to 9 half way. Patch: a click on the circle gives a flat disc; a click in Interior Rails
 / Points and on the first arch lifts it (refused as broken before 2026-12-22); the second arch
 makes it the ball's cap, pi x 116 mm2. OK; Undo, Redo; the timeline opens it with both arches,
-Esc leaves it. Sweep, Type Path + Guide Rail: circle, path, rail: 9 in radius half way up."""
+Esc leaves it. Sweep, Type Path + Guide Rail: circle, path, rail: 9 in radius half way up.
+Last a circle with a roof over it, one curve with a corner at the top: no smooth patch has that
+corner, so the dialog says how far beside the patch passes, OK takes it, and its step is yellow in
+the timeline."""
 
 import math
+import re
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -58,6 +62,11 @@ def setup():
     sketch("Ring", circle(5), at=beside)
     sketch("Path", Part.LineSegment(V(0, 0, 0), V(0, 30, 0)), "XZ", beside)
     sketch("Rail", arc(9 - BOW, 15, BOW, -turn, turn), "XZ", beside)
+    far = V(0, 60, 0)
+    sketch("Rim2", circle(10), at=far)
+    roof = Part.BSplineCurve()  # (one curve with a corner in it: one click)
+    roof.buildFromPolesMultsKnots([V(-10, 0, 0), V(0, 4, 0), V(10, 0, 0)], [2, 1, 2], [0, 1, 2], False, 1)
+    sketch("Roof", roof, "XZ", far)
     App.ActiveDocument.recompute()
     h.fit()
 
@@ -107,6 +116,7 @@ def ball_cap():
     h.check("two inner curves", len(st.panel().picks["interior"]) == 2)
     area = st.area(s["cap"])
     h.check("the ball's cap", abs(area - CAP) < 0.3, (area, CAP))
+    h.check("nothing to say of it", st.panel().message.text() == "", st.message())
     s["made"] = area
     h.shot("surface_patch_inner")
     st.ok()
@@ -184,6 +194,41 @@ def nothing_left():
     h.check("Cancel closes it", st.panel() is None)
     h.check("only the cap is left", st.near(cap_area(), s["made"], 1e-6), cap_area())
     h.check("no pop-up", not h.popups(), h.popups())
+    h.click_empty()
+    st.menu("CREATE", "Patch")
+
+
+def click_second_rim():
+    h.check("the Patch dialog is open again", st.panel() is not None and st.panel().kind == "patch")
+    h.fit()
+    h.check("clicked its circle", h.click_edge(V(10 * math.cos(-1), 60 + 10 * math.sin(-1), 0)))
+
+
+def click_roof():
+    st.settle()
+    st.click_box("interior")
+    h.check("clicked the roof", h.click_edge(V(-5, 60, 2)))
+
+
+def passes_beside():
+    st.settle()
+    p = st.panel()
+    h.check("the roof is taken", len(p.picks["interior"]) == 1, p.picks["interior"])
+    text = p.message.text()
+    s["said"] = text.replace("Note: ", "", 1)
+    off = re.match(r"Note: The patch passes up to (\d\.\d\d) mm beside its inner curves", text)
+    h.check("the dialog says how far beside it passes", off and 0.01 < float(off[1]) < 1, text)
+    s["roof"] = p.step
+    h.shot("surface_patch_beside")
+    st.ok()
+
+
+def yellow():
+    from fission180 import timeline_ops
+
+    h.check("OK takes it", st.panel() is None and len(st.surface_bodies()) == 2, st.surface_bodies())
+    problem = timeline_ops.problem(s["roof"])
+    h.check("its step is yellow and says the same", problem == ("warning", s["said"]), problem)
 
 
 h.run(
@@ -206,6 +251,10 @@ h.run(
         click_rail,
         vase,
         nothing_left,
+        click_second_rim,
+        click_roof,
+        passes_beside,
+        yellow,
     ],
     paced_by="state",
 )
