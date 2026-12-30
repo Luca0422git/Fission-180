@@ -33,8 +33,10 @@ COMPARED = (
     "AttachmentOffset",
     "ExpressionEngine",
 )
-# (Partdown's note of what it drew the sketch from is written again as it is computed; no step reads it)
-WORKED_OUT = ("Shape", "InternalShape", "FullyConstrained", "Fission180PartdownSketch")
+# Written as the sketch is computed, and read by no step: Partdown's note of what it drew the sketch from, and what
+# the sketch remembers of what it stands on and projects (picks). A second Finish Sketch built every step again.
+NOTES = ("Fission180PartdownSketch", "Fission180Picks", "Fission180PickedCurves")
+WORKED_OUT = ("Shape", "InternalShape", "FullyConstrained") + NOTES
 
 RECOMPUTE_STEP = "Sketch recompute"  # FreeCAD's undo step as a sketch closes (sketch_mode takes it back with the change)
 
