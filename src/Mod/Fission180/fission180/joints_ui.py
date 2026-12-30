@@ -3293,6 +3293,12 @@ class JointView(_VIEW_BASE):
     """FreeCAD's joint view provider (it draws the two joint origins) with Fission 180's icons
     and dialog. Saved as "fission180.joints_ui.JointView": keep the name."""
 
+    def attach(self, vobj):
+        from . import origin_marker
+
+        if not origin_marker.attach(self, vobj):
+            super().attach(vobj)
+
     def getIcon(self):
         try:
             return ui_icon_path(ICON_BY_TYPE.get(joints.fusion_type(self.app_obj), "joint"))
