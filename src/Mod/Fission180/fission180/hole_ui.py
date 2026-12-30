@@ -26,7 +26,7 @@ from . import bodies, commands, drag_guard, extrude_bodies, hole, hole_bodies, l
 from . import design_units
 from . import ui_icon_path, warn
 from . import hole_common as common
-from . import hole_tables, piecewise, proposed_operation, turns
+from . import hole_tables, piecewise, proposed_operation, rest_in_turns, turns
 from . import thread_tables as tables
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, BoxCarrier, DistanceField, Panel, ValueBoxes, on_top_root
@@ -931,8 +931,22 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
 
     def _others_later(self):
         if self._others_wait and not self._closed:
-            self._pieces = piecewise.in_turns(self.bodies_row.pieces(), proposed_operation.AT_ONCE)
+            self._whole_begins()
+            self._pieces = piecewise.in_turns(self._in_turns(), proposed_operation.AT_ONCE)
             self._piece_soon()
+
+    def _in_turns(self):
+        """The hole is computed: which other bodies it goes through and what is left of each, its steps in them, and all
+        that hangs on it but for the recompute at the end."""
+        yield from self.bodies_row.pieces()
+        self.bodies_row.refresh()
+        yield
+        yield from rest_in_turns.ahead(self.doc)
+
+    def _all_in_turns(self):
+        if rest_in_turns.alone(self.doc, self.target):
+            yield
+            yield from self._in_turns()
 
     def _piece_soon(self):
         turns.soon(self._next_piece, key=(self, "other bodies"), shows=True, doc=self.doc.Name)
@@ -1582,39 +1596,37 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         self.dirty = True
         self.schedule()
 
-    def _recompute(self, others=True, told=False):
-        """others=False: only the hole in its own body for now (_others_wait), which _next_piece follows (told)."""
+    def _recompute(self, others=True):
+        """others=False: only the hole in its own body for now (_others_wait); _next_piece follows, and comes back here
+        once the rest is there (told)."""
         if self._closed:
             return
         if self.doc.Recomputing:
             # A long recompute lets Qt run timers meanwhile: never start a second one.
             self._timer.start()
             return
-        told, self._told = (told or self._told) and not self.dirty, False
+        told, self._told = self._told and not self.dirty, False
         if not told:
             self._took = 0.0
+        if self.dirty:
+            self._whole_ends()  # (what was begun was for another value)
         placed, self._placed = self._placed, False
         later = False
         try:
             if others and not told and not placed and self._hole_first():
                 return  # (_next_piece comes back here, told)
-            alone, self._alone = self._alone and not self.dirty, False
+            self._alone = False
             if others and not told and placed and self.target is not None:
                 # (a face clicked in the open dialog: as when it starts from one, see _start)
                 later = extrude_bodies.stored_bodies(self.target) is None and self._many_bodies()
                 others = not later
-            # (told: only then is the hole there and the rest of it waits; else something changed in between)
-            built, self._others_wait = told and self._others_wait and not alone, not others
+            self._others_wait = not others
             if self.dirty:
                 self.dirty = False
                 self._apply()
-            if alone and told:
-                self._other_bodies(told, compute=True)
-            else:
-                if not built:
-                    preview.recompute(self.doc)
-                if others and not self._closed:
-                    self._other_bodies(told and built)
+            preview.recompute(self.doc)
+            if others and not self._closed:
+                self._other_bodies()
             if self._closed:
                 return  # finished or cancelled while the (slow) recompute ran
             self.show_status()
@@ -1629,6 +1641,9 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
                     self.message.setText("⚠ %s" % exc)
                 except RuntimeError:
                     pass  # the dialog's widgets are gone
+        finally:
+            if not self._others_wait:
+                self._whole_ends()
 
     def _next_piece(self):
         """The dialog is open: one more piece of the other bodies' share, then what the person does meanwhile. A
@@ -1654,7 +1669,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
     def _hole_first(self):
         """In a design with many bodies a value typed is worked out in turns of the event loop, for the window to
         live on in between: the hole itself, then what is left of each other body it goes through (_next_piece), then
-        all that hangs on them. True: the first of these is done. (Dragging, while the preview keeps up with it, and
+        all that hangs on them, a few steps at a time. True: the first of these is done. (Dragging, while the preview keeps up with it, and
         OK do all at once, and so is a hole that waits for something else to be computed.)"""
         target = self.target
         if not self._in_tick or not self.dirty or target is None or not self._many_bodies():
@@ -1664,7 +1679,10 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         self.dirty = False
         extrude_bodies.forget_ahead()  # (worked out for the value before)
         self._apply()
-        if self.error or not extrude_bodies.compute_alone(target):
+        if self.error:
+            return False
+        self._whole_begins()
+        if not rest_in_turns.alone(self.doc, target):
             return False
         self._alone = self._others_wait = True
         self._others_later()
@@ -1673,19 +1691,13 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
     def _preview_goes_on(self):
         return self._alone
 
-    def _other_bodies(self, told=False, compute=False):
-        """The other bodies in the hole's way are cut too (hole_bodies.py). told: _next_piece has looked at them.
-        compute: all but the hole is still to be computed, whether they changed or not."""
+    def _other_bodies(self):
+        """The other bodies in the hole's way are cut too (hole_bodies.py), once the hole is computed."""
         if self.target is None or self.error:
-            if compute:
-                preview.recompute(self.doc)
             return
         try:
-            try:
-                compute = self.bodies_row.refresh(told) or compute
-            finally:
-                if compute:
-                    preview.recompute(self.doc)
+            if self.bodies_row.refresh():
+                preview.recompute(self.doc)
         except Exception as exc:
             warn("hole through other bodies: %s" % exc)
         finally:
@@ -1997,25 +2009,26 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             self.message.setText("⚠ " + TO_WAITING)
             return False
         self._timer.stop()
-        begun = self._pieces if self._others_wait else None
+        begun = self._pieces if self._others_wait else iter(())
         if self.dirty or getattr(self, "threads_later", False):
-            self.dirty, begun = False, None
+            self.dirty = False
             self._apply(final=True)  # the threads the preview left out are cut now
+            self._whole_ends()
+            begun = self._all_in_turns()  # (in this order nothing is computed twice)
         if self.error:
             self.message.setText("⚠ " + self.error)
             return False
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
-            told = False
-            if begun is not None:  # (what was begun is brought to its end: a body half cut is not cut again by its step)
-                try:
-                    piecewise.finish(begun)
-                    told = True
-                except Exception as exc:
-                    warn("hole through other bodies: %s" % exc)
+            self._whole_begins()
+            try:  # (what was begun is brought to its end: a body half cut is not cut again by its step)
+                piecewise.finish(begun)
+            except Exception as exc:
+                warn("hole through other bodies: %s" % exc)
             preview.recompute(self.doc)
-            self._other_bodies(told)
+            self._other_bodies()
         finally:
+            self._whole_ends()
             QtWidgets.QApplication.restoreOverrideCursor()
         text = self.problem()
         if text:
