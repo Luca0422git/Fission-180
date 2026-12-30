@@ -22,7 +22,7 @@ import tempfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide6 import QtCore, QtGui
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui.origin_steps import NAMES, change_to, far_off, kinds
@@ -324,7 +324,6 @@ def g_saved():
     camera = h.view().getCameraNode()
     camera.orientation.setValue(0.4, 0.2, 0.1, 0.9)
     S["camera"] = h.view().getCamera()
-    h.view().setCamera(S["camera"])  # (its text rounds the numbers: both pictures are taken with those)
     S["as_saved"] = picture()
     path = os.path.join(tempfile.mkdtemp(), "origins.FCStd")
     App.ActiveDocument.saveAs(path)
@@ -334,6 +333,16 @@ def g_saved():
 
 g_saved.done = lambda: App.ActiveDocument is not None and h.view() is not None and App.ActiveDocument.FileName.endswith("origins.FCStd")
 g_saved.done_what = "the design to be open again"
+
+
+def g_quiet():
+    from fission180 import commands
+
+    commands.hush()  # ("Saved origins (v1)" lies over the view)
+
+
+g_quiet.done = lambda: not QtWidgets.QToolTip.isVisible()
+g_quiet.done_what = "the message of the save to be gone"
 
 
 def g_opened():
@@ -351,4 +360,4 @@ def g_opened():
 
 
 h.run("joint_origins", [build, a_looks, a_more, b_near, b_selected, b_lit, b_chosen, c_found, d_kept, e_off, f_two,
-                        f_one_closed, f_other, f_again, g_saved, g_opened], paced_by="state")
+                        f_one_closed, f_other, f_again, g_saved, g_quiet, g_opened], paced_by="state")
