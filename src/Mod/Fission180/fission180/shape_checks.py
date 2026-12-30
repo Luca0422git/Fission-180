@@ -9,8 +9,6 @@ with it so the key cannot be reused by another shape meanwhile.
 
 from itertools import chain
 
-from .piecewise import in_pieces
-
 _VALID = []  # [(key, shape, valid)], newest last
 _KEEP = 8
 
@@ -218,7 +216,6 @@ _COMMONS = []  # [(prints of the faces of both, volume)], newest last
 _KEEP_COMMONS = 16
 
 
-@in_pieces
 def common_volume(shape, tool):
     """shape.common(tool).Volume, remembered: which body a new shape goes into, whether it joins one and what it does
     there are asked one after another, each with a copy of the body of its own (a knob: 0.25 s each time). The copies are
@@ -228,11 +225,7 @@ def common_volume(shape, tool):
         from . import face_facts
 
         if shape.countElement("Face") <= BIG:
-            key = [], []
-            for solid, prints in zip((shape, tool), key):
-                for face in solid.Faces:
-                    prints.append(face_facts.print_of(face))
-                    yield  # (a millisecond each, the first time)
+            key = [face_facts.print_of(face) for face in shape.Faces], [face_facts.print_of(face) for face in tool.Faces]
             key = None if None in key[0] or None in key[1] else key
     except Exception:
         key = None

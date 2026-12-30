@@ -10,7 +10,9 @@ circle at z 42 is extruded: 45 goes through all three, 33 ends inside Roof, 20 i
   B  45 typed, and 20 in the middle: the bodies are never shown with what belongs to 45
   C  33 typed, a click in the view in the middle: it finds the design whole
   D  45 typed, OK in the middle: the bodies are shown as they are
-  E  a new one, 33 typed, Cancel in the middle: whole bodies, also in the view"""
+  E  a new one, 33 typed, Cancel in the middle: whole bodies, also in the view
+  F  a step behind Roof that fails while Roof is cut but not through: 33 typed: it is red, all else is as one recompute
+     makes it; 45: it is well again; 33 and OK in the middle: red; Undo: well"""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -277,6 +279,88 @@ def e_cancelled():
     nothing_held("E")
 
 
+class Fussy:
+    """A step that has the shape of the body it stands on, and fails while that has `Faces` faces."""
+
+    def __init__(self, obj, of, faces):
+        obj.addProperty("App::PropertyLink", "Of")
+        obj.addProperty("App::PropertyInteger", "Faces")
+        obj.Of, obj.Faces, obj.Proxy = of, faces, self
+        obj.ViewObject.Proxy = 0
+
+    def execute(self, obj):
+        if len(obj.Of.Shape.Faces) == obj.Faces:
+            raise ValueError("a body with %d faces" % obj.Faces)
+        obj.Shape = obj.Of.Shape.copy()
+
+    def dumps(self):
+        return None
+
+    def loads(self, _state):
+        return None
+
+
+def fussy(name, of, faces):
+    """Fussy on the body `of`, and another one on that."""
+    first, then = (doc().addObject("Part::FeaturePython", name + end) for end in ("", "Behind"))
+    Fussy(first, of, faces)
+    Fussy(then, first, 0)
+    for obj in (first, then):
+        obj.ViewObject.Visibility = False
+    doc().recompute()
+
+
+def states():
+    """What is in error, and the size of every shape there is."""
+    red = [obj.Name for obj in doc().Objects if not obj.isValid()]
+    shapes = {obj.Name: obj.Shape for obj in doc().Objects if getattr(obj, "Shape", None) is not None}
+    return red, {name: (len(x.Faces), round(x.Area, 4)) for name, x in shapes.items() if not x.isNull() and x.Faces}
+
+
+def in_one():
+    """states() after one recompute of everything."""
+    for obj in doc().Objects:
+        obj.touch()
+    doc().recompute()
+    return states()
+
+
+def fussy_there():
+    fussy("Fussy", doc().Roof, 8)  # (so many Roof has at 33: neither whole, 6, nor cut through, 7)
+    h.check("F: well while Roof is whole", states()[0] == [], states()[0])
+
+
+def f_red():
+    h.caught_up(panel())
+    s["red"] = states()
+    red = s["red"][0]
+    h.check("F: it is red", "Fussy" in red and set(red) <= {"Fussy", "FussyBehind"}, red)
+    h.check("F: all three are cut", is_now() == (7, 7, 8), is_now())
+    nothing_held("F red")
+
+
+def f_well():
+    h.caught_up(panel())
+    h.check("F: well again", states()[0] == [] and is_now() == (7, 7, 7), (states()[0], is_now()))
+    behind = len(doc().FussyBehind.Shape.Faces)
+    h.check("F: what stands on it too", behind == 7, behind)
+    nothing_held("F well")
+
+
+def f_made():
+    h.check("F: OK closes the dialog", panel() is None and is_now() == (7, 7, 8), is_now())
+    made = states()
+    h.check("F: red, as in the preview", made == s["red"], (made, s["red"]))
+    nothing_held("F made")
+    one = in_one()
+    h.check("F: as one recompute makes it", one == made, (one, made))
+
+
+def f_undone():
+    h.check("F: undone: whole and well", is_now() == (6, 6, 6) and states()[0] == [], (is_now(), states()[0]))
+    nothing_held("F undone")
+
+
 def put_back():
     from fission180 import proposed_operation, rest_in_turns
 
@@ -305,6 +389,16 @@ h.run(
         extrude_it,
         typed("33", press_cancel),
         e_cancelled,
+        fussy_there,
+        extrude_it,
+        typed("33"),
+        f_red,
+        typed("45"),
+        f_well,
+        typed("33", press_ok),
+        f_made,
+        undo,
+        f_undone,
         put_back,
     ],
     paced_by="state",

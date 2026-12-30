@@ -1151,9 +1151,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if self.target is None:
             self.message.setText("⚠ This loft cannot be built.")
             return False
-        if not self._others_now("Computing the loft"):
-            self.message.setText("⚠ " + proposed_operation.STOPPED)
-            return False
+        self._others_now()
         preview.recompute(self.doc)
         text = _plain(preview.failure(self.target))
         if text:
