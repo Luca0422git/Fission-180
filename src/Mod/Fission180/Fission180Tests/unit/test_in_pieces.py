@@ -32,8 +32,8 @@ class Ahead(unittest.TestCase):
     """ahead() and steps() with a design in which each step takes no time."""
 
     class Step:
-        def __init__(self, good=True):
-            self.good = good
+        def __init__(self, name, good=True):
+            self.Name, self.good, self.InListRecursive = name, good, []
 
         def isValid(self):
             return self.good
@@ -42,13 +42,16 @@ class Ahead(unittest.TestCase):
         Name = "Design"
 
         def __init__(self, names, bad=()):
-            self.names, self.calls = {name: Ahead.Step(name not in bad) for name in names}, []
+            self.names, self.calls = {name: Ahead.Step(name, name not in bad) for name in names}, []
+
+            self.done = []
 
         def getObject(self, name):
             return self.names.get(name)
 
         def recompute(self, those):
             assert those
+            self.done += [step.Name for step in those]
             self.calls.append((len(those), in_pieces.unfinished(self), in_pieces.later(self)))
 
     def test_steps_and_ahead(self):
@@ -68,11 +71,14 @@ class Ahead(unittest.TestCase):
         self.assertFalse(in_pieces.ahead(design, names, lambda done, _total: done < 4))
         self.assertEqual([call[0] for call in design.calls], [4])
 
-    def test_a_step_in_error_ends_the_pieces(self):
+    def test_what_stands_on_a_step_in_error_is_left_out(self):
+        """The others are computed in pieces all the same."""
         names = ["S%d" % i for i in range(20)]
-        design = self.Design(names, bad=("S6",))
-        self.assertTrue(in_pieces.ahead(design, names, lambda *_at: True))
-        self.assertEqual(len(design.calls), 2)
+        design, seen = self.Design(names, bad=("S6",)), []
+        design.names["S6"].InListRecursive = [design.names[name] for name in names[12:18]]
+        self.assertTrue(in_pieces.ahead(design, names, lambda *at: seen.append(at)))
+        self.assertEqual(design.done, names[:12] + names[18:])
+        self.assertEqual(seen, [(0, 20), (4, 20), (12, 14)])
 
     def test_steps_that_are_gone(self):
         design = self.Design(["S19"])

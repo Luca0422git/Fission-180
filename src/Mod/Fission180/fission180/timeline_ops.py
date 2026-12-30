@@ -668,8 +668,9 @@ def _computed_again(obj):
     """Compute `obj` now. True when that worked. (FreeCAD leaves the mark "to be computed" on an
     object computed by itself: with it, it was computed again after every recompute, and what
     stands on it waited for it for ever.)"""
-    from . import undo_fast
+    from . import in_pieces_ui, undo_fast
 
+    in_pieces_ui.safe_point()  # (all that comes after a step that failed is computed here, one by one)
     WORK["computed"] += 1
     try:
         with undo_fast.late(obj):
@@ -2658,7 +2659,10 @@ def joined(doc, title):
     except BaseException:
         _JOINED.remove(doc.Name)
         transactions.close(doc, abort=True)
-        recompute(doc)
+        from . import undo_fast
+
+        if not undo_fast.after_cancel(doc):  # (the shapes are back too; all after the change was computed again)
+            recompute(doc)
         raise
     _JOINED.remove(doc.Name)
     transactions.close(doc)

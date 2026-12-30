@@ -9,8 +9,9 @@ design comes after it, computes what is left and decides as always:
 
   * the joints are left to it: each stands on two components, and would be placed once for each of them. So are the
     analyses (interference, center of mass): a joint moves what they look at, and each would be worked out twice;
-  * a step that fails ends the pieces, and what stands on a red step is not begun: how FreeCAD goes on from there, and
-    what Fission 180 mends (timeline_ops.settle), is the same with and without them.
+  * so is what stands on a step that fails: FreeCAD does not begin it, and what Fission 180 mends then
+    (timeline_ops.settle) is the same with and without the pieces. A red step is begun when something it is made from
+    waits, or it changed itself: a value that broke it was put back, and all behind it is to be computed again.
 
 Who has it run says what a safe point is: an AI's call (ai/compute.py) or the window of a person (in_pieces_ui.py).
 
@@ -93,11 +94,11 @@ def stopped(doc):
 
 
 def waiting(doc):
-    """The names of what FreeCAD's next recompute will compute, in its order; without the joints and the analyses, what
-    stands on them, and what stands on a step in error."""
+    """The names of what FreeCAD's next recompute will compute, in its order; without the joints and the analyses, the
+    steps in error that would fail as they did, and what stands on all these."""
     import FreeCAD as App
 
-    from . import analysis, joints
+    from . import analysis, failed_steps, joints
 
     found, names = [], set()
     left = {o.Name for kind in (analysis.INTERFERENCE_KIND, analysis.COM_KIND) for o in analysis.of_kind(doc, kind)}
@@ -105,9 +106,11 @@ def waiting(doc):
         if obj.Document != doc:
             continue
         uses = [used.Name for used in obj.OutList if used.Document == doc]
-        if obj.Name in left or not obj.isValid() or joints.is_joint(obj) or not left.isdisjoint(uses):
+        new = not names.isdisjoint(uses)  # (made from something that waits)
+        fails = not new and not obj.isValid() and failed_steps.was_tried(obj)
+        if obj.Name in left or fails or joints.is_joint(obj) or not left.isdisjoint(uses):
             left.add(obj.Name)
-        elif "Touched" in obj.State or obj.MustExecute or not names.isdisjoint(uses):
+        elif new or "Touched" in obj.State or obj.MustExecute:
             names.add(obj.Name)
             found.append(obj.Name)
     return found
@@ -148,8 +151,10 @@ def steps(doc, names, first=None, piece_s=None):
         with piece(doc, begun):
             doc.recompute(those)
         begun = True
-        if not all(step.isValid() for step in those):
-            break
+        failed = [step for step in those if not step.isValid()]
+        if failed:
+            on_them = {other.Name for step in failed for other in step.InListRecursive}
+            names = names[:at] + [name for name in names[at:] if name not in on_them]
         size = next_size(size, time.thread_time() - work, time.monotonic() - clock, piece_s)
 
 

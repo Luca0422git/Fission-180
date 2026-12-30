@@ -26,13 +26,13 @@ class OperationPieces(unittest.TestCase):
             "import sys; sys.path.insert(0, %r); "
             "from Fission180Tests.headless import operation_pieces_check as c; c.main()" % MODULE
         )
-        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=600)
+        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=2400)
         cls.output = (run.stdout + run.stderr).replace("\r", "\n")
 
     def test_every_case_ran(self):
         done = re.search(r"operation pieces done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 33, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 168, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"operation pieces BAD (.*)", self.output), [])

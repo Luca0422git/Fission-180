@@ -69,24 +69,33 @@ def recompute(doc, words, first=None, stopped=None):
 
 
 # -- work that computes the design by timeline_ops.recompute -----------------------------------------
+class Cancelled(BaseException):
+    """The person cancelled an operation in operate(). No `except Exception` on the way may swallow it (as with
+    ai.progress.Stopped); operate() takes back what was changed."""
+
+
 _OPERATION = []  # the one running
 
 
-def operate(doc, words, work, stopped=None):
+def operate(doc, words, work, stopped=None, button="Stop", cancelled=None):
     """What work() returns: a person's operation, in which ai.compute.recompute(doc) computes the design (as
     timeline_ops.recompute does), once or several times. Where many steps wait, they are computed in pieces, with one
-    window for all of the operation; with few there is no window. Stop leaves the rest waiting, as in recompute(), and
-    `stopped` is called then in place of what is told here."""
+    window for all of the operation; with few there is no window.
+
+    `button`: "Stop" leaves the rest waiting, as in recompute(); `stopped` is called then in place of what is told here.
+    "Cancel", for what looks at the finished design to know whether it can stay: the operation's own undo step is taken
+    back, the design is as before, and `cancelled` comes back. None: it goes on to the end."""
     if _OPERATION or not _can(doc):
         return work()
-    this = _Operation(doc, words)
+    if button == "Cancel" and _step_open(doc):
+        button = None  # (what is open is somebody else's too)
+    this = _Operation(doc, words, button)
     _OPERATION.append(this)
     try:
-        with this.held:
-            return work()
+        return this.run(work, cancelled)
     finally:
         _OPERATION.remove(this)
-        if this.over:
+        if this.over and button == "Stop":
             _after_stop(doc, False, stopped and (lambda _undo: stopped()))
 
 
@@ -98,34 +107,111 @@ def compute(doc):
         doc.recompute()
 
 
+def look():
+    """In long work on the finished design, inside an operation: its window, if one is up, is looked at when it is time.
+    Nothing ends here; a Stop holds at the next recompute."""
+    if _OPERATION and _OPERATION[-1].job is not None:
+        _OPERATION[-1].job.between()
+
+
+def safe_point():
+    """Between two steps that are computed one by one (timeline_ops: what comes after a step that failed): a Cancel
+    holds here as well. Stop does not: what was begun there goes on to its end."""
+    if _OPERATION:
+        _OPERATION[-1].safe_point()
+
+
 class _Operation:
-    def __init__(self, doc, words):
-        self.doc, self.words = doc, words
+    def __init__(self, doc, words, button):
+        self.doc, self.words, self.button = doc, words, button
         self.job, self.over = None, False
         self.held = contextlib.ExitStack()
+        self.stopped = in_pieces.stopped(doc)
+
+    def run(self, work, cancelled):
+        with self.held:
+            try:
+                result = work()
+            except Cancelled:
+                if _step_open(self.doc):  # (timeline_ops.joined takes its own back)
+                    self._take_back()
+                _say("Cancelled. The design is as it was before.")
+                return cancelled
+            if self.button == "Cancel" and self.job is not None and self.job.window.cancelled():
+                _say("It was done already when you cancelled it: Ctrl+Z takes it back.")
+            return result
 
     def compute(self):
         """One recompute of the operation."""
         doc = self.doc
-        if self.over:  # (stopped: the rest waits)
+        if self.over:  # (stopped: the rest waits; cancelled: whoever took it back wants it right again)
+            if self.button == "Cancel":
+                self._right_again()
             return
         names = in_pieces.many(doc)
         if not names:
             doc.recompute()
             return
-        from . import picks
-
         if self.job is None:
             self.held.enter_context(in_pieces.run())
             self.held.enter_context(_without_its_bar())
             hold = self.held.enter_context(_held())
-            self.job = self.held.enter_context(_window(self.words, None, hold))
-        with picks.one_recompute(doc):
-            if self.job.ahead(doc, names):
-                doc.recompute()
-            else:
-                self.over = True
-                in_pieces.stop(doc)
+            undo = (lambda: None) if self.button == "Cancel" else None  # (Ctrl+Z then does the same)
+            self.job = self.held.enter_context(_window(self.words, self.button, undo, hold))
+        # (Cancel with no undo step open: there is nothing to take back, and it goes on to the end)
+        if self._ahead(names, self.button == "Stop" or (self.button == "Cancel" and _step_open(doc))):
+            return
+        if self.button == "Cancel":
+            self._cancel()
+        self.over = True
+        in_pieces.stop(doc)
+
+    def safe_point(self):
+        if self.job is None or self.over or self.button != "Cancel" or not _step_open(self.doc):
+            return
+        if ON_SAFE_POINT is not None:
+            ON_SAFE_POINT(self.job.window, 0, 0)
+        if self.job.window.cancelled():
+            self._cancel()
+
+    def _cancel(self):
+        from . import joints
+
+        self.over = True
+        joints.before_taken_back(self.doc)
+        raise Cancelled()
+
+    def _ahead(self, names, ends):
+        from . import picks
+
+        self.job.ends = ends
+        with picks.one_recompute(self.doc):
+            whole = self.job.ahead(self.doc, names)
+            if whole:
+                self.doc.recompute()
+        return whole
+
+    def _take_back(self):
+        from . import transactions
+
+        transactions.close(self.doc, abort=True)
+        self._right_again()
+
+    def _right_again(self):
+        """After the undo step was taken back: FreeCAD has put the shapes back too, and it is computed only where that
+        is not enough. What a Stop before the operation had left waiting waits again: all of it would be computed now,
+        and in one go."""
+        from . import undo_fast
+
+        doc = self.doc
+        if self.stopped:
+            in_pieces.stop(doc)
+        elif not undo_fast.after_cancel(doc):
+            self._ahead(in_pieces.many(doc), False)
+
+
+def _step_open(doc):
+    return bool(doc.HasPendingTransaction or App.getActiveTransaction())
 
 
 def _say(text):
@@ -212,24 +298,27 @@ def _held():
 def _with_window(doc, names, words, undo, first, hold):
     """`first` and the steps `names`, computed with the window of a long job. False when the person stopped it; undo()
     was called before when it was Ctrl+Z."""
-    with _window(words, undo, hold) as job:
+    with _window(words, "Stop", undo, hold) as job:
         return job.ahead(doc, names, first)
 
 
 class _window:
     """The small window of a long job, for one recompute after the other, and who looks at it."""
 
-    def __init__(self, words, undo, hold):
-        self.words, self.undo, self.hold = words, undo, hold
+    def __init__(self, words, button, undo, hold):
+        self.words, self.button, self.undo, self.hold = words, button, undo, hold
         self.steps = types.SimpleNamespace(slotRecomputedObject=self.between)  # (a document observer)
-        self.seen = 0.0, 0.0
+        self.seen, self.ends = (0.0, 0.0), True
 
     def __enter__(self):
-        from .compat import QtWidgets
+        from .compat import QtCore, QtWidgets
         from .progress_window import ProgressWindow
 
+        app = QtWidgets.QApplication
+        if app.overrideCursor() is not None:  # (whoever set the hourglass takes it back)
+            app.changeOverrideCursor(QtCore.Qt.BusyCursor)  # (with an arrow: the button can be clicked)
         self.window = ProgressWindow(
-            self.words, "Stop", name="Fission180InPieces", after_ms=SHOW_MS, width=360, undo=self.undo
+            self.words, self.button, name="Fission180InPieces", after_ms=SHOW_MS, width=360, undo=self.undo
         )
         self.bar = self.window.dialog.findChild(QtWidgets.QProgressBar)
         App.addDocumentObserver(self.steps)
@@ -260,7 +349,7 @@ class _window:
             self.look()
             if ON_SAFE_POINT is not None:
                 ON_SAFE_POINT(self.window, done, total)
-            return not self.window.cancelled()
+            return not (self.ends and self.window.cancelled())
 
         self.bar.setRange(0, len(names))
         if first is not None and not _before(first, lambda: safe(0, len(names))):

@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Compute All and a parameter with many steps after it (in_pieces_ui.operate), real FreeCAD without a window: the steps
-are computed a few at a time, and the design is the one FreeCAD's single recompute makes. Stop leaves the rest waiting.
-The window and the clicks: gui/scenarios/compute_all_pieces.py. Prints "operation pieces BAD <what>" for every failed
-check."""
+"""Compute All, a parameter and what the timeline does (a move, Delete, Suppress, Unsuppress, the marker) with many
+steps after it (in_pieces_ui.operate), real FreeCAD without a window: the steps are computed a few at a time, and the
+design is the one FreeCAD's single recompute makes. Stop leaves the rest waiting, Cancel takes the operation back
+without computing the design again. The window and the clicks: gui/scenarios/compute_all_pieces.py and
+timeline_pieces.py. Prints "operation pieces BAD <what>" for every failed check."""
 
 import contextlib
 
@@ -19,20 +20,42 @@ def check(name, ok, detail=""):
     print("\noperation pieces %s %s%s" % ("OK" if ok else "BAD", name, "" if ok else ": %s" % (detail,)), flush=True)
 
 
+def same(name, doc, wanted):
+    now = state(doc)
+    check(name, now == wanted, differ(wanted, now))
+
+
 class Job:
-    """In place of the window of an operation: what a point between two pieces sees, and Stop at one (the recompute,
-    the point in it)."""
+    """In place of the window of an operation: what a point between two pieces sees, and its button pressed at one (the
+    recompute, the point in it)."""
 
-    made, runs, end_at, at = 0, 0, None, []
+    made, runs, end_at, at, before_end = 0, 0, None, [], None
+    asked_for, end_asked = 0, None  # by timeline_ops, for the steps after one that failed
+    looks = 0  # by the work itself, while it does something else than to compute steps
 
-    def __init__(self, _words, _undo, _hold):
+    def __init__(self, _words, _button, _undo, _hold):
         Job.made += 1
+        self.window, self.asked, self.ends = self, False, True
 
     def __enter__(self):
         return self
 
     def __exit__(self, *_error):
         pass
+
+    def cancelled(self):
+        Job.asked_for += 1
+        if Job.asked_for == Job.end_asked:
+            self._end()
+        return self.asked
+
+    def between(self):
+        Job.looks += 1
+
+    def _end(self):
+        self.asked = True
+        if Job.before_end is not None:
+            Job.before_end()
 
     def ahead(self, doc, names, first=None):
         from fission180 import in_pieces, picks
@@ -41,7 +64,9 @@ class Job:
 
         def safe(done, total):
             Job.at.append((done, total, in_pieces.going(), doc.Name in picks._ONE))
-            return (Job.runs, len(Job.at) - before) != Job.end_at
+            if (Job.runs, len(Job.at) - before) == Job.end_at:
+                self._end()
+            return not (self.ends and self.asked)
 
         return in_pieces.ahead(doc, names, safe)
 
@@ -57,43 +82,71 @@ def undo_to(doc, names):
 
 
 class Trial:
-    """One operation, done in one go, in pieces, and stopped on the way."""
+    """One operation, done in one go, in pieces, and stopped or cancelled on the way."""
 
     def __init__(self, doc, seen):
         self.doc, self.seen = doc, seen
 
-    def did(self, work, few, end_at=None):
+    def did(self, work, few, end_at=None, **how):
         """How it went: the design after it, what was computed, the points."""
         from fission180 import in_pieces, in_pieces_ui
 
         del self.seen.computed[:], self.seen.later[:], self.seen.bar[:], Job.at[:]
-        in_pieces.FEWEST, Job.made, Job.runs, Job.end_at = few, 0, 0, end_at
-        in_pieces_ui.operate(self.doc, "Working", work)
+        in_pieces.FEWEST, Job.made, Job.runs, Job.asked_for = few, 0, 0, 0
+        Job.end_at, Job.end_asked = (None, end_at[1]) if end_at and end_at[0] == "after it" else (end_at, None)
+        self.back = in_pieces_ui.operate(self.doc, "Working", work, **how)
         return state(self.doc), list(self.seen.computed), list(Job.at)
 
-    def as_in_one_go(self, name, work, few):
-        """The operation in one go and in pieces. Returns the design it makes."""
+    def as_in_one_go(self, name, work, few, fails=(), least=7, **how):
+        """The operation in one go and in pieces. Returns the design it makes. `fails`: these are tried once more."""
         from fission180 import in_pieces
 
         doc = self.doc
         undo, start = list(doc.UndoNames), state(doc)
-        whole, computed, points = self.did(work, MANY)
+        whole, computed, points = self.did(work, MANY, **how)
         check("%s changes the design" % name, whole != start, "")
         check("... in one go: no window", not points and not Job.made, points)
         steps = list(doc.UndoNames)
         undo_to(doc, undo)
-        check("... Undo: as before", state(doc) == start, differ(start, state(doc)))
-        cut, again, points = self.did(work, few)
+        same("... Undo: as before", doc, start)
+        cut, again, points = self.did(work, few, **how)
         check("%s in pieces: the same design" % name, cut == whole, differ(whole, cut))
-        check("... with a point between the steps", len(points) > 8 and Job.made == 1, (len(points), Job.made))
+        check("... with a point between the steps", len(points) >= least and Job.made == 1, (len(points), Job.made))
         check("... each says that it goes on", all(at[2] and at[3] for at in points), points)
-        more = [n for n in set(again) if again.count(n) > computed.count(n)]
+        more = [n for n in set(again) if again.count(n) > computed.count(n) + (n in fails)]
         check("... no step is computed more often", not more, (more, computed, again))
         check("... one undo step, as before", list(doc.UndoNames) == steps, (steps, list(doc.UndoNames)))
         check("... none is open, and it is over", not doc.HasPendingTransaction and not in_pieces.going(), "")
         undo_to(doc, undo)
-        check("... Undo of it: as before", state(doc) == start, differ(start, state(doc)))
+        same("... Undo of it: as before", doc, start)
         return whole
+
+    def cancelled(self, name, work, few, end_at=(1, 5), failed=()):
+        """`failed`: these had failed when it was cancelled, and are computed for it."""
+        from fission180 import analysis, in_pieces, picks, timeline_ops
+
+        doc = self.doc
+        undo, start, waited = list(doc.UndoNames), state(doc), in_pieces.waiting(doc)
+        stopped = in_pieces.stopped(doc)
+        shown = {o.Name for o in analysis.of_kind(doc, analysis.INTERFERENCE_KIND)}  # (it is read again)
+        row = [(i.name, i.status, i.state) for i in timeline_ops.timeline(doc, deps=False).items]
+        there = []
+        Job.before_end = lambda: there.append(len(self.seen.computed))
+        now, computed, points = self.did(work, few, end_at, button="Cancel", cancelled="cancelled")
+        Job.before_end = None
+        check("%s cancelled: it says so" % name, self.back == "cancelled" and there and len(points) <= 5, (self.back, points))
+        check("... the design is as before", now == start, differ(start, now))
+        again = [(i.name, i.status, i.state) for i in timeline_ops.timeline(doc, deps=False).items]
+        check("... the timeline too", again == row, [p for p in zip(row, again) if p[0] != p[1]][:3])
+        after = [n for n in computed[there[0] :] if n not in shown and n not in failed]
+        check("... nothing is computed for it", not after, after)
+        check("... no undo step more", list(doc.UndoNames) == undo and not doc.HasPendingTransaction, doc.UndoNames)
+        now = in_pieces.waiting(doc)
+        # (a plane of an Origin that was only marked has nothing to put back)
+        lost = [n for n in waited if n not in now and not doc.getObject(n).TypeId.startswith("App::")]
+        check("... what waited waits, nothing else", bool(now) == bool(waited) and not lost, (lost, len(waited), now))
+        check("... a Stop before it still holds", in_pieces.stopped(doc) == stopped, stopped)
+        check("... it is over", not in_pieces.going() and doc.Name not in picks._ONE and not timeline_ops._JOINED, "")
 
     def stopped(self, name, work, few, whole):
         """What mends the design by the way (the linked copies of mesh bodies, circles that changed places) must not
@@ -107,7 +160,7 @@ class Trial:
         finally:
             mesh_copies.sync, sketch_rings.keep_order = kept
         doc.recompute()
-        check("... the next recompute builds it", state(doc) == whole, differ(whole, state(doc)))
+        same("... the next recompute builds it", doc, whole)
         check("... and nothing waits", not in_pieces.stopped(doc), in_pieces.waiting(doc))
 
     def _stopped(self, name, work, few, whole):
@@ -121,14 +174,21 @@ class Trial:
         check("... with the shapes it had", all(now[n] == start[n] for n in late), differ(start, now))
 
 
+def _slot_after(doc, name):
+    from fission180 import timeline_ops
+
+    items = timeline_ops.timeline(doc, deps=False).items
+    return next(i.index for i in items if i.name == name) + 1
+
+
 def main():
-    from fission180 import in_pieces, in_pieces_ui, parameters, shell_rescue, timeline_ops, undo_fast
+    from fission180 import in_pieces, in_pieces_ui, parameters, shell_rescue, timeline_core, timeline_ops, undo_fast
     from Fission180Tests.headless.look_cost_check import _stacked
 
     undo_fast.install()
     shell_rescue.install()  # (as with the window)
     kept = in_pieces_ui._can, in_pieces_ui._window, in_pieces.PIECE_S, in_pieces.FEWEST
-    doc, first, _joint = _stacked(16)
+    doc, first, joint = _stacked(16)
     seen = Seen()
     App.addDocumentObserver(seen)
     in_pieces_ui._can = lambda _doc: not in_pieces.going()  # (as with a window)
@@ -171,19 +231,94 @@ def main():
         trial.stopped("A parameter", thinner, few, thin)
         check("... it stands", said == [""] * 3 and first.Length.Value == 8.0, (said, first.Length))
         undo_to(doc, undo)
-        check("... Undo of it: as before", state(doc) == start, differ(start, state(doc)))
+        same("... Undo of it: as before", doc, start)
+
+        Job.looks = 0
+        trial.did(thinner, few)
+        check("... looked at while the later steps are measured", Job.looks > 12, Job.looks)
+        undo_to(doc, undo)
 
         # a value that is refused (the chamfer does not fit) and put back, and Stop while that is computed
-        for end_at in (None, (2, 3)):
+        for end_at in (None, (2, 5)):
             del said[:]
-            trial.did(lambda: typed(2.0), 4, end_at)  # (what stands on the step in error is not in the pieces)
+            trial.did(lambda: typed(2.0), few, end_at)
             check("A refused parameter: it says why", "Foot" in said[0] or "Chamfer" in said[0], said)
             check("... with one window for both recomputes", (Job.made, Job.runs) == (1, 2), (Job.made, Job.runs))
             check("... the value is the old one", first.Length.Value == 10.0, first.Length)
             check("... Stop leaves the rest waiting", in_pieces.stopped(doc) == (end_at is not None), end_at)
             doc.recompute()
-            check("... the design as before", state(doc) == start, differ(start, state(doc)))
+            same("... the design as before", doc, start)
             undo_to(doc, undo)
+
+        # a step that fails: what does not stand on it is computed in pieces all the same, and the design is that of
+        # one go
+        def foot_too_big():
+            doc.openTransaction("Too big")
+            first.Length = 2.0
+            timeline_ops.recompute(doc)
+            doc.commitTransaction()
+
+        trial.as_in_one_go("A step that fails", foot_too_big, few, fails=("Foot",))
+
+        # what the timeline does, and Cancel in it
+        after, order = _slot_after(doc, "Stud3"), [i.name for i in timeline_ops.timeline(doc, deps=False).items]
+
+        def deleted_together():
+            with timeline_ops.joined(doc, "Delete two"):
+                timeline_ops.delete(doc, ["Stud1"])
+                timeline_ops.delete(doc, ["Stud2"])
+
+        operations = [
+            ("A move", lambda: timeline_ops.move(doc, "Stud0", after)),
+            ("Delete", lambda: timeline_ops.delete(doc, ["Stud0"])),
+            ("Delete of several", deleted_together),
+            ("Suppress", lambda: timeline_ops.toggle_suppress(doc, "Stud0")),
+        ]
+        for name, work in operations:
+            trial.as_in_one_go(name, work, few, button="Cancel")
+            trial.cancelled(name, work, few)
+
+        # the extrude fails without its sketch, and what comes after it is computed one by one on what was before it
+        def delete_its_sketch():
+            timeline_ops.delete(doc, ["Stud0Sketch"])
+
+        trial.as_in_one_go("Delete of a sketch", delete_its_sketch, few, fails=("Stud0",), least=1, button="Cancel")
+        trial.cancelled("Delete of a sketch", delete_its_sketch, few, ("after it", 5), failed=("Stud0",))
+        check("the order is the first one again", [i.name for i in timeline_ops.timeline(doc).items] == order, "")
+        timeline_ops.toggle_suppress(doc, "Stud0")
+        trial.as_in_one_go("Unsuppress", operations[-1][1], few, button="Cancel")
+        trial.cancelled("Unsuppress", operations[-1][1], few)
+        timeline_ops.toggle_suppress(doc, "Stud0")
+        same("... all there again", doc, start)
+
+        # the marker moved on, over steps that wait since a Stop
+        tl = timeline_ops.timeline(doc)
+        tips, before = timeline_core.marker_for_slot(tl, _slot_after(doc, "Stud0"))
+        timeline_ops.roll(doc, tips, "Back", before)
+
+        def higher():
+            doc.openTransaction("Higher")
+            first.Length = 9.0
+            timeline_ops.recompute(doc)
+            doc.commitTransaction()
+
+        trial.did(higher, few, (1, 1))
+        check("Stop at once: all waits", in_pieces.stopped(doc) and "Base" in in_pieces.waiting(doc), "")
+        trial.cancelled("The marker", lambda: timeline_ops.roll_to_end(doc), few)
+        now, _computed, points = trial.did(lambda: timeline_ops.roll_to_end(doc), few, button="Cancel")
+        check("The marker moved on: all is built", now["Base"] != start["Base"] and len(points) > 8, len(points))
+        for obj in doc.Objects:
+            obj.touch()
+        doc.recompute()
+        check("... as FreeCAD builds it in one go", now == state(doc), differ(now, state(doc)))
+        check("... the joint holds", joint.isValid(), joint.State)
+
+        # inside another's undo step it cannot be cancelled: what is open is not its own
+        doc.openTransaction("Somebody's")
+        _now, _computed, points = trial.did(touch_all, few, (1, 5), button="Cancel")
+        check("in another's undo step: to the end", trial.back is None and len(points) > 20, len(points))
+        check("... which stays open", doc.HasPendingTransaction and doc.UndoNames[0] == "Somebody's", doc.UndoNames)
+        doc.commitTransaction()
 
         # what goes wrong in the work is the caller's, and nothing stays standing
         def fails():

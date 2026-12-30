@@ -1621,3 +1621,11 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A click that a test loses now and then may be one that a person loses too.** `tabs_left_behind` pressed a tab's x just as the title lost its `*`: the
   bar made all tabs anew, so the button that was let go was not the one that was pressed (red in 7.1's fifth build). A widget under the mouse is renamed,
   not replaced; and the test now changes the title on purpose while the button is down.
+- **What a person starts and many steps wait for goes through `in_pieces_ui.operate(doc, words, work)`** (Compute All, Change Parameters, the timeline):
+  `timeline_ops.recompute` inside `work` then computes a few steps at a time with the small window up. "Stop" keeps the change and leaves the rest
+  waiting (`in_pieces.stopped(doc)`: whoever mends the design by the way asks it first); "Cancel" takes the operation's undo step back, for what
+  has to look at the finished design to know whether it can stay. `Cancelled` is a `BaseException`: a `finally` may tidy up, but must not compute.
+- **How long the window stands still is the time between two looks at it** (`ProgressWindow.pump`), not the length of a job or of a turn of the event
+  loop. Work after the last step counts too: Change Parameters measured every later step's volume for 3 s once all were built (`in_pieces_ui.look()`).
+- **Still in one go on a big design**, for whoever goes on: the joints at the end of Compute All (about 1 s), and what follows an operation in turns of
+  its own (the timeline is read again, `idle_steps` among it: about half a second).

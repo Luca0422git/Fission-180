@@ -24,7 +24,7 @@ Double-clicking a Delete Face step in the timeline opens a small dialog to chang
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, bodies_gui, commands, delete, deleted_need, log, ui_icon_path, warn
+from . import bodies, bodies_gui, commands, delete, deleted_need, in_pieces_ui, log, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit
 
 
@@ -76,9 +76,15 @@ def run():
     bodies_gui.clear_selection()
     try:
         with deleted_need.watch(doc):
-            made = delete.run(doc, found, _title(found), heal=_heals())
+            title = _title(found)
+            words = title.replace("Delete", "Deleting", 1)
+            made = in_pieces_ui.operate(
+                doc, words, lambda: delete.run(doc, found, title, heal=_heals()), button="Cancel"
+            )
     except delete.DeleteError as exc:
         commands.tell(str(exc))
+        return
+    if made is None:  # (cancelled)
         return
     bodies_gui.sync(doc)
     for body in {bodies.body_of(step) for step in made if bodies.alive(step)}:
