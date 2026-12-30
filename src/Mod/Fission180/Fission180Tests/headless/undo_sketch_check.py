@@ -177,6 +177,66 @@ def _open_sketch():
         App.closeDocument(doc.Name)
 
 
+def _two_turns():
+    """Ctrl+Z of a curve and the constraints glued to it, in the open sketch: the curve is gone in one turn, the
+    sketch computed in the next (both in one stood still for 0.6 s in a big sketch). With no sketch open, at once."""
+    from fission180 import sketch_mode
+
+    doc = App.newDocument("UndoTwoTurns")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 5), False)
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = sketch, 10
+    doc.recompute()
+    waiting = []
+    editing, go_on = sketch_mode.editing_sketch, sketch_mode._go_on
+    sketch_mode._go_on = lambda name, step, wait_ms=0: waiting.append((name, step))
+
+    def line(at):
+        doc.openTransaction("Add sketch line")
+        sketch.addGeometry(Part.LineSegment(V(at, 20, 0), V(at, 30, 0)), False)
+        doc.commitTransaction()
+        doc.openTransaction(sketch_mode.INFER_STEP)
+        sketch.addConstraint(Sketcher.Constraint("Vertical", sketch.GeometryCount - 1))
+        doc.commitTransaction()
+
+    def step(undo):
+        """What Ctrl+Z (Ctrl+Y) does: FreeCAD's own step, then the glued one."""
+        doc.undo() if undo else doc.redo()
+        sketch_mode._one_more_step(doc.Name, undo)
+
+    def next_turns():
+        with _Computed() as computed:
+            while waiting:
+                name, fn = waiting.pop(0)
+                fn(name)
+        return sorted(set(computed.names))
+
+    try:
+        sketch_mode.editing_sketch = lambda: sketch
+        line(20), line(22)
+        for undo, left in ((True, 2), (False, 3)):
+            with _Computed() as computed:
+                step(undo)
+            what = "Ctrl+Z" if undo else "Redo"
+            _print(sketch.GeometryCount == left, "%s takes the line with its constraint" % what, sketch.GeometryCount)
+            _print(not computed.names and len(waiting) == 1, "...and computes nothing yet", computed.names)
+            made = next_turns()
+            _print(made == ["Sketch"] and len(sketch.Shape.Edges) == left, "...the sketch in the next turn", made)
+        step(True), step(True)  # (the second before anything was computed)
+        next_turns()
+        _print(len(sketch.Shape.Edges) == sketch.GeometryCount == 1, "two in a row: as after both", sketch.GeometryCount)
+        sketch_mode.editing_sketch = lambda: None  # (Finish Sketch)
+        doc.recompute()
+        step(False)
+        _print(not waiting and len(sketch.Shape.Edges) == 2, "with no sketch open it is computed at once", len(waiting))
+    finally:
+        sketch_mode.editing_sketch, sketch_mode._go_on = editing, go_on
+        App.closeDocument(doc.Name)
+
+
 def _closed_after_an_undo():
     """A change in an open sketch, another one, Ctrl+Z of that, Finish Sketch. The Ctrl+Z after it takes back the first
     change and what was built from it, but no undo step holds the shape of the sketch, which was computed alone: only
@@ -952,6 +1012,7 @@ def main():
         App.closeDocument(doc.Name)
     _built_after_an_undo()
     _open_sketch()
+    _two_turns()
     _area_notes()
     _not_recorded()
     _closed_after_an_undo()
