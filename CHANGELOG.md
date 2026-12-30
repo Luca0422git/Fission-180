@@ -80,7 +80,8 @@ releases published under the old name (their tags are `sciforge-v...`).
   and nothing said so.
 - **A fillet exactly as big as the round boss it runs around** no longer closes Fission on Linux.
 - **A drawing in a design that was closed and opened again** keeps no old centre marks, thread circles and hatching beside the new ones when the design
-  changes, and a centre line made by hand follows its edges again.
+  changes, and a centre line made by hand follows its edges again. Centre marks, thread circles and hatching that earlier versions had already saved
+  twice go at the next change; doubled axis lines have to be deleted by hand.
 - **A drawing exported or printed right after a change** shows that change completely.
 - **Emboss opens at the top of an assembly too:** click the sketch and then a face of any part, and it goes on that part. It said that the part had to
   be made first.
