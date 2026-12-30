@@ -125,7 +125,7 @@ def recompute(doc):
             settle(doc)
             from . import mesh_copies
 
-            if mesh_copies.sync(doc):
+            if mesh_copies.sync(doc) and not in_pieces.stopped(doc):
                 doc.recompute()
     finally:
         _settling.discard(doc.Name)
@@ -943,6 +943,8 @@ class RecomputeGuard:
     started (recompute() here, preview.recompute, settle()); a recompute FreeCAD starts on
     its own in a design with a red step still prints that step's reason to the Report
     view, as it always did.)"""
+
+    quietWhileRestoring = True  # (core patch 88: no value read from a file is a change; nothing of it failed here yet)
 
     def __init__(self, defer=None):
         self.defer = defer

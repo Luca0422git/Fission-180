@@ -1299,7 +1299,7 @@ private:
     const TopoShape& nShape =
         TechDraw::build3dCurves(pShape->getTopoShapePtr()->getShape());
 
-    return Py::Object(new TopoShapePy(new TopoShape(nShape)));
+    return Py::Object(new TopoShapePy(new TopoShape(nShape)), true);  // FISSION180: true (core-patches.md #90)
     }
 
 

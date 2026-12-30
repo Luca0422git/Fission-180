@@ -394,7 +394,8 @@ PyObject* LinkViewPy::getBoundBox(PyObject* args)
         }
 
         auto bbox = getLinkViewPtr()->getBoundBox(vpd);
-        Py::Object ret(new Base::BoundBoxPy(new Base::BoundBox3d(bbox)));
+        // FISSION180: true: it was never freed (docs/fission180/core-patches.md #90)
+        Py::Object ret(new Base::BoundBoxPy(new Base::BoundBox3d(bbox)), true);
         return Py::new_reference_to(ret);
     }
     PY_CATCH

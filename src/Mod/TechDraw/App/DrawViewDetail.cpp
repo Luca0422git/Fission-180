@@ -101,10 +101,20 @@ DrawViewDetail::DrawViewDetail() : m_waitingForDetail(false), m_saveDvp(nullptr)
 DrawViewDetail::~DrawViewDetail()
 {
     //don't delete this object while it still has dependent tasks running
-    if (m_detailFuture.isRunning()) {
-        Base::Console().message("%s is waiting for detail cut to finish\n", Label.getValue());
-        m_detailFuture.waitForFinished();
-    }
+    DrawViewDetail::endJobs();  // NOLINT (FISSION180: core-patches.md #85)
+}
+
+void DrawViewDetail::endReaders()
+{
+    QObject::disconnect(connectDetailWatcher);
+    endJob(m_detailFuture);
+    waitingForDetail(false);
+}
+
+void DrawViewDetail::endJobs()
+{
+    DrawViewDetail::endReaders();
+    DrawViewPart::endJobs();
 }
 
 short DrawViewDetail::mustExecute() const

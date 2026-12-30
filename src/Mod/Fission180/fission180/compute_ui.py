@@ -10,7 +10,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import busy, commands, log, ui_icon, ui_icon_path, warn
+from . import busy, commands, in_pieces, in_pieces_ui, log, ui_icon, ui_icon_path, warn
 from .compute_core import ordered, summary_words
 from .compat import QtCore, QtWidgets
 from . import layout_items
@@ -51,10 +51,18 @@ def _status(text):
         pass
 
 
+def _say_stopped():
+    commands.tell(
+        "Compute All was stopped. The steps it did not reach wait: your next change computes them, or Compute All "
+        "(Ctrl+B)."
+    )
+
+
 @busy.says("Computing all steps")
 def compute_all(doc):
     """Touch everything and recompute (quietly: failures are shown in the timeline, never as
-    Report-view errors). Returns (step count, seconds, problems)."""
+    Report-view errors). Returns (step count, seconds, problems). Stopped by the person: what was not computed yet waits
+    (in_pieces.stopped)."""
     from . import timeline_ops
 
     steps = _steps(doc)
@@ -72,10 +80,12 @@ def compute_all(doc):
                 pass
         # (in VR the headset's picture stands still meanwhile: it says why)
         with vr_feedback.busy("Computing all %d steps of %s…" % (len(steps), doc.Label)):
-            timeline_ops.recompute(doc)
+            in_pieces_ui.operate(doc, "Computing all steps", lambda: timeline_ops.recompute(doc), _say_stopped)
     finally:
         QtWidgets.QApplication.restoreOverrideCursor()
     seconds = time.perf_counter() - start
+    if in_pieces.stopped(doc):
+        return len(steps), seconds, []
     found = ordered(problems(doc))
     words = summary_words(len(steps), seconds, found)
     _status(words)
@@ -152,6 +162,8 @@ def run():
     if not commands.finish_open_dialog():
         return None
     count, seconds, found = compute_all(doc)
+    if in_pieces.stopped(doc):
+        return None
     words = summary_words(count, seconds, found)
     old = _state.get("dialog")
     try:

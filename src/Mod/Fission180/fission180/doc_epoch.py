@@ -24,6 +24,7 @@ The pure part (Gate: the decision) has no FreeCAD in it and is unit tested
 """
 
 import contextlib
+import sys
 import time
 import weakref
 
@@ -41,6 +42,7 @@ _count = [0]
 _eyes = [0]  # how many of them were only something shown or hidden
 _moved = [None]  # when a component last moved (monotonic)
 _movers = weakref.WeakSet()  # what moves components now, frame by frame (in_motion)
+_half_read = [False]  # asked for the count while a file was read (value)
 _undos = [0]  # how many of them were an Undo or a Redo
 _computed = [None]  # when a document was last recomputed (monotonic)
 _observers = {"app": None, "gui": None}
@@ -144,6 +146,12 @@ def _opened(doc=None, *_args):
 
 
 def value():
+    """While a file is read this moves with each question: the watch is not told of each value then (_watcher). It
+    moves once more at the first question after that, so nothing made from a design that was half read stays."""
+    now = _being_read()
+    if now or _half_read[0]:
+        _half_read[0] = now
+        _count[0] += 1
     return _count[0]
 
 
@@ -265,6 +273,9 @@ def _watcher(slots):
         calls["slotRecomputedDocument"] = staticmethod(_recomputed)
         calls["slotCreatedDocument"] = staticmethod(_new_or_closed)
         calls["slotDeletedDocument"] = staticmethod(_closed)
+        # (core patch 88: FreeCAD does not call it for each value read from a file, which was a second of the opening
+        # of a big design; it is told of each object, and at the end that a design was opened)
+        calls["quietWhileRestoring"] = True
     for name in ("slotUndoDocument", "slotRedoDocument"):
         if name in calls:
             calls[name] = staticmethod(_undone)
@@ -298,25 +309,26 @@ def install():
         _info("design change watch (views): %s" % exc)
 
 
-_READ = [None, False]  # the last object asked for, and whether its design was being read
-_app = [None]  # FreeCAD (an `import` in a function costs 5 us with Qt loaded: twenty times the question)
+_READ = [None, None]  # the last object asked for while a file was read, and its design
+
+
+def _being_read():
+    # (an `import` in a function costs 5 us with Qt loaded: twenty times the question)
+    asked = getattr(sys.modules.get("FreeCAD"), "isRestoring", None)
+    return asked is not None and bool(asked())
 
 
 def reading(obj):
     """True while the design of `obj` is read from its file (or copies are read into it): what an observer that is
     told of every property of every object asks first. Asking each of them for its design took a second of the
-    opening of a big one (2026-12-30)."""
-    app = _app[0]
-    if app is None:
-        import FreeCAD as app
-
-        _app[0] = app
-    if not app.isRestoring():
-        _READ[0] = None
+    opening of a big one (2026-12-30). Whether that is still being read is asked each time: FreeCAD goes on opening
+    after it, with the work of ours that waits for it, and the last object it had read was taken for one still read."""
+    if not _being_read():
+        _READ[:] = None, None
         return False
     if obj is not _READ[0]:
-        _READ[:] = obj, bool(obj.Document.Restoring)
-    return _READ[1]
+        _READ[:] = obj, obj.Document
+    return bool(_READ[1].Restoring)
 
 
 _HELD = [0]
@@ -471,7 +483,7 @@ def key(eyes=True):
             except Exception:
                 pass
         return (
-            _count[0] if eyes else _count[0] - _eyes[0],
+            value() if eyes else value() - _eyes[0],
             doc.Name if doc is not None else None,
             gdoc.Document.Name if gdoc is not None else None,
             type(view).__name__ if view is not None else None,

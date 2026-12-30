@@ -8,22 +8,24 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
-## 0.1.0-beta.7.1.2
+## 0.1.0-beta.7.2
 
-**Big designs, seventh round.** Only Fission 180's own files changed.
+**Everything at once.** The fixes and the speed that were meant for several small updates, in one full version. Big designs stay usable while they are
+worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compiled part is quicker once more.
 
 ### Fixed: slow in a big design
 
 - **Finish Sketch** no longer freezes the window until every later step is built: a small window says how far it is, with a Stop.
+- **Compute All and Change Parameters** no longer freeze the window in a big design: they show how far they are, and Stop keeps your change and leaves
+  the rest for later.
 - **Keys you press while a progress window is up** are no longer lost: they work when the work is done.
 - **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
-
-## 0.1.0-beta.7.1.1
-
-**Big designs, sixth round.** Only Fission 180's own files changed.
-
-### Fixed: slow in a big design
-
+- **Opening a big design** is about a second quicker.
+- **Closing a design** no longer waits for drawing views that are still being worked out, and frees more of the memory the design used.
+- **The first loose line or point in a sketch** no longer makes the steps built on it lose their edges: Finish Sketch was several times slower that once.
+- **Copying a large component** (Paste New, Duplicate) takes less than half the time.
+- **Paste New** no longer computes all copies again in some designs made with an older version.
+- **Refining a detailed body** takes about half the time, less still for one that was moved.
 - **After a big design is opened**, the window no longer stops for up to a second while the timeline, the seam lines and your own materials are made ready.
 - **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
   that change a jointed body also compute its joints fewer times.
@@ -42,6 +44,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 ### Fixed
 
 - **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
+- **Redo:** closing a dialog with Cancel, giving up a half-drawn spline with Esc, or a step that was cancelled no longer empties the Redo list.
 - **After Cancel, a joint again finds its face or corner** when the part changes later.
 - **Looking at a sketch and finishing it without a change** no longer empties the Redo list.
 - **When a shape is not drawn because it is already there,** the message that says so no longer disappears at once.
@@ -65,8 +68,9 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Intersect** no longer moves a part to its origin when the whole part, or the whole tool, is what is left. **Bend, Hem, Lofted Flange and the corners of a
   sheet** that starts with a Box away from the origin stay where they are too. A design saved with such a part stays as it was saved, and the timeline
   says how to put it right.
-- **Drawings of a big design:** a view no longer comes out without lines, or with a few missing, now and then. The views are worked out one after the
-  other for this, so a sheet with several of them takes somewhat longer; the next full version works them out side by side again.
+- **A crash is gone:** a design could be closed, or a view deleted, while an aligned section was being worked out.
+- **Drawing views** no longer come out empty or with lines missing, when several are worked out at once or when the outline of one part is hard to find.
+- **Drawings** no longer show a gentle bend as a circle, and a radius on a round edge that is stored as a spline is right.
 - **The × of a design's tab** always closes the design. A click at the moment the tab's title changed, such as when the design was just saved, was lost.
 - **A chamfer, a fillet or a sketch on one copy of a pattern** stays on that copy when you change the pattern after opening the design. It could move to
   another copy without a word.
@@ -84,6 +88,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Deleting a body** no longer breaks a component made with Paste New that stands on a copied or derived body of another component.
 - **A pasted component that went wrong in one of these ways** in a saved design stays as it is: delete it and use Paste New again.
 - **A safety copy written right after a change** has the jointed parts where they belong.
+- **Refine** also merges the pieces of a loft whose outline has an open spline.
 - **Configurations and Change Parameters** no longer take a surface for a solid that is empty.
 
 ## 0.1.0-beta.7.1
