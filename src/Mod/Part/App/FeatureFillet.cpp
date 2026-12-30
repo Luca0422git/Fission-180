@@ -40,6 +40,7 @@
 // FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
 // of the program (docs/fission180/core-patches.md #61)
 #include "KernelGuard.h"
+#include "KeptShape.h"
 
 
 using namespace Part;
@@ -61,6 +62,7 @@ App::DocumentObjectExecReturn* Fillet::execute()
         TopoShape baseTopoShape
             = Feature::getTopoShape(link, ShapeOption::ResolveLink | ShapeOption::Transform);
         auto baseShape = baseTopoShape.getShape();
+        KeptInput input(baseShape);  // FISSION180: core-patches.md #67
         BRepFilletAPI_MakeFillet mkFillet(baseShape);
         TopTools_IndexedMapOfShape mapOfShape;
         TopExp::MapShapes(baseShape, TopAbs_EDGE, mapOfShape);
@@ -121,6 +123,7 @@ App::DocumentObjectExecReturn* Fillet::execute()
 
         TopoShape res(0);
         this->Shape.setValue(res.makeElementShape(mkFillet, baseTopoShape, Part::OpCodes::Fillet));
+        input.done();
         return Part::FilletBase::execute();
     }
     catch (Standard_Failure& e) {

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54 and
-#58), in real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58
+and #67), in real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
 ... stock program": two of them would end or freeze it. Which program this is, is asked without any
@@ -1091,6 +1091,96 @@ def observers_name_their_properties():
     App.closeDocument(doc.Name)
 
 
+# -- 67 ------------------------------------------------------------------------------------------
+def _half_oval():
+    """An extruded ellipse with a bevel around its foot, a part of it lower: corners that need more
+    than 1e-7 mm. And the name of a short upright edge, too short for a round of 2 mm."""
+    ring = Part.Wire(Part.Ellipse(V(), 15, 10).toShape())
+    solid = Part.Face(ring).extrude(V(0, 0, 10))
+    solid = solid.makeChamfer(2, [edge for edge in solid.Edges if len(edge.Vertexes) == 1])
+    solid = solid.cut(Part.makeBox(30, 22, 10, V(-7.5, -11, 5))).removeSplitter().Solids[0]
+    short = [2.9 < edge.Length < 3 and edge.CenterOfMass.z > 5 for edge in solid.Edges]
+    return solid, "Edge%d" % (short.index(True) + 1)
+
+
+def _as_text(shape):
+    """What a shape is made of, without what the kernel only remembers (seven 0 or 1: checked, ...)."""
+    lines = shape.exportBrepToString().splitlines()
+    return [line for line in lines if len(line) != 7 or set(line) - {"0", "1"}]
+
+
+def _refused(part, kind, size, own_step):
+    """`size` tried on each edge alone, each time on a part of its own: how many were refused, and the
+    numbers of those that changed the part. `own_step`: by a Part::Fillet or Part::Chamfer, as Fission
+    180 makes one with a size for each edge."""
+    refused, changed = 0, []
+    for number in range(1, len(part.Edges) + 1):
+        doc = App.newDocument("CoreBlends")
+        base = doc.addObject("Part::Feature", "Before")
+        one = Part.Shape()
+        one.importBrepFromString(part.exportBrepToString())
+        base.Shape = one
+        one = base.Shape
+        before = _as_text(one)
+        if own_step:
+            step = doc.addObject("Part::" + kind, kind)
+            step.Base = base
+            step.Edges = [(number, size, size)]
+            doc.recompute()
+            fits = "Invalid" not in step.State
+        else:
+            try:
+                getattr(one, "make" + kind)(size, [one.Edges[number - 1]])
+                fits = True
+            except Exception:
+                fits = False
+        if not fits:
+            refused += 1
+            changed += [number] if _as_text(one) != before else []
+        App.closeDocument(doc.Name)
+    return refused, changed
+
+
+def blends_leave_the_part_whole():
+    """#67: a round or a chamfer whose size does not fit changed the shape it was made on, which is the
+    step before it: a seam without one of its curves, looser corners, or tolerances forced so low that
+    the step before was not valid any more."""
+    kept = not built("2026/12/30 01:11")
+    part, name = _half_oval()
+    volume = part.copy(True, False).Volume
+    part.makeFillet(2, [part.getElement(name)])
+    now = part.copy(True, False)
+    whole = part.isValid() and now.isValid() and near(now.Volume, volume, 1e-3)
+    _print(whole or kept, "blends: a round leaves the seams of the part (%.1f mm3)" % now.Volume)
+    plate = Part.makeBox(30, 20, 4)
+    plate = plate.makeFillet(9, [e for e in plate.Edges if abs(e.tangentAt(0).z) > 0.9][:2])
+    pipes = Part.makeCylinder(5, 30).fuse(Part.makeCylinder(5, 20, V(0, 0, 15), V(1, 0, 0)))
+    pipes = pipes.removeSplitter().Solids[0]
+    for part, kind, size in ((plate, "Chamfer", 4), (pipes, "Fillet", 10)):
+        for own_step in (False, True):
+            refused, changed = _refused(part, kind, size, own_step)
+            right = refused > 0 and not changed
+            what = "Part::%s" % kind if own_step else "make%s()" % kind
+            _print(right or kept, "blends: %s refused %d times: changed %s" % (what, refused, changed))
+    for kind, value, size in (("Fillet", "Radius", 2), ("Chamfer", "Size", 3)):
+        part, name = _half_oval()
+        doc, body = _body("CoreBlends", part)
+        base = body.newObject("PartDesign::Feature", "Before")
+        base.Shape = part
+        before = _as_text(base.Shape)
+        step = body.newObject("PartDesign::" + kind, kind)
+        step.Base = (base, [name])
+        setattr(step, value, size)
+        doc.recompute()
+        same = base.Shape.isValid() and _as_text(base.Shape) == before
+        _print(same or kept, "blends: a %s that does not fit leaves the step before it" % kind)
+        App.closeDocument(doc.Name)
+    part = Part.makeBox(10, 10, 10)
+    round_ = part.makeFillet(2, [part.Edges[0]])
+    right = round_.isValid() and near(round_.Volume, 1000 - 10 * (4 - math.pi), 1e-9)
+    _print(right and part.isValid(), "blends: one that fits is right (%.3f mm3)" % round_.Volume)
+
+
 CASES = (
     identity,
     straight_splines,
@@ -1110,6 +1200,7 @@ CASES = (
     names_of_copies,
     names_from_the_start,
     observers_name_their_properties,
+    blends_leave_the_part_whole,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
