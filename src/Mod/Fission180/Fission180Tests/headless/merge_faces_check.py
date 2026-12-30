@@ -239,15 +239,19 @@ def case_mitred():
     _print(abs(merged.Volume - split.Volume) < 1e-6, "...as large as the pieces")
     _print(split.getTolerance(1) == before and _clean(split), "the part it was given is left as it was")
     # the second way gives a broken solid (UnifySameDomain on the bends of a real mitred corner): not kept
-    real = merge_faces._on_wall, merge_faces._unify
+    real, asked = (merge_faces._filled, merge_faces._on_wall, merge_faces._unify), []
     try:
-        merge_faces._on_wall = lambda *_shapes: False
-        merge_faces._unify = lambda shape: Part.Solid(Part.Shell(shape.Faces[1:]))
+        merge_faces._filled = lambda *_shapes: True
+        merge_faces._unify = lambda shape: asked.append(1) or Part.Solid(Part.Shell(shape.Faces[1:]))
         _print(not merge_faces._unify(split).isValid(), "a second way that breaks the part")
         left = merge_faces.refined(split)
         _print(left.isValid() and len(left.Faces) == len(split.Faces), "...is not taken: the part stays in pieces")
+        # the first way leaves an edge far off its wall: UnifySameDomain hung on such a part for good
+        merge_faces._filled, merge_faces._on_wall, asked[:] = real[0], lambda *_shapes: False, []
+        left = merge_faces.refined(split)
+        _print(not asked and len(left.Faces) == len(split.Faces), "an edge far off its wall: no second way is tried")
     finally:
-        merge_faces._on_wall, merge_faces._unify = real
+        merge_faces._filled, merge_faces._on_wall, merge_faces._unify = real
 
 
 def case_hollow():
