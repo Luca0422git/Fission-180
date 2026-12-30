@@ -537,6 +537,25 @@ def one_step_each(doc):
     _nothing_noted("after the last piece")
 
 
+def given_up(computed):
+    """A preview in turns (rest_in_turns.py): after so many steps the next value comes, one of another step."""
+
+    def compute(doc):
+        from fission180 import in_pieces as pieces
+        from fission180 import picks, timeline_ops
+
+        with picks.one_recompute(doc):
+            for _piece in zip(range(computed + 1), pieces.steps(doc, pieces.waiting(doc), first=1, piece_s=1e-9)):
+                pass
+        _print(pieces.waiting(doc), "it is given up before its end")
+        doc.getObject("Pad").Length = 14
+        doc.recompute()
+        timeline_ops.settle(doc)
+        _nothing_noted("when the next one is computed")
+
+    return compute
+
+
 def _nothing_noted(when):
     from fission180 import picks
 
@@ -670,6 +689,8 @@ def main():
         ("a dialog, a step given up in it", in_a_dialog("Block", "two corners", within=True), 3.0),
         ("in pieces", one_step_each, 3.0),
         ("in pieces, the fillet fails", one_step_each, 40.0),
+        ("a preview given up after two steps", given_up(2), 3.0),
+        ("a preview given up after four steps, the fillet fails", given_up(4), 40.0),
         ("stopped, built later", stopped(_nothing), 3.0),
         ("stopped after the boss, built later", stopped(_nothing, "Pad"), 3.0),
         ("stopped, built later, the fillet fails", stopped(_nothing), 40.0),

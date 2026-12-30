@@ -1763,8 +1763,8 @@ class Keeper:
     def slotRecomputedDocument(self, doc):
         self.recomputed(doc)
 
-    def recomputed(self, doc, passed=False):
-        """`passed`: the steps behind one in error are computed too."""
+    def recomputed(self, doc, passed=False, pieces=False):
+        """`passed`: the steps behind one in error are computed too. `pieces`: it went in pieces, maybe not to its end."""
         if self._hushed:
             self._speak(doc.Name)
         if doc.Name in _ONE:
@@ -1776,7 +1776,7 @@ class Keeper:
                     del kept[key]
             pattern_copies.settled(doc.Name)
             lineage.recomputed(doc.Name)
-            if self._stopped.goes_on(doc):
+            if self._stopped.goes_on(doc, pieces):
                 return
             wait = _wait_for_ok(doc) | (_behind_red(doc) if self._since and not passed else set())
             if not wait:
@@ -1910,13 +1910,16 @@ class _Stopped:
         self.waiting = set()  # designs with steps that wait since a Stop, and with what was noted for them
         self._at = {}  # design -> [(what was noted, {step: its shape})] at its last Stops
 
-    def goes_on(self, doc):
-        """A recompute has ended (the pieces of one, when a person stopped it). True: steps wait for what is noted."""
+    def goes_on(self, doc, pieces=False):
+        """A recompute has ended (`pieces`: those of one, which a person can have stopped, or typed the next value in
+        between). True: steps wait for what is noted."""
         name = doc.Name
         stopped = name not in self.waiting and in_pieces.stopped(doc)
-        if not stopped and name not in self.waiting:
+        if not (stopped or pieces or name in self.waiting):
             return False
         left = in_pieces.waiting(doc)
+        if name not in self.waiting and not stopped:  # (what waits for the OK of a dialog is _wait_for_ok's)
+            left = set(left) - _wait_for_ok(doc)
         if not left:
             self.waiting.discard(name)
             return False
@@ -2032,7 +2035,8 @@ def one_recompute(doc):
     ones before it by what was noted while these were computed (that their edges were numbered anew, which picks were
     given another name); all of it was forgotten at the end of a piece, and a chamfer computed in the next piece went to
     another edge without a word. Nested blocks: the outer one counts. It ends however the block is left; when a person
-    stopped it, what was noted stays for the steps that wait (_Stopped)."""
+    stopped it, or the next value came before all steps were computed (a preview in turns, rest_in_turns.py), what was
+    noted stays for the steps that wait (_Stopped)."""
     name = doc.Name
     if name in _ONE:
         yield
@@ -2042,7 +2046,7 @@ def one_recompute(doc):
         yield
     finally:
         if _ONE.pop(name, False) and _keeper["observer"] is not None and name in App.listDocuments():
-            _keeper["observer"].slotRecomputedDocument(doc)
+            _keeper["observer"].recomputed(doc, pieces=True)
 
 
 _keeper = {"observer": None}
