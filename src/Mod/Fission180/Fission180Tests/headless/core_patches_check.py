@@ -1278,6 +1278,49 @@ def round_walls_that_meet():
     _print(len(walls) == 2, "drafts: an edge that vanishes: back, %d of 4 refused" % sum(refused))
 
 
+def drafts_know_their_place():
+    """#70: the first computing of a Draft step turned its neutral plane and its direction into the place that
+    a new step has, not into the place of the body: refused on XZ, and drafted about a wrong height, without
+    a word, where the first sketch lies above XY."""
+    if not built("2026/12/30 04:07"):
+        for number in range(3):
+            _print(True, "drafts in a place of their own: not tried, not in this program (%d)" % number)
+        return
+    sizes = []
+    for slope in (2 * math.tan(math.radians(5)), -2 * math.tan(math.radians(5))):
+        areas = [(20 + slope * z) * (10 + slope * z) for z in (0, 4, 8)]
+        sizes.append(8 * (areas[0] + 4 * areas[1] + areas[2]) / 6)
+    for where, place in (
+        ("on XY", App.Placement()),
+        ("on XZ", App.Placement(V(), App.Rotation(V(1, 0, 0), 90))),
+        ("3 mm above XY", App.Placement(V(0, 0, 3), App.Rotation())),
+    ):
+        doc, body = _body("CoreDraftPlace")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.Placement = place
+        corners = [V(0, 0, 0), V(20, 0, 0), V(20, 10, 0), V(0, 10, 0)]
+        for i in range(4):
+            sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile, pad.Length = sketch, 8
+        doc.recompute()
+        up = place.Rotation.multVec(V(0, 0, 1))
+        along = [face.normalAt(0, 0).dot(up) for face in pad.Shape.Faces]
+        step = body.newObject("PartDesign::Draft", "Draft")
+        step.Base = (pad, ["Face%d" % i for i, one in enumerate(along, 1) if abs(one) < 0.5])
+        step.NeutralPlane = (pad, ["Face%d" % i for i, one in enumerate(along, 1) if one < -0.5])
+        step.Angle = 5
+        found = []
+        for time in range(2):
+            step.touch()
+            doc.recompute()
+            found.append(step.Shape.Volume if step.isValid() and not step.Shape.isNull() else 0.0)
+        text = "%.6f and %.6f" % tuple(found)
+        right = near(found[0], found[1], 1e-9) and any(near(found[0], one) for one in sizes)
+        _print(right, "drafts in a place of their own: a box %s, computed twice: %s mm3" % (where, text))
+        App.closeDocument(doc.Name)
+
+
 CASES = (
     identity,
     straight_splines,
@@ -1299,6 +1342,7 @@ CASES = (
     observers_name_their_properties,
     blends_leave_the_part_whole,
     round_walls_that_meet,
+    drafts_know_their_place,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
