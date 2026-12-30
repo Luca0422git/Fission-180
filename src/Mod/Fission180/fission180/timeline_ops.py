@@ -22,6 +22,7 @@ from . import busy, failed_steps, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
 from . import change_log
+from .bodies import at_origin_words
 
 # Console observers that show messages to the user (FreeCAD's Report view, its
 # notification pop-ups and the status bar).
@@ -1660,7 +1661,7 @@ def problem(obj, broken_before=None):
         broken = shell_rescue.went_wrong(obj)
         if broken:
             return "error", broken
-    note = getattr(obj, WARNING, "")
+    note = getattr(obj, WARNING, "") or at_origin_words(obj)
     if not note and getattr(obj, "ToolBodies", None):
         from . import stray_tools
 

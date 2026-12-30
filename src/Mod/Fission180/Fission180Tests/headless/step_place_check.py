@@ -12,6 +12,8 @@ starts with a Box, at its first Hem, Bend or rounded corner.
   over     the part lies all in the tool: the part stays where it is (the part starts with a Box or a Cylinder
            that was put away from the origin, and turned)
   older    a design that an older program saved with its part jumped, and more steps on it since: it stays as it is
+  joined   a Join never moved its part
+  older_.. such a step pasted as a new one; edited; one that had not jumped
   edited   a step of this program is never taken for one of those, whatever is typed, undone, saved and opened
   on       a step on such a Box is the step on the same Box at the origin, carried along (Draft is not among them:
            FreeCAD's own is wrong at its first computing there, cured by core patch 70)"""
@@ -40,13 +42,14 @@ def _off(one, other):
     return max(ends, abs(one.Volume - other.Volume) / max(1.0, abs(other.Volume)))
 
 
-def _part(size, place, kind="Box"):
+def _part(size, place, kind="Box", component=None):
     """A new design with one part, moved and turned, that starts with a Box (or Cylinder) at `place` in it."""
     from fission180 import components
 
     doc = App.newDocument("StepPlace")
     components.keep_root_origin(doc)
-    body = components.new_body_in(doc, None, "Part")
+    holder = components.new_component(doc, component) if component else None
+    body = components.new_body_in(doc, holder, "Part")
     first = body.newObject("PartDesign::Additive" + kind, "First")
     if kind == "Box":
         first.Length, first.Width, first.Height = size
@@ -385,12 +388,12 @@ def _as_before(make):
     """`make` in a program that let the part jump, and notes nothing."""
     from fission180 import bodies
 
-    ask = bodies._stays_at_origin
-    bodies._stays_at_origin = lambda _obj: True
+    ask, note = bodies._older, bodies._note
+    bodies._older, bodies._note = lambda _obj: True, lambda *_a: None
     try:
         return make()
     finally:
-        bodies._stays_at_origin = ask
+        bodies._older, bodies._note = ask, note
 
 
 def _go_on(body):
@@ -416,6 +419,14 @@ def _reopened(doc):
     return App.openDocument(path)
 
 
+def _noted(doc):
+    """The steps said to stand where an older program put them."""
+    from fission180 import bodies, timeline_ops
+
+    said = ("warning", bodies.AT_ORIGIN_TEXT)
+    return [o.Name for o in doc.Objects if hasattr(o, "Shape") and timeline_ops.problem(o) == said]
+
+
 def _all_again(doc):
     for obj in doc.Objects:
         obj.touch()
@@ -423,7 +434,16 @@ def _all_again(doc):
 
 
 def older():
-    from fission180 import bodies, timeline_ops
+    from fission180 import pipe
+
+    def misses(body):
+        """A Pipe's own cut that goes past the part (it alone has no word for that)."""
+        ask, pipe.needs_own_step = pipe.needs_own_step, lambda *_a: True
+        try:
+            path = _upright(body, (400, 400), 0, 0, 20)
+            return pipe.make([(path, "Edge1")], {"operation": "cut", "section_size": 5.0})
+        finally:
+            pipe.needs_own_step = ask
 
     inner = _primitive("box", 30, length=20, width=16, height=12, x=50, y=50)
     cases = [
@@ -431,6 +451,7 @@ def older():
         ("a Loft round it", (30, 24, 14), AWAY, _loft(-10, (0, 0), 100, 90)),
         ("a Box inside it", (100, 100, 100), App.Placement(), inner),
         ("a Hem", (40, 30, 12), AWAY, None),
+        ("a Pipe that cuts nothing", (30, 24, 14), AWAY, misses),
     ]
     for what, size, place, make in cases:
         doc, body, first = _part(size, place)
@@ -452,7 +473,12 @@ def older():
         try:
             was = doc.getObject(tip).Shape.copy()
             _say("%s, in an older design: the part had jumped" % what, held > 10 and len(was.Faces) == faces)
-            for time in ("computed", "computed once more"):
+            quiet = not doc.UndoCount and not any("Touched" in o.State for o in doc.Objects)
+            _say("%s: opened, the timeline says which step it is" % what, _noted(doc) == [step], _noted(doc))
+            _say("%s: opened, and nothing is touched or can be undone" % what, quiet)
+            for time in ("computed", "computed once more", "saved, opened and computed"):
+                if time.startswith("saved"):
+                    doc = _reopened(doc)
                 _all_again(doc)
                 now, good = doc.getObject(tip).Shape, all(o.isValid() for o in doc.Objects)
                 off = _off(now, was)
@@ -463,12 +489,83 @@ def older():
             doc.recompute()
             low = doc.getObject(step).Shape.BoundBox
             _say("%s: an earlier step changed, and it stays there" % what, abs(low.XMin) < 5 and abs(low.ZMin) < 5)
-            noted = [o.Name for o in doc.Objects if getattr(o, bodies.AT_ORIGIN, False)]
-            told = timeline_ops.problem(doc.getObject(step))
-            _say("%s: this step is noted, no other" % what, noted == [step], noted)
-            _say("%s: the timeline says so" % what, told == ("warning", bodies.AT_ORIGIN_TEXT), told)
+            _say("%s: the timeline still says so" % what, _noted(doc) == [step], _noted(doc))
         finally:
             App.closeDocument(doc.Name)
+
+
+def joined():
+    """A Join never moved the part, in the older program either: nothing of it is noted or kept."""
+    from fission180 import extrude, loft
+
+    def own(options):
+        sketch = _sketch(doc.getObject(body), "XY_Plane", low, at, size)
+        if options is None:
+            other = _sketch(doc.getObject(body), "XY_Plane", low + high, at, size)
+            return loft.make([(sketch, ""), (other, "")], {"operation": "join"})
+        return extrude.make(doc.getObject(body), [(sketch, "")], options)
+
+    asks = extrude.own_feature_needed, loft.native_type
+    extrude.own_feature_needed, loft.native_type = lambda *_a: True, lambda *_a: None
+    try:
+        tools = ("inside", 45, (45, 45), 10, 10.0), ("round", -200, (-200, -200), 500, 500.0)
+        for what, low, at, size, high in tools:
+            for kind, options in (("an Extrude", {"operation": "join", "distance": high}), ("a Loft", None)):
+                doc, part, first = _part((100, 100, 100), AWAY)
+                body, middles, own_step = part.Name, [], True
+                for run in (_as_before, lambda make: make()):
+                    run(lambda: (own(options), doc.recompute()))
+                    step = doc.getObject(body).Tip
+                    own_step = own_step and step.TypeId == "PartDesign::FeaturePython" and step.isValid()
+                    middles.append(step.Shape.Solids[0].CenterOfMass)
+                wanted = first.Shape.CenterOfMass if what == "inside" else V(50, 50, 50)
+                good = own_step and all((m - wanted).Length < 1e-6 for m in middles)
+                _say("%s joined %s the part stays, before too" % (kind, what), good and not _noted(doc), middles)
+                App.closeDocument(doc.Name)
+    finally:
+        extrude.own_feature_needed, loft.native_type = asks
+
+
+def older_and_copied():
+    """The component of an older design whose part had jumped, pasted as a new one: the copy stands as it does."""
+    from fission180 import components, instances
+
+    doc, body, _first = _part((30, 24, 14), AWAY, component="Whole")
+    _as_before(lambda: (_extrude(-10, (0, 0), 100, 100.0)(body), doc.recompute(), _go_on(body)))
+    doc = _reopened(doc)
+    try:
+        body = next(o for o in doc.Objects if o.TypeId == "PartDesign::Body" and o.Tip is not None and len(o.Group) > 2)
+        was, names, noted = body.Shape.copy(), {o.Name for o in doc.Objects}, _noted(doc)
+        copy = instances.paste_new(components.component_of(body))
+        doc.recompute()
+        new = next(b for b in components.bodies_in(doc, copy, True) if b.Name not in names)
+        for time in ("pasted", "computed"):
+            if time == "computed":
+                _all_again(doc)
+            off = _off(new.Tip.Shape, body.Tip.Shape), _off(body.Shape, was)
+            good = new.isValid() and body.isValid() and len(new.Shape.Faces) == len(was.Faces)
+            _say("an older part, pasted as a new one: %s, the copy stands as the first does" % time,
+                 good and max(off) < 1e-5, off)  # fmt: skip
+        _say("... and the timeline says so of both", len(noted) == 1 and len(_noted(doc)) == 2, _noted(doc))
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def older_and_edited():
+    """The step of an older design made smaller, so that it cuts the part, and whole again."""
+    doc, body, first = _part((30, 24, 14), AWAY)
+    _as_before(lambda: (_extrude(-10, (0, 0), 100, 100.0)(body), doc.recompute()))
+    name, sketch = body.Tip.Name, next(o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject").Name
+    doc = _reopened(doc)
+    try:
+        step, drawn = doc.getObject(name), doc.getObject(sketch)
+        was = step.Shape.copy()
+        _draw_again(drawn, (0, 0), 55)
+        _say("an older step that cuts the part now: nothing is said of it", _noted(doc) == [] and step.isValid())
+        _draw_again(drawn, (0, 0), 100)
+        _say("... and whole again: where it was, and said", _off(step.Shape, was) < 1e-5 and _noted(doc) == [name])
+    finally:
+        App.closeDocument(doc.Name)
 
 
 def _draw_again(sketch, at, size):
@@ -495,7 +592,7 @@ def edited():
         box = step.Shape.BoundBox
         ok = step.isValid() and abs(box.XMin - 3) < 1e-6 and abs(box.XMax - end) < 1e-6
         ok = ok and abs(step.Shape.Volume - (end - 3) * 100) < 1e-6
-        _say(what, ok and not getattr(step, bodies.AT_ORIGIN, False), (box.XMin, box.XMax))
+        _say(what, ok and getattr(step, bodies.AT_ORIGIN, 0) == bodies.RIGHT, (box.XMin, box.XMax))
 
     doc.UndoMode = 1
     _extrude(-5, corner, 20, 30.0)(body)
@@ -553,13 +650,14 @@ def older_and_right():
         doc.recompute()
         ok = cut < whole.Volume - 1.0 and _off(step.Shape, whole) < 1e-5 and step.isValid()
         _say("an older Intersect that was right, now round the whole part: it stays where it is", ok, cut)
-        _say("(it is noted as right)", getattr(step, bodies.AT_ORIGIN, None) is False)
+        _say("(it is noted as right)", getattr(step, bodies.AT_ORIGIN, None) == bodies.RIGHT)
     finally:
         App.closeDocument(doc.Name)
 
 
 def main(*only):
-    for case in (inside, over, over_an_extrude, on, older, older_and_right, edited):
+    before = (older, older_and_copied, older_and_edited, older_and_right)
+    for case in (inside, over, over_an_extrude, on, joined) + before + (edited,):
         if only and case.__name__ not in only:
             continue
         try:
