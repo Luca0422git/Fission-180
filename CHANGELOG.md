@@ -55,6 +55,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   cannot.
 - **Pasting or inserting a component that has a colour** is one step to undo again, not two.
 - **A drawing's tab** keeps its sheet's name after Save As or the first Save. With two sheets open, Fission could show the wrong one.
+- **Export and 3D Print** now say which body and where when the triangles of a solid keep a small gap, so you can choose a finer refinement.
 - **The frames of a drawing's views** come back when a file could not be written. They were gone until the design was opened again.
 - **Toggle Frames** on a drawing sheet without a template no longer closes Fission.
 
