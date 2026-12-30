@@ -25,14 +25,14 @@ KINDS = {"PartDesign::AdditiveHelix": "join", "PartDesign::SubtractiveHelix": "c
 META = "Fission180Coil"  # (coil.META)
 
 NEAR = 1e-5  # mm: so near its place the wire touches
-HAIRS = (1e-4, 1e-3)  # mm: so much nearer or further it is taken
+HAIRS = (1e-4, 3e-4, 1e-3, 2e-3)  # mm: so much nearer or further it is taken, the least that does (2e-3 did everywhere)
 REL = 1e-6  # the pieces add up to a body within this share of it...
 OFF = 2e-4  # mm: ...and as if the wire's faces lay so far beside their place (the curves where round walls meet are fitted)
 SAME = 1e-5  # a merge changes the volume and the area by no more than this share
 
 SAID = (
     "The coil only touches the part along a line, and OpenCASCADE cannot %s the two that way, so the part is as it was "
-    "before this step. Make the coil's diameter 0.01 mm smaller or larger."
+    "before this step. Let the coil go 0.01 mm into the part, or keep it that far away from it."
 )
 NOTHING = (
     "The coil only touches the part along a line, so Intersect would leave nothing of it. The part is as it was before "
@@ -95,13 +95,13 @@ def _axis(coil, place):
 
 
 def touches(coil, shape, place=App.Placement()):
-    """The coil's round wire lies along a round wall of `shape` that has the coil's axis, or a flat spiral of it on a flat
-    face, by their sizes. `place`: from the coil's body to where `shape` is."""
+    """The round wall of `shape` with the coil's axis that the coil's round wire lies along, or the flat face that a flat
+    spiral of it lies on, by their sizes; None: it does not only touch. `place`: from the coil's body to where `shape` is."""
     if coil.TypeId not in KINDS or META not in coil.PropertiesList or not coil.Profile:
-        return False
+        return None
     rings = _rings(coil.Profile[0].Shape)
     if not rings or abs(coil.Angle.Value) > 1e-9:
-        return False
+        return None
     foot, axis = _axis(coil, place)
     flat = abs(coil.Height.Value) < 1e-9
     reach = []  # how far from the axis, or along it, the wire reaches
@@ -121,8 +121,8 @@ def touches(coil, shape, place=App.Placement()):
         else:
             at = wall.Radius
         if min(abs(at - one) for one in reach) <= NEAR:
-            return True
-    return False
+            return wall
+    return None
 
 
 def _rings(profile):
@@ -144,14 +144,16 @@ def _rings(profile):
 # -- the join, the cut ------------------------------------------------------------------------------------
 def result(coil, base, tool, how, place=App.Placement()):
     """`base` joined with the coil's solid `tool` that only touches it (or cut by it, or what they share), or None when no
-    way is right. A join in one piece comes first; no more than a hair in common is nothing (a cut leaves `base` itself, an
-    intersect an empty shape)."""
+    way is right. A join that leaves the two apart is none (OK would refuse it as two pieces); no more than a hair in common
+    is nothing (a cut leaves `base` itself, an intersect an empty shape)."""
     import Part
 
     _COUNTS["touching"] += 1
-    pieces, found = len(base.Solids), []
+    pieces, away = len(base.Solids), set()
     for hair in HAIRS:
-        for moved in _beside(coil, tool, hair, place):
+        for way, moved in enumerate(_beside(coil, tool, hair, place)):
+            if way in away:
+                continue
             held = _Pieces(base, moved, how)
             if not held.sound:
                 continue
@@ -162,9 +164,8 @@ def result(coil, base, tool, how, place=App.Placement()):
                 continue
             if how != "join" or len(made.Solids) <= pieces:
                 return made
-            found.append(made)
-        if found:
-            return min(found, key=lambda one: len(one.Solids))
+            if held.taken <= 0.0:
+                away.add(way)  # (that way the wire goes off the part)
     _COUNTS["refused"] += 1
     return None
 
