@@ -8,6 +8,26 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.7
+
+**Big designs, sixth round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **Undo and Redo after you changed a sketch and closed it** build only what is made from areas that really changed. In a big design each one takes less
+  than a second now, where it took nine to eleven.
+- **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that takes about
+  a second now, where it took eight.
+- **Typing a number** in Revolve, Sweep, Loft, Pipe, Box, Cylinder, Sphere, Torus, Coil and Gear no longer holds up the window while Fission looks at the
+  bodies around the new shape.
+- **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
+- **OK of a late step** is a little quicker in a big design.
+
+### Fixed
+
+- **Pasting or inserting a component that has a colour** is one step to undo again, not two.
+- **A drawing's tab** keeps its sheet's name after Save As or the first Save. With two sheets open, Fission could show the wrong one.
+
 ## 0.1.0-beta.7.0.6
 
 **Big designs, fifth round.** Only Fission 180's own files changed.

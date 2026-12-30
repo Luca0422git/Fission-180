@@ -6,8 +6,12 @@ of the time it takes. Inside(solid) reads it once, with the same OpenCASCADE cla
 FreeCAD has), and answers as isInside does. Without pythonocc it asks isInside. Domain(face) does the same for
 `face.isPartOfDomain(u, v)`, which walks all the face's edges anew for each place. No GUI code."""
 
+from time import perf_counter as _clock
+
 _OCC = {}
-FEW = [60]  # faces: below this isInside is quick, and pythonocc is not read in for it (a quarter of a second, once)
+FEW = [60]  # faces: below this isInside is quick, and pythonocc is not read in for it ...
+READ_IN_S = 0.25  # ... which takes so long, once: until isInside took as long for all solids of few faces together
+_SPENT = [0.0]  # so long did it take until now (seconds)
 
 
 def _occ():
@@ -30,11 +34,18 @@ class Inside:
     def __init__(self, solid, many=False):
         self.solid, self.many = solid, many
         self._asked = None  # (the classifier, gp_Pnt, TopAbs_IN), False: isInside is asked
+        self._few = False  # it is asked because the solid has few faces
 
     def holds(self, point, tol, on):
         """solid.isInside(point, tol, on): within `tol` of its surface is `on`."""
-        if self._asked is None:
+        if self._asked is None or (self._few and _SPENT[0] >= READ_IN_S):
             self._asked = self._made()
+        if self._few:
+            begun = _clock()
+            try:
+                return self.solid.isInside(point, tol, on)
+            finally:
+                _SPENT[0] += _clock() - begun
         if self._asked is False:
             return self.solid.isInside(point, tol, on)
         classifier, pnt, within = self._asked
@@ -46,9 +57,12 @@ class Inside:
             return self.solid.isInside(point, tol, on)
 
     def _made(self):
+        self._few = False
         try:
-            if not self.many and "found" not in _OCC and self.solid.countElement("Face") < FEW[0]:
-                return False
+            if not self.many and "found" not in _OCC and _SPENT[0] < READ_IN_S:
+                self._few = self.solid.countElement("Face") < FEW[0]
+                if self._few:
+                    return False
             occ = _occ()
             if occ is None:
                 return False

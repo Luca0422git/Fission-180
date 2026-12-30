@@ -22,6 +22,7 @@ from . import commands, handle_look_core, log, pipe, preview, primitives, profil
 from . import design_units
 from . import bodies_row_ui, extrude_bodies, handles3d, primitive_bodies, ui_icon_path
 from . import value_limits, warn
+from . import proposed_operation
 from . import extrude_bodies_core as bodies_core
 from .compat import QtCore, QtWidgets
 from .primitives import PrimitiveError
@@ -178,7 +179,7 @@ class PathLook:
             pass
 
 
-class PipePanel(Panel, value_limits.LimitedValues):
+class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
     """Pipe. A Section Thickness typed past what the section can hold (or a Section Size
     dragged or typed under what the wall needs) stops at the value that still works and the
     dialog says so (Luca, 2026-10-21; Fusion refuses it: value_limits.py)."""
@@ -212,8 +213,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
-        self._solid = bodies_row_ui.TestSolid()  # what the change is tested with
-        self._to_propose = False  # the operation, for the change that waits
+        self._solid = proposed_operation.TestSolid()  # what the change is tested with
         self.handles = {}
         self.observer = None
         self.look = None
@@ -739,19 +739,25 @@ class PipePanel(Panel, value_limits.LimitedValues):
     def _source_body(self):
         return pipe.source_body(self.path) or self.body
 
-    def _auto_operation(self):
+    def _proposal(self):
         """Until the person picks one, the operation Fusion proposes: every shown body
         counts, of any component (extrude_bodies.auto_into); pushed into another body the
         pipe cuts that body (only the path's body counted before 2026-12-17). The body it
         acts on is the one it goes into (one_body), for a picked operation too; an edited
-        pipe keeps its operation and its body. A hidden body never counts (wave 7, fix-9)."""
+        pipe keeps its operation and its body. A hidden body never counts (wave 7, fix-9).
+        Asked in steps (proposed_operation.py); None: nothing to propose."""
         if self.editing or not self.path:
-            return
+            return None
         try:
             tool = self._tool()
         except Exception:
+            return None
+        return (yield from extrude_bodies.auto_into_in_steps(self.doc, tool, self.target))
+
+    def _proposed(self, found):
+        if found is None:
             return
-        wanted, into, joinable = extrude_bodies.auto_into(self.doc, tool, self.target)
+        wanted, into, joinable = found
         if not self.user_picked_operation and wanted != self.options["operation"]:
             self.options["operation"] = wanted
             self._quiet = True
@@ -766,9 +772,10 @@ class PipePanel(Panel, value_limits.LimitedValues):
 
     def _changed(self, new_geometry=False):
         self._collect()
-        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, _apply, so the
-        # digits of a typed value and the moves of a drag do not each wait for it; as in Extrude)
-        self._to_propose = self.dirty = True
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, so the digits of
+        # a typed value and the moves of a drag do not each wait for it)
+        self._propose_anew()
+        self.dirty = True
         if new_geometry:
             self._geometry_changed = True
         self.schedule()
@@ -783,6 +790,8 @@ class PipePanel(Panel, value_limits.LimitedValues):
             if self.limit_waits():
                 return  # the search of the largest value that fits previews when it ends
             if self.dirty:
+                if self._proposal_waits():
+                    return  # (it comes back in the next turn)
                 self.dirty = False
                 self._apply()
             preview.recompute(self.doc)
@@ -797,9 +806,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
         """The change worked in: the operation proposed for it (once: a value held at the largest that works
         keeps it), then the step."""
         with self._solid:
-            if self._to_propose:
-                self._to_propose = False
-                self._auto_operation()
+            self._propose()
             self._apply_now()
 
     def _apply_now(self):
@@ -871,10 +878,11 @@ class PipePanel(Panel, value_limits.LimitedValues):
             options = dict(options, **{primitive_bodies.KEY: found})
         return pipe.build(self.path, options, feature=self.target, body=self.body)
 
+    def _picks(self):
+        return list(self.path)
+
     def _tool(self):
-        return self._solid.of(
-            list(self.path), self.options, lambda: pipe.tool_shape(self.path, self.options)
-        )
+        return self._solid.of(self._made_of(), lambda: pipe.tool_shape(self.path, self.options))
 
     def _test_bodies(self):
         """Which bodies the pipe's solid is in, as it is now (the row follows every change)."""
