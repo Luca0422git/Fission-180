@@ -76,6 +76,10 @@ class Unfit(DraftError):
     nearly = None
 
 
+class Uncut(DraftError):
+    """A draft slab by slab has no height to cut the part at: it would be the whole part again."""
+
+
 def default_options():
     return {
         "angle": 1.0,
@@ -1289,7 +1293,7 @@ def _inner_point(face):
     u0, u1, v0, v1 = face.ParameterRange
     for fu, fv in ((0.5, 0.5), (0.37, 0.41), (0.61, 0.57), (0.27, 0.71), (0.73, 0.29)):
         point = face.valueAt(u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv)
-        if face.isInside(point, 1e-7, False):
+        if face.isInside(point, 1e-7, False) and not _on_outline(face, point):
             return point
     try:
         points, triangles = face.tessellate(0.1)
@@ -1305,6 +1309,24 @@ def _inner_point(face):
     except Exception:
         pass
     return face.CenterOfMass
+
+
+def _on_outline(face, point):
+    """True when `point` lies on an edge of `face` (isInside may say it is inside): the middle of a
+    wall at the height of a step beside it is a point of the step's top as well, which was then
+    drafted in the wall's place."""
+    import Part
+
+    vertex = None
+    for edge in face.Edges:
+        box = edge.BoundBox
+        box.enlarge(1e-5 + 0.05 * box.DiagonalLength)  # (a drawn edge's box may be a bit small)
+        if not box.isInside(point):
+            continue
+        vertex = vertex or Part.Vertex(point)
+        if edge.distToShape(vertex)[0] < 1e-5:
+            return True
+    return False
 
 
 def _big_plane(point, normal, around):
@@ -1781,19 +1803,33 @@ def _scratch(shape, points, hinge, pull, angle):
 def _walls(shape, names, hinge, pull, angle):
     """draft_walls' draft of the faces `names`; where that is not fitted to the part as a whole (a
     neighbour covers only a piece of a wall's height), slab by slab: there each wall runs from one
-    cut to the other."""
+    cut to the other. The second tries let a wall go on past its end along its own curve (two round
+    walls that cross), the first one along its tangent, as always."""
     from . import draft_walls
 
+    def bent(*of):
+        return draft_walls.draft(*of, bent=True)
+
+    of = (shape, names, hinge, pull, angle)
     try:
-        return draft_walls.draft(shape, names, hinge, pull, angle)
+        return draft_walls.draft(*of)
     except Unfit as exc:
         first = exc
+    # (of the made-up parts the first try leaves, slabs with bent walls make most, with the fewest
+    # faces)
     try:
-        return _sliced(shape, names, hinge, pull, angle, make=draft_walls.draft)
+        for make in (bent, draft_walls.draft):
+            try:
+                return _sliced(*of, make=make)
+            except Uncut:
+                return bent(*of)
+            except Exception:
+                continue
     except Exception:
-        if first.nearly is not None:
-            return first.nearly
-        raise first
+        pass
+    if first.nearly is not None:
+        return first.nearly
+    raise first
 
 
 def _occ_draft(shape, names, hinge, pull, angle):
@@ -1981,10 +2017,10 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
     heights = [v.Point.dot(pull) for face in faces for v in face.Vertexes]
     part = [v.Point.dot(pull) for v in shape.Vertexes]
     if not heights or not part:
-        raise DraftError("Nothing to cut the part at.")
+        raise Uncut("Nothing to cut the part at.")
     levels = slice_levels(heights, min(part), max(part))
     if not levels or len(levels) > MAX_SLICES:
-        raise DraftError("Nothing to cut the part at.")
+        raise Uncut("Nothing to cut the part at.")
     if not _slices_meet(shape, faces, pull, levels, need=make is None):
         raise DraftError("Slab by slab does not help here.")
     tools = [_big_plane(pull * h, pull, shape) for h in levels]
@@ -2003,7 +2039,7 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
             pass
         slabs.append(solid)
     if len(slabs) < 2:
-        raise DraftError("Nothing to cut the part at.")
+        raise Uncut("Nothing to cut the part at.")
     done = []
     for slab in slabs:
         found = _pieces(slab, faces)
@@ -2032,7 +2068,16 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if not out.isValid():
         raise DraftError(friendly(""))
+    if make is not None and not _holds(out, done):
+        raise DraftError("A slab was lost while the slabs were joined.")
     return _closed_checked(out)  # (pieces ending at a point, joined through it)
+
+
+def _holds(out, parts):
+    """True when each of `parts` is in `out`: a point well inside it is."""
+    from . import draft_walls
+
+    return all(out.isInside(draft_walls.piece_point(part), 1e-6, True) for part in parts)
 
 
 def _slices_meet(shape, faces, pull, levels, tol=1e-7, need=True):
