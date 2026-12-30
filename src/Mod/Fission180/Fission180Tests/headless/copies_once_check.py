@@ -237,6 +237,21 @@ def _triangles(shape):
     return count
 
 
+def _old_triangles(shape):
+    """The faces of `shape` whose triangles are not this face's: another area."""
+    old = []
+    for number, face in enumerate(shape.Faces, 1):
+        try:
+            face.getUVNodes()
+        except RuntimeError:
+            continue
+        points, triangles = face.tessellate(100.0)  # (those it has: they are fine enough)
+        area = sum((points[b] - points[a]).cross(points[c] - points[a]).Length / 2 for a, b, c in triangles)
+        if abs(area - face.Area) > 0.05 * face.Area:
+            old.append((number, round(area, 3), round(face.Area, 3)))
+    return old
+
+
 def drawn():
     """A linked copy has the triangles its body is drawn with, not to be made again for it; and its faces and their
     names are those of one built through the design's own place (as the copy of a body that was moved is)."""
@@ -279,8 +294,10 @@ def drawn():
     check(now == before and all(now[1]), "... and the same faces and names", (now, before))
     pin.Height = 40
     doc.recompute()
-    high = copy.Shape.BoundBox.ZLength, _triangles(copy.Shape)
-    check(high == (40, 0), "... of another size: made anew", high)
+    # (a wall of the plate that the pin does not touch may keep its triangles, core-patches.md #38 and #49)
+    round_ones = [face for face in copy.Shape.Faces if face.Surface.TypeId == "Part::GeomCylinder"]
+    high = copy.Shape.BoundBox.ZLength, [_triangles(face) for face in round_ones], _old_triangles(copy.Shape)
+    check(high[0] == 40 and high[1] and not any(high[1]) and not high[2], "... of another size: made anew", high)
 
 
 def main():

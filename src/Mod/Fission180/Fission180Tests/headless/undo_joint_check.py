@@ -106,17 +106,81 @@ def eyes():
     App.closeDocument(doc.Name)
 
 
+def deleted():
+    """A component with joints and a rigid group's locks on it is deleted. FreeCAD empties what a joint points at as it
+    goes, and each was worked out for each of its two ends. The group's locks were made anew for the body and once more
+    for the component, and all joints were looked through for each step of the body."""
+    from fission180 import components, joints, undo_fast
+
+    doc, (foot, far) = boxes(2)
+    lid = components.new_component(doc, "Lid")
+    body = components.new_body_in(doc, lid, "Plate")
+    for name, size in (("Box", 10), ("Rib", 14), ("Knob", 18)):
+        made = body.newObject("PartDesign::AdditiveBox", name)
+        made.Length = size
+    doc.recompute()
+    box = made
+    joint = joints.create_as_built_joint(doc, "rigid", lid, foot)
+    at = joints.Pick(body, lid, "Face6")
+    slot = joints.create_as_built_joint(doc, "pinslot", lid, foot, at, joints.snap_candidates(at)[0])
+    group = joints.create_rigid_group(doc, [lid, foot, far])
+    stays = joints.create_as_built_joint(doc, "rigid", foot, far)
+    doc.recompute()
+    joints.solve(doc)
+    doc.recompute()
+    doc.clearUndos()
+    first = _looks(doc)
+    count, asked = _Computed(), {}
+    gone = {o.ID for of in (joint, slot, group) for o in [of] + joints.helpers_of(of) if o is not group}
+    names = "reroot", "rebuild_rigid_group", "remove_joints_of"
+    own = {name: getattr(joints, name) for name in names}
+
+    def counted(name):
+        def work(*args, **more):
+            asked[name] = asked.get(name, 0) + 1
+            return own[name](*args, **more)
+
+        return work
+
+    for name in names:
+        setattr(joints, name, counted(name))
+    try:
+        count.of(lambda: components.remove(doc, lid))
+    finally:
+        for name in names:
+            setattr(joints, name, own[name])
+    kept = {o.Name for o in joints.joints(doc)}
+    _print(kept == {stays.Name} and doc.getObject("Plate") is None, "its joints go with a component", kept)
+    _print(len(gone) >= 5 and not gone & count.ids, "a joint is not worked out on its way out", (gone, count.ids))
+    _print(asked.get("rebuild_rigid_group") == 1, "the group's locks are made anew once", asked)
+    _print(asked.get("reroot", 0) <= 1, "the other joints are looked at once", asked)
+    _print(asked.get("remove_joints_of", 9) <= 3, "...and not for each step of the body", asked)  # (it, its body, itself)
+    _print([m.Name for m in group.Members] == [foot.Name, far.Name], "the rigid group has the other two", group.Members)
+    doc.undo()
+    undo_fast.settle_without_rebuild(doc)
+    _print(_looks(doc) == first, "undo: all of them stand as they did", _differ(_looks(doc), first))
+    _print(not joints._BARE and not joints._GOING, "nothing stays marked", (joints._BARE, joints._GOING))
+    joint = doc.getObject(joint.Name)
+    found = count.of(lambda: setattr(joint, "Reference1", (lid, ["Plate.Face1", "Plate.Vertex1"])))
+    _print(found == [joint.Name], "a joint put on another face is worked out", found)
+    box.Length = 25
+    found = count.of(doc.recompute)
+    _print({joint.Name, slot.Name} <= set(found), "a longer part has its joints computed", found)
+    App.closeDocument(doc.Name)
+
+
 class _Computed:
     """The names of the objects computed while it watches."""
 
     def __init__(self):
-        self.names = []
+        self.names, self.ids = [], set()
 
     def slotRecomputedObject(self, obj):
         self.names.append(obj.Name)
+        self.ids.add(obj.ID)
 
     def of(self, work):
-        self.names = []
+        self.names, self.ids = [], set()
         App.addDocumentObserver(self)
         try:
             work()
@@ -791,6 +855,7 @@ def main():
         _go(doc, "undo", looks[0], "a part made higher, whose joint was looked after since")
     finally:
         App.closeDocument(doc.Name)
+    deleted()
     eyes()
     eyes_at_rest()
     red()

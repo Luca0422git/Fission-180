@@ -20,7 +20,8 @@ releases published under the old name (their tags are `sciforge-v...`).
   when you show them.
 - **Moving the mouse** over a very big design costs about half the work it did.
 - **Turning a design with many hidden steps** costs less: what is hidden is no longer walked through for every picture.
-- **Paste New** of a big component is about three times as fast: its steps are no longer computed again.
+- **Paste New** of a big component is about three times as fast: its steps are no longer computed again,
+  also in a component with extrudes made from faces.
 - **Sketches with hundreds of lines** are solved up to five times as fast.
 - **Drawings:** a sheet with many edges is laid out and drawn sooner. Lines added by a command or a program are drawn alone, not the whole
   view again for each.
@@ -49,6 +50,20 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **A sketch with many dimensions** gives the graphics chip less to do in every picture.
 - **The headset is asked for more processor speed**, and for its fastest while Fission computes. Until now Fission left it to the
   headset. The battery may empty somewhat sooner. This could not be measured without a Quest: please say whether it feels smoother.
+
+## 0.1.0-beta.7.0.7
+
+**Big designs, sixth round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that takes about
+  a second now, where it took eight.
+- **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
+
+### Fixed
+
+- **Pasting or inserting a component that has a colour** is one step to undo again, not two.
 
 ## 0.1.0-beta.7.0.6
 
