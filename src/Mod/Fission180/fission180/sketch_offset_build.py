@@ -33,7 +33,7 @@ import math
 import FreeCAD as App
 
 from . import log
-from . import sketch_solved
+from . import sketch_helpers, sketch_solved
 from . import sketch_offset_core as core
 from .sketch_offset_free import Free
 
@@ -223,8 +223,12 @@ def add_offset(sketch, chains, curves, results, distance, construction=False):
     joints, relations, ties, pins, equals = [], [], [], [], []
     fixed = []
     made = [[part_geometry(c) for c in moved] for _chain, moved in results]  # (or refused)
+    before = _how_it_is(sketch)  # (before a curve is added: mostly known since the last step)
+    at = len(sketch.Geometry)
+    sketch.addGeometry([g for geometry in made for g in geometry], bool(construction))  # (all at once: one change)
     for (chain, moved), geometry in zip(results, made):
-        ids = [sketch.addGeometry(g, bool(construction)) for g in geometry]
+        ids = list(range(at, at + len(geometry)))
+        at += len(geometry)
         new_curves += ids
         if has_smooth(chain, curves):
             joints += _corners(chain, ids)
@@ -232,11 +236,14 @@ def add_offset(sketch, chains, curves, results, distance, construction=False):
         else:
             plans.append((chain, ids, moved))
     state = {"leader": None}
+    squares = []  # the helper lines, added together once all are known
 
     def helper(a, b):
-        h = sketch.addGeometry(Part.LineSegment(_v(a), _v(b)), True)
-        helpers.append(h)
-        return h
+        # the square lines work unseen (wave 7, the book parity report: "besides the offset lines
+        # it adds short connector lines"; Fusion's offset shows the parallel curve only)
+        squares.append(sketch_helpers.unseen(Part.LineSegment(_v(a), _v(b))))
+        helpers.append(at + len(helpers))
+        return helpers[-1]
 
     def sized(h):
         """A square line as long as the offset (the first one carries the dimension)."""
@@ -314,6 +321,8 @@ def add_offset(sketch, chains, curves, results, distance, construction=False):
                 Sketcher.Constraint("Perpendicular", h, key),
             ]
 
+    if squares:
+        sketch.addGeometry(squares, True)
     leader = state["leader"]
     dimension = None
     ordered = joints + relations + ties + pins + equals
@@ -323,7 +332,7 @@ def add_offset(sketch, chains, curves, results, distance, construction=False):
     if blocked:
         ordered = _absolute(sketch, ordered, blocked)
     first_constraint = len(sketch.Constraints)
-    dropped = add_clean(sketch, ordered)
+    dropped = add_clean(sketch, ordered, before)
     if fixed:
         # (after the corners: they are what a curve hangs on to once it is unfixed)
         dropped += add_clean(sketch, [Sketcher.Constraint("Block", g) for g in fixed])
@@ -335,25 +344,22 @@ def add_offset(sketch, chains, curves, results, distance, construction=False):
                 dimension = i
     # (a Block shows: it says why the curve does not move)
     hidden = [i for i in added if i != dimension and sketch.Constraints[i].Type != "Block"]
-    if hidden:
-        try:
-            # Fusion shows an offset as one dimension: the rest work unseen
-            sketch.setVirtualSpace(hidden, True)
-        except Exception:
-            pass
-    if dimension is not None:
-        try:
-            # its value just beyond the offset, along the square line (not in the gap)
-            sketch.setLabelDistance(dimension, 0.0)
-            sketch.setLabelPosition(dimension, distance / 2.0 + max(2.0, 0.5 * distance))
-        except Exception:
-            pass
+    with sketch_solved.only_looks(sketch):
+        if hidden:
+            try:
+                # Fusion shows an offset as one dimension: the rest work unseen
+                sketch.setVirtualSpace(hidden, True)
+            except Exception:
+                pass
+        if dimension is not None:
+            try:
+                # its value just beyond the offset, along the square line (not in the gap)
+                sketch.setLabelDistance(dimension, 0.0)
+                sketch.setLabelPosition(dimension, distance / 2.0 + max(2.0, 0.5 * distance))
+            except Exception:
+                pass
     try:
-        # the square lines work unseen (wave 7, the book parity report: "besides the offset
-        # lines it adds short connector lines"; Fusion's offset shows the parallel curve only)
-        from . import sketch_helpers
-
-        sketch_helpers.hide(sketch, helpers)
+        sketch_helpers.hide(sketch, helpers)  # (one without its mark)
     except Exception as exc:
         log("Offset: the helper lines stay visible (%s)" % exc)
     return {
@@ -492,15 +498,19 @@ def _bad(sketch):
     return set(sketch.RedundantConstraints) | set(sketch.ConflictingConstraints)
 
 
-def add_clean(sketch, constraints):
+def _how_it_is(sketch):
+    """(whether the solver finds no solution, the redundant and conflicting constraints)."""
+    return sketch_solved.solve(sketch) == -1, _bad(sketch)
+
+
+def add_clean(sketch, constraints, was=None):
     """Add the constraints; those the solver finds redundant or conflicting are left out, the
     others kept (all at once first: one solve). Returns the types left out. A sketch that
     was not clean before (the user's own redundant constraints) is judged against itself:
-    only what the new constraints add counts."""
+    only what the new constraints add counts. was: _how_it_is before, where the caller asked."""
     if not constraints:
         return []
-    failed_before = sketch_solved.solve(sketch) == -1
-    before = _bad(sketch)
+    failed_before, before = was or _how_it_is(sketch)
 
     def clean(code):
         if code == -1 and not failed_before:

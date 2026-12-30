@@ -35,6 +35,7 @@ Midpoint constraint tool (sketch_constrain_tools.Midpoint). Never raises.
 from . import log, warn
 from . import sketch_solved
 from . import transactions
+from .sketch_helpers import unseen
 
 ARC = "Part::GeomArcOfCircle"
 TOLERANCE = 1e-6  # mm: the constraints must be met this well, else everything is taken back
@@ -219,10 +220,10 @@ def _hold(sketch, point, arc, move):
     code_before = sketch_solved.solve(sketch)  # (a sketch that fails already: only ours are judged)
     first_geo = len(sketch.Geometry)
     first = len(sketch.Constraints)
-    line = sketch.addGeometry(Part.LineSegment(centre, App.Vector(where.x, where.y, 0)), True)
+    line = sketch.addGeometry(unseen(Part.LineSegment(centre, App.Vector(where.x, where.y, 0))), True)
     a, b = g.StartPoint, g.EndPoint
     chord = sketch.addGeometry(
-        Part.LineSegment(App.Vector(a.x, a.y, 0), App.Vector(b.x, b.y, 0)), True
+        unseen(Part.LineSegment(App.Vector(a.x, a.y, 0), App.Vector(b.x, b.y, 0))), True
     )
     on_arc = any(
         c.Type == "PointOnObject" and (c.First, _pos(c.FirstPos)) == point and c.Second == arc

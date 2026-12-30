@@ -13,6 +13,7 @@ same, so nothing is decided differently: only the waiting goes. A sketch below B
 as always (asking costs more than it saves).
 """
 
+import contextlib
 import io
 import zipfile
 
@@ -70,6 +71,19 @@ def take_out(sketch, indices):
     indices = sorted(set(indices))
     if indices:
         sketch.delConstraints(indices, False, True)
+
+
+@contextlib.contextmanager
+def only_looks(sketch):
+    """In this block only how constraints are shown changes (hidden, where a label stands), which no
+    solve depends on: what is known of the sketch before it is known after it."""
+    key = _key(sketch)
+    known, was = _known.get(key), _changes.get(key)
+    try:
+        yield
+    finally:
+        if known is not None and known[0] == was and key in _changes:
+            _known[key] = (_changes[key], known[1])
 
 
 def _content(sketch):

@@ -21,7 +21,7 @@ Fusion shows none of that, so those lines are hidden:
 The Coin and selection parts need the GUI and do nothing without it.
 """
 
-from . import warn
+from . import log, warn
 
 HIDDEN_LAYER = 2
 NODE = "Fission180HiddenHelpers"
@@ -67,22 +67,46 @@ def any_hidden(sketch):
         return False
 
 
+def _drawn_unseen():
+    """What puts a curve on the hidden layer where FreeCAD draws it: its view extension's
+    VisualLayerId (saved with the sketch); GeometryLayerId alone does not move it (FreeCAD
+    1.1.4). None without the window: the mark is enough, nothing is drawn."""
+    try:
+        import SketcherGui
+
+        visual = SketcherGui.ViewProviderSketchGeometryExtension()
+        visual.VisualLayerId = HIDDEN_LAYER
+        return visual
+    except Exception:
+        return None
+
+
+def unseen(curve):
+    """`curve`, about to be added to a sketch, marked as a hidden helper: it is one from the
+    start. (hide() writes every curve of the sketch again for it, and FreeCAD then looks at the
+    whole sketch once more: a fifth of a second in a big one.) Where the mark cannot be made,
+    hide() still makes it."""
+    try:
+        import Sketcher
+
+        mark = Sketcher.SketchGeometryExtension()
+        mark.GeometryLayerId = HIDDEN_LAYER
+        visual = _drawn_unseen()
+        if visual is not None:
+            curve.setExtension(visual)
+        curve.setExtension(mark)
+    except Exception as exc:
+        log("sketch: a helper line gets its mark later (%s)" % exc)
+    return curve
+
+
 def hide(sketch, geos):
     """Make the curves `geos` hidden helpers (construction lines that work unseen)."""
     geos = {g for g in geos if g >= 0}
     if not geos:
         return
     facades = list(sketch.GeometryFacadeList)
-    visual = None
-    try:
-        # which Coin layer FreeCAD draws a curve on is its view extension's VisualLayerId
-        # (saved with the sketch); GeometryLayerId alone does not move it (FreeCAD 1.1.4)
-        import SketcherGui
-
-        visual = SketcherGui.ViewProviderSketchGeometryExtension()
-        visual.VisualLayerId = HIDDEN_LAYER
-    except Exception:
-        visual = None  # no GUI: the mark is enough, nothing is drawn
+    visual = _drawn_unseen()
     changed = False
     for g in geos:
         if g < len(facades) and facades[g].GeometryLayerId != HIDDEN_LAYER:
