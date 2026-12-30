@@ -77,9 +77,12 @@ class DraftError(ValueError):
 
 class Unfit(DraftError):
     """The angle is fine, but this way of building did not give the drafted part: another may.
-    `nearly`: what it gave when only a sliver is off."""
+    `nearly`: what it gave when only a small flat step is there that nobody asked for, `off`: how
+    much (0.0: a step at the end of a wall, where the next one is not drafted). `stands`: a wall did
+    not move at all, held by a face in the same surface that is not picked."""
 
-    nearly = None
+    nearly, off = None, 0.0
+    stands = False
 
 
 class Uncut(DraftError):
@@ -1925,12 +1928,33 @@ def _walls(shape, names, hinge, pull, angle):
     cut to the other. The second tries let a wall go on past its end along its own curve (two round
     walls that cross), the first one along its tangent, as always.
     The order of the tries stays as it is from 0.1.0-beta.7.1 on: another one gives the same draft
-    other faces, and later steps lose the ones they hold on to."""
+    other faces, and later steps have to find the ones they hold on to again. From 0.1.0-beta.7.2 on a
+    free-form wall with holes, notches, ribs or steps in it is first tried as the whole band it was cut
+    out of: the slabs took up to a minute for it and left a collar round its holes."""
     from . import draft_walls
 
     plain = draft_walls.draft.pieces
     bent = functools.partial(plain, bent=True)
     of = (shape, names, hinge, pull, angle)
+    close, holed = [], draft_walls.broken(*of)
+    if holed:  # (whole bands first, the holes and ribs in them afterwards)
+        why = draft_walls.torn(shape, holed, names)
+        if why:
+            raise Unfit(why)
+        stands = None
+        for make in (plain, bent):
+            try:
+                return (yield from make(*of, whole=True))
+            except Unfit as exc:
+                if exc.nearly is not None:
+                    if exc.off < 1e-9:
+                        return exc.nearly
+                    close.append(exc)
+                stands = exc if exc.stands else None
+            except Exception:
+                stands = None
+        if stands is not None:
+            raise stands  # (no other way ever moved such a wall)
     try:
         return (yield from plain(*of))
     except Unfit as exc:
@@ -1948,7 +1972,9 @@ def _walls(shape, names, hinge, pull, angle):
     except Exception:
         pass
     if first.nearly is not None:
-        return first.nearly
+        close.append(first)
+    if close:
+        return min(close, key=lambda exc: exc.off).nearly
     raise first
 
 
@@ -2261,10 +2287,11 @@ def _together(parts, only_met=False):
 
 
 def _holds(out, parts):
-    """True when each of `parts` is in `out`: a point well inside it is."""
+    """True when each of `parts` (one can be in several pieces) is in `out`: a point well inside each is."""
     from . import draft_walls
 
-    return all(out.isInside(draft_walls.piece_point(part), 1e-6, True) for part in parts)
+    points = [draft_walls.piece_point(solid) for part in parts for solid in part.Solids]
+    return all(out.isInside(point, 1e-6, True) for point in points)
 
 
 def _slices_meet(shape, faces, pull, levels, tol=1e-7, need=True):
