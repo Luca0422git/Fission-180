@@ -20,6 +20,7 @@ changed. A design that has its GuiDocument.xml keeps what it was saved with.
 """
 
 import os
+import struct
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -30,13 +31,31 @@ def saved_without_window(path):
     """True when the design file at `path` holds no window state (no GuiDocument.xml).
     False when it does, when it is no design file or cannot be read."""
     try:
-        if not path or not os.path.isfile(path):
+        if not path or not os.path.isfile(path) or GUI_FILE.encode() in _directory(path):
             return False
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
         return "Document.xml" in names and GUI_FILE not in names
     except Exception:
         return False
+
+
+def _directory(path):
+    """The list of files at the end of a design file, as it is written there: the names are in it one after the
+    other. (Python's zipfile makes an object of each, and a big design has thousands.) b"" where it is not
+    told so simply."""
+    with open(path, "rb") as file:
+        size = file.seek(0, os.SEEK_END)
+        file.seek(max(0, size - 65557))  # (its last record, with a comment of the greatest length)
+        end = file.read()
+        at = end.rfind(b"PK\x05\x06")
+        if at < 0 or len(end) < at + 22:
+            return b""
+        length, start = struct.unpack("<II", end[at + 12 : at + 20])
+        if start + length > size:
+            return b""  # (a file of more than 4 GB says it elsewhere)
+        file.seek(start)
+        return file.read(length)
 
 
 def hidden_in(path):
