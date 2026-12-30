@@ -106,8 +106,21 @@ class passing:
     def __exit__(self, *exc):
         _PASSING.discard(self._doc.Name)
         if _keeper["observer"] is not None:
-            _keeper["observer"].slotRecomputedDocument(self._doc)
+            _keeper["observer"].recomputed(self._doc, passed=True)
         return False
+
+
+@contextlib.contextmanager
+def by_itself(doc):
+    """In this block a body is computed alone (edit_marker.body_alone): what changes in the picks on it is FreeCAD's
+    doing, though no design is recomputed."""
+    mine = doc.Name not in _PASSING
+    _PASSING.add(doc.Name)
+    try:
+        yield
+    finally:
+        if mine:
+            _PASSING.discard(doc.Name)
 
 
 def computing(doc):
@@ -316,7 +329,8 @@ def remember(obj):
     _remember_picks(obj)
 
 
-def _remember_picks(obj):
+def _remember_picks(obj, failed=False):
+    """`failed`: also of a step in error."""
     if not watched(obj):
         return
     if _waits(obj):  # (only what its picks are called meanwhile)
@@ -325,7 +339,7 @@ def _remember_picks(obj):
                 _call_as_now(obj, prop)
         return
     state = list(getattr(obj, "State", []))
-    if "Invalid" in state or "Error" in state:
+    if ("Invalid" in state or "Error" in state) and not failed:
         return
     props = [p for p in _link_props(obj) if _picks(obj, p)]
     if _is_binder(obj):
@@ -1456,12 +1470,15 @@ class Keeper:
         self._patterned = set()  # documents a pattern was computed in, in this recompute
         self._before = {}  # (document, object) -> _numbering of its shape before this recompute
         self._numbered = {}  # (document, object without element names) -> as many as before?
+        self._since = {}  # (document, object) -> _numbering of its shape when no step after it waited yet
         self._renamed = set()  # (document, object, property) of picks renamed in this recompute
         self._were_lost = {}  # (document, object) -> {(object, property)} of lost picks on it
         self._undone = set()  # documents whose last change was an Undo or a Redo
         self._whole = set()  # (document, body) whose _never_noted were gone through in this recompute
         self._hushed = {}  # (document, object) -> timeline_ops.quiet, while its Shape is set
         self._stopped = _Stopped(self)  # what was noted when a person stopped a recompute
+        self._aside = {}  # (document, body) -> _Aside, while a dialog shows the body as it was at the marker
+        self._going_back = set()  # documents whose dialog closes with OK just now (marker_back)
 
     def _hush(self, obj):
         """The Shape of `obj` is set next: FreeCAD writes a red "missing element reference" about each
@@ -1480,12 +1497,24 @@ class Keeper:
             self._hushed.pop(key).__exit__()
 
     def slotUndoDocument(self, doc):
+        from . import preview
+
         self._undone.add(doc.Name)
+        if not preview.holding(doc):
+            pattern_copies.taken_back(doc.Name)
         self._stopped.taken_back(doc)
 
     slotRedoDocument = slotUndoDocument
 
     def slotAbortTransaction(self, doc):
+        """A dialog was cancelled: every step has the shape again that it had before the first preview."""
+        from . import preview
+
+        if preview.holding(doc):
+            return  # (an undo step within a dialog that stays open)
+        pattern_copies.taken_back(doc.Name)
+        self._all_computed(doc.Name)
+        self.whole(doc.Name)
         self._stopped.taken_back(doc)
 
     def slotOpenTransaction(self, doc, _name):
@@ -1534,7 +1563,8 @@ class Keeper:
             if memory not in obj.PropertiesList:
                 return
             if not obj.getTypeIdOfProperty(prop).startswith("App::PropertyLinkSub"):
-                return
+                if prop != "Support" or not _is_binder(obj):
+                    return
             if None not in _records(obj, memory, each=True).get(prop, [None]):
                 self._renamed.add((obj.Document.Name, obj.Name, prop))
         except Exception:
@@ -1646,6 +1676,11 @@ class Keeper:
         """`obj` was computed, or got the shape of the step before it because it failed
         (timeline_ops): the picks of the steps on it are put right before they are computed."""
         doc = obj.Document
+        aside = None
+        if doc.Name in self._going_back and not _busy(doc):
+            aside = self._aside.pop((doc.Name, obj.Name), None)
+            if aside is not None:
+                aside.give_back(self, obj)
         if not (_busy(doc) or operating(doc)):
             _put_in_before(obj)
         self._look_again(obj)
@@ -1659,6 +1694,8 @@ class Keeper:
         if key not in self._before:
             return
         before = self._before.pop(key)
+        if aside is not None:
+            before = aside.numbering
         self._still_that_one(obj, self._were_lost.pop(key, ()))
         # (a timeline operation puts them right once it has settled: put_back)
         if _busy(doc) or operating(doc):
@@ -1667,8 +1704,11 @@ class Keeper:
         if doc.Name in self._patterned:
             on_copy = lambda rec: "p" in rec  # noqa: E731  (_follow's)
         now = _numbering(obj.Shape)
-        if now is not None and not (now[0] and before is not None and before[0]):
-            self._numbered[key] = before is not None and before[1:] == now[1:]
+        since = self._since.setdefault(key, before)
+        if now is not None and not (now[0] and since is not None and since[0]):
+            self._numbered[key] = since is not None and since[1:] == now[1:]
+        else:
+            self._numbered.pop(key, None)
         _renumbered(obj, before, on_copy, self._numbers_below(obj), self._renamed)
         if self._pending:  # (lost now, by our own word: the step goes on without)
             self._fix(doc, obj)
@@ -1721,6 +1761,10 @@ class Keeper:
         return found
 
     def slotRecomputedDocument(self, doc):
+        self.recomputed(doc)
+
+    def recomputed(self, doc, passed=False):
+        """`passed`: the steps behind one in error are computed too."""
         if self._hushed:
             self._speak(doc.Name)
         if doc.Name in _ONE:
@@ -1734,24 +1778,45 @@ class Keeper:
             lineage.recomputed(doc.Name)
             if self._stopped.goes_on(doc):
                 return
-            for key in [key for key in self._numbered if key[0] == doc.Name]:
-                del self._numbered[key]
+            wait = _wait_for_ok(doc) | (_behind_red(doc) if self._since and not passed else set())
+            if not wait:
+                self._all_computed(doc.Name)
             for name, prop in [key[1:] for key in self._renamed if key[0] == doc.Name]:
                 obj = doc.getObject(name)
-                if obj is not None and "Invalid" in obj.State and watched(obj):
-                    _call_as_now(obj, prop)  # (it failed: nothing else notes the new names)
+                if obj is not None and ("Invalid" in obj.State or name in wait) and watched(obj):
+                    # (it failed, or waits: nothing else notes the new names)
+                    _call_as_now(obj, prop, curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS)
             self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}
-            self._patterned.discard(doc.Name)
             self._whole = {key for key in self._whole if key[0] != doc.Name}
+            for name in pattern_copies.picked_again(doc.Name):
+                obj = doc.getObject(name)
+                if obj is not None and "Invalid" in obj.State:
+                    # (what it remembers is of the picks before: with these it would go to another copy)
+                    _remember_picks(obj, failed=True)
         except Exception:
             pass
+
+    def _all_computed(self, name):
+        """No step of the design waits: what was noted for the steps to come is over."""
+        for kept in (self._numbered, self._since):
+            for key in [key for key in kept if key[0] == name]:
+                del kept[key]
+        self._patterned.discard(name)
+
+    def whole(self, name):
+        """No body of the design is shown as it was at the marker."""
+        self._going_back.discard(name)
+        for key in [key for key in self._aside if key[0] == name]:
+            del self._aside[key]
 
     def slotDeletedDocument(self, doc):
         try:
             _ONE.pop(doc.Name, None)
             in_pieces.forget_stop(doc)  # (its own watch may hear of it after this one)
             self._stopped.forget(doc.Name)
+            self._all_computed(doc.Name)
+            self.whole(doc.Name)
             self.slotRecomputedDocument(doc)
             from . import refind as finder, sketch_auto_project, timeline_ops
 
@@ -1805,6 +1870,27 @@ def _to_come(target, prop, just_computed):
     return any(o is not just_computed and "Touched" in o.State for o in steps if o is not None)
 
 
+def _wait_for_ok(doc):
+    """The names of the steps after the one whose dialog is open that are out of date by now: its previews leave them
+    alone, and OK computes them (preview.hold). To them the previews and OK are ONE recompute."""
+    from . import preview
+
+    return preview.held_back(doc)
+
+
+def _behind_red(doc):
+    """The names of what FreeCAD left out because a step before it failed. It is computed as soon as the recompute is
+    over (timeline_ops.settle), and what was noted is for it too. (With one step in error in a design, what stood on
+    the steps and the bodies behind it went to other edges and faces without a word.)"""
+    left, red = set(), False
+    for obj in doc.Objects:
+        if not obj.isValid():
+            red = True
+        elif "Touched" in obj.State:
+            left.add(obj.Name)
+    return left if red else set()
+
+
 class _Stopped:
     """A person stopped a recompute that went in pieces (in_pieces.stopped): the steps that were not computed wait, and
     what was noted while the others were is what these need to know, whenever they are computed: with the next change
@@ -1836,11 +1922,16 @@ class _Stopped:
             return False
         self.waiting.add(name)
         if stopped:
-            noted = self._noted(name)
-            steps = {key[1] for key in noted[0]}.union(left)
-            shapes = {step: getattr(doc.getObject(step), "Shape", None) for step in steps}
-            self._at[name] = self._at.get(name, [])[1 - self.MOST :] + [(noted, shapes)]
+            self._as_now(doc, left)
         return True
+
+    def _as_now(self, doc, left=None):
+        """What is noted now holds again whenever the design is as it is now."""
+        name, noted = doc.Name, self._noted(doc.Name)
+        steps = {key[1] for key in noted[0]}.union(in_pieces.waiting(doc) if left is None else left)
+        shapes = {step: getattr(doc.getObject(step), "Shape", None) for step in steps}
+        self.waiting.add(name)
+        self._at[name] = self._at.get(name, [])[1 - self.MOST :] + [(noted, shapes)]
 
     def taken_back(self, doc):
         """A dialog was cancelled, or Undo, or Redo."""
@@ -1853,7 +1944,7 @@ class _Stopped:
                 self.waiting.add(name)
             else:
                 self.waiting.discard(name)
-            self._note(name, noted or ({}, set(), set(), set(), set()))
+            self._note(name, noted or ({}, {}, set(), set(), set(), set()))
         except Exception as exc:
             log("the picks after a stop: %s" % exc)
 
@@ -1862,6 +1953,7 @@ class _Stopped:
         key = (obj.Document.Name, obj.Name)
         if key[0] in self.waiting:
             self.keeper._numbered.pop(key, None)
+            self.keeper._since.pop(key, None)
             self.keeper._renamed = {pick for pick in self.keeper._renamed if pick[:2] != key}
 
     def forget(self, name):
@@ -1874,8 +1966,11 @@ class _Stopped:
         before = dict(doc.Meta)
         kept = {key: text for key, text in before.items() if key != self.KEY}
         if doc.Name in self.waiting:
-            numbered, renamed, pending, whole, patterned = self._noted(doc.Name)
-            noted = [[key[1], same] for key, same in numbered.items()], *map(_unnamed, (renamed, pending, whole))
+            numbered, since, renamed, pending, whole, patterned = self._noted(doc.Name)
+            noted = [
+                *([[key[1], known] for key, known in kept.items()] for kept in (numbered, since)),
+                *map(_unnamed, (renamed, pending, whole)),
+            ]
             kept[self.KEY] = json.dumps([*noted, bool(patterned)])
         if kept != before:
             doc.Meta = kept
@@ -1887,20 +1982,25 @@ class _Stopped:
         name, text = doc.Name, doc.Meta.get(self.KEY)
         if not text or not in_pieces.waiting(doc):
             return
-        numbered, renamed, pending, whole, patterned = json.loads(text)
+        numbered, since, renamed, pending, whole, patterned = json.loads(text)
         picks = [{(name, *key) for key in kept} for kept in (renamed, pending, whole)]
-        self._note(name, ({(name, step): same for step, same in numbered}, *picks, {name} if patterned else set()))
-        self.waiting.add(name)
+        numbered = {(name, step): same for step, same in numbered}
+        since = {(name, step): known and tuple(known) for step, known in since}
+        self._note(name, (numbered, since, *picks, {name} if patterned else set()))
+        self._as_now(doc)
 
     def _noted(self, name):
         keeper = self.keeper
-        numbered = {key: same for key, same in keeper._numbered.items() if key[0] == name}
+        numbered, since = (
+            {key: known for key, known in kept.items() if key[0] == name} for kept in (keeper._numbered, keeper._since)
+        )
         picks = [{key for key in kept if key[0] == name} for kept in (keeper._renamed, keeper._pending, keeper._whole)]
-        return (numbered, *picks, keeper._patterned & {name})
+        return (numbered, since, *picks, keeper._patterned & {name})
 
     def _note(self, name, noted):
-        keeper, (numbered, renamed, pending, whole, patterned) = self.keeper, noted
+        keeper, (numbered, since, renamed, pending, whole, patterned) = self.keeper, noted
         keeper._numbered = {**{key: same for key, same in keeper._numbered.items() if key[0] != name}, **numbered}
+        keeper._since = {**{key: known for key, known in keeper._since.items() if key[0] != name}, **since}
         keeper._renamed = {key for key in keeper._renamed if key[0] != name} | renamed
         keeper._pending = {key for key in keeper._pending if key[0] != name} | pending
         keeper._whole = {key for key in keeper._whole if key[0] != name} | whole
@@ -1946,6 +2046,103 @@ def one_recompute(doc):
 
 
 _keeper = {"observer": None}
+
+
+class _Aside:
+    """What stands on the faces and edges of a whole body from outside, while the body is shown as it was at the marker
+    for as long as a dialog is open (edit_marker). FreeCAD takes these picks along to the body as it is shown, and
+    empties those that are not there. They follow from the whole body of before to the whole one after OK instead."""
+
+    def __init__(self, body):
+        shape = self.shape = body.Shape
+        self.numbering = _numbering(shape)
+        self.picks = []  # [(object, property, its entries, the names FreeCAD follows them by, are they remembered)]
+        for user in {user.Name: user for user in body.InList}.values():
+            if user is body or not (_is_binder(user) or watched(user, also_off=True)):
+                continue
+            memory = curves.MEMORY if curves.MEMORY in user.PropertiesList else PICKS
+            for prop in _link_props(user):
+                if prop == "ExternalGeometry":  # (read-only: found by its curves, projected_curves)
+                    continue
+                entries = [(linked, list(subs)) for linked, subs in _entries(user, prop)]
+                known = [
+                    [shape.getElementMappedName(s) if linked is body and curves._element(s) == s else "" for s in subs]
+                    for linked, subs in entries
+                ]
+                if any(map(any, known)):
+                    noted = _records(user, memory, each=True).get(prop) if memory in user.PropertiesList else None
+                    self.picks.append((user.Name, prop, entries, known, bool(noted) and None not in noted))
+
+    def give_back(self, keeper, body):
+        """The body is whole again."""
+        doc, shape = body.Document, body.Shape
+        for name, prop, entries, known, noted in self.picks:
+            user = doc.getObject(name)
+            now = curves._items(getattr(user, prop, None)) if user is not None else ()
+            if [(linked, len(subs)) for linked, subs in now] != [(linked, len(subs)) for linked, subs in entries]:
+                continue
+            of_now = [
+                (linked, [k and shape.getElementIndexedName(k) or (k and "?" + sub or sub) for sub, k in zip(subs, ks)])
+                for (linked, subs), ks in zip(entries, known)
+            ]
+            if _is_binder(user):  # (it has no name for a lost one)
+                of_now = [(linked, ["" if sub.startswith("?") else sub for sub in subs]) for linked, subs in of_now]
+            if of_now != [(linked, list(subs)) for linked, subs in now]:
+                setattr(user, prop, of_now[0] if curves._single(getattr(user, prop)) else of_now)
+            if noted and of_now != entries:
+                keeper._renamed.add((doc.Name, name, prop))
+            if _lost(_picks(user, prop)):
+                keeper._pending.add((doc.Name, name, prop))
+
+
+def put_aside(body):
+    """`body` is about to be shown as it was at the marker, for as long as a dialog is open."""
+    keeper, key = _keeper["observer"], (body.Document.Name, body.Name)
+    if keeper is None or key in keeper._aside:
+        return
+    try:
+        keeper._aside[key] = _Aside(body)
+    except Exception as exc:
+        log("%s: what stands on it: %s" % (body.Label, exc))
+
+
+def not_aside(doc):
+    """The dialog was cancelled: its undo step gives everything back."""
+    if _keeper["observer"] is not None:
+        _keeper["observer"].whole(doc.Name)
+
+
+@contextlib.contextmanager
+def marker_back(doc):
+    """In this block the bodies are made whole again after a dialog: the marker goes back to where it was before."""
+    keeper = _keeper["observer"]
+    if keeper is not None:
+        keeper._going_back.add(doc.Name)
+    try:
+        yield
+    finally:
+        if keeper is not None:
+            keeper._going_back.discard(doc.Name)
+
+
+@contextlib.contextmanager
+def at_last(doc):
+    """In this block what waited for the OK of a dialog is computed (preview.catch_up), after which nothing noted is
+    for a step to come. (All of it can be computed already, as the marker went back.)"""
+    keeper = _keeper["observer"]
+    for key, aside in list(keeper._aside.items()) if keeper is not None else ():
+        body = doc.getObject(key[1]) if key[0] == doc.Name else None
+        if body is not None and not body.Shape.isPartner(aside.shape):
+            # (the marker stood at that step already: nothing else computes the body once more, and what stands on it
+            # is as FreeCAD left it)
+            body.touch()
+    try:
+        with marker_back(doc):
+            yield
+    finally:
+        if keeper is not None:
+            keeper.whole(doc.Name)
+            keeper.recomputed(doc)
 
 
 def passed_through(obj):
