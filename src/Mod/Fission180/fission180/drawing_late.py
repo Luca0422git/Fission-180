@@ -431,13 +431,13 @@ def _watch(page):
     class Eye(QtCore.QObject):
         def eventFilter(self, _obj, event):
             try:
-                if event.type() == QtCore.QEvent.Paint and self in _eyes.get(key, ()):
+                if event.type() == QtCore.QEvent.Paint and self in _eyes.get(self.key, ()):
                     from . import drawing_ui
 
-                    for eye in _eyes.pop(key):
+                    for eye in _eyes.pop(self.key):
                         if _alive(eye):
                             eye.deleteLater()  # (and with it the filter)
-                    drawing_ui._later(_painted, *key)
+                    drawing_ui._later(_painted, *self.key)
             except Exception as exc:
                 log("sheet's tab: %s" % exc)
             return False
@@ -446,7 +446,7 @@ def _watch(page):
     for port in ports:
         if not any(eye.port is port for eye in eyes):
             eye = Eye(port)
-            eye.port = port
+            eye.port, eye.key = port, key
             eyes.append(eye)
             port.installEventFilter(eye)
 
