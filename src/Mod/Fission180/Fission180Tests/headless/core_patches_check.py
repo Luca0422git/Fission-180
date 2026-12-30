@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79, #81 to #84, #86), in real FreeCAD without a window
+#67 to #71, #77 to #79, #81 to #84, #86, #87), in real FreeCAD without a window
 (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -17,6 +17,7 @@ import math
 import os
 import sys
 import tempfile
+import time
 
 import FreeCAD as App
 import Part
@@ -56,7 +57,6 @@ def built(day):
 
 def _least(call, times=5):
     """The least time a call takes, in seconds of this process."""
-    import time
 
     best = 1e9
     for _again in range(times):
@@ -329,7 +329,6 @@ def drawing_of_curves():
     """A drawing view takes a few times what OpenCASCADE needs for its hidden lines, not dozens of
     times: every edge's box was measured again for every other edge."""
     import glob
-    import time
 
     from Part import HLRBRep
 
@@ -377,7 +376,6 @@ def labels_painted_once():
     """A label that looks like one before it uses that picture (the X, Y and Z of every hidden
     origin were painted one by one while a design opened)."""
     import os
-    import time
 
     from PySide6 import QtWidgets
 
@@ -2043,7 +2041,7 @@ def drafts_know_their_place():
         step.NeutralPlane = (pad, ["Face%d" % i for i, one in enumerate(along, 1) if one < -0.5])
         step.Angle = 5
         found = []
-        for time in range(2):
+        for _again in range(2):
             step.touch()
             doc.recompute()
             found.append(step.Shape.Volume if step.isValid() and not step.Shape.isNull() else 0.0)
@@ -2126,6 +2124,41 @@ def refine_keeps_a_hollow():
         _print(right and len(refined.Faces) == 12, "refine with a hollow: %s, %d faces, then %d, volume %.3f" % what)
 
 
+def refine_asks_once():
+    """#87: Refine asked for the volume to see which side of the new shell is outside, and then asked again another way.
+    And for a part that was moved it made two moved surfaces for every two faces it compared."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(2):
+            _print(True, "refine asks once: not tried, not in this program (%d)" % number)
+        return
+    # The two ways only disagree for a solid that runs through itself: it was turned, and then turned back
+    corners = ((7, 2), (3.5, 3), (0, 4), (0, 5), (6, 0), (8, 6), (7, 2))
+    crossed = Part.Face(Part.makePolygon([V(x, y, 0) for x, y in corners])).extrude(V(0, 0, 6))
+    refined = crossed.removeSplitter()
+    joined = len(refined.Faces) < len(crossed.Faces)
+    _print(joined and refined.Orientation == "Forward", "refine asks once: the solid is %s" % refined.Orientation)
+    corners = [V(0, 0, 0)]
+    for i in range(300):  # (a comb: 1200 faces, no two of them on one plane)
+        high, low = 5 + 0.01 * i, 3 - 0.001 * i
+        corners += [V(2 * i, 0, high), V(2 * i + 1, 0, high), V(2 * i + 1, 0, low), V(2 * i + 2, 0, low)]
+    comb = Part.Face(Part.makePolygon([*corners, V(600, 0, 0), V(0, 0, 0)])).extrude(V(0, 4, 0))
+    moved = comb.copy()
+    moved.Placement = App.Placement(V(3, 4, 5), App.Rotation(V(1, 2, 3), 20))
+
+    def quickest(shape):
+        times = []
+        for _again in range(5):
+            start = time.process_time()
+            shape.removeSplitter()
+            times.append(time.process_time() - start)
+        return min(times)
+
+    ratio = quickest(moved) / quickest(comb)  # (it was 2.7)
+    _print(ratio < 1.8, "refine asks once: a moved part takes %.2f times as long as the same one not moved" % ratio)
+
+
 def one_part_does_not_empty_a_view():
     """#84: when OpenCASCADE did not find the outline of one part (here a ring), all others were gone with it: no line
     at all, and no word about it."""
@@ -2171,7 +2204,6 @@ def views_at_the_same_time():
     asked = getattr(Part.HLRBRep, "SideBySide", False)
     _print(asked is True, "views at the same time: a script can ask whether they may be: %s" % asked)
     import threading
-    import time
 
     from PySide6 import QtCore, QtWidgets
 
@@ -2273,6 +2305,7 @@ CASES = (
     walls_with_more_knots_one_way,
     curved_walls_say_how_far_off,
     refine_keeps_a_hollow,
+    refine_asks_once,
     one_part_does_not_empty_a_view,
     views_at_the_same_time,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)

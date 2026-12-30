@@ -353,24 +353,26 @@ void FaceAdjacencySplitter::recursiveFind(const TopoDS_Face& face, FaceVectorTyp
 
 void FaceEqualitySplitter::split(const FaceVectorType& faces, FaceTypedBase* object)
 {
+    // FISSION180: isEqual() asks for the surfaces of both faces, and for a face that was moved each time a moved copy
+    // of its surface is made. Each face is compared with the first one of every group: so the surfaces are taken
+    // once, on faces without a place of their own that are only good for comparing (core-patches.md #87)
+    BRep_Builder builder;
+    FaceVectorType firstOnes;
     std::vector<FaceVectorType> tempVector;
-    tempVector.reserve(faces.size());
-    FaceVectorType::const_iterator faceIt;
-    for (faceIt = faces.begin(); faceIt != faces.end(); ++faceIt) {
+    for (const TopoDS_Face& face : faces) {
+        TopoDS_Face placed;
+        builder.MakeFace(placed, BRep_Tool::Surface(face), Precision::Confusion());
         bool foundMatch(false);
-        std::vector<FaceVectorType>::iterator tempIt;
-        for (tempIt = tempVector.begin(); tempIt != tempVector.end(); ++tempIt) {
-            if (object->isEqual((*tempIt).front(), *faceIt)) {
-                (*tempIt).push_back(*faceIt);
+        for (std::size_t i = 0; i < tempVector.size(); ++i) {
+            if (object->isEqual(firstOnes[i], placed)) {
+                tempVector[i].push_back(face);
                 foundMatch = true;
                 break;
             }
         }
         if (!foundMatch) {
-            FaceVectorType another;
-            another.reserve(faces.size());
-            another.push_back(*faceIt);
-            tempVector.push_back(another);
+            firstOnes.push_back(placed);
+            tempVector.push_back({face});
         }
     }
     std::vector<FaceVectorType>::iterator it;
@@ -1276,8 +1278,32 @@ FaceTypedBSpline& ModelRefine::getBSplineObject()
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-FaceUniter::FaceUniter(const TopoDS_Shell& shellIn)
+// FISSION180: core-patches.md #86
+namespace
+{
+
+bool isClosedShell(const TopoDS_Shell& shell)
+{
+    ShapeAnalysis_Shell check;
+    check.LoadShells(shell);
+    return !check.HasFreeEdges();
+}
+
+/// Is the material outside of this closed shell? (As it is for the wall of a hollow in a solid.)
+bool isMaterialOutside(const TopoDS_Shell& shell)
+{
+    BRep_Builder builder;
+    TopoDS_Solid solid;
+    builder.MakeSolid(solid);
+    builder.Add(solid, shell);
+    return Part::isInsideOut(solid);
+}
+
+}  // namespace
+
+FaceUniter::FaceUniter(const TopoDS_Shell& shellIn, bool putRightLater)
     : modifiedSignal(false)
+    , putRightLater(putRightLater)
 {
     workShell = shellIn;
 }
@@ -1532,9 +1558,17 @@ bool FaceUniter::process()
             check.LoadShells(workShell);
             if (!check.HasFreeEdges()) {
                 // the shell is a solid, make sure that volume is positive
-                GProp_GProps props;
-                BRepGProp::VolumeProperties(workShell, props);
-                if (props.Mass() < 0) {
+                // FISSION180: isInsideOut() is much quicker than the volume. When it is asked for both ways
+                // round and only one of them is right, that is how putRightLater leaves the solid, whatever the
+                // volume says here. For a shell that runs through itself it can say the same of both: then the
+                // volume decides, as before (core-patches.md #87)
+                bool turned = putRightLater && isMaterialOutside(workShell);
+                if (!putRightLater || turned == isMaterialOutside(TopoDS::Shell(workShell.Reversed()))) {
+                    GProp_GProps props;
+                    BRepGProp::VolumeProperties(workShell, props);
+                    turned = props.Mass() < 0;
+                }
+                if (turned) {
                     workShell = TopoDS::Shell(workShell.Reversed());
                 }
             }
@@ -1582,28 +1616,6 @@ bool FaceUniter::process()
 }
 
 // FISSION180: core-patches.md #86
-namespace
-{
-
-bool isClosedShell(const TopoDS_Shell& shell)
-{
-    ShapeAnalysis_Shell check;
-    check.LoadShells(shell);
-    return !check.HasFreeEdges();
-}
-
-/// Is the material outside of this closed shell? (As it is for the wall of a hollow in a solid.)
-bool isMaterialOutside(const TopoDS_Shell& shell)
-{
-    BRep_Builder builder;
-    TopoDS_Solid solid;
-    builder.MakeSolid(solid);
-    builder.Add(solid, shell);
-    return Part::isInsideOut(solid);
-}
-
-}  // namespace
-
 bool FaceUniter::keepSide(const TopoDS_Shell& shell)
 {
     if (!isClosedShell(shell) || !isClosedShell(workShell)) {
@@ -1626,7 +1638,8 @@ void FaceUniter::fixOrientation(const TopoDS_Shell& shell)
 
 // BRepBuilderAPI_RefineModel implement a way to log all modifications on the faces
 
-Part::BRepBuilderAPI_RefineModel::BRepBuilderAPI_RefineModel(const TopoDS_Shape& shape)
+Part::BRepBuilderAPI_RefineModel::BRepBuilderAPI_RefineModel(const TopoDS_Shape& shape, bool putRightLater)
+    : myPutRightLater(putRightLater)
 {
     myShape = shape;
     Build();
@@ -1655,7 +1668,7 @@ void Part::BRepBuilderAPI_RefineModel::Build()
         const bool hollow = it.More();
         for (it.Init(solid, TopAbs_SHELL); it.More(); it.Next()) {
             const TopoDS_Shell& currentShell = TopoDS::Shell(it.Current());
-            ModelRefine::FaceUniter uniter(currentShell);
+            ModelRefine::FaceUniter uniter(currentShell, myPutRightLater);
             if (uniter.process()) {
                 if (uniter.isModified()) {
                     if (hollow) {
@@ -1707,7 +1720,7 @@ void Part::BRepBuilderAPI_RefineModel::Build()
             for (it.Init(solid, TopAbs_SHELL); it.More(); it.Next()) {
                 countShells++;
                 const TopoDS_Shell& currentShell = TopoDS::Shell(it.Current());
-                ModelRefine::FaceUniter uniter(currentShell);
+                ModelRefine::FaceUniter uniter(currentShell, myPutRightLater);
                 if (uniter.process()) {
                     if (uniter.isModified()) {
                         if (hollow && uniter.keepSide(currentShell)) {

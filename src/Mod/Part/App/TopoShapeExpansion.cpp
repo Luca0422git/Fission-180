@@ -4945,8 +4945,9 @@ TopoShape& TopoShape::makeElementFace(
 class MyRefineMaker: public BRepBuilderAPI_RefineModel
 {
 public:
+    // FISSION180: true: makeElementRefine() calls fixSolidOrientation() (core-patches.md #87)
     explicit MyRefineMaker(const TopoDS_Shape& s)
-        : BRepBuilderAPI_RefineModel(s)
+        : BRepBuilderAPI_RefineModel(s, true)
     {}
 
     void populate(ShapeMapper& mapper)
