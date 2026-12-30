@@ -18,6 +18,7 @@
 #                                                   scenarios, each in a fresh profile)
 #                               [--shard K/N]       (the K-th of N shares of the scenarios, or of --only unit)
 #                               [--repeat N]        (the scenarios N times each)
+#                               [--red-of FILE]     (of the share only what was red in the last run)
 #                               [--stress]          (on a slow machine on purpose)
 #
 # --freecad  folder from tools/fission180/get_freecad.sh (default .fission180-cache/freecad),
@@ -35,6 +36,9 @@
 #            by side; scenario_shares.py says which scenario is in which; N runs cover all)
 # --repeat   runs each scenario N times in a row (a fresh profile each time) and prints how
 #            often each passed: a race shows up as a scenario that passes only sometimes
+# --red-of   the scenarios_red.json that the last run of the same share left in its --out: only the
+#            scenarios it names run (red_again.py; for "re-run failed jobs" on GitHub). Without the
+#            file, or from another commit or program (FISSION180_PROGRAM_ID), the whole share runs
 # --stress   the GUI tests on a slow machine on purpose: FreeCAD and its X server pinned to
 #            one CPU core (FISSION180_STRESS_CPU, default 0) that FISSION180_STRESS_LOAD busy
 #            loops (default 2) share with them.
@@ -53,6 +57,7 @@ SHARD_INDEX=1
 SHARD_COUNT=1
 REPEAT=1
 STRESS=0
+RED_OF=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --freecad) FREECAD_DIR="$2"; shift 2 ;;
@@ -66,6 +71,7 @@ while [ $# -gt 0 ]; do
             fi
             shift 2 ;;
         --stress) STRESS=1; shift ;;
+        --red-of) RED_OF="$2"; shift 2 ;;
         --shard)
             SHARD_INDEX="${2%/*}"; SHARD_COUNT="${2#*/}"
             if ! [[ "${SHARD_INDEX}" =~ ^[0-9]+$ && "${SHARD_COUNT}" =~ ^[0-9]+$ ]] \
@@ -515,8 +521,9 @@ stop_stress() {
 run_scenarios() {
     echo "== [Fission 180] GUI scenarios"
     need_freecad scenarios || return
-    local dir="${MODULE}/Fission180Tests/gui/scenarios" file name round rc share=""
-    local -a chosen=()
+    local dir="${MODULE}/Fission180Tests/gui/scenarios" file name round rc share="" again=""
+    local -a chosen=() red=()
+    local key="${GITHUB_SHA:-$(git -C "${REPO}" rev-parse HEAD 2>/dev/null)} ${FISSION180_PROGRAM_ID:-}"
     if [ "${SHARD_COUNT}" -gt 1 ]; then
         # shares that take about the same time (no share: a broken split must not pass)
         share="$(python3 "${REPO}/tools/fission180/scenario_shares.py" "${SHARD_INDEX}/${SHARD_COUNT}")"
@@ -526,9 +533,18 @@ run_scenarios() {
             return
         fi
     fi
+    if [ -n "${RED_OF}" ]; then
+        again="$(python3 "${REPO}/tools/fission180/red_again.py" read "${RED_OF}" "${key}" "${SHARD_INDEX}/${SHARD_COUNT}")"
+        if [ -n "${again}" ]; then
+            echo "== [Fission 180] only what was red the last time, the others were green on this commit: ${again//$'\n'/, }"
+        else
+            echo "== [Fission 180] no list of what was red the last time: the whole share"
+        fi
+    fi
     for file in "${dir}"/*.py; do
         name="$(basename "${file}" .py)"
         [ "${name}" = "__init__" ] && continue
+        [ -n "${again}" ] && ! grep -qxF "${name}" <<< "${again}" && continue
         [ -n "${share}" ] && ! grep -qxF "${name}" <<< "${share}" && continue
         # --scenario a,b,c: those, in name order
         [ -n "${SCENARIO:-}" ] && [[ ",${SCENARIO}," != *",${name},"* ]] && continue
@@ -580,6 +596,7 @@ run_scenarios() {
             run_one_scenario "${file}" "${name}" "${OUT}" ""
             rc=$?
             [ "${rc}" -eq 0 ] && continue
+            red+=("${name}")
             # Once more in a fresh profile, only to say FLAKY (passes the second time: a race
             # in the test or the app to fix) or FAILED (fails twice). The job stays red
             # either way: a retry never turns a scenario green.
@@ -594,6 +611,12 @@ run_scenarios() {
                 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "**FAILED** \`${name}\`: failed twice." >> "${GITHUB_STEP_SUMMARY}"
             fi
         done
+        [ -z "${SCENARIO:-}" ] && python3 "${REPO}/tools/fission180/red_again.py" write \
+            "${OUT}/scenarios_red.json" "${key}" "${SHARD_INDEX}/${SHARD_COUNT}" "${red[@]}"
+    fi
+    if [ "${#chosen[@]}" -eq 0 ] && [ -z "${SCENARIO:-}" ]; then
+        echo "== [Fission 180] no scenario ran"
+        FAILED+=("scenarios (none ran)")
     fi
     stop_stress
 }
