@@ -23,15 +23,19 @@ ledger was gone, and each Ctrl+Z after it built the whole design again.)
                                      Exceptions are logged.
     doc_opened.on_copied(callback)   callback(doc, objs) a moment after copies of objects were made in it (a
                                      paste, an insert): what a design just opened needs, for the copies alone.
+    doc_opened.on_shown(callback)    callback(doc) once after an opening or a Revert, when the design is on the
+                                     screen, in a turn of its own (turns.py): for what takes a while and is not
+                                     seen. Only with a window.
     doc_opened.at_work(doc)          is some of that still to come?
 
 Episode (when to call back) is plain Python, unit tested (test_doc_opened.py).
 """
 
-from . import doc_epoch
+from . import doc_epoch, turns
 
 _callbacks = []
 _copied = []  # (of on_copied)
+_shown = []  # (of on_shown)
 _observer = {"app": None}
 
 
@@ -132,6 +136,20 @@ def _compute_what_waits(doc):
         gui_doc.Modified = False  # (nothing in it was changed)
 
 
+def _picture(doc):
+    """The design on the screen now, before what takes a while (in the headset it is drawn by the headset's own
+    pictures, which come between two turns)."""
+    try:
+        import FreeCADGui as Gui
+
+        from . import ahead
+
+        if ahead.headset() is None:
+            Gui.getDocument(doc.Name).ActiveView.graphicsView().viewport().repaint()
+    except Exception:
+        pass  # (no 3D view in front: there is nothing to show)
+
+
 def _run_untracked(doc, work=_run):
     """`work` on a design at the end of its opening: none of it is a step to undo. (It joined the undo step that was
     open: a source read in the background for Update Derive was given its root Origin, and closing that copy ended
@@ -192,6 +210,7 @@ class _Watch:
         self.episode = Episode()
         self.waits = set()  # designs with a call back still to come (at_work)
         self.copies = {}  # design -> [names of the copies made in it] (on_copied)
+        self.shows = set()  # designs with work left that comes after their first picture (_show)
 
     def _soon(self, name, fn):
         if _window():
@@ -208,6 +227,7 @@ class _Watch:
         try:
             self.episode.deleted(doc.Name)
             self.waits.discard(doc.Name)
+            self.shows.discard(doc.Name)
             self.copies.pop(doc.Name, None)
         except Exception:
             pass
@@ -235,8 +255,9 @@ class _Watch:
                 self.episode.deleted(name)
                 return
             if self.episode.read(name, _restoring(doc) or doc_epoch.opening()):
+                doc_epoch.opened()
                 _run(doc)
-                _run_untracked(doc, _compute_what_waits)
+                self._show(name)
             elif name in self.episode.reading:
                 _later(lambda: self._reverted(name))  # still reading the file
         except Exception as exc:
@@ -244,8 +265,27 @@ class _Watch:
 
             warn("after a revert: %s" % exc)
         finally:
-            if name not in self.episode.reading and name not in self.copies:
-                self.waits.discard(name)
+            self._done(name)
+
+    def _done(self, name):
+        """What was to be done for this design is, unless some more of it is still to come."""
+        if name not in self.episode.reading and name not in self.copies and name not in self.shows:
+            self.waits.discard(name)
+
+    def _show(self, name):
+        """The design as it was opened on the screen, then what may come after that, each in a turn of its own."""
+        work = [_compute_what_waits] + list(_shown)
+        self.shows.add(name)
+
+        def last():
+            self.shows.discard(name)
+            self._done(name)
+
+        _picture(_doc(name))
+        # (the keys: a Revert before all of it is done starts it again)
+        for one in work:
+            turns.soon(lambda one=one: _run_untracked(_doc(name), one), key=("opened", name, one), doc=name)
+        turns.soon(last, key=("opened", name, "last"), doc=name)
 
     def _copies_made(self, name):
         try:
@@ -264,14 +304,17 @@ class _Watch:
 
             warn("after a copy: %s" % exc)
         finally:
-            if name not in self.copies and name not in self.episode.reading:
-                self.waits.discard(name)
+            self._done(name)
 
     def slotActivateDocument(self, doc):
         try:
-            if not self.episode.activated(doc.Name, _restoring(doc)):
+            name, restoring = doc.Name, _restoring(doc)
+            fresh = self.episode.activated(name, restoring)
+            if not restoring and (fresh or name in self.episode.reading):
+                # (with a window FreeCAD makes a design the active one before its file is read, and again after)
+                doc_epoch.opened(ready=True)
+            if not fresh:
                 return
-            name = doc.Name
             _run_untracked(doc)
 
             def again():
@@ -284,11 +327,11 @@ class _Watch:
                     return
                 try:
                     if found is not None and not _restoring(found):
+                        doc_epoch.opened()
                         _run(found)
-                        _run_untracked(found, _compute_what_waits)
+                        self._show(name)
                 finally:
-                    if name not in self.copies:
-                        self.waits.discard(name)
+                    self._done(name)
 
             self._soon(name, again)
         except Exception as exc:
@@ -303,6 +346,12 @@ def at_work(doc):
     return watch is not None and doc.Name in watch.waits
 
 
+def to_come(doc):
+    """True when `doc` is being opened and on_shown's callbacks are still to come (never without a window)."""
+    watch = _observer["app"]
+    return watch is not None and _window() and (doc.Name in watch.episode.fresh or doc.Name in watch.waits)
+
+
 def on_opened(callback):
     """callback(doc) after a design is opened or reverted (see the module text). Installs the
     watch the first time. Never raises."""
@@ -312,6 +361,11 @@ def on_opened(callback):
 def on_copied(callback):
     """callback(doc, objs) after copies of objects were made in a design. Never raises."""
     _add(_copied, callback)
+
+
+def on_shown(callback):
+    """callback(doc) after the first picture of a design just opened (see the module text). Never raises."""
+    _add(_shown, callback)
 
 
 def _add(callbacks, callback):

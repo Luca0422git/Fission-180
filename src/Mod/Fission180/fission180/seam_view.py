@@ -106,7 +106,7 @@ def apply(obj, node=None, now=False):
         if shape.isNull() or shape.countElement("Face") == 0:
             return 0
         index = list(node.coordIndex.getValues())
-        if not any(n >= 0 for n in index):
+        if max(index, default=-1) < 0:
             # nothing is drawn (a step hidden since the design was opened: every step but the
             # last): its lines come when it is shown, and the sensor hears them. Finding the
             # seams of every step held the window 8 s after opening a design of 210 steps.
@@ -379,9 +379,11 @@ def schedule(doc):
         return
     if not _STATE["armed"]:
         _STATE["armed"] = True
-        from .compat import QtCore
+        # (while a file is opened: as soon as it is read, before FreeCAD shows the design)
+        if not doc_epoch.held(_run):
+            from .compat import QtCore
 
-        QtCore.QTimer.singleShot(0, _run)
+            QtCore.QTimer.singleShot(0, _run)
 
 
 def _run():
