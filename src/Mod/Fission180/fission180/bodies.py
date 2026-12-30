@@ -475,9 +475,9 @@ def opened(obj, tool=None, sheet=False):
     whole `tool` (a function that makes it), without its place. `sheet`: the step added to the sheet before it, so more
     corners of that are where it stood without its place. (As many, on a sheet that is even about the jump: not told,
     and it goes to its right place.) Nothing is looked at where nothing carries a place."""
-    import Part
-
     try:
+        import Part
+
         base = obj.BaseFeature
         if base is None or AT_ORIGIN in obj.PropertiesList or getattr(obj, "Suppressed", False) or not _can_jump(obj):
             return

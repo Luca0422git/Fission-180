@@ -305,6 +305,10 @@ def compute(shapes, axis, place, tolerance=TOLERANCE, flip=False):
 
 # -- the helper -----------------------------------------------------------------------------------
 DRAWN_AT = "Fission180DrawnAt"  # hidden: how far from its right place an older program drew the outline
+DRAWN_TEXT = (
+    "Its spun profile was made with an earlier version, which drew it away from its axis. It stays there, for what was "
+    "made on it since. To put it right, delete the profile's curves and make it again."
+)
 
 
 class SpunProfile:
@@ -509,6 +513,14 @@ def make(sketch, parts, axis, tolerance=TOLERANCE, flip=False):
     added = len(sketch.ExternalGeo) - before
     log("Spun Profile: %d curve(s) in %s" % (added, sketch.Label))
     return added
+
+
+def words(sketch):
+    """What the timeline says (in yellow) of a sketch with an outline that an older program drew too far off, or ""."""
+    for obj in {obj for obj, _subs in sketch.ExternalGeometry}:
+        if is_spun(obj) and not getattr(obj, DRAWN_AT, App.Placement()).isIdentity():
+            return DRAWN_TEXT
+    return ""
 
 
 def is_spun(obj):

@@ -122,7 +122,7 @@ def _older(what, moved_later=False, higher=False):
 
 
 def ten():
-    from fission180 import components, extrude, instances, sketch_spun as spun
+    from fission180 import components, extrude, instances, sketch_spun as spun, timeline_ops
 
     def state(front, made):
         return points(helper(front).Shape), points(made.Shape), made.isValid() and all(o.isValid() for o in made.Group)
@@ -141,6 +141,8 @@ def ten():
             off = [max(math.dist(p, q) for p, q in zip(a, b)) for a, b in zip(now[:2], was[:2])]
             same = now[2] and [len(a) for a in now[:2]] == [len(a) for a in was[:2]]
             check("10 an older design%s, %s: all stays" % (what, time), same and max(off) < 1e-4, (now[2], off))
+            told = timeline_ops.problem(front)
+            check("10 ... and the timeline says so", told == ("warning", spun.DRAWN_TEXT), told)
         App.closeDocument(doc.Name)
 
     # the block made higher is the first that happens after opening: the outline is higher, and still where it was
@@ -165,6 +167,7 @@ def ten():
     got = points(helper(fresh).Shape)
     want = sorted((round(x, 5), 0.0, z) for x in (0.0, math.sqrt(125)) for z in (0.0, 40.0))
     check("10 a new one in such a design is right", got == want and noted().count(False) == 1, got)
+    check("10 ... and nothing is said of it", timeline_ops.problem(fresh) == ("", ""), timeline_ops.problem(fresh))
     App.closeDocument(doc.Name)
 
 
@@ -180,7 +183,7 @@ def main():
 
 
 def one_to_four():
-    from fission180 import extrude, sketch_spun as spun
+    from fission180 import extrude, sketch_spun as spun, timeline_ops
 
     doc = App.newDocument("Spun")
     body = doc.addObject("PartDesign::Body", "Block")
@@ -192,6 +195,7 @@ def one_to_four():
     check("1 a cylinder", near(swept(front), math.pi * r2 * 30), swept(front))
     box = helper(front).Shape.BoundBox
     check("1 in the plane, on one side", near(box.XMax, math.sqrt(r2)) and abs(box.XMin) < 1e-6 and box.YLength < 1e-6, box)
+    check("1 the timeline says nothing", timeline_ops.problem(front) == ("", ""), timeline_ops.problem(front))
     check("1 valid", front.isValid() and body.isValid() and helper(front) in body.Group)
 
     cut = doc.addObject("Sketcher::SketchObject", "Hole")  # along y

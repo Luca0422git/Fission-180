@@ -1705,9 +1705,9 @@ def problem(obj, broken_before=None):
                 "Edit the sketch, delete %s and project the edge again." % ((what,) + words)
             )
         try:
-            from . import sketch_auto_project
+            from . import sketch_auto_project, sketch_spun
 
-            gone = sketch_auto_project.sizes_gone(obj)
+            gone = sketch_auto_project.sizes_gone(obj) or sketch_spun.words(obj)
         except Exception:
             gone = ""
         if gone:
@@ -1772,8 +1772,8 @@ def _lost_across(sketch):
     from . import components
 
     for ref in sketch.OutList:
-        if not components.is_reference(ref):
-            continue
+        if not components.is_reference(ref) or "Source" not in ref.PropertiesList:
+            continue  # (a Spun Profile is hidden like one, and copies nothing)
         source, subs = components.reference_source(ref)
         lost = [s.lstrip("?") for s in subs if s.startswith("?")]
         if lost or source is None or not components.alive(source):
