@@ -1904,7 +1904,10 @@ class _Stopped:
     def _is_as_then(doc, shapes):
         for name, then in shapes.items():
             now = getattr(doc.getObject(name), "Shape", None)
-            if (now is None) != (then is None) or now is not None and not now.isSame(then):
+            if (now is None) != (then is None):
+                return False
+            # (not isSame(): an Undo that sets a body's place may leave the same shape at the same place, given anew)
+            if now is not None and not (now.isPartner(then) and now.Placement.isSame(then.Placement, 1e-9)):
                 return False
         return True
 
