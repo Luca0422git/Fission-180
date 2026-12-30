@@ -14,6 +14,9 @@ Body2 = rectangle 30..70 x 0..30, extruded 10 as a New Body (12000). They overla
   D  Body2 selected first, then Combine: it is the target; click Body1 as the tool, Join:
      Body2 = 70 x 30 x 10 = 21000; Body1 used up.
   E  New Body: undo D, Combine with New Body: Body3 = 21000, Body1 and Body2 hidden; undo.
+  G  Both bodies selected first, Combine, and OK before the preview has come (the dialog shows
+     first): Body2 = 21000 all the same, one step; Ctrl+Z. The same with Intersect (they only
+     touch): the dialog stays and says why; Esc.
   F  Intersect of bodies that only touch: the reason is shown in the dialog and OK keeps it
      open; Esc cancels.
 """
@@ -306,6 +309,60 @@ def e_undone_view():
     h.check("undo: both shown", s.shown(body1()) and s.shown(body2()))
 
 
+# -- G ----------------------------------------------------------------------------------------
+def g_both():
+    h.click_empty()
+    h.fit()
+    h.click(V(60, 15, 10))  # Body2
+    h.click(V(10, 15, 10), QtCore.Qt.ShiftModifier)  # Body1
+
+
+def ok_before_the_preview(operation=None):
+    from fission180 import combine_ui
+
+    panel = combine_ui.CombinePanel
+    panel.PREVIEW_MS, soon = 3600000, panel.PREVIEW_MS  # (it never comes by itself here)
+    try:
+        h.ribbon("Combine")
+        p = s.panel()
+        if h.check("dialog open", p is not None):
+            ok = p.options["target"] is body2() and p.options["tools"] == [body1()]
+            h.check("both bodies are taken", ok, p.options)
+            if operation:
+                b.choose(p.operation, operation)
+            h.check("no preview yet", p.target is None and p._timer.isActive(), p.target)
+        h.task_button("OK")
+    finally:
+        panel.PREVIEW_MS = soon
+
+
+def g_ok():
+    ok_before_the_preview()
+
+
+def g_made():
+    h.check("OK before the preview: closed", s.panel() is None)
+    h.check("and joined: 21000", s.close(s.volume(body2()), 21000), s.volume(body2()))
+    h.check("one more Combine", len(combines()) == 2, combines())
+    s.undo()
+
+
+def g_undone():
+    h.check("one undo step: Body2 = 12000", s.close(s.volume(body2()), 12000), s.volume(body2()))
+    h.check("one Combine left", len(combines()) == 1, combines())
+
+
+def g_cannot():
+    ok_before_the_preview("Intersect")
+
+
+def g_said():
+    p = s.panel()
+    if h.check("OK before a preview that fails: the dialog stays", p is not None):
+        h.check("and says why", "overlap" in p.message.text().lower(), p.message.text())
+    h.press(QtCore.Qt.Key_Escape)
+
+
 # -- F ----------------------------------------------------------------------------------------
 def f_open():
     h.click_empty()
@@ -408,6 +465,13 @@ h.run(
         e_undo_new_body,
         e_undone,
         e_undone_view,
+        g_both,
+        g_ok,
+        g_made,
+        g_undone,
+        g_both,
+        g_cannot,
+        g_said,
         f_open,
         f_target,
         f_tool,

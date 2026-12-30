@@ -278,7 +278,7 @@ def letters():
     tag = code_examples.text_of("Name tag")
     for name, sizes in (("Anna", (5.0, 12.0, 30.0)), ("Gordon Pym", (12.0,)), ("i", (5.0,))):
         for size in sizes:
-            one = code_run.run(tag, {"name": name, "size": size})
+            one = code_run.run(tag, {"name": name, "size": size}, PATIENT)
             ok(one.shape is not None and len(one.shape.Solids) == 1, "a tag for %r, %g" % (name, size), one.message)
 
 
@@ -305,7 +305,7 @@ ODD = [  # (example, values, words of the refusal or "")
 def odd():
     """The examples with several values at the ends of what they allow at once."""
     for title, values, words in ODD:
-        one = code_run.run(code_examples.text_of(title), values)
+        one = code_run.run(code_examples.text_of(title), values, PATIENT)
         if words:
             ok(words in one.message, "%s with %s" % (title, values), one.message or "it ran")
         else:
@@ -407,8 +407,9 @@ def orphan():
 
 
 def inside():
-    """In the window's own process (a headset): what would hold it up long is refused before it begins."""
-    code_run.HERE[0] = True
+    """In the window's own process (a headset): what would hold it up long is refused before it begins, and what
+    takes longer than INSIDE_S is ended."""
+    limit, code_run.HERE[0] = code_run.INSIDE_S, True
     try:
         for text in ("make(regular_polygon(1000, 100).extrude(5).fillet(0.01, 'top'))",
                      "make(regular_polygon(200, 30).extrude(20, twist=3600))",
@@ -417,15 +418,21 @@ def inside():
                      "make(loft([regular_polygon(1000, 30), regular_polygon(999, 20).move(z=5)]))",
                      "n = 3000\nmake(polygon([((50 + i % 2) * cos(360 * i / n), (50 + i % 2) * sin(360 * i / n)) "
                      "for i in range(n)]).extrude(2))"):
-            began = time.monotonic()
+            began = time.thread_time()  # (its own work: other programs may be busy)
             said = code_run.run(text)
             ok(said.shape is None and "too much for one calculation" in said.message, "refused inside: %r" % text[:60],
                said.message or "it ran")
-            ok(time.monotonic() - began < 20, "at once: %r" % text[:60], time.monotonic() - began)
+            took = time.thread_time() - began
+            ok(took < 20, "at once: %r" % text[:60], took)
+        code_run.INSIDE_S = 0.0
+        said = code_run.run("make(box(1, 1, 1))")
+        ok(said.shape is None and "takes longer than 0 seconds" in said.message, "ended past its time", said.message)
+        code_run.INSIDE_S = PATIENT
         for _title, _what, text in code_examples.EXAMPLES:
-            ok(code_run.run(text).shape is not None, "the example runs inside: %r" % text[:40])
+            said = code_run.run(text, seconds=PATIENT)
+            ok(said.shape is not None, "the example runs inside: %r" % text[:40], said.message)
     finally:
-        code_run.HERE[0] = False
+        code_run.HERE[0], code_run.INSIDE_S = False, limit
 
 
 def changed_files():
@@ -463,6 +470,11 @@ def _json(value):
     return json.dumps(value)
 
 
+# Seconds for a program that is good: the check waits for its answer, whether it is right is asked and not how quick this
+# computer is just now (the bolt: 9 s of work, 24 s on a busy one, and INSIDE_S refused it, 2026-12-30)
+PATIENT = 900.0
+
+
 def examples(some=slice(0, 10)):
     """Each example at its own values and at the ends of each value; the plain ones by hand."""
     hexagon = math.sqrt(3) / 2 * 100
@@ -476,7 +488,7 @@ def examples(some=slice(0, 10)):
         "Jar with a lid": pi / 4 * (58**2 * 50 + 54**2 * 10 - 50**2 * 58) - CUT * 2 * pi * (29 - OFF),
     }
     for title, _what, text in code_examples.EXAMPLES[some]:
-        first = code_run.run(text)
+        first = code_run.run(text, seconds=PATIENT)
         if not ok(first.shape is not None and len(first.shape.Solids) == 1, title, first.message):
             continue
         if title in by_hand:
@@ -486,10 +498,59 @@ def examples(some=slice(0, 10)):
             tries = [one[end] for end in ("low", "high") if one.get(end) is not None] + list(one.get("choices") or [])
             tries += [True] if one["kind"] == "truth" else []
             for value in tries:
-                other = code_run.run(text, {one["name"]: value})
+                other = code_run.run(text, {one["name"]: value}, PATIENT)
                 good = other.shape is not None and other.shape.isValid() and len(other.shape.Solids) == 1
                 ok(good or "The groove is wider" in other.message, "%s, %s = %s" % (title, one["name"], value),
                    other.message)
+
+
+LIP = """w = param("width", 40, "mm")
+part = box(w, 40, 6)
+print("built")
+if w > 50:
+    part += box(w, 5, param("lip", 10, "mm")).move(y=30)
+make(part)"""
+
+
+def once():
+    """The AI's code_part with values given: the part is worked out once, in the program of its own and in the
+    window's process (a first run only learns which values there are). "built" stands after the part's first shape."""
+    from fission180.ai import headless
+
+    host, ran, real = headless.HeadlessHost(), [], code_run.run
+    strip = PLATE.replace("make(", "print('built')\nmake(")
+
+    def run(*args, **more):
+        ran.append(real(*args, **more))
+        return ran[-1]
+
+    def call(what, args, built, words, error=False):
+        ran.clear()
+        answer = headless.call("code_part", args, host)
+        ok(answer["is_error"] == error and all(word in answer["text"] for word in words), what, answer["text"])
+        ok(len([one for one in ran if one.printed]) == built, "%s: worked out so often" % what,
+           [(one.printed, one.message) for one in ran])
+        return answer
+
+    code_run.run = run
+    try:
+        for here in (False, True):
+            code_run.HERE[0], where = here, "inside" if here else "outside"
+            doc = App.newDocument("Once")
+            made = "%.6g mm3" % (50 * 40 * 6 - 3 * HOLE)
+            call(where + ", new", {"code": strip, "values": {"holes": 3, "width": "5 cm"}}, 1, [made, "width = 50 mm"])
+            step = next(o.Name for o in doc.Objects if code_step.is_code(o))
+            call(where + ", changed", {"step": step, "values": {"width": 70}}, 1,
+                 ["%.6g mm3" % (70 * 40 * 6 - 3 * HOLE), "holes = 3"])
+            call(where + ", the value it has", {"step": step, "values": {"width": 70}}, 1, ["width = 70 mm"])
+            call(where + ", none given", {"code": strip, "check": True}, 1, ["%.6g mm3" % (60 * 40 * 6 - 4 * HOLE)])
+            call(where + ", no such value", {"step": step, "values": {"wide": 3}}, 1, ["width, holes"], error=True)
+            call(where + ", asked for after a shape", {"code": LIP.replace("40, \"mm\"", "60, \"mm\""), "check": True,
+                 "values": {"lip": 20}}, 2, ["%.6g mm3" % (60 * 40 * 6 + 60 * 5 * 20), "lip = 20 mm"])
+            call(where + ", not asked for", {"code": LIP, "values": {"lip": 20}}, 1, ["lip", "width"], error=True)
+            App.closeDocument(doc.Name)
+    finally:
+        code_run.run, code_run.HERE[0] = real, False
 
 
 def files(folder):
@@ -1004,8 +1065,8 @@ def main(only=""):
     try:
         report([
             ("parts", parts), ("programs", programs), ("silent", silent), ("answers", answers), ("orphan", orphan),
-            ("inside", inside), ("changed", changed_files), ("letters", letters), ("odd", odd), ("examples", examples),
-            ("bolts", lambda: examples(slice(10, None))), ("files", lambda: files(folder)),
+            ("inside", inside), ("once", once), ("changed", changed_files), ("letters", letters), ("odd", odd),
+            ("examples", examples), ("bolts", lambda: examples(slice(10, None))), ("files", lambda: files(folder)),
             ("ordinary", same_as_ordinary_tools), ("later", later_steps), ("gone", gone_and_back), ("rim", rim),
             ("life", lambda: life(folder)), ("operations", operations), ("copies", copies), ("running", running)], only)
     finally:

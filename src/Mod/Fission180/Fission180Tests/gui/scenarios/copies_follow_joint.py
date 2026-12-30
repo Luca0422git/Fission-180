@@ -40,7 +40,7 @@ def make():
     doc().PlateBox.setExpression("Height", "Parameters.Thick")
     doc().recompute()
     joints.ground(plate)
-    sides = [joints.Pick(made[1], arm, "Face5"), joints.Pick(made[0], plate, "Face6")]
+    sides = [joints.Pick(arm, made[1], "Face5"), joints.Pick(plate, made[0], "Face6")]
     joints.create_joint(doc(), "rigid", *[x for side in sides for x in (side, joints.snap_candidates(side)[0])])
     doc().recompute()
     lines = {f.Role: f for f in plate.Origin.OriginFeatures}
@@ -112,7 +112,7 @@ def onto_its_own_image():
     state["steps"] = doc().UndoCount
     doc().openTransaction("Join to its image")  # (FreeCAD opens one of its own for what is deleted outside of any)
     joints.delete_joint(joints.joints_of(arm)[0])
-    sides = [joints.Pick(body, arm, "Face5"), joints.Pick(components.bodies_in(doc(), image)[0], image, "Face6")]
+    sides = [joints.Pick(arm, body, "Face5"), joints.Pick(image, components.bodies_in(doc(), image)[0], "Face6")]
     joints.create_joint(doc(), "rigid", *[x for side in sides for x in (side, joints.snap_candidates(side)[0])])
     doc().recompute()
     doc().commitTransaction()

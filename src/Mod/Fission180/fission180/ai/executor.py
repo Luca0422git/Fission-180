@@ -712,6 +712,14 @@ def _refusal(exc):
     )
 
 
+def _take_back(doc):
+    """The call's open undo step is thrown away."""
+    from .. import joints
+
+    joints.before_taken_back(doc)
+    doc.abortTransaction()
+
+
 def _close_left_transaction(title, failed):
     """FreeCAD keeps a transaction open after commitTransaction / abortTransaction when
     nothing was recorded in it yet (a Visibility change is not recorded, for one): the next
@@ -888,7 +896,7 @@ class Context:
             doc.commitTransaction()
             _close_left_transaction(title, False)
         except BaseException:
-            doc.abortTransaction()
+            _take_back(doc)
             _close_left_transaction(title, True)  # (else the recompute below lands in it)
             transactions.follow_again(doc)
             try:
@@ -1061,12 +1069,12 @@ class Context:
             _close_left_transaction(self.title, False)
             return None
         except progress.Stopped:  # (the person's Stop: everything of the call taken back)
-            doc.abortTransaction()
+            _take_back(doc)
             _close_left_transaction(self.title, True)
             builder.objects.pop(step_id, None)
             raise
         except Exception as exc:
-            doc.abortTransaction()
+            _take_back(doc)
             _close_left_transaction(self.title, True)
             try:
                 parameters._put_back_sketches(doc, shots)
@@ -1189,7 +1197,7 @@ class Context:
         except Exception:
             ok = False
         finally:
-            doc.abortTransaction()
+            _take_back(doc)
             _close_left_transaction("AI: trying a value", True)
             builder.objects.pop(step_id, None)
             # a try that made a new body (a gear, a primitive, a new-body extrude) took it with

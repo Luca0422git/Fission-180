@@ -1549,3 +1549,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A squashed branch comes back with `git merge -s ours`.** 0.1.0-beta.7.1 went to `develop` as one commit, and the helpers' branches stood on the parts:
   merging the old branch into the new one with `-s ours` (the files are the same) lets everything that follows merge without conflicts.
 - **The files `TopoShapePyImp.cpp` and `TopoShapeCompoundPyImp.cpp` have Windows line ends.** Python's `open(...).write` changes all of them: `newline=""`.
+- **The unit tests on GitHub run in plain FreeCAD 1.1.4, without our core patches.** A check of something a patch does (a step's shape stays the same
+  shape, #29) is red there in every run, and a run cancelled half way does not say so: `voxel_form_check` cost 7.1 a second build (2026-12-30). Such a
+  check asks the running program first (`voxel_form_check.same_again()`, `core_patches_check.built()`), and a new headless check is run once in both.
+- **`Modified = False` by hand throws work away sooner or later.** Some forty places take FreeCAD's "changed" mark back, because FreeCAD sets it for
+  much that is no change. Two lost work (2026-12-30): Finish Sketch compared too little (a named view made meanwhile went without a question), and
+  "links found again, nothing to save" ran on a design just brought back after a crash, whose mark is all that keeps its recovery copy. Reading the
+  mark first and putting it back right after one's own write is safe; anything longer must compare what was written (`still_saved.py`), and in doubt
+  the mark stays. A test for it judges by the file (`saved_steps.held`, `differs`): it differs, then there is a mark.
+- **A test that saves must save as a person does.** `Std_Save` in a test is FreeCAD's own; Ctrl+S is `Fission180_Save`, which closes an open sketch, saves
+  and opens it again. A lost save "found" with the first did not exist with the second (2026-12-30).
