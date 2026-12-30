@@ -1683,3 +1683,15 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   Undo or a cancelled dialog. (`picks.install()`, `doc_epoch.install()`, `undo_fast.install()`.)
 - **To see a check red without a cure, run it with the old files from git** (`git show HEAD:...` into a copy of the module), not with the ones in the
   working tree: those had the cure already, and "green without it as well" was wrong.
+- **One kept face holds a whole design.** A shape knows the names of its elements, and those the name table of the design it came from. A list that keeps
+  "the last few shapes" is emptied when a design closes: it is named in `let_go.KEPT`, and the window scenario `closed_design_leaves_nothing` says which
+  list was forgotten (2026-12-30).
+- **Look for what is left by the living objects, not by megabytes** (`Fission180Tests/left_alive.py`). Shapes are not in `gc.get_objects()`: they are found
+  from what refers to them. Idea: the harness could ask it after every scenario that closes a design.
+- **Memory is read some time after the close, in an idle program.** TechDraw lets a sheet go (`deleteLater`) once the event loop is idle again: a reading
+  right after the closing script showed hundreds of MB that were gone a moment later. And in a program without trial libraries: one of those keeps in a
+  map beside the class what the real change keeps in the class, and never empties it.
+- **`malloc_trim(0)` after a close gives the system its memory back, but takes 0.1 to 0.3 s after a very big design**, in the window's thread. Not done.
+  Idea: when the program has been idle for a while.
+- **A section along a bent line (`DrawComplexSection`) has a size only once it was worked out**, and until then every drawing of its base view fails
+  ("Complex section failed to create circular arc to close profile"). Whoever changes the order in which views are drawn asks for these first.
