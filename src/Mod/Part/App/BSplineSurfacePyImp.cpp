@@ -1748,13 +1748,6 @@ PyObject* BSplineSurfacePy::buildFromNSections(PyObject* args)
             }
         }
 
-        // FISSION180: with fewer than two curves the kernel used a null pointer and the
-        // program ended
-        if (curveSeq.Length() < 2) {
-            PyErr_SetString(PyExc_ValueError, "Two or more curves are needed");
-            return nullptr;
-        }
-
         GeomFill_NSections fillOp(curveSeq);
         if (Base::asBoolean(refSurf)) {
             Handle(Geom_BSplineSurface) ref = Handle(Geom_BSplineSurface)::DownCast(

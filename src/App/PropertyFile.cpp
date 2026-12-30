@@ -272,7 +272,7 @@ const char* getNameFromFile(PyObject* value)
     PyObject* oname = PyObject_GetAttrString(value, "name");
     if (oname) {
         if (PyUnicode_Check(oname)) {
-            string = Base::textOf(oname);  // FISSION180: core patch 75
+            string = PyUnicode_AsUTF8(oname);
         }
         else if (PyBytes_Check(oname)) {
             string = PyBytes_AsString(oname);
@@ -301,7 +301,7 @@ bool isIOFile(PyObject* file)
 void PropertyFileIncluded::setPyObject(PyObject* value)
 {
     if (PyUnicode_Check(value)) {
-        std::string string = Base::textOf(value);  // FISSION180: core patch 75
+        std::string string = PyUnicode_AsUTF8(value);
         setValue(string.c_str());
     }
     else if (PyBytes_Check(value)) {
@@ -322,7 +322,7 @@ void PropertyFileIncluded::setPyObject(PyObject* value)
         // decoding file
         std::string fileStr;
         if (PyUnicode_Check(file)) {
-            fileStr = Base::textOf(file);  // FISSION180: core patch 75
+            fileStr = PyUnicode_AsUTF8(file);
         }
         else if (PyBytes_Check(file)) {
             fileStr = PyBytes_AsString(file);
@@ -339,7 +339,7 @@ void PropertyFileIncluded::setPyObject(PyObject* value)
         // decoding name
         std::string nameStr;
         if (PyUnicode_Check(name)) {
-            nameStr = Base::textOf(name);  // FISSION180: core patch 75
+            nameStr = PyUnicode_AsUTF8(name);
         }
         else if (PyBytes_Check(name)) {
             nameStr = PyBytes_AsString(name);

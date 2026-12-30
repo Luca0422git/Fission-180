@@ -1003,11 +1003,6 @@ App::DocumentObjectExecReturn* Spiral::execute()
         if (myNumRot < Precision::Confusion()) {
             Standard_Failure::Raise("Number of rotations too small");
         }
-        // FISSION180: each turn is an edge of its own: a slip in the number (1e300) kept the
-        // program busy for ever (core-patches.md #74)
-        if (!(myNumRot <= 100000.0)) {
-            Standard_Failure::Raise("Number of rotations too large");
-        }
 
         this->Shape.setValue(
             TopoShape().makeSpiralHelix(myRadius, myRadiusTop, 0, myNumRot, mySegLen, Standard_False)

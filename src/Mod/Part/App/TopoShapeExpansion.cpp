@@ -3156,21 +3156,6 @@ TopoShape& TopoShape::makeElementWires(
     TopoShapeMap* output
 )
 {
-    std::vector<TopoShape> wires;
-    return makeElementWires(shapes, op, tol, policy, output, wires);
-}
-
-
-TopoShape& TopoShape::makeElementWires(
-    const std::vector<TopoShape>& shapes,
-    const char* op,
-    double tol,
-    ConnectionPolicy policy,
-    TopoShapeMap* output,
-    std::vector<TopoShape>& wires
-)
-{
-    wires.clear();  // FISSION180: handed out (core-patches.md #78)
     if (!op) {
         op = Part::OpCodes::Wire;
     }
@@ -3197,6 +3182,7 @@ TopoShape& TopoShape::makeElementWires(
             FC_THROWM(NullShapeException, "Null shape");
         }
 
+        std::vector<TopoShape> wires;
         for (int i = 1; i <= hWires->Length(); i++) {
             auto wire = hWires->Value(i);
             wires.emplace_back(Tag, Hasher, wire);
@@ -3205,6 +3191,7 @@ TopoShape& TopoShape::makeElementWires(
         return makeElementCompound(wires, "", SingleShapeCompoundCreationPolicy::returnShape);
     }
 
+    std::vector<TopoShape> wires;
     std::list<TopoShape> edgeList;
 
     for (const auto& shape : shapes) {
@@ -4895,10 +4882,6 @@ TopoShape& TopoShape::makeElementFace(
     }
 
     for (auto& shape : shapes) {
-        // FISSION180: a null shape in the list ended the program
-        if (shape.isNull()) {
-            FC_THROWM(NullShapeException, "Null shape");
-        }
         if (shape.getShape().ShapeType() == TopAbs_COMPOUND) {
             mkFace->useTopoCompound(shape);
         }
@@ -6012,10 +5995,6 @@ TopoShape& TopoShape::makeElementBoolean(
         TopoDS_Shell shell;
         builder.MakeShell(shell);
         for (auto& s : shapes) {
-            // FISSION180: a null shape in the list ended the program
-            if (s.isNull()) {
-                FC_THROWM(NullShapeException, "Null shape");
-            }
             builder.Add(shell, s.getShape());
         }
         setShape(shell);

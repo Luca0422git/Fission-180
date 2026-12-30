@@ -204,25 +204,6 @@ bool GeometryMatcher::compareEllipses(const TopoDS_Edge& edge1, const TopoDS_Edg
              center1.IsEqual(center2, EWTOLERANCE));
 }
 
-// FISSION180: the same curve, point for point. What only looks round was compared as a circle before
-// (core-patches.md #80)
-static bool haveSamePoints(const TopoDS_Edge& edge1, const TopoDS_Edge& edge2)
-{
-    constexpr int Pieces{8};
-    BRepAdaptor_Curve curve1(edge1);
-    BRepAdaptor_Curve curve2(edge2);
-    const double first1 = curve1.FirstParameter();
-    const double first2 = curve2.FirstParameter();
-    const double step1 = (curve1.LastParameter() - first1) / Pieces;
-    const double step2 = (curve2.LastParameter() - first2) / Pieces;
-    for (int i = 0; i <= Pieces; ++i) {
-        if (!curve1.Value(first1 + i * step1).IsEqual(curve2.Value(first2 + i * step2), EWTOLERANCE)) {
-            return false;
-        }
-    }
-    return true;
-}
-
 // for our purposes, only lines or circles masquerading as bsplines are of interest
 bool GeometryMatcher::compareBSplines(const TopoDS_Edge& edge1, const TopoDS_Edge& edge2)
 {
@@ -236,7 +217,7 @@ bool GeometryMatcher::compareBSplines(const TopoDS_Edge& edge1, const TopoDS_Edg
     }
 
     if (!(GeometryUtils::isCircle(edge1) && GeometryUtils::isCircle(edge2))) {
-        return haveSamePoints(edge1, edge2);  // FISSION180: was false
+        return false;
     }
 
     // deal with bsplines as circles

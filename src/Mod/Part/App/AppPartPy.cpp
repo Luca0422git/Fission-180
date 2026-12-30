@@ -375,10 +375,6 @@ private:
         }
 
         TopoDS_Shape sh = static_cast<TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
-        // FISSION180: a null shape ended the program
-        if (sh.IsNull()) {
-            throw Py::ValueError("Null shape");
-        }
         ShapeFix::EncodeRegularity(sh, tolang);
         return Py::None();
     }
@@ -390,7 +386,7 @@ private:
             throw Py::Exception();
         }
 
-        TopoDS_Shape sh = shapeIn(shape);
+        TopoDS_Shape sh = static_cast<TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
         Handle(ShapeBuild_ReShape) reshape = new ShapeBuild_ReShape();
         TopoShape res = ShapeFix::RemoveSmallEdges(sh, tol, reshape);
         return Py::asObject(res.getPyObject());
@@ -1066,8 +1062,7 @@ private:
     {
         PyObject* shape;
         Py::List list;
-        // FISSION180: anything was taken for a shape (a number, None) and the program ended
-        if (!PyArg_ParseTuple(args.ptr(), "O!", &(Part::TopoShapePy::Type), &shape)) {
+        if (!PyArg_ParseTuple(args.ptr(), "O", &shape)) {
             throw Py::Exception();
         }
         auto theShape = static_cast<Part::TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
@@ -1195,7 +1190,6 @@ private:
                 }
                 const TopoDS_Shape& sh
                     = static_cast<TopoShapePy*>((*iter).ptr())->getTopoShapePtr()->getShape();
-                ++iter;  // FISSION180: the shape itself was given on in the place of its value
                 f(sh, (*iter).ptr(), err);
             }
         }
@@ -1235,11 +1229,7 @@ private:
                 "O|O!OOIIIOddddIIs",
                 kwd_list,
                 &obj,
-                // FISSION180: the kind of 'surface' and the place of 'supports' were left out,
-                // so every value after the shapes was written into the place of another one
-                &(TopoShapePy::Type),
                 &pySurface,
-                &supports,
                 &orders,
                 &params.degree,
                 &params.ptsoncurve,
@@ -1256,9 +1246,9 @@ private:
             throw Py::Exception();
         }
         params.anisotropy = PyObject_IsTrue(anisotropy);
+        TopoShape surface;
         if (pySurface != Py_None) {
-            // FISSION180: it was read and then forgotten
-            params.surface = *static_cast<TopoShapePy*>(pySurface)->getTopoShapePtr();
+            surface = *static_cast<TopoShapePy*>(pySurface)->getTopoShapePtr();
         }
         parseSequence(
             supports,
@@ -1324,11 +1314,7 @@ private:
                 "O|O!OOIIIOddddIIs",
                 kwd_list,
                 &obj,
-                // FISSION180: the kind of 'surface' and the place of 'supports' were left out,
-                // so every value after the shapes was written into the place of another one
-                &(TopoShapePy::Type),
                 &pySurface,
-                &supports,
                 &orders,
                 &params.degree,
                 &params.ptsoncurve,
@@ -1345,9 +1331,9 @@ private:
             throw Py::Exception();
         }
         params.anisotropy = PyObject_IsTrue(anisotropy);
+        TopoShape surface;
         if (pySurface != Py_None) {
-            // FISSION180: it was read and then forgotten
-            params.surface = *static_cast<TopoShapePy*>(pySurface)->getTopoShapePtr();
+            surface = *static_cast<TopoShapePy*>(pySurface)->getTopoShapePtr();
         }
         parseSequence(
             supports,

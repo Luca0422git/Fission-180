@@ -31,19 +31,6 @@
 
 using namespace Part;
 
-namespace
-{
-// FISSION180: without a shape to work on the kernel used a null pointer and the program ended
-bool ready(ShapeFix_SplitCommonVertex& fix)
-{
-    if (fix.Shape().IsNull()) {
-        PyErr_SetString(PyExc_RuntimeError, "There is no shape to fix: call init() first");
-        return false;
-    }
-    return true;
-}
-}  // namespace
-
 // returns a string which represents the object e.g. when printed in python
 std::string ShapeFix_SplitCommonVertexPy::representation() const
 {
@@ -91,9 +78,6 @@ PyObject* ShapeFix_SplitCommonVertexPy::init(PyObject* args)
 PyObject* ShapeFix_SplitCommonVertexPy::perform(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {
-        return nullptr;
-    }
-    if (!ready(*getShapeFix_SplitCommonVertexPtr())) {
         return nullptr;
     }
 

@@ -215,10 +215,6 @@ PyObject* MatrixPy::number_power_handler(PyObject* self, PyObject* other, PyObje
     Matrix4D a = static_cast<MatrixPy*>(self)->value();
 
     long b = Py::Long(other);
-    if (std::abs(double(b)) > 1e8) {  // FISSION180: one multiplication each: 2**62 never came back (#74)
-        PyErr_SetString(PyExc_ValueError, "The exponent is too large");
-        return nullptr;
-    }
     if (b == 0) {
         return new MatrixPy(Matrix4D());
     }

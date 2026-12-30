@@ -3030,8 +3030,7 @@ PyObject* SelectionSingleton::sAddSelectionGate(PyObject* /*self*/, PyObject* ar
 
     PyErr_Clear();
     PyObject* filterPy;
-    // FISSION180: 'resolve' was given without its address: the number was used as one
-    if (PyArg_ParseTuple(args, "O!|i", SelectionFilterPy::type_object(), &filterPy, &resolve)) {
+    if (PyArg_ParseTuple(args, "O!|i", SelectionFilterPy::type_object(), &filterPy, resolve)) {
         PY_TRY
         {
             Selection().addSelectionGate(

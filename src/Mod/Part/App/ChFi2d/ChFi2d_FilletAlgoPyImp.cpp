@@ -36,7 +36,6 @@
 #include "ChFi2d/ChFi2d_FilletAlgoPy.cpp"
 #include "TopoShapeEdgePy.h"
 #include "TopoShapeWirePy.h"
-#include "PartPyCXX.h"
 #include "PlanePy.h"
 #include "Tools.h"
 
@@ -60,12 +59,11 @@ int ChFi2d_FilletAlgoPy::PyInit(PyObject* args, PyObject* /*kwd*/)
     PyObject* wire;
     PyObject* plane;
     if (PyArg_ParseTuple(args, "O!O!", &TopoShapeWirePy::Type, &wire, &PlanePy::Type, &plane)) {
-        TopoDS_Shape shape = shapeIn(wire);
+        TopoDS_Shape shape = static_cast<TopoShapeWirePy*>(wire)->getTopoShapePtr()->getShape();
         Handle(Geom_Plane) hPlane = Handle(Geom_Plane)::DownCast(
             static_cast<PlanePy*>(plane)->getGeomPlanePtr()->handle()
         );
         getChFi2d_FilletAlgoPtr()->Init(TopoDS::Wire(shape), hPlane->Pln());
-        given = true;
         return 0;
     }
 
@@ -82,13 +80,12 @@ int ChFi2d_FilletAlgoPy::PyInit(PyObject* args, PyObject* /*kwd*/)
             &PlanePy::Type,
             &plane
         )) {
-        TopoDS_Shape shape1 = shapeIn(edge1);
-        TopoDS_Shape shape2 = shapeIn(edge2);
+        TopoDS_Shape shape1 = static_cast<TopoShapeEdgePy*>(edge1)->getTopoShapePtr()->getShape();
+        TopoDS_Shape shape2 = static_cast<TopoShapeEdgePy*>(edge2)->getTopoShapePtr()->getShape();
         Handle(Geom_Plane) hPlane = Handle(Geom_Plane)::DownCast(
             static_cast<PlanePy*>(plane)->getGeomPlanePtr()->handle()
         );
         getChFi2d_FilletAlgoPtr()->Init(TopoDS::Edge(shape1), TopoDS::Edge(shape2), hPlane->Pln());
-        given = true;
         return 0;
     }
 
@@ -113,12 +110,11 @@ PyObject* ChFi2d_FilletAlgoPy::init(PyObject* args)
     PyObject* wire;
     PyObject* plane;
     if (PyArg_ParseTuple(args, "O!O!", &TopoShapeWirePy::Type, &wire, &PlanePy::Type, &plane)) {
-        TopoDS_Shape shape = shapeIn(wire);
+        TopoDS_Shape shape = static_cast<TopoShapeWirePy*>(wire)->getTopoShapePtr()->getShape();
         Handle(Geom_Plane) hPlane = Handle(Geom_Plane)::DownCast(
             static_cast<PlanePy*>(plane)->getGeomPlanePtr()->handle()
         );
         getChFi2d_FilletAlgoPtr()->Init(TopoDS::Wire(shape), hPlane->Pln());
-        given = true;
         Py_Return;
     }
 
@@ -135,13 +131,12 @@ PyObject* ChFi2d_FilletAlgoPy::init(PyObject* args)
             &PlanePy::Type,
             &plane
         )) {
-        TopoDS_Shape shape1 = shapeIn(edge1);
-        TopoDS_Shape shape2 = shapeIn(edge2);
+        TopoDS_Shape shape1 = static_cast<TopoShapeEdgePy*>(edge1)->getTopoShapePtr()->getShape();
+        TopoDS_Shape shape2 = static_cast<TopoShapeEdgePy*>(edge2)->getTopoShapePtr()->getShape();
         Handle(Geom_Plane) hPlane = Handle(Geom_Plane)::DownCast(
             static_cast<PlanePy*>(plane)->getGeomPlanePtr()->handle()
         );
         getChFi2d_FilletAlgoPtr()->Init(TopoDS::Edge(shape1), TopoDS::Edge(shape2), hPlane->Pln());
-        given = true;
         Py_Return;
     }
 
@@ -177,10 +172,6 @@ PyObject* ChFi2d_FilletAlgoPy::numberOfResults(PyObject* args)
     if (!PyArg_ParseTuple(args, "O!", &Base::VectorPy::Type, &pnt)) {
         return nullptr;
     }
-    if (!given) {  // FISSION180: without edges the program ended (core-patches.md #74)
-        PyErr_SetString(PyExc_RuntimeError, "There are no edges: call init() first");
-        return nullptr;
-    }
 
     try {
         Base::Vector3d* vec = static_cast<Base::VectorPy*>(pnt)->getVectorPtr();
@@ -198,10 +189,6 @@ PyObject* ChFi2d_FilletAlgoPy::result(PyObject* args)
     PyObject* pnt;
     int solution = -1;
     if (!PyArg_ParseTuple(args, "O!|i", &Base::VectorPy::Type, &pnt, &solution)) {
-        return nullptr;
-    }
-    if (!given) {  // FISSION180: core-patches.md #74
-        PyErr_SetString(PyExc_RuntimeError, "There are no edges: call init() first");
         return nullptr;
     }
 

@@ -39,22 +39,6 @@ def close(doc, abort=False):
             follow_again(doc)
 
 
-def keeps_redo(doc):
-    """True where a step that is taken back gives the Redo list back that it had emptied (a core patch of Fission
-    180). In plain FreeCAD the first change of a step empties the list for good, also when Cancel takes the step
-    back: Ctrl+Z, a look into any dialog, Esc, and Ctrl+Y brought nothing back."""
-    return hasattr(doc, "clearRedos")
-
-
-def clear_redo(doc):
-    """Forget what could be redone, and nothing else: a refused or half-made step must not come back. False in plain
-    FreeCAD, which has no call for it: there a throw-away step that is taken back empties the list (keeps_redo)."""
-    if not keeps_redo(doc):
-        return False
-    doc.clearRedos()
-    return True
-
-
 def follow_again(doc):
     """After a step was taken back: what it had deleted is there again, but FreeCAD forgot which parameters that
     follows, as after an Undo (undo_links): changing one would do nothing until the file is opened again."""

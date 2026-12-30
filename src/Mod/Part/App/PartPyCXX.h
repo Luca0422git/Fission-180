@@ -44,11 +44,6 @@ PartExport Py::Object shape2pyshape(const TopoShape& shape);
 PartExport Py::Object shape2pyshape(const TopoDS_Shape& shape);
 PartExport void getPyShapes(PyObject* obj, std::vector<TopoShape>& shapes);
 PartExport std::vector<TopoShape> getPyShapes(PyObject* obj);
-/** FISSION180: the kernel's shape in a Python shape, for functions of the kernel that take no empty one:
- * Part.Edge() is an edge without a shape, and the program ended. That is a ValueError now, so only for
- * functions that Python calls (core-patches.md #74).
- */
-PartExport const TopoDS_Shape& shapeIn(PyObject* shape);
 }  // namespace Part
 
 #endif  // PART_PYCXX_H

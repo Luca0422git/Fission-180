@@ -32,7 +32,6 @@
 #include "ShapeFix/ShapeFix_SolidPy.h"
 #include "ShapeFix/ShapeFix_SolidPy.cpp"
 #include "ShapeFix/ShapeFix_ShellPy.h"
-#include "PartPyCXX.h"
 #include "TopoShapeShellPy.h"
 #include "TopoShapeSolidPy.h"
 
@@ -99,7 +98,8 @@ PyObject* ShapeFix_SolidPy::solidFromShell(PyObject* args)
         return nullptr;
     }
 
-    TopoShape solid = getShapeFix_SolidPtr()->SolidFromShell(TopoDS::Shell(shapeIn(shell)));
+    TopoDS_Shape shape = static_cast<TopoShapePy*>(shell)->getTopoShapePtr()->getShape();
+    TopoShape solid = getShapeFix_SolidPtr()->SolidFromShell(TopoDS::Shell(shape));
     return solid.getPyObject();
 }
 

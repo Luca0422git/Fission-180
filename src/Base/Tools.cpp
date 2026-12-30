@@ -158,13 +158,7 @@ std::string Base::Tools::escapedUnicodeToUtf8(const std::string& s)
         return string;
     }
     if (PyUnicode_Check(unicode)) {
-        // FISSION180: null for half of an emoji ended the program (core-patches.md #75)
-        if (const char* text = PyUnicode_AsUTF8(unicode)) {
-            string = text;
-        }
-        else {
-            PyErr_Clear();
-        }
+        string = PyUnicode_AsUTF8(unicode);
     }
     Py_DECREF(unicode);
     return string;

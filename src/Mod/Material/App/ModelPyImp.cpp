@@ -62,7 +62,7 @@ Py::String ModelPy::getLibraryName() const
 Py::String ModelPy::getLibraryRoot() const
 {
     auto library = getModelPtr()->getLibrary();
-    if (!library || !library->isLocal()) {  // FISSION180: a model of no library ended the program
+    if (!library->isLocal()) {
         return "";
     }
     return Py::String(library ? library->getDirectoryPath().toStdString() : "");
@@ -71,9 +71,6 @@ Py::String ModelPy::getLibraryRoot() const
 Py::Object ModelPy::getLibraryIcon() const
 {
     auto library = getModelPtr()->getLibrary();
-    if (!library) {  // FISSION180: a model of no library ended the program
-        return Py::Bytes();
-    }
     return Py::Bytes(library->getIcon().data(), library->getIcon().size());
 }
 

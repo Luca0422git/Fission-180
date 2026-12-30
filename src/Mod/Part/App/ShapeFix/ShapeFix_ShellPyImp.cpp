@@ -30,24 +30,10 @@
 #include "ShapeFix/ShapeFix_ShellPy.h"
 #include "ShapeFix/ShapeFix_ShellPy.cpp"
 #include "ShapeFix/ShapeFix_FacePy.h"
-#include "PartPyCXX.h"
 #include "TopoShapeShellPy.h"
 
 
 using namespace Part;
-
-namespace
-{
-// FISSION180: without a shell to work on the kernel used a null pointer and the program ended
-bool ready(ShapeFix_Shell& fix)
-{
-    if (fix.Shell().IsNull()) {
-        PyErr_SetString(PyExc_RuntimeError, "There is no shell to fix: call init() first");
-        return false;
-    }
-    return true;
-}
-}  // namespace
 
 // returns a string which represents the object e.g. when printed in python
 std::string ShapeFix_ShellPy::representation() const
@@ -107,9 +93,6 @@ PyObject* ShapeFix_ShellPy::fixFaceTool(PyObject* args)
 PyObject* ShapeFix_ShellPy::perform(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {
-        return nullptr;
-    }
-    if (!ready(*getShapeFix_ShellPtr())) {
         return nullptr;
     }
 
@@ -176,7 +159,7 @@ PyObject* ShapeFix_ShellPy::fixFaceOrientation(PyObject* args)
     }
 
     bool ok = getShapeFix_ShellPtr()->FixFaceOrientation(
-        TopoDS::Shell(shapeIn(shell)),
+        TopoDS::Shell(static_cast<TopoShapePy*>(shell)->getTopoShapePtr()->getShape()),
         Base::asBoolean(multiConex),
         Base::asBoolean(nonManifold)
     );

@@ -63,18 +63,17 @@ Base::Color MaterialPy::toColor(PyObject* value)
             }
         }
         else if (PyLong_Check(item)) {
-            // FISSION180: here and below: core patch 76
-            cCol.r = static_cast<float>(Base::numberOf(item)) / 255.0F;
+            cCol.r = static_cast<float>(PyLong_AsLong(item)) / 255.0F;
             item = PyTuple_GetItem(value, 1);
             if (PyLong_Check(item)) {
-                cCol.g = static_cast<float>(Base::numberOf(item)) / 255.0F;
+                cCol.g = static_cast<float>(PyLong_AsLong(item)) / 255.0F;
             }
             else {
                 throw Base::TypeError("Type in tuple must be consistent (integer)");
             }
             item = PyTuple_GetItem(value, 2);
             if (PyLong_Check(item)) {
-                cCol.b = static_cast<float>(Base::numberOf(item)) / 255.0F;
+                cCol.b = static_cast<float>(PyLong_AsLong(item)) / 255.0F;
             }
             else {
                 throw Base::TypeError("Type in tuple must be consistent (integer)");
@@ -82,7 +81,7 @@ Base::Color MaterialPy::toColor(PyObject* value)
             if (PyTuple_Size(value) == 4) {
                 item = PyTuple_GetItem(value, 3);
                 if (PyLong_Check(item)) {
-                    cCol.a = static_cast<float>(Base::numberOf(item)) / 255.0F;
+                    cCol.a = static_cast<float>(PyLong_AsLong(item)) / 255.0F;
                 }
                 else {
                     throw Base::TypeError("Type in tuple must be consistent (integer)");
@@ -94,12 +93,7 @@ Base::Color MaterialPy::toColor(PyObject* value)
         }
     }
     else if (PyLong_Check(value)) {
-        const unsigned long packed = PyLong_AsUnsignedLong(value);
-        if (PyErr_Occurred()) {  // FISSION180: -1 became the colour white and an error (core patch 76)
-            PyErr_Clear();
-            throw Base::ValueError("A colour as a number must not be negative or too large");
-        }
-        cCol.setPackedValue(packed);
+        cCol.setPackedValue(PyLong_AsUnsignedLong(value));
     }
     else {
         std::string error =

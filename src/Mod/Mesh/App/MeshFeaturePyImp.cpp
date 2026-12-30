@@ -79,10 +79,6 @@ PyObject* MeshFeaturePy::smooth(PyObject* args)
     if (!PyArg_ParseTuple(args, "|if", &iter, &d_max)) {
         return nullptr;
     }
-    if (iter < 0) {  // FISSION180: -1 was taken for four thousand million rounds
-        PyErr_SetString(PyExc_ValueError, "The number of iterations must not be negative");
-        return nullptr;
-    }
 
     PY_TRY
     {

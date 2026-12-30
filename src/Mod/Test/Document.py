@@ -1132,9 +1132,8 @@ class UndoRedoCases(unittest.TestCase):
         self.Doc.abortTransaction()
         self.assertEqual(self.Doc.UndoNames, ["Transaction1"])
         self.assertEqual(self.Doc.UndoCount, 1)
-        # FISSION180: the aborted step gives them back, FreeCAD forgets them (core-patches.md #79)
-        self.assertEqual(self.Doc.RedoNames, ["Transaction2", "Transaction3", "Transaction4"])
-        self.assertEqual(self.Doc.RedoCount, 3)
+        self.assertEqual(self.Doc.RedoNames, [])
+        self.assertEqual(self.Doc.RedoCount, 0)
 
         # again new transaction eight
         self.Doc.openTransaction("Transaction8")

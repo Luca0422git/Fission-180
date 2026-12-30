@@ -10,10 +10,9 @@
 #   2c. simulation benchmarks (Static Stress against hand calculations, real FreeCAD:
 #                           Fission180Tests/headless/sim_benchmarks.py, and the QA agent's
 #                           own cases, Fission180Tests/headless/sim_accuracy_qa.py)
-#   2d. FreeCAD's own tests (--only freecad, for a program we compiled: freecad_tests.py)
 #
 #   tools/fission180/run_tests.sh [--freecad DIR] [--out DIR]
-#                               [--only unit|golden|headless|sim|recognize|speed|freecad|gui|gui-base|scenarios|base|checks]
+#                               [--only unit|golden|headless|sim|recognize|speed|gui|gui-base|scenarios|base|checks]
 #                               [--scenario NAME[,NAME...]]   (files of Fission180Tests/gui/
 #                                                   scenarios, each in a fresh profile)
 #                               [--shard K/N]       (the K-th of N shares of the scenarios, or of --only unit)
@@ -28,9 +27,7 @@
 #            checks = base without the unit tests (GitHub runs those on machines of their own);
 #            gui-base = the smoke test, the journey and the restart only;
 #            speed = the AI tools timed on three big designs (not in base: about 15 minutes;
-#            FISSION180_SPEED_DESIGNS=relic,brep,assembly picks some);
-#            freecad = FreeCAD's own tests (not in base: a step of its own in the full build,
-#            3 to 7 minutes)
+#            FISSION180_SPEED_DESIGNS=relic,brep,assembly picks some)
 # --shard    splits the scenarios over N runs that take about the same time (CI runs them side
 #            by side; scenario_shares.py says which scenario is in which; N runs cover all)
 # --repeat   runs each scenario N times in a row (a fresh profile each time) and prints how
@@ -363,14 +360,6 @@ EOF5
     grep -qx "passed" "${OUT}/air-core.txt" 2>/dev/null || FAILED+=("air solver (air-core.log)")
 }
 
-# FreeCAD's own tests: our changes in its compiled part broke nothing that it checks itself.
-run_freecad() {
-    echo "== [Fission 180] FreeCAD's own tests"
-    need_freecad freecad || return
-    python3 "${REPO}/tools/fission180/freecad_tests.py" --out "${OUT}" -- "${FC_CMD[@]}" \
-        || FAILED+=("FreeCAD's own tests (freecad-tests/)")
-}
-
 # run_gui_script NAME SCRIPT LOG RESULT: one GUI test in a real FreeCAD window.
 run_gui_script() {
     local name="$1" script="$2" log="$3" result="$4"
@@ -605,14 +594,13 @@ case "${ONLY}" in
     sim) run_sim ;;
     recognize) run_recognize ;;
     speed) run_speed ;;
-    freecad) run_freecad ;;
     gui) run_gui ;;
     gui-base) run_gui_base ;;
     scenarios) run_scenarios ;;
     base) run_unit; run_golden; run_headless; run_sim; run_gui_base ;;
     checks) run_golden; run_headless; run_sim; run_gui_base ;;
     "") run_unit; run_golden; run_headless; run_sim; run_gui ;;
-    *) echo "--only must be unit, golden, headless, sim, recognize, speed, freecad, gui, gui-base, scenarios, base or checks" >&2; exit 2 ;;
+    *) echo "--only must be unit, golden, headless, sim, recognize, speed, gui, gui-base, scenarios, base or checks" >&2; exit 2 ;;
 esac
 
 echo "== [Fission 180] reports in ${OUT}"

@@ -3886,11 +3886,7 @@ void PropertyXLink::setValue(App::DocumentObject* lValue,
                              std::vector<std::string>&& subs,
                              std::vector<ShadowSub>&& shadows)
 {
-    // FISSION180: the kept names count as well: undo came back with the old ones, and as the
-    // words ("Vertex1") were the same it left the new ones in place, which the old shape does
-    // not have (core-patches.md #77)
-    if (_pcLink == lValue && _SubList == subs
-        && (shadows.empty() || shadows == _ShadowSubList)) {
+    if (_pcLink == lValue && _SubList == subs) {
         return;
     }
 

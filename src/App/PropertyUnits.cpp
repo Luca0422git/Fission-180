@@ -66,13 +66,13 @@ Base::Quantity PropertyQuantity::createQuantityFromPy(PyObject* value)
     Base::Quantity quant;
 
     if (PyUnicode_Check(value)) {
-        quant = Quantity::parse(Base::textOf(value));  // FISSION180: core patch 75
+        quant = Quantity::parse(PyUnicode_AsUTF8(value));
     }
     else if (PyFloat_Check(value)) {
         quant = Quantity(PyFloat_AsDouble(value), _Unit);
     }
     else if (PyLong_Check(value)) {
-        quant = Quantity(Base::numberOf(value), _Unit);  // FISSION180: core patch 76
+        quant = Quantity(double(PyLong_AsLong(value)), _Unit);
     }
     else if (PyObject_TypeCheck(value, &(QuantityPy::Type))) {
         Base::QuantityPy* pcObject = static_cast<Base::QuantityPy*>(value);
