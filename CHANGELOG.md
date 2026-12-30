@@ -24,8 +24,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **OK of a late step** is a little quicker in a big design.
 - **Computing** a big design again takes a few seconds less: a shape is no longer kept and turned into triangles twice, and what is asked at every
   step is asked once.
-- **Opening** a big design is a little quicker, and it needs less memory: a body and its last step are one shape again, and hidden sketches are drawn
-  when you show them.
+- **Opening** a big design shows it a few seconds sooner: what still has to be computed, and the names of the sizes, come after the first picture. It also
+  needs less memory: a body and its last step are one shape again, and hidden sketches are drawn when you show them.
 - **Moving the mouse** over a very big design costs about half the work it did.
 - **Turning a design with many hidden steps** costs less: what is hidden is no longer walked through for every picture.
 - **Paste New** computes most steps of the copy no longer again: a small component takes about half the time, a very big one about a quarter less.
