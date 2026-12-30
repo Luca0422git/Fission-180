@@ -13,20 +13,23 @@ is combine.py.
 
 import FreeCAD as App
 
-from . import bodies, bodies_gui, combine, commands, opacity, piecewise, turns, ui_icon_path, warn
+from . import bodies, bodies_gui, combine, commands, in_pieces, opacity, piecewise, rest_in_turns, turns, ui_icon_path
+from . import warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
+from .proposed_operation import STOPPED, PreviewInTurns
 
 OPERATIONS = [("Join", "join"), ("Cut", "cut"), ("Intersect", "intersect")]
 SEE_THROUGH = 70  # transparency (%) of the tool bodies while the dialog is open
 AT_ONCE = 0.1  # seconds: what takes no longer is done in one turn
 
 
-class CombinePanel(BodyPanel):
+class CombinePanel(PreviewInTurns, BodyPanel):
     title = "Combine"
     icon = "combine"
     needs_pick = (combine.NeedsPick,)
     body_boxes = ("target", "tools")  # the body under the pointer lights up whole (body_hover)
-    _ahead = None  # the preview being worked out (combine.ahead), a little in each turn of the event loop
+    _work = None  # the preview being worked out (_in_turns), a little in each turn of the event loop
+    _bodies = iter(())  # its first part, the bodies combined (combine.ahead)
 
     def __init__(self, doc, feature=None):
         self.options = combine.with_defaults({})
@@ -210,54 +213,106 @@ class CombinePanel(BodyPanel):
 
     # -- preview ---------------------------------------------------------------------------------
     def changed(self):
-        self._ahead = None  # (it was for what stood here before)
+        self._drop()  # (it was for what stood here before)
         super().changed()
 
+    def _drop(self):
+        self._work, self._bodies = None, iter(())
+        combine.forget_ahead()
+        self._whole_ends(shown=False)  # (the bodies keep their picture until the next preview is whole)
+
     def _recompute(self):
-        """The bodies are combined first, with the window alive; then the design is computed, which finds that done."""
+        """The preview, a little in each turn of the event loop (_in_turns); at the end the design is computed, which
+        finds most of it done."""
         if self._closed or getattr(self.doc, "Recomputing", False):
             super()._recompute()
         elif not self._work_goes_on():
             super()._recompute()
             combine.forget_ahead()
+            self._whole_ends()
+
+    def _in_turns(self):
+        """All of the preview but the recompute at its end: the bodies combined, before the design is touched; the step;
+        then what hangs on it, a few steps at a time (rest_in_turns.py)."""
+        self._bodies = combine.ahead(self.options, self.target)
+        for _piece in self._bodies:  # (not "yield from": OK goes on with it where this generator is dropped)
+            yield
+        target = self.options["target"]
+        if target is None or not self.options["tools"]:
+            return  # (the hint)
+        yield
+        self._picture_stays()
+        if bodies.alive(target):  # (its new last step shows nothing until it is computed)
+            self._one_preview.picture.hold(self.doc, [target.Name])
+        self._whole_begins()
+        self.dirty = False
+        self._apply()
+        if self.error or self.waiting or self.target is None:
+            return
+        yield
+        if (yield from rest_in_turns.alone(self.doc, self.target)):
+            yield
+            yield from rest_in_turns.ahead(self.doc, self._one_preview, self.target)
 
     def _work_goes_on(self):
         """Works on for one turn; True when there is more to do: it comes back in the next one."""
-        if not self.dirty:
+        if self._work is None and not self.dirty:
             return False
         try:
-            if self._ahead is None:
-                self._ahead = piecewise.in_turns(combine.ahead(self.options, self.target), first=AT_ONCE)
-            next(self._ahead)
+            if self._work is None:
+                self._work = piecewise.in_turns(self._in_turns(), first=AT_ONCE)
+            next(self._work)
         except StopIteration:
-            self._ahead = None
+            self._work = None
             return False
-        except Exception as exc:  # (the step does it all the same, at once)
-            warn("Combine, worked out ahead: %s" % exc)
-            self._ahead = None
+        except Exception as exc:  # (the design is computed all the same, at once)
+            warn("Combine, in turns: %s" % exc)
+            self._work = None
             return False
-        turns.soon(self._goes_on, key=(self, "preview"), shows=True, doc=self.doc.Name)
+        turns.soon(self._goes_on, key=(self, "preview"), first=True, shows=True, doc=self.doc.Name)
         return True
 
+    def _preview_goes_on(self):
+        return self._work is not None
+
     def _goes_on(self):
-        if not self._closed and self._ahead is not None and not self._timer.isActive():  # (else a change came)
-            self._recompute()
+        if not self._closed and self._work is not None and not self._timer.isActive():  # (else a change came)
+            self._tick()
 
     def accept(self):
-        if self._ahead is not None:  # what is left of it, now
-            work, self._ahead = self._ahead, None
+        """OK before the preview is whole: what is left of it is computed now, much of it in pieces with a small window
+        (_built_at_ok)."""
+        if not self._closed and (self.dirty or self._work is not None or self._steps_wait()):
+            self._timer.stop()
+            self._work = None
+            if self.dirty:
+                self.dirty = False
+                self._apply()
             try:
-                piecewise.finish(work)
-            except Exception as exc:
-                warn("Combine, worked out ahead: %s" % exc)
-        try:
-            return super().accept()
-        finally:
-            combine.forget_ahead()
+                if not (self.error or self.waiting or self.target is None) and not self._rest_is_built():
+                    self.message.setText("⚠ " + STOPPED)
+                    return False
+            except Exception as exc:  # (it is computed all the same, at once)
+                warn("Combine, in pieces: %s" % exc)
+            finally:
+                self._whole_ends()
+        if not super().accept():
+            return False
+        combine.forget_ahead()
+        return True
+
+    def _rest_is_built(self):
+        """False: the person stopped it."""
+        if not in_pieces.many(self.doc):  # (all in one go: the step finds its bodies combined as far as they are)
+            piecewise.finish(self._bodies)
+        return self._built_at_ok("Combining the bodies", self._before_the_steps())
+
+    def _before_the_steps(self):
+        yield from self._bodies
+        yield from rest_in_turns.alone(self.doc, self.target)
 
     def cleanup(self):
-        self._ahead = None
-        combine.forget_ahead()
+        self._drop()
         super().cleanup()
 
     def apply(self):
