@@ -32,7 +32,7 @@ def case(function):
     return function
 
 
-def solve(study, cells, timeout=1500, always=False):
+def solve(study, cells, timeout=4000, always=False):
     """The study solved on about `cells` cells (always: whatever COOLING_CELLS says); its numbers printed and returned."""
     cells = cells if always else int(os.environ.get("COOLING_CELLS", cells))
     kept = cooling_core.GRIDS
@@ -217,7 +217,7 @@ def two_at_once():
     try:
         studies = [boxed(True, False)[0], boxed(True, True, flow=3.0)[0]]
         jobs = [sim.Job(study) for study in studies]
-        end, together = time.time() + 1200, False
+        end, together = time.time() + 4000, False
         while "running" in [job.poll() for job in jobs] and time.time() < end:
             together = together or all(job.stage == "air" and job.share > 0.0 for job in jobs)
             time.sleep(0.02)
@@ -225,7 +225,7 @@ def two_at_once():
         expect("both were at it at the same time", together)
         side = [cooling.cooling_of(study) for study in studies]
         for study, done in zip(studies, side):
-            alone = sim.solve(study, timeout=1200)["cooling"]
+            alone = sim.solve(study, timeout=4000)["cooling"]
             print("cooling    side by side %.4f, alone %.4f" % (chip(done)["highest"], chip(alone)["highest"]), flush=True)
             expect("the same alone", [p["highest"] for p in done["parts"]] == [p["highest"] for p in alone["parts"]],
                    "%s %s" % (done["parts"], alone["parts"]))

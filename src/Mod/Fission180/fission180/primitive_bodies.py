@@ -144,6 +144,9 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
             extrude_bodies._set_note(obj, "")
             return
         before = bodies.global_shape(base)
+        since = bodies.moved_since(obj, body, lead)  # (a pasted copy: cut where it was)
+        if since is not None:
+            before = bodies.moved_by(before, since)
         tool = lead_tool(lead)
         what = lead.Label
         how = "intersect" if obj.Operation == "Intersect" else "cut"
@@ -175,6 +178,8 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
         if abs(shape.Volume - before.Volume) < 1e-9 and obj.Operation == "Cut":
             note = "%s no longer reaches %s; it stays as it was." % (what, label)
         extrude_bodies._set_note(obj, note)
+        if since is not None:
+            shape = bodies.moved_by(shape, since.inverse())
         obj.Shape = bodies.to_local(shape, body)
 
 

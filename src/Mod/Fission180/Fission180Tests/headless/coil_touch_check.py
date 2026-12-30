@@ -13,6 +13,8 @@ the axis) (Pappus), a wire that is round square to itself its own area x its own
   D  a flat spiral that lies on a plate: Join: plate and wire in one solid; Cut: the plate as it was
   E  the body turned and moved, the rod's own axis with it: as A
   F  the rod made thinner, thicker (then it does not only touch: left alone) and as it was again; the design saved, opened and computed anew
+  K  the wire begins at the rod's rim: up and down it, and away from it; on a rod of 25 from below FreeCAD's own step
+     fails before ours is asked: right or refused
   J  a chamfer on the rod made after the coil, while the coil's turns and pitch change
   G  the rod another body than the coil's, a tube round it: Cut in both takes the wire from the tube, nothing from the rod
   H  Intersect: nothing would be left: the rod as it was, and yellow words. No way that is right (none is tried): the
@@ -99,9 +101,10 @@ def _coil(body, *args, **more):
     return step
 
 
-def _is(step, volume, what, solids=1):
+def _is(step, volume, what, solids=1, room=0.0):
     shape = step.Shape
-    fine = step.isValid() and shape.isValid() and len(shape.Solids) == solids and _near(shape.Volume, volume)
+    fine = step.isValid() and shape.isValid() and len(shape.Solids) == solids and (
+        _near(shape.Volume, volume) or abs(shape.Volume - volume) <= room)
     _print(fine, what, "%.3f, right %.3f, %d solids, %s" % (shape.Volume, volume, len(shape.Solids), shape.isValid()))
 
 
@@ -182,6 +185,38 @@ def turned():
     doc.recompute()
     _is(_coil(body, wire, "outside", "join"), ROD + _wire(R + 1.0, wire), "E: turned and moved, join")
     App.closeDocument(doc.Name)
+
+
+def from_the_rim():
+    """The wire begins at the rod's rim, on its top or its bottom face, and goes along the rod or away from it, at several
+    pitches: one piece each time, also where the smallest hair is not enough. (A coil wound down a rod from its top face
+    came out as two pieces in the dialog, and OK refused it.)"""
+    for top, height, turns, radius, thick in (
+            (True, -20.0, 5.0, R, 2.0), (True, 20.0, 5.0, R, 2.0), (False, 20.0, 5.0, R, 2.0), (True, -20.0, 4.0, R, 2.0),
+            (True, -14.0, 5.0, R, 2.0), (True, -30.0, 6.0, R, 2.0), (False, -20.0, 5.0, R, 2.0),
+            (True, -20.0, 5.0, 25.0, 3.0), (False, 20.0, 5.0, 25.0, 3.0), (True, -20.0, 5.0, 4.0, 0.5)):
+        doc = App.newDocument("coil_touch")
+        body = doc.addObject("PartDesign::Body", "Body")
+        rod = body.newObject("PartDesign::AdditiveCylinder", "Rod")
+        rod.Radius, rod.Height = radius, 30.0
+        doc.recompute()
+        face = [i for i, one in enumerate(rod.Shape.Faces, 1) if abs(one.BoundBox.ZMin - 30.0) < 1e-6]
+        plane = (rod, "Face%d" % face[0]) if top else _plane(body)
+        options = _options((turns, 0.0, thick, True), "outside", "join", body, height=height)
+        step = coil.make(plane, dict(options, type="rev_height", diameter=2 * radius))
+        doc.recompute()
+        around = 2.0 * math.pi * (radius + thick / 2) * turns
+        right = math.pi * radius * radius * 30.0 + math.pi * thick * thick / 4 * around
+        if not step.isValid():  # (FreeCAD's own join gave up before ours is asked: "Adding the helix failed")
+            _print(radius == 25.0 and not top and bool(step.getStatusString()), "K: refused in words, not wrong",
+                   step.getStatusString())
+            App.closeDocument(doc.Name)
+            continue
+        # (the wire is up to the last hair nearer to the axis: no more than that much of half its skin)
+        room = 1e-5 * right + coil_touch.HAIRS[-1] * math.pi * thick * around / 2
+        _is(step, right, "K: from the rim of the %s, radius %g, wire %g, height %g, %g turns" % (
+            "top" if top else "bottom", radius, thick, height, turns), room=room)
+        App.closeDocument(doc.Name)
 
 
 def followed():
@@ -301,7 +336,7 @@ def nothing_else():
 
 def main():
     picks.install()
-    for part in (on_a_rod, left_to_opencascade, in_a_bore, flat_on_a_plate, turned, followed, step_on_top, other_body,
+    for part in (on_a_rod, left_to_opencascade, in_a_bore, flat_on_a_plate, turned, from_the_rim, followed, step_on_top, other_body,
                  nothing_left, nothing_else):
         try:
             part()

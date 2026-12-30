@@ -1591,5 +1591,16 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `FISSION180_GOLDEN_OUT=<folder>` and `Fission180Tests.golden.runner.main()`, about ten minutes. A guard in `merge_faces.refined()` passed its own 33
   checks and turned 0.1.0-beta.7.1's second build red after 13 minutes (2026-12-30): it refused FreeCAD's merge of two mitred bends for an edge
   0.000002 mm off its wall, and OpenCASCADE's other merge, taken instead without a look, was a broken solid. A second choice is checked like the first.
+- **...and the headless checks of the commands that build on it** (`draft_walls_check`, `fillet_*_check`, `direct_edit_check`, `delete_heal_check`):
+  the golden models have few drafts of slots. `merge_faces`' limit of 1e-5 mm refused one that was 2.3e-5 mm off, all 734 golden models were
+  green, and the third build of 0.1.0-beta.7.1 was thrown away for it (2026-12-30).
 - **An edge that removeSplitter makes of several gets the tolerance 1e-7 mm, whatever its pieces had.** Where it lies a little further off its wall,
   OpenCASCADE's check of booleans fails on a part with nothing wrong but that number: `edge.limitTolerance()` puts it right (`merge_faces._on_wall`).
+- **A new core patch is followed by every headless check in a program that has it, not only by `core_patches_check`.** `merge_faces_check` took FreeCAD's
+  own fault for granted (edges a hair off a merged bend); patch 81 cured it, GitHub's tests run without the patch and stayed green, and only the full
+  build's Linux tests, two hours later, were red: the fourth build of 0.1.0-beta.7.1 (2026-12-30). A check of what FreeCAD does wrong allows for the
+  day it does it right.
+- **A time limit in a test is for a program that hangs.** The unit tests' slowest files now begin first, so five solvers run side by side: on Luca's server
+  the weight on a beam took twice as long and ran into 1700 s. Limits are many times the usual time, and a check says its reason in the line that is quoted.
+- **The full build's scenarios wait for the AppImage only** (`linux-ready` in `fission180-build.yml`), not for the Windows build and the Linux tests:
+  about two hours instead of three.

@@ -46,6 +46,8 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     big design's safety copy (`recovery_core.py`), temporary folders of crashed runs (`left_folders.py`), the updater's old copies, areas compared with
     what a step was built from (`built_from.py`; 1e-9 mm), GitHub's test groups made by time (`unit_seconds.json`, `scenario_shares.py --learn`).
     The second build (52732624570) was red after 13 minutes: two mitred sheet metal corners, by the new guard for round walls (`merge_faces._on_wall`).
+    The third (52737932610) was stopped: the tests found a draft of a slot refused by the same guard, and 81 as it was brought back a fault of FreeCAD's
+    own (a closed spline wall in pieces became a broken solid at the next step, which 7.0.6 did right); 81 has its second and third part since.
   - **For the next full release:** wrong arguments that end the program (core patches 72 to 76: at least 83 functions and properties; of 1,223 calls repeated one by one in the released program 361 end it, 861 raise an error, 1 does nothing); the first loose curve or projection in a sketch
     renames all edges of its outline, and every step after it is built again once, 8 to 10 s (`ElementMap::addChildElements`, "exactly 5"); a moved copy keeps
     its triangles (patterns and pastes of big components); an object computed again to the same bit does not call what stands on it (66); saving

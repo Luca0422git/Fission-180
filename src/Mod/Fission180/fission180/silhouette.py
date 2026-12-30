@@ -213,9 +213,8 @@ class SilhouetteSplitFeature:
                 )
             shape = bodies.global_shape(base)
             kept, others = compute(shape, direction, obj.Operation)
-            meta = bodies.load_meta(obj, META)
-            if others and meta.get("centers"):
-                ordered = split.order([kept] + others, meta.get("centers"))
+            if others:
+                ordered = split.in_order(obj, META, [kept] + others, body)
                 kept, others = ordered[0], ordered[1:]
             obj.Shape = bodies.to_local(kept, body)
             obj.OtherPieces = Part.makeCompound(others) if others else Part.Shape()
@@ -263,7 +262,7 @@ def preview_pieces(options, feature=None):
             "The view direction must be an axis, a straight edge, a flat face or a plane."
         )
     kept, others = compute(bodies.global_shape(base), direction, options["operation"])
-    return [kept] + others
+    return split.in_order(feature, META, [kept] + others, body) if others else [kept]
 
 
 def build(options, feature=None, name="SilhouetteSplit"):
@@ -286,8 +285,7 @@ def build(options, feature=None, name="SilhouetteSplit"):
         feature.Direction = (obj, [sub])
     if feature.Operation != options["operation"]:
         feature.Operation = options["operation"]
-    centers = [list(p.CenterOfMass) for p in pieces] if len(pieces) > 1 else []
-    bodies.save_meta(feature, META, {"v": 1, "centers": centers})
+    split.remember(feature, META, pieces if len(pieces) > 1 else [], body)
     split._sync_bodies(feature, len(pieces) - 1)
     return feature
 

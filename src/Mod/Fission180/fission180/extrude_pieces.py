@@ -78,7 +78,7 @@ class ExtrudePieces:
             obj.Shape = bodies.to_local(shape, body)
             obj.OtherPieces = Part.Shape()
             return
-        solids = split.order(solids, bodies.load_meta(obj, META).get("centers"))
+        solids = split.in_order(obj, META, solids, body)
         obj.Shape = bodies.to_local(solids[0], body)
         obj.OtherPieces = Part.makeCompound(solids[1:])
 
@@ -188,8 +188,8 @@ def sync(lead, operation):
             body.insertObject(step, lead, True)
     if step.BaseFeature is not lead:
         step.BaseFeature = lead
-    ordered = split.order(solids, bodies.load_meta(step, META).get("centers"))
-    bodies.save_meta(step, META, {"v": 1, "centers": [list(s.CenterOfMass) for s in ordered]})
+    ordered = split.in_order(step, META, solids, body)
+    split.remember(step, META, ordered, body)
     split._sync_bodies(step, len(ordered) - 1)
     if body.Tip is lead:
         body.Tip = step

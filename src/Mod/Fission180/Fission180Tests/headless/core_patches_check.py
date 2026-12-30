@@ -1336,6 +1336,49 @@ def _wound(doc, kind, rod, square=True):
     return helix
 
 
+def bends_cut_at_45_degrees():
+    """#81: Refine made a bend's round walls anew, and the edges where it is cut at 45 degrees lay further off them
+    than they said (up to 2e-6 mm): OpenCASCADE's check of booleans called the part faulty."""
+    if not built("2026/12/30 12:00"):
+        for number in range(3):
+            _print(True, "bends cut at 45 degrees: not tried, not in this program (%d)" % number)
+        return
+
+    def faulty(shape):
+        try:
+            shape.check(True)
+        except Exception as error:
+            return str(error).splitlines()[1:2]
+        return []
+
+    before, after, volumes = [], [], []
+    for inner, thick, height in ((1, 1, 1.4), (1.5, 1, 1.6), (3, 2, 3.2), (2.7, 0.8, 1.9)):
+        outer, half = inner + thick, math.sqrt(0.5)
+        # a plate, a bend and a flange, seen from the side
+        ends = [V(0, -40, 0), V(0, 0, 0), V(0, outer, outer), V(0, outer, outer + 12)]
+        ends += [V(0, inner, outer + 12), V(0, inner, outer), V(0, 0, thick), V(0, -40, thick)]
+        lines = [Part.LineSegment(ends[a], ends[b]) for a, b in ((0, 1), (2, 3), (3, 4), (4, 5), (6, 7), (7, 0))]
+        lines.append(Part.Arc(ends[1], V(0, outer * half, outer * (1 - half)), ends[2]))
+        lines.append(Part.Arc(ends[5], V(0, inner * half, outer - inner * half), ends[6]))
+        wire = Part.Wire(Part.__sortEdges__([line.toShape() for line in lines]))
+        side = Part.Face(wire).extrude(V(85, 0, 0))
+        # cut off at 45 degrees, the other side is its mirror image; both in two pieces, joined again
+        corners = [V(325, 300, -300), V(-275, -300, -300), V(-325, -300, -300), V(-325, 300, -300), V(325, 300, -300)]
+        side = side.common(Part.Face(Part.makePolygon(corners)).extrude(V(0, 0, 900)))
+        low = Part.makeBox(1000, 1000, 1000, V(-500, -500, height - 1000))
+        both = [side, side.mirror(V(25, 0, 0), V(half, -half, 0))]
+        pieces = [piece for one in both for piece in (one.common(low), one.cut(low))]
+        joined = pieces[0].fuse(pieces[1:])
+        volume, refined = joined.Volume, joined.removeSplitter()
+        before += faulty(joined)
+        after += faulty(refined)
+        fewer = len(refined.Edges) < len(joined.Edges)
+        volumes.append(refined.isValid() and near(refined.Volume, volume, 1e-5) and fewer)
+    _print(not before, "bends cut at 45 degrees: put together from pieces %s" % before)
+    _print(not after, "bends cut at 45 degrees: and merged %s" % after)
+    _print(all(volumes), "bends cut at 45 degrees: the same solids, with fewer edges")
+
+
 def merged_round_walls():
     """#81: a rod's wall with a thread on it was made anew as a wrong face when nothing had moved the rod: a
     solid that was not valid, a tenth too small, and no word about it."""
@@ -1369,6 +1412,60 @@ def merged_round_walls():
         numbers = (kind, refined.Volume, helix.Shape.Volume)
         _print(right, "merged round walls: %s, round: %.4f mm3, not merged %.4f" % numbers)
     App.closeDocument(doc.Name)
+
+
+def walls_that_end_at_a_seam():
+    """#81: the wall of a loft with one closed curve for its outline has a seam that no face can run over. Refine
+    put its pieces together all the same, and the step failed ("Removing splitter failed"); and of two pieces of
+    such a curve that meet at its beginning it made an edge that ran somewhere else: a broken solid without a
+    word."""
+    if not built("2026/12/30 12:00"):
+        for number in range(3):
+            _print(True, "walls that end at a seam: not tried, not in this program (%d)" % number)
+        return
+
+    def outline(z, size):
+        points = []
+        for turn in (2 * math.pi * number / 5 for number in range(5)):
+            wide, deep = 8 + 0.5 * math.cos(3 * turn), 6.4 + 0.5 * math.sin(2 * turn)
+            points.append(V(size * wide * math.cos(turn), size * deep * math.sin(turn), z))
+        curve = Part.BSplineCurve()
+        curve.interpolate(points + points[:1])
+        return Part.Wire(curve.toShape())
+
+    def ellipse(z, a, b):
+        return Part.Wire(Part.Ellipse(V(0, 0, z), a, b).toShape())
+
+    def bar(turn, wide, z, high):
+        shape = Part.makeBox(30, wide, high, V(0, -wide / 2, z))
+        shape.Placement = App.Placement(V(), App.Rotation(turn, 0, 0))
+        return shape
+
+    def size(shape):
+        points, triangles = shape.tessellate(0.05)  # (Volume of such a wall is a hundredth off)
+        return abs(sum(points[a].dot(points[b].cross(points[c])) for a, b, c in triangles)) / 6
+
+    def refined(shape):
+        shape = shape.Solids[0]  # (in a compound Refine keeps what it cannot do to itself)
+        try:
+            result = shape.removeSplitter()
+        except Exception as error:
+            return "failed: %s" % error
+        if not result.isValid() or not near(size(result), size(shape), 0.01 * size(shape)):
+            return "wrong: valid %s, %.1f mm3 of %.1f" % (result.isValid(), size(result), size(shape))
+        return "fewer faces" if len(result.Faces) < len(shape.Faces) else "as many faces"
+
+    splines = (outline(0, 0.9), outline(6, 1))
+    for name, ends in (("a spline", splines), ("an ellipse", (ellipse(0, 9, 6), ellipse(12, 7, 5)))):
+        whole = Part.makeLoft(list(ends), True)
+        half = Part.makeBox(200, 200, 200, V(-100, 0, -100))
+        half.Placement = App.Placement(V(), App.Rotation(130, 0, 0))
+        got = refined(whole.common(half).fuse(whole.cut(half)))
+        _print(got == "fewer faces", "walls that end at a seam: a loft of %s in two halves: %s" % (name, got))
+    # a slot, then a bar on it that is cut away again (a loft of its own: what failed had spoilt the first one)
+    slotted = Part.makeLoft([outline(0, 0.9), outline(6, 1)], True).cut(bar(200, 2, 3, 9))
+    got = refined(slotted.fuse(bar(260, 3, 6, 2)).cut(bar(260, 3, 6, 2)))
+    _print(got == "fewer faces", "walls that end at a seam: a loft with a slot, its rim in pieces: %s" % got)
 
 
 def drafts_know_their_place():
@@ -1470,7 +1567,9 @@ CASES = (
     round_walls_of_a_turned_part,
     drafts_know_their_place,
     what_is_no_shape_is_refused,
+    bends_cut_at_45_degrees,
     merged_round_walls,
+    walls_that_end_at_a_seam,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
