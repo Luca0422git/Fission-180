@@ -1324,8 +1324,58 @@ def tabulated():
     check(dc.set_for_drawing(page, "") == 2 and dc.configuration_of(more) == "", "and back")
 
 
+def a_surface_is_not_empty():
+    """2026-12-30: a surface has no volume. With an open wall and a flat patch in the design every configuration "has a
+    step that fails ... its solid would be empty", and Change Parameters refused a wall that goes down as breaking its
+    own step. A solid that is cut away whole is refused as ever."""
+    from fission180 import surface
+
+    doc, _block, second = design("Surfaces")
+    paper = doc.addObject("Sketcher::SketchObject", "Paper")
+    corners = [V(0, 0, 0), V(20, 0, 0), V(20, 20, 0), V(0, 20, 0)]
+    paper.addGeometry([Part.LineSegment(a, b) for a, b in zip(corners, corners[1:])])
+    doc.recompute()
+    wall = surface.build("extrude", {"refs": [(paper, "Edge%d" % n) for n in (1, 2, 3)]}, {"distance": 10})
+    doc.recompute()
+    ring = [(wall, "Edge%d" % (n + 1)) for n, e in enumerate(second.Shape.Edges) if e.BoundBox.ZMin > 5 - 1e-6]
+    lid = surface.build("patch", {"refs": [(second.Tip, sub) for _step, sub in ring]}, {})
+    doc.recompute()
+    check(wall.Shape.Volume < 0 and abs(lid.Shape.Volume) < 1e-6 and lid.Shape.Faces, "an open wall and a flat patch")
+    conf.create(doc)
+    (height,) = conf.add_columns(doc, [conf.aspect_for(doc, "model", wall, "Distance")])
+    (low,) = conf.add_rows(doc)
+    conf.set_cell(doc, low, height, "4 mm")
+    said = conf.activate(doc, low)
+    check(said == "" and wall.Distance.Value == 4, "no step of the row fails", said)
+    for size in (-10, 10):
+        said = parameters.change_checked(doc, wall, "Distance", lambda: setattr(wall, "Distance", size), "Distance")
+        check(said == "" and wall.Distance.Value == size, "the wall %g mm high" % size, said)
+
+    gone = components.new_body_in(doc, None, label="Gone")
+    base, _a, _u = rectangle(gone, "Whole", 0, 50, 10, 10)
+    pad = gone.newObject("PartDesign::Pad", "Pad3")
+    pad.Profile, pad.Length = base, 5
+    gone.Tip = pad
+    knife, across, _u = rectangle(gone, "Knife", -1, 49, 5, 12)
+    cut = gone.newObject("PartDesign::Pocket", "Pocket3")
+    cut.Profile, cut.Type, cut.Midplane = knife, 1, True
+    gone.Tip = cut
+    doc.recompute()
+    volume = gone.Shape.Volume
+    check(0 < volume < 500, "a cut that leaves a piece", volume)
+    number = int(across[len(".Constraints[") : -1])
+    wide = App.Units.Quantity("40 mm")
+    said = parameters.change_checked(doc, knife, across, lambda: knife.setDatum(number, wide), "Width = 40 mm")
+    check(said and gone.Shape.Volume == volume, "a cut that takes all of it is refused", (said, gone.Shape.Volume))
+    kept = parameters._EmptyLater()
+    kept.keep(cut, Part.makeBox(1, 1, 1))
+    check(kept.new_empty(cut, Part.makePlane(1, 1)), "only a face left of a solid step: told")
+    kept.keep(wall, Part.makePlane(2, 2))
+    check(not kept.new_empty(wall, Part.makePlane(1, 1)), "another face where there was one: not told")
+
+
 def main():
-    for part in (table_and_sizes, what_fails_is_told_once, each_step_is_looked_at_once, one_object_configured, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, copies_of_a_jointed_part, linked_material, material_of_a_component, exported, exported_with_a_gap, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
+    for part in (table_and_sizes, what_fails_is_told_once, a_surface_is_not_empty, each_step_is_looked_at_once, one_object_configured, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, copies_of_a_jointed_part, linked_material, material_of_a_component, exported, exported_with_a_gap, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
         try:
             part()
         except Exception as exc:
