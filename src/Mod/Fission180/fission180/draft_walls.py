@@ -1103,14 +1103,15 @@ NEAR = 2e-3  # mm: how well a drafted free-form wall is met (its rows are approx
 SLIGHT = 0.003  # of what the draft moves: so small a sliver is no reason to refuse the draft
 
 
-def misplaced(shape, out, walls):
+def misplaced(shape, out, walls, left=None):
     """How much (mm3, roughly) of `out`, `shape` with the `walls` (_Wall, as drafted) tilted, is not
     where it belongs: each of its faces lies on a drafted wall or on a face of the part that is not
     drafted (then 0.0). OpenCASCADE's split of a slab can do nothing without a word: the wall then
     stood upright as before and the draft was reported as done; or a slab's own end stays in the
     part. (Not judged by the volume: GProp reads some of these sound shapes 1 % off.) And a face that is
     not drafted, in line with a drafted one across a groove, is still there: a wall carried on past the
-    groove took it along.
+    groove took it along. Nor does such a face speak for a drafted wall that still stands beside it as
+    before: the names of these walls go into the set `left`.
     A face is looked at in several points: the slab's end at a round boss that a lying cylinder runs
     into touches that cylinder all along one line, and its middle was on it."""
     from .drafting import _inner_point
@@ -1121,7 +1122,7 @@ def misplaced(shape, out, walls):
     for i, face in enumerate(shape.Faces, start=1):
         if "Face%d" % i not in names:
             surface = face.Surface
-            others.append((surface, 1e-5 + face.Tolerance))
+            others.append((surface, 1e-5 + face.Tolerance, face))
             known.add(_which(surface))
             if _which(surface) in drafted:
                 in_line.append(face)
@@ -1133,18 +1134,56 @@ def misplaced(shape, out, walls):
         if not any(f.isInside(point, 1e-5, True) for f in same):
             wrong += face.Area
     for face in out.Faces:
-        if _which(face.Surface) in known:
+        which = _which(face.Surface)
+        if which in known and which not in drafted:
             continue  # (most faces of a big part: not looked for among all the others)
         points = _points(face)
-        at_first = [(s, reach) for s, reach in others if _on_surface(s, points[0], reach)]
-        if any(all(_on_surface(s, p, reach) for p in points) for s, reach in at_first):
-            continue
+        at_first = [other for other in others if _on_surface(other[0], points[0], other[1])]
+        on = [f for s, reach, f in at_first if all(_on_surface(s, p, reach) for p in points)]
+        if on:
+            still = _standing(walls, points)
+            if not still or any(f.isInside(points[0], 1e-5, True) for f in on):
+                continue
+            if left is not None:
+                left.update(still)
         off = _off_walls(walls, points[0])
         if at_first or off <= NEAR:  # (its middle looks right: then the worst of its points counts)
             off = max(_off_walls(walls, point) for point in points)
         if off > NEAR:
             wrong += off * face.Area
     return wrong
+
+
+def _standing(walls, points):
+    """The names of the `walls` that were, before they were drafted, where all these points lie."""
+    names = set()
+    for wall in walls:
+        at = [wall.side_of(point) for point in points]
+        if all(abs(t) < 1e-5 for t, _h in at) and max(abs(wall.shift(h)) for _t, h in at) > NEAR:
+            names.add(wall.name)
+    return names
+
+
+def _in_one_surface(shape, left, names):
+    """What to do about the walls `left` standing because each lies in one surface with a face that is
+    not drafted, in words."""
+    picked = min(left, key=lambda name: int(name[4:]))
+    face = shape.getElement(picked)
+    others = [
+        "Face%d" % i
+        for i, other in enumerate(shape.Faces, start=1)
+        if "Face%d" % i not in names
+        and all(_on_surface(other.Surface, p, 1e-5 + other.Tolerance) for p in _points(face))
+    ]
+    if not others:
+        return MISPLACED
+    return (
+        "%s lies in one surface with %s, which %s not picked, and could not be tilted without %s. "
+        "Pick %s." % (
+            picked, " and ".join(others), "is" if len(others) == 1 else "are",
+            "it" if len(others) == 1 else "them", "both" if len(others) == 1 else "them all",
+        )
+    )
 
 
 def _off_walls(walls, point):
@@ -1388,10 +1427,12 @@ def draft(shape, names, hinge, pull, angle, bent=False):
         if not out.isValid():
             raise _unfit("The drafted part is not a valid solid. Try a smaller angle.")
     yield
-    wrong = misplaced(shape, out, [_measure(wall, *go[name]) for name, wall in walls.items()])
+    left = set()
+    measured = [_measure(wall, *go[name]) for name, wall in walls.items()]
+    wrong = misplaced(shape, out, measured, left)
     if wrong:
         moved = sum(0.5 * max(go[name]) * wall.face.Area for name, wall in walls.items())
-        unfit = _unfit(MISPLACED)
+        unfit = _unfit(_in_one_surface(shape, left, names) if left else MISPLACED)
         if not bent:  # (what is flat past a wall's end was always taken)
             wrong = misplaced(shape, out, list(walls.values()))
         unfit.nearly = out if wrong < SLIGHT * moved else None

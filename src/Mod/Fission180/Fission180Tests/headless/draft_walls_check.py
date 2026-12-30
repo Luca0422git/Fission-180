@@ -246,8 +246,34 @@ def slivers():
         draft_walls.misplaced = real
 
 
+def front():
+    """A block with one free-form wall."""
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(x, y, 0) for x, y in ((-15, 0), (-7, -5), (3, -3), (9, -8), (15, 0))])
+    corners = [V(15, 0, 0), V(15, 20, 0), V(-15, 20, 0), V(-15, 0, 0)]
+    wire = Part.Wire([curve.toShape()] + Part.makePolygon(corners).Edges)
+    return Part.Face(wire).extrude(V(0, 0, 10)).Solids[0]
+
+
+def one_surface():
+    """A free-form wall in one surface with a face that is not picked, a pin in its groove: the draft said
+    it was done, and the wall stood as before."""
+    block = front()
+    groove = Part.makeCylinder(4, 8, V(0, -10, 5), V(0, 1, 0))
+    pin = Part.makeCylinder(2, 40, V(0, -10, 5), V(0, 1, 0)).common(block)
+    part = block.cut(groove).fuse(pin).Solids[0]
+    curved = [n for n in walls(part) if draft_walls.kind(part.getElement(n)) not in ("Plane", "Cylinder")]
+    curved.sort(key=lambda n: -part.getElement(n).Area)
+    try:
+        made = drafted(part, 2.0, names=curved[:1])
+        check("a wall beside a pin in its surface", False, made.Volume - part.Volume)
+    except drafting.DraftError as exc:
+        words = "%s lies in one surface with %s, which is not picked" % tuple(curved)
+        check("a wall beside a pin in its surface", words in str(exc) and "Pick both" in str(exc), exc)
+
+
 def main():
-    for case in (heights, direct, standing, beside, step, upright, measure, slivers):
+    for case in (heights, direct, standing, beside, step, upright, measure, slivers, one_surface):
         try:
             case()
         except Exception as exc:

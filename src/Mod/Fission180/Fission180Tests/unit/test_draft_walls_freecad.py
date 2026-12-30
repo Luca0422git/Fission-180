@@ -29,7 +29,7 @@ class DraftWalls(unittest.TestCase):
         self.assertEqual(re.findall(r"draft walls BAD (.*)", output), [], output[-3000:])
         done = re.search(r"draft walls done (\d+)", output)
         self.assertIsNotNone(done, output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 16)
+        self.assertGreaterEqual(int(done.group(1)), 17)
 
 
 if __name__ == "__main__":
