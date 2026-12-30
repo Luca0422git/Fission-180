@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79, #81 to #84, #86, #87), in real FreeCAD without a window
+#67 to #71, #77 to #79, #81 to #84, #86 to #88), in real FreeCAD without a window
 (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -1176,6 +1176,107 @@ def observers_name_their_properties():
 
 
 # -- 67 ------------------------------------------------------------------------------------------
+def _reading(heard, name, **said):
+    """An observer that writes down (its name, what, design, object, property, is the file being read) in `heard`."""
+
+    def note(what):
+        def slot(self, obj, prop=None):
+            doc = obj.Document
+            reading = doc.Restoring and not getattr(doc, "Importing", False)
+            heard.append((name, what, doc.Name, obj.Name, prop, bool(reading)))
+
+        return slot
+
+    slots = {"slotBeforeChangeObject": note("before"), "slotChangedObject": note("after")}
+    return type("Observer", (), {**slots, "slotCreatedObject": note("made"), **said})()
+
+
+def observers_stay_quiet_while_a_file_is_read():
+    """#88: an observer with quietWhileRestoring is not told of each value an object gets from its file.
+    It is told of the objects, of what is changed later, of copies that are read in and of an Undo; the
+    others hear of everything."""
+    heard = []
+    quiet = _reading(heard, "quiet", quietWhileRestoring=True)
+    others = [
+        _reading(heard, "default"),
+        _reading(heard, "no", quietWhileRestoring=False),
+        _reading(heard, "unreadable", quietWhileRestoring=property(lambda self: 1 / 0)),
+    ]
+    order = [quiet] + others
+    names = ["quiet", "default", "no", "unreadable"]
+    knows = built("2026/12/30 17:05")
+
+    def of(name, *whats, reading=None):
+        """What it heard, in order."""
+        return [
+            one[1:5] for one in heard if one[0] == name and one[1] in whats and reading in (None, one[5])
+        ]
+
+    def alike(what):
+        said = [of(name, "made", "before", "after") for name in names]
+        _print(said[0] and all(one == said[0] for one in said), "observers: %s, all hear the same" % what)
+
+    folder = tempfile.mkdtemp()
+    docs = []
+    for name in ("Used", "User"):  # (the second has a link to a part of the first)
+        doc = App.newDocument(name)
+        part = doc.addObject("Part::Box", name + "Box")
+        doc.saveAs(os.path.join(folder, name + ".FCStd"))  # (FreeCAD links files only)
+        if docs:
+            link = doc.addObject("App::Link", "Link")
+            link.LinkedObject = docs[0].getObject("UsedBox")
+        doc.recompute()
+        part.Label2 = "from the file"
+        doc.save()
+        docs.append(doc)
+    for doc in reversed(docs):
+        App.closeDocument(doc.Name)
+    for one in order:
+        App.addDocumentObserver(one)
+    try:
+        quiet.quietWhileRestoring = False  # (read when it was added)
+        user = App.openDocument(os.path.join(folder, "User.FCStd"))
+        used = App.getDocument("Used")
+        for name in names[1:]:
+            _print(of(name, "before", "after") == of("default", "before", "after"), "observers: %s hears all" % name)
+        while_read = {one[1] for one in of("default", "after", reading=True)}
+        _print(while_read == {"User", "Used"}, "observers: both files are read (%s)" % sorted(while_read))
+        _print(("after", "Used", "UsedBox", "Label2") in of("default", "after"), "observers: a value is read")
+        told = of("quiet", "before", "after", reading=True)
+        _print(not told or not knows, "observers: the quiet one is not told of values (%d)" % len(told))
+        _print(of("quiet", "made") == of("default", "made"), "observers: it is told of the objects")
+        rest = ("before", "after")
+        _print(
+            of("quiet", *rest, reading=False) == of("default", *rest, reading=False),
+            "observers: it is told of what is changed once the file is read",
+        )
+
+        used.UndoMode = 1
+        box = used.getObject("UsedBox")
+        heard.clear()
+        box.Length = 12
+        alike("a change")
+        heard.clear()
+        used.openTransaction("Delete")
+        used.removeObject("UsedBox")
+        used.commitTransaction()
+        used.undo()
+        alike("the Undo of a Delete")
+        heard.clear()
+        user.copyObject([user.getObject("UserBox")])
+        _print(any(one[1] == "after" and one[4] == "Label2" for one in heard), "observers: a copy is read in")
+        alike("a copy")
+        heard.clear()
+        user.restore()
+        told = of("quiet", "before", "after", reading=True)
+        _print(not told or not knows, "observers: the file is read again (%d)" % len(told))
+    finally:
+        for one in order:
+            App.removeDocumentObserver(one)
+        for name in ("User", "Used"):
+            App.closeDocument(name)
+
+
 def _half_oval():
     """An extruded ellipse with a bevel around its foot, a part of it lower: corners that need more
     than 1e-7 mm. And the name of a short upright edge, too short for a round of 2 mm."""
@@ -2290,6 +2391,7 @@ CASES = (
     names_kept_apart,
     names_from_the_start,
     observers_name_their_properties,
+    observers_stay_quiet_while_a_file_is_read,
     blends_leave_the_part_whole,
     round_walls_that_meet,
     round_walls_of_a_turned_part,

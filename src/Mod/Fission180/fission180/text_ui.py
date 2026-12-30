@@ -27,7 +27,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import change_log, commands, log, sketch_panel_buttons, text, theme, ui_icon_path, warn
+from . import change_log, commands, doc_epoch, log, sketch_panel_buttons, text, theme, ui_icon_path, warn
 from . import transactions
 from . import text_core as core
 from .compat import QtCore, QtWidgets
@@ -1905,6 +1905,12 @@ class _GuiObserver:
 class _AppObserver:
     """Changes that concern texts. Only schedules work."""
 
+    # (core patch 88: FreeCAD does not call slotChangedObject for each value that is read from a file; _opened)
+    quietWhileRestoring = True
+
+    def __init__(self):
+        self.read = set()  # designs being opened
+
     def slotChangedObject(self, obj, prop):
         try:
             layer = current_layer()
@@ -1923,6 +1929,18 @@ class _AppObserver:
 
     def slotCreatedObject(self, obj):
         self._texts_changed()
+        try:
+            if doc_epoch.reading(obj) and obj.Document.Name not in self.read:
+                self.read.add(obj.Document.Name)
+                if not doc_epoch.held(self._opened):
+                    QtCore.QTimer.singleShot(0, self._opened)
+        except Exception:
+            pass
+
+    def _opened(self):
+        """What was read from files shows its texts as it shows their sketches."""
+        names, self.read = self.read, set()
+        sync_all(names)
 
     def slotDeletedObject(self, obj):
         try:
@@ -2023,10 +2041,12 @@ def _sync_sketch(doc_name, name):
         pass
 
 
-def sync_all():
-    """Every text shows exactly when its sketch does (after a sketch was closed)."""
+def sync_all(names=None):
+    """Every text shows exactly when its sketch does (after a sketch was closed). `names`: of these designs."""
     try:
         for doc in App.listDocuments().values():
+            if names is not None and doc.Name not in names:
+                continue
             for sketch in doc.findObjects("Sketcher::SketchObject"):
                 if text.texts_of(sketch):
                     _sync_sketch(doc.Name, sketch.Name)
